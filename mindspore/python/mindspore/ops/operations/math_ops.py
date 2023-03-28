@@ -547,9 +547,9 @@ class EuclideanNorm(Primitive):
             If false, these dimensions are removed. Default: False.
 
     Inputs:
-        - **x** (Tensor) - The input Tensor to reduce. Must be one of the following types:
-          float16, float32, float64, int8, int16, int32, int64, complex64, complex128, uint8, uint16, uint32, uint64.
+        - **x** (Tensor) - The input Tensor to reduce.
         - **axes** (Tensor) - The axes to perform reduction on. Must be one of the following types: int32, int64.
+          It must be in range :math:`[-rank(x), rank(x))`.
 
     Outputs:
         Tensor, has the same type as the 'x'.
@@ -1125,7 +1125,7 @@ class ReduceMin(_Reduce):
 
 class Bucketize(Primitive):
     """
-    Bucketizes 'input' based on 'boundaries'.
+    Bucketizes `input` based on `boundaries`.
 
     Args:
         boundaries (list[float]): A sorted list of floats gives the boundary of the buckets, and no default value.
@@ -1643,12 +1643,12 @@ class Betainc(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> a = Tensor(np.array([1, 1, 1]), mindspore.float32)
-        >>> b = Tensor(np.array([1, 1, 1]), mindspore.float32)
-        >>> x = Tensor(np.array([1, 1,1 ]), mindspore.float32)
+        >>> a = Tensor(np.array([0.3, 0.1, 0.4]), mindspore.float32)
+        >>> b = Tensor(np.array([0.4, 0.5, 0.9]), mindspore.float32)
+        >>> x = Tensor(np.array([0.2, 0.6, 0.5]), mindspore.float32)
         >>> betainc = ops.Betainc()
         >>> print(betainc(a, b, x))
-        [1. 1. 1.]
+        [0.41462693 0.8706035  0.7298298 ]
     """
 
     @prim_attr_register
@@ -1838,12 +1838,12 @@ class Neg(Primitive):
 
 class InplaceUpdateV2(Primitive):
     r"""
-    Updates specified rows with values in `v`.
+    Updates specified values in `x` to `v` according to `indices`.
 
     Refer to :func:`mindspore.ops.inplace_update` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> import numpy as np
@@ -2373,7 +2373,7 @@ class Logit(Primitive):
     Args:
         eps (float, optional): The epsilon. The input clamp bound is defined as [eps, 1-eps]. Default: -1.0.
 
-    Inupts:
+    Inputs:
         - **x** (Tensor) - The input tensor.
 
     Outputs:
@@ -2400,8 +2400,8 @@ class Logit(Primitive):
 
 class ReduceStd(Primitive):
     """
-    Returns the standard-deviation and mean of each row of the input Tensor in the dimension `axis`.
-    If `axis` is a list of dimensions, reduce over all of them.
+    Returns the standard-deviation and mean of the input Tensor along
+    dimension(s) specified by `axis`.
 
     Args:
         axis (Union[int, tuple(int), list(int)], optional): The dimensions to reduce.
@@ -2645,7 +2645,7 @@ class Expm1(Primitive):
 
 class Histogram(Primitive):
     """
-    Computes the histogram of a tensor.
+    Computes the histogram of Tensor element distribution.
 
     The elements are sorted into equal width bins between `min` and `max`.
     If `min` and `max` are both zero, the minimum and maximum values of the data are used.
@@ -2658,7 +2658,7 @@ class Histogram(Primitive):
         max (float, optional): An optional float of the upper end of the range (inclusive). Default value is 0.0.
 
     Inputs:
-        - **x** (Tensor) - the input tensor, type support list :math:`[float16, float32, int32]`.
+        - **x** (Tensor) - the input tensor, type support list: [float16, float32, int32].
 
     Outputs:
         Tensor, 1-D Tensor with type int32.
@@ -2839,11 +2839,10 @@ class Heaviside(Primitive):
     Inputs:
         - **x** (Tensor) - The input tensor. With real number data type.
         - **values** (Tensor) - The values to use where `x` is zero.
-          Values can be broadcast with `x` . 'x' should have the same
-          dtype with 'values'.
+          It should be able to broadcast with `x` have the same dtype as `x`.
 
     Outputs:
-        Tensor, has the same type as 'x' and 'values'.
+        Tensor, has the same type as `x` and `values`.
 
     Raises:
         TypeError: If `x` or `values` is not Tensor.
@@ -4031,8 +4030,7 @@ class Lerp(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, name="Lerp"):
-        super().__init__(name)
+    def __init__(self):
         self.init_prim_io_names(inputs=['start', 'end', 'weight'], outputs=['output'])
 
 
@@ -4048,7 +4046,7 @@ class Gcd(Primitive):
 
     Outputs:
         Tensor, the shape is the same as the one after broadcasting, and the data type is one
-        with higher digits in the two inputs.
+        with higher precision in the two inputs.
 
     Raises:
         TypeError: If data type `x1` or `x2` is not int32 or int64.
@@ -4966,7 +4964,7 @@ class Atanh(Primitive):
     Computes inverse hyperbolic tangent of the input element-wise.
 
     .. warning::
-        This is an experimental prototype that is subject to change and/or deletion.
+        This is an experimental API that is subject to change or deletion.
 
     Refer to :func:`mindspore.ops.atanh` for more details.
 
@@ -5778,7 +5776,7 @@ class MatrixLogarithm(Primitive):
         TypeError: If `x` is not a Tensor.
         TypeError: If dtype of `x` is not one of: complex64, complex128.
         ValueError: If the dimension of `x` is less to 2.
-        ValueError: If the inner two dimension is not equal.
+        ValueError: If the size of last two dimensions are not equal.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -5992,7 +5990,7 @@ class Real(Primitive):
        TypeError: If the input is not a Tensor.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.asarray(np.complex(1.3+0.4j)), mindspore.complex64)
@@ -6056,7 +6054,7 @@ class Imag(Primitive):
        TypeError: If the input is not a Tensor.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.asarray(np.complex(1.3+0.4j)), mindspore.complex64)
@@ -6210,7 +6208,7 @@ class Igamma(Primitive):
     Above :math:`Q(a, x)` is the upper regularized complete Gamma function.
 
     .. warning::
-        This is an experimental prototype that is subject to change and/or deletion.
+        This is an experimental API that is subject to change or deletion.
 
     Inputs:
         - **a** (Tensor) - The input tensor. With type of float32 or float64.
@@ -6258,7 +6256,7 @@ class Igammac(Primitive):
     Note, above P(a, x) (Igamma) is the lower regularized complete Gamma function.
 
     .. warning::
-        This is an experimental prototype that is subject to change and/or deletion.
+        This is an experimental API that is subject to change or deletion.
 
     Inputs:
         - **a** (Tensor) - The input tensor of igammac. With float32 or float64 data type.
@@ -6355,19 +6353,19 @@ class MatrixSolve(Primitive):
     Solves systems of linear equations.
 
     Args:
-        adjoint (bool, optional): Indicating whether to solve with matrix or
-            its (block-wise) adjoint. Default: False.
+        adjoint (bool, optional): Indicates whether the adjoint of the
+            matrix is used during the computation. Default: False,  use its transpose instead.
 
     Inputs:
         - **matrix** (Tensor) - A tensor of shape :math:`[..., M, M]`,
           is a matrix of coefficients for a system of linear equations.
         - **rhs** (Tensor) - A tensor of shape :math:`[..., M, K]`,
           is a matrix of the resulting values of a system of linear equations.
-          'rhs' must have the same type as `matrix`.
+          `rhs` must have the same type as `matrix`.
 
     Outputs:
         Tensor, a matrix composed of solutions to a system of linear equations,
-        which has the same type and shape as 'rhs'.
+        which has the same type and shape as `rhs`.
 
     Raises:
         TypeError: If `adjoint` is not the type of bool.
@@ -6498,7 +6496,10 @@ class Lu(Primitive):
 
 class LuSolve(Primitive):
     r"""
-    Return the solution of the linear equation :math:`Ax = b` .
+    Computes the solution y to the system of linear equations :math:`Ay = b` ,
+    given LU decomposition A and column vector b.
+
+    LU decomposition of a matrix can be generated from :func:`mindspore.scipy.linalg.lu` .
 
     Note:
         The batch dimensions of lu_pivots must match the batch dimensions of lu_data, the size of the dimension and the
@@ -6512,14 +6513,14 @@ class LuSolve(Primitive):
         :math:`(3, 3)`, x's batch dimensions is :math:`(2, 3, 3)`.
 
     Inputs:
-        - **x** (Tensor) - The input is a tensor of size :math:`(*, m, k)`, where * is batch dimensions, with data type
-          float32, float16.
-        - **lu_data** (Tensor) - The input is a tensor of size :math:`(*, m, m)`, where * is batch dimensions, that can
-          be decomposed into an upper
-          triangular matrix U and a lower triangular matrix L, with data type float32, float16.
-        - **lu_pivots** (Tensor) - The input is a tensor of size :math:`(*, m)`,
-          where :math:`*` is batch dimensions, that can
-          be converted to a permutation matrix P, with data type int32.
+        - **x** (Tensor) - Column vector `b` in the above equation. It has shape :math:`(*, m, k)`,
+          where * is batch dimensions, with data type float32, float16.
+        - **lu_data** (Tensor) - LU decomposition. It has shape :math:`(*, m, m)`, where * is batch
+          dimensions, that can be decomposed into an upper triangular matrix U and a lower triangular
+          matrix L, with data type float32, float16.
+        - **lu_pivots** (Tensor) - Permutation matrix P of LU decomposition. It has
+          shape :math:`(*, m)`, where :math:`*` is batch dimensions, that can be converted
+          to a permutation matrix P, with data type int32.
 
     Outputs:
         Tensor, the same data type as the x and lu_data.
@@ -6650,7 +6651,7 @@ class Digamma(Primitive):
         P(x) = grad(ln(gamma(x)))
 
     .. warning::
-        This is an experimental prototype that is subject to change and/or deletion.
+        This is an experimental API that is subject to change or deletion.
 
     Inputs:
         - **x** (Tensor) - The input tensor. With type of float16 or float32 or float64.
@@ -6730,7 +6731,7 @@ class Polygamma(Primitive):
 
 class CholeskyInverse(Primitive):
     """
-    Returns the inverse of the positive definite matrix using cholesky matrix factorization by its Cholesky factor `U`.
+    Returns the inverse of the positive definite matrix using cholesky matrix factorization given its Cholesky factor.
 
     Refer to :func:`mindspore.ops.cholesky_inverse` for more details.
 
@@ -6868,7 +6869,7 @@ class Trace(Primitive):
         - **x** (Tensor) - A matrix to be calculated. The matrix must be two dimensional.
 
     Outputs:
-        Tensor, with the same data type as input `x`, and size equals to 1.
+        Tensor, 0D Tensor with 1 element, it has the same data type as input `x`.
 
     Raises:
         TypeError: If `x` is not a Tensor.
@@ -6882,7 +6883,17 @@ class Trace(Primitive):
         >>> trace = ops.Trace()
         >>> output = trace(x)
         >>> print(output)
-        15.
+        15.0
+        >>> x = Tensor(np.arange(1, 13).reshape(3, 4), mindspore.float32)
+        >>> trace = ops.Trace()
+        >>> output = trace(x)
+        >>> print(output)
+        18.0
+        >>> x = Tensor(np.arange(12, 0, -1).reshape(4, 3), mindspore.float32)
+        >>> trace = ops.Trace()
+        >>> output = trace(x)
+        >>> print(output)
+        24.0
     """
 
     @prim_attr_register
@@ -6945,13 +6956,15 @@ class Median(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, global_median=False, axis=0, keep_dims=False):
+    def __init__(self, global_median=False, axis=0, keep_dims=False, ignore_nan=False):
+        self.add_prim_attr("cust_aicpu", self.name)
         validator.check_value_type("global_median", global_median, [bool], self.name)
         self.global_median = global_median
         if global_median is False:
             validator.check_value_type("axis", axis, [int], self.name)
             validator.check_value_type("keep_dims", keep_dims, [bool], self.name)
         self.init_prim_io_names(inputs=['x'], outputs=['y', 'indices'])
+        validator.check_value_type("ignore_nan", ignore_nan, [bool], self.name)
 
 
 class SparseSegmentMean(Primitive):
@@ -6988,7 +7001,7 @@ class Zeta(Primitive):
     Compute the Hurwitz zeta function ζ(x,q) of input Tensor.
 
     .. warning::
-        This is an experimental prototype that is subject to change and/or deletion.
+        This is an experimental API that is subject to change or deletion.
 
     .. math::
         \zeta \left ( x,q \right )=  \textstyle \sum_{n=0} ^ {\infty} \left ( q+n\right )^{-x}
@@ -7139,8 +7152,8 @@ class Renorm(Primitive):
 
 class Cholesky(Primitive):
     """
-    Performs the Cholesky decomposition on a symmetric
-    positive-definite matrix `A`, or a batch of symmetric positive-definite matrices.
+    Performs the Cholesky decomposition on a single or a batch of
+    symmetric positive-definite matrices.
 
     Refer to :func:`mindspore.ops.cholesky` for more details.
 
@@ -7305,19 +7318,20 @@ class FFTWithSize(Primitive):
 
             - "backward" has the direct transforms unscaled and the inverse transforms scaled by :math:`1/n`,
               where n is the input x's element numbers.
-            - "ortho" has both direct and inverse transforms are scaled by :math:`1/\sqrt(n)`.
+            - "ortho" has both direct and inverse transforms are scaled by :math:`1/\sqrt n`.
             - "forward" has the direct transforms scaled by :math:`1/n` and the inverse transforms unscaled.
 
         onesided (bool, optional): Controls whether the input is halved to avoid redundancy. Default: True.
-        signal_sizes (list, optional): Size of the original signal (the signal before rfft, no batch dimension),
-            only in irfft mode and set onesided=true requires the parameter, signal_sizes satisfies the following
-            three rules. Default: [].
+        signal_sizes (tuple, optional): Size of the original signal (the signal before rfft, no batch dimension),
+            only in IRFFT mode and set `onesided` to True requires the parameter, the following conditions must be
+            satisfied. Default: ().
 
-            - len(signal_sizes)==signal_ndim, the length of signal_sizes is equal to the signal_ndim of the IRFFT.
-            - signal_size[-1]/2+1==x.shape[-1], the last dimension of signal_sizes divided by 2 is equal to
-              the last dimension of the IRFFT input.
-            - signal_sizes[:-1]==x.shape[:-1], signal_sizes has exactly the same dimensions as the input shape
-              except for the last dimension.
+            - The length of `signal_sizes` is equal to the signal_ndim of the IRFFT:
+              :math:`len(signal_sizes)=signal_ndim`.
+            - The last dimension of `signal_sizes` divided by 2 is equal to
+              the last dimension of the IRFFT input: :math:`signal_size[-1]/2+1=x.shape[-1]`.
+            - `signal_sizes` has exactly the same dimensions as the input shape
+              except for the last dimension: :math:`signal_sizes[:-1]=x.shape[:-1]`.
 
     Inputs:
         - **x** (Tensor) - The dimension of the input tensor must be greater than or equal to signal_ndim.
@@ -7504,8 +7518,8 @@ class MatrixTriangularSolve(Primitive):
     Args:
         lower (bool, optional): If True, the innermost matrices in `matrix` is
             are lower triangular. Default: True.
-        adjoint (bool, optional): If True, solve with the adjoint of `matrix`.
-            Default: False.
+        adjoint (bool, optional): Indicates whether the adjoint of the
+            matrix is used during the computation. Default: False,  use its transpose instead.
 
     Inputs:
         - **matrix** (Tensor) - Tensor of shape :math:`(*, M, M)`,
@@ -7529,9 +7543,9 @@ class MatrixTriangularSolve(Primitive):
 
     Examples:
         >>> matrix_triangular_solve = ops.MatrixTriangularSolve(lower=True, adjoint=False)
-        >>> a = np.array([[3, 0, 0, 0], [2, 1, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1]])
-        >>> b = np.array([[1, 0],[2, 2],[1, 5],[0, 3]])
-        >>> output = matrix_triangular_solve(Tensor(a, mindspore.float32), Tensor(b, mindspore.float32))
+        >>> matrix = np.array([[3, 0, 0, 0], [2, 1, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1]])
+        >>> rhs = np.array([[1, 0],[2, 2],[1, 5],[0, 3]])
+        >>> output = matrix_triangular_solve(Tensor(matrix, mindspore.float32), Tensor(rhs, mindspore.float32))
         >>> print(output)
         [[ 0.33333334  0.        ]
          [ 1.3333333   2.        ]
@@ -7552,7 +7566,8 @@ class CompareAndBitpack(Primitive):
 
     Each comparison returns a boolean true (if x_value > threshold) or and false otherwise.
 
-    Given an `x` shaped `[s0, s1, ..., s_n]`, the output is a `uint8` tensor shaped `[s0, s1, ..., s_n / 8]`.
+    Given an `x` shaped :math:`(s_0, s_1, ..., s_n)`, the output is a `uint8`
+    Tensor shaped :math:`(s_0, s_1, ..., s_n / 8)`.
 
     Inputs:
         - **x** (Tensor) - Input tensor. Values to compare against `threshold` and bitpack. The data type must be
@@ -7910,6 +7925,7 @@ class Qr(Primitive):
 class Cauchy(Primitive):
     r"""
     Create a tensor of shape `size` with random numbers drawn from Cauchy distribution.
+    It is defined as follows:
 
     .. math::
         f(x)= \frac{1}{\pi} \frac{\sigma}{(x-median)^2 +\sigma^2}

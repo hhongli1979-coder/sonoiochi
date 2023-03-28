@@ -126,6 +126,18 @@ NodePtrList MinimumMaximumGrad(const BpropIRBuilder *ib, const NodePtr &x, const
   return BinopGradCommon(ib, x, y, grad_x, grad_y);
 }
 
+ShapeArray MatrixDeterminantShapeFunc(const ShapeArray &inputs) {
+  auto new_shape = inputs.at(0);
+  new_shape.push_back(1);
+  new_shape.push_back(1);
+  return {new_shape};
+}
+
+ShapeVector MatrixDeterminantInferFunc(const ShapeArray &inputs, const std::unordered_set<size_t> &) {
+  auto new_shape = inputs.at(0);
+  return {IsDynamicRank(new_shape) ? -1 : SizeToLong(new_shape.size()) + 2};
+}
+
 REG_BPROP_BUILDERS_BEGIN(GradMathOps)
 REG_BPROP_BUILDER("MatMul").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto ta = ib->GetAttr<bool>("transpose_a");
@@ -647,7 +659,7 @@ REG_BPROP_BUILDER("IndexAdd").SetUnusedInputs({i0, i2, i3}).SetBody(BODYFUNC(ib)
   auto indices = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex4);
   auto axis = ib->EmitValue(ib->GetAttr(kAttrAxis));
-  auto dy = ib->Emit(kGatherOpName, {dout, indices, axis});
+  auto dy = ib->Gather(dout, indices, axis);
   return {dout, ib->ZerosLike(indices), dy};
 });
 
@@ -762,7 +774,7 @@ REG_BPROP_BUILDER("MatrixInverse").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   if (out_shape.size() == 2) {
     dx = ib->MatMul(dout, dx, false, true);
     dx = ib->MatMul(out, dx, true, false);
-  } else if (out_shape.size() > 2) {
+  } else if (out_shape.size() > 2 || IsDynamicRank(out_shape)) {
     dx = ib->BatchMatMul(dout, dx, false, true);
     dx = ib->BatchMatMul(out, dx, true, false);
   }
@@ -1169,17 +1181,7 @@ REG_BPROP_BUILDER("LogMatrixDeterminant").SetUnusedInputs({i1}).SetBody(BODYFUNC
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
   auto x_adj_inv = ib->Emit("MatrixInverse", {x}, {{"adjoint", MakeValue(true)}});
-  auto shape_func = [](const ShapeArray &inputs) -> ShapeArray {
-    auto new_shape = inputs.at(0);
-    new_shape.push_back(1);
-    new_shape.push_back(1);
-    return {new_shape};
-  };
-  auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &) -> ShapeVector {
-    auto new_shape = inputs.at(0);
-    return {IsDynamicRank(new_shape) ? -1 : static_cast<int64_t>(new_shape.size()) + 2};
-  };
-  auto res = ib->ShapeCalc({ib->TupleGetItem(out, 1)}, shape_func, infer_func, {})[0];
+  auto res = ib->ShapeCalc({ib->TupleGetItem(out, 1)}, MatrixDeterminantShapeFunc, MatrixDeterminantInferFunc, {})[0];
   auto multipliers = ib->Reshape(ib->TupleGetItem(dout, 1), res);
   auto dx = ib->Mul(multipliers, x_adj_inv);
   return {dx};
@@ -1190,17 +1192,7 @@ REG_BPROP_BUILDER("MatrixDeterminant").SetBody(BODYFUNC(ib) {
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
   auto x_adj_inv = ib->Emit("MatrixInverse", {x}, {{"adjoint", MakeValue(true)}});
-  auto shape_func = [](const ShapeArray &inputs) -> ShapeArray {
-    auto new_shape = inputs.at(0);
-    new_shape.push_back(1);
-    new_shape.push_back(1);
-    return {new_shape};
-  };
-  auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &) -> ShapeVector {
-    auto new_shape = inputs.at(0);
-    return {IsDynamicRank(new_shape) ? -1 : static_cast<int64_t>(new_shape.size()) + 2};
-  };
-  auto res = ib->ShapeCalc({out}, shape_func, infer_func, {})[0];
+  auto res = ib->ShapeCalc({out}, MatrixDeterminantShapeFunc, MatrixDeterminantInferFunc, {})[0];
   auto multipliers = ib->Reshape(ib->Mul(dout, out), res);
   auto dx = ib->Mul(multipliers, x_adj_inv);
   return {dx};
@@ -1279,16 +1271,16 @@ REG_BPROP_BUILDER("MatrixExp").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
   auto shape_func = [](const ShapeArray &inputs) -> ShapeArray {
     auto shape_x = inputs.at(0);
-    auto x_len = static_cast<int64_t>(shape_x.size());
-    auto input_perm = Range(x_len);
-    input_perm[x_len - 2] = x_len - 1;
-    input_perm[x_len - 1] = x_len - 2;
-    auto n = shape_x[x_len - 1];
+    auto x_len = shape_x.size();
+    auto input_perm = Range(SizeToLong(x_len));
+    input_perm[x_len - kDim2] = SizeToLong(x_len - kDim1);
+    input_perm[x_len - kDim1] = SizeToLong(x_len - kDim2);
+    auto n = shape_x[x_len - kDim1];
     ShapeVector begins(x_len, 0);
-    begins[x_len - 1] = n;
+    begins[x_len - kDim1] = n;
     auto sizes = shape_x;
-    sizes[x_len - 1] = n;
-    sizes[x_len - 2] = n;
+    sizes[x_len - kDim1] = n;
+    sizes[x_len - kDim2] = n;
     return {input_perm, begins, sizes};
   };
   auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &) -> ShapeVector {
@@ -1695,7 +1687,7 @@ REG_BPROP_BUILDER("LpNorm").SetBody(BODYFUNC(ib) {
 });
 
 REG_BPROP_BUILDER("Renorm").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
-  auto p = GetValue<float>(ib->GetAttr("p"));
+  auto p = static_cast<int64_t>(GetValue<float>(ib->GetAttr("p")));
   float ext = 1e-07;
   auto dim = GetIntList(ib->GetAttr("dim"))[0];
   auto max_norm = GetValue<float>(ib->GetAttr("maxnorm"));
@@ -1714,7 +1706,11 @@ REG_BPROP_BUILDER("Renorm").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
                         {"axis", MakeValue(dims)},
                         {"p", MakeValue<int64_t>(p)},
                         {"epsilon", MakeValue<float>(1e-12)}});
-  norm = ib->Emit("BroadcastTo", {norm}, {{"shape", MakeValue(shape)}});
+  if (IsDynamic(shape)) {
+    norm = ib->Emit("DynamicBroadcastTo", {norm, ib->Shape(input_x)});
+  } else {
+    norm = ib->Emit("BroadcastTo", {norm}, {{"shape", MakeValue(shape)}});
+  }
   auto grad_out = ib->Mul(input_x, dout);
   grad_out = ib->ReduceSum(grad_out, dims, true);
   NodePtr norm_bp = nullptr;
@@ -1754,46 +1750,62 @@ REG_BPROP_BUILDER("ReduceStd").SetBody(BODYFUNC(ib) {
   auto std = ib->TupleGetItem(out, 0);
   auto mean_d = ib->TupleGetItem(dout, 1);
   auto mean = ib->TupleGetItem(out, 1);
-  auto x_shape = ib->GetShape(x);
-  if (axis.empty() && !x_shape.empty()) {
-    for (int64_t i = 0; i < SizeToLong(x_shape.size()); i++) {
-      axis.push_back(i);
-    }
-  }
-  (void)std::transform(axis.begin(), axis.end(), axis.begin(), [&x_shape](const int64_t &c) {
-    if (c < 0) {
-      return c + SizeToLong(x_shape.size());
-    }
-    return c;
-  });
-  for (size_t i = 1; i < axis.size(); ++i) {
-    for (size_t j = 0; j < axis.size() - i; ++j) {
-      if (axis[j] > (axis[j + 1])) {
-        std::swap(axis[j], axis[j + 1]);
+  auto shape_func = [axis](const ShapeArray &inputs) -> ShapeArray {
+    auto new_axis = axis;
+    auto x_shape = inputs.at(0);
+    if (new_axis.empty() && !x_shape.empty()) {
+      for (int64_t i = 0; i < SizeToLong(x_shape.size()); i++) {
+        new_axis.push_back(i);
       }
     }
-  }
-  if (!keep_dims && !x_shape.empty()) {
-    for (const auto &i : axis) {
-      std_d = ib->ExpandDims(std_d, i);
-      std = ib->ExpandDims(std, i);
-      mean_d = ib->ExpandDims(mean_d, i);
-      mean = ib->ExpandDims(mean, i);
+    (void)std::transform(new_axis.begin(), new_axis.end(), new_axis.begin(), [&x_shape](const int64_t &c) {
+      if (c < 0) {
+        return c + SizeToLong(x_shape.size());
+      }
+      return c;
+    });
+    for (size_t i = 1; i < new_axis.size(); ++i) {
+      for (size_t j = 0; j < new_axis.size() - i; ++j) {
+        if (new_axis[j] > (new_axis[j + 1])) {
+          std::swap(new_axis[j], new_axis[j + 1]);
+        }
+      }
     }
+    // input_x:[2,3,4,5]  new_axis:   [0, 2]
+    // reduce: [3,5]      reshape:[1,3,1,5]
+    auto reshape = x_shape;
+    for (auto &i : new_axis) {
+      reshape[i] = 1;
+    }
+    int64_t num = 1;
+    for (const auto &i : new_axis) {
+      num *= x_shape[LongToSize(i)];
+    }
+    return {reshape, {num - 1}, {num}};
+  };
+  auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &) -> ShapeVector {
+    auto shape_x = inputs.at(0);
+    auto rank = IsDynamicRank(shape_x) ? -1 : SizeToLong(shape_x.size());
+    return {rank, 1, 1};
+  };
+  auto res = ib->ShapeCalc({x}, shape_func, infer_func, {});
+  res[1] = ib->TupleToTensor(res[1]);
+  res[2] = ib->TupleToTensor(res[2]);
+  if (!keep_dims && !ib->GetShape(x).empty()) {
+    std_d = ib->Reshape(std_d, res[0]);
+    std = ib->Reshape(std, res[0]);
+    mean_d = ib->Reshape(mean_d, res[0]);
+    mean = ib->Reshape(mean, res[0]);
   }
   auto dx = ib->Sub(x, mean);
   dx = ib->Mul(dx, std_d);
   dx = ib->Div(dx, std);
-  int64_t num = 1;
-  for (const auto &i : axis) {
-    num *= x_shape[LongToSize(i)];
-  }
   if (unbiased) {
-    dx = ib->Div(dx, ib->Tensor(num - 1, ib->GetDtype(dx)));
+    dx = ib->Div(dx, ib->Cast(res[1], ib->GetDtype(dx)));
   } else {
-    dx = ib->Div(dx, ib->Tensor(num, ib->GetDtype(dx)));
+    dx = ib->Div(dx, ib->Cast(res[2], ib->GetDtype(dx)));
   }
-  auto temp = ib->Div(mean_d, ib->Tensor(num, ib->GetDtype(mean_d)));
+  auto temp = ib->Div(mean_d, ib->Cast(res[2], ib->GetDtype(mean_d)));
   dx = ib->Add(dx, temp);
   return {dx};
 });

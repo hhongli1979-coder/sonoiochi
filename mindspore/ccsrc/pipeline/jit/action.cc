@@ -33,6 +33,7 @@
 #include "include/common/utils/utils.h"
 #include "abstract/abstract_value.h"
 #include "include/common/utils/parallel_context.h"
+#include "frontend/parallel/step_auto_parallel.h"
 #include "frontend/parallel/graph_util/graph_splitter.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "pipeline/jit/pipeline.h"
@@ -142,17 +143,8 @@ bool IsNeedBackoffGraph(const FuncGraphPtr &func_graph) {
                     << " has no abstract, Debug String: " << node->DebugString();
       return false;
     }
-    auto ret = abs->isa<abstract::AbstractScalar>() && abs->BuildValue() == kValueAny;
-    if (ret) {
-      auto op_name = common::AnfAlgo::GetCNodeName(node);
-      if (op_name == kDependOpName) {
-        return false;
-      } else {
-        return true;
-      }
-    } else {
-      return false;
-    }
+    return abs->isa<abstract::AbstractScalar>() && abs->BuildValue() == kValueAny &&
+           !IsPrimitiveCNode(node, prim::kPrimDepend);
   });
 }
 
@@ -169,31 +161,6 @@ void DisableMindRT(const ResourcePtr &resource) {
     return;
   }
 #endif
-
-  if (common::GetEnv("DISABLE_SUBGRAPH_SINK") != "1") {
-    return;
-  }
-
-  auto func_graph = resource->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-  auto parallel_context = parallel::ParallelContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(parallel_context);
-  auto parallel_mode = parallel_context->parallel_mode();
-  const bool is_parallel_mode =
-    parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
-  const bool task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
-  const bool use_old_vm_for_control_parallel =
-    func_graph->exist_multi_target() && ExistControlFlow(func_graph) && is_parallel_mode && task_sink;
-  if (use_old_vm_for_control_parallel) {
-    MS_LOG(INFO) << "Disable mindRT in the heterogeneous + control flow + parallel scenario.";
-    context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
-    // Async update the backend.
-    resource->SetBackendAsync([]() {
-      auto new_backend = compile::CreateBackend();
-      new_backend->SetDebugger();
-      return new_backend;
-    });
-  }
 }
 
 void TaskEmitActionForMindRT(const ResourcePtr &resource) {
@@ -982,6 +949,17 @@ bool EliminateSpecialOpNode(const ResourcePtr &resource) {
   return EliminateSpecialOpOptPass(resource);
 }
 
+bool ConvertListToTupleForExport(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  if (resource->manager() == nullptr) {
+    MS_LOG(EXCEPTION) << "PynativeElimOpt error, manager is null.";
+  }
+  if (resource->func_graph() == nullptr) {
+    MS_LOG(EXCEPTION) << "PynativeElimOpt error, graph is null.";
+  }
+  return ConvertListToTupleForExportPass(resource);
+}
+
 bool SupportInlinePartial(const AnfNodePtr &input0) {
   // inline partial
   if (IsPrimitiveCNode(input0, prim::kPrimTupleGetItem)) {
@@ -1198,7 +1176,7 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
   bool exist_control_flow = ExistControlFlow(func_graph);
   bool exist_func = exist_control_flow && HasIncorporateCall(all_nodes);
   if (exist_func) {
-    if (common::GetEnv("DISABLE_SUBGRAPH_SINK") != "1" && (!pynative_mode)) {
+    if (!pynative_mode) {
       MS_LOG(INFO) << "Run graph mode with sub graph sink because graph exist control flow and incorporate call.";
       set_ctx(true, false, false);
     } else {
@@ -1211,7 +1189,7 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
     std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
   MS_LOG(INFO) << func_graph->ToString() << " exist_while: " << exist_while;
   if (exist_while || ExistSwitchRef(func_graph, all_nodes)) {
-    if (common::GetEnv("DISABLE_SUBGRAPH_SINK") != "1" && (!pynative_mode)) {
+    if (!pynative_mode) {
       MS_LOG(INFO) << "Run graph mode with sub graph sink because graph exist while or switch ref.";
       set_ctx(true, false, false);
     } else {
@@ -1224,7 +1202,7 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
   // Multiple device targets scenario.
   if (func_graph->exist_multi_target()) {
     // Heterogeneous scenario + ControlFlow : KernelByKernel path in MindRT.
-    if (exist_control_flow && (common::GetEnv("DISABLE_SUBGRAPH_SINK") == "1" || pynative_mode)) {
+    if (exist_control_flow && pynative_mode) {
       MS_LOG(INFO) << "Run graph mode with kernel by kernel because graph exist multi device target and control flow.";
       set_ctx(false, false, false);
       return;
@@ -1483,6 +1461,8 @@ bool RemoveValueNodeDuplicationsAction(const ResourcePtr &resource) {
 
 bool PipelineSplitAction(const ResourcePtr &resource) { return PipelineSplitPass(resource); }
 
+bool AutoParallelAction(const ResourcePtr &resource) { return AutoParallelPass(resource); }
+
 bool ValidateAction(const ResourcePtr &resource) { return ValidatePass(resource); }
 
 bool SetMindIRGraphAction(const ResourcePtr &resource) {
@@ -1581,6 +1561,8 @@ static std::vector<ActionItem> CommonPipeline() {
   (void)actions.emplace_back(std::make_pair("auto_monad", AutoMonadAction));
   // Do data structure simplifications and inline.
   (void)actions.emplace_back(std::make_pair("inline", OptInlineAction));
+  // Do prepositive auto parallel.
+  (void)actions.emplace_back(std::make_pair("pre_auto_parallel", AutoParallelAction));
   // Do PipelineSplit action.
   (void)actions.emplace_back(std::make_pair("pipeline_split", PipelineSplitAction));
 
@@ -1594,6 +1576,7 @@ std::vector<ActionItem> GePipeline() {
   (void)actions.emplace_back(std::make_pair("remove_value_node_duplications", RemoveValueNodeDuplicationsAction));
   (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
   (void)actions.emplace_back(std::make_pair("eliminate_special_op_node", EliminateSpecialOpNode));
+  (void)actions.emplace_back(std::make_pair("convert_list_to_tuple_for_export", ConvertListToTupleForExport));
   (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
 #ifdef WITH_BACKEND
   // Compile the ANF graph

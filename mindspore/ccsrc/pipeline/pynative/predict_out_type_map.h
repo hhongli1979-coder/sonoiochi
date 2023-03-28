@@ -22,6 +22,7 @@
 #include "utils/hash_map.h"
 #include "ops/base_operator.h"
 #include "base/base.h"
+#include "ir/dtype.h"
 
 namespace mindspore {
 namespace pynative {
@@ -135,7 +136,6 @@ inline static PredictOutTypeMap out_type_prediction = {{"ActsULQ", kTupleTensor4
                                                        {"Geqrf", kTupleTensor2},
                                                        {"GetNext", kTuple},
                                                        {"GridSampler2DGrad", kTupleTensor2},
-                                                       {"GridSampler3D", kTupleTensor2},
                                                        {"GridSampler3DGrad", kTupleTensor2},
                                                        {"IFMR", kTupleTensor2},
                                                        {"IdentityN", kTuple},

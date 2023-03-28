@@ -3,13 +3,13 @@ mindspore.ops.digamma
 
 .. py:function:: mindspore.ops.digamma(input)
 
-    计算gamma对数函数在输入上的梯度。
+    计算lgamma对数函数在输入上的梯度。
 
     .. math::
         P(input) = grad(\ln \Gamma(input))
 
     .. warning::
-        这是一个实验性接口，后续可能删除或修改。
+        这是一个实验性API，后续可能修改或删除。
 
     参数：
         - **input** (Tensor) - 输入Tensor，数据类型是float16，float32或float64。

@@ -72,6 +72,10 @@ FuncGraphPtr ConverterFuncGraph::Load3rdModelToFuncgraph(const std::shared_ptr<C
     MS_LOG(ERROR) << "Unsupported to converter models with fmk: " << param->fmk_type;
     return nullptr;
   }
+  if (!param->decrypt_key.empty()) {
+    MS_LOG(ERROR) << "The 3rd model do not support decrypt.";
+    return nullptr;
+  }
   converter::ConverterParameters converter_parameters;
   converter_parameters.fmk = param->fmk_type;
   converter_parameters.save_type = param->save_type;
@@ -148,6 +152,10 @@ FuncGraphPtr ConverterFuncGraph::Build(const std::shared_ptr<ConverterPara> &par
     func_graph = Load(param);
   } else {
     func_graph = Load3rdModelToFuncgraph(param);
+  }
+  if (func_graph == nullptr) {
+    MS_LOG(ERROR) << "Load model file failed";
+    return nullptr;
   }
 
   // Add attribute "isDynamicShape" to the func_graph to mark if the graph has dynamic input shapes.

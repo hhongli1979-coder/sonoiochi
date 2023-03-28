@@ -211,6 +211,11 @@ void KernelDumper::DumpHcclOutput(const std::shared_ptr<HcclTaskInfo> &task_info
     MS_LOG(INFO) << "Skip dump output";
     return;
   }
+  uint32_t op_debug_mode = DumpJsonParser::GetInstance().op_debug_mode();
+  if (op_debug_mode != kNoOverflow) {
+    MS_LOG(WARNING) << "HCCL operator is not supported overflow detection!";
+    return;
+  }
   auto ori_name = task_info->op_name();
   auto idx = ori_name.rfind("_");
   auto op_name = ori_name.substr(0, idx);
@@ -318,7 +323,7 @@ void KernelDumper::ConstructDumpTask(NotNull<const CNodePtr &> kernel, NotNull<a
 #endif
 }
 
-void KernelDumper::DumpKernelOutput(const CNodePtr &kernel, NotNull<aicpu::dump::Task *> task) {
+void KernelDumper::DumpKernelOutput(const CNodePtr &kernel, NotNull<aicpu::dump::Task *> task) const {
   if (!DumpJsonParser::GetInstance().OutputNeedDump()) {
     MS_LOG(INFO) << "Skip dump output";
     return;
@@ -382,7 +387,7 @@ void KernelDumper::DumpKernelOutput(const std::shared_ptr<HcclTaskInfo> &task_in
   }
 }
 
-void KernelDumper::DumpKernelInput(const CNodePtr &kernel, NotNull<aicpu::dump::Task *> task) {
+void KernelDumper::DumpKernelInput(const CNodePtr &kernel, NotNull<aicpu::dump::Task *> task) const {
   if (!DumpJsonParser::GetInstance().InputNeedDump()) {
     MS_LOG(INFO) << "Skip dump input";
     return;
@@ -431,7 +436,7 @@ void KernelDumper::DumpKernelInput(const CNodePtr &kernel, NotNull<aicpu::dump::
   }
 }
 
-std::string KernelDumper::StripUniqueId(const std::string node_name) {
+std::string KernelDumper::StripUniqueId(const std::string node_name) const {
   size_t last_underscore = node_name.find_last_of('_');
   std::string stripped_node_name;
   if (last_underscore == string::npos) {

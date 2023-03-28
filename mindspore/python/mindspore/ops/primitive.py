@@ -502,10 +502,18 @@ class PrimitiveWithCheck(Primitive):
 
     def __check__(self, *args):
         """Checking the input shape and the input type of ops is valid """
-        tracks = ['dtype', 'shape']
-        for track in tracks:
-            fn = getattr(self, 'check_' + track)
-            fn(*(x[track] for x in args))
+        check_dtype_fn = getattr(self, 'check_dtype')
+        check_dtype_fn(*(x['dtype'] for x in args))
+
+        is_shape_known = True
+        for x in args:
+            shape = x['shape']
+            if -1 in shape or -2 in shape:
+                is_shape_known = False
+                break
+        if is_shape_known:
+            check_shape_fn = getattr(self, 'check_shape')
+            check_shape_fn(*(x['shape'] for x in args))
 
     def _clone(self):
         """
@@ -737,8 +745,8 @@ def _check_contains_variable(item_dtype, item_value):
     Check whether the item is or contains variable.
     """
     if isinstance(item_value, (list, tuple)):
-        for i in range(len(item_value)):
-            if _check_contains_variable(item_dtype[i], item_value[i]):
+        for i, element in enumerate(item_value):
+            if _check_contains_variable(item_dtype[i], element):
                 return True
     elif isinstance(item_value, dict):
         for i in range(len(item_value)):

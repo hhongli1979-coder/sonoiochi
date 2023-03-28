@@ -265,13 +265,13 @@ class SamplerFn:
                                        "thread/process of the generator generates data had been hung by gil lock. "
                                        "Check whether the source of generator has an infinite loop operation or the "
                                        "output data is too large. You can also set the timeout interval by "
-                                       "ds.config.set_multiprocessing_interval to adjust the output frequency of this "
-                                       "log.")
+                                       "ds.config.set_multiprocessing_timeout_interval to adjust the output "
+                                       "frequency of this log.")
                         pid = self.workers[i % self.num_worker].pid
                         logger.warning("Generator subprocess ID {} is stuck.".format(pid))
                         install_status, _ = subprocess.getstatusoutput("py-spy --version")
                         if install_status == 0:
-                            stack = subprocess.getoutput("py-spy dump -p {} -l -s".format(pid))
+                            stack = subprocess.getoutput("py-spy dump -p {} -l".format(pid))
                             logger.warning("Generator subprocess stack:\n{}".format(stack))
                         else:
                             logger.warning("Please `pip install py-spy` to get the stacks of the stuck process.")
@@ -528,7 +528,8 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
             Default: None.
         num_samples (int, optional): The number of samples to be included in the dataset.
             Default: None, all images.
-        num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel. Default: 1.
+        num_parallel_workers (int, optional): Number of worker threads/subprocesses used to
+            fetch the dataset in parallel. Default: 1.
         shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.
             Default: None, expected order behavior shown in the table below.
         sampler (Union[Sampler, Iterable], optional): Object used to choose samples from the dataset. Random accessible
@@ -537,7 +538,7 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
             Random accessible input is required. When this argument is specified, `num_samples` reflects the maximum
             sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` . Default: None. This argument must be specified only
-            when num_shards is also specified. Random accessible input is required.
+            when `num_shards` is also specified. Random accessible input is required.
         python_multiprocessing (bool, optional): Parallelize Python operations with multiple worker process. This
             option could be beneficial if the Python operation is computational heavy. Default: True.
         max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory allocation to copy
@@ -549,7 +550,7 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
         ValueError: If `num_parallel_workers` exceeds the max thread numbers.
         ValueError: If sampler and shuffle are specified at the same time.
         ValueError: If sampler and sharding are specified at the same time.
-        ValueError: If num_shards is specified but shard_id is None.
+        ValueError: If `num_shards` is specified but shard_id is None.
         ValueError: If shard_id is specified but `num_shards` is None.
         ValueError: If `shard_id` is not in range of [0, `num_shards` ).
 
@@ -561,10 +562,18 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
           Example: If you define a dataset with `__ init__` function which contains a large number of member variable
           data (for example, a very large file name list is loaded during the dataset construction) and uses the
           multi-process mode, which may cause the problem of OOM (the estimated total memory usage is:
-          `(num_parallel_workers+1) * size of the parent process` ). The simplest solution is to replace python objects
+          `(num_parallel_workers+1) * size of the parent process` ). The simplest solution is to replace Python objects
           (such as list/dict/int/float/string) with non referenced data types
-          (such as Pandas, Numpy or PyArrow objects) for member variables, or configure `python_multiprocessing=False`
-          multi-threading mode is used.
+          (such as Pandas, Numpy or PyArrow objects) for member variables, or load less meta data in member variables,
+          or configure `python_multiprocessing=False` to use multi-threading mode.
+
+          There are several classes/functions that can help you reduce the size of member variables, and you can choose
+          to use them:
+
+          1. :class:`mindspore.dataset.utils.LineReader`: Use this class to initialize your text file object in the
+          `__init__` function. Then read the file content based on the line number of the object with the `__getitem__`
+          function.
+
         - Input `source` accepts user-defined Python functions (PyFuncs), Do not add network computing operators from
           mindspore.nn and mindspore.ops or others into this `source` .
         - This dataset can take in a `sampler` . `sampler` and `shuffle` are mutually exclusive.
@@ -882,7 +891,8 @@ class NumpySlicesDataset(GeneratorDataset):
             provided, the output column names will be named as the keys of dict when the input data is a dict,
             otherwise they will be named like column_0, column_1 ...
         num_samples (int, optional): The number of samples to be included in the dataset. Default: None, all samples.
-        num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel. Default: 1.
+        num_parallel_workers (int, optional): Number of worker subprocesses used to
+            fetch the dataset in parallel. Default: 1.
         shuffle (bool, optional): Whether or not to perform shuffle on the dataset.
             Default: None, expected order behavior shown in the table below.
         sampler (Union[Sampler, Iterable], optional): Object used to choose samples from the dataset.
@@ -890,7 +900,7 @@ class NumpySlicesDataset(GeneratorDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided into. Default: None.
             When this argument is specified, `num_samples` reflects the max sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` . Default: None. This argument must be specified only
-            when num_shards is also specified.
+            when `num_shards` is also specified.
 
     Note:
         - This dataset can take in a `sampler` . `sampler` and `shuffle` are mutually exclusive.
@@ -927,7 +937,7 @@ class NumpySlicesDataset(GeneratorDataset):
         ValueError: If `num_parallel_workers` exceeds the max thread numbers.
         ValueError: If sampler and shuffle are specified at the same time.
         ValueError: If sampler and sharding are specified at the same time.
-        ValueError: If num_shards is specified but shard_id is None.
+        ValueError: If `num_shards` is specified but shard_id is None.
         ValueError: If shard_id is specified but `num_shards` is None.
         ValueError: If `shard_id` is not in range of [0, `num_shards` ).
 

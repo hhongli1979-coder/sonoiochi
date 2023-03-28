@@ -61,9 +61,9 @@ class TopCellInfo {
               std::string cellid, const std::string &already_run_cell_id, pipeline::ResourcePtr r, FuncGraphPtr fg)
       : is_high_order_top_cell_(is_high_order_top_cell),
         grad_order_(grad_order),
-        obj_id_with_grad_order_(std::move(obj_id_with_grad_order)),
+        obj_id_with_grad_order_(obj_id_with_grad_order),
         cell_id_(std::move(cellid)),
-        already_run_cell_id_(std::move(already_run_cell_id)),
+        already_run_cell_id_(already_run_cell_id),
         resource_(std::move(r)),
         fg_(std::move(fg)) {}
 
@@ -74,7 +74,7 @@ class TopCellInfo {
   inline void set_sub_cell_hook_changed(const std::string &sub_cell) { (void)sub_cell_hook_changed_.emplace(sub_cell); }
   inline const CellIdWithBackwardHookOp &cell_backward_hook_op() const { return cell_backward_hook_op_; }
   void RecordCellBackwardHookOp(const std::string &cell_order, const AnfNodePtr &hook_op);
-  void GetOpInfo(const FrontendOpRunInfoPtr &op_run_info);
+  void GetOpInfo(const FrontendOpRunInfoPtr &op_run_info) const;
   inline void ClearCellHookOp() { cell_backward_hook_op_.clear(); }
   inline bool forward_already_run() const { return forward_already_run_; }
   inline void set_forward_already_run(bool set_forward_already_run) { forward_already_run_ = set_forward_already_run; }
@@ -138,7 +138,7 @@ class TopCellInfo {
     return iter->second;
   }
 
-  void DeleteParamNodeInfo(const FuncGraphPtr &g, const std::string &id);
+  void DeleteParamNodeInfo(const FuncGraphPtr &g, const std::string &id) const;
   void SetParamNodeMapInGraphInfoMap(const std::string &id, const ParameterPtr &param, bool is_weight = false) const;
   void SetNodeMapInGraphInfoMap(const std::string &id, const AnfNodePtr &node, int64_t index = -1,
                                 bool need_save_sub_id = true) const;
@@ -146,7 +146,7 @@ class TopCellInfo {
   void ClearDeviceMemory() const;
   void Clear();
 
-  inline bool use_dynamic_shape_process() { return use_dynamic_shape_process_; }
+  inline bool use_dynamic_shape_process() const { return use_dynamic_shape_process_; }
   inline void set_use_dynamic_shape_process(bool use_dynamic_shape_process) {
     use_dynamic_shape_process_ = use_dynamic_shape_process;
   }

@@ -28,7 +28,7 @@ from mindspore.ops.composite.base import _append, _insert, _pop, _list_clear, _r
 
 from ..._checkparam import Validator as validator
 from ..._checkparam import check_is_number, check_reshape_shp, prepare_shape_for_squeeze, \
-    check_axis_in_range, check_axis_valid, infer_out_shape, check_and_canonicalize_axes, get_log2_size
+    check_axis_in_range, check_axis_valid, check_and_canonicalize_axes
 from ...ops import functional as F
 from ...ops import operations as P
 from ...ops.composite import tail, MultitypeFuncGraph, env_get, hyper_add, \
@@ -255,8 +255,6 @@ def size_(x):
     Returns:
         size(int).
     """
-    if not shape_(x):
-        return size_op_(x) + 1
     return size_op_(x)
 
 
@@ -1632,6 +1630,20 @@ def take(x, indices, axis=None, mode='clip'):
     return res.reshape(shape_out)
 
 
+def _infer_out_shape(*shapes):
+    """
+    Returns shape of output after broadcasting. Raises ValueError if shapes cannot be broadcast.
+    """
+    shape_out = list()
+    max_len = ms_max([len(it) for it in shapes])
+    for i in range(max_len):
+        items = [it[i-(max_len-len(it))] if i - (max_len - len(it))
+                 >= 0 else 1 for it in shapes]
+        max_size = 0 if 0 in items else ms_max(items)
+        shape_out.append(max_size)
+    return tuple(shape_out)
+
+
 def choose(x, choices, mode='clip'):
     """
     Construct an array from an index array and a list of arrays to choose from.
@@ -1669,7 +1681,7 @@ def choose(x, choices, mode='clip'):
         [20 31 12  3]
     """
     if check_is_tensor(F.typeof(choices)):
-        shape_choice = infer_out_shape(x.shape, choices.shape[1:])
+        shape_choice = _infer_out_shape(x.shape, choices.shape[1:])
         choices = P.BroadcastTo((choices.shape[0],) + shape_choice)(choices)
     else:
         # broadcasts choices to the same shape if choices is a sequence
@@ -1680,7 +1692,7 @@ def choose(x, choices, mode='clip'):
                 choice = const_utils.make_tensor(choice)
             shapes += (choice.shape,)
             choicelist.append(choice)
-        shape_choice = infer_out_shape(x.shape, *shapes)
+        shape_choice = _infer_out_shape(x.shape, *shapes)
         tmp = []
         for choice in choicelist:
             tmp.append(P.BroadcastTo(shape_choice)(choice))
@@ -1707,6 +1719,14 @@ def choose(x, choices, mode='clip'):
     grid = P.Stack(-1)(grids)
     indices = P.Concat(-1)((a.reshape(a.shape + (1,)), grid))
     return F.gather_nd(choices, indices).astype(dtype)
+
+
+def _get_log2_size(size):
+    """Get log2 size"""
+    log2_res = F.log2(F.cast(Tensor(size), mstype.float32))
+    ceil_res = F.ceil(log2_res)
+    cast_res = F.cast(ceil_res, mstype.int64)
+    return cast_res
 
 
 def searchsorted(x, v, side='left', sorter=None):
@@ -1754,7 +1774,7 @@ def searchsorted(x, v, side='left', sorter=None):
     i = F.fill(mstype.int32, shape, 0)
     j = F.fill(mstype.int32, shape, a.size)
 
-    loop_num = get_log2_size(F.shape_mul(a.shape) + 1)
+    loop_num = _get_log2_size(F.shape_mul(a.shape) + 1)
     index = Tensor([0])
     while index < loop_num:
         mid = (i - F.neg_tensor(j)) // 2
@@ -2147,6 +2167,21 @@ def hypot(x, other):
     return F.hypot(x, other)
 
 
+def soft_shrink(input, lambd=0.5):
+    """Apply the soft shrink function for a tensor. Calculates the output according to the input elements."""
+    return F.soft_shrink(input, lambd)
+
+
+def matrix_determinant(input):
+    """Computes the determinant of one or more square matrices."""
+    return F.matrix_determinant(input)
+
+
+def log_matrix_determinant(input):
+    """Computes the sign and the log of the absolute value of the determinant of one or more square matrices."""
+    return F.log_matrix_determinant(input)
+
+
 def getitem(data, index):
     """Implementation of `getitem`."""
     return data.__getitem__(index)
@@ -2293,6 +2328,11 @@ def int_func(*data):
     if data_len == 0:
         return 0
     target = data[0]
+    base = 10
+    if data_len == 2:
+        base = data[1]
+    if isinstance(target, (Tensor, Tensor_, int, float, bool)) and base == 10 and not F.isconstant(target):
+        return F.scalar_cast(target, mstype.int64)
     if not F.isconstant(target):
         const_utils.raise_type_error(
             "int() does not support non-constant input.")
@@ -2317,6 +2357,8 @@ def float_func(*data):
     if data_len == 0:
         return 0.0
     data = data[0]
+    if isinstance(data, (Tensor, Tensor_, int, float, bool)) and not F.isconstant(data):
+        return F.scalar_cast(data, mstype.float32)
     if not F.isconstant(data):
         const_utils.raise_type_error(
             "float() does not support non-constant input.")
@@ -2450,6 +2492,20 @@ def check_sequence_all_variable_scalar(x, str_info):
     return contain_variable_scalar
 
 
+def get_data_type_str(input_data):
+    """Get the type of input."""
+    if isinstance(input_data, (int, float, bool)):
+        return "variable " + str(F.typeof(input_data))
+    return str(F.typeof(input_data))
+
+
+def check_isconstant(input_data, func_name):
+    """Check the input data of func is constant."""
+    if not F.isconstant(input_data):
+        const_utils.raise_type_error("The input of " + func_name + " only support Tensor, List, Tuple, constant Scalar,"
+                                                                   " but got " + get_data_type_str(input_data))
+
+
 def ms_max_one_element(x):
     """Implementation of `max` which inputs has only one element."""
     if isinstance(x, Tensor):
@@ -2477,9 +2533,7 @@ def ms_max_one_element(x):
         if exist_tensor(x):
             const_utils.raise_type_error(
                 "max() cannot support tensor in list or tuple nested now.")
-    if not F.isconstant(x):
-        const_utils.raise_type_error("The input of max() is not tensor, constant, list or tuple, "
-                                     "it is not supported currently.")
+    check_isconstant(x, "max()")
     return max_(x)
 
 
@@ -2504,9 +2558,7 @@ def ms_max(*data):
             const_utils.raise_value_error(
                 "The truth value of an array with more than one element is ambiguous.")
     for input_data in data:
-        if not F.isconstant(input_data):
-            const_utils.raise_type_error("The input of max() is not tensor, constant, list or tuple, "
-                                         "it is not supported currently.")
+        check_isconstant(input_data, "max()")
     return max_(*data)
 
 
@@ -2564,9 +2616,7 @@ def ms_min_one_element(x):
         if exist_tensor(x):
             const_utils.raise_type_error(
                 "min() cannot support tensor in list or tuple nested now.")
-    if not F.isconstant(x):
-        const_utils.raise_type_error("The input of min() is not tensor, constant, list or tuple, "
-                                     "it is not supported currently.")
+    check_isconstant(x, "min()")
     return min_(x)
 
 
@@ -2591,9 +2641,7 @@ def ms_min(*data):
             const_utils.raise_value_error(
                 "The truth value of an array with more than one element is ambiguous.")
     for input_data in data:
-        if not F.isconstant(input_data):
-            const_utils.raise_type_error("The input of min() is not tensor, constant, list or tuple, "
-                                         "it is not supported currently.")
+        check_isconstant(input_data, "min()")
     return min_(*data)
 
 
@@ -2658,6 +2706,14 @@ def ms_len_with_iterable_check(data):
     return data.__len__()
 
 
+def ms_next_with_dyn_input_check(it):
+    """Implementation of `next` with daynamic input check."""
+    if isinstance(it, (tuple, list)) and F.is_sequence_shape_unknown(it):
+        raise ValueError(f"For 'ListComprehension' syntax [i for i in x], "
+                         f"input x can not be dynamic length list/tuple in graph mode")
+    return it.__ms_hasnext__()
+
+
 def floor(x):
     """Rounds a tensor down to the closest integer element-wise."""
     return x.__floor__()
@@ -2698,6 +2754,9 @@ def enumerate_(x, start=0):
         if check_is_tensor(x_type):
             for i in range(x.shape[0]):
                 ret += ((start + i, x[i]),)
+        elif F.is_sequence_shape_unknown(x):
+            const_utils.raise_value_error(
+                "For 'enumerate', the dynamic length input is unsupported in graph mode")
         else:
             ret = zip(range(start, start + len(x)), x)
     return ret
@@ -3308,7 +3367,6 @@ def lerp(start, end, weight):
 
 
 # pylint: disable=redefined-builtin
-# pylint: disable=invalid-name
 def norm(A, ord=None, dim=None, keepdim=False, *, dtype=None):
     """Returns the matrix norm or vector norm of a given tensor."""
     return F.norm(A, ord, dim, keepdim, dtype=dtype)
@@ -4290,3 +4348,17 @@ def qr(input, some=True):
     """
     check_bool_type(some, 'some', 'Tensor.qr')
     return F.qr(input, 'reduced' if some else 'complete')
+
+
+def amax(input, axis=None, keep_dims=False):
+    r"""
+    For details, please refer to :func:`mindspore.ops.amax`.
+    """
+    return F.amax(input, axis, keep_dims)
+
+
+def amin(input, axis=None, keep_dims=False):
+    r"""
+    For details, please refer to :func:`mindspore.ops.amin`.
+    """
+    return F.amin(input, axis, keep_dims)

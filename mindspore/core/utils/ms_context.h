@@ -37,7 +37,7 @@ enum MsBackendPolicy {
   kMsBackendUnknown = 5,
 };
 
-enum level : int {
+enum DumpLevel : int {
   kIntroductory = 1,
   kAdvanced,
   kFully,
@@ -96,7 +96,6 @@ enum MsCtxParam : unsigned {
   MS_CTX_ENABLE_RECOVERY,
   MS_CTX_ENABLE_GE_HETEROGENOUS,
   MS_CTX_DISABLE_FORMAT_TRANSFORM,
-  MS_CTX_ENABLE_JIT_COMPILE,
   MS_CTX_TYPE_BOOL_END,
 
   // parameter of type int
@@ -141,6 +140,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_INFER_PRECISION_MODE,  // GPU inference precision mode configured by Serving or Unify API.
   MS_CTX_DETERMINISTIC,
   MS_CTX_PRECISION_MODE,
+  MS_CTX_ENABLE_JIT_COMPILE,
   MS_CTX_TYPE_STRING_END,
 
   // parameter numbers of each type
@@ -167,7 +167,7 @@ class MS_CORE_API MsContext {
 
   bool enable_dump_ir() const;
   std::string GetSaveGraphsPath() const;
-  bool CanDump(const int &level) const;
+  bool CanDump(const DumpLevel &level) const;
   std::string backend_policy() const;
   bool set_backend_policy(const std::string &policy);
   // _comm_helper.py will try to dlopen libhccl.so, and minddata will try to dlopen libdvpp_utils.so. if load ascend

@@ -333,9 +333,15 @@ py::object GetVectorRefOutputDataWithPyExecuteObject(const AnfNodePtr &node, con
   }
 
   size_t seq_size = abs_seq->size();
-  // List output will be convert to PyExecute real_node, only need to consider tuple here.
-  py::tuple ret = py::tuple(seq_size);
   auto real_cnode = real_node->cast<CNodePtr>();
+  if (abs->isa<abstract::AbstractList>()) {
+    py::list ret = py::list(seq_size);
+    for (size_t i = 0; i < seq_size; ++i) {
+      ret[i] = GetVectorRefOutputDataWithPyExecuteObject(real_cnode->input(i + 1), value_seq[i]);
+    }
+    return ret;
+  }
+  py::tuple ret = py::tuple(seq_size);
   for (size_t i = 0; i < seq_size; ++i) {
     ret[i] = GetVectorRefOutputDataWithPyExecuteObject(real_cnode->input(i + 1), value_seq[i]);
   }
@@ -927,6 +933,9 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
 
   source_ = py::cast<std::string>(py::str(source));
   phase_ = py::cast<std::string>(phase);
+  if (phase_.find("export") != std::string::npos) {
+    common::SetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME", "0");
+  }
   PhaseManager::GetInstance().set_phase(phase_);
   auto obj_desc = GetObjDesc(source);
   MS_LOG(INFO) << "Start compiling, phase: " << phase_;
@@ -1336,7 +1345,7 @@ void GraphExecutorPy::TerminateDebugger() {
 #endif
 
 std::pair<py::object, bool> GraphExecutorPy::GetPyExecuteOutputFromAddress(const py::object &res,
-                                                                           const BaseRef &value) {
+                                                                           const BaseRef &value) const {
   if (py::isinstance<tensor::Tensor>(res) || IsStubTensor(res)) {
     auto res_tensor = IsStubTensor(res) ? ConvertStubTensor(res) : res.cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(res_tensor);

@@ -71,22 +71,17 @@ bool SyncUserDataToDevice(const UserDataPtr &user_data, const void *host_ptr, si
   return true;
 }
 }  // namespace
-CPUDeviceAddress::~CPUDeviceAddress() { DoClearDeviceMemory(); }
+CPUDeviceAddress::~CPUDeviceAddress() { ClearDeviceMemory(); }
 
-void CPUDeviceAddress::DoClearDeviceMemory() {
+void CPUDeviceAddress::ClearDeviceMemory() {
   if (ptr_ == nullptr) {
     return;
   }
   if (from_mem_pool_) {
     CPUMemoryPool::GetInstance().FreeTensorMem(ptr_);
     ptr_ = nullptr;
-  } else if (deleter_ && ptr_ != nullptr) {
-    deleter_(static_cast<uint8_t *>(ptr_));
-    ptr_ = nullptr;
   }
 }
-
-void CPUDeviceAddress::ClearDeviceMemory() { DoClearDeviceMemory(); }
 
 void CPUDeviceAddress::ClearUserData() {
   if (user_data_ == nullptr) {
@@ -135,10 +130,7 @@ bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId
     MS_LOG(INFO) << "No need sync, host size: " << size << ", device size: " << size_;
     return true;
   }
-  if (ptr_ == nullptr) {
-    MS_LOG(ERROR) << "The pointer ptr_ is null!";
-    return false;
-  }
+  MS_EXCEPTION_IF_NULL(ptr_);
   if (host_ptr == ptr_) {
     MS_LOG(DEBUG) << "host_ptr is equal to ptr_, request ignored.";
     return true;

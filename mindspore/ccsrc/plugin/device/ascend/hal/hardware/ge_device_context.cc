@@ -452,7 +452,6 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
                    << kTensorAlignBytes << " types.";
       output_addr->set_is_ptr_persisted(false);
       output_addr->set_from_mem_pool(false);
-      std::static_pointer_cast<::mindspore::device::cpu::CPUDeviceAddress>(output_addr)->DoClearDeviceMemory();
       output_addr->set_deleter(deleter);
       output_addr->set_ptr(ge_data);
       output_addr->SetSize(tensor->GetSize());
@@ -605,8 +604,7 @@ void GeDeviceContext::SetAscendConfig(const std::shared_ptr<MsContext> &ms_conte
   } else if (IsGeTrain()) {
     auto soc_version = device::ascend::GetSocVersion();
     if (kAscend910BVersions.count(soc_version) != 0) {
-      (*ge_options)["ge.exec.precision_mode"] = "must_keep_origin_dtype";
-      MS_LOG(INFO) << "Set precision_mode must_keep_origin_dtype. soc_version is " << soc_version;
+      MS_LOG(INFO) << "The default value of precision_mode is set by CANN. soc_version is " << soc_version;
     } else {
       (*ge_options)["ge.exec.precision_mode"] = "allow_fp32_to_fp16";
       MS_LOG(INFO) << "Set precision_mode allow_fp32_to_fp16. soc_version is " << soc_version;
@@ -615,10 +613,11 @@ void GeDeviceContext::SetAscendConfig(const std::shared_ptr<MsContext> &ms_conte
     (*ge_options)["ge.exec.precision_mode"] = "force_fp16";
   }
 
-  if (ms_context_ptr->get_param<bool>(MS_CTX_ENABLE_JIT_COMPILE)) {
-    (*ge_options)["ge.jit_compile"] = "1";
+  if (ms_context_ptr->get_param<std::string>(MS_CTX_ENABLE_JIT_COMPILE) != "") {
+    (*ge_options)["ge.jit_compile"] = ms_context_ptr->get_param<std::string>(MS_CTX_ENABLE_JIT_COMPILE);
+    MS_LOG(INFO) << "Set jit_compile " << ms_context_ptr->get_param<std::string>(MS_CTX_ENABLE_JIT_COMPILE) << ".";
   } else {
-    (*ge_options)["ge.jit_compile"] = "0";
+    MS_LOG(INFO) << "The default value of jit_compile is set by CANN.";
   }
 }
 

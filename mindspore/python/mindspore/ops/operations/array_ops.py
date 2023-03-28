@@ -86,8 +86,8 @@ class UnravelIndex(Primitive):
           The dimension of `dims` must be 1-D. Must have the same type as `indices`.
 
     Outputs:
-        - **y** (Tensor) - Has the same type as `indices`.
-          The dimension of `y` can be 2-D or 1-D(if `indices` is 0D).
+        - **y** (Tensor) - Tensor, it should be 2-D or 1-D(if `indices` is 0D)
+          and has the same type as `indices`.
 
     Raises:
         TypeError: If the data type of `indices` and `dims` are different.
@@ -175,7 +175,7 @@ def _check_infer_attr_reduce(axis, keep_dims, prim_name):
 
 class Expand(Primitive):
     """
-    Expands the Tensor along singleton dimensions to match given desired shape.
+    Expands the Tensor along singleton dimensions(dim with size 1) to match given desired shape.
 
     Refer to :func:`mindspore.ops.expand` for more details.
 
@@ -266,17 +266,17 @@ class DType(Primitive):
 
 class CheckNumerics(Primitive):
     """
-    Checks a tensor for NaN and Inf values.
+    Checks a tensor for NaN and Inf values. A runtime error is raised if input has NaN or Inf values.
 
     Inputs:
         - **x** (Tensor) - Input Tensor of any dimension. The data type is float16, float32 or float64.
 
     Outputs:
-        Tensor, has the same shape and data type as `x` if `x` has no nan or inf values.
+        Tensor, has the same shape and data type as `x` if `x` has no NaN or Inf values.
 
     Raises:
         TypeError: If `x` data type is not float16, float32, float64.
-        RuntimeError: If `x` has nan or inf values.
+        RuntimeError: If `x` has NaN or Inf values.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -476,7 +476,9 @@ class Im2Col(Primitive):
 
 class Col2Im(Primitive):
     r"""
-    Combines an array of sliding local blocks into a large containing tensor.
+    Combines an array of sliding local blocks into a large containing tensor. It is
+    usually used to reconstruct an image from a set of image patches(or sliding local blocks)
+    that were generated using the :class:`mindspore.ops.Im2Col` operation.
 
     Consider a batched :attr:`input` tensor containing sliding local blocks,
     e.g., patches of images, of shape :math:`(N, C, \prod(\text{kernel_size}), L)`,
@@ -491,23 +493,8 @@ class Col2Im(Primitive):
         L = \prod_d \left\lfloor\frac{\text{output_size}[d] + 2 \times \text{padding}[d] %
             - \text{dilation}[d] \times (\text{kernel_size}[d] - 1) - 1}{\text{stride}[d]} + 1\right\rfloor
 
-    where :math:`d` is over all spatial dimensions.
-
-    :attr:`output_size` describes the spatial shape of the large containing
-    tensor of the sliding local blocks. It is useful to resolve the ambiguity
-    when multiple input shapes map to same number of sliding blocks, e.g.,
-    with ``stride > 0``.
-
-    The :attr:`padding`, :attr:`stride` and :attr:`dilation` arguments specify
-    how the sliding blocks are retrieved.
-
-    :attr:`stride` controls the stride for the sliding blocks.
-
-    :attr:`padding` controls the amount of implicit zero-paddings on both
-    sides for :attr:`padding` number of points for each dimension before
-    reshaping.
-
-    :attr:`dilation` controls the spacing between the kernel points.
+    where :math:`d` is over all spatial dimensions. The :attr:`padding`, :attr:`stride`
+    and :attr:`dilation` arguments specify how the sliding blocks are retrieved.
 
     Args:
         kernel_size (Union[int, tuple[int], list[int]]): The size of the kernel, should be two positive int
@@ -784,10 +771,8 @@ class ConjugateTranspose(Primitive):
     """
     Calculate the conjugate matrix of input x which has been transposed according to input perm.
 
-    The type and rank of the output y is the same as the input x. And the shape and value of the input x
-    and the output y satisfy:
-    y.shape[i] == x.shape[perm[i]] for i in [0, 1, ..., rank(x) - 1]
-    y[i,j,k,...,s,t,u] == conj(x[perm[i], perm[j], perm[k],...,perm[s], perm[t], perm[u]])
+    .. math::
+        y[i,j,k,...,s,t,u] == conj(x[perm[i], perm[j], perm[k],...,perm[s], perm[t], perm[u]])
 
     Inputs:
         - **x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
@@ -797,7 +782,12 @@ class ConjugateTranspose(Primitive):
 
     Outputs:
         Tensor, the type of output tensor is the same as `x` and the shape of output tensor is decided by the
-        shape of `x` and the value of `Conj(perm)`.
+        shape of `x` and the value of `Conj(perm)`:
+
+        .. math::
+            y.shape[i] = x.shape[perm[i]]
+
+        where i is in range [0, rank(x) - 1].
 
     Raises:
         TypeError: If `perm` is not a tuple.
@@ -1282,10 +1272,10 @@ class MatrixDiagPartV3(Primitive):
 
 class MatrixSetDiagV3(Primitive):
     r"""
-    Returns a matrix Tensor with updated diagonal values across batches.
-    It takes an Tensor `x` and `diagonal` as input and returns a Tensor of
-    the same shape and values as `x`. But the specified diagonal values in
-    the innermost matrices will be replaced by the values in the `diagonal`.
+    Updates the diagonal part of a batched tensor.
+    It takes an Tensor `x` and `diagonal` as input and returns a Tensor in which
+    the specified diagonal values in the innermost matrices will be replaced
+    by the values in the `diagonal`.
 
     Diagonals shorter than `max_diag_len` need to be padded, where `max_diag_len` is the
     longest diagonal value.
@@ -1321,7 +1311,7 @@ class MatrixSetDiagV3(Primitive):
         - **diagonal** (Tensor) - A Tensor with the same dtype as `x`. Its rank depends on `k`.
           If `k` is an integer or :math:`k[0] == k[1]`, its dimension is :math:`n-1`.
           Otherwise, it has dimension :math:`n`.
-        - **k** (Tensor) - Tensor type int32, used for diagonal offset(s).
+        - **k** (Tensor) - Diagonal offset(s), Tensor of type int32.
           `k` can either be a single integer, which represents a single diagonal,
           or a pair of integers that specify the low and high ends of a matrix band.
           In this case, `k[0]` should not be greater than `k[1]`.
@@ -1502,9 +1492,7 @@ class FillV2(PrimitiveWithCheck):
     Inputs:
         - **shape** (Union[Tuple[int], Tensor[int]]) - 1-D Tensor or Tuple, specify the shape
           of output tensor. Its dtype must be int32 or int64.
-        - **value** (Tensor) - A scalar tensor, the value to fill the output tensor `y` .
-          Its dtype must be one of the following types: bool, int8, int16, int32, int64,
-          uint8, uint16, uint32, uint64, float16, float32, float64, complex64, complex128.
+        - **value** (Tensor) - A 0-D Tensor, the value to fill the output tensor `y` .
 
     Outputs:
         - **y** (Tensor) - A tensor, its shape and value are described above.
@@ -1512,7 +1500,7 @@ class FillV2(PrimitiveWithCheck):
     Raises:
         TypeError: If `shape` is not a 1-D tensor or tuple.
         TypeError: If the data type of `shape` is not int32 or int64.
-        ValueError: If `value` is not a scalar tensor.
+        ValueError: If `value` is not a 0-D Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1554,8 +1542,7 @@ class Ones(Primitive):
 
     Inputs:
         - **shape** (Union[tuple[int], int]) - The specified shape of output tensor.
-          Only constant positive int is allowed.
-        - **type** (:class:`mindspore.dtype`) - The specified type of output tensor. Only constant value is allowed.
+        - **type** (:class:`mindspore.dtype`) - The specified type of output tensor.
 
     Outputs:
         Tensor, has the same type and shape as input shape value.
@@ -1590,8 +1577,7 @@ class Zeros(Primitive):
 
     Inputs:
         - **shape** (Union[tuple[int], int]) - The specified shape of output tensor.
-          Only constant positive int is allowed.
-        - **type** (mindspore.dtype) - The specified type of output tensor. Only constant value is allowed.
+        - **type** (mindspore.dtype) - The specified type of output tensor.
 
     Outputs:
         Tensor, has the same type and shape as input shape value.
@@ -1717,6 +1703,24 @@ class TupleToArray(PrimitiveWithInfer):
         else:
             args.append(x)
         return _run_op(self, self.name, args)
+
+
+class ScalarToArray(PrimitiveWithInfer):
+    """
+    The `ScalarToArray` primitive  is deprecated. Please use the :class:`mindspore.ops.ScalarToTensor` instead.
+    """
+    @deprecated("2.0", "ops.scalar_to_tensor", False)
+    @prim_attr_register
+    def __init__(self):
+        pass
+
+    def infer_value(self, x):
+        validator.check_value_type("x", x, [int, float], self.name)
+        if isinstance(x, int):
+            ret = np.array(x, np.int32)
+        else:
+            ret = np.array(x, np.float32)
+        return Tensor(ret)
 
 
 class ScalarToTensor(PrimitiveWithInfer):
@@ -2854,7 +2858,7 @@ class Coalesce(Primitive):
 
     Inputs:
         - **x_indices** (Tensor) - A 2-D Tensor, represents the indices of the nonzero elements of the sparse tensor.
-          Supported data type is int64. It's elements should be non-negative. The shape is :math:`(y, x)`.
+          Supported data type is int64. Its elements should be non-negative. The shape is :math:`(y, x)`.
         - **x_values** (Tensor) - A 1-D Tensor, represents the values corresponding to the indices in `x_indices`.
           Supported data types are float16 and float32. The shape is :math:`(x,)`.
         - **x_shape** (Tensor) - A 1-D Tensor, specifies the shape of the sparse tensor.
@@ -5957,7 +5961,7 @@ class IdentityN(Primitive):
     such that :math:`dx=g(dy)`.
 
     Inputs:
-        - **x** (Tensors) - tuple(Tensor) or List(Tensor). The data type is RealNumber.
+        - **x** (Union[tuple[Tensor], list[Tensor]]) - Input, the data type is RealNumber.
 
     Outputs:
         Tensors - tuple(Tensor), the shape of tensor and the data type are the same as input `x`.
@@ -6628,24 +6632,23 @@ class ListDiff(Primitive):
 
     Args:
         out_idx (:class:`mindspore.dtype`, optional): The dtype of `idx`,
-            an optioanal datatype of `mindspore.dtype.int32` and `mindspore.dtype.int64`.
-            Default: `mindspore.dtype.int32`.
+            an optioanal datatype of `mstype.int32` and `mstype.int64`.
+            Default: `mstype.int32`.
 
     Inputs:
-        - **x** - A 1-D `Tensor`. Values to keep. type support list [float16, float32,
-          float64, uint8, uint16, int8, int16, int32, int64]
-        - **y** - A 1-D `Tensor`. Must have the same type as `x`. 1-D. Values to remove.
+        - **x** - Values to keep. A 1-D `Tensor`.
+        - **y** - Values to remove. A 1-D `Tensor`. Must have the same type as `x`. 1-D.
 
     Outputs:
-        - **out** - A 1-D `Tensor`. Has the same type as `x`.
-        - **idx** - A 1-D `Tensor` of type `out_idx`.
+        - **out** - The kept values. A 1-D `Tensor`. Has the same type as `x`.
+        - **idx** - The original index of kept values. A 1-D `Tensor` of type `out_idx`.
 
     Raises:
         ValueError: If `x` or `y` shape is not 1D.
         TypeError: If `x` or `y` is not a Tensor.
-        TypeError: If `x` or `y` datetype not in support list.
+        TypeError: If `x` or `y` date type is not int or uint.
         TypeError: If `x` has different data type with `y`.
-        TypeError: If attr `out_idx` not in [mindspore.dtype.int32, mindspore.dtype.int64].
+        TypeError: If attr `out_idx` not in [mstype.int32, mstype.int64].
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6679,7 +6682,7 @@ class SplitV(Primitive):
     by `size_splits` along the split dimension. This requires that `input_x.shape(split_dim)`
     is equal to the sum of `size_splits`.
 
-    The shape of `input_x` is :math:`(x_1, x_2, ..., x_M, ..., x_R)`. The rank of `input_x`
+    The shape of `input_x` is :math:`(x_1, x_2, ..., x_M, ..., x_R)` whose rank
     is `R`. Set the given `split_dim` as M, and :math:`-R \le M < R`. Set the given `num_split`
     as `N`, the given `size_splits` as :math:`(x_{m_1}, x_{m_2}, ..., x_{m_N})`,
     :math:`x_M=\sum_{i=1}^Nx_{m_i}`. The output is a list of tensor objects, for the
@@ -6969,7 +6972,7 @@ class Lstsq(Primitive):
             - If `fast` is True, then the solution is computed by solving
               the normal equations using Cholesky decomposition.
             - If `fast` is False, an algorithm based on numerically robust
-              completee orthogonal decomposition is used.
+              completed orthogonal decomposition is used.
 
         l2_regularizer (float, optional): L2 regularization coefficient. Default: 0.0.
 
@@ -7016,8 +7019,7 @@ class Lstsq(Primitive):
 
 class LowerBound(Primitive):
     """
-    Returns a tensor that contains the index for finding the lower bound of the value
-    of the input values element in the input sorted_x.
+    Find the index of the lower bound of `values` in sorted sequence `sorted_x` element-wise.
 
     Args:
         out_type (:class:`mindspore.dtype`, optional): An optional data type of
@@ -7174,7 +7176,7 @@ class RightShift(Primitive):
 
     Inputs:
         - **input_x** (Tensor) - The target tensor, will be shifted to the right
-          by y in element-wise.
+          by `input_y` bits element-wise.
         - **input_y** (Tensor) - Number of bits shifted, the tensor must have the same type as `input_x`.
 
     Outputs:
@@ -7219,13 +7221,13 @@ class LogSpace(Primitive):
         steps (int, optional): The steps must be a non-negative integer. Default: 10.
         base (int, optional): The base must be a non-negative integer. Default: 10.
         dtype (mindspore.dtype, optional): The dtype of output, include mindspore.float16,
-            mindspore.float32 or mindspore.float64(for GPU). Default: mindspore.float32.
+            mindspore.float32 or mindspore.float64. Default: mindspore.float32.
 
     Inputs:
         - **start** (Tensor) - Start value of interval, with shape of 0-D,
-          dtype is float16, float32 or float64(for GPU).
+          dtype is float16, float32 or float64.
         - **end** (Tensor) - End value of interval, with shape of 0-D,
-          dtype is float16, float32 or float64(for GPU).
+          dtype is float16, float32 or float64.
 
     Outputs:
         Tensor has the shape as :math:`(step, )`. Its datatype is set by the attr 'dtype'.
@@ -7235,7 +7237,7 @@ class LogSpace(Primitive):
         TypeError: If `steps` is not an int.
         TypeError: If `base` is not an int.
         TypeError: If `dtype` is not mindspore.float16, mindspore.float32 or
-            mindspore.float64(for GPU).
+            mindspore.float64.
         ValueError: If `steps` is not a non-negative integer.
         ValueError: If `base` is not a non-negative integer.
 
@@ -7284,6 +7286,13 @@ class NonZero(Primitive):
         >>> print(output)
         [[0 0 0]
          [0 1 0]]
+        >>> x = Tensor(np.array([1, 0, 2, 0, 3]), mindspore.int32)
+        >>> nonzero = NonZero()
+        >>> output = nonzero(x)
+        >>> print(output)
+        [[0]
+         [2]
+         [4]]
     """
 
     @prim_attr_register
@@ -7363,8 +7372,8 @@ class Tril(Primitive):
 
 class IndexFill(Primitive):
     """
-    Fills the specified elements of the input Tensor with a given value,
-    using the indices specified in the input index array.
+    Fills the elements under the `dim` dimension of the input Tensor `x` with the input `value`
+    by selecting the indices in the order given in `index`.
 
     Refer to :func:`mindspore.ops.index_fill` for more details.
 
@@ -7745,14 +7754,14 @@ class HammingWindow(Primitive):
 
         alpha (float, optional): The coefficient :math:`\alpha` in the equation above. Default: 0.54.
         beta (float, optional): The coefficient :math:`\beta` in the equation above. Default: 0.46.
-        dtype (:class:`mindspore.dtype`, optional): An optional data type of `mindspore.dtype.float16`,
-            `mindspore.dtype.float32` and `mindspore.dtype.float64`. Default: `mindspore.dtype.float32`.
+        dtype (:class:`mindspore.dtype`, optional): An optional data type of `mstype.float16`,
+            `mstype.float32` and `mstype.float64`. Default: `mstype.float32`.
 
     Inputs:
         - **length** (Tensor) - a positive integer tensor controlling the returned window size, must be 1D.
 
     Outputs:
-        Tensor, A 1-D tensor containing the window, whose shape is :math:`\text{length}`.
+        Tensor, A 1-D tensor containing the window, whose shape is :math:`(\text{length},)`.
 
     Raises:
         TypeError: If `length` is not a Tensor.

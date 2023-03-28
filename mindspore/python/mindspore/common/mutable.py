@@ -83,8 +83,10 @@ def mutable(input_data, dynamic_len=False):
             the same type and shape. Default: False.
 
     .. warning::
-        - This is an experimental prototype that is subject to change or deletion.
-        - Currently this api only works in GRAPH mode.
+        This is an experimental API that is subject to change or deletion.
+
+    Note:
+        Currently this api only works in GRAPH mode.
 
     Returns:
         The origin input data which has been set mutable.
@@ -132,11 +134,11 @@ def mutable(input_data, dynamic_len=False):
         >>> output = GradNetWrtX(Net())(z)
         >>> print(output)
         (Tensor(shape=[2, 3], dtype=Float32, value=
-        [[ 1.41000009e+00, 1.60000002e+00, 6.59999943e+00],
-         [ 1.41000009e+00, 1.60000002e+00, 6.59999943e+00]]), Tensor(shape=[3, 3], dtype=Float32, value=
-        [[ 1.70000005e+00, 1.70000005e+00, 1.70000005e+00],
-         [ 1.89999998e+00, 1.89999998e+00, 1.89999998e+00],
-         [ 1.50000000e+00, 1.50000000e+00, 1.50000000e+00]]))
+        [[ 1.41000009e+00,  1.60000002e+00,  6.59999943e+00],
+         [ 1.41000009e+00,  1.60000002e+00,  6.59999943e+00]]), Tensor(shape=[3, 3], dtype=Float32, value=
+        [[ 1.70000005e+00,  1.70000005e+00,  1.70000005e+00],
+         [ 1.89999998e+00,  1.89999998e+00,  1.89999998e+00],
+         [ 1.50000000e+00,  1.50000000e+00,  1.50000000e+00]]))
     """
     if not _check_element_type(input_data):
         raise TypeError(

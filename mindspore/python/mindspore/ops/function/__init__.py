@@ -64,6 +64,7 @@ from .array_func import (
     tensor_slice,
     strided_slice,
     slice,
+    scalar_to_array,
     scalar_to_tensor,
     tuple_to_array,
     expand_dims,
@@ -155,7 +156,6 @@ from .array_func import (
     moveaxis,
     searchsorted,
     aminmax,
-    count_nonzero,
     sort
 )
 from .parameter_func import (
@@ -245,7 +245,9 @@ from .math_func import (
     gcd,
     log,
     logdet,
+    log_matrix_determinant,
     slogdet,
+    matrix_determinant,
     det,
     linspace,
     matrix_solve,
@@ -444,6 +446,7 @@ from .nn_func import (
     pixel_shuffle,
     pixel_unshuffle,
     hardshrink,
+    soft_shrink,
     is_floating_point,
     intopk,
     interpolate,
@@ -480,6 +483,7 @@ from .nn_func import (
     ctc_loss,
     dropout,
     conv3d_transpose,
+    conv1d,
     conv2d,
     sigmoid,
     logsigmoid,

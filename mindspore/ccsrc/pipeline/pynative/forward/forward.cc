@@ -17,6 +17,7 @@
 #include "pipeline/pynative/forward/forward.h"
 #include <set>
 #include <algorithm>
+#include <unordered_set>
 #include <vector>
 #include "pipeline/pynative/pynative_utils.h"
 #include "pybind_api/gil_scoped_long_running.h"
@@ -268,13 +269,18 @@ FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args, bo
   }
   const auto &op_run_info = std::make_shared<FrontendOpRunInfo>();
   // Used for async run
+  op_run_info->base_op_run_info.op_name = args[static_cast<size_t>(RunOpArgsEnum::PY_NAME)].cast<std::string>();
   op_run_info->grad_flag = grad()->grad_flag();
   if (op_run_info->grad_flag) {
     op_run_info->base_op_run_info.use_dynamic_shape_process = grad()->use_dynamic_shape_process();
   } else {
     op_run_info->base_op_run_info.use_dynamic_shape_process = grad()->forward_use_dynamic_shape_process();
   }
-  op_run_info->base_op_run_info.op_name = args[static_cast<size_t>(RunOpArgsEnum::PY_NAME)].cast<std::string>();
+  // The input and output of some operators are always static shape
+  static const std::unordered_set<std::string> static_shape_op_names = {prim::kPrimNPUClearFloatStatusV2->name()};
+  if (static_shape_op_names.count(op_run_info->base_op_run_info.op_name)) {
+    op_run_info->base_op_run_info.use_dynamic_shape_process = false;
+  }
   op_run_info->base_op_run_info.lazy_build = lazy_build_;
   PyNativeAlgo::PyParser::SetPrim(op_run_info, args[static_cast<size_t>(RunOpArgsEnum::PY_PRIM)]);
   PyNativeAlgo::PyParser::ParseOpInputByPythonObj(op_run_info, args[static_cast<size_t>(RunOpArgsEnum::PY_INPUTS)],
@@ -429,7 +435,7 @@ bool ForwardExecutor::CellNotSetMixedPrecision(const FrontendOpRunInfoPtr &op_ru
   return false;
 }
 
-void ForwardExecutor::ExecuteLazyTask() {
+void ForwardExecutor::ExecuteLazyTask() const {
   GilReleaseWithCheck gil_release;
   runtime::OpExecutor::GetInstance().WaitAll();
 }
@@ -442,7 +448,7 @@ void ForwardExecutor::PrintPyObjInfo(const py::object &obj, const std::string &s
   MS_LOG(DEBUG) << str << " run python function " << py::getattr(obj, "__name__").cast<std::string>();
 }
 
-void ForwardExecutor::ProcessBeforeNewGraph(const py::object &obj, const py::args &args) {
+void ForwardExecutor::ProcessBeforeNewGraph(const py::object &obj) {
   bool is_cell = py::isinstance<Cell>(obj);
   if (is_cell) {
     PushForwardCell(obj);
@@ -458,7 +464,7 @@ void ForwardExecutor::ProcessBeforeNewGraph(const py::object &obj, const py::arg
   }
 }
 
-void ForwardExecutor::ProcessAfterNewGraph(const py::object &obj) { grad()->SetTopCellDynamicAttr(obj); }
+void ForwardExecutor::ProcessAfterNewGraph(const py::object &obj) const { grad()->SetTopCellDynamicAttr(obj); }
 
 void ForwardExecutor::ProcessBeforeEndGraph(const py::object &obj, bool is_cell) {
   if (is_cell) {
@@ -493,7 +499,7 @@ void ForwardExecutor::ProcessAfterEndGraph(const py::object &obj, bool is_cell) 
   PrintPyObjInfo(obj, kEnd, is_cell);
 }
 
-std::string ForwardExecutor::GetCurrentDeviceTarget(const PrimitivePtr &op_prim) {
+std::string ForwardExecutor::GetCurrentDeviceTarget(const PrimitivePtr &op_prim) const {
   MS_EXCEPTION_IF_NULL(op_prim);
   const auto &attr_map = op_prim->attrs();
   auto iter = attr_map.find("primitive_target");

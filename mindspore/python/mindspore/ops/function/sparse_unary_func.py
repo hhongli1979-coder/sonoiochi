@@ -28,7 +28,7 @@ def csr_cos(x: CSRTensor) -> CSRTensor:
         out_i = cos(x_i)
 
     .. warning::
-        If use Float64, there may be a problem of missing precision.
+        Currently support data types float16 and float32. If use Float64, there may be a problem of missing precision.
 
     Args:
         x (CSRTensor): Input CSRTensor.
@@ -39,7 +39,7 @@ def csr_cos(x: CSRTensor) -> CSRTensor:
     Raises:
         TypeError: If `x` is not a CSRTensor.
         TypeError: If dtype of `x` is not float16, float32 or float64, complex64,
-    complex128.
+            complex128.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -203,7 +203,7 @@ def csr_exp(x: CSRTensor) -> CSRTensor:
 
 def coo_exp(x: COOTensor) -> COOTensor:
     """
-    Returns coo_exponential of a COOTensor element-wise.
+    Returns the element-wise exponential of a COOTensor.
 
     .. math::
 
@@ -323,7 +323,7 @@ def csr_relu(x: CSRTensor) -> CSRTensor:
         x (CSRTensor): Input CSRTensor.
 
     Returns:
-        CSRTensor of shape :math:`(N, *)`, with the same dtype and shape as the `x`.
+        CSRTensor, with the same dtype and shape as the `x`.
 
     Raises:
         TypeError: If dtype of `x` is not a number.
@@ -348,10 +348,10 @@ def csr_relu(x: CSRTensor) -> CSRTensor:
 
 
 def coo_relu(x: COOTensor) -> COOTensor:
-    """
+    r"""
     Computes ReLU (Rectified Linear Unit activation function) of input coo_tensors element-wise.
 
-    It returns max(x, 0) element-wise. Specially, the neurons with the negative output
+    It returns :math:`\max(x,\  0)` element-wise. Specially, the neurons with the negative output
     will be suppressed and the active neurons will stay the same.
 
     .. math::
@@ -544,14 +544,15 @@ def csr_asin(x: CSRTensor) -> CSRTensor:
         out_i = sin^{-1}(x_i)
 
     Args:
-        x (CSRTensor): Input CSRTensor.
+        x (CSRTensor): Input CSRTensor. The data types should be one of the following types:
+            float16, float32, float64.
 
     Returns:
         CSRTensor, has the same shape and dtype as `x`.
 
     Raises:
         TypeError: If `x` is not a CSRTensor.
-        TypeError: If dtype of `x` is not float16, float32, float64, complex64, complex128.
+        TypeError: If dtype of `x` is not float16, float32, float64.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -580,7 +581,9 @@ def coo_asin(x: COOTensor) -> COOTensor:
         out_i = sin^{-1}(x_i)
 
     Args:
-        x (COOTensor): Input COOTensor.
+        x (COOTensor): Input COOTensor. The shape of COOTensor is :math:`(N,*)` ,
+            where :math:`*` means,any number of additional dimensions.
+            The data type should be one of the following types: float16, float32, float64, complex64, complex128.
 
     Returns:
         COOTensor, has the same shape and dtype as `x`.
@@ -1525,7 +1528,8 @@ def coo_log1p(x: COOTensor) -> COOTensor:
         out_i = {log_e}(x_i + 1)
 
     Args:
-        x (COOTensor): The input COOTensor. With float16 or float32 data type.
+        x (COOTensor): The input COOTensor, should have dtype of float16 or float32
+            and its value should be greater than -1.
 
     Returns:
         COOTensor, has the same shape as the `x`.
@@ -1808,7 +1812,7 @@ def coo_neg(x: COOTensor) -> COOTensor:
         out_{i} = - x_{i}
 
     Args:
-        x (COOTensor): The input COOTensor with a dtype of Number, its rank must be in [0, 7] inclusive.
+        x (COOTensor): The input COOTensor with a dtype of Number.
 
     Returns:
         COOTensor, has the same shape and dtype as input.
@@ -1841,12 +1845,9 @@ def csr_acosh(x: CSRTensor) -> CSRTensor:
 
         out_i = \cosh^{-1}(input_i)
 
-    .. warning::
-        Given an input CSRTensor x, the function computes inverse hyperbolic cosine of every element.
-        Input range is [1, inf].
-
     Args:
-        x (CSRTensor): The input CSRTensor of inverse hyperbolic cosine function, its rank must be in [0, 7] inclusive.
+        x (CSRTensor): The input CSRTensor of inverse hyperbolic cosine function, its element must be in range [1, inf],
+        its rank must be in [0, 7] inclusive.
 
     Returns:
         CSRTensor, has the same shape and type as `x`.
@@ -1961,7 +1962,7 @@ def coo_isinf(x: COOTensor) -> COOTensor:
         & \text{ if } x_{i} \ne \text{Inf},\ \ False
         \end{cases}
 
-    where :math:`Inf` means not a number.
+    where :math:`Inf` means infinitity or negative infinitity.
 
     Args:
         x (COOTensor): The input COOTensor.
@@ -1990,15 +1991,15 @@ def coo_isinf(x: COOTensor) -> COOTensor:
 
 
 def csr_atanh(x: CSRTensor) -> CSRTensor:
-    r"""
+    """
     Computes inverse hyperbolic tangent of the input element-wise.
 
     .. math::
 
-        out_i = \\tanh^{-1}(x_{i})
+        out_i = \tanh^{-1}(x_{i})
 
     .. warning::
-        This is an experimental prototype that is subject to change and/or deletion.
+        This is an experimental API that is subject to change or deletion.
 
     Args:
         x (CSRTensor): Input CSRTensor.
@@ -2035,10 +2036,10 @@ def coo_atanh(x: COOTensor) -> COOTensor:
 
     .. math::
 
-        out_i = \tanh^{-1}(x_{i})
+        out_i = tanh^{-1}(x_{i})
 
     .. warning::
-        This is an experimental prototype that is subject to change and/or deletion.
+        This is an experimental API that is subject to change or deletion.
 
     Args:
         x (COOTensor): Input COOTensor.
@@ -2270,7 +2271,7 @@ def coo_sin(x: COOTensor) -> COOTensor:
     Raises:
         TypeError: If `x` is not a COOTensor.
         TypeError: If dtype of `x` is not float16, float32 or float64, complex64,
-    complex128.
+            complex128.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

@@ -19,13 +19,13 @@ Neural Network
     mindspore.ops.adaptive_avg_pool3d
     mindspore.ops.adaptive_max_pool1d
     mindspore.ops.adaptive_max_pool2d
-    mindspore.ops.adaptive_max_pool3d
     mindspore.ops.avg_pool1d
     mindspore.ops.avg_pool2d
     mindspore.ops.avg_pool3d
     mindspore.ops.batch_norm
     mindspore.ops.bias_add
     mindspore.ops.ctc_greedy_decoder
+    mindspore.ops.conv1d
     mindspore.ops.conv2d
     mindspore.ops.conv3d
     mindspore.ops.deformable_conv2d
@@ -401,9 +401,9 @@ Linear Algebraic Functions
     mindspore.ops.ger
     mindspore.ops.kron
     mindspore.ops.lstsq
+    mindspore.ops.lu_unpack
     mindspore.ops.matmul
     mindspore.ops.matrix_solve
-    mindspore.ops.matrix_exp
     mindspore.ops.matrix_diag
     mindspore.ops.matrix_diag_part
     mindspore.ops.matrix_set_diag
@@ -667,7 +667,7 @@ Sparse Functions
 ----------------
 
 .. warning::
-    The following APIs are experimental prototypes that are subject to change.
+    These are experimental APIs that are subject to change or deletion.
 
 .. msplatwarnautosummary::
     :toctree: ops
@@ -682,7 +682,7 @@ COO Functions
 ^^^^^^^^^^^^^
 
 .. warning::
-    The following APIs are experimental prototypes that are subject to change.
+    These are experimental APIs that are subject to change or deletion.
 
 .. msplatwarnautosummary::
     :toctree: ops
@@ -727,7 +727,7 @@ CSR Functions
 ^^^^^^^^^^^^^
 
 .. warning::
-    The following APIs are experimental prototypes that are subject to change.
+    These are experimental APIs that are subject to change or deletion.
 
 .. msplatwarnautosummary::
     :toctree: ops

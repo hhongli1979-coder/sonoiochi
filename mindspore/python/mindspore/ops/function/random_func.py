@@ -38,7 +38,7 @@ def random_gamma(shape, alpha, seed=None):
     Args:
         shape (Tensor): The shape of random tensor to be generated.
             Must be one of the following types: int32, int64. 1-D integer tensor.
-        alpha (Tensor): The alpha α distribution parameter.
+        alpha (Tensor): The :math:`\alpha` distribution parameter.
             A Tensor. Must be one of the following types: half, float32, float64.
         seed (int, optional): Seed is used as entropy source for Random number engines generating pseudo-random numbers.
             Default: None, which will be treated as 0.
@@ -404,7 +404,8 @@ def random_poisson(shape, rate, seed=None, dtype=mstype.float32):
     Args:
         shape (Tensor): The shape of random tensor to be sampled from each poisson distribution, 1-D `Tensor` whose
           dtype is mindspore.dtype.int32 or mindspore.dtype.int64.
-        rate (Tensor): The μ parameter the distribution is constructed with. It represents the mean of the distribution
+        rate (Tensor): The :math:`μ` parameter the distribution is constructed with.
+          It represents the mean of the distribution
           and also the variance of the distribution. It should be a `Tensor` whose dtype is mindspore.dtype.int64,
           mindspore.dtype.int32, mindspore.dtype.float64, mindspore.dtype.float32 or mindspore.dtype.float16.
         seed (int, optional): Seed is used as entropy source for the random number engines to generate pseudo-random
@@ -476,8 +477,8 @@ def shuffle(x, seed=None):
     Examples:
         >>> x = Tensor(np.array([1, 2, 3, 4]), mstype.float32)
         >>> output = ops.shuffle(x, seed=1)
-        >>> print(output.shape)
-        (4,)
+        >>> print(output)
+        (3. 4. 2. 1.)
     """
     seed, seed2 = _get_seed(seed, "shuffle")
     random_shuffle_ = _get_cache_prim(RandomShuffle)(seed=seed, seed2=seed2)
@@ -543,7 +544,7 @@ def choice_with_mask(input_x, count=256, seed=None):
     """
     Generates a random sample as index tensor with a mask tensor from a given tensor.
 
-    The `input_x` must be a tensor whose rank is not less than 1. If its rank is greater than or equal to 2,
+    The `input_x` must be a tensor whose dimension is not less than 1. If its dimension is greater than or equal to 2,
     the first dimension specifies the number of samples.
     The returned index tensor denotes the index of the nonzero
     sample, the mask tensor denotes which elements in the index tensor are valid.
@@ -551,7 +552,7 @@ def choice_with_mask(input_x, count=256, seed=None):
     Args:
         input_x (Tensor[bool]): The input tensor.
             The input tensor rank must be greater than or equal to 1 and less than or equal to 5.
-        count (int): Number of items expected to get and the number must be greater than 0. Default: 256.
+        count (int, optional): Number of items expected to get and the number must be greater than 0. Default: 256.
         seed (int, optional): Seed is used as entropy source for Random number engines generating pseudo-random numbers.
             Default: None, which will be treated as 0.
 
@@ -598,20 +599,20 @@ def randperm(n, seed=0, offset=0, dtype=mstype.int64):
     Returns the tensor with the determined shape inferred by n, the random numbers in it drawn from the data range
     that a given type can represent.
 
-    Note:
-        The value of "n" must be greater than zero.
-
     Args:
         n (Union[Tensor, int]): The input n Tensor with shape: () or (1,) and with data type of int64.
+            The value of `n` must be greater than zero.
         seed (int, optional): Random seed. Default: 0. When seed is -1(only negative value), offset is 0,
             it's determined by time.
-        offset (int, optional): Priority is higher than random seed. Default: 0. It must be non-negative.
+        offset (int, optional): Offset to generate random numbers. Priority is higher than random seed.
+            Default: 0. It must be non-negative.
         dtype (mindspore.dtype, optional): The type of output.
             Its value must be one of the following types: int32, int16, int8,
             uint8, int64, float64, float32, float16. Default: int64.
 
     Returns:
-        Tensor. Its shape is spcified by the required args `n`. Its type is spcified by `dtype`. Otherwise is default.
+        Tensor. Its shape is specified by the required args `n`. Its type is specified by `dtype`.
+        Otherwise is default.
 
     Raises:
         TypeError: If `dtype` is not allowed.
@@ -683,6 +684,8 @@ def normal(shape, mean, stddev, seed=None):
         >>> print(result)
         (3, 3, 3)
     """
+    _check_param("normal", "mean", mean)
+    _check_param("normal", "stddev", stddev)
     if not isinstance(mean, Tensor):
         mean = Tensor(mean)
     if not isinstance(stddev, Tensor):
@@ -692,7 +695,7 @@ def normal(shape, mean, stddev, seed=None):
     const_utils.check_type_valid(mean_dtype, mstype.int_type + (mstype.float16, mstype.float32), 'normal')
     const_utils.check_type_valid(stddev_dtype, mstype.int_type + (mstype.float16, mstype.float32), 'normal')
     seed1, seed2 = _get_seed(seed, "normal")
-    stdnormal = _get_cache_prim(P.StandardNormal)(seed1, seed2)
+    stdnormal = P.StandardNormal(seed1, seed2)
     _check_shape(shape)
     random_normal = stdnormal(shape)
     value = random_normal * stddev + mean
@@ -755,9 +758,8 @@ def gamma(shape, alpha, beta, seed=None):
 
     Args:
         shape (tuple): The shape of random tensor to be generated.
-          The format is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
-        alpha (Tensor): The alpha α distribution parameter. It should be greater than 0 with float32 data type.
-        beta (Tensor): The beta β distribution parameter. It should be greater than 0 with float32 data type.
+        alpha (Tensor): The :math:`\alpha` distribution parameter. It should be greater than 0 with float32 data type.
+        beta (Tensor): The :math:`\beta` distribution parameter. It should be greater than 0 with float32 data type.
         seed (int): Seed is used as entropy source for the random number engines to generate
           pseudo-random numbers, must be non-negative. Default: None, which will be treated as 0.
 
@@ -1274,6 +1276,14 @@ def _check_shape(input_shape):
             const_utils.raise_type_error("Elements of 'shape' must be int, but got: {}".format(type(item)))
         if item < 1:
             const_utils.raise_value_error("Elements of 'shape' must be positive int, but got: {}".format(item))
+    return True
+
+
+def _check_param(op_name, param_name, param_value):
+    """Check type of param_value is Tensor, int, or float."""
+    if not isinstance(param_value, (Tensor, int, float)):
+        const_utils.raise_type_error("For '{}', the type of '{}' must be Tensor, int, or float, "
+                                     "but got: {}".format(op_name, param_name, type(param_value)))
     return True
 
 

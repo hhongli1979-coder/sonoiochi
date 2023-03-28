@@ -34,8 +34,11 @@ class AdjustSaturation(Primitive):
 
     Inputs:
         - **image** (Tensor) - Images to adjust. Must be one of the following types: float16, float32.
-          At least 3-D.The last dimension is interpreted as channels, and must be three.
-        - **scale** (Tensor) - A float scale to add to the saturation. A Tensor of type float32. Must be 0-D.
+          At least 3-D. The last dimension is interpreted as channels, and must be three.
+        - **scale** (Tensor) - A scale factor determines the amount of saturation adjustment to
+          apply to the image. A value greater than 1.0 increases the saturation, while a value less than
+          1.0 decreases the saturation. A value of 1.0 leaves the saturation unchanged.
+          Must be 0-D Tensor of type float32.
 
     Outputs:
         Adjusted image(s), same shape and dtype as `image`.
@@ -131,8 +134,9 @@ class AdjustHue(Primitive):
         It is recommended to minimize the number of redundant transformations when several adjustments are chained.
 
     Inputs:
-        - **image** (Tensor): RGB image or images. The size of the last dimension must be 3.
-          the dtype is float16 or float32. At least 3-D.
+        - **image** (Tensor): RGB image or images, a Tensor has at least 3-D.
+          The last dimension is interpreted as channels whose size must be three.
+          the dtype is float16 or float32.
         - **delta** (Tensor): How much to add to the hue channel, the dtype is float32. Must be 0-D.
 
     Outputs:
@@ -178,10 +182,11 @@ class AdjustHue(Primitive):
 
 class ExtractGlimpse(Primitive):
     """
-    Extracts glimpse from the input image tensor and return a window.
+    Extracts glimpses(usually subarea of rectangle) from the input image Tensor and return as windows.
 
     Note:
-        If the window and input image tensor not overlap, random noise is filled.
+        If extracted windows and the input image only partially overlap,
+        random noise is filled in those non overlapping areas.
 
     Args:
         centered (bool, optional): An optional `bool`. Indicates if the offset coordinates
@@ -191,16 +196,17 @@ class ExtractGlimpse(Primitive):
         normalized (bool, optional): An optional `bool`. indicates if the offset
             coordinates are normalized. Defaults to `True`.
         uniform_noise (bool, optional): An optional `bool`. indicates if the noise should be
-            generated using a uniform distribution or a Gaussian distribution. Defaults to `True`.
-        noise (str, optional): An optional string. The value can be 'uniform', 'gaussian'
-            and 'zero'. The window is determined by size and offsets.
-            When the window and input image tensor not overlap, random noise is filled.
-            The result is variable when noise is equal to 'uniform' and 'gaussian'.
-            When noise is equal to 'zero', the value of uniform_noise must be 'False' and the
-            filling noise will be zero so that the result is fixed.
-            When uniform_noise is 'True', the value of noise only can be 'uniform'.
-            When uniform_noise is 'False', the value of noise can be 'uniform', 'gaussian' and 'zero'.
-            Defaults to `uniform`.
+            generated using a uniform distribution(aka. Gaussian distribution). Defaults to `True`.
+        noise (str, optional): An optional string specifies the type of noise to fill.
+            The window is determined by size and offsets.
+            When the window and input image tensor don't not overlap, random noise is filled.
+            The value can be 'uniform', 'gaussian' and 'zero'. Default: `uniform`.
+
+            - When `noise` is 'uniform' and 'gaussian', the result is variable.
+            - When `noise` is 'zero', the value of `uniform_noise` must be 'False' and the
+              filling noise will be zero so that the result is fixed.
+            - When `uniform_noise` is 'True', the value of `noise` only can be 'uniform'.
+              When `uniform_noise` is 'False', the value of `noise` can be 'uniform', 'gaussian' and 'zero'.
 
     Inputs:
         - **x** (Tensor) - A 4-D float tensor of shape [batch_size, height, width, channels].
@@ -502,6 +508,7 @@ class HSVToRGB(Primitive):
     Transform one single or a batch of images from HSV to RGB color space.
     Each pixel's HSV value is converted to its corresponding RGB value.
     Note that the function is only well-defined for input pixel values in the range [0, 1].
+    Image format should be "NHWC".
 
     Inputs:
         - **x** (Tensor) - The input image must be a 4-D tensor of shape
@@ -622,7 +629,7 @@ class RGBToHSV(Primitive):
         A Tensor, has the same type and shape as input `images`.
 
     Raises:
-        TypeError: If `images` is not tensor or its dtype is not float or double.
+        TypeError: If `images` is not tensor or its dtype is not float.
         ValueError: If the rank of `images` is less than 1.
         ValueError: If the last value of shape of `images` is not 3.
 
@@ -650,7 +657,7 @@ class ResizeLinear1D(Primitive):
     For general resize, refer to :func:`mindspore.ops.interpolate` for more details.
 
     .. warning::
-        - This is an experimental feature and is subjected to change.
+        - This is an experimental API that is subject to change.
         - Currently, the Ascend platform only supports scenarios where the input `size` is Tuple or List.
 
     Args:
@@ -700,7 +707,6 @@ class ResizeBilinearV2(Primitive):
     Resizes an image to a certain size using the bilinear interpolation.
 
     The resizing only affects the lower two dimensions which represent the height and width.
-
 
     Args:
         align_corners (bool, optional): If true, rescale input by :math:`(new\_height - 1) / (height - 1)`,
@@ -1099,8 +1105,9 @@ class CombinedNonMaxSuppression(Primitive):
     Inputs:
         - **boxes** (Tensor) - A float32 Tensor with shape :math:`(batch_size, num_boxes, q, 4)`
           representing the bounding box coordinates.
-          `q` can be 1, indicating that all classes use the same bounding box, or the number of classes,
-          indicating that class-specific boxes are applied.
+          `q` indicates mapping relationship between boxes and classes.
+          If `q` is 1, all classes use the same bounding box. If `q` is equal to the number of classes,
+          class-specific boxes are applied.
         - **scores** (Tensor) - A 3-D Tensor of float32 type with the shape
           :math:`(batch_size, num_boxes, num_classes)`. It contains a score value for each box,
           with each row of `boxes` represented by a single score.

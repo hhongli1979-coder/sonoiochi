@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -138,7 +138,7 @@ NodePtrList CommonSparseSegmentBpropDefault(const BpropIRBuilder *ib, bool with_
   auto shape_x = ib->GetShape(x);
   auto output_dim0 = ib->Cast(ib->Tensor(shape_x[0]), kInt32);
   segment_ids = ib->Cast(segment_ids, kInt32);
-  auto input0 = ib->Emit("Gather", {dout, segment_ids, ib->Tensor(0, kInt64)});
+  auto input0 = ib->Gather(dout, segment_ids, ib->Tensor(0, kInt64));
   input0 = ib->Cast(input0, kFloat32);
   indices = ib->Cast(indices, kInt32);
   auto dx = ib->Emit("UnsortedSegmentSum", {input0, indices, output_dim0});
@@ -148,6 +148,35 @@ NodePtrList CommonSparseSegmentBpropDefault(const BpropIRBuilder *ib, bool with_
     result.emplace_back(ib->ZerosLike(ib->GetInput(kIndex3)));
   }
   return result;
+}
+
+NodePtrList BpropSparseDenseCwiseCommon(const BpropIRBuilder *ib, const std::string &op_name) {
+  auto x1_indices = ib->GetInput(kIndex0);
+  auto x1_values = ib->GetInput(kIndex1);
+  auto x1_shape = ib->GetInput(kIndex2);
+  auto x2 = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+  auto x2_shape = ib->GetShape(x2);
+  auto scaling = ib->RealDiv(x1_shape, ib->Tensor(x2_shape));
+  auto scaled_indices = ib->RealDiv(x1_indices, scaling);
+  std::vector<int64_t> begin = {0, ib->GetSize(x1_shape) - SizeToLong(x2_shape.size())};
+  std::vector<int64_t> size = {-1, -1};
+  scaled_indices = ib->Cast(ib->Emit("Slice", {scaled_indices, ib->Value(begin), ib->Value(size)}), kInt64);
+  auto dense_vals = ib->Emit("GatherNd", {x2, scaled_indices});
+  NodePtr dx1 = nullptr;
+  NodePtr dx2_val = nullptr;
+  if (op_name == "SparseDenseCwiseMul") {
+    dx1 = ib->Mul(dout, dense_vals);
+    dx2_val = ib->Mul(dout, x1_values);
+  } else {
+    dx1 = ib->RealDiv(dout, dense_vals);
+    auto dense_vals_2 = ib->Mul(dense_vals, dense_vals);
+    auto w = ib->Neg(ib->RealDiv(x1_values, dense_vals_2));
+    dx2_val = ib->Mul(dout, w);
+  }
+  auto dx2 = ib->Emit("SparseTensorDenseAdd", {scaled_indices, dx2_val, ib->Tensor(x2_shape), ib->ZerosLike(x2)});
+  NodePtrList d_all = {ib->ZerosLike(x1_indices), dx1, ib->ZerosLike(x1_shape), dx2};
+  return d_all;
 }
 }  // namespace
 REG_BPROP_BUILDERS_BEGIN(GradSparseOps)
@@ -200,13 +229,13 @@ REG_BPROP_BUILDER("SparseTensorDenseMatmul").SetUnusedInputs({i4}).SetBody(BODYF
   auto zero = ib->Value<int64_t>(0);
   NodePtr parts_a = nullptr;
   if (adj_s) {
-    parts_a = ib->Emit("Gather", {dout, cols, zero});
+    parts_a = ib->Gather(dout, cols, zero);
   } else {
-    parts_a = ib->Emit("Gather", {dout, rows, zero});
+    parts_a = ib->Gather(dout, rows, zero);
   }
   NodePtr tmp1 = adj_d ? ib->Transpose(dense, perm) : dense;
   NodePtr tmp2 = adj_s ? rows : cols;
-  auto parts_b = ib->Emit("Gather", {tmp1, tmp2, zero});
+  auto parts_b = ib->Gather(tmp1, tmp2, zero);
   auto values_grad = ib->ReduceSum(parts_a * parts_b, {axis});
   if (is_half) {
     values_grad = ib->Cast(values_grad, kFloat16);
@@ -268,8 +297,8 @@ REG_BPROP_BUILDER("CSRMV").SetUnusedInputs({i5}).SetBody(BODYFUNC(ib) {
   auto rows_transposed = ib->Cast(ib->TupleGetItem(sort_res, 0), idx_dtype);
   auto cols_indexing = ib->TupleGetItem(sort_res, 1);
   auto zero = ib->Value<int64_t>(0);
-  auto cols_transposed = ib->Emit("Gather", {rows, cols_indexing, zero});
-  auto values_transposed = ib->Emit("Gather", {values, cols_indexing, zero});
+  auto cols_transposed = ib->Gather(rows, cols_indexing, zero);
+  auto values_transposed = ib->Gather(values, cols_indexing, zero);
   auto dense_shape_vec = GetIntList(dense_shape);
   auto indptr_transposed = ib->Emit("COO2CSR", {rows_transposed, ib->Value(dense_shape_vec.at(1))});
   NodePtr t1 = nullptr;
@@ -277,8 +306,8 @@ REG_BPROP_BUILDER("CSRMV").SetUnusedInputs({i5}).SetBody(BODYFUNC(ib) {
   std::tie(t1, t2) = PromoteTensor(ib, values_transposed, dout);
   ShapeVector sh{dense_shape_vec.at(1), dense_shape_vec.at(0)};
   auto dense_grad = ib->Emit("CSRMV", {indptr_transposed, cols_transposed, t1, ib->Value(sh), t2});
-  auto parts_a = ib->Emit("Gather", {dout, rows, zero});
-  auto parts_b = ib->Emit("Gather", {dense, indices, zero});
+  auto parts_a = ib->Gather(dout, rows, zero);
+  auto parts_b = ib->Gather(dense, indices, zero);
   auto values_grad = ib->ReduceSum(parts_a * parts_b, {1});
   return {ib->ZerosLike(indptr), ib->ZerosLike(indices), values_grad, ib->ZerosLike(zero), dense_grad};
 });
@@ -566,52 +595,27 @@ REG_BPROP_BUILDER("SparseReorder").SetUnusedInputs({i1, i3}).SetBody(BODYFUNC(ib
   constexpr int64_t gather_axis = 0;
   auto inverted_permutation = ib->Emit("Sort", {ib->Cast(ib->TupleGetItem(output, 1), kFloat32)},
                                        {{"axis", MakeValue(sort_axis)}, {"descending", MakeValue(false)}});
-  auto res = {
-    ib->ZerosLike(indices),
-    ib->Emit("Gather", {ib->TupleGetItem(dout, 1), ib->TupleGetItem(inverted_permutation, 1), ib->Value(gather_axis)}),
-    ib->ZerosLike(shape)};
+  auto res = {ib->ZerosLike(indices),
+              ib->Gather(ib->TupleGetItem(dout, 1), ib->TupleGetItem(inverted_permutation, 1), ib->Value(gather_axis)),
+              ib->ZerosLike(shape)};
   return res;
 });
 
 REG_BPROP_BUILDER("SparseDenseCwiseMul").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
-  auto x1_indices = ib->GetInput(kIndex0);
-  auto x1_values = ib->GetInput(kIndex1);
-  auto x1_shape = ib->GetInput(kIndex2);
-  auto x2 = ib->GetInput(kIndex3);
-  auto dout = ib->GetInput(kIndex5);
-  auto x2_shape = ib->GetShape(x2);
-  auto scaling = ib->RealDiv(x1_shape, ib->Tensor(x2_shape));
-  auto scaled_indices = ib->RealDiv(x1_indices, scaling);
-  std::vector<int64_t> begin = {0, ib->GetSize(x1_shape) - SizeToLong(x2_shape.size())};
-  std::vector<int64_t> size = {-1, -1};
-  scaled_indices = ib->Cast(ib->Emit("Slice", {scaled_indices, ib->Value(begin), ib->Value(size)}), kInt64);
-  auto dense_vals = ib->Emit("GatherNd", {x2, scaled_indices});
-  auto dx1 = ib->Mul(dout, dense_vals);
-  auto dx2_val = ib->Mul(dout, x1_values);
-  auto dx2 = ib->Emit("SparseTensorDenseAdd", {scaled_indices, dx2_val, ib->Tensor(x2_shape), ib->ZerosLike(x2)});
-  NodePtrList d_all = {ib->ZerosLike(x1_indices), dx1, ib->ZerosLike(x1_shape), dx2};
-  return d_all;
+  return BpropSparseDenseCwiseCommon(ib, "SparseDenseCwiseMul");
 });
 
 REG_BPROP_BUILDER("SparseDenseCwiseDiv").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
-  auto x1_indices = ib->GetInput(kIndex0);
-  auto x1_values = ib->GetInput(kIndex1);
-  auto x1_shape = ib->GetInput(kIndex2);
-  auto x2 = ib->GetInput(kIndex3);
-  auto dout = ib->GetInput(kIndex5);
-  auto x2_shape = ib->GetShape(x2);
-  auto scaling = ib->RealDiv(x1_shape, ib->Tensor(x2_shape));
-  auto scaled_indices = ib->RealDiv(x1_indices, scaling);
-  std::vector<int64_t> begin = {0, ib->GetSize(x1_shape) - SizeToLong(x2_shape.size())};
-  std::vector<int64_t> size = {-1, -1};
-  scaled_indices = ib->Cast(ib->Emit("Slice", {scaled_indices, ib->Value(begin), ib->Value(size)}), kInt64);
-  auto dense_vals = ib->Emit("GatherNd", {x2, scaled_indices});
-  auto dx1 = ib->RealDiv(dout, dense_vals);
-  auto dense_vals_2 = ib->Mul(dense_vals, dense_vals);
-  auto w = ib->Neg(ib->RealDiv(x1_values, dense_vals_2));
-  auto dx2_val = ib->Mul(dout, w);
-  auto dx2 = ib->Emit("SparseTensorDenseAdd", {scaled_indices, dx2_val, ib->Tensor(x2_shape), ib->ZerosLike(x2)});
-  NodePtrList d_all = {ib->ZerosLike(x1_indices), dx1, ib->ZerosLike(x1_shape), dx2};
+  return BpropSparseDenseCwiseCommon(ib, "SparseDenseCwiseDiv");
+});
+
+REG_BPROP_BUILDER("RaggedTensorToSparse").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto rt_nested_splits = ib->GetInput(kIndex0);
+  auto rt_dense_values = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto re_nested_spilts_shape = ib->GetShape(rt_dense_values);
+  auto ragged_values_grad = ib->Reshape(ib->TupleGetItem(dout, 1), re_nested_spilts_shape);
+  NodePtrList d_all = {ib->ZerosLike(rt_nested_splits), ragged_values_grad};
   return d_all;
 });
 REG_BPROP_BUILDERS_END

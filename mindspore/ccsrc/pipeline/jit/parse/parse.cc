@@ -772,7 +772,7 @@ FunctionBlockPtr Parser::ParseStatement(const FunctionBlockPtr &block, const py:
   }
   // Call the process function
   std::string node_name = node_type->node_name();
-  MS_LOG(DEBUG) << "Ast node is " << node_name;
+  MS_LOG(DEBUG) << "Ast node is " << node_name << ", location:" << GetLocation(node)->ToString();
   if (stmt_method_map_.count(node_name) != 0) {
     auto stmt_block = (this->*stmt_method_map_[node_name])(block, node);
     return stmt_block;
@@ -795,9 +795,10 @@ AnfNodePtr Parser::ParseExprNode(const FunctionBlockPtr &block, const py::object
   }
   // Call the process function
   std::string node_name = node_type->node_name();
-  MS_LOG(DEBUG) << "Ast node is " << node_name;
+  MS_LOG(DEBUG) << "Ast node is " << node_name << ", location:" << GetLocation(node)->ToString();
   if (expr_method_map_.count(node_name) != 0) {
     auto expr_node = (this->*expr_method_map_[node_name])(block, node);
+    MS_LOG(DEBUG) << "Get parsed anf node:" << expr_node->DebugString();
     return expr_node;
   } else {
     errcode_ = PARSE_NODE_METHOD_UNSUPPORTED;
@@ -1067,7 +1068,13 @@ AnfNodePtr Parser::ParseNum(const FunctionBlockPtr &, const py::object &node) {
   } else if (py::isinstance<py::float_>(obj)) {
     MS_LOG(INFO) << "The Num is float:" << (std::string)py::str(obj);
     auto data = py::cast<float>(obj);
-    return NewValueNode(data);
+    auto ret = NewValueNode(data);
+    auto fp32_val = ret->value()->cast<FP32ImmPtr>();
+    if (fp32_val != nullptr) {
+      MS_LOG(DEBUG) << "Set float64 value to FP32Imm.";
+      fp32_val->set_prim_value(py::cast<double>(obj));
+    }
+    return ret;
   } else {
     // no else actually
     errcode_ = PARSE_NODE_TYPE_UNKNOWN;
@@ -2449,15 +2456,17 @@ FunctionBlockPtr Parser::ParseListCompIter(const FunctionBlockPtr &block, const 
   FunctionBlockPtr list_header_block =
     GenerateBlock(std::make_shared<TraceForHeader>(block->func_graph()->debug_info()));
 
-  // Create hasNext apply.
-  AnfNodePtr op_hasnext = top_block->MakeResolveOperation(NAMED_PRIMITIVE_HASNEXT);
+  // Create hasNext apply with dynamic input check.
+  const py::function dyn_len_check = python_adapter::GetPyFn(kStandardMethodModelName, kMsLenWithListCompCheck);
+  auto dyn_len_check_fg = ParsePythonCode(dyn_len_check);
+  auto op_dyn_len_check = NewValueNode(dyn_len_check_fg);
   MS_EXCEPTION_IF_NULL(list_header_block->func_graph());
   ParameterPtr iter_param = list_header_block->func_graph()->add_parameter();
   constexpr auto iter_param_name = "iter";
   iter_param->set_name(iter_param_name);
   MS_EXCEPTION_IF_NULL(iter_param->debug_info());
   iter_param->debug_info()->set_name(iter_param_name);
-  CNodePtr cond_apply = list_header_block->func_graph()->NewCNodeInOrder({op_hasnext, iter_param});
+  CNodePtr cond_apply = list_header_block->func_graph()->NewCNodeInOrder({op_dyn_len_check, iter_param});
 
   // Call the header graph with iter.
   ParameterPtr list_param = list_header_block->func_graph()->add_parameter();

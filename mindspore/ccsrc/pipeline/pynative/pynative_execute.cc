@@ -208,7 +208,7 @@ py::object PyNativeExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad,
 }
 
 void PyNativeExecutor::NewGraph(const py::object &obj, const py::args &args) const {
-  forward_executor()->ProcessBeforeNewGraph(obj, args);
+  forward_executor()->ProcessBeforeNewGraph(obj);
 
   if (!grad_flag()) {
     MS_LOG(DEBUG) << "Grad flag is false";
@@ -260,7 +260,7 @@ void PyNativeExecutor::SetMsFunctionCompileStatus(bool is_compiling, const std::
   grad_executor()->ms_function()->set_graph_phase(phase);
 }
 
-void PyNativeExecutor::SetDynamicInput(const py::object &cell, const py::args &args) const {
+void PyNativeExecutor::SetDynamicInput(const py::object &cell) const {
   grad_executor()->SaveDynamicInputsCells(cell);
   MS_LOG(DEBUG) << "Set dynamic shape by set inputs";
 }

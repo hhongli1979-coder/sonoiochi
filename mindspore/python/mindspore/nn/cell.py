@@ -871,8 +871,8 @@ class Cell(Cell_):
         Args:
             inputs (tuple): Inputs of the Cell object.
 
-        Note:
-            This is an experimental interface that is subject to change or deletion.
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
 
         Examples:
             >>> import numpy as np
@@ -903,7 +903,7 @@ class Cell(Cell_):
         if self._dynamic_shape_inputs:
             ds.config.set_dynamic_shape(True)
         if context._get_mode() == context.PYNATIVE_MODE:
-            _pynative_executor.set_dynamic_input(self, *self._dynamic_shape_inputs)
+            _pynative_executor.set_dynamic_input(self)
 
     def get_inputs(self):
         """
@@ -912,8 +912,8 @@ class Cell(Cell_):
         Returns:
             inputs (tuple), Inputs of the Cell object.
 
-        Note:
-            This is an experimental interface that is subject to change or deletion.
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
         """
 
         return self._dynamic_shape_inputs
@@ -2175,13 +2175,13 @@ class Cell(Cell_):
         """
         Set the label for all operators in this cell.
         This label tells MindSpore compiler on which process this cell should be launched.
-        And each process's identical label consists of input 'role' and 'rank_id'.
+        And each process's identical label consists of input `role` and `rank_id`.
         So by setting different cells with different labels, which will be launched on different processes,
         users can launch a distributed training or predicting job.
 
         Note:
             - This method is effective only after
-              "mindspore.communication.init()" is called for dynamic cluster building.
+              `mindspore.communication.init()` is called for dynamic cluster building.
 
         Args:
             role (str): The role of the process on which this cell will be launched.
