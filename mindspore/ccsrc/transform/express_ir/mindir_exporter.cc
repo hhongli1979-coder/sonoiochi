@@ -1209,6 +1209,8 @@ bool IrExportBuilder::SetTypeToAttributeProto(const ValuePtr &value, mind_ir::At
         return false;
       }
       tensor_proto->set_data_type(data_type);
+    } else if (elem_type->isa<Bool>()) {
+      tensor_proto->set_data_type(mind_ir::TensorProto_DataType_BOOL);
     } else {
       MS_LOG(ERROR) << "Unsupported type " << elem_type->type_name();
       return false;
