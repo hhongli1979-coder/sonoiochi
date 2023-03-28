@@ -90,6 +90,38 @@ def get_bprop_bias_add_grad(self):
     return bprop
 
 
+@bprop_getters.register(P.Conv2D)
+def get_bprop_conv2d(self):
+    """Grad definition for `Conv2D` operation."""
+    out_channel = self.get_attr_dict()["out_channel"]
+    pad_list = self.get_attr_dict()["pad_list"]
+    input_grad = P.Conv2DBackpropInput(
+        out_channel, self.kernel_size, self.pad_mode, self.pad, pad_list, mode=self.mode,
+        dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
+    )
+    filter_grad = G.Conv2DBackpropFilter(
+        out_channel, self.kernel_size, self.pad_mode, self.pad, pad_list, mode=self.mode,
+        dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
+    )
+    get_shape = P.Shape()
+    get_dyn_shape = P.TensorShape()
+    cast_type = P.Cast()
+
+    def bprop(x, w, out, dout):
+        x_shape = get_shape(x)
+        w_shape = get_shape(w)
+        if F.is_sequence_value_unknown(x_shape):
+            x_shape = get_dyn_shape(x)
+        if F.is_sequence_value_unknown(w_shape):
+            w_shape = get_dyn_shape(w)
+            w_shape = cast_type(w_shape, mstype.int32)
+        dx = input_grad(dout, w, x_shape)
+        dw = filter_grad(dout, x, w_shape)
+        return dx, dw
+
+    return bprop
+
+
 @bprop_getters.register(nps.Conv3D)
 def get_bprop_conv3d(self):
     """Grad definition for `Conv3D` operation."""
