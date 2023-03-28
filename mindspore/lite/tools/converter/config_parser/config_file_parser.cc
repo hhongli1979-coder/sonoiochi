@@ -515,6 +515,7 @@ int ConfigFileParser::ParseTransformQuantString(const std::map<std::string, std:
     const auto &map = maps.at(kTransformQuantParam);
     std::map<std::string, std::string &> parse_map{
       {"export_precision_mode", transform_quant_string_.export_precision_mode},
+      {"enable_golden_stick", transform_quant_string_.enable_golden_stick},
     };
     return SetMapData(map, parse_map, kTransformQuantParam);
   }

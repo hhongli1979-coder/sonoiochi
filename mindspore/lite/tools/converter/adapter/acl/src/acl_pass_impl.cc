@@ -55,6 +55,7 @@
 #include "tools/converter/adapter/acl/src/acl_custom_opp_installer.h"
 #include "tools/graph_kernel/converter/graph_kernel_optimization.h"
 #include "tools/lite_exporter/fetch_content.h"
+#include "tools/converter/quantizer/quant_helper/golden_stick_transform.h"
 
 namespace mindspore {
 namespace opt {
@@ -343,7 +344,7 @@ STATUS AclPassImpl::MapperForOrgMindIR(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::DeparseGraph(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager) {
-  if (!is_ascend_quant_ && fmk_type_ == converter::kFmkTypeMs) {
+  if (!param_->transformQuantParam.enable_golden_stick && !is_ascend_quant_ && fmk_type_ == converter::kFmkTypeMs) {
     MapperForOrgMindIR(func_graph);
     return lite::RET_OK;
   }
@@ -936,6 +937,15 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
   if (PreProcGraph(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Pre proc graph failed.";
     return false;
+  }
+
+  if (param_->transformQuantParam.enable_golden_stick) {
+    auto golden_stick_transform = lite::quant::GoldenStickTransform(func_graph);
+    auto status = golden_stick_transform.Transform();
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Do GoldenStickTransform failed.";
+      return RET_ERROR;
+    }
   }
 
   if (is_ascend_quant_ && Quantization(func_graph) != lite::RET_OK) {
