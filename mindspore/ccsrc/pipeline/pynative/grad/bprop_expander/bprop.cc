@@ -113,7 +113,7 @@ void BpropExpander::PostProcess() {
     que.pop();
 
     if (IsPrimitiveCNode(node, prim::kPrimShapeCalc)) {
-      MS_LOG(EXCEPTION) << "ShapeCalc donot support in pynative mode.";
+      MS_LOG(EXCEPTION) << "ShapeCalc do not support in pynative mode.";
     }
 
     for (size_t i = 1; i < node->size(); ++i) {
@@ -275,8 +275,8 @@ class GraphModeBuilder : public BpropIRBuilder {
     return outputs;
   }
 
- private:
-  NodePtr EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs, const DAttr &attrs) const {
+ protected:
+  NodePtr EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs) const {
     if (prim->name() == "Switch") {
       has_ctrl_flow_ = true;
     }
