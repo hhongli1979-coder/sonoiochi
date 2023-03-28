@@ -906,7 +906,7 @@ def set_debug_mode(debug_mode_flag: bool, debug_hook_list: list = None):
         >>> ds.config.set_debug_mode(True)
         >>> dataset = ds.ImageFolderDataset(dataset_dir="/path/to/image_folder_dataset_directory")
         >>> # the debug hook is added after `Decode` operation.
-        >>> dataset = dataset.map([vision.Decode(), CustomizedHook(), vision.CenterCrop()])
+        >>> dataset = dataset.map([vision.Decode(), CustomizedHook(), vision.CenterCrop(28)])
     """
     if not isinstance(debug_mode_flag, bool):
         raise TypeError("debug_mode_flag isn't of type boolean.")
