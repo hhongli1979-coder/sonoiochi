@@ -436,6 +436,12 @@ FuncGraphPtr MakeTupleGradient::GenerateFuncGraph(const AbstractBasePtrList &arg
   // Make fprop first result, make_tuple's forward result.
   AnfNodePtr out = fg->NewCNodeInOrder(params);
 
+  if (get_make_tuple_use_flag()) {
+    std::vector<bool> flags(params.size() - 1, true);
+    SetSequenceNodeElementsUseFlags(out, std::make_shared<std::vector<bool>>(flags));
+    out->set_user_data("__no_eliminate__", std::make_shared<bool>(true));
+  }
+
   // Make fprop second result, make_tuple's backward function.
   FuncGraphPtr bprop = std::make_shared<FuncGraph>();
 
