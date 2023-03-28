@@ -28,7 +28,7 @@ def csr_cos(x: CSRTensor) -> CSRTensor:
         out_i = cos(x_i)
 
     .. warning::
-        If use Float64, there may be a problem of missing precision.
+        Currently support data types float16 and float32. If use Float64, there may be a problem of missing precision.
 
     Args:
         x (CSRTensor): Input CSRTensor.
@@ -39,7 +39,7 @@ def csr_cos(x: CSRTensor) -> CSRTensor:
     Raises:
         TypeError: If `x` is not a CSRTensor.
         TypeError: If dtype of `x` is not float16, float32 or float64, complex64,
-    complex128.
+            complex128.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -323,7 +323,7 @@ def csr_relu(x: CSRTensor) -> CSRTensor:
         x (CSRTensor): Input CSRTensor.
 
     Returns:
-        CSRTensor of shape :math:`(N, *)`, with the same dtype and shape as the `x`.
+        CSRTensor, with the same dtype and shape as the `x`.
 
     Raises:
         TypeError: If dtype of `x` is not a number.
@@ -544,14 +544,15 @@ def csr_asin(x: CSRTensor) -> CSRTensor:
         out_i = sin^{-1}(x_i)
 
     Args:
-        x (CSRTensor): Input CSRTensor.
+        x (CSRTensor): Input CSRTensor. The data types should be one of the following types:
+            float16, float32, float64.
 
     Returns:
         CSRTensor, has the same shape and dtype as `x`.
 
     Raises:
         TypeError: If `x` is not a CSRTensor.
-        TypeError: If dtype of `x` is not float16, float32, float64, complex64, complex128.
+        TypeError: If dtype of `x` is not float16, float32, float64.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1590,7 +1591,7 @@ def csr_round(x: CSRTensor) -> CSRTensor:
 
 
 def coo_round(x: COOTensor) -> COOTensor:
-    r"""
+    """
     Returns half to even of a COOTensor element-wise.
 
     .. math::

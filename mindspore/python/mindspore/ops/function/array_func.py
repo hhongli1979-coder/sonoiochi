@@ -29,6 +29,7 @@ from mindspore.ops.primitive import _primexpr
 import mindspore.ops.function as ops
 from mindspore.ops import functional as F
 from mindspore.ops.operations._inner_ops import DynamicBroadcastTo
+from mindspore.ops.operations._sequence_ops import TupleToTensor
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 
 from mindspore.ops.operations.array_ops import (
@@ -59,6 +60,7 @@ from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from mindspore._c_expression import Tensor as Tensor_
 
+tuple_to_tensor_ = TupleToTensor()
 eye_ = P.Eye()
 fill_ = P.Fill()
 ones_ = P.Ones()
@@ -360,7 +362,7 @@ def hamming_window(window_length, periodic=True, alpha=0.54, beta=0.46, *, dtype
 
         w[n]=\alpha − \beta \cos \left( \frac{2 \pi n}{N - 1} \right),
 
-    where N is the full window size.
+    where :math:`N` is the full window size.
 
     Args:
         window_length (int): The size of returned window. Must be a non negative integer.
@@ -1291,10 +1293,9 @@ def searchsorted(sorted_sequence, values, *, out_int32=False, right=False):
     dimension of the `sorted_sequence` remains unchanged.
 
     Args:
-        sorted_sequence (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R-1, x_R)` or `(x_1)`.
+        sorted_sequence (Tensor): The input tensor.
             It must contain a monotonically increasing sequence on the innermost dimension.
         values (Tensor): The value that should be inserted.
-            The shape of tensor is :math:`(x_1, x_2, ..., x_R-1, x_S)`.
 
     Keyword Args:
         out_int32 (bool, optional): Output datatype. If True, the output datatype will be int32;
@@ -1821,8 +1822,8 @@ def strided_slice(input_x,
     all dimensions are not less than the ending position.
 
     Note:
-        - `begin` 、 `end` and `strides` must have the same shape.
-        - `begin` 、 `end` and `strides` are all 1-D Tensor,  and their shape size
+        - `begin` , `end` and `strides` must have the same shape.
+        - `begin` , `end` and `strides` are all 1-D Tensor,  and their shape size
           must not greater than the dim of `input_x`.
 
     During the slicing process, the fragment (end-begin)/strides are extracted from each dimension.
@@ -2040,7 +2041,7 @@ def stack(tensors, axis=0):
     Stacks the list of input tensors with the same rank `R`, output is a tensor of rank `(R+1)`.
 
     Given input tensors of shape :math:`(x_1, x_2, ..., x_R)`. Set the number of input tensors as `N`.
-    If :math:`0 \le axis`, the shape of the output tensor is
+    If :math:`axis \ge 0`, the shape of the output tensor is
     :math:`(x_1, x_2, ..., x_{axis}, N, x_{axis+1}, ..., x_R)`.
 
     Args:
@@ -2445,7 +2446,7 @@ def scatter_add(input_x, indices, updates):
 
     Args:
         input_x (Parameter): The target tensor, with data type of Parameter.
-            The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
+            The shape is :math:`(N, *)` where :math:`*` means,any number of additional dimensions.
         indices (Tensor): The index to do add operation whose data type must be int32 or int64.
         updates (Tensor): The tensor doing the add operation with `input_x`,
             the data type is same as `input_x`, the shape is `indices.shape + x.shape[1:]`.
@@ -2554,17 +2555,17 @@ def scatter_div(input_x, indices, updates):
           The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
         indices (Tensor): The index to do divide operation whose data type must be mindspore.int32 or
           mindspore.int64.
-        updates (Tensor): The tensor doing the divide operation with `input_x`,
-          the data type is same as `input_x`, the shape is `indices.shape + input_x.shape[1:]`.
+        updates (Tensor): The tensor doing the divide operation with `input_x`, the data type is same as `input_x`,
+          the shape is `indices.shape + input_x.shape[1:]`.
 
     Returns:
-        Tensor, the updated `input_x`, has the same shape and type as `input_x`.
+        Tensor, the updated `input_x`, has the same type and shape as `input_x`.
 
     Raises:
-        TypeError: If `indices` is not an int32 or an int64.
+        TypeError: If the type of `indices` is not one of the following dtype: int32, int64.
         ValueError: If the shape of `updates` is not equal to `indices.shape + input_x.shape[1:]`.
-        RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
-                      is required when data type conversion of Parameter is not supported.
+        RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter is required
+                      when data type conversion of Parameter is not supported.
         RuntimeError: On the Ascend platform, the input data dimension of `input_x` , `indices`
                       and `updates` is greater than 8 dimensions.
 
@@ -2860,7 +2861,6 @@ def scatter_nd_sub(input_x, indices, updates, use_locking=False):
 
     Args:
         input_x (Parameter): The target tensor, with data type of Parameter.
-            The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
         indices (Tensor): The index of input tensor, with int32 or int64 data type.
             The rank of indices must be at least 2 and `indices.shape[-1] <= len(shape)`.
         updates (Tensor): The tensor doing the subtraction operation with `input_x`, has the same type as input.
@@ -2932,8 +2932,7 @@ def scatter_nd_mul(input_x, indices, updates, use_locking=False):
     :math:`(i_0, i_1, ..., i_{Q-2}, x\_shape_N, ..., x\_shape_{P-1})`.
 
     Args:
-        input_x (Parameter): The target tensor, with data type of Parameter.
-            The shape is :math:`(N,*)`, where :math:`*` means any number of additional dimensions.
+        input_x (Parameter): Input parameter.
         indices (Tensor): The index to do multiplication operation whose data type must be mindspore.int32 or
             mindspore.int64. The rank of indices must be at least 2 and `indices.shape[-1] <= len(shape)`.
         updates (Tensor): The tensor to do the multiplication operation with `input_x`.
@@ -4916,7 +4915,11 @@ def tuple_to_array(input_x):
         >>> print(output)
         [1 2 3]
     """
-    return tuple_to_array_(input_x)
+    if isinstance(input_x[0], int):
+        dtype = mstype.int32
+    else:
+        dtype = mstype.float32
+    return tuple_to_tensor_(input_x, dtype)
 
 
 def masked_select(input, mask):
@@ -5573,6 +5576,10 @@ def hsplit(input, indices_or_sections):
 
     Returns:
         A list of sub-tensors.
+
+    Raises:
+        TypeError: If `input` is not Tensor.
+        ValueError: If dimension of `input` is less than 2.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6595,12 +6602,20 @@ def movedim(x, source, destination):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> # case1 : moving single axis
         >>> from mindspore import ops, Tensor
         >>> import numpy as np
         >>> x = Tensor(np.zeros((3, 4, 5)))
         >>> output = ops.movedim(x, 0, -1)
         >>> print(output.shape)
         (4, 5, 3)
+        >>> # case 2 : moving multiple axes
+        >>> from mindspore import ops, Tensor
+        >>> import numpy as np
+        >>> x = Tensor(np.zeros((3, 4, 5)))
+        >>> output = ops.movedim(x, (0, 2), (1, 2))
+        >>> print(output.shape)
+        (4, 3, 5)
     """
     ndim = F.rank(x)
     source = _check_axis_valid(source, ndim)

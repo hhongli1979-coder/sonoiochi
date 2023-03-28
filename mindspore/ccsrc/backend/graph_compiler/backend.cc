@@ -660,6 +660,7 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
     }
 
     ParseControlNodes(graph_compiler_info);
+    UpdateGraphCompilerInfo(graph_compiler_info.name_);
     actor_set = runtime::GraphScheduler::GetInstance().Transform(graph_compiler_info);
     MS_EXCEPTION_IF_NULL(actor_set);
     constexpr auto kKernelActorThreshold = 5000;
@@ -819,7 +820,7 @@ void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const Graph
   MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
 }
 
-void MindRTBackend::WaitTaskFinish() const { runtime::OpExecutor::GetInstance().Wait(); }
+void MindRTBackend::WaitTaskFinish() const { runtime::OpExecutor::GetInstance().WaitAll(); }
 
 void MindRTBackend::ClearOpExecutorResource() const { runtime::OpExecutor::GetInstance().Reset(); }
 

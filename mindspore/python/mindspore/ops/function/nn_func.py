@@ -2426,13 +2426,13 @@ def silu(x):
     Computes Sigmoid Linear Unit of input element-wise. The SiLU function is defined as:
 
     .. math::
-        \text{SiLU}(x) = x * \sigma(x)
+        \text{SiLU}(x) = x * \sigma(x),
 
     where the Logistic Sigmoid function is defined as:
 
     .. math::
 
-        \text{sigma}(x_i) = \frac{1}{1 + \exp(-x_i)}
+        \text{sigma}(x_i) = \frac{1}{1 + \exp(-x_i)},
 
     where :math:`x_i` is an element of the x.
 
@@ -2503,7 +2503,7 @@ def sigmoid(input):
 
         \text{sigmoid}(input_i) = \frac{1}{1 + \exp(-input_i)}
 
-    where :math:`x_i` is an element of the input.
+    where :math:`input_i` is an element of the input.
 
     Args:
         input (Tensor): Tensor of any dimension, the data type is float16, float32, float64, complex64 or complex128.
@@ -3331,7 +3331,7 @@ def l1_loss(input, target, reduction='mean'):
 
     where :math:`N` is the batch size.
 
-    If `reduction` is "mean" or "sum", then:
+    If `reduction` is mean or sum, then:
 
     .. math::
         \ell(x, y) =
@@ -4005,9 +4005,9 @@ def ctc_loss(log_probs, targets, input_lengths, target_lengths, blank=0, reducti
     Recurrent Neural Networks <http://www.cs.toronto.edu/~graves/icml_2006.pdf>`_.
 
     Args:
-        log_probs (Tensor): A tensor of shape (T, N, C), where T is input length, N is batch size and C is
+        log_probs (Tensor): A tensor of shape :math:`(T, N, C)`, where T is input length, N is batch size and C is
             number of classes (including blank).
-        targets (Tensor): Target sequences. A tensor of shape (N, S), where S is max target length.
+        targets (Tensor): Target sequences. A tensor of shape :math:`(N, S)`, where S is max target length.
         input_lengths (Union(tuple, Tensor)): Lengths of the input. A tuple or Tensor of shape(N).
         target_lengths (Union(tuple, Tensor)): Lengths of the target. A tuple or Tensor of shape(N).
         blank (int, optional): The blank label. Default: 0.
@@ -4087,8 +4087,10 @@ def gaussian_nll_loss(x, target, var, full=False, eps=1e-6, reduction='mean'):
         \ \text{eps}\right)\right) + \frac{\left(\text{x} - \text{target}\right)^2}
         {\text{max}\left(\text{var}, \ \text{eps}\right)}\right) + \text{const.}
 
-    where `eps` is used for stability of :math:`log`. When :math:`full=True`, a constant will be added to the loss. If
-    the shape of :math:`var` and `logits` are not the same (due to a homoscedastic assumption), their shapes must allow
+    where :math:`eps` is used for stability of :math:`log`. When :math:`full=True`,
+    a constant will be added to the loss. If
+    the shape of :math:`var` and :math:`logits` are not the same (due to a homoscedastic assumption),
+    their shapes must allow
     correct broadcasting.
 
     Args:
@@ -4100,13 +4102,13 @@ def gaussian_nll_loss(x, target, var, full=False, eps=1e-6, reduction='mean'):
             but with one dimension equal to 1, or same shape as the x but with one fewer dimension
             (to allow for broadcasting).
         full (bool, optional): Include the constant term in the loss calculation. When :math:`full=True`,
-            the constant term `const.` will be :math:`0.5 * log(2\pi)`. Default: ``False`` .
-        eps (float, optional): Used to improve the stability of log function must be greater than 0. Default: ``1e-6`` .
+            the constant term will be :math:`const = 0.5*log(2\pi)`. Default: False.
+        eps (float, optional): Used to improve the stability of log function must be greater than 0. Default: 1e-6.
         reduction (str, optional): Apply specific reduction method to the
-            output: ``"none"`` , ``"mean"`` , or ``"sum"`` . Default: ``"mean"`` .
+            output: "none", "mean", or "sum". Default: "mean".
 
     Returns:
-        Tensor or Tensor scalar, the computed loss depending on `reduction`.
+        Tensor or Tensor scalar, the computed loss depending on :math:`reduction`.
 
     Raises:
         TypeError: If `x` is not a Tensor.
@@ -4483,6 +4485,7 @@ def conv1d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
 
     Raises:
         TypeError: If `stride`, `padding` or `dilation` is neither an int nor a tuple.
+        TypeError: `groups` is not an int.
         TypeError: If `bias` is not a Tensor.
         ValueError: If the shape of `bias` is not :math:`C_{out}` .
         ValueError: If `stride` or `dilation` is less than 1.
@@ -4606,6 +4609,7 @@ def conv2d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
 
     Raises:
         TypeError: If `stride`, `padding` or `dilation` is neither an int nor a tuple.
+        TypeError: `groups` is not an int.
         TypeError: If `bias` is not a Tensor.
         ValueError: If  the shape of `bias` is not :math:`C_{out}` .
         ValueError: If `stride` or `dilation` is less than 1.
@@ -4682,12 +4686,12 @@ def hardtanh(input, min_val=-1.0, max_val=1.0):
 
     .. math::
         \text{hardtanh}(input) = \begin{cases}
-            1, & \text{ if } input > 1; \\
-            -1, & \text{ if } input < -1; \\
+            1, & \text{ if } input > 1 \\
+            -1, & \text{ if } input < -1 \\
             input, & \text{ otherwise. }
         \end{cases}
 
-    Linear region range :math:`[-1, 1]` can be adjusted using `min_val` and `max_val`.
+    Linear region range :math:`[min_val, max_val]` can be adjusted using `min_val` and `max_val`.
 
     Args:
         input (Tensor): Input Tensor.
@@ -4806,19 +4810,19 @@ def adaptive_avg_pool1d(input, output_size):
     Applies a 1D adaptive average pooling over an input Tensor which can be regarded as a composition of 1D input
     planes.
 
-    Typically, the input is of shape :math:`(N_{in}, C_{in}, L_{in})`, adaptive_avg_pool1d outputs regional average
-    in the :math:`L_{in}`-dimension. The output is of shape :math:`(N_{in}, C_{in}, L_{out})`, where :math:`L_{out}`
+    Typically, the input is of shape :math:`(N, C, L_{in})`, adaptive_avg_pool1d outputs regional average
+    in the :math:`L_{in}`-dimension. The output is of shape :math:`(N, C, L_{out})`, where :math:`L_{out}`
     is defined by `output_size`.
 
     Note:
         :math:`L_{in}` must be divisible by `output_size`.
 
     Args:
-        input (Tensor): Tensor of shape :math:`(N, C_{in}, L_{in})`, with float16 or float32 data type.
+        input (Tensor): Tensor of shape :math:`(N, C, L_{in})`, with float16 or float32 data type.
         output_size (int): the target output size :math:`L_{out}`.
 
     Returns:
-        Tensor of shape :math:`(N, C_{in}, L_{out})`, has the same type as `input`.
+        Tensor of shape :math:`(N, C, L_{out})`, has the same type as `input`.
 
     Raises:
         TypeError: If `output_size` is not an int.
@@ -5067,7 +5071,7 @@ def conv3d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
 
     Note:
         1. On Ascend platform, only group convolution in depthwise convolution scenarios is supported.
-        That is, when `groups>1`, condition :math:`C_{in} = C_{out} = groups` must be satisfied.
+           That is, when `groups>1`, condition :math:`C_{in} = C_{out} = groups` must be satisfied.
         2. On Ascend dilation on depth only supports the case of 1.
 
     Args:
@@ -5331,7 +5335,7 @@ def glu(x, axis=-1):
     See `Language Modeling with Gated Convluational Networks <https://arxiv.org/abs/1612.08083>`_.
 
     Args:
-        x (Tensor): Tensor to be splited. Its dtype is number.Number, and shape is :math:`(\ast_1, N, \ast_2)`
+        x (Tensor): Tensor to be splited. Its dtype is Number, and shape is :math:`(\ast_1, N, \ast_2)`
             where `*` means, any number of additional dimensions.
         axis (int, optional): the axis to split the input. It must be int. Default: -1, the last axis of `x`.
 
@@ -5339,7 +5343,7 @@ def glu(x, axis=-1):
         Tensor, the same dtype as the `x`, with the shape :math:`(\ast_1, M, \ast_2)` where :math:`M=N/2`.
 
     Raises:
-        TypeError: If dtype of `x` is not number.Number.
+        TypeError: If dtype of `x` is not Number.
         TypeError: If `x` is not a Tensor.
 
     Supported Platforms:
@@ -5374,7 +5378,7 @@ def multi_margin_loss(input, target, p=1, margin=1, weight=None, reduction='mean
     .. math::
         \text{loss}(x, y) = \frac{\sum_i \max(0, \text{margin} - x[y] + x[i])^p}{\text{x.size}(0)}
 
-    where :math:`i\in \{0,⋯,x.size(0)−1\} \space and \space i \ne y`
+    where :math:`i\in \{0,⋯,x.size(0)−1\}` and :math:`i \ne y`.
 
     Args:
         input (Tensor): Input , with shape :math:`(N, C)`. Data type only support float32, float16 or float64.
@@ -5494,8 +5498,9 @@ def multilabel_soft_margin_loss(input, target, weight=None, reduction='mean'):
     Calculates the MultiLabelSoftMarginLoss.
     The multi-label soft margin loss is a commonly used loss function in multi-label classification tasks
     where an input sample can belong to multiple classes.
-    Given an input `input` and binary labels `output` of size `(N,C)`, where `N` denotes the number of samples
-    and `C` denotes the number of classes.
+    Given an input :math:`input` and binary labels :math:`output` of size :math:`(N,C)`,
+    where :math:`N` denotes the number of samples
+    and :math:`C` denotes the number of classes.
 
     .. math::
         \mathcal{loss\left( input , output \right)} = - \frac{1}{N}\frac{1}{C}\sum_{i = 1}^{N}
@@ -5504,7 +5509,7 @@ def multilabel_soft_margin_loss(input, target, weight=None, reduction='mean'):
 
     where :math:`input_{ij}` represents the predicted score of sample :math:`i` for class :math:`j`.
     :math:`output_{ij}` represents the binary label of sample :math:`i` for class :math:`j`, where
-    sample :math:`i` belongs to class :math:`j` if :math:`output{ij}=1` , and sample :math:`i` does
+    sample :math:`i` belongs to class :math:`j` if :math:`output_{ij}=1` , and sample :math:`i` does
     not belong to class :math:`j` if :math:`output_{ij}=0`. For a multi-label classification task, each
     sample may have multiple labels with a value of 1 in the binary label :math:`output`. `weight` will
     multiply to the loss of each class if given.
@@ -5617,7 +5622,7 @@ def gelu(input_x, approximate='none'):
     When `approximate` argument is `none`, GeLU is defined as follows:
 
     .. math::
-        GELU(x_i) = x_i*P(X < x_i)
+        GELU(x_i) = x_i*P(X < x_i),
 
     where :math:`P` is the cumulative distribution function of the standard Gaussian distribution,
     :math:`x_i` is the input element.
@@ -5735,7 +5740,10 @@ def lp_pool1d(x, norm_type, kernel_size, stride=None, ceil_mode=False):
 
     Returns:
         - **output** (Tensor) - LPPool1d result, with shape :math:`(N, C, L_{out})` or :math:`(C, L_{out})`,
-          It has the same data type as `x`.
+          It has the same data type as `x`, where
+
+          .. math::
+              L_{out} = \left\lfloor\frac{L_{in} - \text{kernel_size}}{\text{stride}} + 1\right\rfloor
 
     Raises:
         TypeError: If `x` is not an Tensor.
@@ -5815,7 +5823,13 @@ def lp_pool2d(x, norm_type, kernel_size, stride=None, ceil_mode=False):
 
     Returns:
         - **output** (Tensor) - LPPool2d result, with shape :math:`(N, C, H_{in}, W_{in})`,
-          It has the same data type as `x`.
+          It has the same data type as `x`, where
+
+          .. math::
+              H_{out} = \left\lfloor\frac{H_{in} - \text{kernel_size}[0]}{\text{stride}[0]} + 1\right\rfloor
+
+          .. math::
+              W_{out} = \left\lfloor\frac{W_{in} - \text{kernel_size}[1]}{\text{stride}[1]} + 1\right\rfloor
 
     Raises:
         TypeError: If `x` is not an Tensor.

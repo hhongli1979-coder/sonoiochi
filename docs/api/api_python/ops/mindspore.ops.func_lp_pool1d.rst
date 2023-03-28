@@ -19,7 +19,7 @@ mindspore.ops.lp_pool1d
         - **x** (Tensor) - shape为 :math:`(N, C, L_{in})` 或 :math:`(C, L_{in})` 的Tensor。
         - **norm_type** (Union[int, float]) - 标准化类型，代表公式里的p，不能为0，
 
-          - 如果 p = 1，得到的结果为池化核内元素之和（与平均池化成比例）；
+          - 如果 p = 1，得到的结果为池化核内元素之和（与平均池化成比例）
           - 如果 p = :math:`\infty`，得到的结果为最大池化的结果。
 
         - **kernel_size** (int) - 池化核的尺寸大小。
@@ -27,7 +27,10 @@ mindspore.ops.lp_pool1d
         - **ceil_mode** (bool) - 若为True，使用ceil来计算输出shape。若为False，使用floor来计算输出shape。默认值：False。
 
     返回：
-        - **output** - LPPool1d的计算结果，shape为 :math:`(N, C, L_{out})` 或 :math:`(C, L_{out})` 的Tensor，与 输入 `x` 的类型一致。
+        - **output** - LPPool1d的计算结果，shape为 :math:`(N, C, L_{out})` 或 :math:`(C, L_{out})` 的Tensor，与输入 `x` 的类型一致，其中：
+
+        .. math::
+            L_{out} = \left\lfloor\frac{L_{in} - \text{kernel_size}}{\text{stride}} + 1\right\rfloor
 
     异常：
         - **TypeError** - `x` 不是Tensor。

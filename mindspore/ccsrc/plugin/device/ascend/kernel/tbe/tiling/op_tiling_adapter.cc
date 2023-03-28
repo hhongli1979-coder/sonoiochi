@@ -411,7 +411,7 @@ std::vector<std::tuple<std::size_t, ::ge::NodePtr>> OpTilingCalculateAdapter::Co
     auto const_tensor = iter->second;
     auto device_type = AnfAlgo::GetInputDeviceDataType(node, index);
     if (const_tensor->data_type() != device_type) {
-      const_tensor->set_data_type(device_type);
+      (void)const_tensor->set_data_type(device_type);
     }
     ::ge::NodePtr ge_constant_op = NewConstantOp(node, depend_name, const_tensor, ge_graph, index);
     auto original_index = AnfAlgo::GetInputKernelIdxByGraphIdx(node, index);
@@ -530,7 +530,7 @@ void OpTilingCalculateAdapter::InitOpIoName(const CNodePtr &node) {
 }
 
 void OpTilingCalculateAdapter::UpdateWorkspace(const ::ge::NodePtr &ge_node,
-                                               const std::vector<int64_t> &workspace_size_list) {
+                                               const std::vector<int64_t> &workspace_size_list) const {
   auto op_desc = ge_node->GetOpDesc();
   op_desc->SetWorkspaceBytes(workspace_size_list);
 }
