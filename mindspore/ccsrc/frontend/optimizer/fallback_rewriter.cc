@@ -19,11 +19,11 @@
 #include "frontend/optimizer/fallback_rewriter.h"
 #include <iterator>
 #include <string>
-#include <vector>
 #include <algorithm>
 #include <functional>
 #include <utility>
 #include <memory>
+#include <unordered_map>
 #include "abstract/abstract_value.h"
 #include "base/base.h"
 #include "mindspore/core/ops/core_ops.h"
@@ -880,6 +880,193 @@ class AfterOptARewriter : public BaseRewriter {
     return new_dict_node;
   }
 
+  bool CheckIsStr(const AbstractBasePtr &abs) const {
+    auto scalar = abs->cast_ptr<abstract::AbstractScalar>();
+    auto scalar_value = scalar->BuildValue();
+    MS_EXCEPTION_IF_NULL(scalar_value);
+    if (scalar_value->isa<StringImm>()) {
+      return true;
+    }
+    return false;
+  }
+
+  bool CheckNeedSymbol(const AbstractBasePtr &abs) const {
+    MS_EXCEPTION_IF_NULL(abs);
+    bool need_symbol = false;
+    if (abs->isa<abstract::AbstractScalar>()) {
+      need_symbol = CheckIsStr(abs);
+    } else if (abs->isa<abstract::AbstractSequence>()) {
+      auto abs_list = abs->cast_ptr<abstract::AbstractSequence>();
+      const auto &elements = abs_list->elements();
+      for (auto &element : elements) {
+        MS_EXCEPTION_IF_NULL(element);
+        if (element->isa<abstract::AbstractScalar>()) {
+          need_symbol = CheckIsStr(element);
+          if (need_symbol) {
+            return need_symbol;
+          }
+        }
+      }
+    }
+    return need_symbol;
+  }
+
+  std::string GetExceptionString(const AbstractBasePtr &arg, const AnfNodePtr &input,
+                                 const std::shared_ptr<KeyValueInfo> &key_value, bool need_symbol = false,
+                                 bool need_comma = false) const {
+    std::string exception_str;
+    MS_EXCEPTION_IF_NULL(arg);
+    if (arg->isa<abstract::AbstractSequence>() && !IsPrimitiveCNode(input, prim::kPrimGetAttr)) {
+      return GetTupleOrListString(arg, input, key_value, need_symbol, need_comma);
+    } else if (arg->BuildValue() == kAnyValue || arg->isa<abstract::AbstractTensor>() ||
+               IsPrimitiveCNode(input, prim::kPrimGetAttr)) {
+      std::string key = MakeRaiseKey(key_value->num_str);
+      key_value->num_str += 1;
+      if (need_symbol) {
+        exception_str = exception_str + "'+f'{" + key + "}'+'";
+      } else {
+        exception_str = exception_str + key;
+      }
+      (void)key_value->keys.emplace_back(NewValueNode(std::make_shared<StringImm>(key)));
+      (void)key_value->values.emplace_back(input);
+    } else if (arg->isa<abstract::AbstractDictionary>()) {
+      MS_LOG(EXCEPTION) << "Dictionary type is currently not supporting";
+    } else if (arg->isa<abstract::AbstractScalar>()) {
+      // Process raise ValueError
+      exception_str += GetScalarStringValue(arg);
+    } else {
+      MS_LOG(EXCEPTION) << "Unexpected abstract: " << arg->ToString();
+    }
+    return exception_str;
+  }
+
+  std::string GetVariable(const AnfNodePtr &input, const bool need_symbol,
+                          const std::shared_ptr<KeyValueInfo> &key_value, std::string exception_str) const {
+    std::string key = MakeRaiseKey(key_value->num_str);
+    key_value->num_str += 1;
+    if (need_symbol) {
+      exception_str = exception_str + "'+f'{" + key + "}'+'";
+    } else {
+      exception_str = exception_str + key;
+    }
+    (void)key_value->keys.emplace_back(NewValueNode(std::make_shared<StringImm>(key)));
+    (void)key_value->values.emplace_back(input);
+    return exception_str;
+  }
+
+  bool CheckHasVariable(const AbstractBasePtr &arg) const {
+    if (arg->isa<abstract::AbstractSequence>()) {
+      auto arg_tuple = arg->cast_ptr<abstract::AbstractSequence>();
+      MS_EXCEPTION_IF_NULL(arg_tuple);
+      const auto &arg_tuple_elements = arg_tuple->elements();
+      if (arg_tuple_elements.size() == 0) {
+        MS_LOG(EXCEPTION) << "The arg_tuple_elements can't be empty.";
+      }
+      for (size_t index = 0; index < arg_tuple_elements.size(); ++index) {
+        auto &element = arg_tuple_elements[index];
+        if (CheckHasVariable(element)) {
+          return true;
+        }
+      }
+    } else if (arg->BuildValue() == kAnyValue || arg->isa<abstract::AbstractTensor>()) {
+      return true;
+    }
+    return false;
+  }
+
+  std::string GetTupleOrListString(const AbstractBasePtr &arg, const AnfNodePtr &input,
+                                   const std::shared_ptr<KeyValueInfo> &key_value, bool need_symbol = false,
+                                   bool need_comma = false) const {
+    MS_EXCEPTION_IF_NULL(arg);
+    bool has_variable = CheckHasVariable(arg);
+    std::string exception_str;
+    bool is_tuple = arg->isa<abstract::AbstractTuple>();
+    // Process raise ValueError("str")
+    auto arg_tuple = arg->cast_ptr<abstract::AbstractSequence>();
+    MS_EXCEPTION_IF_NULL(arg_tuple);
+    const auto &arg_tuple_elements = arg_tuple->elements();
+    if (!input->isa<CNode>() && has_variable) {
+      return GetVariable(input, need_symbol, key_value, exception_str);
+    }
+    if (arg_tuple_elements.size() > 1 && !IsPrimitiveCNode(input, prim::kPrimJoinedStr)) {
+      if (is_tuple) {
+        exception_str += "(";
+      } else {
+        exception_str += "[";
+      }
+    }
+    auto cnode = input->cast_ptr<CNode>();
+    bool not_variable = !has_variable;
+    if (has_variable) {
+      not_variable = (arg->BuildValue() != kAnyValue) || IsValueNode<prim::DoSignaturePrimitive>(cnode->input(0));
+    }
+    for (size_t index = 0; index < arg_tuple_elements.size(); ++index) {
+      auto &element = arg_tuple_elements[index];
+      if (has_variable) {
+        const auto &inputs = cnode->inputs();
+        if (arg_tuple_elements.size() >= cnode->inputs().size()) {
+          MS_LOG(EXCEPTION) << "Size of cnode should be greater than arg_tuple_elements, "
+                            << "but got cnode size: " << cnode->inputs().size()
+                            << " arg_tuple_elements size: " << arg_tuple_elements.size();
+        }
+        auto inputs_in_tuple = inputs[index + 1];
+        exception_str += GetExceptionString(element, inputs_in_tuple, key_value, need_symbol, need_comma);
+      } else {
+        exception_str += GetExceptionString(element, input, key_value, need_symbol, need_comma);
+      }
+      if (index != arg_tuple_elements.size() - 1 && need_comma && not_variable) {
+        exception_str += ", ";
+      }
+    }
+    if (arg_tuple_elements.size() > 1 && !IsPrimitiveCNode(input, prim::kPrimJoinedStr)) {
+      if (is_tuple) {
+        exception_str += ")";
+      } else {
+        exception_str += "]";
+      }
+    }
+    return exception_str;
+  }
+
+  std::string GetExceptionType(const AbstractBasePtr &abs, const CNodePtr &cnode,
+                               const std::shared_ptr<KeyValueInfo> &key_value) const {
+    MS_EXCEPTION_IF_NULL(cnode);
+    const auto &inputs = cnode->inputs();
+    auto error_type_node_index = inputs.size() - 2;
+    auto clt = GetValueNode<ClassTypePtr>(inputs[inputs.size() - 2]);
+    if (clt != nullptr) {
+      const auto &class_name = clt->name();
+      auto begin = class_name.find("'") + 1;
+      auto end = class_name.substr(begin).find("'");
+      auto class_type = class_name.substr(begin, end);
+      return class_type;
+    }
+    std::string str;
+    if (abs->isa<abstract::AbstractScalar>()) {
+      auto scalar = abs->cast_ptr<abstract::AbstractScalar>();
+      MS_EXCEPTION_IF_NULL(scalar);
+      auto scalar_value = scalar->BuildValue();
+      MS_EXCEPTION_IF_NULL(scalar_value);
+      if (scalar_value->isa<StringImm>()) {
+        str = GetValue<std::string>(scalar_value);
+        if (GetValueNode<StringImmPtr>(inputs[error_type_node_index]) == nullptr) {
+          (void)key_value->keys.emplace_back(NewValueNode(std::make_shared<StringImm>(str)));
+          (void)key_value->values.emplace_back(inputs[error_type_node_index]);
+        }
+        return str;
+      }
+    }
+    MS_LOG(EXCEPTION) << "The abstract of exception type is not scalar: " << abs->ToString();
+  }
+
+  std::string GetScalarStringValue(const AbstractBasePtr &abs) const {
+    MS_EXCEPTION_IF_NULL(abs);
+    auto scalar = abs->cast<abstract::AbstractScalarPtr>();
+    MS_EXCEPTION_IF_NULL(scalar);
+    auto scalar_value = scalar->BuildValue();
+    return scalar_value->ToString();
+  }
+
   // raise(string, keys, values, io) --> PyExecute(string, keys, values, io)
   AnfNodePtr ConvertRaise(const CNodePtr &cnode) const {
     const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
@@ -890,11 +1077,66 @@ class AfterOptARewriter : public BaseRewriter {
     const auto &fg = cnode->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
     MS_LOG(DEBUG) << "Raise node: " << cnode->DebugString();
-    auto raise_pyexecute_node = std::make_shared<CNode>(*cnode);
+    const auto &inputs = cnode->inputs();
+    std::shared_ptr<KeyValueInfo> key_value = std::make_shared<KeyValueInfo>();
+    key_value->keys = {NewValueNode(prim::kPrimMakeTuple)};
+    key_value->values = {NewValueNode(prim::kPrimMakeTuple)};
+    std::string exception_type = GetExceptionType(inputs[1]->abstract(), cnode, key_value);
+    size_t index_begin = 2;
+    size_t index_end = inputs.size() - 2;
+    size_t size_if_empty = 4;
+    MS_EXCEPTION_IF_NULL(cnode);
+    std::string exception_string;
+    // Process raise ValueError()
+    if (inputs.size() == size_if_empty) {
+      std::string key = MakeRaiseKey(key_value->num_str);
+      (void)key_value->keys.emplace_back(NewValueNode(std::make_shared<StringImm>(key)));
+      (void)key_value->values.emplace_back(NewValueNode(std::make_shared<StringImm>("")));
+      exception_string = key;
+    }
+    // Processed in units of nodes. Raise ValueError(xxxx)
+    for (size_t index = index_begin; index < index_end; ++index) {
+      const auto input = inputs[index];
+      auto input_abs = input->abstract();
+      MS_EXCEPTION_IF_NULL(input_abs);
+      const bool need_symbol = CheckNeedSymbol(input_abs);
+      if (need_symbol) {
+        exception_string += "'";
+      }
+      bool need_comma = !IsPrimitiveCNode(input, prim::kPrimMakeTuple);
+      exception_string += GetExceptionString(input_abs, input, key_value, need_symbol, need_comma);
+      if (need_symbol) {
+        exception_string += "'";
+      }
+      if (index != inputs.size() - 1) {
+        exception_string += ", ";
+      }
+    }
+    bool need_out_symbol = inputs.size() > 5;
+    if (need_out_symbol) {
+      exception_string = "(" + exception_string + ")";
+    }
+    // condition has variable but script does not.
+    if (key_value->keys.size() <= 1) {
+      std::string key = MakeRaiseKey(key_value->num_str);
+      (void)key_value->keys.emplace_back(NewValueNode(std::make_shared<StringImm>(key)));
+      (void)key_value->values.emplace_back(NewValueNode(std::make_shared<StringImm>(exception_string)));
+      exception_string = key;
+    }
+    // Build PyExecute node for raise
+    const std::string error_msg =
+      "__import__('mindspore').common._utils.raise_func(" + exception_type + "," + exception_string + ")";
+    const auto script_str = std::make_shared<StringImm>(error_msg);
+    // Pack local parameter keys
+    const auto key_value_name_tuple = fg->NewCNodeInOrder(key_value->keys);
+    // Pack local parameter values
+    const auto key_value_tuple = fg->NewCNodeInOrder(key_value->values);
+    // Build the PyExecute node for raise error.
+    auto prim = std::make_shared<Primitive>(*prim::kPrimPyExecute);
+    prim->set_attr("is_raise_prim", MakeValue(true));
+    const auto raise_pyexecute_node = fg->NewCNodeInOrder(
+      {NewValueNode(prim), NewValueNode(script_str), key_value_name_tuple, key_value_tuple, inputs[inputs.size() - 1]});
     raise_pyexecute_node->CloneUserData(cnode);
-    auto raise_prim = std::make_shared<Primitive>(*prim::kPrimPyExecute);
-    raise_prim->set_attr("is_raise_prim", MakeValue(true));
-    raise_pyexecute_node->set_input(0, NewValueNode(raise_prim));
     raise_pyexecute_node->set_debug_info(cnode->debug_info());
     MS_LOG(DEBUG) << "Raise convert to PyExecute node: " << raise_pyexecute_node->DebugString();
     return raise_pyexecute_node;
@@ -1022,9 +1264,14 @@ class AfterOptARewriter : public BaseRewriter {
   }
 
   // Convert ValueNode<ClassType> to PyExecute("type", ("None"), ("None")).
-  AnfNodePtr ClassTypeConvertPyExecute(const FuncGraphPtr &func_graph) {
+  AnfNodePtr ClassTypeConvertPyExecute(const FuncGraphPtr &func_graph, const ClassTypePtr &clt) {
     MS_EXCEPTION_IF_NULL(func_graph);
-    auto str_type = std::make_shared<StringImm>("type");
+    MS_EXCEPTION_IF_NULL(clt);
+    const auto &class_name = clt->name();
+    auto begin = class_name.find("'") + 1;
+    auto end = class_name.substr(begin).find("'");
+    auto class_type = class_name.substr(begin, end);
+    auto str_type = std::make_shared<StringImm>(class_type);
     auto str_value = std::make_shared<StringImm>("None");
     auto script_node = NewValueNode(str_type);
 
@@ -1042,20 +1289,49 @@ class AfterOptARewriter : public BaseRewriter {
   void CheckCNodeInputsHasClassType(const CNodePtr &cnode) {
     MS_EXCEPTION_IF_NULL(cnode);
     const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
-    if (!support_fallback_runtime || !IsPrimitiveCNode(cnode, prim::kPrimMakeTuple)) {
+    const auto &cur_func = cnode->func_graph();
+    if (!support_fallback_runtime ||
+        (!IsPrimitiveCNode(cnode, prim::kPrimMakeTuple) && !IsPrimitiveCNode(cnode, prim::kPrimPyExecute))) {
       return;
     }
-    const auto &inputs = cnode->inputs();
-    const auto &cur_func = cnode->func_graph();
-    MS_EXCEPTION_IF_NULL(cur_func);
-    for (auto &input : inputs) {
-      auto class_type = GetValueNode<ClassTypePtr>(input);
-      if (class_type == nullptr) {
-        continue;
+    if (IsPrimitiveCNode(cnode, prim::kPrimPyExecute)) {
+      constexpr auto num_three = 3;
+      const auto &inputs = cnode->inputs();
+      auto value_list = inputs[num_three];
+      if (value_list->isa<ValueNode>()) {
+        auto tuple_node = GetValueNode(value_list);
+        if (tuple_node->isa<ValueTuple>()) {
+          auto value_tuple = tuple_node->cast<ValueTuplePtr>()->value();
+          std::vector<AnfNodePtr> make_tuple = {NewValueNode(prim::kPrimMakeTuple)};
+          bool found_clt = false;
+          for (auto value : value_tuple) {
+            if (value->isa<parse::ClassType>()) {
+              auto class_type = value->cast<ClassTypePtr>();
+              auto type_py_execute = ClassTypeConvertPyExecute(cur_func, class_type);
+              (void)make_tuple.emplace_back(type_py_execute);
+              found_clt = true;
+            } else {
+              (void)make_tuple.emplace_back(NewValueNode(value));
+            }
+          }
+          if (found_clt) {
+            (void)manager_->Replace(value_list, cur_func->NewCNodeInOrder(make_tuple));
+            set_need_renormalized(true);
+          }
+        }
       }
-      auto type_py_execute = ClassTypeConvertPyExecute(cur_func);
-      (void)manager_->Replace(input, type_py_execute);
-      set_need_renormalized(true);
+    } else {
+      const auto &inputs = cnode->inputs();
+      MS_EXCEPTION_IF_NULL(cur_func);
+      for (auto &input : inputs) {
+        auto class_type = GetValueNode<ClassTypePtr>(input);
+        if (class_type == nullptr) {
+          continue;
+        }
+        auto type_py_execute = ClassTypeConvertPyExecute(cur_func, class_type);
+        (void)manager_->Replace(input, type_py_execute);
+        set_need_renormalized(true);
+      }
     }
   }
 

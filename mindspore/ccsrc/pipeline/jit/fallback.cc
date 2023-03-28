@@ -151,4 +151,6 @@ TypePtr GetJitAnnotationTypeFromComment(const AnfNodePtr &node) {
   }
   return nullptr;
 }
+
+std::string MakeRaiseKey(const int index) { return "__internal_error_value" + std::to_string(index) + "__"; }
 }  // namespace mindspore
