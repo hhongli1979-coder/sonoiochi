@@ -44,6 +44,7 @@
 #include "ops/primitive_c.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
+#include "utils/ms_context.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -160,8 +161,12 @@ class BatchNormInfer : public abstract::OpInferBase {
 
     if (!x_shape_ptr->IsDynamic() && !scale_shape_ptr->IsDynamic()) {
       // auto format = GetValue<std::string>(primitive->GetAttr(kFormat));
-      (void)CheckAndConvertUtils::CheckInRange("rank of images", SizeToLong(x_shape.size()), kIncludeBoth, {2, 4},
-                                               prim_name);
+      auto context_ptr = MsContext::GetInstance();
+      MS_EXCEPTION_IF_NULL(context_ptr);
+      auto is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+      size_t x_rank_max = (is_ascend ? 5 : 4);
+      (void)CheckAndConvertUtils::CheckInRange("rank of images", SizeToLong(x_shape.size()), kIncludeBoth,
+                                               {2, x_rank_max}, prim_name);
       auto format = get_format_in_infer(primitive);
       auto channel = format == "NHWC" ? x_shape.back() : x_shape[1];
       if (scale_shape[kInputIndex0] != channel) {

@@ -102,6 +102,14 @@ const AnfNodePtr BatchNorm2BNInfer::Process(const FuncGraphPtr &graph, const Anf
     return nullptr;
   }
 
+  auto origin_prim = common::AnfAlgo::GetCNodePrimitive(cnode);
+  if (origin_prim->HasAttr(kAttrFormat)) {
+    auto format = origin_prim->GetAttr(kAttrFormat);
+    if (format->ToString() == "NCDHW") {
+      origin_prim->set_name(kBatchNorm3DOpName);
+      return nullptr;
+    }
+  }
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto bn_infer = CreateBNInfer(graph, cnode);
