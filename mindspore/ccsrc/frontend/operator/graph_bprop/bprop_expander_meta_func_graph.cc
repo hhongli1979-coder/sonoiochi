@@ -166,7 +166,7 @@ void RegMathBpropExpanderOps3() {
   REGISTER_EXPANDER_BPROP_IMPL(ReduceMax);
   REGISTER_EXPANDER_BPROP_IMPL(ReduceMin);
   REGISTER_EXPANDER_BPROP_IMPL(ReduceMean);
-  REGISTER_EXPANDER_BPROP_IMPL(ReduceSum);
+  // REGISTER_EXPANDER_BPROP_IMPL(ReduceSum);
   REGISTER_EXPANDER_BPROP_IMPL(ReduceProd);
   REGISTER_EXPANDER_BPROP_IMPL(Betainc);
   REGISTER_EXPANDER_BPROP_IMPL(LogMatrixDeterminant);
@@ -195,7 +195,6 @@ void RegMathBpropExpanderOps3() {
   REGISTER_EXPANDER_BPROP_IMPL(BesselJ0);
   REGISTER_EXPANDER_BPROP_IMPL(ArgMaxWithValue);
   REGISTER_EXPANDER_BPROP_IMPL(ArgMinWithValue);
-  REGISTER_EXPANDER_BPROP_IMPL(MaximumGrad);
 }
 
 void RegNNBpropExpanderOps1() {
@@ -286,7 +285,7 @@ void RegNNBpropExpanderOps2() {
   REGISTER_EXPANDER_BPROP_IMPL(DynamicGRUV2);
   REGISTER_EXPANDER_BPROP_IMPL(Pad);
   REGISTER_EXPANDER_BPROP_IMPL(ROIAlign);
-  REGISTER_EXPANDER_BPROP_IMPL(Conv2D);
+  // REGISTER_EXPANDER_BPROP_IMPL(Conv2D);
   REGISTER_EXPANDER_BPROP_IMPL(Conv2DTranspose);
   REGISTER_EXPANDER_BPROP_IMPL(Conv2DBackpropInput);
   REGISTER_EXPANDER_BPROP_IMPL(Conv2DBackpropFilter);
@@ -299,7 +298,6 @@ void RegNNBpropExpanderOps2() {
   REGISTER_EXPANDER_BPROP_IMPL(BCEWithLogitsLoss);
   REGISTER_EXPANDER_BPROP_IMPL(KLDivLoss);
   REGISTER_EXPANDER_BPROP_IMPL(ExtractImagePatches);
-  REGISTER_EXPANDER_BPROP_IMPL(Conv3D);
 }
 
 void RegArrayBpropExpanderOps1() {
@@ -378,8 +376,8 @@ void RegArrayBpropExpanderOps2() {
   REGISTER_EXPANDER_BPROP_IMPL(Triu);
   REGISTER_EXPANDER_BPROP_IMPL(ZerosLike);
   REGISTER_EXPANDER_BPROP_IMPL(Concat);
-  REGISTER_EXPANDER_BPROP_IMPL(Reshape);
-  REGISTER_EXPANDER_BPROP_IMPL(ExpandDims);
+  // REGISTER_EXPANDER_BPROP_IMPL(Reshape);
+  // REGISTER_EXPANDER_BPROP_IMPL(ExpandDims);
   REGISTER_EXPANDER_BPROP_IMPL(Gather);
   REGISTER_EXPANDER_BPROP_IMPL(GatherV2);
   REGISTER_EXPANDER_BPROP_IMPL(Tile);
@@ -390,8 +388,6 @@ void RegArrayBpropExpanderOps2() {
   REGISTER_EXPANDER_BPROP_IMPL(UnsortedSegmentMin);
   REGISTER_EXPANDER_BPROP_IMPL(UnsortedSegmentMax);
 }
-
-void RegClipBpropExpanderOps() { REGISTER_EXPANDER_BPROP_IMPL(ClipByNorm); }
 
 void RegInnerBpropExpanderOps() {
   REGISTER_EXPANDER_BPROP_IMPL(ResizeBilinearV2);
@@ -404,6 +400,11 @@ void RegOtherBpropExpanderOps() {
   REGISTER_EXPANDER_BPROP_IMPL(IOU);
 }
 
+void RegClipBpropExpanderOps() {}
+void RegCommBpropExpanderOps() {}
+void RegQuantBpropExpanderOps() {}
+void RegSparseBpropExpanderOps() {}
+
 void RegBpropExpanderOps() {
   RegMathBpropExpanderOps1();
   RegMathBpropExpanderOps2();
@@ -413,8 +414,11 @@ void RegBpropExpanderOps() {
   RegArrayBpropExpanderOps1();
   RegArrayBpropExpanderOps2();
   RegClipBpropExpanderOps();
+  RegCommBpropExpanderOps();
   RegInnerBpropExpanderOps();
   RegOtherBpropExpanderOps();
+  RegQuantBpropExpanderOps();
+  RegSparseBpropExpanderOps();
 }
 }  // namespace graph_bprop
 }  // namespace mindspore
