@@ -40,16 +40,10 @@ bool Dilation2DCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const st
   auto kernel_ptr = std::dynamic_pointer_cast<ops::Dilation2D>(base_operator);
   kernel_name_ = kernel_ptr->name();
 
-  input_shape_ = inputs[kInputIndex]->GetShapeVector();
-  filter_shape_ = inputs[kFilterIndex]->GetShapeVector();
-  output_shape_ = outputs[kOutputIndex]->GetShapeVector();
-
   stride_ = kernel_ptr->get_stride();
   dilation_ = kernel_ptr->get_dilation();
   pad_mode_ = kernel_ptr->get_pad_mode();
   format_ = kernel_ptr->get_format();
-
-  CheckKernelParam();
 
   if (!MatchKernelFunc(base_operator, inputs, outputs)) {
     return false;
@@ -69,6 +63,11 @@ int Dilation2DCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const s
   if (ret != 0) {
     return ret;
   }
+
+  input_shape_ = inputs[kInputIndex]->GetShapeVector();
+  filter_shape_ = inputs[kFilterIndex]->GetShapeVector();
+  output_shape_ = outputs[kOutputIndex]->GetShapeVector();
+  CheckKernelParam();
   return KRET_OK;
 }
 
