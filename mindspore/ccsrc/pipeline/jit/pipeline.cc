@@ -1846,6 +1846,7 @@ void CloseTsd(bool force) {
 }
 
 void InitPipeline() {
+  mindspore::LogWriter::SetExceptionHandler(HandleExceptionPy);
   // set python env flag
   RecordInitStatus();
   mindspore::python_adapter::set_python_env_flag(true);
