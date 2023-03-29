@@ -72,10 +72,10 @@ NodePtr Emitter::Emit(const std::string &op_name, const NodePtrList &inputs, con
       }
     }
   }
-  return EmitOp(primc, inputs, attrs);
+  return EmitOp(primc, inputs);
 }
 
-NodePtr Emitter::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs, const DAttr &attrs) const {
+NodePtr Emitter::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs) const {
   AnfNodePtrList cnode_inputs = {NewValueNode(prim)};
   cnode_inputs.reserve(inputs.size() + 1);
   (void)std::transform(inputs.cbegin(), inputs.cend(), std::back_inserter(cnode_inputs), [](const NodePtr &no) {
