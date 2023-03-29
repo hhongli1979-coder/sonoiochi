@@ -371,6 +371,7 @@ Shapes GetNodeShape(const AnfNodePtr &node) {
     }
   } else {
     auto shape_ptr = dyn_cast<abstract::Shape>(base_shape_ptr);
+    MS_LOG(ERROR) << "node name is " << node->fullname_with_scope();
     MS_EXCEPTION_IF_NULL(shape_ptr);
     shapes.push_back(shape_ptr->shape());
   }
