@@ -83,7 +83,8 @@ class SymbolTree:
         for key, value in kwargs.items():
             if isinstance(value, Node):
                 kwargs[key] = value.get_handler()
-        return Node(self._symbol_tree.create_call_function(func, targets, args_, kwargs))
+        # pylint: disable=protected-access
+        return Node(self._symbol_tree._create_call_function(func, targets, args_, kwargs))
 
     def get_handler(self) -> SymbolTreeImpl:
         return self._symbol_tree
