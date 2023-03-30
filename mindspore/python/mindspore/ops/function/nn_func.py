@@ -1479,7 +1479,7 @@ def fractional_max_pool2d(input, kernel_size, output_size=None, output_ratio=Non
     Refer to the paper `Fractional MaxPooling by Ben Graham <https://arxiv.org/abs/1412.6071>`_  for more details.
 
     Args:
-        input (Tensor): Tensor of shape :math:`(N, C, H_{in}, W_{in})`,
+        input (Tensor): Tensor of shape :math:`(N, C, H_{in}, W_{in})` or :math:`(C, H_{in}, W_{in})`,
             with float16, float32, float64, int32, int64 data type.
         kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value,
             is an int number that represents height and width of the kernel, or a tuple
@@ -1497,12 +1497,14 @@ def fractional_max_pool2d(input, kernel_size, output_size=None, output_ratio=Non
         return_indices (bool, optional): Whether to return the indices of max value. Default: False.
         _random_samples (Tensor, optional): The random step of FractionalMaxPool2d, which is a 3D tensor.
             Tensor of data type: float16, float32, double, and value is between (0, 1).
-            Supported shape :math:`(N, C, 2)`.
+            Supported shape :math:`(N, C, 2)` or :math:`(1, C, 2)`.
             Default: None.
 
     Returns:
         - **y** (Tensor) - Has the same type as the `input`.
-          Has the shape :math:`(N, C, H, W)`.
+          Has the shape :math:`(N, C, H_{out}, W_{out})` or :math:`(C, H_{out}, W_{out})` ,
+          where :math:`(H_{out}, W_{out})` = `output_size`
+          or :math:`(H_{out}, W_{out})` = `output_ratio` * :math:`(H_{in}, W_{in})`.
 
         - **argmax** (Tensor) - The indices along with the outputs, which is a Tensor, with the same shape as the
           `y` and int64 data type. It will output only when `return_indices` is True.
@@ -1582,7 +1584,7 @@ def fractional_max_pool3d(input, kernel_size, output_size=None, output_ratio=Non
     Args:
         input (Tensor): The input of FractionalMaxPool3d, which is a 4D or 5D tensor.
             Tensor of data type: float16, float32, double, int32, int64.
-            Supported shape :math:`(N, C, D_{in}, H_{in}, W_{in})`.
+            Supported shape :math:`(N, C, D_{in}, H_{in}, W_{in})` or :math:`(C, D_{in}, H_{in}, W_{in})`.
         kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value,
             is an int number that represents depth, height and width of the kernel, or a tuple
             of three int numbers that represent depth, height and width respectively.
@@ -1599,12 +1601,14 @@ def fractional_max_pool3d(input, kernel_size, output_size=None, output_ratio=Non
         return_indices (bool, optional): Whether to return the indices of max value. Default: False.
         _random_samples (Tensor, optional): The random step of FractionalMaxPool3d, which is a 3D tensor.
             Tensor of data type: float16, float32, double, and value is between (0, 1).
-            Supported shape :math:`(N, C, 3)`.
+            Supported shape :math:`(N, C, 3)` or :math:`(1, C, 3)` .
 
     Returns:
         - **y** (Tensor) - A tensor, the output of FractionalMaxPool3d.
-          Has the same data type with `imput_x`.
-          Tensor of shape :math:`(N, C, D, H, W)` .
+          Has the same data type with `input`.
+          Has the shape :math:`(N, C, D_{out}, H_{out}, W_{out})` or :math:`(C, D_{out}, H_{out}, W_{out})` ,
+          where :math:`(D_{out}, H_{out}, W_{out})` = `output_size`
+          or :math:`(D_{out}, H_{out}, W_{out})` = `output_ratio` * :math:`(D_{in}, H_{in}, W_{in})` .
 
         - **argmax** (Tensor) - The indices along with the outputs, which is a Tensor, with the same shape as the
           `y` and int32 data type. It will output only when `return_indices` is True.
@@ -2295,7 +2299,7 @@ def softsign(x):
     return softsign_(x)
 
 
-def softmax(x, axis=-1):
+def softmax(x, axis=-1, *, dtype=None):
     r"""
     Applies the Softmax operation to the input tensor on the specified axis.
     Suppose a slice in the given axis :math:`x`, then for each element :math:`x_i`,
@@ -2310,6 +2314,10 @@ def softmax(x, axis=-1):
         axis (Union[int, tuple[int]], optional): The axis to perform the Softmax operation. Default: -1.
         x (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
           additional dimensions, with float16 or float32 data type.
+
+    Keyword Args:
+        dtype (:class:`mindspore.dtype`, optional): When set, `x` will be converted to the specified type,
+            `dtype`, before execution, and dtype of returned Tensor will also be `dtype`. Default: None.
 
     Returns:
         Tensor, with the same type and shape as the logits.
@@ -2333,11 +2341,13 @@ def softmax(x, axis=-1):
     if not isinstance(axis, int):
         type_axis = type(axis).__name__
         raise TypeError(f" the type of 'axis' must be 'int', but got '{axis}' with type '{type_axis}'.")
+    if dtype is not None:
+        x = ops.cast(x, dtype)
     softmax_ = _get_cache_prim(P.Softmax)(axis=axis)
     return softmax_(x)
 
 
-def softmin(x, axis=-1):
+def softmin(x, axis=-1, *, dtype=None):
     r"""
     Applies the Softmin operation to the input tensor on the specified axis.
     Suppose a slice in the given axis :math:`x`, then for each element :math:`x_i`,
@@ -2352,6 +2362,10 @@ def softmin(x, axis=-1):
         axis (Union[int, tuple[int]], optional): The axis to perform the Softmin operation. Default: -1.
         x (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
           additional dimensions, with float16 or float32 data type.
+
+    Keyword Args:
+        dtype (:class:`mindspore.dtype`, optional): When set, `x` will be converted to the specified type,
+            `dtype`, before execution, and dtype of returned Tensor will also be `dtype`. Default: None.
 
     Returns:
         Tensor, with the same type and shape as the logits.
@@ -2372,6 +2386,8 @@ def softmin(x, axis=-1):
         [0.2341  0.636  0.0862  0.01165  0.03168 ]
     """
 
+    if dtype is not None:
+        x = ops.cast(x, dtype)
     softmax_ = _get_cache_prim(P.Softmax)(axis=axis)
     return softmax_(-x)
 
@@ -2966,7 +2982,7 @@ def prelu(x, weight):
     return prelu_(x, weight)
 
 
-def rrelu(x, lower=1 / 8, upper=1 / 3):
+def rrelu(input, lower=1.0 / 8, upper=1.0 / 3):
     r"""
 
     Randomized Leaky ReLU activation function.
@@ -2974,8 +2990,8 @@ def rrelu(x, lower=1 / 8, upper=1 / 3):
     The activation function is defined as:
 
     .. math::
-        \text{rrelu}(x_{ji}) = \begin{cases}x_{ji}, &\text{if } x_{ji} \geq 0; \cr
-        {\alpha_{ji}} * x_{ji}, &\text{otherwise.}\end{cases}
+        \text{rrelu}(input_{ji}) = \begin{cases}input_{ji}, &\text{if } input_{ji} \geq 0; \cr
+        {\alpha_{ji}} * input_{ji}, &\text{otherwise.}\end{cases}
 
     where :math:`\alpha_{ji}` ~ :math:`U(l, u)`, :math:`l \le u`.
 
@@ -2983,18 +2999,18 @@ def rrelu(x, lower=1 / 8, upper=1 / 3):
     `Empirical Evaluation of Rectified Activations in Convolution Network <https://arxiv.org/pdf/1505.00853.pdf>`_ .
 
     Args:
-        x  (Tensor): The input of rrelu is a Tensor of any dimension.
+        input  (Tensor): The input of rrelu is a Tensor of any dimension.
         lower (Union[int, float]): Slope of the activation function at x < 0. Default: 1/8.
         upper (Union[int, float]): Slope of the activation function at x < 0. Default: 1/3.
 
     Returns:
-        Tensor, after rrelu, has the same type and shape as the `x`.
+        Tensor, after rrelu, has the same type and shape as the `input`.
 
     Raises:
         TypeError: If `lower` is not a float or an int.
         TypeError: If `upper` is not a float or an int.
-        TypeError: If `x` is not a Tensor.
-        TypeError: If `x` is not a Tensor of mindspore.float16 or mindpore.float32.
+        TypeError: If `input` is not a Tensor.
+        TypeError: If `input` is not a Tensor of mindspore.float16 or mindpore.float32.
         ValueError: If `lower` is greater than upper.
 
     Supported Platforms:
@@ -3014,14 +3030,15 @@ def rrelu(x, lower=1 / 8, upper=1 / 3):
     if lower > upper:
         raise ValueError(f"For 'ops.rrelu', the value of `upper` must be greater than `lower`, "
                          f"but got upper: {upper}, lower: {lower}. ")
-    size = x.shape
-    sign_matrix = _get_cache_prim(P.Sign)()(x)
+    size = input.shape
+    sign_matrix = _get_cache_prim(P.Sign)()(input)
     negative_filter = sign_matrix.clip(None, 0)
     positive_filter = sign_matrix.clip(0, None)
-    mask = _get_cache_prim(P.Cast)()(Tensor(np.random.uniform(lower, upper, size=size)), _get_cache_prim(P.DType)()(x))
+    dtype = _get_cache_prim(P.DType)()(input)
+    mask = _get_cache_prim(P.Cast)()(Tensor(np.random.uniform(lower, upper, size=size)), dtype)
     negative_mask = negative_filter * mask * -1
     total_mask = negative_mask + positive_filter
-    out = total_mask * x
+    out = total_mask * input
     return out
 
 
@@ -3354,7 +3371,8 @@ def l1_loss(input, target, reduction='mean'):
             "none". Default: "mean".
 
     Returns:
-        Tensor, the result of l1_loss.
+        Tensor or Scalar, if `reduction` is "none", return a Tensor with same shape and dtype as `input`.
+        Otherwise, a scalar value will be returned.
 
     Raises:
         TypeError: If `input` is not a Tensor.
@@ -4701,8 +4719,8 @@ def hardtanh(input, min_val=-1.0, max_val=1.0):
 
     .. math::
         \text{hardtanh}(input) = \begin{cases}
-            1, & \text{ if } input > 1 \\
-            -1, & \text{ if } input < -1 \\
+            max_val, & \text{ if } input > max_val \\
+            min_val, & \text{ if } input < min_val \\
             input, & \text{ otherwise. }
         \end{cases}
 
@@ -4779,7 +4797,8 @@ def huber_loss(input, target, reduction='mean', delta=1.0):
             The value must be greater than zero. Default: 1.0.
 
     Returns:
-        Tensor, with the same dtype and shape as `input`.
+        Tensor or Scalar, if `reduction` is "none", return a Tensor with same shape and dtype as `input`.
+        Otherwise, a scalar value will be returned.
 
     Raises:
         TypeError: If `input` or `target` is not a Tensor.
