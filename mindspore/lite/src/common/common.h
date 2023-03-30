@@ -84,8 +84,6 @@ static const char *const kInputShapeKey = "input_shape";
 static const char *const kDynamicDimsKey = "dynamic_dims";
 static const char *const kOptimizeDimsKey = "opt_dims";
 static const char *const kPrecisionModeKey = "precision_mode";
-static const char *const kDumpOpsKey = "dump_ops";
-static const char *const kDumpDirKey = "dump_dir";
 // ascend context
 static const char *const kAscendContextSection = "ascend_context";
 static const char *const kProfilingPathKey = "profiling_path";

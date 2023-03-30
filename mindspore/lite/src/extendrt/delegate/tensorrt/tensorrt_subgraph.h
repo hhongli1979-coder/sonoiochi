@@ -15,17 +15,20 @@
  */
 #ifndef MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_TENSORRT_SUBGRAPH_H_
 #define MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_TENSORRT_SUBGRAPH_H_
+#include <experimental/any>
 #include <utility>
 #include <set>
 #include <map>
 #include <string>
 #include <vector>
 #include <memory>
+#include <nlohmann/json.hpp>
 #include "include/api/kernel.h"
 #include "src/extendrt/delegate/tensorrt/tensorrt_runtime.h"
 #include "src/extendrt/delegate/tensorrt/tensorrt_utils.h"
 #include "src/extendrt/delegate/tensorrt/tensorrt_serializer.h"
 #include "src/extendrt/delegate/tensorrt/op/tensorrt_op.h"
+#include "src/extendrt/delegate/tensorrt/op/print_plugin.h"
 #include "src/extendrt/delegate/parameter_cache/embedding_cache_manager.h"
 #include "include/api/context.h"
 #include "common/config_infos.h"
@@ -43,7 +46,8 @@ class TensorRTSubGraph {
   TensorRTSubGraph(std::vector<TensorRTOp *> ops, const std::vector<TensorInfo> &inputs,
                    const std::vector<TensorInfo> &outputs, const mindspore::Context *ctx,
                    std::shared_ptr<GPUDeviceInfo> device_info, TensorRTRuntime *runtime, bool support_resize,
-                   bool support_hw_resize, const ProfileConfigs &trt_profile_config);
+                   bool support_hw_resize, const ProfileConfigs &trt_profile_config,
+                   const std::string &dump_config_path);
   ~TensorRTSubGraph();
 
   int Prepare();
@@ -102,6 +106,9 @@ class TensorRTSubGraph {
   bool ValidInputResizeDims(const nvinfer1::Dims &construct_dims, const std::vector<int64_t> &resize_input_shape);
   bool IsValidProfileDims() const;
 
+  int addDumpPrint(TensorRTOp *cur_op);
+  int parseDumpParam();
+
   std::string name_;
   std::vector<TensorInfo> inputs_;
   std::vector<TensorInfo> outputs_;
@@ -147,6 +154,9 @@ class TensorRTSubGraph {
   bool using_input_ranges_{false};
   ProfileConfigs trt_profile_config_;
   size_t profile_index_{0};
+
+  std::map<std::string, std::experimental::any> dump_info_;
+  std::string dump_config_path_;
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_TENSORRT_SUBGRAPH_H_
