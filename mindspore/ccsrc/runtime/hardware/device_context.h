@@ -237,6 +237,7 @@ class BACKEND_EXPORT DeprecatedKernelExecutor : public KernelExecutor {
   // It is deprecated and will be removed in a future version
   virtual void UnifyMindIR(const KernelGraphPtr &graph) const;
   virtual void AddUnifyMindIRPass(const std::shared_ptr<opt::GraphOptimizer> &opt) const;
+  virtual void AddMindIRPass(const KernelGraphPtr &graph) const {};
 
   // Get rank id for distributed training.
   // It is deprecated and will be removed in a future version

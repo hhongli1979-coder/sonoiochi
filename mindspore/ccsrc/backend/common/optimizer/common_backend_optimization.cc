@@ -256,5 +256,40 @@ void DynamicShapeConvertPass(const std::shared_ptr<session::KernelGraph> &kernel
   }
 #endif
 }
+
+void OptimizationWithoutBackendXXX(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
+  //  MS_EXCEPTION_IF_NULL(kernel_graph);
+  //  DumpIRUtil(kernel_graph, "before_OptimizationWithoutBackendXXX");
+  //  auto pm = std::make_shared<PassManager>("common_eliminate_illegal_data_type_pm");
+  //  pm->AddPass(std::make_shared<ConvertListToTuple>("convert_list_to_tuple"));
+  //  pm->AddPass(std::make_shared<EliminateFuncDataType>());
+  EliminateIllegalDataTypePass(kernel_graph);
+  //  pm->AddPass(std::make_shared<ConvTransposeToConvBackpropInputPass>());
+  //  pm->AddPass(std::make_shared<CustomOpRegInfoToAttr>());
+  //  pm->AddPass(std::make_shared<InplaceAssignForCustomOp>());
+  //  pm->AddPass(std::make_shared<ConvertAttrToUnifyMindIR>());
+  CommonUnifyMindIR(kernel_graph);
+  //  pm->AddPass(std::make_shared<AddDynamicShapeAttr>());
+  //  pm->AddPass(std::make_shared<ConvertDynamicBroadcastTo>());
+  //  pm->AddPass(std::make_shared<ReduceOptimizer>());
+  //  pm->AddPass(std::make_shared<ConvertConstInputToAttr>());
+  //  pm->AddPass(std::make_shared<CustomOpConstInputToAttr>());
+  //  pm->AddPass(std::make_shared<ConvertConstInputToTensorInput>());
+  //  pm->AddPass(std::make_shared<ConvertTupleOutputToMaketuple>());
+  //  pm->AddPass(std::make_shared<ConvertUnusedTupleParaToMakeTuple>());
+  //  pm->AddPass(std::make_shared<ConvertConstScalarToTensor>());
+  //  if (kernel_graph->has_flag(kAttrMutableKernel) || kernel_graph->has_flag(kFlagEnableRunGraphBySingleOp)) {
+  //    pm->AddPass(std::make_shared<ConvertTupleInputToDynamicInput>());
+  //  }
+  //  pm->AddPass(std::make_shared<FlattenConcatFission>());
+  //  pm->AddPass(std::make_shared<AddDropoutAttrs>());
+  //  pm->AddPass(std::make_shared<AddInputStructuralForPyExecute>());
+  //  auto opt = std::make_shared<GraphOptimizer>();
+  //  opt->AddPassManager(GetEliminateIllegalDataTypePassManager());
+  //  (void)opt->Optimize(kernel_graph);
+  //  kernel_graph->SetExecOrderByDefault();
+  //  DumpIRUtil(kernel_graph, "after_OptimizationWithoutBackendXXX");
+  BackendCommonOptimization(kernel_graph);
+}
 }  // namespace opt
 }  // namespace mindspore

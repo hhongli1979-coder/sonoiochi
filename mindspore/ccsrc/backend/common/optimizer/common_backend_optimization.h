@@ -30,6 +30,10 @@ void EliminateIllegalDataTypePass(const std::shared_ptr<session::KernelGraph> &k
 void DynamicShapeConvertPass(const std::shared_ptr<session::KernelGraph> &kernel_graph);
 PassManagerPtr GetEliminateIllegalDataTypePassManager();
 PassManagerPtr GetBackendCommonOptimizationPassManagerPtr(const FuncGraphPtr &graph);
+
+BACKEND_EXPORT void OptimizationWithoutBackendXXX(const std::shared_ptr<session::KernelGraph> &kernel_graph);
+BACKEND_EXPORT void AscendUnifyMindIRXXX(const std::shared_ptr<session::KernelGraph> &kernel_graph);
+
 }  // namespace opt
 }  // namespace mindspore
 
