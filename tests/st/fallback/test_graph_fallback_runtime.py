@@ -925,7 +925,6 @@ class UNet(ms.nn.Cell):
         return out
 
 
-@pytest.mark.skip(reason="No support PyExecute Add.")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -944,7 +943,6 @@ def test_resolve_cust_class():
     assert output == 200
 
 
-@pytest.mark.skip("PyExecute node can not be used in meta fg.")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -976,7 +974,6 @@ class PrintPyExecuteNet(ms.nn.Cell):
         return out
 
 
-@pytest.mark.skip("PyExecute node can not be used in meta fg.")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -1219,6 +1216,4 @@ def test_pyexecute_as_multitype_fg_input():
     sub_class_obj = sub_class()
     sub_class_obj[0] = [1, 2, 3, 4, 5]
     net = InnerNet(sub_class_obj)
-    with pytest.raises(RuntimeError) as err:
-        net(1)
-    assert "current input arguments types are" in str(err.value)
+    assert net(1) is None

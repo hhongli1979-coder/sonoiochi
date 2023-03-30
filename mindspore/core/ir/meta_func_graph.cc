@@ -58,26 +58,28 @@ FuncGraphPtr MetaFuncGraph::GenerateStubFunc(const TypePtrList &types) const {
 
 FuncGraphPtr MetaFuncGraph::GenerateFuncGraph(const abstract::AbstractBasePtrList &args_abs_list) {
   TypePtrList types;
+  bool has_any = false;
   (void)std::transform(args_abs_list.begin(), args_abs_list.end(), std::back_inserter(types),
-                       [](const AbstractBasePtr &arg) -> TypePtr {
+                       [&has_any](const AbstractBasePtr &arg) -> TypePtr {
                          MS_EXCEPTION_IF_NULL(arg);
                          if (arg->isa<abstract::AbstractAny>()) {
+                           has_any = true;
                            return std::make_shared<External>();
                          }
                          return arg->BuildType();
                        });
   // filter unsafe characters in log print since name_ is from outside
   auto iter = cache_.find(types);
-  if (iter == cache_.end()) {
+  if (iter == cache_.end() || has_any) {
     FuncGraphPtr fg = GenerateFromTypes(types);
     MS_EXCEPTION_IF_NULL(fg);
-    MS_LOG(INFO) << "MetaFuncgraph: cache miss for types: " << mindspore::ToString(args_abs_list)
+    MS_LOG(ERROR) << "MetaFuncgraph: cache miss for types: " << mindspore::ToString(args_abs_list)
                  << ", g: " << fg->ToString();
     cache_[types] = fg;
     return fg;
   } else {
     MS_EXCEPTION_IF_NULL(iter->second);
-    MS_LOG(DEBUG) << "MetaFuncgraph: cache hit for types: " << mindspore::ToString(args_abs_list)
+    MS_LOG(ERROR) << "MetaFuncgraph: cache hit for types: " << mindspore::ToString(args_abs_list)
                   << ", g: " << iter->second->ToString();
     return iter->second;
   }

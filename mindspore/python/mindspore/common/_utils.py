@@ -83,10 +83,10 @@ def get_slice_shape(dtype, shape):
     return tuple(new_shape)
 
 
-def dict_setitem(dic, key, val):
-    """Set an element to dict."""
-    dic.__setitem__(key, val)
-    return dic
+def general_setitem(data, key, val):
+    """Set an element to data."""
+    data.__setitem__(key, val)
+    return data
 
 
 def raise_func(type_name, script):

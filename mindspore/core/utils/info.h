@@ -57,6 +57,11 @@ class Location {
   std::string expr_src() const { return expr_src_; }
 
   bool operator<(const Location &other) const;
+  std::vector<std::string> synonyms() { return synonyms_; }
+  void add_synonyms(const std::string &name) { synonyms_.push_back(name); }
+  void erase_synonyms(const std::string &name) {
+    synonyms_.erase(std::remove(synonyms_.begin(), synonyms_.end(), name), synonyms_.end());
+  }
 
  private:
   std::string file_name_;
@@ -65,6 +70,7 @@ class Location {
   int line_end_;
   int column_end_;
   std::string expr_src_;
+  std::vector<std::string> synonyms_;
 };
 
 class TraceContext {
@@ -172,6 +178,7 @@ class MS_CORE_API DebugInfo {
     if (top != nullptr) {
       trace_info_ = top->trace_info();
       location_ = top->location();
+
     }
   }
 

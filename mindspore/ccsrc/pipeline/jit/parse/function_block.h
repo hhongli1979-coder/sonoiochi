@@ -123,10 +123,14 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
       MS_LOG(DEBUG) << "Add '" << name << "', " << node->DebugString();
       (void)local_py_params_keys_.emplace(std::pair<std::string, AnfNodePtr>(name, NewValueNode(name)));
       (void)local_py_params_values_.emplace(std::pair<std::string, AnfNodePtr>(name, node));
+      node->debug_info()->location()->add_synonyms(name);
     } else {
       // Find the same position in 'values', and update the node.
       MS_LOG(DEBUG) << "Update '" << name << "', " << local_py_params_values_[name]->DebugString() << " -> "
                     << node->DebugString();
+      auto origin_node = local_py_params_values_[name];
+      origin_node->debug_info()->location()->erase_synonyms(name);
+      node->debug_info()->location()->add_synonyms(name);
       local_py_params_values_[name] = node;
     }
   }
