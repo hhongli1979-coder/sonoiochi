@@ -826,6 +826,7 @@ class Profiler:
 
     def _ascend_graph_analyse(self):
         """Ascend graph mode analyse."""
+        logger.info("test...")
         self._ascend_profiler.finalize()
 
         job_id = self._get_profiling_job_id()
