@@ -40,5 +40,9 @@ REG_BPROP_BUILDER("make_range").SetBody(BODYFUNC(ib) {
     }
   }
 });
+<<<<<<< HEAD
+=======
+
+>>>>>>> upstream/r2.0
 REG_BPROP_BUILDERS_END
 }  // namespace mindspore::expander::bprop

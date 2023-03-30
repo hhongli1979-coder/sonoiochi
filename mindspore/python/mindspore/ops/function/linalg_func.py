@@ -37,8 +37,13 @@ def eig(A):
     Computes the eigenvalues and eigenvectors of a square matrix(batch square matrices).
 
     Args:
+<<<<<<< HEAD
         A (Tensor): Square matrices of shape :math:`(*, N, N)`,
             with float32, float64, complex64 or complex128 data type.
+=======
+        A (Tensor) - Square matrices of shape :math:`(*, N, N)`,
+          with float32, float64, complex64 or complex128 data type.
+>>>>>>> upstream/r2.0
 
     Returns:
         - **eigen_values** (Tensor) - Shape :math:`(*, N)`. eigenvalues of
@@ -56,7 +61,11 @@ def eig(A):
 
     Examples:
         >>> input_x = Tensor(np.array([[1.0, 0.0], [0.0, 2.0]]), mindspore.float32)
+<<<<<<< HEAD
         >>> u, v = ops.eig(input_x)
+=======
+        >>> u, v = eig(input_x)
+>>>>>>> upstream/r2.0
         >>> print(u)
         [1.+0.j 2.+0.j]
         >>> print(v)
@@ -77,6 +86,7 @@ def geqrf(input):
 
     This function returns two tensors (`y`, `tau`).
 
+<<<<<<< HEAD
     Args:
         input (Tensor): Tensor of shape :math:`(*, m, n)`, input must be a matrix greater than or equal to 2D,
             with dtype of float32, float64, complex64, complex128.
@@ -85,6 +95,16 @@ def geqrf(input):
         - **y** (Tensor) - Tensor of shape :math:`(*, m, n)`, has the same dtype as the `input`.
         - **tau** (Tensor) - Tensor of shape :math:`(*, p)` and :math:`p = min(m, n)`,
           has the same dtype as the `input`.
+=======
+
+     Args:
+        input (Tensor) - Tensor of shape :math:`(*, m, n)`, input must be a matrix greater than or equal to 2D,
+          with dtype of float32, float64, complex64, complex128.
+
+    Returns:
+        y (Tensor) - Tensor of shape :math:`(*, m, n)`, has the same dtype as the `x`.
+        tau (Tensor) - Tensor of shape :math:`(*, p)` and :math:`p = min(m, n)`, has the same dtype as the `x`.
+>>>>>>> upstream/r2.0
 
     Raises:
         TypeError: If `input` is not a Tensor.
@@ -96,7 +116,11 @@ def geqrf(input):
 
     Examples:
         >>> input_x = Tensor(np.array([[-2.0, -1.0], [1.0, 2.0]]).astype(np.float32))
+<<<<<<< HEAD
         >>> y, tau = ops.geqrf(input_x)
+=======
+        >>> y, tau = geqrf(input_x)
+>>>>>>> upstream/r2.0
         >>> print(y)
         [[ 2.236068   1.7888544]
          [-0.236068   1.3416407]]
@@ -176,7 +200,7 @@ def pinv(x, *, atol=None, rtol=None, hermitian=False):
     Batch matrices are supported. If x is a batch matrix, the output has the same batch dimension when
     atol or rtol is float.
     If atol or rtol is a Tensor, its shape must be broadcast to the singular value returned by
-    `x.svd <https://www.mindspore.cn/docs/en/master/api_python/ops/mindspore.ops.svd.html>`_ .
+    `x.svd <https://www.mindspore.cn/docs/en/r2.0/api_python/ops/mindspore.ops.svd.html>`_ .
     If x.shape is :math:`(B, M, N)`, and the shape of atol or rtol is :math:`(K, B)`, the output
     shape is :math:`(K, B, N, M)`.
     When the Hermitian is True, temporary support only real domain, x is treated as a real symmetric, so x is
@@ -186,13 +210,13 @@ def pinv(x, *, atol=None, rtol=None, hermitian=False):
     characteristic value), it is set to zero, and is not used in the computations.
     If rtol is not specified and x is a matrix of dimensions (M, N), then rtol is set to
     be :math:`rtol=max(M, N)*\varepsilon`, :math:`\varepsilon` is the
-    `eps <https://www.mindspore.cn/docs/en/master/api_python/ops/mindspore.ops.Eps.html>`_ value of x.dtype.
+    `eps <https://www.mindspore.cn/docs/en/r2.0/api_python/ops/mindspore.ops.Eps.html>`_ value of x.dtype.
     If rtol is not specified and atol specifies a value larger than zero, rtol is set to zero.
 
     .. note::
         This function uses
-        `svd <https://www.mindspore.cn/docs/en/master/api_python/ops/mindspore.ops.svd.html>`_ internally,
-        (or `eigh <https://www.mindspore.cn/docs/en/master/api_python/scipy/mindspore.scipy.linalg.eigh.html>`_ ,
+        `svd <https://www.mindspore.cn/docs/en/r2.0/api_python/ops/mindspore.ops.svd.html>`_ internally,
+        (or `eigh <https://www.mindspore.cn/docs/en/r2.0/api_python/scipy/mindspore.scipy.linalg.eigh.html>`_ ,
         when hermitian = True). So it has the same problem as these functions. For details,
         see the warnings in svd() and eigh().
 
@@ -297,7 +321,11 @@ def qr(input, mode='reduced'):
         ValueError: If the dimension of `input` is less than 2.
 
     Supported Platforms:
+<<<<<<< HEAD
         ``Ascend`` ``CPU``
+=======
+        ``Ascend`` ``GPU`` ``CPU``
+>>>>>>> upstream/r2.0
 
     Examples:
         >>> input = Tensor(np.array([[20., -31, 7], [4, 270, -90], [-8, 17, -32]]), mstype.float32)

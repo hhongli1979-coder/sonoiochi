@@ -241,11 +241,19 @@ class DeviceAddress : public mindspore::DeviceSync {
     if (other == this) {
       return;
     }
+<<<<<<< HEAD
     other->ptr_ = ptr_;
     other->from_mem_pool_ = from_mem_pool_;
     other->set_deleter(deleter());
     ptr_ = nullptr;
     from_mem_pool_ = false;
+=======
+    other->set_ptr(GetMutablePtr());
+    other->set_from_mem_pool(from_mem_pool());
+    other->set_deleter(deleter());
+    set_ptr(nullptr);
+    set_from_mem_pool(false);
+>>>>>>> upstream/r2.0
     deleter_ = nullptr;
   }
 

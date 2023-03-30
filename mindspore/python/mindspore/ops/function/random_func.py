@@ -614,8 +614,12 @@ def randperm(n, seed=0, offset=0, dtype=mstype.int64):
             uint8, int64, float64, float32, float16. Default: int64.
 
     Returns:
+<<<<<<< HEAD
         Tensor. Its shape is specified by the required args `n`. Its type is specified by `dtype`.
         Otherwise is default.
+=======
+        Tensor. Its shape is specified by the required args `n`. Its type is spcified by `dtype`. Otherwise is default.
+>>>>>>> upstream/r2.0
 
     Raises:
         TypeError: If `dtype` is not allowed.
@@ -624,7 +628,7 @@ def randperm(n, seed=0, offset=0, dtype=mstype.int64):
         ValueError: If `n` is larger than the maximal data of the set dtype.
 
     Supported Platforms:
-        ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> n = 4

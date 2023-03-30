@@ -27,7 +27,10 @@ constexpr uint32_t kOutputNum = 1;
 constexpr uint32_t kIndex0 = 0;
 constexpr uint32_t kIndex2 = 2;
 constexpr uint32_t kIndex3 = 3;
+<<<<<<< HEAD
 constexpr uint32_t kIndex4 = 4;
+=======
+>>>>>>> upstream/r2.0
 const int64_t kParallelDataNum = 1024 * 1024;
 const char *kResizeArea = "ResizeArea";
 

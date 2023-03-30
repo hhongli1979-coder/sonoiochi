@@ -38,10 +38,13 @@ constexpr size_t kInputX2Idx = 2;
 constexpr size_t kInputBiasIdx = 3;
 }  // namespace
 STATUS MatMulFusionMapper::Mapper(const CNodePtr &cnode) {
+<<<<<<< HEAD
   auto quant_holder = GetCNodeQuantHolder(cnode);
   if (quant_holder->quant_type() != quant::QUANT_NONE) {
     return QuantMapper(cnode);
   }
+=======
+>>>>>>> upstream/r2.0
   if (cnode->size() < kInputSizeWithoutBias) {
     MS_LOG(ERROR) << "Input size cannot < " << kInputSizeWithoutBias << ", node " << cnode->fullname_with_scope();
     return RET_ERROR;
@@ -109,6 +112,7 @@ STATUS MatMulFusionMapper::Mapper(const CNodePtr &cnode) {
     dst_prim->AddAttr("transpose_x2", transpose_b);
   }
   dst_prim->SetAttrs(src_prim->attrs());
+<<<<<<< HEAD
   return RET_OK;
 }
 
@@ -141,6 +145,8 @@ STATUS MatMulFusionMapper::QuantMapper(const CNodePtr &cnode) {
     }
   }
   value_node->set_value(dst_prim);
+=======
+>>>>>>> upstream/r2.0
   return RET_OK;
 }
 

@@ -24,8 +24,15 @@ namespace mindspore {
 namespace device {
 class BACKEND_EXPORT PinMemPool : public DynamicMemPoolBestFit {
  public:
+<<<<<<< HEAD:mindspore/ccsrc/runtime/device/gsm/pin_mem_pool.h
   ~PinMemPool() = default;
   virtual void PinnedMemAlloc(DeviceMemPtr *addr, size_t size) = 0;
+=======
+  explicit BACKEND_EXPORT HostMemPool(size_t max_size) : max_size_(max_size) {}
+  virtual ~HostMemPool() = default;
+  virtual void *Malloc(size_t) { return nullptr; }
+  virtual void Free(const void *) {}
+>>>>>>> upstream/r2.0:mindspore/ccsrc/runtime/device/gsm/host_mem_pool.h
 
  protected:
   PinMemPool();

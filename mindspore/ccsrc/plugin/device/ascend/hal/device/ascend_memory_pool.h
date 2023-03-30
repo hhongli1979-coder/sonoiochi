@@ -20,7 +20,11 @@
 #include <memory>
 #include <string>
 #include "utils/hash_map.h"
+<<<<<<< HEAD
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
+=======
+#include "backend/common/mem_reuse/mem_dynamic_allocator.h"
+>>>>>>> upstream/r2.0
 
 namespace mindspore {
 namespace device {

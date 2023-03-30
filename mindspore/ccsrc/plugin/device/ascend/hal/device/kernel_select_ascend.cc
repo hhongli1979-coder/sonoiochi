@@ -1154,7 +1154,11 @@ void UpdateOutputForBNTrainingUpdateOp(const CNodePtr &kernel_node, const Kernel
     return;
   }
   builder->SetOutputFormat(kOpFormat_NCHW, 0);
+<<<<<<< HEAD
   MS_LOG(INFO) << "set the first output's format of BNTrainingUpdate op: " << kernel_node->fullname_with_scope()
+=======
+  MS_LOG(INFO) << "Set the first output's format of BNTrainingUpdate op: " << kernel_node->fullname_with_scope()
+>>>>>>> upstream/r2.0
                << " to " << kOpFormat_NCHW;
 }
 

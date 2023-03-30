@@ -278,6 +278,7 @@ class Converter:
         Args:
             enable_encryption (bool): Whether to encrypt the model when exporting. Export encryption can protect the
                 integrity of the model, but it will increase the initialization time at runtime.
+<<<<<<< HEAD
 
         Raises:
             TypeError: `enable_encryption` is not a bool.
@@ -296,6 +297,26 @@ class Converter:
         """
         return self._converter.get_encrypt_key()
 
+=======
+
+        Raises:
+            TypeError: `enable_encryption` is not a bool.
+        """
+        check_isinstance("enable_encryption", enable_encryption, bool)
+        self._converter.set_enable_encryption(enable_encryption)
+
+    @property
+    def encrypt_key(self):
+        """
+        Get the key used to encrypt the model when exporting.
+
+        Returns:
+            str, the key used to encrypt the model when exporting, expressed in hexadecimal characters. Only support to
+            use it when `decrypt_mode` is "AES-GCM", the key length is 16.
+        """
+        return self._converter.get_encrypt_key()
+
+>>>>>>> upstream/r2.0
     @encrypt_key.setter
     def encrypt_key(self, encrypt_key):
         """
@@ -345,7 +366,11 @@ class Converter:
             parameters ( `scale` and `zero point` ) of the model input Tensor are available. The following 4
             DataTypes are supported: DataType.FLOAT32 | DataType.INT8 | DataType.UINT8 | DataType.UNKNOWN.
             For details, see
+<<<<<<< HEAD
             `DataType <https://mindspore.cn/lite/api/en/master/mindspore_lite/mindspore_lite.DataType.html>`_ .
+=======
+            `DataType <https://mindspore.cn/lite/api/en/r2.0/mindspore_lite/mindspore_lite.DataType.html>`_ .
+>>>>>>> upstream/r2.0
 
             - DataType.FLOAT32: 32-bit floating-point number.
             - DataType.INT8:    8-bit integer.
@@ -365,7 +390,7 @@ class Converter:
                 the quantization parameters ( `scale` and `zero point` ) of the model input Tensor are available. The
                 following 4 DataTypes are supported: DataType.FLOAT32 | DataType.INT8 | DataType.UINT8 |
                 DataType.UNKNOWN. For details, see
-                `DataType <https://mindspore.cn/lite/api/en/master/mindspore_lite/mindspore_lite.DataType.html>`_ .
+                `DataType <https://mindspore.cn/lite/api/en/r2.0/mindspore_lite/mindspore_lite.DataType.html>`_ .
 
                 - DataType.FLOAT32: 32-bit floating-point number.
                 - DataType.INT8:    8-bit integer.
@@ -391,7 +416,11 @@ class Converter:
         Returns:
             Format, the input format of model. Only Valid for 4-dimensional input. The following 2 input formats are
             supported: Format.NCHW | Format.NHWC. For details,
+<<<<<<< HEAD
             see `Format <https://mindspore.cn/lite/api/en/master/mindspore_lite/mindspore_lite.Format.html>`_ .
+=======
+            see `Format <https://mindspore.cn/lite/api/en/r2.0/mindspore_lite/mindspore_lite.Format.html>`_ .
+>>>>>>> upstream/r2.0
 
             - Format.NCHW: Store Tensor data in the order of batch N, channel C, height H and width W.
             - Format.NHWC: Store Tensor data in the order of batch N, height H, width W and channel C.
@@ -407,7 +436,11 @@ class Converter:
         Args:
             input_format (Format): Set the input format of model. Only Valid for 4-dimensional input.The
                 following 2 input formats are supported: Format.NCHW | Format.NHWC. For details,
+<<<<<<< HEAD
                 see `Format <https://mindspore.cn/lite/api/en/master/mindspore_lite/mindspore_lite.Format.html>`_ .
+=======
+                see `Format <https://mindspore.cn/lite/api/en/r2.0/mindspore_lite/mindspore_lite.Format.html>`_ .
+>>>>>>> upstream/r2.0
 
                 - Format.NCHW: Store Tensor data in the order of batch N, channel C, height H and width W.
                 - Format.NHWC: Store Tensor data in the order of batch N, height H, width W and channel C.
@@ -548,7 +581,11 @@ class Converter:
             parameters ( `scale` and `zero point` ) of the model output Tensor are available. The following 4
             DataTypes are supported: DataType.FLOAT32 | DataType.INT8 | DataType.UINT8 | DataType.UNKNOWN.
             For details, see
+<<<<<<< HEAD
             `DataType <https://mindspore.cn/lite/api/en/master/mindspore_lite/mindspore_lite.DataType.html>`_ .
+=======
+            `DataType <https://mindspore.cn/lite/api/en/r2.0/mindspore_lite/mindspore_lite.DataType.html>`_ .
+>>>>>>> upstream/r2.0
 
             - DataType.FLOAT32: 32-bit floating-point number.
             - DataType.INT8:    8-bit integer.
@@ -568,7 +605,11 @@ class Converter:
                 when the quantization parameters ( `scale` and `zero point` ) of the model output Tensor are available.
                 The following 4 DataTypes are supported: DataType.FLOAT32 | DataType.INT8 | DataType.UINT8 |
                 DataType.UNKNOWN. For details, see
+<<<<<<< HEAD
                 `DataType <https://mindspore.cn/lite/api/en/master/mindspore_lite/mindspore_lite.DataType.html>`_ .
+=======
+                `DataType <https://mindspore.cn/lite/api/en/r2.0/mindspore_lite/mindspore_lite.DataType.html>`_ .
+>>>>>>> upstream/r2.0
 
                 - DataType.FLOAT32: 32-bit floating-point number.
                 - DataType.INT8:    8-bit integer.
@@ -594,7 +635,11 @@ class Converter:
         Returns:
             ModelType, the model type needs to be export. Options are ModelType.MINDIR |  ModelType.MINDIR_LITE.
             For details, see
+<<<<<<< HEAD
             `ModelType <https://mindspore.cn/lite/api/en/master/mindspore_lite/mindspore_lite.ModelType.html>`_ .
+=======
+            `ModelType <https://mindspore.cn/lite/api/en/r2.0/mindspore_lite/mindspore_lite.ModelType.html>`_ .
+>>>>>>> upstream/r2.0
         """
         return model_type_cxx_py_map.get(self._converter.get_save_type())
 
@@ -606,7 +651,11 @@ class Converter:
         Args:
             save_type (ModelType): Set the model type needs to be export. Options are ModelType.MINDIR |
                 ModelType.MINDIR_LITE. For details, see
+<<<<<<< HEAD
                 `ModelType <https://mindspore.cn/lite/api/en/master/mindspore_lite/mindspore_lite.ModelType.html>`_ .
+=======
+                `ModelType <https://mindspore.cn/lite/api/en/r2.0/mindspore_lite/mindspore_lite.ModelType.html>`_ .
+>>>>>>> upstream/r2.0
 
         Raises:
             TypeError: `save_type` is not a ModelType.
@@ -689,7 +738,11 @@ class Converter:
         Args:
             fmk_type (FmkType): Input model framework type. Options are FmkType.TF | FmkType.CAFFE |
                 FmkType.ONNX | FmkType.MINDIR | FmkType.TFLITE | FmkType.PYTORCH. For details, see
+<<<<<<< HEAD
                 `FmkType <https://mindspore.cn/lite/api/en/master/mindspore_lite/mindspore_lite.FmkType.html>`_ .
+=======
+                `FmkType <https://mindspore.cn/lite/api/en/r2.0/mindspore_lite/mindspore_lite.FmkType.html>`_ .
+>>>>>>> upstream/r2.0
             model_file (str): Set the path of the input model when convert. For example, "/home/user/model.prototxt".
                 Options are TF: "model.pb" | CAFFE: "model.prototxt" | ONNX: "model.onnx" | MINDIR: "model.mindir" |
                 TFLITE: "model.tflite" | PYTORCH: "model.pt or model.pth".
@@ -707,9 +760,13 @@ class Converter:
                 post-training, offline split op to parallel, disable op fusion ability and set plugin so path.
                 `config_file` uses the `key = value` method to define the related parameters.
                 For the configuration parameters related to post training quantization, please refer to
-                `quantization <https://www.mindspore.cn/lite/docs/en/master/use/post_training_quantization.html>`_ .
+                `quantization <https://www.mindspore.cn/lite/docs/en/r2.0/use/post_training_quantization.html>`_ .
                 For the configuration parameters related to extension, please refer to
+<<<<<<< HEAD
                 `extension  <https://www.mindspore.cn/lite/docs/en/master/use/nnie.html#extension-configuration>`_ .
+=======
+                `extension  <https://www.mindspore.cn/lite/docs/en/r2.0/use/nnie.html#extension-configuration>`_ .
+>>>>>>> upstream/r2.0
                 For example, "/home/user/model.cfg". Default: "", indicating that no configuration file.
 
         Raises:
@@ -789,10 +846,10 @@ class Converter:
                 Default: "".
 
                 For the configuration parameters related to post training quantization, please refer to
-                `quantization <https://www.mindspore.cn/lite/docs/en/master/use/post_training_quantization.html>`_ .
+                `quantization <https://www.mindspore.cn/lite/docs/en/r2.0/use/post_training_quantization.html>`_ .
 
                 For the configuration parameters related to extension, please refer to
-                `extension  <https://www.mindspore.cn/lite/docs/en/master/use/nnie.html#extension-configuration>`_ .
+                `extension  <https://www.mindspore.cn/lite/docs/en/r2.0/use/nnie.html#extension-configuration>`_ .
 
                 - "common_quant_param": Common quantization parameter.
                 - "mixed_bit_weight_quant_param": Mixed bit weight quantization parameter.
@@ -806,10 +863,10 @@ class Converter:
                 Default: None, None is equivalent to {}.
 
                 For the configuration parameters related to post training quantization, please refer to
-                `quantization <https://www.mindspore.cn/lite/docs/en/master/use/post_training_quantization.html>`_ .
+                `quantization <https://www.mindspore.cn/lite/docs/en/r2.0/use/post_training_quantization.html>`_ .
 
                 For the configuration parameters related to extension, please refer to
-                `extension  <https://www.mindspore.cn/lite/docs/en/master/use/nnie.html#extension-configuration>`_ .
+                `extension  <https://www.mindspore.cn/lite/docs/en/r2.0/use/nnie.html#extension-configuration>`_ .
 
         Raises:
             TypeError: `section` is not a str.

@@ -13,8 +13,14 @@
 # limitations under the License.
 # ============================================================================
 """Operations for sequence"""
+<<<<<<< HEAD
 from mindspore.ops.primitive import Primitive, prim_attr_register
 from mindspore._checkparam import Validator as validator
+=======
+
+from mindspore.ops.primitive import Primitive, PrimitiveWithCheck, prim_attr_register
+from mindspore.common import Tensor
+>>>>>>> upstream/r2.0
 
 
 class ListAppend(Primitive):
@@ -317,7 +323,7 @@ class SequenceAddOffset(Primitive):
         self.init_prim_io_names(inputs=['shape_0', 'shape_1'], outputs=['output'])
 
 
-class TupleToTensor(Primitive):
+class TupleToTensor(PrimitiveWithCheck):
     r"""
     Convert tuple to tensor
 
@@ -346,6 +352,14 @@ class TupleToTensor(Primitive):
     def __init__(self):
         """Initialize TupleToTensor"""
         self.init_prim_io_names(inputs=['input_tuple', 'dtype'], outputs=['output_data'])
+
+    def __call__(self, x, dtype):
+        return self.infer_value(x, dtype)
+
+    def infer_value(self, x, dtype):
+        if x is not None and (isinstance(x, tuple) and None not in x):
+            return Tensor(x, dtype=dtype)
+        return None
 
 
 class ListToTensor(Primitive):
@@ -498,6 +512,8 @@ class SequenceIndex(Primitive):
     Inputs:
         - **sequence** (Union[List, Tuple]) - The sequence to find the index value of the first occurrence.
         - **target** (Any Object) - The target element to find in sequence.
+        - **start** (Integer) - The start index to find in sequence.
+        - **end** (Integer) - The end index to find in sequence.
 
     Outputs:
         Integer, the index value of the first occurrence of the target element.
@@ -511,7 +527,7 @@ class SequenceIndex(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize SequenceIndex"""
-        self.init_prim_io_names(inputs=['sequence', 'target'], outputs=['output_data'])
+        self.init_prim_io_names(inputs=['sequence', 'target', 'start', 'end'], outputs=['output_data'])
 
 
 class SequenceMul(Primitive):

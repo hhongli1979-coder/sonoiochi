@@ -73,7 +73,7 @@ class PrimOp : public Node {
 
   // calculate const inputs, used for InferValue
   template <typename TM>
-  tensor::TensorPtr CalcByOperator(const NodePtrList &inputs, const DAttrs &);
+  tensor::TensorPtr CalcByOperator(const NodePtrList &inputs, const DAttrs &) const;
 
   // Gen PrimitiveC and abstract list to call PrimitiveC's inference function.
   std::pair<PrimitivePtr, AbstractBasePtrList> GenPrimAndAbstract(const NodePtrList &inputs, const DAttrs &attrs) const;
@@ -83,7 +83,7 @@ class PrimOp : public Node {
 
   // set abstracts from attrs.
   void SetAbastractsFromAttrs(const PrimitivePtr &primitive, const mindspore::HashSet<size_t> &convert_input_list,
-                              AbstractBasePtrList *inputs_abstract, std::vector<std::string> input_names_vec);
+                              AbstractBasePtrList *inputs_abstract, std::vector<std::string> input_names_vec) const;
 
   std::string op_;
   ComputeType compute_type_;
@@ -274,7 +274,7 @@ class GatherOp : public OpaqueOp {
  protected:
   void RectifyAbstract(const PrimitivePtr &primitive, AbstractBasePtrList *input_abstract_ptr) override;
   template <typename TM>
-  tensor::TensorPtr CalcGather(const NodePtrList &inputs, const DAttrs &attrs);
+  tensor::TensorPtr CalcGather(const NodePtrList &inputs, const DAttrs &attrs) const;
   DFormat InferFormat(const NodePtrList &, const DAttrs &) override { return kOpFormat_DEFAULT; };
 };
 

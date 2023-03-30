@@ -56,7 +56,11 @@ abstract::ShapePtr ExpandDimsInferShape(const PrimitivePtr &primitive, const std
       (void)axis.emplace_back(GetValue<int64_t>(input_value));
     } else if (input_value->isa<Int32Imm>()) {
       (void)axis.emplace_back(static_cast<int64_t>(GetValue<int32_t>(input_value)));
+<<<<<<< HEAD
     } else if (input_value->isa<ValueAny>()) {
+=======
+    } else if (input_value->isa<AnyValue>()) {
+>>>>>>> upstream/r2.0
       ShapeVector out_shape = {abstract::Shape::kShapeRankAny};
       return std::make_shared<abstract::Shape>(out_shape);
     } else {

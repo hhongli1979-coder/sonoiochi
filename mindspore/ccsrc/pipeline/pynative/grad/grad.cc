@@ -68,15 +68,14 @@ std::string GetCellId(const py::object &obj, const py::args &args, const InputAr
   };
 
   const auto &forward = PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor();
-  const auto &node_abs_map = forward->NodeAbsMap();
   bool id_not_exist = (input_args_info == nullptr);
   for (size_t i = 0; i < args.size(); ++i) {
     const auto &arg_id =
       id_not_exist ? PyNativeAlgo::PyParser::GetIdByPyObj(args[i]) : input_args_info->input_arg_id_vec[i];
     // Find in step process
-    const auto it = node_abs_map.find(arg_id);
-    if (it != node_abs_map.end()) {
-      fn(it->second);
+    auto cache_abs = forward->GetNodeAbsById(arg_id);
+    if (cache_abs != nullptr) {
+      fn(cache_abs);
     } else {
       auto abs = PyNativeAlgo::DataConvert::PyObjToValue(args[i], true)->ToAbstract();
       fn(abs);
@@ -349,7 +348,7 @@ FuncGraphPtr BpropGraphFinalOpt(const FuncGraphPtr &bprop_graph, bool need_renor
 }
 
 void SetGraphInputArgs(const std::vector<ValuePtr> &input_vec, const pipeline::ResourcePtr &res,
-                       VectorRef *const arg_list, bool has_sens) {
+                       VectorRef *const arg_list) {
   MS_EXCEPTION_IF_NULL(arg_list);
   std::transform(input_vec.begin(), input_vec.end(), std::back_inserter(*arg_list),
                  [](const ValuePtr &v) { return v; });
@@ -528,6 +527,7 @@ void GradExecutor::HandleInputArgsForTopCell(const InputArgsInfoPtr &input_args_
 void GradExecutor::InitResourceAndDfBuilder(const InputArgsInfoPtr &input_args_info) {
   MS_EXCEPTION_IF_NULL(input_args_info);
   if (input_args_info->is_grad_topest_cell || input_args_info->grad_order > 1) {
+    forward()->WaitForwardTask();
     if (input_args_info->is_grad_topest_cell && !input_args_info->grad_is_running) {
       MS_LOG(DEBUG) << "Make new topest graph";
       MakeNewTopGraph(input_args_info);
@@ -546,18 +546,19 @@ void GradExecutor::InitResourceAndDfBuilder(const InputArgsInfoPtr &input_args_i
     } else if (input_args_info->is_high_order_top_cell) {
       MS_LOG(DEBUG) << "Nested grad graph existed in construct";
       MakeNewTopGraph(input_args_info);
-      // We need wait construct bprop task of outer top cell finish, if main thread run quickly, when it execute gradnet
-      // and clear async_executor queue, bprop task of outer top cell may not finish, it will cause not found cnode
-      // error.
-      {
-        py::gil_scoped_release gil_release;
-        async_executor_->Wait();
-      }
+    }
+    // We need wait construct bprop task of outer top cell finish, if main thread run quickly, when it execute gradnet
+    // and clear async_executor queue, bprop task of outer top cell may not finish, it will cause not found cnode
+    // error.
+    {
+      GilReleaseWithCheck gil_release;
+      async_executor_->Wait();
     }
   }
 
   // Init kPynativeCellPtr with input parameters of top cell
   if (!top_cell()->is_init_kpynative()) {
+    forward()->WaitForwardTask();
     auto graph_info_cg = std::make_shared<GraphInfo>();
     top_cell()->SetGraphInfoMap(curr_g(), graph_info_cg);
     HandleInputArgsForTopCell(input_args_info, false);
@@ -761,6 +762,7 @@ void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
   DoGradForCustomBprop(input_args_info, out_id);
   // Update bprop grad stack
   if (input_args_info->grad_is_running && !bprop_grad_stack_.empty()) {
+    forward()->WaitForwardTask();
     if (!bprop_grad_stack_.top().second) {
       auto output_node = GetInput(input_args_info->out_value, out_id);
       CheckGraphDynamic(output_node);
@@ -1268,9 +1270,8 @@ py::object GradExecutor::RunGradGraph() {
   const auto &resource = top_cell()->resource();
   MS_EXCEPTION_IF_NULL(resource);
   MS_LOG(DEBUG) << "Run cell id " << top_input_args_info_->cell_id << ", resource ptr " << resource.get();
-  bool has_sens = top_input_args_info_->has_sens;
   VectorRef arg_list;
-  SetGraphInputArgs(top_input_args_info_->input_arg_value_vec, resource, &arg_list, has_sens);
+  SetGraphInputArgs(top_input_args_info_->input_arg_value_vec, resource, &arg_list);
   MS_LOG(DEBUG) << "Convert args size " << top_input_args_info_->input_arg_value_vec.size() << ", graph param size "
                 << arg_list.size();
   compile::VmEvalFuncPtr run = resource->GetResult(pipeline::kOutput).cast<compile::VmEvalFuncPtr>();

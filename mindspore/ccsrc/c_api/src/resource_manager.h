@@ -32,6 +32,10 @@ class ResourceManager {
  public:
   ResourceManager() {
     context_ = mindspore::MsContext::GetInstance();
+<<<<<<< HEAD
+=======
+    org_policy_ = context_->backend_policy();
+>>>>>>> upstream/r2.0
     (void)context_->set_backend_policy("ms");
     context_->set_param<int>(mindspore::MS_CTX_EXECUTION_MODE, mindspore::kGraphMode);
     if (Py_IsInitialized() == 0) {
@@ -40,11 +44,15 @@ class ResourceManager {
     }
   }
 
+<<<<<<< HEAD
   ~ResourceManager() {
     if (Py_IsInitialized() != 0) {
       Py_Finalize();
     }
   }
+=======
+  ~ResourceManager() { (void)context_->set_backend_policy(org_policy_); }
+>>>>>>> upstream/r2.0
 
   void SetBackend(std::shared_ptr<mindspore::compile::Backend> backend) { backend_ = std::move(backend); }
 

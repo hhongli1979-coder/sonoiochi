@@ -292,6 +292,7 @@ STATUS MSFuncGraphCompile(ResMgrHandle res_mgr, GraphHandle graph, OptPassID *op
         context_ptr->get_param<int>(mindspore::MS_CTX_EXECUTION_MODE) == mindspore::kPynativeMode) {
       backend->set_is_multi_graph_sink(false);
     }
+<<<<<<< HEAD
     for (size_t i = 0; i < pass_num; i++) {
       auto iter = kPassEnumToFuncMap.find(opt_pass[i]);
       if (iter == kPassEnumToFuncMap.end()) {
@@ -304,6 +305,8 @@ STATUS MSFuncGraphCompile(ResMgrHandle res_mgr, GraphHandle graph, OptPassID *op
         MS_LOG(WARNING) << "Run optimization pass failed! Pass ID: " << opt_pass[i];
       }
     }
+=======
+>>>>>>> upstream/r2.0
     auto actor_info = backend->CompileGraphs(func_graph);
     res_mgr_ptr->SetResult(mindspore::pipeline::kOutput, actor_info);
   } catch (const std::exception &e) {

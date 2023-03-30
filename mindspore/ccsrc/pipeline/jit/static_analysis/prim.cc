@@ -704,7 +704,11 @@ TypePtr CheckTypeList(const TypePtr &predicate, const TypePtrList &args_type_lis
 void UnknownAbstract(const AbstractBasePtr &abs_base) {
   auto value = abs_base->BuildValue();
   MS_EXCEPTION_IF_NULL(value);
+<<<<<<< HEAD
   if ((*value == *kValueAny)) {
+=======
+  if ((*value == *kAnyValue)) {
+>>>>>>> upstream/r2.0
     auto value_desc = abs_base->value_desc();
     MS_EXCEPTION(TypeError) << "Unsupported parameter " << (value_desc.empty() ? "type" : value_desc)
                             << " for python primitive." << abs_base->ToString();
@@ -2068,6 +2072,7 @@ EvalResultPtr PyExecuteEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abst
   // Call python script string.
   MS_LOG(DEBUG) << "Call script: " << script << ", args: " << args_abs_list;
 
+<<<<<<< HEAD
   // when return value should be none
   constexpr auto data_type = "__py_execute_no_return_type__";
   if (current_interpret_node->has_user_data(data_type)) {
@@ -2084,6 +2089,11 @@ EvalResultPtr PyExecuteEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abst
   if (current_interpret_node->has_user_data("__py_execute_tensor_type__") &&
       current_interpret_node->has_user_data("__py_execute_tensor_shape__")) {
     const auto &type = current_interpret_node->user_data<Type>("__py_execute_tensor_type__");
+=======
+  TypePtr type = kFloat64;
+  if (current_interpret_node->has_user_data("__py_execute_tensor_type__")) {
+    type = current_interpret_node->user_data<Type>("__py_execute_tensor_type__");
+>>>>>>> upstream/r2.0
     MS_LOG(DEBUG) << "type: " << type->ToString();
     const auto &shape = current_interpret_node->user_data<BaseShape>("__py_execute_tensor_shape__");
     MS_LOG(DEBUG) << "shape: " << shape->ToString();
@@ -2743,11 +2753,29 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
   MS_DECLARE_PARENT(RaiseEvaluator, TransitionPrimEvaluator);
   EvalResultPtr EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
                          const AnfNodeConfigPtr &out_conf) override {
+    // Handle for DDE.
+    for (size_t i = 0; i < args_abs_list.size(); ++i) {
+      MS_EXCEPTION_IF_NULL(args_abs_list[i]);
+      if (args_abs_list[i]->isa<abstract::AbstractSequence>()) {
+        MS_LOG(DEBUG) << "Primitive \'Raise\' is consuming tuple/list arguments[" << i
+                      << "]: " << args_abs_list[i]->ToString();
+        SetSequenceElementsUseFlagsRecursively(args_abs_list[i], true);
+      }
+    }
     // initialize member variable to avoid problems caused by reusing instance.
     num_str_ = 0;
     keys_ = {NewValueNode(prim::kPrimMakeTuple)};
     values_ = {NewValueNode(prim::kPrimMakeTuple)};
     auto node = out_conf->node();
+    AnalysisEnginePtr eng = out_conf->engine();
+    MS_EXCEPTION_IF_NULL(eng);
+    if (node->has_user_data("__raise_flag__")) {
+      AbstractBasePtr res = std::make_shared<abstract::AbstractNone>();
+      res->set_user_data("has_side_effect", MakeValue(true));
+      auto infer_result = std::make_shared<EvalResult>(res, nullptr);
+      evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
+      return infer_result;
+    }
     MS_EXCEPTION_IF_NULL(node);
     auto cur_graph = node->func_graph();
     MS_EXCEPTION_IF_NULL(cur_graph);
@@ -2813,15 +2841,27 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
       "__import__('mindspore').common._utils.raise_func(" + exception_type + "," + exception_string + ")";
     const auto script_str = std::make_shared<StringImm>(error_msg);
     // Pack local parameter keys
+<<<<<<< HEAD
     const auto key_value_name_tuple = cur_graph->NewCNodeInOrder(keys_);
     // Pack local parameter values
     const auto key_value_tuple = cur_graph->NewCNodeInOrder(values_);
+=======
+    const auto key_value_name_tuple = cur_graph->NewCNode(keys_);
+
+    // Pack local parameter values
+    const auto key_value_tuple = cur_graph->NewCNode(values_);
+
+>>>>>>> upstream/r2.0
     // Build the PyExecute node for raise error.
-    const auto raise_error_node = cur_graph->NewCNode(
-      {NewValueNode(prim::kPrimPyExecute), NewValueNode(script_str), key_value_name_tuple, key_value_tuple});
-    auto none_type = std::make_shared<TypeNone>();
-    raise_error_node->set_user_data<Type>("__py_execute_no_return_type__", none_type);
+    auto prim = prim::kPrimRaise;
+    prim->AddAttr(GRAPH_FLAG_SIDE_EFFECT_IO, MakeValue(true));
+    const auto raise_error_node =
+      cur_graph->NewCNode({NewValueNode(prim), NewValueNode(script_str), key_value_name_tuple, key_value_tuple});
     cur_graph->ReplaceInOrder(node, raise_error_node);
+
+    // Avoid entering the Evaluator process multiple times.
+    raise_error_node->set_user_data("__raise_flag__", std::make_shared<bool>(true));
+    raise_error_node->set_debug_info(node->debug_info());
 
     // Set isolated side effect flag for raise node.
     const auto &manager = cur_graph->manager();
@@ -2829,9 +2869,6 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
     raise_error_node->set_has_side_effect_node(true);
     cur_graph->set_has_side_effect_node(true);
     MS_LOG(DEBUG) << "Found Side Effect Primitive CNode: " << raise_error_node->DebugString();
-
-    AnalysisEnginePtr eng = out_conf->engine();
-    MS_EXCEPTION_IF_NULL(eng);
     AnfNodeConfigPtr fn_conf = eng->MakeConfig(raise_error_node, out_conf->context(), out_conf->func_graph());
     return eng->ForwardConfig(out_conf, fn_conf, false);
   }
@@ -2907,7 +2944,11 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
     MS_EXCEPTION_IF_NULL(arg);
     if (arg->isa<abstract::AbstractSequence>() && !IsPrimitiveCNode(input, prim::kPrimGetAttr)) {
       return GetTupleOrListString(arg, input, node, need_comma, need_symbol);
+<<<<<<< HEAD
     } else if (arg->BuildValue() == kValueAny || arg->isa<abstract::AbstractTensor>() ||
+=======
+    } else if (arg->BuildValue() == kAnyValue || arg->isa<abstract::AbstractTensor>() ||
+>>>>>>> upstream/r2.0
                IsPrimitiveCNode(input, prim::kPrimGetAttr)) {
       std::string key = "__internal_error_value" + std::to_string(num_str_) + "__";
       num_str_ += 1;
@@ -2925,7 +2966,23 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
       exception_str += GetScalarStringValue(arg, node);
     } else {
       MS_LOG(EXCEPTION) << "Unexpected abstract: " << arg->ToString();
+<<<<<<< HEAD
+=======
     }
+    return exception_str;
+  }
+
+  std::string GetVariable(const AnfNodePtr &input, const bool need_symbol, std::string exception_str) {
+    std::string key = "__internal_error_value" + std::to_string(num_str_) + "__";
+    num_str_ += 1;
+    if (need_symbol) {
+      exception_str = exception_str + "'+f'{" + key + "}'+'";
+    } else {
+      exception_str = exception_str + key;
+>>>>>>> upstream/r2.0
+    }
+    (void)keys_.emplace_back(NewValueNode(std::make_shared<StringImm>(key)));
+    (void)values_.emplace_back(input);
     return exception_str;
   }
 

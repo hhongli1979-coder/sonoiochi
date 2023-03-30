@@ -76,6 +76,7 @@ from mindspore._checkparam import Validator as validator
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore._c_expression import Tensor as Tensor_
 import mindspore.ops.function as F
+from mindspore.ops.operations._sequence_ops import TupleToTensor
 
 
 @constexpr
@@ -273,8 +274,8 @@ def add(input, other):
     Args:
         input (Union[Tensor, number.Number, bool]): The first input is a number.Number or
             a bool or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+            `number <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_.
         other (Union[Tensor, number.Number, bool]): The second input, when the first input is a Tensor,
             the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
             When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -765,8 +766,8 @@ def sub(input, other):
     Args:
         input (Union[Tensor, number.Number, bool]): The first input is a number.Number or
             a bool or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+            `number <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_.
         other (Union[Tensor, number.Number, bool]): The second input, when the first input is a Tensor,
             the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
             When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -852,8 +853,13 @@ def mul(input, other):
     Args:
         input (Union[Tensor, number.Number, bool]): The first input is a number.Number or
             a bool or a tensor whose data type is
+<<<<<<< HEAD
             `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
             `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+=======
+            `number <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_.
+>>>>>>> upstream/r2.0
         other (Union[Tensor, number.Number, bool]): The second input, when the first input is a Tensor,
             the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
             When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -898,8 +904,12 @@ def div(input, other, *, rounding_mode=None):
           consistent.
         - The inputs must be two tensors or one tensor and one scalar.
         - When the inputs are two tensors, dtypes of them cannot be bool at the same time, and the shapes of them
+<<<<<<< HEAD
           could be broadcast.
         - When the inputs are one tensor and one scalar, the scalar could only be a constant.
+=======
+          could be broadcast. When the inputs are one tensor and one scalar, the scalar could only be a constant.
+>>>>>>> upstream/r2.0
 
     .. math::
 
@@ -1108,8 +1118,13 @@ def pow(input, exponent):
     Args:
         input (Union[Tensor, number.Number, bool]): The first input is a number.Number or
             a bool or a tensor whose data type is
+<<<<<<< HEAD
             `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
             `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+=======
+            `number <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_.
+>>>>>>> upstream/r2.0
         exponent (Union[Tensor, number.Number, bool]): The second input, when the first input is a Tensor,
             the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
             When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -2151,8 +2166,8 @@ def xlogy(input, other):
     Args:
         input (Union[Tensor, number.Number, bool]): The first input is a number.Number or
             a bool or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+            `number <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_.
         other (Union[Tensor, number.Number, bool]): The second input is a number.Number or
             a bool when the first input is a tensor or a tensor whose data type is number or bool\_.
             When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -3424,7 +3439,11 @@ def slogdet(input):
     Computes the sign and the log of the absolute value of the determinant of one or more square matrices.
 
     Note:
+<<<<<<< HEAD
         The type of output always be real-value, even `input` is complex.
+=======
+         The type of output always be real-value, even `input` is complex.
+>>>>>>> upstream/r2.0
 
     Args:
         input (Tensor): A matrix to be calculated, its shape is :math:`[..., M, M]`.
@@ -3781,8 +3800,8 @@ def le(x, y):
     Args:
         x (Union[Tensor, number.Number, bool]): The first input is a number.Number or
             a bool or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+            `number <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_.
         y (Union[Tensor, number.Number, bool]): The second input, when the first input is a Tensor,
             the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
             When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -3830,8 +3849,8 @@ def gt(x, y):
     Args:
         x (Union[Tensor, number.Number, bool]): The first input is a number.Number or
             a bool or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
+            `number <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_ .
         y (Union[Tensor, number.Number, bool]): The second input, when the first input is a Tensor,
             the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
             When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -4503,6 +4522,7 @@ def median(input, axis=-1, keepdims=False):
         >>> print(y)
         (Tensor(shape=[3], dtype=Float32, value= [ 3.79999995e-01,  1.59999996e-01,  4.39999998e-01]),
         Tensor(shape=[3], dtype=Int64, value= [1, 2, 2]))
+<<<<<<< HEAD
     """
     median_ = _get_cache_prim(Median)(global_median=False, axis=axis, keep_dims=keepdims, ignore_nan=False)
     return median_(x)
@@ -4544,6 +4564,10 @@ def nanmedian(x, axis=-1, keepdims=False):
     """
     nanmedian_ = _get_cache_prim(Median)(global_median=False, axis=axis, keep_dims=keepdims, ignore_nan=True)
     return nanmedian_(x)
+=======
+    """
+    return Median(False, axis, keepdims)(input)
+>>>>>>> upstream/r2.0
 
 
 def orgqr(input, input2):
@@ -4709,7 +4733,11 @@ def histc(input, bins=100, min=0., max=0.):
 
     Examples:
         >>> x = Tensor([1., 2, 1])
+<<<<<<< HEAD
         >>> y = ops.histc(x, bins=4, min=0.0, max=3.0)
+=======
+        >>> y = histc(x, bins=4, min=0.0, max=3.0)
+>>>>>>> upstream/r2.0
         >>> print(y)
         [0 2 1 0]
     """
@@ -6530,9 +6558,9 @@ def diff(x, n=1, axis=-1, prepend=None, append=None):
         x = ops.Concat(axis)((x, append))
     elif prepend is not None:
         x = ops.Concat(axis)((prepend, x))
-    a = [i for i in range(x.shape[axis])]
-    a1 = x.gather(Tensor(a[:-1]), axis)
-    a2 = x.gather(Tensor(a[1:]), axis)
+    a = ops.make_range(0, x.shape[axis], 1)
+    a1 = x.gather(TupleToTensor()(a[:-1], mstype.int64), axis)
+    a2 = x.gather(TupleToTensor()(a[1:], mstype.int64), axis)
     return a2 - a1
 
 
@@ -7271,6 +7299,7 @@ def amin(input, axis=None, keepdims=False, *, initial=None, where=None):
     input = _init_and_select_elem(input, initial, where, ops.minimum)
     return _get_cache_prim(P.ReduceMin)(keepdims)(input, axis)
 
+<<<<<<< HEAD
 
 def _init_and_select_elem(input, initial, where, cmp_fn):
     """Initialize the input according to Initial, and select the element according to where."""
@@ -7285,8 +7314,27 @@ def _init_and_select_elem(input, initial, where, cmp_fn):
         initial = initial.broadcast_to(input.shape)
         input = ops.select(where, input, initial)
     return input
+=======
+>>>>>>> upstream/r2.0
+
+def _init_and_select_elem(input, initial, where, cmp_fn):
+    """Initialize the input according to Initial, and select the element according to where."""
+    if initial is not None:
+        initial = ops.fill(input.dtype, input.shape, initial)
+        input = cmp_fn(input, initial)
+
+<<<<<<< HEAD
+=======
+    if isinstance(where, Tensor):
+        if initial is None:
+            raise ValueError('initial value must be provided for where masks')
+        where = where.broadcast_to(input.shape)
+        initial = initial.broadcast_to(input.shape)
+        input = ops.select(where, input, initial)
+    return input
 
 
+>>>>>>> upstream/r2.0
 def amax(input, axis=None, keepdims=False, *, initial=None, where=None):
     r"""
     Reduces all dimensions of a tensor by returning the maximum value in `input`, by default. And also can
@@ -9333,7 +9381,7 @@ def zeros_like_except(y, dim):
     _check_dim_in_range(dim, y.ndim)
     dim = dim + y.ndim if dim < 0 else dim
     sizes = y.shape[:dim] + y.shape[dim + 1:]
-    zeros = P.Zeros()(sizes, y.dtype)
+    zeros = F.zeros(sizes, y.dtype)
     return zeros
 
 
@@ -9801,8 +9849,13 @@ def less_equal(input, other):
     Args:
         input (Union[Tensor, Number, bool]): The first input is a Number or
             a bool or a tensor whose data type is
+<<<<<<< HEAD
             `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
             `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+=======
+            `number <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_.
+>>>>>>> upstream/r2.0
         other (Union[Tensor, Number, bool]): The second input, when the first input is a Tensor,
             the second input should be a Number or bool value, or a Tensor whose data type is number or bool\_.
             When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -9873,8 +9926,8 @@ def greater(input, other):
     Args:
         input (Union[Tensor, number.Number, bool]): The first input is a number.Number or
             a bool or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
+            `number <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_ .
         other (Union[Tensor, number.Number, bool]): The second input, when the first input is a Tensor,
             the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
             When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -9903,8 +9956,8 @@ def greater_equal(input, other):
     Args:
         input (Union[Tensor, number.Number, bool]): The first input is a number.Number or
             a bool or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
+            `number <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_ .
         other (Union[Tensor, number.Number, bool]): The second input, when the first input is a Tensor,
             the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
             When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -10089,17 +10142,17 @@ def digamma(input):
 
 def polygamma(n, input):
     r"""
-    Computes the :math:`a^{th}` derivative of the polygamma function on `x`.
+    Computes the :math:`n^{th}` derivative of the polygamma function on `x`.
 
     .. math::
-        \psi^{(a)}(x) = \frac{d^{(a)}}{dx^{(a)}} \psi(x)
+        \psi^{(n)}(x) = \frac{d^{(n)}}{dx^{(n)}} \psi(x)
 
     where :math:`\psi(x)` is the digamma function.
 
     Args:
         n (Tensor): The order of the polygamma function.
             Supported dtypes: int32, int64. The shape of `n` is :math:`()`.
-        input (Tensor): The tensor to compute the `n^{th}` derivative of the polygamma function with.
+        input (Tensor): The tensor to compute the :math:`n^{th}` derivative of the polygamma function with.
 
     Returns:
         Tensor, has the same dtype as `input`.
@@ -10844,8 +10897,13 @@ __all__ = [
     'polygamma',
     'quantile',
     'tril_indices',
+<<<<<<< HEAD
     'triu_indices',
     'nextafter',
     'histc'
+=======
+    'histc',
+    'nextafter'
+>>>>>>> upstream/r2.0
 ]
 __all__.sort()

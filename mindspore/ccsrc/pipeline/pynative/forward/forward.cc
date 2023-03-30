@@ -28,6 +28,10 @@
 #include "pipeline/pynative/predict_out_type_map.h"
 #include "include/common/utils/stub_tensor.h"
 #include "runtime/pynative/op_executor.h"
+#ifndef ENABLE_SECURITY
+#include "profiler/device/profiling.h"
+using mindspore::profiler::ProfilerManager;
+#endif
 
 namespace mindspore {
 namespace pynative {
@@ -162,9 +166,16 @@ std::string ForwardExecutor::device_target() const {
   return ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 }
 
-void ForwardExecutor::WaitForwardTask() {
-  GilReleaseWithCheck gil_release;
+void ForwardExecutor::ClearForwardTask() {
   if (forward_queue_ != nullptr) {
+    GilReleaseWithCheck gil_release;
+    forward_queue_->Clear();
+  }
+}
+
+void ForwardExecutor::WaitForwardTask() {
+  if (forward_queue_ != nullptr) {
+    GilReleaseWithCheck gil_release;
     forward_queue_->Wait();
   }
 }
@@ -308,7 +319,9 @@ void ForwardExecutor::SetNodeAbsMapById(const std::string &id, const abstract::A
   infer_operation()->SetNodeAbsCacheById(id, abs);
 }
 
-const NodeAbsCache &ForwardExecutor::NodeAbsMap() const { return infer_operation()->node_abs_cache(); }
+AbstractBasePtr ForwardExecutor::GetNodeAbsById(const std::string &id) const {
+  return infer_operation()->GetNodeAbsById(id);
+}
 
 void ForwardExecutor::InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info) const {
   infer_operation()->DoInfer(op_run_info);
@@ -460,6 +473,9 @@ void ForwardExecutor::ProcessBeforeNewGraph(const py::object &obj) {
     if (grad()->is_cell_has_dynamic_inputs(obj_id)) {
       MS_LOG(DEBUG) << "obj id:" << obj_id << " set forward use dynamic shape process true";
       grad()->set_forward_use_dynamic_shape_process(true);
+#ifndef ENABLE_SECURITY
+      ProfilerManager::GetInstance()->SetNetDynamicShapeStatus();
+#endif
     }
   }
 }

@@ -224,11 +224,19 @@ Graph::NodeType ChangeStrategy(Graph::NodeType Node, size_t n_cut) {
 
 size_t GetStratNumber(const Graph::NodeType &Node) { return Node.apply.strs.size(); }
 
+<<<<<<< HEAD
 void PartitionPipelineStages(size_t num_device, double device_memory, const std::shared_ptr<Graph> &graph) {
   if (!ENABLE_PIPE_ALGO) {
     size_t n_stage = parallel::ParallelContext::GetInstance()->pipeline_stage_split_num();
     size_t n_node = graph->nodes.size();
     size_t roll_back = log2(n_stage);
+=======
+void PartitionPipelineStages(double device_memory, const std::shared_ptr<Graph> &graph) {
+  if (!ENABLE_PIPE_ALGO) {
+    size_t n_stage = LongToSize(parallel::ParallelContext::GetInstance()->pipeline_stage_split_num());
+    size_t n_node = graph->nodes.size();
+    size_t roll_back = FloatToSize(log2(n_stage));
+>>>>>>> upstream/r2.0
 
     MS_LOG(INFO) << "ROLLING BACK ACCORDING TO STAGE NUMBER (" << n_stage << ") BY " << roll_back << " LEVELS"
                  << std::endl;
@@ -241,8 +249,13 @@ void PartitionPipelineStages(size_t num_device, double device_memory, const std:
 }
 
 // Partition graph into all devices.
+<<<<<<< HEAD
 Status PartitionForAllDevices(size_t num_device, double device_memory, const std::shared_ptr<Graph> &graph,
                               bool isTraining) {
+=======
+Status PartitionForAllDevices(const size_t num_device, const double device_memory, const std::shared_ptr<Graph> &graph,
+                              const bool isTraining) {
+>>>>>>> upstream/r2.0
   if (num_device < 1) {
     MS_LOG(EXCEPTION) << "ERROR: Number of devices can't be " << num_device << ".";
   }
@@ -287,7 +300,11 @@ Status PartitionForAllDevices(size_t num_device, double device_memory, const std
 
       MS_LOG(INFO) << "------------Node_name: " << graph->nodes[index].name << " -------------";
 
+<<<<<<< HEAD
       // Search optimal strategy to cut this operator. And store the result optimal strategy in graph.
+=======
+      // Serch optimal strategy to cut this operator. And store the result optimal strategy in graph.
+>>>>>>> upstream/r2.0
       graph->nodes[index].apply.str = PartitionNode(node_ptr, node_name_to_strategy, graph, isTraining);
       graph->nodes[index].apply.strs.push_back(graph->nodes[index].apply.str);
 
@@ -306,7 +323,11 @@ Status PartitionForAllDevices(size_t num_device, double device_memory, const std
 
   // Partition stages
   if (parallel::ParallelContext::GetInstance()->pipeline_stage_split_num() > 1) {
+<<<<<<< HEAD
     PartitionPipelineStages(num_device, device_memory, graph);
+=======
+    PartitionPipelineStages(device_memory, graph);
+>>>>>>> upstream/r2.0
   }
 
   if (DevicesMemoryControl(num_device, device_memory, graph) != SUCCESS) {

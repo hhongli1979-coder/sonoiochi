@@ -147,7 +147,10 @@ def pattern_replace(stree):
 
     class BnReplace(PatternEngine):
         """替换网络中nn.MaxPool2d类型的节点"""
+<<<<<<< HEAD
 
+=======
+>>>>>>> upstream/r2.0
         def __init__(self):
             super().__init__([nn.MaxPool2d], ConvReplacement())
 
@@ -186,7 +189,11 @@ def test_rewrite():
     pattern_replace(stree)
     print(f"after pattern replace node code: {stree.get_code()}")
 
+<<<<<<< HEAD
     inputs = Tensor(np.ones([1, 1, 32, 32]), mindspore.float32)  # pylint: disable=not-callable
+=======
+    inputs = Tensor(np.ones([1, 1, 32, 32]), mindspore.float32) # pylint: disable=not-callable
+>>>>>>> upstream/r2.0
     new_net = get_net(stree)
     source_code = get_code(stree)
     print(source_code)

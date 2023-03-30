@@ -65,12 +65,15 @@ const DeviceTensorPtr GetParameterInfo(const AnfNodePtr &node, NotNull<ShapeVect
 void DumpMemToFile(const std::string &file_path, const device::DeviceAddress &addr, const ShapeVector &int_shapes,
                    const TypeId &type, bool trans_flag = false);
 
+<<<<<<< HEAD:mindspore/ccsrc/include/backend/debug/data_dump/dump_utils.h
 /*
  * Feature group: Dump.
  * Target device group: Ascend, GPU, CPU.
  * Runtime category: Old runtime, MindRT.
  * Description: Remove scope from operator name. The default separator is "--".
  */
+=======
+>>>>>>> upstream/r2.0:mindspore/ccsrc/debug/data_dump/dump_utils.h
 BACKEND_EXPORT std::string GetOpNameWithoutScope(const std::string &fullname_with_scope,
                                                  const std::string &separator = "--");
 

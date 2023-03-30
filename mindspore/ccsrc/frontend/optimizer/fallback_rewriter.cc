@@ -635,6 +635,7 @@ class AfterOptARewriter : public BaseRewriter {
       : BaseRewriter(root_graph, manager) {}
   ~AfterOptARewriter() override = default;
 
+<<<<<<< HEAD
   void UpdateNoneAbstracts() {
     const auto &nodes = manager_->all_nodes();
     for (const auto &node : nodes) {
@@ -654,6 +655,8 @@ class AfterOptARewriter : public BaseRewriter {
     }
   }
 
+=======
+>>>>>>> upstream/r2.0
  protected:
   // From:
   //   MakeSparseTensor(indices, values, dense_shape)
@@ -899,6 +902,22 @@ class AfterOptARewriter : public BaseRewriter {
     return new_dict_node;
   }
 
+<<<<<<< HEAD
+=======
+  // raise(string, keys, values, io) --> PyExecute(string, keys, values, io)
+  AnfNodePtr ConvertRaise(const CNodePtr &cnode) const {
+    MS_EXCEPTION_IF_NULL(cnode);
+    const auto &fg = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    MS_LOG(DEBUG) << "Raise node: " << cnode->DebugString();
+    auto raise_pyexecute_node = std::make_shared<CNode>(*cnode);
+    raise_pyexecute_node->set_input(0, NewValueNode(prim::kPrimPyExecute));
+    raise_pyexecute_node->set_debug_info(cnode->debug_info());
+    MS_LOG(DEBUG) << "Raise convert to PyExecute node: " << raise_pyexecute_node->DebugString();
+    return raise_pyexecute_node;
+  }
+
+>>>>>>> upstream/r2.0
   using Converter = AnfNodePtr (ThisClass::*)(const CNodePtr &) const;
   using ConverterMap = std::unordered_map<PrimitivePtr, Converter, PrimitiveHasher, PrimitiveEqual>;
   static inline const ConverterMap converters_{
@@ -919,6 +938,7 @@ class AfterOptARewriter : public BaseRewriter {
     {prim::kPrimDictGetItem, &ThisClass::ConvertDictGetItem},
     {prim::kPrimDictSetItem, &ThisClass::ConvertDictSetItem},
     {prim::kPrimMakeDict, &ThisClass::ConvertMakeDict},
+    {prim::kPrimRaise, &ThisClass::ConvertRaise},
   };
 
   // Convert ValueNode<None> to PyExecute("None", ("None"), ("None")).
@@ -935,12 +955,16 @@ class AfterOptARewriter : public BaseRewriter {
       func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimPyExecute), script_node, none_tuple_node, none_tuple_node});
     MS_LOG(DEBUG) << "none_execute_node:" << none_execute_node->DebugString();
 
+<<<<<<< HEAD
     // Keep AbstractNone for PyExecute, because the control flow join problem.
     auto none_type = std::make_shared<TypeNone>();
     none_execute_node->set_user_data<Type>("__py_execute_no_return_type__", none_type);
     AbstractBasePtr res = std::make_shared<abstract::AbstractNone>();
     res->set_value(kValueAny);
     none_execute_node->set_abstract(res);
+=======
+    set_need_renormalized(true);
+>>>>>>> upstream/r2.0
     return none_execute_node;
   }
 
@@ -1011,6 +1035,43 @@ class AfterOptARewriter : public BaseRewriter {
       }
       auto none_py_execute = NoneConvertPyExecute(cur_func);
       manager_->Replace(input, none_py_execute);
+    }
+  }
+
+  // Convert ValueNode<ClassType> to PyExecute("type", ("None"), ("None")).
+  AnfNodePtr ClassTypeConvertPyExecute(const FuncGraphPtr &func_graph) {
+    MS_EXCEPTION_IF_NULL(func_graph);
+    auto str_type = std::make_shared<StringImm>("type");
+    auto str_value = std::make_shared<StringImm>("None");
+    auto script_node = NewValueNode(str_type);
+
+    std::vector<ValuePtr> type_value{str_value};
+    const auto type_tuple = std::make_shared<ValueTuple>(type_value);
+    auto type_tuple_node = NewValueNode(type_tuple);
+
+    AnfNodePtr type_execute_node =
+      func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimPyExecute), script_node, type_tuple_node, type_tuple_node});
+    MS_LOG(DEBUG) << "type_execute_node:" << type_execute_node->DebugString();
+
+    return type_execute_node;
+  }
+
+  void CheckCNodeInputsHasClassType(const CNodePtr &cnode) {
+    MS_EXCEPTION_IF_NULL(cnode);
+    const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
+    if (!support_fallback_runtime || !IsPrimitiveCNode(cnode, prim::kPrimMakeTuple)) {
+      return;
+    }
+    const auto &inputs = cnode->inputs();
+    const auto &cur_func = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(cur_func);
+    for (auto &input : inputs) {
+      auto class_type = GetValueNode<ClassTypePtr>(input);
+      if (class_type == nullptr) {
+        continue;
+      }
+      auto type_py_execute = ClassTypeConvertPyExecute(cur_func);
+      manager_->Replace(input, type_py_execute);
       set_need_renormalized(true);
     }
   }
@@ -1429,8 +1490,11 @@ bool RewriterAfterOptA(const FuncGraphPtr &root, const pipeline::ResourcePtr &re
   manager->AddFuncGraph(root);
   AfterOptARewriter rewriter(root, manager);
   bool change = rewriter.Execute();
+<<<<<<< HEAD
   // Renormalize for new PyExecute node.
   rewriter.UpdateNoneAbstracts();
+=======
+>>>>>>> upstream/r2.0
   if (rewriter.need_renormalized()) {
     abstract::AbstractBasePtrList new_args_spec;
     (void)std::transform(root->parameters().begin(), root->parameters().end(), std::back_inserter(new_args_spec),

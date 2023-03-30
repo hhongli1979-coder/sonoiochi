@@ -122,15 +122,25 @@ class ReduceLogSumExp(Cell):
 
 class Range(Cell):
     r"""
+<<<<<<< HEAD
     The Range class will be deprecated in the future,
     this function can be replaced by :func:`ops.range`
+=======
+    'nn.Range' is deprecated from version 2.0 and will be removed in a future version,
+    use 'ops.range' instead.
+>>>>>>> upstream/r2.0
     """
 
     def __init__(self, start, limit=None, delta=1):
         """Initialize Range."""
         super(Range, self).__init__()
+<<<<<<< HEAD
         logger.warning("The Range class will be deprecated in the future,"
                        "this function can be replaced by :func:`ops.range`")
+=======
+        logger.warning("'nn.Range' is deprecated from version 2.0 and will be removed in a future version,"
+                       "use 'ops.range' instead.")
+>>>>>>> upstream/r2.0
         if delta == 0:
             raise ValueError(f"For '{self.cls_name}', the 'delta' can not be zero.")
         data = np.arange(start, limit, delta)
@@ -899,15 +909,25 @@ class CosineSimilarity(Cell):
 
 class Moments(Cell):
     """
+<<<<<<< HEAD
     The Moments class will be deprecated in the future,
     this function can be replaced by :func:`ops.var_mean`
+=======
+    'nn.Moments' is deprecated from version 2.0 and will be removed in a future version,
+    use 'ops.var_mean' instead.
+>>>>>>> upstream/r2.0
     """
 
     def __init__(self, axis=None, keep_dims=None):
         """Initialize Moments."""
         super(Moments, self).__init__()
+<<<<<<< HEAD
         logger.warning("The Moments class will be deprecated in the future,"
                        "this function can be replaced by :func:`ops.var_mean`")
+=======
+        logger.warning("'nn.Moments' is deprecated from version 2.0 and will be removed in a future version,"
+                       "use 'ops.var_mean' instead.")
+>>>>>>> upstream/r2.0
         if axis is None:
             axis = ()
         if isinstance(axis, tuple):

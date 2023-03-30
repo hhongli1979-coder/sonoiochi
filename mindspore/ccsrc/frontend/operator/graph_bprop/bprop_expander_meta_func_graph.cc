@@ -190,12 +190,15 @@ void RegMathBpropExpanderOps3() {
   REGISTER_EXPANDER_BPROP_IMPL(Mul);
   REGISTER_EXPANDER_BPROP_IMPL(Div);
   REGISTER_EXPANDER_BPROP_IMPL(Transpose);
+<<<<<<< HEAD
   REGISTER_EXPANDER_BPROP_IMPL(AssignSub);
   REGISTER_EXPANDER_BPROP_IMPL(BesselI0);
   REGISTER_EXPANDER_BPROP_IMPL(BesselJ0);
   REGISTER_EXPANDER_BPROP_IMPL(ArgMaxWithValue);
   REGISTER_EXPANDER_BPROP_IMPL(ArgMinWithValue);
   REGISTER_EXPANDER_BPROP_IMPL(MaximumGrad);
+=======
+>>>>>>> upstream/r2.0
 }
 
 void RegNNBpropExpanderOps1() {
@@ -391,6 +394,7 @@ void RegArrayBpropExpanderOps2() {
   REGISTER_EXPANDER_BPROP_IMPL(UnsortedSegmentMax);
 }
 
+<<<<<<< HEAD
 void RegClipBpropExpanderOps() { REGISTER_EXPANDER_BPROP_IMPL(ClipByNorm); }
 
 void RegInnerBpropExpanderOps() {
@@ -404,6 +408,9 @@ void RegOtherBpropExpanderOps() {
   REGISTER_EXPANDER_BPROP_IMPL(IOU);
 }
 
+=======
+void RegOtherBpropExpanderOps() { REGISTER_EXPANDER_BPROP_IMPL(Assign); }
+>>>>>>> upstream/r2.0
 void RegSequenceBpropExpanderOps() { REGISTER_EXPANDER_BPROP_IMPL(make_range); }
 
 void RegBpropExpanderOps() {
@@ -414,8 +421,11 @@ void RegBpropExpanderOps() {
   RegNNBpropExpanderOps2();
   RegArrayBpropExpanderOps1();
   RegArrayBpropExpanderOps2();
+<<<<<<< HEAD
   RegClipBpropExpanderOps();
   RegInnerBpropExpanderOps();
+=======
+>>>>>>> upstream/r2.0
   RegOtherBpropExpanderOps();
   RegSequenceBpropExpanderOps();
 }

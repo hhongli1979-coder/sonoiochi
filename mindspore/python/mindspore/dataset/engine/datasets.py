@@ -32,7 +32,10 @@ import os
 import queue
 import signal
 import stat
+<<<<<<< HEAD
 import subprocess
+=======
+>>>>>>> upstream/r2.0
 import warnings
 
 import gc
@@ -822,11 +825,11 @@ class Dataset:
         `output_columns` , and if not specified, the column name of output column is same as that of `input_columns` .
 
         - If you use transformations (
-          `vision transform <https://mindspore.cn/docs/en/master/api_python/mindspore.\
+          `vision transform <https://mindspore.cn/docs/en/r2.0/api_python/mindspore.\
           dataset.transforms.html#module-mindspore.dataset.vision>`_ ,
-          `nlp transform <https://mindspore.cn/docs/en/master/api_python/mindspore.\
+          `nlp transform <https://mindspore.cn/docs/en/r2.0/api_python/mindspore.\
           dataset.transforms.html#module-mindspore.dataset.text>`_ ,
-          `audio transform <https://mindspore.cn/docs/en/master/api_python/mindspore.\
+          `audio transform <https://mindspore.cn/docs/en/r2.0/api_python/mindspore.\
           dataset.transforms.html#module-mindspore.dataset.audio>`_ )
           provided by mindspore dataset, please use the following parameters:
 
@@ -1970,9 +1973,15 @@ class TextBaseDataset(Dataset):
         Returns:
             SentencePieceVocab, vocab built from the dataset.
         """
+<<<<<<< HEAD
         warnings.warn("mindspore.dataset.Dataset.build_sentencepiece_vocab is deprecated from version 2.0 "
                       "and will be removed in a future version. "
                       "Use mindspore.dataset.text.SentencePieceVocab.from_dataset instead.", DeprecationWarning)
+=======
+        warnings.warn("mindspore.dataset.Dataset.build_vocab is deprecated from version 2.0 "
+                      "and will be removed in a future version. "
+                      "Use mindspore.dataset.text.Vocab.from_dataset instead.", DeprecationWarning)
+>>>>>>> upstream/r2.0
 
     def _build_vocab(self, columns, freq_range, top_k, special_tokens, special_first):
         """

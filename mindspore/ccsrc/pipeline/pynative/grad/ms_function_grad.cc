@@ -259,10 +259,30 @@ void MsFunction::RunReplace(const CNodePtr &added_make_tuple,
   }
 }
 
+<<<<<<< HEAD
 void MsFunction::ReplaceAddedCnodeActualOutput(const GradExecutor *grad_executor, const FuncGraphPtr &grad_graph,
                                                const AnfNodePtr &added_node, const ValuePtr &added_out) const {
   MS_EXCEPTION_IF_NULL(added_node);
   bool is_dynamic_shape = common::AnfAlgo::IsDynamicShape(added_node);
+=======
+void MsFunction::ReplaceAddedCnodeActualOutput(const GradExecutor *grad_executor, const ValuePtr &added_out,
+                                               const FuncGraphPtr &ms_func_graph,
+                                               const FuncGraphPtr &grad_graph) const {
+  MS_EXCEPTION_IF_NULL(ms_func_graph);
+  // Get added forward nodes.
+  auto merge_node = ms_func_graph->output();
+  MS_EXCEPTION_IF_NULL(merge_node);
+  auto merge_make_tuple = merge_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(merge_make_tuple);
+  constexpr size_t merge_output_size = 3;
+  // First is make_tuple, second is actual output, third is added output
+  if (merge_make_tuple->size() != merge_output_size) {
+    MS_LOG(EXCEPTION) << "The input size of merge make tuple node should be 3, but it is: " << merge_make_tuple->size();
+  }
+  constexpr size_t added_output_index = 2;
+  const auto &added_forward_node = merge_make_tuple->input(added_output_index);
+  bool is_dynamic_shape = common::AnfAlgo::IsDynamicShape(merge_node);
+>>>>>>> upstream/r2.0
   if (is_dynamic_shape) {
     const_cast<GradExecutor *>(grad_executor)->set_use_dynamic_shape_process(true);
     MS_LOG(DEBUG) << "Ms function is dynamic shape";
@@ -377,9 +397,18 @@ CNodePtr MsFunction::MakeAdjointForMsFunction(const FrontendOpRunInfoPtr &op_run
   top_cell->SetNodeMapInGraphInfoMap(out_id, ms_function_cnode);
 
   // Connect grad graph of ms_function to context.
+<<<<<<< HEAD
   auto grad_param = std::make_shared<autograd::GradParam>(
     ms_function_cnode, op_run_info->input_value, op_run_info->out_value, grad_graph,
     !top_cell->is_high_order_top_cell(), grad_executor->use_dynamic_shape_process());
+=======
+  auto grad_param =
+    std::make_shared<autograd::GradParam>(ms_function_cnode, op_run_info->input_value, op_run_info->out_value,
+                                          grad_graph, !top_cell->is_high_order_top_cell());
+  grad_param->graph_cache_key = op_run_info->op_info;
+  grad_param->use_dynamic_shape_process = grad_executor->use_dynamic_shape_process();
+  grad_param->is_ms_function_graph = true;
+>>>>>>> upstream/r2.0
   grad_param->is_not_support_by_expander = is_not_support_by_expander_;
   grad_param->is_ms_function_graph = true;
   grad_param->graph_cache_key = op_run_info->op_info;
@@ -415,7 +444,11 @@ void MsFunction::GradMsFunctionInner(const FrontendOpRunInfoPtr &op_run_info, co
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(grad_executor);
   // Step 1: Replace added cnode forward with actual output
+<<<<<<< HEAD
   ReplaceAddedCnodeActualOutput(grad_executor, grad_graph, added_node, added_out_v);
+=======
+  ReplaceAddedCnodeActualOutput(grad_executor, added_out_v, ms_func_graph, grad_graph);
+>>>>>>> upstream/r2.0
 
   // Step 2: Update actual output tensors used in grad graph.
   MS_LOG(DEBUG) << "ms_function actual output value: " << op_run_info->out_value->ToString();
@@ -425,6 +458,11 @@ void MsFunction::GradMsFunctionInner(const FrontendOpRunInfoPtr &op_run_info, co
   // Step 3: Update output tensors of added forward nodes, which are added to return node of ms_function func graph.
   grad_executor->UpdateForwardTensorInfoInBpropGraph(op_run_info->op_info + kAddedValue, added_out_v);
 
+<<<<<<< HEAD
+=======
+  // Change ms function graph to real output
+  auto clone_ms_func_graph = BasicClone(ms_func_graph);
+>>>>>>> upstream/r2.0
   auto clone_grad_graph = grad_graph;
   if (is_not_support_by_expander_) {
     // Clone value node for find it in grad.cc:SaveForwardTensorInfoInBpropGraph, which used by clean device address
@@ -441,7 +479,11 @@ void MsFunction::Reset() {
   graph_phase_.clear();
 }
 
+<<<<<<< HEAD
 FuncGraphPtr MsFunction::ProcessMsFunctionFuncGraph(const FuncGraphPtr &ms_func_graph) const {
+=======
+FuncGraphPtr MsFunction::ProcessMsFunctionFuncGraph(const FuncGraphPtr &ms_func_graph) {
+>>>>>>> upstream/r2.0
   MS_EXCEPTION_IF_NULL(ms_func_graph);
   PyNativeAlgo::Common::DumpGraphIR("ms_func_modify_before_forward_graph.ir", ms_func_graph);
   AnfNodePtrList node_list{};
@@ -477,6 +519,7 @@ py::object MsFunction::GradMsFunction(const py::object &out, const py::args &arg
   if (graph_phase_.empty()) {
     MS_LOG(EXCEPTION) << "The graph phase is empty, can not obtain ms_function func graph.";
   }
+  PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->WaitForwardTask();
   // Get forward graph
   MS_LOG(DEBUG) << "ms_function func graph phase: " << graph_phase_;
   auto executor = pipeline::GraphExecutorPy::GetInstance();
@@ -502,8 +545,12 @@ py::object MsFunction::GradMsFunction(const py::object &out, const py::args &arg
   FuncGraphPtr grad_graph = executor->GetGradGraph(graph_phase_);
   is_not_support_by_expander_ = !grad_graph->has_flag(kFlagGraphGradByExpander);
   PyNativeAlgo::Common::DumpGraphIR("ms_func_forward_graph.ir", ms_func_graph);
+<<<<<<< HEAD
   GradMsFunctionInner(op_run_info, grad_executor.get(), executor->GetPrimalFuncGraph(graph_phase_), grad_graph,
                       GetAddedNode(ms_func_graph), added_out_v);
+=======
+  GradMsFunctionInner(op_run_info, grad_executor.get(), added_out_v, ms_func_graph, grad_graph);
+>>>>>>> upstream/r2.0
   Reset();
   return ret;
 }

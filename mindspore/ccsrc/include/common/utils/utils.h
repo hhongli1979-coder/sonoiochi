@@ -348,6 +348,7 @@ constexpr auto kFSEDecodeOpName = "FSEDecode";
 constexpr auto kFive2FourOpName = "Five2Four";
 constexpr auto kFlattenOpName = "Flatten";
 constexpr auto kFlattenGradOpName = "FlattenGrad";
+constexpr auto kFlattenOpName = "Flatten";
 constexpr auto kFloorDivOpName = "FloorDiv";
 constexpr auto kFminOpName = "Fmin";
 constexpr auto kFmaxOpName = "Fmax";
@@ -554,6 +555,7 @@ constexpr auto kMinimumGradOpName = "MinimumGrad";
 constexpr auto kMinimumOpName = "Minimum";
 constexpr auto kMirrorOperatorOpName = "_MirrorOperator";
 constexpr auto kMirrorPadOpName = "MirrorPad";
+constexpr auto kMirrorOperatorOpName = "_MirrorOperator";
 constexpr auto kMomentumOpName = "Momentum";
 constexpr auto kMulOpName = "Mul";
 constexpr auto kMulNoNanOpName = "MulNoNan";
@@ -861,6 +863,10 @@ constexpr auto kUnravelIndexOpName = "UnravelIndex";
 constexpr auto kUpdateCacheOpName = "UpdateCache";
 constexpr auto kUpdateStateOpName = "UpdateState";
 constexpr auto kLoadOPName = "Load";
+<<<<<<< HEAD
+=======
+constexpr auto kOpName = "UpdateState";
+>>>>>>> upstream/r2.0
 constexpr auto kUpperBoundOpName = "UpperBound";
 constexpr auto kXlogyOpName = "Xlogy";
 constexpr auto kXdivyOpName = "Xdivy";
@@ -1169,6 +1175,7 @@ constexpr auto kAttrNeedInline = "need_inline";
 constexpr auto kAttrOriFusionName = "ori_fusion_name";
 constexpr auto kAttrDynamicLenName = "is_dynamic_len";
 constexpr auto kAttrForFormatChange = "for_format_change";
+constexpr auto kAttrReplaceRealKernelInBackend = "replace_real_kernel_in_backend";
 
 // FuncGraph Flags
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";

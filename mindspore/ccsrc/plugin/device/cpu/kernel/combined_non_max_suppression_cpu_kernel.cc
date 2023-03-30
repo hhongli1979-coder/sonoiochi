@@ -47,7 +47,11 @@ void CombinedNonMaxSuppressionCpuKernelMod::regular_input2buffer(std::vector<std
    * box_src[i][class_idx][k]=box_src[i*q_*4+class_idx*4+k]
    */
   int sub_box_len1 = q_ * multiplier;
+<<<<<<< HEAD
   int box_len2 = (static_cast<size_t>(class_idx)) << KIndex2;
+=======
+  int box_len2 = (static_cast<size_t>(class_idx) << KIndex2);
+>>>>>>> upstream/r2.0
   for (size_t i = 0; i < IntToSize(num_boxes_); i++) {
     size_t box_len1 = IntToSize(i * sub_box_len1 + box_len2);
     if (box_src[box_len1] > box_src[box_len1 + KIndex2]) {

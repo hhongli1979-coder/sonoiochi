@@ -22,6 +22,7 @@
 
 #include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
+<<<<<<< HEAD
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -32,6 +33,18 @@
 #include "ir/value.h"
 #include "ops/core_ops.h"
 #include "ops/primitive_c.h"
+=======
+#include "abstract/ops/primitive_infer_map.h"
+#include "abstract/dshape.h"
+#include "abstract/ops/op_infer.h"
+#include "base/base.h"
+#include "ir/primitive.h"
+#include "ir/anf.h"
+#include "ir/dtype/number.h"
+#include "ir/value.h"
+#include "ops/primitive_c.h"
+#include "ops/core_ops.h"
+>>>>>>> upstream/r2.0
 #include "utils/log_adapter.h"
 #include "mindapi/src/helper.h"
 
@@ -66,7 +79,11 @@ class ShapeMulInfer : public abstract::OpInferBase {
     MS_EXCEPTION_IF_NULL(input_args[0]);
     abstract::AbstractTuplePtr shape_x = abstract::CheckArg<abstract::AbstractTuple>(prim_name, input_args, 0);
     auto shpx_value = shape_x->BuildValue();
+<<<<<<< HEAD
     if (shape_x->dynamic_len() || shape_x->BuildValue() == kValueAny) {
+=======
+    if (shape_x->dynamic_len() || shape_x->BuildValue() == kAnyValue) {
+>>>>>>> upstream/r2.0
       return nullptr;
     }
     auto shpx_data = shpx_value->cast<ValueTuplePtr>()->value();

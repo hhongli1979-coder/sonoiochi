@@ -19,4 +19,4 @@ mindspore.ops.median
         - **TypeError** - `input` 不是Tensor。
         - **TypeError** - `axis` 不是int。
         - **TypeError** - `keepdims` 不是bool。
-        - **ValueError** - `axis` 的范围不在[-dims, dims - 1]，`dims` 表示 `x` 的维度长度。
+        - **ValueError** - `axis` 的范围不在[-dims, dims - 1]，`dims` 表示 `input` 的维度长度。

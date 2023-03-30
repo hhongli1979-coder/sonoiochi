@@ -29,6 +29,7 @@ from mindspore.ops.primitive import _primexpr
 import mindspore.ops.function as ops
 from mindspore.ops import functional as F
 from mindspore.ops.operations._inner_ops import DynamicBroadcastTo
+from mindspore.ops.operations._sequence_ops import TupleToTensor
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 
 from mindspore.ops.operations.array_ops import (
@@ -60,6 +61,7 @@ from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from mindspore._c_expression import Tensor as Tensor_
 
+tuple_to_tensor_ = TupleToTensor()
 eye_ = P.Eye()
 fills_ = Fills()
 fill_ = P.Fill()
@@ -687,8 +689,8 @@ def fill(type, shape, value):  # pylint: disable=redefined-outer-name
 
     Args:
         type (mindspore.dtype): The specified type of output tensor. The data type only supports
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ and
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
+            `bool_ <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_ and
+            `number <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_ .
         shape (Union(Tensor, tuple[int])): The specified shape of output tensor.
         value (Union(Tensor, number.Number, bool)): Value to fill the returned tensor.
 
@@ -1034,16 +1036,29 @@ def zeros_like(input, *, dtype=None):
     return output
 
 
+<<<<<<< HEAD
 def tile(input, reps):
+=======
+def tile(input, multiples):
+>>>>>>> upstream/r2.0
     r"""
     Replicates an input tensor with given reps times.
 
+<<<<<<< HEAD
     Creates a new tensor by replicating `input` `reps` times. The i'th dimension of
     output tensor has `input.shape[i] * reps[i]` elements, and the values of `input`
     are replicated `reps[i]` times along the i'th dimension.
 
     Note:
         The length of `reps` must be greater or equal to the length of dimension in `input`.
+=======
+    Creates a new tensor by replicating `input` `multiples` times. The i'th dimension of
+    output tensor has `input.shape[i] * multiples[i]` elements, and the values of `input`
+    are replicated `multiples[i]` times along the i'th dimension.
+
+    Note:
+        The length of `multiples` must be greater or equal to the length of dimension in `input`.
+>>>>>>> upstream/r2.0
 
     Args:
         input (Tensor): 1-D or higher dimensional Tensor. Set the shape of input tensor as
@@ -1051,6 +1066,7 @@ def tile(input, reps):
 
         reps (tuple[int]): The parameter that specifies the number of replications,
             the parameter type is tuple, and the data type is int, i.e., :math:`(y_1, y_2, ..., y_S)`.
+<<<<<<< HEAD
             The length of `reps` cannot be smaller than the length of the shape of `input`.
             Only constant value is allowed.
 
@@ -1060,6 +1076,17 @@ def tile(input, reps):
 
         - If `input.dim = d`, then the shape of their corresponding positions can be multiplied, and
           the shape of Outputs is :math:`(x_1*y_1, x_2*y_2, ..., x_S*y_S)`.
+=======
+            The length of `multiples` cannot be smaller than the length of the shape of `input`.
+            Only constant value is allowed.
+
+    Returns:
+        Tensor, has the same data type as the `input`. Suppose the length of `multiples` is `d`,
+        the dimension of `input` is `input.dim`, and the shape of `input` is :math:`(x_1, x_2, ..., x_S)`.
+
+        - If `input.dim = d`, then the shape of their corresponding positions can be multiplied, and
+          the shape of Outputs is :math:`(x_1*y_1, x_2*y_2, ..., x_S*y_R)`.
+>>>>>>> upstream/r2.0
         - If `input.dim < d`, fill in multiple 1 in the length of the shape of `input` until their
           lengths are consistent. Such as set the shape of `input` as :math:`(1, ..., x_1, x_2, ..., x_S)`,
           then the shape of their corresponding positions can be multiplied, and the shape of Outputs is
@@ -1098,7 +1125,11 @@ def tile(input, reps):
           [1. 2. 1. 2.]
           [3. 4. 3. 4.]]]
     """
+<<<<<<< HEAD
     return tile_(input, reps)
+=======
+    return tile_(input, multiples)
+>>>>>>> upstream/r2.0
 
 
 def range(start, end, step):
@@ -1395,7 +1426,7 @@ def size(input_x):
 
     Args:
         input_x (Tensor): Input parameters, the shape of tensor is :math:`(x_1, x_2, ..., x_R)`. The data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+            `number <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_.
 
     Returns:
         int. A scalar representing the elements' size of `input_x`, tensor is the number of elements
@@ -2426,9 +2457,20 @@ def scatter_max(input_x, indices, updates):
     Using given values to update tensor value through the max operation, along with the input indices.
     This operation outputs the `input_x` after the update is done, which makes it convenient to use the updated value.
 
+    for each :math:`i, ..., j` in `indices.shape`:
+
+    .. math::
+
+        \text{input_x}[\text{indices}[i, ..., j], :]
+        = max(\text{input_x}[\text{indices}[i, ..., j], :], \text{updates}[i, ..., j, :])
+
+    Inputs of `input_x` and `updates` follow the implicit type conversion rules to keep the data types consistent.
+    If they have different data types, the lower priority data type will be converted to the relatively highest
+    priority data type. A RuntimeError will be reported when `updates` does not support conversion to the data type
+    required by `input_x`.
+
     Args:
         input_x (Parameter): The target tensor, with data type of Parameter.
-            The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
         indices (Tensor): The index to do max operation whose data type must be mindspore.int32.
         updates (Tensor): The tensor doing the max operation with `input_x`,
             the data type is same as `input_x`, the shape is `indices.shape + x.shape[1:]`.
@@ -2574,17 +2616,17 @@ def scatter_div(input_x, indices, updates):
           The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
         indices (Tensor): The index to do divide operation whose data type must be mindspore.int32 or
           mindspore.int64.
-        updates (Tensor): The tensor doing the divide operation with `input_x`,
-          the data type is same as `input_x`, the shape is `indices.shape + input_x.shape[1:]`.
+        updates (Tensor): The tensor doing the divide operation with `input_x`, the data type is same as `input_x`,
+          the shape is `indices.shape + input_x.shape[1:]`.
 
     Returns:
-        Tensor, the updated `input_x`, has the same shape and type as `input_x`.
+        Tensor, the updated `input_x`, has the same type and shape as `input_x`.
 
     Raises:
-        TypeError: If `indices` is not an int32 or an int64.
+        TypeError: If the type of `indices` is not one of the following dtype: int32, int64.
         ValueError: If the shape of `updates` is not equal to `indices.shape + input_x.shape[1:]`.
-        RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
-                      is required when data type conversion of Parameter is not supported.
+        RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter is required
+                      when data type conversion of Parameter is not supported.
         RuntimeError: On the Ascend platform, the input data dimension of `input_x` , `indices`
                       and `updates` is greater than 8 dimensions.
 
@@ -3316,7 +3358,7 @@ def gather(input_params, input_indices, axis, batch_dims=0):
            out of range.
 
         2. The data type of input_params cannot be
-           `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ on Ascend
+           `bool_ <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_ on Ascend
            platform currently.
 
     Args:
@@ -4933,7 +4975,11 @@ def tuple_to_array(input_x):
         >>> print(output)
         [1 2 3]
     """
-    return tuple_to_array_(input_x)
+    if isinstance(input_x[0], int):
+        dtype = mstype.int32
+    else:
+        dtype = mstype.float32
+    return tuple_to_tensor_(input_x, dtype)
 
 
 def masked_select(input, mask):
@@ -5676,16 +5722,26 @@ def max(input, axis=None, keepdims=False, *, initial=None, where=None):    # pyl
 
     Args:
         input (Tensor): The input tensor, can be any dimension. Complex tensor is not supported for now.
+<<<<<<< HEAD
         axis (int): The dimension to reduce. Default: None.
+=======
+        axis (int): The dimension to reduce. Default: 0.
+>>>>>>> upstream/r2.0
         keepdims (bool): Whether to reduce dimension, if true, the output will keep same dimension with the input,
             the output will reduce dimension if false. Default: False.
 
     Keyword Args:
         initial (scalar, optional): The minimum value of an output element. Must be present to allow computation
             on empty slice. Default: None.
+<<<<<<< HEAD
         where (Tensor[bool], optional): A Tensor indicating whether to replace the primitive value in `input`
             with the value in `initial`. If True, do not replace, otherwise replace. For the index of True in `where`,
             the corresponding value in `initial` must be assigned. Default: None, which indicates True by default.
+=======
+        where (Tensor[bool], optional): A Tensor indicating whether you need to replace the primitive value in 'input'
+            with the initial value. If True, do not replace, if False, replace. The 'where' position is False and the
+            corresponding 'initial' value must be provided. Default value: None, which indicates True by default.
+>>>>>>> upstream/r2.0
 
     Returns:
         tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the maximum value of the input

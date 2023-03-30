@@ -409,6 +409,5 @@ Status MindRecordOp::InitPullMode() {
 Status MindRecordOp::LoadTensorRowPullMode(row_id_type row_id, TensorRow *row) {
   return GetRowFromReader(row, row_id, 0);
 }
-
 }  // namespace dataset
 }  // namespace mindspore

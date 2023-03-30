@@ -27,6 +27,17 @@ from mindspore.ops.operations.nn_ops import FractionalMaxPool3DWithFixedKsize
 from mindspore.ops.operations._grad_ops import FractionalMaxPool3DGradWithFixedKsize
 from mindspore.ops.operations.nn_ops import AvgPoolV1
 from mindspore.ops.operations._grad_ops import AvgPoolGradV1
+<<<<<<< HEAD
+=======
+from mindspore.ops.operations.nn_ops import UpsampleNearest3D
+from mindspore.ops.operations._grad_ops import UpsampleNearest3DGrad
+from mindspore.ops.operations.nn_ops import MaxPoolV1
+from mindspore.ops.operations._grad_ops import MaxPoolGradV1
+from mindspore.ops.operations.nn_ops import ReLUV3
+from mindspore.ops.operations._grad_ops import ReluGrad
+from mindspore.ops.operations.image_ops import ResizeLinear1D
+from mindspore.ops.operations.nn_ops import MaxPool3DWithArgmax
+>>>>>>> upstream/r2.0
 from mindspore.ops.operations.nn_ops import MaxPoolWithArgmaxV2
 from mindspore.ops.operations.nn_ops import FractionalMaxPoolWithFixedKsize
 from mindspore.ops.operations._grad_ops import FractionalMaxPoolGradWithFixedKsize
@@ -58,6 +69,43 @@ def get_bprop_fractional_max_pool3d_with_fixed_ksize(self):
     return bprop
 
 
+<<<<<<< HEAD
+=======
+@constexpr
+def _create_tensor(x_shape):
+    return Tensor(x_shape, mstype.int64)
+
+
+@bprop_getters.register(FractionalAvgPool)
+def get_bprop_fractional_avg_pool(self):
+    """Grad definition for `FractionalAvgPool` operation."""
+    fractional_avg_pool_grad = FractionalAvgPoolGrad(overlapping=self.overlapping)
+    shape_op = P.Shape()
+
+    def bprop(x, out, dout):
+        dx = fractional_avg_pool_grad(_create_tensor(shape_op(x)), dout[0], out[1], out[2])
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(PSROIPooling)
+def get_bprop_p_s_r_o_i_pooling(self):
+    """Grad definition for `PSROIPooling` operation."""
+    spatial_scale = self.spatial_scale
+    group_size = self.group_size
+    output_dim = self.output_dim
+
+    def bprop(x, rois, out, dout):
+        shape = P.Shape()(x)
+        p_s_r_o_i_pooling_grad = PSROIPoolingGrad((shape[2:]), spatial_scale, group_size, output_dim)
+        dx = p_s_r_o_i_pooling_grad(dout, rois)
+        return (dx, zeros_like(rois))
+
+    return bprop
+
+
+>>>>>>> upstream/r2.0
 @bprop_getters.register(AdaptiveMaxPool3D)
 def get_bprop_adaptive_max_pool_3d(self):
     """Grad definition for `AdaptiveMaxPool3D` operation."""
@@ -96,6 +144,24 @@ def get_bprop_glu(self):
 
     def bprop(x, out, dout):
         dx = input_grad(dout, x)
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(MaxPoolWithArgmaxV2)
+def get_bprop_maxpoolwithargmaxv2(self):
+    """Grad definition for `MaxPoolWithArgmaxV2` operation."""
+    maxpoolwithargmaxv2_grad = G.MaxPoolGradWithArgmaxV2(
+        kernel_size=self.kernel_size,
+        strides=self.strides,
+        pads=self.pads,
+        dilation=self.dilation,
+        ceil_mode=self.ceil_mode,
+        argmax_type=self.argmax_type)
+
+    def bprop(x, out, dout):
+        dx = maxpoolwithargmaxv2_grad(x, dout[0], out[1])
         return (dx,)
 
     return bprop

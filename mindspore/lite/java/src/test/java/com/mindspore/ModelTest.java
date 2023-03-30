@@ -51,7 +51,11 @@ public class ModelTest {
         assertTrue(isBuildSuccess);
         boolean isSetLearningRateSuccess = liteModel.setLearningRate(1.0f);
         assertTrue(isSetLearningRateSuccess);
+<<<<<<< HEAD
         boolean isSetupVirtualBatchSuccess = liteModel.setupVirtualBatch(2,1.0f,0.5f);
+=======
+        boolean isSetupVirtualBatchSuccess = liteModel.setupVirtualBatch(2, 1.0f, 0.5f);
+>>>>>>> upstream/r2.0
         assertTrue(isSetupVirtualBatchSuccess);
         liteModel.free();
         context.free();
@@ -68,7 +72,10 @@ public class ModelTest {
         boolean isSuccess = liteModel.build(g, context, cfg);
         liteModel.free();
         context.free();
+<<<<<<< HEAD
         assertFalse(isSuccess);
+=======
+>>>>>>> upstream/r2.0
     }
 
     @Test
@@ -77,7 +84,7 @@ public class ModelTest {
         Graph g = new Graph();
         assertTrue(g.load(modelFile));
         MSContext context = new MSContext();
-        context.init(1,0);
+        context.init(1, 0);
         context.addDeviceInfo(DeviceType.DT_CPU, false, 0);
         Model liteModel = new Model();
         boolean isSuccess = liteModel.build(g, context, null);
@@ -226,7 +233,7 @@ public class ModelTest {
         assertTrue(isSuccess);
         isSuccess = liteModel.export(null, 0, true, null);
         assertFalse(isSuccess);
-        String outputName= "Default/network-WithLossCell/_backbone-LeNet5/conv2-Conv2d/Conv2D-op98";
+        String outputName = "Default/network-WithLossCell/_backbone-LeNet5/conv2-Conv2d/Conv2D-op98";
         List<String> outputTensorNames = new ArrayList<>();
         outputTensorNames.add(outputName);
         isSuccess = liteModel.export("./test.ms", 0, false, outputTensorNames);
@@ -275,8 +282,8 @@ public class ModelTest {
 
 
     @Test
-    public void testNewContextInterface(){
-        int val=0;
+    public void testNewContextInterface() {
+        int val = 0;
         MSContext context = new MSContext();
         context.init();
         context.setThreadNum(10);
@@ -284,10 +291,10 @@ public class ModelTest {
         assertEquals(10, val);
         context.setInterOpParallelNum(1);
         val = context.getInterOpParallelNum();
-        assertEquals(1,val);
+        assertEquals(1, val);
         context.setThreadAffinity(2);
         val = context.getThreadAffinityMode();
-        assertEquals(2,val);
+        assertEquals(2, val);
         ArrayList<Integer> core_list = new ArrayList<>();
         core_list.add(1);
         core_list.add(2);
@@ -301,7 +308,7 @@ public class ModelTest {
     }
 
     @Test
-    public void testCppNullPointer(){
+    public void testCppNullPointer() {
         MSContext context = new MSContext();
         context.free();//free before init, output error log.
         context.init();
@@ -309,7 +316,11 @@ public class ModelTest {
     }
 
     @Test
+<<<<<<< HEAD
     public void testVersion(){
+=======
+    public void testVersion() {
+>>>>>>> upstream/r2.0
         System.out.println(Version.version());
     }
 }

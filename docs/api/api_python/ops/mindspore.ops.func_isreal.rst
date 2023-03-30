@@ -10,7 +10,11 @@ mindspore.ops.isreal
         - **input** (Tensor) - 输入Tensor。
 
     返回：
+<<<<<<< HEAD
         Tensor，对应 `input` 元素为实数的位置是true，反之为false。
+=======
+        Tensor，对应 `input` 元素为负inf的位置是true，反之为false。
+>>>>>>> upstream/r2.0
 
     异常：
         - **TypeError** - `input` 不是Tensor。

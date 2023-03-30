@@ -20,7 +20,6 @@ mindspore.ops.FractionalMaxPool3DWithFixedKsize
     输入：
         - **x** (Tensor) - 输入Tensor，是一个4-D或者5-D的Tensor。数据类型为：float16、float32、double、int32、int64。
           支持的shape :math:`(N, C, D_{in}, H_{in}, W_{in})` 或者 :math:`(N, D_{in}, H_{in}, W_{in}, C)`。
-
         - **random_samples** (Tensor) - 随机步长，是一个3-D Tensor，数据类型为：float16、float32、double，值在(0, 1)之间。支持的shape为 :math:`(N, C, 3)`。
 
     输出：

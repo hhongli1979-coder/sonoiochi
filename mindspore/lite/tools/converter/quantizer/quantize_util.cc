@@ -601,6 +601,7 @@ int CloneFuncGraph(const FuncGraphPtr &func_graph, const std::shared_ptr<Convert
   return RET_OK;
 }
 
+<<<<<<< HEAD
 int MarkOriginDataType(const FuncGraphPtr &func_graph) {
   auto cnodes = func_graph->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
@@ -723,6 +724,8 @@ int ConvertCNodeFp16ToFp32(const CNodePtr &cnode) {
   return RET_OK;
 }
 
+=======
+>>>>>>> upstream/r2.0
 bool IsPerchannelWeight(const std::vector<schema::QuantParamT> &quant_params, const tensor::TensorPtr &weight,
                         int preferred_dim) {
   auto dims = weight->shape();

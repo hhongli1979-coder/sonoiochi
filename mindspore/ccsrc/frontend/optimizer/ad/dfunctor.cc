@@ -197,6 +197,7 @@ static AnfNodePtr SkipHookNodeInBackProp(const AnfNodePtr &node) {
     MS_LOG(WARNING) << "Hook operation does not work in graph mode or functions decorated with 'jit', it will be "
                        "eliminated during compilation.";
     auto output_cnode = node->cast_ptr<CNode>();
+    MS_EXCEPTION_IF_NULL(output_cnode);
     if (output_cnode->size() - 1 == 1) {
       return output_cnode->input(1);
     }
@@ -223,6 +224,7 @@ static AnfNodePtr SkipHookNodeInBackProp(const AnfNodePtr &node) {
   }
   if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
     auto tuple_get_item = node->cast_ptr<CNode>();
+    MS_EXCEPTION_IF_NULL(tuple_get_item);
     auto inp = tuple_get_item->input(1);
     if (IsPrimitiveCNode(inp, prim::kPrimHookBackward) || IsPrimitiveCNode(inp, prim::kPrimCellBackwardHook)) {
       MS_LOG(WARNING) << "Hook operation does not work in graph mode or functions decorated with 'jit', it will be "
@@ -709,6 +711,7 @@ void DFunctor::MapValueObject() {
     AdjointPtr adjoint = nullptr;
     if (IsValueNode<Primitive>(node)) {  // Primitive.
       auto prim = GetValuePtr<Primitive>(node);
+      MS_EXCEPTION_IF_NULL(prim);
       if ((prim->Hash() == prim::kPrimReturn->hash() && prim->name() == prim::kPrimReturn->name()) ||
           (prim->Hash() == prim::kPrimHookBackward->Hash() && prim->name() == prim::kPrimHookBackward->name()) ||
           (prim->Hash() == prim::kPrimCellBackwardHook->Hash() &&

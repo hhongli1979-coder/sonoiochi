@@ -117,7 +117,11 @@ AbstractBasePtr InferImplMakeRange(const PrimitivePtr &primitive, const Abstract
   auto type = args_spec_list[0]->BuildType();
   if (has_variable) {
     // If the input to make_range has variable input, the output abs should be dynamic length sequence.
+<<<<<<< HEAD
     auto element = std::make_shared<abstract::AbstractScalar>(kValueAny, type);
+=======
+    auto element = std::make_shared<abstract::AbstractScalar>(kAnyValue, type);
+>>>>>>> upstream/r2.0
     auto ret = std::make_shared<abstract::AbstractTuple>(AbstractBasePtrList{element});
     ret->CheckAndConvertToDynamicLenSequence();
     return ret;

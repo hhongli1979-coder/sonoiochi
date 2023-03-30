@@ -78,8 +78,12 @@ def get_bppro_gru_v2(self):
         y, hy, reverse, _ = out
         dy, dhy, _, _ = dout
         dx, dhx, dw = gru_grad_v2(x, hx, w, seq_length, y, hy, dy, dhy, reverse)
+<<<<<<< HEAD
         dx_all = (dx, dhx, dw, (0))
         return dx_all
+=======
+        return dx, dhx, dw, (0)
+>>>>>>> upstream/r2.0
 
     return bpro
 

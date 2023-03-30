@@ -72,10 +72,17 @@ int MaxPoolWithArgmaxV2CpuKernelMod::Resize(const BaseOperatorPtr &base_operator
 }
 
 std::vector<int64_t> MaxPoolWithArgmaxV2CpuKernelMod::GetValidAttr(const std::vector<int64_t> &src_attr) const {
+<<<<<<< HEAD
   if (src_attr.size() == kShape1dDims) {
     return {src_attr[kDim0], src_attr[kDim0]};
   } else if (src_attr.size() == kShape4dDims) {
     return {src_attr[kDim2], src_attr[kDim3]};
+=======
+  if (src_attr.size() == DIM_SIZE_1) {
+    return {src_attr[kZero], src_attr[kZero]};
+  } else if (src_attr.size() == DIM_SIZE_4) {
+    return {src_attr[kTwo], src_attr[kThree]};
+>>>>>>> upstream/r2.0
   } else {
     return {src_attr[kDim0], src_attr[kDim1]};
   }

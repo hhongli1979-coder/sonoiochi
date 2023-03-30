@@ -9,7 +9,11 @@ mindspore.ops.coo_atan
         out_i = tan^{-1}(x_i)
 
     参数：
+<<<<<<< HEAD
         - **x** (COOTensor) - COOTensor的输入，数据类型支持：float16、float32。
+=======
+        - **x** (COOTensor) - COOTensor的输入。数据类型支持：float16、float32。
+>>>>>>> upstream/r2.0
 
     返回：
         COOTensor的数据类型与输入相同。

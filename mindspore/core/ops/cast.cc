@@ -61,13 +61,19 @@ class CastInfer : public abstract::OpInferBase {
     if ((dst_type == nullptr) || (!dst_type->isa<Type>())) {
       MS_EXCEPTION(TypeError) << "Invalid dtype";
     }
+<<<<<<< HEAD
 
+=======
+>>>>>>> upstream/r2.0
     if (dst_type->isa<TensorType>()) {
       primitive->AddAttr("DstT", dst_type->cast_ptr<TensorType>()->element());
     } else {
       primitive->AddAttr("DstT", dst_type);
     }
+<<<<<<< HEAD
 
+=======
+>>>>>>> upstream/r2.0
     if (x_type->isa<TensorType>()) {
       primitive->AddAttr("SrcT", x_type->cast_ptr<TensorType>()->element());
     } else {

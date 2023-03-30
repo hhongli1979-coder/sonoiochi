@@ -2726,8 +2726,15 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   PipelinePreProcess(root, manager, all_nodes);
   // mark the forward cnodes, parallel only care these nodes
   MarkForwardCNode(root);
+<<<<<<< HEAD
   if (parallel_mode != kAutoParallel) {
     TOTAL_OPS = 0;
+=======
+
+  if (parallel_mode != kAutoParallel) {
+    TOTAL_OPS = 0;
+
+>>>>>>> upstream/r2.0
     ExceptionIfHasCommunicationOp(all_nodes);
 
     if (IsInsertVirtualOutput(root)) {

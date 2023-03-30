@@ -20,7 +20,10 @@
 #include <memory>
 #include <utility>
 #include <map>
+<<<<<<< HEAD
 #include <string>
+=======
+>>>>>>> upstream/r2.0
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 

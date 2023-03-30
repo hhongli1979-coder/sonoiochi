@@ -5,7 +5,11 @@
 
     根据指定的轴和分割数量对输入Tensor进行分割。
 
+<<<<<<< HEAD
     更多参考详见 :func:`mindspore.ops.split`。
+=======
+    `input_x` Tensor将被分割为相同shape的子Tensor，且要求 `input_x.shape(axis)` 可被 `output_num` 整除。
+>>>>>>> upstream/r2.0
 
     参数：
         - **axis** (int) - 指定分割轴。默认值：0。
@@ -17,3 +21,9 @@
     输出：
         tuple[Tensor]，每个输出Tensor的shape相同，即 :math:`(y_1, y_2, ..., y_S)` 。数据类型与 `input_x` 的相同。
 
+<<<<<<< HEAD
+=======
+    异常：
+        - **TypeError** - `axis` 或 `output_num` 不是int。
+        - **ValueError** - `axis` 超出[-len(`input_x.shape`), len(`input_x.shape`))范围。或 `output_num` 小于或等于0。
+>>>>>>> upstream/r2.0

@@ -41,7 +41,12 @@ from ...ops.operations import _csr_ops
 from ...ops.operations import _map_tensor_ops
 from ...ops.primitive import constexpr, _primexpr
 from ...common import dtype as mstype
+<<<<<<< HEAD
 from ...ops.operations._sequence_ops import ListAppend, ListInsert, SequenceMax, SequenceMin
+=======
+from ...ops.operations._sequence_ops import ListAppend, ListInsert, SequenceMax, SequenceMin, \
+    SequenceIndex
+>>>>>>> upstream/r2.0
 
 __all__ = ['MultitypeFuncGraph', 'env_get',
            'hyper_add', 'zeros_like', 'ones_like']
@@ -386,6 +391,19 @@ def minimum(x, y):
 
 
 def multinomial(input, num_samples, replacement=True, seed=None):
+<<<<<<< HEAD
+=======
+    r"""
+    Returns a tensor sampled from the multinomial probability distribution located in the corresponding
+    row of the input tensor.
+
+    Refer to :func:`mindspore.ops.multinomial` for more detail.
+    """
+    return F.multinomial(input, num_samples, replacement, seed)
+
+
+def tile(x, multiples):
+>>>>>>> upstream/r2.0
     r"""
     Returns a tensor sampled from the multinomial probability distribution located in the corresponding
     row of the input tensor.
@@ -2731,7 +2749,11 @@ def ms_next_with_dyn_input_check(it):
     """Implementation of `next` with daynamic input check."""
     if isinstance(it, (tuple, list)) and F.is_sequence_shape_unknown(it):
         raise ValueError(f"For 'ListComprehension' syntax [i for i in x], "
+<<<<<<< HEAD
                          f"input x can not be dynamic length list/tuple in graph mode")
+=======
+            f"input x can not be dynamic length list/tuple in graph mode")
+>>>>>>> upstream/r2.0
     return it.__ms_hasnext__()
 
 
@@ -3403,6 +3425,15 @@ def renorm(input_x, p, dim, maxnorm):
     divided by the p-norm of the substensor and then multiplied by `maxnorm`.
     """
     return F.renorm(input_x, p, dim, maxnorm)
+
+
+def sequence_index(sequence, target, start=None, end=None):
+    """Implementation of `tuple_index`."""
+    if start is None:
+        start = 0
+    if end is None:
+        end = len(sequence)
+    return SequenceIndex()(sequence, target, start, end)
 
 
 def list_bool(x):

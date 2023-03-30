@@ -190,6 +190,146 @@ def get_bprop_tensor_add(self):
     return bprop
 
 
+<<<<<<< HEAD
+=======
+@bprop_getters.register(P.MatrixInverse)
+def get_bprop_matrix_inverse(self):
+    """Grad definition for `MatrixInverse` operation."""
+    matmul_x1 = nn.MatMul(transpose_x1=True)
+    matmul_x2 = nn.MatMul(transpose_x2=True)
+    neg = P.Neg()
+
+    def bprop(x, out, dout):
+        dx = matmul_x2(dout, out)
+        dx = matmul_x1(out, dx)
+        dx = neg(dx)
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.Mul)
+def get_bprop_mul(self):
+    """Grad definition for `Mul` operation."""
+    mul_func = P.Mul()
+
+    def bprop(x, y, out, dout):
+        if x.dtype in (mstype.complex64, mstype.complex128):
+            raise TypeError("For 'Mul', gradient not support for complex type currently.")
+        bc_dx = mul_func(y, dout)
+        bc_dy = mul_func(x, dout)
+        return binop_grad_common(x, y, bc_dx, bc_dy)
+
+    return bprop
+
+
+@bprop_getters.register(P.RealDiv)
+def get_bprop_real_div(self):
+    """Grad definition for `RealDiv` operation."""
+    div_op = P.RealDiv()
+    neg = P.Neg()
+    mul_op = P.Mul()
+
+    def bprop(x, y, out, dout):
+        if x.dtype in (mstype.complex64, mstype.complex128):
+            raise TypeError("For 'RealDiv', gradient not support for complex type currently.")
+        bc_x = div_op(dout, y)
+        bc_y = neg(mul_op(bc_x, out))
+        return binop_grad_common(x, y, bc_x, bc_y)
+
+    return bprop
+
+
+@bprop_getters.register(P.Div)
+def get_bprop_div(self):
+    """Grad definition for `Div` operation."""
+    div_op = P.Div()
+    neg = P.Neg()
+    mul_op = P.Mul()
+
+    def bprop(x, y, out, dout):
+        bc_x = div_op(dout, y)
+        bc_y = neg(mul_op(bc_x, out))
+        return binop_grad_common(x, y, bc_x, bc_y)
+
+    return bprop
+
+
+@bprop_getters.register(P.DivNoNan)
+def get_bprop_div_no_nan(self):
+    """Grad definition for `DivNoNan` operation."""
+    div_no_nan_op = P.DivNoNan()
+    neg = P.Neg()
+    mul_op = P.Mul()
+
+    def bprop(x, y, out, dout):
+        bc_x = div_no_nan_op(dout, y)
+        bc_y = neg(mul_op(bc_x, out))
+        return binop_grad_common(x, y, bc_x, bc_y)
+
+    return bprop
+
+
+@bprop_getters.register(P.Xdivy)
+def get_bprop_xdivy(self):
+    """Grad definition for `Xdivy` operation."""
+    div_op = P.Xdivy()
+
+    def bprop(x, y, out, dout):
+        x_dtype = F.dtype(x)
+        not_zero_x = F.cast(F.not_equal(x, F.cast(0.0, x_dtype)), x_dtype)
+        bc_x = div_op(not_zero_x, y) * dout
+        bc_y = div_op(-x, F.square(y)) * dout
+        return binop_grad_common(x, y, bc_x, bc_y)
+
+    return bprop
+
+
+@bprop_getters.register(P.Floor)
+def get_bprop_floor(self):
+    """Grad definition for `floor` operation."""
+    fill_ = P.Fill()
+    shape_ = P.Shape()
+    dtype_ = P.DType()
+
+    def bprop(x, out, dout):
+        if F.is_sequence_value_unknown(shape_(x)):
+            bc_x = zeros_like(x)
+        else:
+            bc_x = fill_(dtype_(x), shape_(x), 0.)
+        return (bc_x,)
+
+    return bprop
+
+
+@bprop_getters.register(P.Ceil)
+def get_bprop_ceil(self):
+    """Grad definition for `ceil` operation."""
+    fill_ = P.Fill()
+    shape_ = P.Shape()
+    dtype_ = P.DType()
+
+    def bprop(x, out, dout):
+        if F.is_sequence_value_unknown(shape_(x)):
+            bc_x = zeros_like(x)
+        else:
+            bc_x = fill_(dtype_(x), shape_(x), 0.)
+        return (bc_x,)
+
+    return bprop
+
+
+@bprop_getters.register(P.FloorDiv)
+def get_bprop_floordiv(self):
+    """Grad definition for `FloorDiv` operation."""
+
+    def bprop(x, y, out, dout):
+        return zeros_like(x), zeros_like(y)
+
+    return bprop
+
+
+>>>>>>> upstream/r2.0
 @bprop_getters.register(P.BitwiseAnd)
 def get_bprop_bitwiseand(self):
     """Grad definition for `BitwiseAnd` operation."""
@@ -236,6 +376,26 @@ def get_bprop_inplace_update_v2(self):
 
     def bprop(x, indices, v, out, dout):
         return zeros_like(x), zeros_like(indices), zeros_like(v)
+
+    return bprop
+
+
+@bprop_getters.register(P.InplaceSub)
+def get_bprop_inplace_sub(self):
+    """Grad definition for `InplaceSub` operation."""
+
+    def bprop(x, input_v, out, dout):
+        return zeros_like(x), zeros_like(input_v)
+
+    return bprop
+
+
+@bprop_getters.register(P.InplaceAdd)
+def get_bprop_inplace_add(self):
+    """Grad definition for `InplaceAdd` operation."""
+
+    def bprop(x, input_v, out, dout):
+        return zeros_like(x), zeros_like(input_v)
 
     return bprop
 

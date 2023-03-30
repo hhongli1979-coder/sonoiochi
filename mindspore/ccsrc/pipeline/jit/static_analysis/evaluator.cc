@@ -376,7 +376,11 @@ void BroadenArgs(const AbstractBasePtrList &args_abs_list, AbstractBasePtrList *
                              !arg->isa<AbstractSparseTensor>()) {
                            arg->Clone()->cast<AbstractSequencePtr>()->CheckAndConvertToDynamicLenSequence(false);
                          }
+<<<<<<< HEAD
                          if (arg->GetValueTrack() != kValueAny) {
+=======
+                         if (arg->GetValueTrack() != kAnyValue) {
+>>>>>>> upstream/r2.0
                            if (broaden_scalar) {
                              return AbstractBroaden(arg);
                            }

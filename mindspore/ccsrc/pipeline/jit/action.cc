@@ -143,7 +143,11 @@ bool IsNeedBackoffGraph(const FuncGraphPtr &func_graph) {
                     << " has no abstract, Debug String: " << node->DebugString();
       return false;
     }
+<<<<<<< HEAD
     return abs->isa<abstract::AbstractScalar>() && abs->BuildValue() == kValueAny &&
+=======
+    return abs->isa<abstract::AbstractScalar>() && abs->BuildValue() == kAnyValue &&
+>>>>>>> upstream/r2.0
            !IsPrimitiveCNode(node, prim::kPrimDepend);
   });
 }
@@ -910,9 +914,13 @@ bool EliminateForwardCNode(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(ms_func_graph);
   // Not exist control flow
   if (!ExistControlFlow(ms_func_graph)) {
+<<<<<<< HEAD
     graph_executor->SetPrimalFuncGraph(BasicClone(ms_func_graph), phase);
     auto clone_graph = pynative_exec->grad_executor()->ms_function()->ProcessMsFunctionFuncGraph(ms_func_graph);
     MS_EXCEPTION_IF_NULL(clone_graph);
+=======
+    auto clone_graph = pynative_exec->grad_executor()->ms_function()->ProcessMsFunctionFuncGraph(ms_func_graph);
+>>>>>>> upstream/r2.0
     clone_graph->set_flag(kFlagGraphGradByExpander, true);
     graph_executor->SetGradGraph(clone_graph, phase);
     return true;

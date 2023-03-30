@@ -58,6 +58,11 @@ size_t GetIndexInInputTensorNames(const std::vector<std::vector<std::string>> &i
                                   const std::string &input_name);
 
 void Eliminate_Aux_Outgoing(size_t node_index, const std::shared_ptr<Graph> &graph);
+<<<<<<< HEAD
+=======
+void EliminateAuxOutgoingInput(size_t node_index, const std::shared_ptr<Graph> &graph, size_t i);
+void EliminateAuxOutgoingAuxInput(size_t node_index, const std::shared_ptr<Graph> &graph, size_t i);
+>>>>>>> upstream/r2.0
 
 void Eliminate_Aux(size_t node_index, const std::shared_ptr<Graph> &graph,
                    const std::shared_ptr<std::vector<std::vector<size_t>>> &eli_list);

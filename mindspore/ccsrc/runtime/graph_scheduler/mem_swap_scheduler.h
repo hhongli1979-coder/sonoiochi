@@ -39,7 +39,12 @@ class MemSwapScheduler {
   void Link(const GraphCompilerInfo &graph_compiler_info, ActorSet *actor_set) const;
 
  private:
+<<<<<<< HEAD
   void GetRealParameters(const KernelGraphPtr &graph, const ControlNodeParserPtr &parser);
+=======
+  void GetRealParameters(const KernelGraphPtr &graph, const ControlNodeParserPtr &parser,
+                         HashMap<AnfNodePtr, size_t> *real_parameters) const;
+>>>>>>> upstream/r2.0
 
   void BuildSwapActorForGraph(const KernelGraphPtr &graph, const ControlNodeParserPtr &parser,
                               const DeviceContext *device_context, std::vector<MemSwapActorPtr> *actors);

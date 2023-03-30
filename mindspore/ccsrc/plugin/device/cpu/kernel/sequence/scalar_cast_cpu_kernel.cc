@@ -16,7 +16,10 @@
 
 #include "plugin/device/cpu/kernel/sequence/scalar_cast_cpu_kernel.h"
 #include <algorithm>
+<<<<<<< HEAD
 #include <utility>
+=======
+>>>>>>> upstream/r2.0
 #include <complex>
 #include <functional>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
@@ -53,8 +56,12 @@ int ScalarCastCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const s
 }
 
 template <typename T, typename S>
+<<<<<<< HEAD
 bool ScalarCastCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                           const std::vector<AddressPtr> &workspace,
+=======
+bool ScalarCastCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+>>>>>>> upstream/r2.0
                                           const std::vector<AddressPtr> &outputs) {
   const auto ele_addr = GetDeviceAddress<T>(inputs, 0);
   S *output_addr = GetDeviceAddress<S>(outputs, 0);

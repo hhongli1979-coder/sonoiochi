@@ -34,7 +34,11 @@ class NetSequenceAddN(nn.Cell):
         return self.op(seq)
 
 
+<<<<<<< HEAD
 @pytest.mark.level1
+=======
+@pytest.mark.level0
+>>>>>>> upstream/r2.0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -53,7 +57,11 @@ def test_seq_tensor_addn():
     assert np.all(res.asnumpy() == expect.asnumpy())
 
 
+<<<<<<< HEAD
 @pytest.mark.level1
+=======
+@pytest.mark.level0
+>>>>>>> upstream/r2.0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -72,7 +80,11 @@ def test_seq_tensor_addn1():
     assert np.all(res.asnumpy() == expect.asnumpy())
 
 
+<<<<<<< HEAD
 @pytest.mark.level1
+=======
+@pytest.mark.level0
+>>>>>>> upstream/r2.0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training

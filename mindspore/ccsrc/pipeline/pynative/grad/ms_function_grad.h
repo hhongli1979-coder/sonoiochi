@@ -35,7 +35,11 @@ class MsFunction {
   MsFunction() = default;
   ~MsFunction() = default;
   inline void set_graph_phase(const std::string &graph_phase) { graph_phase_ = graph_phase; }
+<<<<<<< HEAD
   FuncGraphPtr ProcessMsFunctionFuncGraph(const FuncGraphPtr &ms_func_graph) const;
+=======
+  FuncGraphPtr ProcessMsFunctionFuncGraph(const FuncGraphPtr &ms_func_graph);
+>>>>>>> upstream/r2.0
   py::object GradMsFunction(const py::object &out, const py::args &args);
 
  private:
@@ -48,8 +52,13 @@ class MsFunction {
   // Update device address of value node in grad graph by forward tensors.
   void RunReplace(const CNodePtr &added_make_tuple, const std::vector<tensor::TensorPtr> &total_output_tensors,
                   const FuncGraphPtr &grad_graph, bool is_dynamic_shape) const;
+<<<<<<< HEAD
   void ReplaceAddedCnodeActualOutput(const GradExecutor *grad_executor, const FuncGraphPtr &grad_graph,
                                      const AnfNodePtr &added_node, const ValuePtr &added_out) const;
+=======
+  void ReplaceAddedCnodeActualOutput(const GradExecutor *grad_executor, const ValuePtr &added_out,
+                                     const FuncGraphPtr &ms_func_graph, const FuncGraphPtr &grad_graph) const;
+>>>>>>> upstream/r2.0
   // Make CNode for ms_function forward graph.
   void GetInputArgsNode(const FrontendOpRunInfoPtr &op_run_info, AnfNodePtrList *input_nodes,
                         const GradExecutor *grad_executor) const;

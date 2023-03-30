@@ -13,7 +13,12 @@
 # limitations under the License.
 # ============================================================================
 """Parse ast.ClassDef which is subclass of Cell to SymbolTree."""
+import sys
 import ast
+<<<<<<< HEAD
+=======
+import inspect
+>>>>>>> upstream/r2.0
 import astunparse
 from mindspore import log as logger
 from mindspore._extends.parse.namespace import CellNamespace
@@ -230,6 +235,10 @@ class ClassDefParser(Parser):
             if isinstance(target, ast.Tuple):
                 _handle_tuple(target)
                 body_index_to_be_deleted.append(body_index)
+<<<<<<< HEAD
+=======
+                continue
+>>>>>>> upstream/r2.0
             if not isinstance(target, ast.Attribute):  # only keep class member
                 body_index_to_be_deleted.append(body_index)
                 continue
@@ -251,6 +260,22 @@ class ClassDefParser(Parser):
             bodies.append(n)
         ClassDefParser._remove_empty_ast_in_init_func(bodies)
 
+    def handle_father_class(self, stree, node: ast.ClassDef):
+        """Handle father class."""
+        for base in node.bases:
+            parser: Parser = ParserRegister.instance().get_parser(type(base))
+            father_class = parser.process(stree, base)
+            if "Cell" not in father_class:
+                for k, m in sys.modules.items():
+                    if k in ("_ast", "ast"):
+                        continue
+                    if hasattr(m, father_class):
+                        cls = getattr(m, father_class)
+                        source_code = inspect.getsource(cls)
+                        ast_root: ast.Module = ast.parse(source_code)
+                        stree._father_class_ast.append(ast_root) # pylint: disable=protected-access
+                        break
+
     def process(self, stree: SymbolTree, node: ast.ClassDef):
         """
         Parse init and construct in ast.ClassDef.
@@ -263,7 +288,7 @@ class ClassDefParser(Parser):
         replacer.replace_all(stree.get_ori_cls_name(), stree.get_opt_cls_name())
 
         stree.set_class_ast(node)
-
+        self.handle_father_class(stree, node)
         for body in node.body:
             if isinstance(body, ast.FunctionDef):
                 if body.name == "__init__":

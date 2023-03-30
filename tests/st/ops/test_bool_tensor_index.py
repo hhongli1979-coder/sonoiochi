@@ -184,7 +184,11 @@ def test_bool_tensor_index_set_item_x_3x3_index_3_value_1(mode):
     assert np.allclose(x_ms.asnumpy(), x_np)
 
 
+<<<<<<< HEAD
 @pytest.mark.level1
+=======
+@pytest.mark.level0
+>>>>>>> upstream/r2.0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -203,7 +207,7 @@ def test_bool_tensor_index_get_item_x_2x3_index_bool2_int1(mode):
     index0 = np.array([True, False])
     # Mindspore
     x_ms = Tensor(x0, dtype=mstype.float32)
-    index = [Tensor(index0, dtype=mstype.float32).astype(mstype.bool_), 0]
+    index = [Tensor(index0), 0]
     get_item_net = BoolTensorIndexGetItem()
     y_ms = get_item_net(x_ms, index)
     # numpy
@@ -231,7 +235,7 @@ def test_bool_tensor_index_set_item_x_2x3_index_bool2_int1_value_1(mode):
     index0 = np.array([True, False])
     # Mindspore
     x_ms = Tensor(x0, dtype=mstype.float32)
-    index = [Tensor(index0, dtype=mstype.float32).astype(mstype.bool_), 0]
+    index = [Tensor(index0), 0]
     value = -1
     set_item_net = BoolTensorIndexSetItem()
     x_ms = set_item_net(x_ms, index, value)
@@ -260,7 +264,7 @@ def test_bool_tensor_index_set_item_x_2x3_index_bool2_int1_value_list_1(mode):
     index0 = np.array([True, False])
     # Mindspore
     x_ms = Tensor(x0, dtype=mstype.float32)
-    index = [Tensor(index0, dtype=mstype.float32).astype(mstype.bool_), 0]
+    index = [Tensor(index0), 0]
     value = [-1]
     set_item_net = BoolTensorIndexSetItem()
     x_ms = set_item_net(x_ms, index, value)

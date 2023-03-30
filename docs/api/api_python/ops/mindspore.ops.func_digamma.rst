@@ -6,7 +6,11 @@ mindspore.ops.digamma
     计算lgamma对数函数在输入上的梯度。
 
     .. math::
+<<<<<<< HEAD
         P(input) = grad(\ln \Gamma(input))
+=======
+        P(input) = grad(In(gamma(input)))
+>>>>>>> upstream/r2.0
 
     .. warning::
         这是一个实验性API，后续可能修改或删除。

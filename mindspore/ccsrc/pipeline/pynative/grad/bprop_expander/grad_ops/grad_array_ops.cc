@@ -232,11 +232,16 @@ ShapeArray Perm1ShapeFunc(const ShapeArray &inputs) {
 }
 
 ShapeVector PermInferFunc(const ShapeArray &inputs, const std::unordered_set<size_t> &invalid_indices) {
+<<<<<<< HEAD
   if (!invalid_indices.empty() || IsDynamicRank(inputs.at(0))) {
+=======
+  auto x = inputs.at(0);
+  if (!invalid_indices.empty() || IsDynamicRank(x)) {
+>>>>>>> upstream/r2.0
     return {-1};
   }
 
-  return {static_cast<int64_t>(inputs.at(0).size())};
+  return {static_cast<int64_t>(x.size())};
 }
 
 ShapeArray Perm2ShapeFunc(const ShapeArray &inputs) {
@@ -693,7 +698,11 @@ REG_BPROP_BUILDER("Sort").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   };
 
   auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &invalid_indices) -> ShapeVector {
+<<<<<<< HEAD
     auto x = inputs.at(0);
+=======
+    auto x = inputs[0];
+>>>>>>> upstream/r2.0
     if (!invalid_indices.empty() || IsDynamicRank(x)) {
       return {1, -1, -1};
     }
@@ -887,7 +896,11 @@ REG_BPROP_BUILDER("ResizeNearestNeighbor").SetUnusedInputs({i0, i1}).SetBody(BOD
     };
 
     auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &invalid_indices) -> ShapeVector {
+<<<<<<< HEAD
       auto x = inputs.at(0);
+=======
+      auto x = inputs[0];
+>>>>>>> upstream/r2.0
       if (!invalid_indices.empty() || IsDynamicRank(x)) {
         return {-1};
       }
@@ -1050,7 +1063,11 @@ REG_BPROP_BUILDER("Concat").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   };
 
   auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &invalid_indices) -> ShapeVector {
+<<<<<<< HEAD
     auto x = inputs.at(0);
+=======
+    auto x = inputs[0];
+>>>>>>> upstream/r2.0
     auto input_num = inputs.size();
     if (!invalid_indices.empty() || IsDynamicRank(x)) {
       return ShapeVector(input_num, -1);
@@ -1383,7 +1400,11 @@ REG_BPROP_BUILDER("Transpose").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   };
 
   auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &invalid_indices) -> ShapeVector {
+<<<<<<< HEAD
     auto x = inputs.at(0);
+=======
+    auto x = inputs[0];
+>>>>>>> upstream/r2.0
     if (!invalid_indices.empty() || IsDynamicRank(x)) {
       return {-1};
     }

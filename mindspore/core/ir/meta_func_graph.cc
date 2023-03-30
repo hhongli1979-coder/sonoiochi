@@ -61,7 +61,11 @@ FuncGraphPtr MetaFuncGraph::GenerateFuncGraph(const abstract::AbstractBasePtrLis
   (void)std::transform(args_spec_list.begin(), args_spec_list.end(), std::back_inserter(types),
                        [](const AbstractBasePtr &arg) -> TypePtr {
                          MS_EXCEPTION_IF_NULL(arg);
+<<<<<<< HEAD
                          if (arg->isa<abstract::AbstractAny>()) {
+=======
+                         if (arg->has_user_data("__py_execute_cnode_flag__")) {
+>>>>>>> upstream/r2.0
                            return std::make_shared<External>();
                          }
                          return arg->BuildType();

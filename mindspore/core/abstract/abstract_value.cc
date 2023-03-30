@@ -718,7 +718,11 @@ void AbstractSequence::CheckAndConvertToDynamicLenSequence(bool raise_exception)
   } else if (input_len == 1) {
     set_dynamic_len_element_abs(elements()[0]);
   }
+<<<<<<< HEAD
   set_value(kValueAny);
+=======
+  set_value(kAnyValue);
+>>>>>>> upstream/r2.0
   // Set sequence nodes to nulltpr to disable DDE.
   sequence_nodes_ = nullptr;
   set_dynamic_len(true);
@@ -1086,6 +1090,7 @@ AbstractBasePtr AbstractTuple::Join(const AbstractBasePtr &other) {
   auto other_sequence = other->cast<AbstractSequencePtr>();
   if (other_sequence == nullptr) {
     AbstractTypeJoinLogging(shared_from_base<AbstractBase>(), other);
+<<<<<<< HEAD
   }
   try {
     if (dynamic_len_) {
@@ -1102,6 +1107,24 @@ AbstractBasePtr AbstractTuple::Join(const AbstractBasePtr &other) {
   } catch (std::exception &) {
     AbstractTypeJoinLogging(shared_from_base<AbstractBase>(), other);
   }
+=======
+  }
+  try {
+    if (dynamic_len_) {
+      return DynamicLenSequenceJoin(other_sequence);
+    }
+    if (other_sequence->dynamic_len()) {
+      return other->Join(shared_from_base<AbstractTuple>());
+    }
+    if (other_sequence->size() != size()) {
+      auto dyn_len_sequence = Clone()->cast<AbstractTuplePtr>();
+      dyn_len_sequence->CheckAndConvertToDynamicLenSequence();
+      return dyn_len_sequence->Join(other_sequence);
+    }
+  } catch (std::exception &) {
+    AbstractTypeJoinLogging(shared_from_base<AbstractBase>(), other);
+  }
+>>>>>>> upstream/r2.0
   auto res = dyn_cast<AbstractSequence>(ElementsJoin<AbstractTuple>(other_sequence));
   MS_EXCEPTION_IF_NULL(res);
   res->InsertSequenceNodes(SequenceNodesJoin(other));
@@ -1112,6 +1135,7 @@ AbstractBasePtr AbstractList::Join(const AbstractBasePtr &other) {
   auto other_sequence = other->cast<AbstractSequencePtr>();
   if (other_sequence == nullptr) {
     AbstractTypeJoinLogging(shared_from_base<AbstractBase>(), other);
+<<<<<<< HEAD
   }
   try {
     if (dynamic_len_) {
@@ -1128,6 +1152,24 @@ AbstractBasePtr AbstractList::Join(const AbstractBasePtr &other) {
   } catch (std::exception &) {
     AbstractTypeJoinLogging(shared_from_base<AbstractBase>(), other);
   }
+=======
+  }
+  try {
+    if (dynamic_len_) {
+      return DynamicLenSequenceJoin(other_sequence);
+    }
+    if (other_sequence->dynamic_len()) {
+      return other->Join(shared_from_base<AbstractList>());
+    }
+    if (other_sequence->size() != size()) {
+      auto dyn_len_sequence = Clone()->cast<AbstractListPtr>();
+      dyn_len_sequence->CheckAndConvertToDynamicLenSequence();
+      return dyn_len_sequence->Join(other_sequence);
+    }
+  } catch (std::exception &) {
+    AbstractTypeJoinLogging(shared_from_base<AbstractBase>(), other);
+  }
+>>>>>>> upstream/r2.0
 
   auto res = dyn_cast<AbstractSequence>(ElementsJoin<AbstractList>(other_sequence));
   MS_EXCEPTION_IF_NULL(res);

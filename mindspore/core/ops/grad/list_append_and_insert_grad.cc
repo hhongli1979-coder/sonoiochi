@@ -65,7 +65,11 @@ AbstractBasePtr ListAppendAndInsertGradInnerInfer(const PrimitivePtr &primitive,
     abs.push_back(data_abs->elements()[i]);
   }
   ValuePtr index_value = index_abs->BuildValue();
+<<<<<<< HEAD
   if (index_value == kValueAny) {
+=======
+  if (index_value == kAnyValue) {
+>>>>>>> upstream/r2.0
     abs.pop_back();
     return CheckAndConvertUtils::BroadenAllSequenceElements(std::make_shared<abstract::AbstractList>(abs));
   }

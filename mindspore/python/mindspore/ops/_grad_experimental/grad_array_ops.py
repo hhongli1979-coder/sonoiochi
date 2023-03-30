@@ -355,6 +355,25 @@ def get_bprop_resize_nearest_neighbor_v2(self):
     return bprop
 
 
+<<<<<<< HEAD
+=======
+@bprop_getters.register(Col2Im)
+def get_bprop_col2im(self):
+    """Generate bprop for Col2Im"""
+    ksizes = self.kernel_size
+    dilations = self.dilation
+    strides = self.stride
+    pads = self.padding
+    im2col = Im2Col(ksizes=ksizes, dilations=dilations, strides=strides, pads=pads)
+
+    def bprop(x, output_size, out, dout):
+        dx = im2col(dout)
+        return dx, zeros_like(output_size)
+
+    return bprop
+
+
+>>>>>>> upstream/r2.0
 @bprop_getters.register(Im2Col)
 def get_bprop_im2col(self):
     """
@@ -371,11 +390,6 @@ def get_bprop_im2col(self):
     dilation = self.dilations
     stride = self.strides
     padding = (self.pads[0], self.pads[2])
-    mode = self.padding_mode
-    if mode != "CALCULATED":
-        _raise_value_error(
-            "Currently, the bprop function of `Im2Col` only supports the `CALCULATED` mode."
-        )
     shape_op = P.TensorShape()
     col2im = Col2Im(kernel_size=kernel_size,
                     dilation=dilation,

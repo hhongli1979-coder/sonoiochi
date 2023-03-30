@@ -685,8 +685,13 @@ class ClipByNorm(Cell):
 
 class Norm(Cell):
     r"""
+<<<<<<< HEAD
     The Norm class will be deprecated in the future,
     this function can be replaced by :func:`ops.norm`
+=======
+    'nn.Norm' is deprecated from version 2.0 and will be removed in a future version,
+    use 'ops.norm' instead.
+>>>>>>> upstream/r2.0
     """
 
     @deprecated("2.0", "ops.norm", False)
@@ -714,8 +719,13 @@ class Norm(Cell):
 
 class OneHot(Cell):
     """
+<<<<<<< HEAD
     The OneHot class will be deprecated in the future,
     this function can be replaced by :func:`ops.one_hot`
+=======
+    'nn.OneHot' is deprecated from version 2.0 and will be removed in a future version,
+    use 'ops.one_hot' instead.
+>>>>>>> upstream/r2.0
     """
 
     @deprecated("2.0", "ops.one_hot", False)
@@ -1049,8 +1059,13 @@ def tril(x_shape, x_dtype, k):
 
 class Tril(Cell):
     """
+<<<<<<< HEAD
     The Tril class will be deprecated in the future,
     this function can be replaced by :func:`ops.tril`
+=======
+    'nn.Tril' is deprecated from version 2.0 and will be removed in a future version,
+    use 'ops.tril' instead.
+>>>>>>> upstream/r2.0
     """
 
     @deprecated("2.0", "ops.tril", False)
@@ -1075,8 +1090,13 @@ def triu(x_shape, x_dtype, k):
 
 class Triu(Cell):
     """
+<<<<<<< HEAD
     The Triu class will be deprecated in the future,
     this function can be replaced by :func:`ops.triu`
+=======
+    'nn.Triu' is deprecated from version 2.0 and will be removed in a future version,
+    use 'ops.triu' instead.
+>>>>>>> upstream/r2.0
     """
 
     @deprecated("2.0", "ops.triu", False)
@@ -1121,8 +1141,13 @@ def _get_matrix_diag_part_assist(x_shape, x_dtype):
 
 class MatrixDiag(Cell):
     r"""
+<<<<<<< HEAD
     The MatrixDiag class will be deprecated in the future,
     this function can be replaced by :func:`ops.diag`
+=======
+    'nn.MatrixDiag' is deprecated from version 2.0 and will be removed in a future version,
+    use 'ops.diag' instead.
+>>>>>>> upstream/r2.0
     """
 
     @deprecated("2.0", "ops.diag", False)
@@ -1142,8 +1167,13 @@ class MatrixDiag(Cell):
 
 class MatrixDiagPart(Cell):
     r"""
+<<<<<<< HEAD
     The MatrixDiagPart class will be deprecated in the future,
     this function can be replaced by :func:`ops.diagonal`
+=======
+    'nn.MatrixDiagPart' is deprecated from version 2.0 and will be removed in a future version,
+    use 'ops.diagonal' instead.
+>>>>>>> upstream/r2.0
     """
 
     @deprecated("2.0", "ops.diagonal", False)
@@ -1227,8 +1257,13 @@ def _check_input_dim(axis, dim, cls_name):
 
 class Roll(Cell):
     """
+<<<<<<< HEAD
     The Roll class will be deprecated in the future,
     this function can be replaced by :func:`ops.roll`
+=======
+    'nn.Roll' is deprecated from version 2.0 and will be removed in a future version,
+    use 'ops.roll' instead.
+>>>>>>> upstream/r2.0
     """
 
     @deprecated("2.0", "ops.roll", False)
