@@ -169,6 +169,9 @@ AbstractBasePtr InferImplIs_(const AnalysisEnginePtr &, const PrimitivePtr &prim
   if (!SupportedIsTargetValue(t)) {
     MS_LOG(EXCEPTION) << "For syntax like 'a is b', b supports True, False and None, but got " << t->ToString();
   }
+  if (args_spec_list[0]->isa<AbstractNone>() && args_spec_list[1]->isa<AbstractNone>()) {
+    return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(true), kBool);
+  }
   ValuePtr x = args_spec_list[0]->BuildValue();
 
   return std::make_shared<AbstractScalar>(*t == *x);
