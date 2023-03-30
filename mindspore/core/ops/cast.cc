@@ -69,7 +69,7 @@ class CastInfer : public abstract::OpInferBase {
     }
 
     if (x_type->isa<TensorType>()) {
-      (void)primitive->AddAttr("DstT", x_type->cast_ptr<TensorType>()->element());
+      (void)primitive->AddAttr("SrcT", x_type->cast_ptr<TensorType>()->element());
     } else {
       (void)primitive->AddAttr("SrcT", x_type);
     }
