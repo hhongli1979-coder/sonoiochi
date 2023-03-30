@@ -254,9 +254,9 @@ MeTensorPtr ConvertGeTensor(const GeTensorPtr &tensor, const TypeId &me_type) {
 
 std::shared_ptr<transform::GraphRunner> GetGraphRunner() { return DfGraphManager::GetInstance().GetGraphRunner(); }
 
-std::shared_ptr<ge::Session> GetGeSession() { return DfGraphManager::GetInstance().GetGeSession(); }
+std::shared_ptr<::ge::Session> GetGeSession() { return DfGraphManager::GetInstance().GetGeSession(); }
 
-void SetGeSession(const std::shared_ptr<ge::Session> &sess_ptr) {
+void SetGeSession(const std::shared_ptr<::ge::Session> &sess_ptr) {
   DfGraphManager::GetInstance().SetGeSession(sess_ptr);
 }
 
@@ -326,7 +326,7 @@ DfGraphPtr GetBroadcastGraph(const DfGraphConvertorPtr &converter) {
   return converter->GetBroadcastGraph();
 }
 
-std::shared_ptr<ge::Session> NewSession(const SessionOptions &sess_options) {
+std::shared_ptr<::ge::Session> NewSession(const SessionOptions &sess_options) {
   return transform::GraphRunner::NewSession(sess_options);
 }
 
