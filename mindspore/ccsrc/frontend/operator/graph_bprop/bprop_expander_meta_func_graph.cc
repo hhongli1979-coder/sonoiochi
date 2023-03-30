@@ -190,6 +190,15 @@ void RegMathBpropExpanderOps3() {
   REGISTER_EXPANDER_BPROP_IMPL(Mul);
   REGISTER_EXPANDER_BPROP_IMPL(Div);
   REGISTER_EXPANDER_BPROP_IMPL(Transpose);
+<<<<<<< HEAD
+  REGISTER_EXPANDER_BPROP_IMPL(AssignSub);
+  REGISTER_EXPANDER_BPROP_IMPL(BesselI0);
+  REGISTER_EXPANDER_BPROP_IMPL(BesselJ0);
+  REGISTER_EXPANDER_BPROP_IMPL(ArgMaxWithValue);
+  REGISTER_EXPANDER_BPROP_IMPL(ArgMinWithValue);
+  REGISTER_EXPANDER_BPROP_IMPL(MaximumGrad);
+=======
+>>>>>>> upstream/r2.0
 }
 
 void RegNNBpropExpanderOps1() {
@@ -293,6 +302,7 @@ void RegNNBpropExpanderOps2() {
   REGISTER_EXPANDER_BPROP_IMPL(BCEWithLogitsLoss);
   REGISTER_EXPANDER_BPROP_IMPL(KLDivLoss);
   REGISTER_EXPANDER_BPROP_IMPL(ExtractImagePatches);
+  REGISTER_EXPANDER_BPROP_IMPL(Conv3D);
 }
 
 void RegArrayBpropExpanderOps1() {
@@ -349,9 +359,20 @@ void RegArrayBpropExpanderOps1() {
 }
 
 void RegArrayBpropExpanderOps2() {
+  REGISTER_EXPANDER_BPROP_IMPL(Coalesce);
+  REGISTER_EXPANDER_BPROP_IMPL(MaskedFill);
+  REGISTER_EXPANDER_BPROP_IMPL(MatrixDiagPartV3);
+  REGISTER_EXPANDER_BPROP_IMPL(MatrixSetDiagV3);
+  REGISTER_EXPANDER_BPROP_IMPL(ResizeNearestNeighborV2);
+  REGISTER_EXPANDER_BPROP_IMPL(SegmentMean);
+  REGISTER_EXPANDER_BPROP_IMPL(SegmentSum);
+  REGISTER_EXPANDER_BPROP_IMPL(ScatterNdUpdate);
+  REGISTER_EXPANDER_BPROP_IMPL(ScatterUpdate);
   REGISTER_EXPANDER_BPROP_IMPL(TensorScatterAdd);
   REGISTER_EXPANDER_BPROP_IMPL(TensorScatterDiv);
   REGISTER_EXPANDER_BPROP_IMPL(TensorScatterElement);
+  REGISTER_EXPANDER_BPROP_IMPL(TensorScatterMax);
+  REGISTER_EXPANDER_BPROP_IMPL(TensorScatterMin);
   REGISTER_EXPANDER_BPROP_IMPL(TensorScatterMul);
   REGISTER_EXPANDER_BPROP_IMPL(TensorScatterSub);
   REGISTER_EXPANDER_BPROP_IMPL(TensorScatterUpdate);
@@ -373,7 +394,23 @@ void RegArrayBpropExpanderOps2() {
   REGISTER_EXPANDER_BPROP_IMPL(UnsortedSegmentMax);
 }
 
+<<<<<<< HEAD
+void RegClipBpropExpanderOps() { REGISTER_EXPANDER_BPROP_IMPL(ClipByNorm); }
+
+void RegInnerBpropExpanderOps() {
+  REGISTER_EXPANDER_BPROP_IMPL(ResizeBilinearV2);
+  REGISTER_EXPANDER_BPROP_IMPL(Roll);
+  REGISTER_EXPANDER_BPROP_IMPL(FillV2);
+}
+
+void RegOtherBpropExpanderOps() {
+  REGISTER_EXPANDER_BPROP_IMPL(Assign);
+  REGISTER_EXPANDER_BPROP_IMPL(IOU);
+}
+
+=======
 void RegOtherBpropExpanderOps() { REGISTER_EXPANDER_BPROP_IMPL(Assign); }
+>>>>>>> upstream/r2.0
 void RegSequenceBpropExpanderOps() { REGISTER_EXPANDER_BPROP_IMPL(make_range); }
 
 void RegBpropExpanderOps() {
@@ -384,6 +421,11 @@ void RegBpropExpanderOps() {
   RegNNBpropExpanderOps2();
   RegArrayBpropExpanderOps1();
   RegArrayBpropExpanderOps2();
+<<<<<<< HEAD
+  RegClipBpropExpanderOps();
+  RegInnerBpropExpanderOps();
+=======
+>>>>>>> upstream/r2.0
   RegOtherBpropExpanderOps();
   RegSequenceBpropExpanderOps();
 }

@@ -67,27 +67,27 @@
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/device/stream_synchronizer.h"
-#include "distributed/collective/collective_manager.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 #include "include/common/utils/dynamic_obfuscation/dynamic_obfuscation.h"
 #include "include/common/utils/dynamic_obfuscation/registry_opaque_predicate.h"
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
-#include "distributed/init.h"
-#include "profiler/device/profiling.h"
+#include "include/backend/distributed/init.h"
+#include "include/backend/debug/profiler/profiling.h"
 #include "kernel/akg/akg_kernel_build_manager.h"
 #include "kernel/graph_kernel_info.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
 
 #ifndef ENABLE_SECURITY
-#include "debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "abstract/abstract_value.h"
 #endif
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "ps/constants.h"
-#include "ps/util.h"
-#include "ps/ps_cache/ps_data/ps_data_prefetch.h"
-#include "distributed/cluster/cluster_context.h"
+#include "include/backend/distributed/ps/constants.h"
+#include "include/backend/distributed/ps/util.h"
+#include "include/backend/distributed/ps/ps_cache/ps_data_prefetch.h"
+#include "include/backend/distributed/cluster/cluster_context.h"
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
-#include "ps/scheduler.h"
+#include "include/backend/distributed/ps/ps_context.h"
 #endif
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/graph_recorder.h"
@@ -530,6 +530,23 @@ ResourcePtr GraphExecutorPy::GetResource(const std::string &phase) {
 
 FuncGraphPtr GraphExecutorPy::GetFuncGraph(const std::string &phase) {
   if (info_.count(phase) == 0) {
+    MS_LOG(INFO) << "No executor info. found for phase: " << phase;
+    return nullptr;
+  }
+  return info_[phase]->func_graph;
+}
+
+void GraphExecutorPy::SetPrimalFuncGraph(const FuncGraphPtr &primal_func_graph, const std::string &phase) {
+  MS_EXCEPTION_IF_NULL(primal_func_graph);
+  if (info_.find(phase) == info_.end()) {
+    MS_LOG(EXCEPTION) << "No executor info. found for phase: " << phase;
+    return;
+  }
+  info_[phase]->primal_func_graph = primal_func_graph;
+}
+
+FuncGraphPtr GraphExecutorPy::GetPrimalFuncGraph(const std::string &phase) {
+  if (info_.find(phase) == info_.end()) {
     MS_LOG(INFO) << "No executor info. found for phase: " << phase;
     return nullptr;
   }

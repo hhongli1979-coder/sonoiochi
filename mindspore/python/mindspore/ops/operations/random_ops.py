@@ -726,8 +726,13 @@ class RandomChoiceWithMask(Primitive):
         seed2 (int, optional): Second seed to avoid collision. Default: 0.
 
     Inputs:
+<<<<<<< HEAD
+        - **input_x** (Tensor[bool]) - The input tensor.
+          The input tensor rank must be greater than or equal to 1 and less than or equal to 5.
+=======
         input_x (Tensor[bool]): The input tensor.
             The input tensor rank must be greater than or equal to 1 and less than or equal to 5.
+>>>>>>> upstream/r2.0
 
     Outputs:
         Two tensors, the first one is the index tensor and the other one is the mask tensor.
@@ -774,7 +779,7 @@ class RandomCategorical(PrimitiveWithInfer):
         - **seed** (int) - Random seed. Default: 0. Only constant values is allowed.
 
     Outputs:
-        - **output** (Tensor) - The output Tensor with shape [batch_size, num_samples].
+        - **output** (Tensor) - The output Tensor with shape :math:`(batch_size, num_samples)`.
 
     Raises:
         TypeError: If `dtype` is not one of the following: mindspore.int16, mindspore.int32, mindspore.int64.

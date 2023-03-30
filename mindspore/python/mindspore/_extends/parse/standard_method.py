@@ -41,8 +41,12 @@ from ...ops.operations import _csr_ops
 from ...ops.operations import _map_tensor_ops
 from ...ops.primitive import constexpr, _primexpr
 from ...common import dtype as mstype
+<<<<<<< HEAD
+from ...ops.operations._sequence_ops import ListAppend, ListInsert, SequenceMax, SequenceMin
+=======
 from ...ops.operations._sequence_ops import ListAppend, ListInsert, SequenceMax, SequenceMin, \
     SequenceIndex
+>>>>>>> upstream/r2.0
 
 __all__ = ['MultitypeFuncGraph', 'env_get',
            'hyper_add', 'zeros_like', 'ones_like']
@@ -387,6 +391,8 @@ def minimum(x, y):
 
 
 def multinomial(input, num_samples, replacement=True, seed=None):
+<<<<<<< HEAD
+=======
     r"""
     Returns a tensor sampled from the multinomial probability distribution located in the corresponding
     row of the input tensor.
@@ -397,24 +403,35 @@ def multinomial(input, num_samples, replacement=True, seed=None):
 
 
 def tile(x, multiples):
+>>>>>>> upstream/r2.0
     r"""
-    Replicates an input tensor with given multiples times.
+    Returns a tensor sampled from the multinomial probability distribution located in the corresponding
+    row of the input tensor.
 
-    Creates a new tensor by replicating `input_x` `multiples` times. The i'th dimension of
-    output tensor has `input_x.shape[i] * multiples[i]` elements, and the values of `input_x`
-    are replicated `multiples[i]` times along the i'th dimension.
+    Refer to :func:`mindspore.ops.multinomial` for more detail.
+    """
+    return F.multinomial(input, num_samples, replacement, seed)
+
+
+def tile(x, reps):
+    r"""
+    Replicates an input tensor with given reps times.
+
+    Creates a new tensor by replicating `input_x` `reps` times. The i'th dimension of
+    output tensor has `input_x.shape[i] * reps[i]` elements, and the values of `input_x`
+    are replicated `reps[i]` times along the i'th dimension.
 
     Note:
-        The length of `multiples` must be greater or equal to the length of dimension in `input_x`.
+        The length of `reps` must be greater or equal to the length of dimension in `input_x`.
 
     Args:
-        multiples (tuple[int]): The parameter that specifies the number of replications,
+        reps (tuple[int]): The parameter that specifies the number of replications,
             the parameter type is tuple, and the data type is int, i.e., :math:`(y_1, y_2, ..., y_S)`.
-            The length of `multiples` cannot be smaller than the length of the shape of `input_x`.
+            The length of `reps` cannot be smaller than the length of the shape of `input_x`.
             Only constant value is allowed.
 
     Returns:
-        Tensor, has the same data type as the `input_x`. Suppose the length of `multiples` is `d`,
+        Tensor, has the same data type as the `input_x`. Suppose the length of `reps` is `d`,
         the dimension of `input_x` is `input_x.dim`, and the shape of `input_x` is :math:`(x_1, x_2, ..., x_S)`.
 
         - If `input_x.dim = d`, then the shape of their corresponding positions can be multiplied, and
@@ -425,9 +442,9 @@ def tile(x, multiples):
           :math:`(1*y_1, ..., x_S*y_R)`.
 
     Raises:
-        TypeError: If `multiples` is not a tuple or its elements are not all int.
-        ValueError: If the elements of `multiples` are not all greater than 0.
-        ValueError: If the length of `multiples` are smaller than the length of dimension in `input_x`.
+        TypeError: If `reps` is not a tuple or its elements are not all int.
+        ValueError: If the elements of `reps` are not all greater than 0.
+        ValueError: If the length of `reps` are smaller than the length of dimension in `input_x`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -436,15 +453,15 @@ def tile(x, multiples):
         >>> import mindspore as ms
         >>> from mindspore import Tensor
         >>> input_x = Tensor(np.array([[1, 2], [3, 4]]), mindspore.float32)
-        >>> multiples = (2, 3)
-        >>> output = input_x.tile(multiples)
+        >>> reps = (2, 3)
+        >>> output = input_x.tile(reps)
         >>> print(output)
         [[1.  2.  1.  2.  1.  2.]
         [3.  4.  3.  4.  3.  4.]
         [1.  2.  1.  2.  1.  2.]
         [3.  4.  3.  4.  3.  4.]]
-        >>> multiples = (2, 3, 2)
-        >>> output = input_x.tile(multiples)
+        >>> reps = (2, 3, 2)
+        >>> output = input_x.tile(reps)
         >>> print(output)
         [[[1. 2. 1. 2.]
         [3. 4. 3. 4.]
@@ -459,7 +476,7 @@ def tile(x, multiples):
         [1. 2. 1. 2.]
         [3. 4. 3. 4.]]]
     """
-    return F.tile(x, multiples)
+    return F.tile(x, reps)
 
 
 def short(x):
@@ -2732,7 +2749,11 @@ def ms_next_with_dyn_input_check(it):
     """Implementation of `next` with daynamic input check."""
     if isinstance(it, (tuple, list)) and F.is_sequence_shape_unknown(it):
         raise ValueError(f"For 'ListComprehension' syntax [i for i in x], "
+<<<<<<< HEAD
+                         f"input x can not be dynamic length list/tuple in graph mode")
+=======
             f"input x can not be dynamic length list/tuple in graph mode")
+>>>>>>> upstream/r2.0
     return it.__ms_hasnext__()
 
 

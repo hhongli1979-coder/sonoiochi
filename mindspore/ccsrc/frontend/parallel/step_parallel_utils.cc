@@ -635,10 +635,15 @@ void AddVisitedNode(std::queue<std::pair<std::shared_ptr<AnfNode>, int>> *visite
   auto node_users = node_users_map.at(key_node);
   for (auto &node_user : node_users) {
     auto cnode = node_user.first->cast<CNodePtr>();
+<<<<<<< HEAD
+    if (!cnode || !cnode->in_forward_flag() || IsSomePrimitiveList(cnode->cast<CNodePtr>(), {MAKE_TUPLE, UPDATESTATE}))
+      continue;
+=======
     if (!cnode || !cnode->in_forward_flag() ||
         IsSomePrimitiveList(cnode->cast<CNodePtr>(), {MAKE_TUPLE, UPDATESTATE})) {
       continue;
     }
+>>>>>>> upstream/r2.0
     if (node_user.first) {
       visited->push(node_user);
     }
@@ -651,9 +656,13 @@ std::pair<std::shared_ptr<AnfNode>, int> BFSParallelCareNode(const AnfNodePtr &n
   std::queue<std::pair<std::shared_ptr<AnfNode>, int>> visited;
   CNodePtr cnode = nullptr;
   AnfNodePtr node = nullptr;
+<<<<<<< HEAD
+  if (!node_ptr) return std::make_pair(nullptr, 0);
+=======
   if (!node_ptr) {
     return std::make_pair(nullptr, 0);
   }
+>>>>>>> upstream/r2.0
   auto users_map = node_users_map;
   AddVisitedNode(&visited, node_users_map, node_ptr);
   while (!visited.empty()) {
@@ -682,9 +691,13 @@ std::pair<std::shared_ptr<AnfNode>, int> BFSParallelCareNode(const AnfNodePtr &n
         FindReturnUser(cnode, all_nodes, &queue_node);
       } else if (IsSomePrimitive(cnode, prim::kTupleGetItem)) {
         auto tuple_index = LongToSize(GetValue<int64_t>(GetValueNode(cnode->input(2))));
+<<<<<<< HEAD
+        if (tuple_index != IntToSize(index - 1)) continue;
+=======
         if (tuple_index != IntToSize(index - 1)) {
           continue;
         }
+>>>>>>> upstream/r2.0
       }
       AddVisitedNode(&visited, node_users_map, queue_node.first);
     }
@@ -1237,7 +1250,11 @@ bool IsAutoParallelCareGraph(const FuncGraphPtr &func_graph) {
   return true;
 }
 
+<<<<<<< HEAD
+void FindPreNodeCrossFuncGraph(CNodePtr *cnode, int64_t *out_index) {
+=======
 void FindPreNodeCrossFuncGraph(CNodePtr *cnode, int64_t out_index) {
+>>>>>>> upstream/r2.0
   if (IsValueNode<FuncGraph>((*cnode)->input(0))) {
     auto graph = GetValueNode<FuncGraphPtr>((*cnode)->input(0));
     auto output = graph->output();
@@ -1249,7 +1266,11 @@ void FindPreNodeCrossFuncGraph(CNodePtr *cnode, int64_t out_index) {
     }
     while (IsPrimitiveCNode(output, prim::kPrimMakeTuple)) {
       auto make_tuple_cnode = output->cast<CNodePtr>();
+<<<<<<< HEAD
+      output = make_tuple_cnode->input(*out_index + 1);
+=======
       output = make_tuple_cnode->input(out_index + 1);
+>>>>>>> upstream/r2.0
     }
     *cnode = output->cast<CNodePtr>();
   }
@@ -1263,7 +1284,11 @@ AnfNodePtr FindRealInputByFormalParameter(const CNodePtr &node, const AnfNodePtr
   int64_t param_index = -1;
   for (size_t j = 0; j < params.size(); ++j) {
     if (params[j] == input) {
+<<<<<<< HEAD
+      param_index = j;
+=======
       param_index = SizeToLong(j);
+>>>>>>> upstream/r2.0
     }
   }
   if (param_index == -1) {

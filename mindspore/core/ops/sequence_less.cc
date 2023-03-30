@@ -53,10 +53,15 @@ AbstractBasePtr LessImpl(const AbstractBasePtrList &seqx_elements, const Abstrac
       MS_EXCEPTION(TypeError) << "For primitive '" << prim_name << "', the input element must be scalar, but got "
                               << x_element->ToString() << " and " << y_element->ToString();
     }
+<<<<<<< HEAD
+    if (x_element->BuildValue() == kValueAny || y_element->BuildValue() == kValueAny) {
+      return std::make_shared<abstract::AbstractScalar>(kValueAny, kBool);
+=======
     auto x_value = x_element->BuildValue();
     auto y_value = y_element->BuildValue();
     if (x_value == kAnyValue || y_value == kAnyValue) {
       return std::make_shared<abstract::AbstractScalar>(kAnyValue, kBool);
+>>>>>>> upstream/r2.0
     }
 
     auto x = GetScalarValue<double>(prim_name, x_value);
@@ -91,8 +96,12 @@ AbstractBasePtr SequenceLessInferInner(const PrimitivePtr &primitive, const std:
   auto seqx_abs = x_abs->cast<abstract::AbstractSequencePtr>();
   auto seqy_abs = y_abs->cast<abstract::AbstractSequencePtr>();
   if (seqx_abs->dynamic_len() || seqy_abs->dynamic_len()) {
+<<<<<<< HEAD
+    return std::make_shared<abstract::AbstractScalar>(kValueAny, kBool);
+=======
     auto dynamic_output = std::make_shared<abstract::AbstractScalar>(kAnyValue, kBool);
     return dynamic_output;
+>>>>>>> upstream/r2.0
   }
   const auto &seqx_elements = seqx_abs->elements();
   const auto &seqy_elements = seqy_abs->elements();

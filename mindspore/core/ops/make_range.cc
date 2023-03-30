@@ -58,7 +58,7 @@ bool CheckMakeRangeInput(const std::vector<AbstractBasePtr> &input_args, const s
       MS_EXCEPTION(TypeError) << "For '" << prim_name << "', the " << i << "th input should be a int scalar but got "
                               << element->ToString();
     }
-    if (!has_variable && element->BuildValue() == kAnyValue) {
+    if (!has_variable && element->BuildValue() == kValueAny) {
       has_variable = true;
     }
   }
@@ -117,7 +117,11 @@ AbstractBasePtr InferImplMakeRange(const PrimitivePtr &primitive, const Abstract
   auto type = args_spec_list[0]->BuildType();
   if (has_variable) {
     // If the input to make_range has variable input, the output abs should be dynamic length sequence.
+<<<<<<< HEAD
+    auto element = std::make_shared<abstract::AbstractScalar>(kValueAny, type);
+=======
     auto element = std::make_shared<abstract::AbstractScalar>(kAnyValue, type);
+>>>>>>> upstream/r2.0
     auto ret = std::make_shared<abstract::AbstractTuple>(AbstractBasePtrList{element});
     ret->CheckAndConvertToDynamicLenSequence();
     return ret;

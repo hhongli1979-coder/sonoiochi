@@ -13,7 +13,11 @@ mindspore.nn.FractionalMaxPool2d
         - **output_ratio** (Union[float, tuple[float]]，可选) - 目标输出shape与输入shape的比率。通过输入shape和 `output_ratio` 确定输出shape。支持数据类型：float16、float32、float64，数值范围（0，1）。为None时，输出shape由 `output_size` 指定。默认值：None。
         - **return_indices** (bool，可选) - 是否返回最大值的的索引值。默认值：False。
         - **_random_samples** (Tensor，可选) - 分数最大池化的随机步长。数值范围为 :math:`(0, 1)` ，shape为 :math:`(N, C, 2)` 支持的数据类型：float16、float32、float64。为None时，不设置随机步长。默认值：None。
+<<<<<<< HEAD
+
+=======
     
+>>>>>>> upstream/r2.0
     输入：
         - **input** (Tensor) - shape为 :math:`(N, C, H_{in}, W_{in})` 的Tensor。支持的数据类型：float16、float32、float64、int32和int64。
 

@@ -52,8 +52,11 @@ T GetTensorValue(const std::string &op_name, const tensor::TensorPtr &elem) {
       return static_cast<T>(reinterpret_cast<uint32_t *>(elem_c)[0]);
     case kNumberTypeUInt64:
       return static_cast<T>(reinterpret_cast<uint64_t *>(elem_c)[0]);
+<<<<<<< HEAD
+=======
     case kNumberTypeFloat16:
       return static_cast<T>(reinterpret_cast<float16 *>(elem_c)[0]);
+>>>>>>> upstream/r2.0
     case kNumberTypeFloat32:
       return static_cast<T>(reinterpret_cast<float *>(elem_c)[0]);
     case kNumberTypeFloat64:
@@ -150,7 +153,11 @@ class ScalarCastInfer : public abstract::OpInferBase {
     }
 
     auto x_value = elem_x->BuildValue();
+<<<<<<< HEAD
+    if (x_value == kValueAny) {
+=======
     if (x_value == kAnyValue) {
+>>>>>>> upstream/r2.0
       return nullptr;
     }
     auto res_type = InferType(primitive, input_args);

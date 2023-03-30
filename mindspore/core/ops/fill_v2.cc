@@ -65,19 +65,42 @@ class MIND_API AGFillV2Infer : public abstract::OpInferBase {
 
     auto value_ptr = input_args[kInputIndex0]->BuildValue();
     MS_EXCEPTION_IF_NULL(value_ptr);
+<<<<<<< HEAD
+
+    if (!IsValueKnown(value_ptr)) {
+      return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
+    }
+
+    ShapeVector output_shape{};
+    if (input1_type->isa<TensorType>()) {
+      auto input1_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+      (void)CheckAndConvertUtils::CheckInteger("rank of shape", SizeToLong(input1_shape.size()), kEqual, kDimOne,
+                                               prim_name);
+      output_shape = CheckAndConvertUtils::CheckTensorIntValue("shape", value_ptr, prim_name);
+    } else if (IsIdentidityOrSubclass(input1_type, kTuple)) {
+      output_shape = CheckAndConvertUtils::CheckTupleInt("shape", value_ptr, prim_name);
+    } else {
+=======
     auto input1_type = input_args[kInputIndex0]->BuildType();
     if (!(input1_type->isa<TensorType>() || IsIdentidityOrSubclass(input1_type, kTuple))) {
+>>>>>>> upstream/r2.0
       MS_EXCEPTION(TypeError) << "For primitive[" << prim_name << "], the `shape` "
                               << " must be a tuple or tensor with all Int elements, but got " << value_ptr->type_name()
                               << ".";
     }
 
+<<<<<<< HEAD
+    for (size_t i = 0; i < output_shape.size(); ++i) {
+      (void)CheckAndConvertUtils::CheckInteger("the " + std::to_string(i) + "th dimension of input shape",
+                                               output_shape[i], kGreaterThan, kDimZero, prim_name);
+=======
     ShapeVector output_shape = GetShapeValue(primitive, input_args[0]);
     if (IsValueKnown(value_ptr)) {
       for (size_t i = 0; i < output_shape.size(); ++i) {
         (void)CheckAndConvertUtils::CheckInteger("the " + std::to_string(i) + "th dimension of input shape",
                                                  output_shape[i], kGreaterThan, kDimZero, prim_name);
       }
+>>>>>>> upstream/r2.0
     }
     return std::make_shared<abstract::Shape>(output_shape);
   }

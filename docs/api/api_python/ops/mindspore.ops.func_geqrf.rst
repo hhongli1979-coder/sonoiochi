@@ -7,7 +7,11 @@ mindspore.ops.geqrf
 
     `Q` 和 `R` 矩阵都存储在同一个输出Tensor `y` 中。 `R` 的元素存储在对角线及上方。隐式定义矩阵 `Q` 的基本反射器（或户主向量）存储在对角线下方。
 
+<<<<<<< HEAD
+    此函数返回两个Tensor(`y`, `tau`)。
+=======
     此函数返回两个Tensor（ `y`, `tau` ）。
+>>>>>>> upstream/r2.0
 
     参数：
         - **input** (Tensor) - shape为 :math:`(*, m, n)` ，输入矩阵维度必须为大于等于两维，支持dtype为float32、float64、complex64、complex128。
@@ -18,5 +22,9 @@ mindspore.ops.geqrf
 
     异常：
         - **TypeError** - 如果 `input` 不是一个Tensor。
+<<<<<<< HEAD
+        - **TypeError** - 如果 `input` 的dtype不是float32、float64、complex64、complext128中的一个。
+=======
         - **TypeError** - 如果 `input` 的dtype不是float32、float64、complex64、complex128中的一个。
+>>>>>>> upstream/r2.0
         - **ValueError** - 如果 `input` 的维度小于2。

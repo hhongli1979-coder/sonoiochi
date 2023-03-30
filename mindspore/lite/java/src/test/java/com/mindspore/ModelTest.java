@@ -51,7 +51,11 @@ public class ModelTest {
         assertTrue(isBuildSuccess);
         boolean isSetLearningRateSuccess = liteModel.setLearningRate(1.0f);
         assertTrue(isSetLearningRateSuccess);
+<<<<<<< HEAD
+        boolean isSetupVirtualBatchSuccess = liteModel.setupVirtualBatch(2,1.0f,0.5f);
+=======
         boolean isSetupVirtualBatchSuccess = liteModel.setupVirtualBatch(2, 1.0f, 0.5f);
+>>>>>>> upstream/r2.0
         assertTrue(isSetupVirtualBatchSuccess);
         liteModel.free();
         context.free();
@@ -66,9 +70,12 @@ public class ModelTest {
         TrainCfg cfg = new TrainCfg();
         Model liteModel = new Model();
         boolean isSuccess = liteModel.build(g, context, cfg);
-        assertFalse(isSuccess);
         liteModel.free();
         context.free();
+<<<<<<< HEAD
+        assertFalse(isSuccess);
+=======
+>>>>>>> upstream/r2.0
     }
 
     @Test
@@ -309,7 +316,11 @@ public class ModelTest {
     }
 
     @Test
+<<<<<<< HEAD
+    public void testVersion(){
+=======
     public void testVersion() {
+>>>>>>> upstream/r2.0
         System.out.println(Version.version());
     }
 }

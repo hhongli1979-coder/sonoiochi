@@ -198,6 +198,8 @@ class CheckPropertyIsUsed(ast.NodeVisitor):
         self._hit = False
         self.generic_visit(self._context)
         return self._hit
+<<<<<<< HEAD
+=======
 
 
 class GetPropertyOfObj(ast.NodeVisitor):
@@ -225,3 +227,4 @@ class GetPropertyOfObj(ast.NodeVisitor):
         self._property = set()
         self.generic_visit(self._context)
         return self._property
+>>>>>>> upstream/r2.0

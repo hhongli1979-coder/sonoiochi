@@ -22,7 +22,7 @@
 #include <utility>
 #include <set>
 #include "runtime/hardware/device_context.h"
-#include "distributed/embedding_cache/embedding_cache_utils.h"
+#include "include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 #include "runtime/graph_scheduler/actor/embedding_cache/embedding_cache_prefetch_actor.h"
 
 namespace mindspore {
@@ -76,6 +76,13 @@ class DeviceEmbeddingOperation {
   // Push non-hotspot embeddings on the device cache to the local host cache.
   virtual bool PushCacheFromDeviceToLocalHost(const HashTableInfo &hash_info) = 0;
 
+<<<<<<< HEAD
+  // Get the id range of each server's embedding table slice.
+  virtual void GetRemoteEmbeddingSliceBound(size_t vocab_size, size_t server_num,
+                                            std::vector<std::pair<size_t, size_t>> *remote_embedding_slice_bounds) = 0;
+
+=======
+>>>>>>> upstream/r2.0
   // Async copy host memory to device.
   static bool MemcpyHostToDeviceAsync(void *dst, const void *src, size_t size, const DeviceContext *device_context,
                                       size_t stream_id);

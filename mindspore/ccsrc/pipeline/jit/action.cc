@@ -54,11 +54,13 @@
 #include "utils/ms_utils.h"
 #include "backend/graph_compiler/transform.h"
 #include "load_mindir/infer_mindir.h"
-#include "debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "ps/scheduler.h"
-#include "distributed/cluster/cluster_context.h"
+#include "include/backend/distributed/cluster/cluster_context.h"
+#include "include/backend/distributed/ps/ps_context.h"
+#include "include/backend/distributed/ps/util.h"
+#include "include/backend/distributed/ps/scheduler.h"
 #endif
 
 namespace mindspore {
@@ -105,7 +107,7 @@ void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph, const std::vector<
 
     AbstractBasePtr param_abs = param_node->abstract();
     MS_EXCEPTION_IF_NULL(param_abs);
-    if (param_abs->BuildValue() == kAnyValue || EnableGradForScalar(param_abs) || EnableTupleBroaden(param_abs)) {
+    if (param_abs->BuildValue() == kValueAny || EnableGradForScalar(param_abs) || EnableTupleBroaden(param_abs)) {
       new_paras.push_back(param_node);
     } else {
       MS_LOG(INFO) << "Remove the " << i << "th parameter, since it's passed a constant argument.";
@@ -141,7 +143,11 @@ bool IsNeedBackoffGraph(const FuncGraphPtr &func_graph) {
                     << " has no abstract, Debug String: " << node->DebugString();
       return false;
     }
+<<<<<<< HEAD
+    return abs->isa<abstract::AbstractScalar>() && abs->BuildValue() == kValueAny &&
+=======
     return abs->isa<abstract::AbstractScalar>() && abs->BuildValue() == kAnyValue &&
+>>>>>>> upstream/r2.0
            !IsPrimitiveCNode(node, prim::kPrimDepend);
   });
 }
@@ -845,7 +851,10 @@ bool GeOptimizeAction(const ResourcePtr &resource) { return OptimizeAction(resou
 bool VmOptimizeAction(const ResourcePtr &resource) {
 #if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PSContext::instance()->is_ps_mode()) {
-    (void)kVmPasses.emplace_back(PassItem("server_communication_op_fusion", ps::Util::FuseServerCommOps));
+    (void)kVmPasses.emplace_back(PassItem("server_communication_op_fusion", [](const ResourcePtr &res) -> bool {
+      MS_EXCEPTION_IF_NULL(res);
+      return ps::Util::FuseServerCommOps(res->func_graph());
+    }));
   }
 #endif
   auto ret = OptimizeAction(resource, kVmPasses);
@@ -905,7 +914,13 @@ bool EliminateForwardCNode(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(ms_func_graph);
   // Not exist control flow
   if (!ExistControlFlow(ms_func_graph)) {
+<<<<<<< HEAD
+    graph_executor->SetPrimalFuncGraph(BasicClone(ms_func_graph), phase);
     auto clone_graph = pynative_exec->grad_executor()->ms_function()->ProcessMsFunctionFuncGraph(ms_func_graph);
+    MS_EXCEPTION_IF_NULL(clone_graph);
+=======
+    auto clone_graph = pynative_exec->grad_executor()->ms_function()->ProcessMsFunctionFuncGraph(ms_func_graph);
+>>>>>>> upstream/r2.0
     clone_graph->set_flag(kFlagGraphGradByExpander, true);
     graph_executor->SetGradGraph(clone_graph, phase);
     return true;
@@ -918,6 +933,7 @@ bool EliminateForwardCNode(const ResourcePtr &resource) {
   grad_exec->set_eliminate_forward(eliminate_forward && ms_func_graph->func_graphs_used().empty());
   auto grad_graph = ad::Grad(ms_func_graph, opt::Optimizer::MakeEmptyOptimizer(resource));
   MS_EXCEPTION_IF_NULL(grad_graph);
+  graph_executor->SetPrimalFuncGraph(BasicClone(ms_func_graph), phase);
   graph_executor->SetGradGraph(grad_graph, phase);
   ModifyOutputNode(ms_func_graph);
 
@@ -1486,7 +1502,7 @@ bool SetMindIRGraphAction(const ResourcePtr &resource) {
   (void)std::transform(args_spec_list.begin(), args_spec_list.end(), std::back_inserter(broaded_args),
                        [](const AbstractBasePtr &arg) -> AbstractBasePtr {
                          MS_EXCEPTION_IF_NULL(arg);
-                         if (arg->GetValueTrack() != kAnyValue) {
+                         if (arg->GetValueTrack() != kValueAny) {
                            return arg->Broaden();
                          }
                          return arg;

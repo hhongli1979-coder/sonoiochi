@@ -38,8 +38,13 @@ const AnfNodePtr ConvertConstInputToAttr::Process(const FuncGraphPtr &, const An
   MS_EXCEPTION_IF_NULL(ms_context);
   auto backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (backend != primitive_target && !primitive_target.empty()) {
+<<<<<<< HEAD
+    MS_LOG(INFO) << "primitive target does not match backend: " << backend << ", primitive_target: " << primitive_target
+                 << ", node name: " << node->fullname_with_scope();
+=======
     MS_LOG(INFO) << "Primitive target does not match backend: " << backend
                  << ", primitive_target: " << primitive_target;
+>>>>>>> upstream/r2.0
     backend = primitive_target;
   }
 

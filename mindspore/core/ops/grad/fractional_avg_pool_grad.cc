@@ -69,6 +69,37 @@ abstract::ShapePtr FractionalAvgPoolGradInferShape(const PrimitivePtr &primitive
   if (IsDynamicRank(output_shape)) {
     return std::make_shared<abstract::Shape>(std::vector<int64_t>(kInputSizes, abstract::Shape::kShapeDimAny));
   }
+<<<<<<< HEAD
+
+  if (IsDynamic(shape_v)) {
+    output_shape = {abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny,
+                    abstract::Shape::kShapeDimAny};
+    return std::make_shared<abstract::Shape>(output_shape);
+  }
+
+  if (!input_args[kInputIndex0]->BuildValue()->isa<ValueAny>() &&
+      !input_args[kInputIndex0]->BuildValue()->isa<None>()) {
+    int64_t shape_m = 1;
+    auto input_shape_ptr = reinterpret_cast<int64_t *>(input_shape_tensor->data_c());
+    for (auto i = 0; i < shape_v[kInputIndex0]; ++i) {
+      if (input_shape_ptr[i] > 0) {
+        output_shape.push_back(input_shape_ptr[i]);
+        shape_m *= static_cast<int64_t>(input_shape_ptr[i]);
+      }
+    }
+    if (shape_m > max_length) {
+      MS_EXCEPTION(ValueError) << "For '" << op_name
+                               << "', the number of elements of output must be less than max length: " << max_length
+                               << ", but got " << shape_m
+                               << "! The shape of  output must be reduced or max_length must be increased";
+    }
+    return std::make_shared<abstract::Shape>(output_shape);
+  } else {
+    for (int i = 0; i < shape_v[kInputIndex0]; i++) {
+      output_shape.push_back(abstract::Shape::kShapeDimAny);
+    }
+    return std::make_shared<abstract::Shape>(output_shape);
+=======
   (void)CheckAndConvertUtils::CheckInteger("orig_input_tensor_shape", SizeToLong(output_shape.size()), kEqual,
                                            kInputSizes, op_name);
   int64_t shape_m = SizeToLong(SizeOf(output_shape));
@@ -77,6 +108,7 @@ abstract::ShapePtr FractionalAvgPoolGradInferShape(const PrimitivePtr &primitive
                              << "', the number of elements of output must be less than max length: " << max_length
                              << ", but got " << shape_m
                              << "! The shape of  output must be reduced or max_length must be increased";
+>>>>>>> upstream/r2.0
   }
   return std::make_shared<abstract::Shape>(output_shape);
 }

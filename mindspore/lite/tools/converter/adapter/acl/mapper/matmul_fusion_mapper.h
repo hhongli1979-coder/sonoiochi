@@ -30,6 +30,9 @@ class MatMulFusionMapper : public PrimitiveMapper {
   ~MatMulFusionMapper() override = default;
 
   STATUS Mapper(const CNodePtr &cnode) override;
+
+ private:
+  STATUS QuantMapper(const CNodePtr &cnode);
 };
 }  // namespace lite
 }  // namespace mindspore

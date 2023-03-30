@@ -10,7 +10,7 @@ mindspore.ops.threshold
     .. math::
         y =
         \begin{cases}
-        x, &\text{ if } x > \text{thr} \\
+        input, &\text{ if } input > \text{thr} \\
         \text{value}, &\text{ otherwise }
         \end{cases}
 

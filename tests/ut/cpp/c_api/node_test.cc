@@ -21,12 +21,13 @@
 #include "c_api/include/node.h"
 #include "c_api/include/graph.h"
 #include "c_api/include/tensor.h"
+#include "c_api/include/graph.h"
 #include "c_api/include/context.h"
 #include "c_api/base/status.h"
 #include "c_api/base/handle_types.h"
 
 namespace mindspore {
-class TestCApiNode : public UT::Common {
+class TestCApiNode : public UT::CApiCommon {
  public:
   TestCApiNode() = default;
 };

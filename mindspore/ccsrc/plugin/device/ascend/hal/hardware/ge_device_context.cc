@@ -27,19 +27,20 @@
 #include "include/common/debug/draw.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/scoped_long_running.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "abstract/abstract_value.h"
 #include "include/backend/kernel_graph.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
-#include "profiler/device/profiling.h"
+#include "include/backend/debug/profiler/profiling.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "plugin/device/ascend/optimizer/ge_optimization.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "runtime/config.h"
 #include "runtime/dev.h"
-#include "distributed/init.h"
+#include "include/backend/distributed/init.h"
 
 namespace mindspore {
 namespace device {
@@ -664,6 +665,8 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   bool training = IsGeTrain();
   if (training) {
     (*ge_options)["ge.graphRunMode"] = "1";
+  } else {
+    (*ge_options)["ge.graphRunMode"] = "0";
   }
 
   SetDisableReuseMemoryFlag(ge_options);
@@ -755,7 +758,6 @@ void GeDeviceContext::SetHcclOptions(const std::shared_ptr<MsContext> &inst_cont
     (*ge_options)["ge.exec.deviceId"] = env_device_id;
     (*ge_options)["ge.exec.rankId"] = env_rank_id;
     (*ge_options)["ge.exec.podName"] = env_rank_id;
-    (*ge_options)["ge.graphRunMode"] = "1";
   } else {
     // device id is still needed for non-distribute case
     (*ge_options)["ge.exec.deviceId"] = env_device_id;

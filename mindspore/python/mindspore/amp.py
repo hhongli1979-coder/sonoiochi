@@ -71,6 +71,7 @@ def _overflow(inputs):
     return 1 - status.all()
 
 
+@jit
 def all_finite(inputs):
     r"""
     Returns a scalar Tensor indicating whether the inputs are finite.
@@ -119,7 +120,11 @@ class LossScaler(ABC):
     to scale and unscale the loss value and gradients to avoid overflow, `adjust` is used to update the
     loss scale value.
 
+<<<<<<< HEAD
+    For more information, refer to the `tutorials  <https://mindspore.cn/tutorials/en/master/advanced/
+=======
     For more information, refer to the `tutorials  <https://mindspore.cn/tutorials/en/r2.0/advanced/
+>>>>>>> upstream/r2.0
     mixed_precision.html#loss-scaling>`_.
 
     .. warning::
@@ -293,7 +298,6 @@ class DynamicLossScaler(LossScaler):
         inputs = mutable(inputs)
         return _grad_unscale_map(self.scale_value, inputs)
 
-    @jit
     def adjust(self, grads_finite):
         """
         Adjust the `scale_value` dependent on whether grads are finite.

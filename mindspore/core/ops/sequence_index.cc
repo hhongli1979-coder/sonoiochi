@@ -72,10 +72,14 @@ class SequenceIndexInfer : public abstract::OpInferBase {
       return nullptr;
     }
     auto target_value = target_abs->BuildValue();
+<<<<<<< HEAD
+    if (seq_abs->BuildValue() == kValueAny || target_value == kValueAny) {
+=======
     auto start_build_value = input_args[start_index]->BuildValue();
     auto end_build_value = input_args[end_index]->BuildValue();
     if (seq_abs->BuildValue() == kAnyValue || target_value == kAnyValue || start_build_value == kAnyValue ||
         end_build_value == kAnyValue) {
+>>>>>>> upstream/r2.0
       return nullptr;
     }
 

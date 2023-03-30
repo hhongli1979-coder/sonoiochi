@@ -65,6 +65,26 @@ static const std::map<::ge::Format, aclFormat> kMsFormatToAclFormat = {
 static const std::map<std::string, aclFormat> kMsSpecOriginFormat = {{"BatchMatMul", ACL_FORMAT_ND},
                                                                      {"MatMul", ACL_FORMAT_ND}};
 
+<<<<<<< HEAD
+static const std::unordered_map<std::string, std::vector<std::string>> kMsNeedPad = {
+  {kTransDataOpName, {}},
+  {kBNTrainingReduceOpName, {"", kOpFormat_NCHW}},
+  {kBNTrainingUpdateOpName, {"", kOpFormat_NCHW}},
+  {kBNTrainingReduceGradOpName, {"", kOpFormat_NCHW}},
+  {kBNTrainingUpdateGradOpName, {"", kOpFormat_NCHW}},
+  {kBNInferOpName, {"", kOpFormat_NCHW}},
+  {kStridedSliceGradOpName, {"", kOpFormat_NCHW}},
+  {kTensorMoveOpName, {"", kOpFormat_NCHW}},
+  {kBiasAddOpName, {kOpFormat_NCHW, kOpFormat_NCHW}},
+  {kBiasAddGradOpName, {kOpFormat_NCHW, kOpFormat_NCHW}}};
+
+static const std::map<std::string, std::vector<int>> kInputOrders = {
+  // op_name: {graph_id to kernel_id} . -1 means the the graph id is useless in acl kernel
+  {prim::kPrimOneHotD->name(), {0, 2, 3}},     {prim::kPrimAvgPool->name(), {0, -1, -1}},
+  {prim::kPrimMaximumGrad->name(), {1, 2, 0}}, {prim::kPrimMinimumGrad->name(), {1, 2, 0}},
+  {prim::kPrimInplaceUpdateD->name(), {0, 2}}, {prim::kPrimDeformableOffsets->name(), {0, 1, -1}},
+  {prim::kPrimInplaceAddD->name(), {0, 2}},    {prim::kPrimSplitD->name(), {1}}};
+=======
 static const std::map<std::string, std::vector<int>> kInputOrders = {
   // op_name: {graph_id to kernel_id} . -1 means the the graph id is useless in acl kernel
   {kOneHotDOpName, {0, 2, 3}},
@@ -76,6 +96,7 @@ static const std::map<std::string, std::vector<int>> kInputOrders = {
   {kDeformableOffsetsOpName, {0, 1, -1}},
   {kSplitDOpName, {1}},
   {kInplaceAddDOpName, {0, 2}}};
+>>>>>>> upstream/r2.0
 
 static const std::map<std::string, std::vector<int>> kOutputOrders = {
   // op_name: {graph_id to kernel_id} . -1 means the the graph id is useless in acl kernel
@@ -209,7 +230,16 @@ void AclOpDesc::AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vec
       continue;
     }
     if (const_input_list.find(idx) != const_input_list.end()) {
+      if (input_tensor_desc_[idx] == nullptr) {
+        MS_LOG(EXCEPTION) << "Const input desc must not be null";
+      }
       const auto &tensor = const_input_list.at(idx);
+<<<<<<< HEAD
+      auto const_ret = aclSetTensorConst(input_tensor_desc_[idx], tensor->data_c(), tensor->Size());
+      if (const_ret != ACL_SUCCESS) {
+        MS_LOG(EXCEPTION) << "ACL set tensor const failed!";
+      }
+=======
       auto memtype = ACL_MEMTYPE_HOST;
       if (tensor->DataSize() <= 1) {
         memtype = ACL_MEMTYPE_HOST_COMPILE_INDEPENDENT;
@@ -221,6 +251,7 @@ void AclOpDesc::AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vec
       input_tensor_data_[idx] = aclCreateDataBuffer(tensor->data_c(), tensor->Size());
       MS_EXCEPTION_IF_NULL(input_tensor_data_[idx]);
       continue;
+>>>>>>> upstream/r2.0
     }
     input_tensor_data_[idx] = CreateDataBuf(inputs[i], input_size_list[idx]);
   }
@@ -450,8 +481,12 @@ void AclOpDesc::GetConstAttrInfo(const T &val, const TypeId type, void **current
       new_type = kNumberTypeInt32;
       *real_size = sizeof(int32_t);
     }
+<<<<<<< HEAD
+    ret = aclrtMemcpy(current_addr, kMaxAttrToInputSize - attr_data_offset_, &val, real_size, ACL_MEMCPY_HOST_TO_HOST);
+=======
     ret =
       aclrtMemcpy(*current_addr, kMaxAttrToInputSize - attr_data_offset_, &val, *real_size, ACL_MEMCPY_HOST_TO_HOST);
+>>>>>>> upstream/r2.0
   }
   if (ret != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "When convert attr to input, offset is " << attr_data_offset_ << " and current size is "
@@ -677,6 +712,32 @@ std::vector<std::string> AclUtils::GetOpOutputAnchorNames(const AnfNodePtr &node
   return names;
 }
 
+<<<<<<< HEAD
+void AclUtils::UpdateShape(const AnfNodePtr &node, ShapeVector *shape, std::string *format) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(shape);
+  MS_EXCEPTION_IF_NULL(format);
+  auto node_name = common::AnfAlgo::GetCNodeName(node);
+  if (kMsNeedPad.count(node_name) == 0 || shape->size() >= kDim4) {
+    return;
+  }
+  const auto &default_format_str = kMsNeedPad.at(node_name);
+  if (!default_format_str.empty()) {
+    if (default_format_str.size() != KFormatLimitNumber) {
+      MS_LOG(EXCEPTION) << "kMsNeedPad's node name:" << node_name << "'s size is invalid";
+    }
+    auto update_format = default_format_str.at(1);
+    std::string format_pad = (shape->size() < kDim2) ? default_format_str.at(0) : update_format;
+    *shape = trans::PaddingShape(*shape, *format, format_pad);
+    *format = update_format.empty() ? kOpFormat_ND : update_format;
+  } else if (!IsOneOfNoPaddingFormat(*format)) {
+    *shape = trans::PaddingShape(*shape, *format);
+  }
+  return;
+}
+
+=======
+>>>>>>> upstream/r2.0
 aclDataType AclUtils::ConvertTypeIdToAclType(const ::ge::DataType &type) {
   auto iter = kMsTypeToAclType.find(type);
   if (iter == kMsTypeToAclType.end()) {

@@ -69,6 +69,23 @@ abstract::TupleShapePtr SampleDistortedBoundingBoxV2InferShape(const PrimitivePt
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
   auto min_object_covered_dim = SizeToLong(min_object_covered_shape.size());
 
+<<<<<<< HEAD
+  if (IsDynamic(image_size_shape) || IsDynamic(bboxes_shape) || IsDynamic(min_object_covered_shape)) {
+    auto unknown_shape = std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
+    return std::make_shared<abstract::TupleShape>(
+      std::vector<abstract::BaseShapePtr>{unknown_shape, unknown_shape, unknown_shape});
+  }
+
+  (void)CheckAndConvertUtils::CheckInteger("image_size dimension", image_size_dim, kEqual, kSize1, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("image_size elements", image_size_shape[kIndex0], kEqual, kSize3, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("bounding_boxes dimension", bboxes_dim, kEqual, kSize3, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("elements of each bounding box in bounding_boxes", bboxes_shape[kIndex2],
+                                           kEqual, kSize4, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("min_object_covered dimension", min_object_covered_dim, kEqual, kSize1,
+                                           prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("min_object_covered elements", min_object_covered_shape[kIndex0], kEqual,
+                                           kSize1, prim_name);
+=======
   std::vector<ShapeVector> check_shapes = {image_size_shape, bboxes_shape, min_object_covered_shape};
   auto is_dynamic = std::any_of(check_shapes.begin(), check_shapes.end(), IsDynamic);
   auto is_dyn_rank = std::any_of(check_shapes.begin(), check_shapes.end(), IsDynamicRank);
@@ -87,6 +104,7 @@ abstract::TupleShapePtr SampleDistortedBoundingBoxV2InferShape(const PrimitivePt
     (void)CheckAndConvertUtils::CheckInteger("min_object_covered elements", min_object_covered_shape[kIndex0], kEqual,
                                              kSize1, prim_name);
   }
+>>>>>>> upstream/r2.0
 
   auto aspect_ratio_range = GetValue<std::vector<float>>(primitive->GetAttr(kAspectRatioRange));
   auto aspect_ratio_range_dim = aspect_ratio_range.size();

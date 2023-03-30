@@ -4136,10 +4136,17 @@ def gaussian_nll_loss(x, target, var, full=False, eps=1e-6, reduction='mean'):
             but with one dimension equal to 1, or same shape as the x but with one fewer dimension
             (to allow for broadcasting).
         full (bool, optional): Include the constant term in the loss calculation. When :math:`full=True`,
+<<<<<<< HEAD
+            the constant term will be :math:`const = 0.5*log(2\pi)`. Default: ``False``.
+        eps (float, optional): Used to improve the stability of log function must be greater than 0. Default: 1e-6.
+        reduction (str, optional): Apply specific reduction method to the
+            output: ``"none"``, ``"mean"``, or ``"sum"``. Default: ``"mean"``.
+=======
             the constant term will be :math:`const = 0.5*log(2\pi)`. Default: False.
         eps (float, optional): Used to improve the stability of log function must be greater than 0. Default: 1e-6.
         reduction (str, optional): Apply specific reduction method to the
             output: "none", "mean", or "sum". Default: "mean".
+>>>>>>> upstream/r2.0
 
     Returns:
         Tensor or Tensor scalar, the computed loss depending on :math:`reduction`.
@@ -4388,7 +4395,7 @@ def conv3d_transpose(inputs, weight, pad_mode='valid', padding=0, stride=1, dila
         where :math:`group` is the Args parameter.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Raises:
         TypeError: If `group` is not an int.
@@ -4474,7 +4481,11 @@ def conv1d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
     where :math:`dilation` is spacing between kernel elements, :math:`stride` is The step length of each step,
     :math:`padding` is zero-padding added to both sides of the input.
     For output width on other `pad_mode`, please refer to formula on `mindspore.nn.Conv1d
+<<<<<<< HEAD
+    <https://www.mindspore.cn/docs/en/master/api_python/nn/mindspore.nn.Conv2d.html>`_.
+=======
     <https://www.mindspore.cn/docs/en/r2.0/api_python/nn/mindspore.nn.Conv2d.html>`_.
+>>>>>>> upstream/r2.0
 
     The first introduction can be found in paper `Gradient Based Learning Applied to Document Recognition
     <http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf>`_. More detailed introduction can be found here:
@@ -5104,8 +5115,13 @@ def conv3d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
     Recognition <http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf>`_ .
 
     Note:
+<<<<<<< HEAD
+        1. On Ascend platform, only group convolution in depthwise convolution scenarios is supported. That is, when
+           `groups>1`, condition :math:`C_{in} = C_{out} = groups` must be satisfied.
+=======
         1. On Ascend platform, only group convolution in depthwise convolution scenarios is supported.
            That is, when `groups>1`, condition :math:`C_{in} = C_{out} = groups` must be satisfied.
+>>>>>>> upstream/r2.0
         2. On Ascend dilation on depth only supports the case of 1.
 
     Args:
@@ -5113,6 +5129,13 @@ def conv3d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
         weight (Tensor): Set size of kernel is :math:`(\text{kernel_size[0]}, \text{kernel_size[1]},
             \text{kernel_size[2]})`, then the shape is :math:`(C_{out}, C_{in}, \text{kernel_size[0]},
             \text{kernel_size[1]}, \text{kernel_size[1]})`.
+<<<<<<< HEAD
+        bias (Tensor): Bias Tensor with shape :math:`(C_{out})`. When bias is None, zeros will be used. Default:
+            None.
+        stride (Union[int, tuple[int]], optional): The distance of kernel moving, an int number that represents
+            the height and width of movement are both strides, or a tuple of two int numbers that
+            represent height and width of movement respectively. Default: 1
+=======
         bias (Tensor): Bias Tensor with shape :math:`(C_{out})`. When bias is None, zeros will be used. Default: None.
         stride (Union[int, tuple[int]], optional): The distance of kernel moving, an int number that represents
             the height and width of movement are both strides, or a tuple of two int numbers that
@@ -5120,6 +5143,7 @@ def conv3d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
         stride (Union[int, tuple[int]], optional): The distance of kernel moving, an int number that represents
             the height and width of movement are both strides, or a tuple of two int numbers that
             represent height and width of movement respectively. Default: 1.
+>>>>>>> upstream/r2.0
         pad_mode (str, optional): Specifies padding mode. The optional values are
             "same", "valid" and "pad". Default: "valid".
 
@@ -5292,6 +5316,7 @@ def pixel_shuffle(input, upscale_factor):
     input = transpose(input, input_perm)
     input = reshape(input, (pre + (c, upscale_factor * h, upscale_factor * w)))
     return input
+<<<<<<< HEAD
 
 
 @_primexpr
@@ -5301,6 +5326,17 @@ def _check_pxiel_unshuffle_valid(num1, num2, factor):
                          "by downscale_factor.")
 
 
+=======
+
+
+@_primexpr
+def _check_pxiel_unshuffle_valid(num1, num2, factor):
+    if num1 % factor != 0 or num2 % factor != 0:
+        raise ValueError("For 'pixel_unshuffle', the length of second to last 2 dimension should be divisible "
+                         "by downscale_factor.")
+
+
+>>>>>>> upstream/r2.0
 def pixel_unshuffle(input, downscale_factor):
     r"""
     Applies the PixelUnshuffle operation over input `input` which is the inverse of PixelShuffle. For more details,
@@ -5447,7 +5483,7 @@ def multi_margin_loss(input, target, p=1, margin=1, weight=None, reduction='mean
         ValueError: If rank of `weight` is not 1 or  rank of `target` is not 1 or `input` is not 2.
 
     Supported Platforms:
-        ``Ascend``  ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> inputs = Tensor(np.ones(shape=[3, 3]), mindspore.float32)

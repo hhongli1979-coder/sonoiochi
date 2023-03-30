@@ -47,6 +47,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
+<<<<<<< HEAD
+=======
 void CheckShapeMatch(const std::vector<int64_t> &matrix_shape, const std::vector<int64_t> &rhs_shape,
                      const std::string &prim_name) {
   if (IsDynamic(matrix_shape) || IsDynamic(rhs_shape)) {
@@ -61,6 +63,7 @@ void CheckShapeMatch(const std::vector<int64_t> &matrix_shape, const std::vector
   }
 }
 
+>>>>>>> upstream/r2.0
 abstract::ShapePtr MatrixTriangularSolveInferShape(const PrimitivePtr &primitive,
                                                    const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

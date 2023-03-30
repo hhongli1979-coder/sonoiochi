@@ -82,7 +82,11 @@ abstract::ShapePtr CSRSparseMatrixToDenseInferShape(const PrimitivePtr &primitiv
   }
   bool dynShape =
     input_args[kInputIndex0]->isa<abstract::AbstractTensor>() &&
+<<<<<<< HEAD
+    (input_args[kInputIndex0]->BuildValue()->isa<ValueAny>() || input_args[kInputIndex0]->BuildValue()->isa<None>());
+=======
     (input_args[kInputIndex0]->BuildValue()->isa<AnyValue>() || input_args[kInputIndex0]->BuildValue()->isa<None>());
+>>>>>>> upstream/r2.0
   // Dynamic Shape
   if (dynShape) {
     auto shape_size = d_shape_shape[kZero];

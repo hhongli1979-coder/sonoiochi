@@ -346,6 +346,7 @@ constexpr auto kFillV2OpName = "FillV2";
 constexpr auto kFillV2DOpName = "FillV2D";
 constexpr auto kFSEDecodeOpName = "FSEDecode";
 constexpr auto kFive2FourOpName = "Five2Four";
+constexpr auto kFlattenOpName = "Flatten";
 constexpr auto kFlattenGradOpName = "FlattenGrad";
 constexpr auto kFlattenOpName = "Flatten";
 constexpr auto kFloorDivOpName = "FloorDiv";
@@ -552,6 +553,7 @@ constexpr auto kMemCpyAsyncOpName = "memcpy_async";
 constexpr auto kMinimumGradGradOpName = "MinimumGradGrad";
 constexpr auto kMinimumGradOpName = "MinimumGrad";
 constexpr auto kMinimumOpName = "Minimum";
+constexpr auto kMirrorOperatorOpName = "_MirrorOperator";
 constexpr auto kMirrorPadOpName = "MirrorPad";
 constexpr auto kMirrorOperatorOpName = "_MirrorOperator";
 constexpr auto kMomentumOpName = "Momentum";
@@ -712,6 +714,7 @@ constexpr auto kSegmentSumOpName = "SegmentSum";
 constexpr auto kSequenceAddOpName = "SequenceAdd";
 constexpr auto kSequenceAddOffsetOpName = "SequenceAddOffset";
 constexpr auto kSequenceAddNOpName = "SequenceAddN";
+constexpr auto kSequenceConcatOpName = "SequenceConcat";
 constexpr auto kSelectOpName = "Select";
 constexpr auto kSelfAdjointEigOpName = "SelfAdjointEig";
 constexpr auto kSeLUOpName = "SeLU";
@@ -860,7 +863,10 @@ constexpr auto kUnravelIndexOpName = "UnravelIndex";
 constexpr auto kUpdateCacheOpName = "UpdateCache";
 constexpr auto kUpdateStateOpName = "UpdateState";
 constexpr auto kLoadOPName = "Load";
+<<<<<<< HEAD
+=======
 constexpr auto kOpName = "UpdateState";
+>>>>>>> upstream/r2.0
 constexpr auto kUpperBoundOpName = "UpperBound";
 constexpr auto kXlogyOpName = "Xlogy";
 constexpr auto kXdivyOpName = "Xdivy";
@@ -1345,6 +1351,8 @@ COMMON_EXPORT bool IsOneOfHWSpecialFormat(const std::string &format);
 COMMON_EXPORT bool IsOneOfFormat(const std::string &format);
 COMMON_EXPORT bool IsOneOfServerFormatC04(const std::string &format);
 COMMON_EXPORT bool IsOneOfDynRankNeedPadShape(const std::string &format);
+
+COMMON_EXPORT size_t GetSystemMemorySize(const std::string &key);
 
 // The map between kernel's output and input ref relationship.
 // Key is the output index while the value is input index which will be used as the reference of output.

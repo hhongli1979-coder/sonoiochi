@@ -47,8 +47,13 @@ StrategyRec PartitionNode(const Graph::NodeType &node,
                           const std::vector<std::pair<std::string, StrategyRec>> &node_name_to_strategy,
                           const std::shared_ptr<Graph> &graph, const bool isTraining);
 
+<<<<<<< HEAD
+Status PartitionForAllDevices(size_t num_device, double device_memory, const std::shared_ptr<Graph> &graph,
+                              bool isTraining);
+=======
 Status PartitionForAllDevices(const size_t num_device, const double device_memory, const std::shared_ptr<Graph> &graph,
                               const bool isTraining);
+>>>>>>> upstream/r2.0
 
 Graph::NodeType ApplyStrToTensor(Graph::NodeType Node);
 

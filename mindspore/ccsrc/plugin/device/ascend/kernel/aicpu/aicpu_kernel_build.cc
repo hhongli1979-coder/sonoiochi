@@ -112,6 +112,11 @@ bool SetIOSize(const std::shared_ptr<AnfNode> &anf_node, const std::shared_ptr<A
 
 void GetListStrValue(const std::string &attr_name, const mindspore::ValuePtr &value,
                      ::google::protobuf::Map<::std::string, ::mindspore::AttrValue> *node_attr) {
+<<<<<<< HEAD
+  MS_EXCEPTION_IF_NULL(value);
+  MS_EXCEPTION_IF_NULL(node_attr);
+=======
+>>>>>>> upstream/r2.0
   std::vector<std::string> attr_value;
   auto value_type = value->type();
   MS_EXCEPTION_IF_NULL(value_type);

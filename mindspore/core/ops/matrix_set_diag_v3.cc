@@ -46,6 +46,42 @@ void TrueValueCalAndCheck(const std::vector<AbstractBasePtr> &input_args, int64_
   }
 }
 
+<<<<<<< HEAD
+abstract::ShapePtr MakeShape(const ShapeVector &x_shape) {
+  auto rank = SizeToLong(x_shape.size());
+  ShapeVector out_shape;
+  for (int64_t i = 0; i < rank; i++) {
+    out_shape.push_back(-1);
+  }
+  return std::make_shared<abstract::Shape>(out_shape);
+}
+
+abstract::ShapePtr InferStaticShape(const std::vector<AbstractBasePtr> &input_args, const ShapeVector &x_shape,
+                                    const ShapeVector &diagonal_shape, const std::string &prim_name) {
+  const int64_t kNumber1 = 1;
+  const int64_t kNumber2 = 2;
+  auto rank = SizeToLong(x_shape.size());
+  (void)CheckAndConvertUtils::CheckInteger("x rank", rank, kGreaterEqual, kNumber2, prim_name);
+  auto diagonal_rank = SizeToLong(diagonal_shape.size());
+  if (input_args[kInputIndex2]->isa<abstract::AbstractTensor>() &&
+      input_args[kInputIndex2]->BuildValue()->isa<tensor::Tensor>()) {
+    int64_t row = x_shape[LongToSize(rank - kNumber2)];
+    int64_t col = x_shape[LongToSize(rank - 1)];
+    auto k = input_args[kInputIndex2]->cast<abstract::AbstractTensorPtr>();
+    MS_EXCEPTION_IF_NULL(k);
+    auto k_value_ptr = k->BuildValue();
+    MS_EXCEPTION_IF_NULL(k_value_ptr);
+    auto k_tensor = k_value_ptr->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(k_tensor);
+    auto k_val = reinterpret_cast<int *>(k_tensor->data_c());
+    size_t k_val_size = k_tensor->DataSize();
+    CheckAndConvertUtils::CheckInRange<int64_t>("k size", SizeToLong(k_val_size), kIncludeBoth, {kNumber1, kNumber2},
+                                                prim_name);
+    int64_t max_diag_len = 0;
+    (void)CheckAndConvertUtils::CheckInteger("diagonal rank", diagonal_rank, kGreaterEqual, kNumber1, prim_name);
+    int64_t last_shape_diagonal = diagonal_shape[LongToSize(diagonal_rank - 1)];
+    if (!(k_val[0] > -row && k_val[0] < col)) {
+=======
 abstract::ShapePtr MatrixSetDiagV3InferShape(const PrimitivePtr &primitive,
                                              const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
@@ -113,6 +149,7 @@ abstract::ShapePtr MatrixSetDiagV3InferShape(const PrimitivePtr &primitive,
     max_diag_len = std::min(row + std::min(k_val[0], int64_t(0)), col + std::min(-k_val[0], int64_t(0)));
   } else {
     if (!(k_val[1] > -row && k_val[1] < col)) {
+>>>>>>> upstream/r2.0
       MS_EXCEPTION(ValueError) << "For " << prim_name << ", the value of k must be in (-x.shape[-2], x.shape[-1]),"
                                << " meaning the value of k must be in (" << -row << ", " << col << ") in this case"
                                << ", but got " << k_val[1] << ".";
@@ -143,6 +180,28 @@ abstract::ShapePtr MatrixSetDiagV3InferShape(const PrimitivePtr &primitive,
   }
 
   return std::make_shared<abstract::Shape>(x_shape);
+}
+
+abstract::ShapePtr MatrixSetDiagV3InferShape(const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args) {
+  auto prim_name = primitive->name();
+  const int64_t kNumber1 = 1;
+  auto k_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
+  auto k_rank = SizeToLong(k_shape.size());
+  CheckAndConvertUtils::CheckInRange<int64_t>("k rank", k_rank, kIncludeBoth, {0, kNumber1}, prim_name);
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
+  auto diagonal_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
+  if (IsDynamicRank(x_shape)) {
+    return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
+  }
+  if (IsDynamicShape(x_shape) || IsDynamicShape(diagonal_shape) || IsDynamicRank(diagonal_shape)) {
+    return MakeShape(x_shape);
+  }
+  auto max_length_ptr = primitive->GetAttr("max_length");
+  MS_EXCEPTION_IF_NULL(max_length_ptr);
+  auto max_value = GetValue<int64_t>(max_length_ptr);
+  TrueValueCalAndCheck(input_args, max_value);
+  return InferStaticShape(input_args, x_shape, diagonal_shape, prim_name);
 }
 
 TypePtr MatrixSetDiagV3InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

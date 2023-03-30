@@ -70,6 +70,8 @@ T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Arg
     return res;
   }
 }
+<<<<<<< HEAD
+=======
 
 // Tensor may be used before the execution of the asynchronous task.
 void SetCallbackForInputTensor(const FrontendOpRunInfoPtr &op_run_info) {
@@ -82,6 +84,7 @@ void SetCallbackForInputTensor(const FrontendOpRunInfoPtr &op_run_info) {
     }
   }
 }
+>>>>>>> upstream/r2.0
 }  // namespace
 
 bool PyNativeExecutor::DisablePyTraceAsync(const FrontendOpRunInfoPtr &op_run_info) const {

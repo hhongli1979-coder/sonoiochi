@@ -413,9 +413,15 @@ from .math_func import (
     quantile,
     tril_indices,
     triu_indices,
+<<<<<<< HEAD
+    nextafter,
+    trace,
+    histc
+=======
     histc,
     nextafter,
     trace
+>>>>>>> upstream/r2.0
 )
 from .nn_func import (
     adaptive_avg_pool1d,

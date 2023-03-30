@@ -58,16 +58,24 @@ AbstractBasePtr InSequenceInferInner(const PrimitivePtr &primitive, const std::v
                             << " target is " << ele_abs->ToString();
   }
   if (seq_abs->dynamic_len()) {
+<<<<<<< HEAD
+    return std::make_shared<abstract::AbstractScalar>(kValueAny, kBool);
+  }
+  const auto &elements = seq_abs->elements();
+  if (elements.empty()) {
+    return std::make_shared<abstract::AbstractScalar>(kValueAny, kBool);
+=======
     return std::make_shared<abstract::AbstractScalar>(kAnyValue, kBool);
   }
   const auto &elements = seq_abs->elements();
   if (elements.empty()) {
     return std::make_shared<abstract::AbstractScalar>(kAnyValue, kBool);
+>>>>>>> upstream/r2.0
   }
   auto first_element = elements[0];
   CheckAndConvertUtils::CheckAbstractTypeAndShapeSame(
     {first_element, ele_abs}, "For " + prim::kPrimInSequence->ToString(), "list existing item", "new added item");
-  return std::make_shared<abstract::AbstractScalar>(kAnyValue, kBool);
+  return std::make_shared<abstract::AbstractScalar>(kValueAny, kBool);
 }
 }  // namespace
 

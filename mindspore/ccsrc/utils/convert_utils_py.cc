@@ -370,10 +370,10 @@ static ValueNameToConverterVector value_name_to_converter = {
    }},
   // None
   {None::kTypeId, [](const ValuePtr &, const AbstractBasePtr &) -> py::object { return py::none(); }},
-  // AnyValue
-  {AnyValue::kTypeId, [](const ValuePtr &, const AbstractBasePtr &) -> py::object { return py::none(); }},
-  // ErrorValue
-  {ErrorValue::kTypeId, [](const ValuePtr &, const AbstractBasePtr &) -> py::object { return py::none(); }},
+  // ValueAny
+  {ValueAny::kTypeId, [](const ValuePtr &, const AbstractBasePtr &) -> py::object { return py::none(); }},
+  // ValueProblem
+  {ValueProblem::kTypeId, [](const ValuePtr &, const AbstractBasePtr &) -> py::object { return py::none(); }},
   // FuncGraph
   {FuncGraph::kTypeId, [](const ValuePtr &, const AbstractBasePtr &) -> py::object { return py::none(); }},
   // Primitive
@@ -803,9 +803,15 @@ ValuePtr ShallowCopyTensorValue(const ValuePtr &value) {
     return shallow_tensor;
   } else if (value->isa<ValueSequence>()) {
     std::vector<ValuePtr> values;
+<<<<<<< HEAD
+    const auto &value_seq = value->cast<ValueSequencePtr>();
+    MS_EXCEPTION_IF_NULL(value_seq);
+    (void)std::transform(value_seq->value().begin(), value_seq->value().end(), std::back_inserter(values),
+=======
     auto value_tuple = value->cast<ValueSequencePtr>();
     MS_EXCEPTION_IF_NULL(value_tuple);
     (void)std::transform(value_tuple->value().begin(), value_tuple->value().end(), std::back_inserter(values),
+>>>>>>> upstream/r2.0
                          [](const ValuePtr &elem) { return ShallowCopyTensorValue(elem); });
     return std::make_shared<ValueTuple>(values);
   } else if (value->isa<stub::StubNode>()) {

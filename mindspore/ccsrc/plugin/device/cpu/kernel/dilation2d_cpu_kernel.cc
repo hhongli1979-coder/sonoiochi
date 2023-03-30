@@ -43,6 +43,12 @@ bool Dilation2DCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const st
   dilation_ = kernel_ptr->get_dilation();
   pad_mode_ = kernel_ptr->get_pad_mode();
   format_ = kernel_ptr->get_format();
+<<<<<<< HEAD
+
+  (void)CheckKernelParam();
+
+=======
+>>>>>>> upstream/r2.0
   if (!MatchKernelFunc(base_operator, inputs, outputs)) {
     return false;
   }

@@ -236,11 +236,11 @@ class COOTensor(COOTensor_):
           If the indices contain out-of-bound values, the result will be undefined.
 
     Args:
-        indices (Tensor): A 2-D integer Tensor of shape `[N, ndims]`,
+        indices (Tensor): A 2-D integer Tensor of shape :math:`(N, ndims)`,
             where N and ndims are the number of `values` and number of dimensions in
             the COOTensor, respectively. Currently, `ndims` must be 2.
             Please make sure that the indices are in range of the given shape.
-        values (Tensor): A 1-D tensor of any type and shape `[N]`, which
+        values (Tensor): A 1-D tensor of any type and shape :math:`(N)`, which
             supplies the values for each element in `indices`.
         shape (tuple(int)): An integer tuple of size `ndims`,
             which specifies the dense_shape of the sparse tensor.

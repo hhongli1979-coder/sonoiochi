@@ -13,8 +13,12 @@ mindspore.ops.le
             \end{cases}
 
     .. note::
+<<<<<<< HEAD
+        - 输入 `x` 和 `y` 遵循 `隐式类型转换规则 <https://www.mindspore.cn/docs/zh-CN/master/note/operator_list_implicit.html>`_ ，使数据类型保持一致。
+=======
         - 输入 `x` 和 `y` 遵循 `隐式类型转换规则 <https://www.mindspore.cn/docs/zh-CN/r2.0/note/operator_list_implicit.html>`_ ，使数据类型保持一致。
         - 输入必须是两个Tensor，或一个Tensor和一个Scalar。
+>>>>>>> upstream/r2.0
         - 当输入是一个Tensor和一个Scalar时，Scalar只能是一个常数。
 
     参数：

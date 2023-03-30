@@ -29,7 +29,7 @@
 #include "include/common/debug/draw.h"
 #include "include/common/utils/parallel_context.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "ps/ps_context.h"
+#include "include/backend/distributed/ps/ps_context.h"
 #endif
 
 namespace mindspore {
@@ -517,7 +517,11 @@ std::map<AnfNodePtr, AnfNodePtrSet> FilterDependencyToTargetNode(const FuncGraph
   MS_EXCEPTION_IF_NULL(return_node);
   AnfNodePtrList nodes = FuncGraph::TopoSort(return_node);
   // Trasverse all nodes in topo-sort so that time complexity is O(n).
+<<<<<<< HEAD
+  for (const auto &node : nodes) {
+=======
   for (const auto node : nodes) {
+>>>>>>> upstream/r2.0
     MS_EXCEPTION_IF_NULL(node);
     if (!node->isa<CNode>()) {
       continue;

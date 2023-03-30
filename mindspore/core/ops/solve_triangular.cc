@@ -20,7 +20,20 @@
 
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
+<<<<<<< HEAD
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "abstract/ops/op_infer.h"
+#include "abstract/utils.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/dtype/number.h"
+#include "ir/primitive.h"
+#include "mindapi/base/shared_ptr.h"
+#include "mindapi/ir/value.h"
+=======
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
+>>>>>>> upstream/r2.0
 #include "ops/op_name.h"
 #include "mindapi/src/helper.h"
 

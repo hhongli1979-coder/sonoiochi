@@ -36,12 +36,12 @@
 #include "frontend/optimizer/ad/bprop_utils.h"
 #include "frontend/operator/graph_bprop/bprop_meta_func_graph.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
-#include "ps/util.h"
+#include "include/backend/distributed/ps/util.h"
 #endif
-#include "ps/ps_context.h"
-#include "distributed/init.h"
-#include "distributed/recovery/recovery_context.h"
-#include "distributed/collective/collective_manager.h"
+#include "include/backend/distributed/ps/ps_context.h"
+#include "include/backend/distributed/init.h"
+#include "include/backend/distributed/recovery/recovery_context.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
 #endif
@@ -50,7 +50,7 @@
 #include "pybind_api/gil_scoped_long_running.h"
 
 #ifndef ENABLE_SECURITY
-#include "profiler/device/profiling.h"
+#include "include/backend/debug/profiler/profiling.h"
 #endif
 
 namespace py = pybind11;

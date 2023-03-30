@@ -251,7 +251,7 @@ def uniform(shape, minval, maxval, seed=None, dtype=mstype.float32):
         TypeError: If 'dtype' is neither int32 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> from mindspore import Tensor, ops
@@ -432,7 +432,7 @@ def random_poisson(shape, rate, seed=None, dtype=mstype.float32):
         ValueError: If any element of input `shape` tensor is not positive.
 
     Supported Platforms:
-        ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -614,7 +614,12 @@ def randperm(n, seed=0, offset=0, dtype=mstype.int64):
             uint8, int64, float64, float32, float16. Default: int64.
 
     Returns:
+<<<<<<< HEAD
+        Tensor. Its shape is specified by the required args `n`. Its type is specified by `dtype`.
+        Otherwise is default.
+=======
         Tensor. Its shape is specified by the required args `n`. Its type is spcified by `dtype`. Otherwise is default.
+>>>>>>> upstream/r2.0
 
     Raises:
         TypeError: If `dtype` is not allowed.

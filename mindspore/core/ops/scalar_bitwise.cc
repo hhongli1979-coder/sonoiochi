@@ -88,7 +88,11 @@ class ScalarBitwiseInfer : public abstract::OpInferBase {
 
     auto x_value = x_elem->BuildValue();
     auto y_value = y_elem->BuildValue();
+<<<<<<< HEAD
+    if (x_value == kValueAny || y_value == kValueAny) {
+=======
     if (x_value == kAnyValue || y_value == kAnyValue) {
+>>>>>>> upstream/r2.0
       return nullptr;
     }
     auto res_type = InferType(primitive, input_args);

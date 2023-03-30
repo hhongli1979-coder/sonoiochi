@@ -407,6 +407,10 @@ class Im2Col(Primitive):
             for height and width. If type is int, it means that height equal with width. Default: 1.
         dilations (Union[int, tuple[int], list[int]], optional): The dilation of the window, should be two int
             for height and width. If type is int, it means that height equal with width. Default: 1.
+<<<<<<< HEAD
+
+=======
+>>>>>>> upstream/r2.0
         pads (Union[int, tuple[int], list[int]], optional): The pad of the window, that must be a tuple of
             one or two `int` for height and width. Default: 0.
 
@@ -1844,8 +1848,13 @@ class Argmax(Primitive):
             Default: `mindspore.dtype.int32`.
 
     Inputs:
+<<<<<<< HEAD
+        - **input_x** (Tensor) - Input tensor. :math:`(N, *)` where :math:`*` means, any number of additional
+          dimensions. Support data type list as follows:
+=======
         - **input_x** (Tensor) - Input tensor. :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
           Support data type list as follows:
+>>>>>>> upstream/r2.0
 
           - Ascend: Float16, Float32.
           - GPU: Float16, Float32.
@@ -3590,7 +3599,11 @@ class DiagPart(PrimitiveWithCheck):
 
     Extracts the diagonal elements from the given Tensor.
 
+<<<<<<< HEAD
+    If the `input_x` is a Tensor of shape :math:`[D_1,..., D_k, D_1,..., D_k]`, then the
+=======
     If the input_x is a Tensor of shape :math:`[D_1,..., D_k, D_1,..., D_k]`, then the
+>>>>>>> upstream/r2.0
     output will be a Tensor of rank k of shape :math:`[D_1,..., D_k]` where:
     :math:`output[i_1,..., i_k] = input_x[i_1,..., i_k, i_1,..., i_k]`.
 
@@ -3666,11 +3679,19 @@ class Eye(Primitive):
     Refer to :func:`mindspore.ops.eye` for more details.
 
     Inputs:
+<<<<<<< HEAD
+        - **n** (int) - The number of rows of returned tensor. Constant value only.
+        - **m** (int) - The number of columns of returned tensor. Constant value only.
+        - **t** (mindspore.dtype) - MindSpore's dtype, the data type of the returned tensor.
+          The data type can be bool or Number.
+          Default: None, the data type of the returned tensor is mindspore.float32.
+=======
         n (int): The number of rows of returned tensor. Constant value only.
         m (int): The number of columns of returned tensor. Constant value only.
         t (mindspore.dtype): MindSpore's dtype, the data type of the returned tensor.
             The data type can be bool or Number.
             Default: None, the data type of the returned tensor is mindspore.float32.
+>>>>>>> upstream/r2.0
 
     Outputs:
         Tensor, a tensor with ones on the diagonal and the rest of elements are zero. The shape of `output` depends on
@@ -4418,7 +4439,11 @@ class Triu(Primitive):
         diagonal (int, optional): The index of diagonal. Default: 0, indicating the main diagonal.
 
     Inputs:
+<<<<<<< HEAD
+        - **x** (Tensor) -  The input tensor with shape :math:`(N, *)`
+=======
         - **x** (Tensor) - The input tensor with shape :math:`(N, *)`
+>>>>>>> upstream/r2.0
           where :math:`*` means any number of additional dimensions. The data type is Number.
 
     Outputs:
@@ -5525,12 +5550,21 @@ class Meshgrid(PrimitiveWithInfer):
     Refer to :func:`mindspore.ops.meshgrid` for more details.
 
     Args:
+<<<<<<< HEAD
+        indexing (str, optional): Cartesian ('xy', default) or
+            matrix ('ij') indexing of output. Valid options: xy' or 'ij'. In the 2-D case with
+            inputs of length `M` and `N`, the outputs are of shape :math:`(N, M)`
+            for 'xy' indexing and :math:`(M, N)` for 'ij' indexing. In the 3-D
+            case with inputs of length `M`, `N` and `P`, outputs are of shape
+            :math:`(N, M, P)` for 'xy' indexing and :math:`(M, N, P)` for 'ij' indexing.
+=======
         indexing ('xy', 'ij', optional): Cartesian ('xy', default) or
             matrix ('ij') indexing of output. Valid options: xy' or 'ij'. In the 2-D case with
             inputs of length `M` and `N`, the outputs are of shape `(N, M)`
             for 'xy' indexing and `(M, N)` for 'ij' indexing. In the 3-D
             case with inputs of length `M`, `N` and `P`, outputs are of shape
             `(N, M, P)` for 'xy' indexing and `(M, N, P)` for 'ij' indexing.
+>>>>>>> upstream/r2.0
 
     Inputs:
         - **input** (Union[tuple]) - A Tuple of N 1-D Tensor objects.
@@ -6253,10 +6287,17 @@ class SearchSorted(Primitive):
             if False, return the first such index. Default: False.
 
     Inputs:
+<<<<<<< HEAD
+        - **sorted_sequence** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R-1, x_R)` or `(x_1)`.
+          It must contain a monotonically increasing sequence on the innermost dimension.
+        - **values** (Tensor) - The value that should be inserted.
+          The shape of tensor is :math:`(x_1, x_2, ..., x_R-1, x_S)`.
+=======
         sorted_sequence (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R-1, x_R)` or `(x_1)`.
             It must contain a monotonically increasing sequence on the innermost dimension.
         values (Tensor): The value that should be inserted.
             The shape of tensor is :math:`(x_1, x_2, ..., x_R-1, x_S)`.
+>>>>>>> upstream/r2.0
 
     Outputs:
         Tensor containing the indices from the innermost dimension of `sorted_sequence` such that,
@@ -7223,7 +7264,10 @@ class LogSpace(Primitive):
         base (int, optional): The base must be a non-negative integer. Default: 10.
         dtype (mindspore.dtype, optional): The dtype of output, include mindspore.float16,
             mindspore.float32 or mindspore.float64. Default: mindspore.float32.
+<<<<<<< HEAD
+=======
 
+>>>>>>> upstream/r2.0
 
     Inputs:
         - **start** (Tensor) - Start value of interval, with shape of 0-D,

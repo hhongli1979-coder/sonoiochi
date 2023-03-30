@@ -60,6 +60,8 @@ std::map<uint32_t, tensor::TensorPtr> CheckValueDependEdge(
 }
 }  // namespace
 
+<<<<<<< HEAD
+=======
 tensor::TensorPtr AclKernelMod::UpdateConstInput(const CNodePtr &node, const size_t ori_idx,
                                                  const tensor::TensorPtr &tensor, TypeId *type, ShapeVector *shape) {
   MS_EXCEPTION_IF_NULL(type);
@@ -95,6 +97,7 @@ tensor::TensorPtr AclKernelMod::UpdateConstInput(const CNodePtr &node, const siz
   return new_tensor;
 }
 
+>>>>>>> upstream/r2.0
 void AclKernelMod::SetInputBasicInfo(const CNodePtr &node, const std::map<uint32_t, tensor::TensorPtr> &depend_edge,
                                      const size_t ori_idx, const std::vector<std::string> &input_names) {
   MS_EXCEPTION_IF_NULL(node);
@@ -112,6 +115,10 @@ void AclKernelMod::SetInputBasicInfo(const CNodePtr &node, const std::map<uint32
   bool host_use = false;
   auto value_iter = depend_edge.find(ori_idx);
   if (value_iter != depend_edge.end()) {
+<<<<<<< HEAD
+    const_input_list_[index] = value_iter->second;
+=======
+>>>>>>> upstream/r2.0
     host_use = true;
   }
 
@@ -134,6 +141,8 @@ void AclKernelMod::SetInputBasicInfo(const CNodePtr &node, const std::map<uint32
     ori_format = IsOneOf3DFormat(input_format) ? kOpFormat_NCDHW : kOpFormat_DEFAULT;
   }
 
+<<<<<<< HEAD
+=======
   if (host_use) {
     const auto &new_tensor = UpdateConstInput(node, ori_idx, value_iter->second, &input_type, &ori_shape);
     const_input_list_[index] = new_tensor;
@@ -142,6 +151,7 @@ void AclKernelMod::SetInputBasicInfo(const CNodePtr &node, const std::map<uint32
     input_size = type_size * SizeOf(input_shape);
   }
 
+>>>>>>> upstream/r2.0
   input_size_list_[index] = (input_size == 0) ? kSizeMax : input_size;
   if (input_type == kMetaTypeNone) {
     return;
@@ -151,12 +161,21 @@ void AclKernelMod::SetInputBasicInfo(const CNodePtr &node, const std::map<uint32
     MS_LOG_DEBUG << "Set format of " << node->fullname_with_scope() << " to origin format";
     input_shape = ori_shape;
     input_format = ori_format;
+<<<<<<< HEAD
+  }
+
+  AclUtils::UpdateShape(node, &ori_shape, &input_format);
+  if (op_runtime_info != nullptr && op_runtime_info->acl_runtime_info_ != nullptr &&
+      op_runtime_info->acl_runtime_info_->use() && !op_runtime_info->acl_runtime_info_->is_dynamic_input_size() &&
+      input_desc_list_[index] != nullptr) {
+=======
   } else {
     ori_shape = trans::GetRuntimePaddingShape(input, idx);
   }
   if (op_runtime_info != nullptr && op_runtime_info->acl_runtime_info_ != nullptr &&
       op_runtime_info->acl_runtime_info_->use() && !op_runtime_info->acl_runtime_info_->is_dynamic_input_size() &&
       input_desc_list_[index] != nullptr && !host_use) {
+>>>>>>> upstream/r2.0
     input_desc_list_[index]->SetShape(GeShape(input_shape));
     input_desc_list_[index]->SetOriginShape(GeShape(ori_shape));
     return;

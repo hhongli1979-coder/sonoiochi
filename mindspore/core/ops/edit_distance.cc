@@ -100,9 +100,37 @@ abstract::ShapePtr EditDistanceInferShape(const PrimitivePtr &primitive,
   auto truth_indices_shape = GetShape(kIndex3);
   auto truth_values_shape = GetShape(kIndex4);
   auto truth_shape_shape = GetShape(kIndex5);
+  if (IsDynamicRank(hypothesis_indices_shape) || IsDynamicRank(hypothesis_values_shape) ||
+      IsDynamicRank(hypothesis_shape_shape) || IsDynamicRank(truth_indices_shape) ||
+      IsDynamicRank(truth_values_shape) || IsDynamicRank(truth_shape_shape)) {
+    return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
+  }
 
   const int64_t indices_rank = 2;
   const int64_t values_shape_rank = 1;
+<<<<<<< HEAD
+  (void)CheckAndConvertUtils::CheckInteger("hypothesis_indices rank", SizeToLong(hypothesis_indices_shape.size()),
+                                           kEqual, indices_rank, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("truth_indices rank", SizeToLong(truth_indices_shape.size()), kEqual,
+                                           indices_rank, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("hypothesis_values rank", SizeToLong(hypothesis_values_shape.size()), kEqual,
+                                           values_shape_rank, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("hypothesis_shape rank", SizeToLong(hypothesis_shape_shape.size()), kEqual,
+                                           values_shape_rank, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("truth_values rank", SizeToLong(truth_values_shape.size()), kEqual,
+                                           values_shape_rank, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("truth_shape rank", SizeToLong(truth_shape_shape.size()), kEqual,
+                                           values_shape_rank, prim_name);
+
+  if (IsDynamicShape(hypothesis_indices_shape) || IsDynamicShape(hypothesis_values_shape) ||
+      IsDynamicShape(hypothesis_shape_shape) || IsDynamicShape(truth_indices_shape) ||
+      IsDynamicShape(truth_values_shape) || IsDynamicShape(truth_shape_shape)) {
+    return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
+  }
+
+  CheckEditDistanceShape(hypothesis_indices_shape, hypothesis_values_shape, hypothesis_shape_shape, truth_indices_shape,
+                         truth_values_shape, truth_shape_shape);
+=======
   std::vector<ShapeVector> check_shapes = {hypothesis_indices_shape, hypothesis_values_shape, hypothesis_shape_shape,
                                            truth_indices_shape,      truth_values_shape,      truth_shape_shape};
   auto is_dyn_rank = std::any_of(check_shapes.begin(), check_shapes.end(), IsDynamicRank);
@@ -147,6 +175,7 @@ abstract::ShapePtr EditDistanceInferShape(const PrimitivePtr &primitive,
                                << ".";
     }
   }
+>>>>>>> upstream/r2.0
 
   auto hypothesis_shape_value_ptr = input_args[kIndex2]->BuildValue();
   MS_EXCEPTION_IF_NULL(hypothesis_shape_value_ptr);

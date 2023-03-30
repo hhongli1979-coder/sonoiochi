@@ -292,16 +292,27 @@ bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
   // need skip, for reducesum empty input axis
   if (need_skip_execute_) {
     // Skip reduce if axis is a empty Tensor (shape = 0)
+<<<<<<< HEAD
+    MS_LOG(INFO) << "For AICPU ,The node " << cnode->fullname_with_scope() << " Need Skip.";
+=======
     MS_LOG(INFO) << "For AICPU, The node " << cnode->fullname_with_scope() << "Need Skip.";
+>>>>>>> upstream/r2.0
     // cppcheck-suppress unreadVariable
     auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
     rtError_t status = aclrtMemcpyAsync(outputs[0]->addr, inputs[0]->size, inputs[0]->addr, inputs[0]->size,
                                         ACL_MEMCPY_DEVICE_TO_DEVICE, stream_ptr);
     if (status != RT_ERROR_NONE) {
+<<<<<<< HEAD
+      MS_LOG(EXCEPTION) << "AclrtMemcpyAsync failed for " << cnode->fullname_with_scope();
+    }
+
+    MS_LOG(INFO) << "AICPU Execute node:" << cnode->fullname_with_scope() << " success.";
+=======
       MS_LOG(EXCEPTION) << "AICPU AclrtMemcpyAsync failed for " << cnode->fullname_with_scope();
     }
 
     MS_LOG(INFO) << "Execute node:" << cnode->fullname_with_scope() << " success.";
+>>>>>>> upstream/r2.0
     return true;
   }
 

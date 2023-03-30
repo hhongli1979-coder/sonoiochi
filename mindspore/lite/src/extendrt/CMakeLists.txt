@@ -78,7 +78,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
     list(APPEND MSLITE_PROTO_SRC ${COMM_PROTO_SRCS})
 
     if(NOT ENABLE_SECURITY)
-        include_directories("${CCSRC_DIR}/profiler/device/ascend")
+        include_directories("${CCSRC_DIR}/include/backend/debug/profiler/ascend")
         file(GLOB_RECURSE PROFILER_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
             "${CCSRC_DIR}/plugin/device/ascend/hal/profiler/memory_profiling.proto")
         ms_protobuf_generate(PROFILER_MEM_PROTO_SRC PROFILER_MEM_PROTO_HDRS ${PROFILER_PROTO_LIST})
@@ -242,6 +242,9 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         add_subdirectory(${CCSRC_DIR}/plugin/device/gpu/kernel/cuda_impl/cuda_ops cuda_ops)
         target_link_libraries(mindspore-extendrt cuda_lite_kernel_mid cuda_ops)
         target_link_libraries(mindspore-extendrt_static cuda_lite_kernel_mid cuda_ops)
+        if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+            set(CUDA_NVCC_FLAGS ${CUDA_NVCC_FLAGS} -g -G -lineinfo)
+        endif()
     endif()
 
     if(SUPPORT_TENSORRT)

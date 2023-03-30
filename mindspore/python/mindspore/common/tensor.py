@@ -2080,7 +2080,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             initial (scalar, optional):
                 The minimum value of an output element. Must be present to allow
                 computation on empty slice. Default: None.
-            where (bool Tensor, optional):
+            where (Tensor[bool], optional):
                 A boolean tensor which is broadcasted to match the dimensions of array,
                 and selects elements to include in the reduction. If non-default value
                 is passed, initial must also be provided. Default: True.
@@ -3388,11 +3388,11 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get("erfc")()(self)
 
-    def tile(self, multiples):
+    def tile(self, reps):
         r"""
         For details, please refer to :func:`mindspore.ops.tile`.
         """
-        return tensor_operator_registry.get('tile')()(self, multiples)
+        return tensor_operator_registry.get('tile')()(self, reps)
 
     def topk(self, k, dim=None, largest=True, sorted=True):
         r"""

@@ -37,8 +37,13 @@ def eig(A):
     Computes the eigenvalues and eigenvectors of a square matrix(batch square matrices).
 
     Args:
+<<<<<<< HEAD
+        A (Tensor): Square matrices of shape :math:`(*, N, N)`,
+            with float32, float64, complex64 or complex128 data type.
+=======
         A (Tensor) - Square matrices of shape :math:`(*, N, N)`,
           with float32, float64, complex64 or complex128 data type.
+>>>>>>> upstream/r2.0
 
     Returns:
         - **eigen_values** (Tensor) - Shape :math:`(*, N)`. eigenvalues of
@@ -56,7 +61,11 @@ def eig(A):
 
     Examples:
         >>> input_x = Tensor(np.array([[1.0, 0.0], [0.0, 2.0]]), mindspore.float32)
+<<<<<<< HEAD
+        >>> u, v = ops.eig(input_x)
+=======
         >>> u, v = eig(input_x)
+>>>>>>> upstream/r2.0
         >>> print(u)
         [1.+0.j 2.+0.j]
         >>> print(v)
@@ -77,6 +86,16 @@ def geqrf(input):
 
     This function returns two tensors (`y`, `tau`).
 
+<<<<<<< HEAD
+    Args:
+        input (Tensor): Tensor of shape :math:`(*, m, n)`, input must be a matrix greater than or equal to 2D,
+            with dtype of float32, float64, complex64, complex128.
+
+    Returns:
+        - **y** (Tensor) - Tensor of shape :math:`(*, m, n)`, has the same dtype as the `input`.
+        - **tau** (Tensor) - Tensor of shape :math:`(*, p)` and :math:`p = min(m, n)`,
+          has the same dtype as the `input`.
+=======
 
      Args:
         input (Tensor) - Tensor of shape :math:`(*, m, n)`, input must be a matrix greater than or equal to 2D,
@@ -85,6 +104,7 @@ def geqrf(input):
     Returns:
         y (Tensor) - Tensor of shape :math:`(*, m, n)`, has the same dtype as the `x`.
         tau (Tensor) - Tensor of shape :math:`(*, p)` and :math:`p = min(m, n)`, has the same dtype as the `x`.
+>>>>>>> upstream/r2.0
 
     Raises:
         TypeError: If `input` is not a Tensor.
@@ -96,7 +116,11 @@ def geqrf(input):
 
     Examples:
         >>> input_x = Tensor(np.array([[-2.0, -1.0], [1.0, 2.0]]).astype(np.float32))
+<<<<<<< HEAD
+        >>> y, tau = ops.geqrf(input_x)
+=======
         >>> y, tau = geqrf(input_x)
+>>>>>>> upstream/r2.0
         >>> print(y)
         [[ 2.236068   1.7888544]
          [-0.236068   1.3416407]]
@@ -297,7 +321,11 @@ def qr(input, mode='reduced'):
         ValueError: If the dimension of `input` is less than 2.
 
     Supported Platforms:
+<<<<<<< HEAD
+        ``Ascend`` ``CPU``
+=======
         ``Ascend`` ``GPU`` ``CPU``
+>>>>>>> upstream/r2.0
 
     Examples:
         >>> input = Tensor(np.array([[20., -31, 7], [4, 270, -90], [-8, 17, -32]]), mstype.float32)

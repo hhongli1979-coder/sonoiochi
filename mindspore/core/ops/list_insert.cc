@@ -22,6 +22,17 @@
 
 #include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
+<<<<<<< HEAD
+#include "abstract/ops/primitive_infer_map.h"
+#include "abstract/ops/op_infer.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/primitive.h"
+#include "ops/core_ops.h"
+#include "ops/primitive_c.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+=======
 #include "abstract/ops/op_infer.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "base/base.h"
@@ -31,6 +42,7 @@
 #include "ir/primitive.h"
 #include "utils/log_adapter.h"
 #include "utils/convert_utils_base.h"
+>>>>>>> upstream/r2.0
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -86,7 +98,11 @@ AbstractBasePtr ListInsertInnerInfer(const PrimitivePtr &primitive, const std::v
     abs.push_back(data_abs->elements()[i]);
   }
   ValuePtr index_value = index_abs->BuildValue();
+<<<<<<< HEAD
+  if (index_value == kValueAny) {
+=======
   if (index_value == kAnyValue) {
+>>>>>>> upstream/r2.0
     abs.push_back(target_abs);
     auto new_abs = std::make_shared<abstract::AbstractList>(abs);
     return CheckAndConvertUtils::BroadenAllSequenceElements(new_abs);

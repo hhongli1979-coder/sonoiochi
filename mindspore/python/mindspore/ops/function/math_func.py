@@ -409,7 +409,7 @@ def angle(input):
         TypeError: If the dtype of `input` is not one of: complex64, complex128.
 
     Supported Platforms:
-        ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input = Tensor([-1.5 + 7.8j, 3 + 5.75j], mindspore.complex64)
@@ -853,8 +853,13 @@ def mul(input, other):
     Args:
         input (Union[Tensor, number.Number, bool]): The first input is a number.Number or
             a bool or a tensor whose data type is
+<<<<<<< HEAD
+            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+=======
             `number <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_ or
             `bool_ <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_.
+>>>>>>> upstream/r2.0
         other (Union[Tensor, number.Number, bool]): The second input, when the first input is a Tensor,
             the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
             When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -899,7 +904,12 @@ def div(input, other, *, rounding_mode=None):
           consistent.
         - The inputs must be two tensors or one tensor and one scalar.
         - When the inputs are two tensors, dtypes of them cannot be bool at the same time, and the shapes of them
+<<<<<<< HEAD
+          could be broadcast.
+        - When the inputs are one tensor and one scalar, the scalar could only be a constant.
+=======
           could be broadcast. When the inputs are one tensor and one scalar, the scalar could only be a constant.
+>>>>>>> upstream/r2.0
 
     .. math::
 
@@ -1108,8 +1118,13 @@ def pow(input, exponent):
     Args:
         input (Union[Tensor, number.Number, bool]): The first input is a number.Number or
             a bool or a tensor whose data type is
+<<<<<<< HEAD
+            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+=======
             `number <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_ or
             `bool_ <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_.
+>>>>>>> upstream/r2.0
         exponent (Union[Tensor, number.Number, bool]): The second input, when the first input is a Tensor,
             the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
             When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -1836,7 +1851,7 @@ def sinc(input):
         TypeError: If `input` is not a Tensor.
 
     Supported Platforms:
-        ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input = Tensor(np.array([0.62, 0.28, 0.43, 0.62]), mindspore.float32)
@@ -2245,7 +2260,7 @@ def polar(abs, angle):  # pylint: disable=redefined-outer-name
         ValueError: If `abs`'s shape is not the same as `angle`.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> abs = Tensor(np.array([1, 2]), mindspore.float64)
@@ -2283,7 +2298,7 @@ def asin(input):
         >>> x = Tensor(np.array([0.74, 0.04, 0.30, 0.56]), mindspore.float32)
         >>> output = ops.asin(x)
         >>> print(output)
-        [0.8330704  0.04001067 0.30469266 0.5943858 ]
+        [0.8330704  0.04001067  0.30469266  0.5943858 ]
     """
     return asin_(input)
 
@@ -3405,7 +3420,7 @@ def matrix_solve(matrix, rhs, adjoint=False):  # pylint: disable=redefined-outer
         ValueError: If the `matrix` is irreversible.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> matrix = Tensor([[5, 4], [3, 1]], mindspore.float32)
@@ -3424,7 +3439,11 @@ def slogdet(input):
     Computes the sign and the log of the absolute value of the determinant of one or more square matrices.
 
     Note:
+<<<<<<< HEAD
+        The type of output always be real-value, even `input` is complex.
+=======
          The type of output always be real-value, even `input` is complex.
+>>>>>>> upstream/r2.0
 
     Args:
         input (Tensor): A matrix to be calculated, its shape is :math:`[..., M, M]`.
@@ -4124,14 +4143,13 @@ def isnan(x):
     return isnan_(x)
 
 
-def isclose(x1, x2, rtol=1e-05, atol=1e-08, equal_nan=True):
+def isclose(x1, x2, rtol=1e-05, atol=1e-08, equal_nan=False):
     """
     Returns a new Tensor with boolean elements representing if each element of `x1`
     is “close” to the corresponding element of `x2`. Closeness is defined as:
 
     .. math::
-
-            ∣x1−x2∣  ≤  atol + rtol × ∣x2∣
+        ∣x1−x2∣  ≤  atol + rtol × ∣x2∣
 
     Args:
         x1 (Tensor): First Tensor to compare, with data type belongs to float32, float16, int32.
@@ -4257,7 +4275,7 @@ def nan_to_num(input, nan=0.0, posinf=None, neginf=None):
         TypeError: If dtype of `input` is not float16 or float32.
 
     Supported Platforms:
-        ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> input = Tensor(np.array([float('nan'), float('inf'), -float('inf'), 5.0]), mindspore.float32)
@@ -4319,7 +4337,7 @@ def fmax(input, other):
         ValueError: If the shape of  `input` and `other` can not broadcast.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``CPU``
 
     Examples:
         >>> x1 = Tensor(np.array([1.0, 5.0, 3.0]), mindspore.float32)
@@ -4504,8 +4522,52 @@ def median(input, axis=-1, keepdims=False):
         >>> print(y)
         (Tensor(shape=[3], dtype=Float32, value= [ 3.79999995e-01,  1.59999996e-01,  4.39999998e-01]),
         Tensor(shape=[3], dtype=Int64, value= [1, 2, 2]))
+<<<<<<< HEAD
+    """
+    median_ = _get_cache_prim(Median)(global_median=False, axis=axis, keep_dims=keepdims, ignore_nan=False)
+    return median_(x)
+
+
+def nanmedian(x, axis=-1, keepdims=False):
+    r"""
+    Computes the median and indices of input tensor, ignoring NaN.
+
+    Args:
+        x (Tensor): A Tensor of any dimension whose data type is int16, int32, int64, float32 or float64.
+        axis (int, optional): The dimension need to reduce. Default: -1.
+        keepdims (bool, optional): Whether the output tensor needs to retain `axis` dimension or not. Default: False.
+
+    Returns:
+        Tensor, has the same dtype as `x`. If `keepdims` is true,
+        has the same shape as `x` with dimension `axis` being 1.
+        Otherwise, dimension `axis` is reduced.
+
+        indices (Tensor), has the same shape as the `y`, but dtype is int64.
+
+    Raises:
+        TypeError: If dtype of `x` is not one of the following: int16, int32, int64, float32, float64.
+        TypeError: If input `x` is not a Tensor.
+        TypeError: If `axis` is not a int.
+        TypeError: If `keepdims` is not a bool.
+        ValueError: If `axis` is not in range of [-x.dim, x.dim-1].
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[0.5, -1.1, float('nan')], [3.4, float('nan'), 0.7]]).astype(np.float32))
+        >>> y, indices = ops.nanmedian(x, axis=0, keepdims=False)
+        >>> print(y)
+        [ 0.5 -1.1  0.7]
+        >>> print(indices)
+        [0 0 1]
+    """
+    nanmedian_ = _get_cache_prim(Median)(global_median=False, axis=axis, keep_dims=keepdims, ignore_nan=True)
+    return nanmedian_(x)
+=======
     """
     return Median(False, axis, keepdims)(input)
+>>>>>>> upstream/r2.0
 
 
 def orgqr(input, input2):
@@ -4671,7 +4733,11 @@ def histc(input, bins=100, min=0., max=0.):
 
     Examples:
         >>> x = Tensor([1., 2, 1])
+<<<<<<< HEAD
+        >>> y = ops.histc(x, bins=4, min=0.0, max=3.0)
+=======
         >>> y = histc(x, bins=4, min=0.0, max=3.0)
+>>>>>>> upstream/r2.0
         >>> print(y)
         [0 2 1 0]
     """
@@ -5851,7 +5917,7 @@ def bessel_i1e(x):
         TypeError: If dtype of `x` is not float16, float32 or float64.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([-1, -0.5, 0.5, 1]), mindspore.float32)
@@ -6409,6 +6475,8 @@ def dstack(inputs):
     for tensor in inputs:
         if not isinstance(tensor, Tensor):
             raise TypeError(f"For 'dstack', each elements of 'inputs' must be Tensor, but got {type(tensor)}")
+        if tensor.size == 0:
+            raise TypeError(f"For 'dstack', each elements of 'inputs' can not be empty.")
         if tensor.ndim <= 1:
             tensor = _expand(tensor, 2)
         if tensor.ndim == 2:
@@ -6526,7 +6594,7 @@ def tril_indices(row, col, offset=0, dtype=mstype.int64):
         ValueError: If `row` or `col` < 0.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> output = ops.tril_indices(4, 3, -1, mindspore.int64)
@@ -6571,7 +6639,7 @@ def triu_indices(row, col, offset=0, dtype=mstype.int64):
         ValueError: If `row` or `col` < 0.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> output = ops.triu_indices(4, 4, 2, mindspore.int64)
@@ -7231,6 +7299,7 @@ def amin(input, axis=None, keepdims=False, *, initial=None, where=None):
     input = _init_and_select_elem(input, initial, where, ops.minimum)
     return _get_cache_prim(P.ReduceMin)(keepdims)(input, axis)
 
+<<<<<<< HEAD
 
 def _init_and_select_elem(input, initial, where, cmp_fn):
     """Initialize the input according to Initial, and select the element according to where."""
@@ -7245,8 +7314,27 @@ def _init_and_select_elem(input, initial, where, cmp_fn):
         initial = initial.broadcast_to(input.shape)
         input = ops.select(where, input, initial)
     return input
+=======
+>>>>>>> upstream/r2.0
+
+def _init_and_select_elem(input, initial, where, cmp_fn):
+    """Initialize the input according to Initial, and select the element according to where."""
+    if initial is not None:
+        initial = ops.fill(input.dtype, input.shape, initial)
+        input = cmp_fn(input, initial)
+
+<<<<<<< HEAD
+=======
+    if isinstance(where, Tensor):
+        if initial is None:
+            raise ValueError('initial value must be provided for where masks')
+        where = where.broadcast_to(input.shape)
+        initial = initial.broadcast_to(input.shape)
+        input = ops.select(where, input, initial)
+    return input
 
 
+>>>>>>> upstream/r2.0
 def amax(input, axis=None, keepdims=False, *, initial=None, where=None):
     r"""
     Reduces all dimensions of a tensor by returning the maximum value in `input`, by default. And also can
@@ -9761,8 +9849,13 @@ def less_equal(input, other):
     Args:
         input (Union[Tensor, Number, bool]): The first input is a Number or
             a bool or a tensor whose data type is
+<<<<<<< HEAD
+            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+=======
             `number <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_ or
             `bool_ <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_.
+>>>>>>> upstream/r2.0
         other (Union[Tensor, Number, bool]): The second input, when the first input is a Tensor,
             the second input should be a Number or bool value, or a Tensor whose data type is number or bool\_.
             When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -10804,7 +10897,13 @@ __all__ = [
     'polygamma',
     'quantile',
     'tril_indices',
+<<<<<<< HEAD
+    'triu_indices',
+    'nextafter',
+    'histc'
+=======
     'histc',
     'nextafter'
+>>>>>>> upstream/r2.0
 ]
 __all__.sort()

@@ -275,7 +275,10 @@ FuncGraphPtr GeGraphExecutor::BuildDFGraph(const FuncGraphPtr &anf_graph, const 
   std::map<std::string, std::string> session_options;
   GetGeSessionOptions(config_infos, &session_options);
   CreateSessionAndGraphRunner(session_options);
+<<<<<<< HEAD
+=======
 
+>>>>>>> upstream/r2.0
   auto graph_runner = transform::GetGraphRunner();
   if (graph_runner == nullptr) {
     MS_LOG(ERROR) << "Can not found GraphRunner";

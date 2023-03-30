@@ -50,8 +50,8 @@
 #include "mindspore/core/utils/parallel_node_check.h"
 #include "frontend/parallel/parallel_optimizer/opt_param_mgr.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "ps/util.h"
-#include "ps/ps_context.h"
+#include "include/backend/distributed/ps/util.h"
+#include "include/backend/distributed/ps/ps_context.h"
 #endif
 
 using mindspore::tensor::Tensor;
@@ -2726,10 +2726,15 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   PipelinePreProcess(root, manager, all_nodes);
   // mark the forward cnodes, parallel only care these nodes
   MarkForwardCNode(root);
+<<<<<<< HEAD
+  if (parallel_mode != kAutoParallel) {
+    TOTAL_OPS = 0;
+=======
 
   if (parallel_mode != kAutoParallel) {
     TOTAL_OPS = 0;
 
+>>>>>>> upstream/r2.0
     ExceptionIfHasCommunicationOp(all_nodes);
 
     if (IsInsertVirtualOutput(root)) {

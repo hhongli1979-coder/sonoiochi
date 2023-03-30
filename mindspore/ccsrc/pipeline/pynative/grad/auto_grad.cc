@@ -1204,8 +1204,14 @@ void AutoGradCellImpl::BuildCustomBpropCNode(const CNodePtr &cnode, const Primit
     }
     auto prim_py = prim->cast<PrimitivePyPtr>();
     MS_EXCEPTION_IF_NULL(prim_py);
+<<<<<<< HEAD
+    prim_py->AddBackwardHookFn(0, fn);
+    prim_py->AddAttr("custom_op_bprop", MakeValue(True));
+    prim_py->AddAttr("custom_op_name", MakeValue(cnode->fullname_with_scope()));
+=======
     (void)prim_py->AddBackwardHookFn(0, fn);
     prim_py->AddAttr("custom_op_bprop", MakeValue(true));
+>>>>>>> upstream/r2.0
   }
   BuildBPropCutCNode(cnode, prim, outputs);
 }

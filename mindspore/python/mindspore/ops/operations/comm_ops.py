@@ -269,9 +269,6 @@ class AllGather(PrimitiveWithInfer):
         self.add_prim_attr('mean_flag', False)
         self.add_prim_attr('no_eliminate', True)
 
-    def __call__(self, tensor):
-        raise NotImplementedError
-
     def infer_shape(self, x_shape):
         validator.check_positive_int(len(x_shape), "x shape", self.name)
         if x_shape[0] > 0:
@@ -491,9 +488,6 @@ class ReduceScatter(Primitive):
         self.add_prim_attr('fusion', 0)
         self.add_prim_attr('no_eliminate', True)
 
-    def __call__(self, tensor):
-        raise NotImplementedError
-
 
 class _HostReduceScatter(PrimitiveWithInfer):
     """
@@ -704,7 +698,11 @@ class NeighborExchange(Primitive):
 
         This operator requires a full-mesh network topology, each device has the same vlan id, and the ip & mask are
         in the same subnet, please check the `details \
+<<<<<<< HEAD
+        <https://www.mindspore.cn/tutorials/experts/en/master/parallel/communicate_ops.html#notes>`_.
+=======
         <https://www.mindspore.cn/tutorials/experts/en/r2.0/parallel/communicate_ops.html#notes>`_.
+>>>>>>> upstream/r2.0
 
     Args:
         send_rank_ids (list(int)): Ranks which the data is sent to.
@@ -780,7 +778,11 @@ class AlltoAll(PrimitiveWithInfer):
     Note:
         This operator requires a full-mesh network topology, each device has the same vlan id, and the ip & mask are
         in the same subnet, please check the `details \
+<<<<<<< HEAD
+        <https://www.mindspore.cn/tutorials/experts/en/master/parallel/communicate_ops.html#notes>`_.
+=======
         <https://www.mindspore.cn/tutorials/experts/en/r2.0/parallel/communicate_ops.html#notes>`_.
+>>>>>>> upstream/r2.0
 
     Args:
         split_count (int): On each process, divide blocks into split_count number.
@@ -885,13 +887,21 @@ class NeighborExchangeV2(Primitive):
     NeighborExchangeV2 sends data from the local rank to ranks in the `send_rank_ids`,
     as while receive data from `recv_rank_ids`. Please refer to
     `Distributed Set Communication Primitives - NeighborExchangeV2 \
+<<<<<<< HEAD
+    <https://www.mindspore.cn/tutorials/experts/en/master/parallel/communicate_ops.html#neighborexchangev2>`_
+=======
     <https://www.mindspore.cn/tutorials/experts/en/r2.0/parallel/communicate_ops.html#neighborexchangev2>`_
+>>>>>>> upstream/r2.0
     to learn about how the data is exchanged between neighborhood devices.
 
     Note:
         This operator requires a full-mesh network topology, each device has the same vlan id, and the ip & mask are
         in the same subnet, please check the `details \
+<<<<<<< HEAD
+        <https://www.mindspore.cn/tutorials/experts/en/master/parallel/communicate_ops.html#notes>`_.
+=======
         <https://www.mindspore.cn/tutorials/experts/en/r2.0/parallel/communicate_ops.html#notes>`_.
+>>>>>>> upstream/r2.0
 
     Args:
         send_rank_ids (list(int)): Ranks which the data is sent to. 8 rank_ids represents 8 directions, if one

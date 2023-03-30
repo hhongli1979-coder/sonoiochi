@@ -28,17 +28,18 @@
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "ir/anf.h"
 #include "include/backend/kernel_graph.h"
-#include "distributed/cluster/cluster_context.h"
-#include "distributed/rpc/tcp/tcp_client.h"
-#include "distributed/rpc/tcp/tcp_server.h"
+#include "include/backend/distributed/cluster/cluster_context.h"
+#include "distributed/cluster/actor_route_table_proxy.h"
+#include "include/backend/distributed/rpc/tcp/tcp_client.h"
+#include "include/backend/distributed/rpc/tcp/tcp_server.h"
 #include "utils/hash_map.h"
 #include "include/common/random.h"
-#include "distributed/embedding_cache/embedding_cache_utils.h"
+#include "include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 
 // Note: After the code in ps/ps_cache are removed into runtime/addons/embedding_cache/,
 // the follow include file and using declaration of ps will be removed.
-#include "ps/ps_cache/ps_data/ps_data_prefetch.h"
-#include "ps/ps_context.h"
+#include "include/backend/distributed/ps/ps_cache/ps_data_prefetch.h"
+#include "include/backend/distributed/ps/ps_context.h"
 using mindspore::ps::PSContext;
 using mindspore::ps::PsDataPrefetch;
 
@@ -140,9 +141,6 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   // Push the local embedding cache that requires evict to the remote.
   bool PushEmbeddingsToRemote(int32_t param_key, const int *ids, size_t ids_num, const float *embeddings,
                               size_t embeddings_len);
-
-  // Get the id range of each server's embedding table slice.
-  void GetRemoteEmbeddingSliceBound();
 
   // In a multi-server scenario, the embeddings need to be segmented, and each server saves the embeddings of
   // different feature id ranges. Therefore, when the local side performs the push or pull embeddings operation, the

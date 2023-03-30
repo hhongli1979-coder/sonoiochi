@@ -15,7 +15,10 @@
 """Parse ast.ClassDef which is subclass of Cell to SymbolTree."""
 import sys
 import ast
+<<<<<<< HEAD
+=======
 import inspect
+>>>>>>> upstream/r2.0
 import astunparse
 from mindspore import log as logger
 from mindspore._extends.parse.namespace import CellNamespace
@@ -232,7 +235,10 @@ class ClassDefParser(Parser):
             if isinstance(target, ast.Tuple):
                 _handle_tuple(target)
                 body_index_to_be_deleted.append(body_index)
+<<<<<<< HEAD
+=======
                 continue
+>>>>>>> upstream/r2.0
             if not isinstance(target, ast.Attribute):  # only keep class member
                 body_index_to_be_deleted.append(body_index)
                 continue

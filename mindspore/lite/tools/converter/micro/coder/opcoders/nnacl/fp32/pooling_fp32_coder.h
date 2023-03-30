@@ -21,7 +21,7 @@
 #include "coder/opcoders/op_coder.h"
 
 namespace mindspore::lite::micro::nnacl {
-class PoolingFP32Coder final : public OperatorCoder {
+class PoolingFP32Coder : public OperatorCoder {
  public:
   PoolingFP32Coder(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                    const LiteGraph::Node *node, size_t node_index, Target target)

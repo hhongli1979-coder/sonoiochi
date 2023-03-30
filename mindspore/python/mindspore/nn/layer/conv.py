@@ -715,7 +715,11 @@ class Conv3dTranspose(_Conv):
     Calculates a 3D transposed convolution, which can be regarded as Conv3d for the gradient of the input.
     It also called deconvolution (although it is not an actual deconvolution).
 
+<<<<<<< HEAD
+    The input is typically of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`,
+=======
     he input is typically of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`,
+>>>>>>> upstream/r2.0
     where :math:`N` is batch size, :math:`C_{in}` is a number of
     channels, :math:`D_{in}, H_{in}, W_{in}` are the depth, height and width of the feature layer respectively.
 

@@ -122,8 +122,13 @@ bool OpExecutor::ActorInQueue(GraphId graph_id) {
 }
 
 void OpExecutor::WorkerJoin() {
+<<<<<<< HEAD
+  try {
+    GilReleaseWithCheck release_gil;
+=======
   GilReleaseWithCheck release_gil;
   try {
+>>>>>>> upstream/r2.0
     WaitForBuild();
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "Build tasks run failed, exception:" << e.what();

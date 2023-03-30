@@ -2258,7 +2258,7 @@ class Reciprocal(PrimitiveWithCheck):
 
     Inputs:
         - **x** (Tensor) - The input tensor.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
 
     Outputs:
         Tensor, has the same shape as the `x`.
@@ -3120,9 +3120,14 @@ class DivNoNan(Primitive):
     Inputs:
         - **x1** (Union[Tensor, number.Number, bool]) - The first input is a number.Number or
           a bool or a tensor whose data type is
+<<<<<<< HEAD
+          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
+          `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+=======
           `number <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`_ or
           `bool_ <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore.html#mindspore.dtype>`
           _.
+>>>>>>> upstream/r2.0
         - **x2** (Union[Tensor, number.Number, bool]) - The second input is a number.Number or
           a bool when the first input is a bool or a tensor whose data type is number or bool\_.
           When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -3366,7 +3371,7 @@ class Mod(_MathBinaryOp):
         - When the elements of input exceed 2048, the accuracy of operator cannot guarantee the requirement of
           double thousandths in the mini form.
         - Due to different architectures, the calculation results of this operator on NPU and CPU may be inconsistent.
-        - If shape is expressed as :math:`(D1,D2... ,Dn)`, then :math:`D1*D2... *DN<=1000000,n<=8`.
+        - If shape is expressed as :math:`(D1, D2, ..., Dn)`, then :math:`D1*D2... *DN<=1000000,n<=8`.
 
     Inputs:
         - **x** (Union[Tensor, numbers.Number, bool]) - The first input is a number, a bool
@@ -3955,7 +3960,8 @@ class Greater(PrimitiveWithCheck):
 
 class GreaterEqual(PrimitiveWithCheck):
     r"""
-    Computes the boolean value of :math:`x >= y` element-wise.
+    Given two Tensors, compares them element-wise to check if each element in the first
+    Tensor is greater than or equal to the corresponding element in the second Tensor.
 
     Refer to :func:`mindspore.ops.ge` for more details.
 
@@ -3992,12 +3998,21 @@ class Lerp(Primitive):
     Refer to :func:`mindspore.ops.lerp` for more details.
 
     Inputs:
+<<<<<<< HEAD
+        - **start** (Tensor) - The tensor with the starting points. Data type must be float16 or float32.
+        - **end** (Tensor) - The tensor with the ending points. Data type must be the same as `start`.
+        - **weight** (Union[float, Tensor]) - The weight for the interpolation formula. Must be a float
+          or a scalar tensor with float16 or float32 data type.
+
+    Outputs:
+=======
         start (Tensor): The tensor with the starting points. Data type must be float16 or float32.
         end (Tensor): The tensor with the ending points. Data type must be the same as `start`.
         weight (Union[float, Tensor]): The weight for the interpolation formula. Must be a float
             or a scalar tensor with float16 or float32 data type.
 
     Returns:
+>>>>>>> upstream/r2.0
         Tensor, has the same type and shape as input `start`.
 
     Supported Platforms:
@@ -4983,7 +4998,6 @@ class SquareSumAll(Primitive):
     Returns the square sum of a tensor element-wise.
 
     .. math::
-
         \left\{\begin{matrix}out_{x} = {\textstyle \sum_{0}^{N}} (x_{i})^2
         \\out_{y} = {\textstyle \sum_{0}^{N}} (y_{i})^2
         \end{matrix}\right.
@@ -6250,9 +6264,9 @@ class MatrixSolve(Primitive):
             matrix is used during the computation. Default: False,  use its transpose instead.
 
     Inputs:
-        - **matrix** (Tensor) - A tensor of shape :math:`[..., M, M]`,
+        - **matrix** (Tensor) - A tensor of shape :math:`(..., M, M)`,
           is a matrix of coefficients for a system of linear equations.
-        - **rhs** (Tensor) - A tensor of shape :math:`[..., M, K]`,
+        - **rhs** (Tensor) - A tensor of shape :math:`(..., M, K)`,
           is a matrix of the resulting values of a system of linear equations.
           `rhs` must have the same type as `matrix`.
 
@@ -6829,13 +6843,15 @@ class Median(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, global_median=False, axis=0, keep_dims=False):
+    def __init__(self, global_median=False, axis=0, keep_dims=False, ignore_nan=False):
+        self.add_prim_attr("cust_aicpu", self.name)
         validator.check_value_type("global_median", global_median, [bool], self.name)
         self.global_median = global_median
         if global_median is False:
             validator.check_value_type("axis", axis, [int], self.name)
             validator.check_value_type("keep_dims", keep_dims, [bool], self.name)
         self.init_prim_io_names(inputs=['x'], outputs=['y', 'indices'])
+        validator.check_value_type("ignore_nan", ignore_nan, [bool], self.name)
 
 
 class SparseSegmentMean(Primitive):

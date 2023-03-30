@@ -972,6 +972,7 @@ class SymbolTree(Observer, Observable):
         self.set_node_arg(real_dst_node, arg_idx, new_arg)
 
     def print_node_tabulate(self):
+        """Print node tabulate."""
         try:
             from tabulate import tabulate
         except ImportError:
@@ -1102,12 +1103,20 @@ class SymbolTree(Observer, Observable):
             if func_def.name != "__init__":
                 to_delete_to_delete_keys = []
                 property_checker = CheckPropertyIsUsed(func_def)
+<<<<<<< HEAD
+                for key, _ in to_delete_field.items():
+                    if property_checker.check("self", key):
+                        to_delete_to_delete_keys.append(key)
+                for key in to_delete_to_delete_keys:
+                    to_delete_field.pop(key)
+=======
                 for key, _ in self._deleted_field.items():
                     if property_checker.check("self", key):
                         to_delete_to_delete_keys.append(key)
                         property_checker = CheckPropertyIsUsed(func_def)
                 for key in to_delete_to_delete_keys:
                     self._deleted_field.pop(key)
+>>>>>>> upstream/r2.0
             else:
                 for body in func_def.body:
                     if not isinstance(body, ast.If):
@@ -1115,11 +1124,19 @@ class SymbolTree(Observer, Observable):
                     test = body.test
                     field_finder = FieldFinder(test)
                     to_delete_to_delete_keys = []
+<<<<<<< HEAD
+                    for key, _ in to_delete_field.items():
+                        if field_finder.check(key):
+                            to_delete_to_delete_keys.append(key)
+                    for key in to_delete_to_delete_keys:
+                        to_delete_field.pop(key)
+=======
                     for key, _ in self._deleted_field.items():
                         if field_finder.check(key):
                             to_delete_to_delete_keys.append(key)
                     for key in to_delete_to_delete_keys:
                         self._deleted_field.pop(key)
+>>>>>>> upstream/r2.0
 
     def _remove_unused_field(self):
         """remove unused field in __init__ function"""

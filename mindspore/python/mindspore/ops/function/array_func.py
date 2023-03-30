@@ -1036,23 +1036,47 @@ def zeros_like(input, *, dtype=None):
     return output
 
 
+<<<<<<< HEAD
+def tile(input, reps):
+=======
 def tile(input, multiples):
+>>>>>>> upstream/r2.0
     r"""
-    Replicates an input tensor with given multiples times.
+    Replicates an input tensor with given reps times.
 
+<<<<<<< HEAD
+    Creates a new tensor by replicating `input` `reps` times. The i'th dimension of
+    output tensor has `input.shape[i] * reps[i]` elements, and the values of `input`
+    are replicated `reps[i]` times along the i'th dimension.
+
+    Note:
+        The length of `reps` must be greater or equal to the length of dimension in `input`.
+=======
     Creates a new tensor by replicating `input` `multiples` times. The i'th dimension of
     output tensor has `input.shape[i] * multiples[i]` elements, and the values of `input`
     are replicated `multiples[i]` times along the i'th dimension.
 
     Note:
         The length of `multiples` must be greater or equal to the length of dimension in `input`.
+>>>>>>> upstream/r2.0
 
     Args:
         input (Tensor): 1-D or higher dimensional Tensor. Set the shape of input tensor as
             :math:`(x_1, x_2, ..., x_S)` .
 
-        multiples (tuple[int]): The parameter that specifies the number of replications,
+        reps (tuple[int]): The parameter that specifies the number of replications,
             the parameter type is tuple, and the data type is int, i.e., :math:`(y_1, y_2, ..., y_S)`.
+<<<<<<< HEAD
+            The length of `reps` cannot be smaller than the length of the shape of `input`.
+            Only constant value is allowed.
+
+    Returns:
+        Tensor, has the same data type as the `input`. Suppose the length of `reps` is `d`,
+        the dimension of `input` is `input.dim`, and the shape of `input` is :math:`(x_1, x_2, ..., x_S)`.
+
+        - If `input.dim = d`, then the shape of their corresponding positions can be multiplied, and
+          the shape of Outputs is :math:`(x_1*y_1, x_2*y_2, ..., x_S*y_S)`.
+=======
             The length of `multiples` cannot be smaller than the length of the shape of `input`.
             Only constant value is allowed.
 
@@ -1062,30 +1086,31 @@ def tile(input, multiples):
 
         - If `input.dim = d`, then the shape of their corresponding positions can be multiplied, and
           the shape of Outputs is :math:`(x_1*y_1, x_2*y_2, ..., x_S*y_R)`.
+>>>>>>> upstream/r2.0
         - If `input.dim < d`, fill in multiple 1 in the length of the shape of `input` until their
           lengths are consistent. Such as set the shape of `input` as :math:`(1, ..., x_1, x_2, ..., x_S)`,
           then the shape of their corresponding positions can be multiplied, and the shape of Outputs is
           :math:`(1*y_1, ..., x_R*y_R, x_S*y_S)`.
 
     Raises:
-        TypeError: If `multiples` is not a tuple or its elements are not all int.
-        ValueError: If the elements of `multiples` are not all greater than 0.
-        ValueError: If the length of `multiples` are smaller than the length of dimension in `input_x`.
+        TypeError: If `reps` is not a tuple or its elements are not all int.
+        ValueError: If the elements of `reps` are not all greater than 0.
+        ValueError: If the length of `reps` are smaller than the length of dimension in `input`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> input_x = Tensor(np.array([[1, 2], [3, 4]]), mindspore.float32)
+        >>> input = Tensor(np.array([[1, 2], [3, 4]]), mindspore.float32)
         >>> multiples = (2, 3)
-        >>> output = ops.tile(input_x, multiples)
+        >>> output = ops.tile(input, multiples)
         >>> print(output)
         [[1.  2.  1.  2.  1.  2.]
          [3.  4.  3.  4.  3.  4.]
          [1.  2.  1.  2.  1.  2.]
          [3.  4.  3.  4.  3.  4.]]
         >>> multiples = (2, 3, 2)
-        >>> output = ops.tile(input_x, multiples)
+        >>> output = ops.tile(input, multiples)
         >>> print(output)
         [[[1. 2. 1. 2.]
           [3. 4. 3. 4.]
@@ -1100,7 +1125,11 @@ def tile(input, multiples):
           [1. 2. 1. 2.]
           [3. 4. 3. 4.]]]
     """
+<<<<<<< HEAD
+    return tile_(input, reps)
+=======
     return tile_(input, multiples)
+>>>>>>> upstream/r2.0
 
 
 def range(start, end, step):
@@ -2291,31 +2320,31 @@ def transpose(input, input_perm):
     then a.transpose().shape is :math:`(i[n-1], i[n-2], ... i[1], i[0])`.
 
     Note:
-        On GPU and CPU, if the value of `input_perm` is negative, its actual value is `input_perm[i] + rank(input_x)`.
+        On GPU and CPU, if the value of `input_perm` is negative, its actual value is `input_perm[i] + rank(input)`.
         Negative value of `input_perm` is not supported on Ascend.
 
     Args:
-        input_x (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        input (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
         input_perm (tuple[int]): The permutation to be converted. The elements in `input_perm` are composed of
-            the indexes of each dimension of `input_x`. The length of `input_perm` and the shape of `input_x` must be
-            the same. Only constant value is allowed. Must be in the range [-rank(input_x), rank(input_x)).
+            the indexes of each dimension of `input`. The length of `input_perm` and the shape of `input` must be
+            the same. Only constant value is allowed. Must be in the range [-rank(input), rank(input)).
 
     Returns:
-        Tensor, the type of output tensor is the same as `input_x` and the shape of output tensor is decided by the
-        shape of `input_x` and the value of `input_perm`.
+        Tensor, the type of output tensor is the same as `input` and the shape of output tensor is decided by the
+        shape of `input` and the value of `input_perm`.
 
     Raises:
         TypeError: If `input_perm` is not a tuple.
-        ValueError: If length of shape of `input_x` is not equal to length of shape of `input_perm`.
+        ValueError: If length of shape of `input` is not equal to length of shape of `input_perm`.
         ValueError: If the same element exists in `input_perm`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> input_x = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), mindspore.float32)
+        >>> input = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), mindspore.float32)
         >>> input_perm = (0, 2, 1)
-        >>> output = ops.transpose(input_x, input_perm)
+        >>> output = ops.transpose(input, input_perm)
         >>> print(output)
         [[[ 1.  4.]
           [ 2.  5.]
@@ -2361,7 +2390,7 @@ def scatter_mul(input_x, indices, updates):
                       is required when data type conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Parameter(Tensor(np.array([[1.0, 1.0, 1.0], [2.0, 2.0, 2.0]]), mindspore.float32), name="x")
@@ -3879,7 +3908,7 @@ def space_to_batch_nd(input_x, block_size, paddings):
         TypeError: If `paddings` is neither list nor tuple.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> block_size = [2, 2]
@@ -5506,11 +5535,11 @@ def tensor_split(input, indices_or_sections, axis=0):
 
             - If `indices_or_sections` is an integer n, input tensor will be split into n sections.
 
-              - If :math:`input.size(axis)` can be divisible by n, sub-sections will have equal size
-                :math:`input.size(axis) / n` .
-              - If :math:`input.size(axis)` is not divisible by n, the first :math:`input.size(axis) % n` sections
+              - If :math:`input.shape(axis)` can be divisible by n, sub-sections will have equal size
+                :math:`input.shape(axis) / n` .
+              - If :math:`input.shape(axis)` is not divisible by n, the first :math:`input.shape(axis) % n` sections
                 will have size :math:`x.size(axis) // n + 1` , and the rest will have
-                size :math:`input.size(axis) // n` .
+                size :math:`input.shape(axis) // n` .
 
             - If `indices_or_sections` is of type tuple(int) or list(int), the input tensor will be split at the
               indices in the list or tuple. For example, given parameters :math:`indices\_or\_sections=[1, 4]`
@@ -5693,16 +5722,26 @@ def max(input, axis=None, keepdims=False, *, initial=None, where=None):    # pyl
 
     Args:
         input (Tensor): The input tensor, can be any dimension. Complex tensor is not supported for now.
+<<<<<<< HEAD
+        axis (int): The dimension to reduce. Default: None.
+=======
         axis (int): The dimension to reduce. Default: 0.
+>>>>>>> upstream/r2.0
         keepdims (bool): Whether to reduce dimension, if true, the output will keep same dimension with the input,
             the output will reduce dimension if false. Default: False.
 
     Keyword Args:
         initial (scalar, optional): The minimum value of an output element. Must be present to allow computation
             on empty slice. Default: None.
+<<<<<<< HEAD
+        where (Tensor[bool], optional): A Tensor indicating whether to replace the primitive value in `input`
+            with the value in `initial`. If True, do not replace, otherwise replace. For the index of True in `where`,
+            the corresponding value in `initial` must be assigned. Default: None, which indicates True by default.
+=======
         where (Tensor[bool], optional): A Tensor indicating whether you need to replace the primitive value in 'input'
             with the initial value. If True, do not replace, if False, replace. The 'where' position is False and the
             corresponding 'initial' value must be provided. Default value: None, which indicates True by default.
+>>>>>>> upstream/r2.0
 
     Returns:
         tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the maximum value of the input
@@ -5748,7 +5787,7 @@ def argmax(input, dim=None, keepdim=False):
 
     Args:
         input (Tensor): Input tensor.
-        dim (Union[int, None]): The dimension to reduce. If `dim` is None, the indices of the maximum
+        dim (Union[int, None], optional): The dimension to reduce. If `dim` is None, the indices of the maximum
             value within the flattened input will be returned. Default: None.
         keepdim (bool, optional): Whether the output tensor retains the specified
             dimension. Ignored if `dim` is None. Default: False.
@@ -6480,7 +6519,7 @@ def argwhere(input):
 def column_stack(tensors):
     """
     Stacks 1-D tensors as columns into a 2-D tensor. 2-D tensors are stacked as-is,
-    like ops.hstack.
+    like :func:`mindspore.ops.hstack`.
 
     Args:
         tensors (Union[Tensor, tuple, list]): A sequence of 1-D or 2-D tensors. All
