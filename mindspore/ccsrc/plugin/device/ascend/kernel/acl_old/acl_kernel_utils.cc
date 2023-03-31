@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "plugin/device/ascend/kernel/acl/acl_kernel_utils.h"
+#include "plugin/device/ascend/kernel/acl_old/acl_kernel_utils.h"
 #include <string>
 #include <map>
 #include <utility>
@@ -116,7 +116,7 @@ AclOpDesc::AclOpDesc(const std::string &op_type, const AnfNodePtr &anf_node_ptr)
 AclOpDesc::~AclOpDesc() {
   aclopDestroyAttr(acl_attr_);
   if (attr_to_input_ != nullptr) {
-    (void)aclrtFreeHost(attr_to_input_);
+    aclrtFreeHost(attr_to_input_);
     attr_to_input_ = nullptr;
   }
   for (auto *input_desc : input_tensor_desc_) {
