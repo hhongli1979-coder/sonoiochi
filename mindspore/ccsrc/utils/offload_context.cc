@@ -24,7 +24,9 @@
 namespace mindspore {
 namespace {
 constexpr char kMemAvailable[] = "MemAvailable";
-}
+constexpr size_t kDefaultAioBlockSize = 1 << 20;
+constexpr size_t kDefaultAioQueueDepth = 1024;
+}  // namespace
 std::shared_ptr<OffloadContext> OffloadContext::GetInstance() {
   static std::once_flag init_flag;
   static std::shared_ptr<OffloadContext> inst_context_ = nullptr;
@@ -36,8 +38,6 @@ std::shared_ptr<OffloadContext> OffloadContext::GetInstance() {
   });
   return inst_context_;
 }
-
-void OffloadContext::set_enable_offload(bool enable_offload) { enable_offload_ = enable_offload; }
 
 void OffloadContext::set_offload_param(const std::string &offload_param) { offload_param_ = offload_param; }
 
@@ -66,4 +66,15 @@ void OffloadContext::set_aio_block_size(size_t aio_block_size) { aio_block_size_
 void OffloadContext::set_aio_queue_depth(size_t aio_queue_depth) { aio_queue_depth_ = aio_queue_depth; }
 
 void OffloadContext::set_enable_pinned_mem(bool enable_pinned_mem) { enable_pinned_mem_ = enable_pinned_mem; }
+
+OffloadContext::OffloadContext()
+    : offload_param_(""),
+      offload_path_("./offload/"),
+      offload_checkpoint_(""),
+      offload_ddr_size_(0),
+      offload_disk_size_(0),
+      enable_aio_(true),
+      aio_block_size_(kDefaultAioBlockSize),
+      aio_queue_depth_(kDefaultAioQueueDepth),
+      enable_pinned_mem_(false) {}
 }  // namespace mindspore
