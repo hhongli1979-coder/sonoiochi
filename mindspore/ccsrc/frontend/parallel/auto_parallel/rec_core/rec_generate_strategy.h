@@ -51,7 +51,9 @@ class RecStrategyPropagator {
   void FixInvalidStra();
   void CheckConnectedComponents();
 
+  void DumpFinalResults();
   void AjustToNoTraining();
+  void TracePhaseInfo(const std::string & name, size_t changes);
 
   Dimensions GetInputStrategy(size_t i_op, size_t incoming_op_index);
 

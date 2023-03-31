@@ -145,7 +145,9 @@ StrategyRec CostMatMul::GetOptimalStr(const Graph::NodeType &node,
 
   std::vector<double> cost_op;
 
-  if (edge_i < 2 || edge_i % 2 != 0 || 1 / node.apply.arguments[0].tensor_str.str_h >= graph.batch_size) {
+  MS_LOG(WARNING) << "graph_batch" << graph.batch_size;
+
+  if (edge_i < 2 || edge_i % 2 != 0 || (1 / node.apply.arguments[0].tensor_str.str_h >= graph.batch_size && graph.batch_size != 0)) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
     std::vector<std::vector<float>> mode = {{1, 1, 0.5, 1}, {1, 1, 1, 1}, {1, 1, 0.5, 1}};

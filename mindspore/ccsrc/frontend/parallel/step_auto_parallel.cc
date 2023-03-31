@@ -46,6 +46,7 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/parameter_manager.h"
 #include "frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.h"
+#include "frontend/parallel/auto_debug.h"
 #include "pipeline/jit/pipeline_split.h"
 #include "ir/anf.h"
 #include "ir/param_info.h"
@@ -1318,7 +1319,17 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
 
   std::shared_ptr<std::vector<std::vector<size_t>>> eli_list = std::make_shared<std::vector<std::vector<size_t>>>();
   std::shared_ptr<std::vector<size_t>> index_list = std::make_shared<std::vector<size_t>>();
+  if (enable_debug_prints()) {
+    MS_LOG(INFO) << "Rec graph before elimination";
+    PrintRecGraph(graph);
+  }
   graph = EliminateGraph(graph, eli_list, index_list);
+
+
+  if (enable_debug_prints()) {
+    MS_LOG(INFO) << "Rec graph after elimination";
+    PrintRecGraph(graph);
+  }
 
   CalculateRealBatchSize(graph, root);
 

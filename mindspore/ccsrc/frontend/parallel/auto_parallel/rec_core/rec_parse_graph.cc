@@ -26,6 +26,8 @@
 #include "frontend/parallel/auto_parallel/rec_core/rec_tensor.h"
 #include "frontend/parallel/ops_info/operator_info.h"
 
+#include "frontend/parallel/auto_debug.h"
+
 namespace mindspore {
 namespace parallel {
 const TensorParam MakeTensor(int64_t n, int64_t c, int64_t h, int64_t w) {
@@ -288,7 +290,9 @@ std::shared_ptr<Graph> ParseGraph(const std::vector<std::shared_ptr<OperatorInfo
   if (ops.size() > MAX_OP_NUM) {
     MS_LOG(EXCEPTION) << "Total number of operators is bigger than " << MAX_OP_NUM;
   }
-
+  if (enable_debug_prints()) {
+    std::cout << "PARSING GRAPH" << std::endl;
+  }
   for (size_t iter_ops = 0; iter_ops < ops.size(); iter_ops++) {
     Graph::NodeType NewOp = MakeNewOperator(ops, iter_ops);
     graph->nodes.push_back(NewOp);

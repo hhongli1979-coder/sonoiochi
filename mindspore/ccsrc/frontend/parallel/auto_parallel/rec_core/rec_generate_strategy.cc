@@ -27,6 +27,8 @@
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
+#include "frontend/parallel/auto_debug.h"
+
 
 namespace mindspore {
 namespace parallel {
@@ -107,14 +109,7 @@ size_t FindIndexOfOperatorOutgoing(const std::vector<std::shared_ptr<OperatorInf
   return outgoing_op_index;
 }
 
-int64_t GetGatherAxis(const std::shared_ptr<OperatorInfo> &op) {
-  auto axis_input = GetValue<int64_t>(op->input_value().at(2));
-  if (axis_input < 0) {
-    axis_input += SizeToLong(op->inputs_tensor_info()[0].shape().size());
-  }
 
-  return axis_input;
-}
 void ReverseRemainingList(const std::shared_ptr<std::vector<size_t>> &no_stra_op_list) {
   MS_LOG(INFO) << "ReverseRemainingList";
   std::reverse(no_stra_op_list->begin(), no_stra_op_list->end());
@@ -1638,8 +1633,8 @@ size_t RecStrategyPropagator::GenerateEliminatedOperatorStrategyBackward(size_t 
       stra = GenerateStrategiesFromStrategy(ops_, iter_ops, s);
       ++changes;
       ApplyStrategy(iter_ops, stra);
+      MS_LOG(INFO) << ops_[iter_ops]->name() << " assigned strategy " << StrategyToString(stra) << " from GenerateEliminatedOperatorStrategyBackward" << std::endl;    }
     }
-  }
 
   *no_stra_op_list_ = no_stra_op_list_bis;
 
@@ -1657,8 +1652,15 @@ size_t RecStrategyPropagator::GenerateRemainingOperatorStrategy() {
   do {
     no_stra_op_list_size = no_stra_op_list_->size();
     changes += GenerateEliminatedOperatorStrategyForward();
-
+    if (enable_debug_prints()) {
+      std::cout << "\n\nRemainingOperatorStrategy forward result:" << std::endl;
+      PrintAllStras(ops_);
+    }
     changes += GenerateEliminatedOperatorStrategyBackward();
+    if (enable_debug_prints()) {
+      std::cout << "\n\nRemainingOperatorStrategy backward result:" << std::endl;
+      PrintAllStras(ops_);
+    }
   } while (no_stra_op_list_size > no_stra_op_list_->size());
 
   for (size_t iter_list = 0; iter_list < no_stra_op_list_->size(); iter_list++) {
@@ -1678,12 +1680,15 @@ size_t RecStrategyPropagator::GenerateRemainingOperatorStrategy() {
 size_t RecStrategyPropagator::ModifyParamSharingOpsStrategy() {
   size_t changes = 0;
 
-  for (auto tensor : shared_tensors_ops_) {
-    for (auto op_i : tensor) {
-      for (auto op_j : tensor) {
-        if (op_i != op_j) {
-          MS_LOG(INFO) << "Operator " << ops_[op_i]->name() << " sharing parameter with operator "
-                       << ops_[op_j]->name();
+  if (enable_debug_prints()) {
+    for (auto tensor : shared_tensors_ops_) {
+      for (auto op_i : tensor) {
+        for (auto op_j : tensor) {
+          if (op_i != op_j) {
+            MS_LOG(INFO) << "Operator " << OperatorToStr(ops_[op_i]) 
+                << " sharing parameter with operator " 
+                << OperatorToStr(ops_[op_j]);
+          }
         }
       }
     }
@@ -1704,23 +1709,19 @@ size_t RecStrategyPropagator::ModifyParamSharingOpsStrategy() {
             } else {
               continue;
             }
+            MS_LOG(INFO) << "Operator " << OperatorToStr(ops_[op_i]) << " taking strategy " << DimsToStr(str_j) << " from  " << OperatorToStr(ops_[op_j]);
 
             Strategies strategies;
             Dimensions param_strategy, index_strategy;
 
             param_strategy = str_j;
 
-            int64_t axis = GetGatherAxis(ops_[op_i]);
-
-            if (param_strategy.at(LongToSize(axis)) == 1) {
-              size_t num_device_used = 1;
-              for (size_t i = 0; i < str_j.size(); i++) {
-                num_device_used *= str_j[i];
-              }
-              index_strategy.push_back(g_device_manager->stage_device_num() / num_device_used);
-            } else {
-              index_strategy.push_back(1);
+            size_t num_device_used = 1;
+            for (size_t i = 0; i < str_j.size(); i++) {
+              num_device_used *= str_j[i];
             }
+
+            index_strategy.push_back(g_device_manager->stage_device_num() / num_device_used);
 
             for (size_t i = 1; i < ops_[op_i]->inputs_tensor_info().at(1).shape().size(); ++i) {
               index_strategy.push_back(1);
@@ -1774,6 +1775,7 @@ size_t RecStrategyPropagator::CopyMainOperatorsStrategy() {
       ++changes;
     }
     StrategyPtr sp = std::make_shared<Strategy>(0, strategies);
+    MS_LOG(INFO) << ops_[i_op]->name() << " assigned strategy " << StraToStr(*sp) << " from GeneratePartitionedOperatorStrategy" << std::endl;
     ops_[i_op]->SetSelectedStrategyAndCost(sp, ops_[i_op]->selected_cost());
   }
 
@@ -1844,16 +1846,86 @@ void RecStrategyPropagator::AjustToNoTraining() {
   }
 }
 
+void RecStrategyPropagator::TracePhaseInfo(const std::string & name, size_t changes) {
+  MS_LOG(INFO) << changes << " changes in phase " << name;
+  if (enable_debug_prints()) {
+    std::cout << "\n\n" << name << " result:" << std::endl;
+    PrintAllStras(ops_);
+    PrintRemaining(graph_, ops_, input_tensor_names_, index_list_, no_stra_op_list_);
+  }
+}
+
+void RecStrategyPropagator::CheckConnectedComponents() {
+  if (enable_debug_prints()) {
+    std::cout << "CHECKING CONNECTED COMPONENTS" << std::endl;
+    CheckGroups(ops_);
+  }
+}
+
+void RecStrategyPropagator::DumpFinalResults() {
+
+  MS_LOG(INFO) << "Dumping cost graph in log format";
+  WriteCostGraph(ops_, "costgraph.log");
+
+  MS_LOG(INFO) << "Dumping propagations";
+  DumpPropagations("propagations.log", ops_);
+
+  MS_LOG(INFO) << "Dumping cost graph in dot format";
+  WriteDotCostGraph(ops_, "costgraph.dot");
+  WriteDotCostGraph(ops_, root_, input_tensor_names_, "costgraph_params.dot");
+
+  if (enable_debug_prints()) {
+    std::cout << "\n\n Final result" << std::endl;
+    PrintAllStras(ops_);
+
+    std::cout << "\n\n\n" << std::endl;
+
+    std::cout << "\n\n Final graph" << std::endl;
+    PrintCostGraph(ops_);
+
+
+
+
+    std::cout << "\n\n\n" << std::endl;
+
+    std::cout << "\n\n ops shape: " << std::endl;
+    for (auto & op : ops_) {
+      std::cout << op->name() << "\tinputs : ";
+      for (auto in : op->inputs_tensor_info()) {
+        std::cout << "[";
+        for (auto shape : in.shape()) {
+          std::cout << shape << ", ";
+        }
+        std::cout << "] ";
+      }
+
+      std::cout << "\toutputs : ";
+      for (auto in : op->outputs_tensor_info()) {
+        std::cout << "[";
+        for (auto shape : in.shape()) {
+          std::cout << shape << ", ";
+        }
+        std::cout << "] ";
+      } 
+      std::cout << std::endl;
+    }
+  }
+
+}
+
 void RecStrategyPropagator::GenerateStrategyV3() {
   MS_EXCEPTION_IF_NULL(graph_);
   MS_EXCEPTION_IF_NULL(eli_list_);
   MS_EXCEPTION_IF_NULL(index_list_);
+
+  CheckConnectedComponents();
 
   GenerateNoStraList();
 
   size_t changes;
 
   changes = CopyMainOperatorsStrategy();
+  TracePhaseInfo("GeneratePartitionedOperatorStrategy", changes);
 
   for (size_t min_devices = g_device_manager->stage_device_num(); min_devices > 1; min_devices /= 2) {
     size_t pass_changes = 1;
@@ -1862,21 +1934,27 @@ void RecStrategyPropagator::GenerateStrategyV3() {
       pass_changes = 0;
 
       changes = GenerateEliminatedOperatorStrategyForward(min_devices);
+      TracePhaseInfo(std::string("EliminatedOperatorStrategyForward(") + std::to_string(min_devices) + ")", changes);
       pass_changes += changes;
       if (changes) continue;
 
       changes = GenerateEliminatedOperatorStrategyBackward(min_devices);
+      TracePhaseInfo(std::string("GenerateEliminatedOperatorStrategyBackward(") + std::to_string(min_devices) + ")", changes);
       pass_changes += changes;
       if (changes) continue;
     }
   }
 
   changes = GenerateRemainingOperatorStrategy();
+  TracePhaseInfo("RemainingOperatorStrategy", changes);
 
   changes = ModifyParamSharingOpsStrategy();
   MS_LOG(INFO) << changes << " changes in phase ";
+  TracePhaseInfo("ModifyParamSharingOpsStrategy", changes);
 
   FixInvalidStra();
+
+  DumpFinalResults();
 
   AjustToNoTraining();
 }

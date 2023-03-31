@@ -27,6 +27,8 @@
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "include/common/utils/parallel_context.h"
+#include "frontend/parallel/auto_debug.h"
+
 
 namespace mindspore {
 namespace parallel {
@@ -310,11 +312,21 @@ Status PartitionForAllDevices(const size_t num_device, const double device_memor
       auto node_name_to_str = std::pair<std::string, StrategyRec>(graph->nodes[index].name, one_loop_strategyrec);
       node_name_to_strategy.push_back(node_name_to_str);
     }
+    
+  }
+
+  if (enable_debug_prints()) {
+    PrintStrategies(graph);
   }
 
   // Partition stages
   if (parallel::ParallelContext::GetInstance()->pipeline_stage_split_num() > 1) {
     PartitionPipelineStages(num_device, device_memory, graph);
+  }
+
+  if (enable_debug_prints()) {
+    MS_LOG(INFO) << "FINAL STRATEGY" << std::endl;
+    PrintSelectedStrategy(graph);
   }
 
   if (DevicesMemoryControl(num_device, device_memory, graph) != SUCCESS) {
