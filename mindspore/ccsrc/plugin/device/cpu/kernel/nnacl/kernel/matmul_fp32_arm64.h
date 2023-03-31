@@ -17,18 +17,12 @@
 #ifndef MINDSPORE_NNACL_KERNEL_MATMUL_FP32_ARM64_H_
 #define MINDSPORE_NNACL_KERNEL_MATMUL_FP32_ARM64_H_
 
+#ifdef ENABLE_ARM64
 #include "nnacl/op_base.h"
 #include "nnacl/tensor_c.h"
 #include "nnacl/kernel.h"
-#ifdef ENABLE_ARM64
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 KernelBase *CreateMatmulFp32Arm64();
 
-#ifdef __cplusplus
-}
-#endif
 #endif
 #endif  // MINDSPORE_NNACL_KERNEL_MATMUL_FP32_ARM64_H_
