@@ -288,6 +288,9 @@ class DatasetHelper:
                           Default: -1.
         epoch_num (int): The number of passes of the entire dataset to be sent. Default: 1.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> import numpy as np
         >>> import mindspore as ms
@@ -345,6 +348,9 @@ class DatasetHelper:
         """
         Get the types and shapes from dataset on the current configuration.
 
+        Supported Platforms:
+        ``Ascend`` ``GPU``
+
         Examples:
             >>> import mindspore as ms
             >>> import numpy as np
@@ -364,6 +370,9 @@ class DatasetHelper:
     def sink_size(self):
         """
         Get sink_size for each iteration.
+
+        Supported Platforms:
+        ``Ascend`` ``GPU``
 
         Examples:
             >>> import mindspore as ms
