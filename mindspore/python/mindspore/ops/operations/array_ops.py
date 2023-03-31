@@ -3911,6 +3911,7 @@ class ScatterNd(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ScatterNd"""
+        self.add_prim_attr('cust_aicpu', self.name)
         self.init_prim_io_names(inputs=['indices', 'update', 'shape'], outputs=['output'])
 
 
@@ -4181,6 +4182,7 @@ class ScatterNdUpdate(Primitive):
     @prim_attr_register
     def __init__(self, use_locking=True):
         """Initialize ScatterNdUpdate"""
+        self.add_prim_attr('cust_aicpu', self.name)
         validator.check_value_type('use_locking', use_locking, [bool], self.name)
         self.init_prim_io_names(inputs=['input_x', 'indices', 'value'], outputs=['y'])
         self.add_prim_attr('side_effect_mem', True)
@@ -6414,6 +6416,7 @@ class TensorScatterUpdate(_TensorScatterOp):
     @prim_attr_register
     def __init__(self):
         super().__init__("TensorScatterUpdate")
+        self.add_prim_attr('cust_aicpu', self.name)
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
     def _infer_specified_value(self, input_x_value, indices_value, updates_value):
