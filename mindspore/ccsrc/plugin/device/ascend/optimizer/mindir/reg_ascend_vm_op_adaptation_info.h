@@ -305,11 +305,6 @@ REG_ASCEND_VM_OP_ADAPTATION_INFO(kMaxPoolV2OpName)
   .set_input_attr_info(1, "listInt")
   .set_input_attr_info(2, "listInt");
 
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kOneHotOpName)
-  .set_target_op_name(kOneHotDOpName)
-  .set_need_tbe_check_supported(true)
-  .set_input_attr_info(1, "int");
-
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kPadOpName).set_target_op_name(kPadDOpName).set_input_attr_info(1, "listListInt");
 
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kReduceAllOpName)
