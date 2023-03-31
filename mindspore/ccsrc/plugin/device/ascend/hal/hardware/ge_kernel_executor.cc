@@ -32,12 +32,11 @@
 #ifndef ENABLE_SECURITY
 #include "toolchain/adx_datadump_callback.h"
 #include "include/common/debug/anf_ir_dump.h"
-#include "debug/debugger/debugger_utils.h"
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
 #include "utils/anf_utils.h"
 #include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
-#include "include/backend/debug/data_dump/overflow_dumper.h"
+#include "debug/data_dump/overflow_dumper.h"
 
 using Adx::AdxRegDumpProcessCallBack;
 using mindspore::device::ascend::ProfilingManager;
