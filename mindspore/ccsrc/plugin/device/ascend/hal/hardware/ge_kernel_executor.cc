@@ -30,7 +30,6 @@
 #include "plugin/device/ascend/hal/device/kernel_adjust.h"
 
 #ifndef ENABLE_SECURITY
-#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "toolchain/adx_datadump_callback.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "debug/debugger/debugger_utils.h"
