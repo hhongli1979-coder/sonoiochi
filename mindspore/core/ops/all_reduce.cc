@@ -40,59 +40,72 @@
 
 namespace mindspore {
 namespace ops {
+namespace {
+BaseShapePtr AllReduceInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  return input_args[0]->BuildShape();
+}
+TypePtr AllReduceInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(prim);
+  auto prim_name = prim->name();
+  const int64_t input_num = 1;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
+  MS_EXCEPTION_IF_NULL(input_args[0]);
+  auto x_type = input_args[0]->BuildType();
+  MS_EXCEPTION_IF_NULL(x_type);
+  if (!x_type->isa<TensorType>()) {
+    MS_EXCEPTION(TypeError) << "For '" << prim_name << "', input must be a Tensor, but got: " << x_type->ToString()
+                            << ".";
+  }
+
+  // The data type check is only migrated from the previous corresponding python code,
+  // and need further confirmation is required
+  const std::set<TypePtr> default_target_dtypes = {kInt8, kInt32, kFloat16, kFloat32};
+  const std::set<TypePtr> target_dtypes = common_valid_types_with_bool;
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+  if (!is_ascend) {
+    (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, target_dtypes, prim_name);
+  } else {
+    (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, default_target_dtypes, prim_name);
+  }
+
+  return x_type;
+}
+}  // namespace
+
 MIND_API_OPERATOR_IMPL(AllReduce, BaseOperator);
-class AllReduceInfer : public abstract::OpInferBase {
+AbstractBasePtr AllReduceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                               const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  const int64_t input_num = 1;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
+  auto type = AllReduceInferType(primitive, input_args);
+  auto shape = AllReduceInferShape(primitive, input_args);
+  return abstract::MakeAbstract(shape, type);
+}
+
+// AG means auto generated
+class MIND_API AGAllReduceInfer : public abstract::OpInferBase {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) const override {
-    MS_EXCEPTION_IF_NULL(primitive);
-    for (const auto &item : input_args) {
-      MS_EXCEPTION_IF_NULL(item);
-    }
-    return input_args[0]->BuildShape();
+    return AllReduceInferShape(primitive, input_args);
   }
 
   TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const override {
-    MS_EXCEPTION_IF_NULL(prim);
-    auto prim_name = prim->name();
-    const int64_t input_num = 1;
-    (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num,
-                                             prim_name);
-    MS_EXCEPTION_IF_NULL(input_args[0]);
-    auto x_type = input_args[0]->BuildType();
-    MS_EXCEPTION_IF_NULL(x_type);
-    if (!x_type->isa<TensorType>()) {
-      MS_EXCEPTION(TypeError) << "For '" << prim_name << "', input must be a Tensor, but got: " << x_type->ToString()
-                              << ".";
-    }
-
-    // The data type check is only migrated from the previous corresponding python code,
-    // and need further confirmation is required
-    const std::set<TypePtr> default_target_dtypes = {kInt8, kInt32, kFloat16, kFloat32};
-    const std::set<TypePtr> target_dtypes = common_valid_types_with_bool;
-    auto context_ptr = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context_ptr);
-    auto is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
-    if (!is_ascend) {
-      (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, target_dtypes, prim_name);
-    } else {
-      (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, default_target_dtypes, prim_name);
-    }
-
-    return x_type;
+    return AllReduceInferType(prim, input_args);
   }
   AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) const override {
-    MS_EXCEPTION_IF_NULL(primitive);
-    auto prim_name = primitive->name();
-    const int64_t input_num = 1;
-    (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num,
-                                             prim_name);
-    auto type = InferType(primitive, input_args);
-    auto shape = InferShape(primitive, input_args);
-    return abstract::MakeAbstract(shape, type);
+    return AllReduceInfer(engine, primitive, input_args);
   }
 };
-REGISTER_PRIMITIVE_OP_INFER_IMPL(AllReduce, prim::kPrimAllReduce, AllReduceInfer, false);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(AllReduce, prim::kPrimAllReduce, AGAllReduceInfer, false);
 }  // namespace ops
 }  // namespace mindspore
