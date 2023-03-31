@@ -37,13 +37,15 @@ if(ENABLE_GPU)
     else()
     target_compile_options(cuda_common_obj PRIVATE "/std:c++17")
     endif()
-    if(WIN32)
-        # list(JOIN CUDA_NVCC_FLAGS " " tmp_nvcc_flags)
-        # # CUDA_NVCC_FLAGS is not valid for add_library(), use CMAKE_CUDA_FLAGS instead.
-        # string(APPEND CMAKE_CUDA_FLAGS " ${tmp_nvcc_flags}")
-        # add_compile_definitions(_ENABLE_EXTENDED_ALIGNED_STORAGE)
-        # # cuda_add_library() doesn't support ccache or sccache and it is deprecated for cmake v3.10+
-        message("CUDA_NVCC_FLAGS is ${CUDA_NVCC_FLAGS}")
+    if(NOT WIN32)
+        list(JOIN CUDA_NVCC_FLAGS " " tmp_nvcc_flags)
+        # CUDA_NVCC_FLAGS is not valid for add_library(), use CMAKE_CUDA_FLAGS instead.
+        string(APPEND CMAKE_CUDA_FLAGS " ${tmp_nvcc_flags}")
+        add_compile_definitions(_ENABLE_EXTENDED_ALIGNED_STORAGE)
+        # cuda_add_library() doesn't support ccache or sccache and it is deprecated for cmake v3.10+
+        message("[DEBUG]CUDA_NVCC_FLAGS is ${CUDA_NVCC_FLAGS}")
+        message("[DEBUG]CMAKE_CUDA_FLAGS is ${CMAKE_CUDA_FLAGS}")
+        message("[DEBUG]CMAKE_CXX_FLAGS is ${CMAKE_CXX_FLAGS}")
         add_library(cuda_ops SHARED ${CUDA_OPS_SRC_LIST} $<TARGET_OBJECTS:cuda_common_obj>)
     else()
         cuda_add_library(cuda_ops SHARED ${CUDA_OPS_SRC_LIST} $<TARGET_OBJECTS:cuda_common_obj>)
