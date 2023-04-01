@@ -198,9 +198,6 @@ bool AicpuExtInfoHandler::UpdateInputShapeAndType(uint32_t input_index, const No
                   << " the size of input_shape_and_type_ is: " << input_shape_and_type_.size();
     return false;
   }
-  if (input_shape.empty()) {
-    input_shape = {1};
-  }
 
   return UpdateShapeAndType(input_shape, NOT_NULL(input_shape_and_type_[input_index]));
 }
@@ -225,9 +222,6 @@ bool AicpuExtInfoHandler::UpdateOutputShapeAndType(uint32_t output_index, const 
                   << " the size of output_shape_and_type_ is: " << output_shape_and_type_.size();
     return false;
   }
-  if (shape.empty()) {
-    shape = {1};
-  }
   return UpdateShapeAndType(shape, NOT_NULL(output_shape_and_type_[output_index]));
 }
 
@@ -245,8 +239,8 @@ bool AicpuExtInfoHandler::GetOutputShapeAndType(uint32_t output_index, NotNull<s
 
 bool AicpuExtInfoHandler::UpdateShapeAndType(const std::vector<int64_t> &shape,
                                              NotNull<AicpuShapeAndType *> shape_and_type) {
-  if (shape.empty() || shape.size() > aicpu::FWKAdapter::kMaxShapeDims) {
-    MS_LOG(ERROR) << "Invalid shape:" << shape.size() << " Only support 0-8";
+  if (shape.size() > aicpu::FWKAdapter::kMaxShapeDims) {
+    MS_LOG(ERROR) << "Invalid shape:" << shape.size() << " Only support 0-" << aicpu::FWKAdapter::kMaxShapeDims << "D.";
     return false;
   }
 
