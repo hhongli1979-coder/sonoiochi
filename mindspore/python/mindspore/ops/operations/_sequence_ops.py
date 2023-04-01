@@ -13,8 +13,9 @@
 # limitations under the License.
 # ============================================================================
 """Operations for sequence"""
-from mindspore.ops.primitive import Primitive, prim_attr_register
+from mindspore.ops.primitive import Primitive, PrimitiveWithCheck, prim_attr_register
 from mindspore._checkparam import Validator as validator
+from mindspore.common import Tensor
 
 
 class ListAppend(Primitive):
@@ -317,7 +318,7 @@ class SequenceAddOffset(Primitive):
         self.init_prim_io_names(inputs=['shape_0', 'shape_1'], outputs=['output'])
 
 
-class TupleToTensor(Primitive):
+class TupleToTensor(PrimitiveWithCheck):
     r"""
     Convert tuple to tensor
 
@@ -347,6 +348,10 @@ class TupleToTensor(Primitive):
         """Initialize TupleToTensor"""
         self.init_prim_io_names(inputs=['input_tuple', 'dtype'], outputs=['output_data'])
 
+    def infer_value(self, x, dtype):
+        if x is not None and isinstance(x, tuple):
+            return Tensor(x)
+        return None
 
 class ListToTensor(Primitive):
     r"""
