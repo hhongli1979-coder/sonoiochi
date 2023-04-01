@@ -25,9 +25,9 @@
 #include "include/common/visible.h"
 
 namespace mindspore {
-bool CanNotRecomputed(const CNodePtr &node);
+COMMON_EXPORT bool CanNotRecomputed(const CNodePtr &node);
 
-bool IsBpropNode(const AnfNodePtr &node);
+COMMON_EXPORT bool IsBpropNode(const AnfNodePtr &node);
 
 ValuePtr GetRecomputeCNodeAttr(const AnfNodePtr &node);
 
@@ -52,7 +52,8 @@ CNodePtr CreateNewRecomputedNode(const FuncGraphPtr &graph, const CNodePtr &orig
 CNodePtr NewRecomputedNode(const FuncGraphPtr &graph, const CNodePtr &origin_node,
                            const std::vector<AnfNodePtr> &first_target_inputs,
                            const mindspore::HashSet<CNodePtr> &recomputed_origin_nodes,
-                           mindspore::HashMap<CNodePtr, CNodePtr> *origin_to_recomputed_nodes);
+                           mindspore::HashMap<CNodePtr, CNodePtr> *origin_to_recomputed_nodes,
+                           mindspore::HashMap<CNodePtr, CNodePtr> &fusion_nodes_map);
 
 COMMON_EXPORT void SetRecomputedAttr(const FuncGraphPtr &graph, const std::vector<CNodePtr> &origin_nodes_topological);
 
@@ -76,6 +77,9 @@ COMMON_EXPORT std::vector<AnfNodePtr> GetFirstTargetInputs(const std::vector<CNo
 COMMON_EXPORT void DuplicateRecomputedNodes(const FuncGraphPtr &graph, const mindspore::HashSet<CNodePtr> &target_nodes,
                                             const mindspore::HashSet<CNodePtr> &origin_recomputed_nodes,
                                             const std::vector<AnfNodePtr> &first_target_inputs,
-                                            mindspore::HashMap<CNodePtr, CNodePtr> *origin_to_recomputed_nodes);
+                                            mindspore::HashMap<CNodePtr, CNodePtr> *origin_to_recomputed_nodes,
+                                            mindspore::HashMap<CNodePtr, CNodePtr> &fusion_nodes_map);
+
+COMMON_EXPORT mindspore::HashMap<CNodePtr, CNodePtr> InsertCommonRecomputedNodes(const FuncGraphPtr &graph);
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_RECOMPUTE_HELPER_H
