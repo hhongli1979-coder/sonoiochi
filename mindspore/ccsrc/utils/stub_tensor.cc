@@ -58,7 +58,6 @@ StubNodePtr MakeStubNode(const TypePtr &type) {
     }
     return std::make_shared<TensorNode>();
   }
-  return nullptr;
 }
 
 py::object MakeOutput(const StubNodePtr &node) {
@@ -92,7 +91,6 @@ StubNode::StubNode() : id_(MakeId()) {}
 bool StubNode::SetAbstract(const AbstractBasePtr &abs) {
   abstract_ = abs;
   if (wait_flag_.load()) {
-    std::unique_lock<std::mutex> lock(stub_mutex_);
     stub_cond_var_.notify_all();
   }
   return true;
@@ -101,7 +99,6 @@ bool StubNode::SetAbstract(const AbstractBasePtr &abs) {
 void StubNode::SetValue(const ValuePtr &val) {
   value_ = val;
   if (wait_flag_.load()) {
-    std::unique_lock<std::mutex> lock(stub_mutex_);
     stub_cond_var_.notify_all();
   }
 }
@@ -223,7 +220,7 @@ bool SequenceNode::SetAbstract(const AbstractBasePtr &abs) {
   auto children = seq_abs->elements();
   if (!is_elements_build_.load()) {
     for (auto child : children) {
-      elements_.emplace_back(MakeStubNode(child->BuildType()));
+      (void)elements_.emplace_back(MakeStubNode(child->BuildType()));
     }
   }
   is_elements_build_ = true;
