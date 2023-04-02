@@ -19,7 +19,6 @@
 #include <vector>
 #include <string>
 #include <memory>
-
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
 #include "plugin/device/cpu/kernel/nnacl/op_base.h"

@@ -31,6 +31,9 @@
 #include "src/fastertransformer/utils/allocator.h"
 #include "src/fastertransformer/kernels/layernorm_kernels.h"
 #include "src/extendrt/delegate/tensorrt/op/tensorrt_op.h"
+#include "src/extendrt/delegate/tensorrt/distribution/distribution_base.h"
+#include "src/extendrt/delegate/tensorrt/distribution/distribution_collective.h"
+#include "mindspore/core/ops/op_name.h"
 
 namespace mindspore::lite {
 namespace {
@@ -40,7 +43,9 @@ constexpr std::size_t kTwo = 2;
 int EncoderTensorRT::IsSupport(const BaseOperatorPtr &base_operator, const std::vector<TensorInfo> &in_tensors,
                                const std::vector<TensorInfo> &out_tensors) {
   if (in_tensors.size() != C14NUM && in_tensors.size() != C11NUM && in_tensors.size() != C9NUM &&
-      in_tensors.size() != C10NUM && in_tensors.size() != C13NUM) {
+      in_tensors.size() != C10NUM && in_tensors.size() != C13NUM && in_tensors.size() != C16NUM &&
+      in_tensors.size() != C18NUM && in_tensors.size() != C19NUM && in_tensors.size() != C20NUM &&
+      in_tensors.size() != C21NUM && in_tensors.size() != C22NUM) {
     MS_LOG(ERROR) << "Unsupported input tensor size, size is " << in_tensors.size();
     return RET_ERROR;
   }
@@ -128,8 +133,18 @@ int EncoderTensorRT::InitParam(fastertransformer::encoderParamRun *params) {
   params->common_param.cublas_handle = cublas_handle;
   params->common_param.head_num = encoder_op->get_head_num();
   params->common_param.head_size = encoder_op->get_head_size();
-  params->common_param.hidden_size = params->common_param.head_num * params->common_param.head_size;
+  params->common_param.rank_id = 0;
+  params->common_param.rank_num = 1;
+#ifdef LITE_CUDA_DISTRIBUTION
+  params->common_param.rank_id = GetRankID();
+  params->common_param.rank_num = GetGPUGroupSize();
+#endif
+  params->ffn_param.is_moe = encoder_op->get_moe();
+  params->common_param.use_past = encoder_op->get_use_past();
+  params->common_param.query_layer = encoder_op->get_query_layer();
   // connect commonparam to attention and ffn
+  params->common_param.hidden_size =
+    params->common_param.head_num * params->common_param.head_size * params->common_param.rank_num;
   // update encoder_param_
   params->encoder.is_layernorm = encoder_op->get_layer_norm();
   params->encoder.layernorm_post = encoder_op->get_post_layernorm();
@@ -137,8 +152,12 @@ int EncoderTensorRT::InitParam(fastertransformer::encoderParamRun *params) {
   params->encoder.eps2 = encoder_op->get_eps_layernorm2();
   params->encoder.eps3 = encoder_op->get_eps_layernorm3();
   params->ffn_param.ffn_param.ffn_hidden_size = encoder_op->get_ffn_hidden_size();
+  params->ffn_param.ffn_param.expert_num = encoder_op->get_expert_num();
+  params->ffn_param.ffn_param.expert_offset = encoder_op->get_expert_offset_id();
+  params->ffn_param.ffn_param.capacity_factor = encoder_op->get_capacity_factor();
   params->ffn_param.ffn_param.ffn_fp16 = runtime_->GetTransformerFfnFp16();
-  params->attn.attn.is_cross = false;
+  params->ffn_param.ffn_param.has_beta = !params->attn.attn.position_bias;
+  params->attn.attn.is_cross = params->common_param.query_layer ? true : false;
   params->attn.attn.position_bias = encoder_op->get_position_bias();
   params->attn.attn.projection_bias = !params->attn.attn.position_bias;
   params->attn.attn.qkv_bias = !params->attn.attn.position_bias;
@@ -185,26 +204,28 @@ int EncoderTensorRT::AddInnerOp(TensorRTContext *ctx) {
   if (IsWeightInputHanledInner()) {
     CastFfnTensors(&params, ctx);
   }
+  int use_past = 0;  // params.common_param.use_past == 1 ? 2 : 0;
   nvinfer1::ITensor *input_tensor = input(ctx, 0).trt_tensor_;
   const int input_number = inputs().size();
   const int vsl_input_number = (encoder_input_idx == -1) ? 0 : 1;
-  nvinfer1::ITensor *inputTensors[input_number + vsl_input_number];
+  nvinfer1::ITensor *inputTensors[input_number + vsl_input_number + use_past];
   for (int i = 0; i < input_number; i++) {
     inputTensors[i] = input(ctx, i).trt_tensor_;
   }
-  if (encoder_input_idx != -1) {
+  if (encoder_input_idx != -1 && params.common_param.use_past == false) {
     params.common_param.eft = true;
     AddVsl(encoder_input_idx, input_number, ctx, inputTensors, input_tensor->getName());
   }
   auto compute_type = runtime_->GetRuntimePrecisionMode();
   auto plugin = std::make_shared<EncoderPlugin>(input_tensor->getName(), compute_type, params, device_id_);
   nvinfer1::IPluginV2Layer *encoder_layer =
-    ctx->network()->addPluginV2(inputTensors, input_number + vsl_input_number, *plugin);
+    ctx->network()->addPluginV2(inputTensors, (input_number + vsl_input_number + use_past), *plugin);
+
   if (encoder_layer == nullptr) {
     MS_LOG(ERROR) << "add encoder op failed for TensorRT.";
     return RET_ERROR;
   }
-  encoder_layer->setName((op_name_ + "plugin_encoder_layer").c_str());
+  encoder_layer->setName((op_name_ + "plugin_encoder").c_str());
   nvinfer1::ITensor *encoder_tensor = encoder_layer->getOutput(0);
   ctx->RegisterTensor(ITensorHelper{encoder_tensor, Format::NCHW, true}, out_tensors_[0].Name());
   this->layer_ = encoder_layer;
@@ -230,12 +251,34 @@ int EncoderPlugin::enqueue(const nvinfer1::PluginTensorDesc *inputDesc, const nv
   }
 }
 
+#ifdef LITE_CUDA_DISTRIBUTION
+int allGatherFunc(const void *input_addr, void *output_addr, size_t count, nvinfer1::DataType data_type,
+                  cudaStream_t stream) {
+  return DistributionCollective::instance().AllGatherWrapper(input_addr, output_addr, count, data_type, stream,
+                                                             NCCL_WORLD_GROUP);
+}
+
+int allReduceSumFunc(const void *input_addr, void *output_addr, size_t count, nvinfer1::DataType data_type,
+                     cudaStream_t stream) {
+  return DistributionCollective::instance().AllReduceWrapper(input_addr, output_addr, count, data_type, Reduce_Sum,
+                                                             stream, NCCL_WORLD_GROUP);
+}
+#endif
+
 template <typename T>
 int EncoderPlugin::RunCudaEncoder(const nvinfer1::PluginTensorDesc *inputDesc,
                                   const nvinfer1::PluginTensorDesc *outputDesc, const void *const *inputs,
                                   void *const *outputs, void *workspace, cudaStream_t stream, cublasGemmAlgo_t algoId) {
   params_.common_param.algo = algoId;
   params_.common_param.stream = stream;
+  params_.common_param.all_gather_func = nullptr;
+  params_.common_param.all_reduce_sum_func = nullptr;
+#ifdef LITE_CUDA_DISTRIBUTION
+  if (params_.common_param.rank_num > 1) {
+    params_.common_param.all_gather_func = allGatherFunc;
+    params_.common_param.all_reduce_sum_func = allReduceSumFunc;
+  }
+#endif
   void *inputs_forward[num_of_inputs_];
   for (int i = 0; i < num_of_inputs_; i++) {
     inputs_forward[i] = const_cast<void *>(inputs[i]);
@@ -249,25 +292,57 @@ int EncoderPlugin::RunCudaEncoder(const nvinfer1::PluginTensorDesc *inputDesc,
 bool EncoderPlugin::supportsFormatCombination(int pos, const nvinfer1::PluginTensorDesc *tensorsDesc, int nbInputs,
                                               int nbOutputs) noexcept {
   auto type = (compute_type_ == RuntimePrecisionMode_FP16) ? nvinfer1::DataType::kHALF : nvinfer1::DataType::kFLOAT;
+
   if (params_.common_param.eft && pos == (nbInputs - 1)) {
     bool res = (tensorsDesc[pos].type == nvinfer1::DataType::kINT32) ? true : false;
     return res;
   }
+  if (params_.common_param.use_past && pos == (nbInputs - 1)) {
+    bool res = (tensorsDesc[pos].type == nvinfer1::DataType::kINT32) ? true : false;
+    return res;
+  }
+
+  if (params_.common_param.use_past && pos == (nbInputs - 2)) {
+    bool res = (tensorsDesc[pos].type == nvinfer1::DataType::kINT32) ? true : false;
+    return res;
+  }
+
+  if (params_.ffn_param.is_moe) {
+    int expert_id = 7;
+    if (params_.common_param.query_layer)
+      expert_id++;
+    else if (params_.encoder.is_layernorm)
+      expert_id += 2;
+    if (pos == (nbInputs - expert_id)) {
+      bool res = (tensorsDesc[pos].type == nvinfer1::DataType::kINT32) ? true : false;
+      return res;
+    }
+  }
+
   bool res = (tensorsDesc[pos].format == nvinfer1::TensorFormat::kLINEAR) && (tensorsDesc[pos].type == type);
   return res;
 }
 
 void EncoderPlugin::configurePlugin(const nvinfer1::DynamicPluginTensorDesc *in, int nbInputs,
                                     const nvinfer1::DynamicPluginTensorDesc *out, int nbOutputs) noexcept {
-  const int request_batch_size = static_cast<const int>(in[0].desc.dims.d[0]);
-  const int request_src_seq_len = static_cast<const int>(in[0].desc.dims.d[1]);
-  const int request_tgt_seq_len = request_src_seq_len;
+  int request_batch_size = static_cast<int>(in[0].desc.dims.d[0]);
+  int request_src_seq_len = static_cast<int>(in[0].desc.dims.d[1]);
+  int embedding_size = -1;
+  if (params_.common_param.query_layer) {
+    request_batch_size = C1NUM;
+    request_src_seq_len = static_cast<int>(in[0].desc.dims.d[0]);
+    embedding_size = static_cast<int>(in[nbInputs - 3].desc.dims.d[0]);
+  }
+  int request_tgt_seq_len = request_src_seq_len;
   params_.common_param.batch_size = request_batch_size;
   params_.common_param.src_seq_len = request_src_seq_len;
   params_.common_param.tgt_seq_len = request_tgt_seq_len;
+  params_.common_param.h_token_num = request_batch_size * request_src_seq_len;
+  params_.common_param.embedding_size = embedding_size;
   num_of_inputs_ = nbInputs;
   num_of_outputs_ = nbOutputs;
 }
+
 size_t EncoderPlugin::getWorkspaceSize(const nvinfer1::PluginTensorDesc *inputs, int nbInputs,
                                        const nvinfer1::PluginTensorDesc *outputs, int nbOutputs) const noexcept {
   if (compute_type_ == RuntimePrecisionMode_FP16) {
@@ -281,10 +356,29 @@ nvinfer1::DimsExprs EncoderPlugin::getOutputDimensions(int32_t index, const nvin
                                                        int nbInputDims, nvinfer1::IExprBuilder &exprBuilder) noexcept {
   nvinfer1::DimsExprs dims;
   if (index == 0) {
-    int num_dims = inputs[0].nbDims;
-    dims.nbDims = num_dims;
-    for (int i = 0; i < num_dims; i++) {
-      dims.d[i] = exprBuilder.constant(inputs[index].d[i]->getConstantValue());
+    if (params_.encoder.is_layernorm) {
+      int num_dims = C2NUM;
+      dims.nbDims = num_dims;
+      for (int i = 0; i < num_dims; i++) {
+        dims.d[i] = exprBuilder.constant(inputs[index].d[i + 1]->getConstantValue());
+      }
+    } else if (params_.common_param.query_layer) {
+      int num_dims = inputs[0].nbDims;
+      dims.nbDims = num_dims;
+      for (int i = 0; i < num_dims - 1; i++) {
+        dims.d[i] = exprBuilder.constant(inputs[index].d[i]->getConstantValue());
+      }
+      int embeeding_id = C18NUM;
+      if (params_.ffn_param.is_moe) {
+        embeeding_id++;
+      }
+      dims.d[num_dims - 1] = exprBuilder.constant(inputs[embeeding_id].d[0]->getConstantValue());
+    } else {
+      int num_dims = inputs[0].nbDims;
+      dims.nbDims = num_dims;
+      for (int i = 0; i < num_dims; i++) {
+        dims.d[i] = exprBuilder.constant(inputs[index].d[i]->getConstantValue());
+      }
     }
   }
   return dims;

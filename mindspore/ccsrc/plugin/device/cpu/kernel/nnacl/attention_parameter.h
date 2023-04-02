@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_NNACL_ATTENTION_PARAMETER_H_
-#define MINDSPORE_NNACL_ATTENTION_PARAMETER_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_NNACL_ATTENTION_PARAMETER_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_NNACL_ATTENTION_PARAMETER_H_
 
 #include "nnacl/op_base.h"
 
@@ -23,6 +23,7 @@ typedef struct AttentionParameter {
   int head_num_;
   int head_size_;
   bool cross_;
+  float sclae_;
 } AttentionParameter;
 
 typedef struct RelativePositionAttentionParameter {
@@ -44,4 +45,4 @@ typedef struct RelativePositionAttentionParameter {
   int bias_tile_;  // tile for bias pack
 } RelativePositionAttentionParameter;
 
-#endif  // MINDSPORE_NNACL_ATTENTION_PARAMETER_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_NNACL_ATTENTION_PARAMETER_H_
