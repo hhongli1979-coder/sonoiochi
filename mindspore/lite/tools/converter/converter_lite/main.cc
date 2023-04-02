@@ -38,9 +38,7 @@ int main(int argc, const char **argv) {
   signal(SIGBUS, SignalHandler);
 #endif
 
-#ifndef Debug
   try {
-#endif
     mindspore::converter::Flags flags;
     auto ret = flags.PreInit(argc, argv);
     if (static_cast<uint32_t>(ret) == mindspore::kLiteSuccessExit) {
@@ -104,12 +102,9 @@ int main(int argc, const char **argv) {
       }
       return status.StatusCode();
     }
-
-#ifndef Debug
   } catch (const std::exception &e) {
     std::cout << e.what() << std::endl;
     std::cout << "encounter an unknown error, please verify the input model file or build the debug version\n";
     return mindspore::kLiteError;
   }
-#endif
 }

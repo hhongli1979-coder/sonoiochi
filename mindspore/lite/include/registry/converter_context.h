@@ -30,6 +30,7 @@ constexpr auto KCommonQuantParam = "common_quant_param";
 constexpr auto KFullQuantParam = "full_quant_param";
 constexpr auto KDataPreProcess = "data_preprocess_param";
 constexpr auto KMixBitWeightQuantParam = "mixed_bit_weight_quant_param";
+constexpr auto kThirdPartyModelParam = "third_party_model_param";
 
 /// \brief FmkType defined frameworks which converter tool supports.
 enum MS_API FmkType : int {
@@ -39,6 +40,8 @@ enum MS_API FmkType : int {
   kFmkTypeMs = 3,
   kFmkTypeTflite = 4,
   kFmkTypePytorch = 5,
+  kFmkTypeThirdParty = 6,
+  kFmkTypeEnd = 7,  // For range check purpose, valid range: [0, kFmkTypeEnd)
 };
 
 /// \brief ConverterParameters defined read-only converter parameters used by users in ModelParser.

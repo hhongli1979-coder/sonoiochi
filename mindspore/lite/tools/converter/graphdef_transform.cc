@@ -74,11 +74,29 @@ int QuantTransform(const std::shared_ptr<ConverterPara> &param, schema::MetaGrap
   }
   return RET_OK;
 }
+
+int FillGraphOutputShape(MetaGraphT *meta_graph, const std::vector<std::vector<int64_t>> output_shapes) {
+  const auto &out_indices = meta_graph->outputIndex;
+  for (size_t i = 0; i < out_indices.size(); i++) {
+    auto &out_tensor = meta_graph->allTensors[out_indices[i]];
+    out_tensor->dims = {};
+    for (size_t k = 0; k < output_shapes[i].size(); k++) {
+      out_tensor->dims.push_back(static_cast<int32_t>(output_shapes[i][k]));
+    }
+  }
+  return RET_OK;
+}
 }  // namespace
 
 int GraphDefTransform::Transform(const std::shared_ptr<ConverterPara> &param) {
   MS_ASSERT(param != nullptr);
   STATUS status;
+
+  if (param->fmk_type == converter::kFmkTypeThirdParty) {
+    // Legacy optimizer infer shape, but op Custom which wraps third party model has no infer-shape function.
+    // So we don't perform legacy optimization for kFmkTypeThirdParty case.
+    return FillGraphOutputShape(graph_defT_, param->thirdPartyModelParam.output_shapes);
+  }
   {
     auto old_nodes = GetGraphNodes(*graph_defT_);
     Optimizer unused_op_remove_optimizer;

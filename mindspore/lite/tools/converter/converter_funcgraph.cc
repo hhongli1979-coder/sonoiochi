@@ -81,6 +81,7 @@ FuncGraphPtr ConverterFuncGraph::Load3rdModelToFuncgraph(const std::shared_ptr<C
   converter_parameters.save_type = param->save_type;
   converter_parameters.model_file = param->model_file;
   converter_parameters.weight_file = param->weight_file;
+  converter_parameters.attrs.emplace("config_file", param->config_file);
   func_graph_base = model_parser->Parse(converter_parameters);
   if (func_graph_base == nullptr) {
     delete model_parser;

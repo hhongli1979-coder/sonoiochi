@@ -48,6 +48,7 @@
 #include "tools/converter/config_parser/micro_param_parser.h"
 #include "tools/converter/config_parser/preprocess_parser.h"
 #include "tools/converter/config_parser/quant_param_parser.h"
+#include "tools/converter/config_parser/third_party_param_parser.h"
 #include "tools/converter/converter_funcgraph.h"
 #include "tools/converter/converter_metagraph.h"
 #include "tools/common/string_util.h"
@@ -411,16 +412,75 @@ int PreInference(const schema::MetaGraphT &meta_graph, bool train_model) {
   return RET_OK;
 }
 
+int ConverterImpl::ParseMiscParam(const lite::ConfigFileParser &config_parser,
+                                  const std::shared_ptr<ConverterPara> &param) {
+  int ret = RET_OK;
+  ret = lite::PreprocessParser::ParsePreprocess(config_parser.GetDataPreProcessString(), &param->dataPreProcessParam);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Parse preprocess failed.";
+    return ret;
+  }
+  ret = lite::QuantParamParser::ParseCommonQuant(config_parser.GetCommonQuantString(), &param->commonQuantParam);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Parse common quant param failed.";
+    return ret;
+  }
+  ret = lite::QuantParamParser::ParseFullQuant(config_parser.GetFullQuantString(), &param->fullQuantParam);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Parse full quant param failed.";
+    return ret;
+  }
+  ret = lite::QuantParamParser::ParseWeightQuant(config_parser.GetWeightQuantString(), &param->weightQuantParam);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Parse full quant param failed.";
+    return ret;
+  }
+  ret = lite::QuantParamParser::ParseMixedBitWeightQuant(config_parser.GetMixedBitWeightQuantString(),
+                                                         &param->mixedBitWeightQuantParam);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Parse mixed bit weight quant param failed.";
+    return ret;
+  }
+  ret = InitExtendedIntegrationInfo(param, config_parser);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Parse extended integration info failed.";
+    return ret;
+  }
+  std::string output_file = param->output_file;
+  param->aclModelOptionCfgParam.om_file_path = output_file;
+  auto dir_pos = output_file.find_last_of('/');
+  param->aclModelOptionCfgParam.dump_model_name =
+    dir_pos != std::string::npos ? output_file.substr(dir_pos + 1) : output_file;
+  lite::AclOptionParamParser acl_param_parser;
+  ret = acl_param_parser.ParseAclOptionCfg(config_parser.GetAclOptionCfgString(), &param->aclModelOptionCfgParam);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Parse acl option param failed.";
+    return ret;
+  }
+
+  if (!param->config_file.empty()) {
+    (void)CheckOfflineParallelConfig(param->config_file, &param->parallel_split_config);
+  }
+
+  lite::CpuOptionParamParser cpu_param_parser;
+  ret = cpu_param_parser.ParseCpuOptionCfg(config_parser.GetCpuOptionCfgString(), &param->cpuOptionCfgParam);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Parse cpu option param failed.";
+    return ret;
+  }
+  return RET_OK;
+}
+
 int ConverterImpl::InitConfigParam(const std::shared_ptr<ConverterPara> &param,
                                    std::map<int, std::map<std::string, std::string>> *model_param_infos) {
   model_param_infos->clear();
   lite::ConfigFileParser config_parser;
-  std::map<std::string, std::map<std::string, std::string>> maps;
+  std::map<std::string, std::map<std::string, std::string>> sections;
   auto ret = RET_OK;
   auto parse_map_ret = RET_OK;
   if (!param->config_file.empty()) {
     ret = config_parser.ParseConfigFile(param->config_file, nullptr);
-    parse_map_ret = mindspore::lite::ParseConfigFile(param->config_file, &maps, model_param_infos);
+    parse_map_ret = mindspore::lite::ParseConfigFile(param->config_file, &sections, model_param_infos);
   } else {
     ret = config_parser.ParseConfigParam(&param->config_param);
   }
@@ -428,68 +488,25 @@ int ConverterImpl::InitConfigParam(const std::shared_ptr<ConverterPara> &param,
     MS_LOG(ERROR) << "Parse config param failed.";
     return ret;
   }
-  if (model_param_infos->empty()) {
-    ret = lite::PreprocessParser::ParsePreprocess(config_parser.GetDataPreProcessString(), &param->dataPreProcessParam);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Parse preprocess failed.";
-      return ret;
-    }
-    ret = lite::QuantParamParser::ParseCommonQuant(config_parser.GetCommonQuantString(), &param->commonQuantParam);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Parse common quant param failed.";
-      return ret;
-    }
-    ret = lite::QuantParamParser::ParseFullQuant(config_parser.GetFullQuantString(), &param->fullQuantParam);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Parse full quant param failed.";
-      return ret;
-    }
-    ret = lite::QuantParamParser::ParseWeightQuant(config_parser.GetWeightQuantString(), &param->weightQuantParam);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Parse full quant param failed.";
-      return ret;
-    }
-    ret = lite::QuantParamParser::ParseMixedBitWeightQuant(config_parser.GetMixedBitWeightQuantString(),
-                                                           &param->mixedBitWeightQuantParam);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Parse mixed bit weight quant param failed.";
-      return ret;
-    }
-    ret = InitExtendedIntegrationInfo(param, config_parser);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Parse extended integration info failed.";
-      return ret;
-    }
-    std::string output_file = param->output_file;
-    param->aclModelOptionCfgParam.om_file_path = output_file;
-    auto dir_pos = output_file.find_last_of('/');
-    param->aclModelOptionCfgParam.dump_model_name =
-      dir_pos != std::string::npos ? output_file.substr(dir_pos + 1) : output_file;
-    lite::AclOptionParamParser acl_param_parser;
-    ret = acl_param_parser.ParseAclOptionCfg(config_parser.GetAclOptionCfgString(), &param->aclModelOptionCfgParam);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Parse acl option param failed.";
-      return ret;
-    }
-    // parse ascend_context in config file, the priority is higher
-    if (maps.find("ascend_context") != maps.end()) {
-      auto map = maps.at("ascend_context");
-      config_parser.SetParamByConfigfile(param, map);
-    }
-    if (!param->config_file.empty()) {
-      (void)CheckOfflineParallelConfig(param->config_file, &param->parallel_split_config);
-    }
 
-    lite::CpuOptionParamParser cpu_param_parser;
-    ret = cpu_param_parser.ParseCpuOptionCfg(config_parser.GetCpuOptionCfgString(), &param->cpuOptionCfgParam);
+  if (param->fmk_type == FmkType::kFmkTypeThirdParty) {
+    ret = lite::ThirdPartyParamParser::Parse(config_parser.GetThirdPartyModelString(), &param->thirdPartyModelParam);
     if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Parse cpu option param failed.";
+      MS_LOG(ERROR) << "Parse third party model param failed.";
+      return ret;
+    }
+    return RET_OK;
+  }
+
+  bool is_codegen_for_multi_models = (!model_param_infos->empty());
+  if (!is_codegen_for_multi_models) {
+    ret = ParseMiscParam(config_parser, param);
+    if (ret != RET_OK) {
       return ret;
     }
   }
-  MS_LOG(INFO)
-    << "If there are multi models, only support micro_param and model_param, other configure can not take effect";
 
+  // In multi models codegen mode, only micro_param and model_param are parsed, other configs are ignored.
   lite::MicroParamParser micro_param_parser;
   ret = micro_param_parser.ParseMicroParam(config_parser.GetMicroParamString(), &param->microParam);
   if (ret != RET_OK) {
@@ -666,17 +683,19 @@ std::string ConverterImpl::GetStrFromConfigFile(const std::string &file, const s
 
 int CheckFmkType(const std::shared_ptr<ConverterPara> &param) {
   if (param != nullptr) {
-    std::set valid_values = {FmkType::kFmkTypeTf, FmkType::kFmkTypeCaffe,  FmkType::kFmkTypeOnnx,
-                             FmkType::kFmkTypeMs, FmkType::kFmkTypeTflite, FmkType::kFmkTypePytorch};
-    if (std::find(valid_values.begin(), valid_values.end(), param->fmk_type) == valid_values.end()) {
-      MS_LOG(ERROR) << "INPUT ILLEGAL: fmk_type must be kFmkTypeTf|kFmkTypeCaffe|kFmkTypeOnnx|kFmkTypeMs|kFmkTypeTflite"
-                    << ", but got " << param->fmk_type;
-      return RET_INPUT_PARAM_INVALID;
-    }
-    if (param->fmk_type != converter::kFmkTypeCaffe && !param->weight_file.empty()) {
-      MS_LOG(ERROR) << "INPUT ILLEGAL: weight_file is not a valid flag";
-      return RET_INPUT_PARAM_INVALID;
-    }
+    return RET_OK;
+  }
+  const std::set kValidFmkTypes = {FmkType::kFmkTypeTf,        FmkType::kFmkTypeCaffe,  FmkType::kFmkTypeOnnx,
+                                   FmkType::kFmkTypeMs,        FmkType::kFmkTypeTflite, FmkType::kFmkTypePytorch,
+                                   FmkType::kFmkTypeThirdParty};
+  if (kValidFmkTypes.find(param->fmk_type) == kValidFmkTypes.end()) {
+    MS_LOG(ERROR) << "INPUT ILLEGAL: fmk_type must be TF|CAFFE|ONNX|MS|TFLITE|PYTORCH|THIRDPARTY"
+                  << ", but got " << param->fmk_type;
+    return RET_INPUT_PARAM_INVALID;
+  }
+  if ((param->fmk_type != converter::kFmkTypeCaffe) && (!param->weight_file.empty())) {
+    MS_LOG(ERROR) << "INPUT ILLEGAL: weight_file is not a valid flag";
+    return RET_INPUT_PARAM_INVALID;
   }
   return RET_OK;
 }
@@ -978,11 +997,14 @@ int ConverterImpl::HandleGraphCommon(const std::shared_ptr<ConverterPara> &param
     MS_LOG(ERROR) << "Build func graph failed";
     return RET_ERROR;
   }
+  int ret = RET_OK;
 
-  int ret = ConverterFuncGraph::Optimize(param, graph);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Optimize func graph failed: " << ret << " " << GetErrorInfo(ret);
-    return ret;
+  if (param->fmk_type != converter::kFmkTypeThirdParty) {
+    ret = ConverterFuncGraph::Optimize(param, graph);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Optimize func graph failed: " << ret << " " << GetErrorInfo(ret);
+      return ret;
+    }
   }
 
   ret = SaveGraph(graph, param, model_data, data_size, not_save, is_multi_model);

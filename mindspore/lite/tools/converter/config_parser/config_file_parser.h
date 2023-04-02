@@ -112,11 +112,21 @@ struct TransformQuantString {
   std::string export_precision_mode;
 };
 
+struct ThirdPartyModelString {
+  std::string input_dtypes;
+  std::string input_shapes;
+  std::string input_names;  // optional, default: ""
+  std::string output_dtypes;
+  std::string output_shapes;
+  std::string output_names;         // optional, default: ""
+  std::string extended_parameters;  // format: {key1:value1;ker2:value2}
+};
+
 class ConfigFileParser {
  public:
-  int ParseConfigFile(const std::string &config_file_path,
+  int ParseConfigFile(const std::string &config_file,
                       std::map<int, std::map<std::string, std::string>> *model_param_infos);
-  int ParseConfigParam(std::map<std::string, std::map<std::string, std::string>> *maps);
+  int ParseConfigParam(std::map<std::string, std::map<std::string, std::string>> *section_contents);
   void SetParamByConfigfile(const std::shared_ptr<mindspore::ConverterPara> &param,
                             const std::map<std::string, std::string> &ascend_map);
   DataPreProcessString GetDataPreProcessString() const { return this->data_pre_process_string_; }
@@ -125,10 +135,11 @@ class ConfigFileParser {
   FullQuantString GetFullQuantString() const { return this->full_quant_string_; }
   WeightQuantString GetWeightQuantString() const { return this->weight_quant_string_; }
   RegistryInfoString GetRegistryInfoString() const { return this->registry_info_string_; }
-  AclOptionCfgString GetAclOptionCfgString() { return this->acl_option_cfg_string_; }
-  MicroParamString GetMicroParamString() { return this->micro_param_string_; }
-  CpuOptionCfgString GetCpuOptionCfgString() { return this->cpu_option_cfg_string_; }
+  AclOptionCfgString GetAclOptionCfgString() const { return this->acl_option_cfg_string_; }
+  MicroParamString GetMicroParamString() const { return this->micro_param_string_; }
+  CpuOptionCfgString GetCpuOptionCfgString() const { return this->cpu_option_cfg_string_; }
   TransformQuantString GetTransformQuantString() const { return this->transform_quant_string_; }
+  lite::ThirdPartyModelString GetThirdPartyModelString() const { return this->third_party_model_string_; }
 
  private:
   int ParseDataPreProcessString(const std::map<std::string, std::map<std::string, std::string>> &maps);
@@ -143,6 +154,7 @@ class ConfigFileParser {
   int ParseMicroParamString(const std::map<std::string, std::map<std::string, std::string>> &maps);
   int ParseCpuOptionCfgString(const std::map<std::string, std::map<std::string, std::string>> &maps);
   int ParseTransformQuantString(const std::map<std::string, std::map<std::string, std::string>> &maps);
+  int ParseThirdPartyParamString(const std::map<std::string, std::map<std::string, std::string>> &sections);
 
  private:
   DataPreProcessString data_pre_process_string_;
@@ -155,6 +167,7 @@ class ConfigFileParser {
   MicroParamString micro_param_string_;
   CpuOptionCfgString cpu_option_cfg_string_;
   TransformQuantString transform_quant_string_;
+  lite::ThirdPartyModelString third_party_model_string_;
 };
 
 }  // namespace lite

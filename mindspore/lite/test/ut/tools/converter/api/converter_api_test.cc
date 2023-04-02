@@ -34,3 +34,13 @@ TEST(TestConverterAPI, ConvertCaffeWithNotExistWeight) {
   mindspore::Converter converter(mindspore::converter::FmkType::kFmkTypeCaffe, caffe_model, output_model, caffe_weight);
   ASSERT_FALSE(converter.Convert().IsOk());
 }
+
+TEST(TestConverterAPI, ConvertThirdParty) {
+  std::string third_party_model = "./relu.mindir";
+  std::string config_model = "./third_party_model.cfg";
+  std::string output_model = "./demo_third_party.ms";
+
+  mindspore::Converter converter(mindspore::converter::FmkType::kFmkTypeThirdParty, third_party_model, output_model);
+  converter.SetConfigFile(config_model);
+  ASSERT_TRUE(converter.Convert().IsOk());
+}

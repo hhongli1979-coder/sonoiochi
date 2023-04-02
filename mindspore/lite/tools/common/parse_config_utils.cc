@@ -118,7 +118,7 @@ int SplitLineToMap(std::ifstream *ifs, std::map<std::string, std::map<std::strin
 }
 
 int ParseConfigFile(const std::string &config_file_path,
-                    std::map<std::string, std::map<std::string, std::string>> *maps,
+                    std::map<std::string, std::map<std::string, std::string>> *sections,
                     std::map<int, std::map<std::string, std::string>> *model_param_infos) {
   auto real_path = RealPath(config_file_path.c_str());
   if (real_path.empty()) {
@@ -131,7 +131,7 @@ int ParseConfigFile(const std::string &config_file_path,
     MS_LOG(ERROR) << "read file to ifstream failed.";
     return ret;
   }
-  ret = SplitLineToMap(&ifs, maps, model_param_infos, '#', '=');
+  ret = SplitLineToMap(&ifs, sections, model_param_infos, '#', '=');
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Split line to map failed.";
     ifs.close();
