@@ -25,8 +25,8 @@
 
 namespace mindspore {
 namespace device {
-constexpr char kLinuxAioLibName[] = "liblinux_aio.so";
-constexpr char kLinuxAioInstanceFuncName[] = "linux_aio_instance";
+constexpr char kLinuxAioLibName[] = "libaio_plugin.so";
+constexpr char kLinuxAioInstanceFuncName[] = "get_aio_instance";
 constexpr size_t kFirstSizeLevel = 0xFFFFFFFFFFFFFFFF << 24;  // 16M
 SwapManager::SwapManager(size_t stream_id, mindspore::device::DynamicMemPoolBestFit *device_memory_pool,
                          PinMemPool *pin_mem_pool)

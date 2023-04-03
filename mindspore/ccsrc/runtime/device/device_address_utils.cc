@@ -22,6 +22,7 @@
 #include <memory>
 #include "ir/tensor.h"
 #include "include/backend/device_address.h"
+#include "include/backend/kernel_info.h"
 #include "runtime/device/hash_table.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/hardware/device_context_manager.h"
@@ -428,19 +429,18 @@ session::AnfWithOutIndex GetRefNodeRecursive(const KernelGraphPtr &graph, const 
 
 void DeviceAddressUtils::UpdateDeviceAddressForRefNode(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  auto &kernels = graph->execution_order();
-  for (auto &kernel : kernels) {
-    MS_EXCEPTION_IF_NULL(kernel);
-    auto output_num = AnfAlgo::GetOutputTensorNum(kernel);
-    if (output_num == 0) {
-      MS_LOG(DEBUG) << "This kernel has no output size.";
-      continue;
-    }
-    for (size_t i = 0; i < output_num; ++i) {
-      session::AnfWithOutIndex out_pair(kernel, i);
-      if (graph->IsInRefOutputMap(out_pair)) {
-        const auto &origin_pair = GetRefNodeRecursive(graph, out_pair);
-        UpdateDeviceAddress(out_pair, origin_pair);
+  for (const auto &ref_pari : graph->GetRefMap()) {
+    const auto &out_pair = ref_pari.first;
+    const auto &origin_pair = ref_pari.second;
+    const auto &recursive_origin_pair = GetRefNodeRecursive(graph, out_pair);
+    UpdateDeviceAddress(out_pair, recursive_origin_pair);
+    for (size_t input_index = 0; input_index < GetInputs(out_pair.first).size(); ++input_index) {
+      const auto &prev_node_output = common::AnfAlgo::GetPrevNodeOutput(out_pair.first, input_index, true);
+      if (prev_node_output == origin_pair) {
+        auto kernel_info = dynamic_cast<device::KernelInfo *>(out_pair.first->kernel_info());
+        MS_EXCEPTION_IF_NULL(kernel_info);
+        kernel_info->AddRefMap(input_index, out_pair.second);
+        break;
       }
     }
   }
