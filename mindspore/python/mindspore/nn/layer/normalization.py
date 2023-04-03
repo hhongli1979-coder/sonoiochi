@@ -240,8 +240,12 @@ class BatchNorm1d(_BatchNorm):
     @staticmethod
     @_primexpr
     def _check_input_dim(shape, cls_name):
+        def _check(dim):
+            if not (dim == 2 or dim == 3):
+                raise ValueError(f"For '{cls_name}', the must have 2 dims or 3 dims, but got {dim}.")
+            return None
         dim = len(shape)
-        _check_dim(dim, 2, cls_name)
+        _check(dim)
 
 
 class BatchNorm2d(_BatchNorm):
