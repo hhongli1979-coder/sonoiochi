@@ -18,6 +18,9 @@
 #include <tuple>
 #include <algorithm>
 #include <utility>
+#ifdef MSLITE_ENABLE_GRAPH_KERNEL
+#include "tools/graph_kernel/converter/graph_kernel_optimization.h"
+#endif
 #include "extendrt/delegate/factory.h"
 #include "include/common/utils/scoped_long_running.h"
 #include "include/api/context.h"
@@ -288,6 +291,12 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
     MS_LOG(ERROR) << "Input param graph is nullptr.";
     return false;
   }
+#ifdef MSLITE_ENABLE_GRAPH_KERNEL
+  if (GraphKernelOptimize(graph, nullptr) != lite::RET_OK) {
+    MS_LOG(ERROR) << "Run graphkernel optimization failed.";
+    return false;
+  }
+#endif
   KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
   if (kg == nullptr) {
     MS_LOG(ERROR) << "Dynamic cast kernel graph failed.";

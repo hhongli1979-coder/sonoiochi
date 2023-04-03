@@ -31,6 +31,8 @@ AnfNodePtr AscendKernelBuilder::CreateCustomOp(const FuncGraphPtr &func_graph, c
   auto inputs = cnode->inputs();
   inputs[0] = NewValueNode(custom_prim);
   auto custom_cnode = func_graph->NewCNode(inputs);
+  custom_prim->EraseAttr("IsFeatureMapInputList");
+  custom_prim->EraseAttr("IsFeatureMapOutput");
 
   auto json_kernel_name = node_info_map_[cnode->cast<AnfNodePtr>()];
   auto input_num = AnfUtils::GetInputTensorNum(cnode);
