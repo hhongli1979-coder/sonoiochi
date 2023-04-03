@@ -345,8 +345,7 @@ bool TensorRTExecutor::Init() {
     return false;
   }
 
-  ret = ParseOptimizationProfile();
-  if (ret != RET_OK) {
+  if (ParseConfigParams() != RET_OK) {
     MS_LOG(ERROR) << "Parse input ranges failed.";
     return false;
   }
@@ -358,7 +357,7 @@ bool TensorRTExecutor::Init() {
   return true;
 }
 
-int TensorRTExecutor::ParseOptimizationProfile() {
+int TensorRTExecutor::ParseConfigParams() {
   auto gpu_context_it = config_infos_.find(kGPUContextSection);
   if (gpu_context_it == config_infos_.end()) {
     MS_LOG(INFO) << "do not have input ranges config.";
@@ -378,6 +377,7 @@ int TensorRTExecutor::ParseOptimizationProfile() {
     device_info_->SetPrecisionMode(precision_mode);
   }
   serialize_path_ = ProfileParser::GetOption(gpu_context, lite::kMSCacheSerializePathKey);
+  dump_config_path_ = ProfileParser::GetOption(gpu_context, lite::kDumpPathKey, "");
   return RET_OK;
 }
 
@@ -411,18 +411,6 @@ int TensorRTExecutor::ParseTransformerProfile() {
   } else {
     MS_LOG(ERROR) << "The value of ffn_f16 must be true or false.";
     return RET_ERROR;
-  }
-  return RET_OK;
-}
-
-int TensorRTExecutor::ParseDumpOptions(const std::map<std::string, std::string> &gpu_context) {
-  auto dump_ops_str = ProfileParser::GetOption(gpu_context, lite::kDumpOpsKey, "");
-  if (!dump_ops_str.empty()) {
-    dump_ops_ = lite::StrSplit(dump_ops_str, ";");
-    dump_dir_ = ProfileParser::GetOption(gpu_context, lite::kDumpDirKey, "");
-    if (dump_dir_.empty()) {
-      dump_dir_ = ".";
-    }
   }
   return RET_OK;
 }
@@ -465,9 +453,6 @@ Status TensorRTExecutor::BuildSubGraph(const KernelGraphPtr &kernel_graph) {
     }
     tensorrt_op->SetRuntime(this->runtime_);
     tensorrt_ops.push_back(tensorrt_op);
-    if (!dump_ops_.empty() && std::find(dump_ops_.begin(), dump_ops_.end(), node_name) != dump_ops_.end()) {
-      std::copy(output_tensors.begin(), output_tensors.end(), std::back_inserter(dump_outputs_));
-    }
   }
   status = GetModelOutputsInfo(kernel_graph, &tensor_info_list, &outputs_);
   if (status != kSuccess) {
@@ -480,7 +465,6 @@ Status TensorRTExecutor::BuildSubGraph(const KernelGraphPtr &kernel_graph) {
     }
   }
   std::vector<TensorInfo> trt_outputs = outputs_;
-  std::copy(dump_outputs_.begin(), dump_outputs_.end(), std::back_inserter(trt_outputs));
   tensorrt_graph_ = CreateTensorRTGraph(tensorrt_ops, kernel_graph, tensorrt_subgraph_index, inputs_, trt_outputs);
   if (!tensorrt_graph_) {
     MS_LOG(ERROR) << "Create tensorrt graph failed";
@@ -537,8 +521,9 @@ std::shared_ptr<TensorRTSubGraph> TensorRTExecutor::CreateTensorRTGraph(const st
     }
   }
 
-  auto tensorrt_graph = std::make_shared<TensorRTSubGraph>(ops, inputs, outputs, context_.get(), device_info_, runtime_,
-                                                           support_resize_, support_hw_resize_, trt_profile_configs_);
+  auto tensorrt_graph =
+    std::make_shared<TensorRTSubGraph>(ops, inputs, outputs, context_.get(), device_info_, runtime_, support_resize_,
+                                       support_hw_resize_, trt_profile_configs_, dump_config_path_);
   if (tensorrt_graph == nullptr) {
     MS_LOG(ERROR) << "new tensorrt_graph failed.";
     return nullptr;
@@ -596,58 +581,11 @@ bool TensorRTExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<ten
     MS_LOG(ERROR) << "TensorRT subgraph is nullptr.";
     return false;
   }
-  if (dump_outputs_.empty()) {
-    if (!outputs->empty() && outputs_.size() != outputs->size()) {
-      MS_LOG(ERROR) << "Graph outputs size " << inputs_.size() << " != expected outputs size " << outputs->size();
-      return false;
-    }
-    return tensorrt_graph_->Execute(inputs, outputs) == RET_OK;
-  }
-
-  if (!outputs->empty()) {
-    MS_LOG(ERROR) << "Cannot has graph outputs when dump op";
+  if (!outputs->empty() && outputs_.size() != outputs->size()) {
+    MS_LOG(ERROR) << "Graph outputs size " << inputs_.size() << " != expected outputs size " << outputs->size();
     return false;
   }
-  std::vector<tensor::Tensor> trt_outputs;
-  if (tensorrt_graph_->Execute(inputs, &trt_outputs) != RET_OK) {
-    return false;
-  }
-  if (trt_outputs.size() != outputs_.size() + dump_outputs_.size()) {
-    MS_LOG(ERROR) << "TensorRT Graph outputs size " << trt_outputs.size() << " != graph outputs size "
-                  << outputs_.size() << " + dump output size " << dump_outputs_.size();
-    return false;
-  }
-  for (size_t i = 0; i < outputs_.size(); i++) {
-    outputs->push_back(trt_outputs[i]);
-  }
-  if (!has_dumped_) {
-    has_dumped_ = true;
-    auto dump_tensor = [this](const std::string &file_name, const tensor::Tensor &tensor) {
-      std::string new_file = file_name;
-      for (size_t i = 0; i < new_file.size(); i++) {
-        if (new_file[i] == '/' || new_file[i] == '\\') {
-          new_file[i] = '_';
-        }
-      }
-      std::ofstream fp(dump_dir_ + "/" + new_file, std::ofstream::binary);
-      if (!fp.is_open()) {
-        MS_LOG(WARNING) << "Failed to open file " << dump_dir_ + "/" + file_name;
-        return;
-      }
-      fp.write(reinterpret_cast<const char *>(tensor.data_c()), tensor.Size());
-    };
-    for (size_t i = 0; i < inputs.size(); i++) {
-      dump_tensor("input_" + std::to_string(i) + ".bin", inputs[i]);
-    }
-    for (size_t i = 0; i < outputs->size(); i++) {
-      dump_tensor("output_" + std::to_string(i) + ".bin", (*outputs)[i]);
-    }
-    for (size_t i = outputs_.size(); i < trt_outputs.size(); i++) {
-      auto tensor_info = dump_outputs_[i - outputs_.size()];
-      dump_tensor(tensor_info.Name() + ".bin", trt_outputs[i]);
-    }
-  }
-  return true;
+  return tensorrt_graph_->Execute(inputs, outputs) == RET_OK;
 }
 
 bool TensorRTExecutor::Resize(const FuncGraphPtr &, const std::vector<tensor::Tensor> &inputs,
