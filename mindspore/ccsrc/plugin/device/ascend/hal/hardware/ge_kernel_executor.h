@@ -66,14 +66,11 @@ class GeKernelExecutor : public DeprecatedKernelExecutor {
 
  private:
   // Launch device aicpu library
-  static void LaunchDeviceLibrary() ;
+  static void LaunchDeviceLibrary();
 
   // launch
   bool PySyncRuning() const;
   bool MemoryCopyAsync(const CNodePtr &node, const vector<AddressPtr> &inputs, const vector<AddressPtr> &outputs) const;
-
-  bool GetKernelRealInputs(const CNodePtr &kernel, const vector<AddressPtr> &inputs,
-                           std::vector<AddressPtr> *real_inputs) const;
 
   mutable std::set<CNodePtr> nop_op_to_memcpy_;
   GeDeviceResManager *res_manager_{nullptr};
