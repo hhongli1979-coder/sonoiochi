@@ -990,7 +990,7 @@ def onp_amax(x, mask):
     return a, b, c, d, e, f, g, h
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -1027,7 +1027,7 @@ def onp_amin(x, mask):
     return a, b, c, d, e, f, g, h
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
