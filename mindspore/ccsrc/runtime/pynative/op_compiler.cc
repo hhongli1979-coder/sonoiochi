@@ -83,7 +83,11 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
 
   graph->set_run_mode(device::RunMode::kKernelMode);
   graph->set_is_from_single_op(true);
-  MS_EXCEPTION_IF_NULL(device_context->kernel_executor_);
+  bool use_dynamic_shape_process = op_run_info->base_op_run_info.use_dynamic_shape_process;
+  auto &kernel_executor =
+    (use_dynamic_shape_process) ? device_context->dyn_kernel_executor_ : device_context->kernel_executor_;
+  MS_EXCEPTION_IF_NULL(kernel_executor);
+
   // session_ is SessionBasic, AscendUnifyMindIR has not been executed.
   //  auto deprecated_kernel_executor =
   //    dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->kernel_executor_.get());
@@ -94,16 +98,17 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
   //  }
   //
   //  opt::OpBackendCommonOptimization(graph);
+
   opt::OptimizationWithoutBackendXXX(graph);
   // Unify the MindIR, must be before of the graph optimization.
   auto deprecated_kernel_executor =
-    dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->kernel_executor_.get());
+    dynamic_cast<device::DeprecatedKernelExecutor *>(kernel_executor.get());
   if (deprecated_kernel_executor != nullptr) {
     deprecated_kernel_executor->AddMindIRPass(graph);
   }
 
   // Select kernel and optimize
-  device_context->kernel_executor_->OptimizeGraph(graph);
+  kernel_executor->OptimizeGraph(graph);
 
   UpdateRefInfoBeforeCreateKernel(op_run_info, graph);
 

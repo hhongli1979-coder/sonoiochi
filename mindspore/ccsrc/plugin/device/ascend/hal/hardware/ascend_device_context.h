@@ -24,6 +24,7 @@
 #include "plugin/device/ascend/hal/hardware/ascend_kernel_executor.h"
 #include "plugin/device/ascend/hal/hardware/ascend_graph_executor.h"
 #include "plugin/device/ascend/hal/hardware/ascend_deprecated_interface.h"
+#include "plugin/device/ascend/hal/hardware/ge_kernel_executor.h"
 
 namespace mindspore {
 namespace device {
@@ -35,7 +36,11 @@ class AscendDeviceResManager;
 class AscendDeviceContext : public DeviceInterface<AscendGraphExecutor, AscendKernelExecutor, AscendDeviceResManager> {
  public:
   explicit AscendDeviceContext(const DeviceContextKey &device_context_key)
-      : DeviceInterface(device_context_key), initialized_(false) {}
+      : DeviceInterface(device_context_key), initialized_(false) {
+    // for acl
+    DeviceContext::dyn_kernel_executor_ = std::make_unique<GeKernelExecutor>();
+    DeviceContext::dyn_kernel_executor_->SetDeviceContext(this);
+  }
   ~AscendDeviceContext() override = default;
 
   // Initialize the device context.

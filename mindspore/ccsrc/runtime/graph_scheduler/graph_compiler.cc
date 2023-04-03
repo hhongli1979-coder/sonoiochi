@@ -440,7 +440,7 @@ GraphId GraphCompiler::CompileDynamicGraph(const GraphSegmentPtr &segment, const
   opt::OptimizationWithoutBackendXXX(graph);
   // Unify the MindIR, must be before of the graph optimization.
   auto deprecated_kernel_executor =
-    dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->kernel_executor_.get());
+    dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->dyn_kernel_executor_.get());
   if (deprecated_kernel_executor != nullptr) {
     deprecated_kernel_executor->AddMindIRPass(graph);
   }
