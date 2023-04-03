@@ -87,6 +87,7 @@ class DeviceContext {
   std::unique_ptr<DeviceResManager> device_res_manager_;
   std::unique_ptr<GraphExecutor> graph_executor_;
   std::unique_ptr<KernelExecutor> kernel_executor_;
+  std::unique_ptr<KernelExecutor> dyn_kernel_executor_;
 };
 using DeviceContextPtr = std::shared_ptr<DeviceContext>;
 
@@ -222,14 +223,10 @@ class KernelExecutor {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 
+  void SetDeviceContext(DeviceContext *device_context) { device_context_ = device_context; }
+
  protected:
   DeviceContext *device_context_{nullptr};
-
- private:
-  template <class... Args>
-  friend class DeviceInterface;
-
-  void SetDeviceContext(DeviceContext *device_context) { device_context_ = device_context; }
 };
 
 class BACKEND_EXPORT DeprecatedKernelExecutor : public KernelExecutor {
@@ -278,8 +275,13 @@ class DeviceInterface<T, Args...> : public DeviceInterface<Args...> {
     } else if constexpr (std::is_base_of_v<KernelExecutor, T>) {
       DeviceInterface::CheckUnset(reinterpret_cast<void *>(DeviceContext::kernel_executor_.get()),
                                   "KernelExecutor has been registered!");
+      DeviceInterface::CheckUnset(reinterpret_cast<void *>(DeviceContext::dyn_kernel_executor_.get()),
+                                  "ACL KernelExecutor has been registered!");
       DeviceContext::kernel_executor_ = std::make_unique<T>();
       DeviceContext::kernel_executor_->SetDeviceContext(this);
+      // for GPU/CPU dynamic shape kernel executor
+      DeviceContext::dyn_kernel_executor_ = std::make_unique<T>();
+      DeviceContext::dyn_kernel_executor_->SetDeviceContext(this);
     }
   }
 

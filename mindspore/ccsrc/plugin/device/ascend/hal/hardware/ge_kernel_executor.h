@@ -66,32 +66,17 @@ class GeKernelExecutor : public DeprecatedKernelExecutor {
 
  private:
   // Launch device aicpu library
-  void LaunchDeviceLibrary() const;
-
-  void SetAtomicCleanToNodes(const KernelGraphPtr &graph,
-                             const std::map<CNodePtr, std::vector<CNodePtr>> &atomics_node) const;
+  static void LaunchDeviceLibrary() ;
 
   // launch
   bool PySyncRuning() const;
   bool MemoryCopyAsync(const CNodePtr &node, const vector<AddressPtr> &inputs, const vector<AddressPtr> &outputs) const;
-  bool LaunchAtomicClean(const CNodePtr &node, const std::vector<AddressPtr> &workspace,
-                         const std::vector<AddressPtr> &outputs, void *stream) const;
 
   bool GetKernelRealInputs(const CNodePtr &kernel, const vector<AddressPtr> &inputs,
                            std::vector<AddressPtr> *real_inputs) const;
-  void PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const;
-  void PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr &graph) const;
-  static void DoSomas(const KernelGraphPtr &graph);
 
-  // Using node to get it's atomics
-  mutable std::map<CNodePtr, std::vector<CNodePtr>> node_atomics_;
-  // Persistent cache for single op execution.
-  // node_atomics_ will be cleaned up in CompileGraph.
-  mutable std::map<CNodePtr, std::vector<CNodePtr>> node_atomics_persistent_cache_;
   mutable std::set<CNodePtr> nop_op_to_memcpy_;
-  mutable std::mutex launch_mutex_;
   GeDeviceResManager *res_manager_{nullptr};
-  GeGraphExecutor *graph_executor_{nullptr};
 };
 }  // namespace ascend
 }  // namespace device

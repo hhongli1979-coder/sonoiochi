@@ -18,27 +18,24 @@
 #include <algorithm>
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/hardware/ascend_graph_optimization.h"
-#include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
 #include "plugin/device/ascend/hal/device/kernel_build_ascend.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_load.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
-#include "plugin/device/ascend/hal/device/ascend_stream_assign.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "include/common/utils/parallel_context.h"
 #include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "acl/acl_rt.h"
-#include "plugin/device/ascend/hal/device/kernel_adjust.h"
 
 #ifndef ENABLE_SECURITY
-#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "toolchain/adx_datadump_callback.h"
-#include "include/common/debug/anf_ir_dump.h"
-#include "debug/debugger/debugger_utils.h"
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
 #include "utils/anf_utils.h"
 #include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
-#include "include/backend/debug/data_dump/overflow_dumper.h"
+#include "debug/data_dump/overflow_dumper.h"
+#include "kernel/acl/acl_kernel_build.h"
+#include "kernel/hccl/hccl_kernel_build.h"
+#include "kernel/aicpu/aicpu_kernel_build.h"
 
 using Adx::AdxRegDumpProcessCallBack;
 using mindspore::device::ascend::ProfilingManager;
@@ -46,93 +43,137 @@ using mindspore::profiler::ascend::MemoryProfiling;
 #endif
 
 namespace mindspore::device::ascend {
-constexpr size_t kAtomicCleanInputSize = 2;
 namespace {
-/*
- * Feature group: Dump.
- * Target device group: Ascend.
- * Runtime category: MindRT.
- * Description: Parse config json file and register callback to adx.
- */
+// TODO: mock linqingke
+KernelType GetKernelTypeFromGe(const AnfNodePtr &node) { return KernelType::ACL_KERNEL; }
 
-void RemovePlaceHolder(const KernelGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  const auto &nodes = graph->execution_order();
+using AclKernelFormatList = std::vector<std::pair<std::vector<string>, std::vector<string>>>;
+AclKernelFormatList GetVaildFormat(const AnfNodePtr &node) {
+  auto input_num = common::AnfAlgo::GetInputTensorNum(node);
+  auto output_num = AnfAlgo::GetOutputTensorNum(node);
+  std::vector<std::string> inputs_format(input_num, kOpFormat_DEFAULT);
+  std::vector<std::string> outputs_format(output_num, kOpFormat_DEFAULT);
+  return {std::make_pair(inputs_format, outputs_format)};
+}
+}  // namespace
+namespace {
+constexpr uint32_t kFirstItem = 0;
+void AclSelectKernel(const AnfNodePtr &kernel) {
+  auto cand_format = GetVaildFormat(kernel);
+  if (cand_format.empty()) {
+    MS_LOG(EXCEPTION) << "The kernel: " << kernel->fullname_with_scope()
+                      << " does not have a supported dynamic shape format on the Ascend platform.";
+  }
 
-  for (const auto &node : nodes) {
-    auto op_name = common::AnfAlgo::GetCNodeName(node);
-    static const std::set<std::string> place_holder_nodes = {kDynamicRNNOpName, kDynamicGRUV2OpName};
-    auto iter = place_holder_nodes.find(op_name);
-    if (iter != place_holder_nodes.end()) {
-      // keep placeholder for acl_kernel
-      auto is_acl_kernel = AnfAlgo::GetKernelType(node) == KernelType::ACL_KERNEL;
-      if (!is_acl_kernel) {
-        auto none_index = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(node, kAttrPlaceHolderIndex);
-        // Remove seq_length
-        auto input_num = common::AnfAlgo::GetInputTensorNum(node);
-        std::vector<AnfNodePtr> new_inputs = {common::AnfAlgo::GetCNodePrimitiveNode(node)};
-        for (size_t i = 0; i < input_num; ++i) {
-          auto item = std::find(none_index.begin(), none_index.end(), i);
-          if (item == none_index.end()) {
-            auto input_node = common::AnfAlgo::GetInputNode(node, i);
-            new_inputs.emplace_back(input_node);
-          }
-        }
-        (void)node->set_inputs(new_inputs);
-        // update attr
-        common::AnfAlgo::EraseNodeAttr(kAttrPlaceHolderIndex, node);
-        MS_LOG(DEBUG) << "Remove placeholder input and kAttrPlaceHolderIndex for " << op_name;
-      }
+  // Currently only the first legal format is used.
+  auto &input_formats = cand_format.at(kFirstItem).first;
+  auto &output_formats = cand_format.at(kFirstItem).second;
+  std::vector<TypeId> input_types;
+  std::vector<TypeId> output_types;
+  // TODO: need check by yongqiang and sijia
+  std::vector<kernel::KernelObjectType> input_object_types;
+  std::vector<kernel::KernelObjectType> output_object_types;
+
+  for (size_t i = 0; i < common::AnfAlgo::GetInputTensorNum(kernel); i++) {
+    input_types.push_back(AnfAlgo::GetInputDeviceDataType(kernel, i));
+    input_object_types.push_back(kernel::KernelObjectType::TENSOR);
+  }
+  for (size_t i = 0; i < AnfUtils::GetOutputTensorNum(kernel); i++) {
+    output_types.push_back(common::AnfAlgo::GetOutputInferDataType(kernel, i));
+    output_object_types.push_back(kernel::KernelObjectType::TENSOR);
+  }
+  auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+  MS_EXCEPTION_IF_NULL(builder);
+  builder->SetKernelType(KernelType::ACL_KERNEL);
+  builder->SetInputsFormat(input_formats);
+  builder->SetInputsDeviceType(input_types);
+  builder->SetInputsKernelObjectType(input_object_types);
+  builder->SetOutputsFormat(output_formats);
+  builder->SetOutputsDeviceType(output_types);
+  builder->SetOutputsKernelObjectType(output_object_types);
+  AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel.get());
+}
+
+bool GeKernelBuild(const std::vector<CNodePtr> &kernels) {
+  for (auto kernel : kernels) {
+    kernel::KernelModPtr kernel_mod_ptr = nullptr;
+    if (AnfAlgo::GetKernelType(kernel) == KernelType::ACL_KERNEL) {
+      kernel_mod_ptr = kernel::AclOpBuild(kernel);
+    } else if (AnfAlgo::GetKernelType(kernel) == KernelType::HCCL_KERNEL) {
+      kernel_mod_ptr = kernel::HcclOpBuild(kernel);
+    } else if (AnfAlgo::GetKernelType(kernel) == KernelType::AICPU_KERNEL) {
+      kernel_mod_ptr = kernel::AicpuOpBuild(kernel);
+    } else {
+      MS_LOG(EXCEPTION) << "The kernel: " << kernel->fullname_with_scope() << " kernel build failed, kernel type: "
+                        << kernel::KernelTypeLabel(AnfAlgo::GetKernelType(kernel));
     }
+    MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
+    AnfAlgo::SetKernelMod(kernel_mod_ptr, kernel.get());
   }
 }
 }  // namespace
 
 void GeKernelExecutor::Initialize() {
-  kernel::ascend::TbeKernelCompileManager::GetInstance().TbeInitialize();
+  MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::Initialize";
   res_manager_ = dynamic_cast<GeDeviceResManager *>(device_context_->device_res_manager_.get());
   MS_EXCEPTION_IF_NULL(res_manager_);
-  graph_executor_ = dynamic_cast<GeGraphExecutor *>(device_context_->graph_executor_.get());
-  MS_EXCEPTION_IF_NULL(graph_executor_);
 }
 
 void GeKernelExecutor::Destroy() {
+  MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::Destroy";
   AscendGraphOptimization::GetInstance().Reset();
   res_manager_ = nullptr;
-  graph_executor_ = nullptr;
 }
 
 void GeKernelExecutor::UnifyMindIR(const KernelGraphPtr &graph) const {
+  MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::UnifyMindIR";
   MS_EXCEPTION_IF_NULL(graph);
   AscendGraphOptimization::GetInstance().UnifyMindIR(graph);
 }
 
 void GeKernelExecutor::AddUnifyMindIRPass(const std::shared_ptr<opt::GraphOptimizer> &opt) const {
+  MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::AddUnifyMindIRPass";
   AscendGraphOptimization::GetInstance().AddUnifyMindIRPass(opt);
 }
 
 void GeKernelExecutor::AddMindIRPass(const KernelGraphPtr &graph) const {
+  MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::AddMindIRPass";
   AscendGraphOptimization::GetInstance().AscendMindIRPass(graph);
 }
 
 void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
+  MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::OptimizeGraph";
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  AscendGraphOptimization::GetInstance().OpAdaptation(kernel_graph);
-  if (kernel_graph->is_from_single_op()) {
-    AscendGraphOptimization::GetInstance().OptimizeSingleOpGraph(kernel_graph);
-  } else {
-    AscendGraphOptimization::GetInstance().OptimizeGraph(kernel_graph);
+  // select kernel
+  const auto &kernels = kernel_graph->execution_order();
+  for (auto kernel : kernels) {
+    auto kernel_type = GetKernelTypeFromGe(kernel);
+    if (kernel_type == KernelType::ACL_KERNEL) {
+      AclSelectKernel(kernel);
+    } else if (kernel_type == KernelType::HCCL_KERNEL) {
+      // TODO: do hccl select kernel
+    } else if (kernel_type == KernelType::AICPU_KERNEL) {
+      // TODO: do custom aicpu select kernel
+    } else {
+      MS_LOG(EXCEPTION) << "The kernel: " << kernel->fullname_with_scope()
+                        << " does not support dynamic shape on the Ascend platform, kernel type: "
+                        << kernel::KernelTypeLabel(kernel_type);
+    }
   }
+  // insert transdata? do some pass?
 }
 
 void GeKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
-  SelectKernelInfoAfterKernelSelect(nodes);
+  MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::CreateKernel";
+  // TODO: some new node will be added after optimize?
+  //  SelectKernelInfoAfterKernelSelect(nodes);
 
+  // build kernel mod
   MS_LOG(INFO) << "Status record: start create kernel.";
   PROF_START(create_kernel);
-  auto ret = device::ascend::KernelBuild(nodes);
+  auto ret = GeKernelBuild(nodes);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Kernel build error.";
   }
@@ -140,7 +181,8 @@ void GeKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
   MS_LOG(INFO) << "Status record: end create kernel.";
 }
 
-void GeKernelExecutor::LaunchDeviceLibrary() const {
+void GeKernelExecutor::LaunchDeviceLibrary() {
+  MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::LaunchDeviceLibrary";
   MS_LOG(INFO) << "Status record: start launch device library.";
   auto ret = mindspore::kernel::AicpuOpKernelLoad::GetInstance().LaunchAicpuKernelSo();
   if (!ret) {
@@ -149,94 +191,14 @@ void GeKernelExecutor::LaunchDeviceLibrary() const {
   MS_LOG(INFO) << "Status record: end launch device library.";
 }
 
-void GeKernelExecutor::SetAtomicCleanToNodes(const KernelGraphPtr &graph,
-                                                 const std::map<CNodePtr, std::vector<CNodePtr>> &atomics_node) const {
-  // don't clear node_atomics_ in the end, since atomic_clean_nodes_ in kernel.h is weakptr
-  MS_EXCEPTION_IF_NULL(graph);
-  auto nodes = graph->execution_order();
-  for (const auto &node : nodes) {
-    auto it = atomics_node.find(node);
-    if (it != atomics_node.end()) {
-      const auto &atomics = it->second;
-      auto kernel_mod = AnfAlgo::GetKernelMod(node);
-      auto ascend_kernel_mod = dynamic_cast<kernel::AscendKernelMod *>(kernel_mod);
-      if (ascend_kernel_mod != nullptr) {
-        ascend_kernel_mod->SetAtomicCleanNodes(atomics);
-      }
-    }
-  }
-}
-
 void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
+  MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::PreprocessBeforeRun";
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  if (kernel_graph->is_from_single_op()) {
-    PreprocessBeforeRunSingleOpGraph(kernel_graph);
-  } else {
-    device::KernelAdjust::GetInstance().InsertDeviceLoopCtrl(kernel_graph);
-    device::KernelAdjust::GetInstance().AssignLoopCtrlMemory(*kernel_graph);
-    PreprocessBeforeRunGraph(kernel_graph);
-  }
-}
 
-void GeKernelExecutor::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const {
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_LOG(INFO) << "Status record: start preprocess before run graph. graph id: " << graph->graph_id();
-  PROF_START(preprocess_before_run_graph);
-  try {
-    if (graph->is_graph_run_mode()) {
-//      graph_executor_->PreprocessBeforeRun(graph);
-    } else if (graph->is_dynamic_shape() && (IsGraphMode() || graph->has_flag(kFlagPyNativeRunInGraph))) {
-      RemovePlaceHolder(graph);
-      device::ascend::InsertAtomicCleanOps(graph->execution_order(), &node_atomics_);
-      SetAtomicCleanToNodes(graph, node_atomics_);  // graph mode may can do it too, instead of update execorder
-      AscendStreamAssign::GetInstance().AssignStream(NOT_NULL(graph));
-      graph->PrintGraphExecuteOrder();
-      AssignOutputNopNodeDeviceAddress(graph, device_context_);
-      LaunchDeviceLibrary();
-    } else {
-      PreprocessBeforeRunSingleOpGraph(graph);
-      AscendStreamAssign::GetInstance().AssignStream(NOT_NULL(graph));
-      const auto &kernels = graph->execution_order();
-      CreateKernel(kernels);
-      DoSomas(NOT_NULL(graph));
-    }
-  } catch (const std::exception &e) {
-    MS_LOG(EXCEPTION) << "Preprocess failed before run graph " << graph->graph_id()
-                      << ".#dmsg#Framework Error Message:#dmsg#" << e.what();
-  }
-
-  const std::vector<CNodePtr> &kernels = graph->execution_order();
-  for (const auto &kernel : kernels) {
-    common::AnfAlgo::SetNodeAttr(kAttrMSFunction, MakeValue(true), kernel);
-  }
-
-  PROF_END(preprocess_before_run_graph);
-  MS_LOG(INFO) << "Status record: end preprocess before run graph. graph id: " << graph->graph_id();
-}
-
-void GeKernelExecutor::DoSomas(const KernelGraphPtr &graph) {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  // somas
-  if (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
-    auto somas = std::make_shared<AscendSomas>();
-    bool ret = somas->Assign(graph);
-    if (ret) {
-      MS_LOG(INFO) << "Somas allocate success for graph " << graph->graph_id()
-                   << " somas size: " << graph->somas_whole_block_size();
-    } else {
-      MS_LOG(WARNING) << "Somas allocate failed for graph " << graph->graph_id();
-    }
-  }
-  MS_LOG(INFO) << "Status record: end preprocess before run graph. graph id: " << graph->graph_id();
-}
-
-void GeKernelExecutor::PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr &graph) const {
-  MS_EXCEPTION_IF_NULL(graph);
-  RemovePlaceHolder(graph);
-  const auto &nodes = graph->execution_order();
+  // nop op -> memcpy
+  const auto &nodes = kernel_graph->execution_order();
   for (const auto &node : nodes) {
     auto op_name = common::AnfAlgo::GetCNodeName(node);
     // Save the nop_op that needs to be memcpy
@@ -250,27 +212,19 @@ void GeKernelExecutor::PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr &gr
       MS_EXCEPTION_IF_NULL(kernel_mod);
       is_host_reshape_op = kernel_mod->GetKernelModType() == kernel::KernelModType::HostKernelMod;
     }
-    bool nop_op_is_not_dynamic_shape = !graph->is_dynamic_shape() && nop_nodes.find(op_name) != nop_nodes.end();
+    bool nop_op_is_not_dynamic_shape = !kernel_graph->is_dynamic_shape() && nop_nodes.find(op_name) != nop_nodes.end();
     bool is_transpose_nop = (op_name == prim::kPrimTranspose->name() || op_name == prim::kPrimTransposeD->name()) &&
                             common::AnfAlgo::HasNodeAttr(kAttrNopOp, node);
-    if (is_transpose_nop || (nop_op_is_not_dynamic_shape && !is_host_reshape_op)) {
+    bool is_dynamic_shape_skip_execute = AnfAlgo::IsDynamicShapeSkipExecute(node);
+    if (is_dynamic_shape_skip_execute || is_transpose_nop || (nop_op_is_not_dynamic_shape && !is_host_reshape_op)) {
       nop_op_to_memcpy_.insert(node);
     }
   }
 
-  device::ascend::InsertAtomicCleanOps(nodes, &node_atomics_persistent_cache_);
-  std::vector<CNodePtr> atomic_nodes;
-  for (const auto &node : nodes) {
-    auto iter = node_atomics_persistent_cache_.find(node);
-    if (iter != node_atomics_persistent_cache_.end()) {
-      const auto &atomics = iter->second;
-      (void)std::copy(atomics.begin(), atomics.end(), std::back_inserter(atomic_nodes));
-    }
-  }
-
-  SetAtomicCleanToNodes(graph, node_atomics_persistent_cache_);
-  CreateKernel(atomic_nodes);
+  // load aicpu so
   LaunchDeviceLibrary();
+  // build kernel mod
+  CreateKernel(nodes);
 }
 
 bool GeKernelExecutor::PySyncRuning() const {
@@ -285,7 +239,7 @@ bool GeKernelExecutor::PySyncRuning() const {
 }
 
 bool GeKernelExecutor::MemoryCopyAsync(const CNodePtr &node, const vector<AddressPtr> &inputs,
-                                           const vector<AddressPtr> &outputs) const {
+                                       const vector<AddressPtr> &outputs) const {
   MS_LOG(DEBUG) << "Launch MemoryCopyAsync instead for kernel " << node->fullname_with_scope();
   if (inputs.size() != 1 || outputs.size() != 1) {
     MS_LOG(WARNING) << "Kernel " << node->fullname_with_scope() << " input output size should be 1 but"
@@ -305,12 +259,13 @@ bool GeKernelExecutor::MemoryCopyAsync(const CNodePtr &node, const vector<Addres
 }
 
 bool GeKernelExecutor::GetKernelRealInputs(const CNodePtr &kernel, const vector<AddressPtr> &inputs,
-                                               std::vector<AddressPtr> *real_inputs) const {
+                                           std::vector<AddressPtr> *real_inputs) const {
   if (AnfAlgo::GetKernelType(kernel) == KernelType::ACL_KERNEL) {
     *real_inputs = inputs;
     return true;
   }
 
+  // for custom aicpu
   auto input_num = common::AnfAlgo::GetInputTensorNum(kernel);
   if (input_num != inputs.size()) {
     MS_LOG(ERROR) << "Input num is " << input_num << " but input address num is " << inputs.size();
@@ -329,8 +284,8 @@ bool GeKernelExecutor::GetKernelRealInputs(const CNodePtr &kernel, const vector<
 }
 
 bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<AddressPtr> &inputs,
-                                        const vector<AddressPtr> &workspace, const vector<AddressPtr> &outputs,
-                                        size_t stream_id) const {
+                                    const vector<AddressPtr> &workspace, const vector<AddressPtr> &outputs,
+                                    size_t stream_id) const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto graph_id = AnfAlgo::GetGraphId(kernel.get());
@@ -361,19 +316,6 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Address
     register_dumper->OpDebugRegisterForStream(kernel);
   }
 #endif
-  bool is_dynamic_shape = common::AnfAlgo::IsDynamicShape(kernel);
-  if (!is_dynamic_shape || !(common::AnfAlgo::GetBooleanAttr(kernel, kAttrMSFunction))) {
-    auto iter = node_atomics_persistent_cache_.find(kernel);
-    if (iter != node_atomics_persistent_cache_.end()) {
-      std::lock_guard<std::mutex> locker(launch_mutex_);
-      // launch atomic clean
-      if (!LaunchAtomicClean(kernel, workspace, outputs, stream)) {
-        MS_LOG(ERROR) << "Launch AtomicClean failed, pre kernel full name: " << kernel->fullname_with_scope();
-        return false;
-      }
-    }
-  }
-
   // launch kernel
   if (nop_op_to_memcpy_.find(kernel) != nop_op_to_memcpy_.end()) {
     if (!MemoryCopyAsync(kernel, real_inputs, outputs)) {
@@ -402,49 +344,7 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Address
     ascend_instance->GetNodeTaskIdStreamId(kernel, graph_id, UintToInt(device_id), kernel_type, kernel_mod->task_id());
   }
 #endif
+  // for PyNative Sync Run mode
   return PySyncRuning();
 }
-
-bool GeKernelExecutor::LaunchAtomicClean(const CNodePtr &node, const std::vector<AddressPtr> &workspace,
-                                             const std::vector<AddressPtr> &outputs, void *stream) const {
-  auto iter = node_atomics_persistent_cache_.find(node);
-  if (iter == node_atomics_persistent_cache_.end()) {
-    return true;
-  }
-  if (AnfAlgo::IsDynamicShapeSkipExecute(node)) {
-    return true;
-  }
-  MS_LOG(DEBUG) << "Launch atomic clean for kernel " << node->fullname_with_scope();
-  auto atomic_node = iter->second.at(0);
-  vector<AddressPtr> atomic_inputs;
-  // The output addr need to clean
-  MS_EXCEPTION_IF_NULL(atomic_node);
-  if (atomic_node->inputs().size() != kAtomicCleanInputSize) {
-    MS_LOG(EXCEPTION) << "Atomic Addr clean Node Input nodes not equal 2.";
-  }
-  if (common::AnfAlgo::HasNodeAttr(kAttrAtomicOutputIndexs, node)) {
-    auto clean_output_indexes = common::AnfAlgo::GetNodeAttr<std::vector<size_t>>(node, kAttrAtomicOutputIndexs);
-    for (auto output_index : clean_output_indexes) {
-      if (output_index >= outputs.size()) {
-        MS_LOG(EXCEPTION) << "Invalid output_index:" << output_index << " except less than " << outputs.size();
-      }
-      atomic_inputs.push_back(outputs[output_index]);
-    }
-  }
-
-  // The workspace addr need to clean
-  if (common::AnfAlgo::HasNodeAttr(kAttrAtomicWorkspaceIndexs, node)) {
-    auto clean_workspace_indexes = common::AnfAlgo::GetNodeAttr<std::vector<size_t>>(node, kAttrAtomicWorkspaceIndexs);
-    for (auto workspace_index : clean_workspace_indexes) {
-      if (workspace_index >= workspace.size()) {
-        MS_LOG(EXCEPTION) << "Invalid workspace_index:" << workspace_index << " except less than " << workspace.size();
-      }
-      atomic_inputs.push_back(workspace[workspace_index]);
-    }
-  }
-  // Launch Atomic Node
-  auto kernel_mod = AnfAlgo::GetKernelMod(atomic_node);
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-  return kernel_mod->Launch(atomic_inputs, {}, {}, stream);
-}
-}  // namespace mindspore
+}  // namespace mindspore::device::ascend
