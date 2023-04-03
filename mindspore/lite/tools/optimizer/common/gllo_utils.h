@@ -124,7 +124,7 @@ ParameterPtr BuildFloatVecParameterNode(const FuncGraphPtr &func_graph, const st
                                         const std::string &node_name);
 
 CNodePtr GenTransposeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, const std::vector<int> &perm,
-                          const std::string &cnode_name);
+                          const std::string &cnode_name, bool repalce = false);
 
 CNodePtr GenCastNode(const FuncGraphPtr &graph, const AnfNodePtr &input_node, const std::string &cnode_name,
                      const TypeId dst_type, const AbstractBasePtr &abstract);

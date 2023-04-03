@@ -19,6 +19,7 @@
 #include <memory>
 #include <vector>
 #include <algorithm>
+#include <set>
 #include "src/common/primitive_t_utils.h"
 #include "tools/common/node_util.h"
 #include "tools/common/tensor_util.h"
@@ -31,6 +32,8 @@
 #include "tools/optimizer/graph/lite_tensor_extractor.h"
 #include "nnacl/op_base.h"
 #include "ops/op_utils.h"
+#include "tools/optimizer/format/to_nchw_format.h"
+#include "tools/optimizer/format/to_nhwc_format.h"
 
 namespace mindspore {
 namespace opt {
@@ -69,6 +72,11 @@ bool NodeInferShape::JudgeOpSupportInfer(const CNodePtr &cnode) {
   }
   auto prim_t = lite::GetPrimitiveT(cnode->input(0));
   if (prim_t == nullptr) {
+    return false;
+  }
+  static const std::set<schema::PrimitiveType> nnacl_to_ops_infer = {schema::PrimitiveType_Resize};
+
+  if (nnacl_to_ops_infer.find(prim_t->value.type) != nnacl_to_ops_infer.end()) {
     return false;
   }
   auto parameter_gen =
@@ -158,6 +166,91 @@ STATUS NodeInferShape::InferShape(const CNodePtr &cnode) {
                        [](const lite::Tensor *output) { return output->format(); });
   (void)anf_prim->AddAttr(kOutputsFormat, MakeValue(outputs_format));
   return ret;
+}
+
+STATUS NodeInferShape::OpsInferShape(const FuncGraphPtr &func_graph, const CNodePtr &cnode, bool invalid) {
+  auto anf_prim = GetValueNode<std::shared_ptr<Primitive>>(cnode->input(0));
+  if (anf_prim == nullptr) {
+    MS_LOG(DEBUG) << "primitive is nullptr";
+    return lite::RET_ERROR;
+  }
+  (void)anf_prim->AddAttr(kInferDone, MakeValue<bool>(false));
+  auto found = abstract::GetPrimitiveInferImpl(anf_prim);
+  if (!found.has_value()) {
+    MS_LOG(ERROR) << "Can't find the infer impl for ops: " << anf_prim->name();
+    return lite::RET_ERROR;
+  }
+  auto infer = found.value();
+  if (!infer.IsImplInferShapeAndType()) {
+    MS_LOG(ERROR) << "For ops: " << anf_prim->name() << ", the InferShapeAndType is not implemented.";
+    return lite::RET_ERROR;
+  }
+
+  AbstractBasePtrList abs_list;
+  abs_list.reserve(cnode->size());
+  (void)std::transform(cnode->inputs().cbegin() + 1, cnode->inputs().cend(), std::back_inserter(abs_list),
+                       [](const AnfNodePtr &node) {
+                         const auto &abs = node->abstract();
+                         if (abs == nullptr) {
+                           MS_EXCEPTION_IF_CHECK_FAIL(node->isa<ValueNode>(), node->ToString() + " has no abstract");
+                           return node->cast<ValueNodePtr>()->value()->ToAbstract();
+                         }
+                         return abs;
+                       });
+  AbstractBasePtr result = found->InferShapeAndType(nullptr, anf_prim, abs_list);
+  if (result == nullptr) {
+    MS_LOG(ERROR) << "For ops: " << anf_prim->name() << ", call InferShapeAndType failed.";
+    return lite::RET_ERROR;
+  }
+  cnode->set_abstract(result);
+  if (!invalid) {
+    (void)anf_prim->AddAttr(kInferDone, MakeValue<bool>(true));
+  }
+  return RET_OK;
+}
+
+STATUS NodeInferShape::InferShapeByNCHW(const FuncGraphPtr &func_graph, const CNodePtr &cnode, bool invalid) {
+  CHECK_NULL_RETURN(cnode);
+  STATUS infer_ret = RET_OK;
+  auto nchw_format_pass = std::make_shared<opt::ToNCHWFormat>(fmk_type_, train_flag_);
+  if (nchw_format_pass == nullptr) {
+    MS_LOG(ERROR) << "new ToNCHWFormat failed.";
+    return RET_ERROR;
+  }
+  auto ret = nchw_format_pass->RunPassOneNode(func_graph, cnode);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "RunPassOneNode " << cnode->fullname_with_scope() << " failed.";
+    return ret;
+  }
+
+  try {
+    infer_ret = OpsInferShape(func_graph, cnode, invalid);
+  } catch (const std::exception &e) {
+    if (invalid) {
+      infer_ret = lite::RET_INFER_INVALID;
+    } else {
+      std::cout << e.what() << std::endl;
+      infer_ret = RET_ERROR;
+    }
+  }
+  if (invalid) {
+    if (infer_ret != RET_OK) {
+      infer_ret = lite::RET_INFER_INVALID;
+    }
+  }
+
+  auto nhwc_format_pass = std::make_shared<opt::ToNHWCFormat>(fmk_type_, train_flag_);
+  if (nhwc_format_pass == nullptr) {
+    MS_LOG(ERROR) << "new ToNHWCFormat failed.";
+    return RET_ERROR;
+  }
+  ret = nhwc_format_pass->RunPassOneNode(func_graph, cnode);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "RunPassOneNode " << cnode->fullname_with_scope() << " failed.";
+    return ret;
+  }
+
+  return infer_ret;
 }
 
 std::vector<int> NodeInferShape::GetInputShape(const CNodePtr &cnode, size_t index) {
