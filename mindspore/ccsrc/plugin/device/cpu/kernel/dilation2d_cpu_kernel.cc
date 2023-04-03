@@ -117,8 +117,8 @@ bool Dilation2DCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> 
       for (size_t pos = 0; pos < output_plane_size; ++pos) {
         size_t pos_h = pos / output_width % output_height;
         size_t pos_w = pos % output_width;
-        size_t h_start = LongToSize(SizeToLong(pos_h * stride_height) - pad_top);
-        size_t w_start = LongToSize(SizeToLong(pos_w * stride_width) - pad_left);
+        int64_t h_start = SizeToLong(pos_h * stride_height) - pad_top;
+        int64_t w_start = SizeToLong(pos_w * stride_width) - pad_left;
 
         T max_val = std::numeric_limits<T>::lowest();
 
