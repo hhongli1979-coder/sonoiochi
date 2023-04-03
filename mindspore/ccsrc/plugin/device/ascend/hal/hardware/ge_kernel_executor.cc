@@ -20,10 +20,8 @@
 #include "plugin/device/ascend/hal/hardware/ascend_graph_optimization.h"
 #include "plugin/device/ascend/hal/device/kernel_build_ascend.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_load.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "include/common/utils/parallel_context.h"
-#include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "acl/acl_rt.h"
 
 #ifndef ENABLE_SECURITY
@@ -34,7 +32,6 @@
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "debug/data_dump/overflow_dumper.h"
 #include "kernel/acl/acl_kernel_build.h"
-#include "kernel/hccl/hccl_kernel_build.h"
 #include "kernel/aicpu/aicpu_kernel_build.h"
 
 using Adx::AdxRegDumpProcessCallBack;
@@ -48,7 +45,7 @@ namespace {
 KernelType GetKernelTypeFromGe(const AnfNodePtr &node) { return KernelType::ACL_KERNEL; }
 
 using AclKernelFormatList = std::vector<std::pair<std::vector<string>, std::vector<string>>>;
-AclKernelFormatList GetVaildFormat(const AnfNodePtr &node) {
+AclKernelFormatList GetValidFormat(const AnfNodePtr &node) {
   auto input_num = common::AnfAlgo::GetInputTensorNum(node);
   auto output_num = AnfAlgo::GetOutputTensorNum(node);
   std::vector<std::string> inputs_format(input_num, kOpFormat_DEFAULT);
@@ -59,7 +56,7 @@ AclKernelFormatList GetVaildFormat(const AnfNodePtr &node) {
 namespace {
 constexpr uint32_t kFirstItem = 0;
 void AclSelectKernel(const AnfNodePtr &kernel) {
-  auto cand_format = GetVaildFormat(kernel);
+  auto cand_format = GetValidFormat(kernel);
   if (cand_format.empty()) {
     MS_LOG(EXCEPTION) << "The kernel: " << kernel->fullname_with_scope()
                       << " does not have a supported dynamic shape format on the Ascend platform.";
@@ -70,16 +67,17 @@ void AclSelectKernel(const AnfNodePtr &kernel) {
   auto &output_formats = cand_format.at(kFirstItem).second;
   std::vector<TypeId> input_types;
   std::vector<TypeId> output_types;
-  // TODO: need check by yongqiang and sijia
   std::vector<kernel::KernelObjectType> input_object_types;
   std::vector<kernel::KernelObjectType> output_object_types;
 
   for (size_t i = 0; i < common::AnfAlgo::GetInputTensorNum(kernel); i++) {
     input_types.push_back(AnfAlgo::GetInputDeviceDataType(kernel, i));
+    // no tuple in PyNative dynamic shape
     input_object_types.push_back(kernel::KernelObjectType::TENSOR);
   }
   for (size_t i = 0; i < AnfUtils::GetOutputTensorNum(kernel); i++) {
     output_types.push_back(common::AnfAlgo::GetOutputInferDataType(kernel, i));
+    // no tuple in PyNative dynamic shape
     output_object_types.push_back(kernel::KernelObjectType::TENSOR);
   }
   auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
@@ -95,12 +93,10 @@ void AclSelectKernel(const AnfNodePtr &kernel) {
 }
 
 bool GeKernelBuild(const std::vector<CNodePtr> &kernels) {
-  for (auto kernel : kernels) {
+  for (const auto &kernel : kernels) {
     kernel::KernelModPtr kernel_mod_ptr = nullptr;
     if (AnfAlgo::GetKernelType(kernel) == KernelType::ACL_KERNEL) {
       kernel_mod_ptr = kernel::AclOpBuild(kernel);
-    } else if (AnfAlgo::GetKernelType(kernel) == KernelType::HCCL_KERNEL) {
-      kernel_mod_ptr = kernel::HcclOpBuild(kernel);
     } else if (AnfAlgo::GetKernelType(kernel) == KernelType::AICPU_KERNEL) {
       kernel_mod_ptr = kernel::AicpuOpBuild(kernel);
     } else {
@@ -122,6 +118,7 @@ void GeKernelExecutor::Initialize() {
 
 void GeKernelExecutor::Destroy() {
   MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::Destroy";
+  // TODO: need check memo
   AscendGraphOptimization::GetInstance().Reset();
   res_manager_ = nullptr;
 }
@@ -149,12 +146,10 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   // select kernel
   const auto &kernels = kernel_graph->execution_order();
-  for (auto kernel : kernels) {
+  for (const auto &kernel : kernels) {
     auto kernel_type = GetKernelTypeFromGe(kernel);
     if (kernel_type == KernelType::ACL_KERNEL) {
       AclSelectKernel(kernel);
-    } else if (kernel_type == KernelType::HCCL_KERNEL) {
-      // TODO: do hccl select kernel
     } else if (kernel_type == KernelType::AICPU_KERNEL) {
       // TODO: do custom aicpu select kernel
     } else {
@@ -163,7 +158,7 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
                         << kernel::KernelTypeLabel(kernel_type);
     }
   }
-  // insert transdata? do some pass?
+  // TODO: insert transdata? do some pass?
 }
 
 void GeKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
@@ -216,6 +211,7 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
     bool nop_op_is_not_dynamic_shape = !kernel_graph->is_dynamic_shape() && nop_nodes.find(op_name) != nop_nodes.end();
     bool is_transpose_nop = (op_name == prim::kPrimTranspose->name() || op_name == prim::kPrimTransposeD->name()) &&
                             common::AnfAlgo::HasNodeAttr(kAttrNopOp, node);
+    // TODO: need check when GE reducesum pass add
     bool is_dynamic_shape_skip_execute = AnfAlgo::IsDynamicShapeSkipExecute(node);
     if (is_dynamic_shape_skip_execute || is_transpose_nop || (nop_op_is_not_dynamic_shape && !is_host_reshape_op)) {
       nop_op_to_memcpy_.insert(node);
@@ -259,31 +255,6 @@ bool GeKernelExecutor::MemoryCopyAsync(const CNodePtr &node, const vector<Addres
   return true;
 }
 
-bool GeKernelExecutor::GetKernelRealInputs(const CNodePtr &kernel, const vector<AddressPtr> &inputs,
-                                           std::vector<AddressPtr> *real_inputs) const {
-  if (AnfAlgo::GetKernelType(kernel) == KernelType::ACL_KERNEL) {
-    *real_inputs = inputs;
-    return true;
-  }
-
-  // for custom aicpu
-  auto input_num = common::AnfAlgo::GetInputTensorNum(kernel);
-  if (input_num != inputs.size()) {
-    MS_LOG(ERROR) << "Input num is " << input_num << " but input address num is " << inputs.size();
-    return false;
-  }
-
-  for (size_t i = 0; i < input_num; ++i) {
-    auto real_index = AnfAlgo::GetInputGraphIdxByKernelIdx(kernel, i);
-    if (real_index >= input_num) {
-      MS_LOG(ERROR) << "Total input num is " << input_num << " but get real_index " << real_index;
-      return false;
-    }
-    real_inputs->push_back(inputs[real_index]);
-  }
-  return true;
-}
-
 bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<AddressPtr> &inputs,
                                     const vector<AddressPtr> &workspace, const vector<AddressPtr> &outputs,
                                     size_t stream_id) const {
@@ -294,13 +265,6 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Address
   KernelType kernel_type = AnfAlgo::GetKernelType(kernel);
   MS_EXCEPTION_IF_NULL(kernel);
   (void)res_manager_->BindDeviceToCurrentThread(false);
-
-  std::vector<AddressPtr> real_inputs;
-  bool ret = GetKernelRealInputs(kernel, inputs, &real_inputs);
-  if (!ret) {
-    MS_LOG(ERROR) << "Get real input fail for kernel " << kernel->fullname_with_scope();
-    return false;
-  }
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
 
@@ -319,13 +283,13 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Address
 #endif
   // launch kernel
   if (nop_op_to_memcpy_.find(kernel) != nop_op_to_memcpy_.end()) {
-    if (!MemoryCopyAsync(kernel, real_inputs, outputs)) {
+    if (!MemoryCopyAsync(kernel, inputs, outputs)) {
       MS_LOG(ERROR) << "Memory copy failed for kernel " << kernel->fullname_with_scope();
       return false;
     }
   } else {
     MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
-    ret = kernel_mod->Launch(real_inputs, workspace, outputs, stream);
+    bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();

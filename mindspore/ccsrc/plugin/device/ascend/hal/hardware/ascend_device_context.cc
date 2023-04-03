@@ -68,13 +68,9 @@ void AscendDeviceContext::Initialize() {
   auto ascend_kernel_executor = dynamic_cast<AscendKernelExecutor *>(kernel_executor_.get());
   MS_EXCEPTION_IF_NULL(ascend_kernel_executor);
   ascend_kernel_executor->Initialize();
-  if (dyn_kernel_executor_.get() != kernel_executor_.get()) {
-    auto ge_kernel_executor = dynamic_cast<GeKernelExecutor *>(dyn_kernel_executor_.get());
-    MS_EXCEPTION_IF_NULL(ge_kernel_executor);
-    ge_kernel_executor->Initialize();
-  } else {
-    MS_LOG(WARNING) << "Ascend Kernel Executor and Ascend Dyn Kernel Executor is same!";
-  }
+  auto ge_kernel_executor = dynamic_cast<GeKernelExecutor *>(dyn_kernel_executor_.get());
+  MS_EXCEPTION_IF_NULL(ge_kernel_executor);
+  ge_kernel_executor->Initialize();
   auto ascend_graph_executor = dynamic_cast<AscendGraphExecutor *>(graph_executor_.get());
   MS_EXCEPTION_IF_NULL(ascend_graph_executor);
   ascend_graph_executor->Initialize();
@@ -111,13 +107,10 @@ void AscendDeviceContext::Destroy() {
   auto ascend_kernel_executor = dynamic_cast<AscendKernelExecutor *>(kernel_executor_.get());
   MS_EXCEPTION_IF_NULL(ascend_kernel_executor);
   ascend_kernel_executor->Destroy();
-  if (kernel_executor_.get() != dyn_kernel_executor_.get()) {
-    auto ge_kernel_executor = dynamic_cast<GeKernelExecutor *>(dyn_kernel_executor_.get());
-    MS_EXCEPTION_IF_NULL(ge_kernel_executor);
-    ge_kernel_executor->Destroy();
-  } else {
-    MS_LOG(WARNING) << "Ascend Kernel Executor and Ascend Dyn Kernel Executor is same!";
-  }
+  auto ge_kernel_executor = dynamic_cast<GeKernelExecutor *>(dyn_kernel_executor_.get());
+  MS_EXCEPTION_IF_NULL(ge_kernel_executor);
+  ge_kernel_executor->Destroy();
+  MS_EXCEPTION_IF_NULL(device_res_manager_);
   device_res_manager_->Destroy();
   if (runtime_instance_) {
     runtime_instance_ = nullptr;
