@@ -1442,29 +1442,32 @@ __global__ void BroadcastCmpKernel(const size_t l0, const size_t l1, const size_
                                    const size_t l5, const size_t l6, const size_t r0, const size_t r1, const size_t r2,
                                    const size_t r3, const size_t r4, const size_t r5, const size_t r6, const size_t d0,
                                    const size_t d1, const size_t d2, const size_t d3, const size_t d4, const size_t d5,
-                                   const size_t d6, const T *x0, const T *x1, bool *y) {
-  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < d0 * d1 * d2 * d3 * d4 * d5 * d6;
-       pos += blockDim.x * gridDim.x) {
-    size_t i = pos / (d1 * d2 * d3 * d4 * d5 * d6) % d0;
-    size_t j = pos / (d2 * d3 * d4 * d5 * d6) % d1;
-    size_t k = pos / (d3 * d4 * d5 * d6) % d2;
-    size_t l = pos / (d4 * d5 * d6) % d3;
-    size_t m = pos / (d5 * d6) % d4;
+                                   const size_t d6, const size_t s_l1, const size_t s_l2, const size_t s_l3,
+                                   const size_t s_l4, const size_t s_l5, const size_t s_r1, const size_t s_r2,
+                                   const size_t s_r3, const size_t s_r4, const size_t s_r5, const size_t s_d1,
+                                   const size_t s_d2, const size_t s_d3, const size_t s_d4, const size_t s_d5,
+                                   const T *x0, const T *x1, bool *y, const size_t size) {
+  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < size; pos += blockDim.x * gridDim.x) {
+    size_t i = pos / (s_d1) % d0;
+    size_t j = pos / (s_d2) % d1;
+    size_t k = pos / (s_d3) % d2;
+    size_t l = pos / (s_d4) % d3;
+    size_t m = pos / (s_d5) % d4;
     size_t n = pos / d6 % d5;
     size_t o = pos % d6;
 
-    size_t l_index = Index(i, l0) * l1 * l2 * l3 * l4 * l5 * l6;
-    l_index += Index(j, l1) * l2 * l3 * l4 * l5 * l6;
-    l_index += Index(k, l2) * l3 * l4 * l5 * l6;
-    l_index += Index(l, l3) * l4 * l5 * l6;
-    l_index += Index(m, l4) * l5 * l6;
+    size_t l_index = Index(i, l0) * s_l1;
+    l_index += Index(j, l1) * s_l2;
+    l_index += Index(k, l2) * s_l3;
+    l_index += Index(l, l3) * s_l4;
+    l_index += Index(m, l4) * s_l5;
     l_index += Index(n, l5) * l6;
     l_index += Index(o, l6);
-    size_t r_index = Index(i, r0) * r1 * r2 * r3 * r4 * r5 * r6;
-    r_index += Index(j, r1) * r2 * r3 * r4 * r5 * r6;
-    r_index += Index(k, r2) * r3 * r4 * r5 * r6;
-    r_index += Index(l, r3) * r4 * r5 * r6;
-    r_index += Index(m, r4) * r5 * r6;
+    size_t r_index = Index(i, r0) * s_r1;
+    r_index += Index(j, r1) * s_r2;
+    r_index += Index(k, r2) * s_r3;
+    r_index += Index(l, r3) * s_r4;
+    r_index += Index(m, r4) * s_r5;
     r_index += Index(n, r5) * r6;
     r_index += Index(o, r6);
     y[pos] = Func()(x0[l_index], x1[r_index]);
@@ -1475,6 +1478,23 @@ template <typename T>
 void BroadcastCmp(const std::vector<size_t> &x0_dims, const std::vector<size_t> &x1_dims,
                   const std::vector<size_t> &y_dims, enum BinaryOpType op, const T *x0, const T *x1, bool *y,
                   cudaStream_t stream) {
+  size_t stride_x0[5];
+  size_t stride_x1[5];
+  size_t stride_y[5];
+
+  size_t x0_d = x0_dims[5];
+  size_t x1_d = x1_dims[5];
+  size_t y_d = y_dims[5];
+
+  for (size_t i = 5; i > 0; i--) {
+    x0_d *= x0_dims[i];  // stride of i-D
+    stride_x0[i - 1] = x0_d;
+    y_d *= y_dims[i];
+    stride_y[i - 1] = y_d;
+    x1_d *= x1_dims[i];
+    stride_x1[i - 1] = x1_d;
+  }
+
   size_t size = 1;
   for (auto d : y_dims) {
     size *= d;
@@ -1485,42 +1505,58 @@ void BroadcastCmp(const std::vector<size_t> &x0_dims, const std::vector<size_t> 
       return BroadcastCmpKernel<T, GreaterFunc<T>><<<(size + 255) / 256, 256, 0, stream>>>(
         x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
         x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
-        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+        y_dims[4], y_dims[5], y_dims[6], stride_x0[0], stride_x0[1], stride_x0[2], stride_x0[3], stride_x0[4],
+        stride_x1[0], stride_x1[1], stride_x1[2], stride_x1[3], stride_x1[4], stride_y[0], stride_y[1], stride_y[2],
+        stride_y[3], stride_y[4], x0, x1, y, size);
     case BinaryOpType::kLess:
       return BroadcastCmpKernel<T, LessFunc<T>><<<(size + 255) / 256, 256, 0, stream>>>(
         x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
         x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
-        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+        y_dims[4], y_dims[5], y_dims[6], stride_x0[0], stride_x0[1], stride_x0[2], stride_x0[3], stride_x0[4],
+        stride_x1[0], stride_x1[1], stride_x1[2], stride_x1[3], stride_x1[4], stride_y[0], stride_y[1], stride_y[2],
+        stride_y[3], stride_y[4], x0, x1, y, size);
     case BinaryOpType::kEqual:
       return BroadcastCmpKernel<T, EqualFunc<T>><<<(size + 255) / 256, 256, 0, stream>>>(
         x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
         x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
-        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+        y_dims[4], y_dims[5], y_dims[6], stride_x0[0], stride_x0[1], stride_x0[2], stride_x0[3], stride_x0[4],
+        stride_x1[0], stride_x1[1], stride_x1[2], stride_x1[3], stride_x1[4], stride_y[0], stride_y[1], stride_y[2],
+        stride_y[3], stride_y[4], x0, x1, y, size);
     case BinaryOpType::kGreaterEqual:
       return BroadcastCmpKernel<T, GreaterEqualFunc<T>><<<(size + 255) / 256, 256, 0, stream>>>(
         x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
         x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
-        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+        y_dims[4], y_dims[5], y_dims[6], stride_x0[0], stride_x0[1], stride_x0[2], stride_x0[3], stride_x0[4],
+        stride_x1[0], stride_x1[1], stride_x1[2], stride_x1[3], stride_x1[4], stride_y[0], stride_y[1], stride_y[2],
+        stride_y[3], stride_y[4], x0, x1, y, size);
     case BinaryOpType::kLessEqual:
       return BroadcastCmpKernel<T, LessEqualFunc<T>><<<(size + 255) / 256, 256, 0, stream>>>(
         x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
         x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
-        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+        y_dims[4], y_dims[5], y_dims[6], stride_x0[0], stride_x0[1], stride_x0[2], stride_x0[3], stride_x0[4],
+        stride_x1[0], stride_x1[1], stride_x1[2], stride_x1[3], stride_x1[4], stride_y[0], stride_y[1], stride_y[2],
+        stride_y[3], stride_y[4], x0, x1, y, size);
     case BinaryOpType::kNotEqual:
       return BroadcastCmpKernel<T, NotEqualFunc<T>><<<(size + 255) / 256, 256, 0, stream>>>(
         x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
         x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
-        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+        y_dims[4], y_dims[5], y_dims[6], stride_x0[0], stride_x0[1], stride_x0[2], stride_x0[3], stride_x0[4],
+        stride_x1[0], stride_x1[1], stride_x1[2], stride_x1[3], stride_x1[4], stride_y[0], stride_y[1], stride_y[2],
+        stride_y[3], stride_y[4], x0, x1, y, size);
     case BinaryOpType::kLogicalAnd:
       return BroadcastCmpKernel<T, LogicalAndFunc<T>><<<(size + 255) / 256, 256, 0, stream>>>(
         x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
         x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
-        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+        y_dims[4], y_dims[5], y_dims[6], stride_x0[0], stride_x0[1], stride_x0[2], stride_x0[3], stride_x0[4],
+        stride_x1[0], stride_x1[1], stride_x1[2], stride_x1[3], stride_x1[4], stride_y[0], stride_y[1], stride_y[2],
+        stride_y[3], stride_y[4], x0, x1, y, size);
     case BinaryOpType::kLogicalOr:
       return BroadcastCmpKernel<T, LogicalOrFunc<T>><<<(size + 255) / 256, 256, 0, stream>>>(
         x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
         x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
-        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+        y_dims[4], y_dims[5], y_dims[6], stride_x0[0], stride_x0[1], stride_x0[2], stride_x0[3], stride_x0[4],
+        stride_x1[0], stride_x1[1], stride_x1[2], stride_x1[3], stride_x1[4], stride_y[0], stride_y[1], stride_y[2],
+        stride_y[3], stride_y[4], x0, x1, y, size);
     default:
       break;
   }
