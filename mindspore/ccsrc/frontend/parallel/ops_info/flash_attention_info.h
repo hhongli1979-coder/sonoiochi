@@ -34,14 +34,15 @@ class FlashAttentionPrimitiveInfo : public OperatorInfo {
  public:
   // Generate all strategies and the corresponding cost for this MatMul operator
   FlashAttentionPrimitiveInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
-             const PrimitiveAttrs &attrs)
+                              const PrimitiveAttrs &attrs)
       : OperatorInfo(name, inputs_shape, outputs_shape, attrs, std::make_shared<MatMulCost>()) {}
   ~FlashAttentionPrimitiveInfo() override = default;
   std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
 
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
+
  protected:
-  Status InferForwardCommunication() override {return SUCCESS;}
+  Status InferForwardCommunication() override { return SUCCESS; }
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
   Status GetAttrs() override;

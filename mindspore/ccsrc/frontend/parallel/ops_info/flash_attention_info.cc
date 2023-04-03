@@ -41,10 +41,10 @@ Status FlashAttentionPrimitiveInfo::SetCostUnderStrategy(const StrategyPtr &stra
 Status FlashAttentionPrimitiveInfo::GetAttrs() {
   MS_LOG(INFO) << name_ << ": The size of flash attention attrs:" << attrs_.size();
 
-//  if (attrs_.size() < MATMUL_ATTRS_SIZE) {
-//    MS_LOG(ERROR) << name_ << ": The size of attrs small than 2, got " << attrs_.size();
-//    return FAILED;
-//  }
+  //  if (attrs_.size() < MATMUL_ATTRS_SIZE) {
+  //    MS_LOG(ERROR) << name_ << ": The size of attrs small than 2, got " << attrs_.size();
+  //    return FAILED;
+  //  }
 
   // infer inputs dimension size
   if ((inputs_shape_.size() != FLASH_ATTENTION_INPUTS_SIZE) ||
@@ -136,8 +136,8 @@ Status FlashAttentionPrimitiveInfo::CheckStrategy(const StrategyPtr &strategy) {
   MS_LOG(INFO) << name_ << " mp: " << mp;
 
   auto dp_mp_shard_cfg = std::vector<long long>({dp, mp, 1, 1});  // Q K V attn_mask dropout_mask shard cfg.
-  auto dp_shard_cfg = std::vector<long long>({dp, 1, 1});  // Q K V attn_mask dropout_mask shard cfg.
-  auto attn_mask_shard_cfg = std::vector<long long>({1, 1, 1});  // Q K V attn_mask dropout_mask shard cfg.
+  auto dp_shard_cfg = std::vector<long long>({dp, 1, 1});         // Q K V attn_mask dropout_mask shard cfg.
+  auto attn_mask_shard_cfg = std::vector<long long>({1, 1, 1});   // Q K V attn_mask dropout_mask shard cfg.
 
   bool q_stgy_shard_ok = std::equal(stgy_q_dim.begin(), stgy_q_dim.end(), dp_mp_shard_cfg.begin());
   bool k_stgy_shard_ok = std::equal(stgy_k_dim.begin(), stgy_k_dim.end(), dp_mp_shard_cfg.begin());
@@ -175,8 +175,8 @@ Status FlashAttentionPrimitiveInfo::InferTensorMap() {
   inputs_tensor_map_.push_back({3, 2, 1, 0});  // K
   inputs_tensor_map_.push_back({3, 2, 1, 0});  // V
   inputs_tensor_map_.push_back({-1});          // dim_mask
-  inputs_tensor_map_.push_back({-1, 1, 0});  // attn_mask
-  inputs_tensor_map_.push_back({3, 1, 0});  // dropout_mask
+  inputs_tensor_map_.push_back({-1, 1, 0});    // attn_mask
+  inputs_tensor_map_.push_back({3, 1, 0});     // dropout_mask
 
   outputs_tensor_map_.push_back({3, 2, 1, 0});  // O
   outputs_tensor_map_.push_back({3, 2, 1});     // L
