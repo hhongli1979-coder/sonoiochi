@@ -50,7 +50,6 @@ static std::map<KernelType, TaskInfoTaskType> KernelType2TaskTypeEnum{
   {KernelType::AICPU_KERNEL, TaskInfoTaskType::MSPROF_AI_CPU},
   {KernelType::RT_KERNEL, TaskInfoTaskType::MSPROF_RTS},
   {KernelType::HCCL_KERNEL, TaskInfoTaskType::MSPROF_HCCL},
-  {KernelType::HOST_KERNEL, TaskInfoTaskType::MSPROF_UNKNOWN_TYPE},
   {KernelType::CPU_KERNEL, TaskInfoTaskType::MSPROF_UNKNOWN_TYPE},
   {KernelType::GPU_KERNEL, TaskInfoTaskType::MSPROF_UNKNOWN_TYPE},
   {KernelType::BISHENG_KERNEL, TaskInfoTaskType::MSPROF_UNKNOWN_TYPE},

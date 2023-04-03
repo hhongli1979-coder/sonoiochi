@@ -42,7 +42,6 @@ std::string KernelTypeLabel(const KernelType &kernel_type) {
                                                         {KernelType::RT_KERNEL, "RT_KERNEL"},
                                                         {KernelType::HCCL_KERNEL, "HCCL_KERNEL"},
                                                         {KernelType::TBE_KERNEL, "TBE_KERNEL"},
-                                                        {KernelType::HOST_KERNEL, "HOST_KERNEL"},
                                                         {KernelType::CPU_KERNEL, "CPU_KERNEL"},
                                                         {KernelType::GPU_KERNEL, "GPU_KERNEL"},
                                                         {KernelType::BISHENG_KERNEL, "BISHENG_KERNEL"},
