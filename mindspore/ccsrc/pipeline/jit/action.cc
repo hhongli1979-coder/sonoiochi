@@ -321,12 +321,16 @@ FuncGraphPtr Renormalize(const ResourcePtr &resource, const FuncGraphPtr &func_g
 #ifdef ENABLE_PROFILE
   double t1 = GetTime();
 #endif
+  auto engine = resource->engine();
+  MS_EXCEPTION_IF_NULL(engine);
+  engine->set_check_side_effect(true);
   abstract::AnalysisResult result = AbstractAnalyze(resource, func_graph, args_abs, true);
 #ifdef ENABLE_PROFILE
   double t2 = GetTime();
 #endif
   auto res = ProgramSpecialize(resource, func_graph, result.context);
   resource->set_func_graph(res);
+  engine->set_check_side_effect(false);
 #ifdef ENABLE_PROFILE
   double t3 = GetTime();
   MsProfile::StatTime("renormalize.infer", t2 - t1);
