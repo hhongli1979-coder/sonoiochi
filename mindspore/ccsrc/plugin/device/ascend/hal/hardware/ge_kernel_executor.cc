@@ -110,6 +110,7 @@ bool GeKernelBuild(const std::vector<CNodePtr> &kernels) {
     MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
     AnfAlgo::SetKernelMod(kernel_mod_ptr, kernel.get());
   }
+  return true;
 }
 }  // namespace
 
