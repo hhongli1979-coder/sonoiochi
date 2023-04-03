@@ -69,6 +69,8 @@ class BACKEND_EXPORT ComputeGraphNode : public NodeBase {
 
   void set_abnormal_callback(std::shared_ptr<std::function<void(void)>> abnormal_callback) override;
 
+  const std::string &client_ip() const { return client_ip_; }
+
  private:
   // Send the register message to the meta server node when this node process startup.
   bool Register();
@@ -109,6 +111,9 @@ class BACKEND_EXPORT ComputeGraphNode : public NodeBase {
   std::shared_ptr<std::function<void(void)>> abnormal_callback_;
 
   mutable std::shared_mutex exchange_meta_mutex_;
+
+  // After connecting to other nodes, this client_ip_ is set and used for external communication.
+  std::string client_ip_;
 };
 }  // namespace topology
 }  // namespace cluster

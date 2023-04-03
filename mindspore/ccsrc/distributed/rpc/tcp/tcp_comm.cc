@@ -225,6 +225,15 @@ bool TCPComm::StartServerSocket(const MemAllocateCallback &allocate_cb) {
 
 int TCPComm::GetServerFd() const { return server_fd_; }
 
+std::string TCPComm::GetSrcIp(const std::string &dst_url) {
+  std::lock_guard<std::mutex> lock(*conn_mutex_);
+
+  MS_EXCEPTION_IF_NULL(conn_pool_);
+  Connection *conn = conn_pool_->FindConnection(dst_url);
+  MS_EXCEPTION_IF_NULL(conn);
+  return conn->src_ip;
+}
+
 void TCPComm::ReadCallBack(void *connection) {
   const int max_recv_count = 3;
   Connection *conn = reinterpret_cast<Connection *>(connection);
@@ -450,8 +459,11 @@ bool TCPComm::Connect(const std::string &dst_url, const MemFreeCallback &free_cb
       conn = nullptr;
       return false;
     }
-    conn->source = SocketOperation::GetLocalIP() + ":" + std::to_string(SocketOperation::GetPort(sock_fd));
+
+    conn->src_ip = SocketOperation::GetIp(sock_fd);
+    conn->source = conn->src_ip + ":" + std::to_string(SocketOperation::GetPort(sock_fd));
     conn->destination = dst_url;
+    MS_LOG(INFO) << "Connection " << sock_fd << " source: " << conn->source << ", destination: " << conn->destination;
 
     // Check the state of this new created connection.
     uint32_t interval = 1;

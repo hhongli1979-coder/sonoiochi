@@ -81,6 +81,9 @@ class TCPComm {
    */
   const MemAllocateCallback &allocate_cb() const { return allocate_cb_; }
 
+  // Get a connection's source ip address with specified dst_url.
+  std::string GetSrcIp(const std::string &dst_url);
+
  private:
   // Build the connection.
   Connection *CreateDefaultConn(const std::string &to);
