@@ -1242,7 +1242,7 @@ def multinomial(input, num_samples, replacement=True, seed=None):
         >>> print(output)
         [1 1 2 1]
         >>> # case 3: The output is random, num_sample == x_length = 4, and replacement is True,
-        >>> # Can extract the same elements。
+        >>> # Can extract the same elements.
         >>> input = Tensor([0, 9, 4, 0], mstype.float32)
         >>> output = ops.multinomial(input, 4, True)
         >>> print(output)
