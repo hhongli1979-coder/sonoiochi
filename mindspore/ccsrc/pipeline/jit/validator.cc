@@ -43,6 +43,7 @@ using mindspore::abstract::AbstractSequence;
 using mindspore::abstract::AbstractTensor;
 using mindspore::abstract::AbstractTuple;
 using mindspore::abstract::AbstractType;
+using mindspore::abstract::AbstractAny;
 
 void ValidateOperation(const AnfNodePtr &node) {
   if (!IsValueNode<Primitive>(node)) {
@@ -80,6 +81,10 @@ bool CheckAbstractScalar(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   AbstractBasePtr abstract = node->abstract();
   if (abstract->isa<AbstractScalar>()) {
+    if (abstract->has_user_data("__py_execute_abstract__")) {
+      node->set_abstract(std::make_shared<AbstractAny>());
+      return true;
+    }
     TypePtr type = abstract->GetTypeTrack();
     MS_EXCEPTION_IF_NULL(type);
     if (type->isa<EnvType>() || type->isa<MsClassType>()) {

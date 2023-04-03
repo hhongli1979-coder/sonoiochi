@@ -61,7 +61,7 @@ FuncGraphPtr MetaFuncGraph::GenerateFuncGraph(const abstract::AbstractBasePtrLis
   (void)std::transform(args_abs_list.begin(), args_abs_list.end(), std::back_inserter(types),
                        [](const AbstractBasePtr &arg) -> TypePtr {
                          MS_EXCEPTION_IF_NULL(arg);
-                         if (arg->isa<abstract::AbstractAny>()) {
+                         if (arg->isa<abstract::AbstractAny>() || arg->has_user_data("__py_execute_abstract__")) {
                            return std::make_shared<External>();
                          }
                          return arg->BuildType();

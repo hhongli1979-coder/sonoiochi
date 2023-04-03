@@ -19,6 +19,7 @@
 #include "abstract/utils.h"
 #include "runtime/graph_scheduler/actor/output_actor.h"
 #include "utils/log_adapter.h"
+#include "mindspore/ccsrc/plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
 
 namespace mindspore {
 namespace runtime {
@@ -68,6 +69,20 @@ size_t SwitchActor::GetIndex(const OpContext<DeviceTensor> *const context) const
   if (size > sizeof(int64_t)) {
     MS_LOG(ERROR) << "Index must be Int type.";
     return 0;
+  }
+
+  // The PyExecute node judges the boolean value based on PyExecuteOutputUserData.
+  const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
+  if (support_fallback_runtime) {
+    auto switch_node = node();
+    if (IsPrimitiveCNode(switch_node, prim::kPrimSwitch)) {
+      constexpr size_t cond_index = 1;
+      auto cond_node = switch_node->cast<CNodePtr>()->input(cond_index);
+      auto obj = kernel::GetPyExecuteOutputObject(cond_node);
+      if (py::isinstance<py::bool_>(obj)) {
+        return static_cast<int64_t>(py::cast<bool>(obj) ? 1 : 0);
+      }
+    }
   }
 
   int64_t index = 0;
