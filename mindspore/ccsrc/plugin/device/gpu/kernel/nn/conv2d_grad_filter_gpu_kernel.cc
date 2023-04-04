@@ -16,7 +16,6 @@
 
 #include "plugin/device/gpu/kernel/nn/conv2d_grad_filter_gpu_kernel.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/pad_impl.cuh"
-
 namespace mindspore {
 namespace kernel {
 constexpr int kInputDimSize = 4;
@@ -40,6 +39,8 @@ constexpr auto kInputDim = 3;
 
 constexpr auto k2DHeightIndexNCHW = 2;
 constexpr auto k2DHeightIndexNHWC = 1;
+
+Conv2DParamsCache<Conv2DParamsValue<cudnnConvolutionBwdFilterAlgo_t>> bwd_filter_algo_cache;
 
 using KernelRunFunc = ConvGradFilterBkwGpuKernelMod::KernelRunFunc;
 const std::vector<std::pair<KernelAttr, KernelRunFunc>> &ConvGradFilterBkwGpuKernelMod::GetFuncList() const {
@@ -361,8 +362,29 @@ int ConvGradFilterBkwGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
     CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnSetConvolutionMathType(conv_desc_, CUDNN_TENSOR_OP_MATH),
                                         "cudnnSetConvolutionMathType failed.")
   }
-  SelectAlgorithm(x_desc_real);
-  InitSizeLists();
+  SetConv2DParamsKey(&conv_params_, group_, cudnn_data_type_, pad_list_, stride_, dilation_, in_shape, filter_shape,
+                     dy_shape, data_format_, pad_mode_);
+
+  Conv2DParamsValue<cudnnConvolutionBwdFilterAlgo_t> conv2d_params_value;
+  if (!bwd_filter_algo_cache.find(conv_params_, &conv2d_params_value)) {
+    MS_LOG(DEBUG) << "Cache miss" << conv_params_;
+    SelectAlgorithm(x_desc_real);
+    InitSizeLists();
+    SetConv2DParamsValue(&conv2d_params_value, algo_, input_size_, dy_size_, output_size_, workspace_size_,
+                         padded_size_);
+    bwd_filter_algo_cache.insert(conv_params_, conv2d_params_value);
+  } else {
+    algo_ = conv2d_params_value.algo_;
+    workspace_size_ = conv2d_params_value.workspace_size_;
+    padded_size_ = conv2d_params_value.padded_size_;
+    if (use_pad_) {
+      workspace_size_list_.push_back(padded_size_);
+    }
+    input_size_list_.emplace_back(conv2d_params_value.filter_size_);
+    input_size_list_.emplace_back(conv2d_params_value.input_size_);
+    output_size_list_.emplace_back(conv2d_params_value.output_size_);
+    (void)workspace_size_list_.insert(workspace_size_list_.begin(), workspace_size_);
+  }
   return KRET_OK;
 }
 

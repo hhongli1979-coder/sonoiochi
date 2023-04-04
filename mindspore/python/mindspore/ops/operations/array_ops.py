@@ -3206,6 +3206,11 @@ class StridedSlice(PrimitiveWithInfer):
             raise ValueError(f"For '{self.name}', only support one ellipsis in the index, but got {ellipsis_mask}.")
         validator.check_non_negative_int(new_axis_mask, 'new_axis_mask', self.name)
         validator.check_non_negative_int(shrink_axis_mask, 'shrink_axis_mask', self.name)
+        skip_mask = [begin_mask, end_mask, ellipsis_mask,
+                     new_axis_mask, shrink_axis_mask]
+        skip_mask = int(
+            ''.join(map(str, [int(elem == 0) for elem in skip_mask])), 2)
+        self.add_prim_attr('skip_mask', skip_mask)
 
     def __infer__(self, x, begin, end, strides):
         begin_v, begin_len = self._check_and_get_value(begin, 'begin')

@@ -111,14 +111,31 @@ std::string BroadcastOpGpuKernelMod::GetValidKernelTypes() {
 int BroadcastOpGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                     const std::vector<KernelTensorPtr> &outputs,
                                     const std::map<uint32_t, tensor::TensorPtr> &) {
-  if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
-    return ret;
+  input_size_list_.clear();
+  for (auto &input : inputs) {
+    size_t tensor_size = 0;
+    MS_EXCEPTION_IF_NULL(input);
+    size_t type_size = GetTypeByte(TypeIdToType(input->GetDtype()));
+    auto shape = input->GetShapeVector();
+    if (!IsValidShape(shape)) {
+      // early stop if any input shape contains -1/-2, which means input shape is dynamic
+      return KRET_UNKNOWN_SHAPE;
+    } else {
+      tensor_size =
+        shape.empty() ? type_size : std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
+      tensor_size = std::max(tensor_size, type_size);
+    }
+    (void)input_size_list_.emplace_back(tensor_size);
   }
 
   lhs_shape_ = LongVecToSizeVec(inputs.at(kIndex0)->GetShapeVector());
   rhs_shape_ = LongVecToSizeVec(inputs.at(kIndex1)->GetShapeVector());
-  output_shape_ = LongVecToSizeVec(outputs.at(kIndex0)->GetShapeVector());
+  auto shape = outputs.at(kIndex0)->GetShapeVector();
+  output_shapes_ = {shape};
+  output_shape_ = LongVecToSizeVec(shape);
   output_num_ = std::accumulate(output_shape_.begin(), output_shape_.end(), size_t(1), std::multiplies<size_t>());
+  output_size_list_ = {output_num_ * GetTypeByte(TypeIdToType(outputs.at(kIndex0)->GetDtype()))};
+
   is_null_input_ = CHECK_SHAPE_NULL(lhs_shape_, kernel_name_, "input_0") ||
                    CHECK_SHAPE_NULL(rhs_shape_, kernel_name_, "input_1") ||
                    CHECK_SHAPE_NULL(output_shape_, kernel_name_, "output_0");

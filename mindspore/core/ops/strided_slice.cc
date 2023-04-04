@@ -468,6 +468,20 @@ void StridedSlice::set_shrink_axis_mask(int64_t shrink_axis_mask) {
   (void)CheckAndConvertUtils::CheckInteger(kShrinkAxisMask, shrink_axis_mask, kGreaterEqual, 0, this->name());
   (void)this->AddAttr(kShrinkAxisMask, api::MakeValue(shrink_axis_mask));
 }
+
+void StridedSlice::set_skip_mask(const std::vector<bool> &skip_mask) {
+  std::bitset<5> skip_mask_bits;
+  for (auto i = 0; i < 5; i++) {
+    skip_mask_bits[i] = skip_mask[i];
+  }
+  (void)this->AddAttr(kAttrSkipMask, api::MakeValue(skip_mask));
+}
+
+int64_t StridedSlice::get_skip_mask() const {
+  auto value_ptr = GetAttr(kAttrSkipMask);
+  return GetValue<int64_t>(value_ptr);
+}
+
 int64_t StridedSlice::get_shrink_axis_mask() const {
   auto value_ptr = GetAttr(kShrinkAxisMask);
   return GetValue<int64_t>(value_ptr);
@@ -493,6 +507,13 @@ void StridedSlice::Init(int64_t begin_mask, int64_t end_mask, int64_t ellipsis_m
   this->set_ellipsis_mask(ellipsis_mask);
   this->set_new_axis_mask(new_axis_mask);
   this->set_shrink_axis_mask(shrink_axis_mask);
+  this->set_skip_mask({
+    begin_mask == 0,
+    end_mask == 0,
+    ellipsis_mask == 0,
+    new_axis_mask == 0,
+    shrink_axis_mask == 0,
+  });
 }
 
 AbstractBasePtr StridedSliceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
