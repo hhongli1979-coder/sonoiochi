@@ -22,7 +22,7 @@
 #include "nnacl/layer_norm_parameter.h"
 
 namespace mindspore::lite::micro::nnacl {
-class LayerNormFP32Coder final : public OperatorCoder {
+class LayerNormFP32Coder : public OperatorCoder {
  public:
   LayerNormFP32Coder(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                      const LiteGraph::Node *node, size_t node_index, Target target)
@@ -33,7 +33,7 @@ class LayerNormFP32Coder final : public OperatorCoder {
 
   int DoCode(CoderContext *const context) override;
 
- private:
+ protected:
   LayerNormParameter *param_;
 };
 }  // namespace mindspore::lite::micro::nnacl
