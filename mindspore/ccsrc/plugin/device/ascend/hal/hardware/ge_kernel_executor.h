@@ -26,9 +26,7 @@
 #include "runtime/device/memory_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_kernel_runtime.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
-#include "plugin/device/ascend/hal/hardware/ge_device_res_manager.h"
-#include "plugin/device/ascend/hal/hardware/ge_graph_executor.h"
-#include "plugin/device/ascend/hal/hardware/ascend_somas.h"
+#include "plugin/device/ascend/hal/hardware/ascend_device_res_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -73,7 +71,7 @@ class GeKernelExecutor : public DeprecatedKernelExecutor {
   bool MemoryCopyAsync(const CNodePtr &node, const vector<AddressPtr> &inputs, const vector<AddressPtr> &outputs) const;
 
   mutable std::set<CNodePtr> nop_op_to_memcpy_;
-  GeDeviceResManager *res_manager_{nullptr};
+  AscendDeviceResManager *res_manager_{nullptr};
 };
 }  // namespace ascend
 }  // namespace device
