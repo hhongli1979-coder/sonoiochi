@@ -1,7 +1,7 @@
 mindspore.ops.cumsum
 ====================
 
-.. py:function:: mindspore.ops.cumsum(x, axis, dtype=None)
+.. py:function:: mindspore.ops.cumsum(x, axis, *, dtype=None)
 
     计算输入Tensor `x` 沿轴 `axis` 的累积和。
 
@@ -14,6 +14,8 @@ mindspore.ops.cumsum
     参数：
         - **x** (Tensor) - 输入要累积和的Tensor。
         - **axis** (int) - 累积和计算的轴。
+
+    关键字参数：
         - **dtype** (:class:`mindspore.dtype`, 可选) - 输出数据类型。如果不为None，则输入会转化为 `dtype`。这有利于防止数值溢出。如果为None，则输出和输入的数据类型一致。默认值：None。
 
     返回：
