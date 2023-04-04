@@ -290,7 +290,8 @@ void DataDumper::OpDebugUnregister() {
 #ifndef ENABLE_SECURITY
 void DataDumper::DumpKernelOutput(const CNodePtr &kernel, void *args, NotNull<aicpu::dump::Task *> task) {
   MS_EXCEPTION_IF_NULL(kernel);
-  if (DumpJsonParser::GetInstance().IsHCCLKernelInput(kernel->fullname_with_scope())) {
+  if (DumpJsonParser::GetInstance().IsHCCLKernelInput(kernel->fullname_with_scope()) &&
+      DumpJsonParser::GetInstance().op_debug_mode() > 0) {
     if (!DumpJsonParser::GetInstance().HCCLOutputNeedDump(kernel->fullname_with_scope())) {
       MS_LOG(INFO) << "The output of node = " << kernel->fullname_with_scope() << " is not hccl node output.";
       return;
@@ -341,7 +342,8 @@ void DataDumper::DumpKernelInput(const CNodePtr &kernel, void *args, NotNull<aic
     return;
   }
   MS_EXCEPTION_IF_NULL(kernel);
-  if (DumpJsonParser::GetInstance().IsHCCLKernelInput(kernel->fullname_with_scope())) {
+  if (DumpJsonParser::GetInstance().IsHCCLKernelInput(kernel->fullname_with_scope()) &&
+      DumpJsonParser::GetInstance().op_debug_mode() > 0)  {
     MS_LOG(INFO) << "The input of node = " << kernel->fullname_with_scope() << " is hccl prev node input.";
     return;
   }
