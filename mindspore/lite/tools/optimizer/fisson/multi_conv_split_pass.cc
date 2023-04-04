@@ -25,6 +25,7 @@
 #include "tools/optimizer/parallel/split_strategy.h"
 #include "nnacl/op_base.h"
 #include "ops/op_utils.h"
+#include "ops/tuple_get_item.h"
 
 using mindspore::schema::PrimitiveType_Conv2dTransposeFusion;
 namespace mindspore {

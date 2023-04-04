@@ -54,6 +54,7 @@
 #include "tools/optimizer/fusion/encoder_layer_fusion.h"
 #include "tools/optimizer/fusion/decoder_layer_fusion.h"
 #include "tools/optimizer/fusion/glu_fusion.h"
+
 #include "tools/optimizer/fusion/tflite_rel_pos_multi_head_attention_fusion.h"
 #include "tools/optimizer/fusion/matmul_add_fusion.h"
 #include "tools/optimizer/fusion/matmul_mul_fusion.h"
@@ -89,6 +90,7 @@
 #include "tools/optimizer/graph/specify_graph_input_format.h"
 #include "tools/optimizer/graph/dump_graph.h"
 #include "tools/optimizer/graph/eliminate_redundant_cast_pass.h"
+#include "tools/optimizer/fisson/use_past_embedding.h"
 #include "tools/converter/quantizer/quantization_optimizer.h"
 #include "tools/optimizer/parallel/split_strategy.h"
 #include "tools/optimizer/parallel/spliter.h"
@@ -331,6 +333,7 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
     fusions.push_back(std::make_shared<opt::MultiHeadAttentionFusion>());
     fusions.push_back(std::make_shared<opt::EncoderLayerFusion>());
     fusions.push_back(std::make_shared<opt::DecoderLayerFusion>());
+    fusions.push_back(std::make_shared<opt::UsePastEmbedding>());
   }
   for (size_t index = 0; index < fusions.size(); index++) {
     auto pass_ptr = fusions.at(index);
@@ -339,6 +342,11 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
     if (param->fusion_blacklists.find(pass_name) != param->fusion_blacklists.end()) {
       MS_LOG(INFO) << "Disable fusion: " << pass_name;
       continue;
+    }
+    if (param->optimize_transformer) {
+      if (pass_name == "ConstFoldPass") {
+        continue;
+      }
     }
     fusion_pm->AddPass(pass_ptr);
   }

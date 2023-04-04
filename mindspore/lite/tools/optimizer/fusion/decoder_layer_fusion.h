@@ -60,6 +60,7 @@ class DecoderLayerFusion : public MultiplePatternProcessPass {
   bool IsActGELU(const FuncGraphPtr &func_graph, const EquivPtr &equiv) const;
   lite::STATUS GetEps(const EquivPtr &equiv, VarPtr node_name, float *eps) const;
   VectorRef DefineDecoderLayerNorm(VectorRef input, VarPtr gamma, VarPtr eps) const;
+  BaseRef DefineBatchValidLength(const BaseRef &input, const BaseRef &output_type) const;
 
  protected:
   const std::string kPatternDecoderLayerPre = "PatternDecoderLayerPre";
@@ -114,6 +115,7 @@ class DecoderLayerFusion : public MultiplePatternProcessPass {
   mutable bool is_layernorm_{false};
   mutable ActType act_type_{ActType::ActType_No};
   mutable bool layer_norm_;
+  mutable VarPtr batch_valid_length_{nullptr};
 };
 }  // namespace opt
 }  // namespace mindspore

@@ -154,6 +154,7 @@ int DecoderTensorRT::InitParam(fastertransformer::decoderParamRun *params) {
   params->ffn_param.ffn_param.act_type = (fastertransformer::ActType)(decoder_op->get_act_type());
   params->attn1.attn.position_bias = decoder_op->get_position_bias1();
   params->ffn_param.ffn_param.ffn_bias = !params->attn1.attn.position_bias;
+  params->ffn_param.ffn_param.has_beta = !params->attn1.attn.position_bias;
   params->attn1.attn.qkv_bias = !params->attn1.attn.position_bias;
   params->attn1.attn.projection_bias = !params->attn1.attn.position_bias;
   params->attn1.attn.is_cross = false;

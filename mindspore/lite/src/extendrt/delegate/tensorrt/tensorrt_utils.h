@@ -215,5 +215,6 @@ void Data2Vector(std::vector<float> *dst, const void *src) {
     dst->at(i) = static_cast<float>(src_ptr[i]);
   }
 }
+
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_TENSORRT_UTILS_H_

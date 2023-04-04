@@ -117,6 +117,15 @@ OpParameter *PopulateCustomParameter(const void *prim) {
     memset(param, 0, sizeof(OpParameter));
     param->type_ = PrimType_Inner_DecoderLayer;
     return reinterpret_cast<OpParameter *>(param);
+  } else if (type == "UsePastEmbedding") {
+    std::cout << "UsePastEmbedding populate" << std::endl;
+    auto *param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
+    if (param == nullptr) {
+      MS_LOG(ERROR) << "malloc UsePastEmbedding failed.";
+      return nullptr;
+    }
+    memset(param, 0, sizeof(OpParameter));
+    param->type_ = PrimType_Inner_UsePastEmbedding;
   } else if (type == "FSEDecode") {
     auto *param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
     if (param == nullptr) {
