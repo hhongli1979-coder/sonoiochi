@@ -6196,7 +6196,7 @@ def cummax(input, axis):
     return _cummax(input)
 
 
-def cumsum(x, axis, dtype=None):
+def cumsum(x, axis, *, dtype=None):
     """
     Computes the cumulative sum of input Tensor along `axis`.
 
@@ -6211,6 +6211,8 @@ def cumsum(x, axis, dtype=None):
     Args:
         x (Tensor): The input Tensor to accumulate.
         axis (int): Axis along which the cumulative sum is computed.
+
+    Keyword Args:
         dtype (:class:`mindspore.dtype`, optional): The desired dtype of returned Tensor. If specified,
             the input Tensor will be cast to `dtype` before the computation. This is useful for preventing overflows.
             If not specified, stay the same as original Tensor. Default: None.
