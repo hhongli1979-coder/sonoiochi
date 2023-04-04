@@ -33,6 +33,7 @@
 #include "debug/data_dump/overflow_dumper.h"
 #include "kernel/acl/acl_kernel_build.h"
 #include "kernel/aicpu/aicpu_kernel_build.h"
+#include "kernel/kernel_build_info.h"
 
 using Adx::AdxRegDumpProcessCallBack;
 using mindspore::device::ascend::ProfilingManager;
@@ -55,6 +56,21 @@ AclKernelFormatList GetValidFormat(const AnfNodePtr &node) {
 }  // namespace
 namespace {
 constexpr uint32_t kFirstItem = 0;
+
+TypeId GetInputDeviceType(const AnfNodePtr &kernel_node, size_t input_idx) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  TypeId type = kTypeUnknown;
+  auto input_node = common::AnfAlgo::GetPrevNodeOutput(kernel_node, input_idx).first;
+  MS_EXCEPTION_IF_NULL(input_node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(input_node->kernel_info());
+  if (kernel_info != nullptr && kernel_info->select_kernel_build_info() != nullptr) {
+    type = AnfAlgo::GetPrevNodeOutputDeviceDataType(kernel_node, input_idx);
+  } else {
+    type = common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, input_idx);
+  }
+  return type;
+}
+
 void AclSelectKernel(const AnfNodePtr &kernel) {
   auto cand_format = GetValidFormat(kernel);
   if (cand_format.empty()) {
@@ -71,7 +87,7 @@ void AclSelectKernel(const AnfNodePtr &kernel) {
   std::vector<kernel::KernelObjectType> output_object_types;
 
   for (size_t i = 0; i < common::AnfAlgo::GetInputTensorNum(kernel); i++) {
-    input_types.push_back(AnfAlgo::GetInputDeviceDataType(kernel, i));
+    input_types.push_back(GetInputDeviceType(kernel, i));
     // no tuple in PyNative dynamic shape
     input_object_types.push_back(kernel::KernelObjectType::TENSOR);
   }
@@ -112,13 +128,12 @@ bool GeKernelBuild(const std::vector<CNodePtr> &kernels) {
 
 void GeKernelExecutor::Initialize() {
   MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::Initialize";
-  res_manager_ = dynamic_cast<GeDeviceResManager *>(device_context_->device_res_manager_.get());
+  res_manager_ = dynamic_cast<AscendDeviceResManager *>(device_context_->device_res_manager_.get());
   MS_EXCEPTION_IF_NULL(res_manager_);
 }
 
 void GeKernelExecutor::Destroy() {
   MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::Destroy";
-  // TODO: need check memo
   AscendGraphOptimization::GetInstance().Reset();
   res_manager_ = nullptr;
 }
@@ -140,6 +155,7 @@ void GeKernelExecutor::AddMindIRPass(const KernelGraphPtr &graph) const {
 }
 
 void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
+  // will be cached by OpCompileInfo
   MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::OptimizeGraph";
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
@@ -152,6 +168,7 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
       AclSelectKernel(kernel);
     } else if (kernel_type == KernelType::AICPU_KERNEL) {
       // TODO: do custom aicpu select kernel
+      MS_LOG(EXCEPTION) << "The kernel: " << kernel->fullname_with_scope() << " does not support dynamic shape aicpu";
     } else {
       MS_LOG(EXCEPTION) << "The kernel: " << kernel->fullname_with_scope()
                         << " does not support dynamic shape on the Ascend platform, kernel type: "
