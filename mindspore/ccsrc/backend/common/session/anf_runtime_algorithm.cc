@@ -1626,15 +1626,27 @@ bool AnfRuntimeAlgorithm::NodeValueIsFuncGraph(const AnfNodePtr &node) {
   return value->isa<FuncGraph>();
 }
 
-bool AnfRuntimeAlgorithm::IsEnableKernelSelectBackoff() {
+bool AnfRuntimeAlgorithm::IsEnableKernelSelectBackoff(const KernelGraphPtr &kernel_graph) {
   static std::string disable_kernel_backoff;
   static bool first_get_backoff_env = true;
   if (first_get_backoff_env) {
     disable_kernel_backoff = common::GetEnv(kDisableKernelBackoff);
     first_get_backoff_env = false;
   }
+  if (disable_kernel_backoff == "1") {
+    MS_LOG(INFO) << "MS_DISABLE_KERNEL_BACKOFF has been set to turn off the kernel backoff ability.";
+    return false;
+  }
 
-  return (disable_kernel_backoff != "1");
+  if (kernel_graph == nullptr) {
+    return false;
+  }
+  if (kernel_graph->IsPynativeGraph()) {
+    MS_LOG(INFO) << "The pynative mode does not support the kernel backoff ability for graph:"
+                 << kernel_graph->graph_id();
+    return false;
+  }
+  return true;
 }
 
 void AnfRuntimeAlgorithm::SetKernelSelectBackoffInfo(const CNodePtr &node,
@@ -1851,7 +1863,8 @@ void AnfRuntimeAlgorithm::SetDynamicAttrToPrim(const PrimitivePtr &prim) {
   prim->AddAttr(kAttrOutputIsDynamicShape, MakeValue(true));
 }
 
-bool AnfRuntimeAlgorithm::IsScalarConvertToTensor(const AnfNodePtr &input_node, const CNodePtr &node) {
+bool AnfRuntimeAlgorithm::IsScalarConvertToTensor(const KernelGraphPtr &kernel_graph, const AnfNodePtr &input_node,
+                                                  const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(input_node);
   MS_EXCEPTION_IF_NULL(node);
   if (!input_node->isa<ValueNode>()) {
@@ -1864,6 +1877,11 @@ bool AnfRuntimeAlgorithm::IsScalarConvertToTensor(const AnfNodePtr &input_node, 
   MS_EXCEPTION_IF_NULL(value);
   if (!value->isa<Scalar>()) {
     return false;
+  }
+
+  // The pynative mode does not support scalar type and must convert to tensor type.
+  if ((kernel_graph != nullptr) && kernel_graph->IsPynativeGraph()) {
+    return true;
   }
 
   const auto &abs = node->abstract();

@@ -458,6 +458,9 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
 
   bool IsDatasetGraph() const;
 
+  bool IsPynativeGraph() {
+    return is_from_single_op_ || has_flag(kFlagIsPynativeBpropGraph) || has_flag(kFlagEnableRunGraphBySingleOp);
+  }
   void set_is_from_single_op(bool is_from_single_op) { is_from_single_op_ = is_from_single_op; }
   bool is_from_single_op() const { return is_from_single_op_; }
   void set_run_mode(device::RunMode run_mode) { run_mode_ = run_mode; }
