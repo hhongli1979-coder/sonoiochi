@@ -17,7 +17,7 @@ import mindspore.context as context
 from mindspore import set_seed
 from mindspore.train import Accuracy
 from mindspore.train import Model, LossMonitor, TimeMonitor
-from mindspore.communication.management import init
+from mindspore.communication.management import init, get_group_size
 
 from src.lenet import Net, get_optimizer, get_loss, get_dataset
 
@@ -42,6 +42,7 @@ context.set_context(mode=context.GRAPH_MODE, device_target=device_target, save_g
 
 def run():
     init()
+    context.set_auto_parallel_context(parallel_mode="data_parallel", gradients_mean=True, device_num=get_group_size())
     net = Net()
     opt = get_optimizer(net)
     criterion = get_loss()
@@ -49,7 +50,7 @@ def run():
 
     print("================= Start training =================", flush=True)
     ds_train = get_dataset("/home/workspace/mindspore_dataset/mnist/train")
-    model.train(10, ds_train, callbacks=[LossMonitor(), TimeMonitor()], dataset_sink_mode=False)
+    model.train(1000, ds_train, callbacks=[LossMonitor(), TimeMonitor()], dataset_sink_mode=False)
 
     print("================= Start testing =================", flush=True)
     ds_eval = get_dataset("/home/workspace/mindspore_dataset/mnist/test")
