@@ -31,7 +31,7 @@ class AscendAutoMonad {
   void Run();
 
   // Generate execute order by join sub graphs.
-  void GenerateExecuteOrder();
+  void GenerateExecuteOrder(bool only_gen_order = false);
 
  private:
   NotNull<KernelGraphPtr> kernel_graph_;

@@ -25,9 +25,9 @@
 #include "include/common/visible.h"
 
 namespace mindspore {
-bool CanNotRecomputed(const CNodePtr &node);
+COMMON_EXPORT bool CanNotRecomputed(const CNodePtr &node);
 
-bool IsBpropNode(const AnfNodePtr &node);
+COMMON_EXPORT bool IsBpropNode(const AnfNodePtr &node);
 
 ValuePtr GetRecomputeCNodeAttr(const AnfNodePtr &node);
 
@@ -77,5 +77,7 @@ COMMON_EXPORT void DuplicateRecomputedNodes(const FuncGraphPtr &graph, const min
                                             const mindspore::HashSet<CNodePtr> &origin_recomputed_nodes,
                                             const std::vector<AnfNodePtr> &first_target_inputs,
                                             mindspore::HashMap<CNodePtr, CNodePtr> *origin_to_recomputed_nodes);
+
+COMMON_EXPORT void InsertCommonRecomputedNodes(const FuncGraphPtr &graph);
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_RECOMPUTE_HELPER_H

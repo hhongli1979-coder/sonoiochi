@@ -210,7 +210,8 @@ void AscendGraphOptimization::OptimizeGraph(const KernelGraphPtr &graph) {
 
   // inline func before gen execution order
   InlineSubGraph(graph);
-  OptimizeExecutionOrder(graph);
+  auto auto_recompute = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_AUTO_RECOMPUTE);
+  OptimizeExecutionOrder(graph, auto_recompute);
   PostOptimization(graph);
 
   memo_.clear();
@@ -307,12 +308,12 @@ void AscendGraphOptimization::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &
   RemoveUnusedValueNode(graph);
 }
 
-void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph) {
+void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph, bool only_gen_order) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Status record: start optimize execution order. graph id: " << graph->graph_id();
   PROF_START(optimize_execution_order);
   // root root_graph validate,include generate execute order and so on
-  RootGraphExecutorValidate(NOT_NULL(graph));
+  RootGraphExecutorValidate(NOT_NULL(graph), only_gen_order);
 
 #ifdef ENABLE_DUMP_IR
   auto context = MsContext::GetInstance();
@@ -400,6 +401,7 @@ void AscendGraphOptimization::HardWareOptimization(const KernelGraphPtr &graph) 
     graphkernel::GraphKernelOptimize(graph);
     graph->SetExecOrderByDefault();
   }
+
   MS_LOG(INFO) << "Status record: end hardware optimize. graph id: " << graph->graph_id();
 }
 
@@ -438,10 +440,10 @@ void AscendGraphOptimization::HandleControlFlow(const NotNull<KernelGraphPtr> gr
   MS_LOG(INFO) << "Status record: end handle control flow. graph id: " << graph->graph_id();
 }
 
-void AscendGraphOptimization::RootGraphExecutorValidate(const NotNull<KernelGraphPtr> graph) {
+void AscendGraphOptimization::RootGraphExecutorValidate(const NotNull<KernelGraphPtr> graph, bool only_gen_order) {
   MS_LOG(INFO) << "Status record: start graph executor validate. graph id: " << graph->graph_id();
   AscendAutoMonad auto_monad(graph);
-  auto_monad.GenerateExecuteOrder();
+  auto_monad.GenerateExecuteOrder(only_gen_order);
   MS_LOG(INFO) << "Status record: end graph executor validate. graph id: " << graph->graph_id();
 }
 
