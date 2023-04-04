@@ -62,7 +62,14 @@ class MS_CORE_API AbstractBase : public Base {
 
   /// \brief Copy constructor
   /// \param[in] abstract_base an abstract
-  AbstractBase(const AbstractBase &other) : value_(other.value_), type_(other.type_), shape_(other.shape_) {}
+  AbstractBase(const AbstractBase &other)
+      : Base(other),
+        value_(other.value_),
+        type_(other.type_),
+        shape_(other.shape_),
+        name_(other.name_),
+        user_data_(other.user_data_),
+        value_desc_(other.value_desc_) {}
 
   /// \brief Overloads operator '=' for Named.
   ///
@@ -73,6 +80,9 @@ class MS_CORE_API AbstractBase : public Base {
       this->value_ = other.value_;
       this->type_ = other.type_;
       this->shape_ = other.shape_;
+      this->name_ = other.name_;
+      this->user_data_ = other.user_data_;
+      this->value_desc_ = other.value_desc_;
     }
     return *this;
   }
