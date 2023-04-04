@@ -169,7 +169,7 @@ bool SparseDenseCwiseOperationGpuKernelMod::LaunchKernel(const std::vector<Addre
     cudaMemcpyAsync(x1_indices_host.data(), x1_indices, value_num_ * dimension_ * sizeof(int64_t),
                     cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(stream_ptr_)),
     "cudaMemcpy value variable failed.");
-
+  cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr_));
   for (int64_t i = 0; i < value_num_; i++) {
     for (int64_t j = 0; j < dimension_; j++) {
       if (x1_indices_host[static_cast<size_t>(i * dimension_ + j)] >= x1_shape_host[static_cast<size_t>(j)] ||

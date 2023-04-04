@@ -128,7 +128,8 @@ class MultilabelMarginLossHelperGpuKernel : public GpuKernelHelperBase {
       return flag;
     }
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-      cudaMemcpy(output_tmp_ptr, output_tmp_host.data(), batch_size_ * sizeof(T), cudaMemcpyHostToDevice),
+      cudaMemcpyAsync(output_tmp_ptr, output_tmp_host.data(), batch_size_ * sizeof(T), cudaMemcpyHostToDevice,
+                      reinterpret_cast<cudaStream_t>(cuda_stream)),
       "cudaMemcpy workspace failed");
 
     reduction_ = attr_ptr_->reduction;

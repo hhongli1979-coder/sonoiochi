@@ -122,7 +122,7 @@ class LUGpuKernelMod : public NativeGpuKernelMod {
         cudaMemcpyAsync(host_pivots.data(), piv_output_addr, sizeof(int) * k_, cudaMemcpyDeviceToHost,
                         reinterpret_cast<cudaStream_t>(stream_ptr)),
         "cudaMemcpyAsync failed in LUGpuKernelMod::Launch copy pivots to host.");
-
+      cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr));
       // cal pivots && permutation major by row.
       for (size_t i = 0; i < k_; ++i) {
         host_pivots[i] -= 1;

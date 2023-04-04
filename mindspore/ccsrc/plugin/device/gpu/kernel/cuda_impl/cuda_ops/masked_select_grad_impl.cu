@@ -135,6 +135,7 @@ void MaskedSelectGrad(T *input_grad_ptr, const bool *mask_ptr, size_t *index_ptr
                                                                                         index_ptr, output_grad_ptr,
                                                                                         broadcast_size);
   }
+  cudaStreamSynchronize(cuda_stream);
   (void)cudaFree(d_temp_storage);
 }
 

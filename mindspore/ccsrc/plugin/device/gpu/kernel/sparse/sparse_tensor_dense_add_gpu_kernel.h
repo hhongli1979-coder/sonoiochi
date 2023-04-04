@@ -40,7 +40,7 @@ class SparseTensorDenseAddGpuKernelMod : public NativeGpuKernelMod {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *cuda_stream) override {
-    cuda_stream_ = cuda_stream;
+    cuda_stream_ = reinterpret_cast<cudaStream_t>(cuda_stream);
     return kernel_func_(this, inputs, workspace, outputs);
   }
 
@@ -79,7 +79,7 @@ class SparseTensorDenseAddGpuKernelMod : public NativeGpuKernelMod {
                        const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
   static std::vector<std::pair<KernelAttr, SparseTensorDenseAddLaunchFunc>> func_list_;
   SparseTensorDenseAddLaunchFunc kernel_func_;
-  void *cuda_stream_{nullptr};
+  cudaStream_t cuda_stream_{nullptr};
   std::vector<int64_t> x2_shape_;
   size_t unit_size_{1};
   size_t input_elements_{};

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include <cuda_runtime.h>
-#include "spacetobatch_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/spacetobatch_impl.cuh"
 #include "include/cuda_fp16.h"
 
 template <typename T>
@@ -66,7 +66,7 @@ void CalSpaceToBatch(const size_t size, const T *input, const size_t in,
                      const size_t oc, const size_t pad_up, const size_t pad_dn,
                      const size_t pad_lft, const size_t pad_rht, const size_t block_num,
                      T *output, const uint32_t &device_id, cudaStream_t cuda_stream) {
-  cudaMemset(output, 0, on * oc * oh * ow * sizeof(T));
+  cudaMemsetAsync(output, 0, on * oc * oh * ow * sizeof(T), cuda_stream);
   SpaceToBatch<<<CUDA_BLOCKS(device_id, size), CUDA_THREADS(device_id), 0, cuda_stream>>>(
     size, input, in, ih, iw, ic, on, oh, ow, oc, pad_up, pad_dn, pad_lft, pad_rht, block_num, output);
   return;

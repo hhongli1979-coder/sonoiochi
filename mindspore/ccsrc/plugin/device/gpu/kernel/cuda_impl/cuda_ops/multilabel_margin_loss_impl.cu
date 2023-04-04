@@ -195,7 +195,7 @@ template <typename T>
 void CalMultilabelMarginLoss(const T *input, const int *target, int *is_target, const int batch_size, int class_num,
                              int64_t reduction, T *output, T *output_tmp, const uint32_t &device_id,
                              cudaStream_t cuda_stream) {
-  cudaMemset(is_target, 0, sizeof(int) * batch_size * class_num);
+  cudaMemsetAsync(is_target, 0, sizeof(int) * batch_size * class_num, cuda_stream);
   cudaDeviceProp prop;
   (void)cudaGetDeviceProperties(&prop, device_id);
   int max_blocks = prop.multiProcessorCount;

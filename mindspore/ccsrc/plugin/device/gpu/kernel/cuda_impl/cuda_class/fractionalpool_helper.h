@@ -234,14 +234,16 @@ class FractionalPoolHelperGpuKernel : public GpuKernelHelperBase {
       return flag;
     }
 
-    auto cuda_ret = cudaMemcpy(row_pooling_sequence, height_cum_seq.data(),
-                               sizeof(int64_t) * (output_shape_[kOutputShapeIndexH] + 1), cudaMemcpyHostToDevice);
+    auto cuda_ret = cudaMemcpyAsync(row_pooling_sequence, height_cum_seq.data(),
+                                    sizeof(int64_t) * (output_shape_[kOutputShapeIndexH] + 1), cudaMemcpyHostToDevice,
+                                    reinterpret_cast<cudaStream_t>(cuda_stream));
     if (cuda_ret != 0) {
       MS_LOG(ERROR) << "copy mem failed,ret " << cudaGetErrorName(cuda_ret);
       return -1;
     }
-    cuda_ret = cudaMemcpy(col_pooling_sequence, width_cum_seq.data(),
-                          sizeof(int64_t) * (output_shape_[kOutputShapeIndexW] + 1), cudaMemcpyHostToDevice);
+    cuda_ret = cudaMemcpyAsync(col_pooling_sequence, width_cum_seq.data(),
+                               sizeof(int64_t) * (output_shape_[kOutputShapeIndexW] + 1), cudaMemcpyHostToDevice,
+                               reinterpret_cast<cudaStream_t>(cuda_stream));
     if (cuda_ret != 0) {
       MS_LOG(ERROR) << "copy mem failed,ret " << cudaGetErrorName(cuda_ret);
       return -1;

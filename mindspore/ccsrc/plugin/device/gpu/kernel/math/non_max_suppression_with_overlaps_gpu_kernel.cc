@@ -182,6 +182,7 @@ bool NMSWithOverlapsFwdGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> 
     cudaMemcpyAsync(&max_output_size_host, max_output_size, sizeof(int), cudaMemcpyDeviceToHost,
                     reinterpret_cast<cudaStream_t>(stream_ptr)),
     "cudaMemcpy value variable failed.");
+  cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr));
   if (max_output_size_host < 0) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', max_output_size must be greater than zero , but got "
                   << max_output_size << ".";

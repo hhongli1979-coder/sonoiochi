@@ -107,6 +107,7 @@ void MaskedSelect(const T *input_ptr, const bool *mask_ptr, size_t *index_ptr, c
   // Extract the first index to appear and transform into output index
   MaskedSelectKernel<<<GET_BLOCKS(broadcast_size), GET_THREADS, 0, cuda_stream>>>(last_input, index_ptr, output_ptr,
                                                                                   broadcast_size);
+  cudaStreamSynchronize(cuda_stream);
   (void)cudaFree(d_temp_storage);
 }
 

@@ -102,6 +102,7 @@ bool CumulativeLogsumexpGpuKernelMod::LaunchKernel(const std::vector<AddressPtr>
     return false;
   }
   if (is_dynamic_shape_) {
+    cudaStreamSynchronize(cuda_stream);
     const auto &axis_addr = inputs.at(kIndex1);
     MS_EXCEPTION_IF_NULL(axis_addr);
     if (axis_addr->size == sizeof(int)) {

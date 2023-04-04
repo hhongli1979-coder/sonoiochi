@@ -120,7 +120,6 @@ void InclusiveBoolPrefixSum(size_t dense_row, bool *output_empty_row_indicator_p
   (void)cub::DeviceScan::InclusiveSum(nullptr, temp_storage_bytes, iter, empty_row_count_sum,
                                       static_cast<int>(dense_row), cuda_stream);
   void *d_temp_storage = nullptr;
-  cudaStreamSynchronize(cuda_stream);
   (void)cudaMalloc(&d_temp_storage, temp_storage_bytes);
   (void)cub::DeviceScan::InclusiveSum(d_temp_storage, temp_storage_bytes, iter, empty_row_count_sum,
                                       static_cast<int>(dense_row), cuda_stream);
@@ -159,6 +158,7 @@ __host__ void RowsSort(int64_t indice_size, cudaStream_t cuda_stream, int64_t *d
   (void)cudaMalloc(&d_temp_, temp_storage_);
   (void)cub::DeviceRadixSort::SortPairs(d_temp_, temp_storage_, row_indices, static_cast<int64_t *>(sorted_key),
                                         origin_index, sorted_order, indice_size, 0, sizeof(int64_t) * 8, cuda_stream);
+  cudaStreamSynchronize(cuda_stream);
   (void)cudaFree(d_temp_);
 }
 
@@ -218,7 +218,7 @@ CUDA_LIB_EXPORT void SparseFillEmptyRows(int64_t *indices_ptr, Complex<S> *value
   int block_num = std::min(static_cast<int>(((dense_row - 1) / thread_num_dense_row) + 1), max_blocks);
   CopyRowIndiceKernel<<<block_num, thread_num_dense_row, 0, cuda_stream>>>(indices_ptr, row_indices, origin_index,
                                                                            indice_num);
-  cudaMemset(elements_per_rows, 0, dense_row * sizeof(int64_t));
+  cudaMemsetAsync(elements_per_rows, 0, dense_row * sizeof(int64_t), cuda_stream);
   int thread_num_indice_num = 256 < indice_num ? 256 : indice_num;
   block_num = std::min(static_cast<int>(((indice_num - 1) / thread_num_indice_num) + 1), max_blocks);
   CalElementPerRowsKernel<<<block_num, thread_num_indice_num, 0, cuda_stream>>>(dense_shape_ptr, row_indices,
@@ -249,7 +249,7 @@ CUDA_LIB_EXPORT void SparseFillEmptyRows(int64_t *indices_ptr, S *values_ptr, S 
   int block_num = std::min(static_cast<int>(((dense_row - 1) / thread_num_dense_row) + 1), max_blocks);
   CopyRowIndiceKernel<<<block_num, thread_num_dense_row, 0, cuda_stream>>>(indices_ptr, row_indices, origin_index,
                                                                            indice_num);
-  cudaMemset(elements_per_rows, 0, dense_row * sizeof(int64_t));
+  cudaMemsetAsync(elements_per_rows, 0, dense_row * sizeof(int64_t), cuda_stream);
   int thread_num_indice_num = 256 < indice_num ? 256 : indice_num;
   block_num = std::min(static_cast<int>(((indice_num - 1) / thread_num_indice_num) + 1), max_blocks);
   CalElementPerRowsKernel<<<block_num, thread_num_indice_num, 0, cuda_stream>>>(dense_shape_ptr, row_indices,

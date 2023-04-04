@@ -143,6 +143,7 @@ bool MatrixDeterminantGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &
   CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemcpyAsync(&host_info, info, sizeof(int), cudaMemcpyDeviceToHost,
                                                     reinterpret_cast<cudaStream_t>(cuda_stream_)),
                                     "For MatrixDeterminantGpuKernelMod cudaMemcpyAsync Fail");
+  cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_));
   if (host_info > 0) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', it's " << host_info
                   << "-th parameter is wrong, please check your input data info.";

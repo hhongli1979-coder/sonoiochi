@@ -159,6 +159,7 @@ bool CTCGreedyDecoderGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &i
   std::vector<int> seq_host(sequence_shape_[0]);
   cudaMemcpyAsync(seq_host.data(), sequence_length, sequence_shape_[0] * sizeof(int32_t), cudaMemcpyDeviceToHost,
                   reinterpret_cast<cudaStream_t>(stream_ptr_));
+  cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr_));
   for (int b = 0; b < sequence_shape_[0]; b++) {
     if (seq_host[b] > static_cast<int>(max_time_)) {
       MS_LOG(ERROR) << "For '" << kernel_name_ << "', sequence_length[" << b << "] " << seq_host[b]

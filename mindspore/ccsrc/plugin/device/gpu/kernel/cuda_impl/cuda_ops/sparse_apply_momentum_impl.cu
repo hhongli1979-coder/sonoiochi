@@ -22,7 +22,7 @@
 #include <iostream>
 #include <typeinfo>
 #include <algorithm>
-#include "sparse_apply_momentum_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/sparse_apply_momentum_impl.cuh"
 #include "include/cuda_fp16.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/util.cuh"
 
@@ -110,14 +110,10 @@ void CalSparseApplyMomentum(const size_t size, const size_t indices_size, T *var
   (void)cudaMalloc(&s_temp_storage, s_temp_storage_bytes);
   (void)cub::DeviceSelect::If(s_temp_storage, s_temp_storage_bytes, thready_pos, thready_pos_shrink, shrink_num,
                               indices_size + 1, greater, cuda_stream);
-  cudaFree(s_temp_storage);
-  cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream));
   int32_t h_shrink_num = 0;
-  cudaMemcpy(&h_shrink_num, shrink_num, sizeof(int32_t), cudaMemcpyDeviceToHost);
-
-  std::vector<int> thready_pos_shrink_h(indices_size + 1);
-  cudaMemcpy(thready_pos_shrink_h.data(), thready_pos_shrink, h_shrink_num * sizeof(int32_t), cudaMemcpyDeviceToHost);
-
+  cudaMemcpyAsync(&h_shrink_num, shrink_num, sizeof(int32_t), cudaMemcpyDeviceToHost, cuda_stream);
+  cudaStreamSynchronize(cuda_stream);
+  cudaFree(s_temp_storage);
   int32_t thread_y = h_shrink_num - 1 > 128 ? 128 : (h_shrink_num - 1);
   int pow_num = static_cast<int>(log(thread_y * 1.0) / log(2.0)) + 1;
   thread_y = static_cast<int>(pow(2.0, pow_num));
@@ -138,8 +134,7 @@ void CalSparseApplyMomentum(const size_t size, const size_t indices_size, T *var
     SparseApplyMomentumKernel_<<<grid_dim, block_dim, 0, cuda_stream>>>(
     inner_size, var, accum, lr, grad, rows_index, indices_sort, thready_pos_shrink, h_shrink_num, momentum);
   }
-  cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream));
-  cudaMemcpy(var_out, var, size * sizeof(T), cudaMemcpyDeviceToDevice);
+  cudaMemcpyAsync(var_out, var, size * sizeof(T), cudaMemcpyDeviceToDevice, cuda_stream);
 }
 
 template CUDA_LIB_EXPORT void CalSparseApplyMomentum<int8_t, int32_t>(const size_t size, const size_t indices_size,

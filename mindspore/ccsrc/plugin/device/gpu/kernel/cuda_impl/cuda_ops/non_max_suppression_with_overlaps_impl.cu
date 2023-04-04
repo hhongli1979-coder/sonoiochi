@@ -18,7 +18,7 @@
 #include <iostream>
 #include <limits>
 
-#include "non_max_suppression_with_overlaps_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/non_max_suppression_with_overlaps_impl.cuh"
 __device__ __host__ int NumRoundUpPower2(int v) {
   v--;
   v |= v >> 1;
@@ -154,11 +154,11 @@ void CalPreprocess(const int num, bool *sel_boxes, bool *row_mask, const uint32_
 template <typename T>
 int CalSort(const int &num, int *index_buff, T *score_buff, T *up_score_buff, int *valid_score_num, T *score_threshold,
             const uint32_t &device_id, cudaStream_t stream) {
-  cudaMemset(valid_score_num, 0, sizeof(int));
+  cudaMemsetAsync(valid_score_num, 0, sizeof(int), stream);
   CountValidNum<<<1, 1, 0, stream>>>(num, score_buff, up_score_buff, index_buff, valid_score_num, score_threshold);
   int valid_num_host = 0;
+  cudaMemcpyAsync(&valid_num_host, valid_score_num, sizeof(int), cudaMemcpyDeviceToHost, stream);
   cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream));
-  cudaMemcpy(&valid_num_host, valid_score_num, sizeof(int), cudaMemcpyDeviceToHost);
   int ceil_p_2 = NumRoundUpPower2(valid_num_host);
   int thread = std::min(ceil_p_2, CUDA_THREADS(device_id));
   NmsSortByKeyKernel<<<1, thread, 0, stream>>>(ceil_p_2, up_score_buff, index_buff);
@@ -178,11 +178,11 @@ void CalNms(const int num, const int total_num, const T *IOU_value, T *overlaps,
 template <typename T>
 int CalPostprocess(const int inputsize, int *maxoutput_size, int *valid_score_num, T *score_threshold, int *index_buff,
                    int *sel_idx, bool *sel_boxes, const uint32_t &device_id, cudaStream_t cuda_stream) {
-  cudaMemset(valid_score_num, 0, sizeof(int));
+  cudaMemsetAsync(valid_score_num, 0, sizeof(int), cuda_stream);
   MaskToIndex<<<1, 1, 0, cuda_stream>>>(inputsize, maxoutput_size, valid_score_num, index_buff, sel_idx, sel_boxes);
   int num_output_host = 0;
+  cudaMemcpyAsync(&num_output_host, valid_score_num, sizeof(int), cudaMemcpyDeviceToHost, cuda_stream);
   cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream));
-  cudaMemcpy(&num_output_host, valid_score_num, sizeof(int), cudaMemcpyDeviceToHost);
   return num_output_host;
 }
 

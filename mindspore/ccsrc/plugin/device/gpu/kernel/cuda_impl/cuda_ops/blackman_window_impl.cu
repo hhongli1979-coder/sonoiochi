@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include <math.h>
-#include "blackman_window_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/blackman_window_impl.cuh"
 
 template <typename S>
 __global__ void BlackmanWindowOne(const size_t size, const double N, const double PI, S *output) {
@@ -38,7 +38,8 @@ void CalBlackmanWindow(const size_t size, const T *input, const bool periodic, S
                        cudaStream_t cuda_stream) {
   const double PI = acos(-1);
   T N = 0;
-  cudaMemcpy(&N, &input[0], sizeof(T), cudaMemcpyDeviceToHost);
+  cudaMemcpyAsync(&N, &input[0], sizeof(T), cudaMemcpyDeviceToHost, cuda_stream);
+  cudaStreamSynchronize(cuda_stream);
   if (N == 1) {
     BlackmanWindowOne<<<CUDA_BLOCKS(device_id, size), CUDA_THREADS(device_id), 0, cuda_stream>>>(size, N, PI, output);
   } else {
@@ -48,26 +49,21 @@ void CalBlackmanWindow(const size_t size, const T *input, const bool periodic, S
   return;
 }
 
-template
-CUDA_LIB_EXPORT void CalBlackmanWindow<int, half>(const size_t size, const int *input, const bool periodic,
-                                                  half *output, const uint32_t &device_id, cudaStream_t cuda_stream);
-template
-CUDA_LIB_EXPORT void CalBlackmanWindow<int64_t, half>(const size_t size, const int64_t *input, const bool periodic,
-                                                      half *output, const uint32_t &device_id,
-                                                      cudaStream_t cuda_stream);
-template
-CUDA_LIB_EXPORT void CalBlackmanWindow<int, float>(const size_t size, const int *input, const bool periodic,
-                                                   float *output, const uint32_t &device_id,
-                                                   cudaStream_t cuda_stream);
-template
-CUDA_LIB_EXPORT void CalBlackmanWindow<int64_t, float>(const size_t size, const int64_t *input, const bool periodic,
-                                                       float *output, const uint32_t &device_id,
-                                                       cudaStream_t cuda_stream);
-template
-CUDA_LIB_EXPORT void CalBlackmanWindow<int, double>(const size_t size, const int *input, const bool periodic,
-                                                    double *output, const uint32_t &device_id,
-                                                    cudaStream_t cuda_stream);
-template
-CUDA_LIB_EXPORT void CalBlackmanWindow<int64_t, double>(const size_t size, const int64_t *input, const bool periodic,
-                                                        double *output, const uint32_t &device_id,
-                                                        cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalBlackmanWindow<int, half>(const size_t size, const int *input, const bool periodic,
+                                                           half *output, const uint32_t &device_id,
+                                                           cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalBlackmanWindow<int64_t, half>(const size_t size, const int64_t *input,
+                                                               const bool periodic, half *output,
+                                                               const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalBlackmanWindow<int, float>(const size_t size, const int *input, const bool periodic,
+                                                            float *output, const uint32_t &device_id,
+                                                            cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalBlackmanWindow<int64_t, float>(const size_t size, const int64_t *input,
+                                                                const bool periodic, float *output,
+                                                                const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalBlackmanWindow<int, double>(const size_t size, const int *input, const bool periodic,
+                                                             double *output, const uint32_t &device_id,
+                                                             cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalBlackmanWindow<int64_t, double>(const size_t size, const int64_t *input,
+                                                                 const bool periodic, double *output,
+                                                                 const uint32_t &device_id, cudaStream_t cuda_stream);

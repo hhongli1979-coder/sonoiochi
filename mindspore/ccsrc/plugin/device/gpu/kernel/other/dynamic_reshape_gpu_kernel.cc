@@ -65,6 +65,7 @@ bool DynamicReshapeKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
     cudaMemcpyAsync(&real_output_shape_[0], shape_addr, input_size_list_[1], cudaMemcpyDeviceToHost, cuda_stream),
     "DynamicReshape cpy real output shape value failed");
+  cudaStreamSynchronize(cuda_stream);
   std::transform(real_output_shape_.begin(), real_output_shape_.end(), std::back_inserter(output_shape_),
                  [](const S &value) { return static_cast<int64_t>(value); });
   return true;

@@ -179,6 +179,7 @@ bool SparseApplyMomentumGpuKernelMod::LaunchKernel(const std::vector<AddressPtr>
     cudaMemcpyAsync(indices_host.data(), indices, sizeof(S) * global_indices_shape_, cudaMemcpyDeviceToHost,
                     reinterpret_cast<cudaStream_t>(cuda_stream_)),
     "cudaMemcpy value variable failed.");
+  cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_));
   for (int i = 0; i < global_indices_shape_; i++) {
     if (indices_host[i] >= global_indices_shape_) {
       MS_LOG(ERROR) << "For '" << kernel_name_ << "', the 'indices' is out of range.";

@@ -88,11 +88,12 @@ void CalRaggedRange(T *starts_addr, T *limits_addr, T *deltas_addr, TSPLITS *rt_
   (void)cudaMalloc(&d_temp_storage, temp_storage_bytes);
   (void)cub::DeviceScan::InclusiveSum(d_temp_storage, temp_storage_bytes, range_sizes_addr, rt_nested_splits_addr + 1,
                                       nrows, cuda_stream);
-  (void)cudaFree(d_temp_storage);
-  (void)cudaStreamSynchronize(cuda_stream);
 
   TSPLITS avg_rt_nested_splits = 0;
-  (void)cudaMemcpy(&avg_rt_nested_splits, rt_nested_splits_addr + nrows, sizeof(TSPLITS), cudaMemcpyDeviceToHost);
+  (void)cudaMemcpyAsync(&avg_rt_nested_splits, rt_nested_splits_addr + nrows, sizeof(TSPLITS), cudaMemcpyDeviceToHost,
+                        cuda_stream);
+  (void)cudaStreamSynchronize(cuda_stream);
+  (void)cudaFree(d_temp_storage);
   avg_rt_nested_splits /= nrows;
   size_t thread_x_num, thread_y_num;
   if (avg_rt_nested_splits == 0) {

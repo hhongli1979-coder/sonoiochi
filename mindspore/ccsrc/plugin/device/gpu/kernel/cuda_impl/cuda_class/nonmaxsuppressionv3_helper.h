@@ -157,6 +157,7 @@ class NonMaxSuppressionV3HelperGpuKernel : public GpuKernelHelperBase {
 
     cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream));
     M iou_host = 0.0;
+    cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream));
     cudaMemcpy(&iou_host, iou_threshold_, sizeof(M), cudaMemcpyDeviceToHost);
     float iou = static_cast<float>(iou_host);
     if (iou > 1 || iou < 0) {

@@ -123,6 +123,7 @@ bool SparseAddmmGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs
   CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
     cudaMemcpyAsync(&shape, input_shape, sizeof(S) * kNumTwo, cudaMemcpyDeviceToHost, stream),
     "For SparseAddmmGpuKernelMod cudaMemcpyAsync x1_shape Fail");
+  cudaStreamSynchronize(stream);
   mat1_row_ = shape[0];
   mat1_col_ = shape[1];
   if (mat1_row_ < 1 || mat1_col_ < 1) {

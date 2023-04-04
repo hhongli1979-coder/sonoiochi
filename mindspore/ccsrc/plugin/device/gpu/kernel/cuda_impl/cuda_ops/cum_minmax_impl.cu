@@ -259,6 +259,7 @@ void KernelHelper(BinaryFunctor functor, ValueType init, const ValueType *input_
     // Core computation process.
     (void)cub::DeviceScan::InclusiveScan(temp_storage_ptr, temp_storage_bytes, input_iter, output_iter, scan_op,
                                          axis_size, cuda_stream);
+    cudaStreamSynchronize(cuda_stream);
     (void)cudaFree(temp_storage_ptr);
     return;
   }

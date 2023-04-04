@@ -157,21 +157,20 @@ bool SparseApplyProximalGradientDescentGpuKernelMod::LaunchKernel(const std::vec
   auto *shrink_num = reinterpret_cast<int32_t *>(workspace[kIndex4]->addr);
 
   std::vector<S> indices_host(global_indices_shape_);
+  std::vector<T> l1host(1);
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
     cudaMemcpyAsync(indices_host.data(), indices, sizeof(S) * global_indices_shape_, cudaMemcpyDeviceToHost,
                     reinterpret_cast<cudaStream_t>(cuda_stream_)),
     "cudaMemcpy value variable failed.");
+  cudaMemcpyAsync(l1host.data(), l1, sizeof(T) * 1, cudaMemcpyDeviceToHost,
+                  reinterpret_cast<cudaStream_t>(cuda_stream_));
+  cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_));
   for (int i = 0; i < global_indices_shape_; i++) {
     if (indices_host[i] >= global_indices_shape_) {
       MS_LOG(ERROR) << "For '" << kernel_name_ << "', the 'indices' is out of range.";
       return false;
     }
   }
-
-  std::vector<T> l1host(1);
-  cudaMemcpyAsync(l1host.data(), l1, sizeof(T) * 1, cudaMemcpyDeviceToHost,
-                  reinterpret_cast<cudaStream_t>(cuda_stream_));
-
   if (l1host[0] > 0) {
     CalSparseApplyProximalGradientDescent(input_elements_, indices_size_, var, alpha, l1, l2, grad, indices, var_out,
                                           indices_sort, rows_index, thready_pos, thready_pos_shrink, shrink_num,

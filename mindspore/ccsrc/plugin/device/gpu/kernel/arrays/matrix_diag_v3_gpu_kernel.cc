@@ -93,17 +93,8 @@ bool MatrixDiagV3GpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &input
     return false;
   }
   // Get 'k' and store as [lower_diag_index, upper_diag_index].
-  kIntType k_stand;
-  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpy(&k_stand, k_ptr, sizeof(kIntType), cudaMemcpyDeviceToHost),
-                                     "In MatrixDiagV3 kernel, cudaMemcpy input 'k' to host failed.");
-  int64_t upper_diag_index, lower_diag_index = IntToLong(k_stand);
-  if (k_size_ == 1) {
-    upper_diag_index = lower_diag_index;
-  } else {
-    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpy(&k_stand, k_ptr + 1, sizeof(kIntType), cudaMemcpyDeviceToHost),
-                                       "In MatrixDiagV3 kernel, cudaMemcpy input 'k' to host failed.");
-    upper_diag_index = IntToLong(k_stand);
-  }
+  kIntType *lower_diag_index = k_ptr;
+  kIntType *upper_diag_index = k_size_ == 1 ? k_ptr : (k_ptr + 1);
 
   MatrixDiagV3(x_ptr, padding_value_ptr, y_ptr, y_size_, num_rows_, num_cols_, lower_diag_index, upper_diag_index,
                max_diag_len_, left_align_super_diag_, left_align_sub_diag_, device_id_, cuda_stream);

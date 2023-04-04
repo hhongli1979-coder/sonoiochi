@@ -95,6 +95,7 @@ class SparseTensorDenseMatmulHelperGpuKernel : public GpuKernelHelperBase {
       cudaMemcpyAsync(host_shape.data(), shape, host_shape.size() * sizeof(int64_t), cudaMemcpyDeviceToHost,
                       reinterpret_cast<cudaStream_t>(cuda_stream)),
       "cudaMemcpy sparse_shape from device to host failed.");
+    cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream));
     for (int32_t pos = 0; pos < indices_shape_[0] * indices_shape_[1]; pos += kIndex2) {
       T row = host_indices[pos];
       T col = host_indices[pos + 1];

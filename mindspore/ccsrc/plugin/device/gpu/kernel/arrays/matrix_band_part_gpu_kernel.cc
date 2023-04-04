@@ -148,7 +148,7 @@ bool MatrixBandPartGpuKernelMod::LaunchKernelNotBroadcast(const T *x_ptr, const 
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(&upper, upper_ptr, sizeof(LU), cudaMemcpyDeviceToHost,
                                                      reinterpret_cast<cudaStream_t>(cuda_stream_)),
                                      "For 'MatrixBandPart', copying input upper to host failed.");
-
+  cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_));
   lower_ = static_cast<int64_t>(lower);
   upper_ = static_cast<int64_t>(upper);
   lower_ = (lower_ < 0 || lower_ > SizeToLong(m_)) ? SizeToLong(m_) : lower_;

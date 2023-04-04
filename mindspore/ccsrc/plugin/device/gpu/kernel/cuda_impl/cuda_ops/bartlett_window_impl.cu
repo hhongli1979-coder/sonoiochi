@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include <math.h>
-#include "bartlett_window_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/bartlett_window_impl.cuh"
 
 template <typename S>
 __global__ void BartlettWindowOne(const size_t size, S *output) {
@@ -42,7 +42,8 @@ template <typename T, typename S>
 cudaError_t CalBartlettWindow(const size_t size, const T *input, const bool periodic, S *output,
                               const uint32_t &device_id, cudaStream_t cuda_stream) {
   T N = 0;
-  cudaMemcpy(&N, &input[0], sizeof(T), cudaMemcpyDeviceToHost);
+  cudaMemcpyAsync(&N, &input[0], sizeof(T), cudaMemcpyDeviceToHost, cuda_stream);
+  cudaStreamSynchronize(cuda_stream);
   if (N == 1) {
     BartlettWindowOne<<<CUDA_BLOCKS(device_id, size), CUDA_THREADS(device_id), 0, cuda_stream>>>(size, output);
   } else {

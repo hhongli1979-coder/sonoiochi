@@ -15,8 +15,8 @@
  */
 
 #include <algorithm>
-#include "loss_with_reduction_impl.cuh"
-#include "util.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/loss_with_reduction_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/util.cuh"
 
 inline __device__ float logT(float x) { return logf(x); }
 inline __device__ half logT(half x) { return hlog(x); }
@@ -328,13 +328,12 @@ int NLLLoss(const int n, const int c, const ReductionMode reduction, const T *in
             const S *weight, T *loss, S *total_weight, T *tmp_loss, S *tmp_target_weight, cudaStream_t stream) {
   int *ret_flag_device = nullptr;
   (void)cudaMalloc(&ret_flag_device, sizeof(int));
-  (void)cudaMemset(ret_flag_device, 0, sizeof(int));
+  (void)cudaMemsetAsync(ret_flag_device, 0, sizeof(int), stream);
   int ret_flag_host;
   if (reduction != ReductionMode::kNone) {
     NLLLossKernel<<<GET_BLOCKS(n), GET_THREADS, 0, stream>>>(n, c, input, target, weight, tmp_target_weight, tmp_loss,
                                                              ret_flag_device);
-    cudaDeviceSynchronize();
-    (void)cudaMemcpy(&ret_flag_host, ret_flag_device, sizeof(int), cudaMemcpyDeviceToHost);
+    (void)cudaMemcpyAsync(&ret_flag_host, ret_flag_device, sizeof(int), cudaMemcpyDeviceToHost, stream);
     // sum target weights after populating them
     Sum(tmp_target_weight, n, stream);
     // reduce tmp_loss
@@ -343,11 +342,12 @@ int NLLLoss(const int n, const int c, const ReductionMode reduction, const T *in
     // no reduction, output directly to loss
     NLLLossKernel<<<GET_BLOCKS(n), GET_THREADS, 0, stream>>>(n, c, input, target, weight, tmp_target_weight, loss,
                                                              ret_flag_device);
-    (void)cudaMemcpy(&ret_flag_host, ret_flag_device, sizeof(int), cudaMemcpyDeviceToHost);
+    (void)cudaMemcpyAsync(&ret_flag_host, ret_flag_device, sizeof(int), cudaMemcpyDeviceToHost, stream);
     // sum target weights after populatin them
     Sum(tmp_target_weight, n, stream);
   }
-
+  cudaStreamSynchronize(stream);
+  cudaFree(ret_flag_device);
   if (ret_flag_host == -1) {
     return ret_flag_host;
   }

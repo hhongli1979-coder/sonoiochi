@@ -176,6 +176,7 @@ class EighcGpuKernelMod : public DeprecatedNativeGpuKernelMod {
                                cudaMemcpyAsync(&info_gpu, devInfo, sizeof(int), cudaMemcpyDeviceToHost,
                                                reinterpret_cast<cudaStream_t>(stream_ptr)),
                                "Copy eigenvalues to outpu failed");
+    cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr));
     if (info_gpu != 0) {
       MS_LOG_EXCEPTION << kernel_name_ << " launch gpu kernel fail for dtype:" << dtype_;
     }
@@ -186,7 +187,7 @@ class EighcGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   void InitSizeLists() override {
     // In/out matrix, eigenvector
     input_size_list_.push_back(m_ * m_ * sizeof(T));
-    // Eigenvalues, cuda output original real scalar, should covert to complex<ft32/64>
+    // Eigenvalues, cuda output original real scalar, should convert to complex<ft32/64>
     output_size_list_.push_back(m_ * sizeof(T));
     // Eigenvector if need
     if (compute_eigen_vectors_) {

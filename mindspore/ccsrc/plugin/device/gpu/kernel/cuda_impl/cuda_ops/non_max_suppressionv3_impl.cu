@@ -189,6 +189,7 @@ int CalNms(const int num_input, int *num_keep, float iou_threshold, int max_outp
   std::vector<unsigned int> sel_mask_host(num_input * u_num);
   cudaMemcpyAsync(sel_mask_host.data(), sel_mask, num_input * u_num * sizeof(unsigned int), cudaMemcpyDeviceToHost,
                   cuda_stream);
+  cudaStreamSynchronize(cuda_stream);
   std::vector<int> local(u_num);
   std::vector<char> sel_boxes_host(num_input);
   for (int box = 0; box < u_num; box += 1) {
@@ -220,11 +221,12 @@ int CalNms(const int num_input, int *num_keep, float iou_threshold, int max_outp
   (void)cudaMalloc(&d_temp_storage, temp_storage_bytes);
   (void)cub::DeviceSelect::Flagged(d_temp_storage, temp_storage_bytes, index_buff, sel_boxes, output_ptr, num_keep,
                                    num_input, cuda_stream);
+  cudaStreamSynchronize(cuda_stream);
   (void)cudaFree(d_temp_storage);
 
   int num_count = 0;
-  cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream));
   cudaMemcpyAsync(&num_count, num_keep, sizeof(int), cudaMemcpyDeviceToHost, cuda_stream);
+  cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream));
   num_count = max_output_size < num_count ? max_output_size : num_count;
   return num_count;
 }
@@ -236,7 +238,7 @@ int DoNms(const int num_input, int *count, int *num_keep, T *scores, T *boxes_in
   float iou_threshold = static_cast<float>(iou_threshold_);
   float score_threshold = static_cast<float>(score_threshold_);
   int max_output_size = static_cast<int>(max_output_size_);
-  cudaMemset(count, 0, sizeof(int));
+  cudaMemsetAsync(count, 0, sizeof(int), cuda_stream);
 
   float *scores_float = nullptr;
   size_t scores_float_temp_storage_bytes = num_input * sizeof(float);
@@ -246,6 +248,7 @@ int DoNms(const int num_input, int *count, int *num_keep, T *scores, T *boxes_in
   (void)cudaGetDeviceProperties(&prop, device_id);
   int max_blocks = prop.multiProcessorCount;
   int block_num = std::min(static_cast<int>(((num_input - 1) / thread_num) + 1), max_blocks);
+  cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream));
   CastFloat<<<block_num, thread_num, 0, cuda_stream>>>(num_input, scores, scores_float);
 
   auto policy = thrust::cuda::par.on(cuda_stream);
@@ -273,7 +276,6 @@ int DoNms(const int num_input, int *count, int *num_keep, T *scores, T *boxes_in
                                                   scores_sorted, index_buff, index_sorted, num_input, 0,
                                                   8 * sizeof(float), cuda_stream);
   cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream));
-
   (void)cudaFree(sort_temp_buff);
   GreaterThanCubOp<T> score_limit(score_threshold);
   void *s_temp_storage = nullptr;
@@ -284,6 +286,7 @@ int DoNms(const int num_input, int *count, int *num_keep, T *scores, T *boxes_in
   (void)cudaMalloc(&s_temp_storage, s_temp_storage_bytes);
   (void)cub::DeviceSelect::If(s_temp_storage, s_temp_storage_bytes, scores_sorted, scores_float, count, num_input,
                               score_limit, cuda_stream);
+  cudaStreamSynchronize(cuda_stream);
   (void)cudaFree(s_temp_storage);
   (void)cudaFree(scores_float);
   (void)cudaFree(scores_sorted);
@@ -292,16 +295,16 @@ int DoNms(const int num_input, int *count, int *num_keep, T *scores, T *boxes_in
   (void)cudaMalloc(&boxes_sort, boxes_temp_storage_bytes);
 
   IndexMultiSelect<<<block_num, thread_num, 0, cuda_stream>>>(num_input, index_sorted, boxes_in, boxes_sort);
-  cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream));
-
   int num_count = 0;
   cudaMemcpyAsync(&num_count, count, sizeof(int), cudaMemcpyDeviceToHost, cuda_stream);
+  cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream));
   const int num_to_keep = num_count;
   if (num_to_keep <= 0) {
     return 0;
   }
   int output_size = CalNms(num_to_keep, num_keep, iou_threshold, max_output_size, boxes_sort, index_sorted, box_size,
                            sel_mask, sel_boxes, output_ptr, device_id, reinterpret_cast<cudaStream_t>(cuda_stream));
+  cudaStreamSynchronize(cuda_stream);
   (void)cudaFree(boxes_sort);
   (void)cudaFree(index_sorted);
 

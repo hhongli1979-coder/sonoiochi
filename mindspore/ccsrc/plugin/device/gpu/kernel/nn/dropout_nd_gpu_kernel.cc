@@ -129,11 +129,13 @@ bool DropoutNDGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
   auto *rand_f = GetDeviceAddress<float>(workspace, kIndex0);
   // When keep_prob equal to 0.0, output default to zero, mask default to false.
   if (keep_prob_ == 0.0) {
-    CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemset(output, 0, outputs.at(kIndex0)->size),
-                                      "For DropoutNDGpuKernelMod failed to cudaMemset");
+    CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
+      cudaMemsetAsync(output, 0, outputs.at(kIndex0)->size, reinterpret_cast<cudaStream_t>(cuda_stream_)),
+      "For DropoutNDGpuKernelMod failed to cudaMemset");
     // Default zero to be false.
-    CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemset(mask, 0, outputs.at(kIndex1)->size),
-                                      "For DropoutNDGpuKernelMod failed to cudaMemset");
+    CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
+      cudaMemsetAsync(mask, 0, outputs.at(kIndex1)->size, reinterpret_cast<cudaStream_t>(cuda_stream_)),
+      "For DropoutNDGpuKernelMod failed to cudaMemset");
     return true;
   }
   CHECK_CURAND_RET_WITH_EXCEPT(curandSetStream(cu_rand_generator_, reinterpret_cast<cudaStream_t>(cuda_stream_)),

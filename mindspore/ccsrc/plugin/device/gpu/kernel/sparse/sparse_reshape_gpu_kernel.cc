@@ -100,11 +100,9 @@ bool SparseReshapeGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
     cudaMemcpyAsync(h_new_shape.data(), new_shape, sizeof(int64_t) * new_shape_elements_, cudaMemcpyDeviceToHost,
                     reinterpret_cast<cudaStream_t>(cuda_stream_)),
     "cudaMemcpy h_new_shape variable failed.");
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_)),
+                                     "cudaStreamSynchronize failed.");
   int status = CalShape(h_shape.data(), h_new_shape.data(), h_y_shape.data(), shape_elements_, new_shape_elements_);
-  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpyAsync(y_shape, h_y_shape.data(), sizeof(int64_t) * new_shape_elements_, cudaMemcpyHostToDevice,
-                    reinterpret_cast<cudaStream_t>(cuda_stream_)),
-    "cudaMemcpy y_shape variable failed.");
   switch (status) {
     case UNKNOWN_ERR:
       MS_LOG(ERROR) << "For '" << kernel_name_
@@ -120,6 +118,10 @@ bool SparseReshapeGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
       MS_LOG(ERROR) << "For '" << kernel_name_ << "' The number of elements in shape differ from that in new_shape.";
       return false;
   }
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+    cudaMemcpyAsync(y_shape, h_y_shape.data(), sizeof(int64_t) * new_shape_elements_, cudaMemcpyHostToDevice,
+                    reinterpret_cast<cudaStream_t>(cuda_stream_)),
+    "cudaMemcpy y_shape variable failed.");
   CalSparseReshape(indices, shape, y_indices, y_shape, indice_number_, shape_elements_, new_shape_elements_, device_id_,
                    reinterpret_cast<cudaStream_t>(cuda_stream_));
   return true;

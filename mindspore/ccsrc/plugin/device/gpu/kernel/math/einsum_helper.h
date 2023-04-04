@@ -243,8 +243,9 @@ class EinsumHelper {
     for (size_t idx = 0; idx < a_shape.size(); ++idx) {
       size *= a_shape[idx];
     }
-    CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemset(output, 0, sizeof(T) * 1),
-                                      "Dot's cudaMemset failed in primitive[Einsum].");
+    CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
+      cudaMemsetAsync(output, 0, sizeof(T) * 1, reinterpret_cast<cudaStream_t>(stream_ptr)),
+      "Dot's cudaMemset failed in primitive[Einsum].");
     CalDot<T>(size, input_a, input_b, output, reinterpret_cast<cudaStream_t>(stream_ptr));
   }
   void DotGrad(T *output, T *mid_res, T *input_b, T *input_a, const std::vector<size_t> &out_shape,
@@ -257,6 +258,7 @@ class EinsumHelper {
     CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
       cudaMemcpyAsync(&out_val, output, sizeof(T), cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(stream_ptr)),
       "For " + node_name_ + ", Diagonal's cudaMemcpyAsync failed.");
+    cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr));
     CalDotGrad<T>(size, out_val, mid_res, input_b, input_a, reinterpret_cast<cudaStream_t>(stream_ptr));
   }
   void Diagonal(T *input_ptr, T *output_ptr, const std::vector<size_t> &inp_shape,
@@ -843,7 +845,7 @@ class EinsumHelper {
     res_trans_axis.insert(res_trans_axis.end(), lo.begin(), lo.end());
     res_trans_axis.insert(res_trans_axis.end(), sum_dims->begin(), sum_dims->end());
     res_trans_axis.insert(res_trans_axis.end(), ro.begin(), ro.end());
-    // tranpose
+    // transpose
     res_out_shape = (*res_inp_shape);
     for (size_t idx_axis = 0; idx_axis < res_trans_axis.size(); ++idx_axis) {
       res_out_shape[idx_axis] = (*res_inp_shape)[res_trans_axis[idx_axis]];
@@ -855,7 +857,7 @@ class EinsumHelper {
     sig_trans_axis.insert(sig_trans_axis.end(), sum_dims->begin(), sum_dims->end());
     sig_trans_axis.insert(sig_trans_axis.end(), ro.begin(), ro.end());
     sig_trans_axis.insert(sig_trans_axis.end(), lo.begin(), lo.end());
-    // tranpose
+    // transpose
     sig_out_shape = sig_inp_shape;
     for (size_t idx_axis = 0; idx_axis < sig_trans_axis.size(); ++idx_axis) {
       sig_out_shape[idx_axis] = sig_inp_shape[sig_trans_axis[idx_axis]];
@@ -956,7 +958,7 @@ class EinsumHelper {
         }
         op_info.emplace_back(static_cast<size_t>(val));
       }
-      // tranpose
+      // transpose
       sig_out_shape = sig_inp_shape;
       for (size_t idx_axis = 0; idx_axis < trans_axis.size(); ++idx_axis) {
         sig_out_shape[idx_axis] = sig_inp_shape[trans_axis[idx_axis]];

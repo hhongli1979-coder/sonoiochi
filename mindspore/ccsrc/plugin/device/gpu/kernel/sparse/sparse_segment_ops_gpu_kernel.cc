@@ -135,6 +135,7 @@ bool SparseSegmentOpsGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &i
       cudaMemcpyAsync(num_segments_host.data(), num_segments_ptr, sizeof(S), cudaMemcpyDeviceToHost, stream),
       "cudaMemcpy failed.");
   }
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(stream), "cudaStreamSynchronize failed.");
   if (segment_ids_host[0] != 0 && flag_) {
     MS_EXCEPTION(ValueError) << "For '" << kernel_name_
                              << "', indices in 'segment_ids' should be contiguous and start from 0.";

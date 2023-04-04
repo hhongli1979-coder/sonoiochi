@@ -304,6 +304,9 @@ bool TensorScatterArithmeticGpuKernelMod::LaunchKernel(const std::vector<Address
                             reinterpret_cast<cudaStream_t>(stream_ptr_));
     (void)CheckIndicesValid(has_error, indices);
   }
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr_)),
+                                     "cudaStreamSynchronize failed");
+  cudaFree(has_error);
   return true;
 }
 

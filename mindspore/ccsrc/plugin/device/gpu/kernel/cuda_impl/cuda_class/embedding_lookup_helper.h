@@ -114,6 +114,7 @@ class EmbeddingLookupHelperGpuKernel : public GpuKernelHelperBase {
     CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemcpyAsync(&offset_, input_offset_addr, sizeof(G), cudaMemcpyDeviceToHost,
                                                       reinterpret_cast<cudaStream_t>(cuda_stream)),
                                       "cudaMemcpyAsync offset_ failed");
+    cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream));
     CalEmbeddingLookup(input_params_addr, input_indices_addr, output_addr, dims_[kIndex0], dims_[kIndex1],
                        dims_[kIndex2], input_dim1_, static_cast<int64_t>(offset_),
                        reinterpret_cast<cudaStream_t>(cuda_stream));

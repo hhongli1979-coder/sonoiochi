@@ -50,7 +50,7 @@ template <typename T, typename S>
 void TransposeEyeMatrix(S *lu_pivots_ptr, T *pivots_ptr, S *final_order, const int64_t batch_num,
                         const int64_t lu_data_dim1, const int64_t lu_pivots_dim, const uint32_t &device_id,
                         cudaStream_t cuda_stream) {
-  cudaMemset(pivots_ptr, 0, batch_num * lu_data_dim1 * lu_data_dim1 * sizeof(T));
+  cudaMemsetAsync(pivots_ptr, 0, batch_num * lu_data_dim1 * lu_data_dim1 * sizeof(T), cuda_stream);
   InitOrder<<<CUDA_BLOCKS(device_id, batch_num * lu_data_dim1), CUDA_THREADS(device_id), 0, cuda_stream>>>(
     batch_num, lu_data_dim1, final_order);
   SwapOrder<<<CUDA_BLOCKS(device_id, batch_num), CUDA_THREADS(device_id), 0, cuda_stream>>>(
