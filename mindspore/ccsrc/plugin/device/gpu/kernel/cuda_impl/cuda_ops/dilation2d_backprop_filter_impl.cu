@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <thrust/fill.h>
 #include <limits>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/dilation2d_backprop_filter_impl.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/util.cuh"
@@ -121,6 +122,8 @@ void CalDilation2DBackpropFilter(const T *input, const T *filter, const T *out_b
                                  const uint32_t &device_id, cudaStream_t cuda_stream) {
   InitOutput<<<CUDA_BLOCKS(device_id, output_shape[0] * output_shape[1] * output_shape[2]), CUDA_THREADS(device_id), 0,
                cuda_stream>>>(output, output_shape[0] * output_shape[1] * output_shape[2]);
+  const size_t output_size = output_shape[0] * output_shape[1] * output_shape[2];
+  thrust::fill(thrust::cuda::par.on(cuda_stream), output, output + output_size, 0);
   Dilation2DBackpropFilter<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(
     input, filter, out_backprop, output, input_shape[2], input_shape[3], input_shape[1], filter_shape[1],
     filter_shape[2], out_backprop_shape[2], out_backprop_shape[3], stride[2], stride[3], dilation[2], dilation[3],
