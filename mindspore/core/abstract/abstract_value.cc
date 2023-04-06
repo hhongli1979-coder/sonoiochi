@@ -1622,6 +1622,8 @@ std::string AbstractNone::ToString() const {
   return buffer.str();
 }
 
+AbstractBasePtr AbstractNone::Broaden() const { return Clone(); }
+
 AbstractBasePtr AbstractNone::Join(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(other);
   bool is_raise = other->isa<AbstractTensor>() && other->has_user_data("__raise_flag__");

@@ -1292,7 +1292,17 @@ class MS_CORE_API AbstractNone final : public AbstractBase {
 
   std::string ToString() const override;
 
+  /// \brief Combine two abstracts. If two abstracts are different, it will broaden the abstract value.
+  ///
+  /// \param[in] other The other abstract to be joined.
+  ///
+  /// \return A pointer to the combined abstract.
   AbstractBasePtr Join(const AbstractBasePtr &other) override;
+
+  /// \brief Broaden the abstract.
+  ///
+  /// \return A pointer to the broadened abstract.
+  AbstractBasePtr Broaden() const override;
 
  protected:
   ValuePtr RealBuildValue() const override;
