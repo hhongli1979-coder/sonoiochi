@@ -3,6 +3,7 @@ set(SHA256 "8968d3a426db5f48ece1dafd10d51e77c163a53a514055efe96b42b88b938a87")
 set(INCLUDE "include")
 
 mindspore_add_pkg(cucollections
+        VER d6ba69b1
         HEAD_ONLY ${INCLUDE}
         URL ${REQ_URL}
         SHA256 ${SHA256}
