@@ -187,10 +187,9 @@ void Conv3dTransposeFwdGpuKernelMod::SelectAlgorithm(cudnnTensorDescriptor_t inp
   constexpr int cudnn_major_num = 8;
   int returned_algo_count;
   cudnnConvolutionBwdDataAlgoPerf_t perf_results;
-  CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnGetConvolutionBackwardDataAlgorithm_v7(
-                                        cudnn_handle_, filter_desc_, input_desc_real, conv_desc_, output_desc_real,
-                                        requested_algo_count, &returned_algo_count, &perf_results),
-                                      "cudnnGetConvolutionBackwardDataAlgorithm_v7 failed");
+  CUDNN_ALGO_SELECT(cudnnGetConvolutionBackwardDataAlgorithm_v7, cudnnFindConvolutionBackwardDataAlgorithm,
+                    cudnn_handle_, filter_desc_, input_desc_real, conv_desc_, output_desc_real, requested_algo_count,
+                    &returned_algo_count, &perf_results);
   algo_ = perf_results.algo;
   if (compute_format_ == CUDNN_TENSOR_NHWC && cudnn_data_type_ == CUDNN_DATA_HALF && CUDNN_MAJOR < cudnn_major_num) {
     MS_LOG(ERROR) << "Conv3dTransposeFwdGpuKernelMod does not support float16 data with NDHWC format.";

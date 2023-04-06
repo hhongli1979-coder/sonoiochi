@@ -96,6 +96,10 @@ enum MsCtxParam : unsigned {
   MS_CTX_ENABLE_RECOVERY,
   MS_CTX_ENABLE_GE_HETEROGENOUS,
   MS_CTX_DISABLE_FORMAT_TRANSFORM,
+  // when `enable_cudnn_heuristic_search` set to `true`, call heuristic search algorithm to select algorithm
+  // implementations for cudnn convolution related operators, otherwise call multiple convolution algorithms to select
+  // the fastest.
+  MS_CTX_ENABLE_CUDNN_HEURISTIC_SEARCH,
   MS_CTX_TYPE_BOOL_END,
 
   // parameter of type int
