@@ -93,6 +93,7 @@ class Node:
         self._targets: [ScopedValue] = targets
         self._args_num = len(args) if args is not None else 0
         self._kwargs_num = len(kwargs) if kwargs is not None else 0
+        self._scope_num = 0 # updated in _get_normalized_args()
         self._normalized_args_keys = []  # for saving args' order
         self._normalized_args = self._get_normalized_args(args, kwargs)
         # edge of node
@@ -734,7 +735,7 @@ class Node:
 
     def set_arg_by_node(self, arg_idx: int, node: 'Node', out_idx: Optional[int] = None):
         """
-        Set argument by another Node.
+        Set argument, keyword argument or scope of current node by another Node.
         Note that when _normalized_args is updated, corresponding ast node would be updated also.
 
         Args:
@@ -748,7 +749,8 @@ class Node:
             ValueError: If `node` has multi-outputs while `out_idx` is None or `out_idx` is not offered.
         """
         Validator.check_value_type("node", node, [Node], "Node")
-        Validator.check_int_range(arg_idx, 0, self._args_num, Validator.INC_LEFT, "arg_idx")
+        Validator.check_int_range(arg_idx, 0, (self._args_num + self._kwargs_num + self._scope_num),
+                                  Validator.INC_LEFT, "arg_idx")
         if out_idx is None:
             if len(node._targets) != 1:
                 raise RuntimeError("node should has one output when out_idx is not provided")
@@ -757,6 +759,28 @@ class Node:
         new_arg = node._targets[out_idx]
         self._normalized_args[self._normalized_args_keys[arg_idx]] = new_arg
         self._sync_arg()
+
+    def set_node_arg(self, arg: Union[ScopedValue, str], index: int) -> (ScopedValue, ScopedValue):
+        """
+        Set argument, keyword argument or scope of `node`.
+        Note that when _normalized_args is updated, corresponding ast node would be updated also.
+
+        Args:
+            index (int): Indicate which input being modified.
+            arg (Union[ScopedValue, str]): New argument to been set.
+
+        Raises:
+            ValueError: If `index` is out of range.
+        """
+        Validator.check_int_range(index, 0, (self._args_num + self._kwargs_num + self._scope_num),
+                                  Validator.INC_LEFT, "index")
+        Validator.check_value_type("arg", arg, [ScopedValue, str], "Node")
+        if isinstance(arg, str):
+            arg = ScopedValue.create_naming_value(arg)
+        old_arg = self._normalized_args.get(self._normalized_args_keys[index])
+        self._normalized_args[self._normalized_args_keys[index]] = arg
+        self._sync_arg()
+        return arg, old_arg
 
     def set_arg(self, arg: Union[ScopedValue, str], index: int) -> (ScopedValue, ScopedValue):
         """
@@ -836,6 +860,24 @@ class Node:
             raise RuntimeError("Input key is not exist, ", key)
         self._normalized_args[key] = arg
         self._sync_arg()
+
+    def get_node_args(self):
+        """
+        Get arguments, keyword arguments and scope of current node.
+
+        - When node_type of current node is CallCell, CallPrimitive or Tree, arguments are corresponding to args of
+          ast.Call which represents arguments to invoke cell-op's forward method or primitive-op's `call()` method.
+        - When node_type of current node is Input, arguments represents default-value of argument of function.
+        - When node_type of current node is Output, arguments represents return values.
+        - When node_type of current node is Python, arguments are don't-care.
+
+        Returns:
+            A list of instances of ScopedValue.
+        """
+        args = []
+        for arg_index in range(self._args_num + self._kwargs_num + self._scope_num):
+            args.append(self._normalized_args.get(self._normalized_args_keys[arg_index]))
+        return args
 
     def get_args(self):
         """
@@ -943,6 +985,19 @@ class Node:
         """
         return self._attribute.get(key)
 
+    def _get_ast_scope(self, node: Union[ast.Assign, ast.Attribute, ast.Call, ast.Subscript]) -> ast.Name:
+        """ get scope of ast node. """
+        if isinstance(node, ast.Assign):
+            return self._get_ast_scope(node.value)
+        if isinstance(node, ast.Call):
+            return self._get_ast_scope(node.func)
+        if not isinstance(node, (ast.Attribute, ast.Subscript)):
+            return None
+        scope = node.value
+        if not isinstance(scope, ast.Name):
+            return self._get_ast_scope(scope)
+        return scope
+
     def _get_normalized_args(self, args: [ScopedValue], kwargs: {str: ScopedValue}) -> dict:
         """
         Merge args and kwargs to normalized args.
@@ -981,6 +1036,13 @@ class Node:
             for arg_key, value in kwargs.items():
                 normalized_args[arg_key] = value
                 self._normalized_args_keys.append(arg_key)
+        # save scope info to _normalized_args
+        scope_node = self._get_ast_scope(self.get_ast())
+        if scope_node is not None:
+            scope_key = "_scope_key_"
+            normalized_args[scope_key] = ScopedValue.create_naming_value(scope_node.id)
+            self._normalized_args_keys.append(scope_key)
+            self._scope_num = 1
         return normalized_args
 
     def _sync_assign_func_to_ast(self):
@@ -1049,7 +1111,8 @@ class Node:
             return
         keywords_ast = assign_value.keywords
         args_ast = assign_value.args
-        if len(self._normalized_args_keys) != (len(keywords_ast) + len(args_ast)):
+
+        if len(self._normalized_args_keys) != (len(keywords_ast) + len(args_ast) + self._scope_num):
             raise RuntimeError("ast keywords plus args len is not equal to self._normalized_args value")
 
         for arg_index in range(self._args_num):
@@ -1064,6 +1127,13 @@ class Node:
             key = self._normalized_args_keys[keyword_index + self._args_num]
             AstModifier.update_arg_value(self._normalized_args.get(key),
                                          keywords_ast[keyword_map_index.get(key)].value)
+        # sync scope name to scope ast node
+        if self._scope_num > 0:
+            scope_key = "_scope_key_"
+            scope_node = self._get_ast_scope(self.get_ast())
+            if scope_node is None:
+                raise RuntimeError("_normalized_args_keys[] has scope key but get scopt ast node failed.")
+            scope_node.id = self._normalized_args.get(scope_key).value
 
     def _sync_call_pass_through_method_args_to_ast(self, assign_value):
         """
@@ -1080,16 +1150,32 @@ class Node:
                 raise RuntimeError("arg.scope should be empty")
             assign_value.id = arg.value
         elif isinstance(assign_value, ast.Attribute):
+            if len(self._normalized_args_keys) != 2:
+                raise RuntimeError("For node ast.Attribute, self._normalized_args_keys should have 2 elements")
+            value = self._normalized_args.get(self._normalized_args_keys[0])
+            scope = self._normalized_args.get(self._normalized_args_keys[1])
+            if scope.type != ValueType.NamingValue or value.type != ValueType.NamingValue:
+                raise RuntimeError("For node ast.Attribute, scope.type and value.type should equal to "
+                                   "ValueType.NamingValue")
+            # set value of ast.Attribute
+            scope_node = self._get_ast_scope(assign_value)
+            if scope_node is None:
+                raise RuntimeError("For node ast.Attribute, get scope_node from ast.Attribute node failed.")
+            scope_node.id = scope.value
+            # set attr of ast.Attribute
+            assign_value.attr = value.value
+        elif isinstance(assign_value, ast.Subscript):
             if len(self._normalized_args_keys) != 1:
-                raise RuntimeError("self._normalized_args_keys should have 1 elements")
-            arg = self._normalized_args.get(self._normalized_args_keys[0])
-            if arg.type != ValueType.NamingValue:
-                raise RuntimeError("arg.type should equal to ValueType.NamingValue")
-            assign_value.attr = arg.value
-            assign_value_value = assign_value.value
-            if not isinstance(assign_value_value, ast.Name):
-                raise RuntimeError("Only support ast.Name as value of attribute ", type(assign_value_value))
-            assign_value_value.id = arg.scope
+                raise RuntimeError("For node ast.Subscript, self._normalized_args_keys should have 1 elements")
+            scope = self._normalized_args.get(self._normalized_args_keys[0])
+            if scope.type != ValueType.NamingValue:
+                raise RuntimeError(f"For node ast.Subscript, scope.type should equal to ValueType.NamingValue, "
+                                   f"but got {scope.type}")
+            scope_node = self._get_ast_scope(assign_value)
+            if scope_node is None:
+                raise RuntimeError("For node ast.Attribute, get scope_node from ast.Attribute node failed.")
+            scope_node.id = scope.value
+            # index sync is not support yet
         else:
             if len(self._normalized_args_keys) != 1:
                 raise RuntimeError("self._normalized_args_keys should have 1 elements")
@@ -1339,7 +1425,7 @@ class CellContainer(Node):
         setattr(node, "container", self)
         setattr(node, "valid", True)
         node.set_belong_symbol_tree(self.get_belong_symbol_tree())
-        self.get_instance()._insert(index, node.get_instance())
+        self.get_instance().insert(index, node.get_instance())
 
     def nodes(self):
         """ Return a iterator of node."""
