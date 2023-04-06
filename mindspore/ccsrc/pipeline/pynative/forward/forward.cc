@@ -539,15 +539,16 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   return RunOpInMsInner(op_run_info);
 }
 
-ValuePtr ForwardExecutor::RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info) {
+ValuePtr ForwardExecutor::RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info, bool is_infer_value) {
   MS_LOG(DEBUG) << "RunOpInMs start";
   MS_EXCEPTION_IF_NULL(op_run_info);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   device_id_ = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, true);
-  const auto &cur_target = GetCurrentDeviceTarget(op_run_info->op_prim);
+  std::string cur_target = is_infer_value ? kCPUDevice : GetCurrentDeviceTarget(op_run_info->op_prim);
   op_run_info->base_op_run_info.device_target = cur_target;
+
   CheckIfNeedSyncForHeterogeneous(cur_target);
   PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, cur_target);
   // get graph info for checking it whether existing in the cache
@@ -598,6 +599,64 @@ void ForwardExecutor::ClearRes() {
   std::stack<CellPtr>().swap(forward_cell_stack_);
   mindrt_backends_.clear();
   op_run_prim_py_list_.clear();
+}
+
+ValuePtr ForwardExecutor::InferValue(const PrimitivePyPtr &prim, const AbstractBasePtr &abs_base,
+                                     const AbstractBasePtrList &args) {
+  MS_LOG(DEBUG) << "Call cpu backend to infer beg..." << prim->name()
+                << " with side_effect_mem: " << GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM);
+
+  auto context = MsContext::GetInstance();
+  if (!context->IsSupportDevice(kCPUDevice) || context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    MS_LOG(DEBUG) << "Not support cpu backend or in pynative mode, return AnyValue. infer end...";
+    return std::make_shared<AnyValue>();
+  }
+
+  if (prim->name() == prim::kPrimConvertToDynamic->name() || GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM)) {
+    MS_LOG(DEBUG) << "For prim " << prim->name() << ", just return AnyValue. infer end...";
+    return std::make_shared<AnyValue>();
+  }
+
+  auto op_run_info = std::make_shared<FrontendOpRunInfo>();
+  for (size_t i = 0; i < args.size(); i++) {
+    auto val_ptr = args[i]->BuildValue();
+    // some input just has type and shape info, but does not have value info, return AnyValue directly
+    if (val_ptr->isa<AnyValue>()) {
+      MS_LOG(DEBUG) << "Call cpu backend infer result : AnyValue (for some input is AnyValue). infer end...";
+      return std::make_shared<AnyValue>();
+    }
+    MS_LOG(DEBUG) << "Input args[" << i << "] = " << args[i];
+    op_run_info->input_value.emplace_back(val_ptr);
+  }
+
+  auto fwd_executor = std::make_shared<ForwardExecutor>();
+  op_run_info->base_op_run_info.abstract = abs_base;
+  op_run_info->input_size = op_run_info->input_value.size();
+  op_run_info->op_prim = prim;
+
+  // at infer_value stage, it can not enable pynativte graph cache
+  bool enable_pynative_cache = context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE);
+  context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE, false);
+  try {
+    auto out_val = fwd_executor->RunOpInMsInner(op_run_info, true);
+    MS_LOG(DEBUG) << "Call cpu backend infer result: " << out_val->ToString() << " with type: " << out_val->type();
+
+    // return value of RunOpInMsInner is a tuple, here retrieve the first element
+    if (out_val->isa<ValueSequence>()) {
+      const auto &result_v_list = out_val->cast<ValueSequencePtr>();
+      if (result_v_list->size() == 1) {
+        MS_LOG(DEBUG) << "Call cpu backend infer result: " << (*result_v_list)[0]->ToString();
+        context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE, enable_pynative_cache);
+        return (*result_v_list)[0];
+      }
+    }
+  } catch (...) {
+    context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE, enable_pynative_cache);
+    MS_LOG(DEBUG) << "Caught exception when call cpu backend to infer value for primitive " << prim->name();
+  }
+
+  MS_LOG(DEBUG) << "Call cpu backend infer result: AnyValue. infer end...";
+  return std::make_shared<AnyValue>();
 }
 }  // namespace pynative
 }  // namespace mindspore

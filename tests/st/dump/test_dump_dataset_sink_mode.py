@@ -88,7 +88,7 @@ def run_async_dump(test_name):
         dump_config_path = os.path.join(tmp_dir, 'async_dump.json')
         generate_dump_json(dump_path, dump_config_path, test_name, 'LeNet')
         os.environ['MINDSPORE_DUMP_CONFIG'] = dump_config_path
-        dump_file_path = os.path.join(dump_path, 'rank_0', 'LeNet', '1', '0')
+        dump_file_path = os.path.join(dump_path, 'rank_0', 'LeNet', '2', '0')
         if os.path.isdir(dump_path):
             shutil.rmtree(dump_path)
         train_net(1, 1, True)
@@ -96,7 +96,7 @@ def run_async_dump(test_name):
             if not os.path.exists(dump_file_path):
                 time.sleep(2)
         check_dump_structure(dump_path, dump_config_path, 1, 1, 1, [1], [0])
-        constant_path = os.path.join(dump_path, 'rank_0', 'LeNet', '1', 'constants')
+        constant_path = os.path.join(dump_path, 'rank_0', 'LeNet', '2', 'constants')
         assert os.path.exists(constant_path)
         del os.environ['MINDSPORE_DUMP_CONFIG']
 
@@ -124,7 +124,7 @@ def run_e2e_dump():
         dump_config_path = os.path.join(tmp_dir, 'e2e_dump.json')
         generate_dump_json(dump_path, dump_config_path, 'test_e2e_dump', 'LeNet')
         os.environ['MINDSPORE_DUMP_CONFIG'] = dump_config_path
-        dump_file_path = os.path.join(dump_path, 'rank_0', 'LeNet', '1', '0')
+        dump_file_path = os.path.join(dump_path, 'rank_0', 'LeNet', '2', '0')
         if os.path.isdir(dump_path):
             shutil.rmtree(dump_path)
         train_net(1, 1, True)
@@ -132,7 +132,7 @@ def run_e2e_dump():
             if not os.path.exists(dump_file_path):
                 time.sleep(2)
         check_dump_structure(dump_path, dump_config_path, 1, 1, 1, [1], [0])
-        constant_path = os.path.join(dump_path, 'rank_0', 'LeNet', '1', 'constants')
+        constant_path = os.path.join(dump_path, 'rank_0', 'LeNet', '2', 'constants')
         assert os.path.exists(constant_path)
         del os.environ['MINDSPORE_DUMP_CONFIG']
 
@@ -194,12 +194,12 @@ def test_dump_with_diagnostic_path():
             shutil.rmtree(diagnose_path)
         train_net(1, 1, True)
         dump_path = os.path.join(diagnose_path, 'debug_dump')
-        dump_file_path = os.path.join(dump_path, 'rank_0', 'LeNet', '1', '0')
+        dump_file_path = os.path.join(dump_path, 'rank_0', 'LeNet', '2', '0')
         for _ in range(3):
             if not os.path.exists(dump_file_path):
                 time.sleep(2)
         check_dump_structure(dump_path, dump_config_path, 1, 1, 1, [1], [0])
-        constant_path = os.path.join(dump_path, 'rank_0', 'LeNet', '1', 'constants')
+        constant_path = os.path.join(dump_path, 'rank_0', 'LeNet', '2', 'constants')
         assert os.path.exists(constant_path)
         del os.environ['MINDSPORE_DUMP_CONFIG']
         del os.environ['MS_DIAGNOSTIC_DATA_PATH']
@@ -229,7 +229,7 @@ def run_saved_data_dump_test(scenario, saved_data):
         dump_config_path = os.path.join(tmp_dir, 'test_saved_data.json')
         generate_statistic_dump_json(dump_path, dump_config_path, scenario, saved_data, 'LeNet')
         os.environ['MINDSPORE_DUMP_CONFIG'] = dump_config_path
-        dump_file_path = os.path.join(dump_path, 'rank_0', 'LeNet', '1', '0')
+        dump_file_path = os.path.join(dump_path, 'rank_0', 'LeNet', '2', '0')
         if os.path.isdir(dump_path):
             shutil.rmtree(dump_path)
         train_net(1, 1, True)

@@ -52,6 +52,7 @@
 #include "utils/parallel_node_check.h"
 #include "utils/check_convert_utils.h"
 #include "frontend/operator/ops_front_infer_function.h"
+#include "pipeline/pynative/forward/forward.h"
 
 namespace mindspore {
 namespace abstract {
@@ -978,14 +979,24 @@ AbstractBasePtr PyInferRes2Abstract(const PrimitivePyPtr &prim_py, const py::dic
 EvalResultPtr StandardPrimEvaluator::RunPyInferValue(const AnalysisEnginePtr &, const AbstractBasePtr &abs_base,
                                                      const AbstractBasePtrList &args) {
   auto prim_py = dyn_cast<PrimitivePy>(prim_);
+  auto added_attrs = prim_->evaluate_added_attrs();
   if (prim_py == nullptr) {
     MS_LOG(EXCEPTION) << "The primitive with type 'kPrimTypePyCheck' should be a python primitive.";
   }
   // Call checking method 'infer_value' for python primitive
   MS_LOG(DEBUG) << "Begin input args checking for: " << prim_py->ToString();
+  auto val = pynative::ForwardExecutor::InferValue(prim_py, abs_base, args);
+  if (!val->isa<AnyValue>()) {
+    abs_base->set_value(val);
+    return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
+  }
+
+  if (!py::hasattr(prim_py->GetPyObj(), PY_PRIM_METHOD_INFER_VALUE)) {
+    return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
+  }
+
   auto py_args = PreparePyInputs(args);
   py::tuple py_vals(py_args.size());
-  auto added_attrs = prim_->evaluate_added_attrs();
   for (size_t i = 0; i < py_args.size(); ++i) {
     py_vals[i] = py_args[i][ATTR_VALUE];
   }
@@ -1055,10 +1066,8 @@ EvalResultPtr StandardPrimEvaluator::EvalPyCheckPrim(const AnalysisEnginePtr &en
   prim_py->EndRecordAddAttr();
   auto &added_attrs = prim_py->evaluate_added_attrs();
   eval_result = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>(added_attrs));
-  if (py::hasattr(prim_py->GetPyObj(), PY_PRIM_METHOD_INFER_VALUE)) {
-    // Call 'infer_value()' method if it is exsited, for constant propagation.
-    eval_result = RunPyInferValue(engine, eval_result->abstract(), args);
-  }
+  // Call 'infer_value()' method if it is exsited, for constant propagation.
+  eval_result = RunPyInferValue(engine, eval_result->abstract(), args);
   // Save infer result to caches (evaluator cache and global cache).
   if (enable_global_cache) {
     eval_cache_->Put(prim_py, std::move(input_attrs), args, eval_result);
@@ -1205,6 +1214,15 @@ EvalResultPtr PythonPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, con
   MS_LOG(DEBUG) << "Output type is " << py::str(output);
   auto res_abs = PyInferRes2Abstract(prim_py_, output);
   MS_LOG(DEBUG) << "Python InferTensor result abstract: " << res_abs->ToString();
+
+  // the __infer__ may have already inferred the value
+  if (res_abs->BuildValue()->isa<AnyValue>()) {
+    auto val = pynative::ForwardExecutor::InferValue(prim_py_, res_abs, args);
+    if (!val->isa<AnyValue>()) {
+      res_abs->set_value(val);
+    }
+  }
+
   EvalResultPtr eval_result = std::make_shared<EvalResult>(res_abs, std::make_shared<AttrValueMap>(added_attrs));
   // Save result to global primitive eval cache.
   if (enable_global_cache) {

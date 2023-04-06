@@ -437,7 +437,8 @@ void TraceGraphEvalEnter(const abstract::AnalysisContextPtr &context, const abst
 
 void TraceGraphEvalLeave(const abstract::AnalysisContextPtr &context) {
   if (context == nullptr || graph_infer_stack.empty()) {
-    MS_LOG(EXCEPTION) << "The context is null, or call stack is empty.";
+    // when call cpu backend to infer value can trigger this case, can not throw exception
+    return;
   }
   if (context != graph_infer_stack.back().first) {
     MS_LOG(EXCEPTION) << "Different context: " << context->func_graph()->ToString() << ", "
