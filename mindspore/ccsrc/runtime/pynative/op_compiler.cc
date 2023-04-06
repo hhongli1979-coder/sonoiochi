@@ -101,10 +101,7 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
 
   opt::OptimizationWithoutBackendXXX(graph);
   // Unify the MindIR, must be before of the graph optimization.
-  auto deprecated_kernel_executor = dynamic_cast<device::DeprecatedKernelExecutor *>(kernel_executor.get());
-  if (deprecated_kernel_executor != nullptr) {
-    deprecated_kernel_executor->AddMindIRPass(graph);
-  }
+  kernel_executor->AddMindIRPass(graph);
 
   // Select kernel and optimize
   kernel_executor->OptimizeGraph(graph);

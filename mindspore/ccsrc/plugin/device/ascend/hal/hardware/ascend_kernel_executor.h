@@ -33,7 +33,7 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
-class AscendKernelExecutor : public DeprecatedKernelExecutor {
+class AscendKernelExecutor : public KernelExecutor {
  public:
   AscendKernelExecutor() = default;
   ~AscendKernelExecutor() override = default;

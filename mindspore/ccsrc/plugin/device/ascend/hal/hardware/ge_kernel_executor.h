@@ -31,7 +31,7 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
-class GeKernelExecutor : public DeprecatedKernelExecutor {
+class GeKernelExecutor : public KernelExecutor {
  public:
   GeKernelExecutor() = default;
   ~GeKernelExecutor() override = default;
