@@ -171,29 +171,6 @@ void ReFreshInferShape(const AnfNodePtr &trans_node, const AnfNodePtr &node) {
   }
 }
 
-void SetGroupAttr(const ParameterPtr &param, const AnfNodePtr &out_trans, const AnfNodePtr &in_trans,
-                  const std::string &dest_format) {
-  MS_EXCEPTION_IF_NULL(param);
-  auto fz_group = param->fracz_group();
-  // in the scenario of gradient freezing or infer while training, the parameters are already set with
-  // fracz_group in first graph, so the inserted transdata will trans format from FracZwithgroup(param)
-  // to default and default to FracZwithoutgroup(cnode, such as Conv2D, Opt). These paired TransDatas are
-  // not set with groups attr and cannot be eliminated in EliminateReduntantOp. So to solve this problem,
-  // set the groups and fracz_group attr here for these paired TransData nodes.
-  if (fz_group > 1) {
-    MS_EXCEPTION_IF_NULL(out_trans);
-    if (out_trans->isa<CNode>()) {
-      // if has transdata after parameter
-      common::AnfAlgo::SetNodeAttr(kAttrGroups, MakeValue(fz_group), out_trans);
-      common::AnfAlgo::SetNodeAttr(kAttrFracZGroup, MakeValue(fz_group), out_trans);
-    }
-    if (dest_format == kOpFormat_FRAC_Z) {
-      common::AnfAlgo::SetNodeAttr(kAttrGroups, MakeValue(fz_group), in_trans);
-      common::AnfAlgo::SetNodeAttr(kAttrFracZGroup, MakeValue(fz_group), in_trans);
-    }
-  }
-}
-
 AnfNodePtr GetTransInputNodePtr(const FuncGraphPtr &func_graph, const CNodePtr &node, size_t index,
                                 const KernelSelectPtr &kernel_select) {
   MS_EXCEPTION_IF_NULL(node);
@@ -285,6 +262,29 @@ AnfNodePtr InsertTransOpForMultipleOutput(const FuncGraphPtr &func_graph, const 
   return make_tuple;
 }
 }  // namespace
+
+void SetGroupAttr(const ParameterPtr &param, const AnfNodePtr &out_trans, const AnfNodePtr &in_trans,
+                  const std::string &dest_format) {
+  MS_EXCEPTION_IF_NULL(param);
+  auto fz_group = param->fracz_group();
+  // in the scenario of gradient freezing or infer while training, the parameters are already set with
+  // fracz_group in first graph, so the inserted transdata will trans format from FracZwithgroup(param)
+  // to default and default to FracZwithoutgroup(cnode, such as Conv2D, Opt). These paired TransDatas are
+  // not set with groups attr and cannot be eliminated in EliminateReduntantOp. So to solve this problem,
+  // set the groups and fracz_group attr here for these paired TransData nodes.
+  if (fz_group > 1) {
+    MS_EXCEPTION_IF_NULL(out_trans);
+    if (out_trans->isa<CNode>()) {
+      // if has transdata after parameter
+      common::AnfAlgo::SetNodeAttr(kAttrGroups, MakeValue(fz_group), out_trans);
+      common::AnfAlgo::SetNodeAttr(kAttrFracZGroup, MakeValue(fz_group), out_trans);
+    }
+    if (dest_format == kOpFormat_FRAC_Z) {
+      common::AnfAlgo::SetNodeAttr(kAttrGroups, MakeValue(fz_group), in_trans);
+      common::AnfAlgo::SetNodeAttr(kAttrFracZGroup, MakeValue(fz_group), in_trans);
+    }
+  }
+}
 
 AnfNodePtr AddTransOpNodeToGraph(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                  const KernelSelectPtr &kernel_select, size_t insert_index, bool is_insert_input) {

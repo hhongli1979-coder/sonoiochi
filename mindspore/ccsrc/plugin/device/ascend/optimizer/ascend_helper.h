@@ -82,6 +82,9 @@ class OpFinder {
 };
 using OpFinderPtr = std::shared_ptr<OpFinder>;
 
+void SetGroupAttr(const ParameterPtr &param, const AnfNodePtr &out_trans, const AnfNodePtr &in_trans,
+                  const std::string &dest_format);
+
 void RefreshKernelBuildInfo(const KernelSelectPtr &kernel_select, const std::string &input_format,
                             const std::string &output_format, const AnfNodePtr &trans_node,
                             const std::string &reshape_type = {""}, const TypeId &type_id = kTypeUnknown);
