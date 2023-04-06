@@ -128,16 +128,20 @@ Status FlashAttentionPrimitiveInfo::CheckStrategy(const StrategyPtr &strategy) {
   // stgy_k_dim:[dp, mp, 1, 1]
   // stgy_v_dim:[dp, mp, 1, 1]
   // stgy_dim_mask_dim:[1]
-  // stgy_attn_msk_dim:[dp mp, 1, 1]
+  // stgy_attn_msk_dim:[1/dp mp, 1, 1]
   // stgy_dropout_msk_dim:[dp, mp, 1, 1]
   auto dp = stgy_q_dim[0];
   auto mp = stgy_q_dim[1];
   MS_LOG(INFO) << name_ << " dp: " << dp;
   MS_LOG(INFO) << name_ << " mp: " << mp;
 
-  auto dp_mp_shard_cfg = std::vector<long long>({dp, mp, 1, 1});  // Q K V attn_mask dropout_mask shard cfg.
-  auto dp_shard_cfg = std::vector<long long>({dp, 1, 1});         // Q K V attn_mask dropout_mask shard cfg.
-  auto attn_mask_shard_cfg = std::vector<long long>({1, 1, 1});   // Q K V attn_mask dropout_mask shard cfg.
+  auto dp_mp_shard_cfg = std::vector<long long>({dp, mp, 1, 1});  // Q K V shard cfg.
+  auto dropout_mask_shard_cfg = std::vector<long long>({dp, 1, 1});         // dropout_mask shard cfg.
+  auto attn_mask_shard_cfg = std::vector<long long>({dp, 1, 1});   // Q K V attn_mask dropout_mask shard cfg.
+  unsigned long long int attn_mask_input_bs = inputs_shape_[4][0];
+  if (attn_mask_input_bs == 1){
+    attn_mask_shard_cfg[0] = 1;
+  }
 
   bool q_stgy_shard_ok = std::equal(stgy_q_dim.begin(), stgy_q_dim.end(), dp_mp_shard_cfg.begin());
   bool k_stgy_shard_ok = std::equal(stgy_k_dim.begin(), stgy_k_dim.end(), dp_mp_shard_cfg.begin());
@@ -145,7 +149,7 @@ Status FlashAttentionPrimitiveInfo::CheckStrategy(const StrategyPtr &strategy) {
   bool attn_msk_stgy_shard_ok =
     std::equal(stgy_attn_mask_dim.begin(), stgy_attn_mask_dim.end(), attn_mask_shard_cfg.begin());
   bool dropout_msk_stgy_shard_ok =
-    std::equal(stgy_dropout_mask_dim.begin(), stgy_dropout_mask_dim.end(), dp_shard_cfg.begin());
+    std::equal(stgy_dropout_mask_dim.begin(), stgy_dropout_mask_dim.end(), dropout_mask_shard_cfg.begin());
 
   if (!(q_stgy_shard_ok && k_stgy_shard_ok && v_stgy_shard_ok && attn_msk_stgy_shard_ok && dropout_msk_stgy_shard_ok &&
         stgy_dim_mask_dim[0] == 1)) {
@@ -175,7 +179,13 @@ Status FlashAttentionPrimitiveInfo::InferTensorMap() {
   inputs_tensor_map_.push_back({3, 2, 1, 0});  // K
   inputs_tensor_map_.push_back({3, 2, 1, 0});  // V
   inputs_tensor_map_.push_back({-1});          // dim_mask
-  inputs_tensor_map_.push_back({-1, 1, 0});    // attn_mask
+
+  unsigned long long int attn_mask_input_bs = inputs_shape_[4][0];
+  if (attn_mask_input_bs == 1){
+    inputs_tensor_map_.push_back({-1, 1, 0});    // attn_mask
+  } else {
+    inputs_tensor_map_.push_back({3, 1, 0});    // attn_mask
+  }
   inputs_tensor_map_.push_back({3, 1, 0});     // dropout_mask
 
   outputs_tensor_map_.push_back({3, 2, 1, 0});  // O
