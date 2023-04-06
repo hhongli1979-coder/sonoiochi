@@ -287,7 +287,7 @@ class SequentialCell(Cell):
             input_data = cell(input_data)
         return input_data
 
-    def _insert(self, index, cell):
+    def insert(self, index, cell):
         """
         Inserts a given Cell before a given index in the list.
 
