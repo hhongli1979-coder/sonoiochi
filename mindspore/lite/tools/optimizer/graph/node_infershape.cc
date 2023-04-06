@@ -39,8 +39,15 @@
 
 namespace mindspore {
 namespace opt {
-static const std::unordered_set<schema::PrimitiveType> kNNACLToOpsInfer = {schema::PrimitiveType_Abs,
-                                                                           schema::PrimitiveType_Resize};
+static const std::unordered_set<schema::PrimitiveType> kNNACLToOpsInfer = {
+  schema::PrimitiveType_Abs,          schema::PrimitiveType_Resize,       schema::PrimitiveType_FullConnection,
+  schema::PrimitiveType_StridedSlice, schema::PrimitiveType_Reshape,      schema::PrimitiveType_Concat,
+  schema::PrimitiveType_TileFusion,   schema::PrimitiveType_Gather,       schema::PrimitiveType_Stack,
+  schema::PrimitiveType_MatMulFusion, schema::PrimitiveType_Transpose,    schema::PrimitiveType_BiasAdd,
+  schema::PrimitiveType_Maximum,      schema::PrimitiveType_Minimum,      schema::PrimitiveType_MulFusion,
+  schema::PrimitiveType_AddFusion,    schema::PrimitiveType_Activation,   schema::PrimitiveType_Softmax,
+  schema::PrimitiveType_ExpandDims,   schema::PrimitiveType_ReduceFusion, schema::PrimitiveType_Shape};
+
 namespace {
 constexpr int kInputChannal = 3;
 constexpr size_t INITIAL_SIZE = 1024;

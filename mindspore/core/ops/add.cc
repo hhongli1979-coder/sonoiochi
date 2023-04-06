@@ -43,6 +43,7 @@
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
 #include "mindapi/src/helper.h"
+#include "ops/fusion/add_fusion.h"
 
 namespace mindspore {
 namespace ops {
@@ -98,5 +99,6 @@ class MIND_API AGAddInfer : public abstract::OpInferBase {
 };
 
 REGISTER_PRIMITIVE_OP_INFER_IMPL(Add, prim::kPrimAdd, AGAddInfer, false);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(AddFusion, prim::kPrimAddFusion, AGAddInfer, false);
 }  // namespace ops
 }  // namespace mindspore

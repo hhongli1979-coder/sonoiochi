@@ -22,6 +22,20 @@
 #include "ops/primitive_c.h"
 #include "utils/log_adapter.h"
 #include "mindapi/src/helper.h"
+#include "utils/check_convert_utils.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "abstract/ops/op_infer.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/type.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "utils/convert_utils_base.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -43,6 +57,99 @@ ActivationType MatMulFusion::get_activation_type() const {
   return ActivationType(GetValue<int64_t>(value_ptr));
 }
 
-REGISTER_PRIMITIVE_C(kNameMatMulFusion, MatMulFusion);
+// MIND_API_OPERATOR_IMPL(MatMulFusion, BaseOperator);
+class MatMulFusionInfer : public abstract::OpInferBase {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    constexpr auto kMatMulInputNum = 2;
+    const std::string op_name = primitive->name();
+    (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual,
+                                             kMatMulInputNum, op_name);
+    auto x = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, input_args, 0);
+
+    MS_EXCEPTION_IF_NULL(x);
+    MS_EXCEPTION_IF_NULL(x->shape());
+    auto y = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, input_args, 1);
+    MS_EXCEPTION_IF_NULL(y);
+    MS_EXCEPTION_IF_NULL(y->shape());
+    auto x_shp = x->shape()->shape();
+    auto y_shp = y->shape()->shape();
+
+    ValuePtr transpose_a_ptr = primitive->GetAttr("transpose_a");
+    ValuePtr transpose_b_ptr = primitive->GetAttr("transpose_b");
+    bool transpose_a = GetValue<bool>(transpose_a_ptr);
+    bool transpose_b = GetValue<bool>(transpose_b_ptr);
+
+    if (IsDynamicRank(x_shp) || IsDynamicRank(y_shp)) {
+      ShapeVector ret_shape{abstract::Shape::kShapeRankAny};
+      return std::make_shared<abstract::Shape>(ret_shape);
+    }
+
+    std::cout << "MatMulFusion infershape x_shp.size(): " << x_shp.size() << std::endl;
+    std::cout << "MatMulFusion infershape y_shp.size() " << y_shp.size() << std::endl;
+
+    const size_t MIN_SHAPE_SIZE = 2;
+    if (x_shp.size() < MIN_SHAPE_SIZE || y_shp.size() < MIN_SHAPE_SIZE) {
+      MS_EXCEPTION(ValueError) << "MatMul inputs shape size should not less than 2.";
+    }
+
+    if (x_shp.size() == y_shp.size() && x_shp.size() == 3) {
+      auto x_col = x_shp[(transpose_a ? 1 : 2)];
+      auto y_row = y_shp[(transpose_b ? 2 : 1)];
+      if (x_col != y_row && x_col >= 0 && y_row >= 0) {
+        MS_EXCEPTION(ValueError) << "MatMul shape error, got x_col: " << x_col << ", y_row: " << y_row
+                                 << ". In MatMul x_col and y_row should be equal.";
+      }
+    }
+
+    if (x_shp.size() == y_shp.size() && x_shp.size() == 2) {
+      auto x_col = x_shp[(transpose_a ? 0 : 1)];
+      auto y_row = y_shp[(transpose_b ? 1 : 0)];
+      if (x_col != y_row && x_col >= 0 && y_row >= 0) {
+        MS_EXCEPTION(ValueError) << "MatMul shape error, got x_col: " << x_col << ", y_row: " << y_row
+                                 << ". In MatMul x_col and y_row should be equal.";
+      }
+    }
+
+    ShapeVector ret_shape;
+    auto make_shape = [&transpose_a, &transpose_b](ShapeVector &output, const ShapeVector xshp,
+                                                   const ShapeVector yshp) -> void {
+      if (!xshp.empty() && !yshp.empty()) {
+        if (xshp.size() == 2) {
+          output.push_back(xshp[(transpose_a ? 1 : 0)]);
+          output.push_back(yshp[(transpose_b ? 0 : 1)]);
+        }
+        if (xshp.size() == 3) {
+          output.push_back(xshp[(transpose_a ? 2 : 1)]);
+          output.push_back(yshp[(transpose_b ? 1 : 2)]);
+        }
+      }
+      return;
+    };
+    make_shape(ret_shape, x_shp, y_shp);
+    return std::make_shared<abstract::Shape>(ret_shape);
+  }
+
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    auto op_name = primitive->name();
+    auto x = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, input_args, 0);
+    TypePtr x_type = x->element()->GetTypeTrack();
+    if (x_type->type_id() == TypeId::kNumberTypeInt8) {
+      x_type = kInt32;
+    }
+    if (primitive->HasAttr("cast_type")) {
+      auto out_type = primitive->GetAttr("cast_type");
+      MS_EXCEPTION_IF_NULL(out_type);
+      if (!out_type->isa<Type>()) {
+        MS_EXCEPTION(ValueError) << "MatMul cast_type must be a `Type`";
+      }
+      x_type = out_type->cast<TypePtr>();
+    }
+    return x_type;
+  }
+};
+
+REGISTER_PRIMITIVE_OP_INFER_IMPL(MatMulFusion, prim::kPrimMatMulFusion, MatMulFusionInfer, false);
 }  // namespace ops
 }  // namespace mindspore
