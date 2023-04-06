@@ -21,6 +21,12 @@
 
 namespace mindspore {
 namespace ad {
+
+const mindspore::HashSet<std::string> kReplaceBlackList{
+  kVmapStackAssignOpName, kVmapUnstackAssignOpName, kPyExecuteOpName,
+  kPrintOpName,           kStopGradientOpName,      kMirrorOperatorOpName,
+};
+
 tensor::TensorPtr PynativeDFunctor::GenNewTensorInner(const TypePtr &type_elem, const BaseShapePtr &shape_elem) {
   MS_EXCEPTION_IF_NULL(type_elem);
   MS_EXCEPTION_IF_NULL(shape_elem);
@@ -166,8 +172,8 @@ std::vector<AnfNodePtr> PynativeDFunctor::RunOutputReplace(const CNodePtr &forwa
                                                            const FuncGraphPtr &fprop_graph,
                                                            const CNodePtr &cnode_morph) {
   MS_EXCEPTION_IF_NULL(cnode_morph);
-  if (IsPrimitiveCNode(cnode_morph, prim::kPrimStopGradient) || IsPrimitiveCNode(cnode_morph, prim::kPrimMirror) ||
-      IsPrimitiveCNode(cnode_morph, prim::kPrimPyExecute)) {
+  if (auto prim = GetCNodePrimitive(cnode_morph);
+      prim != nullptr && kReplaceBlackList.find(prim->name()) != kReplaceBlackList.end()) {
     return {};
   }
   // Use manager to get the link relation among nodes.

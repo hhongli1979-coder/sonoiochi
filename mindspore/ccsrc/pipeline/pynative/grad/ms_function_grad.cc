@@ -164,7 +164,11 @@ void MsFunction::RunReplace(const CNodePtr &added_make_tuple,
       grad_graph->AddValueNode(output_vnode);
     }
     MS_LOG(DEBUG) << "Old output value node: " << output_vnode->ToString();
+    bool is_tuple_out = output_vnode->abstract()->isa<abstract::AbstractSequence>();
     size_t output_num = GetOutputTensorNumForTuple(cnode);
+    if (output_num == 0) {
+      MS_LOG(EXCEPTION) << "The output value of forward cnode is empty";
+    }
     if (index + output_num > total_output_tensors.size()) {
       MS_LOG(EXCEPTION) << "The size of total_output_tensors: " << total_output_tensors.size()
                         << ", but the current index: " << index << ", output num: " << output_num;
@@ -176,22 +180,21 @@ void MsFunction::RunReplace(const CNodePtr &added_make_tuple,
     }
     index = index + output_num;
     // Replace new tensors.
-    if (output_num == 1) {
-      output_vnode->set_value(new_values[0]);
-    } else if (output_num > 1) {
+    // Can not use output_num > 1, because output can be (a), tuple just have only one element
+    if (is_tuple_out) {
       output_vnode->set_value(std::make_shared<ValueTuple>(new_values));
     } else {
-      MS_LOG(EXCEPTION) << "The output value of forward cnode is empty, forward cnode info: " << cnode->ToString();
+      output_vnode->set_value(new_values[0]);
     }
     if (is_dynamic_shape) {
-      if (output_num == 1) {
-        output_vnode->set_abstract(PyNativeAlgo::Common::SetAbstractValueToAnyValue(new_values[0]->ToAbstract()));
-      } else {
+      if (is_tuple_out) {
         AbstractBasePtrList abs_list;
         for (size_t j = 0; j < output_num; ++j) {
           (void)abs_list.emplace_back(PyNativeAlgo::Common::SetAbstractValueToAnyValue(new_values[j]->ToAbstract()));
         }
         output_vnode->set_abstract(std::make_shared<abstract::AbstractTuple>(abs_list));
+      } else {
+        output_vnode->set_abstract(PyNativeAlgo::Common::SetAbstractValueToAnyValue(new_values[0]->ToAbstract()));
       }
     }
     MS_LOG(DEBUG) << "New output value node: " << output_vnode->ToString();
