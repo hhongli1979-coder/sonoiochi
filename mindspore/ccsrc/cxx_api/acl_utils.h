@@ -18,8 +18,17 @@
 #define MINDSPORE_CCSRC_CXX_API_ACL_UTILS_H
 
 #include <string>
+#include <unordered_map>
 #include "acl/acl_base.h"
 namespace mindspore {
+namespace {
+static std::unordered_map<std::string, std::string> kPrecisionMap = {{"enforce_fp32", "force_fp32"},
+                                                                     {"preferred_fp32", "allow_fp32_to_fp16"},
+                                                                     {"enforce_fp16", "force_fp16"},
+                                                                     {"enforce_origin", "must_keep_origin_dtype"},
+                                                                     {"preferred_optimal", "allow_mix_precision"}}
+}  // namespace
+
 static inline bool IsAscend910Soc() {
   const char *soc_name_c = aclrtGetSocName();
   if (soc_name_c == nullptr) {
@@ -42,6 +51,10 @@ static inline bool IsAscendNo910Soc() {
     return false;
   }
   return true;
+}
+
+static inline std::string TransforPrecisionToAcl(std::string precision_mode) {
+  return kPrecisionMap.find(precision_mode != kPrecisionMap.end()) ? kPrecisionMap.at(precision_mode) : precision_mode;
 }
 }  // namespace mindspore
 
