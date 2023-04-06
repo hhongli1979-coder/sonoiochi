@@ -1620,10 +1620,9 @@ void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) const {
       uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
       const auto &device_context =
         device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_target, device_id});
-      auto deprecated_kernel_executor =
-        dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->kernel_executor_.get());
-      if (deprecated_kernel_executor != nullptr) {
-        rank_id = deprecated_kernel_executor->GetRankID();
+      auto &kernel_executor = device_context->kernel_executor_;
+      if (kernel_executor != nullptr) {
+        rank_id = kernel_executor->GetRankID();
       }
     }
     std::string final_graph = "trace_code_graph_" + std::to_string(graph->graph_id());

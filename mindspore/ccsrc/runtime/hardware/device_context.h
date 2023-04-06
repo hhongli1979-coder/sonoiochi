@@ -202,7 +202,7 @@ class GraphExecutor {
   void SetDeviceContext(DeviceContext *device_context) { device_context_ = device_context; }
 };
 
-class KernelExecutor {
+class BACKEND_EXPORT KernelExecutor {
  public:
   virtual ~KernelExecutor() = default;
 
@@ -222,24 +222,18 @@ class KernelExecutor {
                             size_t stream_id) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
-
-  void SetDeviceContext(DeviceContext *device_context) { device_context_ = device_context; }
-
- protected:
-  DeviceContext *device_context_{nullptr};
-};
-
-class BACKEND_EXPORT DeprecatedKernelExecutor : public KernelExecutor {
- public:
   // Unify the MindIR, the default behavior uses the common unified MindIR.
-  // It is deprecated and will be removed in a future version
   virtual void UnifyMindIR(const KernelGraphPtr &graph) const;
   virtual void AddUnifyMindIRPass(const std::shared_ptr<opt::GraphOptimizer> &opt) const;
   virtual void AddMindIRPass(const KernelGraphPtr &graph) const {};
 
   // Get rank id for distributed training.
-  // It is deprecated and will be removed in a future version
   virtual uint32_t GetRankID() const { return 0; }
+
+  void SetDeviceContext(DeviceContext *device_context) { device_context_ = device_context; }
+
+ protected:
+  DeviceContext *device_context_{nullptr};
 };
 
 template <class... Args>

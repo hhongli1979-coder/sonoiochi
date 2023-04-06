@@ -74,7 +74,7 @@ class GPUDeviceResManager : public DeviceResManager {
   std::shared_ptr<MindRTAutoOffloadAdapter> auto_mem_offload_{nullptr};
 };
 
-class GPUKernelExecutor : public DeprecatedKernelExecutor {
+class GPUKernelExecutor : public KernelExecutor {
  public:
   GPUKernelExecutor() = default;
   ~GPUKernelExecutor() override = default;

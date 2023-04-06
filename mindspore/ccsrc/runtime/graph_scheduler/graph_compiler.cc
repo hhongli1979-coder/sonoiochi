@@ -336,10 +336,9 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   graph->UpdateGraphAquireGilAttr();
   opt::OptimizationWithoutBackendXXX(graph);
   // Unify the MindIR, must be before of the graph optimization.
-  auto deprecated_kernel_executor =
-    dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->kernel_executor_.get());
-  if (deprecated_kernel_executor != nullptr) {
-    deprecated_kernel_executor->AddMindIRPass(graph);
+  auto &kernel_executor = device_context->kernel_executor_;
+  if (kernel_executor != nullptr) {
+    kernel_executor->AddMindIRPass(graph);
   }
   graph->SetInputNodes();
   auto manager = MakeManager({graph});
@@ -439,10 +438,9 @@ GraphId GraphCompiler::CompileDynamicGraph(const GraphSegmentPtr &segment, const
   //  OptimizeDynamicGraph(graph, device_context);
   opt::OptimizationWithoutBackendXXX(graph);
   // Unify the MindIR, must be before of the graph optimization.
-  auto deprecated_kernel_executor =
-    dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->dyn_kernel_executor_.get());
-  if (deprecated_kernel_executor != nullptr) {
-    deprecated_kernel_executor->AddMindIRPass(graph);
+  auto &kernel_executor = device_context->dyn_kernel_executor_;
+  if (kernel_executor != nullptr) {
+    kernel_executor->AddMindIRPass(graph);
   }
   graph->UpdateGraphAquireGilAttr();
   graph->SetInputNodes();
@@ -495,10 +493,9 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
   }
 
   // Unify the MindIR, must be before of the graph optimization.
-  auto deprecated_kernel_executor =
-    dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->kernel_executor_.get());
-  if (deprecated_kernel_executor != nullptr) {
-    deprecated_kernel_executor->AddMindIRPass(root_graph);
+  auto &kernel_executor = device_context->kernel_executor_;
+  if (kernel_executor != nullptr) {
+    kernel_executor->AddMindIRPass(root_graph);
   }
 
   // todo: waiting for GraphExecutor
