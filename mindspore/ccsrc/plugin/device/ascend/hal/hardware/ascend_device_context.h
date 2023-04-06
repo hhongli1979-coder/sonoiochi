@@ -36,11 +36,7 @@ class AscendDeviceResManager;
 class AscendDeviceContext : public DeviceInterface<AscendGraphExecutor, AscendKernelExecutor, AscendDeviceResManager> {
  public:
   explicit AscendDeviceContext(const DeviceContextKey &device_context_key)
-      : DeviceInterface(device_context_key), initialized_(false) {
-    // for acl
-    DeviceContext::dyn_kernel_executor_ = std::make_unique<GeKernelExecutor>();
-    DeviceContext::dyn_kernel_executor_->SetDeviceContext(this);
-  }
+      : DeviceInterface(device_context_key), initialized_(false) {}
   ~AscendDeviceContext() override = default;
 
   // Initialize the device context.
