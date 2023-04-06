@@ -340,7 +340,6 @@ from .resize_bicubic import _resize_bicubic_aicpu
 from .extract_glimpse import _extract_glimpse_aicpu
 from .real_div import _real_div_aicpu
 from .multinomial_with_replacement import _multinomial_with_replacement_aicpu
-from .batch_matmul import _batch_matmul_aicpu
 from .coalesce import _coalesce_aicpu
 from .crop_and_resize_grad_boxes import _crop_and_resize_grad_boxes_aicpu
 from .crop_and_resize_grad_image import _crop_and_resize_grad_image_aicpu
