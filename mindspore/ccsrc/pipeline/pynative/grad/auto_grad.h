@@ -105,6 +105,7 @@ class FunctionNode {
 using FunctionNodePtr = std::shared_ptr<FunctionNode>;
 
 // Variable represent a parameter or output of a middle cnode
+using ValueWeakPtrList = std::vector<std::weak_ptr<Value>>;
 class VariableAdjoint {
  public:
   VariableAdjoint() = default;
@@ -122,12 +123,17 @@ class VariableAdjoint {
   void set_is_need_grad(bool is_need_grad) { is_need_grad_ = is_need_grad; }
   AnfNodePtr k_node() const { return k_node_; }
   void set_k_node(const AnfNodePtr &k_node) { k_node_ = k_node; }
+  ValueWeakPtrList &bprop_inputs() { return bprop_inputs_; }
+  void set_bprop_inputs(const ValueWeakPtrList &bprop_inputs) { bprop_inputs_ = bprop_inputs; }
   AnfNodePtr RealDout();
+  void ClearDeviceMemory();
 
  private:
   // Abstract bprop function
   FunctionNodePtr fn_{nullptr};
   ValuePtr out_value_{nullptr};
+  // We make connection with bprop inputs, so we can clear device address, we use weak_ptr to avoid hold tensor.
+  ValueWeakPtrList bprop_inputs_;
   // If node has not bprop, we record its prim name
   std::string fake_prim_name_;
   // Record this node is a fake bprop
@@ -169,6 +175,7 @@ class AutoGradCellImpl {
   // can be grad again.
   FuncGraphPtr Finish(const AnfNodePtrList &weights, const std::vector<size_t> &grad_position,
                       const GradAttr &grad_attr);
+  void Clear() { ad_param_ = nullptr; }
 
  private:
   // Grad for function graph
