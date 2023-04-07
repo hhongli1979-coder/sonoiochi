@@ -357,7 +357,7 @@ TensorIndex TensorIndex::SliceToArray(const TensorIndex &tensor_index, const Sha
   return TensorIndex(TensorIndex::np_module_.attr("stack")(broadcast_mesh, -1));
 }
 
-TensorIndex TensorIndex::SliceToArray(const TensorPtr &index, const ShapeVector &final_shape, int64_t slice_cnt,
+TensorIndex TensorIndex::SliceToArray(const TensorPtr &index, const ShapeVector &final_shape, size_t slice_cnt,
                                       const ShapeVector &broadcast_shape, const ShapeVector &slice_shape,
                                       int64_t fancy_position) {
   ShapeVector shape = ComputeSliceShape(slice_shape, broadcast_shape.size(), slice_cnt, fancy_position);
@@ -459,9 +459,10 @@ std::vector<TensorPtr> TensorIndex::GenerateNonZeroIndexTensorList(const ShapeVe
     return {};
   }
   std::vector<TensorPtr> nonzero_indices_tensor_list;
-  std::transform(
-    nonzero_indices.begin(), nonzero_indices.end(), std::back_inserter(nonzero_indices_tensor_list),
-    [](const py::handle &nonzero_index) { return TensorPy::MakeTensor(py::cast<py::array>(nonzero_index)); });
+  std::transform(nonzero_indices.begin(), nonzero_indices.end(), std::back_inserter(nonzero_indices_tensor_list),
+                 [](const py::handle &nonzero_index) {
+                   return TensorPy::MakeTensor(TensorIndex::np_module_.attr("array")(nonzero_index));
+                 });
   return nonzero_indices_tensor_list;
 }
 
@@ -604,7 +605,7 @@ py::object TensorIndex::GenerateIndices(const std::vector<TensorPtr> &tuple_inde
                                         const std::vector<int64_t> &tensor_positions,
                                         const std::vector<int64_t> &slice_shapes, int64_t fancy_position) {
   py::tuple final_index_tensors(tuple_index_new.size());
-  int64_t slice_cnt = 0;
+  size_t slice_cnt = 0;
   for (size_t i = 0; i < tuple_index_new.size(); i++) {
     if (std::find(tensor_positions.begin(), tensor_positions.end(), i) != tensor_positions.end()) {
       TensorIndex transform_tensor =
@@ -656,8 +657,12 @@ py::object TensorIndex::TensorGetitemByTuple(const ShapeVector &data_shape, cons
       MS_EXCEPTION_IF_NULL(tensor_index);
       if (!TensorGetitemByTupleParseTensorIndex(data_shape, tensor_index, &tuple_index_new, &tensor_indexes,
                                                 &tensor_positions, false)) {
-        return py::make_tuple(py::none(), py::make_tuple(static_cast<int>(ValueTransferType::kEmptyTensor)),
-                              py::make_tuple(py::none()));
+        TensorPtr new_tensor_index = std::make_shared<Tensor>(kNumberTypeInt32, ShapeVector({0}));
+        for (int j = 0; j < tensor_index->DataDim(); j++) {
+          tensor_positions.emplace_back(tuple_index_new.size());
+          tuple_index_new.emplace_back(new_tensor_index);
+          tensor_indexes.emplace_back(new_tensor_index);
+        }
       }
     } else if (index.IsSlice()) {
       Slice slice_info = Slice(index.slice(), dim_size);
@@ -994,6 +999,7 @@ py::object TensorIndex::GenerateIndicesFromTuple(const ShapeVector &data_shape,
       tuple_index_new.emplace_back(tensor_index);
       tensor_indexes.emplace_back(tensor_index);
       tensor_positions.emplace_back(i);
+      MS_EXCEPTION_IF_NULL(tensor_index);
       tensor_indexes_shapes.emplace_back(tensor_index->shape());
     } else if (index.IsTensor()) {
       TensorPtr tensor_index = index.tensor();
@@ -1244,7 +1250,7 @@ py::array TensorIndex::SetItemByTensorByBool(const ShapeVector &data_shape, cons
 py::object TensorIndex::GetItemByTensor(const ShapeVector &data_shape, const TensorPtr &index) {
   MS_LOG(DEBUG) << "In branch get item by tensor, data_shape: " << data_shape
                 << " tensor_indexes: " << index->ToString();
-  constexpr int min_data_dim = 0;
+  constexpr int min_data_dim = 1;
   constexpr int max_data_dim = 7;
   const int64_t data_dim = SizeToLong(data_shape.size());
   JudgeDataDim(data_dim, min_data_dim, max_data_dim);
@@ -1258,9 +1264,11 @@ py::object TensorIndex::GetItemByTensor(const ShapeVector &data_shape, const Ten
     MS_EXCEPTION_IF_CHECK_FAIL(!nonzero_indices.empty(), "Output size of nonzero should not be empty");
     int64_t nonzero_indices_nums = SizeToLong(len(py::array(nonzero_indices[0])));
     if (nonzero_indices_nums == 0) {
-      return py::make_tuple(TensorPy::MakeTensor(nonzero_indices),
-                            py::make_tuple(static_cast<int>(ValueTransferType::kEmptyTensor)),
-                            py::make_tuple(py::make_tuple(0)));
+      ShapeVector empty_tensor_shape(data_shape.begin() + index->DataDim(), data_shape.end());
+      empty_tensor_shape.insert(empty_tensor_shape.begin(), 0);
+
+      return py::make_tuple(py::none(), py::make_tuple(static_cast<int>(ValueTransferType::kEmptyTensor)),
+                            py::make_tuple(VectorToPyTuple(empty_tensor_shape)));
     }
     nonzero_indices = TensorIndex::np_module_.attr("transpose")(TensorIndex::np_module_.attr("stack")(nonzero_indices),
                                                                 py::make_tuple(1, 0));
