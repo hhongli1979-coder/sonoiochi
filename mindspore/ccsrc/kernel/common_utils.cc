@@ -892,11 +892,24 @@ void ComputeShrinkAxisMask(const BaseOperatorPtr &base_operator, const std::vect
 
 void ParseStrideSliceMasks(const BaseOperatorPtr &base_operator, std::vector<int64_t> *begin, std::vector<int64_t> *end,
                            std::vector<int64_t> *stride, const ShapeVector &input_shape) {
-  ComputeBeginMask(base_operator, begin, *stride, input_shape);
-  ComputeEndMask(base_operator, end, *stride, input_shape);
-  ComputeEllipsisMask(base_operator, begin, end, stride, input_shape);
-  ComputNewAxisMask(base_operator, begin, end, stride, input_shape);
-  ComputeShrinkAxisMask(base_operator, *begin, end, stride);
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::StridedSlice>(base_operator);
+  int64_t skip_mask = kernel_ptr->get_skip_mask();
+  auto skip_mask_bit = std::bitset<5>(skip_mask);
+  if (!skip_mask_bit[0]) {
+    ComputeBeginMask(base_operator, begin, *stride, input_shape);
+  }
+  if (!skip_mask_bit[1]) {
+    ComputeEndMask(base_operator, end, *stride, input_shape);
+  }
+  if (!skip_mask_bit[2]) {
+    ComputeEllipsisMask(base_operator, begin, end, stride, input_shape);
+  }
+  if (!skip_mask_bit[3]) {
+    ComputNewAxisMask(base_operator, begin, end, stride, input_shape);
+  }
+  if (!skip_mask_bit[4]) {
+    ComputeShrinkAxisMask(base_operator, *begin, end, stride);
+  }
 }
 
 std::string GetProcessorStr(const AnfNodePtr &anf_node) {

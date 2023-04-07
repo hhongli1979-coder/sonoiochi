@@ -27,6 +27,7 @@
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
 #include "include/common/utils/utils.h"
+#include "plugin/device/gpu/kernel/nn/conv2d_common_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -85,6 +86,8 @@ class ConvGradInputBkwGpuKernelMod : public NativeGpuKernelMod, public MatchKern
   void ResetResource() noexcept;
   void InitSizeLists();
   void SetDilaA(int *dilaA);
+  void ReInitialize(cudnnTensorDescriptor_t dx_desc_real, const ShapeVector &in_shape, const ShapeVector &filter_shape,
+                    const ShapeVector &dy_shap);
 
   cudnnHandle_t cudnn_handle_{nullptr};
   cudnnFilterDescriptor_t w_desc_{nullptr};
@@ -123,6 +126,7 @@ class ConvGradInputBkwGpuKernelMod : public NativeGpuKernelMod, public MatchKern
   void *stream_ptr_{nullptr};
   std::string format_attr_;
   std::vector<int> pad_list_;
+  Conv2DParamsKey conv_params_;
 };
 }  // namespace kernel
 }  // namespace mindspore

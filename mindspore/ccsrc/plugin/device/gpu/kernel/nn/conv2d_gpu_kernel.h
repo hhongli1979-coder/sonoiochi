@@ -26,6 +26,7 @@
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
+#include "plugin/device/gpu/kernel/nn/conv2d_common_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -85,6 +86,8 @@ class Conv2dFwdGpuKernelMod : public NativeGpuKernelMod, public MatchKernelHelpe
   void SelectAlgorithm(cudnnTensorDescriptor_t input_descriptor_real);
   void ResetResource() noexcept;
   void InitSizeLists();
+  void ReInitialize(cudnnTensorDescriptor_t input_descriptor_real, const std::vector<int> &pad_list,
+                    const ShapeVector &in_shape, const ShapeVector &filter_shape, const ShapeVector &output_shape);
 
   cudnnHandle_t cudnn_handle_{nullptr};
   cudnnTensorDescriptor_t input_desc_{nullptr};
@@ -119,6 +122,7 @@ class Conv2dFwdGpuKernelMod : public NativeGpuKernelMod, public MatchKernelHelpe
   bool use_pad_;
   std::string kernel_name_{"Conv2d"};
   void *stream_ptr_{nullptr};
+  Conv2DParamsKey conv_params_;
 };
 }  // namespace kernel
 }  // namespace mindspore

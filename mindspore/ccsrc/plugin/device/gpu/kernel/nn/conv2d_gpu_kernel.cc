@@ -26,6 +26,8 @@ constexpr size_t kBottom2DPadIndex = 1;
 constexpr size_t kLeft2DPadIndex = 2;
 constexpr size_t kRight2DPadIndex = 3;
 
+Conv2DParamsCache<Conv2DParamsValue<cudnnConvolutionFwdAlgo_t>> fwd_algo_cache;
+
 using KernelRunFunc = Conv2dFwdGpuKernelMod::KernelRunFunc;
 const std::vector<std::pair<KernelAttr, KernelRunFunc>> &Conv2dFwdGpuKernelMod::GetFuncList() const {
   static const std::vector<std::pair<KernelAttr, KernelRunFunc>> func_list = {
@@ -187,9 +189,35 @@ int Conv2dFwdGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
     CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnSetConvolutionMathType(conv_desc_, CUDNN_TENSOR_OP_MATH),
                                         "cudnnSetConvolutionMathType failed.")
   }
-  SelectAlgorithm(input_descriptor_real);
-  InitSizeLists();
+  ReInitialize(input_descriptor_real, pad_list, in_shape, filter_shape, output_shape);
   return KRET_OK;
+}
+
+void Conv2dFwdGpuKernelMod::ReInitialize(cudnnTensorDescriptor_t input_descriptor_real,
+                                         const std::vector<int> &pad_list, const ShapeVector &in_shape,
+                                         const ShapeVector &filter_shape, const ShapeVector &output_shape) {
+  SetConv2DParamsKey(&conv_params_, group_, cudnn_data_type_, pad_list, stride_, dilation_, in_shape, filter_shape,
+                     output_shape, data_format_, pad_mode_);
+  Conv2DParamsValue<cudnnConvolutionFwdAlgo_t> conv2d_params_value;
+  if (!fwd_algo_cache.find(conv_params_, &conv2d_params_value)) {
+    SelectAlgorithm(input_descriptor_real);
+    InitSizeLists();
+    SetConv2DParamsValue(&conv2d_params_value, conv_algorithm_, input_size_, filter_size_, output_size_,
+                         workspace_size_, padded_size_);
+
+    fwd_algo_cache.insert(conv_params_, conv2d_params_value);
+  } else {
+    conv_algorithm_ = conv2d_params_value.algo_;
+    padded_size_ = conv2d_params_value.padded_size_;
+    workspace_size_ = conv2d_params_value.workspace_size_;
+    if (use_pad_) {
+      workspace_size_list_.push_back(padded_size_);
+    }
+    input_size_list_.emplace_back(conv2d_params_value.input_size_);
+    input_size_list_.emplace_back(conv2d_params_value.filter_size_);
+    output_size_list_.emplace_back(conv2d_params_value.output_size_);
+    (void)workspace_size_list_.insert(workspace_size_list_.begin(), workspace_size_);
+  }
 }
 
 void Conv2dFwdGpuKernelMod::SetStrideAndDilation(const std::vector<int64_t> &stride_me,

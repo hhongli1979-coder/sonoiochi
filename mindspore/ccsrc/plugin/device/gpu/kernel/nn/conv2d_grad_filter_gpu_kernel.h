@@ -26,6 +26,7 @@
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
+#include "plugin/device/gpu/kernel/nn/conv2d_common_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -120,6 +121,7 @@ class ConvGradFilterBkwGpuKernelMod : public NativeGpuKernelMod,
   std::vector<int64_t> filter_shape_;
   std::vector<int> pad_list_;
   void *stream_ptr_{nullptr};
+  Conv2DParamsKey conv_params_;
 };
 }  // namespace kernel
 }  // namespace mindspore

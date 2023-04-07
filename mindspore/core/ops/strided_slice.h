@@ -47,6 +47,7 @@ class MIND_API StridedSlice : public BaseOperator {
   void set_new_axis_mask(int64_t new_axis_mask);
   /// \brief Set shrink_axis_mask.
   void set_shrink_axis_mask(int64_t shrink_axis_mask);
+  void set_skip_mask(const std::vector<bool> &skip_mask);
   /// \brief Get begin_mask.
   ///
   /// \return begin_mask.
@@ -67,6 +68,7 @@ class MIND_API StridedSlice : public BaseOperator {
   ///
   /// \return shrink_axis_mask.
   int64_t get_shrink_axis_mask() const;
+  int64_t get_skip_mask() const;
 
   std::vector<int64_t> get_begin() const;
   std::vector<int64_t> get_end() const;
