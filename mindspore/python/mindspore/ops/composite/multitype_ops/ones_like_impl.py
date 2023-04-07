@@ -18,6 +18,7 @@
 """Implementation for internal polymorphism `ones_like_leaf` operations."""
 
 from __future__ import absolute_import
+from mindspore.common import Tensor
 from mindspore.ops.composite import base
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
@@ -46,7 +47,9 @@ def _ones_like_scalar(x):
 @ones_like_leaf.register("Tensor")
 def _ones_like_tensor(x):
     """Returns a tensor with the same shape and dtype as x and all elements are 1."""
-    return P.Fill()(P.DType()(x), P.Shape()(x), 1.0)
+    x_shape = P.Shape()(x)
+    x_type = P.DType()(x)
+    return P.FillV2()(x_shape, Tensor(1, dtype=x_type))
 
 
 @ones_like_leaf.register("COOTensor")
