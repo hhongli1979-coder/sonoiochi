@@ -132,13 +132,6 @@ def test_fallback_np_asnumpy_grad():
     assert output == 0
 
 
-@ms.jit
-def tensor_asnumpy():
-    tensor = ms.Tensor(np.arange(0, 6).reshape(2, 3))
-    res = tensor.asnumpy()
-    return res
-
-
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -150,8 +143,71 @@ def test_jit_tensor_asnumpy():
     Description: Support JIT Fallback runtime feature.
     Expectation: No exception.
     """
+    @ms.jit
+    def tensor_asnumpy():
+        tensor = ms.Tensor(np.arange(0, 6).reshape(2, 3))
+        res = tensor.asnumpy()
+        return res
+
     res = tensor_asnumpy()
     print(res)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_tensor_asnumpy_as_condition():
+    """
+    Feature: Support JIT Fallback runtime feature.
+    Description: Support JIT Fallback runtime feature.
+    Expectation: No exception.
+    """
+    @ms.jit
+    def tensor_asnumpy_as_condition(x):
+        cond = x.asnumpy()
+        if cond:
+            return x + 10
+        return x
+
+    x = ms.Tensor(1)
+    out = tensor_asnumpy_as_condition(x)
+    print(out)
+    assert out == 11
+
+
+@pytest.mark.skip(reason="Not support now")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_class_function_as_condition():
+    """
+    Feature: Support JIT Fallback runtime feature.
+    Description: Support JIT Fallback runtime feature.
+    Expectation: No exception.
+    """
+    class UserNet:
+        def __init__(self):
+            self.x = 10
+
+        def func(self):
+            return self.x
+
+    net = UserNet()
+
+    @ms.jit
+    def class_function_as_condition(x):
+        if net.func:
+            return x + 10
+        return x
+
+    x = ms.Tensor(1)
+    out = class_function_as_condition(x)
+    print(out)
+    assert out == 11
 
 
 @pytest.mark.level0
