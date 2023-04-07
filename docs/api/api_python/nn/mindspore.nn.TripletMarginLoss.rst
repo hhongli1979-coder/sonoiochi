@@ -25,7 +25,12 @@ mindspore.nn.TripletMarginLoss
         - **p** (int，可选) - 成对距离的范数。默认值：2。
         - **swap** (bool，可选) - 距离交换。默认值：False。
         - **eps** (float，可选) - 防止除数为 0。默认值：1e-06。
-        - **reduction** (str，可选) - 指定要应用于输出的缩减方式，取值为"mean"、"sum"或"none"。默认值："mean"。
+        - **reduction** (str，可选) - 指定输出结果的归约计算方式。可选值有："none"，"mean"，或"sum"。默认值："mean"。
+
+          - "none": 输出结果不进行归约计算。
+          - "mean": 将输出结果求和并除以输出结果中的元素个数，得到平均值。
+          - "sum": 将输出结果求和。
+
         - **margin** (Union[Tensor, float]) - 用于拉进 `x` 和 `positive` 之间的距离，拉远 `x` 和 `negative` 之间的距离。默认值：1.0。
 
     输入：

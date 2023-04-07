@@ -15,11 +15,11 @@ mindspore.nn.MultiMarginLoss
     参数：
         - **p** (int, 可选) - 对偶距离的范数度。必须为1或2。默认值：1。
         - **margin** (float, 可选) - 改变对偶距离的参数。默认值：1.0。
-        - **reduction** (str, 可选) - 对输出应用特定的缩减方法：可选'none'、'mean'、'sum'。默认值：'mean'。
+        - **reduction** (str, 可选) -指定输出结果的归约计算方式。可选值有："none"，"mean"，或"sum"。默认值："mean"。
 
-          - 'none'：不应用缩减方法。
-          - 'mean'：输出的值总和除以输出的元素个数。
-          - 'sum'：输出的总和。
+          - "none": 输出结果不进行归约计算。
+          - "mean": 将输出结果求和并除以输出结果中的元素个数，得到平均值。
+          - "sum": 将输出结果求和。
 
         - **weight** (Tensor, 可选) - 每个类别的缩放权重，shape为 :math:`(C,)`。数据类型只支持float32、float16或float64。默认值：None，表示各个类别权重相同。
 

@@ -29,11 +29,12 @@ mindspore.nn.KLDivLoss
         - 仅当 `reduction` 设置为"batchmean"时输出才与Kullback-Leibler散度的数学定义一致。
 
     参数：
-        - **reduction** (str) - 指定输出结果的计算方式。默认值: "mean"。
+        - **reduction** (str) - 指定输出结果的归约计算方式。可选值有："none"，"mean"，"batchmean"，或"sum"。默认值："mean"。
 
-          - 在Ascend平台上， `reduction` 的可选值为"batchmean"、"none"或"sum"。
-          - 在GPU平台上， `reduction` 的可选值为"mean"、"none"或"sum"。
-          - 在CPU平台上， `reduction` 的可选值为"mean"、"batchmean"、"none"或"sum"。
+          - "none": 输出结果不进行归约计算。这种 `reduction` 的可选值被用于Ascend平台、GPU平台和CPU平台。
+          - "mean": 将输出结果求和并除以输出结果中的元素个数，得到平均值。这种 `reduction` 的可选值被用于GPU平台和CPU平台。
+          - "batchmean": 将输出结果求和并除以batch的数目，得到平均值。这种 `reduction` 的可选值被用于Ascend平台和CPU平台。
+          - "sum": 将输出结果求和。这种 `reduction` 的可选值被用于Ascend平台、GPU平台和CPU平台。
 
     输入：
         - **logits** (Tensor) - 数据类型支持float16、float32或float64。

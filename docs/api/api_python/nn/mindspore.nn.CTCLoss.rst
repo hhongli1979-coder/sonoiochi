@@ -9,7 +9,12 @@ mindspore.nn.CTCLoss
 
     参数：
         - **blank** (int，可选) - 空白标签。默认值：0。
-        - **reduction** (str，可选) - 对输出应用归约方法。可选值为"none"、"mean"或"sum"。默认值："mean"。
+        - **reduction** (str，可选) - 指定输出结果的归约计算方式。可选值有："none"，"mean"，或"sum"。默认值："mean"。
+
+          - "none": 输出结果不进行归约计算。
+          - "mean": 将输出结果求和并除以输出结果中的元素个数，得到平均值。
+          - "sum": 将输出结果求和。
+
         - **zero_infinity** (bool，可选) - 在损失无限大的时候，是否将无限损失和相关梯度置为零。默认值：False。
 
     输入：

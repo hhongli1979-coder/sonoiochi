@@ -8,7 +8,11 @@ mindspore.nn.LossBase
     自定义损失函数时应重写 `construct` ，并使用方法 `self.get_loss` 将 `reduction` 应用于loss计算。
 
     参数：
-        - **reduction** (str) - 指定应用于输出结果的计算方式。可选值有："mean"、"sum"、"none"。默认值："mean"。
+        - **reduction** (str) - 指定输出结果的归约计算方式。可选值有："none"，"mean"，或"sum"。默认值："mean"。
+
+          - "none": 输出结果不进行归约计算。
+          - "mean": 将输出结果求和并除以输出结果中的元素个数，得到平均值。
+          - "sum": 将输出结果求和。
 
     异常：
         - **ValueError** - `reduction` 不为'none'、'mean'或'sum'。
