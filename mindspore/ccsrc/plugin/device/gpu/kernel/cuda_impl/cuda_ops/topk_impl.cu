@@ -224,8 +224,12 @@ void FastTopK(const int outer_size, const int inner_size, const T *input, S k_cu
   } else if (k_cut <= 128) {
     TOPK_HELPER(256, 128, 3, true);
   } else {
-    // cuda 11.6 has lower # threads.  Set lower number for all platforms for consistency
-    TOPK_HELPER(256, 512, 3, true);
+#if CUDA_VERSION >= 11600
+    // cuda 11.6 has lower # threads.  Set lower number for consistency
+      TOPK_HELPER(256, 512, 3, true);
+#else
+      TOPK_HELPER(1024, 128, 3, true);
+#endif
   }
 }
 
