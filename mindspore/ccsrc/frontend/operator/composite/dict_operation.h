@@ -19,7 +19,6 @@
 
 #include <string>
 #include <memory>
-#include <utility>
 #include <vector>
 
 #include "ir/meta_func_graph.h"
