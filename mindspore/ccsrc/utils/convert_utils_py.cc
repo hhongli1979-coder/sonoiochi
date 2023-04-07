@@ -375,7 +375,17 @@ static ValueNameToConverterVector value_name_to_converter = {
   // ErrorValue
   {ErrorValue::kTypeId, [](const ValuePtr &, const AbstractBasePtr &) -> py::object { return py::none(); }},
   // FuncGraph
-  {FuncGraph::kTypeId, [](const ValuePtr &, const AbstractBasePtr &) -> py::object { return py::none(); }},
+  {FuncGraph::kTypeId,
+   [](const ValuePtr &value, const AbstractBasePtr &) -> py::object {
+     auto fg = value->cast<FuncGraphPtr>();
+     auto python_obj = fg->python_obj();
+     auto wrapper_obj = dyn_cast_ptr<parse::PyObjectWrapper>(python_obj);
+     if (wrapper_obj == nullptr) {
+       return py::none();
+     }
+     py::object real_python_obj = wrapper_obj->obj();
+     return real_python_obj;
+   }},
   // Primitive
   {Primitive::kTypeId, [](const ValuePtr &, const AbstractBasePtr &) -> py::object { return py::none(); }},
   // Monad
