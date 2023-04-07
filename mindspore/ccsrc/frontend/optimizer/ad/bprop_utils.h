@@ -20,6 +20,7 @@
 #include "pybind11/pybind11.h"
 #include "include/common/utils/primitive_utils.h"
 #include "pipeline/jit/resource.h"
+#include "pybind11/pytypes.h"
 
 namespace mindspore {
 namespace ad {

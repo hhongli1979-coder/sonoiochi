@@ -88,7 +88,9 @@ bool ConvertToTensor(const AnfNodePtr &node) {
   if (!node->isa<ValueNode>()) {
     MS_LOG(EXCEPTION) << "The node " << node->DebugString() << " should have been set abstract.";
   }
-  auto value = node->cast_ptr<ValueNode>()->value();
+  auto value_node = node->cast_ptr<ValueNode>();
+  MS_EXCEPTION_IF_NULL(value_node);
+  auto value = value_node->value();
   MS_EXCEPTION_IF_NULL(value);
   abs = value->ToAbstract();
   return abs->isa<abstract::AbstractTensor>();

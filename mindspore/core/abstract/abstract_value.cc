@@ -988,9 +988,12 @@ bool AbstractTuple::ContainsAllConstants() const {
       return false;
     }
     // Check if inner tuple contains only constants recursively.
-    if (element->isa<abstract::AbstractTuple>() &&
-        !element->cast_ptr<abstract::AbstractTuple>()->ContainsAllConstants()) {
-      return false;
+    if (element->isa<abstract::AbstractTuple>()){
+      auto abstuple = element->cast_ptr<abstract::AbstractTuple>();
+      MS_EXCEPTION_IF_NULL(abstuple);
+      if (!abstuple->ContainsAllConstants()) {
+        return false;
+      }
     }
   }
   return true;
@@ -2027,7 +2030,7 @@ AbstractMapTensor::AbstractMapTensor(const MapTensorPtr &map_tensor, const Value
       value_shape_(std::make_shared<Shape>(map_tensor->value_shape())) {}
 
 AbstractMapTensor::AbstractMapTensor(const AbstractMapTensor &other)
-    : AbstractBase(other.GetValueTrack(), other.GetTypeTrack(), other.GetShapeTrack()),
+    : AbstractBase(other),
       ref_key_value_(other.ref_key_value_),
       default_value_(other.default_value_),
       permit_filter_value_(other.permit_filter_value()),
