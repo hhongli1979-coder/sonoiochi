@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "utils.h"
-#include "utils/log.h"
+#include "random_util.h"
+#include "kernel_util.h"
 #include "unsupported/Eigen/CXX11/Tensor"
 #include <random>
 #include <securec.h>

@@ -18,11 +18,11 @@
 #define AI_CPU_PHILOX_RANDOM_DIS_H
 
 #include <algorithm>
-#include "utils.h"
+#include "random_util.h"
 #include "cpu_ops_kernel.h"
 #include "cpu_kernel_utils.h"
-#include "utils/kernel_util.h"
-#include "utils/philox_random.h"
+#include "kernel_util.h"
+#include "philox_random.h"
 namespace aicpu {
 namespace random {
 template <class Distribution, typename T1, typename T2>
