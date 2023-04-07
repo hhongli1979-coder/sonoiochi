@@ -64,7 +64,7 @@ void CheckTensorCondValid(const AbstractBasePtr &cond) {
     return;
   }
   for (size_t i = 0; i < cond_shape.size(); i++) {
-    if (cond_shape[i] != Shape::kDynamicRankLen && cond_shape[i] != Shape::kShapeDimAny &&
+    if (cond_shape[i] != SizeToLong(Shape::kDynamicRankLen) && cond_shape[i] != Shape::kShapeDimAny &&
         cond_shape[i] != Shape::kShapeRankAny) {
       MS_LOG(ERROR) << "The condition value of control flow can be a tensor with one element, "
                     << "but got tensor with shape " << base_shape->ToString();
