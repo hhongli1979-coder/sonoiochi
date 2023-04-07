@@ -2083,6 +2083,10 @@ EvalResultPtr PyExecuteEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abst
     const auto &shape = current_interpret_node->user_data<BaseShape>("__py_execute_tensor_shape__");
     MS_LOG(DEBUG) << "shape: " << shape->ToString();
     res = std::make_shared<AbstractTensor>(type, shape);
+  } else if (current_interpret_node->has_user_data("__py_execute_scalar_type__")) {
+    const auto &type = current_interpret_node->user_data<Type>("__py_execute_scalar_type__");
+    res = std::make_shared<abstract::AbstractScalar>(kValueAny, type);
+    res->set_user_data("__py_execute_abstract__", MakeValue(true));
   } else {
     res = std::make_shared<AbstractAny>();
   }

@@ -25,6 +25,7 @@
 #include <utility>
 #include <atomic>
 #include "abstract/abstract_value.h"
+#include "pipeline/jit/resource.h"
 #include "pipeline/jit/parse/resolve.h"
 #include "pipeline/jit/static_analysis/prim.h"
 #include "frontend/operator/ops.h"
@@ -226,6 +227,93 @@ void CheckInterpretedObject(const AbstractBasePtr &abs) {
   }
 }
 
+AbstractBasePtr GetNodeEvalAbstract(const AnfNodePtr &node, const abstract::AnfNodeConfigPtr &conf) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_LOG(DEBUG) << "Current node: " << node->DebugString();
+  auto eng = conf->engine();
+  MS_EXCEPTION_IF_NULL(eng);
+  AnfNodeConfigPtr node_conf = eng->MakeConfig(node, conf->context(), conf->func_graph());
+  MS_EXCEPTION_IF_NULL(node_conf);
+  auto eval_result = node_conf->ObtainEvalResult();
+  MS_EXCEPTION_IF_NULL(eval_result);
+  auto &eval_abstract = eval_result->abstract();
+  if (eval_abstract == nullptr) {
+    MS_LOG(EXCEPTION) << "Node " << node->DebugString() << " has no abstract. node_conf: " << node_conf->ToString();
+  }
+  return eval_abstract;
+}
+
+// int(x)/float(x)/bool(x) -> PyExecute.
+CNodePtr ConvertScalarClassToPyExecute(const std::string &class_name, const CNodePtr &cnode,
+                                       const abstract::AnfNodeConfigPtr &conf) {
+  static const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
+  static const auto support_fallback_scalar = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_SCALAR") != "0");
+  if (!support_fallback_runtime || !support_fallback_scalar) {
+    return nullptr;
+  }
+  // Handle int(x), float(x), bool(x), regardless of int(), float(), bool(), int(x, base).
+  std::string scalar_cls_name;
+  TypePtr scalar_type = nullptr;
+  if (class_name == "class 'int'") {
+    scalar_cls_name = "int";
+    scalar_type = kInt64;
+  } else if (class_name == "class 'float'") {
+    scalar_cls_name = "float";
+    scalar_type = kFloat64;
+  } else if (class_name == "class 'bool'") {
+    scalar_cls_name = "bool";
+    scalar_type = kBool;
+  } else {
+    return nullptr;
+  }
+  constexpr size_t required_size = 2;
+  if (cnode->size() != required_size) {
+    return nullptr;
+  }
+  // Constant node does not need fallback to runtime.
+  constexpr size_t input_index = 1;
+  auto input = cnode->input(input_index);
+  auto input_abs = GetNodeEvalAbstract(input, conf);
+  bool is_input_constant = !(input_abs->BuildValue()->isa<ValueAny>());
+  if (is_input_constant) {
+    return nullptr;
+  }
+  // int()/float()/bool() does not support sparse tensor input.
+  if (input_abs->isa<abstract::AbstractCSRTensor>() || input_abs->isa<abstract::AbstractCOOTensor>() ||
+      input_abs->isa<abstract::AbstractRowTensor>()) {
+    MS_EXCEPTION(TypeError) << scalar_cls_name << "() does not support sparse tensor input.";
+  }
+  // For bool(x), if the type other than Tensor has __bool__ or __len__ attribute, follow the original process.
+  if (scalar_cls_name == "bool") {
+    auto type_id = input_abs->BuildType()->type_id();
+    if (type_id != kObjectTypeTensorType) {
+      bool has_bool_attr = !(pipeline::Resource::GetMethodPtr(type_id, "__bool__").empty());
+      if (has_bool_attr) {
+        return nullptr;
+      }
+      bool has_len_attr = !(pipeline::Resource::GetMethodPtr(type_id, "__len__").empty());
+      if (has_len_attr) {
+        return nullptr;
+      }
+    }
+  }
+
+  // Create PyExecute node.
+  auto fg = conf->func_graph();
+  MS_EXCEPTION_IF_NULL(fg);
+  std::string arg_name = "__" + scalar_cls_name + "_arg__";
+  std::string script = scalar_cls_name + "(" + arg_name + ")";
+  auto script_node = NewValueNode(std::make_shared<StringImm>(script));
+  auto arg_name_node = NewValueNode(std::make_shared<StringImm>(arg_name));
+  auto keys_tuple_node = fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), arg_name_node});
+  auto values_tuple_node = fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), input});
+  auto new_node =
+    fg->NewCNodeInOrder({NewValueNode(prim::kPrimPyExecute), script_node, keys_tuple_node, values_tuple_node});
+  new_node->set_user_data<Type>("__py_execute_scalar_type__", scalar_type);
+  MS_LOG(DEBUG) << "Convert " << scalar_cls_name << " : " << cnode->DebugString() << " -> " << new_node->DebugString();
+  return new_node;
+}
+
 EvalResultPtr ConvertClassToFunc(const CNodePtr &cnode, const AbstractBasePtr &abs, const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(abs);
@@ -242,19 +330,23 @@ EvalResultPtr ConvertClassToFunc(const CNodePtr &cnode, const AbstractBasePtr &a
     MS_EXCEPTION(ValueError) << "Can not call " << class_name << " to create python object in graph mode. "
                              << "Try using 'jit_class' to decorate the class?";
   }
-  auto list_func_fg = parse::ParsePythonCode(py_fn);
-  MS_EXCEPTION_IF_NULL(list_func_fg);
   auto fg = cnode->func_graph();
   MS_EXCEPTION_IF_NULL(fg);
-  list_func_fg->set_manager(fg->manager());
+  // If there is no need to fallback to runtime, follow the original parsing process.
+  CNodePtr new_cnode = ConvertScalarClassToPyExecute(class_name, cnode, conf);
+  if (new_cnode == nullptr) {
+    auto list_func_fg = parse::ParsePythonCode(py_fn);
+    MS_EXCEPTION_IF_NULL(list_func_fg);
+    list_func_fg->set_manager(fg->manager());
 
-  auto &inputs = cnode->inputs();
-  std::vector<AnfNodePtr> new_cnode_inputs;
-  (void)new_cnode_inputs.emplace_back(NewValueNode(list_func_fg));
-  for (std::size_t i = 1; i < inputs.size(); ++i) {
-    (void)new_cnode_inputs.emplace_back(inputs[i]);
+    auto &inputs = cnode->inputs();
+    std::vector<AnfNodePtr> new_cnode_inputs;
+    (void)new_cnode_inputs.emplace_back(NewValueNode(list_func_fg));
+    for (std::size_t i = 1; i < inputs.size(); ++i) {
+      (void)new_cnode_inputs.emplace_back(inputs[i]);
+    }
+    new_cnode = fg->NewCNodeInOrder(new_cnode_inputs);
   }
-  auto new_cnode = fg->NewCNodeInOrder(new_cnode_inputs);
   fg->ReplaceInOrder(cnode, new_cnode);
 
   AnalysisEnginePtr eng = conf->engine();

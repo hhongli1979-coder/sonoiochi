@@ -40,6 +40,8 @@ struct PyExecuteOutputUserData {
   constexpr static char key[] = "PyExecuteOutputUserData";
 };
 
+py::object GetPyExecuteOutputObject(const AnfNodePtr &node);
+
 class PyExecuteCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   PyExecuteCpuKernelMod() : kernel_node_(nullptr) {}

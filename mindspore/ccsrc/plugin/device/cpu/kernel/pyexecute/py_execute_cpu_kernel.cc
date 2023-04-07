@@ -33,6 +33,17 @@
 
 namespace mindspore {
 namespace kernel {
+py::object GetPyExecuteOutputObject(const AnfNodePtr &node) {
+  if (node->has_user_data<PyExecuteOutputUserData>()) {
+    py::gil_scoped_acquire gil_acquire;
+    const auto &output_data = node->user_data<PyExecuteOutputUserData>();
+    auto obj = output_data->obj;
+    MS_LOG(DEBUG) << node->DebugString() << " has 'PyExecuteOutputUserData', obj: " << obj;
+    return obj;
+  }
+  return py::none();
+}
+
 void PyExecuteCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_LOG(DEBUG) << "kernel_node: " << kernel_node << ", " << kernel_node->DebugString();
   inputs_info_.clear();
@@ -41,14 +52,7 @@ void PyExecuteCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
     const auto &input = kernel_node->inputs()[i];
 
     // Check if PyExecuteOutputUserData exists.
-    py::object obj = py::none();
-    if (input->has_user_data<PyExecuteOutputUserData>()) {
-      py::gil_scoped_acquire gil_acquire;
-      const auto &output_data = input->user_data<PyExecuteOutputUserData>();
-      obj = output_data->obj;
-      MS_LOG(DEBUG) << "Has \'PyExecuteOutputUserData\', obj: " << obj;
-    }
-
+    py::object obj = GetPyExecuteOutputObject(input);
     // Record the inputs' information by their abstract types.
     const auto &input_abstract = input->abstract();
     if (input_abstract->isa<abstract::AbstractMonad>()) {
