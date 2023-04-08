@@ -147,6 +147,12 @@ std::vector<T> GetAllValues(const ValuePtr &value) {
 
 TypeId GetElemType(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<tensor::Tensor>()) {
+    auto tensor_ptr = value->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor_ptr);
+    return tensor_ptr->data_type();
+  }
+
   if (!value->isa<ValueList>() && !value->isa<ValueTuple>()) {
     return value->type()->type_id();
   }
@@ -165,6 +171,17 @@ ValuePtr CastDstValue(const ValuePtr &value, const TypeId &dst_type) {
     return nullptr;
   }
   if (src_type == kNumberTypeInt64) {
+    if (value->isa<tensor::Tensor>()) {
+      auto tensor_ptr = value->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(tensor_ptr);
+      auto tensor_size = tensor_ptr->Size() / sizeof(int64_t);
+      int64_t *data = static_cast<int64_t *>(tensor_ptr->data_c());
+      std::vector<int32_t> v;
+      for (size_t i = 0; i < tensor_size; i++) {
+        (void)v.emplace_back(LongToInt(data[i]));
+      }
+      return MakeValue(v);
+    }
     auto values = GetAllValues<int64_t>(value);
     return CreateNewValue<int64_t>(value, values, dst_type);
   } else {
