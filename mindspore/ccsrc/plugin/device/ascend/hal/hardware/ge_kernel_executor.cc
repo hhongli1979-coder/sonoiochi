@@ -33,6 +33,9 @@
 #include "debug/data_dump/overflow_dumper.h"
 #include "kernel/acl/acl_kernel_build.h"
 #include "kernel/aicpu/aicpu_kernel_build.h"
+#include "kernel/aicpu/aicpu_kernel_metadata.h"
+#include "kernel/host/host_kernel_build.h"
+#include "kernel/host/host_kernel_metadata.h"
 #include "kernel/kernel_build_info.h"
 
 using Adx::AdxRegDumpProcessCallBack;
@@ -44,6 +47,25 @@ namespace mindspore::device::ascend {
 namespace {
 // TODO: mock linqingke
 KernelType GetKernelTypeFromGe(const AnfNodePtr &node) { return KernelType::ACL_KERNEL; }
+KernelType QueryKernelType(const AnfNodePtr &node) {
+  auto kernel_type = KernelType::UNKNOWN_KERNEL_TYPE;
+  kernel_type = GetKernelTypeFromGe(node);
+  if (kernel_type != KernelType::UNKNOWN_KERNEL_TYPE) {
+    return kernel_type;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list{};
+  kernel::AicpuMetadataInfo(cnode, &kernel_info_list);
+  if (!kernel_info_list.empty()) {
+    return KernelType::AICPU_KERNEL;
+  }
+  kernel::HostMetadataInfo(cnode, &kernel_info_list);
+  if (!kernel_info_list.empty()) {
+    return KernelType::HOST_KERNEL;
+  }
+  return KernelType::UNKNOWN_KERNEL_TYPE;
+}
 
 using AclKernelFormatList = std::vector<std::pair<std::vector<string>, std::vector<string>>>;
 AclKernelFormatList GetValidFormat(const AnfNodePtr &node) {
@@ -71,7 +93,7 @@ TypeId GetInputDeviceType(const AnfNodePtr &kernel_node, size_t input_idx) {
   return type;
 }
 
-void AclSelectKernel(const AnfNodePtr &kernel) {
+void GenerateKernelBuildInfo(const AnfNodePtr &kernel, const KernelType &kernel_type) {
   auto cand_format = GetValidFormat(kernel);
   if (cand_format.empty()) {
     MS_LOG(EXCEPTION) << "The kernel: " << kernel->fullname_with_scope()
@@ -98,7 +120,7 @@ void AclSelectKernel(const AnfNodePtr &kernel) {
   }
   auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
   MS_EXCEPTION_IF_NULL(builder);
-  builder->SetKernelType(KernelType::ACL_KERNEL);
+  builder->SetKernelType(kernel_type);
   builder->SetInputsFormat(input_formats);
   builder->SetInputsDeviceType(input_types);
   builder->SetInputsKernelObjectType(input_object_types);
@@ -108,13 +130,15 @@ void AclSelectKernel(const AnfNodePtr &kernel) {
   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel.get());
 }
 
-bool GeKernelBuild(const std::vector<CNodePtr> &kernels) {
+bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
   for (const auto &kernel : kernels) {
     kernel::KernelModPtr kernel_mod_ptr = nullptr;
     if (AnfAlgo::GetKernelType(kernel) == KernelType::ACL_KERNEL) {
       kernel_mod_ptr = kernel::AclOpBuild(kernel);
     } else if (AnfAlgo::GetKernelType(kernel) == KernelType::AICPU_KERNEL) {
       kernel_mod_ptr = kernel::AicpuOpBuild(kernel);
+    } else if (AnfAlgo::GetKernelType(kernel) == KernelType::HOST_KERNEL) {
+      kernel_mod_ptr = kernel::HostOpBuild(kernel);
     } else {
       MS_LOG(EXCEPTION) << "The kernel: " << kernel->fullname_with_scope() << " kernel build failed, kernel type: "
                         << kernel::KernelTypeLabel(AnfAlgo::GetKernelType(kernel));
@@ -163,17 +187,13 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   // select kernel
   const auto &kernels = kernel_graph->execution_order();
   for (const auto &kernel : kernels) {
-    auto kernel_type = GetKernelTypeFromGe(kernel);
-    if (kernel_type == KernelType::ACL_KERNEL) {
-      AclSelectKernel(kernel);
-    } else if (kernel_type == KernelType::AICPU_KERNEL) {
-      // TODO: do custom aicpu select kernel
-      MS_LOG(EXCEPTION) << "The kernel: " << kernel->fullname_with_scope() << " does not support dynamic shape aicpu";
-    } else {
-      MS_LOG(EXCEPTION) << "The kernel: " << kernel->fullname_with_scope()
-                        << " does not support dynamic shape on the Ascend platform, kernel type: "
-                        << kernel::KernelTypeLabel(kernel_type);
+    auto kernel_type = QueryKernelType(kernel);
+    if (kernel_type == KernelType::UNKNOWN_KERNEL_TYPE) {
+      MS_LOG(EXCEPTION) << "Query kernel type failed, node name: " << kernel->fullname_with_scope()
+                        << ", node info: " << kernel->DebugString();
     }
+    // TODO: in this func, no select process, acl/aicpu/host kernel may not support pre node's format.
+    GenerateKernelBuildInfo(kernel, kernel_type);
   }
   // TODO: insert transdata? do some pass?
 }
@@ -186,7 +206,7 @@ void GeKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
   // build kernel mod
   MS_LOG(INFO) << "Status record: start create kernel.";
   PROF_START(create_kernel);
-  auto ret = GeKernelBuild(nodes);
+  auto ret = GenerateKernelMod(nodes);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Kernel build error.";
   }
