@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -452,6 +452,11 @@ void KernelBuildInfo::KernelBuildInfoBuilder::SetInputDeviceType(const TypeId &i
 void KernelBuildInfo::KernelBuildInfoBuilder::SetValid(bool valid) {
   MS_EXCEPTION_IF_NULL(kernel_build_info_);
   kernel_build_info_->valid_ = valid;
+}
+
+void KernelBuildInfo::KernelBuildInfoBuilder::SetInit(bool is_inited) {
+  MS_EXCEPTION_IF_NULL(kernel_build_info_);
+  kernel_build_info_->has_inited_ = is_inited;
 }
 }  // namespace kernel
 }  // namespace mindspore

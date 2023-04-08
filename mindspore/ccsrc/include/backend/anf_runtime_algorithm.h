@@ -237,6 +237,8 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
 
   // Used to check whether an AnfNode is a Summary Node.
   static bool IsSummaryNode(const AnfNodePtr &node);
+
+  static bool HasInitedKernelBuildInfo(const AnfNodePtr &node);
 };
 }  // namespace session
 

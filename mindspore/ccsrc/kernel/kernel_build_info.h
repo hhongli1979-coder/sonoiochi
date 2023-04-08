@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -158,6 +158,8 @@ class BACKEND_EXPORT KernelBuildInfo {
 
   static auto constexpr kInvalidFormat = "InvalidFormat";
 
+  bool has_inited() const { return has_inited_; }
+
  private:
   KernelType kernel_type_{UNKNOWN_KERNEL_TYPE};
   OpType op_type_{UNKNOWN_OP_TYPE};
@@ -180,6 +182,8 @@ class BACKEND_EXPORT KernelBuildInfo {
   Processor processor_{UNKNOWN};
   // Indicates whether buildinfo is valid, the invalid buildinfo needs to select kernel again.
   bool valid_{true};
+  // Check the Parameter weight has inited by the cnode
+  bool has_inited_{true};
 };
 using KernelBuildInfoPtr = std::shared_ptr<KernelBuildInfo>;
 
@@ -258,6 +262,8 @@ class BACKEND_EXPORT KernelBuildInfo::KernelBuildInfoBuilder {
   void SetOutputDeviceType(const TypeId &output_device_type, size_t index);
 
   void SetValid(bool valid);
+
+  void SetInit(bool is_inited);
 
   std::shared_ptr<KernelBuildInfo> Build();
 

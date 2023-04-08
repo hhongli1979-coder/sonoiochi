@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -566,8 +566,7 @@ void SetWeightFormat(const AnfNodePtr &real_input_node, std::vector<string> outp
     return;
   }
 
-  if (AnfAlgo::OutputAddrExist(real_input_node, 0) &&
-      AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) != kTypeUnknown) {
+  if (AnfAlgo::OutputAddrExist(real_input_node, 0) && AnfAlgo::HasInitedKernelBuildInfo(real_input_node)) {
     return;
   }
   auto context_ptr = MsContext::GetInstance();
@@ -593,7 +592,7 @@ void SetWeightFormat(const AnfNodePtr &real_input_node, std::vector<string> outp
   }
   auto selected_kernel_info = AnfAlgo::GetSelectKernelBuildInfo(kernel_node);
   MS_EXCEPTION_IF_NULL(selected_kernel_info);
-  if (AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) == kTypeUnknown || force_fresh) {
+  if (!AnfAlgo::HasInitedKernelBuildInfo(real_input_node) || force_fresh) {
     if (IsValueNode<tensor::Tensor>(real_input_node)) {
       auto host_tensor_ptr = GetValueNode<tensor::TensorPtr>(real_input_node);
       MS_EXCEPTION_IF_NULL(host_tensor_ptr);
