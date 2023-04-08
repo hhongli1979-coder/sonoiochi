@@ -31,7 +31,7 @@
 #include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "debug/data_dump/overflow_dumper.h"
-#include "kernel/acl_old/acl_kernel_build.h"
+#include "kernel/acl/acl_kernel_build.h"
 #include "kernel/aicpu/aicpu_kernel_build.h"
 #include "kernel/kernel_build_info.h"
 

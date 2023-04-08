@@ -24,8 +24,11 @@
 #include "runtime/pynative/op_runtime_info.h"
 
 namespace mindspore {
-namespace kernel {
-class AclKernelMod : public AscendKernelMod {
+namespace acl {
+using BaseOperatorPtr = kernel::BaseOperatorPtr;
+using KernelTensorPtr = kernel::KernelTensorPtr;
+
+class AclKernelMod : public kernel::AscendKernelMod {
  public:
   AclKernelMod() = default;
   explicit AclKernelMod(const AnfNodePtr &anf_node_ptr) : AscendKernelMod(anf_node_ptr) {}
@@ -69,7 +72,7 @@ class AclKernelMod : public AscendKernelMod {
 
 using AclKernelModPtr = std::shared_ptr<AclKernelMod>;
 using AclKernelModPtrList = std::vector<AclKernelModPtr>;
-}  // namespace kernel
+}  // namespace acl
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_ACL_ACL_KERNEL_MOD_H_

@@ -26,7 +26,7 @@
 #include "plugin/device/ascend/kernel/acl_old/acl_kernel_utils.h"
 
 namespace mindspore {
-namespace kernel {
+namespace acl {
 namespace {
 static const std::unordered_set<std::string> kAclStaticList = {kTensorMoveOpName, kAddNOpName, kCheckValidOpName};
 
@@ -66,7 +66,7 @@ bool SetIOInputSize(const std::shared_ptr<AnfNode> &anf_node, const size_t &inpu
       auto type_ptr = TypeIdToType(AnfAlgo::GetInputDeviceDataType(anf_node, i));
       int64_t size_i = 1;
       const auto &device_shape = AnfAlgo::GetInputDeviceShape(anf_node, i);
-      if (!GetShapeSize(device_shape, type_ptr, &size_i)) {
+      if (!kernel::GetShapeSize(device_shape, type_ptr, &size_i)) {
         MS_LOG(INFO) << "Empty shape or invalid type, shape: " << device_shape << ", type: " << type_ptr
                      << ", index: " << i << ", using default: SIZE_MAX. Node: " << anf_node->fullname_with_scope();
         continue;
@@ -111,7 +111,7 @@ bool SetIOSize(const std::shared_ptr<AnfNode> &anf_node, const AclKernelModPtr &
     auto shape_i = AnfAlgo::GetOutputDeviceShape(anf_node, i);
     TypePtr type_ptr = TypeIdToType(AnfAlgo::GetOutputDeviceDataType(anf_node, i));
     int64_t size_i = 1;
-    if (!GetShapeSize(shape_i, type_ptr, &size_i)) {
+    if (!kernel::GetShapeSize(shape_i, type_ptr, &size_i)) {
       MS_LOG(INFO) << "Empty output " << i << " with node " << anf_node->DebugString();
       continue;
     }
@@ -148,5 +148,5 @@ KernelModPtr AclOpBuild(const std::shared_ptr<AnfNode> &anf_node) {
   SetGeInfo(anf_node, kernel_mod_ptr);
   return kernel_mod_ptr;
 }
-}  // namespace kernel
+}  // namespace acl
 }  // namespace mindspore

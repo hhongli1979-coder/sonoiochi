@@ -19,9 +19,10 @@
 #include "kernel/kernel.h"
 
 namespace mindspore {
-namespace kernel {
+namespace acl {
+using KernelModPtr = kernel::KernelModPtr;
 KernelModPtr AclOpBuild(const std::shared_ptr<AnfNode> &anf_node);
-}  // namespace kernel
+}  // namespace acl
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_ACL_ACL_KERNEL_BUILD_H_
