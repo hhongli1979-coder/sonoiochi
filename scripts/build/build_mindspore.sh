@@ -50,6 +50,9 @@ build_mindspore()
     if [[ "X$ENABLE_TIMELINE" = "Xon" ]]; then
         CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_TIMELINE=ON"
     fi
+    if [[ "X$ENABLE_COMPLIATION_DATABASE" = "Xon" ]]; then
+        CMAKE_ARGS="${CMAKE_ARGS} -DCMAKE_EXPORT_COMPILE_COMMANDS==ON"
+    fi
     if [[ "X$ENABLE_DUMP2PROTO" = "Xon" ]]; then
         CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_DUMP_PROTO=ON"
     fi
