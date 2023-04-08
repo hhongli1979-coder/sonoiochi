@@ -50,7 +50,7 @@ class ConstInputToAttrInfoRegister {
 
 class BACKEND_EXPORT ConstInputToAttrInfoRegistry {
  public:
-  static ConstInputToAttrInfoRegistry &Instance();
+  BACKEND_EXPORT static ConstInputToAttrInfoRegistry &Instance();
   void Register(const ConstInputToAttrInfoRegister &reg);
   void Register(const std::string &op_name, const mindspore::HashSet<size_t> &input_attr_set);
   bool GetRegisterByOpName(const std::string &op_name, ConstInputToAttrInfoRegister *reg) const;

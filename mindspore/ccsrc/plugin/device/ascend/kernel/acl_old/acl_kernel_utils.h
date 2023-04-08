@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_ACL_ACL_UTILS_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_ACL_ACL_UTILS_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_ACL_OLD_ACL_UTILS_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_ACL_OLD_ACL_UTILS_H_
 #include <memory>
 #include <string>
 #include <set>
@@ -137,4 +137,4 @@ class AclUtils {
 }  // namespace acl
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_ACL_ACL_UTILS_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_ACL_OLD_ACL_UTILS_H_

@@ -61,6 +61,8 @@ class ErrorManagerAdapter {
 bool IsGraphMode();
 bool IsDynamicShapeGraph(const FuncGraphPtr &func_graph);
 
+std::string GetEnableNewAcl();
+
 std::string GetSocVersion();
 std::string GetAICoreNumber();
 std::string GetAscendPath();

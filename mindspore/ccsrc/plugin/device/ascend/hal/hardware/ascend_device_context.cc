@@ -34,18 +34,6 @@ using mindspore::profiler::ascend::AscendProfiler;
 namespace mindspore {
 namespace device {
 namespace ascend {
-namespace {
-std::string GetEnableOldAcl() {
-  // TODO: need delete
-  auto enable_old_acl = common::GetEnv("ENABLE_OLD_ACL");
-  if (enable_old_acl.empty()) {
-    enable_old_acl = "0";
-    MS_LOG(WARNING) << "Can not find ENABLE_OLD_ACL in environment.";
-  }
-  return enable_old_acl;
-}
-}
-
 void AscendDeviceContext::Initialize() {
   if (initialized_) {
     MS_EXCEPTION_IF_NULL(runtime_instance_);
@@ -72,8 +60,8 @@ void AscendDeviceContext::Initialize() {
     return;
   }
 
-  auto enable_old_acl = GetEnableOldAcl();
-  if (enable_old_acl == "0") {
+  auto enable_new_acl = GetEnableNewAcl();
+  if (enable_new_acl != "0") {
     DeviceContext::dyn_kernel_executor_ = std::make_unique<GeKernelExecutor>();
     DeviceContext::dyn_kernel_executor_->SetDeviceContext(this);
   }
@@ -86,7 +74,7 @@ void AscendDeviceContext::Initialize() {
   auto ascend_kernel_executor = dynamic_cast<AscendKernelExecutor *>(kernel_executor_.get());
   MS_EXCEPTION_IF_NULL(ascend_kernel_executor);
   ascend_kernel_executor->Initialize();
-  if (enable_old_acl == "0") {
+  if (enable_new_acl != "0") {
     auto dyn_kernel_executor = dynamic_cast<GeKernelExecutor *>(dyn_kernel_executor_.get());
     MS_EXCEPTION_IF_NULL(dyn_kernel_executor);
     dyn_kernel_executor->Initialize();
@@ -124,7 +112,7 @@ void AscendDeviceContext::Destroy() {
     return;
   }
 
-  auto enable_old_acl = GetEnableOldAcl();
+  auto enable_new_acl = GetEnableNewAcl();
 
   MS_LOG(INFO) << "Start Destroy ";
   auto ascend_graph_executor = dynamic_cast<AscendGraphExecutor *>(graph_executor_.get());
@@ -133,7 +121,7 @@ void AscendDeviceContext::Destroy() {
   auto ascend_kernel_executor = dynamic_cast<AscendKernelExecutor *>(kernel_executor_.get());
   MS_EXCEPTION_IF_NULL(ascend_kernel_executor);
   ascend_kernel_executor->Destroy();
-  if (enable_old_acl == "0") {
+  if (enable_new_acl != "0") {
     auto dyn_kernel_executor = dynamic_cast<GeKernelExecutor *>(dyn_kernel_executor_.get());
     MS_EXCEPTION_IF_NULL(dyn_kernel_executor);
     dyn_kernel_executor->Destroy();

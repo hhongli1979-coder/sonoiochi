@@ -214,6 +214,19 @@ std::string GetAscendPath() {
   return path_tmp.substr(0, pos);
 }
 
+// enable_new_acl=0 ascend_kernel_excutor->acl_old
+// enable_new_acl=1 ge_kernel_excutor->acl_old
+// enable_new_acl=2 ge_kernel_excutor->acl
+std::string GetEnableNewAcl() {
+  // TODO: need delete
+  auto enable_new_acl = common::GetEnv("ENABLE_NEW_ACL");
+  if (enable_new_acl.empty()) {
+    enable_new_acl = "0";
+    MS_LOG(WARNING) << "Can not find ENABLE_NEW_ACL in environment.";
+  }
+  return enable_new_acl;
+}
+
 std::string GetAICoreNumber() {
   constexpr int32_t kModelTypeAiCore = 4;  // enum DEV_MODULE_TYPE { MODULE_TYPE_AICORE = 4 }
   constexpr int32_t kInfoTypeCoreNum = 3;  // enum DEV_INFO_TYPE { INFO_TYPE_CORE_NUM = 3 }
