@@ -72,7 +72,7 @@ class GPUDeviceResManager : public DeviceResManager {
   std::shared_ptr<MemoryManager> mem_manager_;
 };
 
-class GPUKernelExecutor : public DeprecatedKernelExecutor {
+class GPUKernelExecutor : public KernelExecutor {
  public:
   GPUKernelExecutor() = default;
   ~GPUKernelExecutor() override = default;

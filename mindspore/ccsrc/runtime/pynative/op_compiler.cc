@@ -99,20 +99,15 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
 
   graph->set_run_mode(device::RunMode::kKernelMode);
   graph->set_is_from_single_op(true);
-  MS_EXCEPTION_IF_NULL(device_context->kernel_executor_);
-  // session_ is SessionBasic, AscendUnifyMindIR has not been executed.
-  auto deprecated_kernel_executor =
-    dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->kernel_executor_.get());
-  if (deprecated_kernel_executor != nullptr) {
-    deprecated_kernel_executor->UnifyMindIR(graph);
-  } else {
-    opt::CommonUnifyMindIR(graph);
+
+  opt::OptimizationWithoutBackend(graph);
+  // Unify the MindIR, must be before of the graph optimization.
+  auto &kernel_executor = device_context->kernel_executor_;
+  if (kernel_executor != nullptr) {
+    kernel_executor->AddMindIRPass(graph);
   }
-
-  opt::OpBackendCommonOptimization(graph);
-
   // Select kernel and optimize
-  device_context->kernel_executor_->OptimizeGraph(graph);
+  kernel_executor->OptimizeGraph(graph);
 
   UpdateRefInfoBeforeCreateKernel(op_run_info, graph);
 
