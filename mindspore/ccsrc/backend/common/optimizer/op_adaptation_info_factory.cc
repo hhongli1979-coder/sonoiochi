@@ -51,7 +51,7 @@ OpAdaptationInfo &OpAdaptationInfo::set_input_attr_info(size_t input_index, cons
   return *this;
 }
 
-OpAdaptationInfo &OpAdaptationInfo::is_ascend_mindir() {
+OpAdaptationInfo &OpAdaptationInfo::set_is_ascend_mindir() {
   is_ascend_mindir_ = True;
   return *this;
 }
