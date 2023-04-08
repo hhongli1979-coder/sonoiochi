@@ -29,7 +29,7 @@
 #include "abstract/ops/primitive_infer_map.h"
 
 namespace mindspore {
-namespace kernel {
+namespace acl {
 namespace {
 const char kNAttrName[] = "N";
 const mindspore::HashSet<std::string> kAclUnConst = {kScatterNdOpName};
@@ -398,6 +398,7 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
                   << node->fullname_with_scope();
     return false;
   }
+  MS_LOG(INFO) << "Old acl launch:" << node->DebugString();
   bool ret = aclopCompileAndExecute(const_cast<char *>(op_type_.c_str()), op_desc_ptr->input_tensor_desc().size(),
                                     op_desc_ptr->input_tensor_desc().data(), op_desc_ptr->input_tensor_data().data(),
                                     op_desc_ptr->output_tensor_desc().size(), op_desc_ptr->output_tensor_desc().data(),
@@ -418,5 +419,5 @@ std::vector<TaskInfoPtr> AclKernelMod::GenTask(const std::vector<AddressPtr> &, 
 }
 
 void AclKernelMod::SyncData() {}
-}  // namespace kernel
+}  // namespace acl
 }  // namespace mindspore
