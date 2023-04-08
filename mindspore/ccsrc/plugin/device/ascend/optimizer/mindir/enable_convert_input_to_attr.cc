@@ -31,7 +31,7 @@ const AnfNodePtr EnableConvertInputToAttr::Process(const FuncGraphPtr &, const A
   if (!ConstInputToAttrInfoRegistry::Instance().GetRegisterByOpName(name, &reg)) {
     return nullptr;
   }
-  ConstInputToAttr(cnode, reg.GetConstInputAttrInfo());
-  return node;
+  auto ret = ConstInputToAttr(cnode, reg.GetConstInputAttrInfo());
+  return ret;
 }
 }  // namespace mindspore::opt

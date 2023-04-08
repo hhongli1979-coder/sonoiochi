@@ -158,6 +158,14 @@ std::vector<TaskInfoPtr> AclKernelMod::GenTask(const std::vector<AddressPtr> &, 
   return {};
 }
 
-void AclKernelMod::SyncData() {}
+void AclKernelMod::SyncData() {
+  auto node = anf_node_.lock();
+  MS_EXCEPTION_IF_NULL(node);
+  // update runtime cache
+  auto op_runtime_info = node->user_data<runtime::OpRuntimeInfo>();
+  if (op_runtime_info != nullptr) {
+    op_runtime_info->Resize(node);
+  }
+}
 }  // namespace kernel
 }  // namespace mindspore

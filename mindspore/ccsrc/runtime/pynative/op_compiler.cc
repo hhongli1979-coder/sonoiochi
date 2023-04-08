@@ -126,7 +126,8 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
   return op_compiler_info;
 }
 
-void OpCompiler::BatchBuild(const std::vector<KernelGraphPtr> &graphs, const DeviceContext *device_context) {
+void OpCompiler::BatchBuild(const std::vector<KernelGraphPtr> &graphs, const DeviceContext *device_context,
+                            bool is_dynamic) {
   MS_EXCEPTION_IF_NULL(device_context);
   // The compilation task may be in a child thread that has not yet set rt_context,
   // but the AICPU.so loading needs to use rt_context
@@ -139,10 +140,11 @@ void OpCompiler::BatchBuild(const std::vector<KernelGraphPtr> &graphs, const Dev
     (void)std::copy(nodes.begin(), nodes.end(), std::back_inserter(node_to_build));
   }
   // Kernel build
-  device_context->kernel_executor_->CreateKernel(node_to_build);
+  auto &kernel_executor = (is_dynamic) ? device_context->dyn_kernel_executor_ : device_context->kernel_executor_;
+  kernel_executor->CreateKernel(node_to_build);
 
   for (const auto &graph : graphs) {
-    device_context->kernel_executor_->PreprocessBeforeRun(graph);
+    kernel_executor->PreprocessBeforeRun(graph);
     DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context, graph);
     // Need to execute after PreprocessBeforeRunSingleOpGraph
     runtime::OpRuntimeInfo::CacheGraphOpRuntimeInfo(graph);
