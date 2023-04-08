@@ -48,7 +48,7 @@ class ConstInputToAttrInfoRegister {
   mindspore::HashSet<size_t> input_attr_set_;
 };
 
-class ConstInputToAttrInfoRegistry {
+class BACKEND_EXPORT ConstInputToAttrInfoRegistry {
  public:
   static ConstInputToAttrInfoRegistry &Instance();
   void Register(const ConstInputToAttrInfoRegister &reg);
