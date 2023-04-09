@@ -20,7 +20,7 @@ set -e
 process_options()
 {
   # Process the options
-  while getopts 'drvj:c:t:hb:s:a:g:p:ie:l:I:RP:D:zM:V:K:B:E:n:A:S:k:W:F:H:L:yG:f' opt
+  while getopts 'drvj:c:t:hb:s:a:x:g:p:ie:l:I:RP:D:zM:V:K:B:E:n:A:S:k:W:F:H:L:yG:f' opt
   do
     CASE_SENSIVE_ARG=${OPTARG}
     OPTARG=$(echo ${OPTARG} | tr '[A-Z]' '[a-z]')
@@ -53,6 +53,8 @@ process_options()
         build_option_proc_p ;;
       l)
         build_option_proc_l ;;
+      x)
+        build_option_proc_x ;;
       i)
         export INC_BUILD="on" ;;
       s)
