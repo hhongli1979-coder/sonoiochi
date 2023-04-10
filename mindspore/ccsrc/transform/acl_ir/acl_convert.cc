@@ -54,7 +54,6 @@ constexpr aclDataType kDataTypeToAclDataTypeTable[static_cast<int64_t>(kNumberTy
 static const std::map<std::string, aclFormat> kMsFormatToAclFormat = {{kOpFormat_NCHW, ACL_FORMAT_NCHW},
                                                                       {kOpFormat_NHWC, ACL_FORMAT_NHWC},
                                                                       {kOpFormat_ND, ACL_FORMAT_ND},
-                                                                      {kOpFormat_DEFAULT, ACL_FORMAT_ND},
                                                                       {kOpFormat_NC1HWC0, ACL_FORMAT_NC1HWC0}};
 
 std::vector<std::vector<int64_t>> GetListListAttrBool(const ValuePtrList &value_sequence) {
