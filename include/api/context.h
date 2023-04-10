@@ -486,6 +486,46 @@ class MS_API AscendDeviceInfo : public DeviceInfoContext {
   /// \return The set op select implementation mode.
   inline std::string GetOpSelectImplMode() const;
 
+  // op type list for impl mode
+  inline void SetOpTypeListForImplMode(const std::string &optypelist_for_implmode);
+  inline std::string GetOpTypeListForImplMode() const;
+
+  // enable smallchannel
+  inline void SetEnableSmallChannel(const std::string &enable_small_channel);
+  inline std::string GetEnableSmallChannel() const;
+
+  // ModifyMixlist
+  inline void SetModifyMixlist(const std::string &modify_mixlist);
+  inline std::string GetModifyMixlist() const;
+
+  // COMPRESSION_OPTIMIZE_CONF
+  inline void SetCompressionOptimizeConf(const std::string &compression_optimize_conf);
+  inline std::string GetCompressionOptimizeConf() const;
+
+  // OP_DEBUG_LEVEL
+  inline void SetOpDebugLevel(const std::string &op_debug_level);
+  inline std::string GetOpDebugLevel() const;
+
+  // OP_COMPILER_CACHE_DIR
+  inline void SetOpCompilerCacheDir(const std::string &op_compiler_cache_dir);
+  inline std::string GetOpCompilerCacheDir() const;
+
+  // OP_COMPILER_CACHE_MODE
+  inline void SetOpCompilerCacheMode(const std::string &op_compiler_cache_mode);
+  inline std::string GetOpCompilerCacheMode() const;
+
+  // OP_DEBUG_CONFIG
+  inline void SetOpDebugConfig(const std::string &op_debug_config);
+  inline std::string GetOpDebugConfig() const;
+
+  // OUT_NODES
+  inline void SetOutNodes(const std::string &out_nodes);
+  inline std::string GetOutNodes() const;
+
+  // INPUT_FP16_NODES
+  inline void SetInputFp16Nodes(const std::string &input_fp16_nodes);
+  inline std::string GetInputFp16Nodes() const;
+
   /// \brief Set fusion switch config file path. Controls which fusion passes to be turned off.
   ///
   /// \param[in] cfg_path fusion switch config file path.
@@ -528,6 +568,45 @@ class MS_API AscendDeviceInfo : public DeviceInfoContext {
   void SetOpSelectImplMode(const std::vector<char> &op_select_impl_mode);
   std::vector<char> GetOpSelectImplModeChar() const;
 
+  // op type list for impl mode
+  void SetOpTypeListForImplMode(const std::vector<char> &optypelist_for_implmode);
+  std::vector<char> GetOpTypeListForImplModeChar() const;
+
+  // enable smallchannel
+  void SetEnableSmallChannel(const std::vector<char> &enable_small_channel);
+  std::vector<char> GetEnableSmallChannelChar() const;
+
+  // ModifyMixlist
+  void SetModifyMixlist(const std::vector<char> &modify_mixlist);
+  std::vector<char> GetModifyMixlistChar() const;
+
+  void SetCompressionOptimizeConf(const std::vector<char> &compression_optimize_conf);
+  std::vector<char> GetCompressionOptimizeConfChar() const;
+
+  // OP_DEBUG_LEVEL
+  void SetOpDebugLevel(const std::vector<char> &op_debug_level);
+  std::vector<char> GetOpDebugLevelChar() const;
+
+  // OP_COMPILER_CACHE_DIR
+  void SetOpCompilerCacheDir(const std::vector<char> &op_compiler_cache_dir);
+  std::vector<char> GetOpCompilerCacheDirChar() const;
+
+  // OP_COMPILER_CACHE_MODE
+  void SetOpCompilerCacheMode(const std::vector<char> &op_compiler_cache_mode);
+  std::vector<char> GetOpCompilerCacheModeChar() const;
+
+  // OP_DEBUG_CONFIG
+  void SetOpDebugConfig(const std::vector<char> &op_debug_config);
+  std::vector<char> GetOpDebugConfigChar() const;
+
+  // OUT_NODES
+  void SetOutNodes(const std::vector<char> &out_nodes);
+  std::vector<char> GetOutNodesChar() const;
+
+  // INPUT_FP16_NODES
+  void SetInputFp16Nodes(const std::vector<char> &input_fp16_nodes);
+  std::vector<char> GetInputFp16NodesChar() const;
+
   void SetFusionSwitchConfigPath(const std::vector<char> &cfg_path);
   std::vector<char> GetFusionSwitchConfigPathChar() const;
 
@@ -566,6 +645,56 @@ void AscendDeviceInfo::SetOpSelectImplMode(const std::string &op_select_impl_mod
   SetOpSelectImplMode(StringToChar(op_select_impl_mode));
 }
 std::string AscendDeviceInfo::GetOpSelectImplMode() const { return CharToString(GetOpSelectImplModeChar()); }
+
+void AscendDeviceInfo::SetOpTypeListForImplMode(const std::string &op_select_impl_mode) {
+  SetOpTypeListForImplMode(StringToChar(op_select_impl_mode));
+}
+std::string AscendDeviceInfo::GetOpTypeListForImplMode() const { return CharToString(GetOpTypeListForImplModeChar()); }
+
+void AscendDeviceInfo::SetEnableSmallChannel(const std::string &enable_small_channel) {
+  SetEnableSmallChannel(StringToChar(enable_small_channel));
+}
+std::string AscendDeviceInfo::GetEnableSmallChannel() const { return CharToString(GetEnableSmallChannelChar()); }
+
+void AscendDeviceInfo::SetModifyMixlist(const std::string &modify_mixlist) {
+  SetModifyMixlist(StringToChar(modify_mixlist));
+}
+std::string AscendDeviceInfo::GetModifyMixlist() const { return CharToString(GetModifyMixlistChar()); }
+
+void AscendDeviceInfo::SetCompressionOptimizeConf(const std::string &compression_optimize_conf) {
+  SetCompressionOptimizeConf(StringToChar(compression_optimize_conf));
+}
+std::string AscendDeviceInfo::GetCompressionOptimizeConf() const {
+  return CharToString(GetCompressionOptimizeConfChar());
+}
+
+void AscendDeviceInfo::SetOpDebugLevel(const std::string &op_debug_level) {
+  SetOpDebugLevel(StringToChar(op_debug_level));
+}
+std::string AscendDeviceInfo::GetOpDebugLevel() const { return CharToString(GetOpDebugLevelChar()); }
+
+void AscendDeviceInfo::SetOpCompilerCacheDir(const std::string &op_compiler_cache_dir) {
+  SetOpCompilerCacheDir(StringToChar(op_compiler_cache_dir));
+}
+std::string AscendDeviceInfo::GetOpCompilerCacheDir() const { return CharToString(GetOpCompilerCacheDirChar()); }
+
+void AscendDeviceInfo::SetOpCompilerCacheMode(const std::string &op_compiler_cache_mode) {
+  SetOpCompilerCacheMode(StringToChar(op_compiler_cache_mode));
+}
+std::string AscendDeviceInfo::GetOpCompilerCacheMode() const { return CharToString(GetOpCompilerCacheModeChar()); }
+
+void AscendDeviceInfo::SetOpDebugConfig(const std::string &op_debug_config) {
+  SetOpDebugConfig(StringToChar(op_debug_config));
+}
+std::string AscendDeviceInfo::GetOpDebugConfig() const { return CharToString(GetOpDebugConfigChar()); }
+
+void AscendDeviceInfo::SetOutNodes(const std::string &out_nodes) { SetOutNodes(StringToChar(out_nodes)); }
+std::string AscendDeviceInfo::GetOutNodes() const { return CharToString(GetOutNodesChar()); }
+
+void AscendDeviceInfo::SetInputFp16Nodes(const std::string &input_fp16_nodes) {
+  SetInputFp16Nodes(StringToChar(input_fp16_nodes));
+}
+std::string AscendDeviceInfo::GetInputFp16Nodes() const { return CharToString(GetInputFp16NodesChar()); }
 
 void AscendDeviceInfo::SetFusionSwitchConfigPath(const std::string &cfg_path) {
   SetFusionSwitchConfigPath(StringToChar(cfg_path));

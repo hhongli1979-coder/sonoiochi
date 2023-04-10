@@ -49,12 +49,22 @@ class MS_API AclModelOptions {
  private:
   std::string output_node_;  // todo: at convert.cc::BuildGraph(), no atc options
   // build options
+  std::string out_nodes_;
+  std::string input_fp16_nodes_;
+  std::string op_debug_level_;
+  std::string op_compiler_cache_dir_;
+  std::string op_compiler_cache_mode_;
+  std::string op_debug_config_;
+  std::string modify_mixlist_;
+  std::string enable_small_channel_;
+  std::string compression_optimize_conf_;
   std::string insert_op_cfg_path_;
   std::string input_format_;
   std::string input_shape_;
   std::string output_type_;
   std::string precision_mode_;
   std::string op_select_impl_mode_;
+  std::string op_type_list_for_impl_mode_;
   std::string fusion_switch_cfg_path_;
   std::string soc_version_ = "Ascend310";
   std::string dynamic_batch_size_;

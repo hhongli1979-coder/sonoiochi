@@ -49,6 +49,16 @@ constexpr auto KModelOptionAscendFusionSwitchCfgPath = "mindspore.option.ascend.
 constexpr auto kModelOptionAscendDynamicBatchSize = "mindspore.option.ascend.dynamic_batch_size";
 constexpr auto kModelOptionAscendDynamicImageSize = "mindspore.option.ascend.dynamic_image_size";
 constexpr auto kModelOptionAscendBufferOptimize = "mindspore.option.ascend.buffer_optimize";
+constexpr auto kModelOptionAscendOpTypeListForImplMode = "mindspore.option.ascend.op_type_list_for_impl_mode";
+constexpr auto kModelOptionAscendEnableSmallChannel = "mindspore.option.ascend.small_channel";
+constexpr auto kModelOptionAscendModifyMixlist = "mindspore.option.ascend.modify_mixlist";
+constexpr auto kModelOptionAscendCompressionOptimizeConf = "mindspore.option.ascend.compression_optimize_conf";
+constexpr auto kModelOptionAscendOpDebugLevel = "mindspore.option.ascend.op_debug_level";
+constexpr auto kModelOptionAscendOpCompilerCacheDir = "mindspore.option.ascend.op_compiler_cache_dir";
+constexpr auto kModelOptionAscendOpCompilerCacheMode = "mindspore.option.ascend.op_compiler_cache_mode";
+constexpr auto kModelOptionAscendOpDebugConfig = "mindspore.option.ascend.op_debugConfig";
+constexpr auto kModelOptionAscendOutNodes = "mindspore.option.ascend.out_nodes";
+constexpr auto kModelOptionAscendInputFp16Nodes = "mindspore.option.ascend.input_fp16_nodes";
 #ifdef USE_GLOG
 extern "C" {
 extern void mindspore_log_init();
@@ -584,6 +594,176 @@ std::vector<char> AscendDeviceInfo::GetOpSelectImplModeChar() const {
     return std::vector<char>();
   }
   const std::string &ref = GetValue<std::string>(data_, kModelOptionAscendOpSelectImplMode);
+  return StringToChar(ref);
+}
+
+void AscendDeviceInfo::SetOpTypeListForImplMode(const std::vector<char> &op_type_list_for_impl_mode) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscendOpTypeListForImplMode] = CharToString(op_type_list_for_impl_mode);
+}
+
+std::vector<char> AscendDeviceInfo::GetOpTypeListForImplModeChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscendOpTypeListForImplMode);
+  return StringToChar(ref);
+}
+
+void AscendDeviceInfo::SetEnableSmallChannel(const std::vector<char> &small_channel) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscendEnableSmallChannel] = CharToString(small_channel);
+}
+
+std::vector<char> AscendDeviceInfo::GetEnableSmallChannelChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscendEnableSmallChannel);
+  return StringToChar(ref);
+}
+
+void AscendDeviceInfo::SetModifyMixlist(const std::vector<char> &modify_mixlist) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscendModifyMixlist] = CharToString(modify_mixlist);
+}
+
+std::vector<char> AscendDeviceInfo::GetModifyMixlistChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscendModifyMixlist);
+  return StringToChar(ref);
+}
+
+void AscendDeviceInfo::SetCompressionOptimizeConf(const std::vector<char> &compression_optimize_conf) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscendCompressionOptimizeConf] = CharToString(compression_optimize_conf);
+}
+
+std::vector<char> AscendDeviceInfo::GetCompressionOptimizeConfChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscendCompressionOptimizeConf);
+  return StringToChar(ref);
+}
+
+void AscendDeviceInfo::SetOpDebugLevel(const std::vector<char> &op_debug_level) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscendOpDebugLevel] = CharToString(op_debug_level);
+}
+
+std::vector<char> AscendDeviceInfo::GetOpDebugLevelChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscendOpDebugLevel);
+  return StringToChar(ref);
+}
+
+void AscendDeviceInfo::SetOpCompilerCacheDir(const std::vector<char> &op_compiler_cache_dir) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscendOpCompilerCacheDir] = CharToString(op_compiler_cache_dir);
+}
+
+std::vector<char> AscendDeviceInfo::GetOpCompilerCacheDirChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscendOpCompilerCacheDir);
+  return StringToChar(ref);
+}
+
+void AscendDeviceInfo::SetOpCompilerCacheMode(const std::vector<char> &op_compiler_cache_mode) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscendOpCompilerCacheMode] = CharToString(op_compiler_cache_mode);
+}
+
+std::vector<char> AscendDeviceInfo::GetOpCompilerCacheModeChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscendOpCompilerCacheMode);
+  return StringToChar(ref);
+}
+
+void AscendDeviceInfo::SetOpDebugConfig(const std::vector<char> &op_debug_config) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscendOpDebugConfig] = CharToString(op_debug_config);
+}
+
+std::vector<char> AscendDeviceInfo::GetOpDebugConfigChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscendOpDebugConfig);
+  return StringToChar(ref);
+}
+
+void AscendDeviceInfo::SetOutNodes(const std::vector<char> &out_nodes) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscendOutNodes] = CharToString(out_nodes);
+}
+
+std::vector<char> AscendDeviceInfo::GetOutNodesChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscendOutNodes);
+  return StringToChar(ref);
+}
+
+void AscendDeviceInfo::SetInputFp16Nodes(const std::vector<char> &input_fp16_nodes) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscendInputFp16Nodes] = CharToString(input_fp16_nodes);
+}
+
+std::vector<char> AscendDeviceInfo::GetInputFp16NodesChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscendInputFp16Nodes);
   return StringToChar(ref);
 }
 

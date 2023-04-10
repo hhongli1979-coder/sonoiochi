@@ -235,7 +235,36 @@ void ConfigFileParser::SetParamByConfigfile(const std::shared_ptr<mindspore::Con
   if (!(ascend_string = FindInAscendMap(kDumpModelNameKey, ascend_map)).empty()) {
     param->aclModelOptionCfgParam.dump_model_name = ascend_string;
   }
-
+  if (!(ascend_string = FindInAscendMap("op_type_list_for_impl_mode", ascend_map)).empty()) {
+    param->aclModelOptionCfgParam.op_type_list_for_impl_mode = ascend_string;
+  }
+  if (!(ascend_string = FindInAscendMap("enable_small_channel", ascend_map)).empty()) {
+    param->aclModelOptionCfgParam.enable_small_channel = ascend_string;
+  }
+  if (!(ascend_string = FindInAscendMap("modify_mixlist", ascend_map)).empty()) {
+    param->aclModelOptionCfgParam.modify_mixlist = ascend_string;
+  }
+  if (!(ascend_string = FindInAscendMap("compression_optimize_conf", ascend_map)).empty()) {
+    param->aclModelOptionCfgParam.compression_optimize_conf = ascend_string;
+  }
+  if (!(ascend_string = FindInAscendMap("out_nodes", ascend_map)).empty()) {
+    param->aclModelOptionCfgParam.out_nodes = ascend_string;
+  }
+  if (!(ascend_string = FindInAscendMap("input_fp16_nodes", ascend_map)).empty()) {
+    param->aclModelOptionCfgParam.input_fp16_nodes = ascend_string;
+  }
+  if (!(ascend_string = FindInAscendMap("op_debug_level", ascend_map)).empty()) {
+    param->aclModelOptionCfgParam.op_debug_level = ascend_string;
+  }
+  if (!(ascend_string = FindInAscendMap("op_compiler_cache_dir", ascend_map)).empty()) {
+    param->aclModelOptionCfgParam.op_compiler_cache_dir = ascend_string;
+  }
+  if (!(ascend_string = FindInAscendMap("op_compiler_cache_mode", ascend_map)).empty()) {
+    param->aclModelOptionCfgParam.op_compiler_cache_mode = ascend_string;
+  }
+  if (!(ascend_string = FindInAscendMap("op_debug_config", ascend_map)).empty()) {
+    param->aclModelOptionCfgParam.op_debug_config = ascend_string;
+  }
   auto it = ascend_map.find("input_shape");
   if (it != ascend_map.end()) {
     param->aclModelOptionCfgParam.input_shape = RemoveInputShapeBrackets(it->second);
