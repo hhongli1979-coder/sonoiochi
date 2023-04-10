@@ -48,121 +48,79 @@ REG_ASCEND_VM_OP_ADAPTATION_INFO(kTensorCopySlicesOpName)
   .set_input_attr_info(2, "listInt")
   .set_input_attr_info(3, "listInt")
   .set_input_attr_info(4, "listInt");
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kAdaptiveMaxPool2DOpName)
-  .set_backend_op_name(kAdaptiveMaxPool2dOpName)
-  .set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyAdadeltaOpName)
-  .set_backend_op_name(kApplyAdadeltaDOpName)
-  .set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyAdagradOpName).set_backend_op_name(kApplyAdagradDOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyAdaMaxOpName).set_backend_op_name(kApplyAdaMaxDOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyAddSignOpName).set_backend_op_name(kApplyAddSignDOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyCenteredRMSPropOpName)
-  .set_backend_op_name(kApplyCenteredRMSPropDOpName)
-  .set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyFtrlOpName).set_backend_op_name(kApplyFtrlDOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyFtrlV2OpName).set_backend_op_name(kApplyFtrlV2DOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyKerasMomentumOpName)
-  .set_backend_op_name(kApplyKerasMomentumDOpName)
-  .set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyMomentumOpName)
-  .set_backend_op_name(kApplyMomentumDOpName)
-  .set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyPowerSignOpName)
-  .set_backend_op_name(kApplyPowerSignDOpName)
-  .set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyProximalAdagradOpName)
-  .set_backend_op_name(kApplyProximalAdagradDOpName)
-  .set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kAvgPool3DOpName).set_backend_op_name(kAvgPool3DDOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kACosGradOpName).set_backend_op_name(kAcosGradOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kBCEWithLogitsLossOpName)
-  .set_backend_op_name(kSigmoidCrossEntropyWithLogitsV2OpName)
-  .set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kBNInferenceOpName).set_backend_op_name(kBNInferenceDOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kCeLUOpName).set_backend_op_name(kCeluV2OpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kDepthwiseConv2dNativeOpName)
-  .set_backend_op_name(kDepthwiseConv2DOpName)
-  .set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kDivOpName).set_backend_op_name(kTruncateDivOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kDropoutDoMaskOpName).set_backend_op_name(kDropOutDoMaskOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kFastGeLUOpName).set_backend_op_name(kFastGeluOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kFastGeLUGradOpName).set_backend_op_name(kFastGeluGradOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kGeLUOpName).set_backend_op_name(kGeluOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kGeLUGradOpName).set_backend_op_name(kGeluGradOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kHShrinkOpName).set_backend_op_name(kHardShrinkOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kHShrinkGradOpName).set_backend_op_name(kHardShrinkGradOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kHSigmoidOpName).set_backend_op_name(kHardSigmoidOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kHSigmoidGradOpName)
-  .set_backend_op_name(kHardSigmoidGradOpName)
-  .set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kHSwishOpName).set_backend_op_name(kHardSwishOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kHSwishGradOpName).set_backend_op_name(kHardSwishGradOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kIndexAddOpName).set_backend_op_name(kInplaceIndexAddOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kInplaceAddOpName).set_backend_op_name(kInplaceAddDOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kInplaceSubOpName).set_backend_op_name(kInplaceSubDOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kInplaceUpdateOpName)
-  .set_backend_op_name(kInplaceUpdateDOpName)
-  .set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kInplaceUpdateV2OpName)
-  .set_backend_op_name(kInplaceUpdateOpName)
-  .set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kIOUOpName).set_backend_op_name(kIouOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kKLDivLossOpName).set_backend_op_name(kKLDivOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kLARSUpdateOpName).set_backend_op_name(kLarsV2UpdateOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kLinSpaceOpName).set_backend_op_name(kLinSpaceDOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kLogSoftmaxOpName).set_backend_op_name(kLogSoftmaxV2OpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kMatrixDiagOpName).set_backend_op_name(kMatrixDiagDOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kMatrixDiagPartOpName)
-  .set_backend_op_name(kMatrixDiagPartDOpName)
-  .set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kMatrixSetDiagOpName)
-  .set_backend_op_name(kMatrixSetDiagDOpName)
-  .set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kMaxPool3DGradGradOpName)
-  .set_backend_op_name(kMaxPool3DGradGradDOpName)
-  .set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kIm2ColOpName).set_backend_op_name(kIm2colOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kNewIm2ColOpName).set_backend_op_name(kIm2colOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kParallelResizeBilinearOpName)
-  .set_backend_op_name(kSyncResizeBilinearV2OpName)
-  .set_is_ascend_mindir();
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kAdaptiveMaxPool2DOpName).set_backend_op_name(kAdaptiveMaxPool2dOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyAdadeltaOpName).set_backend_op_name(kApplyAdadeltaDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyAdagradOpName).set_backend_op_name(kApplyAdagradDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyAdaMaxOpName).set_backend_op_name(kApplyAdaMaxDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyAddSignOpName).set_backend_op_name(kApplyAddSignDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyCenteredRMSPropOpName).set_backend_op_name(kApplyCenteredRMSPropDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyFtrlOpName).set_backend_op_name(kApplyFtrlDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyFtrlV2OpName).set_backend_op_name(kApplyFtrlV2DOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyKerasMomentumOpName).set_backend_op_name(kApplyKerasMomentumDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyMomentumOpName).set_backend_op_name(kApplyMomentumDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyPowerSignOpName).set_backend_op_name(kApplyPowerSignDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyProximalAdagradOpName).set_backend_op_name(kApplyProximalAdagradDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kAvgPool3DOpName).set_backend_op_name(kAvgPool3DDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kACosGradOpName).set_backend_op_name(kAcosGradOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kBCEWithLogitsLossOpName).set_backend_op_name(kSigmoidCrossEntropyWithLogitsV2OpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kBNInferenceOpName).set_backend_op_name(kBNInferenceDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kCeLUOpName).set_backend_op_name(kCeluV2OpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kDepthwiseConv2dNativeOpName).set_backend_op_name(kDepthwiseConv2DOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kDivOpName).set_backend_op_name(kTruncateDivOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kDropoutDoMaskOpName).set_backend_op_name(kDropOutDoMaskOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kFastGeLUOpName).set_backend_op_name(kFastGeluOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kFastGeLUGradOpName).set_backend_op_name(kFastGeluGradOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kGeLUOpName).set_backend_op_name(kGeluOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kGeLUGradOpName).set_backend_op_name(kGeluGradOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kHShrinkOpName).set_backend_op_name(kHardShrinkOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kHShrinkGradOpName).set_backend_op_name(kHardShrinkGradOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kHSigmoidOpName).set_backend_op_name(kHardSigmoidOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kHSigmoidGradOpName).set_backend_op_name(kHardSigmoidGradOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kHSwishOpName).set_backend_op_name(kHardSwishOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kHSwishGradOpName).set_backend_op_name(kHardSwishGradOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kIndexAddOpName).set_backend_op_name(kInplaceIndexAddOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kInplaceAddOpName).set_backend_op_name(kInplaceAddDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kInplaceSubOpName).set_backend_op_name(kInplaceSubDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kInplaceUpdateOpName).set_backend_op_name(kInplaceUpdateDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kInplaceUpdateV2OpName).set_backend_op_name(kInplaceUpdateOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kIOUOpName).set_backend_op_name(kIouOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kKLDivLossOpName).set_backend_op_name(kKLDivOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kLARSUpdateOpName).set_backend_op_name(kLarsV2UpdateOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kLinSpaceOpName).set_backend_op_name(kLinSpaceDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kLogSoftmaxOpName).set_backend_op_name(kLogSoftmaxV2OpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kMatrixDiagOpName).set_backend_op_name(kMatrixDiagDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kMatrixDiagPartOpName).set_backend_op_name(kMatrixDiagPartDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kMatrixSetDiagOpName).set_backend_op_name(kMatrixSetDiagDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kMaxPool3DGradGradOpName).set_backend_op_name(kMaxPool3DGradGradDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kIm2ColOpName).set_backend_op_name(kIm2colOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kNewIm2ColOpName).set_backend_op_name(kIm2colOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kParallelResizeBilinearOpName).set_backend_op_name(kSyncResizeBilinearV2OpName);
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kParallelResizeBilinearGradOpName)
   .set_target_op_name(kSyncResizeBilinearV2GradOpName)
   .set_input_attr_info(2, "listInt");
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kPReLUOpName).set_backend_op_name(kPReluOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kPSROIPoolingOpName).set_backend_op_name(kPSROIPoolingV2OpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kPSROIPoolingGradOpName)
-  .set_backend_op_name(kPSROIPoolingGradV2DOpName)
-  .set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kPReLUGradOpName).set_backend_op_name(kPReluGradOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kReLUOpName).set_backend_op_name(kReluOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kReLU6OpName).set_backend_op_name(kRelu6OpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kReLU6GradOpName).set_backend_op_name(kRelu6GradOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kReLUV2OpName).set_backend_op_name(kReluV2OpName).set_is_ascend_mindir();
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kPReLUOpName).set_backend_op_name(kPReluOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kPSROIPoolingOpName).set_backend_op_name(kPSROIPoolingV2OpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kPSROIPoolingGradOpName).set_backend_op_name(kPSROIPoolingGradV2DOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kPReLUGradOpName).set_backend_op_name(kPReluGradOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kReLUOpName).set_backend_op_name(kReluOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kReLU6OpName).set_backend_op_name(kRelu6OpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kReLU6GradOpName).set_backend_op_name(kRelu6GradOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kReLUV2OpName).set_backend_op_name(kReluV2OpName);
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kResizeBilinearOpName)
   .set_target_op_name(kResizeBilinearV2DOpName)
   .set_need_tbe_check_supported(true);
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kResizeBilinearGradOpName)
-  .set_backend_op_name(kResizeBilinearV2GradOpName)
-  .set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kSeLUOpName).set_backend_op_name(kSeluOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kSmoothL1LossOpName).set_backend_op_name(kSmoothL1LossV2OpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kSmoothL1LossGradOpName)
-  .set_backend_op_name(kSmoothL1LossGradV2OpName)
-  .set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kSoftmaxOpName).set_backend_op_name(kSoftmaxV2OpName).set_is_ascend_mindir();
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kResizeBilinearGradOpName).set_backend_op_name(kResizeBilinearV2GradOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kSeLUOpName).set_backend_op_name(kSeluOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kSmoothL1LossOpName).set_backend_op_name(kSmoothL1LossV2OpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kSmoothL1LossGradOpName).set_backend_op_name(kSmoothL1LossGradV2OpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kSoftmaxOpName).set_backend_op_name(kSoftmaxV2OpName);
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kSoftmaxV2WithDropoutDoMaskV3OpName)
-  .set_backend_op_name(kSoftmaxV2WithDropOutDoMaskV3DOpName)
-  .set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kSparseApplyAdagradOpName)
-  .set_backend_op_name(kSparseApplyAdagradDOpName)
-  .set_is_ascend_mindir();
+  .set_backend_op_name(kSoftmaxV2WithDropOutDoMaskV3DOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kSparseApplyAdagradOpName).set_backend_op_name(kSparseApplyAdagradDOpName);
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kSparseApplyProximalAdagradOpName)
-  .set_backend_op_name(kSparseApplyProximalAdagradDOpName)
-  .set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kStackOpName).set_backend_op_name(kPackOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kUnstackOpName).set_backend_op_name(kUnpackOpName).set_is_ascend_mindir();
+  .set_backend_op_name(kSparseApplyProximalAdagradDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kStackOpName).set_backend_op_name(kPackOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kUnstackOpName).set_backend_op_name(kUnpackOpName);
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyAdagradDAOpName)
   .set_target_op_name(kApplyAdagradDADOpName)
   .set_need_tbe_check_supported(true);
@@ -170,19 +128,15 @@ REG_ASCEND_VM_OP_ADAPTATION_INFO(kAdamOpName)
   .set_backend_op_name(kApplyAdamOpName)
   .set_target_op_name(kApplyAdamDOpName)
   .set_need_tbe_check_supported(true);
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyAdagradV2OpName)
-  .set_backend_op_name(kApplyAdagradV2DOpName)
-  .set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyAdamWithAmsgradOpName)
-  .set_backend_op_name(kApplyAdamWithAmsgradDOpName)
-  .set_is_ascend_mindir();
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyAdagradV2OpName).set_backend_op_name(kApplyAdagradV2DOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyAdamWithAmsgradOpName).set_backend_op_name(kApplyAdamWithAmsgradDOpName);
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyRMSPropOpName)
   .set_target_op_name(kApplyRMSPropDOpname)
   .set_input_attr_info(5, "float")
   .set_input_attr_info(6, "float")
   .set_input_attr_info(7, "float");
 
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kArgmaxOpName).set_backend_op_name(kArgMaxDOpName).set_is_ascend_mindir();
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kArgmaxOpName).set_backend_op_name(kArgMaxDOpName);
 
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kArgMaxV2OpName)
   .set_target_op_name(kArgMaxDOpName)
