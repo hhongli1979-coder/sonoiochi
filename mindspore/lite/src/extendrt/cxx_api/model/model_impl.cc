@@ -15,6 +15,7 @@
  */
 
 #include <algorithm>
+#include <set>
 #include <shared_mutex>
 #include "extendrt/cxx_api/model/model_impl.h"
 #include "extendrt/cxx_api/dlutils.h"
@@ -182,31 +183,42 @@ Status ModelImpl::BuildByBufferImpl(const void *model_buff, size_t model_size, M
     MS_LOG(ERROR) << "Init session failed.";
     return ret;
   }
-
-  // for model pool
-  FuncGraphPtr func_graph = FuncGraphReuseManager::GetInstance()->GetSharedFuncGraph(config_info_);
-  if (func_graph != nullptr) {
-    MS_LOG(INFO) << "the model buffer is the same as the last time. we can directly use the cached function graph.";
-    return session_->CompileGraph(func_graph, nullptr, 0, &graph_id_);
+  if (model_type == kMindIR) {
+    // for model pool
+    FuncGraphPtr func_graph = FuncGraphReuseManager::GetInstance()->GetSharedFuncGraph(config_info_);
+    if (func_graph != nullptr) {
+      MS_LOG(INFO) << "the model buffer is the same as the last time. we can directly use the cached function graph.";
+      return session_->CompileGraph(func_graph, nullptr, 0, &graph_id_);
+    }
+    func_graph = LoadGraphByBufferImpl(model_buff, model_size, model_type, model_context, model_path);
+    if (func_graph == nullptr) {
+      MS_LOG(ERROR) << "Failed to load MindIR model, please check the validity of the model: " << model_path;
+      return kLiteError;
+    }
+    // convert and optimize func graph to infer
+    ret = ConvertGraphOnline(func_graph, model_context);
+    if (ret != kSuccess) {
+      MS_LOG(ERROR) << "convert graph failed.";
+      return ret;
+    }
+    ret = session_->CompileGraph(func_graph, model_buff, model_size, &graph_id_);
+    if (ret != kSuccess) {
+      MS_LOG(ERROR) << "compile graph failed.";
+      return ret;
+    }
+    std::shared_lock<std::shared_mutex> build_lock(g_model_converter_lock);
+    return FuncGraphReuseManager::GetInstance()->StoreFuncGraph(func_graph, config_info_);
+  } else if (model_type == kMindIR_Lite) {
+    ret = session_->CompileGraph(model_buff, model_size, &graph_id_);
+    if (ret != kSuccess) {
+      MS_LOG(ERROR) << "compile graph failed.";
+      return ret;
+    }
+    return kSuccess;
+  } else {
+    MS_LOG(ERROR) << "Unsupported model type " << model_type;
+    return kLiteNotSupport;
   }
-  func_graph = LoadGraphByBufferImpl(model_buff, model_size, model_type, model_context, model_path);
-  if (func_graph == nullptr) {
-    MS_LOG(ERROR) << "Failed to load MindIR model, please check the validity of the model: " << model_path;
-    return kLiteError;
-  }
-  // convert and optimize func graph to infer
-  ret = ConvertGraphOnline(func_graph, model_context);
-  if (ret != kSuccess) {
-    MS_LOG(ERROR) << "convert graph failed.";
-    return ret;
-  }
-  ret = session_->CompileGraph(func_graph, nullptr, 0, &graph_id_);
-  if (ret != kSuccess) {
-    MS_LOG(ERROR) << "compile graph failed.";
-    return ret;
-  }
-  std::shared_lock<std::shared_mutex> build_lock(g_model_converter_lock);
-  return FuncGraphReuseManager::GetInstance()->StoreFuncGraph(func_graph, config_info_);
 }
 
 Status ModelImpl::Build(const std::vector<std::shared_ptr<ModelImpl>> &model_impls,

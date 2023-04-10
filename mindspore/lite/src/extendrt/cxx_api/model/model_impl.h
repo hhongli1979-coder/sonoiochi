@@ -60,7 +60,7 @@ class ModelImpl {
   ///
   /// \param[in] model_data Define the buffer read from a model file.
   /// \param[in] data_size Define bytes number of model buffer.
-  /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kOM. Only
+  /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kMindIR_Lite. Only
   /// ModelType::kMindIR is valid for Lite.
   /// \param[in] model_context Define the context used to store options during execution.
   ///
@@ -71,7 +71,7 @@ class ModelImpl {
   /// \brief Build a model from model file path so that it can run on a device.
   ///
   /// \param[in] model_path Define the path of a model file.
-  /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kOM. Only
+  /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kMindIR_Lite. Only
   /// ModelType::kMindIR is valid for Lite.
   /// \param[in] model_context Define the context used to store options during execution.
   ///
@@ -190,7 +190,7 @@ class ModelImpl {
   ///
   /// \param[in] model_data Define the buffer read from a model file.
   /// \param[in] data_size Define bytes number of model buffer.
-  /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kOM. Only
+  /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kMindIR_Lite. Only
   /// ModelType::kMindIR is valid for Lite.
   /// \param[in] model_context Define the context used to store options during execution.
   /// \param[in] model_path Define the model_path, this param is used for net and weight divided case.
