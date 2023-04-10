@@ -225,7 +225,7 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
   // ge pass
-  opt::GeOptimization(kg);
+  opt::GeOptimization(kernel_graph);
   // select kernel
   const auto &kernels = kernel_graph->execution_order();
   for (const auto &kernel : kernels) {

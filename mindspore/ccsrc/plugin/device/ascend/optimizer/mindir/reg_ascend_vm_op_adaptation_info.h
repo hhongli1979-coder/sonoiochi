@@ -496,6 +496,9 @@ REG_ASCEND_VM_OP_ADAPTATION_INFO(kUnsortedSegmentSumOpName)
   .set_target_op_name(kUnsortedSegmentSumDOpName)
   .set_need_tbe_check_supported(true)
   .set_input_attr_info(2, "int");
+
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kTransShapeOpName)
+  .set_input_attr_info(1, "int");
 }  // namespace mindspore::opt
 
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_MINDIR_REG_ASCEND_VM_OP_ADAPTATION_INFO_H_
