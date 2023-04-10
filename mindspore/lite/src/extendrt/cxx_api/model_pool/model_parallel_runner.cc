@@ -119,7 +119,7 @@ ModelParallelRunner::ModelParallelRunner() {}
 ModelParallelRunner::~ModelParallelRunner() {}
 
 Status ModelParallelRunner::Init(const std::vector<char> &model_path,
-                                 const std::shared_ptr<RunnerConfig> &runner_config) {
+                                 const std::shared_ptr<RunnerConfig> &runner_config, ModelType model_type) {
   {
     std::lock_guard<std::mutex> l(g_model_parallel_runner_mutex);
 #ifdef USE_GLOG
@@ -133,11 +133,11 @@ Status ModelParallelRunner::Init(const std::vector<char> &model_path,
       }
     }
   }
-  return model_parallel_runner_impl_->Init(CharToString(model_path), runner_config);
+  return model_parallel_runner_impl_->Init(CharToString(model_path), runner_config, model_type);
 }
 
 Status ModelParallelRunner::Init(const void *model_data, size_t data_size,
-                                 const std::shared_ptr<RunnerConfig> &runner_config) {
+                                 const std::shared_ptr<RunnerConfig> &runner_config, ModelType model_type) {
   {
     std::lock_guard<std::mutex> l(g_model_parallel_runner_mutex);
 #ifdef USE_GLOG
@@ -151,7 +151,7 @@ Status ModelParallelRunner::Init(const void *model_data, size_t data_size,
       }
     }
   }
-  return model_parallel_runner_impl_->Init(model_data, data_size, runner_config);
+  return model_parallel_runner_impl_->Init(model_data, data_size, runner_config, model_type);
 }
 
 std::vector<MSTensor> ModelParallelRunner::GetInputs() {

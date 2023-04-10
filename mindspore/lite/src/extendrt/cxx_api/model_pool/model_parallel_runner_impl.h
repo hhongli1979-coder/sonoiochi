@@ -28,9 +28,11 @@ class ModelParallelRunnerImpl {
   ModelParallelRunnerImpl() = default;
   ~ModelParallelRunnerImpl();
 
-  Status Init(const std::string &model_path, const std::shared_ptr<RunnerConfig> &runner_config = nullptr);
+  Status Init(const std::string &model_path, const std::shared_ptr<RunnerConfig> &runner_config = nullptr,
+              ModelType model_type);
 
-  Status Init(const void *model_data, size_t data_size, const std::shared_ptr<RunnerConfig> &runner_config = nullptr);
+  Status Init(const void *model_data, size_t data_size, const std::shared_ptr<RunnerConfig> &runner_config = nullptr,
+              ModelType model_type);
 
   std::vector<MSTensor> GetInputs();
 

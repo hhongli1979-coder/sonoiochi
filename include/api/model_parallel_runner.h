@@ -107,7 +107,8 @@ class MS_API ModelParallelRunner {
   /// \param[in] runner_config Define the config used to store options during model pool init.
   ///
   /// \return Status.
-  inline Status Init(const std::string &model_path, const std::shared_ptr<RunnerConfig> &runner_config = nullptr);
+  inline Status Init(const std::string &model_path, const std::shared_ptr<RunnerConfig> &runner_config = nullptr,
+                     ModelType model_type = kMindIR);
 
   /// \brief build a model parallel runner from model buffer so that it can run on a device.
   ///
@@ -117,7 +118,7 @@ class MS_API ModelParallelRunner {
   ///
   /// \return Status.
   Status Init(const void *model_data, const size_t data_size,
-              const std::shared_ptr<RunnerConfig> &runner_config = nullptr);
+              const std::shared_ptr<RunnerConfig> &runner_config = nullptr, ModelType model_type = kMindIR);
 
   /// \brief Obtains all input tensors information of the model.
   ///
