@@ -77,7 +77,6 @@ KernelType QueryKernelType(const AnfNodePtr &node) {
   }
   return KernelType::UNKNOWN_KERNEL_TYPE;
 }
-}
 
 using AclKernelFormatList = std::vector<std::pair<std::vector<string>, std::vector<string>>>;
 AclKernelFormatList GetValidFormat(const AnfNodePtr &node) {
