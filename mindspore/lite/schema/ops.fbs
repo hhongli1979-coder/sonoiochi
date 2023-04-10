@@ -1246,6 +1246,8 @@ table ReduceScatter {
 table DynamicQuant {
     symmetric: bool = false;
     dst_type: long = 32;
+    activation_perchannel: bool = false;
+    prefer_axis: long = 0;
 }
 
 table LSTMGradData {

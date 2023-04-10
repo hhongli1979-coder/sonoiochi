@@ -86,6 +86,7 @@ int DynamicGatherInt8CPUKernel::Prepare() {
     MS_LOG(ERROR) << "channel_num must large than 0 and less than 2G.";
     return RET_ERROR;
   }
+  perchannel_ = (channel_num > 1);
   quant_param_->scale_in_ = reinterpret_cast<float *>(malloc(channel_num * sizeof(float)));
   CHECK_NULL_RETURN(quant_param_->scale_in_);
   quant_param_->zp_in_ = reinterpret_cast<int32_t *>(malloc(channel_num * sizeof(int32_t)));
@@ -203,7 +204,7 @@ int DynamicGatherInt8CPUKernel::DoGather(int task_id) {
   if (!enable_fp16_) {
     fp32_output_ptr += thread_stride * inner_size_ * indices_element_size;
     DynamicGather(input_ptr, outer_size, inner_size_, limit_, indices_data_, indices_element_size_, fp32_output_ptr,
-                  quant_param_->scale_in_, quant_param_->zp_in_);
+                  quant_param_->scale_in_, quant_param_->zp_in_, perchannel_);
 #ifdef ENABLE_FP16
   } else {
     fp16_output_ptr += thread_stride * inner_size_ * indices_element_size;

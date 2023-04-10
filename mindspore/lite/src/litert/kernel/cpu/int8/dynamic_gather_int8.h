@@ -48,6 +48,7 @@ class DynamicGatherInt8CPUKernel : public LiteKernel {
   int *indices_data_ = nullptr;
   bool enable_fp16_ = false;
   DynamicGatherQuantArg *quant_param_ = nullptr;
+  bool perchannel_ = true;
 };
 }  // namespace mindspore::kernel
 

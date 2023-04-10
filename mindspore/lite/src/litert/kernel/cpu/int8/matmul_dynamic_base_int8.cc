@@ -82,20 +82,20 @@ int MatmulDynamicBaseInt8CPUKernel::InitFilterQuantParam() {
   }
   int col = param_->b_transpose_ ? w_shape[w_shape.size() - kSize2] : w_shape[w_shape.size() - kSize1];
   filter_per_channel_ = (weight_quant_params.size() > 1);
-  channel_num_ = filter_per_channel_ ? col : 1;
-  if (static_cast<int>(weight_quant_params.size()) != channel_num_) {
+  filter_channel_num_ = filter_per_channel_ ? col : 1;
+  if (static_cast<int>(weight_quant_params.size()) != filter_channel_num_) {
     MS_LOG(ERROR) << weight_tensor->tensor_name() << " quant params size:" << weight_quant_params.size()
-                  << " != channel_num_:" << channel_num_;
+                  << " != filter_channel_num_:" << filter_channel_num_;
     return RET_ERROR;
   }
-  quant_param_->filter_scale_ = reinterpret_cast<float *>(malloc(channel_num_ * sizeof(float)));
+  quant_param_->filter_scale_ = reinterpret_cast<float *>(malloc(filter_channel_num_ * sizeof(float)));
   CHECK_NULL_RETURN(quant_param_->filter_scale_);
-  memset(quant_param_->filter_scale_, 0, sizeof(channel_num_));
-  quant_param_->filter_zp_ = reinterpret_cast<int32_t *>(malloc(channel_num_ * sizeof(int32_t)));
+  memset(quant_param_->filter_scale_, 0, sizeof(filter_channel_num_));
+  quant_param_->filter_zp_ = reinterpret_cast<int32_t *>(malloc(filter_channel_num_ * sizeof(int32_t)));
   CHECK_NULL_RETURN(quant_param_->filter_zp_);
-  memset(quant_param_->filter_zp_, 0, sizeof(channel_num_));
+  memset(quant_param_->filter_zp_, 0, sizeof(filter_channel_num_));
 
-  for (int i = 0; i < channel_num_; i++) {
+  for (int i = 0; i < filter_channel_num_; i++) {
     quant_param_->filter_scale_[i] = static_cast<float>(weight_quant_params[i].scale);
     quant_param_->filter_zp_[i] = weight_quant_params[i].zeroPoint;
   }
@@ -151,13 +151,41 @@ void MatmulDynamicBaseInt8CPUKernel::FreeTmpBuffer() {
 }
 
 int MatmulDynamicBaseInt8CPUKernel::InitInputQuantParam() {
+  if (quant_param_->input_scale_ != nullptr) {
+    free(quant_param_->input_scale_);
+    quant_param_->input_scale_ = nullptr;
+  }
+  if (quant_param_->input_zp_ != nullptr) {
+    free(quant_param_->input_zp_);
+    quant_param_->input_zp_ = nullptr;
+  }
   auto in_quant_params = in_tensors_.at(kInputIndex)->quant_params();
   if (in_quant_params.empty()) {
     MS_LOG(ERROR) << "invalid in quant param";
     return RET_ERROR;
   }
-  quant_param_->input_zp_ = in_quant_params.front().zeroPoint;
-  quant_param_->input_scale_ = static_cast<float>(in_quant_params.front().scale);
+  auto in_shape = in_tensors_.at(kInputIndex)->shape();
+  input_per_channel_ = (in_quant_params.size() > 1);
+  // get input_channel_num_, and check in_quant_params.size
+  int row = param_->a_transpose_ ? in_shape[in_shape.size() - kSize1] : in_shape[in_shape.size() - kSize2];
+  input_channel_num_ = input_per_channel_ ? row : 1;
+  if (static_cast<int>(in_quant_params.size()) != input_channel_num_) {
+    MS_LOG(ERROR) << in_tensors_.at(kInputIndex)->tensor_name() << " quant params size:" << in_quant_params.size()
+                  << " != input_channel_num_:" << input_channel_num_;
+    return RET_ERROR;
+  }
+
+  quant_param_->input_scale_ = reinterpret_cast<float *>(malloc(input_channel_num_ * sizeof(float)));
+  CHECK_NULL_RETURN(quant_param_->input_scale_);
+  memset(quant_param_->input_scale_, 0, sizeof(input_channel_num_));
+  quant_param_->input_zp_ = reinterpret_cast<int32_t *>(malloc(input_channel_num_ * sizeof(int32_t)));
+  CHECK_NULL_RETURN(quant_param_->input_zp_);
+  memset(quant_param_->input_zp_, 0, sizeof(input_channel_num_));
+
+  for (int i = 0; i < input_channel_num_; i++) {
+    quant_param_->input_scale_[i] = static_cast<float>(in_quant_params[i].scale);
+    quant_param_->input_zp_[i] = in_quant_params[i].zeroPoint;
+  }
   return RET_OK;
 }
 

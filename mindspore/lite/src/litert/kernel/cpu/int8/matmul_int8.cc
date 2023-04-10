@@ -95,8 +95,10 @@ kernel::LiteKernel *MatmulInt8CPUKernelCreator(const std::vector<lite::Tensor *>
       return nullptr;
     }
     if (lite::IsSupportSDot() || ctx->instructions_ctx_.support_sdot) {
+      MS_LOG(WARNING) << "New MatMulDynamicSdotInt8Kernel";
       kernel = new (std::nothrow) MatMulDynamicSdotInt8Kernel(parameter, inputs, outputs, ctx);
     } else {
+      MS_LOG(WARNING) << "New MatmulDynamicInt8CPUKernel";
       kernel = new (std::nothrow) MatmulDynamicInt8CPUKernel(parameter, inputs, outputs, ctx);
     }
   } else {
