@@ -32,7 +32,7 @@ AnfNodePtr CreateNodeHelper::CreateNodeWithCheck(const AnfNodePtr &node, bool is
   }
   auto op_name = common::AnfAlgo::GetCNodeName(node);
   auto op_adaptation_info = OpAdaptationInfoRegister::GetOpAdaptationInfo(op_name, kAscendDevice, true);
-  if (!op_adaptation_info || op_adaptation_info->is_ascend_mindir() == is_ascend_mindir) {
+  if (!op_adaptation_info || op_adaptation_info->is_ascend_mindir() != is_ascend_mindir) {
     return node;
   }
   auto cnode = node->cast<CNodePtr>();
