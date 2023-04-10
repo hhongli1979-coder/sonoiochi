@@ -490,7 +490,7 @@ void DfGraphConvertor::InitParamWithConst(const TensorOrderMap &tensors) {
     if (convert_context_ != nullptr) {
       auto const_it = convert_context_->const_op_map.find(name);
       if (const_it != convert_context_->const_op_map.end()) {
-        const_op = const_it->second.lock();
+        const_op = const_it->second;
       }
     }
     if (const_op == nullptr) {
