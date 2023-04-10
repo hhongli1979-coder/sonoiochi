@@ -38,7 +38,7 @@ REG_ASCEND_VM_OP_ADAPTATION_INFO(kMeanGradOpName).set_input_attr_info(1);
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kPullWeightOpName).set_input_attr_info(1).set_input_attr_info(2);
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kPushOpName).set_input_attr_info(1);
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kPushWeightOpName).set_input_attr_info(1).set_input_attr_info(2);
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kROIAlignGradName).set_input_attr_info(2);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kROIAlignGradName).set_input_attr_info(2, "listInt").set_is_ascend_mindir();
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kSimpleMeanGradOpName).set_input_attr_info(1);
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kSubscalarOpName).set_input_attr_info(1);
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kGatherDGradV2OpName).set_input_attr_info(1);
@@ -180,7 +180,8 @@ REG_ASCEND_VM_OP_ADAPTATION_INFO(kApplyRMSPropOpName)
   .set_target_op_name(kApplyRMSPropDOpname)
   .set_input_attr_info(5, "float")
   .set_input_attr_info(6, "float")
-  .set_input_attr_info(7, "float");
+  .set_input_attr_info(7, "float")
+  .set_is_ascend_mindir();
 
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kArgmaxOpName).set_backend_op_name(kArgMaxDOpName).set_is_ascend_mindir();
 
@@ -241,7 +242,8 @@ REG_ASCEND_VM_OP_ADAPTATION_INFO(kListToTensorOpName)
 
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kCentralizationOpName)
   .set_target_op_name(kCentralizationOpName)
-  .set_input_attr_info(1, "listInt");
+  .set_input_attr_info(1, "listInt")
+  .set_is_ascend_mindir();
 
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kClipBoxesOpName)
   .set_target_op_name(kClipBoxesDOpName)
@@ -497,8 +499,7 @@ REG_ASCEND_VM_OP_ADAPTATION_INFO(kUnsortedSegmentSumOpName)
   .set_need_tbe_check_supported(true)
   .set_input_attr_info(2, "int");
 
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kTransShapeOpName)
-  .set_input_attr_info(1, "int");
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kTransShapeOpName).set_input_attr_info(1, "int").set_is_ascend_mindir();
 }  // namespace mindspore::opt
 
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_MINDIR_REG_ASCEND_VM_OP_ADAPTATION_INFO_H_
