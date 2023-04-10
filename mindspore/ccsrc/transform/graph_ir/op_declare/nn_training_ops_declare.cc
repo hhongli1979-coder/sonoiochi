@@ -403,8 +403,8 @@ INPUT_MAP(SparseApplyFtrlV2) = {{1, INPUT_DESC(var)},      {2, INPUT_DESC(accum)
                                 {7, INPUT_DESC(l1)},       {8, INPUT_DESC(l2)},      {9, INPUT_DESC(l2_shrinkage)},
                                 {10, INPUT_DESC(lr_power)}};
 //  ATTR_INPUT_MAP(SparseApplyFtrlV2) = {
-{"lr", "lr"}, {"l1", "l1"}, {"l2", "l2"}, {"l2_shrinkage", "l2_shrinkage"}, { "lr_power", "lr_power" }
-};  // namespace mindspore::transform
+//{"lr", "lr"}, {"l1", "l1"}, {"l2", "l2"}, {"l2_shrinkage", "l2_shrinkage"}, { "lr_power", "lr_power" }
+//}
 ATTR_MAP(SparseApplyFtrlV2) = {{"use_locking", ATTR_DESC(use_locking, AnyTraits<bool>())}};
 OUTPUT_MAP(SparseApplyFtrlV2) = {{0, OUTPUT_DESC(var)}};
 REG_ADPT_DESC(SparseApplyFtrlV2, kNameSparseApplyFtrlV2, ADPT_DESC(SparseApplyFtrlV2))

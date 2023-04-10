@@ -51,7 +51,7 @@ namespace {
 KernelType GetKernelTypeFromGe(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto node_name = AnfUtils::GetCNodeName(node);
-  const static std::set<std::string> excuded_nodes = {kConjOpName};
+  const static std::set<std::string> excuded_nodes = {prim::kConj, prim::kGetNext};
   if (excuded_nodes.count(node_name) != 0) {
     return KernelType::UNKNOWN_KERNEL_TYPE;
   }
@@ -164,6 +164,7 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
     kernel::KernelModPtr kernel_mod_ptr = nullptr;
     auto enable_new_acl = GetEnableNewAcl();
     if (AnfAlgo::GetKernelType(kernel) == KernelType::ACL_KERNEL) {
+      MS_LOG(ERROR) << "wyc debug, acl kernel: " << kernel->fullname_with_scope();
       if (enable_new_acl == "2") {
         kernel_mod_ptr = kernel::AclOpBuild(kernel);
       } else if (enable_new_acl == "1") {
@@ -172,8 +173,10 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
         MS_LOG(EXCEPTION) << "ERROR, enable_new_acl: " << enable_new_acl;
       }
     } else if (AnfAlgo::GetKernelType(kernel) == KernelType::AICPU_KERNEL) {
+      MS_LOG(ERROR) << "wyc debug, aicpu kernel: " << kernel->fullname_with_scope();
       kernel_mod_ptr = kernel::AicpuOpBuild(kernel);
     } else if (AnfAlgo::GetKernelType(kernel) == KernelType::HOST_KERNEL) {
+      MS_LOG(ERROR) << "wyc debug, host kernel: " << kernel->fullname_with_scope();
       kernel_mod_ptr = kernel::HostOpBuild(kernel);
     } else {
       MS_LOG(EXCEPTION) << "The kernel: " << kernel->fullname_with_scope() << " kernel build failed, kernel type: "
@@ -233,6 +236,7 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   }
   MS_LOG(WARNING) << "wyc debug, end GeKernelExecutor::OptimizeGraph";
   // TODO: insert transdata? do some pass?
+  AscendGraphOptimization::GetInstance().OptimizeACLGraph(kernel_graph);
 }
 
 void GeKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
@@ -363,18 +367,19 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Address
     }
   } else {
     MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
-    //    auto fullname = kernel->fullname_with_scope();
-    //    std::string path = "./wyc_dump";
-    //    rtStreamSynchronize(stream);
-    //    E2eDump::DumpInputData(kernel, false, path, &fullname);
+//    auto fullname = kernel->fullname_with_scope();
+//    std::string path = "./wyc_dump";
+//    rtStreamSynchronize(stream);
+//    E2eDump::DumpInputData(kernel, false, path, &fullname);
+    MS_LOG(WARNING) << "wyc debug, Begin launch kernel: " << kernel->fullname_with_scope();
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
       return false;
     }
-    //    rtStreamSynchronize(stream);
-    //    E2eDump::DumpOutputData(kernel, false, path, &fullname);
+//    rtStreamSynchronize(stream);
+//    E2eDump::DumpOutputData(kernel, false, path, &fullname);
   }
 #ifdef ENABLE_DEBUGGER
   if (DumpJsonParser::GetInstance().async_dump_enabled()) {
