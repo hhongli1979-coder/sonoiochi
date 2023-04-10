@@ -1034,7 +1034,7 @@ void PipelineTransformer::CoverSensShape() {
   AnfNodePtr new_sens = fill;
   if (IsPrimitiveCNode(sens_value, prim::kPrimMakeTuple)) {
     std::vector<AnfNodePtr> tuple_sens_inputs = {NewValueNode(prim::kPrimMakeTuple), fill};
-    for (size_t i = 1; i < sens_cnode->inputs().size(); ++i) {
+    for (size_t i = 1; i < sens_value->cast<CNodePtr>()->inputs().size(); ++i) {
       tuple_sens_inputs.emplace_back(NewValueNode(0));
     }
     new_sens = root_->NewCNode(tuple_sens_inputs);
