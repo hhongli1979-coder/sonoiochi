@@ -39,6 +39,7 @@
 #include "kernel/host/host_kernel_build.h"
 #include "kernel/host/host_kernel_metadata.h"
 #include "kernel/kernel_build_info.h"
+#include "transform/acl_ir/acl_helper.h"
 
 using Adx::AdxRegDumpProcessCallBack;
 using mindspore::device::ascend::ProfilingManager;
@@ -47,20 +48,9 @@ using mindspore::profiler::ascend::MemoryProfiling;
 
 namespace mindspore::device::ascend {
 namespace {
-// TODO: mock linqingke
-KernelType GetKernelTypeFromGe(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  auto node_name = AnfUtils::GetCNodeName(node);
-  const static std::set<std::string> excuded_nodes = {prim::kConj, prim::kGetNext, prim::kCTCLoss};
-  if (excuded_nodes.count(node_name) != 0) {
-    return KernelType::UNKNOWN_KERNEL_TYPE;
-  }
-  return KernelType::ACL_KERNEL;
-}
-
 KernelType QueryKernelType(const AnfNodePtr &node) {
   auto kernel_type = KernelType::UNKNOWN_KERNEL_TYPE;
-  kernel_type = GetKernelTypeFromGe(node);
+  kernel_type = transform::AclHelper::GetKernelInfoFromGe(node);
   if (kernel_type != KernelType::UNKNOWN_KERNEL_TYPE) {
     return kernel_type;
   }

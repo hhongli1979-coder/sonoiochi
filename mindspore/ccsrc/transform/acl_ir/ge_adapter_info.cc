@@ -72,10 +72,46 @@ void GeAdapterInfo::GetAclDynamicOutputNames() {
   info_.dyn_output_names = std::move(dyn_output_names);
 }
 
+void GeAdapterInfo::GetInputIdx() {
+  info_.input_idx.clear();
+  for (const auto &[k, v] : adapter_->getInputMap()) {
+    info_.input_idx.emplace(k - 1, v.index);
+  }
+}
+
+void GeAdapterInfo::GetOutputIdx() {
+  info_.output_idx.clear();
+  for (const auto &[k, v] : adapter_->getOutputMap()) {
+    info_.output_idx.emplace(k, v.index);
+  }
+}
+
+void GeAdapterInfo::GetInputSupportedDataType() {
+  info_.input_supported_dtypes.clear();
+  for (const auto &[k, v] : adapter_->getInputMap()) {
+    info_.input_supported_dtypes.emplace(k - 1, v.supported_dtypes);
+  }
+}
+
+void GeAdapterInfo::GetOutputSupportedDataType() {
+  info_.output_supported_dtypes.clear();
+  for (const auto &[k, v] : adapter_->getOutputMap()) {
+    info_.output_supported_dtypes.emplace(k, v.supported_dtypes);
+  }
+}
+
 void GeAdapterInfo::InitInfo(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   GetAttrAndValue();
   GetOpType();
+
+  GetInputIdx();
+  GetOutputIdx();
+
+  GetInputSupportedDataType();
+  GetOutputSupportedDataType();
+  MS_LOG(INFO) << "INIT INFO:" << info_.op_type << " -- " << info_.input_supported_dtypes[0] << " --- "
+               << info_.output_supported_dtypes[0];
 }
 
 GeAdapterManager &GeAdapterManager::GetInstance() {
@@ -92,7 +128,8 @@ GeAdapterInfoPtr GeAdapterManager::GetInfo(const AnfNodePtr &node, bool is_train
 
   OpAdapterPtr adpt = FindAdapter(node, is_training);
   if (adpt == nullptr) {
-    MS_LOG(EXCEPTION) << "The current node '" << node->fullname_with_scope() << "' needs to add adapter.";
+    MS_LOG(WARNING) << "The current node '" << node->fullname_with_scope() << "' needs to add adapter.";
+    return nullptr;
   }
   auto info_ptr = std::make_shared<GeAdapterInfo>(adpt);
   info_ptr->InitInfo(node);
