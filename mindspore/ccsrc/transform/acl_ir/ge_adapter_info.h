@@ -52,7 +52,7 @@ class GeAdapterInfo {
   const std::map<std::string, ValuePtr> &attr_value() const { return info_.attr_value; }
 
  private:
-  void GetAttrAndValue(const AnfNodePtr &node);
+  void GetAttrAndValue();
   void GetOpType();
   void GetNeedAddInput();
   bool IsDynamicInput(size_t idx);
