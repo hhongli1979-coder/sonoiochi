@@ -69,12 +69,6 @@ build_option_proc_upper_f()
   export ENABLE_FAST_HASH_TABLE="$OPTARG"
 }
 
-build_option_proc_x()
-{
-  check_on_off $OPTARG x
-  export ENABLE_COMPLIATION_DATABASE="$OPTARG"
-}
-
 build_option_proc_z()
 {
   eval ARG=\$\{$OPTIND\}
