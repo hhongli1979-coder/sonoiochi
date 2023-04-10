@@ -41,11 +41,10 @@ namespace {
   _(kNumberTypeComplex, ACL_DT_UNDEFINED)              \
   _(kNumberTypeComplex64, ACL_DT_UNDEFINED)            \
   _(kNumberTypeComplex128, ACL_DT_UNDEFINED)           \
-  _(kNumberTypeFloat64, ACL_DOUBLE)                    \
   _(kNumberTypeInt4, ACL_DT_UNDEFINED)                 \
   _(kNumberTypeGLUInt, ACL_DT_UNDEFINED)
 
-constexpr aclDataType kDataTypeToAclDataTypeTable[static_cast<int64_t>(kNumberTypeEnd - kNumberTypeBegin - 1)] = {
+constexpr aclDataType kDataTypeToAclDataTypeTable[static_cast<int64_t>(kNumberTypeEnd)] = {
 #define DEFINE_ENUM(_1, n) n,
   AT_ALL_MINDSPORE_TYPE_AND_ACL_DATATYPE_PAIR(DEFINE_ENUM)
 #undef DEFINE_ENUM
@@ -54,6 +53,7 @@ constexpr aclDataType kDataTypeToAclDataTypeTable[static_cast<int64_t>(kNumberTy
 static const std::map<std::string, aclFormat> kMsFormatToAclFormat = {{kOpFormat_NCHW, ACL_FORMAT_NCHW},
                                                                       {kOpFormat_NHWC, ACL_FORMAT_NHWC},
                                                                       {kOpFormat_ND, ACL_FORMAT_ND},
+                                                                      {kOpFormat_DEFAULT, ACL_FORMAT_ND},
                                                                       {kOpFormat_NC1HWC0, ACL_FORMAT_NC1HWC0}};
 
 std::vector<std::vector<int64_t>> GetListListAttrBool(const ValuePtrList &value_sequence) {
@@ -158,7 +158,7 @@ aclDataType AclConverter::ConvertType(TypeId type) const {
   if (type <= kNumberTypeBegin || type >= kNumberTypeEnd) {
     MS_LOG(EXCEPTION) << "Invalid datatype:" << type;
   }
-  auto acl_type = kDataTypeToAclDataTypeTable[type - kNumberTypeBegin - 1];
+  auto acl_type = kDataTypeToAclDataTypeTable[type];
   if (acl_type == ACL_DT_UNDEFINED) {
     MS_LOG(EXCEPTION) << "Invalid datatype:" << type;
   }
