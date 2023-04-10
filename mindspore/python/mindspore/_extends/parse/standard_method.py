@@ -2444,12 +2444,12 @@ def tuple_func(*data):
             str(data_type) + " object is not iterable.")
     if isinstance(data, dict):
         data = data.keys()
-    if isinstance(data, (tuple, list)) and F.is_sequence_shape_unknown(data):
-        ret = mutable((), True)
-        if F.is_dynamic_sequence_element_unknown(data):
-            return ret
-    else:
-        ret = F.make_tuple()
+    # if isinstance(data, (tuple, list)) and F.is_sequence_shape_unknown(data):
+    #     ret = F.make_tuple()
+    #     if F.is_dynamic_sequence_element_unknown(data):
+    #         return ret
+    # else:
+    ret = F.make_tuple()
     for i in range(len(data)):
         ret = ret + F.make_tuple(data[i])
     return ret
