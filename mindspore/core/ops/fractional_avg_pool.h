@@ -23,6 +23,8 @@
 
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
+#include "abstract/dshape.h"
+#include "ir/dtype/container.h"
 
 namespace mindspore {
 namespace ops {
@@ -77,6 +79,9 @@ MIND_API abstract::AbstractBasePtr FractionalAvgPoolInfer(const abstract::Analys
                                                           const PrimitivePtr &primitive,
                                                           const std::vector<abstract::AbstractBasePtr> &input_args);
 using PrimFractionalAvgPool = std::shared_ptr<FractionalAvgPool>;
+
+abstract::TupleShapePtr FractionalPoolInferShape(const PrimitivePtr &, const std::vector<abstract::AbstractBasePtr> &);
+TuplePtr FractionalPoolInferType(const PrimitivePtr &, const std::vector<abstract::AbstractBasePtr> &);
 }  // namespace ops
 }  // namespace mindspore
 
