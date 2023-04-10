@@ -34,12 +34,20 @@ using TensorPtr = mindspore::tensor::TensorPtr;
 
 struct GeTensorInfo {
   std::string op_type;
+  // TODO(zhongya): New attr
   std::map<std::string, ValuePtr> attr_value;
+
+  // TODO(fanrui): New input/output
   mindspore::HashMap<std::string, std::string> attr_input_map;
   std::map<int, std::string> input_names;
   std::map<int, std::string> output_names;
   std::map<int, std::string> dyn_input_names;
   std::map<int, std::string> dyn_output_names;
+  std::map<int, size_t> input_idx;
+  std::map<int, size_t> output_idx;
+
+  std::map<int, std::vector<enum ::ge::DataType>> input_supported_dtypes;
+  std::map<int, std::vector<enum ::ge::DataType>> output_supported_dtypes;
 };
 
 class GeAdapterInfo {
@@ -48,18 +56,34 @@ class GeAdapterInfo {
   ~GeAdapterInfo() = default;
 
   void InitInfo(const AnfNodePtr &node);
+
   const std::string &op_type() const { return info_.op_type; }
   const std::map<std::string, ValuePtr> &attr_value() const { return info_.attr_value; }
+  const std::map<int, size_t> &input_idx() const { return info_.input_idx; }
+  const std::map<int, size_t> &output_idx() const { return info_.output_idx; }
+  const std::map<int, std::vector<enum ::ge::DataType>> &input_supported_dtypes() const {
+    return info_.input_supported_dtypes;
+  }
+  const std::map<int, std::vector<enum ::ge::DataType>> &output_supported_dtypes() const {
+    return info_.output_supported_dtypes;
+  }
 
  private:
   void GetAttrAndValue();
   void GetOpType();
+
+  // TODO(fanrui): New input/output
   void GetNeedAddInput();
   bool IsDynamicInput(size_t idx);
   void GetAclInputNames();
   void GetAclOutputNames();
   void GetAclDynamicInputNames();
   void GetAclDynamicOutputNames();
+  void GetInputIdx();
+  void GetOutputIdx();
+
+  void GetInputSupportedDataType();
+  void GetOutputSupportedDataType();
 
   OpAdapterPtr adapter_{nullptr};
   GeTensorInfo info_;
