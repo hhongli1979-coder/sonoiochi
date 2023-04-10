@@ -609078,7 +609078,7 @@ new file mode 100644
 index 0000000..b24594d
 --- /dev/null
 +++ b/src/fastertransformer/layers/ms_layers/cuda_kernels.h
-@@ -0,0 +1,401 @@
+@@ -0,0 +1,399 @@
 +#ifndef CUDA_KERNELS_H_
 +#define CUDA_KERNELS_H_
 +
@@ -609167,15 +609167,14 @@ index 0000000..b24594d
 +{
 +  T val, reg_bias;
 +
-+  int row_id = blockIdx.x;
 +  int ite = n / blockDim.x;
 +  int tid = threadIdx.x;
 +
 +  for(int i = 0; i < ite; ++i)
 +  {
++    int row_id = blockIdx.x;
 +    while(row_id < m){
 +      reg_bias = __ldg(&bias[row_id / k * n + i * blockDim.x + tid]);
-+      row_id = blockIdx.x;
 +
 +      val = out[tid + i * blockDim.x + row_id * n]+ reg_bias;
 +      out[tid + i * blockDim.x + row_id * n] = gelu<T>(val);
@@ -609189,7 +609188,6 @@ index 0000000..b24594d
 +void add_bias_act(half* out, const half* bias, int m, int k, int n)
 +{
 +  half2 val, reg_bias;
-+  int row_id = blockIdx.x;
 +  int ite = n / blockDim.x / 2;
 +  int tid = threadIdx.x;
 +
@@ -609197,7 +609195,7 @@ index 0000000..b24594d
 +  const half2* bias_ptr = (half2*) bias;
 +  for(int i = 0; i < ite; ++i)
 +  {
-+
++    int row_id = blockIdx.x;
 +    while(row_id < m){
 +      reg_bias = __ldg(&bias_ptr[row_id / k * n + i * blockDim.x + tid]);
 +      val = out_ptr[tid + i * blockDim.x + row_id * n / 2];
