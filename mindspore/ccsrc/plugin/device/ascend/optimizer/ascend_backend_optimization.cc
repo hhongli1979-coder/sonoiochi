@@ -693,7 +693,7 @@ PassManagerPtr GetAscendUnifyMindIRPassManager() {
   unify_mindir_pm->AddPass(std::make_shared<opt::AvgPoolGradUnifyMindIR>());
   // unify_mindir_pm->AddPass(std::make_shared<opt::LambFissionGe>());
   unify_mindir_pm->AddPass(std::make_shared<LambFission>());
-  unify_mindir_pm->AddPass(std::make_shared<opt::ClipByNormFissionGe>());
+  unify_mindir_pm->AddPass(std::make_shared<opt::AscendClipByNormFission>());
   unify_mindir_pm->AddPass(std::make_shared<opt::GeTensorArrayAddFlowCond1>());
   unify_mindir_pm->AddPass(std::make_shared<opt::GeTensorArrayAddFlowCond2>());
   unify_mindir_pm->AddPass(std::make_shared<opt::GeTensorArrayCastIndex>());
