@@ -717,7 +717,7 @@ void AscendBackendUBFusionOptimization(const std::shared_ptr<session::KernelGrap
 
 PassManagerPtr GetAscendUnifyMindIRPassManager() {
   auto unify_mindir_pm = std::make_shared<opt::PassManager>("unify_mindir_pm");
-  unify_mindir_pm->AddPass(std::make_shared<opt::BatchNormTransform>());
+  // unify_mindir_pm->AddPass(std::make_shared<opt::BatchNormTransform>());
 
   // unify_mindir_pm->AddPass(std::make_shared<opt::AvgPoolGradForGE>());
   unify_mindir_pm->AddPass(std::make_shared<opt::AvgPoolGradUnifyMindIR>());
