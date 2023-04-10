@@ -59,6 +59,7 @@ AbstractBasePtr SequenceAddInferInner(const PrimitivePtr &primitive, const std::
   constexpr size_t input_2_index = 1;
   (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_len, prim_name);
   auto input_1 = dyn_cast<abstract::AbstractSequence>(input_args[input_1_index]);
+  MS_LOG(WARNING) << "Sequence_add input1: " << input_args[input_1_index]->ToString();
   MS_EXCEPTION_IF_NULL(input_1);
   auto input_2 = dyn_cast<abstract::AbstractSequence>(input_args[input_2_index]);
   MS_EXCEPTION_IF_NULL(input_2);

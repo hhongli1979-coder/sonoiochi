@@ -179,6 +179,7 @@ void BroadenArgs(const AbstractBasePtrList &args_abs_list, AbstractBasePtrList *
 }  // namespace
 
 FuncGraphPtr ProgramSpecializer::Run(const FuncGraphPtr &fg, const AnalysisContextPtr &context) {
+  MS_LOG(WARNING) << "Start specialize.=======================================================";
   MS_EXCEPTION_IF_NULL(fg);
   MS_EXCEPTION_IF_NULL(context);
   MS_LOG(DEBUG) << "Specialize topmost function graph: "
@@ -201,6 +202,7 @@ FuncGraphPtr ProgramSpecializer::Run(const FuncGraphPtr &fg, const AnalysisConte
   auto res = top_func_graph_spec->specialized_func_graph();
   MS_LOG(DEBUG) << "Specialized top graph:" << res->ToString();
   EliminateCollectedSequenceNodes(this);
+  MS_LOG(WARNING) << "Finish specialize.=======================================================";
   return res;
 }
 
@@ -807,7 +809,8 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
     conf_eval_result = conf->ObtainEvalResult();
     MS_EXCEPTION_IF_NULL(conf_eval_result);
     new_node->set_abstract(conf_eval_result->abstract());
-  } catch (const std::exception &) {
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Exception catched:" << e.what();
     MS_LOG(EXCEPTION) << "Fail to get abstract value with " << conf->ToString() << ", for " << new_node->DebugString();
   }
   if (new_node->isa<CNode>() && new_node->abstract()->isa<PartialAbstractClosure>()) {
@@ -1002,6 +1005,17 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const CNodePtr &cnode
     return nullptr;
   }
   argvals = result.first;
+//  for (size_t i = 0; i < args.size(); ++i) {
+//    if(!args[i]->isa<AbstractSequence>()) {
+//      continue;
+//    }
+//    auto arg_seq = args[i]->cast<AbstractSequencePtr>();
+//    if(!arg_seq->dynamic_len() && argvals[i]->cast<AbstractSequencePtr>()->dynamic_len()) {
+//      MS_LOG(ERROR) << "args:" << mindspore::ToString(args);
+//      MS_LOG(ERROR) << "args:" << mindspore::ToString(argvals);
+//      MS_LOG(EXCEPTION) << "Unmatched arg list and parameter list";
+//    }
+//  }
   AbstractBasePtr unique_output = result.second;
 
   auto prim_func = dyn_cast_ptr<PrimitiveAbstractClosure>(func_abs);
@@ -1362,6 +1376,7 @@ SpecializeStatusCode FuncGraphSpecializer::AcquireUniqueEvalVal(const AbstractFu
   MS_EXCEPTION_IF_NULL(evaluator_cache_mgr);
   auto data = evaluator_cache_mgr->GetValue(argvals);
   if (data != nullptr) {
+    MS_LOG(DEBUG) << "Get cached eval reuslt.";
     *res = std::make_pair(argvals, data->abstract());
     return kSpecializeSuccess;
   }
@@ -1513,15 +1528,21 @@ inline AnalysisContextPtr FuncGraphSpecializer::GetAnalysisContext(const Analysi
   FuncGraphPtr fg = evaluator->GetFuncGraph(engine, normalized_args_spec_list);
   auto parent_context = evaluator->parent_context();
   MS_EXCEPTION_IF_NULL(parent_context);
+  MS_LOG(WARNING) << "Origin arg list:" << mindspore::ToString(args_spec_list);
+  MS_LOG(WARNING) << "Try to get cache context, fg:" << fg->ToString()
+                  << ", normalize arg list:" << mindspore::ToString(normalized_args_spec_list);
   auto cached_context = parent_context->GetCachedContext(fg, normalized_args_spec_list);
   if (cached_context != nullptr) {
+    MS_LOG(WARNING) << "normalize get cached, context:" << cached_context->ToString();
     return cached_context;
   }
   // If can't get context by broadened args, try to get context by not broadened args.
   cached_context = parent_context->GetCachedContext(fg, args_spec_list);
   if (cached_context != nullptr) {
+    MS_LOG(WARNING) << "Origin get cached, context:" << cached_context->ToString();
     return cached_context;
   }
+  MS_LOG(WARNING) << "Make new context.";
   // if it is a bprop meta func graph, need to make a new context and do static analysis in ProcessNode.
   return parent_context->NewContext(fg, normalized_args_spec_list);
 }
