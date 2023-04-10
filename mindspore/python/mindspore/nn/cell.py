@@ -904,6 +904,22 @@ class Cell(Cell_):
 
         return self._dynamic_shape_inputs
 
+    def _convert_inputs_to_dynamic(self, *inputs):
+        dyn_inputs = list(inputs)
+        if len(dyn_inputs) == 0:
+            return None
+        for idx, net_input in enumerate(inputs):
+            if isinstance(net_input, Tensor) and not isinstance(net_input, Parameter):
+                shp = net_input.shape
+                if not shp:
+                    dyn_inputs[idx] = net_input
+                    continue
+                dyn_shape = [None for _ in net_input.shape]
+                dyn_tensor = Tensor(shape=dyn_shape, dtype=net_input.dtype)
+                dyn_inputs[idx] = dyn_tensor
+
+        return tuple(dyn_inputs)
+
     def compile(self, *args, **kwargs):
         """
         Compile Cell as a computation graph, the input must be consistent with the input defined in construct.
@@ -912,6 +928,11 @@ class Cell(Cell_):
             args (tuple): Args of the Cell object.
             kwargs (dict): Kwargs of the Cell object.
         """
+        import os
+        is_dynamic_shape = os.getenv("DYNAMIC_SHAPE") == "on" and os.getenv("DYNAMIC_RANK") == "on"
+
+        if is_dynamic_shape and (self._dynamic_shape_inputs is None or self._dynamic_shape_inputs[0] is None):
+            self._dynamic_shape_inputs = self._convert_inputs_to_dynamic(*args)
         if self._dynamic_shape_inputs is None:
             _cell_graph_executor.compile(self, phase=self.phase,
                                          jit_config_dict=self._jit_config_dict, *args, **kwargs)
@@ -2227,6 +2248,8 @@ class Cell(Cell_):
                              f"inputs, but got 'set_inputs': {set_inputs_len} and network's input: {net_inputs_len}.")
         for index, (set_input, net_input) in enumerate(zip(set_inputs, net_inputs)):
             if isinstance(set_input, Tensor):
+                if -2 in set_input.shape:
+                    continue
                 self._check_dynamic_tensor(set_input, net_input, index)
             elif isinstance(set_input, (tuple, list)):
                 if not isinstance(net_input, (tuple, list)):

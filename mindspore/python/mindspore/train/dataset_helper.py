@@ -120,6 +120,20 @@ def _generate_network_with_dataset(network, dataset_helper, queue_name):
     Generate new network with network and dataset info.
     """
     dataset_types, dataset_shapes = dataset_helper.types_shapes()
+    import os
+    is_dynamic_shape = os.getenv("DYNAMIC_SHAPE") == "on"
+    is_dynamic_rank = os.getenv("DYNAMIC_RANK") == "on"
+    if is_dynamic_rank and is_dynamic_shape:
+        new_shapes = []
+        for shape in dataset_shapes:
+            if is_dynamic_rank:
+                new_shape = [-2]
+            else:
+                new_shape = [-1 for _ in shape]
+            new_shapes.append(new_shape)
+        network = _generate_dataset_sink_mode_net(network, new_shapes, dataset_types, queue_name)
+        return network
+
     if network.get_inputs() and None not in network.get_inputs():
         _check_inputs(network.get_inputs(), dataset_shapes, dataset_types)
     elif context.get_context("mode") == context.PYNATIVE_MODE:
@@ -229,7 +243,11 @@ def connect_network_with_dataset(network, dataset_helper):
             "The dataset has been connected to other network, please check the code.")
 
     queue_name = dataset.__transfer_dataset__.queue_name
+<<<<<<< HEAD
     if _dynamic_sink_scenario(dataset, dataset_iter, network) and not context.get_context("enable_ge"):
+=======
+    if False and _dynamic_sink_scenario(dataset, dataset_iter) and not context.get_context("enable_ge"):
+>>>>>>> enable ci tests env
         dataset_types, dataset_shapes = dataset_helper.get_data_info()
         dataset_types = [pytype_to_dtype(x) for x in dataset_types]
 
@@ -323,7 +341,7 @@ class DatasetHelper:
                     if _is_role_sched():
                         iterclass = _DatasetIterPSServer
                     elif (context.get_context("device_target") == "Ascend") or \
-                         (context.get_context("device_target") == "GPU"):
+                            (context.get_context("device_target") == "GPU"):
                         iterclass = _DatasetIterMSLoopSink
                     else:
                         target = context.get_context("device_target")
