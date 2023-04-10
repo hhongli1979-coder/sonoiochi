@@ -386,7 +386,7 @@ void AscendBackendIRFusionOptimization(const std::shared_ptr<session::KernelGrap
   ir_fusion_pm->AddPass(std::make_shared<opt::SliceGradUnifyMindIR>());
   ir_fusion_pm->AddPass(std::make_shared<opt::StridedSliceGradUpdateInputNames>());
   // ir_fusion_pm->AddPass(std::make_shared<opt::AvgPoolGradUnifyMindIR>());
-  ir_fusion_pm->AddPass(std::make_shared<opt::BatchNormGradUnifyMindIR>());
+  // ir_fusion_pm->AddPass(std::make_shared<opt::BatchNormGradUnifyMindIR>());
   ir_fusion_pm->AddPass(std::make_shared<HistogramFixedWidthFusion>());
   ir_fusion_pm->AddPass(std::make_shared<DropoutGenMaskFusion>());
   ir_fusion_pm->AddPass(std::make_shared<SeedAdapter>());
@@ -735,6 +735,7 @@ PassManagerPtr GetAscendUnifyMindIRPassManager() {
   unify_mindir_pm->AddPass(std::make_shared<opt::DropoutGradUnifyMindIR>());
   // unify_mindir_pm->AddPass(std::make_shared<opt::DropoutForGE>());
   // unify_mindir_pm->AddPass(std::make_shared<opt::DropoutGradForGE>());
+  unify_mindir_pm->AddPass(std::make_shared<opt::BatchNormGradUnifyMindIR>());
   unify_mindir_pm->AddPass(std::make_shared<opt::NeighborExchangeUnifyMindIR>());
   unify_mindir_pm->AddPass(std::make_shared<opt::NeighborExchangeV2UnifyMindIR>());
   unify_mindir_pm->AddPass(std::make_shared<opt::NeighborExchangeV2GradUnifyMindIR>());
