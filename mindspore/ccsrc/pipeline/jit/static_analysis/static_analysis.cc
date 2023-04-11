@@ -472,6 +472,27 @@ EvalResultPtr AnalysisEngine::ObtainEvalResultWithoutCache(const AnfNodeConfigPt
   return result;
 }
 
+EvalResultPtr CheckAndTransToDynamicLen(const EvalResultPtr &result, const AnfNodePtr &cnode) {
+  auto origin_abs = cnode->abstract();
+  if (origin_abs == nullptr) {
+    return result;
+  }
+  auto abs_seq = origin_abs->cast<AbstractSequencePtr>();
+  if (abs_seq == nullptr) {
+    return result;
+  }
+  MS_LOG(WARNING) << "Node:" << cnode->DebugString() << "abs ptr:" << abs_seq.get() << ", abs:" << abs_seq->ToString();
+  if (!abs_seq->is_arg_of_dyn_len_param()) {
+    return result;
+  }
+  auto result_abs_seq = result->abstract()->cast<AbstractSequencePtr>();
+  if (result_abs_seq == nullptr || result_abs_seq->dynamic_len()) {
+    return result;
+  }
+  result->set_abstract(result_abs_seq->BroadenToDynamicLenSequence());
+  return result;
+}
+
 EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
   AnfNodePtr node = conf->node();
@@ -514,7 +535,7 @@ EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
   }
 #endif
   MS_LOG(DEBUG) << "End Eval NodeConfig " << conf->ToString() << ", res: " << eval_result->abstract()->ToString();
-  return eval_result;
+  return CheckAndTransToDynamicLen(eval_result, node);
 }
 
 AbstractBasePtr AnalysisEngine::EvalValueNode(const ValueNodePtr &value_node, const AnfNodeConfigPtr &conf) const {

@@ -363,13 +363,14 @@ void BroadenArgs(const AbstractBasePtrList &args_abs_list, AbstractBasePtrList *
                        [&broaden_scalar](const AbstractBasePtr &arg) -> AbstractBasePtr {
                          if (arg->isa<AbstractSequence>() && !arg->cast<AbstractSequencePtr>()->dynamic_len() &&
                              !arg->isa<AbstractSparseTensor>()) {
-                           arg->Clone()->cast<AbstractSequencePtr>()->CheckAndConvertToDynamicLenSequence(false);
+                           arg->cast<AbstractSequencePtr>()->set_as_arg_of_dyn_len_param();
+                           MS_LOG(WARNING)
+                             << "set as arg of dyn len param, arg ptr:" << arg.get() << ", arg:" << arg->ToString();
+                           auto dyn_len_arg = arg->cast<AbstractSequencePtr>()->BroadenToDynamicLenSequence();
+                           return broaden_scalar ? AbstractBroaden(dyn_len_arg) : dyn_len_arg->Broaden();
                          }
                          if (arg->GetValueTrack() != kAnyValue) {
-                           if (broaden_scalar) {
-                             return AbstractBroaden(arg);
-                           }
-                           return arg->Broaden();
+                           return broaden_scalar ? AbstractBroaden(arg) : arg->Broaden();
                          }
                          return arg;
                        });
