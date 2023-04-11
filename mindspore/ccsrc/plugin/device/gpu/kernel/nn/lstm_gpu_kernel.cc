@@ -126,8 +126,13 @@ int LstmGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
                       << weight_shape.size();
   }
   size_t weight_size = LongToSizeClipNeg(weight_shape[0] * weight_shape[1] * weight_shape[2]) * type_size_;
+#if CUDNN_VERSION < 8000
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
     cudnnGetRNNParamsSize(handle_, rnn_desc_, x_desc_[0], &weight_size_, cudnn_data_type_), "get weight_size_ failed");
+#else
+  CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnGetRNNWeightSpaceSize(handle_, rnn_desc_, &weight_size_),
+                                      "get weight_size_ failed");
+#endif
   if (weight_size != weight_size_) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the size of weight must be equal to " << weight_size_
                       << " but got " << weight_size;
@@ -136,9 +141,6 @@ int LstmGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
     cudnnSetFilterNdDescriptor(w_desc_, cudnn_data_type_, CUDNN_TENSOR_NCHW, kInputShapeSize, w_dims),
     "set w_desc failed");
-  CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
-    cudnnGetRNNTrainingReserveSize(handle_, rnn_desc_, seq_len_, x_desc_.get(), &reserved_size_),
-    "get reserve size failed");
 
   InitSizeLists();
   return KRET_OK;
@@ -172,11 +174,28 @@ bool LstmGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const
     states_init_ = true;
   }
 
+#if CUDNN_VERSION < 8000
+
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
     cudnnRNNForwardTraining(handle_, rnn_desc_, seq_len_, x_desc_.get(), x_addr, hx_desc_, hx_addr, cx_desc_, cx_addr,
                             w_desc_, w_addr, y_desc_.get(), y_addr, hy_desc_, hy_addr, cy_desc_, cy_addr,
                             workspace_addr, workspace_size_list_[0], reserved_addr, reserved_size_),
     "launch lstm kernel failed");
+#else
+  auto seq_addr = GetDeviceAddress<int>(workspace, 1);
+  // copy seq_lens_ to seq_addr
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+    cudaMemcpyAsync(seq_addr, seq_lens_.data(), batch_size_ * sizeof(int32_t), cudaMemcpyHostToDevice,
+                    reinterpret_cast<cudaStream_t>(stream_ptr)),
+    "cudaMemcpy seq_lengths from host to device failed.");
+  CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
+    cudnnRNNForward(handle_, rnn_desc_, CUDNN_FWD_MODE_TRAINING, reinterpret_cast<const int *>(seq_addr),
+                    *(x_desc_.get()), x_addr, *(y_desc_.get()), y_addr, hx_desc_, hx_addr, hy_addr, cx_desc_, cx_addr,
+                    cy_addr, weight_size_, w_addr, workspace_size_list_[0], workspace_addr, reserved_size_,
+                    reserved_addr),
+    "launch lstm kernel failed");
+#endif
+
   return true;
 }
 
