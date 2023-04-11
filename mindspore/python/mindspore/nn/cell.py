@@ -2233,6 +2233,11 @@ class Cell(Cell_):
                     raise ValueError(
                         f"The {index + 1}th input shape of 'set_inputs' must be the same as network's input, "
                         f"but got 'set_inputs': {set_input.shape} and network's input: {net_input.shape}.")
+            else:
+                if net_input != set_input:
+                    raise ValueError(
+                        f"The {index + 1}th input of 'set_inputs' must be the same with network's input, but got"
+                        f"set_inputs: {set_input} and network's input: {net_input}.")
 
 
 class GraphCell(Cell):
