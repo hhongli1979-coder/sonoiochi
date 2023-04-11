@@ -36,6 +36,7 @@
 #include "pybind_api/ir/base_ref_py.h"
 #include "ir/dtype/tensor_type.h"
 #include "utils/ms_context.h"
+#include "include/common/fallback.h"
 #include "include/common/utils/stub_tensor.h"
 #include "include/common/utils/convert_utils.h"
 
@@ -204,6 +205,12 @@ py::object ScalarPtrToPyData(const ScalarPtr &value) {
 }
 
 py::object ValueSequenceToPyData(const ValueSequencePtr &value, const AbstractBasePtr &abs) {
+  if (abs != nullptr && abs->has_user_data(kPyObject)) {
+    auto py_obj = abs->user_data<PyListObject>(kPyObject);
+    MS_EXCEPTION_IF_NULL(py_obj);
+    MS_LOG(ERROR) << "Get python object from abstract.";
+    return py_obj->obj;
+  }
   auto value_sequeue = value->value();
   auto value_size = value_sequeue.size();
   if (value_size == 0) {

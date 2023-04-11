@@ -28,6 +28,7 @@
 #include "utils/info.h"
 #include "utils/hash_set.h"
 #include "pipeline/jit/debug/trace.h"
+#include "include/common/fallback.h"
 #include "include/common/utils/utils.h"
 
 namespace mindspore {
@@ -330,6 +331,15 @@ AnfNodePtr FunctionBlock::HandleBuiltinNamespaceInfo(const py::tuple &info) {
   AddGlobalPyParam(symbol_name, py_obj);
   MS_LOG(INFO) << "[" << func_graph()->ToString() << "] Added global python symbol: {" << symbol_name << " : "
                << py::str(py_obj) << "}";
+
+  // List object should be saved in user_data
+  if (py::isinstance<py::list>(py_obj)) {
+    MS_LOG(ERROR) << "The global object is list, attach list object to node. The resolved node is: "
+                  << resolved_node->DebugString();
+    auto py_list_object = std::make_shared<PyListObject>();
+    py_list_object->obj = py_obj;
+    resolved_node->set_user_data<PyListObject>(kPyObject, py_list_object);
+  }
   return resolved_node;
 }
 

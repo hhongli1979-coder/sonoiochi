@@ -25,7 +25,7 @@ from mindspore import context
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.parallel._utils import _grads_divided_by_device_num_if_recomputation
 from mindspore._c_expression import GradOperation_, HyperMap_, Map_, MultitypeFuncGraph_, Tail_, \
-    TupleAdd_, UnpackCall_, ZipOperation_, ListAppend_, TupleGetItemTensor_, ListInsert_, \
+    TupleAdd_, UnpackCall_, ZipOperation_, TupleGetItemTensor_, ListInsert_, \
     SequenceSliceGetItem_, ListSliceSetItem_, VmapOperation_, TaylorOperation_, ListPop_, \
     ListClear_, ListReverse_, ListExtend_, DictClear_, DictHasKey_, DictUpdate_, DictFromKeys_, \
     ZerosLike_
@@ -913,25 +913,6 @@ class Map(Map_):
             func = args[0]
             args_list = args[1:]
         return tuple(map(func, *args_list))
-
-
-class _ListAppend(ListAppend_):
-    """
-    A metafuncgraph class that append one element to list.
-
-    Args:
-        name (str): The name of the metafuncgraph object.
-    """
-
-    def __init__(self, name):
-        """Initialize _ListAppend."""
-        ListAppend_.__init__(self, name)
-
-    def __call__(self, *args):
-        pass
-
-
-_append = _ListAppend("append")
 
 
 class _ListInsert(ListInsert_):

@@ -23,6 +23,14 @@
 namespace py = pybind11;
 
 namespace mindspore {
+const std::string kRealAbs = "__real_abs__";
+const std::string kPyObject = "__py_object__";
+struct PyListObject {
+  py::object obj;
+  bool changed = false;
+};
+using PyListObjectPtr = std::shared_ptr<PyListObject>;
+
 COMMON_EXPORT bool HasPyExecuteOutput();
 COMMON_EXPORT py::object PopPyExecuteOutput();
 COMMON_EXPORT void PushPyExecuteOutput(const py::object &output);

@@ -80,10 +80,6 @@ void RegCompositeOpsGroup(const py::module *m) {
   (void)py::class_<Shard, MetaFuncGraph, std::shared_ptr<Shard>>(*m, "Shard_")
     .def(py::init<const std::string &>(), py::arg("fn"));
 
-  // Reg ListAppend
-  (void)py::class_<ListAppend, MetaFuncGraph, std::shared_ptr<ListAppend>>(*m, "ListAppend_")
-    .def(py::init<std::string &>());
-
   // Reg ListInsert
   (void)py::class_<ListInsert, MetaFuncGraph, std::shared_ptr<ListInsert>>(*m, "ListInsert_")
     .def(py::init<const std::string &>());

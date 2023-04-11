@@ -42,6 +42,7 @@
 #include "pipeline/jit/pipeline.h"
 #include "pipeline/jit/resource.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
+#include "include/common/fallback.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "utils/ms_context.h"
@@ -101,7 +102,7 @@ mindspore::HashSet<std::string> prims_to_skip_undetermined_infer{prim::kMakeTupl
 // Map{"primitive name", {vector<int>:"index to transparent pass, -1 means all elements"}}
 mindspore::HashMap<std::string, std::vector<int>> prims_transparent_pass_sequence{
   {prim::kReturn, std::vector({0})},       {prim::kDepend, std::vector({0})},     {prim::kidentity, std::vector({0})},
-  {prim::kMakeTuple, std::vector({-1})},   {prim::kMakeList, std::vector({-1})},  {prim::kListAppend, std::vector({0})},
+  {prim::kMakeTuple, std::vector({-1})},   {prim::kMakeList, std::vector({-1})},
   {prim::kTupleGetItem, std::vector({0})}, {prim::kListGetItem, std::vector({0})}};
 
 EvalResultPtr DoSignatureEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
@@ -2076,8 +2077,10 @@ EvalResultPtr PyExecuteEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abst
   MS_LOG(DEBUG) << "Call script: " << script << ", args: " << args_abs_list;
 
   AbstractBasePtr res = nullptr;
-  if (current_interpret_node->has_user_data("__py_execute_tensor_type__") &&
-      current_interpret_node->has_user_data("__py_execute_tensor_shape__")) {
+  if (current_interpret_node->has_user_data(kRealAbs)) {
+    res = current_interpret_node->user_data<AbstractBase>(kRealAbs);
+  } else if (current_interpret_node->has_user_data("__py_execute_tensor_type__") &&
+             current_interpret_node->has_user_data("__py_execute_tensor_shape__")) {
     const auto &type = current_interpret_node->user_data<Type>("__py_execute_tensor_type__");
     MS_LOG(DEBUG) << "type: " << type->ToString();
     const auto &shape = current_interpret_node->user_data<BaseShape>("__py_execute_tensor_shape__");
@@ -2086,6 +2089,12 @@ EvalResultPtr PyExecuteEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abst
   } else {
     res = std::make_shared<AbstractAny>();
   }
+
+  if (current_interpret_node->has_user_data(kPyObject)) {
+    MS_LOG(ERROR) << "Current PyExecute node has python object, attach it to the abstract.";
+    res->set_user_data<py::object>(kPyObject, current_interpret_node->user_data<py::object>(kPyObject));
+  }
+
   auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
   evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
   return infer_result;

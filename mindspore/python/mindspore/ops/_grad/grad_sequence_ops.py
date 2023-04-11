@@ -19,6 +19,7 @@ from mindspore.ops.operations import _sequence_ops as seq
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
 from mindspore.ops._grad.grad_base import bprop_getters
 from mindspore.ops.primitive import Primitive
+from mindspore.ops import operations as P
 
 
 tuple_setitem = Primitive("tuple_setitem")
@@ -215,5 +216,15 @@ def get_bprop_greater(self):
 
     def bprop(x, y, out, dout):
         return (zeros_like(x), zeros_like(y))
+
+    return bprop
+
+
+@bprop_getters.register("ListAppend")
+def get_bprop_list_append(self):
+    """Generate bprop for ListAppend"""
+
+    def bprop(x, target, out, dout):
+        return (dout[0:-1], dout[-1])
 
     return bprop

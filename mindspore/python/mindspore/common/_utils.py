@@ -92,3 +92,8 @@ def dict_setitem(dic, key, val):
 def raise_func(type_name, script):
     """raise function for jit fallback."""
     raise type_name(script)
+
+
+def list_append(list, target):
+    list.append(target)
+    return list

@@ -33,6 +33,7 @@
 #include "pipeline/jit/static_analysis/evaluator.h"
 #include "pipeline/jit/debug/trace.h"
 #include "include/common/debug/anf_ir_dump.h"
+#include "include/common/fallback.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
 #include "frontend/operator/ops_front_infer_function.h"
 
@@ -517,12 +518,46 @@ EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
   return eval_result;
 }
 
+template <typename T>
+void HandleNestedValueNode(const AbstractBasePtr &abs, const py::object &obj) {
+  // Do not consider dictionary yet.
+  if (!abs->isa<AbstractSequence>()) {
+    return;
+  }
+  auto seq_abs = abs->cast<AbstractSequencePtr>();
+  auto seq_obj = T(obj);
+  for (size_t i = 0; i < seq_abs->size(); ++i) {
+    auto element_abs = seq_abs->elements()[i];
+    if (!element_abs->isa<AbstractSequence>()) {
+      continue;
+    }
+    auto element_obj = seq_obj[i];
+    if (element_abs->isa<AbstractList>()) {
+      MS_LOG(ERROR) << "Move partial python object to partial abstract.";
+      auto element_list_obj = std::make_shared<PyListObject>();
+      element_list_obj->obj = element_obj;
+      element_abs->set_user_data<PyListObject>(kPyObject, element_list_obj);
+      HandleNestedValueNode<py::list>(element_abs, element_obj);
+    } else {
+      HandleNestedValueNode<py::tuple>(element_abs, element_obj);
+    }
+  }
+}
+
 AbstractBasePtr AnalysisEngine::EvalValueNode(const ValueNodePtr &value_node, const AnfNodeConfigPtr &conf) const {
   MS_EXCEPTION_IF_NULL(conf);
   MS_EXCEPTION_IF_NULL(value_node);
   auto out = ToAbstract(value_node->value(), conf->context(), conf);
   if (value_node->has_new_value() && out->isa<AbstractTensor>()) {
     out = out->Broaden();
+  }
+  // Move the python
+  if (value_node->has_user_data(kPyObject)) {
+    MS_LOG(ERROR) << "Move python object to abstract. node: " << value_node->DebugString();
+    // Handle value node nested scene.
+    auto py_list_obj = value_node->user_data<PyListObject>(kPyObject);
+    HandleNestedValueNode<py::list>(out, py_list_obj->obj);
+    out->set_user_data<PyListObject>(kPyObject, value_node->user_data<PyListObject>(kPyObject));
   }
   return out;
 }

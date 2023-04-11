@@ -18,6 +18,7 @@
 
 #include <string>
 #include <memory>
+#include "include/common/fallback.h"
 
 namespace mindspore {
 namespace opt {
@@ -71,6 +72,10 @@ AnfNodePtr Resolver::operator()(const OptimizerPtr &optimizer, const AnfNodePtr 
     // Let getattr be resolved in static_analysis.
     if (IsValueNode<TypeNull>(ret)) {
       return nullptr;
+    }
+    if (node->has_user_data(kPyObject)) {
+      MS_LOG(ERROR) << "Resolved node has python object, attach it to the node after resolve.";
+      ret->set_user_data<PyListObject>(kPyObject, node->user_data<PyListObject>(kPyObject));
     }
     return ret;
   };

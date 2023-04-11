@@ -146,7 +146,11 @@ class PyExecuteInitializer {
       const auto &tuple_abs = values_tuple_abs->cast<abstract::AbstractSequencePtr>();
       const auto &value_abs = (*tuple_abs)[i];
 
-      if (value_abs->has_user_data<kernel::PyExecuteOutputUserData>()) {
+      if (key_str->value() == "__internal_list__" && script_abs->has_user_data(kPyObject)) {
+        MS_LOG(ERROR) << "Use attach python object.";
+        auto obj = *(script_abs->user_data<py::object>(kPyObject));
+        local_dict[py::str(key_str->value())] = obj;
+      } else if (value_abs->has_user_data<kernel::PyExecuteOutputUserData>()) {
         const auto &output_data = value_abs->user_data<kernel::PyExecuteOutputUserData>();
         auto obj = output_data->obj;
         MS_LOG(DEBUG) << "input[" << i << "] convert value from user data, obj: " << obj;
@@ -175,6 +179,16 @@ class PyExecuteInitializer {
         const auto &tensor = IsStubTensor(output) ? ConvertStubTensor(output) : output.cast<tensor::TensorPtr>();
         const auto &infer_shape = std::make_shared<abstract::Shape>(tensor->shape());
         return abstract::MakeAbstract(infer_shape, tensor->Dtype());
+      }
+      if (py::isinstance<py::list>(output) && py::len(py::list(output)) != 0) {
+        ValuePtr converted_res = nullptr;
+        bool converted = parse::ConvertData(output, &converted_res);
+        if (converted) {
+          auto ret_list = converted_res->ToAbstract();
+          auto ret = std::make_shared<abstract::AbstractTuple>(ret_list->cast<abstract::AbstractListPtr>()->elements());
+          MS_LOG(ERROR) << "Result abstract is: " << ret->ToString();
+          return ret;
+        }
       }
     } catch (const py::error_already_set &e) {
       auto error_type_name = py::cast<std::string>(python_adapter::GetPyObjAttr(e.type(), "__name__"));

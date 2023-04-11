@@ -30,6 +30,8 @@
 #include "ops/primitive_c.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
+#include "include/common/utils/utils.h"
+#include "include/common/fallback.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -37,13 +39,36 @@ namespace ops {
 AbstractBasePtr ListAppendInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
+  auto attrs = primitive->attrs();
+  attrs[GRAPH_FLAG_SIDE_EFFECT_MEM] = MakeValue(true);
+  primitive->SetAttrs(attrs);
   auto prim_name = primitive->name();
   constexpr size_t input_len = 2;
   constexpr size_t data_index = 0;
   constexpr size_t target_index = 1;
-  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_len, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger(
+    "input number", SizeToLong(input_args.size()), kGreaterEqual, input_len, prim_name);
   auto data_abs = dyn_cast<abstract::AbstractSequence>(input_args[data_index]);
   MS_EXCEPTION_IF_NULL(data_abs);
+  if (!data_abs->dynamic_len()) {
+    // Need to consider constant scene, now do not consider.
+    MS_LOG(ERROR) << "ListAppend infer for constant.";
+    auto elements = data_abs->elements();
+    auto target_abs = input_args[target_index]->Clone();
+    // Broaden target abstract to avoid ListAppend to be folded.
+    target_abs->set_value(kValueAny);
+    (void)elements.emplace_back(target_abs);
+    auto ret = std::make_shared<abstract::AbstractList>(elements);
+    if (data_abs->has_user_data(kPyObject)) {
+      MS_LOG(ERROR) << "The list input to list append has py object data. Attach it to the return node of list append.";
+      auto origin_py_obj = data_abs->user_data<PyListObject>(kPyObject);
+      auto new_py_obj = std::make_shared<PyListObject>();
+      new_py_obj->obj = origin_py_obj->obj;
+      new_py_obj->changed = true;
+      ret->set_user_data<PyListObject>(kPyObject, new_py_obj);
+    }
+    return ret;
+  }
   auto target_abs = input_args[target_index];
   if (!data_abs->isa<abstract::AbstractSequence>() ||
       (!target_abs->isa<abstract::AbstractScalar>() && !target_abs->isa<abstract::AbstractTensor>())) {
