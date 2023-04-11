@@ -100,6 +100,7 @@ bool ComputeGraphNode::Initialize() {
   // Enable the heartbeat to meta server node.
   enable_hb_ = true;
   heartbeat_ = std::thread(&ComputeGraphNode::Heartbeat, this);
+  client_ip_ = hb_client_->GetClientIp(meta_server_addr_.GetUrl());
   return true;
 }
 
