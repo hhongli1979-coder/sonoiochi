@@ -321,7 +321,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   //
   //  // Unify the MindIR, must be before of the graph optimization.
   //  auto deprecated_kernel_executor =
-  //    dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->kernel_executor_.get());
+  //    dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->GetKernelExecutor(false).get());
   //  if (deprecated_kernel_executor != nullptr) {
   //    deprecated_kernel_executor->UnifyMindIR(graph);
   //  } else {
@@ -336,7 +336,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   graph->UpdateGraphAquireGilAttr();
   opt::OptimizationWithoutBackendXXX(graph);
   // Unify the MindIR, must be before of the graph optimization.
-  auto &kernel_executor = device_context->kernel_executor_;
+  auto kernel_executor = device_context->GetKernelExecutor(false);
   if (kernel_executor != nullptr) {
     kernel_executor->AddMindIRPass(graph);
   }
@@ -401,7 +401,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
 //  opt->AddPassManager(opt::GetEliminateIllegalDataTypePassManager());
 //  // Unify the MindIR, must be before of the graph optimization.
 //  auto deprecated_kernel_executor =
-//    dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->kernel_executor_.get());
+//    dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->GetKernelExecutor(false).get());
 //  if (deprecated_kernel_executor != nullptr) {
 //    deprecated_kernel_executor->AddUnifyMindIRPass(opt);
 //  } else {
@@ -438,7 +438,7 @@ GraphId GraphCompiler::CompileDynamicGraph(const GraphSegmentPtr &segment, const
   //  OptimizeDynamicGraph(graph, device_context);
   opt::OptimizationWithoutBackendXXX(graph);
   // Unify the MindIR, must be before of the graph optimization.
-  auto &kernel_executor = device_context->dyn_kernel_executor_;
+  auto kernel_executor = device_context->GetKernelExecutor(true);
   if (kernel_executor != nullptr) {
     kernel_executor->AddMindIRPass(graph);
   }
@@ -493,7 +493,7 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
   }
 
   // Unify the MindIR, must be before of the graph optimization.
-  auto &kernel_executor = device_context->kernel_executor_;
+  auto kernel_executor = device_context->GetKernelExecutor(false);
   if (kernel_executor != nullptr) {
     kernel_executor->AddMindIRPass(root_graph);
   }
@@ -533,7 +533,7 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
 
   // Unify the MindIR, must be before of the graph optimization.
   //  auto deprecated_kernel_executor =
-  //    dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->kernel_executor_.get());
+  //    dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->GetKernelExecutor(false).get());
   //  if (deprecated_kernel_executor != nullptr) {
   //    deprecated_kernel_executor->UnifyMindIR(root_graph);
   //  }
@@ -592,12 +592,12 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
     DumpIRProto(graph, "before_opt_" + std::to_string(graph->graph_id()));
   }
 #endif
-  MS_EXCEPTION_IF_NULL(device_context->kernel_executor_);
+  MS_EXCEPTION_IF_NULL(device_context->GetKernelExecutor(false));
   // Execute optimization pass.
-  device_context->kernel_executor_->OptimizeGraph(graph);
+  device_context->GetKernelExecutor(false)->OptimizeGraph(graph);
   // Generate 'KernelMod' for all kernels and set 'KernelMod' into kernel,
   // 'KernelMod' is real executive object of kernel.
-  device_context->kernel_executor_->CreateKernel(graph->execution_order());
+  device_context->GetKernelExecutor(false)->CreateKernel(graph->execution_order());
 
   // Kernels that are not supported by other device can be backed off and rebuilt on the CPU.
 #ifdef WITH_BACKEND
@@ -605,7 +605,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
     auto cpu_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {kCPUDevice, device_context->device_context_key().device_id_});
     MS_EXCEPTION_IF_NULL(cpu_device_context);
-    auto cpu_executor = dynamic_cast<device::cpu::CPUKernelExecutor *>(cpu_device_context->kernel_executor_.get());
+    auto cpu_executor = dynamic_cast<device::cpu::CPUKernelExecutor *>(cpu_device_context->GetKernelExecutor(false).get());
     MS_EXCEPTION_IF_NULL(cpu_executor);
     cpu_executor->RebuildKernelSelectBackoffOp(graph->execution_order());
   }
@@ -643,7 +643,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   }
 
   // Adjust kernel graph before run graph.
-  device_context->kernel_executor_->PreprocessBeforeRun(graph);
+  device_context->GetKernelExecutor(false)->PreprocessBeforeRun(graph);
   graph->UpdateInternalParameter();
   // Create device address for all anf nodes of graph.
   CreateDeviceAddress(graph, device_context);

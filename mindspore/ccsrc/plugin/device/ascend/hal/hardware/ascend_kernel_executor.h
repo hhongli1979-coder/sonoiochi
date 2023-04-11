@@ -38,8 +38,8 @@ class AscendKernelExecutor : public KernelExecutor {
   AscendKernelExecutor() = default;
   ~AscendKernelExecutor() override = default;
 
-  void Initialize();
-  void Destroy();
+  void Initialize() override;
+  void Destroy() override;
 
   // Optimize the kernel graph for graph mode.
   void OptimizeGraph(const FuncGraphPtr &graph) const override;
@@ -92,6 +92,7 @@ class AscendKernelExecutor : public KernelExecutor {
   mutable std::mutex launch_mutex_;
   AscendDeviceResManager *res_manager_{nullptr};
   AscendGraphExecutor *graph_executor_{nullptr};
+  bool initialized_ = false;
 };
 }  // namespace ascend
 }  // namespace device

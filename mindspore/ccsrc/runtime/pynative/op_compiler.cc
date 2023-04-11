@@ -86,8 +86,7 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
   graph->set_run_mode(device::RunMode::kKernelMode);
   graph->set_is_from_single_op(true);
   bool use_dynamic_shape_process = op_run_info->base_op_run_info.use_dynamic_shape_process;
-  auto &kernel_executor =
-    (use_dynamic_shape_process) ? device_context->dyn_kernel_executor_ : device_context->kernel_executor_;
+  auto kernel_executor = device_context->GetKernelExecutor(use_dynamic_shape_process);
   MS_EXCEPTION_IF_NULL(kernel_executor);
 
   // session_ is SessionBasic, AscendUnifyMindIR has not been executed.
@@ -143,7 +142,7 @@ void OpCompiler::BatchBuild(const std::vector<KernelGraphPtr> &graphs, const Dev
     (void)std::copy(nodes.begin(), nodes.end(), std::back_inserter(node_to_build));
   }
   // Kernel build
-  auto &kernel_executor = (is_dynamic) ? device_context->dyn_kernel_executor_ : device_context->kernel_executor_;
+  auto kernel_executor = device_context->GetKernelExecutor(is_dynamic);
   kernel_executor->CreateKernel(node_to_build);
 
   for (const auto &graph : graphs) {

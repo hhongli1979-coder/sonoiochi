@@ -62,8 +62,8 @@ void AscendDeviceContext::Initialize() {
 
   auto enable_new_acl = GetEnableNewAcl();
   if (enable_new_acl != "0") {
-    DeviceContext::dyn_kernel_executor_ = std::make_unique<GeKernelExecutor>();
-    DeviceContext::dyn_kernel_executor_->SetDeviceContext(this);
+    DeviceContext::SetDynKernelExecutor(std::make_shared<GeKernelExecutor>());
+    GetKernelExecutor(true)->SetDeviceContext(this);
   }
 
   MS_EXCEPTION_IF_NULL(device_res_manager_);
@@ -71,17 +71,11 @@ void AscendDeviceContext::Initialize() {
   auto ascend_res_manager = dynamic_cast<AscendDeviceResManager *>(device_res_manager_.get());
   MS_EXCEPTION_IF_NULL(ascend_res_manager);
   runtime_instance_ = ascend_res_manager->runtime_instance_;
-  auto ascend_kernel_executor = dynamic_cast<AscendKernelExecutor *>(kernel_executor_.get());
-  MS_EXCEPTION_IF_NULL(ascend_kernel_executor);
-  ascend_kernel_executor->Initialize();
+  MS_EXCEPTION_IF_NULL(GetKernelExecutor(false));
+  GetKernelExecutor(false)->Initialize();
   if (enable_new_acl != "0") {
-    auto dyn_kernel_executor = dynamic_cast<GeKernelExecutor *>(dyn_kernel_executor_.get());
-    MS_EXCEPTION_IF_NULL(dyn_kernel_executor);
-    dyn_kernel_executor->Initialize();
-  } else {
-    auto dyn_kernel_executor = dynamic_cast<AscendKernelExecutor *>(dyn_kernel_executor_.get());
-    MS_EXCEPTION_IF_NULL(dyn_kernel_executor);
-    dyn_kernel_executor->Initialize();
+    MS_EXCEPTION_IF_NULL(GetKernelExecutor(true));
+    GetKernelExecutor(true)->Initialize();
   }
   auto ascend_graph_executor = dynamic_cast<AscendGraphExecutor *>(graph_executor_.get());
   MS_EXCEPTION_IF_NULL(ascend_graph_executor);
@@ -118,17 +112,11 @@ void AscendDeviceContext::Destroy() {
   auto ascend_graph_executor = dynamic_cast<AscendGraphExecutor *>(graph_executor_.get());
   MS_EXCEPTION_IF_NULL(ascend_graph_executor);
   ascend_graph_executor->Destroy();
-  auto ascend_kernel_executor = dynamic_cast<AscendKernelExecutor *>(kernel_executor_.get());
-  MS_EXCEPTION_IF_NULL(ascend_kernel_executor);
-  ascend_kernel_executor->Destroy();
+  MS_EXCEPTION_IF_NULL(GetKernelExecutor(false));
+  GetKernelExecutor(false)->Destroy();
   if (enable_new_acl != "0") {
-    auto dyn_kernel_executor = dynamic_cast<GeKernelExecutor *>(dyn_kernel_executor_.get());
-    MS_EXCEPTION_IF_NULL(dyn_kernel_executor);
-    dyn_kernel_executor->Destroy();
-  } else {
-    auto dyn_kernel_executor = dynamic_cast<AscendKernelExecutor *>(dyn_kernel_executor_.get());
-    MS_EXCEPTION_IF_NULL(dyn_kernel_executor);
-    dyn_kernel_executor->Destroy();
+    MS_EXCEPTION_IF_NULL(GetKernelExecutor(true));
+    GetKernelExecutor(true)->Destroy();
   }
   MS_EXCEPTION_IF_NULL(device_res_manager_);
   device_res_manager_->Destroy();

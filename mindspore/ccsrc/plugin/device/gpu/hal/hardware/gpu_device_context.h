@@ -79,8 +79,8 @@ class GPUKernelExecutor : public KernelExecutor {
   GPUKernelExecutor() = default;
   ~GPUKernelExecutor() override = default;
 
-  void Initialize();
-  void Destroy();
+  void Initialize() override;
+  void Destroy() override;
 
   // Optimize the kernel graph for graph mode.
   void OptimizeGraph(const FuncGraphPtr &graph) const override;
@@ -127,6 +127,7 @@ class GPUKernelExecutor : public KernelExecutor {
   // cublas handle at the same time, so need the launch mutex when multiple threads launch the cublas kernels.
   mutable std::mutex launch_mutex_;
   GPUDeviceResManager *res_manager_{nullptr};
+  bool initialized_ = false;
 };
 
 class GPUDeviceContext : public DeviceInterface<GPUKernelExecutor, GPUDeviceResManager> {
