@@ -1626,15 +1626,26 @@ bool AnfRuntimeAlgorithm::NodeValueIsFuncGraph(const AnfNodePtr &node) {
   return value->isa<FuncGraph>();
 }
 
-bool AnfRuntimeAlgorithm::IsEnableKernelSelectBackoff() {
+bool AnfRuntimeAlgorithm::IsEnableKernelSelectBackoff(const KernelGraphPtr &kernel_graph) {
   static std::string disable_kernel_backoff;
   static bool first_get_backoff_env = true;
   if (first_get_backoff_env) {
     disable_kernel_backoff = common::GetEnv(kDisableKernelBackoff);
     first_get_backoff_env = false;
   }
+  if (disable_kernel_backoff == "1") {
+    MS_LOG(INFO) << "MS_DISABLE_KERNEL_BACKOFF has been set to turn off the kernel backoff ability.";
+    return false;
+  }
 
-  return (disable_kernel_backoff != "1");
+  if (graph == nullptr) {
+    return false;
+  }
+  if (graph->is_from_single_op() || graph->has_flag(kFlagIsPynativeBpropGraph)) {
+    MS_LOG(INFO) << "The pynative mode does not support the kernel backoff ability for graph:" << graph->graph_id();
+    return false;
+  }
+  return true;
 }
 
 void AnfRuntimeAlgorithm::SetKernelSelectBackoffInfo(const CNodePtr &node,
