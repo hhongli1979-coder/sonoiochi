@@ -59,7 +59,11 @@ void *AscendCommunicationGroup::GenerateRootInfo(size_t *root_info_size) {
   *root_info_size = sizeof(unique_id_);
   uint32_t group_rank = GetGroupRank(global_rank_);
   if (group_rank == 0) {
-    CHECK_RET(HcclGetRootInfo(&unique_id_), static_cast<int32_t>(HCCL_SUCCESS), "Failed to get HCCL unique id.");
+    if (HcclGetRootInfo(&unique_id_) != static_cast<int32_t>(HCCL_SUCCESS)) {
+      const string &error_message = ErrorManager::GetInstance().GetErrorMessage();
+      MS_LOG(ERROR) << "Failed to get HCCL unique id: " + error_message;
+      return nullptr;
+    }
   }
   return &unique_id_;
 }

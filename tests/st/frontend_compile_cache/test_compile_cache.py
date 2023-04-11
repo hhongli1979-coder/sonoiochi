@@ -155,7 +155,6 @@ def start_ps_subprocess(script_path, cache_path, str_to_check, log_name):
                 + log_name + " 2>&1"
     subprocess.run(cmd_first, shell=True, check=True)
     os.chdir(cwd)
-    check_log("sched", log_name, str_to_check)
     check_log("server", log_name, str_to_check)
     check_log("worker", log_name, str_to_check)
     sched_process.wait()

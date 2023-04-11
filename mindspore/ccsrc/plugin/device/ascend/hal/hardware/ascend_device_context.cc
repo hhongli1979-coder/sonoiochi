@@ -63,6 +63,7 @@ void AscendDeviceContext::Initialize() {
 
   // enable hccl and init hccl not done, skip the rest step.
   if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL) &&
+
       !distributed::collective::CollectiveManager::instance()->initialized()) {
     return;
   }

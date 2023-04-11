@@ -436,6 +436,13 @@ bool CollectiveManager::InitDeviceCommLib() {
   return true;
 }
 
+void CollectiveManager::ReInitDeviceCtx() {
+  device::DeviceContextKey device_key = {device_type_, local_rank_id_};
+  device_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
+  MS_EXCEPTION_IF_NULL(device_ctx_);
+  device_ctx_->Initialize();
+}
+
 bool CollectiveManager::AssignLocalRank() {
   char host_name[MAX_HOSTNAME_LEN] = {0};
 #ifndef _WIN32

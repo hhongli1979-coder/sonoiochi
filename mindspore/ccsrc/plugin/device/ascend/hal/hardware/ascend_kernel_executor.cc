@@ -17,6 +17,7 @@
 #include "plugin/device/ascend/hal/hardware/ascend_kernel_executor.h"
 #include <algorithm>
 #include <utility>
+#include "distributed/init.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/hardware/ascend_graph_optimization.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
@@ -102,6 +103,17 @@ void AscendKernelExecutor::Destroy() {
 void AscendKernelExecutor::UnifyMindIR(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   AscendGraphOptimization::GetInstance().UnifyMindIR(graph);
+}
+
+uint32_t AscendKernelExecutor::GetRankID() const {
+  bool collective_inited = distributed::collective::CollectiveManager::instance()->initialized();
+  uint32_t rank_id = 0;
+  if (collective_inited) {
+    if (!CommManager::GetInstance().GetRankID(kHcclWorldGroup, &rank_id)) {
+      MS_LOG(EXCEPTION) << "Failed to get rank id.";
+    }
+  }
+  return rank_id;
 }
 
 void AscendKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {

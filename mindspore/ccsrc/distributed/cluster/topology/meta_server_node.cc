@@ -178,7 +178,13 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
   const auto &role = registration.role();
   std::unique_lock<std::shared_mutex> lock(nodes_mutex_);
   if (nodes_.find(node_id) == nodes_.end()) {
-    auto rank_id = AllocateRankId(role);
+    uint32_t rank_id;
+    if (common::IsStrNumeric(node_id)) {
+      // This means node id is not randomly generated. So directly convert to int.
+      rank_id = static_cast<uint32_t>(std::atoi(node_id.c_str()));
+    } else {
+      rank_id = AllocateRankId(role);
+    }
     std::shared_ptr<NodeInfo> node_info = std::make_shared<NodeInfo>(node_id);
     MS_ERROR_IF_NULL_W_RET_VAL(node_info, rpc::NULL_MSG);
     node_info->host_name = host_name;
@@ -188,7 +194,7 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
     (void)time(&(node_info->last_update));
     nodes_[node_id] = node_info;
     MS_LOG(INFO) << "The new node: " << node_id << "(role: " << role << ")"
-                 << " is registered successfully.";
+                 << ", rank id: " << rank_id << " is registered successfully.";
     (void)TransitionToInitialized();
 
     RegistrationRespMessage reg_resp_msg;
