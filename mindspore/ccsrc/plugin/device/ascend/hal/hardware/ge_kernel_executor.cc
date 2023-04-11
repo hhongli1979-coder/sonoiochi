@@ -52,7 +52,7 @@ namespace {
 KernelType GetKernelTypeFromGe(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto node_name = AnfUtils::GetCNodeName(node);
-  const static std::set<std::string> excuded_nodes = {prim::kConj, prim::kGetNext};
+  const static std::set<std::string> excuded_nodes = {prim::kConj, prim::kGetNext, prim::kCTCLoss};
   if (excuded_nodes.count(node_name) != 0) {
     return KernelType::UNKNOWN_KERNEL_TYPE;
   }
@@ -370,10 +370,10 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Address
     }
   } else {
     MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
-//    auto fullname = kernel->fullname_with_scope();
-//    std::string path = "./wyc_dump";
-//    rtStreamSynchronize(stream);
-//    E2eDump::DumpInputData(kernel, false, path, &fullname);
+    //    auto fullname = kernel->fullname_with_scope();
+    //    std::string path = "./wyc_dump";
+    //    rtStreamSynchronize(stream);
+    //    E2eDump::DumpInputData(kernel, false, path, &fullname);
     MS_LOG(WARNING) << "wyc debug, Begin launch kernel: " << kernel->fullname_with_scope();
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
@@ -381,8 +381,8 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Address
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
       return false;
     }
-//    rtStreamSynchronize(stream);
-//    E2eDump::DumpOutputData(kernel, false, path, &fullname);
+    //    rtStreamSynchronize(stream);
+    //    E2eDump::DumpOutputData(kernel, false, path, &fullname);
   }
 #ifdef ENABLE_DEBUGGER
   if (DumpJsonParser::GetInstance().async_dump_enabled()) {
