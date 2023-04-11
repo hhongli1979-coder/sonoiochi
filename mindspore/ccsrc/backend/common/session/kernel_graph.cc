@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -370,7 +370,9 @@ void KernelGraph::SetKernelInfoForNode(const AnfNodePtr &node) const {
   std::vector<std::string> formats = {kOpFormat_DEFAULT};
   if (node->isa<ValueNode>()) {
     kernel_info->set_feature_map_flag(false);
-    (void)types.emplace_back(kTypeUnknown);
+    (void)types.emplace_back(common::AnfAlgo::GetOutputInferDataType(node, 0));
+    // The ValueNode kernel build info should be refreshed format info using CNode which connected with.
+    kernel_build_info_builder->SetInit(false);
     auto value_node = node->cast<ValueNodePtr>();
     SyncDeviceInfoToValueNode(value_node, &formats, &types);
   }
@@ -378,8 +380,10 @@ void KernelGraph::SetKernelInfoForNode(const AnfNodePtr &node) const {
     auto parameter = node->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(parameter);
     bool is_weight = common::AnfAlgo::IsParameterWeight(parameter);
+    // The weight kernel build info should be refreshed format info using CNode which connected with.
+    kernel_build_info_builder->SetInit(!is_weight);
     kernel_info->set_feature_map_flag(!is_weight);
-    types.push_back(is_weight ? kTypeUnknown : common::AnfAlgo::GetOutputInferDataType(parameter, 0));
+    types.push_back(common::AnfAlgo::GetOutputInferDataType(parameter, 0));
   }
   // set parameter initaial device data type
   auto abs = node->abstract();
@@ -395,6 +399,7 @@ void KernelGraph::SetKernelInfoForNode(const AnfNodePtr &node) const {
   kernel_build_info_builder->SetOutputsKernelObjectType({kernel_object_type});
   kernel_build_info_builder->SetOutputsFormat(formats);
   kernel_build_info_builder->SetOutputsDeviceType(types);
+
   MS_LOG(DEBUG) << "Kernel object type is:" << TypeIdLabel(abs_type)
                 << " for parameter or value node:" << node->fullname_with_scope()
                 << ", debug name:" << node->DebugString();

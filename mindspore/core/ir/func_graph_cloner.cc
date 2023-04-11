@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -138,6 +138,13 @@ void Cloner::CloneCNode(const AnfNodePtr &node, const FuncGraphPtr &target) {
     scope = ((node->scope() == kDefaultScope) && (this->scope() != nullptr)) ? this->scope() : node->scope();
   }
   new_node->set_scope(scope);
+  // For we put this old node as placeholder to the order list of target func_graph to keep the order.(CloneOrderList)
+  // Therefore, we need renew the old node in target func_graph,
+  // prevents the node from being eliminated in EraseUnusedNodeInOrder.
+  auto iter = target->order_list().find(old_node);
+  if (iter != target->order_list().end()) {
+    target->ReplaceInOrder(node, new_node);
+  }
   repl_node_[node] = std::move(new_node);
 }
 
