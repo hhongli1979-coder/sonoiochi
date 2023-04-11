@@ -570,7 +570,6 @@ class Custom(ops.PrimitiveWithInfer):
         return out
 
     def get_bprop(self):
-        """Get the bprop of the custom op"""
         return self.bprop
 
     def _update_op_attr(self):
