@@ -40,6 +40,7 @@
 #include "utils/trace_base.h"
 #include "mindspore/ccsrc/include/common/debug/common.h"
 #include "kernel/oplib/oplib.h"
+#include "utils/profile.h"
 
 namespace mindspore {
 namespace kernel {

@@ -545,8 +545,10 @@ ValuePtr ForwardExecutor::RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info
   // get graph info for checking it whether existing in the cache
   op_run_info->base_op_run_info.graph_info =
     pynative::OpCompiler::GetInstance().GetSingleOpGraphInfo(op_run_info->base_op_run_info, op_run_info->op_prim);
+  auto start = GetTime();
   auto backend_op_run_info = std::make_shared<BackendOpRunInfo>(
     op_run_info->base_op_run_info, std::make_shared<Primitive>(*op_run_info->op_prim), true, false);
+  MsProfile::StatTime("BackendOpRunInfo",GetTime()-start);
 
 #if defined(__APPLE__)
   backend_op_run_info->base_op_run_info.lazy_build = false;

@@ -983,6 +983,7 @@ void MindRTBackend::DispatchOpTaskDynamic(bool single_op_cache_hit, VectorRef *o
                                           const OpCompilerInfoPtr &op_compiler_info,
                                           const session::BackendOpRunInfoPtr &op_run_info,
                                           const vector<device::DeviceAddressPtr> &device_address_list) {
+  auto start = GetTime();
   MS_EXCEPTION_IF_NULL(op_compiler_info);
   const auto &graph = op_compiler_info->graph_;
   MS_EXCEPTION_IF_NULL(graph);
@@ -991,24 +992,43 @@ void MindRTBackend::DispatchOpTaskDynamic(bool single_op_cache_hit, VectorRef *o
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
+  MsProfile::StatTime("prepare data",GetTime()-start);
+  start = GetTime();
   auto run_op_context = std::make_shared<pynative::OpTaskContext>(graph->graph_id(), graph, output_nodes, op_run_info,
                                                                   op_compiler_info->device_context_, infer_flag);
+  MsProfile::StatTime("OpTaskContext",GetTime()-start);
+  start = GetTime();
   run_op_context->set_op_compiler_info(op_compiler_info);
   run_op_context->set_device_address_list(device_address_list);
+  MsProfile::StatTime("run_op_context->set",GetTime()-start);
   // Save build task and run task.
+  start = GetTime();
   std::promise<bool> promise;
+  MsProfile::StatTime("promise",GetTime()-start);
+  start = GetTime();
   auto future = promise.get_future();
+  MsProfile::StatTime("get_future",GetTime()-start);
+  start = GetTime();
 
   auto &op_executor = runtime::OpExecutor::GetInstance();
+  MsProfile::StatTime("GetInstance",GetTime()-start);
+  start = GetTime();
   promise.set_value(true);
+  MsProfile::StatTime("set_value",GetTime()-start);
+  start = GetTime();
   op_executor.PushOpRunTask(std::make_shared<pynative::BackendOpRunTask>(
     run_op_context, [this](const std::shared_ptr<pynative::OpTaskContext> &ctx) { OpRunCallbackDynamic(ctx); },
     std::move(future)));
+  MsProfile::StatTime("PushOpRunTask",GetTime()-start);
+  start = GetTime();
 
   op_executor.Register([this]() { BatchBuildCallback(); });
+  MsProfile::StatTime("BatchBuildCallback",GetTime()-start);
+  start = GetTime();
   if (op_executor.BuildQueueFull()) {
     WaitTaskFinish();
   }
+  MsProfile::StatTime("WaitTaskFinish",GetTime()-start);
 }
 
 void MindRTBackend::RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr &op_compiler_info,
