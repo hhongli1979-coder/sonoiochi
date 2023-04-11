@@ -24,13 +24,14 @@ namespace transform {
 namespace {
 #define AT_ALL_MINDSPORE_TYPE_AND_ACL_DATATYPE_PAIR(_) \
   _(kNumberTypeBool, ACL_UINT8)                        \
+  _(kNumberTypeInt, ACL_INT32)                         \
   _(kNumberTypeInt8, ACL_INT8)                         \
   _(kNumberTypeInt16, ACL_INT16)                       \
-  _(kNumberTypeInt, ACL_INT32)                         \
+  _(kNumberTypeInt32, ACL_INT32)                       \
   _(kNumberTypeInt64, ACL_INT64)                       \
+  _(kNumberTypeUInt, ACL_UINT32)                       \
   _(kNumberTypeUInt8, ACL_UINT8)                       \
   _(kNumberTypeUInt16, ACL_UINT16)                     \
-  _(kNumberTypeUInt, ACL_UINT32)                       \
   _(kNumberTypeUInt32, ACL_UINT32)                     \
   _(kNumberTypeUInt64, ACL_UINT64)                     \
   _(kNumberTypeFloat, ACL_FLOAT)                       \
@@ -43,12 +44,6 @@ namespace {
   _(kNumberTypeComplex128, ACL_DT_UNDEFINED)           \
   _(kNumberTypeInt4, ACL_DT_UNDEFINED)                 \
   _(kNumberTypeGLUInt, ACL_DT_UNDEFINED)
-
-constexpr aclDataType kDataTypeToAclDataTypeTable[static_cast<int64_t>(kNumberTypeEnd)] = {
-#define DEFINE_ENUM(_1, n) n,
-  AT_ALL_MINDSPORE_TYPE_AND_ACL_DATATYPE_PAIR(DEFINE_ENUM)
-#undef DEFINE_ENUM
-};
 
 static const std::map<std::string, aclFormat> kMsFormatToAclFormat = {{kOpFormat_NCHW, ACL_FORMAT_NCHW},
                                                                       {kOpFormat_NHWC, ACL_FORMAT_NHWC},
@@ -155,10 +150,15 @@ void AclConverter::ConvertToAclOpType(const AnfNodePtr &node) {
 }
 
 aclDataType AclConverter::ConvertType(TypeId type) const {
+  static constexpr aclDataType kDataTypeToAclDataTypeTable[static_cast<int64_t>(kNumberTypeEnd)] = {
+#define DEFINE_ENUM(_1, n) n,
+    AT_ALL_MINDSPORE_TYPE_AND_ACL_DATATYPE_PAIR(DEFINE_ENUM)
+#undef DEFINE_ENUM
+  };
   if (type <= kNumberTypeBegin || type >= kNumberTypeEnd) {
     MS_LOG(EXCEPTION) << "Invalid datatype:" << type;
   }
-  auto acl_type = kDataTypeToAclDataTypeTable[type];
+  auto acl_type = kDataTypeToAclDataTypeTable[type - kNumberTypeBegin - 1];
   if (acl_type == ACL_DT_UNDEFINED) {
     MS_LOG(EXCEPTION) << "Invalid datatype:" << type;
   }
