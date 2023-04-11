@@ -38,7 +38,6 @@ class Flags : public virtual mindspore::lite::FlagParser {
   int InitEncrypt();
   int InitPreInference();
   int InitSaveFP16();
-  int InitNoFusion();
   int InitOptimize();
   int InitSaveType();
   int InitOptimizeTransformer();
