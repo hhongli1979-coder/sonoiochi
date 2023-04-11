@@ -88,6 +88,7 @@ class OpAdapterImpl {
                                 const std::string &format);
   size_t GetCustomOpOutputSize(const CusOperatorPtr &cus_op) const;
   std::map<std::string, ValuePtr> GetNormalOpAttrList(const OperatorPtr &op, const AnfNodePtr &node) const;
+  std::map<std::string, ValuePtr> GetOpAttrList(const OperatorPtr &op) const;
   std::shared_ptr<GeTensorDesc> CreateOutputDesc(const abstract::ShapePtr &shape_ptr, const TypePtr &type,
                                                  const std::string &format) const;
   Status UpdateMultiOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
@@ -242,6 +243,9 @@ class OpAdapter : public BaseOpAdapter {
   const mindspore::HashMap<int, DynSubGraphDesc> &getDynSubgraphMap() override { return dyn_subgraph_map_; }
   std::map<std::string, ValuePtr> GetNormalOpAttrList(const AnfNodePtr &node) override {
     return impl_->GetNormalOpAttrList(getOp(), node);
+  }
+  std::map<std::string, ValuePtr> GetOpAttrList() override {
+    return impl_->GetOpAttrList(getOp());
   }
   bool IsDynInputOp(uint64_t index) override { return dyn_input_map_.find(index) != dyn_input_map_.end(); }
   bool IsDyOutputOp(uint64_t index) override { return dyn_output_map_.find(index) != dyn_output_map_.end(); }
@@ -453,6 +457,28 @@ class OpAdapter : public BaseOpAdapter {
       list.push_back(static_cast<int64_t>(GetValue<int64_t>(value)));
       return list;
     }
+    if (value->isa<MeTensor>()) {
+      auto tensor_ptr = value->cast<MeTensorPtr>();
+      MS_EXCEPTION_IF_NULL(tensor_ptr);
+      auto type = tensor_ptr->data_type();
+      std::vector<int64_t> v;
+      if (type == kNumberTypeInt64) {
+        int64_t *data = static_cast<int64_t *>(tensor_ptr->data_c());
+        auto size = tensor_ptr->Size() / sizeof(int64_t);
+        for (size_t i = 0; i < size; i++) {
+          (void)v.emplace_back(data[i]);
+        }
+        return v;
+      }
+      if (type == kNumberTypeInt32) {
+        int32_t *data = static_cast<int32_t *>(tensor_ptr->data_c());
+        auto size = tensor_ptr->Size() / sizeof(int32_t);
+        for (size_t i = 0; i < size; i++) {
+          (void)v.emplace_back(IntToLong(data[i]));
+        }
+        return v;
+      }
+    }
     MS_LOG(EXCEPTION) << "Value should be ValueTuple or Scalar, but got " << value->type_name();
   }
 
@@ -515,7 +541,7 @@ class OpAdapter : public BaseOpAdapter {
     return output_size;
   }
 
-  OperatorPtr getOp() {
+  static OperatorPtr getOp() {
     if (op_ == nullptr) {
       op_ = std::make_shared<OpType>();
     }
@@ -541,7 +567,7 @@ class OpAdapter : public BaseOpAdapter {
   const std::shared_ptr<OpAdapterImpl> impl_;
   std::string op_type_;
   // cache the Operator to avoid memory leak caused by 'std::make_shared<OpType>()'
-  OperatorPtr op_{nullptr};
+  inline static OperatorPtr op_ = nullptr;
 };
 
 template <typename T>
