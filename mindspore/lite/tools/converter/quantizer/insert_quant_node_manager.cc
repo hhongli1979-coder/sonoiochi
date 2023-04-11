@@ -531,7 +531,7 @@ int InsertQuantNodeManager::InsertQuantDtypeCastFlyNode(const FuncGraphPtr &func
     MS_LOG(ERROR) << "Replace QuantDtypeCast failed.";
     return RET_ERROR;
   }
-  curr_primitive_quant_param_holder->ClearQuantParams();
+  //  curr_primitive_quant_param_holder->ClearQuantParams();
   MS_LOG(INFO) << "InsertCastNode cnode name: " << quant_cast_cnode->fullname_with_scope()
                << " src_dtype: " << src_dtype << " dst_dtype: " << dst_dtype;
 

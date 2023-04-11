@@ -49,7 +49,7 @@
 #include "tools/optimizer/graph/clip_convert_activation_pass.h"
 #include "tools/optimizer/fusion/transpose_fusion.h"
 #include "tools/optimizer/fusion/batchnorm_to_scale_fusion.h"
-#include "tools/converter/quantizer/full_quant_quantizer.h"
+#include "tools/converter/quantizer/quantization_optimizer.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
 #include "tools/converter/parser/unify_format.h"
 #include "tools/converter/adapter/acl/src/acl_custom_opp_installer.h"
@@ -159,7 +159,13 @@ AclPassImpl::AclPassImpl(const std::shared_ptr<ConverterPara> &param)
       export_mindir_(param->save_type),
       user_options_cfg_(std::move(param->aclModelOptionCfgParam)),
       om_parameter_(nullptr),
-      custom_node_(nullptr) {}
+      custom_node_(nullptr) {
+  is_ascend_quant_ = (param_->commonQuantParam.quant_type == lite::quant::QUANT_ALL &&
+                      param_->fullQuantParam.target_device == lite::quant::ASCEND) ||
+                     (param_->commonQuantParam.quant_type == lite::quant::QUANT_WEIGHT &&
+                      param_->weightQuantParam.dequant_strategy == lite::quant::ON_THE_FLY)||
+                     (param_->ascendQuantParam.mode != lite::quant::NONE);
+}
 
 bool AclPassImpl::IsDynamicInput() {
   return !user_options_cfg_.dynamic_image_size.empty() || !user_options_cfg_.dynamic_batch_size.empty();
@@ -947,17 +953,22 @@ STATUS AclPassImpl::Quantization(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "Pre quantization execution failed.";
     return ret;
   }
-
-  lite::quant::FullQuantQuantizer quantizer(param_);
-  ret = quantizer.DoQuantize(func_graph);
+  lite::quant::QuantizationOptimizer quant_optimizer(param_);
+  if (param_->commonQuantParam.quant_type == lite::quant::QUANT_ALL) {
+    ret = quant_optimizer.DoFullQuant(func_graph, param_);
+  } else if (param_->commonQuantParam.quant_type == lite::quant::QUANT_WEIGHT) {
+    ret = quant_optimizer.DoWeightQuant(func_graph, param_);
+  }
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "Ascend full quant execution failed.";
     return ret;
   }
-  ret = PostQuantization(func_graph);
-  if (ret != lite::RET_OK) {
-    MS_LOG(ERROR) << "Post quantization execution failed..";
-    return ret;
+  if (param_->commonQuantParam.quant_type == lite::quant::QUANT_ALL) {
+    ret = PostQuantization(func_graph);
+    if (ret != lite::RET_OK) {
+      MS_LOG(ERROR) << "Post quantization execution failed..";
+      return ret;
+    }
   }
   return lite::RET_OK;
 }
@@ -972,10 +983,6 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
     // if set custom_opp_path config, first install custom ops to cann
     AclCustomOppInstaller::InstallCustomOpp(user_options_cfg_.custom_opp_path, "");
   }
-
-  is_ascend_quant_ = (param_->commonQuantParam.quant_type == lite::quant::QUANT_ALL &&
-                      param_->fullQuantParam.target_device == lite::quant::ASCEND) ||
-                     (param_->ascendQuantParam.mode != lite::quant::NONE);
 
   if (PreProcGraph(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Pre proc graph failed.";
