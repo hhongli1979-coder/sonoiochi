@@ -77,6 +77,7 @@ REG_ADPT_DESC(ROIAlign, kNameROIAlign, ADPT_DESC(ROIAlign))
 
 // ROIAlignGrad
 INPUT_MAP(ROIAlignGrad) = {{1, INPUT_DESC(ydiff)}, {2, INPUT_DESC(rois)}};
+INPUT_ATTR_MAP(ROIAlignGrad) = {};
 OUTPUT_MAP(ROIAlignGrad) = {{0, OUTPUT_DESC(xdiff)}};
 ATTR_MAP(ROIAlignGrad) = {{"pooled_height", ATTR_DESC(pooled_height, AnyTraits<int64_t>())},
                           {"pooled_width", ATTR_DESC(pooled_width, AnyTraits<int64_t>())},
