@@ -1,0 +1,59 @@
+/**
+ * Copyright 2023 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#ifndef MINDSPORE_CCSRC_TRANSFORM_ACL_IR_ACL_CONVERT_H_
+#define MINDSPORE_CCSRC_TRANSFORM_ACL_IR_ACL_CONVERT_H_
+
+#include <string>
+#include <vector>
+#include <utility>
+#include "transform/acl_ir/acl_utils.h"
+#include "kernel/kernel.h"
+
+namespace mindspore {
+namespace transform {
+using AddressPtr = kernel::AddressPtr;
+
+struct TensorParams {
+  TypeId data_type;
+  ShapeVector ori_shape;
+  ShapeVector dev_shape;
+  std::string dev_format;
+};
+
+class AclConverter {
+ public:
+  void ConvertToAclInput(const std::vector<AddressPtr> &inputs, const std::vector<TensorParams> &input_params);
+  void ConvertToAclOutput(const std::vector<AddressPtr> &outputs, const std::vector<TensorParams> &output_params);
+  void ConvertToAclAttr(const AnfNodePtr &node);
+  void ConvertToAclOpType(const AnfNodePtr &node);
+  void Run(void *stream_ptr) { runner_.Run(stream_ptr); }
+
+ private:
+  std::pair<aclTensorDesc *, aclDataBuffer *> ConvertTensorToAclDesc(const AddressPtr &address,
+                                                                     const TensorParams &params);
+
+  aclDataType ConvertType(TypeId type) const;
+  aclFormat ConvertFormat(const std::string &format) const;
+
+  void GetListAttr(const std::string &attr_name, const ValuePtr &value);
+  void GetListListAttr(const std::string &attr_name, const ValuePtr &value);
+
+  AclRunner runner_;
+};
+}  // namespace transform
+}  // namespace mindspore
+
+#endif  // MINDSPORE_CCSRC_TRANSFORM_ACL_IR_ACL_CONVERT_H_

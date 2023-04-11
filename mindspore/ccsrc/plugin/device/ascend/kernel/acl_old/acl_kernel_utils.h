@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_ACL_ACL_UTILS_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_ACL_ACL_UTILS_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_ACL_OLD_ACL_UTILS_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_ACL_OLD_ACL_UTILS_H_
 #include <memory>
 #include <string>
 #include <set>
@@ -30,13 +30,15 @@
 #include "runtime/pynative/op_runtime_info.h"
 
 namespace mindspore {
-namespace kernel {
+namespace acl {
 using GeTensorDesc = transform::GeTensorDesc;
 using GeTensorDescPtr = std::shared_ptr<GeTensorDesc>;
 using GeOpConvertor = transform::GeOpConvertor;
 using GeDataType = transform::GeDataType;
 using GeFormat = transform::GeFormat;
 using GeShape = transform::GeShape;
+
+using AddressPtr = kernel::AddressPtr;
 constexpr auto kSizeMax = SIZE_MAX;
 
 template <typename T>
@@ -132,7 +134,7 @@ class AclUtils {
 
   static std::vector<std::string> GetOpOutputAnchorNames(const AnfNodePtr &node);
 };
-}  // namespace kernel
+}  // namespace acl
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_ACL_ACL_UTILS_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_ACL_OLD_ACL_UTILS_H_
