@@ -80,7 +80,7 @@ class GeOpConvertor {
 };
 
 struct DfGraphConvertContext {
-  mindspore::HashMap<std::string, std::weak_ptr<::ge::Operator>> const_op_map;
+  mindspore::HashMap<std::string, std::shared_ptr<::ge::Operator>> const_op_map;
 };
 
 class DfGraphConvertor {
