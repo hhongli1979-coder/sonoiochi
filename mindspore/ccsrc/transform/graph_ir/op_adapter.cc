@@ -639,6 +639,16 @@ int OpAdapterImpl::SetCustomOpAttr(const CusOperatorPtr &op, const PrimitivePtr 
   return 0;
 }
 
+std::map<std::string, ValuePtr> OpAdapterImpl::GetOpAttrList(const OperatorPtr &op) const {
+  std::map<std::string, ValuePtr> attr_list;
+  for (auto &it : attr_map_) {
+      ValuePtr value = nullptr;
+      it.second.get_attr(op, &value);
+      (void)attr_list.emplace(it.second.name, value);
+  }
+  return attr_list;
+}
+
 std::map<std::string, ValuePtr> OpAdapterImpl::GetNormalOpAttrList(const OperatorPtr &op,
                                                                    const AnfNodePtr &node) const {
   MS_EXCEPTION_IF_NULL(node);
