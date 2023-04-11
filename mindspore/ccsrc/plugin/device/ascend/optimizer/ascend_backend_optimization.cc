@@ -393,7 +393,7 @@ void AscendBackendIRFusionOptimization(const std::shared_ptr<session::KernelGrap
   ir_fusion_pm->AddPass(std::make_shared<SeedAdapter>());
   ir_fusion_pm->AddPass(std::make_shared<AddStatusInputForRandomOperator>());
   ir_fusion_pm->AddPass(std::make_shared<EraseVisitAttr>());
-  ir_fusion_pm->AddPass(std::make_shared<BnSplit>());
+  // ir_fusion_pm->AddPass(std::make_shared<BnSplit>());
   ir_fusion_pm->AddPass(std::make_shared<BnGradSplit>());
   ir_fusion_pm->AddPass(std::make_shared<SyncBnSplit>());
   ir_fusion_pm->AddPass(std::make_shared<SyncBnGradSplit>());
@@ -470,7 +470,7 @@ void RunOpAscendBackendIRFusionOptimization(const std::shared_ptr<session::Kerne
   ir_fusion_pm->AddPass(std::make_shared<SeedAdapter>());
   ir_fusion_pm->AddPass(std::make_shared<AddStatusInputForRandomOperator>());
   ir_fusion_pm->AddPass(std::make_shared<EraseVisitAttr>());
-  ir_fusion_pm->AddPass(std::make_shared<BnSplit>());
+  // ir_fusion_pm->AddPass(std::make_shared<BnSplit>());
   ir_fusion_pm->AddPass(std::make_shared<BnGradSplit>());
   ir_fusion_pm->AddPass(std::make_shared<SyncBnSplit>());
   ir_fusion_pm->AddPass(std::make_shared<SyncBnGradSplit>());
@@ -556,8 +556,7 @@ void AscendAfterInlineOptimization(const std::shared_ptr<session::KernelGraph> &
 
 void AscendBackendOptimizeACL(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  MS_LOG(INFO) << "Status record: start ascend backend optimize acl pass. graph id: "
-               << kernel_graph->graph_id();
+  MS_LOG(INFO) << "Status record: start ascend backend optimize acl pass. graph id: " << kernel_graph->graph_id();
   PROF_START(ascend_backend_optimize_acl);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -580,8 +579,7 @@ void AscendBackendOptimizeACL(const std::shared_ptr<session::KernelGraph> &kerne
   }
 #endif
   PROF_END(ascend_backend_optimize_acl);
-  MS_LOG(INFO) << "Status record: end ascend backend optimize acl pass. graph id: "
-               << kernel_graph->graph_id();
+  MS_LOG(INFO) << "Status record: end ascend backend optimize acl pass. graph id: " << kernel_graph->graph_id();
 }
 
 void AscendBackendOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
@@ -718,6 +716,7 @@ void AscendBackendUBFusionOptimization(const std::shared_ptr<session::KernelGrap
 PassManagerPtr GetAscendUnifyMindIRPassManager() {
   auto unify_mindir_pm = std::make_shared<opt::PassManager>("unify_mindir_pm");
   // unify_mindir_pm->AddPass(std::make_shared<opt::BatchNormTransform>());
+  unify_mindir_pm->AddPass(std::make_shared<BnSplit>());
 
   // unify_mindir_pm->AddPass(std::make_shared<opt::AvgPoolGradForGE>());
   unify_mindir_pm->AddPass(std::make_shared<opt::AvgPoolGradUnifyMindIR>());

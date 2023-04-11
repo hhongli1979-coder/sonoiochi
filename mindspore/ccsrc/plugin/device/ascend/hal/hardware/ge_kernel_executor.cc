@@ -39,7 +39,6 @@
 #include "kernel/host/host_kernel_build.h"
 #include "kernel/host/host_kernel_metadata.h"
 #include "kernel/kernel_build_info.h"
-#include "plugin/device/ascend/optimizer/ge_optimization.h"
 
 using Adx::AdxRegDumpProcessCallBack;
 using mindspore::device::ascend::ProfilingManager;
@@ -224,8 +223,6 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  // ge pass
-  opt::GeOptimization(kernel_graph);
   // select kernel
   const auto &kernels = kernel_graph->execution_order();
   for (const auto &kernel : kernels) {
