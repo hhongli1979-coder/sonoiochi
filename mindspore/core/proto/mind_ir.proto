@@ -46,6 +46,7 @@ message AttributeProto {
     SYMBOL = 35;
     TYPE_NULL = 36;
     MAP_TENSOR = 37;
+    SCALAR = 38;
   }
   message SeqInfoProto{
     optional bool is_dyn_len = 18;                 // store if tuple is dynamic length
