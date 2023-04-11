@@ -75,6 +75,7 @@ REG_ADPT_DESC(FlattenGrad, kNameFlattenGrad, ADPT_DESC(Reshape))
 
 // TransShape
 INPUT_MAP(TransShape) = {{1, INPUT_DESC(x)}};
+INPUT_ATTR_MAP(TransShape) = {};
 ATTR_MAP(TransShape) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(TransShape) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(TransShape, kNameTransShape, ADPT_DESC(TransShape))
