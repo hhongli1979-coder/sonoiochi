@@ -72,7 +72,7 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
   }
 
   auto output_supported_dtypes = info->output_supported_dtypes();
-  size_t output_num = AnfAlgo::GetOutputTensorNum(node);
+  size_t output_num = AnfUtils::GetOutputTensorNum(node);
   for (size_t i = 0; i < output_num; ++i) {
     auto base_type = common::AnfAlgo::GetOutputInferDataType(node, i);
     // TODO(XXX): REMOVE
