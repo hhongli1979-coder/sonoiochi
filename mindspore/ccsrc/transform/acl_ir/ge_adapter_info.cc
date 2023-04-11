@@ -23,10 +23,7 @@
 
 namespace mindspore {
 namespace transform {
-void GeAdapterInfo::GetAttrAndValue(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  info_.attr_value = std::move(adapter_->GetNormalOpAttrList(node));
-}
+void GeAdapterInfo::GetAttrAndValue() { info_.attr_value = adapter_->GetOpAttrList();}
 
 void GeAdapterInfo::GetOpType() { info_.op_type = std::move(adapter_->getOpType()); }
 
@@ -77,7 +74,7 @@ void GeAdapterInfo::GetAclDynamicOutputNames() {
 
 void GeAdapterInfo::InitInfo(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  GetAttrAndValue(node);
+  GetAttrAndValue();
   GetOpType();
 }
 
