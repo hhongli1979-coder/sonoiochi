@@ -65,8 +65,8 @@ void BinaryCrossEntropyCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> 
   const T *weight = weight_defined_ ? reinterpret_cast<T *>(inputs[2]->addr) : nullptr;
   auto *loss = reinterpret_cast<T *>(outputs[0]->addr);
   std::vector<T> tmp_loss(input_size_);
-  auto epsilon = static_cast<T>(1e-12);
   auto one = static_cast<T>(1);
+  T neg_hundred = static_cast<T>(-100);
 
   std::function<void(size_t, size_t)> func;
   if (reduction_ == kNone) {
@@ -74,8 +74,9 @@ void BinaryCrossEntropyCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> 
       func = [&](size_t start, size_t end) -> void {
         for (size_t i = start; i < end; i++) {
           CheckInput(input_x[i]);
-          auto value = static_cast<T>(-weight[i] * (input_y[i] * log(input_x[i] + epsilon) +
-                                                    (one - input_y[i]) * log(one - input_x[i] + epsilon)));
+          auto log_first = std::max<T>(log(input_x[i]), neg_hundred);
+          auto log_second = std::max<T>(log(one - input_x[i]), neg_hundred);
+          auto value = static_cast<T>(-weight[i] * (input_y[i] * log_first + (one - input_y[i]) * log_second));
           loss[i] = value;
         }
       };
@@ -83,8 +84,9 @@ void BinaryCrossEntropyCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> 
       func = [&](size_t start, size_t end) -> void {
         for (size_t i = start; i < end; i++) {
           CheckInput(input_x[i]);
-          auto value = static_cast<T>(
-            -(input_y[i] * log(input_x[i] + epsilon) + (one - input_y[i]) * log(one - input_x[i] + epsilon)));
+          auto log_first = std::max<T>(log(input_x[i]), neg_hundred);
+          auto log_second = std::max<T>(log(one - input_x[i]), neg_hundred);
+          auto value = static_cast<T>(-(input_y[i] * log_first + (one - input_y[i]) * log_second));
           loss[i] = value;
         }
       };
@@ -94,8 +96,9 @@ void BinaryCrossEntropyCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> 
       func = [&](size_t start, size_t end) -> void {
         for (size_t i = start; i < end; i++) {
           CheckInput(input_x[i]);
-          auto value = static_cast<T>(-weight[i] * (input_y[i] * log(input_x[i] + epsilon) +
-                                                    (one - input_y[i]) * log(one - input_x[i] + epsilon)));
+          auto log_first = std::max<T>(log(input_x[i]), neg_hundred);
+          auto log_second = std::max<T>(log(one - input_x[i]), neg_hundred);
+          auto value = static_cast<T>(-weight[i] * (input_y[i] * log_first + (one - input_y[i]) * log_second));
           tmp_loss[i] = value;
         }
       };
@@ -103,8 +106,9 @@ void BinaryCrossEntropyCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> 
       func = [&](size_t start, size_t end) -> void {
         for (size_t i = start; i < end; i++) {
           CheckInput(input_x[i]);
-          auto value = static_cast<T>(
-            -(input_y[i] * log(input_x[i] + epsilon) + (one - input_y[i]) * log(one - input_x[i] + epsilon)));
+          auto log_first = std::max<T>(log(input_x[i]), neg_hundred);
+          auto log_second = std::max<T>(log(one - input_x[i]), neg_hundred);
+          auto value = static_cast<T>(-(input_y[i] * log_first + (one - input_y[i]) * log_second));
           tmp_loss[i] = value;
         }
       };
