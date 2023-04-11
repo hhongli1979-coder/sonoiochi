@@ -62,6 +62,9 @@ bool ReduceAxisUpdate::IsAxisEmpty(const ValueNodePtr &axis_node) const {
     auto list = value->cast<ValueListPtr>();
     MS_EXCEPTION_IF_NULL(list);
     return list->size() == 0;
+  } else if (value->isa<tensor::Tensor>()) {
+    auto tensor = value->cast<tensor::TensorPtr>();
+    return tensor->DataSize() == 0;
   }
 
   return false;
