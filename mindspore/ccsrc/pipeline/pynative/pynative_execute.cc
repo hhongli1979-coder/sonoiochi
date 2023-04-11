@@ -90,7 +90,9 @@ bool PyNativeExecutor::DisablePyTraceAsync(const FrontendOpRunInfoPtr &op_run_in
 #else
   const auto &op_prim = op_run_info->op_prim;
   return forward_executor()->IsVmOp(op_run_info->base_op_run_info.op_name) || op_prim->name() == "Custom" ||
-         ScopedFallbackRunning::on() || MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+         ScopedFallbackRunning::on() || MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) ||
+         (op_run_info->base_op_run_info.use_dynamic_shape_process &&
+          MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
 #endif
 }
 
