@@ -661,19 +661,22 @@ void CreateEdgeBetweenTwoOps(const OperatorInfoPtr &prev_op_info, const Operator
   } else {
     edge_ptr = std::make_shared<Edge>(edge_name, prev_op_info, node_op_info, output_index, input_index - 1, false);
   }
+  bool use_sp = (ParallelContext::GetInstance()->strategy_search_mode() == kShardingPropagation) ||
+                (ParallelContext::GetInstance()->sharding_propagation());
 
   // Init costs for this edge
-  if (edge_ptr->InitEdgeCost() != SUCCESS) {
+  if (!use_sp && edge_ptr->InitEdgeCost() != SUCCESS) {
     MS_LOG(EXCEPTION) << "Edge cost initialization failed";
   }
   node_op_info->AddPrevEdge(edge_ptr);
   prev_op_info->AddSuccEdge(edge_ptr);
   entire_costgraph->AddEdge(prev_op_info, node_op_info, edge_ptr);
-  bool use_sp = (ParallelContext::GetInstance()->strategy_search_mode() == kShardingPropagation) ||
-                (ParallelContext::GetInstance()->sharding_propagation());
   if (use_sp && (prev_prim->name() == CAST) &&
       (configured_stra_ops_.find(node_op_info) != configured_stra_ops_.end())) {
     const auto next_op_stra = configured_stra_ops_[node_op_info];
+    if (edge_ptr->InitEdgeCost() != SUCCESS) {
+      MS_LOG(EXCEPTION) << "Edge cost initialization failed";
+    }
     const auto cast_stra = edge_ptr->GetPrevOpStrategyByNextOpStrategyWithMiniComm(next_op_stra);
     if (cast_stra == nullptr) {
       MS_LOG(EXCEPTION) << "No available strategy for: " << prev_op_info->name();
@@ -716,6 +719,34 @@ static void CreateEdgeAccrossMakeList(const CNodePtr &cnode, const PrimitivePtr 
     *prev_prim = (*prev_prim_anf_node)->value()->cast<PrimitivePtr>();
     auto prev_op_info = (*prev_cnode)->user_data<OperatorInfo>();
     CreateEdgeBetweenTwoOps(prev_op_info, node_op_info, cnode, *prev_cnode, prim, *prev_prim, 0, j, edge_count);
+  }
+}
+
+static void CreateEdgeAccrossTupleGetItem(CNodePtr *prev_cnode, ValueNodePtr *prev_prim_anf_node,
+                                          PrimitivePtr *prev_prim, size_t *edge_count, const CNodePtr &cnode,
+                                          const PrimitivePtr &prim, const OperatorInfoPtr &node_op_info,
+                                          size_t *output_index) {
+  *output_index = LongToSize(GetValue<int64_t>(GetValueNode((*prev_cnode)->input(2))));
+  *prev_cnode = (*prev_cnode)->input(1)->cast<CNodePtr>();
+  bool bool_result_tuple = (prev_cnode == nullptr) || (!IsValueNode<Primitive>((*prev_cnode)->input(0)));
+  if (bool_result_tuple) {
+    return;
+  }
+  *prev_prim_anf_node = (*prev_cnode)->input(0)->cast<ValueNodePtr>();
+  *prev_prim = (*prev_prim_anf_node)->value()->cast<PrimitivePtr>();
+  if ((*prev_prim)->name() == prim::kStopGradient) {
+    *prev_cnode = (*prev_cnode)->input(1)->cast<CNodePtr>();
+    *prev_prim_anf_node = (*prev_cnode)->input(0)->cast<ValueNodePtr>();
+    *prev_prim = (*prev_prim_anf_node)->value()->cast<PrimitivePtr>();
+  }
+  if ((*prev_prim)->name() == prim::kMakeTuple) {
+    *prev_cnode = (*prev_cnode)->input(*output_index + 1)->cast<CNodePtr>();
+    *prev_prim_anf_node = (*prev_cnode)->input(0)->cast<ValueNodePtr>();
+    *prev_prim = (*prev_prim_anf_node)->value()->cast<PrimitivePtr>();
+    *output_index = 0;
+  }
+  if (!IsAutoParallelCareNode((*prev_cnode))) {
+    MS_LOG(EXCEPTION) << "Did not create OperatorInfo for : " << (*prev_prim)->name();
   }
 }
 
@@ -849,7 +880,7 @@ void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
       (void)target_without_duplicate.insert(std::to_string(input_index) +
                                             target_cnode->user_data<OperatorInfo>()->name());
     }
-    if (target_without_duplicate.size() <= 1) {
+    if (target_without_duplicate.size() <= 1 || parameter_name.empty()) {
       continue;
     }
 
@@ -927,7 +958,9 @@ void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
         std::make_shared<Edge>(edge_name, tmp_identity_ptr, target_op_info, 0, input_index - 1, false, true);
       ApplyApproximationForParaNode(target_op_info);
 
-      if (edge_ptr->InitEdgeCost() != SUCCESS) {
+      bool use_sp = (ParallelContext::GetInstance()->strategy_search_mode() == kShardingPropagation) ||
+                    (ParallelContext::GetInstance()->sharding_propagation());
+      if (!use_sp && edge_ptr->InitEdgeCost() != SUCCESS) {
         MS_LOG(EXCEPTION) << "Edge cost initialization failed";
       }
       target_op_info->AddPrevEdge(edge_ptr);
@@ -1070,13 +1103,13 @@ Status ParallelStrategySearch(const std::vector<AnfNodePtr> &all_nodes, const Fu
                << " edges.";
 
   // Step 3.1: Calculate the memory usage
-  if (entire_costgraph->CalculateMemoryCost() != SUCCESS) {
+  bool use_sp = (ParallelContext::GetInstance()->strategy_search_mode() == kShardingPropagation) ||
+                (ParallelContext::GetInstance()->sharding_propagation());
+  if (!use_sp && entire_costgraph->CalculateMemoryCost() != SUCCESS) {
     MS_LOG(EXCEPTION) << "Calculating memory cost failed.";
   }
 
   // Step 4: run the strategy searching algorithm
-  bool use_sp = (ParallelContext::GetInstance()->strategy_search_mode() == kShardingPropagation) ||
-                (ParallelContext::GetInstance()->sharding_propagation());
   if (use_sp) {
     entire_costgraph->StrategyPropagate(configured_stra_ops_);
   } else if (GetStrategy(entire_costgraph) != SUCCESS) {

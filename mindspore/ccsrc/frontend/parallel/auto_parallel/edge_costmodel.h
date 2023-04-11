@@ -91,7 +91,8 @@ class Edge {
   int64_t GetReshapeSWCIndexByPrevOpStrategy(const StrategyPtr &prev_op_stra);
   StrategyPtr GetPrevOpStrategyByReshapeSWCIndex(int64_t swc_index);
   StrategyPtr GetNextOpStrategyByReshapeSWCIndex(int64_t swc_index);
-  bool CheckStrategyConsistency(StrategyPtr prev_stra, StrategyPtr next_stra);
+  bool CheckStrategyConsistency(StrategyPtr prev_stra, StrategyPtr next_stra,
+                                std::set<OperatorInfoPtr> *_diff_stra_params);
 
   void SetCostMapAndInputOutput(const std::map<CostPtrKey, CostPtrList> &cost_map);
   // For two operators u--->v, given the output tensor layout of u,
@@ -145,6 +146,7 @@ class Edge {
   void set_selected_cost(const CostPtr &cost) { selected_cost_ = cost; }
   const CostPtr &selected_cost() const { return selected_cost_; }
   void set_parameter_involve(int64_t para_invol) { is_output_parameter_involve_ = para_invol; }
+  void set_next_op_input_index(size_t next_op_input_index) { next_op_input_index_ = next_op_input_index; }
   // In the training phase, when the input of a operator contains WEIGHT or a output from other operators involving
   // WEIGHT, then these input should stay in memory until it is used in the backward phase, which is kept in memory
   // at the end of forward phase.
