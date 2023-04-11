@@ -277,6 +277,9 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
       (void)args_spec_list.emplace_back(updated_abs);
     } else {
       auto abs = real_input->abstract();
+      MS_EXCEPTION_IF_NULL(abs);
+      MS_LOG(DEBUG) << "Real input node:" << real_input->DebugString() << " abs:" << abs->ToString()
+                    << " index:" << real_input_index;
       if (abs->isa<abstract::AbstractSequence>() && !AnfAlgo::IsRealSquenceOutput(real_input)) {
         auto abs_seq = abs->cast<abstract::AbstractSequencePtr>();
         MS_EXCEPTION_IF_NULL(abs_seq);

@@ -915,12 +915,13 @@ void AnfAlgo::SetScalarTupleOutputInferType(const std::vector<TypeId> &types, co
       return;
     }
   }
-  MS_LOG(DEBUG) << "Check abs for scalar";
+  MS_LOG(DEBUG) << "Check abs for scalar, type size:" << types.size();
   for (size_t i = 0; i < types.size(); ++i) {
     abstract::AbstractScalarPtr abstract = std::make_shared<abstract::AbstractScalar>(TypeIdToType(types[i]));
     (void)abstract_list.emplace_back(abstract);
   }
   auto abstract_tuple = std::make_shared<abstract::AbstractTuple>(abstract_list);
+  MS_LOG(DEBUG) << "set abs:" << abstract_tuple->ToString() << " to node:" << node->DebugString();
   node->set_abstract(abstract_tuple);
 }
 
@@ -2065,6 +2066,8 @@ bool AnfAlgo::IsDynamicSequence(const AnfNodePtr &node) {
       AnfAlgo::SetNodeAttr(kAttrDynamicLenName, MakeValue(is_dynamic), cnode);
       return is_dynamic;
     }
+  } else if (node->isa<ValueNode>()) {
+    return is_dynamic_len_func();
   }
   return false;
 }

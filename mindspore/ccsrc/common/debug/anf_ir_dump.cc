@@ -256,6 +256,8 @@ void DumpOperator(const AnfNodePtr &node, const std::shared_ptr<SubGraphIRInfo> 
   } else if (op->isa<ValueNode>()) {
     auto value = GetValueNode(op);
     if (value != nullptr) {
+      if(op->abstract() != nullptr)
+        gsub->buffer << "abs ptr:" << op->abstract().get() << ", str:" << op->abstract()->ToString();
       gsub->buffer << value->ToString();
     }
   } else {
