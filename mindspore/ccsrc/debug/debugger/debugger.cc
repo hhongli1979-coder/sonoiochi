@@ -477,7 +477,7 @@ uint32_t Debugger::GetRankID() {
   const auto &device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_target, device_id});
   uint32_t rank_id = 0;
-  auto &kernel_executor = device_context->kernel_executor_;
+  auto kernel_executor = device_context->GetKernelExecutor(false);
   if (kernel_executor != nullptr) {
     rank_id = kernel_executor->GetRankID();
   }

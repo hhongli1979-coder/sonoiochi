@@ -190,15 +190,23 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
 }  // namespace
 
 void GeKernelExecutor::Initialize() {
+  if (initialized_) {
+    return;
+  }
   MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::Initialize";
   res_manager_ = dynamic_cast<AscendDeviceResManager *>(device_context_->device_res_manager_.get());
   MS_EXCEPTION_IF_NULL(res_manager_);
+  initialized_ = true;
 }
 
 void GeKernelExecutor::Destroy() {
+  if (!initialized_) {
+    return;
+  }
   MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::Destroy";
   AscendGraphOptimization::GetInstance().Reset();
   res_manager_ = nullptr;
+  initialized_ = false;
 }
 
 void GeKernelExecutor::UnifyMindIR(const KernelGraphPtr &graph) const {

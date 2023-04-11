@@ -221,8 +221,8 @@ std::string GetEnableNewAcl() {
   // TODO: need delete
   auto enable_new_acl = common::GetEnv("ENABLE_NEW_ACL");
   if (enable_new_acl.empty()) {
-    enable_new_acl = "0";
-    MS_LOG(WARNING) << "Can not find ENABLE_NEW_ACL in environment.";
+    enable_new_acl = "2";
+    MS_LOG(WARNING) << "Can not find ENABLE_NEW_ACL in environment, ENABLE_NEW_ACL=2 as the default value.";
   }
   return enable_new_acl;
 }

@@ -36,8 +36,8 @@ class GeKernelExecutor : public KernelExecutor {
   GeKernelExecutor() = default;
   ~GeKernelExecutor() override = default;
 
-  void Initialize();
-  void Destroy();
+  void Initialize() override;
+  void Destroy() override;
 
   // Optimize the kernel graph for graph mode.
   void OptimizeGraph(const FuncGraphPtr &graph) const override;
@@ -72,6 +72,7 @@ class GeKernelExecutor : public KernelExecutor {
 
   mutable std::set<CNodePtr> nop_op_to_memcpy_;
   AscendDeviceResManager *res_manager_{nullptr};
+  bool initialized_ = false;
 };
 }  // namespace ascend
 }  // namespace device

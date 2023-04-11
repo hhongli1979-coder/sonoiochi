@@ -1616,7 +1616,7 @@ void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) const {
       uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
       const auto &device_context =
         device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_target, device_id});
-      auto &kernel_executor = device_context->kernel_executor_;
+      auto kernel_executor = device_context->GetKernelExecutor(false);
       if (kernel_executor != nullptr) {
         rank_id = kernel_executor->GetRankID();
       }
