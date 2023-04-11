@@ -93,7 +93,7 @@ class WeightQuantizer : public Quantizer {
     dequant_strategy_ = param_->weightQuantParam.dequant_strategy;
     max_segments_ = param_->weightQuantParam.max_segments;
     if (param_->weightQuantParam.dequant_strategy == ON_THE_FLY) {
-      weight_quant_type_ = WeightQuantType::FIXED_BIT_PER_LAYER;
+      weight_quant_type_ = WeightQuantType::FIXED_BIT_PER_CHANNEL;
     }
   }
 
@@ -140,7 +140,7 @@ class WeightQuantizer : public Quantizer {
   std::unique_ptr<QuantStrategy> quant_strategy_;
   quant::QuantType quant_type_{quant::QUANT_WEIGHT};
   bool enable_encode_{true};
-  WeightQuantType weight_quant_type_ = WeightQuantType::FIXED_BIT_PER_LAYER;
+  WeightQuantType weight_quant_type_ = WeightQuantType::FIXED_BIT_PER_CHANNEL;
   DequantStrategy dequant_strategy_ = DEFAULT;
   int max_segments_{1};
   // Support for mark shared weight node.

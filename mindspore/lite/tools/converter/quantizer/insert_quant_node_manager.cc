@@ -30,6 +30,9 @@
 #include "tools/converter/quantizer/fse_decoder.h"
 #include "ops/fse_decode.h"
 #include "ops/op_name.h"
+#include "ops/cast.h"
+#include "ops/fusion/mul_fusion.h"
+#include "ops/fusion/add_fusion.h"
 #include "ir/dtype.h"
 
 namespace mindspore::lite::quant {
@@ -490,50 +493,35 @@ int InsertQuantNodeManager::InsertQuantDtypeCastFlyNode(const FuncGraphPtr &func
   }
   auto input_quant_params = curr_primitive_quant_param_holder->get_input_quant_params().at(input_index - kPrimOffset);
 
-  ValueNodePtr new_primitive = NewQuantCastPrimitive(src_dtype, dst_dtype, input_quant_params, {}, axis, false);
-  std::vector<float> scales;
-  std::vector<int> zps;
-  std::vector<float> mean_corrs;
-  std::vector<float> var_corrs;
-  for (size_t i = 0; i < input_quant_params.size(); ++i) {
-    scales.push_back(static_cast<float>(input_quant_params.at(i).scale));
-    zps.push_back(static_cast<int64_t>(input_quant_params.at(i).zeroPoint));
-    mean_corrs.push_back(static_cast<float>(input_quant_params.at(i).meanCorr));
-    var_corrs.push_back(static_cast<float>(input_quant_params.at(i).varCorr));
-  }
-  auto scales_node = opt::BuildFloatVecParameterNode(func_graph, scales, "scales");
-  auto zps_node = opt::BuildIntVecParameterNode(func_graph, zps, "zps");
-  auto mean_corrs_node = opt::BuildFloatVecParameterNode(func_graph, mean_corrs, "mean_corrs");
-  auto var_corrs_node = opt::BuildFloatVecParameterNode(func_graph, var_corrs, "var_corrs");
+  // Insert cast node
+  auto cast_cnode = NewCastNode(func_graph, input_node, dst_dtype);
+  CHECK_NULL_RETURN(cast_cnode);
 
-  std::vector<AnfNodePtr> op_inputs = {new_primitive, input_node,      scales_node,
-                                       zps_node,      mean_corrs_node, var_corrs_node};
-  auto quant_cast_cnode = func_graph->NewCNode(op_inputs);
-  CHECK_NULL_RETURN(quant_cast_cnode);
-  auto strings = SplitStringToVector(cnode->fullname_with_scope(), "-op");
-  int index = 0;
-  if (!ConvertIntNum(strings.at(strings.size() - 1), &index)) {
-    index = 0;
+  std::vector<float16> scales;
+  std::vector<float16> zps;
+  //  std::vector<float> mean_corrs;
+  //  std::vector<float> var_corrs;
+  for (size_t i = 0; i < input_quant_params.size(); ++i) {
+    scales.push_back(static_cast<float16>(input_quant_params.at(i).scale));
+    zps.push_back(static_cast<float16>(-input_quant_params.at(i).zeroPoint));
+    //    mean_corrs.push_back(static_cast<float>(input_quant_params.at(i).meanCorr));
+    //    var_corrs.push_back(static_cast<float>(input_quant_params.at(i).varCorr));
   }
-  const int quant_dtype_cast_offset = 10000;
-  quant_cast_cnode->set_fullname_with_scope(strings.at(0) + "-QuantDtypeCast-op" +
-                                            std::to_string(index + quant_dtype_cast_offset));
-  opt::NodeInferShape infer;
-  auto status = infer.InferShape(quant_cast_cnode);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << quant_cast_cnode->fullname_with_scope() << " InferShape failed.";
-    return RET_ERROR;
-  }
+
+  auto scales_node =
+    opt::BuildFloat16VecParameterNode(func_graph, scales, input_node->fullname_with_scope() + "-scales");
+
+  auto zps_node = opt::BuildFloat16VecParameterNode(func_graph, zps, input_node->fullname_with_scope() + "-zps");
+
+  auto add_cnode = NewAddNode(func_graph, cast_cnode, zps_node);
+  CHECK_NULL_RETURN(add_cnode);
+
+  auto mul_cnode = NewMulNode(func_graph, add_cnode, scales_node);
+  CHECK_NULL_RETURN(mul_cnode);
+
   auto manager = func_graph->manager();
   CHECK_NULL_RETURN(manager);
-  auto ret = manager->Replace(input_node, quant_cast_cnode);
-  if (!ret) {
-    MS_LOG(ERROR) << "Replace QuantDtypeCast failed.";
-    return RET_ERROR;
-  }
-  //  curr_primitive_quant_param_holder->ClearQuantParams();
-  MS_LOG(INFO) << "InsertCastNode cnode name: " << quant_cast_cnode->fullname_with_scope()
-               << " src_dtype: " << src_dtype << " dst_dtype: " << dst_dtype;
+  manager->SetEdge(cnode, input_index, mul_cnode);
 
   return RET_OK;
 }
@@ -676,6 +664,44 @@ int InsertQuantNodeManager::CreateFSEInputs(const FuncGraphPtr &func_graph, cons
   free(bit_count_table);
   free(symbol_table);
   return RET_OK;
+}
+
+CNodePtr InsertQuantNodeManager::NewCastNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node,
+                                             int dst_type) {
+  auto prim_c = std::make_shared<ops::Cast>();
+  MS_CHECK_TRUE_MSG(prim_c != nullptr, nullptr, "prim_c is nullptr.");
+  auto prim = prim_c->GetPrim();
+  MS_CHECK_TRUE_MSG(prim != nullptr, nullptr, "prim is nullptr");
+  prim->AddAttr(ops::kDstType, MakeValue(dst_type)->cast<TypePtr>());
+
+  auto dtype_node = opt::BuildIntValueParameterNode(func_graph, dst_type, input_node->fullname_with_scope() + "-dtype");
+  std::vector<AnfNodePtr> cast_op_inputs = {NewValueNode(prim), input_node, dtype_node};
+  auto cast_cnode = func_graph->NewCNode(cast_op_inputs);
+  return cast_cnode;
+}
+
+CNodePtr InsertQuantNodeManager::NewMulNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_1,
+                                            const AnfNodePtr &input_2) {
+  auto prim_c = std::make_shared<ops::MulFusion>();
+  MS_CHECK_TRUE_MSG(prim_c != nullptr, nullptr, "prim_c is nullptr.");
+  auto prim = prim_c->GetPrim();
+  MS_CHECK_TRUE_MSG(prim != nullptr, nullptr, "prim is nullptr");
+
+  std::vector<AnfNodePtr> op_inputs = {NewValueNode(prim), input_1, input_2};
+  auto cnode = func_graph->NewCNode(op_inputs);
+  return cnode;
+}
+
+CNodePtr InsertQuantNodeManager::NewAddNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_1,
+                                            const AnfNodePtr &input_2) {
+  auto prim_c = std::make_shared<ops::AddFusion>();
+  MS_CHECK_TRUE_MSG(prim_c != nullptr, nullptr, "prim_c is nullptr.");
+  auto prim = prim_c->GetPrim();
+  MS_CHECK_TRUE_MSG(prim != nullptr, nullptr, "prim is nullptr");
+
+  std::vector<AnfNodePtr> op_inputs = {NewValueNode(prim), input_1, input_2};
+  auto cnode = func_graph->NewCNode(op_inputs);
+  return cnode;
 }
 
 ValueNodePtr InsertQuantNodeManager::NewQuantCastPrimitive(int src_type, int dst_type,

@@ -339,6 +339,7 @@ int WeightQuantizer::InsertDequantNode(const FuncGraphPtr &func_graph, const CNo
       return status;
     }
   } else {
+    // TODO cast+mul+add
     MS_LOG(INFO) << tensor_name << " insert WeightQuant node";
     auto axis = GetPreferredDim(cnode, idx - kPrimOffset, ConvertShapeVectorToInt32(tensor_info->shape_c()));
     if (type_id == kNumberTypeFloat32) {
