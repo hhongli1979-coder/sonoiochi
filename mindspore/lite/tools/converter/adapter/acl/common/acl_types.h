@@ -45,6 +45,16 @@ struct AclModelOptionCfg {
   std::string dump_path;
   std::string dump_model_name;
   std::string custom_opp_path;
+  std::string op_type_list_for_impl_mode;
+  std::string enable_small_channel;
+  std::string modify_mixlist;
+  std::string compression_optimize_conf;
+  std::string out_nodes;
+  std::string input_fp16_nodes;
+  std::string op_debug_level;
+  std::string op_compiler_cache_dir;
+  std::string op_compiler_cache_mode;
+  std::string op_debug_config;
 };
 
 constexpr auto kOutputShapes = "outputs_shape";

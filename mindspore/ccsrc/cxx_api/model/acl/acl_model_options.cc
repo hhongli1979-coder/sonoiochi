@@ -58,6 +58,10 @@ AclModelOptions::AclModelOptions(const std::shared_ptr<Context> &context) {
   fusion_switch_cfg_path_ = ascend_info->GetFusionSwitchConfigPath();
   device_id_ = ascend_info->GetDeviceID();
   buffer_optimize_mode_ = ascend_info->GetBufferOptimizeMode();
+  enable_small_channel_ = ascend_info->GetEnableSmallChannel();
+  op_type_list_for_impl_mode_ = ascend_info->GetOpTypeListForImplMode();
+  modify_mixlist_ = ascend_info->GetModifyMixlist();
+  compression_optimize_conf_ = ascend_info->GetCompressionOptimizeConf();
   if (!ascend_info->GetInputShape().empty()) {
     input_shape_ = ascend_info->GetInputShape();
   }
@@ -93,12 +97,22 @@ void AclModelOptions::RenameInput(const std::vector<std::string> &input_names) {
 std::tuple<std::map<std::string, std::string>, std::map<std::string, std::string>> AclModelOptions::GenAclOptions()
   const {
   const std::map<std::string const *, std::string> init_options_map = {
+    {&op_debug_level_, ge::ir_option::OP_DEBUG_LEVEL},
+    {&op_compiler_cache_dir_, ge::ir_option::OP_COMPILER_CACHE_DIR},
+    {&op_compiler_cache_mode_, ge::ir_option::OP_COMPILER_CACHE_MODE},
+    {&op_debug_config_, ge::ir_option::OP_DEBUG_CONFIG},
+    {&out_nodes_, ge::ir_option::OUT_NODES},
+    {&input_fp16_nodes_, ge::ir_option::INPUT_FP16_NODES},
+    {&enable_small_channel_, ge::ir_option::ENABLE_SMALL_CHANNEL},
+    {&compression_optimize_conf_, ge::ir_option::COMPRESSION_OPTIMIZE_CONF},
+    {&op_type_list_for_impl_mode_, ge::ir_option::OPTYPELIST_FOR_IMPLMODE},
     {&op_select_impl_mode_, ge::ir_option::OP_SELECT_IMPL_MODE},
     {&soc_version_, ge::ir_option::SOC_VERSION},
     {&fusion_switch_cfg_path_, ge::ir_option::FUSION_SWITCH_FILE},
     {&buffer_optimize_mode_, ge::ir_option::BUFFER_OPTIMIZE}};
 
   const std::map<std::string const *, std::string> build_options_map = {
+    {&modify_mixlist_, ge::ir_option::MODIFY_MIXLIST},
     {&insert_op_cfg_path_, ge::ir_option::INSERT_OP_FILE},
     {&input_format_, ge::ir_option::INPUT_FORMAT},
     {&input_shape_, ge::ir_option::INPUT_SHAPE},

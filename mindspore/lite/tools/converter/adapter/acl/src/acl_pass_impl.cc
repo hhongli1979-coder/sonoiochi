@@ -448,6 +448,36 @@ void AclPassImpl::SetAclModelInitOptions(const std::shared_ptr<AscendDeviceInfo>
   if (!user_options_cfg_.buffer_optimize.empty()) {
     ascend_info->SetBufferOptimizeMode(user_options_cfg_.buffer_optimize);
   }
+  if (!user_options_cfg_.enable_small_channel.empty()) {
+    ascend_info->SetEnableSmallChannel(user_options_cfg_.enable_small_channel);
+  }
+  if (!user_options_cfg_.op_type_list_for_impl_mode.empty()) {
+    ascend_info->SetOpTypeListForImplMode(user_options_cfg_.op_type_list_for_impl_mode);
+  }
+  if (!user_options_cfg_.modify_mixlist.empty()) {
+    ascend_info->SetModifyMixlist(user_options_cfg_.modify_mixlist);
+  }
+  if (!user_options_cfg_.compression_optimize_conf.empty()) {
+    ascend_info->SetCompressionOptimizeConf(user_options_cfg_.compression_optimize_conf);
+  }
+  if (!user_options_cfg_.out_nodes.empty()) {
+    ascend_info->SetOutNodes(user_options_cfg_.out_nodes);
+  }
+  if (!user_options_cfg_.input_fp16_nodes.empty()) {
+    ascend_info->SetInputFp16Nodes(user_options_cfg_.input_fp16_nodes);
+  }
+  if (!user_options_cfg_.op_debug_level.empty()) {
+    ascend_info->SetOpDebugConfig(user_options_cfg_.op_debug_level);
+  }
+  if (!user_options_cfg_.op_compiler_cache_dir.empty()) {
+    ascend_info->SetOpCompilerCacheDir(user_options_cfg_.op_compiler_cache_dir);
+  }
+  if (!user_options_cfg_.op_compiler_cache_mode.empty()) {
+    ascend_info->SetOpCompilerCacheMode(user_options_cfg_.op_compiler_cache_mode);
+  }
+  if (!user_options_cfg_.op_debug_config.empty()) {
+    ascend_info->SetOpDebugConfig(user_options_cfg_.op_debug_config);
+  }
 }
 
 void AclPassImpl::SetAclModelBuildOptions(const std::shared_ptr<AscendDeviceInfo> &ascend_info) {
