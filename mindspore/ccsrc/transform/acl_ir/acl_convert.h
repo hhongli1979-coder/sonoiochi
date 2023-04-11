@@ -37,7 +37,9 @@ class AclConverter {
  public:
   void ConvertToAclInput(const std::vector<AddressPtr> &inputs, const std::vector<TensorParams> &input_params);
   void ConvertToAclOutput(const std::vector<AddressPtr> &outputs, const std::vector<TensorParams> &output_params);
-  void ConvertToAclAttr(const AnfNodePtr &node);
+  void ConvertInputToAclAttr(const std::vector<tensor::TensorPtr> &inputs, const size_t &input_idx,
+                             const std::string &attr_name);
+  void ConvertToAclAttr(const mindspore::HashMap<std::string, ValuePtr> &attrs);
   void ConvertToAclOpType(const AnfNodePtr &node);
   void Run(void *stream_ptr) { runner_.Run(stream_ptr); }
 
@@ -47,9 +49,9 @@ class AclConverter {
 
   aclDataType ConvertType(TypeId type) const;
   aclFormat ConvertFormat(const std::string &format) const;
-
-  void GetListAttr(const std::string &attr_name, const ValuePtr &value);
-  void GetListListAttr(const std::string &attr_name, const ValuePtr &value);
+  void SetAclAttr(const std::string &attr_name, const ValuePtr &value);
+  void SetListAttr(const std::string &attr_name, const ValuePtr &value);
+  void SetListListAttr(const std::string &attr_name, const ValuePtr &value);
 
   AclRunner runner_;
 };

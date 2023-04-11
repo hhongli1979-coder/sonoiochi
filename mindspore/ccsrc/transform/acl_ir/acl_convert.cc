@@ -15,6 +15,7 @@
  */
 
 #include "transform/acl_ir/acl_convert.h"
+#include "include/common/utils/convert_utils.h"
 
 #include <map>
 #include <algorithm>
@@ -120,27 +121,19 @@ void AclConverter::ConvertToAclOutput(const std::vector<AddressPtr> &outputs,
   }
 }
 
-void AclConverter::ConvertToAclAttr(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  auto info = GeAdapterManager::GetInstance().GetInfo(node, true);
-  auto attr_list = info->attr_value();
-  for (auto [attr_name, attr_value] : attr_list) {
-    if (attr_value->isa<BoolImm>()) {
-      runner_.AddAttr(attr_name, GetValue<bool>(attr_value));
-    } else if (attr_value->isa<Int64Imm>()) {
-      runner_.AddAttr(attr_name, GetValue<int64_t>(attr_value));
-    } else if (attr_value->isa<Int32Imm>()) {
-      runner_.AddAttr(attr_name, static_cast<int64_t>(GetValue<int>(attr_value)));
-    } else if (attr_value->isa<FP32Imm>()) {
-      runner_.AddAttr(attr_name, GetValue<float>(attr_value));
-    } else if (attr_value->isa<StringImm>()) {
-      runner_.AddAttr(attr_name, GetValue<std::string>(attr_value));
-    } else if (attr_value->isa<ValueSequence>()) {
-      GetListAttr(attr_name, attr_value);
-    } else {
-      MS_LOG(INFO) << "Currently not support to Add the attr '" << attr_name
-                   << "' with value: " << attr_value->ToString() << ", perhaps you should add more supported type.";
-    }
+void AclConverter::ConvertInputToAclAttr(const std::vector<tensor::TensorPtr> &inputs, const size_t &input_idx,
+                                         const std::string &attr_name) {
+  if (input_idx >= inputs.size() || input_idx < 0) {
+    MS_LOG(EXCEPTION) << "Invalid input index:" << input_idx << " should be less " << inputs.size()
+                      << " and bigger than 0";
+  }
+  auto tensor_vavlue = CreateValueFromTensor(inputs[input_idx]);
+  SetAclAttr(attr_name, tensor_vavlue);
+}
+
+void AclConverter::ConvertToAclAttr(const mindspore::HashMap<std::string, ValuePtr> &attrs) {
+  for (auto [attr_name, attr_value] : attrs) {
+    SetAclAttr(attr_name, attr_value);
   }
 }
 
@@ -200,7 +193,26 @@ std::pair<aclTensorDesc *, aclDataBuffer *> AclConverter::ConvertTensorToAclDesc
   return std::make_pair(acl_desc, acl_data);
 }
 
-void AclConverter::GetListListAttr(const std::string &attr_name, const ValuePtr &value) {
+void AclConverter::SetAclAttr(const std::string &attr_name, const ValuePtr &value) {
+  if (value->isa<BoolImm>()) {
+    runner_.AddAttr(attr_name, GetValue<bool>(value));
+  } else if (value->isa<Int64Imm>()) {
+    runner_.AddAttr(attr_name, GetValue<int64_t>(value));
+  } else if (value->isa<Int32Imm>()) {
+    runner_.AddAttr(attr_name, static_cast<int64_t>(GetValue<int>(value)));
+  } else if (value->isa<FP32Imm>()) {
+    runner_.AddAttr(attr_name, GetValue<float>(value));
+  } else if (value->isa<StringImm>()) {
+    runner_.AddAttr(attr_name, GetValue<std::string>(value));
+  } else if (value->isa<ValueSequence>()) {
+    SetListAttr(attr_name, value);
+  } else {
+    MS_LOG(INFO) << "Currently not support to Add the attr '" << attr_name << "' with value: " << value->ToString()
+                 << ", perhaps you should add more supported type.";
+  }
+}
+
+void AclConverter::SetListListAttr(const std::string &attr_name, const ValuePtr &value) {
   const auto &value_sequence = value->cast<ValueSequencePtr>()->value();
   if (value_sequence.size() <= 0) {
     return;
@@ -225,7 +237,7 @@ void AclConverter::GetListListAttr(const std::string &attr_name, const ValuePtr 
   }
 }
 
-void AclConverter::GetListAttr(const std::string &attr_name, const ValuePtr &value) {
+void AclConverter::SetListAttr(const std::string &attr_name, const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
   const auto &value_sequence = value->cast<ValueSequencePtr>()->value();
   if (value_sequence.size() <= 0) {
@@ -252,7 +264,7 @@ void AclConverter::GetListAttr(const std::string &attr_name, const ValuePtr &val
     auto value_list = GetValue<std::vector<std::string>>(value);
     runner_.AddAttr(attr_name, value_list);
   } else if (val->isa<ValueSequence>()) {
-    GetListListAttr(attr_name, value);
+    SetListListAttr(attr_name, value);
   } else {
     MS_LOG(INFO) << "Currently not support to Add the attr '" << attr_name << "' with value: " << value->ToString()
                  << ", perhaps you should add more supported type.";
