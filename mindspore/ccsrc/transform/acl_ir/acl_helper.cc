@@ -55,8 +55,7 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
   std::string name = GetCNodeFuncName(cnode);
   auto info = GeAdapterManager::GetInstance().GetInfo(name, true);
   if (info == nullptr) {
-    // TODO(XXX): REMOVE
-    MS_LOG(INFO) << "Unsupported optype!";
+    MS_LOG(INFO) << "Unsupported op type on acl, node name: " << node->fullname_with_scope();
     return UNKNOWN_KERNEL_TYPE;
   }
 
@@ -68,7 +67,7 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
     MS_LOG(INFO) << "XXX input:" << i << " ---" << input_supported_dtypes[i];
     if (!std::any_of(input_supported_dtypes[i].begin(), input_supported_dtypes[i].end(),
                      [base_type](const ::ge::DataType ge_type) { return ConvertGeType(ge_type) == base_type; })) {
-      MS_LOG(INFO) << "Unsupported input dtype:" << base_type;
+      MS_LOG(INFO) << "Unsupported input dtype:" << TypeIdLabel(base_type);
       return UNKNOWN_KERNEL_TYPE;
     }
   }

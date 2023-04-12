@@ -221,6 +221,8 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  // TODO: insert transdata? do some pass?
+  AscendGraphOptimization::GetInstance().OptimizeACLGraph(kernel_graph);
   // select kernel
   const auto &kernels = kernel_graph->execution_order();
   for (const auto &kernel : kernels) {
@@ -233,8 +235,6 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
     GenerateKernelBuildInfo(kernel, kernel_type);
   }
   MS_LOG(WARNING) << "wyc debug, end GeKernelExecutor::OptimizeGraph";
-  // TODO: insert transdata? do some pass?
-  AscendGraphOptimization::GetInstance().OptimizeACLGraph(kernel_graph);
 }
 
 void GeKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
@@ -308,10 +308,10 @@ bool GeKernelExecutor::PySyncRuning() const {
       !res_manager_->SyncStream(kDefaultStreamIndex)) {
     return false;
   }
-//  // TODO, for debug
-//  if (!res_manager_->SyncStream(kDefaultStreamIndex)) {
-//    return false;
-//  }
+  //  // TODO, for debug
+  //  if (!res_manager_->SyncStream(kDefaultStreamIndex)) {
+  //    return false;
+  //  }
   return true;
 }
 
