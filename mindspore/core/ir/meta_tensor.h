@@ -85,7 +85,16 @@ class MS_CORE_API MetaTensor : public Value {
   ///
   /// \param[in] meta_tensor An existing MetaTensor object.
   /// \return A MetaTensor object.
-  MetaTensor &operator=(const MetaTensor &meta_tensor);
+  MetaTensor &operator=(const MetaTensor &other) {
+    if (&other != this) {
+      this->data_type_ = other.data_type_;
+      this->shape_ = other.shape_;
+      this->device_info_ = other.device_info_;
+      this->is_parameter_ = other.is_parameter_;
+      this->param_info_ = other.param_info_;
+    }
+    return *this;
+  }
 
   /// \brief Compares two MetaTensor objects.
   /// The constructed MetaTensor object has the same type and shape with meta_tensor.
