@@ -26,9 +26,6 @@
 
 namespace mindspore {
 namespace opt {
-namespace {
-constexpr auto kAttrTransDataInsertDone = "TransDataInsertDone";
-}  // namespace
 std::string GetTransOpName(const std::string &spec_format) {
   std::string trans_opname = (spec_format == kOpFormat_FRACTAL_ZN_RNN || spec_format == kOpFormat_ND_RNN_BIAS)
                                ? prim::kPrimTransDataRNN->name()
@@ -124,75 +121,6 @@ std::vector<AnfNodePtr> InsertTransDataV2::TryInsertTransOp(const CNodePtr &orig
   return new_inputs;
 }
 
-void InsertTransDataV2::InsertTransDataForOutput(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &mg,
-                                                 const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  MS_EXCEPTION_IF_NULL(mg);
-  MS_EXCEPTION_IF_NULL(node);
-  auto kernel_graph = func_graph->cast<KernelGraphPtr>();
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  if (!AnfUtils::IsRealKernel(node) || !node->isa<CNode>()) {
-    MS_LOG(WARNING) << "Only insert for real node, but got: " << node->fullname_with_scope();
-    return;
-  }
-  auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  if (common::AnfAlgo::HasNodeAttr(kAttrTransDataInsertDone, cnode) &&
-      common::AnfAlgo::GetNodeAttr<bool>(cnode, kAttrTransDataInsertDone)) {
-    MS_LOG(INFO) << "TransData insert Done, no need insert, skip! " << cnode->fullname_with_scope();
-    return;
-  }
-
-  auto out_num = AnfAlgo::GetOutputElementNum(node);
-  if (out_num == 0) {
-    return;
-  }
-  // single output
-  if (out_num == 1 && node->kernel_info() != nullptr && !common::AnfAlgo::IsTupleOutput(node)) {
-    auto out_format = AnfAlgo::GetOutputFormat(node, 0);
-    if (IsOneOfHWSpecialFormat(out_format)) {
-      common::AnfAlgo::SetNodeAttr(kAttrTransDataInsertDone, MakeValue(true), node);
-      auto trans_data = CreateTransData(node, node, func_graph, out_format, kOpFormat_DEFAULT, 0, true);
-      if (kernel_graph->IsInternalOutput(node, 0)) {
-        kernel_graph->ReplaceInternalOutput(node, trans_data);
-      }
-      (void)mg->Replace(node, trans_data);
-    }
-    return;
-  }
-  // multi output
-  auto update_states = common::AnfAlgo::GetUpdateStateUsers(mg, node);
-  for (auto &update_state : update_states) {
-    mg->SetEdge(update_state.first, update_state.second, node);
-  }
-  const auto &all_users = mg->node_users()[node];
-  if (all_users.empty()) {
-    return;
-  }
-  for (const auto &node_index : all_users) {
-    const AnfNodePtr &output = node_index.first;
-    MS_EXCEPTION_IF_NULL(output);
-    if (!IsPrimitiveCNode(output, prim::kPrimTupleGetItem)) {
-      MS_LOG(WARNING) << "Next op of multi output node should be a TupleGetItem, but got: " << output->DebugString()
-                      << ", skip!";
-      continue;
-    }
-    auto get_item = output->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(get_item);
-    auto index_node = get_item->input(kInputNodeOutputIndexInTupleGetItem);
-    MS_EXCEPTION_IF_NULL(index_node);
-    auto value_node = index_node->cast<ValueNodePtr>();
-    MS_EXCEPTION_IF_NULL(value_node);
-    auto out_index = static_cast<size_t>(GetValue<int64_t>(value_node->value()));
-    auto out_format = AnfAlgo::GetOutputFormat(node, out_index);
-    if (IsOneOfHWSpecialFormat(out_format)) {
-      auto trans_data = CreateTransData(get_item, node, func_graph, out_format, kOpFormat_DEFAULT, out_index, true);
-      (void)mg->Replace(get_item, trans_data);
-    }
-  }
-  common::AnfAlgo::SetNodeAttr(kAttrTransDataInsertDone, MakeValue(true), node);
-}
-
 void InsertTransDataV2::InsertTransDataForNetOutput(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &mg) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(mg);
@@ -216,7 +144,7 @@ void InsertTransDataV2::InsertTransDataForNetOutput(const FuncGraphPtr &func_gra
   // single output
   if (outputs_num == 1 && !common::AnfAlgo::IsTupleOutput(output_node) && output_node->kernel_info() != nullptr) {
     auto out_format = AnfAlgo::GetOutputFormat(output_node, 0);
-    if (out_format != kOpFormat_DEFAULT) {
+    if (IsOneOfHWSpecialFormat(out_format)) {
       auto trans_data = CreateTransData(output_node, output_node, func_graph, out_format, kOpFormat_DEFAULT, 0, true);
       if (kernel_graph->IsInternalOutput(output_node, 0)) {
         kernel_graph->ReplaceInternalOutput(output_node, trans_data);
@@ -228,7 +156,7 @@ void InsertTransDataV2::InsertTransDataForNetOutput(const FuncGraphPtr &func_gra
   // multi output
   auto update_states = common::AnfAlgo::GetUpdateStateUsers(mg, output_node);
   for (auto &update_state : update_states) {
-    mg->SetEdge(update_state.first, update_state.second, output_node);
+    manager->SetEdge(update_state.first, update_state.second, output_node);
   }
   const auto &all_users = mg->node_users()[output_node];
   if (all_users.empty()) {
@@ -250,37 +178,11 @@ void InsertTransDataV2::InsertTransDataForNetOutput(const FuncGraphPtr &func_gra
     MS_EXCEPTION_IF_NULL(value_node);
     auto out_index = static_cast<size_t>(GetValue<int64_t>(value_node->value()));
     auto out_format = AnfAlgo::GetOutputFormat(output_node, out_index);
-    if (out_format != kOpFormat_DEFAULT) {
+    if (IsOneOfHWSpecialFormat(out_format)) {
       auto trans_data =
         CreateTransData(get_item, output_node, func_graph, out_format, kOpFormat_DEFAULT, out_index, true);
       (void)mg->Replace(get_item, trans_data);
     }
-  }
-}
-
-void InsertTransDataV2::DealOutput(const FuncGraphPtr &graph, const FuncGraphManagerPtr &mg, const AnfNodePtr &node) {
-  if (AnfUtils::IsRealKernel(node)) {
-    InsertTransDataForOutput(graph, mg, node);
-    return;
-  }
-  const std::vector<PrimitivePtr> visit_type = {prim::kPrimTupleGetItem};
-  auto in_num = common::AnfAlgo::GetInputTensorNum(node);
-  for (size_t i = 0; i < in_num; i++) {
-    auto input_node = common::AnfAlgo::GetInputNode(node->cast<CNodePtr>(), i);
-    if (common::AnfAlgo::CheckPrimitiveType(input_node, prim::kPrimMakeTuple)) {
-      DealOutput(graph, mg, input_node);
-    }
-    auto tuple_get_item = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, false, visit_type).first;
-    const auto &tuple_users = mg->node_users()[tuple_get_item];
-    if (tuple_users.empty() ||
-        std::any_of(tuple_users.begin(), tuple_users.end(), [](const std::pair<AnfNodePtr, int> &v) {
-          return !AnfUtils::IsRealKernel(v.first);
-        })) {
-      continue;
-    }
-    auto real_node = common::AnfAlgo::VisitKernel(tuple_get_item, 0).first;
-    MS_EXCEPTION_IF_NULL(real_node);
-    InsertTransDataForOutput(graph, mg, real_node);
   }
 }
 
@@ -305,34 +207,7 @@ bool InsertTransDataV2::Run(const FuncGraphPtr &func_graph) {
       (void)mg->Replace(exe_orders[i], new_node);
     }
   }
-
-  /**
-  const std::vector<AnfNodePtr> &node_lists = TopoSort(graph->get_return());
-  for (auto &node : node_lists) {
-    if (!AnfAlgo::CheckPrimitiveType(input_node, prim::kPrimTupleGetItem)) {
-      continue;
-    }
-    const auto &all_users = mg->node_users()[node];
-    if (all_users.empty()) {
-      continue;
-    }
-    if (std::any_of(all_users.begin(), all_users.end(),
-                    [](const AnfNodePtr &u) { return AnfAlgo::CheckPrimitiveType(u, prim::kPrimTransData); })) {
-      MS_LOG(INFO) << "The users of TupleGetItem continue TransData, no need insert TransData.";
-      continue;
-    }
-    auto real_node = AnfUtils::VisitKernel(node, 0).first;
-    InsertTransDataForOutput(graph, mg, real_node)
-  }
-   */
-
-  auto out = func_graph->output();
-  MS_EXCEPTION_IF_NULL(out);
-  if (!out->isa<CNode>()) {
-    MS_LOG(INFO) << "Net output is not a cnode, skip insert TransData. " << out->DebugString();
-    return true;
-  }
-  DealOutput(func_graph, mg, out);
+  InsertTransDataForNetOutput(func_graph, mg);
   return true;
 }
 }  // namespace opt
