@@ -48,12 +48,10 @@ bool BpropExpander::Run(const CNodePtr &cnode) {
   return ret;
 }
 
-const std::vector<size_t> &BpropExpander::GetUnusedInputs(const CNodePtr &cnode) const {
-  MS_EXCEPTION_IF_NULL(cnode);
-  auto name = AnfUtils::GetCNodeName(cnode);
-  auto handle = GetBpropHandle(name);
+const std::vector<size_t> &BpropExpander::GetUnusedInputs(const string &op_name) const {
+  auto handle = GetBpropHandle(op_name);
   if (handle == nullptr) {
-    MS_LOG(DEBUG) << "Bprop IRBuilder [" << name << "] is not registered in bprop expander.";
+    MS_LOG(DEBUG) << "Bprop IRBuilder [" << op_name << "] is not registered in bprop expander.";
     static const std::vector<size_t> no_handle{INT_MAX};
     return no_handle;
   }
