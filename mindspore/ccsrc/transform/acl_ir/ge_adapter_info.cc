@@ -20,6 +20,8 @@
 #include <vector>
 #include "include/transform/graph_ir/utils.h"
 #include "transform/graph_ir/transform_util.h"
+#include "graph/operator_factory.h"
+#include "graph/utils/op_desc_utils.h"
 
 namespace mindspore {
 namespace transform {
@@ -30,6 +32,77 @@ void GeAdapterInfo::GetOpType() { info_.op_type = std::move(adapter_->getOpType(
 void GeAdapterInfo::GetNeedAddInput() { info_.attr_input_map = std::move(adapter_->getAttrInputMap()); }
 
 bool GeAdapterInfo::IsDynamicInput(size_t idx) { return adapter_->IsDynInputOp(idx); }
+
+void GeAdapterInfo::GetAclInputsAndOutputs() {
+  auto op_type = adapter_->getOpType();
+  auto op = ge::OperatorFactory::CreateOperator("temp", op_type.c_str());
+  auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
+  if (op_desc == nullptr) {
+    MS_LOG(EXCEPTION) << "Failed to construct operator from type " << info_.op_type;
+  }
+  GetAclInputIndicesMap(op_desc);
+  GetAclOutputIndicesMap(op_desc);
+}
+
+void GeAdapterInfo::GetAclInputIndicesMap(::ge::OpDesc::OpDescPtr op_desc) {
+  auto &inputs = op_desc->GetIrInputs();
+  for (const auto &[k, v] : adapter_->getInputMap()) {
+    bool found = false;
+    for (size_t be_idx = 0; be_idx < inputs.size(); be_idx++) {
+      if (inputs[be_idx].first == v.name) {
+        int fe_idx = k - 1;
+        // input: MindSpore Index --> GE(GraphEngine) Index
+        info_.input_idx_ms2ge[fe_idx] = {be_idx, inputs[be_idx].second};
+        // input: GE(GraphEngine) Index --> MindSpore Index
+        info_.input_idx_ge2ms[be_idx] = fe_idx;
+        found = true;
+        break;
+      }
+    }
+    if (!found) {
+      MS_LOG(EXCEPTION) << " Can not find input param '" << v.name << "' in backend operator " << info_.op_type;
+    }
+  }
+#ifdef DEBUG_ACL
+  // TODO(fanrui): TO BE DELETED
+  std::ostringstream oss;
+  oss << "GE " << info_.op_type << "'s input map(MindSpore -> GE):";
+  for (const auto &[k, v] : info_.input_idx_ms2ge) {
+    oss << " [" << k << " -> " << v.first << "{" << v.second << "}]";
+  }
+  MS_LOG(WARNING) << oss.str();
+#endif
+}
+
+void GeAdapterInfo::GetAclOutputIndicesMap(::ge::OpDesc::OpDescPtr op_desc) {
+  auto &outputs = op_desc->GetIrOutputs();
+  for (const auto &[k, v] : adapter_->getOutputMap()) {
+    bool found = false;
+    for (size_t be_idx = 0; be_idx < outputs.size(); be_idx++) {
+      if (outputs[be_idx].first == v.name) {
+        int fe_idx = k - 1;
+        // output: MindSpore Index --> GE(GraphEngine) Index
+        info_.output_idx_ms2ge[fe_idx] = {be_idx, outputs[be_idx].second};
+        // output: GE(GraphEngine) Index --> MindSpore Index
+        info_.output_idx_ge2ms[be_idx] = fe_idx;
+        found = true;
+        break;
+      }
+    }
+    if (!found) {
+      MS_LOG(EXCEPTION) << " Can not find output param '" << v.name << "' in backend operator " << info_.op_type;
+    }
+  }
+#ifdef DEBUG_ACL
+  // TODO(fanrui): TO BE DELETED
+  std::ostringstream oss;
+  oss << "GE " << info_.op_type << "'s output map(MindSpore -> BE):";
+  for (const auto &[k, v] : info_.output_idx_ms2ge) {
+    oss << " [" << k << " -> " << v.first << "{" << v.second << "}]";
+  }
+  MS_LOG(WARNING) << oss.str();
+#endif
+}
 
 void GeAdapterInfo::GetAclInputNames() {
   std::map<int, std::string> input_names;
@@ -142,6 +215,8 @@ void GeAdapterInfo::InitInfo() {
 
   GetAttrMap();
   GetInputAttrMap();
+  GetAclInputsAndOutputs();
+
   MS_LOG(INFO) << "INIT INFO:" << info_.op_type << " -- " << info_.input_supported_dtypes[0] << " --- "
                << info_.output_supported_dtypes[0];
 }

@@ -197,18 +197,65 @@ std::vector<std::vector<int64_t>> GetListListAttrFloat(const ValuePtrList &value
 }
 }  // namespace
 
-void AclConverter::ConvertToAclInput(const std::vector<AddressPtr> &inputs,
+void AclConverter::ConvertToAclInput(const std::string &prim_name, const std::vector<AddressPtr> &inputs,
                                      const std::vector<TensorParams> &input_params) {
   // TODO(XXX): Remove node
 
-  // TODO(XXX): Get input real index
+  // TODO(XXX): Acl adapter info
+
+  // Get input real index
+  auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
+  // record index of dynamic input in `inputs`. Note: suppose there is only ONE dynamic input in `inputs`
+  int dynamic_input_idx = -1;
+  size_t num_dynamic_folded_inputs = inputs.size() - info->GetNumInputsOfMsOpProto() + 1;
+  // divide mindspore real inputs(flattened) into groups according to mindspore operator proto info
+  // Key: GeInputIdx, Value: MsRealInputBeginIdx in inputs
+  std::map<size_t, int> grouped_inputs;
+
+  for (size_t ms_idx = 0; ms_idx < info->GetNumInputsOfMsOpProto(); ++ms_idx) {
+    auto &ge_input_info = info->GetGeInputByMsInputIndex(ms_idx);
+    // already found dynamic input
+    if (dynamic_input_idx >= 0) {
+      if (ge_input_info.second == ::ge::kIrInputDynamic) {
+        MS_LOG(EXCEPTION) << "Operator " << prim_name << " contains multiple dynamic inputs.";
+      }
+      // calculate real input begin index for input after dynamic input
+      grouped_inputs[ge_input_info.first] = ms_idx + num_dynamic_folded_inputs - 1;
+    } else {
+      grouped_inputs[ge_input_info.first] = ms_idx;
+    }
+
+    if (ge_input_info.second == ::ge::kIrInputDynamic) {
+      dynamic_input_idx = ms_idx;
+    }
+  }
 
   // TODO(XXX): Get Host mem operator
 
   // TODO(XXX): Ori format nd/nchw
-  for (size_t i = 0; i < inputs.size(); ++i) {
-    auto [acl_desc, acl_data] = ConvertTensorToAclDesc(inputs[i], input_params[i]);
-    runner_.AddInput(acl_desc, acl_data);
+  // construct acl operator inputs according to the grouped mindspore inputs
+  size_t acl_proto_input_idx = 0;
+  size_t acl_real_input_idx = 0;
+  // std::map default sort its keys ascendly
+  for (auto &[ge_input_idx, ms_input_idx] : grouped_inputs) {
+    // TODO(fanrui): 由于GE的算子有很多输入是 optional 的,因此前端 MindSpoore 输入的个数可能不定义能和后端对应上,导致 GE
+    // 的输入存在某些"空洞"
+    // Note: since number of inputs in MindSpore and GraphEngine may not equal, it is necessary to check the
+    // continuousness of ge input
+    if (ge_input_idx != acl_proto_input_idx) {
+      MS_LOG(EXCEPTION) << "Now not support optional input " << acl_proto_input_idx << " for " << prim_name;
+    }
+    acl_proto_input_idx += 1;
+
+    size_t cnt = (ms_input_idx == dynamic_input_idx ? num_dynamic_folded_inputs : 1);
+    for (size_t i = 0; i < cnt; i++) {
+      size_t ms_idx = ms_input_idx + i;
+      MS_LOG(INFO) << "wyc debug, ConvertToAclInput, fill acl real input " << acl_real_input_idx
+                   << " use frontend real input " << ms_idx;
+      auto [acl_desc, acl_data] = ConvertTensorToAclDesc(inputs[ms_idx], input_params[ms_idx]);
+      runner_.AddInput(acl_desc, acl_data);
+      acl_real_input_idx += 1;
+    }
   }
 }
 

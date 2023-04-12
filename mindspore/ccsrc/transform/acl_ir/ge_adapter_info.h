@@ -24,6 +24,7 @@
 #include "ir/anf.h"
 #include "ir/tensor.h"
 #include "utils/hash_map.h"
+#include "graph/op_desc.h"
 #include "include/transform/graph_ir/types.h"
 #include "transform/graph_ir/op_adapter_base.h"
 
@@ -45,8 +46,20 @@ struct GeTensorInfo {
   std::map<int, std::string> dyn_output_names;
   std::map<int, size_t> input_idx;
   std::map<int, size_t> output_idx;
+
   std::map<int, std::string> input_attr_map;
   std::map<std::string, std::string> attr_map;
+
+  // map input/output indices of operator from MindSpore frontend to GraphEngine backend
+  // K: MindSpore operator input index, V: GE operator input index and type info
+  std::map<int, std::pair<size_t, enum ::ge::IrInputType>> input_idx_ms2ge;
+  std::map<int, std::pair<size_t, enum ::ge::IrOutputType>> output_idx_ms2ge;
+
+  // map input/output indices of operator from GraphEngine backend to MindSpore frontend
+  // K: GE operator input index, V: MindSpore operator input index
+  std::map<size_t, int> input_idx_ge2ms;
+  std::map<size_t, int> output_idx_ge2ms;
+
   std::map<int, std::vector<enum ::ge::DataType>> input_supported_dtypes;
   std::map<int, std::vector<enum ::ge::DataType>> output_supported_dtypes;
 };
@@ -62,6 +75,22 @@ class GeAdapterInfo {
   const std::map<std::string, ValuePtr> &attr_value() const { return info_.attr_value; }
   const std::map<int, size_t> &input_idx() const { return info_.input_idx; }
   const std::map<int, size_t> &output_idx() const { return info_.output_idx; }
+
+  // Get number of inputs in mindspore operator prototype, not the real number of inputs
+  size_t GetNumInputsOfMsOpProto() const {
+    // Note: number of ms operator inputs(not real inputs) is equal to size of info_.input_idx_ms2ge
+    return info_.input_idx_ms2ge.size();
+  }
+
+  const std::pair<size_t, enum ::ge::IrInputType> &GetGeInputByMsInputIndex(size_t ms_input_idx) const {
+    auto iter = info_.input_idx_ms2ge.find(ms_input_idx);
+    if (iter == info_.input_idx_ms2ge.end()) {
+      MS_LOG(EXCEPTION) << "Find input info from GE operator " << info_.op_type << " for mindspore input index "
+                        << ms_input_idx << " fail.";
+    }
+    return iter->second;
+  }
+
   const std::map<int, std::vector<enum ::ge::DataType>> &input_supported_dtypes() const {
     return info_.input_supported_dtypes;
   }
@@ -76,6 +105,10 @@ class GeAdapterInfo {
   void GetOpType();
 
   // TODO(fanrui): New input/output
+  void GetAclInputsAndOutputs();
+  void GetAclInputIndicesMap(::ge::OpDesc::OpDescPtr op_desc);
+  void GetAclOutputIndicesMap(::ge::OpDesc::OpDescPtr op_desc);
+
   void GetNeedAddInput();
   bool IsDynamicInput(size_t idx);
   void GetAclInputNames();
