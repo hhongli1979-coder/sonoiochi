@@ -165,6 +165,7 @@ class BaseOpAdapter {
                                 const AnfNodePtr &node) = 0;
   virtual const mindspore::HashMap<int, InputDesc> &getInputMap() = 0;
   virtual const mindspore::HashMap<unsigned int, AttrDesc> &getInputAttrMap() = 0;
+  virtual const mindspore::HashMap<std::string, AttrDesc> &getAttrMap() = 0;
   virtual const mindspore::HashMap<std::string, std::string> &getAttrInputMap() = 0;
   virtual const mindspore::HashMap<int, DynInputDesc> &getDynInputMap() = 0;
   virtual const std::map<int, OutputDesc> &getOutputMap() = 0;

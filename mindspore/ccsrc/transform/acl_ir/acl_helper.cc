@@ -51,7 +51,9 @@ TypeId ConvertGeType(GeDataType type) {
 
 KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  auto info = GeAdapterManager::GetInstance().GetInfo(node, true);
+  auto cnode = node->cast<CNodePtr>();
+  std::string name = GetCNodeFuncName(cnode);
+  auto info = GeAdapterManager::GetInstance().GetInfo(name, true);
   if (info == nullptr) {
     // TODO(XXX): REMOVE
     MS_LOG(INFO) << "Unsupported optype!";

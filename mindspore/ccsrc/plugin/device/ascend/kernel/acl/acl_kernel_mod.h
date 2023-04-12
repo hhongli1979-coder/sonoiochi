@@ -54,6 +54,7 @@ class AclKernelMod : public AscendKernelMod {
   std::vector<TensorParams> input_params_;
   std::vector<TensorParams> output_params_;
   mindspore::HashMap<std::string, ValuePtr> attrs_;
+  std::string prim_name;
 };
 
 using AclKernelModPtr = std::shared_ptr<AclKernelMod>;

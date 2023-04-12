@@ -143,7 +143,7 @@ int AclKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector
   auto primitive = base_operator->GetPrim();
   MS_ERROR_IF_NULL(primitive);
   attrs_ = primitive->attrs();
-
+  prim_name = primitive->name();
   // TODO(XXX): Process value depend input(inputsOnHost);
 
   return ret;
@@ -168,8 +168,8 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
   transform::AclConverter converter;
   converter.ConvertToAclInput(inputs, input_params_);
   converter.ConvertToAclOutput(outputs, output_params_);
-  converter.ConvertToAclAttr(attrs_);
-  converter.ConvertToAclOpType(node);
+  converter.ConvertToAclOpType(prim_name);
+  converter.ConvertToAclAttr(attrs_, prim_name);
   auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
   MS_LOG(INFO) << "New acl launch:" << node->DebugString();
   converter.Run(stream_ptr);

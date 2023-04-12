@@ -235,6 +235,7 @@ class OpAdapter : public BaseOpAdapter {
   }
   const mindspore::HashMap<int, InputDesc> &getInputMap() override { return input_map_; }
   const mindspore::HashMap<unsigned int, AttrDesc> &getInputAttrMap() override { return input_attr_map_; }
+  const mindspore::HashMap<std::string, AttrDesc> &getAttrMap() override { return attr_map_; }
   const mindspore::HashMap<std::string, std::string> &getAttrInputMap() override { return attr_input_map_; }
   const mindspore::HashMap<int, DynInputDesc> &getDynInputMap() override { return dyn_input_map_; }
   const mindspore::HashMap<int, SubGraphDesc> &getSubgraphMap() override { return subgraph_map_; }
@@ -244,9 +245,7 @@ class OpAdapter : public BaseOpAdapter {
   std::map<std::string, ValuePtr> GetNormalOpAttrList(const AnfNodePtr &node) override {
     return impl_->GetNormalOpAttrList(getOp(), node);
   }
-  std::map<std::string, ValuePtr> GetOpAttrList() override {
-    return impl_->GetOpAttrList(getOp());
-  }
+  std::map<std::string, ValuePtr> GetOpAttrList() override { return impl_->GetOpAttrList(getOp()); }
   bool IsDynInputOp(uint64_t index) override { return dyn_input_map_.find(index) != dyn_input_map_.end(); }
   bool IsDyOutputOp(uint64_t index) override { return dyn_output_map_.find(index) != dyn_output_map_.end(); }
   bool IsMultipleOutputOp(const AnfNodePtr &anf) override {

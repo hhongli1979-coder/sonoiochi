@@ -45,7 +45,8 @@ struct GeTensorInfo {
   std::map<int, std::string> dyn_output_names;
   std::map<int, size_t> input_idx;
   std::map<int, size_t> output_idx;
-
+  std::map<int, std::string> input_attr_map;
+  std::map<std::string, std::string> attr_map;
   std::map<int, std::vector<enum ::ge::DataType>> input_supported_dtypes;
   std::map<int, std::vector<enum ::ge::DataType>> output_supported_dtypes;
 };
@@ -55,7 +56,7 @@ class GeAdapterInfo {
   explicit GeAdapterInfo(const OpAdapterPtr &adpt) : adapter_(adpt) {}
   ~GeAdapterInfo() = default;
 
-  void InitInfo(const AnfNodePtr &node);
+  void InitInfo();
 
   const std::string &op_type() const { return info_.op_type; }
   const std::map<std::string, ValuePtr> &attr_value() const { return info_.attr_value; }
@@ -67,6 +68,8 @@ class GeAdapterInfo {
   const std::map<int, std::vector<enum ::ge::DataType>> &output_supported_dtypes() const {
     return info_.output_supported_dtypes;
   }
+  const std::string GetAttrNameByMsInputIndex(const int &input_idx);
+  const std::string GetAttrNameByMsAttrName(const std::string &ms_attr_name);
 
  private:
   void GetAttrAndValue();
@@ -77,6 +80,8 @@ class GeAdapterInfo {
   bool IsDynamicInput(size_t idx);
   void GetAclInputNames();
   void GetAclOutputNames();
+  void GetAttrMap();
+  void GetInputAttrMap();
   void GetAclDynamicInputNames();
   void GetAclDynamicOutputNames();
   void GetInputIdx();
@@ -94,12 +99,12 @@ using GeAdapterInfoPtr = std::shared_ptr<GeAdapterInfo>;
 class GeAdapterManager {
  public:
   static GeAdapterManager &GetInstance();
-  GeAdapterInfoPtr GetInfo(const AnfNodePtr &node, bool is_training);
+  GeAdapterInfoPtr GetInfo(const std::string &prim_name, bool is_training);
 
  private:
   GeAdapterManager() = default;
   ~GeAdapterManager() = default;
-  mindspore::HashMap<AnfNodePtr, GeAdapterInfoPtr> op_cache_;
+  mindspore::HashMap<std::string, GeAdapterInfoPtr> op_cache_;
 };
 }  // namespace transform
 }  // namespace mindspore

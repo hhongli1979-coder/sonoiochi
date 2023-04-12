@@ -193,15 +193,17 @@ void AclConverter::ConvertInputToAclAttr(const std::vector<tensor::TensorPtr> &i
   SetAclAttr(attr_name, tensor_vavlue);
 }
 
-void AclConverter::ConvertToAclAttr(const mindspore::HashMap<std::string, ValuePtr> &attrs) {
+void AclConverter::ConvertToAclAttr(const mindspore::HashMap<std::string, ValuePtr> &attrs,
+                                    const std::string &prim_name) {
   for (auto [attr_name, attr_value] : attrs) {
-    SetAclAttr(attr_name, attr_value);
+    auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
+    auto ge_attr_name = info->GetAttrNameByMsAttrName(attr_name);
+    SetAclAttr(ge_attr_name, attr_value);
   }
 }
 
-void AclConverter::ConvertToAclOpType(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  auto info = GeAdapterManager::GetInstance().GetInfo(node, true);
+void AclConverter::ConvertToAclOpType(const std::string &prim_name) {
+  auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
   auto op_type = info->op_type();
   runner_.SetName(op_type);
 }

@@ -23,7 +23,7 @@
 
 namespace mindspore {
 namespace transform {
-void GeAdapterInfo::GetAttrAndValue() { info_.attr_value = adapter_->GetOpAttrList();}
+void GeAdapterInfo::GetAttrAndValue() { info_.attr_value = adapter_->GetOpAttrList(); }
 
 void GeAdapterInfo::GetOpType() { info_.op_type = std::move(adapter_->getOpType()); }
 
@@ -100,8 +100,37 @@ void GeAdapterInfo::GetOutputSupportedDataType() {
   }
 }
 
-void GeAdapterInfo::InitInfo(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
+const std::string GeAdapterInfo::GetAttrNameByMsInputIndex(const int &input_idx) {
+  auto iter = info_.input_attr_map.find(input_idx);
+  if (iter == info_.input_attr_map.end()) {
+    MS_LOG(EXCEPTION) << "failed to find attr for primitive " << info_.op_type << " from input index " << input_idx;
+  }
+  return iter->second;
+}
+
+const std::string GeAdapterInfo::GetAttrNameByMsAttrName(const std::string &ms_attr_name) {
+  auto iter = info_.attr_map.find(ms_attr_name);
+  if (iter == info_.attr_map.end()) {
+    MS_LOG(EXCEPTION) << "failed to find attr for primitive " << info_.op_type << " from ms attr " << ms_attr_name;
+  }
+  return iter->second;
+}
+
+void GeAdapterInfo::GetAttrMap() {
+  info_.attr_map.clear();
+  for (const auto &[k, v] : adapter_->getAttrMap()) {
+    info_.attr_map.emplace(k, v.name);
+  }
+}
+
+void GeAdapterInfo::GetInputAttrMap() {
+  info_.input_attr_map.clear();
+  for (const auto &[k, v] : adapter_->getInputAttrMap()) {
+    info_.input_attr_map.emplace(k, v.name);
+  }
+}
+
+void GeAdapterInfo::InitInfo() {
   GetAttrAndValue();
   GetOpType();
 
@@ -110,6 +139,9 @@ void GeAdapterInfo::InitInfo(const AnfNodePtr &node) {
 
   GetInputSupportedDataType();
   GetOutputSupportedDataType();
+
+  GetAttrMap();
+  GetInputAttrMap();
   MS_LOG(INFO) << "INIT INFO:" << info_.op_type << " -- " << info_.input_supported_dtypes[0] << " --- "
                << info_.output_supported_dtypes[0];
 }
@@ -119,21 +151,20 @@ GeAdapterManager &GeAdapterManager::GetInstance() {
   return instance;
 }
 
-GeAdapterInfoPtr GeAdapterManager::GetInfo(const AnfNodePtr &node, bool is_training = true) {
-  MS_EXCEPTION_IF_NULL(node);
-  auto iter = op_cache_.find(node);
+GeAdapterInfoPtr GeAdapterManager::GetInfo(const std::string &prim_name, bool is_training = true) {
+  auto iter = op_cache_.find(prim_name);
   if (iter != op_cache_.end()) {
     return iter->second;
   }
 
-  OpAdapterPtr adpt = FindAdapter(node, is_training);
+  OpAdapterPtr adpt = FindAdapter(prim_name, is_training);
   if (adpt == nullptr) {
-    MS_LOG(WARNING) << "The current node '" << node->fullname_with_scope() << "' needs to add adapter.";
+    MS_LOG(WARNING) << "The current name '" << prim_name << "' needs to add adapter.";
     return nullptr;
   }
   auto info_ptr = std::make_shared<GeAdapterInfo>(adpt);
-  info_ptr->InitInfo(node);
-  op_cache_[node] = info_ptr;
+  info_ptr->InitInfo();
+  op_cache_[prim_name] = info_ptr;
   return info_ptr;
 }
 }  // namespace transform
