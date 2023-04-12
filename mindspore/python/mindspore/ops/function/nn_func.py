@@ -5713,11 +5713,17 @@ def gelu(input_x, approximate='none'):
     output = _get_cache_prim(P.GeLU)()(input_x)
 
     if approximate == 'tanh':
-        output = _get_cache_prim(P.Pow)()(input_x, Tensor([3]))
-        output = output * Tensor([0.044715]) + input_x
+        # output = _get_cache_prim(P.Pow)()(input_x, Tensor([3]))
+        # output = output * Tensor([0.044715]) + input_x
+        # output = output * _get_cache_prim(P.Sqrt)()(Tensor(2.0 / pi))
+        # output = _get_cache_prim(P.Tanh)()(output) + Tensor([1.0])
+        # output = output * input_x * Tensor([0.5])
+
+        output = _get_cache_prim(P.Pow)()(input_x, Tensor(3))
+        output = output * Tensor(0.044715) + input_x
         output = output * _get_cache_prim(P.Sqrt)()(Tensor(2.0 / pi))
-        output = _get_cache_prim(P.Tanh)()(output) + Tensor([1.0])
-        output = output * input_x * Tensor([0.5])
+        output = _get_cache_prim(P.Tanh)()(output) + Tensor(1.0)
+        output = output * input_x * Tensor(0.5)
 
     return output
 
