@@ -18,6 +18,8 @@
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_BINARY_FUNC_CUH_
 
 #include <limits.h>
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
+constexpr int MAX_DIMS = 8;
 
 enum class BinaryOpType {
   kGreater = 0,
@@ -54,4 +56,83 @@ enum class BinaryOpType {
   kXlogy = 31,
   kInvalid = INT_MAX,
 };
+template <typename T>
+using Complex = mindspore::utils::Complex<T>;
+
+template <BinaryOpType op, typename IN0, typename IN1, typename OUT>
+struct BinaryFunc;
+
+template <typename T>
+struct BinaryFunc<BinaryOpType::kAdd, T, T, T> {
+  __device__ __host__ __forceinline__ BinaryFunc() {}
+  __device__ __forceinline__ T operator()(T val0, T val1) const { return val0 + val1; }
+};
+template <typename T>
+struct BinaryFunc<BinaryOpType::kAdd, Complex<T>, T, Complex<T>> {
+  __device__ __host__ __forceinline__ BinaryFunc() {}
+  __device__ __forceinline__ Complex<T> operator()(Complex<T> val0, T val1) const { return val0 + val1; }
+};
+template <typename T>
+struct BinaryFunc<BinaryOpType::kAdd, T, Complex<T>, Complex<T>> {
+  __device__ __host__ __forceinline__ BinaryFunc() {}
+  __device__ __forceinline__ Complex<T> operator()(T val0, Complex<T> val1) const { return val0 + val1; }
+};
+
+template <typename T>
+struct BinaryFunc<BinaryOpType::kSub, T, T, T> {
+  __device__ __host__ __forceinline__ BinaryFunc() {}
+  __device__ __forceinline__ T operator()(T val0, T val1) const { return val0 - val1; }
+};
+template <typename T>
+struct BinaryFunc<BinaryOpType::kSub, Complex<T>, T, Complex<T>> {
+  __device__ __host__ __forceinline__ BinaryFunc() {}
+  __device__ __forceinline__ Complex<T> operator()(Complex<T> val0, T val1) const { return val0 - val1; }
+};
+template <typename T>
+struct BinaryFunc<BinaryOpType::kSub, T, Complex<T>, Complex<T>> {
+  __device__ __host__ __forceinline__ BinaryFunc() {}
+  __device__ __forceinline__ Complex<T> operator()(T val0, Complex<T> val1) const { return val0 - val1; }
+};
+
+template <typename T>
+struct BinaryFunc<BinaryOpType::kMul, T, T, T> {
+  __device__ __host__ __forceinline__ BinaryFunc() {}
+  __device__ __forceinline__ T operator()(T val0, T val1) const { return val0 * val1; }
+  __device__ __forceinline__ Complex<T> operator()(Complex<T> val0, Complex<T> val1) const {
+    return Complex<T>(val0.real * val1.real - val0.imag * val1.imag, val0.real * val1.imag + val0.imag * val1.real);
+  }
+};
+
+template <typename T>
+struct BinaryFunc<BinaryOpType::kMul, Complex<T>, T, Complex<T>> {
+  __device__ __host__ __forceinline__ BinaryFunc() {}
+  __device__ __forceinline__ Complex<T> operator()(Complex<T> val0, T val1) const { return val0 * val1; }
+};
+template <typename T>
+struct BinaryFunc<BinaryOpType::kMul, T, Complex<T>, Complex<T>> {
+  __device__ __host__ __forceinline__ BinaryFunc() {}
+  __device__ __forceinline__ Complex<T> operator()(T val0, Complex<T> val1) const { return val0 * val1; }
+};
+
+template <typename T>
+struct BinaryFunc<BinaryOpType::kDiv, T, T, T> {
+  __device__ __host__ __forceinline__ BinaryFunc() {}
+  __device__ __forceinline__ T operator()(T val0, T val1) const { return val0 / val1; }
+  __device__ __forceinline__ Complex<T> operator()(Complex<T> val0, Complex<T> val1) const {
+    T val1_square = val1.real * val1.real + val1.imag * val1.imag;
+    return Complex<T>(val0.real * val1.real + val0.imag * val1.imag / val1_square,
+                      val0.imag * val1.real - val0.real * val1.imag / val1_square);
+  }
+};
+template <typename T>
+struct BinaryFunc<BinaryOpType::kDiv, Complex<T>, T, Complex<T>> {
+  __device__ __host__ __forceinline__ BinaryFunc() {}
+  __device__ __forceinline__ Complex<T> operator()(Complex<T> val0, T val1) const { return val0 / val1; }
+};
+template <typename T>
+struct BinaryFunc<BinaryOpType::kDiv, T, Complex<T>, Complex<T>> {
+  __device__ __host__ __forceinline__ BinaryFunc() {}
+  __device__ __forceinline__ Complex<T> operator()(T val0, Complex<T> val1) const { return val0 / val1; }
+};
+
 #endif
