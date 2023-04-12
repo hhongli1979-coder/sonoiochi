@@ -50,7 +50,7 @@ VdecHelper::VdecHelper(int channelId, uint32_t width, uint32_t height, int type,
     ACLLITE_LOG_ERROR("VdecHelper : Get current acl context error:%d", aclRet);
   }
 
-  ACLLITE_LOG_INFO("VDEC width %d, height %d", frameWidth_, frameHeight_);
+  ACLLITE_LOG_INFO("VDEC width %u, height %u", frameWidth_, frameHeight_);
 }
 
 VdecHelper::~VdecHelper() { DestroyResource(); }
@@ -130,7 +130,7 @@ void VdecHelper::UnsubscribReportThread() {
     ACLLITE_LOG_ERROR("Join thread failed, threadId = %lu, err = %d", subscribeThreadId_, joinThreadErr);
   } else {
     if (reinterpret_cast<uint64_t>(res) != 0) {
-      ACLLITE_LOG_ERROR("thread run failed. ret is %lu.", reinterpret_cast<uint64_t>(res));
+      ACLLITE_LOG_ERROR("thread run failed. ret is %llu.", reinterpret_cast<uint64_t>(res));
     }
   }
   ACLLITE_LOG_INFO("Destory report thread success.");
@@ -312,36 +312,36 @@ AclLiteError VdecHelper::Process(std::shared_ptr<FrameData> frameData, void *use
 AclLiteError VdecHelper::SetFormat(uint32_t format) {
   if ((format != PIXEL_FORMAT_YUV_SEMIPLANAR_420) && (format != PIXEL_FORMAT_YVU_SEMIPLANAR_420)) {
     ACLLITE_LOG_ERROR(
-      "Set video decode output image format to %d failed, "
+      "Set video decode output image format to %u failed, "
       "only support %d(YUV420SP NV12) and %d(YUV420SP NV21)",
       format, (int)PIXEL_FORMAT_YUV_SEMIPLANAR_420, (int)PIXEL_FORMAT_YVU_SEMIPLANAR_420);
     return ACLLITE_ERROR_VDEC_FORMAT_INVALID;
   }
 
   format_ = format;
-  ACLLITE_LOG_INFO("Set video decode output image format to %d ok", format);
+  ACLLITE_LOG_INFO("Set video decode output image format to %u ok", format);
 
   return ACLLITE_OK;
 }
 
 AclLiteError VdecHelper::VideoParamCheck() {
   if ((frameWidth_ == 0) || (frameWidth_ > kFrameWidthMax)) {
-    ACLLITE_LOG_ERROR("video frame width %d is invalid, the legal range is [0, %d]", frameWidth_, kFrameWidthMax);
+    ACLLITE_LOG_ERROR("video frame width %u is invalid, the legal range is [0, %u]", frameWidth_, kFrameWidthMax);
     return ACLLITE_ERROR_VDEC_INVALID_PARAM;
   }
   if ((frameHeight_ == 0) || (frameHeight_ > kFrameHeightMax)) {
-    ACLLITE_LOG_ERROR("video frame height %d is invalid, the legal range is [0, %d]", frameHeight_, kFrameHeightMax);
+    ACLLITE_LOG_ERROR("video frame height %u is invalid, the legal range is [0, %u]", frameHeight_, kFrameHeightMax);
     return ACLLITE_ERROR_VDEC_INVALID_PARAM;
   }
   if ((format_ != PIXEL_FORMAT_YUV_SEMIPLANAR_420) && (format_ != PIXEL_FORMAT_YVU_SEMIPLANAR_420)) {
     ACLLITE_LOG_ERROR(
-      "video decode image format %d invalid, "
+      "video decode image format %u invalid, "
       "only support %d(YUV420SP NV12) and %d(YUV420SP NV21)",
       format_, (int)PIXEL_FORMAT_YUV_SEMIPLANAR_420, (int)PIXEL_FORMAT_YVU_SEMIPLANAR_420);
     return ACLLITE_ERROR_VDEC_INVALID_PARAM;
   }
   if (enType_ > (uint32_t)H264_HIGH_LEVEL) {
-    ACLLITE_LOG_ERROR("Input video stream format %d invalid", enType_);
+    ACLLITE_LOG_ERROR("Input video stream format %u invalid", enType_);
     return ACLLITE_ERROR_VDEC_INVALID_PARAM;
   }
 
