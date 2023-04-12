@@ -125,6 +125,11 @@ void AclRunner::Run(void *stream_ptr) {
                       << set_compile_flag;
   }
 
+  MS_LOG(INFO) << "wyc debug, input_desc.size(): " << acl_param_.input_desc.size();
+  MS_LOG(INFO) << "wyc debug, output_desc.size(): " << acl_param_.output_desc.size();
+  MS_LOG(INFO) << "wyc debug, input_buffer.size(): " << acl_param_.input_buffer.size();
+  MS_LOG(INFO) << "wyc debug, output_buffer.size(): " << acl_param_.output_buffer.size();
+
   // TODO(XXX): INFO for debug.
   MS_LOG(INFO) << "Start aclopCompileAndExecute of op_type: " << op_type_;
   bool ret = aclopCompileAndExecute(

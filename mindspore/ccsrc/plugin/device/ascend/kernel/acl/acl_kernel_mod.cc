@@ -52,6 +52,7 @@ void AclKernelMod::GetInputInfo(const std::vector<KernelTensorPtr> &inputs,
       MS_LOG(EXCEPTION) << "In Resize function, input shape must be valid!";
     }
     // TODO(XXX): Special trans(reshape type, nd->nchw/nhwc)
+    MS_LOG(INFO) << "wyc debug, GetInputInfo, idx: " << idx << ", device_shape: " << device_shape;
     device_shape = trans::TransShapeToDevice(shape, input_formats[idx], input_types[idx]);
     params.ori_shape = shape;
     params.dev_shape = device_shape;
@@ -75,6 +76,8 @@ int AclKernelMod::GetOutputInfo(const BaseOperatorPtr &base_operator, const std:
     MS_EXCEPTION_IF_NULL(output);
     TensorParams params;
     params.data_type = output->GetDtype();
+    size_t type_size = GetTypeByte(TypeIdToType(params.data_type));
+    size_t tensor_size = 0;
 
     auto shape = output->GetShapeVector();
     auto device_shape = shape;
@@ -86,16 +89,25 @@ int AclKernelMod::GetOutputInfo(const BaseOperatorPtr &base_operator, const std:
         MS_LOG(EXCEPTION) << "For " << primitive->name()
                           << ", the max_shape should not be empty when input shape is known.";
       } else {
+        tensor_size = SizeOf(max_shape) * type_size;
         ret = KRET_UNKNOWN_OUT_SHAPE;
       }
     } else {
       // TODO(XXX): Special trans(reshape type, nd->nchw/nhwc)
       device_shape = trans::TransShapeToDevice(shape, output_formats[idx], output_types[idx]);
+      tensor_size = device_shape.empty()
+                      ? type_size
+                      : std::accumulate(device_shape.begin(), device_shape.end(), type_size, std::multiplies<size_t>());
+      tensor_size = std::max(tensor_size, type_size);
     }
+    MS_LOG(INFO) << "wyc debug, GetOutputInfo, idx: " << idx << ", device_shape: " << device_shape;
     params.ori_shape = shape;
     params.dev_shape = device_shape;
     params.dev_format = output_formats[idx];
     (void)output_params_.emplace_back(params);
+    if (output_size_list_[idx] != tensor_size) {
+      output_size_list_[idx] = tensor_size;
+    }
     ++idx;
   }
   return ret;
@@ -110,6 +122,8 @@ int AclKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector
   workspace_size_list_.clear();
   input_size_list_.clear();
   input_shapes_.clear();
+  input_params_.clear();
+  output_params_.clear();
 
   // TODO(XXX): Remove node operate.
   auto node = anf_node_.lock();
@@ -138,6 +152,13 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
   if (stream_ptr == nullptr) {
     MS_LOG(ERROR) << "stream_ptr should not be nullptr.";
     return false;
+  }
+
+  for (const auto &in_addr : inputs) {
+    MS_LOG(INFO) << "wyc debug, inputs: " << in_addr->addr << ", " << in_addr->size;
+  }
+  for (const auto &out_addr : outputs) {
+    MS_LOG(INFO) << "wyc debug, outputs: " << out_addr->addr << ", " << out_addr->size;
   }
 
   auto node = anf_node_.lock();

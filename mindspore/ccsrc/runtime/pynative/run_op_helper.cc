@@ -559,6 +559,8 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
   MS_LOG(DEBUG) << "Start";
   UpdateGraphInputsCache(graph);
 
+  MS_LOG(INFO) << "wyc debug, LaunchKernelsDynamic begin.";
+
   // Get device address from OpRuntimeInfo
   const auto &execution_order = graph->execution_order();
   for (auto const &node : execution_order) {
@@ -573,13 +575,14 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
       MS_LOG(EXCEPTION) << "Malloc for kernel input failed, Memory isn't enough, node:" << node->fullname_with_scope();
     }
     auto inputs = CreateKernelInputAddress(runtime_info, node);
-
+    MS_LOG(INFO) << "wyc debug, infer shape, node: " << node->fullname_with_scope();
     InferNodeRealShape(node);
 
     runtime::DeviceAddressUtils::CreateKernelOutputDeviceAddress(device_context, graph, is_gradient_out);
     runtime::DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(graph);
     runtime::DeviceAddressUtils::UpdateDeviceAddressForRefNode(graph);
 
+    MS_LOG(INFO) << "wyc debug, resize, node: " << node->fullname_with_scope();
     ResizeNodeInput(node);
     UpdateKernelWorkspace(node);
 
@@ -591,6 +594,7 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
     }
     auto outputs = CreateKernelOutputAddress(runtime_info);
     const size_t stream_id = AnfAlgo::GetStreamId(node);
+    MS_LOG(INFO) << "wyc debug, launch, node: " << node->fullname_with_scope();
     if (!device_context->GetKernelExecutor(true)->LaunchKernel(node, inputs, workspaces, outputs, stream_id)) {
       MS_LOG(EXCEPTION) << "Launch kernel failed, name:" << node->fullname_with_scope();
     }
@@ -605,6 +609,7 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
 #endif
     }
   }
+  MS_LOG(INFO) << "wyc debug, LaunchKernelsDynamic end.";
   MS_LOG(DEBUG) << "End";
 }
 

@@ -81,9 +81,11 @@ class AclTensorDescMaker {
   }
 
   inline AclTensorDescMaker &SetShape(const ShapeVector &shape) {
-    auto ret = aclSetTensorShape(acl_desc_, shape.size(), shape.data());
-    if (ret != ACL_SUCCESS) {
-      MS_LOG(EXCEPTION) << "Acl set tensor shape failed!";
+    if (!shape.empty()) {
+      auto ret = aclSetTensorShape(acl_desc_, shape.size(), shape.data());
+      if (ret != ACL_SUCCESS) {
+        MS_LOG(EXCEPTION) << "Acl set tensor shape failed!";
+      }
     }
     return *this;
   }

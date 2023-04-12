@@ -40,8 +40,8 @@ namespace {
   _(kNumberTypeFloat64, ACL_DOUBLE)                    \
   _(kNumberTypeDouble, ACL_DOUBLE)                     \
   _(kNumberTypeComplex, ACL_DT_UNDEFINED)              \
-  _(kNumberTypeComplex64, ACL_DT_UNDEFINED)            \
-  _(kNumberTypeComplex128, ACL_DT_UNDEFINED)           \
+  _(kNumberTypeComplex64, ACL_COMPLEX64)               \
+  _(kNumberTypeComplex128, ACL_COMPLEX128)             \
   _(kNumberTypeInt4, ACL_DT_UNDEFINED)                 \
   _(kNumberTypeGLUInt, ACL_DT_UNDEFINED)
 
@@ -105,6 +105,7 @@ void AclConverter::ConvertToAclInput(const std::vector<AddressPtr> &inputs,
 
   // TODO(XXX): Ori format nd/nchw
   for (size_t i = 0; i < inputs.size(); ++i) {
+    MS_LOG(INFO) << "wyc debug, ConvertToAclInput, i";
     auto [acl_desc, acl_data] = ConvertTensorToAclDesc(inputs[i], input_params[i]);
     runner_.AddInput(acl_desc, acl_data);
   }
@@ -113,6 +114,7 @@ void AclConverter::ConvertToAclInput(const std::vector<AddressPtr> &inputs,
 void AclConverter::ConvertToAclOutput(const std::vector<AddressPtr> &outputs,
                                       const std::vector<TensorParams> &output_params) {
   for (size_t i = 0; i < outputs.size(); ++i) {
+    MS_LOG(INFO) << "wyc debug, ConvertToAclOutput: " << i;
     auto [acl_desc, acl_data] = ConvertTensorToAclDesc(outputs[i], output_params[i]);
     runner_.AddOutput(acl_desc, acl_data);
   }
@@ -158,6 +160,7 @@ aclDataType AclConverter::ConvertType(TypeId type) const {
   if (type <= kNumberTypeBegin || type >= kNumberTypeEnd) {
     MS_LOG(EXCEPTION) << "Invalid datatype:" << type;
   }
+  MS_LOG(INFO) << "wyc debug, ConvertType: " << TypeIdToString(type);
   auto acl_type = kDataTypeToAclDataTypeTable[type - kNumberTypeBegin - 1];
   if (acl_type == ACL_DT_UNDEFINED) {
     MS_LOG(EXCEPTION) << "Invalid datatype:" << type;
@@ -177,6 +180,13 @@ std::pair<aclTensorDesc *, aclDataBuffer *> AclConverter::ConvertTensorToAclDesc
                                                                                  const TensorParams &params) {
   AclTensorDescMaker tensor;
   // TODO(XXX): ND/NCHW
+  MS_LOG(INFO) << "wyc debug, params.dev_shape shape: " << params.dev_shape.size();
+  for (auto i : params.dev_shape) {
+    MS_LOG(INFO) << "wyc debug, params.dev_shape i: " << i;
+  }
+  MS_LOG(INFO) << "wyc debug, params.ori_shape: " << params.ori_shape;
+  MS_LOG(INFO) << "wyc debug, addr size: " << address->size;
+
   auto acl_desc = tensor.Create(ConvertType(params.data_type), params.ori_shape, ACL_FORMAT_ND)
                     .SetShape(params.dev_shape)
                     .SetFormat(ConvertFormat(params.dev_format))
