@@ -52,6 +52,68 @@ static const std::map<std::string, aclFormat> kMsFormatToAclFormat = {{kOpFormat
                                                                       {kOpFormat_DEFAULT, ACL_FORMAT_ND},
                                                                       {kOpFormat_NC1HWC0, ACL_FORMAT_NC1HWC0}};
 
+std::string aclDatatypeToStr(aclDataType ty) {
+  switch (ty) {
+    case ACL_FLOAT:
+      return "float";
+    case ACL_FLOAT16:
+      return "float16";
+    case ACL_INT8:
+      return "int8";
+    case ACL_INT32:
+      return "int32";
+    case ACL_UINT8:
+      return "uint8";
+    case ACL_INT16:
+      return "int16";
+    case ACL_UINT16:
+      return "uint16";
+    case ACL_UINT32:
+      return "uint32";
+    case ACL_INT64:
+      return "int64";
+    case ACL_UINT64:
+      return "uint64";
+    case ACL_DOUBLE:
+      return "double";
+    case ACL_BOOL:
+      return "bool";
+    default:
+      return "undefined";
+  }
+}
+
+std::string aclFormatToStr(aclFormat fmt) {
+  switch (fmt) {
+    case ACL_FORMAT_NCHW:
+      return "NCHW";
+    case ACL_FORMAT_NHWC:
+      return "NHWC";
+    case ACL_FORMAT_ND:
+      return "ND";
+    case ACL_FORMAT_NC1HWC0:
+      return "NC1HWC0";
+    case ACL_FORMAT_FRACTAL_Z:
+      return "FRACTAL_Z";
+    case ACL_FORMAT_NC1HWC0_C04:
+      return "NC1HWC0_C04";
+    case ACL_FORMAT_HWCN:
+      return "HWCN";
+    case ACL_FORMAT_NDHWC:
+      return "NDHWC";
+    case ACL_FORMAT_FRACTAL_NZ:
+      return "FRACTAL_NZ";
+    case ACL_FORMAT_NCDHW:
+      return "NCDHW";
+    case ACL_FORMAT_NDC1HWC0:
+      return "NDC1HWC0";
+    case ACL_FRACTAL_Z_3D:
+      return "FRACTAL_Z_3D";
+    default:
+      return "UNDEFINED";
+  }
+}
+
 std::vector<std::vector<int64_t>> GetListListAttrBool(const ValuePtrList &value_sequence) {
   std::vector<std::vector<int64_t>> value_lists;
   for (const auto &val : value_sequence) {
@@ -158,6 +220,7 @@ aclDataType AclConverter::ConvertType(TypeId type) const {
   if (acl_type == ACL_DT_UNDEFINED) {
     MS_LOG(EXCEPTION) << "Invalid datatype:" << type;
   }
+  MS_LOG(INFO) << "wyc debug, acl type: " << aclDatatypeToStr(acl_type);
   return acl_type;
 }
 
@@ -173,16 +236,18 @@ std::pair<aclTensorDesc *, aclDataBuffer *> AclConverter::ConvertTensorToAclDesc
                                                                                  const TensorParams &params) {
   AclTensorDescMaker tensor;
   // TODO(XXX): ND/NCHW
-  MS_LOG(INFO) << "wyc debug, params.dev_shape shape: " << params.dev_shape.size();
-  for (auto i : params.dev_shape) {
-    MS_LOG(INFO) << "wyc debug, params.dev_shape i: " << i;
-  }
-  MS_LOG(INFO) << "wyc debug, params.ori_shape: " << params.ori_shape;
-  MS_LOG(INFO) << "wyc debug, addr size: " << address->size;
 
-  auto acl_desc = tensor.Create(ConvertType(params.data_type), params.ori_shape, ACL_FORMAT_ND)
+  auto acl_data_type = ConvertType(params.data_type);
+  auto acl_dev_format = ConvertFormat(params.dev_format);
+
+  MS_LOG(INFO) << "wyc debug, params.dev_shape shape: " << params.dev_shape;
+  MS_LOG(INFO) << "wyc debug, params.ori_shape: " << params.ori_shape;
+  MS_LOG(INFO) << "wyc debug, acl data type: " << aclDatatypeToStr(acl_data_type);
+  MS_LOG(INFO) << "wyc debug, acl dev format: " << aclFormatToStr(acl_dev_format);
+
+  auto acl_desc = tensor.Create(acl_data_type, params.ori_shape, ACL_FORMAT_ND)
                     .SetShape(params.dev_shape)
-                    .SetFormat(ConvertFormat(params.dev_format))
+                    .SetFormat(acl_dev_format)
                     .Get();
   MS_EXCEPTION_IF_NULL(acl_desc);
 

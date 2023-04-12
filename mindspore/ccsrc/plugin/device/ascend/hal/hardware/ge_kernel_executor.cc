@@ -284,12 +284,12 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
       MS_EXCEPTION_IF_NULL(kernel_mod);
       is_host_reshape_op = kernel_mod->GetKernelModType() == kernel::KernelModType::HostKernelMod;
     }
-    bool nop_op_is_not_dynamic_shape = !kernel_graph->is_dynamic_shape() && nop_nodes.find(op_name) != nop_nodes.end();
+    bool is_nop_op = nop_nodes.find(op_name) != nop_nodes.end();
     bool is_transpose_nop = (op_name == prim::kPrimTranspose->name() || op_name == prim::kPrimTransposeD->name()) &&
                             common::AnfAlgo::HasNodeAttr(kAttrNopOp, node);
     // TODO: need check when GE reducesum pass add
     bool is_dynamic_shape_skip_execute = AnfAlgo::IsDynamicShapeSkipExecute(node);
-    if (is_dynamic_shape_skip_execute || is_transpose_nop || (nop_op_is_not_dynamic_shape && !is_host_reshape_op)) {
+    if (is_dynamic_shape_skip_execute || is_transpose_nop || (is_nop_op && !is_host_reshape_op)) {
       nop_op_to_memcpy_.insert(node);
     }
   }
@@ -308,6 +308,10 @@ bool GeKernelExecutor::PySyncRuning() const {
       !res_manager_->SyncStream(kDefaultStreamIndex)) {
     return false;
   }
+//  // TODO, for debug
+//  if (!res_manager_->SyncStream(kDefaultStreamIndex)) {
+//    return false;
+//  }
   return true;
 }
 
@@ -365,10 +369,10 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Address
     }
   } else {
     MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
-//        auto fullname = kernel->fullname_with_scope();
-//        std::string path = "./wyc_dump";
-//        rtStreamSynchronize(stream);
-//        E2eDump::DumpInputData(kernel, false, path, &fullname);
+    //        auto fullname = kernel->fullname_with_scope();
+    //        std::string path = "./wyc_dump";
+    //        rtStreamSynchronize(stream);
+    //        E2eDump::DumpInputData(kernel, false, path, &fullname);
     MS_LOG(WARNING) << "wyc debug, Begin launch kernel: " << kernel->fullname_with_scope();
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
@@ -376,7 +380,7 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Address
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
       return false;
     }
-    //        rtStreamSynchronize(stream);
+    //    rtStreamSynchronize(stream);
     //        E2eDump::DumpOutputData(kernel, false, path, &fullname);
   }
 #ifdef ENABLE_DEBUGGER
