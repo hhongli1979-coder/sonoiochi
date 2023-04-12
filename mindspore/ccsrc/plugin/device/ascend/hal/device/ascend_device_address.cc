@@ -523,7 +523,6 @@ bool AscendDeviceAddress::SyncDeviceToDevice(const ShapeVector &shape, size_t si
   if (!ret) {
     return ret;
   }
-  SyncStream();
   return true;
 }
 
