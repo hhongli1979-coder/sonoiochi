@@ -315,7 +315,7 @@ CNodePtr CreateTile(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_no
     tile_inputs = {NewValueNode(tile_primitive), mul_node->input(kIndex2)};
   } else {
     if (std::any_of(labels_shape.begin(), labels_shape.end(), [](int64_t value) { return value < 0; })) {
-      std::vector<AnfNodePtr> dynamic_shape_inputs = {NewValueNode(std::make_shared<Primitive>("DynamicShape")),
+      std::vector<AnfNodePtr> dynamic_shape_inputs = {NewValueNode(std::make_shared<Primitive>("Shape")),
                                                       sparse_softmax_node->input(kIndex2)};
       auto shape_node = pass.NewCNode(dynamic_shape_inputs, graph);
       MS_EXCEPTION_IF_NULL(shape_node);

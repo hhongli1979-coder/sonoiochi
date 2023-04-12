@@ -371,7 +371,7 @@ NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &
     if (const_args_indices.find(static_cast<int64_t>(i)) != const_args_indices.end()) {
       args[i] = Value(const_args[i]);
     } else if (indices.find(static_cast<int64_t>(i)) == indices.end()) {
-      args[i] = Emit("TensorShape", {inputs[i]});
+      args[i] = Emit("TupleToTensor", {Emit("Shape", {inputs[i], Value(kInt64)})});
     } else {
       args[i] = inputs[i];
     }

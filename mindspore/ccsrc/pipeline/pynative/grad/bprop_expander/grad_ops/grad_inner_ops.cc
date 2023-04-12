@@ -273,8 +273,8 @@ REG_BPROP_BUILDER("DynamicBroadcastTo").SetBody([](const BpropIRBuilder *ib) -> 
   auto shp = ib->GetInput(kIndex1);
   auto out = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex3);
-  auto x_shape = ib->Emit("TensorShape", {x});
-  auto broadcast_shape = ib->Emit("TensorShape", {out});
+  auto x_shape = ib->Shape(x);
+  auto broadcast_shape = ib->Shape(out);
   auto brod = ib->Emit("DynamicBroadcastGradientArgs", {broadcast_shape, x_shape});
   auto reduction_axes = ib->TupleGetItem(brod, 1);
   auto dout_dtype = dout->dtype();
