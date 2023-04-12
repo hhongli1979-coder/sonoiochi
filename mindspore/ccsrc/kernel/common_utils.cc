@@ -131,6 +131,9 @@ inline BaseOperatorPtr CreateOperatorByCNode(const CNodePtr &cnode) {
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   MS_EXCEPTION_IF_NULL(prim);
   auto kernel_name = prim->name();
+  if (prim->HasAttr(kAttrMeOpName)) {
+    kernel_name = GetValue<std::string>(prim->GetAttr(kAttrMeOpName));
+  }
   // Create PrimtiveC from map and create BaseOperator.
   ops::PrimitiveCPtr primc_ptr = nullptr;
   static auto primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
