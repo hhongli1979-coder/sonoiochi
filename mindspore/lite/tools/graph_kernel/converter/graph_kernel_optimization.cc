@@ -63,7 +63,10 @@ GkPassManagerPtr GraphKernelOptimizer::PreProcess() const {
   // put an empty pass here to dump the ir before GraphKernel
   pm->Add(std::make_shared<EmptyPass>(), OptLevel_1);
 
+  // Assign(p, a, U) --> Depend(Assign(p, a), U)
   pm->Add(std::make_shared<SplitAssign>(), OptLevel_1, is_ascend);
+
+  // Global optimize on Ascend, e.g. eliminate redundant op globally
   pm->Add(std::make_shared<GlobalOptimize>(), OptLevel_1, is_ascend);
 
   // Recognize the formats for all CNodes
