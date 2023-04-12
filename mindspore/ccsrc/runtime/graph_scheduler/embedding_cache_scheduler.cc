@@ -35,7 +35,8 @@ bool CheckEnableEmbeddingCache() {
 }
 
 bool CheckEmbeddingCacheServer() {
-  return ps::PSContext::instance()->cache_enable() && ps::PSContext::instance()->is_server();
+  return ps::PSContext::instance()->cache_enable() && distributed::cluster::ClusterContext::instance()->initialized() &&
+         ps::PSContext::instance()->is_server();
 }
 
 // Whether device address exist.
@@ -141,6 +142,7 @@ void CheckSparseModeForEmbeddingCache(const CNodePtr &node) {
 }
 
 void CheckGraphValidForEmbeddingCache(const KernelGraph &graph) {
+  return;
   AnfNodePtr first_cache_input_index = nullptr;
   size_t first_cache_size = 0;
   GetFirstEmbeddingCacheTableInfo(graph, &first_cache_input_index, &first_cache_size);

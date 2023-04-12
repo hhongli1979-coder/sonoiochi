@@ -35,7 +35,8 @@ class DeviceDenseEmbeddingOperation : public DeviceEmbeddingOperation {
 
   ~DeviceDenseEmbeddingOperation() override = default;
 
-  bool CountCacheMissIds(int *batch_ids, const size_t batch_ids_num, size_t data_step, size_t graph_running_step,
+  bool CountCacheMissIds(int *origin_batch_ids, const size_t origin_batch_ids_num, int *unique_batch_ids,
+                         const size_t unique_batch_ids_num, size_t data_step, size_t graph_running_step,
                          bool *device_cache_need_wait_graph, bool *host_cache_need_wait_graph) override;
 
   // Push non-hotspot embeddings on the device cache to the local host cache.
@@ -73,12 +74,12 @@ class DeviceDenseEmbeddingOperation : public DeviceEmbeddingOperation {
 
   // Batch preprocess the current batch ids information of cache hitting or exceeding the range of the embedding table
   // slice corresponding to the process.
-  bool CheckCacheHitOrOutRange(const int *batch_ids, const size_t batch_ids_len, int *hash_index, bool *in_device,
-                               bool *out_range, size_t data_step);
+  bool CheckCacheHitOrOutRange(const int *batch_ids, const size_t batch_ids_len, int *hash_index, bool *out_range,
+                               size_t data_step);
 
   // Thread execution function of method 'CheckCacheHitOrOutRange'.
-  bool CheckCacheHitOrOutRangeFunc(const int *batch_ids, const size_t batch_ids_len, int *hash_index, bool *in_device,
-                                   bool *out_range, size_t *hash_hit_count, size_t data_step);
+  bool CheckCacheHitOrOutRangeFunc(const int *batch_ids, const size_t batch_ids_len, int *hash_index, bool *out_range,
+                                   size_t *hash_hit_count, size_t data_step);
 
   // Parse the hit and swap information of the currently preprocessed id in the device cache.
   bool ParseDeviceData(int id, bool *need_swap_device_to_host, bool *need_swap_host_to_device, int *hash_index,

@@ -40,7 +40,8 @@ class DeviceSparseEmbeddingOperation : public DeviceEmbeddingOperation {
 
   bool Initialize() override;
 
-  bool CountCacheMissIds(int *batch_ids, const size_t batch_ids_num, size_t data_step, size_t graph_running_step,
+  bool CountCacheMissIds(int *origin_batch_ids, const size_t origin_batch_ids_num, int *unique_batch_ids,
+                         const size_t unique_batch_ids_num, size_t data_step, size_t graph_running_step,
                          bool *device_cache_need_wait_graph, bool *host_cache_need_wait_graph) override;
 
   // Push non-hotspot embeddings on the device cache to the local host cache.

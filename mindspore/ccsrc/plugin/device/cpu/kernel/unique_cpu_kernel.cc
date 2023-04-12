@@ -17,6 +17,12 @@
 #include "plugin/device/cpu/kernel/unique_cpu_kernel.h"
 #include <functional>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#define LZY_PROF_START(stage) uint64_t start_usec_##stage = mindspore::GetCurrentUSec()
+#define LZY_PROF_END(stage)                                                                                           \
+  do {                                                                                                                \
+    uint64_t end_usec_##stage = mindspore::GetCurrentUSec();                                                          \
+    MS_LOG(WARNING) << "lzyprof " << #stage << " costs " << (end_usec_##stage - start_usec_##stage) / 1000 << " ms."; \
+  } while (0)
 
 namespace mindspore {
 namespace kernel {
@@ -59,6 +65,7 @@ bool UniqueCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
 template <typename DataType, typename IndexType>
 void UniqueCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                       const std::vector<AddressPtr> &outputs) {
+  LZY_PROF_START(lzylog_launch_unique_kernel);
   if (input_size_ == 0) {
     MS_LOG(WARNING) << "For '" << kernel_name_ << "', the input size is 0.";
     return;
@@ -105,6 +112,7 @@ void UniqueCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, con
     params->output_ += input_size_;
     params->inverse_idx_ += input_size_;
   }
+  LZY_PROF_END(lzylog_launch_unique_kernel);
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Unique, UniqueCpuKernelMod);

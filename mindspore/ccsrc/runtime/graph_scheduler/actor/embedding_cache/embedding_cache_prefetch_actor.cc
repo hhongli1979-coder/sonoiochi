@@ -25,6 +25,13 @@
 #include "runtime/graph_scheduler/actor/embedding_cache/device_dense_embedding_operation.h"
 #include "runtime/graph_scheduler/actor/embedding_cache/device_sparse_embedding_operation.h"
 
+#define LZY_PROF_START(stage) uint64_t start_usec_##stage = mindspore::GetCurrentUSec()
+#define LZY_PROF_END(stage)                                                                                           \
+  do {                                                                                                                \
+    uint64_t end_usec_##stage = mindspore::GetCurrentUSec();                                                          \
+    MS_LOG(WARNING) << "lzyprof " << #stage << " costs " << (end_usec_##stage - start_usec_##stage) / 1000 << " ms."; \
+  } while (0)
+
 namespace mindspore {
 namespace runtime {
 using distributed::cluster::ClusterContext;
@@ -285,8 +292,62 @@ bool EmbeddingCachePrefetchActor::PrefetchCache() {
     MS_LOG(ERROR) << "The data size of batch ids can not be zero.";
     return false;
   }
-  auto batch_ids = reinterpret_cast<int *>(data);
-  auto batch_ids_num = data_size / sizeof(int);
+  auto origin_batch_ids = reinterpret_cast<int *>(data);
+  auto origin_batch_ids_num = data_size / sizeof(int);
+  MS_LOG(WARNING) << "lzylog origin ids num :" << origin_batch_ids_num;
+
+  LZY_PROF_START(lzylog_unique_id);
+  size_t parallel_num = 8;
+  std::thread threads[16];
+  // std::vector<std::unordered_set<int>> unique_batch_ids_sets(parallel_num);
+  std::vector<mindspore::HashSet<int>> unique_batch_ids_sets(parallel_num);
+  auto unique_task = [&](int *origin_batch_ids, size_t proc_len, mindspore::HashSet<int> *unique_set) {
+    // auto unique_task = [](int *origin_batch_ids, size_t proc_len, std::unordered_set<int> *unique_set) {
+    (void)std::for_each(origin_batch_ids, origin_batch_ids + proc_len,
+                        [&unique_set](int id) { (void)unique_set->insert(id); });
+  };
+
+  size_t i = 0;
+  size_t offset = 0;
+  for (; i < parallel_num; ++i) {
+    size_t proc_len = origin_batch_ids_num / parallel_num + (i < (origin_batch_ids_num % parallel_num) ? 1 : 0);
+    // unique_batch_ids_sets[i].reserve(proc_len);
+    threads[i] = std::thread(unique_task, origin_batch_ids + offset, proc_len, &unique_batch_ids_sets[i]);
+    offset += proc_len;
+  }
+
+  for (size_t j = 0; j < i; j++) {
+    threads[j].join();
+  }
+
+  mindspore::HashSet<int> unique_batch_ids_set;
+  // std::unordered_set<int> unique_batch_ids_set;
+  // (void)std::for_each(origin_batch_ids, origin_batch_ids + origin_batch_ids_num,
+  //                     [&](int id) { (void)unique_batch_ids_set.insert(id); });
+  LZY_PROF_END(lzylog_unique_id);
+  for (size_t i = 0; i < unique_batch_ids_sets.size(); ++i) {
+    MS_LOG(WARNING) << "lzylog set[" << i << "] size: " << unique_batch_ids_sets[i].size();
+  }
+  LZY_PROF_START(lzylog_unique_id_mergeto0);
+  for (size_t i = 1; i < parallel_num; ++i) {
+    auto end_iter = unique_batch_ids_sets[i].end();
+    for (auto iter = unique_batch_ids_sets[i].begin(); iter != end_iter; ++iter) {
+      // unique_batch_ids_sets[0].merge(unique_batch_ids_sets[i]);
+      unique_batch_ids_sets[0].insert(*iter);
+    }
+  }
+  LZY_PROF_END(lzylog_unique_id_mergeto0);
+  // size_t unique_batch_ids_num = unique_batch_ids_set.size();
+  size_t unique_batch_ids_num = unique_batch_ids_sets.front().size();
+  std::unique_ptr<int[]> unique_batch_ids_list = std::make_unique<int[]>(unique_batch_ids_num);
+
+  size_t index = 0;
+  // (void)std::for_each(unique_batch_ids_set.begin(), unique_batch_ids_set.end(),
+  (void)std::for_each(unique_batch_ids_sets.front().begin(), unique_batch_ids_sets.front().end(),
+                      [&](int id) { unique_batch_ids_list[index++] = id; });
+
+  MS_LOG(WARNING) << "lzylog unique ids num :" << unique_batch_ids_num;
+
   auto ret = memset_s(&statistics_info_, sizeof(statistics_info_), 0, sizeof(statistics_info_));
   if (ret != EOK) {
     MS_LOG(ERROR) << "Memset for cache statistics info failed, errno[" << ret << "]";
@@ -294,14 +355,11 @@ bool EmbeddingCachePrefetchActor::PrefetchCache() {
   }
 
   // 2. Count cache miss ids.
-  RETURN_IF_FALSE_WITH_LOG(emb_ops_->CountCacheMissIds(batch_ids, batch_ids_num, data_step_, graph_running_step_,
-                                                       &device_cache_need_wait_graph_, &host_cache_need_wait_graph_),
-                           "Count cache miss ids failed.");
-
-  if ((device_cache_need_wait_graph_ || host_cache_need_wait_graph_) && (!WaitGraphRun())) {
-    MS_LOG(ERROR) << "Cache prefetching waits graph finish failed.";
-    return false;
-  }
+  RETURN_IF_FALSE_WITH_LOG(
+    emb_ops_->CountCacheMissIds(origin_batch_ids, origin_batch_ids_num, unique_batch_ids_list.get(),
+                                unique_batch_ids_num, data_step_, graph_running_step_, &device_cache_need_wait_graph_,
+                                &host_cache_need_wait_graph_),
+    "Count cache miss ids failed.");
 
   // 3. If the device cache does not reach 100% hit rate, the cache needs to be updated.
   RETURN_IF_FALSE_WITH_LOG(UpdateCache(), "Update local cache failed.");
@@ -864,9 +922,8 @@ void EmbeddingCachePrefetchActor::SyncEmbeddingTable() {
 bool EmbeddingCachePrefetchActor::SyncHostEmbeddingTable() {
   MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_host_cache_);
   MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_host_cache_->host_hash_map_);
-  const auto &hash_id_to_index =
-    embedding_cache_table_manager.embedding_host_cache_->host_hash_map_->hash_id_to_index();
-  size_t swap_indices_lens = hash_id_to_index.size();
+  const auto &ids_indices_pairs = embedding_cache_table_manager.embedding_host_cache_->host_hash_map_->Export();
+  size_t swap_indices_lens = ids_indices_pairs.size();
   if (swap_indices_lens == 0) {
     return true;
   }
@@ -876,7 +933,7 @@ bool EmbeddingCachePrefetchActor::SyncHostEmbeddingTable() {
   std::unique_ptr<int[]> host_to_server_indices_ptr = std::make_unique<int[]>(swap_indices_lens);
   MS_ERROR_IF_NULL(host_to_server_indices_ptr);
   size_t idx = 0;
-  for (const auto &item : hash_id_to_index) {
+  for (const auto &item : ids_indices_pairs) {
     host_to_server_ids_ptr[idx] = item.first;
     host_to_server_indices_ptr[idx++] = item.second;
   }
@@ -902,8 +959,8 @@ bool EmbeddingCachePrefetchActor::SyncDeviceEmbeddingTable() {
   MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_device_cache_);
   const auto &device_hash_map = embedding_cache_table_manager.embedding_device_cache_->device_hash_map_;
   MS_ERROR_IF_NULL(device_hash_map);
-  const auto &hash_id_to_index = device_hash_map->hash_id_to_index();
-  size_t swap_indices_lens = hash_id_to_index.size();
+  const auto &ids_indices_pairs = device_hash_map->Export();
+  size_t swap_indices_lens = ids_indices_pairs.size();
   if (swap_indices_lens == 0) {
     return true;
   }
@@ -914,7 +971,7 @@ bool EmbeddingCachePrefetchActor::SyncDeviceEmbeddingTable() {
   std::unique_ptr<int[]> device_to_server_indices_ptr = std::make_unique<int[]>(swap_indices_lens);
   MS_ERROR_IF_NULL(device_to_server_indices_ptr);
   size_t idx = 0;
-  for (const auto &item : hash_id_to_index) {
+  for (const auto &item : ids_indices_pairs) {
     device_to_server_ids_ptr[idx] = item.first;
     device_to_server_indices_ptr[idx++] = item.second;
   }

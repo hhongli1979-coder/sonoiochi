@@ -292,7 +292,7 @@ EmbeddingDeviceCache::EmbeddingDeviceCache(size_t batch_ids_num, size_t cache_vo
   device_to_host_ids = std::make_unique<int[]>(batch_ids_num);
   host_to_device_index = std::make_unique<int[]>(batch_ids_num);
   host_to_device_ids = std::make_unique<int[]>(batch_ids_num);
-  device_hash_map_ = std::make_shared<EmbeddingHashMap>(0, cache_vocab_size);
+  device_hash_map_ = std::make_shared<EmbeddingHashMap>(cache_vocab_size);
 }
 
 EmbeddingHostCache::EmbeddingHostCache(size_t batch_ids_num, size_t host_cache_vocab_size) {
@@ -303,7 +303,7 @@ EmbeddingHostCache::EmbeddingHostCache(size_t batch_ids_num, size_t host_cache_v
   new_id_index = std::make_unique<int[]>(batch_ids_num);
   host_to_device_index = std::make_unique<int[]>(batch_ids_num);
   device_to_host_index = std::make_unique<int[]>(batch_ids_num);
-  host_hash_map_ = std::make_shared<EmbeddingHashMap>(0, host_cache_vocab_size);
+  host_hash_map_ = std::make_shared<EmbeddingHashMap>(host_cache_vocab_size);
 }
 
 void EmbeddingStorageManager::Add(int32_t param_key,

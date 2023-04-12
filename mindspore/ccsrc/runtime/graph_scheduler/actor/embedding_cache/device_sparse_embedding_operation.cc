@@ -28,39 +28,26 @@ bool DeviceSparseEmbeddingOperation::Initialize() {
   return true;
 }
 
-bool DeviceSparseEmbeddingOperation::CountCacheMissIds(int *batch_ids, const size_t batch_ids_num, size_t data_step,
+bool DeviceSparseEmbeddingOperation::CountCacheMissIds(int *, const size_t, int *unique_batch_ids,
+                                                       const size_t unique_batch_ids_num, size_t data_step,
                                                        size_t graph_running_step, bool *device_cache_need_wait_graph,
                                                        bool *host_cache_need_wait_graph) {
-  MS_ERROR_IF_NULL(batch_ids);
+  MS_ERROR_IF_NULL(unique_batch_ids);
 
-  statistics_info_->batch_id_count_ = batch_ids_num;
-  std::unique_ptr<bool[]> in_device = std::make_unique<bool[]>(batch_ids_num);
-  auto ret = memset_s(in_device.get(), batch_ids_num * sizeof(bool), 0, batch_ids_num * sizeof(bool));
-  if (ret != EOK) {
-    MS_LOG(ERROR) << "Memset failed, errno[" << ret << "]";
-    return false;
-  }
-
-  // 1. Analyze the hit/miss info of the local host cache and device cache.
-  RETURN_IF_FALSE_WITH_LOG(CheckCacheHit(batch_ids, batch_ids_num, in_device.get(), data_step),
-                           "Check cache hit or out range failed.");
   RETURN_IF_FALSE_WITH_LOG(actor_->ResetEmbeddingHashMap(), "Reset embedding hash map failed.");
 
-  // 2.calculate the swapping and mapping(feature id to cache index) information of the missing feature id that needs to
+  // Calculate the swapping and mapping(feature id to cache index) information of the missing feature id that needs to
   // be inserted into the cache.
-  for (size_t i = 0; i < batch_ids_num; i++) {
-    if (in_device[i]) {
-      continue;
-    }
+  for (size_t i = 0; i < unique_batch_ids_num; i++) {
     bool need_swap_host_to_device = true;
     bool need_swap_device_to_host = true;
-    RETURN_IF_FALSE_WITH_LOG(ParseDeviceData(batch_ids[i], &need_swap_device_to_host, &need_swap_host_to_device,
+    RETURN_IF_FALSE_WITH_LOG(ParseDeviceData(unique_batch_ids[i], &need_swap_device_to_host, &need_swap_host_to_device,
                                              data_step, graph_running_step, device_cache_need_wait_graph),
                              "Parse device cache data failed.");
 
     if (need_swap_host_to_device) {
       RETURN_IF_FALSE_WITH_LOG(
-        ParseHostDataHostToDevice(batch_ids[i], data_step, graph_running_step, host_cache_need_wait_graph),
+        ParseHostDataHostToDevice(unique_batch_ids[i], data_step, graph_running_step, host_cache_need_wait_graph),
         "Parse local host cache data(swap local host cache to device) failed.");
     }
     if (need_swap_device_to_host) {
@@ -433,15 +420,14 @@ bool DeviceSparseEmbeddingOperation::CheckCacheHitFunc(const int *batch_ids, con
   MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_device_cache_);
   auto &device_hash_map = embedding_cache_table_manager.embedding_device_cache_->device_hash_map_;
   MS_ERROR_IF_NULL(device_hash_map);
-  const auto &hash_id_to_index = device_hash_map->hash_id_to_index();
 
+  int index;
   // Count how many feature ids reside in the device cache.
   for (size_t i = 0; i < batch_ids_num; ++i) {
-    auto iter = hash_id_to_index.find(batch_ids[i]);
-    if (iter != hash_id_to_index.end()) {
-      if (device_hash_map->hash_step(iter->second) != data_step) {
+    if (device_hash_map->GetIndex(batch_ids[i], &index)) {
+      if (device_hash_map->hash_step(index) != data_step) {
         ++(*hash_hit_count);
-        device_hash_map->set_hash_step(iter->second, data_step);
+        device_hash_map->set_hash_step(index, data_step);
       }
       in_device[i] = true;
     }
@@ -459,12 +445,9 @@ bool DeviceSparseEmbeddingOperation::ParseDeviceData(int id, bool *need_swap_dev
   MS_ERROR_IF_NULL(device_hash_map);
 
   int index;
-  const auto &hash_id_to_index = device_hash_map->hash_id_to_index();
-  const auto &iter = hash_id_to_index.find(id);
-  if (iter != hash_id_to_index.end()) {
+  if (device_hash_map->GetIndex(id, &index)) {
     *need_swap_device_to_host = false;
     *need_swap_host_to_device = false;
-    index = iter->second;
     if (device_hash_map->hash_step(index) != data_step) {
       statistics_info_->hash_hit_count_++;
       device_hash_map->set_hash_step(index, data_step);
@@ -479,11 +462,9 @@ bool DeviceSparseEmbeddingOperation::ParseDeviceData(int id, bool *need_swap_dev
       // Calculate the mapping of id to index.
       index = device_hash_map->ParseData(id, device_to_host_index, device_to_host_ids, data_step, graph_running_step,
                                          &statistics_info_->device_to_host_size_, device_cache_need_wait_graph);
-      if (index == INVALID_INDEX_VALUE) {
-        if (!actor_->WaitGraphRun()) {
-          return false;
-        }
-        continue;
+      if (index == kInvalidIndexValue) {
+        MS_LOG(ERROR) << "There is no space in device cache, please enlarge the vocab cache size";
+        return false;
       }
       host_to_device_ids[statistics_info_->host_to_device_size_] = id;
       statistics_info_->host_to_device_size_++;
