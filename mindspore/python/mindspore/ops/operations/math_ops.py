@@ -6204,7 +6204,7 @@ class IsClose(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, rtol=1e-05, atol=1e-08, equal_nan=True):
+    def __init__(self, rtol=1e-05, atol=1e-08, equal_nan=False):
         """Initialize IsClose"""
         validator.check_value_type('rtol', rtol, [float], self.name)
         validator.check_value_type('atol', atol, [float], self.name)
