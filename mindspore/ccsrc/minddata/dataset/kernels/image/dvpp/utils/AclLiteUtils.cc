@@ -234,7 +234,7 @@ void *CopyDataToDevice(const void *data, uint32_t size, aclrtRunMode curRunMode,
       (memType >= MemoryType::MEMORY_INVALID_TYPE) || (memType == MemoryType::MEMORY_HOST)) {
     ACLLITE_LOG_ERROR(
       "Copy data args invalid, data %p, "
-      "size %d, src dev %d, memory type %d",
+      "size %u, src dev %d, memory type %d",
       data, size, curRunMode, memType);
     return nullptr;
   }
@@ -265,7 +265,7 @@ void *CopyDataToHost(const void *data, uint32_t size, aclrtRunMode curRunMode, M
       ((memType != MemoryType::MEMORY_HOST) && (memType != MemoryType::MEMORY_NORMAL))) {
     ACLLITE_LOG_ERROR(
       "Copy data args invalid, data %p, "
-      "size %d, src dev %d, memory type %d",
+      "size %u, src dev %d, memory type %d",
       data, size, curRunMode, memType);
     return nullptr;
   }
