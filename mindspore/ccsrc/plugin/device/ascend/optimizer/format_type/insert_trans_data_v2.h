@@ -42,6 +42,8 @@ class InsertTransDataV2 : public Pass {
   std::vector<AnfNodePtr> TryInsertTransOp(const CNodePtr &orig_node, const FuncGraphPtr &func_graph);
 
   void InsertTransDataForNetOutput(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &mg);
+  void DealOutput(const FuncGraphPtr &graph, const FuncGraphManagerPtr &mg, const AnfNodePtr &node);
+  void InsertTransDataForOutput(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &mg, const AnfNodePtr &node);
 };
 }  // namespace opt
 }  // namespace mindspore
