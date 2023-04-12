@@ -103,11 +103,17 @@ std::vector<AnfNodePtr> InsertTransDataV2::TryInsertTransOp(const CNodePtr &orig
       (void)new_inputs.emplace_back(input_node);
       continue;
     }
-    const auto &prev_output_format = AnfAlgo::GetPrevNodeOutputFormat(orig_node, i);
-    const auto &input_format = AnfAlgo::GetInputFormat(orig_node, i);
+    auto prev_output_format = AnfAlgo::GetPrevNodeOutputFormat(orig_node, i);
+    auto input_format = AnfAlgo::GetInputFormat(orig_node, i);
 
     if ((IsOneOfHWSpecialFormat(prev_output_format) || IsOneOfHWSpecialFormat(input_format)) &&
         (prev_output_format != input_format)) {
+      if (prev_output_format == kOpFormat_NCHW || prev_output_format == kOpFormat_ND) {
+        prev_output_format = kOpFormat_DEFAULT;
+      }
+      if (input_format == kOpFormat_NCHW || input_format == kOpFormat_ND) {
+        input_format = kOpFormat_DEFAULT;
+      }
       auto trans_data = CreateTransData(input_node, orig_node, func_graph, prev_output_format, input_format, i);
       (void)new_inputs.emplace_back(trans_data);
       need_trans_data = true;
@@ -156,12 +162,31 @@ void InsertTransDataV2::InsertTransDataForNetOutput(const FuncGraphPtr &func_gra
   // multi output
   auto update_states = common::AnfAlgo::GetUpdateStateUsers(mg, output_node);
   for (auto &update_state : update_states) {
-    manager->SetEdge(update_state.first, update_state.second, output_node);
+    mg->SetEdge(update_state.first, update_state.second, output_node);
   }
   const auto &all_users = mg->node_users()[output_node];
   if (all_users.empty()) {
     return;
   }
+
+  std::vector<AnfNodePtr> make_tuple_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+  for (size_t i = 0; i < outputs_num; i++) {
+    auto out_format = AnfAlgo::GetOutputFormat(output_node, i);
+    auto tuple_getitem = CreatTupleGetItemNode(func_graph, output_node, i);
+    if (IsOneOfHWSpecialFormat(out_format)) {
+      auto trans_data =
+        CreateTransData(tuple_getitem, output_node, func_graph, out_format, kOpFormat_DEFAULT, i, true);
+      (void)make_tuple_inputs.emplace_back(trans_data);
+      continue;
+    }
+    (void)make_tuple_inputs.emplace_back(tuple_getitem);
+  }
+  AnfNodePtr make_tuple = func_graph->NewCNode(make_tuple_inputs);
+  MS_EXCEPTION_IF_NULL(make_tuple);
+  (void)mg->Replace(output_node, make_tuple);
+  return;
+
+  /**
   for (const auto &node_index : all_users) {
     const AnfNodePtr &output = node_index.first;
     MS_EXCEPTION_IF_NULL(output);
@@ -184,6 +209,7 @@ void InsertTransDataV2::InsertTransDataForNetOutput(const FuncGraphPtr &func_gra
       (void)mg->Replace(get_item, trans_data);
     }
   }
+  */
 }
 
 bool InsertTransDataV2::Run(const FuncGraphPtr &func_graph) {
