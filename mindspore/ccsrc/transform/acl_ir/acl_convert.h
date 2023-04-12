@@ -30,6 +30,15 @@ struct TensorParams {
   TypeId data_type;
   ShapeVector ori_shape;
   ShapeVector dev_shape;
+  std::string ori_format;
+  std::string dev_format;
+};
+
+struct AclDumpString {
+  std::string data_type;
+  std::string ori_shape;
+  std::string dev_shape;
+  std::string ori_format;
   std::string dev_format;
 };
 
@@ -41,11 +50,12 @@ class AclConverter {
                              const std::string &attr_name);
   void ConvertToAclAttr(const mindspore::HashMap<std::string, ValuePtr> &attrs, const std::string &prim_name);
   void ConvertToAclOpType(const std::string &prim_name);
+  std::string DebugString() const;
   void Run(void *stream_ptr) { runner_.Run(stream_ptr); }
 
  private:
   std::pair<aclTensorDesc *, aclDataBuffer *> ConvertTensorToAclDesc(const AddressPtr &address,
-                                                                     const TensorParams &params);
+                                                                     const TensorParams &params, bool is_input = true);
 
   aclDataType ConvertType(TypeId type) const;
   aclFormat ConvertFormat(const std::string &format) const;
@@ -54,6 +64,9 @@ class AclConverter {
   void SetListListAttr(const std::string &attr_name, const ValuePtr &value);
 
   AclRunner runner_;
+
+  std::vector<AclDumpString> input_str_;
+  std::vector<AclDumpString> output_str_;
 };
 }  // namespace transform
 }  // namespace mindspore

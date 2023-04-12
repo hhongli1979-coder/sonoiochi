@@ -26,6 +26,13 @@ namespace transform {
 class AclHelper {
  public:
   static KernelType GetKernelInfoFromGe(const AnfNodePtr &node);
+
+  static void GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std::string> *input_formats,
+                                      std::vector<std::string> *output_formats,
+                                      std::vector<std::string> *input_reshape_types,
+                                      std::vector<std::string> *output_reshape_types);
+
+  static std::string ConvertOriginShapeAndFormat(const AnfNodePtr &node, size_t idx, bool is_input, ShapeVector *shape);
 };
 }  // namespace transform
 }  // namespace mindspore

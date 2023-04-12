@@ -69,9 +69,7 @@ KernelType QueryKernelType(const AnfNodePtr &node) {
 }
 
 using AclKernelFormatList = std::vector<std::pair<std::vector<string>, std::vector<string>>>;
-AclKernelFormatList GetValidFormat(const AnfNodePtr &node) {
-  auto input_num = common::AnfAlgo::GetInputTensorNum(node);
-  auto output_num = AnfUtils::GetOutputTensorNum(node);
+AclKernelFormatList GetValidFormat(const AnfNodePtr &node, size_t input_num, size_t output_num) {
   std::vector<std::string> inputs_format(input_num, kOpFormat_DEFAULT);
   std::vector<std::string> outputs_format(output_num, kOpFormat_DEFAULT);
   return {std::make_pair(inputs_format, outputs_format)};
@@ -101,15 +99,27 @@ TypeId GetInputDeviceType(const AnfNodePtr &kernel_node, size_t input_idx) {
 }
 
 void GenerateKernelBuildInfo(const AnfNodePtr &kernel, const KernelType &kernel_type) {
-  auto cand_format = GetValidFormat(kernel);
-  if (cand_format.empty()) {
-    MS_LOG(EXCEPTION) << "The kernel: " << kernel->fullname_with_scope()
-                      << " does not have a supported dynamic shape format on the Ascend platform.";
+  std::vector<std::string> input_formats;
+  std::vector<std::string> output_formats;
+  std::vector<std::string> input_reshape_types;
+  std::vector<std::string> output_reshape_types;
+  auto input_num = common::AnfAlgo::GetInputTensorNum(kernel);
+  auto output_num = AnfUtils::GetOutputTensorNum(kernel);
+  if (kernel_type == ACL_KERNEL) {
+    transform::AclHelper::GetValidKernelBuildInfo(kernel, &input_formats, &output_formats, &input_reshape_types,
+                                                  &output_reshape_types);
+  } else {
+    auto cand_format = GetValidFormat(kernel, input_num, output_num);
+    if (cand_format.empty()) {
+      MS_LOG(EXCEPTION) << "The kernel: " << kernel->fullname_with_scope()
+                        << " does not have a supported dynamic shape format on the Ascend platform.";
+    }
+    input_formats = cand_format.at(kFirstItem).first;
+    output_formats = cand_format.at(kFirstItem).second;
+    input_reshape_types.assign(input_num, "");
+    output_reshape_types.assign(output_num, "");
   }
 
-  // Currently only the first legal format is used.
-  auto &input_formats = cand_format.at(kFirstItem).first;
-  auto &output_formats = cand_format.at(kFirstItem).second;
   std::vector<TypeId> input_types;
   std::vector<TypeId> output_types;
   std::vector<kernel::KernelObjectType> input_object_types;
@@ -134,6 +144,8 @@ void GenerateKernelBuildInfo(const AnfNodePtr &kernel, const KernelType &kernel_
   builder->SetOutputsFormat(output_formats);
   builder->SetOutputsDeviceType(output_types);
   builder->SetOutputsKernelObjectType(output_object_types);
+  builder->SetInputsReshapeType(input_reshape_types);
+  builder->SetOutputsReshapeType(output_reshape_types);
   if (input_formats.size() != input_types.size() || input_formats.size() != input_object_types.size()) {
     MS_LOG(EXCEPTION) << "The input buildInfo size kernel: " << kernel->fullname_with_scope()
                       << "is not equal, input_formats size: " << input_formats.size()

@@ -16,11 +16,14 @@
 
 #include "transform/acl_ir/acl_helper.h"
 
+#include "include/common/utils/utils.h"
 #include "include/transform/graph_ir/types.h"
 #include "include/api/data_type.h"
-#include "transform/acl_ir/ge_adapter_info.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
+#include "runtime/device/ms_device_shape_transfer.h"
+#include "transform/acl_ir/ge_adapter_info.h"
+#include "transform/acl_ir/acl_adapter_info.h"
 
 namespace mindspore {
 namespace transform {
@@ -52,6 +55,7 @@ TypeId ConvertGeType(GeDataType type) {
 KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
   std::string name = GetCNodeFuncName(cnode);
   auto info = GeAdapterManager::GetInstance().GetInfo(name, true);
   if (info == nullptr) {
@@ -88,6 +92,121 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
   // TODO(XXX): Return supported format from adapter.
 
   return ACL_KERNEL;
+}
+
+void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std::string> *input_formats,
+                                        std::vector<std::string> *output_formats,
+                                        std::vector<std::string> *input_reshape_types,
+                                        std::vector<std::string> *output_reshape_types) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(input_formats);
+  MS_EXCEPTION_IF_NULL(output_formats);
+  MS_EXCEPTION_IF_NULL(input_reshape_types);
+  MS_EXCEPTION_IF_NULL(output_reshape_types);
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  std::string name = GetCNodeFuncName(cnode);
+  auto info = GeAdapterManager::GetInstance().GetInfo(name, true);
+  auto op_type = info->op_type();
+
+  input_formats->clear();
+  output_formats->clear();
+  input_reshape_types->clear();
+  output_reshape_types->clear();
+  // TODO(fanrui): Get index from ge_adapter.
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
+  size_t output_num = AnfUtils::GetOutputTensorNum(node);
+  input_formats->assign(input_num, kOpFormat_DEFAULT);
+  output_formats->assign(output_num, kOpFormat_DEFAULT);
+  input_reshape_types->assign(input_num, "");
+  output_reshape_types->assign(output_num, "");
+
+  if (!AclAdapterManager::GetInstance().CheckAclAdapter(op_type)) {
+    return;
+  }
+
+  auto acl_info = AclAdapterManager::GetInstance().GetOpInfo(op_type);
+  auto input_info = acl_info.inputs();
+  auto input_idx = info->input_idx();
+  for (size_t i = 0; i < input_num; ++i) {
+    auto ge_idx = input_idx[i];
+    if (ge_idx >= input_info.size()) {
+      MS_LOG(EXCEPTION) << "Please check acl adapter of " << op_type;
+    }
+    auto special_info = input_info.at(ge_idx);
+    if (!special_info.dev_format.empty()) {
+      auto [input_node, input_idx] = common::AnfAlgo::GetPrevNodeOutput(node, i);
+      auto input_format = AnfAlgo::GetOutputFormat(input_node, input_idx);
+      auto iter = std::find(special_info.dev_format.begin(), special_info.dev_format.end(), input_format);
+      if (iter != special_info.dev_format.end()) {
+        input_formats->at(i) = input_format;
+      } else {
+        // If unmatch, use first format;
+        input_formats->at(i) = special_info.dev_format[0];
+      }
+    }
+    if (!special_info.reshape_type.empty()) {
+      input_reshape_types->at(i) = special_info.reshape_type;
+    }
+  }
+
+  auto output_info = acl_info.outputs();
+  auto output_idx = info->output_idx();
+  for (size_t i = 0; i < output_num; ++i) {
+    auto ge_idx = output_idx[i];
+    if (ge_idx >= output_info.size()) {
+      MS_LOG(EXCEPTION) << "Please check acl adapter of " << op_type;
+    }
+    auto special_info = output_info.at(ge_idx);
+    if (!special_info.dev_format.empty()) {
+      auto output_format = AnfAlgo::GetOutputFormat(node, i);
+      auto iter = std::find(special_info.dev_format.begin(), special_info.dev_format.end(), output_format);
+      if (iter != special_info.dev_format.end()) {
+        output_formats->at(i) = output_format;
+      } else {
+        // If unmatch, use first format;
+        output_formats->at(i) = special_info.dev_format[0];
+      }
+    }
+    if (!special_info.reshape_type.empty()) {
+      output_reshape_types->at(i) = special_info.reshape_type;
+    }
+  }
+}
+
+std::string AclHelper::ConvertOriginShapeAndFormat(const AnfNodePtr &node, size_t idx, bool is_input,
+                                                   ShapeVector *shape) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(shape);
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  std::string name = GetCNodeFuncName(cnode);
+  auto info = GeAdapterManager::GetInstance().GetInfo(name, true);
+  auto op_type = info->op_type();
+  std::string default_format = (shape->size() == kDim4) ? kOpFormat_NCHW : kOpFormat_DEFAULT;
+  if (!AclAdapterManager::GetInstance().CheckAclAdapter(op_type)) {
+    return default_format;
+  }
+
+  auto acl_info = AclAdapterManager::GetInstance().GetOpInfo(op_type);
+  auto info_list = is_input ? acl_info.inputs() : acl_info.outputs();
+  auto idx_list = is_input ? info->input_idx() : info->output_idx();
+  if (idx >= idx_list.size()) {
+    MS_LOG(EXCEPTION) << "Please check acl adapter of " << op_type << " and set index " << idx;
+  }
+  auto special_info = info_list.at(idx_list[idx]);
+  if (!special_info.ori_format.empty()) {
+    auto iter = std::find(special_info.ori_format.begin(), special_info.ori_format.end(), default_format);
+    if (iter != special_info.ori_format.end()) {
+      return default_format;
+    }
+    if (default_format == kOpFormat_DEFAULT) {
+      *shape = trans::PaddingShape(*shape, kOpFormat_NCHW, special_info.reshape_type);
+      return kOpFormat_NCHW;
+    }
+    return kOpFormat_DEFAULT;
+  }
+  return default_format;
 }
 }  // namespace transform
 }  // namespace mindspore

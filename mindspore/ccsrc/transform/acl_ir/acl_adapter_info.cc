@@ -17,5 +17,34 @@
 #include "transform/acl_ir/acl_adapter_info.h"
 
 namespace mindspore {
-namespace transform {}  // namespace transform
+namespace transform {
+
+AclAdapterManager &AclAdapterManager::GetInstance() {
+  static AclAdapterManager instance;
+  return instance;
+}
+
+AclAdapterInfo &AclAdapterManager::Register(const std::string &op_type) {
+  if (op_cache_.count(op_type) != 0) {
+    return op_cache_.at(op_type);
+  }
+
+  op_cache_.emplace(op_type, AclAdapterInfo(op_type));
+  return op_cache_.at(op_type);
+}
+
+bool AclAdapterManager::CheckAclAdapter(const std::string &op_type) {
+  if (op_cache_.count(op_type) != 0) {
+    return true;
+  }
+  return false;
+}
+
+const AclAdapterInfo &AclAdapterManager::GetOpInfo(const std::string &op_type) const {
+  if (op_cache_.count(op_type) == 0) {
+    MS_LOG(EXCEPTION) << "Current node hasn't acl adapter";
+  }
+  return op_cache_.at(op_type);
+}
+}  // namespace transform
 }  // namespace mindspore

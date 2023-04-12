@@ -20,6 +20,7 @@
 
 namespace mindspore {
 namespace transform {
+
 void AclAttrMaker::SetAttr(const string &attr_name, const bool value, aclopAttr *attr) {
   auto ret = aclopSetAttrBool(attr, attr_name.c_str(), value);
   if (ret != ACL_SUCCESS) {
@@ -124,11 +125,6 @@ void AclRunner::Run(void *stream_ptr) {
     MS_LOG(EXCEPTION) << "Acl set compile mode failed! op_name is " << op_type_ << " and error flag is "
                       << set_compile_flag;
   }
-
-  MS_LOG(INFO) << "wyc debug, input_desc.size(): " << acl_param_.input_desc.size();
-  MS_LOG(INFO) << "wyc debug, output_desc.size(): " << acl_param_.output_desc.size();
-  MS_LOG(INFO) << "wyc debug, input_buffer.size(): " << acl_param_.input_buffer.size();
-  MS_LOG(INFO) << "wyc debug, output_buffer.size(): " << acl_param_.output_buffer.size();
 
   // TODO(XXX): INFO for debug.
   MS_LOG(INFO) << "Start aclopCompileAndExecute of op_type: " << op_type_;

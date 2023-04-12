@@ -27,10 +27,22 @@
 #include "runtime/device/kernel_runtime.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "abstract/ops/primitive_infer_map.h"
+#include "transform/acl_ir/acl_helper.h"
 
 namespace mindspore {
 namespace kernel {
-namespace {}  // namespace
+namespace {
+std::string MsTensorDescString(const TensorParams &param) {
+  std::stringstream ss;
+  ss << "[TensorDesc] ";
+  ss << "DataType = " << TypeIdToString(param.data_type);
+  ss << ", Origin Format = " << param.ori_format;
+  ss << ", Origin Shape = " << VectorToString(param.ori_shape);
+  ss << ", Device Format = " << param.dev_format;
+  ss << ", Device Shape = " << VectorToString(param.dev_shape);
+  return ss.str();
+}
+}  // namespace
 
 void AclKernelMod::GetInputInfo(const std::vector<KernelTensorPtr> &inputs,
                                 const std::vector<std::string> &input_formats, const std::vector<TypeId> &input_types) {
@@ -54,9 +66,10 @@ void AclKernelMod::GetInputInfo(const std::vector<KernelTensorPtr> &inputs,
     // TODO(XXX): Special trans(reshape type, nd->nchw/nhwc)
     MS_LOG(INFO) << "wyc debug, GetInputInfo, idx: " << idx << ", device_shape: " << device_shape;
     device_shape = trans::TransShapeToDevice(shape, input_formats[idx], input_types[idx]);
-    params.ori_shape = shape;
     params.dev_shape = device_shape;
     params.dev_format = input_formats[idx];
+    params.ori_format = transform::AclHelper::ConvertOriginShapeAndFormat(anf_node_.lock(), idx, true, &shape);
+    params.ori_shape = shape;
     (void)input_params_.emplace_back(params);
     ++idx;
   }
@@ -100,10 +113,10 @@ int AclKernelMod::GetOutputInfo(const BaseOperatorPtr &base_operator, const std:
                       : std::accumulate(device_shape.begin(), device_shape.end(), type_size, std::multiplies<size_t>());
       tensor_size = std::max(tensor_size, type_size);
     }
-    MS_LOG(INFO) << "wyc debug, GetOutputInfo, idx: " << idx << ", device_shape: " << device_shape;
-    params.ori_shape = shape;
     params.dev_shape = device_shape;
     params.dev_format = output_formats[idx];
+    params.ori_format = transform::AclHelper::ConvertOriginShapeAndFormat(anf_node_.lock(), idx, false, &shape);
+    params.ori_shape = shape;
     (void)output_params_.emplace_back(params);
     if (output_size_list_[idx] != tensor_size) {
       output_size_list_[idx] = tensor_size;
@@ -143,10 +156,27 @@ int AclKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector
   auto primitive = base_operator->GetPrim();
   MS_ERROR_IF_NULL(primitive);
   attrs_ = primitive->attrs();
-  prim_name = primitive->name();
+  kernel_name_ = primitive->name();
   // TODO(XXX): Process value depend input(inputsOnHost);
 
   return ret;
+}
+
+std::string AclKernelMod::DebugString() const {
+  std::stringstream ss;
+  ss << "[MsLaunchInfo]OpType:" << kernel_name_ << ",";
+  for (size_t i = 0; i < input_params_.size(); ++i) {
+    auto param = input_params_[i];
+    ss << "InputDesc[" << i << "]:";
+    ss << MsTensorDescString(param) << " ";
+  }
+
+  for (size_t i = 0; i < output_params_.size(); ++i) {
+    auto param = output_params_[i];
+    ss << "OutputDesc[" << i << "]:";
+    ss << MsTensorDescString(param) << " ";
+  }
+  return ss.str();
 }
 
 bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
@@ -166,12 +196,14 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   transform::AclConverter converter;
+  converter.ConvertToAclOpType(kernel_name_);
   converter.ConvertToAclInput(inputs, input_params_);
   converter.ConvertToAclOutput(outputs, output_params_);
-  converter.ConvertToAclOpType(prim_name);
-  converter.ConvertToAclAttr(attrs_, prim_name);
+  converter.ConvertToAclAttr(attrs_, kernel_name_);
   auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
   MS_LOG(INFO) << "New acl launch:" << node->DebugString();
+  MS_LOG(INFO) << this->DebugString();
+  MS_LOG(INFO) << converter.DebugString();
   converter.Run(stream_ptr);
   return true;
 }

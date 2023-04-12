@@ -44,6 +44,7 @@ class AclKernelMod : public AscendKernelMod {
     const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
 
  protected:
+  std::string DebugString() const;
   void SyncData() override;
   void GetInputInfo(const std::vector<KernelTensorPtr> &inputs, const std::vector<std::string> &input_formats,
                     const std::vector<TypeId> &input_types);
@@ -54,7 +55,7 @@ class AclKernelMod : public AscendKernelMod {
   std::vector<TensorParams> input_params_;
   std::vector<TensorParams> output_params_;
   mindspore::HashMap<std::string, ValuePtr> attrs_;
-  std::string prim_name;
+  std::string kernel_name_;
 };
 
 using AclKernelModPtr = std::shared_ptr<AclKernelMod>;

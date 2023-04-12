@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_ACL_IR_ACL_ADAPTER_INFO_H_
 #define MINDSPORE_CCSRC_TRANSFORM_ACL_IR_ACL_ADAPTER_INFO_H_
 
-#include <map>
+#include <vector>
 #include <string>
 #include "ir/anf.h"
 #include "ir/tensor.h"
@@ -25,7 +25,67 @@
 #include "include/transform/graph_ir/types.h"
 
 namespace mindspore {
-namespace transform {}  // namespace transform
+namespace transform {
+struct AclSpecialInfo {
+  std::vector<std::string> ori_format{};
+  std::vector<std::string> dev_format{};
+  std::string reshape_type{};
+};
+
+class AclAdapterInfo {
+ public:
+  explicit AclAdapterInfo(const std::string &op_type) : op_type_(op_type) {}
+  ~AclAdapterInfo() = default;
+
+  AclAdapterInfo &Input(size_t index, const std::vector<std::string> &ori_format = {},
+                        const std::vector<std::string> &dev_format = {}, const std::string &reshape_type = {}) {
+    AclSpecialInfo info;
+    info.ori_format = ori_format;
+    info.dev_format = dev_format;
+    info.reshape_type = reshape_type;
+    input_info_.emplace(index, info);
+    return *this;
+  }
+
+  AclAdapterInfo &Output(size_t index, const std::vector<std::string> &ori_format = {},
+                         const std::vector<std::string> &dev_format = {}, const std::string &reshape_type = {}) {
+    AclSpecialInfo info;
+    info.ori_format = ori_format;
+    info.dev_format = dev_format;
+    info.reshape_type = reshape_type;
+    output_info_.emplace(index, info);
+    return *this;
+  }
+
+  const std::string &op_type() const { return op_type_; }
+  const std::map<size_t, AclSpecialInfo> &inputs() const { return input_info_; }
+  const std::map<size_t, AclSpecialInfo> &outputs() const { return output_info_; }
+
+ private:
+  std::string op_type_;
+  std::map<size_t, AclSpecialInfo> input_info_{};
+  std::map<size_t, AclSpecialInfo> output_info_{};
+};
+
+class AclAdapterManager {
+ public:
+  static AclAdapterManager &GetInstance();
+  AclAdapterInfo &Register(const std::string &op_type);
+
+  bool CheckAclAdapter(const std::string &op_type);
+  const AclAdapterInfo &GetOpInfo(const std::string &op_type) const;
+
+ private:
+  AclAdapterManager() = default;
+  ~AclAdapterManager() = default;
+  mindspore::HashMap<std::string, AclAdapterInfo> op_cache_;
+};
+
+#define REGISTER_ACL_IMPL(ctr, name) \
+  static transform::AclAdapterInfo &register_acl##ctr = AclAdapterManager::GetInstance().Register(#name)
+
+#define REGISTER_ACL_OP(name) REGISTER_ACL_IMPL(__COUNTER__, name)
+}  // namespace transform
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_TRANSFORM_ACL_IR_ACL_ADAPTER_INFO_H_

@@ -19,12 +19,13 @@
 
 #include <map>
 #include <algorithm>
+#include "transform/acl_ir/acl_adapter_info.h"
 
 namespace mindspore {
 namespace transform {
 namespace {
 #define AT_ALL_MINDSPORE_TYPE_AND_ACL_DATATYPE_PAIR(_) \
-  _(kNumberTypeBool, ACL_BOOL)                        \
+  _(kNumberTypeBool, ACL_BOOL)                         \
   _(kNumberTypeInt, ACL_INT32)                         \
   _(kNumberTypeInt8, ACL_INT8)                         \
   _(kNumberTypeInt16, ACL_INT16)                       \
@@ -52,8 +53,8 @@ static const std::map<std::string, aclFormat> kMsFormatToAclFormat = {{kOpFormat
                                                                       {kOpFormat_DEFAULT, ACL_FORMAT_ND},
                                                                       {kOpFormat_NC1HWC0, ACL_FORMAT_NC1HWC0}};
 
-std::string aclDatatypeToStr(aclDataType ty) {
-  switch (ty) {
+std::string aclDatatypeToStr(aclDataType type) {
+  switch (type) {
     case ACL_FLOAT:
       return "float";
     case ACL_FLOAT16:
@@ -122,6 +123,40 @@ std::string aclFormatToStr(aclFormat fmt) {
   }
 }
 
+template <typename T>
+inline std::string VectorToString(const std::vector<T> &values) {
+  std::stringstream ss;
+  for (auto iter = values.begin(); iter != values.end(); ++iter) {
+    ss << *iter;
+    if (iter != values.end() - 1) {
+      ss << ", ";
+    }
+  }
+  return ss.str();
+}
+
+std::string AclTensorDescString(const AclDumpString &desc) {
+  std::stringstream ss;
+  ss << "[TensorDesc] ";
+  ss << "DataType = " << desc.data_type;
+  ss << ", Origin Format = " << desc.ori_format;
+  ss << ", Origin Shape = " << desc.ori_shape;
+  ss << ", Device Format = " << desc.dev_format;
+  ss << ", Device Shape = " << desc.dev_shape;
+  return ss.str();
+}
+
+AclDumpString DumpAclString(const aclDataType data_type, const ShapeVector &ori_shape, const ShapeVector &dev_shape,
+                            const aclFormat ori_format, const aclFormat dev_format) {
+  AclDumpString dump;
+  dump.data_type = aclDatatypeToStr(data_type);
+  dump.ori_format = aclFormatToStr(ori_format);
+  dump.dev_format = aclFormatToStr(dev_format);
+  dump.ori_shape = VectorToString(ori_shape);
+  dump.dev_shape = VectorToString(dev_shape);
+  return dump;
+}
+
 std::vector<std::vector<int64_t>> GetListListAttrBool(const ValuePtrList &value_sequence) {
   std::vector<std::vector<int64_t>> value_lists;
   for (const auto &val : value_sequence) {
@@ -167,16 +202,12 @@ void AclConverter::ConvertToAclInput(const std::vector<AddressPtr> &inputs,
                                      const std::vector<TensorParams> &input_params) {
   // TODO(XXX): Remove node
 
-  // auto info = GeAdapterManager::GetInstance()::GetInfo(node, true);
-  // TODO(XXX): Acl adapter info
-
   // TODO(XXX): Get input real index
 
   // TODO(XXX): Get Host mem operator
 
   // TODO(XXX): Ori format nd/nchw
   for (size_t i = 0; i < inputs.size(); ++i) {
-    MS_LOG(INFO) << "wyc debug, ConvertToAclInput, i";
     auto [acl_desc, acl_data] = ConvertTensorToAclDesc(inputs[i], input_params[i]);
     runner_.AddInput(acl_desc, acl_data);
   }
@@ -186,7 +217,7 @@ void AclConverter::ConvertToAclOutput(const std::vector<AddressPtr> &outputs,
                                       const std::vector<TensorParams> &output_params) {
   for (size_t i = 0; i < outputs.size(); ++i) {
     MS_LOG(INFO) << "wyc debug, ConvertToAclOutput: " << i;
-    auto [acl_desc, acl_data] = ConvertTensorToAclDesc(outputs[i], output_params[i]);
+    auto [acl_desc, acl_data] = ConvertTensorToAclDesc(outputs[i], output_params[i], false);
     runner_.AddOutput(acl_desc, acl_data);
   }
 }
@@ -206,7 +237,7 @@ void AclConverter::ConvertToAclAttr(const mindspore::HashMap<std::string, ValueP
   for (auto [attr_name, attr_value] : attrs) {
     auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
     auto ge_attr_name = info->GetAttrNameByMsAttrName(attr_name);
-    if (ge_attr_name == ""){
+    if (ge_attr_name == "") {
       continue;
     }
     SetAclAttr(ge_attr_name, attr_value);
@@ -228,12 +259,12 @@ aclDataType AclConverter::ConvertType(TypeId type) const {
   if (type <= kNumberTypeBegin || type >= kNumberTypeEnd) {
     MS_LOG(EXCEPTION) << "Invalid datatype:" << type;
   }
+  // TODO(XXX): REMOVE
   MS_LOG(INFO) << "wyc debug, ConvertType: " << TypeIdToString(type);
   auto acl_type = kDataTypeToAclDataTypeTable[type - kNumberTypeBegin - 1];
   if (acl_type == ACL_DT_UNDEFINED) {
     MS_LOG(EXCEPTION) << "Invalid datatype:" << type;
   }
-  MS_LOG(INFO) << "wyc debug, acl type: " << aclDatatypeToStr(acl_type);
   return acl_type;
 }
 
@@ -246,19 +277,15 @@ aclFormat AclConverter::ConvertFormat(const std::string &format) const {
 }
 
 std::pair<aclTensorDesc *, aclDataBuffer *> AclConverter::ConvertTensorToAclDesc(const AddressPtr &address,
-                                                                                 const TensorParams &params) {
+                                                                                 const TensorParams &params,
+                                                                                 bool is_input) {
   AclTensorDescMaker tensor;
   // TODO(XXX): ND/NCHW
 
   auto acl_data_type = ConvertType(params.data_type);
+  auto acl_ori_format = ConvertFormat(params.ori_format);
   auto acl_dev_format = ConvertFormat(params.dev_format);
-
-  MS_LOG(INFO) << "wyc debug, params.dev_shape shape: " << params.dev_shape;
-  MS_LOG(INFO) << "wyc debug, params.ori_shape: " << params.ori_shape;
-  MS_LOG(INFO) << "wyc debug, acl data type: " << aclDatatypeToStr(acl_data_type);
-  MS_LOG(INFO) << "wyc debug, acl dev format: " << aclFormatToStr(acl_dev_format);
-
-  auto acl_desc = tensor.Create(acl_data_type, params.ori_shape, ACL_FORMAT_ND)
+  auto acl_desc = tensor.Create(acl_data_type, params.ori_shape, acl_ori_format)
                     .SetShape(params.dev_shape)
                     .SetFormat(acl_dev_format)
                     .Get();
@@ -268,6 +295,15 @@ std::pair<aclTensorDesc *, aclDataBuffer *> AclConverter::ConvertTensorToAclDesc
   AclTensorBufferMaker data(address->addr, address->size);
   auto acl_data = data.Get();
   MS_EXCEPTION_IF_NULL(acl_data);
+
+  // Dump info
+  auto dump_str = DumpAclString(acl_data_type, params.ori_shape, params.dev_shape, acl_ori_format, acl_dev_format);
+  if (is_input) {
+    (void)input_str_.emplace_back(std::move(dump_str));
+  } else {
+    (void)output_str_.emplace_back(std::move(dump_str));
+  }
+
   return std::make_pair(acl_desc, acl_data);
 }
 
@@ -347,6 +383,21 @@ void AclConverter::SetListAttr(const std::string &attr_name, const ValuePtr &val
     MS_LOG(INFO) << "Currently not support to Add the attr '" << attr_name << "' with value: " << value->ToString()
                  << ", perhaps you should add more supported type.";
   }
+}
+
+std::string AclConverter::DebugString() const {
+  std::stringstream ss;
+  ss << "[AclLaunchInfo]OpType:" << runner_.GetName() << ",";
+  for (size_t i = 0; i < input_str_.size(); ++i) {
+    ss << "InputDesc[" << i << "]:";
+    ss << AclTensorDescString(input_str_[i]) << " ";
+  }
+
+  for (size_t i = 0; i < output_str_.size(); ++i) {
+    ss << "OutputDesc[" << i << "]:";
+    ss << AclTensorDescString(output_str_[i]) << " ";
+  }
+  return ss.str();
 }
 }  // namespace transform
 }  // namespace mindspore
