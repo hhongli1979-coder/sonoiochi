@@ -37,6 +37,7 @@
 #include "extendrt/utils/tensor_default_impl.h"
 #include "extendrt/utils/func_graph_utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
+#include "src/extendrt/kernel/ascend/src/custom_ascend_kernel.h"
 
 namespace mindspore {
 const size_t tensor_max_size = 0x1000000;
@@ -119,6 +120,12 @@ Status SingleOpInferSession::BuildCustomAscendKernel(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "Kernel mod is nullptr, kernel name: " << kernel_name;
     return mindspore::kLiteError;
   }
+  kernel::acl::CustomAscendKernelMod *ascend_kernel =
+    dynamic_cast<kernel::acl::CustomAscendKernelMod *>(kernel_mod.get());
+  if (ascend_kernel == nullptr) {
+    MS_LOG(ERROR) << "Kernel is not the type of ascend kernel, kernel name: " << kernel_name;
+    return mindspore::kLiteError;
+  }
   MS_LOG(INFO) << "SingleOpInferSession::Kernels " << kernel_name;
   kernel_mod->SetDevicedId(device_id_);
 
@@ -133,7 +140,8 @@ Status SingleOpInferSession::BuildCustomAscendKernel(const CNodePtr &cnode) {
   };
 
   kernel::KernelArgs args;
-  if (!FuncGraphUtils::GetCNodeOperator(cnode, &args.op)) {
+  BaseOperatorPtr op;
+  if (!FuncGraphUtils::GetCNodeOperator(cnode, &op)) {
     MS_LOG(ERROR) << "Failed to create operator for cnode " << cnode->fullname_with_scope();
     return mindspore::kLiteError;
   }
@@ -168,15 +176,15 @@ Status SingleOpInferSession::BuildCustomAscendKernel(const CNodePtr &cnode) {
     }
     args.outputs.push_back(kernel_tensor);
   }
-  SetCustomAscendOpAttrs(args.op);
-  auto ret = kernel_mod->Init(args.op, args.inputs, args.outputs);
+  SetCustomAscendOpAttrs(op);
+  auto ret = kernel_mod->Init_(op, args.inputs, args.outputs);
   MS_LOG(INFO) << "SingleOpInferSession::Kernels ret " << ret;
   if (!ret) {
     MS_LOG(ERROR) << "kernel init failed " << kernel_name;
     return mindspore::kLiteError;
   }
   // remove const input, OM graph data input
-  args.inputs = kernel_mod->GetInputKernelTensor();
+  args.inputs = ascend_kernel->GetInputKernelTensor();
   args.outputs = kernel_mod->RetrieveOutputShape();
   kernel_mod_ = kernel_mod;
   kernel_args_ = args;
@@ -371,7 +379,7 @@ Status SingleOpInferSession::OnNewInputShapes(const std::vector<ShapeVector> &ne
     MS_LOG(ERROR) << "Model has not been built";
     return kLiteError;
   }
-  if (kernel_mod_->Resize(kernel_args_.op, kernel_args_.inputs, kernel_args_.outputs) != kSuccess) {
+  if (kernel_mod_->Resize(kernel_args_.inputs, kernel_args_.outputs) != kSuccess) {
     MS_LOG(ERROR) << "Failed to resize custom ascend kernel";
     return kLiteError;
   }

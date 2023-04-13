@@ -127,29 +127,6 @@ void AdditionalAttrProcess(const ops::PrimitiveCPtr &primc, const CNodePtr &cnod
   (void)primc->SetAttrs(additional_attrs);
 }
 
-inline BaseOperatorPtr CreateOperatorByCNode(const CNodePtr &cnode) {
-  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  MS_EXCEPTION_IF_NULL(prim);
-  auto kernel_name = prim->name();
-  // Create PrimtiveC from map and create BaseOperator.
-  ops::PrimitiveCPtr primc_ptr = nullptr;
-  static auto primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
-  if (primc_fns.find(kernel_name) != primc_fns.end()) {
-    primc_ptr = primc_fns[kernel_name]();
-    (void)primc_ptr->SetAttrs(prim->attrs());
-    AdditionalAttrProcess(primc_ptr, cnode);
-  }
-  MS_EXCEPTION_IF_NULL(primc_ptr);
-
-  static auto operator_fns = ops::OperatorRegister::GetInstance().GetOperatorMap();
-  if (operator_fns.find(kernel_name) == operator_fns.end()) {
-    MS_LOG(EXCEPTION) << "Cannot create BaseOperator for " << kernel_name;
-  }
-  auto base_operator = operator_fns[kernel_name](primc_ptr);
-  MS_EXCEPTION_IF_NULL(base_operator);
-  return base_operator;
-}
-
 bool CheckRealTupleFromCNode(const std::vector<mindspore::kernel::KernelObjectType> &input_obj_types,
                              const size_t input_idx) {
   // if input_obj_types is empty, regard it as a Tensor by default.
@@ -1907,10 +1884,32 @@ std::string GetFormatFromEnumToStr(Format format) {
 
 KernelArgs AbstractArgsFromCNode(const CNodePtr &cnode, bool is_without_operator) {
   MS_EXCEPTION_IF_NULL(cnode);
-  BaseOperatorPtr base_operator = is_without_operator ? nullptr : CreateOperatorByCNode(cnode);
   auto [input_tensors, output_tensors] = AbstractInOutFromCNode(cnode);
-  KernelArgs args = {base_operator, input_tensors, output_tensors};
+  KernelArgs args = {input_tensors, output_tensors};
   return args;
+}
+
+BaseOperatorPtr CreateOperatorByCNode(const CNodePtr &cnode) {
+  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+  MS_EXCEPTION_IF_NULL(prim);
+  auto kernel_name = prim->name();
+  // Create PrimtiveC from map and create BaseOperator.
+  ops::PrimitiveCPtr primc_ptr = nullptr;
+  static auto primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
+  if (primc_fns.find(kernel_name) != primc_fns.end()) {
+    primc_ptr = primc_fns[kernel_name]();
+    (void)primc_ptr->SetAttrs(prim->attrs());
+    AdditionalAttrProcess(primc_ptr, cnode);
+  }
+  MS_EXCEPTION_IF_NULL(primc_ptr);
+
+  static auto operator_fns = ops::OperatorRegister::GetInstance().GetOperatorMap();
+  if (operator_fns.find(kernel_name) == operator_fns.end()) {
+    MS_LOG(EXCEPTION) << "Cannot create BaseOperator for " << kernel_name;
+  }
+  auto base_operator = operator_fns[kernel_name](primc_ptr);
+  MS_EXCEPTION_IF_NULL(base_operator);
+  return base_operator;
 }
 
 KernelAttr GetKernelAttrFromTensors(const std::vector<KernelTensorPtr> &inputs,
@@ -2037,7 +2036,6 @@ void SetArgsToCNode(const CNodePtr &cnode, const KernelArgs &args) {
   }
   dst->inputs = args.inputs;
   dst->outputs = args.outputs;
-  dst->op = args.op;
   dst->depend_tensor_map = args.depend_tensor_map;
 }
 

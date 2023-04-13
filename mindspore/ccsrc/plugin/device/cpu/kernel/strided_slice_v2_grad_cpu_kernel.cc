@@ -403,9 +403,9 @@ int StridedSliceV2GradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
   }
 
   ClearVectors();
-  begin_shape_ = inputs_[kIndex1]->GetShapeVector();
-  end_shape_ = inputs_[kIndex2]->GetShapeVector();
-  stride_shape_ = inputs_[kIndex3]->GetShapeVector();
+  begin_shape_ = inputs[kIndex1]->GetShapeVector();
+  end_shape_ = inputs[kIndex2]->GetShapeVector();
+  stride_shape_ = inputs[kIndex3]->GetShapeVector();
   input_shape_ = inputs[kIndex4]->GetShapeVector();
   output_shape_ = outputs[kIndex0]->GetShapeVector();
 

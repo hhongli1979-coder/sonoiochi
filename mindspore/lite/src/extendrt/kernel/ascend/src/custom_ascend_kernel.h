@@ -49,7 +49,7 @@ class CustomAscendKernelMod : public kernel::KernelMod {
 
   std::vector<KernelTensorPtr> RetrieveOutputShape() override;
   std::vector<KernelAttr> GetOpSupport() override { return {}; }
-  std::vector<KernelTensorPtr> GetInputKernelTensor() override;
+  std::vector<KernelTensorPtr> GetInputKernelTensor();
 
  private:
   void RecordInputDataIndex(const std::vector<KernelTensorPtr> &inputs);

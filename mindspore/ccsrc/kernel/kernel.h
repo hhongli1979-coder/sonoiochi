@@ -326,6 +326,12 @@ class BACKEND_EXPORT KernelMod {
  public:
   KernelMod() {}
   virtual ~KernelMod() = default;
+  // Initialization for the kernel mod.
+  inline bool Init_(const BaseOperatorPtr &op, const std::vector<KernelTensorPtr> &inputs,
+                    const std::vector<KernelTensorPtr> &outputs) {
+    this->op_ = op;
+    return Init(op, inputs, outputs);
+  }
   virtual void SetInputSizeList(const std::vector<size_t> &size_list) { input_size_list_ = size_list; }
   virtual void SetOutputSizeList(const std::vector<size_t> &size_list) { output_size_list_ = size_list; }
   virtual void SetWorkspaceSizeList(const std::vector<size_t> &size_list) { workspace_size_list_ = size_list; }
@@ -334,38 +340,21 @@ class BACKEND_EXPORT KernelMod {
   virtual const std::vector<size_t> &GetWorkspaceSizeList() const { return workspace_size_list_; }
   virtual const std::vector<std::vector<int64_t>> &GetInputShapes() const { return input_shapes_; }
   virtual const std::vector<std::vector<int64_t>> &GetOutputShapes() const { return output_shapes_; }
-  virtual bool Launch(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
-                      const std::vector<AddressPtr> &workspace, void *stream_ptr);
-  // deprecated
   virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                      const std::vector<AddressPtr> &outputs, void *stream_ptr);
+                      const std::vector<AddressPtr> &outputs, void *stream_ptr) = 0;
   virtual std::vector<size_t> GenParameters() { return {}; }
   virtual void ReleaseResource() {}
-  // Initialization for the kernel mod.
-  virtual bool Init(const BaseOperatorPtr & /* base_operator */, const std::vector<KernelTensorPtr> &inputs,
-                    const std::vector<KernelTensorPtr> &outputs) {
-    this->inputs_ = inputs;
-    this->outputs_ = outputs;
-    return true;
-  }
   virtual std::vector<KernelAttr> GetOpSupport() = 0;
   // Resize() is for validating input/output shape and calculating the workspace size, framework will invoke this
   // routine after infer shape.
-  virtual int Resize(
-    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-    const std::vector<KernelTensorPtr> &outputs,
-    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>());
-
+  int Resize(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
+             const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>());
   // Some kernels, e.g., Unique, can only get its output shape after its computing finished.
   virtual bool IsNeedRetrieveOutputShape() { return is_need_retrieve_output_shape_; }
   virtual std::vector<KernelTensorPtr> RetrieveOutputShape() {
     SyncData();
     return GetOutputs();
   }
-
-  // Get input kernel tensor.
-  virtual std::vector<KernelTensorPtr> GetInputKernelTensor() { return {}; }
-
   void set_unique_name(const std::string &unique_name) { unique_name_ = unique_name; }
   void set_fullname(const std::string &fullname) { fullname_ = fullname; }
   void set_is_monad(bool is_monad) { is_monad_ = is_monad; }
@@ -387,6 +376,14 @@ class BACKEND_EXPORT KernelMod {
   int32_t task_id() const { return task_id_; }
 
  protected:
+  virtual bool Init(const BaseOperatorPtr &op, const std::vector<KernelTensorPtr> &inputs,
+                    const std::vector<KernelTensorPtr> &outputs) {
+    return true;
+  }
+  virtual int Resize(
+    const BaseOperatorPtr &op, const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>());
+
   virtual void SyncData() {}
   virtual std::vector<KernelTensorPtr> GetOutputs() { return {}; }
   bool IsValidShape(const ShapeVector &shape) const {
@@ -396,6 +393,8 @@ class BACKEND_EXPORT KernelMod {
     return true;
   }
 
+ protected:
+  BaseOperatorPtr op_;
   std::string kernel_name_;
   std::string unique_name_;
   std::string fullname_;
@@ -405,16 +404,11 @@ class BACKEND_EXPORT KernelMod {
   std::vector<size_t> output_size_list_;
   std::vector<std::vector<int64_t>> output_shapes_;
   std::vector<size_t> workspace_size_list_;
-  std::vector<KernelTensorPtr> inputs_;
-  std::vector<KernelTensorPtr> outputs_;
   bool is_need_retrieve_output_shape_ = false;
   uint32_t device_id_ = 0;
   int32_t task_id_ = -1;
-
- private:
   std::vector<AddressPtr> inputs_addr_;
   std::vector<AddressPtr> workspaces_addr_;
-  std::vector<KernelTensorPtr> workspace_;
   std::vector<AddressPtr> outputs_addr_;
 };
 using KernelModPtr = std::shared_ptr<KernelMod>;

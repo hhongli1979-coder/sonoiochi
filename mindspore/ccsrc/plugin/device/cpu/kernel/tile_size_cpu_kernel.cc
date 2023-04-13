@@ -49,14 +49,13 @@ int TileSizeCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
 }
 
 template <typename T>
-bool TileSizeCpuKernelMod::LaunchKernel(const std::vector<KernelTensorPtr> &inputs,
-                                        const std::vector<KernelTensorPtr> &outputs,
+bool TileSizeCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs,
                                         const std::vector<AddressPtr> &) const {
-  const auto shape_addr = reinterpret_cast<T *>(inputs[kIndex0]->GetData()->addr);
-  const auto out_shape_addr = reinterpret_cast<T *>(inputs[kIndex1]->GetData()->addr);
-  const auto ndim_addr = reinterpret_cast<T *>(inputs[kIndex2]->GetData()->addr);
-  auto output_addr = reinterpret_cast<T *>(outputs[kIndex0]->GetData()->addr);
-  auto output_size = outputs[kIndex0]->GetData()->size;
+  const auto shape_addr = reinterpret_cast<T *>(inputs[kIndex0]->addr);
+  const auto out_shape_addr = reinterpret_cast<T *>(inputs[kIndex1]->addr);
+  const auto ndim_addr = reinterpret_cast<T *>(inputs[kIndex2]->addr);
+  auto output_addr = reinterpret_cast<T *>(outputs[kIndex0]->addr);
+  auto output_size = outputs[kIndex0]->size;
 
   std::vector<T> out(*ndim_addr, 1);
   auto shape_size = SizeOf(input_shapes_[kIndex0]);
@@ -76,8 +75,7 @@ bool TileSizeCpuKernelMod::LaunchKernel(const std::vector<KernelTensorPtr> &inpu
   return true;
 }
 
-bool TileSizeCpuKernelMod::Launch(const std::vector<KernelTensorPtr> &inputs,
-                                  const std::vector<KernelTensorPtr> &outputs,
+bool TileSizeCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs,
                                   const std::vector<AddressPtr> &workspace) {
   return kernel_func_(this, inputs, outputs, workspace);
 }
