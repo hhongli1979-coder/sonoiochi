@@ -105,9 +105,11 @@ std::vector<AnfNodePtr> InsertTransDataV2::TryInsertTransOp(const CNodePtr &orig
     }
     auto prev_output_format = AnfAlgo::GetPrevNodeOutputFormat(orig_node, i);
     auto input_format = AnfAlgo::GetInputFormat(orig_node, i);
+    auto ori_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(orig_node, i);
 
     if ((IsOneOfHWSpecialFormat(prev_output_format) || IsOneOfHWSpecialFormat(input_format)) &&
-        (prev_output_format != input_format)) {
+        (prev_output_format != input_format) &&
+        (NeedInsertTransData(ori_shape, input_format) || NeedInsertTransData(ori_shape, prev_output_format))) {
       if (prev_output_format == kOpFormat_NCHW || prev_output_format == kOpFormat_ND) {
         prev_output_format = kOpFormat_DEFAULT;
       }
@@ -150,7 +152,8 @@ void InsertTransDataV2::InsertTransDataForNetOutput(const FuncGraphPtr &func_gra
   // single output
   if (outputs_num == 1 && !common::AnfAlgo::IsTupleOutput(output_node) && output_node->kernel_info() != nullptr) {
     auto out_format = AnfAlgo::GetOutputFormat(output_node, 0);
-    if (IsOneOfHWSpecialFormat(out_format)) {
+    auto ori_shape = common::AnfAlgo::GetOutputInferShape(output_node, 0);
+    if (IsOneOfHWSpecialFormat(out_format) && NeedInsertTransData(ori_shape, out_format)) {
       auto trans_data = CreateTransData(output_node, output_node, func_graph, out_format, kOpFormat_DEFAULT, 0, true);
       if (kernel_graph->IsInternalOutput(output_node, 0)) {
         kernel_graph->ReplaceInternalOutput(output_node, trans_data);
@@ -173,9 +176,9 @@ void InsertTransDataV2::InsertTransDataForNetOutput(const FuncGraphPtr &func_gra
   for (size_t i = 0; i < outputs_num; i++) {
     auto out_format = AnfAlgo::GetOutputFormat(output_node, i);
     auto tuple_getitem = CreatTupleGetItemNode(func_graph, output_node, i);
-    if (IsOneOfHWSpecialFormat(out_format)) {
-      auto trans_data =
-        CreateTransData(tuple_getitem, output_node, func_graph, out_format, kOpFormat_DEFAULT, i, true);
+    auto ori_shape = common::AnfAlgo::GetOutputInferShape(output_node, i);
+    if (IsOneOfHWSpecialFormat(out_format) && NeedInsertTransData(ori_shape, out_format)) {
+      auto trans_data = CreateTransData(tuple_getitem, output_node, func_graph, out_format, kOpFormat_DEFAULT, i, true);
       (void)make_tuple_inputs.emplace_back(trans_data);
       continue;
     }
