@@ -21,6 +21,7 @@ from functools import wraps
 import os
 import math
 import copy
+import importlib
 import numpy as np
 
 import mindspore
@@ -231,6 +232,8 @@ class Model:
         self.enable_recovery = False
         self._backbone_is_train = True
         self.need_load_ckpt = False
+        self._lite_predictor = None
+        self._mindspore_lite = None
 
     def _check_for_graph_cell(self, kwargs):
         """Check for graph cell"""
@@ -1464,7 +1467,7 @@ class Model:
 
         return eval_result
 
-    def predict(self, *predict_data):
+    def predict(self, *predict_data, mode="default"):
         """
         Generate output predictions for the input samples.
 
@@ -1472,6 +1475,8 @@ class Model:
             predict_data (Union[Tensor, list[Tensor], tuple[Tensor]], optional):
                 The predict data, can be a single tensor,
                 a list of tensor, or a tuple of tensor.
+            mode (str): Prediction mode, only support 'default' or 'lite' right now.
+                When mode is 'lite', activate mindspore_lite for inference.
 
         Returns:
             Tensor, array(s) of predictions.
@@ -1486,6 +1491,26 @@ class Model:
             >>> model = Model(Net())
             >>> result = model.predict(input_data)
         """
+        if mode == "lite":
+            if not self._mindspore_lite:
+                try:
+                    self._mindspore_lite = importlib.import_module('mindspore_lite')
+                except ImportError:
+                    raise RuntimeError("For 'Model.predict' lite mode, fail to import mindspore_lite!")
+
+            check_input_data(*predict_data, data_class=Tensor)
+            if len(predict_data) > 1:
+                raise RuntimeError("For 'Model.predict' lite mode, currently only support single Tensor input!")
+
+            if not self._lite_predictor:
+                self._lite_predictor = self._mindspore_lite.lite_infer.LiteInfer(self, *predict_data)
+
+            inputs = self._lite_predictor.get_inputs()
+            inputs[0].set_data_from_numpy(predict_data[0].asnumpy())
+            outputs = self._lite_predictor.predict(inputs)
+            res = outputs[0].get_data_to_numpy()
+            return Tensor(res)
+
         self._check_network_mode(self._predict_network, False)
         check_input_data(*predict_data, data_class=(int, float, str, None, Tensor))
         _parallel_predict_check()

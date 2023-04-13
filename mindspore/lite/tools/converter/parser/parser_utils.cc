@@ -32,6 +32,7 @@
 #include "tools/converter/parser/inputs_adjust.h"
 #include "tools/converter/parser/tf_bidirection_gru_cf_fusion.h"
 #include "tools/converter/parser/unused_node_remove_pass.h"
+#include "tools/converter/parser/primitivepy_to_c.h"
 #include "tools/converter/quantizer/quant_param_holder.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/optimizer/format/to_format_base.h"
@@ -104,6 +105,25 @@ bool IsOptimizedFuncGraph(const FuncGraphPtr &func_graph) {
     is_optimized = GetValue<bool>(value);
   }
   return is_optimized;
+}
+
+int ReplacePrimitivePyToC(const FuncGraphPtr &func_graph) {
+  MS_ASSERT(func_graph != nullptr);
+
+  auto optimizer = std::make_shared<opt::GraphOptimizer>();
+  MS_CHECK_TRUE_MSG(optimizer != nullptr, RET_NULL_PTR, "optimizer is nullptr.");
+  auto pass_manager = std::make_shared<opt::LitePassManager>("replace_py pass manager", false);
+  MS_CHECK_TRUE_MSG(pass_manager != nullptr, RET_NULL_PTR, "asylic_pm is nullptr.");
+
+  pass_manager->AddPass(std::make_shared<opt::PrimitivePyToCFusion>());
+  optimizer->AddPassManager(pass_manager);
+
+  if (!optimizer->Optimize(func_graph)) {
+    MS_LOG(ERROR) << "ReplacePrimitivePyToC pass failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+    return RET_ERROR;
+  }
+  return RET_OK;
 }
 
 int CommonAnfAdjust(const FuncGraphPtr &func_graph) {

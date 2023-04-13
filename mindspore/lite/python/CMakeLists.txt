@@ -39,6 +39,7 @@ if(Python3_FOUND)
               -Wl,-no-as-need
               mindspore_core
               mslite_converter_plugin
+              mindspore_infer_shared_lib_obj
               mindspore::opencv_core
               mindspore::opencv_imgcodecs
               mindspore::opencv_imgproc
