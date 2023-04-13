@@ -14,13 +14,17 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_NNACL_KERNEL_SHAPE_H_
-#define MINDSPORE_NNACL_KERNEL_SHAPE_H_
+#ifndef NNACL_KERNEL_SHAPE_H_
+#define NNACL_KERNEL_SHAPE_H_
 
 #include "nnacl/op_base.h"
 #include "nnacl/tensor_c.h"
 #include "nnacl/kernel.h"
 
+typedef struct ShapeStruct {
+  KernelBase base_;
+} ShapeStruct;
+
 KernelBase *CreateShape(OpParameter *param, int data_type);
 
-#endif  // MINDSPORE_NNACL_KERNEL_SHAPE_H_
+#endif  // NNACL_KERNEL_SHAPE_H_
