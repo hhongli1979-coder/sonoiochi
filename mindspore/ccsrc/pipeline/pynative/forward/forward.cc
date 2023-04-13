@@ -225,6 +225,9 @@ void ForwardExecutor::RunOpForwardAsyncImpl(const FrontendOpRunInfoPtr &op_run_i
   if (op_run_info->output_get_by_infer_value) {
     return;
   }
+
+  op_run_info->stub_output->TransferId(op_run_info->out_value);
+
   // 4. Do op grad and record op info
   // If ms function is compile, op info will not be find in second training step
   if (!op_run_info->async_status.is_ms_function_compiling && grad()->custom_bprop_cell_count() <= 0) {

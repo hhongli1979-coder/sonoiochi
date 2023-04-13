@@ -200,6 +200,16 @@ void TensorNode::SetValue(const ValuePtr &val) {
   StubNode::SetValue(val);
 }
 
+void TensorNode::TransferId(const ValuePtr &val) {
+  MS_EXCEPTION_IF_NULL(val);
+  if (!val->isa<tensor::Tensor>()) {
+    MS_LOG(EXCEPTION) << "SetValue failed, val=" << val->ToString() << " is not a tensor";
+  }
+  auto t = val->cast<tensor::TensorPtr>();
+  MS_LOG(DEBUG) << "Update tensor id from " << t->id() << " to " << id_;
+  t->set_id(id_);
+}
+
 py::object SequenceNode::GetElements() {
   if (!is_elements_build_.load()) {
     (void)WaitAbstract();
@@ -241,6 +251,14 @@ void SequenceNode::SetValue(const ValuePtr &val) {
     elements_[i]->SetValue(children[i]);
   }
   StubNode::SetValue(val);
+}
+
+void SequenceNode::TransferId(const ValuePtr &val) {
+  auto seq_value = val->cast<ValueSequencePtr>();
+  auto children = seq_value->value();
+  for (size_t i = 0; i < children.size(); ++i) {
+    elements_[i]->TransferId(children[i]);
+  }
 }
 
 void SequenceNode::SetException(const std::exception_ptr &e_ptr) {

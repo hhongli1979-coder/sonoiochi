@@ -52,6 +52,8 @@ class COMMON_EXPORT StubNode : public Value {
   virtual void SetValue(const ValuePtr &val);
   virtual void SetException(const std::exception_ptr &e_ptr);
 
+  virtual void TransferId(const ValuePtr &val) {}
+
   AbstractBasePtr WaitAbstract();
   ValuePtr WaitValue();
 
@@ -73,6 +75,7 @@ class TensorNode : public StubNode {
   MS_DECLARE_PARENT(TensorNode, StubNode);
   bool SetAbstract(const AbstractBasePtr &abs) override;
   void SetValue(const ValuePtr &val) override;
+  void TransferId(const ValuePtr &val) override;
 
   py::object GetValue();
   py::object GetShape();
@@ -89,6 +92,7 @@ class SequenceNode : public StubNode {
   bool SetAbstract(const AbstractBasePtr &abs) override;
   void SetValue(const ValuePtr &val) override;
   void SetException(const std::exception_ptr &e_ptr) override;
+  void TransferId(const ValuePtr &val) override;
 
   void SetElement(size_t i, const StubNodePtr &node) { elements_[i] = node; }
   const std::vector<StubNodePtr> &Elements() const { return elements_; }
