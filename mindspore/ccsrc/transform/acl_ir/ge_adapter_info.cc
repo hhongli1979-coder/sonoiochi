@@ -174,7 +174,7 @@ void GeAdapterInfo::GetOutputSupportedDataType() {
   }
 }
 
-const std::string GeAdapterInfo::GetAttrNameByMsInputIndex(const int &input_idx) {
+const std::string GeAdapterInfo::GetAttrNameByMsInputIndex(const uint32_t &input_idx) {
   auto iter = info_.input_attr_map.find(input_idx);
   if (iter == info_.input_attr_map.end()) {
     MS_LOG(EXCEPTION) << "failed to find attr for primitive " << info_.op_type << " from input index " << input_idx;

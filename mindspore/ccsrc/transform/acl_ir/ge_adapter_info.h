@@ -47,7 +47,7 @@ struct GeTensorInfo {
   std::map<int, size_t> input_idx;
   std::map<int, size_t> output_idx;
 
-  std::map<int, std::string> input_attr_map;
+  std::map<uint32_t, std::string> input_attr_map;
   std::map<std::string, std::string> attr_map;
 
   // map input/output indices of operator from MindSpore frontend to GraphEngine backend
@@ -75,6 +75,7 @@ class GeAdapterInfo {
   const std::map<std::string, ValuePtr> &attr_value() const { return info_.attr_value; }
   const std::map<int, size_t> &input_idx() const { return info_.input_idx; }
   const std::map<int, size_t> &output_idx() const { return info_.output_idx; }
+  const std::map<uint32_t, std::string> &input_attr_map() const { return info_.input_attr_map; }
 
   // Get number of inputs in mindspore operator prototype, not the real number of inputs
   size_t GetNumInputsOfMsOpProto() const {
@@ -112,7 +113,7 @@ class GeAdapterInfo {
   const std::map<int, std::vector<enum ::ge::DataType>> &output_supported_dtypes() const {
     return info_.output_supported_dtypes;
   }
-  const std::string GetAttrNameByMsInputIndex(const int &input_idx);
+  const std::string GetAttrNameByMsInputIndex(const uint32_t &input_idx);
   const std::string GetAttrNameByMsAttrName(const std::string &ms_attr_name);
 
  private:

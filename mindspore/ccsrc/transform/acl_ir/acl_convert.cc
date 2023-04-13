@@ -311,14 +311,18 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
   }
 }
 
-void AclConverter::ConvertInputToAclAttr(const std::vector<tensor::TensorPtr> &inputs, const size_t &input_idx,
-                                         const std::string &attr_name) {
-  if (input_idx >= inputs.size() || input_idx < 0) {
-    MS_LOG(EXCEPTION) << "Invalid input index:" << input_idx << " should be less " << inputs.size()
-                      << " and bigger than 0";
+void AclConverter::ConvertInputToAclAttr(const std::map<uint32_t, tensor::TensorPtr> &inputs,
+                                         const std::string &kernel_name) {
+  auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
+  for (const auto &[input_idx, attr_name] : info->input_attr_map()) {
+    auto iter = inputs.find(input_idx);
+    if (iter == inputs.end()) {
+      MS_LOG(ERROR) << "failed to get input [" << input_idx << "] for primitive " << kernel_name;
+      continue;
+    }
+    auto tensor_value = CreateValueFromTensor(iter->second);
+    SetAclAttr(attr_name, tensor_value);
   }
-  auto tensor_vavlue = CreateValueFromTensor(inputs[input_idx]);
-  SetAclAttr(attr_name, tensor_vavlue);
 }
 
 void AclConverter::ConvertToAclAttr(const mindspore::HashMap<std::string, ValuePtr> &attrs,

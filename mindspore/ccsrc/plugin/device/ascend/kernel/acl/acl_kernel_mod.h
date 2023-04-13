@@ -19,6 +19,7 @@
 #include <memory>
 #include <map>
 #include <string>
+#include "ops/base_operator.h"
 #include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "runtime/pynative/op_runtime_info.h"
 #include "transform/acl_ir/acl_convert.h"
@@ -54,8 +55,9 @@ class AclKernelMod : public AscendKernelMod {
  private:
   std::vector<TensorParams> input_params_;
   std::vector<TensorParams> output_params_;
-  mindspore::HashMap<std::string, ValuePtr> attrs_;
+  PrimitivePtr primitive_ptr_;
   std::string kernel_name_;
+  std::map<uint32_t, tensor::TensorPtr> inputs_on_host_;
 };
 
 using AclKernelModPtr = std::shared_ptr<AclKernelMod>;
