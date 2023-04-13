@@ -17,6 +17,10 @@ mindspore.ops.median
         - **y** (Tensor) - 返回指定维度上的中值，数据类型与 `input` 相同。
         - **indices** (bool) - 指定中值索引。数据类型为int64。
 
+    注意：
+        - 如果输入的张量在执行函数操作的维度是偶数，则返回其中较低元素的索引值。
+    警告：
+        - 如果中值不唯一则不一定找到每个中值的索引。具体实现与设备相关。通常，在CPU和GPU上可能会有不同结果，同样的梯度也可能是不确定的。
     异常：
         - **TypeError** - `input` 的数据类型不是: int16、int32、int64、float32、float64。
         - **TypeError** - `input` 不是Tensor。
