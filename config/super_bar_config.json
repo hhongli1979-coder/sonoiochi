@@ -462,7 +462,8 @@
     "PadV3": "Accuracy issues in AiCore, use AiCPU instead",
     "BNInferGrad": "Currently, the input whose format is NCH is not supported in AiCore.",
     "AvgPool": "not support strides > 63.",
-    "GatherNd": "Can't call check_supported function."
+    "GatherNd": "Can't call check_supported function.",
+    "Gather": "Can't call check_supported function."
   },
   "SkipNodes": [
     "Im2col",
@@ -501,7 +502,8 @@
     "PadV3",
     "BNInferGrad",
     "AvgPool",
-    "GatherNd"
+    "GatherNd",
+    "Gather"
   ],
   "FallbackOps": {
     "DeformableOffsets": [
