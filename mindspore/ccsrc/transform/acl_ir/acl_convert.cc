@@ -206,6 +206,9 @@ void AclConverter::ConvertToAclAttr(const mindspore::HashMap<std::string, ValueP
   for (auto [attr_name, attr_value] : attrs) {
     auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
     auto ge_attr_name = info->GetAttrNameByMsAttrName(attr_name);
+    if (ge_attr_name == ""){
+      continue;
+    }
     SetAclAttr(ge_attr_name, attr_value);
   }
 }
