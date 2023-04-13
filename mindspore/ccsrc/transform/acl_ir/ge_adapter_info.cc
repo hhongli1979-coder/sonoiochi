@@ -111,7 +111,7 @@ const std::string GeAdapterInfo::GetAttrNameByMsInputIndex(const int &input_idx)
 const std::string GeAdapterInfo::GetAttrNameByMsAttrName(const std::string &ms_attr_name) {
   auto iter = info_.attr_map.find(ms_attr_name);
   if (iter == info_.attr_map.end()) {
-    MS_LOG(EXCEPTION) << "failed to find attr for primitive " << info_.op_type << " from ms attr " << ms_attr_name;
+    return ms_attr_name;
   }
   return iter->second;
 }
