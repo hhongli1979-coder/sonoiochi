@@ -24,7 +24,7 @@ namespace mindspore {
 namespace transform {
 namespace {
 #define AT_ALL_MINDSPORE_TYPE_AND_ACL_DATATYPE_PAIR(_) \
-  _(kNumberTypeBool, ACL_UINT8)                        \
+  _(kNumberTypeBool, ACL_BOOL)                        \
   _(kNumberTypeInt, ACL_INT32)                         \
   _(kNumberTypeInt8, ACL_INT8)                         \
   _(kNumberTypeInt16, ACL_INT16)                       \
@@ -78,6 +78,14 @@ std::string aclDatatypeToStr(aclDataType ty) {
       return "double";
     case ACL_BOOL:
       return "bool";
+    case ACL_STRING:
+      return "string";
+    case ACL_COMPLEX64:
+      return "complex64";
+    case ACL_COMPLEX128:
+      return "complex128";
+    case ACL_BF16:
+      return "bf16";
     default:
       return "undefined";
   }

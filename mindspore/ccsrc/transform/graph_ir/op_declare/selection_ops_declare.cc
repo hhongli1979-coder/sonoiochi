@@ -50,6 +50,7 @@ ATTR_MAP(Cumprod) = {{"exclusive", ATTR_DESC(exclusive, AnyTraits<bool>())},
                      {"reverse", ATTR_DESC(reverse, AnyTraits<bool>())}};
 OUTPUT_MAP(Cumprod) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(CumprodD, kNameCumprodD, ADPT_DESC(Cumprod))
+REG_ADPT_DESC(CumProd, kNameCumProd, ADPT_DESC(Cumprod))
 
 INPUT_MAP(Tile) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(multiples)}};
 //  ATTR_INPUT_MAP(Tile) = {{"multiples", "multiples"}};
