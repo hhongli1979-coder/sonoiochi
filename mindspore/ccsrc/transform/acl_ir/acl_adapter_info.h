@@ -82,7 +82,7 @@ class AclAdapterManager {
 };
 
 #define REGISTER_ACL_IMPL(ctr, name) \
-  static transform::AclAdapterInfo &register_acl##ctr = AclAdapterManager::GetInstance().Register(#name)
+  static transform::AclAdapterInfo &register_acl##name##ctr = AclAdapterManager::GetInstance().Register(#name)
 
 #define REGISTER_ACL_OP(name) REGISTER_ACL_IMPL(__COUNTER__, name)
 }  // namespace transform

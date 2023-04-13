@@ -159,7 +159,12 @@ void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
     }
     auto special_info = output_info.at(ge_idx);
     if (!special_info.dev_format.empty()) {
-      auto output_format = AnfAlgo::GetOutputFormat(node, i);
+      std::string output_format;
+      if (AnfAlgo::GetSelectKernelBuildInfo(node) == nullptr) {
+        output_format = kOpFormat_DEFAULT;
+      } else {
+        output_format = AnfAlgo::GetOutputFormat(node, i);
+      }
       auto iter = std::find(special_info.dev_format.begin(), special_info.dev_format.end(), output_format);
       if (iter != special_info.dev_format.end()) {
         output_formats->at(i) = output_format;
