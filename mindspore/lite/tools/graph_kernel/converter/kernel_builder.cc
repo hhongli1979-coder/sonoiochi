@@ -48,11 +48,13 @@ bool KernelBuilder::Run(const FuncGraphPtr &func_graph) {
   if (!builder->CompileJsonsInAnfnodes(node_list)) {
     MS_LOG(EXCEPTION) << "Graph kernel compile fail";
   }
+  auto akg_node = builder->GenerateAkgKernelNodes(func_graph);
   auto manager = Manage(func_graph, true);
   MS_EXCEPTION_IF_NULL(manager);
   for (auto &node : node_list) {
     auto cnode = node->cast<CNodePtr>();
     auto custom_cnode = builder->CreateCustomOp(func_graph, cnode);
+    manager->AddEdge(custom_cnode,akg_node);
     if (custom_cnode == nullptr) {
       MS_LOG(EXCEPTION) << "Create custom op fail for " << cnode->fullname_with_scope();
     }

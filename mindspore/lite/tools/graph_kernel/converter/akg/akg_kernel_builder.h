@@ -26,17 +26,11 @@
 
 namespace mindspore::graphkernel {
 constexpr auto kTunedSign = "tuned_signature";
-constexpr auto kAddAkgPath =
-  "import sys; import subprocess;\n"
-  "str = \'from mindspore._extends.parallel_compile.akg_compiler.get_file_path import get_akg_path;"
-  "      print(get_akg_path())\'\n"
-  "cmd = \'unset LD_LIBRARY_PATH;python -c \\\"{}\\\"\'.format(str)\n"
-  "p = subprocess.Popen(cmd, stdout=subprocess.PIPE, shell=True)\n"
-  "sys.path.insert(0, p.communicate()[-2].decode().strip())\n";
 
 class AkgKernelBuilder {
  public:
   virtual bool CompileJsonsInAnfnodes(const AnfNodePtrList &node_list) = 0;
+  virtual ParameterPtr GenerateAkgKernelNodes(const FuncGraphPtr &func_graph) = 0;
   virtual AnfNodePtr CreateCustomOp(const FuncGraphPtr &func_graph, const CNodePtr &cnode) = 0;
 
   static DumpOption json_option() {

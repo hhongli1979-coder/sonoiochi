@@ -29,6 +29,7 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <sys/mman.h>
 
 #include "ir/anf.h"
 #include "ir/func_graph.h"
@@ -37,12 +38,13 @@
 #include "utils/log_adapter.h"
 #include "utils/system/env.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
+#include "tools/common/tensor_util.h"
+#include "tools/graph_kernel/common/utils.h"
 
 namespace mindspore::graphkernel {
 bool CompileSingleJson(const std::string &json_name) {
   std::string attrs = "None";
   std::ostringstream py_cmd;
-  py_cmd << kAddAkgPath;
   py_cmd << "from akg.ms import compilewithjsonname\n";
   py_cmd << "if not compilewithjsonname(\'" << json_name << "\', " << attrs << "):\n";
   py_cmd << "    raise RuntimeError(\'Compile fail for json: " << json_name << "\')";
@@ -292,11 +294,43 @@ bool CpuKernelBuilder::CompileJsonsInAnfnodes(const AnfNodePtrList &node_list) {
         objs << dir_path << "/" << iter.second << ".o ";
       }
     }
-    auto cmd = "g++ -fPIC -shared -o akgkernels.so " + objs.str();
-    if (std::system(cmd.c_str()) == 0) {
+    std::ostringstream cmd_str;
+    cmd_str <<"g++ -fPIC -shared -o " << kAkgKernelSo <<" "<< objs.str();
+    if (std::system(cmd_str.str().c_str()) == 0) {
       return true;
     }
   }
   return false;
+}
+ParameterPtr CpuKernelBuilder::GenerateAkgKernelNodes(const FuncGraphPtr &func_graph){
+  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
+  auto param_node = func_graph->add_parameter();
+  MS_CHECK_TRUE_RET(param_node != nullptr, nullptr);
+  param_node->set_name(kAkgKernelSo);
+  auto akg_fd = open(kAkgKernelSo, O_RDONLY);
+  struct stat sb;
+  if(akg_fd< 0){
+    perror("open agk_kernels.so error");
+  }
+  if(fstat(akg_fd,&sb) == -1){
+    perror("fstat agk_kernels.so error");
+  }
+  auto akg_mmap = mmap(NULL,sb.st_size, PROT_READ, MAP_SHARED,akg_fd,0);
+  if(akg_mmap == nullptr){
+    perror("akg_mmap error.");
+  }
+  close(akg_fd);
+  auto tensor_info = lite::CreateTensorInfo(akg_mmap, sb.st_size, {sb.st_size}, kNumberTypeUInt8);
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "Create tensor info failed";
+    return nullptr;
+  }
+  munmap(akg_mmap,sb.st_size);
+  auto status = lite::InitParameterFromTensorInfo(param_node, tensor_info);
+  if (status != lite::RET_OK) {
+    MS_LOG(ERROR) << "init parameter from tensor info failed";
+    return nullptr;
+  }
+  return param_node;
 }
 }  // namespace mindspore::graphkernel

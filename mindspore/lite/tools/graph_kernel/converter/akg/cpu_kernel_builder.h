@@ -25,6 +25,7 @@ constexpr size_t TIME_OUT = 100;
 class CpuKernelBuilder : public AkgKernelBuilder {
  public:
   bool CompileJsonsInAnfnodes(const AnfNodePtrList &node_list) override;
+  ParameterPtr GenerateAkgKernelNodes(const FuncGraphPtr &func_graph) override;
   AnfNodePtr CreateCustomOp(const FuncGraphPtr &func_graph, const CNodePtr &cnode) override;
 };
 }  // namespace mindspore::graphkernel
