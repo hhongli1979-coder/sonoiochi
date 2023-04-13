@@ -86,7 +86,7 @@ const AnfNodePtr TransDependValueToInt32::Process(const FuncGraphPtr &func_graph
       (void)new_inputs.emplace_back(input);
       continue;
     }
-    if (input->isa<ValueNode>()) {
+    if (!input->isa<ValueNode>()) {
       (void)new_inputs.emplace_back(input);
       continue;
     }
