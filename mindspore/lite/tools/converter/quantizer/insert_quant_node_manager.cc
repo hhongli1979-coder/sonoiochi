@@ -497,21 +497,35 @@ int InsertQuantNodeManager::InsertQuantDtypeCastFlyNode(const FuncGraphPtr &func
   auto cast_cnode = NewCastNode(func_graph, input_node, dst_dtype);
   CHECK_NULL_RETURN(cast_cnode);
 
-  std::vector<float16> scales;
-  std::vector<float16> zps;
-  //  std::vector<float> mean_corrs;
-  //  std::vector<float> var_corrs;
-  for (size_t i = 0; i < input_quant_params.size(); ++i) {
-    scales.push_back(static_cast<float16>(input_quant_params.at(i).scale));
-    zps.push_back(static_cast<float16>(-input_quant_params.at(i).zeroPoint));
-    //    mean_corrs.push_back(static_cast<float>(input_quant_params.at(i).meanCorr));
-    //    var_corrs.push_back(static_cast<float>(input_quant_params.at(i).varCorr));
+  ParameterPtr scales_node;
+  ParameterPtr zps_node;
+  if (dst_dtype == kNumberTypeFloat16) {
+    std::vector<float16> scales;
+    std::vector<float16> zps;
+    //  std::vector<float> mean_corrs;
+    //  std::vector<float> var_corrs;
+    for (size_t i = 0; i < input_quant_params.size(); ++i) {
+      scales.push_back(static_cast<float16>(input_quant_params.at(i).scale));
+      zps.push_back(static_cast<float16>(-input_quant_params.at(i).zeroPoint));
+      //    mean_corrs.push_back(static_cast<float>(input_quant_params.at(i).meanCorr));
+      //    var_corrs.push_back(static_cast<float>(input_quant_params.at(i).varCorr));
+    }
+    scales_node = opt::BuildFloat16VecParameterNode(func_graph, scales, input_node->fullname_with_scope() + "-scales");
+    zps_node = opt::BuildFloat16VecParameterNode(func_graph, zps, input_node->fullname_with_scope() + "-zps");
+  } else {
+    std::vector<float> scales;
+    std::vector<float> zps;
+    //  std::vector<float> mean_corrs;
+    //  std::vector<float> var_corrs;
+    for (size_t i = 0; i < input_quant_params.size(); ++i) {
+      scales.push_back(static_cast<float>(input_quant_params.at(i).scale));
+      zps.push_back(static_cast<float>(-input_quant_params.at(i).zeroPoint));
+      //    mean_corrs.push_back(static_cast<float>(input_quant_params.at(i).meanCorr));
+      //    var_corrs.push_back(static_cast<float>(input_quant_params.at(i).varCorr));
+    }
+    scales_node = opt::BuildFloatVecParameterNode(func_graph, scales, input_node->fullname_with_scope() + "-scales");
+    zps_node = opt::BuildFloatVecParameterNode(func_graph, zps, input_node->fullname_with_scope() + "-zps");
   }
-
-  auto scales_node =
-    opt::BuildFloat16VecParameterNode(func_graph, scales, input_node->fullname_with_scope() + "-scales");
-
-  auto zps_node = opt::BuildFloat16VecParameterNode(func_graph, zps, input_node->fullname_with_scope() + "-zps");
 
   auto add_cnode = NewAddNode(func_graph, cast_cnode, zps_node);
   CHECK_NULL_RETURN(add_cnode);
@@ -672,7 +686,7 @@ CNodePtr InsertQuantNodeManager::NewCastNode(const FuncGraphPtr &func_graph, con
   MS_CHECK_TRUE_MSG(prim_c != nullptr, nullptr, "prim_c is nullptr.");
   auto prim = prim_c->GetPrim();
   MS_CHECK_TRUE_MSG(prim != nullptr, nullptr, "prim is nullptr");
-  prim->AddAttr(ops::kDstType, MakeValue(dst_type)->cast<TypePtr>());
+  //  prim->AddAttr(ops::kDstType, MakeValue(dst_type)->cast<TypePtr>());
 
   auto dtype_node = opt::BuildIntValueParameterNode(func_graph, dst_type, input_node->fullname_with_scope() + "-dtype");
   std::vector<AnfNodePtr> cast_op_inputs = {NewValueNode(prim), input_node, dtype_node};
