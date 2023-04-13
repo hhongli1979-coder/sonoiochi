@@ -21,8 +21,7 @@
 #include <algorithm>
 #include "transform/acl_ir/acl_adapter_info.h"
 
-namespace mindspore {
-namespace transform {
+namespace mindspore::transform {
 namespace {
 #define AT_ALL_MINDSPORE_TYPE_AND_ACL_DATATYPE_PAIR(_) \
   _(kNumberTypeBool, ACL_BOOL)                         \
@@ -237,7 +236,7 @@ void AclConverter::ConvertToAclAttr(const mindspore::HashMap<std::string, ValueP
   for (auto [attr_name, attr_value] : attrs) {
     auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
     auto ge_attr_name = info->GetAttrNameByMsAttrName(attr_name);
-    if (ge_attr_name == "") {
+    if (ge_attr_name.empty()) {
       continue;
     }
     SetAclAttr(ge_attr_name, attr_value);
@@ -250,7 +249,7 @@ void AclConverter::ConvertToAclOpType(const std::string &prim_name) {
   runner_.SetName(op_type);
 }
 
-aclDataType AclConverter::ConvertType(TypeId type) const {
+aclDataType AclConverter::ConvertType(TypeId type) {
   static constexpr aclDataType kDataTypeToAclDataTypeTable[static_cast<int64_t>(kNumberTypeEnd)] = {
 #define DEFINE_ENUM(_1, n) n,
     AT_ALL_MINDSPORE_TYPE_AND_ACL_DATATYPE_PAIR(DEFINE_ENUM)
@@ -268,7 +267,7 @@ aclDataType AclConverter::ConvertType(TypeId type) const {
   return acl_type;
 }
 
-aclFormat AclConverter::ConvertFormat(const std::string &format) const {
+aclFormat AclConverter::ConvertFormat(const std::string &format) {
   auto iter = kMsFormatToAclFormat.find(format);
   if (iter == kMsFormatToAclFormat.end()) {
     MS_LOG(EXCEPTION) << "Invalid format:" << format;
@@ -328,7 +327,7 @@ void AclConverter::SetAclAttr(const std::string &attr_name, const ValuePtr &valu
 
 void AclConverter::SetListListAttr(const std::string &attr_name, const ValuePtr &value) {
   const auto &value_sequence = value->cast<ValueSequencePtr>()->value();
-  if (value_sequence.size() <= 0) {
+  if (value_sequence.empty()) {
     return;
   }
   auto val = value_sequence[0];
@@ -354,7 +353,7 @@ void AclConverter::SetListListAttr(const std::string &attr_name, const ValuePtr 
 void AclConverter::SetListAttr(const std::string &attr_name, const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
   const auto &value_sequence = value->cast<ValueSequencePtr>()->value();
-  if (value_sequence.size() <= 0) {
+  if (value_sequence.empty()) {
     std::vector<int64_t> empty_vec = {};
     runner_.AddAttr(attr_name, empty_vec);
     return;
@@ -387,17 +386,16 @@ void AclConverter::SetListAttr(const std::string &attr_name, const ValuePtr &val
 
 std::string AclConverter::DebugString() const {
   std::stringstream ss;
-  ss << "[AclLaunchInfo]OpType:" << runner_.GetName() << ",";
+  ss << "[AclLaunchInfo]OpType:" << runner_.GetName() << std::endl;
   for (size_t i = 0; i < input_str_.size(); ++i) {
     ss << "InputDesc[" << i << "]:";
-    ss << AclTensorDescString(input_str_[i]) << " ";
+    ss << AclTensorDescString(input_str_[i]) << std::endl;
   }
-
+  ss << std::endl;
   for (size_t i = 0; i < output_str_.size(); ++i) {
     ss << "OutputDesc[" << i << "]:";
-    ss << AclTensorDescString(output_str_[i]) << " ";
+    ss << AclTensorDescString(output_str_[i]) << std::endl;
   }
   return ss.str();
 }
-}  // namespace transform
-}  // namespace mindspore
+}  // namespace mindspore::transform

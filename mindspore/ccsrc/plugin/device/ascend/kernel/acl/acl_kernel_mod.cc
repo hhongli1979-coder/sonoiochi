@@ -164,17 +164,17 @@ int AclKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector
 
 std::string AclKernelMod::DebugString() const {
   std::stringstream ss;
-  ss << "[MsLaunchInfo]OpType:" << kernel_name_ << ",";
+  ss << "[MsLaunchInfo]OpType:" << kernel_name_ << std::endl;
   for (size_t i = 0; i < input_params_.size(); ++i) {
     auto param = input_params_[i];
     ss << "InputDesc[" << i << "]:";
-    ss << MsTensorDescString(param) << " ";
+    ss << MsTensorDescString(param) << std::endl;
   }
-
+  ss << std::endl;
   for (size_t i = 0; i < output_params_.size(); ++i) {
     auto param = output_params_[i];
     ss << "OutputDesc[" << i << "]:";
-    ss << MsTensorDescString(param) << " ";
+    ss << MsTensorDescString(param) << std::endl;
   }
   return ss.str();
 }
