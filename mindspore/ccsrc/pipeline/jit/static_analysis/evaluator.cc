@@ -475,6 +475,21 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
   FuncGraphPtr generated_func_graph;
   if (this->bound_node() != nullptr) {
     TraceGuard trace_guard(std::make_shared<TraceGenMetaFuncGraph>(bound_node()->debug_info()));
+    auto bound_cnode = bound_node()->cast<CNodePtr>();
+    MS_LOG(ERROR) << "bound_node: " << bound_cnode->DebugString(2);
+    for (size_t i = 1; i < bound_cnode->size(); ++i) {
+      MS_LOG(ERROR) << "input name: " << bound_cnode->input(i)->debug_info()->name();
+      const auto &debug_info = trace::GetSourceCodeDebugInfo(bound_cnode->input(i)->debug_info());
+      const auto &location = debug_info->location();
+      const auto expr = location->expr_src();
+      MS_LOG(ERROR) << "input expr: " << expr;
+      const auto file_name = location->file_name();
+      MS_LOG(ERROR) << "file name: " << file_name;
+      for (auto syno : location->synonyms()) {
+        MS_LOG(ERROR) << "syno: " << syno;
+      }
+    }
+    meta_func_graph_->set_node_debug_info(bound_node()->debug_info());
     generated_func_graph = meta_func_graph_->GenerateFuncGraph(args_abs_list);
   } else {
     generated_func_graph = meta_func_graph_->GenerateFuncGraph(args_abs_list);

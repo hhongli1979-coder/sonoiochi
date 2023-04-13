@@ -222,7 +222,82 @@ const std::string MultitypeFuncGraph::PrintMatchFailLog(const TypeListMap<py::fu
   return oss.str();
 }
 
+AnfNodePtr MultitypeFuncGraph::GenerateSlicePyExecuteNode(const FuncGraphPtr &fg, const AnfNodePtr &param) {
+  MS_EXCEPTION_IF_NULL(fg);
+  constexpr auto slice_func = "slice";
+  constexpr auto slice_start = "__slice_start__";
+  constexpr auto slice_stop = "__slice_stop__";
+  constexpr auto slice_step = "__slice_step__";
+
+  // Script: slice(__slice_start__, __slice_stop__, __slice_step__)
+  std::stringstream script_buffer;
+  script_buffer << slice_func << "(" << slice_start << ", " << slice_stop << ", " << slice_step << ")";
+  const std::string &script = script_buffer.str();
+  const auto script_str = std::make_shared<StringImm>(script);
+
+  // Pack local parameters keys.
+  std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
+  (void)key_value_names_list.emplace_back(NewValueNode(slice_start));
+  (void)key_value_names_list.emplace_back(NewValueNode(slice_stop));
+  (void)key_value_names_list.emplace_back(NewValueNode(slice_step));
+  const auto key_value_name_tuple = fg->NewCNode(key_value_names_list);
+
+  // Pack the local parameters values.
+  std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
+  auto slice_start_node = fg->NewCNode({NewValueNode(prim::kPrimSliceGetItem), param, NewValueNode("start")});
+  auto slice_stop_node = fg->NewCNode({NewValueNode(prim::kPrimSliceGetItem), param, NewValueNode("stop")});
+  auto slice_step_node = fg->NewCNode({NewValueNode(prim::kPrimSliceGetItem), param, NewValueNode("step")});
+  (void)key_value_list.emplace_back(slice_start_node);
+  (void)key_value_list.emplace_back(slice_stop_node);
+  (void)key_value_list.emplace_back(slice_step_node);
+  const auto key_value_tuple = fg->NewCNode(key_value_list);
+
+  auto ret_node = fg->NewCNodeInOrder(
+    {NewValueNode(prim::kPrimPyExecute), NewValueNode(script_str), key_value_name_tuple, key_value_tuple});
+  return ret_node;
+}
+
+FuncGraphPtr MultitypeFuncGraph::GeneratePyExecuteFGFromTypes(const TypePtrList &types) {
+  const auto &debug_info = trace::GetSourceCodeDebugInfo(node_debug_info_);
+  const auto &location = debug_info->location();
+  const auto expr = location->expr_src();
+  MS_LOG(ERROR) << "expr: " << expr;
+
+  auto operation_str = NameToOperation[name_];
+  auto script_str = operation_str.script_str;
+  const auto &variable_names = operation_str.variable_names;
+  // Need to consider monad node.
+  if (variable_names.size() != types.size()) {
+    MS_LOG(EXCEPTION) << "Size not match.";
+  }
+  FuncGraphPtr func_graph = std::make_shared<FuncGraph>();
+
+  // Pack local parameters keys.
+  std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
+  for (const auto &variable : variable_names) {
+    (void)key_value_names_list.emplace_back(NewValueNode(variable));
+  }
+  const auto key_value_name_tuple = func_graph->NewCNode(key_value_names_list);
+
+  // Pack the local parameters values.
+  std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
+  for (size_t i = 0; i < variable_names.size(); ++i) {
+    // Since input type may have monad input, use size of variable_names.
+    auto variable_param = func_graph->add_parameter();
+    auto key_value = types[i]->isa<Slice>() ? GenerateSlicePyExecuteNode(func_graph, variable_param) : variable_param;
+    (void)key_value_list.emplace_back(key_value);
+  }
+  const auto key_value_tuple = func_graph->NewCNode(key_value_list);
+
+  // Build the PyExecute node.
+  auto ret_node = func_graph->NewCNodeInOrder(
+    {NewValueNode(prim::kPrimPyExecute), NewValueNode(script_str), key_value_name_tuple, key_value_tuple});
+  func_graph->set_output(ret_node);
+  return func_graph;
+}
+
 FuncGraphPtr MultitypeFuncGraph::GenerateFromTypes(const TypePtrList &types) {
+  MS_LOG(ERROR) << "AAAAAAAAAAAAAA";
   auto [py_fn, has_extra_u_monad, match_max_idx] = SignMatch(types);
   std::ostringstream buffer;
   buffer << types;
@@ -242,6 +317,14 @@ FuncGraphPtr MultitypeFuncGraph::GenerateFromTypes(const TypePtrList &types) {
   if (stub != nullptr) {
     MS_LOG(DEBUG) << "GenerateStubFunc " << buffer.str() << ", function: " << stub->ToString() << ".";
     return stub;
+  }
+
+  if (NameToOperation.find(name_) != NameToOperation.end()) {
+    for (auto type : types) {
+      if (type->type_id() == kMetaTypeExternal) {
+        return GeneratePyExecuteFGFromTypes(types);
+      }
+    }
   }
 
   auto match_fail_log = PrintMatchFailLog(fn_cache_py_, types, match_max_idx);

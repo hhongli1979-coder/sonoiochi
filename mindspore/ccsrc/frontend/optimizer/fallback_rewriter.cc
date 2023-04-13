@@ -774,7 +774,7 @@ class AfterOptARewriter : public BaseRewriter {
 
     // Script
     std::stringstream script_buffer;
-    script_buffer << "__import__('mindspore').common._utils.dict_setitem(" << kInternalDictSelfStr << ", "
+    script_buffer << "__import__('mindspore').common._utils.general_setitem(" << kInternalDictSelfStr << ", "
                   << kInternalDictKeyStr << ", " << kInternalDictValueStr << ")";
     const std::string &script = script_buffer.str();
     const auto script_str = std::make_shared<StringImm>(script);
@@ -942,10 +942,13 @@ class AfterOptARewriter : public BaseRewriter {
   AnfNodePtr ConvertNoneAndDictInSequence(const AnfNodePtr &input, const FuncGraphPtr &func) {
     MS_EXCEPTION_IF_NULL(func);
     auto sequence_value = GetValuePtr<ValueSequence>(input);
+    if (input->abstract() == nullptr) {
+      return nullptr;
+    }
     auto abs_seq = input->abstract()->cast<AbstractSequencePtr>();
+    MS_EXCEPTION_IF_NULL(abs_seq);
     const auto &elements = abs_seq->elements();
     std::vector<AnfNodePtr> new_inputs;
-    MS_EXCEPTION_IF_NULL(input->abstract());
     bool changed = false;
     if (input->abstract()->isa<abstract::AbstractTuple>()) {
       new_inputs.push_back(NewValueNode(prim::kPrimMakeTuple));
@@ -992,7 +995,7 @@ class AfterOptARewriter : public BaseRewriter {
     if (!support_fallback_runtime) {
       return;
     }
-    if (AnfUtils::IsRealKernel(cnode)) {
+    if (AnfUtils::IsRealKernel(cnode) && !IsPrimitiveCNode(cnode, prim::kPrimPyExecute)) {
       return;
     }
     const auto &inputs = cnode->inputs();

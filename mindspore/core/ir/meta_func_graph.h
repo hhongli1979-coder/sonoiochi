@@ -83,6 +83,8 @@ class MS_CORE_API MetaFuncGraph : public FuncGraphBase {
 
   void DoBreakLoop() override { cache_.clear(); }
 
+  void set_node_debug_info(const DebugInfoPtr &debug_info) { node_debug_info_ = debug_info; }
+
  protected:
   template <typename Derived>
   std::shared_ptr<Derived> shared_from_base() {
@@ -92,6 +94,7 @@ class MS_CORE_API MetaFuncGraph : public FuncGraphBase {
   std::string name_;
   std::vector<Signature> signatures_;
   TypeListMap<FuncGraphPtr> cache_;
+  DebugInfoPtr node_debug_info_{nullptr};
 
  private:
   DebugInfoPtr debug_info_{nullptr};

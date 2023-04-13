@@ -171,10 +171,9 @@ class PyExecuteInitializer {
       }
       MS_LOG(DEBUG) << "Python output type: " << py::str(output.get_type()) << ", output: " << output;
       PushPyExecuteOutput(output);
-      if (py::isinstance<tensor::Tensor>(output) || IsStubTensor(output)) {
-        const auto &tensor = IsStubTensor(output) ? ConvertStubTensor(output) : output.cast<tensor::TensorPtr>();
-        const auto &infer_shape = std::make_shared<abstract::Shape>(tensor->shape());
-        return abstract::MakeAbstract(infer_shape, tensor->Dtype());
+      if (py::isinstance<tensor::Tensor>(output)) {
+        const auto &tensor = output.cast<tensor::TensorPtr>();
+        return tensor->ToAbstract();
       }
     } catch (const py::error_already_set &e) {
       auto error_type_name = py::cast<std::string>(python_adapter::GetPyObjAttr(e.type(), "__name__"));
