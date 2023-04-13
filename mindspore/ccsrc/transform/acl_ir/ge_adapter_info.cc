@@ -48,13 +48,14 @@ void GeAdapterInfo::GetAclInputIndicesMap(::ge::OpDesc::OpDescPtr op_desc) {
   auto &inputs = op_desc->GetIrInputs();
   for (const auto &[k, v] : adapter_->getInputMap()) {
     bool found = false;
-    for (size_t be_idx = 0; be_idx < inputs.size(); be_idx++) {
-      if (inputs[be_idx].first == v.name) {
-        int fe_idx = k - 1;
+    for (size_t ge_idx = 0; ge_idx < inputs.size(); ge_idx++) {
+      if (inputs[ge_idx].first == v.name) {
+        // for anf cnode, the 1st input is primitive name, so the real input index is `k - 1`
+        int ms_idx = k - 1;
         // input: MindSpore Index --> GE(GraphEngine) Index
-        info_.input_idx_ms2ge[fe_idx] = {be_idx, inputs[be_idx].second};
+        info_.input_idx_ms2ge[ms_idx] = {ge_idx, inputs[ge_idx].second};
         // input: GE(GraphEngine) Index --> MindSpore Index
-        info_.input_idx_ge2ms[be_idx] = fe_idx;
+        info_.input_idx_ge2ms[ge_idx] = ms_idx;
         found = true;
         break;
       }
@@ -78,13 +79,13 @@ void GeAdapterInfo::GetAclOutputIndicesMap(::ge::OpDesc::OpDescPtr op_desc) {
   auto &outputs = op_desc->GetIrOutputs();
   for (const auto &[k, v] : adapter_->getOutputMap()) {
     bool found = false;
-    for (size_t be_idx = 0; be_idx < outputs.size(); be_idx++) {
-      if (outputs[be_idx].first == v.name) {
-        int fe_idx = k - 1;
+    for (size_t ge_idx = 0; ge_idx < outputs.size(); ge_idx++) {
+      if (outputs[ge_idx].first == v.name) {
+        int ms_idx = k;
         // output: MindSpore Index --> GE(GraphEngine) Index
-        info_.output_idx_ms2ge[fe_idx] = {be_idx, outputs[be_idx].second};
+        info_.output_idx_ms2ge[ms_idx] = {ge_idx, outputs[ge_idx].second};
         // output: GE(GraphEngine) Index --> MindSpore Index
-        info_.output_idx_ge2ms[be_idx] = fe_idx;
+        info_.output_idx_ge2ms[ge_idx] = ms_idx;
         found = true;
         break;
       }
@@ -96,7 +97,7 @@ void GeAdapterInfo::GetAclOutputIndicesMap(::ge::OpDesc::OpDescPtr op_desc) {
 #ifdef DEBUG_ACL
   // TODO(fanrui): TO BE DELETED
   std::ostringstream oss;
-  oss << "GE " << info_.op_type << "'s output map(MindSpore -> BE):";
+  oss << "GE " << info_.op_type << "'s output map(MindSpore -> GE):";
   for (const auto &[k, v] : info_.output_idx_ms2ge) {
     oss << " [" << k << " -> " << v.first << "{" << v.second << "}]";
   }

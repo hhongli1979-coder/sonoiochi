@@ -198,7 +198,7 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
   transform::AclConverter converter;
   converter.ConvertToAclOpType(kernel_name_);
   converter.ConvertToAclInput(kernel_name_, inputs, input_params_);
-  converter.ConvertToAclOutput(outputs, output_params_);
+  converter.ConvertToAclOutput(kernel_name_, outputs, output_params_);
   converter.ConvertToAclAttr(attrs_, kernel_name_);
   auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
   MS_LOG(INFO) << "New acl launch:" << node->DebugString();

@@ -91,6 +91,21 @@ class GeAdapterInfo {
     return iter->second;
   }
 
+  // Get number of outputs in mindspore operator prototype, not the real number of outputs
+  size_t GetNumOutputsOfMsOpProto() const {
+    // Note: number of ms operator outputs(not real outputs) is equal to size of info_.output_idx_ms2ge
+    return info_.output_idx_ms2ge.size();
+  }
+
+  const std::pair<size_t, enum ::ge::IrOutputType> &GetGeOutputByMsOutputIndex(size_t ms_output_idx) const {
+    auto iter = info_.output_idx_ms2ge.find(ms_output_idx);
+    if (iter == info_.output_idx_ms2ge.end()) {
+      MS_LOG(EXCEPTION) << "Find output info from GE operator " << info_.op_type << " for mindspore output index "
+                        << ms_output_idx << " fail.";
+    }
+    return iter->second;
+  }
+
   const std::map<int, std::vector<enum ::ge::DataType>> &input_supported_dtypes() const {
     return info_.input_supported_dtypes;
   }

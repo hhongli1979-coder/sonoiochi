@@ -44,9 +44,10 @@ struct AclDumpString {
 
 class AclConverter {
  public:
-  void ConvertToAclInput(const std::string &prim_name, const std::vector<AddressPtr> &inputs,
+  void ConvertToAclInput(const std::string &kernel_name, const std::vector<AddressPtr> &inputs,
                          const std::vector<TensorParams> &input_params);
-  void ConvertToAclOutput(const std::vector<AddressPtr> &outputs, const std::vector<TensorParams> &output_params);
+  void ConvertToAclOutput(const std::string &kernel_name, const std::vector<AddressPtr> &outputs,
+                          const std::vector<TensorParams> &output_params);
   void ConvertInputToAclAttr(const std::vector<tensor::TensorPtr> &inputs, const size_t &input_idx,
                              const std::string &attr_name);
   void ConvertToAclAttr(const mindspore::HashMap<std::string, ValuePtr> &attrs, const std::string &prim_name);
