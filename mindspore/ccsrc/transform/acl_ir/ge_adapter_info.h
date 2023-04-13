@@ -55,6 +55,10 @@ struct GeTensorInfo {
   std::map<int, std::pair<size_t, enum ::ge::IrInputType>> input_idx_ms2ge;
   std::map<int, std::pair<size_t, enum ::ge::IrOutputType>> output_idx_ms2ge;
 
+  // fields for recording where this operator has dynamic input/output
+  bool has_dynamic_input = false;
+  bool has_dynamic_output = false;
+
   // map input/output indices of operator from GraphEngine backend to MindSpore frontend
   // K: GE operator input index, V: MindSpore operator input index
   std::map<size_t, int> input_idx_ge2ms;
@@ -103,6 +107,28 @@ class GeAdapterInfo {
     if (iter == info_.output_idx_ms2ge.end()) {
       MS_LOG(EXCEPTION) << "Find output info from GE operator " << info_.op_type << " for mindspore output index "
                         << ms_output_idx << " fail.";
+    }
+    return iter->second;
+  }
+
+  bool HasDynamicInput() { return info_.has_dynamic_input; }
+
+  bool HasDynamicOutput() { return info_.has_dynamic_output; }
+
+  int GetMsInputByGeInputIndex(size_t ge_input_idx) const {
+    auto iter = info_.input_idx_ge2ms.find(ge_input_idx);
+    if (iter == info_.input_idx_ge2ms.end()) {
+      MS_LOG(EXCEPTION) << "Find mindspore input info from GE operator " << info_.op_type << " for GE input index "
+                        << ge_input_idx << " fail.";
+    }
+    return iter->second;
+  }
+
+  int GetMsOutputByGeOutputIndex(size_t ge_output_idx) const {
+    auto iter = info_.output_idx_ge2ms.find(ge_output_idx);
+    if (iter == info_.output_idx_ge2ms.end()) {
+      MS_LOG(EXCEPTION) << "Find mindspore output info from GE operator " << info_.op_type << " for GE output index "
+                        << ge_output_idx << " fail.";
     }
     return iter->second;
   }

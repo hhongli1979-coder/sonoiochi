@@ -205,6 +205,19 @@ void AclConverter::ConvertToAclInput(const std::string &kernel_name, const std::
 
   // Get input real index
   auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
+
+  if (!info->HasDynamicInput()) {
+    // TODO(fanrui): 假定GE的 optional 输入不会导致"空洞",此时GE的输入数目等于 MindSpore 输入个数
+    size_t num_ge_inputs = inputs.size();
+    for (size_t ge_idx = 0; ge_idx < num_ge_inputs; ge_idx++) {
+      int ms_idx = info->GetMsInputByGeInputIndex(ge_idx);
+      MS_LOG(INFO) << "wyc debug, ConvertToAclInput, fill acl real input " << ge_idx << " use ms real input " << ms_idx;
+      auto [acl_desc, acl_data] = ConvertTensorToAclDesc(inputs[ms_idx], input_params[ms_idx]);
+      runner_.AddInput(acl_desc, acl_data);
+    }
+    return;
+  }
+
   // record index of dynamic input in `inputs`. Note: suppose there is only ONE dynamic input in `inputs`
   int dynamic_input_idx = -1;
   size_t num_dynamic_folded_inputs = inputs.size() - info->GetNumInputsOfMsOpProto() + 1;
@@ -263,6 +276,19 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
                                       const std::vector<TensorParams> &output_params) {
   // Get output real index
   auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
+
+  if (!info->HasDynamicOutput()) {
+    size_t num_ge_outputs = outputs.size();
+    for (size_t ge_idx = 0; ge_idx < num_ge_outputs; ge_idx++) {
+      int ms_idx = info->GetMsOutputByGeOutputIndex(ge_idx);
+      MS_LOG(INFO) << "wyc debug, ConvertToAclOutput, fill acl real output " << ge_idx << " use ms real output "
+                   << ms_idx;
+      auto [acl_desc, acl_data] = ConvertTensorToAclDesc(outputs[ms_idx], output_params[ms_idx]);
+      runner_.AddOutput(acl_desc, acl_data);
+    }
+    return;
+  }
+
   // record index of dynamic output in `outputs`. Note: suppose there is only ONE dynamic output in `outputs`
   int dynamic_output_idx = -1;
   size_t num_dynamic_folded_outputs = outputs.size() - info->GetNumOutputsOfMsOpProto() + 1;

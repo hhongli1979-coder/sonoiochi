@@ -50,6 +50,9 @@ void GeAdapterInfo::GetAclInputIndicesMap(::ge::OpDesc::OpDescPtr op_desc) {
     bool found = false;
     for (size_t ge_idx = 0; ge_idx < inputs.size(); ge_idx++) {
       if (inputs[ge_idx].first == v.name) {
+        if (inputs[ge_idx].second == ::ge::kIrInputDynamic) {
+          info_.has_dynamic_input = true;
+        }
         // for anf cnode, the 1st input is primitive name, so the real input index is `k - 1`
         int ms_idx = k - 1;
         // input: MindSpore Index --> GE(GraphEngine) Index
@@ -81,6 +84,9 @@ void GeAdapterInfo::GetAclOutputIndicesMap(::ge::OpDesc::OpDescPtr op_desc) {
     bool found = false;
     for (size_t ge_idx = 0; ge_idx < outputs.size(); ge_idx++) {
       if (outputs[ge_idx].first == v.name) {
+        if (outputs[ge_idx].second == ::ge::kIrOutputDynamic) {
+          info_.has_dynamic_output = true;
+        }
         int ms_idx = k;
         // output: MindSpore Index --> GE(GraphEngine) Index
         info_.output_idx_ms2ge[ms_idx] = {ge_idx, outputs[ge_idx].second};
