@@ -24,20 +24,21 @@ constexpr size_t kReduceFusionDepth = 10;
 constexpr size_t kBroadcastFusionDepth = 6;
 
 void SplitModelAscend::InitFusePatterns() {
-  AddPattern(std::make_shared<FuseReshape>(), true);
+  AddPattern(std::make_shared<FuseVirtualNode>(), true);
+  // AddPattern(std::make_shared<FuseReshape>(), true);
   AddPattern(std::make_shared<ascend::FuseMatMul>(), true);
-  AddPattern(FuseElemwiseBroadcastFwd::CreateDepthMatcher(), true);
-  AddPattern(FuseElemwiseBroadcastFwd::CreateWidthMatcher(), true);
-  AddPattern(FuseReduceFwd::CreateDepthMatcher(kReduceFusionDepth), true);
-  AddPattern(FuseReduceFwd::CreateWidthMatcher(kReduceFusionDepth), true);
-  AddPattern(FuseElemwiseBroadcastBwd::CreateDepthMatcher(kBroadcastFusionDepth), true);
-  AddPattern(FuseElemwiseBroadcastBwd::CreateWidthMatcher(kBroadcastFusionDepth), true);
+  // AddPattern(FuseElemwiseBroadcastFwd::CreateDepthMatcher(), true);
+  // AddPattern(FuseElemwiseBroadcastFwd::CreateWidthMatcher(), true);
+  // AddPattern(FuseReduceFwd::CreateDepthMatcher(kReduceFusionDepth), true);
+  // AddPattern(FuseReduceFwd::CreateWidthMatcher(kReduceFusionDepth), true);
+  // AddPattern(FuseElemwiseBroadcastBwd::CreateDepthMatcher(kBroadcastFusionDepth), true);
+  // AddPattern(FuseElemwiseBroadcastBwd::CreateWidthMatcher(kBroadcastFusionDepth), true);
 }
 
 AreaMode SplitModelAscend::GetDefaultAreaMode(const PrimOpPtr &node) const {
-  if (node != nullptr && node->op() == kReshapeOpName) {
-    return AreaMode::BASIC;
+  if (node != nullptr && (node->op() == "MatMul" || node->op() == "FastGeLU")) {
+    return AreaMode::COMPOSITE;
   }
-  return AreaMode::COMPOSITE;
+  return AreaMode::BASIC;
 }
 }  // namespace mindspore::graphkernel::inner

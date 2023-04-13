@@ -29,6 +29,9 @@
 #include "src/common/file_utils.h"
 #include "cxx_api/acl_utils.h"
 #include "mindspore/core/utils/ms_utils_secure.h"
+#ifdef MSLITE_ENABLE_GRAPH_KERNEL
+#include "tools/graph_kernel/converter/graph_kernel_optimization.h"
+#endif
 
 namespace mindspore {
 namespace {
@@ -209,6 +212,10 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &anf_graph, const std::map
   }
   if (graph_id == nullptr) {
     MS_LOG(ERROR) << "Input param graph_id is nullptr.";
+    return false;
+  }
+  if (GraphKernelOptimize(graph, nullptr) != lite::RET_OK) {
+    MS_LOG(ERROR) << "Run graphkernel optimization failed.";
     return false;
   }
   std::map<std::string, std::string> ge_options;
