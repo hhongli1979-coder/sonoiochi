@@ -196,6 +196,7 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   transform::AclConverter converter;
+  converter.ConvertToAclOpType(kernel_name_);
   converter.ConvertToAclInput(kernel_name_, inputs, input_params_);
   converter.ConvertToAclOutput(outputs, output_params_);
   converter.ConvertToAclAttr(attrs_, kernel_name_);
