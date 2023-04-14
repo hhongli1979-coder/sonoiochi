@@ -17,5 +17,42 @@
 #include "transform/acl_ir/acl_adapter_info.h"
 
 namespace mindspore {
-namespace transform {}  // namespace transform
+namespace transform {
+REGISTER_ACL_OP(BNTrainingReduce)
+  .Input(0, {"NCHW"}, {"NCHW"}, "NCH")
+  .Output(0, {"NCHW"}, {"NCHW"})
+  .Output(1, {"NCHW"}, {"NCHW"});
+
+REGISTER_ACL_OP(BNTrainingUpdate)
+  .Input(0, {"NCHW"}, {"NCHW"}, "NCH")
+  .Input(1, {"NCHW"}, {"NCHW"})
+  .Input(2, {"NCHW"}, {"NCHW"})
+  .Input(3, {"NCHW"}, {"NCHW"})
+  .Input(4, {"NCHW"}, {"NCHW"})
+  .Input(5, {"NCHW"}, {"NCHW"})
+  .Input(6, {"NCHW"}, {"NCHW"})
+  .Output(0, {"NCHW"}, {"NCHW"}, "NCH")
+  .Output(1, {"NCHW"}, {"NCHW"})
+  .Output(2, {"NCHW"}, {"NCHW"})
+  .Output(3, {"NCHW"}, {"NCHW"})
+  .Output(4, {"NCHW"}, {"NCHW"});
+
+REGISTER_ACL_OP(BNTrainingUpdateGrad)
+  .Input(0, {"NCHW"}, {"NCHW"}, "NCH")
+  .Input(1, {"NCHW"}, {"NCHW"}, "NCH")
+  .Input(2, {"NCHW"}, {"NCHW"})
+  .Input(3, {"NCHW"}, {"NCHW"})
+  .Output(0, {"NCHW"}, {"NCHW"})
+  .Output(1, {"NCHW"}, {"NCHW"});
+
+REGISTER_ACL_OP(BNTrainingReduceGrad)
+  .Input(0, {"NCHW"}, {"NCHW"}, "NCH")
+  .Input(1, {"NCHW"}, {"NCHW"}, "NCH")
+  .Input(2, {"NCHW"}, {"NCHW"})
+  .Input(3, {"NCHW"}, {"NCHW"})
+  .Input(4, {"NCHW"}, {"NCHW"})
+  .Input(5, {"NCHW"}, {"NCHW"})
+  .Input(6, {"NCHW"}, {"NCHW"})
+  .Output(0, {"NCHW"}, {"NCHW"}, "NCH");
+}  // namespace transform
 }  // namespace mindspore
