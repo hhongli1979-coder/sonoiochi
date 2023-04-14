@@ -137,8 +137,12 @@ INPUT_MAP(BatchToSpaceND) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(block_shape)}, {
 ATTR_MAP(BatchToSpaceND) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(BatchToSpaceND) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(BatchToSpaceND, kNameBatchToSpaceNd, ADPT_DESC(BatchToSpaceND))
-REG_ADPT_DESC(BatchToSpaceNDD, kBatchToSpaceNDDOpName, ADPT_DESC(BatchToSpaceND))
 REG_ADPT_DESC(BatchToSpaceTF, kNameBatchToSpaceTF, ADPT_DESC(BatchToSpaceND))
 REG_ADPT_DESC(kNameBatchToSpaceNdV2, kNameBatchToSpaceNdV2, ADPT_DESC(BatchToSpaceND))
-REG_ADPT_DESC(kNameBatchToSpaceNDD, kBatchToSpaceNDDOpName, ADPT_DESC(BatchToSpaceND))
+
+INPUT_MAP(BatchToSpaceNDD) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(BatchToSpaceNDD) = {{"block_shape", ATTR_DESC(block_shape, AnyTraits<std::vector<int64_t>>())},
+                             {"crops", ATTR_DESC(crops, AnyTraits<std::vector<int64_t>>())}};
+OUTPUT_MAP(BatchToSpaceNDD) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(BatchToSpaceNDD, kBatchToSpaceNDDOpName, ADPT_DESC(BatchToSpaceNDD))
 }  // namespace mindspore::transform

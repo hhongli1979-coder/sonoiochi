@@ -131,25 +131,29 @@ inline BaseOperatorPtr CreateOperatorByCNode(const CNodePtr &cnode) {
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   MS_EXCEPTION_IF_NULL(prim);
   auto kernel_name = prim->name();
+  auto ori_kernel_name = kernel_name;
   if (prim->HasAttr(kAttrMeOpName)) {
-    kernel_name = GetValue<std::string>(prim->GetAttr(kAttrMeOpName));
+    ori_kernel_name = GetValue<std::string>(prim->GetAttr(kAttrMeOpName));
   }
   // Create PrimtiveC from map and create BaseOperator.
   ops::PrimitiveCPtr primc_ptr = nullptr;
   static auto primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
-  if (primc_fns.find(kernel_name) != primc_fns.end()) {
-    primc_ptr = primc_fns[kernel_name]();
+  if (primc_fns.find(ori_kernel_name) != primc_fns.end()) {
+    primc_ptr = primc_fns[ori_kernel_name]();
     (void)primc_ptr->SetAttrs(prim->attrs());
     AdditionalAttrProcess(primc_ptr, cnode);
   }
   MS_EXCEPTION_IF_NULL(primc_ptr);
 
   static auto operator_fns = ops::OperatorRegister::GetInstance().GetOperatorMap();
-  if (operator_fns.find(kernel_name) == operator_fns.end()) {
-    MS_LOG(EXCEPTION) << "Cannot create BaseOperator for " << kernel_name;
+  if (operator_fns.find(ori_kernel_name) == operator_fns.end()) {
+    MS_LOG(EXCEPTION) << "Cannot create BaseOperator for " << ori_kernel_name;
   }
-  auto base_operator = operator_fns[kernel_name](primc_ptr);
+  auto base_operator = operator_fns[ori_kernel_name](primc_ptr);
   MS_EXCEPTION_IF_NULL(base_operator);
+  if (ori_kernel_name != kernel_name) {
+    base_operator->GetPrim()->set_name(kernel_name);
+  }
   return base_operator;
 }
 
