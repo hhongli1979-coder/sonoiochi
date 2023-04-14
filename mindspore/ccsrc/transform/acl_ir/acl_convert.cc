@@ -366,7 +366,9 @@ void AclConverter::ConvertToAclAttr(const mindspore::HashMap<std::string, ValueP
     if (ge_attr_name.empty()) {
       continue;
     }
-    SetAclAttr(ge_attr_name, attr_value);
+    ValuePtr ge_attr_value;
+    info->GetGeAttrValueByMsAttrValue(attr_name, attr_value, ge_attr_value);
+    SetAclAttr(ge_attr_name, ge_attr_value);
   }
 }
 

@@ -149,6 +149,8 @@ class BaseOpAdapter {
   virtual int setAttr(const OperatorPtr &op, const std::string &attrKey, const ValuePtr &attrValue) = 0;
   virtual int setAttr(const OperatorPtr &op, const PrimitivePtr &prim) = 0;
   virtual int setAttr(const OperatorPtr &op, const AnfNodePtr &node) = 0;
+  virtual int setAttr(const std::string &attrKey, const ValuePtr &attrValue) = 0;
+  virtual int getAttr(const std::string &attrKey, ValuePtr &attrValue) = 0;
   virtual mindspore::HashMap<std::string, ValuePtr> GetExtraAttr() = 0;
   template <typename T, typename _ = typename std::enable_if<!std::is_base_of<Value, T>::value>::type>
   int setAttr(const OperatorPtr &op, const std::string &attrKey, const std::shared_ptr<T> &attrValue) {

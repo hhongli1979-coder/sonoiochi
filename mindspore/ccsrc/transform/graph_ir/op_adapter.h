@@ -104,6 +104,7 @@ class OpAdapterImpl {
   int SetNormalOpAttr(const OperatorPtr &op, const PrimitivePtr &prim);
   int setAttr(const OperatorPtr &op, const PrimitivePtr &prim);
   int setAttr(const OperatorPtr &op, const AnfNodePtr &node);
+  int getAttr(const OperatorPtr &op, const std::string &attr_key, ValuePtr &attr_value);
 
  private:
   const mindspore::HashMap<int, InputDesc> &input_map_;
@@ -365,6 +366,10 @@ class OpAdapter : public BaseOpAdapter {
 
   int setAttr(const OperatorPtr &op, const AnfNodePtr &node) override { return impl_->setAttr(op, node); }
 
+  int setAttr(const std::string &attrKey, const ValuePtr &attrValue) {
+    return impl_->setAttr(getOp(), attrKey, attrValue);
+  }
+  int getAttr(const std::string &attrKey, ValuePtr &attrValue) { return impl_->getAttr(getOp(), attrKey, attrValue); };
   mindspore::HashMap<std::string, ValuePtr> GetExtraAttr() override { return extra_attr_; }
 
  private:

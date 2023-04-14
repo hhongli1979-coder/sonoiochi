@@ -700,6 +700,15 @@ int OpAdapterImpl::setAttr(const OperatorPtr &op, const std::string &attr_key, c
   return static_cast<int>(NOT_FOUND);
 }
 
+int OpAdapterImpl::getAttr(const OperatorPtr &op, const std::string &attr_key, ValuePtr &attr_value) {
+  auto it = attr_map_.find(attr_key);
+  if (it != attr_map_.end()) {
+    it->second.get_attr(op, &attr_value);
+    return 0;
+  }
+  return static_cast<int>(NOT_FOUND);
+}
+
 int OpAdapterImpl::SetCustomOpAttr(const CusOperatorPtr &op, const PrimitivePtr &prim) const {
   enum ValueType {
     SINGLE_VALUE = 0,
@@ -755,9 +764,9 @@ int OpAdapterImpl::SetCustomOpAttr(const CusOperatorPtr &op, const PrimitivePtr 
 std::map<std::string, ValuePtr> OpAdapterImpl::GetOpAttrList(const OperatorPtr &op) const {
   std::map<std::string, ValuePtr> attr_list;
   for (auto &it : attr_map_) {
-      ValuePtr value = nullptr;
-      it.second.get_attr(op, &value);
-      (void)attr_list.emplace(it.second.name, value);
+    ValuePtr value = nullptr;
+    it.second.get_attr(op, &value);
+    (void)attr_list.emplace(it.second.name, value);
   }
   return attr_list;
 }
