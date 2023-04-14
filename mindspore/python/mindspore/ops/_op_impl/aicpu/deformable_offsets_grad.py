@@ -38,6 +38,6 @@ deformable_offsets_grad_op_info = AiCPURegOp("DeformableOffsetsGrad") \
 
 
 @op_info_register(deformable_offsets_grad_op_info)
-def _deformable_offsets_grad_op_info_aicpu():
+def _deformable_offsets_grad_aicpu():
     """DeformableOffsetsGrad AiCPU register"""
     return
