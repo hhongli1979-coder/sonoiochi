@@ -87,12 +87,17 @@ TypeId GetInputDeviceType(const AnfNodePtr &kernel_node, size_t input_idx) {
   if (kernel_info != nullptr && kernel_info->select_kernel_build_info() != nullptr) {
     type = AnfAlgo::GetPrevNodeOutputDeviceDataType(kernel_node, input_idx);
     if (type == kTypeUnknown) {
+      MS_LOG(WARNING) << "This node kernel build info in valid, it may be parameter or value node: "
+                    << kernel_node->DebugString() << ", idx: " << input_idx
+                    << ", input node: " << input_node->DebugString();
       type = common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, input_idx);
       auto build_info = kernel_info->GetMutableSelectKernelBuildInfo();
       MS_EXCEPTION_IF_NULL(build_info);
       build_info->SetOutputDeviceType(type, idx);
     }
   } else {
+    MS_LOG(ERROR) << "Node no build info, node name: " << kernel_node->DebugString() << ", idx: " << input_idx
+                  << ", input node: " << input_node->DebugString();
     type = common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, input_idx);
   }
   return type;
