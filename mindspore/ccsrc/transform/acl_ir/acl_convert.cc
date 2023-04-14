@@ -283,7 +283,7 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
       int ms_idx = info->GetMsOutputByGeOutputIndex(ge_idx);
       MS_LOG(INFO) << "wyc debug, ConvertToAclOutput, fill acl real output " << ge_idx << " use ms real output "
                    << ms_idx;
-      auto [acl_desc, acl_data] = ConvertTensorToAclDesc(outputs[ms_idx], output_params[ms_idx]);
+      auto [acl_desc, acl_data] = ConvertTensorToAclDesc(outputs[ms_idx], output_params[ms_idx], false);
       runner_.AddOutput(acl_desc, acl_data);
     }
     return;
@@ -330,7 +330,7 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
       size_t ms_idx = ms_output_idx + i;
       MS_LOG(INFO) << "wyc debug, ConvertToAclOutput, fill acl real output " << acl_real_output_idx
                    << " use ms real output " << ms_idx;
-      auto [acl_desc, acl_data] = ConvertTensorToAclDesc(outputs[ms_idx], output_params[ms_idx]);
+      auto [acl_desc, acl_data] = ConvertTensorToAclDesc(outputs[ms_idx], output_params[ms_idx], false);
       runner_.AddOutput(acl_desc, acl_data);
       acl_real_output_idx += 1;
     }
