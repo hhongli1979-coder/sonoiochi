@@ -44,8 +44,8 @@ struct AclDumpString {
 
 class AclConverter {
  public:
-  void ConvertToAclInput(const std::string &kernel_name, const std::vector<AddressPtr> &inputs,
-                         const std::vector<TensorParams> &input_params);
+  void ConvertToAclInput(const std::string &kernel_name, const std::map<uint32_t, tensor::TensorPtr> &host_inputs,
+                         const std::vector<AddressPtr> &inputs, const std::vector<TensorParams> &input_params);
   void ConvertToAclOutput(const std::string &kernel_name, const std::vector<AddressPtr> &outputs,
                           const std::vector<TensorParams> &output_params);
   void ConvertInputToAclAttr(const std::map<uint32_t, tensor::TensorPtr> &inputs, const std::string &kernel_name);
@@ -56,7 +56,8 @@ class AclConverter {
 
  private:
   std::pair<aclTensorDesc *, aclDataBuffer *> ConvertTensorToAclDesc(const AddressPtr &address,
-                                                                     const TensorParams &params, bool is_input = true);
+                                                                     const TensorParams &params, bool is_input = true,
+                                                                     bool is_host_input = false);
 
   static aclDataType ConvertType(TypeId type);
   static aclFormat ConvertFormat(const std::string &format);

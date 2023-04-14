@@ -97,6 +97,14 @@ class AclTensorDescMaker {
     return *this;
   }
 
+  inline AclTensorDescMaker &SetTensorPlaceMent(const aclMemType &mem_type) {
+    auto ret = aclSetTensorPlaceMent(acl_desc_, mem_type);
+    if (ret != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "ACL set host tensor failed!";
+    }
+    return *this;
+  }
+
   inline aclTensorDesc *Get() const { return acl_desc_; }
 
  private:
