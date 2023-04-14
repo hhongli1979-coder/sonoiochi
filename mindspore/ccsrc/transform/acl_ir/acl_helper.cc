@@ -94,6 +94,17 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
   return ACL_KERNEL;
 }
 
+bool AclHelper::IsDataTypeSupportedInGe(const std::string &op_name, const TypeId &ms_type, int idx, bool is_input) {
+  auto ge_info = GeAdapterManager::GetInstance().GetInfo(op_name, true);
+  if (ge_info == nullptr) {
+    MS_LOG(INFO) << "Unsupported op type in acl, op type: " << op_name;
+    return false;
+  }
+  auto ge_types = is_input ? ge_info->input_supported_dtypes() : ge_info->output_supported_dtypes();
+  return std::any_of(ge_types[idx].begin(), ge_types[idx].end(),
+                     [ms_type](const ::ge::DataType ge_type) { return ConvertGeType(ge_type) == ms_type; });
+}
+
 void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std::string> *input_formats,
                                         std::vector<std::string> *output_formats,
                                         std::vector<std::string> *input_reshape_types,
