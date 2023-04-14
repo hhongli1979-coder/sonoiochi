@@ -57,7 +57,7 @@ class AclConverter {
  private:
   std::pair<aclTensorDesc *, aclDataBuffer *> ConvertTensorToAclDesc(const AddressPtr &address,
                                                                      const TensorParams &params, bool is_input = true,
-                                                                     bool is_host_input = false);
+                                                                     tensor::TensorPtr host_tensor = nullptr);
 
   static aclDataType ConvertType(TypeId type);
   static aclFormat ConvertFormat(const std::string &format);

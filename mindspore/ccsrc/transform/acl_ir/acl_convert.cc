@@ -204,8 +204,11 @@ void AclConverter::ConvertToAclInput(const std::string &kernel_name,
   // TODO(XXX): Remove node
 
   // TODO(XXX): Acl adapter info
-
-  auto is_host_input = [&host_inputs](size_t ms_idx) { return host_inputs.find(ms_idx) != host_inputs.end(); };
+  // TODO(fanrui): 当输入存在 dynamic 的情况, host_inputs 的key是如何存的?展平的 index 吗?
+  auto get_host_tensor = [&host_inputs](size_t ms_idx) {
+    auto iter = host_inputs.find(ms_idx);
+    return iter == host_inputs.end() ? nullptr : iter->second;
+  };
 
   // Get input real index
   auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
@@ -217,7 +220,7 @@ void AclConverter::ConvertToAclInput(const std::string &kernel_name,
       int ms_idx = info->GetMsInputByGeInputIndex(ge_idx);
       MS_LOG(INFO) << "wyc debug, ConvertToAclInput, fill acl real input " << ge_idx << " use ms real input " << ms_idx;
       auto [acl_desc, acl_data] =
-        ConvertTensorToAclDesc(inputs[ms_idx], input_params[ms_idx], true, is_host_input(ms_idx));
+        ConvertTensorToAclDesc(inputs[ms_idx], input_params[ms_idx], true, get_host_tensor(ms_idx));
       runner_.AddInput(acl_desc, acl_data);
     }
     return;
@@ -228,7 +231,7 @@ void AclConverter::ConvertToAclInput(const std::string &kernel_name,
   size_t num_dynamic_folded_inputs = inputs.size() - info->GetNumInputsOfMsOpProto() + 1;
   // divide mindspore real inputs(flattened) into groups according to mindspore operator proto info
   // Key: GeInputIdx, Value: (MsRealInputBeginIdx, IsHostInput)
-  std::map<size_t, std::pair<int, bool>> grouped_inputs;
+  std::map<size_t, std::pair<int, tensor::TensorPtr>> grouped_inputs;
 
   for (size_t ms_idx = 0; ms_idx < info->GetNumInputsOfMsOpProto(); ++ms_idx) {
     auto &ge_input_info = info->GetGeInputByMsInputIndex(ms_idx);
@@ -238,9 +241,9 @@ void AclConverter::ConvertToAclInput(const std::string &kernel_name,
         MS_LOG(EXCEPTION) << "Operator " << kernel_name << " contains multiple dynamic inputs.";
       }
       // calculate real input begin index for input after dynamic input
-      grouped_inputs[ge_input_info.first] = std::pair{ms_idx + num_dynamic_folded_inputs - 1, is_host_input(ms_idx)};
+      grouped_inputs[ge_input_info.first] = std::pair{ms_idx + num_dynamic_folded_inputs - 1, get_host_tensor(ms_idx)};
     } else {
-      grouped_inputs[ge_input_info.first] = std::pair{ms_idx, is_host_input(ms_idx)};
+      grouped_inputs[ge_input_info.first] = std::pair{ms_idx, get_host_tensor(ms_idx)};
     }
 
     if (ge_input_info.second == ::ge::kIrInputDynamic) {
@@ -406,7 +409,8 @@ aclFormat AclConverter::ConvertFormat(const std::string &format) {
 
 std::pair<aclTensorDesc *, aclDataBuffer *> AclConverter::ConvertTensorToAclDesc(const AddressPtr &address,
                                                                                  const TensorParams &params,
-                                                                                 bool is_input, bool is_host_input) {
+                                                                                 bool is_input,
+                                                                                 tensor::TensorPtr host_tensor) {
   AclTensorDescMaker tensor;
   // TODO(XXX): ND/NCHW
 
@@ -414,7 +418,7 @@ std::pair<aclTensorDesc *, aclDataBuffer *> AclConverter::ConvertTensorToAclDesc
   auto acl_ori_format = ConvertFormat(params.ori_format);
   auto acl_dev_format = ConvertFormat(params.dev_format);
   auto acl_desc =
-    is_host_input
+    host_tensor != nullptr
       ? tensor.Create(acl_data_type, params.ori_shape, acl_ori_format).SetTensorPlaceMent(ACL_MEMTYPE_HOST).Get()
       : tensor.Create(acl_data_type, params.ori_shape, acl_ori_format)
           .SetShape(params.dev_shape)
@@ -422,8 +426,9 @@ std::pair<aclTensorDesc *, aclDataBuffer *> AclConverter::ConvertTensorToAclDesc
           .Get();
   MS_EXCEPTION_IF_NULL(acl_desc);
   MS_EXCEPTION_IF_NULL(address->addr);
-  AclTensorBufferMaker data(address->addr, address->size);
-  auto acl_data = data.Get();
+  auto buffer_maker = host_tensor != nullptr ? std::make_shared<AclTensorBufferMaker>(host_tensor)
+                                             : std::make_shared<AclTensorBufferMaker>(address->addr, address->size);
+  auto acl_data = buffer_maker->Get();
   MS_EXCEPTION_IF_NULL(acl_data);
 
   // Dump info
