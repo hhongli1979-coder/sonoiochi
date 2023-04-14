@@ -59,7 +59,7 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
   std::string name = GetCNodeFuncName(cnode);
   auto info = GeAdapterManager::GetInstance().GetInfo(name, true);
   if (info == nullptr) {
-    MS_LOG(INFO) << "Unsupported op type on acl, node name: " << node->fullname_with_scope();
+    MS_LOG(WARNING) << "Unsupported op type on acl, node name: " << node->fullname_with_scope();
     return UNKNOWN_KERNEL_TYPE;
   }
 
@@ -68,10 +68,10 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
   for (size_t i = 0; i < input_num; ++i) {
     auto [input, idx] = common::AnfAlgo::GetPrevNodeOutput(node, i);
     auto base_type = common::AnfAlgo::GetOutputInferDataType(input, idx);
-    MS_LOG(INFO) << "XXX input:" << i << " ---" << input_supported_dtypes[i];
+    MS_LOG(WARNING) << "XXX input:" << i << " ---" << input_supported_dtypes[i];
     if (!std::any_of(input_supported_dtypes[i].begin(), input_supported_dtypes[i].end(),
                      [base_type](const ::ge::DataType ge_type) { return ConvertGeType(ge_type) == base_type; })) {
-      MS_LOG(INFO) << "Unsupported input dtype:" << TypeIdLabel(base_type);
+      MS_LOG(WARNING) << "Unsupported input dtype:" << TypeIdLabel(base_type) << " of node:" << node->fullname_with_scope();
       return UNKNOWN_KERNEL_TYPE;
     }
   }
@@ -81,10 +81,10 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
   for (size_t i = 0; i < output_num; ++i) {
     auto base_type = common::AnfAlgo::GetOutputInferDataType(node, i);
     // TODO(XXX): REMOVE
-    MS_LOG(INFO) << "XXX output:" << i << " ---" << output_supported_dtypes[i];
+    MS_LOG(WARNING) << "XXX output:" << i << " ---" << output_supported_dtypes[i];
     if (!std::any_of(output_supported_dtypes[i].begin(), output_supported_dtypes[i].end(),
                      [base_type](const ::ge::DataType ge_type) { return ConvertGeType(ge_type) == base_type; })) {
-      MS_LOG(INFO) << "Unsupported output dtype:" << base_type;
+      MS_LOG(WARNING) << "Unsupported output dtype:" << TypeIdLabel(base_type) << " of node:" << node->fullname_with_scope();
       return UNKNOWN_KERNEL_TYPE;
     }
   }

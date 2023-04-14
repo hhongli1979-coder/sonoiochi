@@ -60,12 +60,12 @@ void AclKernelMod::GetInputInfo(const std::vector<KernelTensorPtr> &inputs,
       MS_LOG(EXCEPTION) << "In Resize function, input shape must be valid!";
     }
     // TODO(XXX): Special trans(reshape type, nd->nchw/nhwc)
+    MS_LOG(INFO) << "wyc debug, GetInputInfo, idx: " << idx << ", device_shape: " << device_shape;
     params.ori_format = transform::AclHelper::ConvertOriginShapeAndFormat(anf_node_.lock(), idx, true, &shape);
     params.ori_shape = shape;
-    device_shape = trans::TransShapeToDevice(shape, input_formats[idx], input_types[idx]);
-    MS_LOG(INFO) << "wyc debug, GetInputInfo, idx: " << idx << ", device_shape: " << device_shape;
-    params.dev_shape = device_shape;
     params.dev_format = input_formats[idx];
+    device_shape = trans::TransShapeToDevice(shape, input_formats[idx], input_types[idx]);
+    params.dev_shape = device_shape;
     (void)input_params_.emplace_back(params);
     ++idx;
   }
@@ -89,7 +89,7 @@ int AclKernelMod::GetOutputInfo(const BaseOperatorPtr &base_operator, const std:
     size_t tensor_size = 0;
 
     auto shape = output->GetShapeVector();
-    auto ori_format = transform::AclHelper::ConvertOriginShapeAndFormat(anf_node_.lock(), idx, false, &shape);
+    params.ori_format = transform::AclHelper::ConvertOriginShapeAndFormat(anf_node_.lock(), idx, false, &shape);
     auto device_shape = shape;
     if (!IsValidShape(shape)) {
       auto max_shape = output->GetMaxShape();
@@ -112,7 +112,6 @@ int AclKernelMod::GetOutputInfo(const BaseOperatorPtr &base_operator, const std:
     }
     params.dev_shape = device_shape;
     params.dev_format = output_formats[idx];
-    params.ori_format = ori_format;
     params.ori_shape = shape;
     (void)output_params_.emplace_back(params);
     (void)output_size_list_.emplace_back(tensor_size);
@@ -199,9 +198,9 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
     converter.ConvertInputToAclAttr(inputs_on_host_, kernel_name_);
   }
   auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
-  MS_LOG(INFO) << "New acl launch:" << node->DebugString();
-  MS_LOG(INFO) << this->DebugString();
-  MS_LOG(INFO) << converter.DebugString();
+  MS_LOG(WARNING) << "New acl launch:" << node->DebugString();
+  MS_LOG(WARNING) << this->DebugString();
+  MS_LOG(WARNING) << converter.DebugString();
   converter.Run(stream_ptr);
   return true;
 }
