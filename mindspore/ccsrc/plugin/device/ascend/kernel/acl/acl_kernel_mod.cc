@@ -19,14 +19,10 @@
 #include <map>
 #include <set>
 #include <algorithm>
-#include "runtime/rt.h"
 #include "ir/tensor.h"
-#include "include/common/utils/anfalgo.h"
-#include "kernel/common_utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "runtime/device/kernel_runtime.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
-#include "abstract/ops/primitive_infer_map.h"
 #include "transform/acl_ir/acl_helper.h"
 
 namespace mindspore {
@@ -64,12 +60,12 @@ void AclKernelMod::GetInputInfo(const std::vector<KernelTensorPtr> &inputs,
       MS_LOG(EXCEPTION) << "In Resize function, input shape must be valid!";
     }
     // TODO(XXX): Special trans(reshape type, nd->nchw/nhwc)
-    MS_LOG(INFO) << "wyc debug, GetInputInfo, idx: " << idx << ", device_shape: " << device_shape;
-    device_shape = trans::TransShapeToDevice(shape, input_formats[idx], input_types[idx]);
-    params.dev_shape = device_shape;
-    params.dev_format = input_formats[idx];
     params.ori_format = transform::AclHelper::ConvertOriginShapeAndFormat(anf_node_.lock(), idx, true, &shape);
     params.ori_shape = shape;
+    device_shape = trans::TransShapeToDevice(shape, input_formats[idx], input_types[idx]);
+    MS_LOG(INFO) << "wyc debug, GetInputInfo, idx: " << idx << ", device_shape: " << device_shape;
+    params.dev_shape = device_shape;
+    params.dev_format = input_formats[idx];
     (void)input_params_.emplace_back(params);
     ++idx;
   }
@@ -93,6 +89,7 @@ int AclKernelMod::GetOutputInfo(const BaseOperatorPtr &base_operator, const std:
     size_t tensor_size = 0;
 
     auto shape = output->GetShapeVector();
+    auto ori_format = transform::AclHelper::ConvertOriginShapeAndFormat(anf_node_.lock(), idx, false, &shape);
     auto device_shape = shape;
     if (!IsValidShape(shape)) {
       auto max_shape = output->GetMaxShape();
@@ -115,12 +112,10 @@ int AclKernelMod::GetOutputInfo(const BaseOperatorPtr &base_operator, const std:
     }
     params.dev_shape = device_shape;
     params.dev_format = output_formats[idx];
-    params.ori_format = transform::AclHelper::ConvertOriginShapeAndFormat(anf_node_.lock(), idx, false, &shape);
+    params.ori_format = ori_format;
     params.ori_shape = shape;
     (void)output_params_.emplace_back(params);
-    if (output_size_list_[idx] != tensor_size) {
-      output_size_list_[idx] = tensor_size;
-    }
+    (void)output_size_list_.emplace_back(tensor_size);
     ++idx;
   }
   return ret;
@@ -134,6 +129,7 @@ int AclKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector
   this->outputs_ = outputs;
   workspace_size_list_.clear();
   input_size_list_.clear();
+  output_size_list_.clear();
   input_shapes_.clear();
   input_params_.clear();
   output_params_.clear();
