@@ -54,7 +54,7 @@ REG_ADPT_DESC(BNTrainingUpdateGrad, kNameBNTrainingUpdateGrad, ADPT_DESC(BNTrain
 
 // ReduceAnyD
 INPUT_MAP(ReduceAny) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(axes)}};
-//  ATTR_INPUT_MAP(ReduceAny) = {{"axis", "axes"}};
+ATTR_INPUT_MAP(ReduceAny) = {{"axis", "axes"}};
 ATTR_MAP(ReduceAny) = {{"keep_dims", ATTR_DESC(keep_dims, AnyTraits<bool>())}};
 OUTPUT_MAP(ReduceAny) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(ReduceAny, kNameReduceAny, ADPT_DESC(ReduceAny))
@@ -62,7 +62,7 @@ REG_ADPT_DESC(ReduceAnyD, kNameReduceAnyD, ADPT_DESC(ReduceAny))
 
 // ReduceSum
 INPUT_MAP(ReduceSum) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(axes)}};
-//  ATTR_INPUT_MAP(ReduceSum) = {{"axis", "axes"}};
+ATTR_INPUT_MAP(ReduceSum) = {{"axis", "axes"}};
 ATTR_MAP(ReduceSum) = {{"keep_dims", ATTR_DESC(keep_dims, AnyTraits<bool>())}};
 OUTPUT_MAP(ReduceSum) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(ReduceSum, prim::kPrimReduceSum->name(), ADPT_DESC(ReduceSum))
@@ -70,7 +70,7 @@ REG_ADPT_DESC(ReduceSumD, prim::kPrimReduceSumD->name(), ADPT_DESC(ReduceSum))
 
 // ReduceAll
 INPUT_MAP(ReduceAll) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(axes)}};
-//  ATTR_INPUT_MAP(ReduceAll) = {{"axis", "axes"}};
+ATTR_INPUT_MAP(ReduceAll) = {{"axis", "axes"}};
 ATTR_MAP(ReduceAll) = {{"keep_dims", ATTR_DESC(keep_dims, AnyTraits<bool>())}};
 OUTPUT_MAP(ReduceAll) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(ReduceAll, prim::kPrimReduceAll->name(), ADPT_DESC(ReduceAll))
@@ -78,7 +78,7 @@ REG_ADPT_DESC(ReduceAllD, prim::kPrimReduceAllD->name(), ADPT_DESC(ReduceAll))
 
 // ReduceMean
 INPUT_MAP(ReduceMean) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(axes)}};
-//  ATTR_INPUT_MAP(ReduceMean) = {{"axis", "axes"}};
+ATTR_INPUT_MAP(ReduceMean) = {{"axis", "axes"}};
 ATTR_MAP(ReduceMean) = {{"keep_dims", ATTR_DESC(keep_dims, AnyTraits<bool>())}};
 OUTPUT_MAP(ReduceMean) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(ReduceMean, prim::kPrimReduceMean->name(), ADPT_DESC(ReduceMean))
@@ -86,7 +86,7 @@ REG_ADPT_DESC(ReduceMeanD, prim::kPrimReduceMeanD->name(), ADPT_DESC(ReduceMean)
 
 // ReduceMin
 INPUT_MAP(ReduceMin) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(axes)}};
-//  ATTR_INPUT_MAP(ReduceMin) = {{"axis", "axes"}};
+ATTR_INPUT_MAP(ReduceMin) = {{"axis", "axes"}};
 ATTR_MAP(ReduceMin) = {{"keep_dims", ATTR_DESC(keep_dims, AnyTraits<bool>())}};
 OUTPUT_MAP(ReduceMin) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(ReduceMin, prim::kPrimReduceMin->name(), ADPT_DESC(ReduceMin))
@@ -94,7 +94,7 @@ REG_ADPT_DESC(ReduceMinD, prim::kPrimReduceMinD->name(), ADPT_DESC(ReduceMin))
 
 // ReduceMax
 INPUT_MAP(ReduceMax) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(axes)}};
-//  ATTR_INPUT_MAP(ReduceMax) = {{"axis", "axes"}};
+ATTR_INPUT_MAP(ReduceMax) = {{"axis", "axes"}};
 ATTR_MAP(ReduceMax) = {{"keep_dims", ATTR_DESC(keep_dims, AnyTraits<bool>())}};
 OUTPUT_MAP(ReduceMax) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(ReduceMax, prim::kPrimReduceMax->name(), ADPT_DESC(ReduceMax))
@@ -110,7 +110,7 @@ REG_ADPT_DESC(ReduceStd, prim::kPrimReduceStd->name(), ADPT_DESC(ReduceStd))
 
 // ReduceProd
 INPUT_MAP(ReduceProd) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(axes)}};
-//  ATTR_INPUT_MAP(ReduceProd) = {{"axis", "axes"}};
+ATTR_INPUT_MAP(ReduceProd) = {{"axis", "axes"}};
 ATTR_MAP(ReduceProd) = {{"keep_dims", ATTR_DESC(keep_dims, AnyTraits<bool>())}};
 OUTPUT_MAP(ReduceProd) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(ReduceProd, prim::kPrimReduceProd->name(), ADPT_DESC(ReduceProd))

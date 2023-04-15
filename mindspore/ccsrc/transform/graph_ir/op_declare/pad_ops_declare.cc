@@ -21,7 +21,7 @@
 namespace mindspore::transform {
 // Pad
 INPUT_MAP(Pad) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(paddings)}};
-//  ATTR_INPUT_MAP(Pad) = {{"paddings", "paddings"}};
+ATTR_INPUT_MAP(Pad) = {{"paddings", "paddings"}};
 ATTR_MAP(Pad) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Pad) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Pad, kPadOpName, ADPT_DESC(Pad))
@@ -29,7 +29,7 @@ REG_ADPT_DESC(PadD, kPadDOpName, ADPT_DESC(Pad))
 
 // BroadcastTo
 INPUT_MAP(BroadcastTo) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(shape)}};
-//  ATTR_INPUT_MAP(BroadcastTo) = {{"shape", "shape"}};
+ATTR_INPUT_MAP(BroadcastTo) = {{"shape", "shape"}};
 OUTPUT_MAP(BroadcastTo) = {{0, OUTPUT_DESC(y)}};
 ATTR_MAP(BroadcastTo) = EMPTY_ATTR_MAP;
 REG_ADPT_DESC(BroadcastToD, kNameBroadcastToD, ADPT_DESC(BroadcastTo))

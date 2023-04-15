@@ -21,7 +21,7 @@
 namespace mindspore::transform {
 // ResizeNearestNeighborV2
 INPUT_MAP(ResizeNearestNeighborV2) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(size)}};
-//  ATTR_INPUT_MAP(ResizeNearestNeighborV2) = {{"size", "size"}};
+ATTR_INPUT_MAP(ResizeNearestNeighborV2) = {{"size", "size"}};
 ATTR_MAP(ResizeNearestNeighborV2) = {{"align_corners", ATTR_DESC(align_corners, AnyTraits<bool>())},
                                      {"half_pixel_centers", ATTR_DESC(half_pixel_centers, AnyTraits<bool>())}};
 OUTPUT_MAP(ResizeNearestNeighborV2) = {{0, OUTPUT_DESC(y)}};
@@ -31,7 +31,7 @@ REG_ADPT_DESC(ResizeNearestNeighborV2D, kNameResizeNearestNeighborV2D, ADPT_DESC
 
 // ResizeNearestNeighborV2Grad
 INPUT_MAP(ResizeNearestNeighborV2Grad) = {{1, INPUT_DESC(grads)}, {2, INPUT_DESC(size)}};
-//  ATTR_INPUT_MAP(ResizeNearestNeighborV2Grad) = {{"size", "size"}};
+ATTR_INPUT_MAP(ResizeNearestNeighborV2Grad) = {{"size", "size"}};
 ATTR_MAP(ResizeNearestNeighborV2Grad) = {{"align_corners", ATTR_DESC(align_corners, AnyTraits<bool>())},
                                          {"half_pixel_centers", ATTR_DESC(half_pixel_centers, AnyTraits<bool>())}};
 OUTPUT_MAP(ResizeNearestNeighborV2Grad) = {{0, OUTPUT_DESC(y)}};
@@ -47,7 +47,7 @@ REG_ADPT_DESC(ResizeBilinearV2Grad, kResizeBilinearV2GradOpName, ADPT_DESC(Resiz
 
 // ResizeBilinearV2
 INPUT_MAP(ResizeBilinearV2) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(size)}};
-//  ATTR_INPUT_MAP(ResizeBilinearV2) = {{"size", "size"}};
+ATTR_INPUT_MAP(ResizeBilinearV2) = {{"size", "size"}};
 ATTR_MAP(ResizeBilinearV2) = {{"align_corners", ATTR_DESC(align_corners, AnyTraits<bool>())},
                               {"half_pixel_centers", ATTR_DESC(half_pixel_centers, AnyTraits<bool>())}};
 OUTPUT_MAP(ResizeBilinearV2) = {{0, OUTPUT_DESC(y)}};
@@ -58,7 +58,7 @@ REG_ADPT_DESC(ResizeBilinearV2D, kResizeBilinearV2DOpName, ADPT_DESC(ResizeBilin
 // CropAndResize
 INPUT_MAP(CropAndResize) = {
   {1, INPUT_DESC(x)}, {2, INPUT_DESC(boxes)}, {3, INPUT_DESC(box_index)}, {4, INPUT_DESC(crop_size)}};
-//  ATTR_INPUT_MAP(CropAndResize) = {{"crop_size", "crop_size"}};
+ATTR_INPUT_MAP(CropAndResize) = {{"crop_size", "crop_size"}};
 ATTR_MAP(CropAndResize) = {{"extrapolation_value", ATTR_DESC(extrapolation_value, AnyTraits<float>())},
                            {"method", ATTR_DESC(method, AnyTraits<std::string>())}};
 OUTPUT_MAP(CropAndResize) = {{0, OUTPUT_DESC(y)}};

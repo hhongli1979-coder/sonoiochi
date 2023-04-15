@@ -196,12 +196,16 @@
         auto real_value = p->get_attr_##name();                     \
         *ms_value = GetRealValue<decltype(real_value)>(real_value); \
     }, \
-    (ATTR_OPTIONAL_TYPE(name) ? AttrDesc::OPTIONAL : AttrDesc::REQUIRED) \
+    (ATTR_OPTIONAL_TYPE(name) ? AttrDesc::OPTIONAL : AttrDesc::REQUIRED)                     \
   }
 
 #define INPUT_ATTR_MAP(T) \
   template <>             \
   const mindspore::HashMap<unsigned int, AttrDesc> OpAdapter<T>::input_attr_map_
+
+#define ATTR_INPUT_MAP(T) \
+  template <>             \
+  const mindspore::HashMap<std::string, std::string> OpAdapter<T>::attr_input_map_
 
 #define OUTPUT_MAP(T) \
   template <>         \

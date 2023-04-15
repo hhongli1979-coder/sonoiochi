@@ -61,7 +61,7 @@ REG_ADPT_DESC(TransDataRNN, prim::kPrimTransDataRNN->name(), ADPT_DESC(TransData
 
 // Transpose
 INPUT_MAP(Transpose) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(perm)}};
-//  ATTR_INPUT_MAP(Transpose) = {{"perm", "perm"}};
+ATTR_INPUT_MAP(Transpose) = {{"perm", "perm"}};
 ATTR_MAP(Transpose) = EMPTY_ATTR_MAP;
 // Do not set Transpose operator output descriptor
 OUTPUT_MAP(Transpose) = {{0, OUTPUT_DESC(y)}};
@@ -93,7 +93,7 @@ REG_ADPT_DESC(SpaceToBatchD, kNameSpaceToBatch, ADPT_DESC(SpaceToBatchD))
 
 // SpaceToBatchND
 INPUT_MAP(SpaceToBatchND) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(block_shape)}, {3, INPUT_DESC(paddings)}};
-//  ATTR_INPUT_MAP(SpaceToBatchND) = {{"block_shape", "block_shape"}, {"paddings", "paddings"}};
+ATTR_INPUT_MAP(SpaceToBatchND) = {{"block_shape", "block_shape"}, {"paddings", "paddings"}};
 ATTR_MAP(SpaceToBatchND) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(SpaceToBatchND) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(SpaceToBatchND, kNameSpaceToBatchND, ADPT_DESC(SpaceToBatchND))
@@ -110,14 +110,14 @@ REG_ADPT_DESC(BatchToSpaceD, kNameBatchToSpace, ADPT_DESC(BatchToSpaceD))
 
 // BatchToSpace
 INPUT_MAP(BatchToSpace) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(crops)}};
-//  ATTR_INPUT_MAP(BatchToSpace) = {{"crops", "crops"}};
+ATTR_INPUT_MAP(BatchToSpace) = {{"crops", "crops"}};
 ATTR_MAP(BatchToSpace) = {{"block_size", ATTR_DESC(block_size, AnyTraits<int64_t>())}};
 OUTPUT_MAP(BatchToSpace) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(BatchToSpace, kBatchToSpaceDOpName, ADPT_DESC(BatchToSpace))
 
 // SpaceToBatch
 INPUT_MAP(SpaceToBatch) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(paddings)}};
-//  ATTR_INPUT_MAP(SpaceToBatch) = {{"paddings", "paddings"}};
+ATTR_INPUT_MAP(SpaceToBatch) = {{"paddings", "paddings"}};
 ATTR_MAP(SpaceToBatch) = {{"block_size", ATTR_DESC(block_size, AnyTraits<int64_t>())}};
 OUTPUT_MAP(SpaceToBatch) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(SpaceToBatch, kSpaceToBatchDOpName, ADPT_DESC(SpaceToBatch))
@@ -133,17 +133,11 @@ REG_ADPT_DESC(ExtractVolumePatches, prim::kPrimExtractVolumePatches->name(), ADP
 
 // BatchToSpaceND
 INPUT_MAP(BatchToSpaceND) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(block_shape)}, {3, INPUT_DESC(crops)}};
-//  ATTR_INPUT_MAP(BatchToSpaceND) = {{"block_shape", "block_shape"}, {"crops", "crops"}};
+ATTR_INPUT_MAP(BatchToSpaceND) = {{"block_shape", "block_shape"}, {"crops", "crops"}};
 ATTR_MAP(BatchToSpaceND) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(BatchToSpaceND) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(BatchToSpaceNDD, kBatchToSpaceNDDOpName, ADPT_DESC(BatchToSpaceND))
 REG_ADPT_DESC(BatchToSpaceND, kNameBatchToSpaceNd, ADPT_DESC(BatchToSpaceND))
 REG_ADPT_DESC(BatchToSpaceTF, kNameBatchToSpaceTF, ADPT_DESC(BatchToSpaceND))
 REG_ADPT_DESC(kNameBatchToSpaceNdV2, kNameBatchToSpaceNdV2, ADPT_DESC(BatchToSpaceND))
-
-INPUT_MAP(BatchToSpaceNDD) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(BatchToSpaceNDD) = {
-  {"block_shape", ATTR_DESC(block_shape, AnyTraits<std::vector<int64_t>>())},
-  {"crops", ATTR_DESC(crops, AnyTraits<std::vector<std::vector<int64_t>>>(), AnyTraits<std::vector<int64_t>>())}};
-OUTPUT_MAP(BatchToSpaceNDD) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(BatchToSpaceNDD, kBatchToSpaceNDDOpName, ADPT_DESC(BatchToSpaceNDD))
 }  // namespace mindspore::transform

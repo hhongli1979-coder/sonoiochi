@@ -27,7 +27,7 @@ REG_ADPT_DESC(Split, kNameSplit, ADPT_DESC(SplitD))
 
 // Split
 INPUT_MAP(Split) = {{1, INPUT_DESC(split_dim)}, {2, INPUT_DESC(x)}};
-//  ATTR_INPUT_MAP(Split) = {{"axis", "split_dim"}};
+ATTR_INPUT_MAP(Split) = {{"axis", "split_dim"}};
 ATTR_MAP(Split) = {{"num_split", ATTR_DESC(num_split, AnyTraits<int64_t>())}};
 DYN_OUTPUT_MAP(Split) = {{0, DYN_OUTPUT_DESC(y)}};
 REG_ADPT_DESC(SplitD, kSplitDOpName, ADPT_DESC(Split))
@@ -63,7 +63,7 @@ REG_ADPT_DESC(ConcatD, prim::kPrimConcat->name(), ADPT_DESC(ConcatD))
 // Concat
 INPUT_MAP(Concat) = {{2, INPUT_DESC(concat_dim)}};
 DYN_INPUT_MAP(Concat) = {{1, DYN_INPUT_DESC(x)}};
-//  ATTR_INPUT_MAP(Concat) = {{"axis", "concat_dim"}};
+ATTR_INPUT_MAP(Concat) = {{"axis", "concat_dim"}};
 ATTR_MAP(Concat) = {{"inputNums", ATTR_DESC(N, AnyTraits<int64_t>())}};
 OUTPUT_MAP(Concat) = {{0, OUTPUT_DESC(y)}};
 // Rollback to ConcatD for the support of dynamic input scene is incomplete.
@@ -81,7 +81,7 @@ REG_ADPT_DESC(ConcatV2, kNameConcatV2, ADPT_DESC(ConcatV2))
 // SplitV
 INPUT_MAP(SplitV) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(size_splits)}, {3, INPUT_DESC(split_dim)}};
 ATTR_MAP(SplitV) = {{"num_split", ATTR_DESC(num_split, AnyTraits<int64_t>())}};
-//  ATTR_INPUT_MAP(SplitV) = {{"size_splits", "size_splits"}, {"split_dim", "split_dim"}};
+ATTR_INPUT_MAP(SplitV) = {{"size_splits", "size_splits"}, {"split_dim", "split_dim"}};
 DYN_OUTPUT_MAP(SplitV) = {{0, DYN_OUTPUT_DESC(y)}};
 REG_ADPT_DESC(SplitV, prim::kPrimSplitV->name(), ADPT_DESC(SplitV))
 REG_ADPT_DESC(SplitVD, prim::kPrimSplitVD->name(), ADPT_DESC(SplitV))

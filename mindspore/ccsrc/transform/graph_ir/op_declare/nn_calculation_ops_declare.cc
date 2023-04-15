@@ -39,7 +39,7 @@ REG_ADPT_DESC(Conv2D, prim::kPrimConv2D->name(), ADPT_DESC(Conv2D))
 
 // Conv2DBackpropInput
 INPUT_MAP(Conv2DBackpropInput) = {{1, INPUT_DESC(out_backprop)}, {2, INPUT_DESC(filter)}, {3, INPUT_DESC(input_size)}};
-//  ATTR_INPUT_MAP(Conv2DBackpropInput) = {{"input_sizes", "input_size"}};
+ATTR_INPUT_MAP(Conv2DBackpropInput) = {{"input_sizes", "input_size"}};
 ATTR_MAP(Conv2DBackpropInput) = {
   {"pad_list", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
   {"stride", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>())},
@@ -98,7 +98,7 @@ REG_ADPT_DESC(Conv2DTransposeD, kNameConv2DTransposeD, ADPT_DESC(Conv2DTranspose
 
 // Conv2DBackpropFilter
 INPUT_MAP(Conv2DBackpropFilter) = {{1, INPUT_DESC(out_backprop)}, {2, INPUT_DESC(x)}, {3, INPUT_DESC(filter_size)}};
-//  ATTR_INPUT_MAP(Conv2DBackpropFilter) = {{"filter_sizes", "filter_size"}};
+ATTR_INPUT_MAP(Conv2DBackpropFilter) = {{"filter_sizes", "filter_size"}};
 ATTR_MAP(Conv2DBackpropFilter) = {
   {"pad_list", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
   {"stride", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
@@ -259,13 +259,13 @@ ATTR_MAP(Conv3DTranspose) = {
   {"format", ATTR_DESC(data_format, AnyTraits<std::string>())},
   {"output_padding", ATTR_DESC(output_padding, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
   {"offset_x", ATTR_DESC(offset_x, AnyTraits<int64_t>())}};
-//  ATTR_INPUT_MAP(Conv3DTranspose) = {{"input_size", "input_size"}};
+ATTR_INPUT_MAP(Conv3DTranspose) = {{"input_size", "input_size"}};
 OUTPUT_MAP(Conv3DTranspose) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Conv3DTranspose, kConv3DTransposeDOpName, ADPT_DESC(Conv3DTranspose))
 
 // Conv3DBackpropFilter
 INPUT_MAP(Conv3DBackpropFilter) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(filter_size)}, {3, INPUT_DESC(out_backprop)}};
-//  ATTR_INPUT_MAP(Conv3DBackpropFilter) = {{"filter_size", "filter_size"}};
+ATTR_INPUT_MAP(Conv3DBackpropFilter) = {{"filter_size", "filter_size"}};
 ATTR_MAP(Conv3DBackpropFilter) = {
   {"strides", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
   {"pad_list", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
