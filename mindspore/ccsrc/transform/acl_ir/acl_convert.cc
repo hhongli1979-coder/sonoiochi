@@ -210,13 +210,25 @@ void AclConverter::ConvertToAclInput(const std::string &kernel_name,
     return iter == host_inputs.end() ? nullptr : iter->second;
   };
 
-  // Get input real index
   auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
+  auto flags = info->GetInputMappingFlags();
 
-  if (!info->HasDynamicInput()) {
+  // have no dynamic input and the input sequences of MindSpore and GE are same
+  if ((flags & (GeTensorInfo::kDynamicInput | GeTensorInfo::kPermutedInput)) == 0) {
+    for (size_t ms_idx = 0; ms_idx < inputs.size(); ++ms_idx) {
+      auto [acl_desc, acl_data] =
+        ConvertTensorToAclDesc(inputs[ms_idx], input_params[ms_idx], true, get_host_tensor(ms_idx));
+      runner_.AddInput(acl_desc, acl_data);
+    }
+    return;
+  }
+
+  // have no dynamic input but have permuted inputs(i.e. the input sequence changed)
+  if ((flags & GeTensorInfo::kDynamicInput) == 0) {
     // TODO(fanrui): 假定GE的 optional 输入不会导致"空洞",此时GE的输入数目等于 MindSpore 输入个数
     size_t num_ge_inputs = inputs.size();
     for (size_t ge_idx = 0; ge_idx < num_ge_inputs; ge_idx++) {
+      // Get input real index
       int ms_idx = info->GetMsInputByGeInputIndex(ge_idx);
       MS_LOG(INFO) << "wyc debug, ConvertToAclInput, fill acl real input " << ge_idx << " use ms real input " << ms_idx;
       auto [acl_desc, acl_data] =
@@ -286,8 +298,19 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
                                       const std::vector<TensorParams> &output_params) {
   // Get output real index
   auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
+  auto flags = info->GetOutputMappingFlags();
 
-  if (!info->HasDynamicOutput()) {
+  // have no dynamic output and the output sequences of MindSpore and GE are same
+  if ((flags & (GeTensorInfo::kDynamicOutput | GeTensorInfo::kPermutedOutput)) == 0) {
+    for (size_t ms_idx = 0; ms_idx < outputs.size(); ++ms_idx) {
+      auto [acl_desc, acl_data] = ConvertTensorToAclDesc(outputs[ms_idx], output_params[ms_idx], false);
+      runner_.AddOutput(acl_desc, acl_data);
+    }
+    return;
+  }
+
+  // have no dynamic output but have permuted outputs(i.e. the output sequence changed)
+  if ((flags & GeTensorInfo::kDynamicOutput) == 0) {
     size_t num_ge_outputs = outputs.size();
     for (size_t ge_idx = 0; ge_idx < num_ge_outputs; ge_idx++) {
       int ms_idx = info->GetMsOutputByGeOutputIndex(ge_idx);

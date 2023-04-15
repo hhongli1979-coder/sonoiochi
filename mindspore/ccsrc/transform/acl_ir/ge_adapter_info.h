@@ -34,6 +34,17 @@ using ShapeVector = std::vector<int64_t>;
 using TensorPtr = mindspore::tensor::TensorPtr;
 
 struct GeTensorInfo {
+  enum InputMappingFlag {
+    kDynamicInput = 1 << 0,   // has dynamic input
+    kOptionalInput = 1 << 1,  // has optional input
+    kPermutedInput = 1 << 2,  // input sequence changed
+  };
+
+  enum OutputMappingFlag {
+    kDynamicOutput = 1 << 0,   // has dynamic output
+    kPermutedOutput = 1 << 1,  // output sequence changed
+  };
+
   std::string op_type;
   // TODO(zhongya): New attr
   std::map<std::string, ValuePtr> attr_value;
@@ -55,9 +66,9 @@ struct GeTensorInfo {
   std::map<int, std::pair<size_t, enum ::ge::IrInputType>> input_idx_ms2ge;
   std::map<int, std::pair<size_t, enum ::ge::IrOutputType>> output_idx_ms2ge;
 
-  // fields for recording where this operator has dynamic input/output
-  bool has_dynamic_input = false;
-  bool has_dynamic_output = false;
+  // fields for recording the mapping flags of input/output
+  unsigned int input_mapping_flags = 0;
+  unsigned int output_mapping_flags = 0;
 
   // map input/output indices of operator from GraphEngine backend to MindSpore frontend
   // K: GE operator input index, V: MindSpore operator input index
@@ -111,10 +122,6 @@ class GeAdapterInfo {
     return iter->second;
   }
 
-  bool HasDynamicInput() { return info_.has_dynamic_input; }
-
-  bool HasDynamicOutput() { return info_.has_dynamic_output; }
-
   int GetMsInputByGeInputIndex(size_t ge_input_idx) const {
     auto iter = info_.input_idx_ge2ms.find(ge_input_idx);
     if (iter == info_.input_idx_ge2ms.end()) {
@@ -132,6 +139,10 @@ class GeAdapterInfo {
     }
     return iter->second;
   }
+
+  int GetInputMappingFlags() { return info_.input_mapping_flags; }
+
+  int GetOutputMappingFlags() { return info_.output_mapping_flags; }
 
   const std::map<int, std::vector<enum ::ge::DataType>> &input_supported_dtypes() const {
     return info_.input_supported_dtypes;

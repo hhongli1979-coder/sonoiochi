@@ -51,12 +51,17 @@ void GeAdapterInfo::GetAclInputIndicesMap(::ge::OpDesc::OpDescPtr op_desc) {
     for (size_t ge_idx = 0; ge_idx < inputs.size(); ge_idx++) {
       if (inputs[ge_idx].first == v.name) {
         if (inputs[ge_idx].second == ::ge::kIrInputDynamic) {
-          info_.has_dynamic_input = true;
+          info_.input_mapping_flags |= GeTensorInfo::kDynamicInput;
+        } else if (inputs[ge_idx].second == ::ge::kIrInputOptional) {
+          info_.input_mapping_flags |= GeTensorInfo::kOptionalInput;
         }
         // for anf cnode, the 1st input is primitive name, so the real input index is `k - 1`
         int ms_idx = k - 1;
         // input: MindSpore Index --> GE(GraphEngine) Index
         info_.input_idx_ms2ge[ms_idx] = {ge_idx, inputs[ge_idx].second};
+        if (ms_idx != static_cast<int>(ge_idx)) {
+          info_.input_mapping_flags |= GeTensorInfo::kPermutedInput;
+        }
         // input: GE(GraphEngine) Index --> MindSpore Index
         info_.input_idx_ge2ms[ge_idx] = ms_idx;
         found = true;
@@ -85,11 +90,14 @@ void GeAdapterInfo::GetAclOutputIndicesMap(::ge::OpDesc::OpDescPtr op_desc) {
     for (size_t ge_idx = 0; ge_idx < outputs.size(); ge_idx++) {
       if (outputs[ge_idx].first == v.name) {
         if (outputs[ge_idx].second == ::ge::kIrOutputDynamic) {
-          info_.has_dynamic_output = true;
+          info_.output_mapping_flags |= GeTensorInfo::kDynamicOutput;
         }
         int ms_idx = k;
         // output: MindSpore Index --> GE(GraphEngine) Index
         info_.output_idx_ms2ge[ms_idx] = {ge_idx, outputs[ge_idx].second};
+        if (ms_idx != static_cast<int>(ge_idx)) {
+          info_.output_mapping_flags |= GeTensorInfo::kPermutedOutput;
+        }
         // output: GE(GraphEngine) Index --> MindSpore Index
         info_.output_idx_ge2ms[ge_idx] = ms_idx;
         found = true;
@@ -200,11 +208,11 @@ void GeAdapterInfo::GetGeAttrValueByMsAttrValue(const std::string &attr_name, co
                                                 ValuePtr &ge_value) {
   int ret = 0;
   ret = adapter_->setAttr(attr_name, ms_value);
-  if(ret != 0) {
+  if (ret != 0) {
     MS_LOG(EXCEPTION) << "failed to set attr:" << attr_name << " for primitive " << info_.op_type;
   }
   ret = adapter_->getAttr(attr_name, ge_value);
-  if(ret != 0) {
+  if (ret != 0) {
     MS_LOG(EXCEPTION) << "failed to get attr:" << attr_name << " for primitive " << info_.op_type;
   }
 }
