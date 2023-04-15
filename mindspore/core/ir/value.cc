@@ -20,6 +20,7 @@
 #include <memory>
 #include <cmath>
 #include <cfloat>
+#include <string>
 
 #include "utils/convert_utils_base.h"
 
