@@ -774,6 +774,11 @@ TensorPtr SessionBasic::GetValueNodeOutputTensor(const AnfNodePtr &node, size_t 
     auto tensor_value = value_tuple->value()[output_index];
     if (tensor_value->isa<tensor::Tensor>()) {
       return tensor_value->cast<tensor::TensorPtr>();
+    } else if (tensor_value->isa<Scalar>()) {
+      TensorPtr tensor = ScalarToTensor(tensor_value->cast<ScalarPtr>());
+      MS_EXCEPTION_IF_NULL(tensor);
+      tensor->set_sync_status(kNeedSyncHostToDevice);
+      return tensor;
     }
   } else if (value->isa<tensor::Tensor>()) {
     if (output_index != 0) {
