@@ -380,7 +380,9 @@ void AclConverter::ConvertInputToAclAttr(const std::map<uint32_t, tensor::Tensor
       continue;
     }
     auto tensor_value = CreateValueFromTensor(iter->second);
-    SetAclAttr(attr_name, tensor_value);
+    ValuePtr ge_attr_value;
+    info->GetGeAttrValueByMsInputValue(input_idx, tensor_value, ge_attr_value);
+    SetAclAttr(attr_name, ge_attr_value);
   }
 }
 

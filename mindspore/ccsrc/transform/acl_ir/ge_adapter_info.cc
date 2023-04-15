@@ -217,6 +217,19 @@ void GeAdapterInfo::GetGeAttrValueByMsAttrValue(const std::string &attr_name, co
   }
 }
 
+void GeAdapterInfo::GetGeAttrValueByMsInputValue(const uint32_t &input_idx, const ValuePtr &ms_value,
+                                                ValuePtr &ge_value) {
+  int ret = 0;
+  ret = adapter_->setAttr(input_idx, ms_value);
+  if (ret != 0) {
+    MS_LOG(EXCEPTION) << "failed to set attr from input[" << input_idx << "] for primitive " << info_.op_type;
+  }
+  ret = adapter_->getAttr(input_idx, ge_value);
+  if (ret != 0) {
+    MS_LOG(EXCEPTION) << "failed to get attr from input[" << input_idx << "] for primitive " << info_.op_type;
+  }
+}
+
 void GeAdapterInfo::GetAttrMap() {
   info_.attr_map.clear();
   for (const auto &[k, v] : adapter_->getAttrMap()) {

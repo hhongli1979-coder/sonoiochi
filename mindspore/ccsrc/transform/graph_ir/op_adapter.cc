@@ -700,11 +700,29 @@ int OpAdapterImpl::setAttr(const OperatorPtr &op, const std::string &attr_key, c
   return static_cast<int>(NOT_FOUND);
 }
 
+int OpAdapterImpl::setAttr(const OperatorPtr &op, const uint32_t &input_idx, const ValuePtr &attr_value) {
+  auto it = input_attr_map_.find(input_idx);
+  if (it != input_attr_map_.end()) {
+    it->second.set_attr(op, attr_value);
+    return static_cast<int>(SUCCESS);
+  }
+  return static_cast<int>(NOT_FOUND);
+}
+
 int OpAdapterImpl::getAttr(const OperatorPtr &op, const std::string &attr_key, ValuePtr &attr_value) {
   auto it = attr_map_.find(attr_key);
   if (it != attr_map_.end()) {
     it->second.get_attr(op, &attr_value);
-    return 0;
+    return static_cast<int>(SUCCESS);
+  }
+  return static_cast<int>(NOT_FOUND);
+}
+
+int OpAdapterImpl::getAttr(const OperatorPtr &op, const uint32_t &input_idx, ValuePtr &attr_value) {
+  auto it = input_attr_map_.find(input_idx);
+  if (it != input_attr_map_.end()) {
+    it->second.get_attr(op, &attr_value);
+    return static_cast<int>(SUCCESS);
   }
   return static_cast<int>(NOT_FOUND);
 }
@@ -764,6 +782,11 @@ int OpAdapterImpl::SetCustomOpAttr(const CusOperatorPtr &op, const PrimitivePtr 
 std::map<std::string, ValuePtr> OpAdapterImpl::GetOpAttrList(const OperatorPtr &op) const {
   std::map<std::string, ValuePtr> attr_list;
   for (auto &it : attr_map_) {
+    ValuePtr value = nullptr;
+    it.second.get_attr(op, &value);
+    (void)attr_list.emplace(it.second.name, value);
+  }
+  for (auto &it : input_attr_map_) {
     ValuePtr value = nullptr;
     it.second.get_attr(op, &value);
     (void)attr_list.emplace(it.second.name, value);

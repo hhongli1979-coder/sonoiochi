@@ -153,6 +153,7 @@ class GeAdapterInfo {
   const std::string GetAttrNameByMsInputIndex(const uint32_t &input_idx);
   const std::string GetAttrNameByMsAttrName(const std::string &ms_attr_name);
   void GetGeAttrValueByMsAttrValue(const std::string &attr_name, const ValuePtr &ms_value, ValuePtr &ge_value);
+  void GetGeAttrValueByMsInputValue(const uint32_t &input_idx, const ValuePtr &ms_value, ValuePtr &ge_value); 
 
  private:
   void GetAttrAndValue();
