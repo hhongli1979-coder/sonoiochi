@@ -84,7 +84,7 @@ REG_ADPT_DESC(AvgPool3D, kAvgPool3DOpName, ADPT_DESC(AvgPool3D))
 INPUT_MAP(AvgPool3DD) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(filter)}, {3, INPUT_DESC(multiplier)}};
 ATTR_MAP(AvgPool3DD) = {{"kernel_size", ATTR_DESC(ksize, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())},
                         {"strides", ATTR_DESC(strides, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())},
-                        {"pad", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>())},
+                        {"pad", ATTR_DESC(pads, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())},
                         {"format", ATTR_DESC(data_format, AnyTraits<std::string>())},
                         {"ceil_mode", ATTR_DESC(ceil_mode, AnyTraits<bool>())},
                         {"count_include_pad", ATTR_DESC(count_include_pad, AnyTraits<bool>())},
