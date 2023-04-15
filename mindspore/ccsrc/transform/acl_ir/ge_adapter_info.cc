@@ -218,7 +218,7 @@ void GeAdapterInfo::GetGeAttrValueByMsAttrValue(const std::string &attr_name, co
 }
 
 void GeAdapterInfo::GetGeAttrValueByMsInputValue(const uint32_t &input_idx, const ValuePtr &ms_value,
-                                                ValuePtr &ge_value) {
+                                                 ValuePtr &ge_value) {
   int ret = 0;
   ret = adapter_->setAttr(input_idx, ms_value);
   if (ret != 0) {

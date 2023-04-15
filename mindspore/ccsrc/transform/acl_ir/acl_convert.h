@@ -69,6 +69,7 @@ class AclConverter {
 
   std::vector<AclDumpString> input_str_;
   std::vector<AclDumpString> output_str_;
+  std::vector<std::string> attr_map_str_;
 };
 }  // namespace transform
 }  // namespace mindspore

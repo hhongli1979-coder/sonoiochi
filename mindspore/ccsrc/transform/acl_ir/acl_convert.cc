@@ -145,6 +145,12 @@ std::string AclTensorDescString(const AclDumpString &desc) {
   return ss.str();
 }
 
+std::string AclAttrString(const std::string &attr_name, const ValuePtr &value) {
+  std::stringstream ss;
+  ss << attr_name << ":" << value;
+  return ss.str();
+}
+
 AclDumpString DumpAclString(const aclDataType data_type, const ShapeVector &ori_shape, const ShapeVector &dev_shape,
                             const aclFormat ori_format, const aclFormat dev_format) {
   AclDumpString dump;
@@ -372,6 +378,7 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
 
 void AclConverter::ConvertInputToAclAttr(const std::map<uint32_t, tensor::TensorPtr> &inputs,
                                          const std::string &kernel_name) {
+  MS_LOG(INFO) << "Start convert input to acl attr";
   auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
   for (const auto &[input_idx, attr_name] : info->input_attr_map()) {
     auto iter = inputs.find(input_idx);
@@ -383,11 +390,14 @@ void AclConverter::ConvertInputToAclAttr(const std::map<uint32_t, tensor::Tensor
     ValuePtr ge_attr_value;
     info->GetGeAttrValueByMsInputValue(input_idx, tensor_value, ge_attr_value);
     SetAclAttr(attr_name, ge_attr_value);
+    attr_map_str_.emplace_back(AclAttrString(attr_name, ge_attr_value));
   }
+  MS_LOG(INFO) << "Convert input to acl attr over";
 }
 
 void AclConverter::ConvertToAclAttr(const mindspore::HashMap<std::string, ValuePtr> &attrs,
                                     const std::string &prim_name) {
+  MS_LOG(INFO) << "Start convert mindspore attr to acl attr";
   auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
   for (auto [attr_name, attr_value] : attrs) {
     auto ge_attr_name = info->GetAttrNameByMsAttrName(attr_name);
@@ -397,7 +407,9 @@ void AclConverter::ConvertToAclAttr(const mindspore::HashMap<std::string, ValueP
     ValuePtr ge_attr_value;
     info->GetGeAttrValueByMsAttrValue(attr_name, attr_value, ge_attr_value);
     SetAclAttr(ge_attr_name, ge_attr_value);
+    attr_map_str_.emplace_back(AclAttrString(ge_attr_name, ge_attr_value));
   }
+  MS_LOG(INFO) << "convert mindspore attr to acl attr over";
 }
 
 void AclConverter::ConvertToAclOpType(const std::string &prim_name) {
@@ -553,6 +565,11 @@ std::string AclConverter::DebugString() const {
     ss << AclTensorDescString(input_str_[i]) << std::endl;
   }
   ss << std::endl;
+  ss << "Attr: [";
+  for (size_t i = 0; i < attr_map_str_.size(); ++i) {
+    ss << attr_map_str_[i] << " ";
+  }
+  ss << "]" << std::endl;
   for (size_t i = 0; i < output_str_.size(); ++i) {
     ss << "OutputDesc[" << i << "]:";
     ss << AclTensorDescString(output_str_[i]) << std::endl;
