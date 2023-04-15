@@ -828,7 +828,7 @@ TensorPtr SessionBasic::GetCNodeOutputTensor(const KernelWithIndex &kernel_with_
   return iter->second;
 }
 
-void SessionBasic::GetConstValueDepend(const CNodePtr &cnode, std::vector<size_t> *const_input_attr_index) const {
+void SessionBasic::GetConstValueDepend(const CNodePtr &cnode, std::set<int64_t> *const_input_attr_index) const {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(const_input_attr_index);
   auto ms_context = MsContext::GetInstance();
@@ -837,20 +837,10 @@ void SessionBasic::GetConstValueDepend(const CNodePtr &cnode, std::vector<size_t
   if (device_target != kAscendDevice) {
     return;
   }
-  auto op_name = common::AnfAlgo::GetCNodeName(cnode);
-  auto op_adaptation_info =
-    opt::OpAdaptationInfoRegister::GetInstance().GetOpAdaptationInfo(op_name, kAscendDevice, true);
-  if (op_adaptation_info == nullptr) {
-    MS_LOG(DEBUG) << "Cannot get op_adaptation_info for " << op_name << " no need to convert input to attr.";
+  *const_input_attr_index = abstract::GetValueDependArgIndices(cnode);
+  if (const_input_attr_index->empty()) {
     return;
   }
-  // No need to convert input to attr for dynamic op.
-  if (op_adaptation_info->need_tbe_check_supported() && common::AnfAlgo::HasNodeAttr(kAttrMutableKernel, cnode)) {
-    return;
-  }
-  auto input_to_attr_map = op_adaptation_info->input_attr_map();
-  (void)std::transform(input_to_attr_map.begin(), input_to_attr_map.end(), std::back_inserter(*const_input_attr_index),
-                       [](auto iter) { return iter.first; });
 }
 
 void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
@@ -862,9 +852,9 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
   MS_EXCEPTION_IF_NULL(input_tensor_info);
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  std::vector<size_t> const_input_attr_index = {};
+  std::set<int64_t> const_input_attr_index = {};
   GetConstValueDepend(cnode, &const_input_attr_index);
-  MS_LOG(DEBUG) << "const_input_attr_index " << const_input_attr_index;
+  //  MS_LOG(DEBUG) << "const_input_attr_index " << const_input_attr_index;
   const auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(cnode);
   for (size_t i = 1; i <= input_tensor_num; i += 1) {
     const auto &input = cnode->input(i);
@@ -878,8 +868,7 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
       MS_EXCEPTION_IF_NULL(value_ptr);
       auto is_value_node = value_ptr->isa<StringImm>();
       if (!const_input_attr_index.empty()) {
-        is_value_node = std::find(const_input_attr_index.begin(), const_input_attr_index.end(), i - 1) !=
-                        const_input_attr_index.end();
+        is_value_node = (const_input_attr_index.count(SizeToLong(i - 1)) != 0);
       }
 
       bool is_forward_output = false;
