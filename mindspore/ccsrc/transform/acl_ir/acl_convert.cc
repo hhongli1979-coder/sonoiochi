@@ -363,8 +363,8 @@ void AclConverter::ConvertInputToAclAttr(const std::map<uint32_t, tensor::Tensor
 
 void AclConverter::ConvertToAclAttr(const mindspore::HashMap<std::string, ValuePtr> &attrs,
                                     const std::string &prim_name) {
+  auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
   for (auto [attr_name, attr_value] : attrs) {
-    auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
     auto ge_attr_name = info->GetAttrNameByMsAttrName(attr_name);
     if (ge_attr_name.empty()) {
       continue;

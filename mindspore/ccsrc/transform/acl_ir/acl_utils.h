@@ -168,6 +168,7 @@ class AclRunner {
   template <typename data_type>
   void AddAttr(const std::string &attrName, data_type value) {
     InitAttr();
+    MS_LOG(INFO) << "set acl attr:" << attrName << " value:" << value;
     AclAttrMaker::SetAttr(attrName, value, acl_param_.attr);
   }
 
