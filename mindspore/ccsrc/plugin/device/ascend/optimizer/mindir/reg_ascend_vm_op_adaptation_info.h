@@ -217,9 +217,7 @@ REG_ASCEND_VM_OP_ADAPTATION_INFO(kBatchToSpaceOpName)
   .set_need_tbe_check_supported(true)
   .set_input_attr_info(1, "listInt");
 
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kBatchToSpaceNDOpName)
-  .set_backend_op_name(kBatchToSpaceNDDOpName)
-  .set_is_ascend_mindir();
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kBatchToSpaceNDOpName).set_backend_op_name(kBatchToSpaceNDDOpName);
 
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kCastOpName)
   .set_target_op_name(kCastOpName)
