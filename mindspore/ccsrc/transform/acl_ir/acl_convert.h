@@ -65,6 +65,8 @@ class AclConverter {
   void SetListAttr(const std::string &attr_name, const ValuePtr &value);
   void SetListListAttr(const std::string &attr_name, const ValuePtr &value);
 
+  template <typename T>
+  void AclRunnerAddAttr(const std::string &attrName, T value);
   AclRunner runner_;
 
   std::vector<AclDumpString> input_str_;

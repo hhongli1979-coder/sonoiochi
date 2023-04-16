@@ -145,12 +145,6 @@ std::string AclTensorDescString(const AclDumpString &desc) {
   return ss.str();
 }
 
-std::string AclAttrString(const std::string &attr_name, const ValuePtr &value) {
-  std::stringstream ss;
-  ss << attr_name << ":" << value;
-  return ss.str();
-}
-
 AclDumpString DumpAclString(const aclDataType data_type, const ShapeVector &ori_shape, const ShapeVector &dev_shape,
                             const aclFormat ori_format, const aclFormat dev_format) {
   AclDumpString dump;
@@ -390,7 +384,6 @@ void AclConverter::ConvertInputToAclAttr(const std::map<uint32_t, tensor::Tensor
     ValuePtr ge_attr_value;
     info->GetGeAttrValueByMsInputValue(input_idx, tensor_value, ge_attr_value);
     SetAclAttr(attr_name, ge_attr_value);
-    attr_map_str_.emplace_back(AclAttrString(attr_name, ge_attr_value));
   }
   MS_LOG(INFO) << "Convert input to acl attr over";
 }
@@ -407,7 +400,6 @@ void AclConverter::ConvertToAclAttr(const mindspore::HashMap<std::string, ValueP
     ValuePtr ge_attr_value;
     info->GetGeAttrValueByMsAttrValue(attr_name, attr_value, ge_attr_value);
     SetAclAttr(ge_attr_name, ge_attr_value);
-    attr_map_str_.emplace_back(AclAttrString(ge_attr_name, ge_attr_value));
   }
   MS_LOG(INFO) << "convert mindspore attr to acl attr over";
 }
@@ -481,15 +473,15 @@ std::pair<aclTensorDesc *, aclDataBuffer *> AclConverter::ConvertTensorToAclDesc
 
 void AclConverter::SetAclAttr(const std::string &attr_name, const ValuePtr &value) {
   if (value->isa<BoolImm>()) {
-    runner_.AddAttr(attr_name, GetValue<bool>(value));
+    AclRunnerAddAttr(attr_name, GetValue<bool>(value));
   } else if (value->isa<Int64Imm>()) {
-    runner_.AddAttr(attr_name, GetValue<int64_t>(value));
+    AclRunnerAddAttr(attr_name, GetValue<int64_t>(value));
   } else if (value->isa<Int32Imm>()) {
-    runner_.AddAttr(attr_name, static_cast<int64_t>(GetValue<int>(value)));
+    AclRunnerAddAttr(attr_name, static_cast<int64_t>(GetValue<int>(value)));
   } else if (value->isa<FP32Imm>()) {
-    runner_.AddAttr(attr_name, GetValue<float>(value));
+    AclRunnerAddAttr(attr_name, GetValue<float>(value));
   } else if (value->isa<StringImm>()) {
-    runner_.AddAttr(attr_name, GetValue<std::string>(value));
+    AclRunnerAddAttr(attr_name, GetValue<std::string>(value));
   } else if (value->isa<ValueSequence>()) {
     SetListAttr(attr_name, value);
   } else {
@@ -519,8 +511,17 @@ void AclConverter::SetListListAttr(const std::string &attr_name, const ValuePtr 
                    << ", perhaps you should add more supported type.";
       return;
     }
-    runner_.AddAttr(attr_name, value_list);
+    AclRunnerAddAttr(attr_name, value_list);
   }
+}
+
+template <typename T>
+void AclConverter::AclRunnerAddAttr(const std::string &attrName, T value) {
+  runner_.AddAttr(attrName, value);
+  std::stringstream ss;
+  ss << "attr name: " << attrName << ", value: " << value;
+  attr_map_str_.emplace_back(ss.str());
+  MS_LOG(INFO) << "set acl attr:" << attrName << " value:" << value;
 }
 
 void AclConverter::SetListAttr(const std::string &attr_name, const ValuePtr &value) {
@@ -528,27 +529,27 @@ void AclConverter::SetListAttr(const std::string &attr_name, const ValuePtr &val
   const auto &value_sequence = value->cast<ValueSequencePtr>()->value();
   if (value_sequence.empty()) {
     std::vector<int64_t> empty_vec = {};
-    runner_.AddAttr(attr_name, empty_vec);
+    AclRunnerAddAttr(attr_name, empty_vec);
     return;
   }
 
   auto val = value_sequence[0];
   if (val->isa<BoolImm>()) {
-    runner_.AddAttr(attr_name, GetValue<std::vector<uint8_t>>(value));
+    AclRunnerAddAttr(attr_name, GetValue<std::vector<uint8_t>>(value));
   } else if (val->isa<Int64Imm>()) {
-    runner_.AddAttr(attr_name, GetValue<std::vector<int64_t>>(value));
+    AclRunnerAddAttr(attr_name, GetValue<std::vector<int64_t>>(value));
   } else if (val->isa<Int32Imm>()) {
     auto value_list = GetValue<std::vector<int>>(value);
     std::vector<int64_t> value_list_int64;
     std::transform(value_list.begin(), value_list.end(), std::back_inserter(value_list_int64),
                    [](const int val) { return IntToLong(val); });
-    runner_.AddAttr(attr_name, value_list_int64);
+    AclRunnerAddAttr(attr_name, value_list_int64);
   } else if (val->isa<FP32Imm>()) {
     auto value_list = GetValue<std::vector<float>>(value);
-    runner_.AddAttr(attr_name, value_list);
+    AclRunnerAddAttr(attr_name, value_list);
   } else if (val->isa<StringImm>()) {
     auto value_list = GetValue<std::vector<std::string>>(value);
-    runner_.AddAttr(attr_name, value_list);
+    AclRunnerAddAttr(attr_name, value_list);
   } else if (val->isa<ValueSequence>()) {
     SetListListAttr(attr_name, value);
   } else {
@@ -564,12 +565,9 @@ std::string AclConverter::DebugString() const {
     ss << "InputDesc[" << i << "]:";
     ss << AclTensorDescString(input_str_[i]) << std::endl;
   }
-  ss << std::endl;
-  ss << "Attr: [";
   for (size_t i = 0; i < attr_map_str_.size(); ++i) {
-    ss << attr_map_str_[i] << " ";
+    ss << "Attr: [" << i << "]: " << attr_map_str_[i] << std::endl;
   }
-  ss << "]" << std::endl;
   for (size_t i = 0; i < output_str_.size(); ++i) {
     ss << "OutputDesc[" << i << "]:";
     ss << AclTensorDescString(output_str_[i]) << std::endl;
