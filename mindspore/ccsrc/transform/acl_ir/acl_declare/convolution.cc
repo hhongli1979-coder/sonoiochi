@@ -18,6 +18,16 @@
 
 namespace mindspore {
 namespace transform {
-REGISTER_ACL_OP(Conv2D).Input(0, {"NCHW"}).Input(1).Input(2).Output(0);
+REGISTER_ACL_OP(Conv2D)
+  .Input(0, {"NCHW"}, {"NCHW", "NC1HWC0"})
+  .Input(1, {"NCHW"}, {"DefaultFormat", "NCHW", "FRACTAL_Z"})
+  .Input(2, {"NCHW"}, {"NCHW"})
+  .Output(0, {"NCHW"}, {"NCHW", "NC1HWC0"});
+
+REGISTER_ACL_OP(Conv2DBackpropInput)
+  .Input(0, {"NCHW"}, {"NCHW"})
+  .Input(1, {"NCHW"}, {"DefaultFormat", "NCHW", "FRACTAL_Z"})
+  .Input(2, {"NCHW"}, {"NCHW", "NC1HWC0"})
+  .Output(0, {"NCHW"}, {"NCHW", "NC1HWC0"});
 }  // namespace transform
 }  // namespace mindspore
