@@ -164,7 +164,9 @@ std::string AclKernelMod::DebugString() const {
     ss << "InputDesc[" << i << "]:";
     ss << MsTensorDescString(param) << std::endl;
   }
-  ss << std::endl;
+  for (size_t i = 0; i < ms_attr_str_.size(); ++i) {
+    ss << "Attr[" << i << "] " << ms_attr_str_[i] << std::endl;
+  }
   for (size_t i = 0; i < output_params_.size(); ++i) {
     auto param = output_params_[i];
     ss << "OutputDesc[" << i << "]:";
@@ -193,7 +195,7 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
   converter.ConvertToAclOpType(kernel_name_);
   converter.ConvertToAclInput(kernel_name_, inputs_on_host_, inputs, input_params_);
   converter.ConvertToAclOutput(kernel_name_, outputs, output_params_);
-  converter.ConvertToAclAttr(primitive_ptr_->attrs(), kernel_name_);
+  converter.ConvertToAclAttr(primitive_ptr_->attrs(), kernel_name_, ms_attr_str_);
   if (!inputs_on_host_.empty()) {
     converter.ConvertInputToAclAttr(inputs_on_host_, kernel_name_);
   }

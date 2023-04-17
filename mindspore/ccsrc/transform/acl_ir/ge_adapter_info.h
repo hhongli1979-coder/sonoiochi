@@ -91,6 +91,7 @@ class GeAdapterInfo {
   const std::map<int, size_t> &input_idx() const { return info_.input_idx; }
   const std::map<int, size_t> &output_idx() const { return info_.output_idx; }
   const std::map<uint32_t, std::string> &input_attr_map() const { return info_.input_attr_map; }
+  const std::map<std::string, std::string> &attr_map() const { return info_.attr_map; }
 
   // Get number of inputs in mindspore operator prototype, not the real number of inputs
   size_t GetNumInputsOfMsOpProto() const {

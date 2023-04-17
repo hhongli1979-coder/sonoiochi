@@ -49,7 +49,8 @@ class AclConverter {
   void ConvertToAclOutput(const std::string &kernel_name, const std::vector<AddressPtr> &outputs,
                           const std::vector<TensorParams> &output_params);
   void ConvertInputToAclAttr(const std::map<uint32_t, tensor::TensorPtr> &inputs, const std::string &kernel_name);
-  void ConvertToAclAttr(const mindspore::HashMap<std::string, ValuePtr> &attrs, const std::string &prim_name);
+  void ConvertToAclAttr(const mindspore::HashMap<std::string, ValuePtr> &attrs, const std::string &prim_name,
+                        std::vector<std::string> &ms_attr_str);
   void ConvertToAclOpType(const std::string &prim_name);
   std::string DebugString() const;
   void Run(void *stream_ptr) { runner_.Run(stream_ptr); }

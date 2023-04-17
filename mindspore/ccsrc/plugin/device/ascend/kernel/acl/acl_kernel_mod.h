@@ -55,6 +55,7 @@ class AclKernelMod : public AscendKernelMod {
  private:
   std::vector<TensorParams> input_params_;
   std::vector<TensorParams> output_params_;
+  std::vector<std::string> ms_attr_str_;
   PrimitivePtr primitive_ptr_;
   std::string kernel_name_;
   std::map<uint32_t, tensor::TensorPtr> inputs_on_host_;
