@@ -515,19 +515,19 @@ void DvppCommon::GetCropRoi(const DvppDataInfo &input, const DvppDataInfo &outpu
     widthRatioSmaller = false;
   }
 
-  const int halfValue = 2;
+  const int kHalfValue = 2;
   // The left and up must be even, right and down must be odd which is required by acl
   if (widthRatioSmaller) {
     cropRoi.left = 0;
     cropRoi.right = CONVERT_TO_ODD(input.width - ODD_NUM_1);
-    cropRoi.up = CONVERT_TO_EVEN(static_cast<uint32_t>((input.height - output.height * resizeRatio) / halfValue));
+    cropRoi.up = CONVERT_TO_EVEN(static_cast<uint32_t>((input.height - output.height * resizeRatio) / kHalfValue));
     cropRoi.down = CONVERT_TO_ODD((input.height - cropRoi.up) - ODD_NUM_1);
     return;
   }
 
   cropRoi.up = 0;
   cropRoi.down = CONVERT_TO_ODD(input.height - ODD_NUM_1);
-  cropRoi.left = CONVERT_TO_EVEN(static_cast<uint32_t>((input.width - output.width * resizeRatio) / halfValue));
+  cropRoi.left = CONVERT_TO_EVEN(static_cast<uint32_t>((input.width - output.width * resizeRatio) / kHalfValue));
   cropRoi.right = CONVERT_TO_ODD((input.width - cropRoi.left) - ODD_NUM_1);
   return;
 }
@@ -565,17 +565,17 @@ void DvppCommon::GetPasteRoi(const DvppDataInfo &input, const DvppDataInfo &outp
     return;
   }
 
-  const int halfValue = 2;
+  const int kHalfValue = 2;
   // Left and up is 0 when the roi paste on the middler location
   if (widthRatioLarger) {
     pasteRoi.left = 0;
     pasteRoi.right = output.width - ODD_NUM_1;
-    pasteRoi.up = static_cast<uint32_t>((output.height - (input.height / resizeRatio)) / halfValue);
+    pasteRoi.up = static_cast<uint32_t>((output.height - (input.height / resizeRatio)) / kHalfValue);
     pasteRoi.down = (output.height - pasteRoi.up) - ODD_NUM_1;
   } else {
     pasteRoi.up = 0;
     pasteRoi.down = output.height - ODD_NUM_1;
-    pasteRoi.left = static_cast<uint32_t>((output.width - (input.width / resizeRatio)) / halfValue);
+    pasteRoi.left = static_cast<uint32_t>((output.width - (input.width / resizeRatio)) / kHalfValue);
     pasteRoi.right = (output.width - pasteRoi.left) - ODD_NUM_1;
   }
 
