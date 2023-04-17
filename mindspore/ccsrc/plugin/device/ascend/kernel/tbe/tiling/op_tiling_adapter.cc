@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2023 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -136,41 +136,6 @@ ShapeVector OpTilingCalculateAdapter::UpdateShape(const ShapeVector &shape, cons
   return shape;
 }
 
-void OpTilingCalculateAdapter::ConstructNodeInputAnchor(
-  const ::ge::NodePtr &node, ::ge::ComputeGraphPtr *ge_graph,
-  const std::map<std::size_t, ::ge::NodePtr> &constant_ops) const {
-  MS_EXCEPTION_IF_NULL(ge_graph);
-  MS_EXCEPTION_IF_NULL(node);
-  auto input_data_anchors = node->GetAllInDataAnchors();
-  for (size_t i = 0; i < input_data_anchors.size(); ++i) {
-    ::ge::NodePtr input_node = nullptr;
-    auto iter = constant_ops.find(i);
-    if (iter != constant_ops.end()) {
-      input_node = iter->second;
-    } else {
-      auto node_type = node->GetType();
-      auto op_name_tmp = node_type + "_input_" + std::to_string(i);
-      auto op_desc_tmp = std::make_shared<::ge::OpDesc>(op_name_tmp, op_name_tmp);
-      MS_EXCEPTION_IF_NULL(op_desc_tmp);
-      ::ge::GeTensorDesc output_tensor;
-      (void)op_desc_tmp->AddOutputDesc("y", output_tensor);
-      input_node = (*ge_graph)->AddNode(op_desc_tmp);
-    }
-    if (input_node->Init() != ::ge::GRAPH_SUCCESS) {
-      MS_LOG(EXCEPTION) << "Construct tmp node failed.";
-    }
-    auto output_data_anchor = input_node->GetOutDataAnchor(0);
-    auto input_data_anchor = input_data_anchors.at(i);
-    if (!output_data_anchor || !input_data_anchor) {
-      MS_LOG(EXCEPTION) << "Output_data_anchor or input_data_anchor is null, idx: " << i
-                        << ", node name: " << node->GetType();
-    }
-    if (input_data_anchor->LinkFrom(output_data_anchor) != ::ge::GRAPH_SUCCESS) {
-      MS_LOG(EXCEPTION) << "Link from output anchor failed, input idx:" << i << ", node name: " << node->GetType();
-    }
-  }
-}
-
 void OpTilingCalculateAdapter::ConvertInputShapeAndType(const CNodePtr &node, ::ge::OpDescPtr *op_desc) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(op_desc);
@@ -204,7 +169,6 @@ void OpTilingCalculateAdapter::ConvertInputShapeAndType(const CNodePtr &node, ::
     ge_tensor_desc.SetOriginShape(::ge::GeShape(ms_ori_tmp_shape));
     ge_tensor_desc.SetName(input_name);
     (void)(*op_desc)->AddInputDesc(input_name, ge_tensor_desc);
-    (*op_desc)->AppendIrInput(input_name, ::ge::IrInputType::kIrInputRequired);
   }
 }
 
@@ -235,7 +199,6 @@ void OpTilingCalculateAdapter::ConvertOutputShapeAndType(const CNodePtr &node, :
     ge_tensor_desc.SetOriginShape(::ge::GeShape(ms_ori_tmp_shape));
     ge_tensor_desc.SetName(output_name);
     (void)(*op_desc)->AddOutputDesc(output_name, ge_tensor_desc);
-    (*op_desc)->AppendIrOutput(output_name, ::ge::IrOutputType::kIrOutputRequired);
   }
 }
 
@@ -296,7 +259,6 @@ void OpTilingCalculateAdapter::ConvertAttrs(const CNodePtr &node, ::ge::OpDescPt
       MS_LOG(EXCEPTION) << "Currently not support to convert the attr '" << kernel_attr_name
                         << "' with value: " << value->ToString() << ", perhaps you should add more supported type.";
     }
-    (*op_desc)->AppendIrAttrName(kernel_attr_name);
   }
 }
 
@@ -523,10 +485,7 @@ void OpTilingCalculateAdapter::InitOpIoName(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(ge_graph);
   MS_EXCEPTION_IF_NULL(*ge_graph);
-  auto ge_node = CreateGeNode(node, ge_graph, depend_tensor_map, op_compile_info);
-  auto constant_ops = ConvertDepends(node, depend_tensor_map, ge_node->GetOpDesc(), ge_graph);
-  ConstructNodeInputAnchor(ge_node, ge_graph, constant_ops);
-  return ge_node;
+  return CreateGeNode(node, ge_graph, depend_tensor_map, op_compile_info);
 }
 
 ::ge::Operator OpTilingCalculateAdapter::AnfNodeToGeOperatorAdapter(
