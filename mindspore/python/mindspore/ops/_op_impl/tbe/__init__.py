@@ -43,3 +43,4 @@ from .tensor_move import _tensor_move_tbe # not support uint32 in op json
 from .bn_infer_grad import _bn_infer_grad_tbe
 from .avg_pool import _avg_pool_tbe
 from .gather_nd import _gather_nd_tbe
+from .gather_v2_ds import _gather_v2_ds_tbe

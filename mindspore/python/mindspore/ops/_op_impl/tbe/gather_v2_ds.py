@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
 """AddN op"""
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
@@ -23,8 +22,12 @@ gather_v2_op_info = TBERegOp("Gather") \
     .compute_cost(10) \
     .kernel_name("gather_v2") \
     .partial_flag(True) \
+    .dynamic_compile_static(True)\
+    .dynamic_rank_support(True)\
     .dynamic_shape(True) \
     .attr("batch_dims", "required", "int", "all", "0") \
+    .attr("is_preprocessed", "optional", "bool", "all", "false") \
+    .attr("negative_index_support", "optional", "bool", "all", "false") \
     .input(0, "x", False, "required", "all") \
     .input(1, "indices", False, "required", "all") \
     .input(2, "axis", False, "required", "all") \
