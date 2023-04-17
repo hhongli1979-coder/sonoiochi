@@ -57,14 +57,28 @@ class AclAdapterInfo {
     return *this;
   }
 
+  AclAdapterInfo &SetInputPlaceHolderIndex(size_t index, bool flag) {
+    input_placeholder_.emplace(index, flag);
+    return *this;
+  }
+
+  AclAdapterInfo &SetOutputPlaceHolderIndex(size_t index, bool flag) {
+    output_placeholder_.emplace(index, flag);
+    return *this;
+  }
+
   const std::string &op_type() const { return op_type_; }
   const std::map<size_t, AclSpecialInfo> &inputs() const { return input_info_; }
   const std::map<size_t, AclSpecialInfo> &outputs() const { return output_info_; }
+  const std::map<size_t, bool> &input_placeholders() const { return input_placeholder_; }
+  const std::map<size_t, bool> &output_placeholders() const { return output_placeholder_; }
 
  private:
   std::string op_type_;
   std::map<size_t, AclSpecialInfo> input_info_{};
   std::map<size_t, AclSpecialInfo> output_info_{};
+  std::map<size_t, bool> input_placeholder_{};
+  std::map<size_t, bool> output_placeholder_{};
 };
 
 class AclAdapterManager {

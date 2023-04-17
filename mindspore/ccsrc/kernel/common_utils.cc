@@ -110,6 +110,8 @@ KernelTensorPtr CreateKernelTensor(const abstract::AbstractBasePtr &cur_abstract
     ListInfo list_info{new_abstract};
     res_tensor->SetListInfo(list_info);
     res_tensor->SetMetaType(kObjectTypeList);
+  } else if (tag_abstract->isa<abstract::AbstractNone>()) {
+    res_tensor->SetMetaType(kMetaTypeNone);
   } else {
     // Tensor
     auto abstract_shape_ptr = GetValidShapeFromAbstract(tag_abstract);

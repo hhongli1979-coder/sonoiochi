@@ -416,6 +416,9 @@ aclDataType AclConverter::ConvertType(TypeId type) {
     AT_ALL_MINDSPORE_TYPE_AND_ACL_DATATYPE_PAIR(DEFINE_ENUM)
 #undef DEFINE_ENUM
   };
+  if (type == kMetaTypeNone) {
+    return ACL_DT_UNDEFINED;
+  }
   if (type <= kNumberTypeBegin || type >= kNumberTypeEnd) {
     MS_LOG(EXCEPTION) << "Invalid datatype:" << type;
   }
@@ -446,15 +449,22 @@ std::pair<aclTensorDesc *, aclDataBuffer *> AclConverter::ConvertTensorToAclDesc
   auto acl_data_type = ConvertType(params.data_type);
   auto acl_ori_format = ConvertFormat(params.ori_format);
   auto acl_dev_format = ConvertFormat(params.dev_format);
-  auto acl_desc =
-    host_tensor != nullptr
-      ? tensor.Create(acl_data_type, params.ori_shape, acl_ori_format).SetTensorPlaceMent(ACL_MEMTYPE_HOST).Get()
-      : tensor.Create(acl_data_type, params.ori_shape, acl_ori_format)
-          .SetShape(params.dev_shape)
-          .SetFormat(acl_dev_format)
-          .Get();
+  aclTensorDesc *acl_desc = nullptr;
+  if (params.data_type == kMetaTypeNone) {
+    acl_desc = tensor.Create(ACL_DT_UNDEFINED, ACL_FORMAT_UNDEFINED)
+                 .SetTensorPlaceMent(ACL_MEMTYPE_HOST_COMPILE_INDEPENDENT)
+                 .Get();
+  } else {
+    acl_desc =
+      host_tensor != nullptr
+        ? tensor.Create(acl_data_type, params.ori_shape, acl_ori_format).SetTensorPlaceMent(ACL_MEMTYPE_HOST).Get()
+        : tensor.Create(acl_data_type, params.ori_shape, acl_ori_format)
+            .SetShape(params.dev_shape)
+            .SetFormat(acl_dev_format)
+            .Get();
+  }
   MS_EXCEPTION_IF_NULL(acl_desc);
-  MS_EXCEPTION_IF_NULL(address->addr);
+  // MS_EXCEPTION_IF_NULL(address->addr);
   auto buffer_maker = host_tensor != nullptr ? std::make_shared<AclTensorBufferMaker>(host_tensor)
                                              : std::make_shared<AclTensorBufferMaker>(address->addr, address->size);
   auto acl_data = buffer_maker->Get();

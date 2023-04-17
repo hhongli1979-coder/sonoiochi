@@ -62,16 +62,33 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
     MS_LOG(WARNING) << "Unsupported op type on acl, node name: " << node->fullname_with_scope();
     return UNKNOWN_KERNEL_TYPE;
   }
+  auto input_idx = info->input_idx();
+  std::map<size_t, bool> placeholder_info;
+  if (AclAdapterManager::GetInstance().CheckAclAdapter(name)) {
+    auto acl_adapter_info = AclAdapterManager::GetInstance().GetOpInfo(name);
+    placeholder_info = acl_adapter_info.input_placeholders();
+  }
 
   auto input_supported_dtypes = info->input_supported_dtypes();
   size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
   for (size_t i = 0; i < input_num; ++i) {
-    auto [input, idx] = common::AnfAlgo::GetPrevNodeOutput(node, i);
-    auto base_type = common::AnfAlgo::GetOutputInferDataType(input, idx);
     MS_LOG(WARNING) << "XXX input:" << i << " ---" << input_supported_dtypes[i];
-    if (!std::any_of(input_supported_dtypes[i].begin(), input_supported_dtypes[i].end(),
-                     [base_type](const ::ge::DataType ge_type) { return ConvertGeType(ge_type) == base_type; })) {
-      MS_LOG(WARNING) << "Unsupported input dtype:" << TypeIdLabel(base_type) << " of node:" << node->fullname_with_scope();
+    auto base_type = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, i);
+    auto ge_idx = input_idx[i];
+    bool is_placeholder = false;
+    auto iter = placeholder_info.find(ge_idx);
+    if (iter != placeholder_info.end()) {
+      is_placeholder = iter->second;
+    }
+    if (!std::any_of(
+          input_supported_dtypes[i].begin(), input_supported_dtypes[i].end(),
+          [base_type, is_placeholder](const ::ge::DataType ge_type) { return ConvertGeType(ge_type) == base_type; })) {
+      if (base_type == kMetaTypeNone && is_placeholder) {
+        MS_LOG(WARNING) << "Input is a placeholder, continue!";
+        continue;
+      }
+      MS_LOG(WARNING) << "Unsupported input dtype:" << TypeIdLabel(base_type)
+                      << " of node:" << node->fullname_with_scope();
       return UNKNOWN_KERNEL_TYPE;
     }
   }
@@ -84,7 +101,8 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
     MS_LOG(WARNING) << "XXX output:" << i << " ---" << output_supported_dtypes[i];
     if (!std::any_of(output_supported_dtypes[i].begin(), output_supported_dtypes[i].end(),
                      [base_type](const ::ge::DataType ge_type) { return ConvertGeType(ge_type) == base_type; })) {
-      MS_LOG(WARNING) << "Unsupported output dtype:" << TypeIdLabel(base_type) << " of node:" << node->fullname_with_scope();
+      MS_LOG(WARNING) << "Unsupported output dtype:" << TypeIdLabel(base_type)
+                      << " of node:" << node->fullname_with_scope();
       return UNKNOWN_KERNEL_TYPE;
     }
   }
@@ -141,13 +159,15 @@ void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
   auto input_idx = info->input_idx();
   for (size_t i = 0; i < input_num; ++i) {
     auto ge_idx = input_idx[i];
-    if (ge_idx >= input_info.size()) {
+    if (!input_info.empty() && ge_idx >= input_info.size()) {
       MS_LOG(EXCEPTION) << "Please check acl adapter of " << op_type;
     }
-    auto special_info = input_info.at(ge_idx);
+    AclSpecialInfo special_info;
+    if (!input_info.empty()) {
+      special_info = input_info.at(ge_idx);
+    }
     if (!special_info.dev_format.empty()) {
-      auto [input_node, input_idx] = common::AnfAlgo::GetPrevNodeOutput(node, i);
-      auto input_format = AnfAlgo::GetOutputFormat(input_node, input_idx);
+      auto input_format = AnfAlgo::GetPrevNodeOutputFormat(node, i);
       auto iter = std::find(special_info.dev_format.begin(), special_info.dev_format.end(), input_format);
       if (iter != special_info.dev_format.end()) {
         input_formats->at(i) = input_format;
@@ -165,10 +185,13 @@ void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
   auto output_idx = info->output_idx();
   for (size_t i = 0; i < output_num; ++i) {
     auto ge_idx = output_idx[i];
-    if (ge_idx >= output_info.size()) {
+    if (!output_info.empty() && ge_idx >= output_info.size()) {
       MS_LOG(EXCEPTION) << "Please check acl adapter of " << op_type;
     }
-    auto special_info = output_info.at(ge_idx);
+    AclSpecialInfo special_info;
+    if (!input_info.empty()) {
+      special_info = output_info.at(ge_idx);
+    }
     if (!special_info.dev_format.empty()) {
       std::string output_format;
       if (AnfAlgo::GetSelectKernelBuildInfo(node) == nullptr) {
@@ -210,7 +233,10 @@ std::string AclHelper::ConvertOriginShapeAndFormat(const AnfNodePtr &node, size_
   if (idx >= idx_list.size()) {
     MS_LOG(EXCEPTION) << "Please check acl adapter of " << op_type << " and set index " << idx;
   }
-  auto special_info = info_list.at(idx_list[idx]);
+  AclSpecialInfo special_info;
+  if (!info_list.empty()) {
+    special_info = info_list.at(idx_list[idx]);
+  }
   if (!special_info.ori_format.empty()) {
     auto iter = std::find(special_info.ori_format.begin(), special_info.ori_format.end(), default_format);
     if (iter != special_info.ori_format.end()) {
