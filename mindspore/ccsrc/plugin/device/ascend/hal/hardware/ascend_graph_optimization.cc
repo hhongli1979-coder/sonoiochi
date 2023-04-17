@@ -447,21 +447,25 @@ void AscendGraphOptimization::RootGraphExecutorValidate(const NotNull<KernelGrap
 
 void AscendGraphOptimization::AscendInsertTypeTransformOps(const KernelGraphPtr &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  auto optimizer = std::make_shared<opt::GraphOptimizer>();
-  auto insert_type_transform_ops_pm = std::make_shared<opt::PassManager>();
-  insert_type_transform_ops_pm->AddPass(std::make_shared<opt::InsertTypeTransformOp>());
+  // The pynative mode ensures that the type is complete and does not support tuple type.
+  if (!kernel_graph->IsPynativeGraph()) {
+    auto context_ptr = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context_ptr);
+    auto optimizer = std::make_shared<opt::GraphOptimizer>();
+    auto insert_type_transform_ops_pm = std::make_shared<opt::PassManager>();
+    insert_type_transform_ops_pm->AddPass(std::make_shared<opt::InsertTypeTransformOp>());
 
-  optimizer->AddPassManager(insert_type_transform_ops_pm);
-  (void)optimizer->Optimize(kernel_graph);
-  kernel_graph->SetExecOrderByDefault();
+    optimizer->AddPassManager(insert_type_transform_ops_pm);
+    (void)optimizer->Optimize(kernel_graph);
+    kernel_graph->SetExecOrderByDefault();
 #ifdef ENABLE_DUMP_IR
-  if (context_ptr->CanDump(kIntroductory)) {
-    std::string file_name = "insert_type_transform_op_" + std::to_string(kernel_graph->graph_id()) + ".ir";
-    DumpIR(file_name, kernel_graph, true, kWholeStack);
-  }
+    if (context_ptr->CanDump(kIntroductory)) {
+      std::string file_name = "insert_type_transform_op_" + std::to_string(kernel_graph->graph_id()) + ".ir";
+      DumpIR(file_name, kernel_graph, true, kWholeStack);
+    }
 #endif
+  }
+
   device::ascend::SelectKernelInfoAfterKernelSelect(kernel_graph->execution_order());
 }
 

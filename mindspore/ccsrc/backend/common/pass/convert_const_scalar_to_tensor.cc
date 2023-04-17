@@ -62,9 +62,10 @@ const AnfNodePtr ConvertConstScalarToTensor::Process(const FuncGraphPtr &func_gr
       common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimPyExecute)) {
     return nullptr;
   }
+  auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   // input is scalar, and link to graph return
   if (node->isa<ValueNode>() && node == func_graph->output()) {
-    return CreateTensorInput(func_graph->cast<KernelGraphPtr>(), node);
+    return CreateTensorInput(kernel_graph, node);
   }
   if (!node->isa<CNode>()) {
     return nullptr;
@@ -73,16 +74,15 @@ const AnfNodePtr ConvertConstScalarToTensor::Process(const FuncGraphPtr &func_gr
   MS_EXCEPTION_IF_NULL(cnode);
   bool input_changed = false;
   for (size_t i = 0; i < cnode->inputs().size(); ++i) {
-    if (!AnfAlgo::IsScalarConvertToTensor(cnode->inputs()[i], cnode)) {
+    if (!AnfAlgo::IsScalarConvertToTensor(kernel_graph, cnode->inputs()[i], cnode)) {
       continue;
     }
-    auto new_input = CreateTensorInput(func_graph->cast<KernelGraphPtr>(), cnode->inputs()[i]);
+    auto new_input = CreateTensorInput(kernel_graph, cnode->inputs()[i]);
     if (new_input != nullptr) {
       cnode->set_input(i, new_input);
       input_changed = true;
     }
   }
-  auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   if (kernel_graph == nullptr || !input_changed) {
     return nullptr;
   }

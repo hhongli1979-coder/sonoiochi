@@ -362,7 +362,12 @@ void GPUKernelExecutor::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph)
   // Graph optimization relevant to device data format
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
-  pm->AddPass(std::make_shared<opt::InsertTypeTransformOp>("insert_type_transform_op"));
+
+  // The pynative mode ensures that the type is complete and does not support tuple type.
+  if (!graph->IsPynativeGraph()) {
+    pm->AddPass(std::make_shared<opt::InsertTypeTransformOp>("insert_type_transform_op"));
+  }
+
   // ReplaceAddNFusion depends on the input expansion of AddN, so must be after the operator select.
   pm->AddPass(std::make_shared<opt::ReplaceAddNFusion>());
   // PrintReduceFusion depends on the input expansion of Print, so must be after the operator select.
@@ -481,8 +486,8 @@ void RunOpRemoveNopNode(const KernelGraphPtr &kernel_graph) {
 void HandleKernelSelectFailure(const KernelGraphPtr &graph, const CNodePtr &node,
                                const std::pair<std::string, ExceptionType> &failure_info) {
   MS_EXCEPTION_IF_NULL(node);
-  // The single op does not support the backoff ability.
-  if (!AnfAlgo::IsEnableKernelSelectBackoff() || (graph == nullptr) || graph->is_from_single_op()) {
+  // The pynative mode does not support the backoff ability.
+  if (!AnfAlgo::IsEnableKernelSelectBackoff(graph)) {
     MS_EXCEPTION(failure_info.second) << "#umsg#Kernel select failed:#umsg#" << failure_info.first;
   }
 

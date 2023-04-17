@@ -62,7 +62,9 @@ PassManagerPtr GetBackendCommonOptimizationPassManagerPtr(const FuncGraphPtr &gr
   common_pm->AddPass(std::make_shared<ConvertTupleOutputToMaketuple>());
   common_pm->AddPass(std::make_shared<ConvertUnusedTupleParaToMakeTuple>());
   common_pm->AddPass(std::make_shared<ConvertConstScalarToTensor>());
-  if (graph->has_flag(kAttrMutableKernel) || graph->has_flag(kFlagEnableRunGraphBySingleOp)) {
+  // The pynative mode does not support tuple type and must convert to tensor type.
+  auto kernel_graph = graph->cast<std::shared_ptr<session::KernelGraph>>();
+  if ((kernel_graph != nullptr) && kernel_graph->IsPynativeGraph()) {
     common_pm->AddPass(std::make_shared<ConvertTupleInputToDynamicInput>());
   }
   common_pm->AddPass(std::make_shared<FlattenConcatFission>());
