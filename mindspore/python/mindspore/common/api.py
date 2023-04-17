@@ -466,6 +466,15 @@ class _MindsporeFunctionExecutor:
             else:
                 if not verify_inputs_signature(self.input_signature, args_list):
                     raise ValueError("The input args is incompatible with the args in `input_signature`!")
+        else:
+            tmp_compile_args = []
+            for i, arg in enumerate(args_list):
+                shape_value = []
+                for _ in arg.shape:
+                    shape_value.append(-1)
+                shape_value = tuple(shape_value)
+                tmp_compile_args.append(Tensor(shape=shape_value, dtype=ms.int32))
+            compile_args = tuple(tmp_compile_args)
         return compile_args
 
     def _generate_run_args(self, args_list, kwargs):
