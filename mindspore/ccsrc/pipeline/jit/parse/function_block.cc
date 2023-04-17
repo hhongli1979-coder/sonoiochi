@@ -280,22 +280,26 @@ AnfNodePtr FunctionBlock::GetResolveNode(const py::tuple &info) {
   return MakeResolve(name_space, symbol);
 }
 
-AnfNodePtr FunctionBlock::HandleNamespaceInfo(const py::tuple &info) {
+AnfNodePtr FunctionBlock::HandleNamespaceInfo(const py::tuple &info, const std::string &value) {
   constexpr size_t namespace_index = 0;
-  constexpr size_t symbol_index = 1;
   constexpr size_t namespace_info_size = 2;
   if (info.size() != namespace_info_size) {
     MS_EXCEPTION(NameError) << "namespace info size should be 2, but got " << info.size();
   }
 
-  // If namespace is None, the symbol is an undefined name.
-  if (info[namespace_index].is_none()) {
-    MS_EXCEPTION(NameError) << info[symbol_index].cast<std::string>();
+  if (py::isinstance<py::bool_>(info[namespace_index])) {
+    bool find_var = info[namespace_index].cast<bool>();
+    if (find_var || (pred_def_vars_.find(value) != pred_def_vars_.end())) {
+      MS_EXCEPTION(UnboundLocalError) << "local variable '" << value << "' referenced before assignment.";
+    } else {
+      MS_EXCEPTION(NameError) << "The name '" << value << "' is not defined, or not supported in graph mode.";
+    }
   }
+  pred_def_vars_.clear();
   return GetResolveNode(info);
 }
 
-AnfNodePtr FunctionBlock::HandleBuiltinNamespaceInfo(const py::tuple &info) {
+AnfNodePtr FunctionBlock::HandleBuiltinNamespaceInfo(const py::tuple &info, const std::string &value) {
   constexpr size_t closure_info_size = 2;
   constexpr size_t namespace_info_size = 4;
   constexpr size_t namespace_index = 0;
@@ -308,10 +312,15 @@ AnfNodePtr FunctionBlock::HandleBuiltinNamespaceInfo(const py::tuple &info) {
 
   // Handle closure namespace info.
   if (info.size() == closure_info_size) {
-    // If namespace is None, the symbol is an undefined name.
-    if (info[namespace_index].is_none()) {
-      MS_EXCEPTION(NameError) << info[symbol_index].cast<std::string>();
+    if (py::isinstance<py::bool_>(info[namespace_index])) {
+      bool find_var = info[namespace_index].cast<bool>();
+      if (find_var || (pred_def_vars_.find(value) != pred_def_vars_.end())) {
+        MS_EXCEPTION(UnboundLocalError) << "local variable '" << value << "' referenced before assignment.";
+      } else {
+        MS_EXCEPTION(NameError) << "The name '" << value << "' is not defined, or not supported in graph mode.";
+      }
     }
+    pred_def_vars_.clear();
     return GetResolveNode(info);
   }
 
@@ -361,10 +370,10 @@ AnfNodePtr FunctionBlock::MakeResolveSymbol(const std::string &value) {
   MS_EXCEPTION_IF_NULL(ast);
   if (!use_fallback) {
     py::tuple namespace_info = ast->CallParserObjMethod(PYTHON_PARSE_GET_NAMESPACE_SYMBOL, value);
-    return HandleNamespaceInfo(namespace_info);
+    return HandleNamespaceInfo(namespace_info, value);
   } else {
     py::tuple namespace_info = ast->CallParserObjMethod(PYTHON_PARSE_GET_BUILTIN_NAMESPACE_SYMBOL, value);
-    return HandleBuiltinNamespaceInfo(namespace_info);
+    return HandleBuiltinNamespaceInfo(namespace_info, value);
   }
 }
 
@@ -435,6 +444,9 @@ std::set<AnfNodePtr> FunctionBlock::SearchAllArgsOfPhiNode(const std::string &va
     AnfNodePtr temp_node = prev->ReadVariable(var);
     MS_LOG(DEBUG) << "Read from prev block:" << prev->ToString() << ", temp_node: " << temp_node->DebugString();
     (void)all_arg_nodes.insert(temp_node);
+    for (auto &iter : prev->assigned_vars_) {
+      (void)pred_def_vars_.insert(iter.first);
+    }
   }
   if (all_arg_nodes.size() == 1) {
     auto arg_node = *(all_arg_nodes.begin());

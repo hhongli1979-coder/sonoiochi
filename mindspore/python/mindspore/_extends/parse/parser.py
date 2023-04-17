@@ -1030,8 +1030,8 @@ class Parser:
                 return None, error_info
             return self.global_namespace, var
 
-        error_info = f"The name '{var}' is not defined in function '{self.function_name}'."
-        return None, error_info
+        logger.debug(f"find local variable: {var in self.fn.__code__.co_varnames}")
+        return var in self.fn.__code__.co_varnames, None
 
     def get_builtin_namespace_symbol(self, var: str):
         """Get mindspore builtin namespace and symbol."""
@@ -1056,9 +1056,8 @@ class Parser:
                 support_info = self.global_namespace, var, value, SYNTAX_SUPPORTED
             return support_info
 
-        error_info = f"The name '{var}' is not defined, or not supported in graph mode."
-        logger.debug(f"error_info: {error_info}")
-        return None, error_info
+        logger.debug(f"find local variable: {var in self.fn.__code__.co_varnames}")
+        return var in self.fn.__code__.co_varnames, None
 
     def analyze_super(self, class_type_node, subclass_instance):
         """Analyze super and return a class instance."""
