@@ -175,6 +175,7 @@
 #include "plugin/device/ascend/optimizer/mindir/ascend_vm_op_adapter.h"
 #include "plugin/device/ascend/optimizer/mindir/quant_dtype_cast_adjust.h"
 #include "plugin/device/ascend/optimizer/mindir/fse_decode_adjust.h"
+#include "plugin/device/ascend/optimizer/ge/convert_attr_to_input.h"
 #include "plugin/device/ascend/optimizer/mindir/trans_depend_value_to_int32.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/padd_update_fusion.h"
 #include "backend/common/pass/adjust_depend_for_parallel_optimizer_recompute_all_gather.h"
@@ -570,6 +571,7 @@ void AscendBackendOptimizeACL(const std::shared_ptr<session::KernelGraph> &kerne
   auto optimizer = std::make_shared<GraphOptimizer>();
   auto opt_acl_pm = std::make_shared<PassManager>("opt_acl_pm");
   opt_acl_pm->AddPass(std::make_shared<opt::AICpuLibSelectPass>());
+  opt_acl_pm->AddPass(std::make_shared<opt::ConvertAttrToInput>());
   opt_acl_pm->AddPass(std::make_shared<opt::TransDependValueToInt32>());
   opt_acl_pm->AddPass(std::make_shared<BnGradSplit>());
   optimizer->AddPassManager(opt_acl_pm);
