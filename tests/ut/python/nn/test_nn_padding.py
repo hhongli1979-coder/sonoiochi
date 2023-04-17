@@ -328,32 +328,31 @@ def test_invalid_padding_reflection_pad_1d():
     Description: test 5 cases of invalid input.
     Expectation: success
     """
+    x = Tensor([[1, 2, 3], [1, 2, 3]])
     # case 1: padding is not int or tuple
     padding = '-1'
     with pytest.raises(TypeError):
-        nn.ReflectionPad1d(padding)
+        nn.ReflectionPad1d(padding)(x)
 
     # case 2: padding length is not divisible by 2
     padding = (1, 2, 2)
     with pytest.raises(ValueError):
-        nn.ReflectionPad1d(padding)
+        nn.ReflectionPad1d(padding)(x)
 
     # case 3: padding element is not int
     padding = ('2', 2)
     with pytest.raises(TypeError):
-        nn.ReflectionPad1d(padding)
+        nn.ReflectionPad1d(padding)(x)
 
     # case 4: negative padding
     padding = (-1, 2)
     with pytest.raises(ValueError):
-        nn.ReflectionPad1d(padding)
+        nn.ReflectionPad1d(padding)(x)
 
     # case 5: padding dimension does not match tensor dimension
     padding = (1, 1, 1, 1, 1, 1, 1, 1)
-    x = Tensor([[1, 2, 3], [1, 2, 3]])
     with pytest.raises(ValueError):
         nn.ReflectionPad1d(padding)(x)
-
 
 
 def test_invalid_padding_reflection_pad_2d():
@@ -362,28 +361,28 @@ def test_invalid_padding_reflection_pad_2d():
     Description: test 5 cases of invalid input.
     Expectation: success
     """
+    x = Tensor([[1, 2, 3], [1, 2, 3]])
     # case 1: padding is not int or tuple
     padding = '-1'
     with pytest.raises(TypeError):
-        nn.ReflectionPad2d(padding)
+        nn.ReflectionPad2d(padding)(x)
 
     # case 2: padding length is not divisible by 2
     padding = (1, 2, 2)
     with pytest.raises(ValueError):
-        nn.ReflectionPad2d(padding)
+        nn.ReflectionPad2d(padding)(x)
 
     # case 3: padding element is not int
     padding = ('2', 2)
     with pytest.raises(TypeError):
-        nn.ReflectionPad2d(padding)
+        nn.ReflectionPad2d(padding)(x)
 
     # case 4: negative padding
     padding = (-1, 2)
     with pytest.raises(ValueError):
-        nn.ReflectionPad2d(padding)
+        nn.ReflectionPad2d(padding)(x)
 
     # case 5: padding dimension does not match tensor dimension
     padding = (1, 1, 1, 1, 1, 1, 1, 1)
-    x = Tensor([[1, 2, 3], [1, 2, 3]])
     with pytest.raises(ValueError):
         nn.ReflectionPad2d(padding)(x)
