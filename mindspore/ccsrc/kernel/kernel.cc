@@ -291,15 +291,24 @@ void KernelTensor::SetDeviceShapeAdaptively(const std::vector<int64_t> &device_s
   info.device_shape_adaptively = device_shape_adaptively;
 }
 
-int KernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                      const std::vector<KernelTensorPtr> &outputs,
-                      const std::map<uint32_t, tensor::TensorPtr> & /* inputsOnHost */) {
-  auto ret = KRET_OK;
-  this->inputs_ = inputs;
-  this->outputs_ = outputs;
+int KernelMod::Resize(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
+                      const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  // clean shape info
   workspace_size_list_.clear();
   input_size_list_.clear();
   input_shapes_.clear();
+  output_shapes_.clear();
+  output_size_list_.clear();
+
+  // resize the kernel shape
+  return Resize(this->op_, inputs, outputs, inputsOnHost);
+}
+
+int KernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                      const std::vector<KernelTensorPtr> &outputs,
+                      const std::map<uint32_t, tensor::TensorPtr> & /* inputsOnHost */) {
+  // for general resize purpose
+  auto ret = KRET_OK;
   for (auto &input : inputs) {
     size_t tensor_size = 0;
     size_t type_size = GetTypeByte(TypeIdToType(input->GetDtype()));
@@ -316,8 +325,6 @@ int KernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<Ke
     (void)input_size_list_.emplace_back(tensor_size);
     input_shapes_.emplace_back(shape);
   }
-  output_shapes_.clear();
-  output_size_list_.clear();
   for (auto &output : outputs) {
     size_t tensor_size = 0;
     size_t type_size = GetTypeByte(TypeIdToType(output->GetDtype()));
@@ -347,30 +354,6 @@ int KernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<Ke
     output_shapes_.emplace_back(shape);
   }
   return static_cast<int>(ret);
-}
-
-bool KernelMod::Launch(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
-                       const std::vector<AddressPtr> &workspace, void *stream_ptr) {
-  return false;
-}
-// deprecated
-bool KernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                       const std::vector<AddressPtr> &outputs, void *stream_ptr) {
-  MS_EXCEPTION_IF_CHECK_FAIL(this->inputs_.size() == inputs.size(), "inputs size check failed");
-  MS_EXCEPTION_IF_CHECK_FAIL(this->outputs_.size() == outputs.size(), "inputs size check failed");
-  auto it1 = this->inputs_.begin();
-  auto it2 = inputs.begin();
-  for (; it1 != this->inputs_.end() && it2 != inputs.end(); it1++, it2++) {
-    (*it1)->SetData((*it2));
-  }
-
-  it1 = this->outputs_.begin();
-  it2 = outputs.begin();
-  for (; it1 != this->outputs_.end() && it2 != outputs.end(); it1++, it2++) {
-    (*it1)->SetData((*it2));
-  }
-
-  return Launch(this->inputs_, this->outputs_, workspace, stream_ptr);
 }
 
 std::vector<int64_t> GetIntValueFromData(void *const data_c, const TypeId &type_id, size_t data_size,
