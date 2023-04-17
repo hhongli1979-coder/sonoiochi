@@ -130,19 +130,19 @@ const AnfNodePtr ConvertAttrToInput::Process(const FuncGraphPtr &graph, const An
   auto new_prim = std::make_shared<Primitive>(new_prim_name);
   MS_EXCEPTION_IF_NULL(new_prim);
   (void)new_prim->SetAttrs(origin_attrs);
-  for (const auto &[ori_attr_name, input_name] : attr_input_info) {
-    if (origin_attrs.count(ori_attr_name) == 0) {
-      MS_LOG(WARNING) << "Origin primitive: " << origin_prim->name() << "has no attr : " << ori_attr_name
+  for (const auto &attr_item : attr_input_info) {
+    if (origin_attrs.count(attr_item.first) == 0) {
+      MS_LOG(WARNING) << "Origin primitive: " << origin_prim->name() << "has no attr : " << attr_item.first
                       << ", so only update to new primitive: " << new_prim_name;
     } else {
       // Convert the specific attr to input and erase the specific attr.
-      auto attr_value = new_prim->GetAttr(ori_attr_name);
+      auto attr_value = new_prim->GetAttr(attr_item.first);
       MS_EXCEPTION_IF_NULL(attr_value);
       auto new_value_node = std::make_shared<ValueNode>(attr_value);
       MS_EXCEPTION_IF_NULL(new_value_node);
       new_value_node->set_abstract(attr_value->ToAbstract());
       manager->AddEdge(cnode, new_value_node);
-      new_prim->EraseAttr(ori_attr_name);
+      new_prim->EraseAttr(attr_item.first);
     }
   }
   // Update the primitive of cnode
