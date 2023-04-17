@@ -18,8 +18,9 @@ import numpy as onp
 import mindspore.nn as nn
 import mindspore.ops as ops
 from mindspore import context, Tensor
+from mindspore.ops.operations.linalg_ops import Eigh
 from mindspore.scipy.linalg import cho_factor, cho_solve
-from mindspore.scipy.ops import Eigh, SolveTriangular
+from mindspore.scipy.ops import SolveTriangular
 from tests.st.scipy_st.utils import create_random_rank_matrix, create_sym_pos_matrix, gradient_check
 
 
