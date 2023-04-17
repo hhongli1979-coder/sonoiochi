@@ -17,7 +17,5 @@
 #include "transform/acl_ir/acl_adapter_info.h"
 
 namespace mindspore {
-namespace transform {
-REGISTER_ACL_OP(DynamicRNN).SetInputPlaceHolderIndex(3, true);
-}  // namespace transform
+namespace transform {}  // namespace transform
 }  // namespace mindspore
