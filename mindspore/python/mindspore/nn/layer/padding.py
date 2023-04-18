@@ -15,7 +15,6 @@
 """ padding """
 from __future__ import absolute_import
 
-from mindspore.common import Tensor
 from mindspore import ops
 from mindspore.ops.operations import nn_ops
 from mindspore.ops.primitive import constexpr, _primexpr
@@ -23,119 +22,6 @@ from mindspore.nn.cell import Cell
 
 __all__ = ['ConstantPad1d', 'ConstantPad2d', 'ConstantPad3d', 'ReflectionPad1d', 'ReflectionPad2d', 'ReflectionPad3d',
            'ZeroPad2d', 'ReplicationPad1d', 'ReplicationPad2d', 'ReplicationPad3d']
-
-
-def _check_dim(dim, target1, target2, cls_name):
-    """check dim"""
-    def _check_func():
-        if dim not in (target1, target2):
-            raise ValueError(f"For '{cls_name}', the in_shape must have {target1} or {target2} dims, but got {dim}.")
-    _check_func()
-
-
-@_primexpr
-def _check_padding_dimension(dimension, padding):
-    r"""
-    Validate the input padding and add placeholders if needed.
-    Note: the input 'padding' in this function is already converted to list of lists to match MirrorPad
-    """
-    def _check_padding(dimension, padding):
-        if dimension < len(padding):
-            raise ValueError(f"For padding with length {len(padding) * 2}, the dimension of the tensor should "
-                             f"be at least {len(padding)}, but got {dimension}")
-    _check_padding(dimension, padding)
-    # add place holders
-    if dimension > len(padding):
-        padding = [(0, 0) for _ in range(dimension - len(padding))] + [x for x in padding]
-    return padding
-
-
-def _swap_to_ms_padding_order(padding):
-    r"""
-    Check whether the input padding is a tuple or an int converted to a tuple.
-    Check if the length of padding is divisible by 2.
-    Convert the input padding to the format that MirrorPad would understand.
-    """
-    number_of_paddings = len(padding) // 2
-    new_padding = [[0, 0]] * number_of_paddings
-    for i in range(number_of_paddings):
-        new_padding[i] = [padding[2 * i], padding[2 * i + 1]]
-    # reverse the padding list to match the order of paddings for MirrorPad
-    new_padding.reverse()
-    return new_padding
-
-
-@_primexpr
-def _check(input_shape, padding, name):
-    """
-    Check relationship between input shape and padding to make sure after negative dimension padding the out is
-    positive.
-    """
-    def _check_len(input_shape, padding):
-        if len(input_shape) < len(padding):
-            msg = "For '{}', the dimension of input must more than or equal to len(padding)/2, " \
-                "but got {}".format(name, len(input_shape))
-            raise ValueError(msg)
-
-    def _check_item(item, input_shape, index, dim_name):
-        if item < -input_shape[index]:
-            msg = "For '{}', the shape of input after padding must be positive, the input shape is {}, " \
-                  "value of parameter 'padding' applied to the {} dimension of input must " \
-                  "no less than -{}, but got {}".format(name, input_shape, dim_name, input_shape[index], item)
-            raise ValueError(msg)
-
-    def _check_item_two(item0, item1, input_shape, index, dim_name):
-        if input_shape[index] + item0 + item1 <= 0:
-            msg = "For '{}', the shape of input after padding must be positive, the input shape is {}, " \
-                  "but the {} dimension of input shape {} plus padding {} and {} resulted in a non-positive output " \
-                  "shape.".format(name, input_shape, dim_name, input_shape[index], item0, item1)
-            raise ValueError(msg)
-
-    _check_len(input_shape, padding)
-    if len(input_shape) > len(padding):
-        if len(padding) == 2 and isinstance(padding[0], int):
-            padding = [(0, 0) for i in range(len(input_shape) - 1)] + [padding]
-        else:
-            padding = [(0, 0) for i in range(len(input_shape) - len(padding))] + [x for x in padding]
-    for index, item in enumerate(padding):
-        if index == 0:
-            dim_name = '1st'
-        elif index == 1:
-            dim_name = '2nd'
-        elif index == 2:
-            dim_name = '3rd'
-        else:
-            dim_name = str(index + 1) + 'th'
-
-        _check_item(item[0], input_shape, index, dim_name)
-        _check_item(item[1], input_shape, index, dim_name)
-        _check_item_two(item[0], item[1], input_shape, index, dim_name)
-    return padding
-
-
-@constexpr
-def _get_new_padding(padding):
-    """get non-negative padding and make negative position."""
-    new_padding = [[item[0], item[1]] for item in padding]
-    start = [0 for i in range(len(new_padding))]
-    end = [0 for i in range(len(new_padding))]
-    for index, item in enumerate(new_padding):
-        if item[0] < 0:
-            start[index] = item[0]
-            new_padding[index][0] = 0
-        if item[1] < 0:
-            end[index] = item[1]
-            new_padding[index][1] = 0
-    new_padding = tuple(new_padding)
-    return new_padding, start, end
-
-
-@_primexpr
-def _get_begin_size(shape, begin, end):
-    """Calculate begin and size for ops.Slice."""
-    size = tuple([shape[i] + begin[i] + end[i] for i in range(len(shape))])
-    begin = tuple([int(-i) for i in begin])
-    return begin, size
 
 
 class _ConstantPadNd(Cell):
@@ -167,63 +53,15 @@ class _ConstantPadNd(Cell):
         ValueError: If the output shape after padding is not positive.
     """
 
-    def __init__(self, padding, value, name='ConstantPadNd'):
+    def __init__(self, padding, value):
         """Initialize Pad."""
         super(_ConstantPadNd, self).__init__()
-        if isinstance(padding, int):
-            if name == 'ConstantPad1d':
-                padding = (padding, padding)
-            elif name in ['ConstantPad2d', 'ZeroPad2d']:
-                padding = (padding, padding, padding, padding)
-            elif name == 'ConstantPad3d':
-                padding = (padding, padding, padding, padding, padding, padding)
-
-        elif isinstance(padding, tuple):
-            if len(padding) % 2 != 0:
-                msg = "For '{}', the length of parameter 'padding' with tuple type must be a multiple of 2, " \
-                      "but got {}".format(name, len(padding))
-                raise ValueError(msg)
-            if name == 'ConstantPad1d' and len(padding) != 2:
-                msg = "For '{}', the length of parameter 'padding' with tuple type must equal to 2." \
-                      "but got {}".format(name, len(padding))
-                raise ValueError(msg)
-            if name in ['ConstantPad2d', 'ZeroPad2d'] and len(padding) > 4:
-                msg = "For '{}', the length of parameter 'padding' with tuple type must no more than 4." \
-                      "but got {}".format(name, len(padding))
-                raise ValueError(msg)
-            if name == 'ConstantPad3d' and len(padding) > 6:
-                msg = "For '{}', the length of parameter 'padding' with tuple type must no more than 6." \
-                      "but got {}".format(name, len(padding))
-                raise ValueError(msg)
-
-        else:
-            msg = "For '{}', the type of parameter 'padding' must be in [int, tuple], " \
-                  "but got {}".format(name, type(padding))
-            raise TypeError(msg)
-
-        if not isinstance(value, (int, float)):
-            msg = "For '{}', the type of parameter 'value' must be in [int, float], " \
-                  "but got {}".format(name, type(value))
-            raise TypeError(msg)
-
         self.value = value
-        self.padding = _swap_to_ms_padding_order(padding)
-        self._name = name
+        self.padding = padding
 
     def construct(self, x):
         """Construct the pad net."""
-        input_shape = x.shape
-        padding = _check(input_shape, self.padding, self._name)
-        new_padding, start, end = _get_new_padding(padding)
-        mask = ops.OnesLike()(x)
-        output = ops.Pad(new_padding)(x)
-        mask = ops.Pad(new_padding)(mask)
-        ones = ops.OnesLike()(output)
-        value = ops.Fill()(output.dtype, output.shape, self.value)
-        output = ops.Add()(ops.Mul()(mask, output), ops.Mul()(ops.Sub()(ones, mask), value))
-        slice_op = ops.Slice()
-        begin, size = _get_begin_size(output.shape, start, end)
-        output = slice_op(output, begin, size)
+        output = ops.pad(x, self.padding, mode='constant', value=self.value)
         return output
 
 
@@ -302,7 +140,9 @@ class ConstantPad1d(_ConstantPadNd):
     """
 
     def __init__(self, padding, value):
-        super(ConstantPad1d, self).__init__(padding, value, name='ConstantPad1d')
+        if isinstance(padding, int):
+            padding = (padding, padding)
+        super(ConstantPad1d, self).__init__(padding, value)
 
 
 class ConstantPad2d(_ConstantPadNd):
@@ -354,7 +194,9 @@ class ConstantPad2d(_ConstantPadNd):
     """
 
     def __init__(self, padding, value):
-        super(ConstantPad2d, self).__init__(padding, value, name='ConstantPad2d')
+        if isinstance(padding, int):
+            padding = (padding, padding, padding, padding)
+        super(ConstantPad2d, self).__init__(padding, value)
 
 
 class ConstantPad3d(_ConstantPadNd):
@@ -412,7 +254,9 @@ class ConstantPad3d(_ConstantPadNd):
     """
 
     def __init__(self, padding, value):
-        super(ConstantPad3d, self).__init__(padding, value, name='ConstantPad3d')
+        if isinstance(padding, int):
+            padding = (padding, padding, padding, padding, padding, padding)
+        super(ConstantPad3d, self).__init__(padding, value)
 
 
 class _ReflectionPadNd(Cell):
@@ -424,28 +268,17 @@ class _ReflectionPadNd(Cell):
     def __init__(self, padding, name="ReflectionPadNd"):
         super(_ReflectionPadNd, self).__init__()
         self.name = name
-        # check if padding and its elements are valid
         if not isinstance(padding, tuple):
             raise TypeError(f"For '{self.name}' the input 'padding' must be an integer or tuple, "
                             f"but got {type(padding).__name__}")
         if len(padding) % 2 != 0:
             raise ValueError(f"For '{self.name}' the length of input 'padding' must be divisible by 2, "
                              f"but got padding of length {len(padding)}. ")
-        if not all(isinstance(i, int) for i in padding):
-            raise TypeError(f"For '{self.name}' every element in 'padding' must be integer, "
-                            f"but got {padding}. ")
-        if not all(i >= 0 for i in padding):
-            raise ValueError(f"For '{self.name}' every element in 'padding' must be >= 0. "
-                             f"but got {padding}. ")
-        self.padding = _swap_to_ms_padding_order(padding)
+        self.padding = padding
 
     def construct(self, x):
-        input_shape = x.shape
-        if not self.padding:
-            return x
-        padding = _check_padding_dimension(len(input_shape), self.padding)
-        x = ops.MirrorPad(mode='REFLECT')(x, Tensor(padding))
-        return x
+        output = ops.pad(x, self.padding, mode='reflect', value=None)
+        return output
 
 
 class ReflectionPad1d(_ReflectionPadNd):
@@ -660,8 +493,7 @@ class ZeroPad2d(_ConstantPadNd):
     """
 
     def __init__(self, padding):
-        value = 0
-        super(ZeroPad2d, self).__init__(padding, value, name='ZeroPad2d')
+        super(ZeroPad2d, self).__init__(padding, 0)
 
 
 class _ReplicationPadNd(Cell):
