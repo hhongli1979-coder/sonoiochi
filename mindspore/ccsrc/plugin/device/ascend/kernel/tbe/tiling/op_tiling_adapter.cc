@@ -455,7 +455,7 @@ void OpTilingCalculateAdapter::InitOpIoName(const CNodePtr &node) {
 }
 
 ::ge::NodePtr OpTilingCalculateAdapter::CreateGeNode(const CNodePtr &node, ::ge::ComputeGraphPtr *ge_graph,
-                                                     const std::map<uint32_t, tensor::TensorPtr> &,
+                                                     const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map,
                                                      const std::string &op_compile_info) {
   MS_EXCEPTION_IF_NULL(node);
   op_name_ = common::AnfAlgo::GetCNodeName(node);
