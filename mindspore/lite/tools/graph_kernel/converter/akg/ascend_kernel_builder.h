@@ -24,6 +24,7 @@ namespace mindspore::graphkernel {
 class AscendKernelBuilder : public AkgKernelBuilder {
  public:
   bool CompileJsonsInAnfnodes(const AnfNodePtrList &node_list) override;
+  ParameterPtr GenerateAkgKernelNodes(const FuncGraphPtr &func_graph) override{return nullptr;};
   AnfNodePtr CreateCustomOp(const FuncGraphPtr &func_graph, const CNodePtr &cnode) override;
 
  private:

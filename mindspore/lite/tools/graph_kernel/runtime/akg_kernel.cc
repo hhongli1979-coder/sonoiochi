@@ -20,18 +20,20 @@
 #include <utility>
 #include <numeric>
 #include <functional>
+#include <sys/stat.h>
 #include "tools/graph_kernel/common/utils.h"
 #include "src/tensor.h"
 #include "src/common/utils.h"
 #include "src/common/tensor_util.h"
 #include "src/litert/kernel_registry.h"
 #include "schema/model_generated.h"
+#include "src/common/file_utils.h"
 
 namespace mindspore::kernel {
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
-constexpr auto kAkgKernelSo = "akgkernels.so";
+constexpr char kReadFileMode[] = "r+";
 namespace {
 int TmpAkgParallelLaunchFunc(AkgParallelLambda flambda, void *cdata, int num_task) {
   /*
@@ -105,17 +107,44 @@ void AkgKernel::AkgParallelLaunchFunc(AkgParallelLambda flambda, void *cdata, in
   cached_akg_lambda_ = nullptr;
   cached_runtimeargs_ = nullptr;
 }
+class AkgLibraryLoader : public lite::DynamicLibraryLoader{
+  public:
+  static AkgLibraryLoader* GetInstance(){
+    static AkgLibraryLoader inst;
+    return &inst;
+  }
+};
+
+int AkgKernel::LoadAkgLib( void* data,size_t file_size){
+  static std::once_flag flag;
+  static int ret;
+  std::call_once(flag,[&,this]()-> void {
+    if(lite::WriteToBin(kAkgKernelSo,data,file_size)){
+        MS_LOG(ERROR) << "write data to " << kAkgKernelSo <<" failed.";
+        ret = lite::RET_ERROR;
+    }
+    ret = AkgLibraryLoader::GetInstance()->Open(kAkgKernelSo);});
+    return ret;
+}
 
 int AkgKernel::Prepare() {
-  if (handle_ != nullptr || kernel_func_ != nullptr) {
+  if (kernel_func_ != nullptr) {
     return RET_OK;
   }
-  handle_ = dlopen(kAkgKernelSo, RTLD_LAZY | RTLD_LOCAL);
-  if (handle_ == nullptr) {
+  if(in_tensors_.size() <= 1){
+    MS_LOG(ERROR) << "The number of input tensor in AkgKernel must greater than one, but now got " << in_tensors_.size();
+    return lite::RET_INPUT_TENSOR_ERROR;
+  }
+  auto akg_lib_tensor = in_tensors_.at(in_tensors_.size()-1);
+  auto akg_lib_ptr = akg_lib_tensor->data();
+  auto akg_lib_size = akg_lib_tensor->Size();
+  if (LoadAkgLib(akg_lib_ptr, akg_lib_size)!= RET_OK) {
     MS_LOG(ERROR) << "Load [" << kAkgKernelSo << "] failed. kernel: [" << kernel_name_ << "]";
     return RET_ERROR;
   }
-  kernel_func_ = dlsym(handle_, kernel_name_.c_str());
+  kernel_func_ = AkgLibraryLoader::GetInstance()->GetFunc(kernel_name_.c_str());
+  // the last input tensor is akgkernels.so, so we need to remove it.
+  in_tensors_.pop_back();
   if (kernel_func_ == nullptr) {
     MS_LOG(ERROR) << "Undefined symbol [" << kernel_name_ << "] in [" << kAkgKernelSo << "]";
     return RET_ERROR;
@@ -123,7 +152,8 @@ int AkgKernel::Prepare() {
   const size_t kAddrAlign = 32;
   const size_t kAddrAlignMask = 0x1f;
   const_inputs_.reserve(in_tensors_.size());
-  for (auto &input : in_tensors_) {
+  for (size_t i = 0; i < in_tensors_.size(); i++) {
+    auto input = in_tensors_[i];
     // the data address should align in 32 bytes.
     if (input->IsConst() && (reinterpret_cast<size_t>(input->data()) & kAddrAlignMask) != 0) {
       auto buffer = static_cast<int8_t *>(input->data());
