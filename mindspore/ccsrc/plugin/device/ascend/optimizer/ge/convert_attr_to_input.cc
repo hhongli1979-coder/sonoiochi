@@ -81,7 +81,6 @@ static const std::map<std::string, kAttrToInputInfo> kNeedTransMap = {
   {"SplitD", {"Split", {{"axis", "split_dim"}}}},
   {"ConcatD", {"Concat", {{"axis", "concat_dim"}}}},
   {"SplitVD", {"SplitV", {{"size_splits", "size_splits"}, {"split_dim", "split_dim"}}}},
-  {"Transpose", {"Transpose", {{"perm", "perm"}}}},
   {"SpaceToBatchND", {"SpaceToBatchND", {{"block_shape", "block_shape"}, {"paddings", "paddings"}}}},
   {"BatchToSpace", {"BatchToSpace", {{"crops", "crops"}}}},
   {"SpaceToBatch", {"SpaceToBatch", {{"paddings", "paddings"}}}},
@@ -115,8 +114,6 @@ const AnfNodePtr ConvertAttrToInput::Process(const FuncGraphPtr &graph, const An
 
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  MS_LOG(INFO) << "Begin to convert attr to input for node: " << node->DebugString();
-
   const auto &origin_prim = common::AnfAlgo::GetCNodePrimitive(node);
   MS_EXCEPTION_IF_NULL(origin_prim);
   const auto &item = kNeedTransMap.at(origin_prim->name());
@@ -130,6 +127,7 @@ const AnfNodePtr ConvertAttrToInput::Process(const FuncGraphPtr &graph, const An
   auto new_prim = std::make_shared<Primitive>(new_prim_name);
   MS_EXCEPTION_IF_NULL(new_prim);
   (void)new_prim->SetAttrs(origin_attrs);
+  MS_LOG(INFO) << "Begin to convert attr to input for node: " << node->DebugString() << "new name: " << new_prim_name;
   for (const auto &attr_item : attr_input_info) {
     if (origin_attrs.count(attr_item.first) == 0) {
       MS_LOG(WARNING) << "Origin primitive: " << origin_prim->name() << "has no attr : " << attr_item.first
@@ -147,6 +145,7 @@ const AnfNodePtr ConvertAttrToInput::Process(const FuncGraphPtr &graph, const An
   }
   // Update the primitive of cnode
   manager->SetEdge(cnode, kIndex0, std::make_shared<ValueNode>(new_prim));
+  cnode->set_fullname_with_scope("");
   MS_LOG(INFO) << "End, new node: " << node->DebugString();
   return node;
 }
