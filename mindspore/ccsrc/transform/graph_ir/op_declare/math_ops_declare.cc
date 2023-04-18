@@ -108,6 +108,12 @@ ATTR_MAP(IsNan) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(IsNan) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(IsNan, kNameIsNan, ADPT_DESC(IsNan))
 
+// IsInf
+INPUT_MAP(IsInf) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(IsInf) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(IsInf) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(IsInf, prim::kPrimIsInf->name(), ADPT_DESC(IsInf))
+
 // LpNorm
 INPUT_MAP(LpNorm) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(LpNorm) = {{"p", ATTR_DESC(p, AnyTraits<int64_t>())},
@@ -167,4 +173,9 @@ ATTR_MAP(Conj) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Conj) = {{0, OUTPUT_DESC(output)}};
 REG_ADPT_DESC(Conj, prim::kPrimConj->name(), ADPT_DESC(Conj))
 
+// NextAfter
+INPUT_MAP(NextAfter) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
+ATTR_MAP(NextAfter) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(NextAfter) = {{0, OUTPUT_DESC(output)}};
+REG_ADPT_DESC(NextAfter, prim::kPrimNextAfter->name(), ADPT_DESC(NextAfter))
 }  // namespace mindspore::transform
