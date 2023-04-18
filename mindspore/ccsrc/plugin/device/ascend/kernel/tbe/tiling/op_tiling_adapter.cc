@@ -355,10 +355,12 @@ void OpTilingCalculateAdapter::ConvertAtomicCompileInfo(const CNodePtr &node, ::
   return constant_op;
 }
 
-std::map<std::size_t, ::ge::NodePtr> OpTilingCalculateAdapter::ConvertDepends(
-  const CNodePtr &node, const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map, const ::ge::OpDescPtr &op_desc,
+std::vector<std::tuple<std::size_t, ::ge::NodePtr>> OpTilingCalculateAdapter::ConvertDepends(
+  const CNodePtr &node, const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map, ::ge::OpDescPtr *op_desc,
   ::ge::ComputeGraphPtr *ge_graph) {
   MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(op_desc);
+  MS_EXCEPTION_IF_NULL(*op_desc);
   auto depends_list_me = abstract::GetValueDependArgIndices(node);
   if (depends_list_me.empty() || AnfAlgo::IsDynamicShapeSkipExecute(node)) {
     MS_LOG(DEBUG) << "The node " << op_name_ << " has no infer depend.";
@@ -371,7 +373,7 @@ std::map<std::size_t, ::ge::NodePtr> OpTilingCalculateAdapter::ConvertDepends(
 
   auto input_names_attr = common::AnfAlgo::GetNodeAttr<std::vector<std::string>>(node, "input_names");
   std::vector<std::string> op_infer_depends;
-  std::map<std::size_t, ::ge::NodePtr> constant_ops;
+  std::vector<std::tuple<std::size_t, ::ge::NodePtr>> constant_ops;
   for (auto index : depends_list_me) {
     if (LongToSize(index) > input_names_attr.size()) {
       MS_LOG(EXCEPTION) << "Input index " << index << " should not be greater than input_names' size "
@@ -390,10 +392,10 @@ std::map<std::size_t, ::ge::NodePtr> OpTilingCalculateAdapter::ConvertDepends(
     }
     ::ge::NodePtr ge_constant_op = NewConstantOp(node, depend_name, const_tensor, ge_graph, index);
     auto original_index = AnfAlgo::GetInputKernelIdxByGraphIdx(node, index);
-    constant_ops[original_index] = ge_constant_op;
+    constant_ops.emplace_back(std::tuple<std::size_t, ::ge::NodePtr>(original_index, ge_constant_op));
     op_infer_depends.emplace_back(depend_name);
   }
-  (void)op_desc->SetOpInferDepends(op_infer_depends);
+  (void)(*op_desc)->SetOpInferDepends(op_infer_depends);
   return constant_ops;
 }
 
@@ -468,9 +470,12 @@ void OpTilingCalculateAdapter::InitOpIoName(const CNodePtr &node) {
   ConvertAttrs(node, &op_desc);
   ConvertCompileInfo(node, &op_desc);
   ConvertAtomicCompileInfo(node, &op_desc);
+  std::vector<std::tuple<std::size_t, ::ge::NodePtr>> constant_ops =
+    ConvertDepends(node, depend_tensor_map, &op_desc, ge_graph);
   MS_EXCEPTION_IF_NULL(ge_graph);
   MS_EXCEPTION_IF_NULL(*ge_graph);
   auto ge_node = (*ge_graph)->AddNode(op_desc);
+  AddEdge(ge_node, constant_ops);
   return ge_node;
 }
 
