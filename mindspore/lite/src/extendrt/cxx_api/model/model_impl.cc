@@ -45,6 +45,7 @@ const char *const kDataFlowGraphName = "data_flow_graph";
 constexpr size_t kMaxSectionNum = 100;
 constexpr size_t kMaxConfigNumPerSection = 1000;
 std::shared_mutex g_model_converter_lock;
+constexpr auto kAscendProviderGe = "ge";
 
 std::map<std::string, tensor::TensorPtr> GetParams(const FuncGraphPtr &anf_graph) {
   MS_EXCEPTION_IF_NULL(anf_graph);
@@ -117,13 +118,51 @@ FuncGraphPtr CreateFuncGraphFromDataFlow(const void *model_data, size_t data_siz
 }
 }  // namespace
 
-void ModelImpl::SetMsContext() {
-  if (MsContext::GetInstance() != nullptr) {
-    auto back_policy_env = std::getenv("ASCEND_BACK_POLICY");
-    if (back_policy_env != nullptr) {
-      MsContext::GetInstance()->set_backend_policy(std::string(back_policy_env));
-    }
+void ModelImpl::SetMsContext(const std::shared_ptr<Context> &model_context) {
+  auto inst_mscontext = MsContext::GetInstance();
+  if (inst_mscontext == nullptr) {
+    MS_LOG(INFO) << "MsContext is null.";
+    return;
   }
+  if (config_info_.empty() || config_info_.find(lite::kAscendContextSection) == config_info_.end()) {
+    MS_LOG(INFO) << "There is no ascend context info in config file.";
+    return;
+  }
+  auto config_info_ascend = config_info_.at(lite::kAscendContextSection);
+  if (config_info_ascend.find(lite::kRankTableFilePathKey) == config_info_ascend.end()) {
+    MS_LOG(INFO)
+      << "There is no rank table file in Ascend section of config file, distributed inference is not enabled."
+      << " If using distributed inference, make sure rank_table_file in the config file,"
+      << " device_id and rank_id are set in AscendDeviceInfo.";
+    return;
+  }
+  auto rank_table_file = config_info_ascend[lite::kRankTableFilePathKey];
+  inst_mscontext->set_param<std::string>(MS_CTX_RANK_TABLE_FILE, rank_table_file);
+  MS_LOG(INFO) << "Distributed inference is enabled, rank table file: " << rank_table_file;
+
+  auto device_list = model_context->MutableDeviceInfo();
+  auto ascend_info_iter = std::find_if(device_list.begin(), device_list.end(),
+                                       [&](std::shared_ptr<mindspore::DeviceInfoContext> &device_info) {
+                                         return (device_info->GetProvider() == kAscendProviderGe);
+                                       });
+  if (ascend_info_iter == device_list.end()) {
+    MS_LOG(ERROR) << "AscendDeviceInfo is not set. If using distributed inference, make sure device_id "
+                     "and rank_id are set in AscendDeviceInfo";
+    return;
+  }
+  auto device_info = *(ascend_info_iter);
+  auto ascend_info = device_info->Cast<mindspore::AscendDeviceInfo>();
+  if (ascend_info->GetDeviceID() < 0 || ascend_info->GetRankID() < 0) {
+    MS_LOG(ERROR) << "device_id and rank_id is not set. If using distributed inference, make sure device_id "
+                     "and rank_id are set in AscendDeviceInfo";
+    return;
+  }
+
+  auto device_id = ascend_info->GetDeviceID();
+  auto rank_id = ascend_info->GetRankID();
+  inst_mscontext->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id);
+  inst_mscontext->set_param<uint32_t>(MS_CTX_RANK_ID, rank_id);
+  MS_LOG(INFO) << "set device id: " << device_id << ", rank id: " << rank_id;
 }
 
 std::mutex ConverterPlugin::mutex_;
@@ -224,7 +263,7 @@ Status ModelImpl::BuildByBufferImpl(const void *model_buff, size_t model_size, M
     MS_LOG(ERROR) << "Model has been called Build";
     return kLiteError;
   }
-  SetMsContext();
+  SetMsContext(model_context);
   auto thread_num = model_context->GetThreadNum();
   if (thread_num < 0) {
     MS_LOG(ERROR) << "Invalid thread num " << thread_num;
@@ -290,7 +329,7 @@ Status ModelImpl::Build(const FuncGraphPtr &func_graph, const std::shared_ptr<Co
     MS_LOG(ERROR) << "Model has been called Build";
     return kLiteError;
   }
-  SetMsContext();
+  SetMsContext(model_context);
   auto thread_num = model_context->GetThreadNum();
   if (thread_num < 0) {
     MS_LOG(ERROR) << "Invalid thread num " << thread_num;
@@ -347,7 +386,7 @@ Status ModelImpl::Build(const std::vector<std::shared_ptr<ModelImpl>> &model_imp
   if (model_impls.size() == 1) {
     return model_impls[0]->Build(model_paths[0], model_type, model_context);
   }
-  SetMsContext();
+  model_impls[0]->SetMsContext(model_context);
   auto thread_num = model_context->GetThreadNum();
   if (thread_num < 0) {
     MS_LOG(ERROR) << "Invalid thread num " << thread_num;

@@ -506,6 +506,11 @@ int BenchmarkUnifiedApi::InitMSContext(const std::shared_ptr<mindspore::Context>
     if (back_policy_env != nullptr) {
       ascend_device_info->SetProvider(back_policy_env);
     }
+    if (flags_->device_id_ >= 0 && flags_->rank_id_ >= 0) {
+      ascend_device_info->SetDeviceID(flags_->device_id_);
+      ascend_device_info->SetRankID(flags_->rank_id_);
+      ascend_device_info->SetProvider("ge");
+    }
     device_list.push_back(ascend_device_info);
   }
 

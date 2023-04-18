@@ -393,6 +393,16 @@ class MS_API AscendDeviceInfo : public DeviceInfoContext {
   /// \return The device id.
   uint32_t GetDeviceID() const;
 
+  /// \brief Set the distribution rank id.
+  ///
+  /// \param[in] rank_id The rank id.
+  void SetRankID(uint32_t rank_id);
+
+  /// \brief Get the distribution rank id.
+  ///
+  /// \return The rank id.
+  uint32_t GetRankID() const;
+
   /// \brief Set AIPP configuration file path.
   ///
   /// \param[in] cfg_path AIPP configuration file path.
