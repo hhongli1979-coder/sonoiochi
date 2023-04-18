@@ -145,6 +145,11 @@ inline BaseOperatorPtr CreateOperatorByCNode(const CNodePtr &cnode) {
     (void)primc_ptr->SetAttrs(prim->attrs());
     AdditionalAttrProcess(primc_ptr, cnode);
   }
+
+  if (!primc_ptr) {
+    MS_LOG(ERROR) << "Get primtive c failed, node name: " << cnode->DebugString() << ", ori name: " << ori_kernel_name
+                  << ", key name: " << kernel_name;
+  }
   MS_EXCEPTION_IF_NULL(primc_ptr);
 
   static auto operator_fns = ops::OperatorRegister::GetInstance().GetOperatorMap();
