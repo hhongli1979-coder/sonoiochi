@@ -420,8 +420,9 @@ void InferOp(const CNodePtr &cnode, void *args) {
     enable_new_acl = "0";
     MS_LOG(WARNING) << "Can not find ENABLE_NEW_ACL in environment.";
   }
-
-  if (auto kernel_mod_type = kernel_mod->GetKernelModType(); (IsCpuGpuKernelMod(kernel_mod_type) || enable_new_acl != "0")) {
+  auto kernel_type = AnfAlgo::GetKernelType(cnode);
+  if (auto kernel_mod_type = kernel_mod->GetKernelModType();
+      (IsCpuGpuKernelMod(kernel_mod_type) || (enable_new_acl != "0" && kernel_type == ACL_KERNEL))) {
     auto update = kernel::AbstractArgsFromCNode(cnode, IsDeprecatedCpuOrGpuKernelMod(kernel_mod_type));
     update.depend_tensor_map = std::move(kernel_args.depend_tensor_map);
     kernel::SetInputsByDependMap(update.depend_tensor_map, &update.inputs, IsCpuKernelMod(kernel_mod_type));
