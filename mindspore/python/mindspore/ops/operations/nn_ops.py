@@ -7626,8 +7626,8 @@ class Conv3D(Primitive):
 
     where :math:`k` is kernel,
     :math:`ccor` is the `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_ ,
-    :math:`C_{in}` is the channel number of the input, :math:`out_{j}` corresponds to the jth channel of
-    the output and :math:`j` is in the range of :math:`[0, C_{out}-1]`. :math:`\text{weight}(C_{\text{out}_j}, k)`
+    :math:`C_{in}` is the channel number of the input, :math:`out_{j}` corresponds to the :math:`j`-th channel of
+    the output and :math:`j` is in the range of :math:`[0, C_{out} - 1]`. :math:`\text{weight}(C_{\text{out}_j}, k)`
     is a convolution kernel slice with shape
     :math:`(\text{kernel_size[0]}, \text{kernel_size[1]}, \text{kernel_size[2]})`,
     where :math:`\text{kernel_size[0]}`, :math:`\text{kernel_size[1]}` and :math:`\text{kernel_size[2]}` are
@@ -10301,8 +10301,8 @@ class FractionalMaxPoolWithFixedKsize(Primitive):
 
 class ChannelShuffle(Primitive):
     r"""
-    Divide the channels in a tensor of shape (*, C, H, W) into g groups and
-    rearrange them as (*, C/g, g, H*W), while keeping the original tensor shapes.
+    Divide the channels in a tensor of shape :math:`(*, C, H, W)` into :math:`g` groups and
+    rearrange them as :math:`(*, \frac C g, g, H*W)`, while keeping the original tensor shapes.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.

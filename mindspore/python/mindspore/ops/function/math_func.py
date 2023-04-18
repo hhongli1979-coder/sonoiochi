@@ -3417,7 +3417,7 @@ def slogdet(input):
     Computes the sign and the log of the absolute value of the determinant of one or more square matrices.
 
     Args:
-        input (Tensor): A matrix to be calculated, its shape is :math:`[..., M, M]`.
+        input (Tensor): A matrix to be calculated, its shape is :math:`(..., M, M)`.
           The matrix must be at least two dimensions, and the last two
           dimensions must be the same size. Data type must be float32, float64, complex64 or complex128.
 
@@ -3902,8 +3902,8 @@ def equal(input, other):
     .. math::
 
         out_{i} =\begin{cases}
-            & \text{True,    if } x_{i} = y_{i} \\
-            & \text{False,   if } x_{i} \ne y_{i}
+            & \text{True,    if } input_{i} = other_{i} \\
+            & \text{False,   if } input_{i} \ne other_{i}
             \end{cases}
 
     Note:
@@ -4697,7 +4697,7 @@ def logspace(start, end, steps, base=10, *, dtype=mstype.float32):
         dtype (mindspore.dtype, optional): The dtype of output. Default: mstype.float32.
 
     Returns:
-        Tensor has the shape as (step, ). Its datatype is set by the attr 'dtype'.
+        Tensor has the shape as :math:`(step, )`. Its datatype is set by the attr 'dtype'.
 
     Raises:
         TypeError: If `start` is not a float or a Tensor.
@@ -7814,17 +7814,18 @@ def norm(A, ord=None, dim=None, keepdim=False, *, dtype=None):
 
 
 def lu_unpack(LU_data, LU_pivots, unpack_data=True, unpack_pivots=True):
-    """
+    r"""
     Converts `LU_data` and `LU_pivots` back into P, L and U matrices, where
     P is a permutation matrix, L is a lower triangular matrix, and U is an
     upper triangular matrix. Typically, `LU_data` and `LU_pivots` are generated
     from the LU decomposition of a matrix.
 
     Args:
-        LU_data (Tensor): The packed LU factorization data. A Tensor of shape :math:`(*, M, N)`, where * is batch
-          dimensions. The dim of `LU_data` must be equal to or greater than 2.
-        LU_pivots (Tensor): The packed LU factorization pivots. A Tensor of shape :math:`(*, min(M, N))`, where * is
-          batch dimensions, with data type int8, uint8, int16, int32, int64.
+        LU_data (Tensor): The packed LU factorization data. A Tensor of shape :math:`(*, M, N)`, where :math:`*` is
+            batch dimensions. The dim of `LU_data` must be equal to or greater than 2.
+        LU_pivots (Tensor): The packed LU factorization pivots. A Tensor of shape :math:`(*, min(M, N))`,
+            where :math:`*` is
+            batch dimensions, with data type int8, uint8, int16, int32, int64.
         unpack_data (bool, optional): A flag indicating if the `LU_data` should be unpacked. If False,
             then the returned L and U are None. Default: True.
         unpack_pivots (bool, optional): A flag indicating if the `LU_pivots` should be unpacked into
@@ -7844,9 +7845,9 @@ def lu_unpack(LU_data, LU_pivots, unpack_data=True, unpack_pivots=True):
         ValueError: If the size of the last dimension of LU_pivots is not equal to the minimum of the sizes of the last
                     two dimensions of LU_data.
         ValueError: If the batch dimensions of LU_data's does not match LU_pivots's batch dimensions.
-        ValueError: On the CPU platform, if the value of `LU_pivots` are out of range :math:`[1, LU_data.shape[-2])`.
+        ValueError: On the CPU platform, if the value of `LU_pivots` are out of range :math:`[1, LU\_data.shape[-2])`.
         RuntimeError: On the Ascend platform, if the value of `LU_pivots` are
-                    out of range :math:`[1, LU_data.shape[-2])`.
+                    out of range :math:`[1, LU\_data.shape[-2])`.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -7946,6 +7947,16 @@ def _check_int_range(arg_value, lower_limit, upper_limit, arg_name=None, prim_na
                               upper_limit, validator.INC_LEFT, arg_name, prim_name)
 
 
+def _check_logits_tensor(logits):
+    if not isinstance(logits, (Tensor, Tensor_)):
+        raise TypeError("The input logits must be tensor")
+
+
+def _check_logits_shape(logits):
+    if not logits.shape:
+        raise ValueError("For gumbel_softmax, the 0-D input is not supported.")
+
+
 def gumbel_softmax(logits, tau=1, hard=False, dim=-1):
     r"""
     Returns the samples from the Gumbel-Softmax distribution and optionally discretizes. If `hard = True`, the returned
@@ -7978,10 +7989,8 @@ def gumbel_softmax(logits, tau=1, hard=False, dim=-1):
         >>> print(output.shape)
         (2, 3)
     """
-    if not isinstance(logits, (Tensor, Tensor_)):
-        raise TypeError("The input logits must be tensor")
-    if logits.shape == ():
-        raise ValueError("For gumbel_softmax, the 0-D input is not supported.")
+    _check_logits_tensor(logits)
+    _check_logits_shape(logits)
     logits_dtype = _get_cache_prim(P.DType)()(logits)
     _check_input_dtype("logits", logits_dtype, [mstype.float16, mstype.float32], "gumbel_softmax")
     _check_attr_dtype("tau", tau, [float], "gumbel_softmax")
@@ -8453,7 +8462,7 @@ def inner(input, other):
 
 
 def bmm(input_x, mat2):
-    """
+    r"""
     Computes matrix multiplication between two tensors by batch.
 
     .. math::

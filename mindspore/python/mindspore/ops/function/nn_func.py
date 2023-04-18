@@ -1737,13 +1737,13 @@ def kl_div(logits, labels, reduction='mean'):
 
     if reduction == 'batchmean':
         kl_div_sum = P.KLDivLoss(reduction='sum')(logits, labels)
-        shape = P.TensorShape()(logits)
+        shape = P.Shape()(logits)
         batch_size = shape[0]
         return kl_div_sum / batch_size
 
     if reduction == 'mean':
         kl_div_sum = P.KLDivLoss(reduction='sum')(logits, labels)
-        shape = P.TensorShape()(logits)
+        shape = P.Shape()(logits)
         total_size = 1
         for dim in shape:
             total_size = total_size * dim
@@ -5741,21 +5741,24 @@ def gelu(input_x, approximate='none'):
     if approximate not in ['none', 'tanh']:
         raise ValueError("For ops.gelu, approximate value should be either 'none' or 'tanh'.")
 
-    output = _get_cache_prim(P.GeLU)()(input_x)
-
+    x_dtype = _get_cache_prim(P.DType)()(input_x)
+    if x_dtype not in [mstype.float16, mstype.float32, mstype.float64]:
+        raise TypeError("For gelu, the input dtype must be float16, float32 or float64, "
+                        "but got {}.".format(x_dtype))
     if approximate == 'tanh':
-        output = _get_cache_prim(P.Pow)()(input_x, Tensor([3]))
-        output = output * Tensor([0.044715]) + input_x
-        output = output * _get_cache_prim(P.Sqrt)()(Tensor(2.0 / pi))
-        output = _get_cache_prim(P.Tanh)()(output) + Tensor([1.0])
-        output = output * input_x * Tensor([0.5])
+        output = _get_cache_prim(P.GeLU)()(input_x)
+    else:
+        output = _get_cache_prim(P.Sqrt)()(Tensor(2.0))
+        output = _get_cache_prim(P.Div)()(input_x, output)
+        output = _get_cache_prim(P.Erf)()(output) + Tensor(1.0)
+        output = input_x * output * Tensor(0.5)
 
     return output
 
 
 def channel_shuffle(x, groups):
     r"""
-    Divide the channels in a tensor of shape :math:`(*, C, H, W)` into g groups and
+    Divide the channels in a tensor of shape :math:`(*, C, H, W)` into :math:`g` groups and
     rearrange them as :math:`(*, \frac{C}{g}, g, H*W)`, while keeping the original tensor shapes.
 
     Args:
@@ -6426,8 +6429,7 @@ def multi_head_attention_forward(query, key, value, embed_dim_to_check, num_head
 
     if attn_mask is not None and attn_mask.dtype == mstype.bool_:
         new_attn_mask = ops.zeros_like(attn_mask, dtype=q.dtype)
-        new_attn_mask.masked_fill(attn_mask, float("-inf"))
-        attn_mask = new_attn_mask
+        attn_mask = new_attn_mask.masked_fill(attn_mask, float("-inf"))
 
     if attn_mask is not None:
         if attn_mask.shape[0] == 1:
