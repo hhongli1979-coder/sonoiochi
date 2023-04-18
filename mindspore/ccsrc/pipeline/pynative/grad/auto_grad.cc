@@ -31,6 +31,8 @@
 #include "pipeline/jit/debug/trace.h"
 #include "frontend/expander/bprop/bprop.h"
 #include "pipeline/pynative/pynative_utils.h"
+#include "pipeline/pynative/grad/ms_function_call_graph.h"
+#include "pipeline/jit/action.h"
 #include "utils/profile.h"
 #include "include/common/utils/primitive_utils.h"
 #include "include/common/utils/convert_utils_py.h"
@@ -56,6 +58,7 @@ const mindspore::HashSet<std::string> kMetaFuncGraphOp{
 };
 
 mindspore::HashMap<std::string, FuncGraphPtr> pass_grad_graph_;
+mindspore::HashMap<std::string, pipeline::ResourcePtr> ms_function_call_graph_compile_cache_;
 
 inline PrimitivePtr GetValueType(const SpecialType &type) {
   if (type == SpecialType::kZerosLikeType) {
@@ -320,6 +323,38 @@ AnfNodePtr HandleRealToComplex(const TensorPtr &input, const AnfNodePtr &din, co
     abstract::AbstractTensor(input_type, input->ToAbstract()->GetShapeTrack()));
   new_din->set_abstract(abs);
   return new_din;
+}
+
+void SetMsFunctionCallGraph(const CNodePtr &cnode, const FuncGraphPtr &call_graph, const std::string &cache_key) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  common::AnfAlgo::SetNodeAttr(kAttrMsFunctionCallNode, MakeValue(true), cnode);
+  call_graph->set_flag(kFlagMsFunctionCallGraph, true);
+  pipeline::ResourcePtr resource;
+  const auto it = ms_function_call_graph_compile_cache_.find(cache_key);
+  bool need_compile = (it == ms_function_call_graph_compile_cache_.end());
+  if (need_compile) {
+    resource = std::make_shared<pipeline::Resource>();
+    resource->set_func_graph(call_graph);
+    ms_function_call_graph_compile_cache_.emplace(cache_key, resource);
+  } else {
+    resource = it->second;
+  }
+  auto fn = [resource, need_compile](const VectorRef &arg_list) -> VectorRef {
+    if (need_compile) {
+      MS_LOG(DEBUG) << "Start emit action for graph " << resource->func_graph()->ToString();
+      auto manager = resource->manager();
+      manager->AddFuncGraph(resource->func_graph(), true);
+      resource->SetBackendAsync([]() { return compile::CreateBackend(); });
+      resource->func_graph()->set_flag(kFlagIsPynativeBpropGraph, true);
+
+      (void)TaskEmitAction(resource);
+      (void)ExecuteAction(resource);
+    }
+    MS_LOG(DEBUG) << "Start execute action for graph " << resource->func_graph()->ToString();
+    compile::VmEvalFuncPtr run = resource->GetResult(pipeline::kOutput).cast<compile::VmEvalFuncPtr>();
+    return utils::cast<VectorRef>((*run)(arg_list));
+  };
+  cnode->set_user_data<MsFunctionCallGraph>(std::make_shared<MsFunctionCallGraph>(fn));
 }
 
 bool IsOutputBothEmpty(const AnfNodePtr &inputs_grad, const AnfNodePtr &weights_grad) {
@@ -655,15 +690,8 @@ bool AutoGradCellImpl::KPynativeWithFProp(const GradParamPtr &grad_param) {
   variable_adjoint->set_k_node(k_node);
   std::vector<CNodePtr> outputs;
   for (size_t i = 0; i < grad_param->op_args.size(); ++i) {
-    CNodePtr din = nullptr;
-    if (grad_param->is_not_support_by_expander) {
-      // bprop_app[0] env
-      din = ad_param()->tape_->NewCNode(
-        {NewValueNode(prim::kPrimTupleGetItem), bprop_cnode, NewValueNode(SizeToLong(i + 1))});
-    } else {
-      din =
-        ad_param()->tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), bprop_cnode, NewValueNode(SizeToLong(i))});
-    }
+    CNodePtr din =
+      ad_param()->tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), bprop_cnode, NewValueNode(SizeToLong(i))});
     din->set_abstract(grad_param->input_abs[i]);
     (void)outputs.emplace_back(din);
   }
@@ -677,8 +705,8 @@ bool AutoGradCellImpl::KPynativeWithFProp(const GradParamPtr &grad_param) {
 CNodePtr AutoGradCellImpl::GetBpropGraphCNode(const GradParamPtr &grad_param, const AnfNodePtrList &args,
                                               AnfNodePtr *const tape_dout) {
   MS_EXCEPTION_IF_NULL(grad_param);
-  if (grad_param->is_not_support_by_expander) {
-    MS_LOG(DEBUG) << "Get control flow graph or op not support by expander";
+  if (grad_param->is_control_flow || grad_param->is_dynamic_shape) {
+    MS_LOG(DEBUG) << "Get control flow graph or dynamic shape";
     return GetBPropFromFProp(grad_param, args, tape_dout);
   }
   return GetBPropFromExpander(grad_param, args, tape_dout);
@@ -703,50 +731,75 @@ CNodePtr AutoGradCellImpl::GetBPropFromExpander(const GradParamPtr &grad_param, 
 
 CNodePtr AutoGradCellImpl::GetBPropFromFProp(const GradParamPtr &grad_param, const AnfNodePtrList &args,
                                              AnfNodePtr *const tape_dout) {
-  MS_EXCEPTION_IF_NULL(grad_param);
-  // Wrap tuple_getitem(fprop_app, 1) in a FuncGraph and optimize it;
-  auto bprop_builder = std::make_shared<FuncGraph>();
-  bprop_builder->debug_info()->set_name("bprop_builder");
+  FuncGraphPtr after_opt_fg = nullptr;
+  AnfNodePtrList bprop_builder_inputs{args.begin(), args.end()};
 
-  AnfNodePtrList fprop_app_inputs{NewValueNode(grad_param->fg)};
-  AnfNodePtrList bprop_builder_inputs;
-  for (const auto &arg : args) {
-    auto param = bprop_builder->add_parameter();
-    param->set_abstract(arg->abstract());
-    (void)fprop_app_inputs.emplace_back(param);
-    (void)bprop_builder_inputs.emplace_back(arg);
+  // Find ad graph in cache
+  const auto it = pass_grad_graph_.find(grad_param->graph_cache_key);
+  bool cache_hit = (it != pass_grad_graph_.end());
+  if (cache_hit) {
+    MS_LOG(DEBUG) << "Get ad grad graph by cache";
+    after_opt_fg = BasicClone(it->second);
+  } else {
+    MS_EXCEPTION_IF_NULL(grad_param);
+    auto bprop_builder = std::make_shared<FuncGraph>();
+    bprop_builder->debug_info()->set_name("bprop_builder");
+
+    AnfNodePtrList fprop_app_inputs{NewValueNode(grad_param->fg)};
+    for (const auto &arg : args) {
+      auto param = bprop_builder->add_parameter();
+      param->set_abstract(arg->abstract());
+      (void)fprop_app_inputs.emplace_back(param);
+    }
+    auto fprop_app = bprop_builder->NewCNode(fprop_app_inputs);
+    // Get bprop from fprop_fg, it is 2th output of fprop_fg
+    auto get_bprop = bprop_builder->NewCNode(
+      {NewValueNode(prim::kPrimTupleGetItem), fprop_app, NewValueNode(static_cast<int64_t>(kIndex1))});
+
+    AnfNodePtrList node_list{get_bprop};
+    auto dout = bprop_builder->add_parameter();
+    dout->set_abstract(grad_param->out_abs);
+    (void)node_list.emplace_back(dout);
+    auto call_bprop = bprop_builder->NewCNode(node_list);
+
+    AnfNodePtrList actual_out{NewValueNode(prim::kPrimMakeTuple)};
+    for (size_t i = 0; i < grad_param->op_args.size(); ++i) {
+      // Index 0 env, skip
+      auto out =
+        bprop_builder->NewCNode({NewValueNode(prim::kPrimTupleGetItem), call_bprop, NewValueNode(SizeToLong(i + 1))});
+      (void)actual_out.emplace_back(out);
+    }
+    bprop_builder->set_output(bprop_builder->NewCNode(actual_out));
+    // Call pass for optimize graph, such as inline
+    after_opt_fg = OptimizeBpropBuilder(bprop_builder);
+    if (grad_param->is_ms_function_graph || !grad_param->use_dynamic_shape_process) {
+      pass_grad_graph_[grad_param->graph_cache_key] = BasicClone(after_opt_fg);
+    }
   }
-  auto fprop_app = bprop_builder->NewCNode(fprop_app_inputs);
-  auto get_bprop = bprop_builder->NewCNode(
-    {NewValueNode(prim::kPrimTupleGetItem), fprop_app, NewValueNode(static_cast<int64_t>(kIndex1))});
 
-  // Get bprop from fprop_fg, it is 2th output of fprop_fg
-  AnfNodePtrList node_list{get_bprop};
-  auto dout = bprop_builder->add_parameter();
-  dout->set_abstract(grad_param->out_abs);
-  (void)node_list.emplace_back(dout);
-  auto call_bprop = bprop_builder->NewCNode(node_list);
-  bprop_builder->set_output(call_bprop);
+  if (!cache_hit && grad_param->is_ms_function_graph && grad_param->is_dynamic_shape && !grad_param->is_control_flow) {
+    const auto &ms_function = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->ms_function();
+    ms_function->SaveForwardOutputTensorInfoInBpropGraph(after_opt_fg);
+  }
 
-  // Call pass for optimize graph, such as inline
-  auto after_opt_fg = OptimizeBpropBuilder(bprop_builder);
-  ad_param()->tape_->set_flag(kFlagMSFunctionGraph, true);
   // Call by tape_
   MS_EXCEPTION_IF_NULL(tape_dout);
   *tape_dout = ZerosLikePlaceHolder(ad_param()->tape_, grad_param->out_abs);
   (void)bprop_builder_inputs.emplace_back(*tape_dout);
   (void)bprop_builder_inputs.insert(bprop_builder_inputs.cbegin(), NewValueNode(after_opt_fg));
-  get_bprop = ad_param()->tape_->NewCNode(bprop_builder_inputs);
-  get_bprop->set_abstract(after_opt_fg->output()->abstract());
+  // get_bprop is a call node
+  auto bprop_cnode = ad_param()->tape_->NewCNode(bprop_builder_inputs);
+  SetMsFunctionCallGraph(bprop_cnode, after_opt_fg, grad_param->graph_cache_key);
+  bprop_cnode->set_abstract(after_opt_fg->output()->abstract());
   // tape_dout is set by next op
-  AddUser(*tape_dout, get_bprop, bprop_builder_inputs.size() - 1);
-  return get_bprop;
+  AddUser(*tape_dout, bprop_cnode, bprop_builder_inputs.size() - 1);
+  return bprop_cnode;
 }
 
 FuncGraphPtr AutoGradCellImpl::GradFuncGraph(const GradParamPtr &grad_param) {
   MS_EXCEPTION_IF_NULL(grad_param);
   // Find ad graph in cache
-  if (!grad_param->use_dynamic_shape_process) {
+  if (grad_param->is_ms_function_graph || !grad_param->use_dynamic_shape_process) {
     const auto it = pass_grad_graph_.find(grad_param->graph_cache_key);
     if (it != pass_grad_graph_.end()) {
       MS_LOG(DEBUG) << "Get ad grad graph by cache";
@@ -795,7 +848,7 @@ FuncGraphPtr AutoGradCellImpl::GradFuncGraph(const GradParamPtr &grad_param) {
   PyNativeAlgo::Common::DumpGraphIR("ad_output_graph.ir", ad_graph);
 
   // Save ad graph in cache
-  if (!grad_param->use_dynamic_shape_process) {
+  if (grad_param->is_ms_function_graph || !grad_param->use_dynamic_shape_process) {
     pass_grad_graph_[grad_param->graph_cache_key] = BasicClone(ad_graph);
   }
   // Replace cnode with valuenode for reduce compute
@@ -920,7 +973,6 @@ void AutoGradCellImpl::ProcessMetaFuncGraphOp(const GradParamPtr &grad_param, co
   auto meta_graph_grad_param =
     std::make_shared<GradParam>(prim, op_args, args_abs_list, out, out_abs, grad_func_graph, nullptr,
                                 grad_param->grad_by_value, grad_param->use_dynamic_shape_process);
-  meta_graph_grad_param->is_not_support_by_expander = true;
   meta_graph_grad_param->is_ms_function_graph = true;
   meta_graph_grad_param->graph_cache_key = grad_param->graph_cache_key;
   if (!KPynativeWithFProp(meta_graph_grad_param)) {
@@ -1912,7 +1964,10 @@ FuncGraphPtr GradPynativeCellEnd(const AutoGradCellImplPtr &auto_grad_cell, cons
   return auto_grad_cell->Finish(weights, grad_position, grad_attr);
 }
 
-void ClearPyNativeAutoGradStaticRes() { pass_grad_graph_.clear(); }
+void ClearPyNativeAutoGradStaticRes() {
+  pass_grad_graph_.clear();
+  ms_function_call_graph_compile_cache_.clear();
+}
 }  // namespace autograd
 }  // namespace pynative
 }  // namespace mindspore

@@ -135,8 +135,6 @@ void TopCellInfo::Clear() {
   resource_ = nullptr;
   fg_ = nullptr;
   graph_info_map_.clear();
-  id_with_op_info_.clear();
-  op_info_with_tensor_object_.clear();
   cnode_hash_with_op_index_.clear();
 }
 
@@ -217,19 +215,9 @@ void TopCellInfo::SetUnpackOutputToGraphInfoMap(const std::string &id, const Anf
   graph_info->node_map[id] = std::make_pair(node, index);
 }
 
-void TopCellInfo::SetIdWithOpInfo(const ValuePtr &v, const std::string &op_info, size_t out_index) {
-  MS_EXCEPTION_IF_NULL(v);
-  if (v->isa<tensor::Tensor>()) {
-    // Only one output, index will be 0
-    const auto t = v->cast<tensor::TensorPtr>();
-    id_with_op_info_[t->id()] = std::make_pair(op_info, out_index);
-  } else if (v->isa<ValueSequence>()) {
-    const auto &v_seq = v->cast<ValueSequencePtr>();
-    // Multi output, index will increase from 1
-    for (const auto &item : v_seq->value()) {
-      SetIdWithOpInfo(item, op_info, ++out_index);
-    }
-  }
+void TopCellInfo::SaveForwardOutputTensorInfoInBpropGraph(const FuncGraphPtr &func_graph) {
+  MS_LOG(DEBUG) << "Save top cell forward output tensor info";
+  SaveForwardOutputTensorInfo(func_graph, !use_dynamic_shape_process_, &replace_info_);
 }
 }  // namespace pynative
 }  // namespace mindspore

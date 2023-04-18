@@ -77,12 +77,10 @@ struct GradParam {
   bool use_dynamic_shape_process{false};
   // Op forward output used in bprop graph
   bool out_used_in_bporp_graph{false};
-  // control flow or auto parallel
-  bool is_not_support_by_expander{false};
   // ms function
   bool is_ms_function_graph{false};
-  // op output index
-  size_t op_index{0};
+  bool is_dynamic_shape{false};
+  bool is_control_flow{false};
   // For pass graph cache key
   std::string graph_cache_key;
 };
