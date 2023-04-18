@@ -608546,7 +608546,7 @@ new file mode 100644
 index 0000000..7c6ad2a
 --- /dev/null
 +++ b/src/fastertransformer/layers/ms_layers/attention.cc
-@@ -0,0 +1,502 @@
+@@ -0,0 +1,503 @@
 +
 +#include "src/fastertransformer/layers/ms_layers/attention.h"
 +#include "src/fastertransformer/kernels/activation_kernels.h"
@@ -608725,6 +608725,7 @@ index 0000000..7c6ad2a
 +public:
 +    bool isSupport(attentionParamRun* param) override
 +    { 
++        return false;
 +        typedef typename std::conditional<std::is_same<T, half>::value, cutlass::half_t, float>::type Type;
 +        return is_fmha_support<Type>(param);
 +    }
