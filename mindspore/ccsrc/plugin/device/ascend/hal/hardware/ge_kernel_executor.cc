@@ -60,6 +60,7 @@ std::pair<KernelType, std::vector<std::shared_ptr<kernel::KernelBuildInfo>>> Que
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list{};
+  opt::ConvertAttrAndInputBeforeAicpuKernelSelect(cnode);
   kernel::AicpuMetadataInfo(cnode, &kernel_info_list);
   if (!kernel_info_list.empty()) {
     return {KernelType::AICPU_KERNEL, kernel_info_list};

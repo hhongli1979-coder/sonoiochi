@@ -542,6 +542,12 @@ bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const OpIn
   if (primitive->GetAttr("dyn_input_sizes") != nullptr) {
     dyn_input_sizes = GetValue<std::vector<int64_t>>(primitive->GetAttr("dyn_input_sizes"));
   }
+  if (primitive->GetAttr("dyn_input_sizes") == nullptr && inputs.size() < real_input_num) {
+    MS_LOG(WARNING) << "The size of inputs in OpIOInfo should be great than real input. Inputs size in OpIOInfo:"
+                    << inputs.size() << ", real input num: " << real_input_num
+                    << ", node: " << kernel_node->fullname_with_scope();
+    return false;
+  }
   if (inputs.size() > 0) {
     if (inputs[0] == nullptr) {
       MS_LOG(EXCEPTION) << "Inputs[0] is nullptr. Op name: " << op_name;

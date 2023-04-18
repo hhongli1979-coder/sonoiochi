@@ -389,7 +389,7 @@ void AscendBackendIRFusionOptimization(const std::shared_ptr<session::KernelGrap
   ir_fusion_pm->AddPass(std::make_shared<opt::StridedSliceGradUpdateInputNames>());
   // ir_fusion_pm->AddPass(std::make_shared<opt::AvgPoolGradUnifyMindIR>());
   // ir_fusion_pm->AddPass(std::make_shared<opt::BatchNormGradUnifyMindIR>());
-  ir_fusion_pm->AddPass(std::make_shared<HistogramFixedWidthFusion>());
+  // ir_fusion_pm->AddPass(std::make_shared<HistogramFixedWidthFusion>());
   ir_fusion_pm->AddPass(std::make_shared<DropoutGenMaskFusion>());
   ir_fusion_pm->AddPass(std::make_shared<SeedAdapter>());
   ir_fusion_pm->AddPass(std::make_shared<AddStatusInputForRandomOperator>());
@@ -726,6 +726,7 @@ PassManagerPtr GetAscendUnifyMindIRPassManager() {
   unify_mindir_pm->AddPass(std::make_shared<opt::AvgPoolGradUnifyMindIR>());
   // unify_mindir_pm->AddPass(std::make_shared<opt::LambFissionGe>());
   unify_mindir_pm->AddPass(std::make_shared<LambFission>());
+  unify_mindir_pm->AddPass(std::make_shared<HistogramFixedWidthFusion>());
   unify_mindir_pm->AddPass(std::make_shared<opt::AscendClipByNormFission>());
   unify_mindir_pm->AddPass(std::make_shared<opt::GeTensorArrayAddFlowCond1>());
   unify_mindir_pm->AddPass(std::make_shared<opt::GeTensorArrayAddFlowCond2>());

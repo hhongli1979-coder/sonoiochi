@@ -100,7 +100,7 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
         continue;
       }
       MS_LOG(ERROR) << "Unsupported input dtype:" << TypeIdLabel(base_type)
-                    << " of node:" << node->fullname_with_scope();
+                    << " in ACL, node:" << node->fullname_with_scope();
       return UNKNOWN_KERNEL_TYPE;
     }
   }
@@ -115,7 +115,7 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
     if (!std::any_of(output_supported_dtypes[i].begin(), output_supported_dtypes[i].end(),
                      [base_type](const ::ge::DataType ge_type) { return ConvertGeType(ge_type) == base_type; })) {
       MS_LOG(WARNING) << "Unsupported output dtype:" << TypeIdLabel(base_type)
-                      << " of node:" << node->fullname_with_scope();
+                      << " in ACL, node:" << node->fullname_with_scope();
       return UNKNOWN_KERNEL_TYPE;
     }
   }

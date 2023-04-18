@@ -26,6 +26,13 @@ ATTR_MAP(CumsumD) = {{"exclusive", ATTR_DESC(exclusive, AnyTraits<bool>())},
 OUTPUT_MAP(CumsumD) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(CumSum, kNameCumSum, ADPT_DESC(CumsumD))
 
+// CumulativeLogsumexp
+INPUT_MAP(CumulativeLogsumexp) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(axis)}};
+ATTR_MAP(CumulativeLogsumexp) = {{"exclusive", ATTR_DESC(exclusive, AnyTraits<bool>())},
+                                 {"reverse", ATTR_DESC(reverse, AnyTraits<bool>())}};
+OUTPUT_MAP(CumulativeLogsumexp) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(CumulativeLogsumexp, prim::kPrimCumulativeLogsumexp->name(), ADPT_DESC(CumulativeLogsumexp))
+
 // Cumsum
 INPUT_MAP(Cumsum) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(axis)}};
 ATTR_INPUT_MAP(Cumsum) = {{"axis", "axis"}};
