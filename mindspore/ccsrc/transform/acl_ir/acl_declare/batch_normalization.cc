@@ -54,5 +54,19 @@ REGISTER_ACL_OP(BNTrainingReduceGrad)
   .Input(5, {"NCHW"}, {"NCHW"})
   .Input(6, {"NCHW"}, {"NCHW"})
   .Output(0, {"NCHW"}, {"NCHW"}, "NCH");
+
+REGISTER_ACL_OP(BNInfer)
+  .Input(0, {"NCHW"}, {"NCHW"}, "NCH")
+  .Input(1, {"NCHW"}, {"NCHW"})
+  .Input(2, {"NCHW"}, {"NCHW"})
+  .Input(3, {"NCHW"}, {"NCHW"})
+  .Input(4, {"NCHW"}, {"NCHW"})
+  .Output(0, {"NCHW"}, {"NCHW"}, "NCH");
+
+REGISTER_ACL_OP(BNInferGrad)
+  .Input(0, {"NCHW"}, {"NCHW"}, "NCH")
+  .Input(1, {"NCHW"}, {"NCHW"})
+  .Input(2, {"NCHW"}, {"NCHW"})
+  .Output(0, {"NCHW"}, {"NCHW"}, "NCH");
 }  // namespace transform
 }  // namespace mindspore
