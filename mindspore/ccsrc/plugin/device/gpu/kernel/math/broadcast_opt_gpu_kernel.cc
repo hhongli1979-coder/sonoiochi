@@ -179,58 +179,124 @@ std::vector<KernelAttr> BroadcastOptGpuKernelMod::GetOpSupport() {
       &BroadcastOptGpuKernelMod::LaunchKernel<op_type, double, double, double>                                         \
   }
 
-#define MS_REG_BROADCAST_OP_SAME_COMPLEX_TYPE(op_type)                                                    \
-  {KernelAttr()                                                                                           \
-     .AddInputAttr(kNumberTypeComplex64)                                                                  \
-     .AddInputAttr(kNumberTypeComplex64)                                                                  \
-     .AddOutputAttr(kNumberTypeComplex64),                                                                \
-   &BroadcastOptGpuKernelMod::LaunchKernel<op_type, Complex<float>, Complex<float>, Complex<float>>},     \
-  {                                                                                                       \
-    KernelAttr()                                                                                          \
-      .AddInputAttr(kNumberTypeComplex128)                                                                \
-      .AddInputAttr(kNumberTypeComplex128)                                                                \
-      .AddOutputAttr(kNumberTypeComplex128),                                                              \
-      &BroadcastOptGpuKernelMod::LaunchKernel<op_type, Complex<double>, Complex<double>, Complex<double>> \
+#define MS_REG_BROADCAST_OP_COMPLEX_TYPE(op_type)                                                           \
+  {KernelAttr()                                                                                             \
+     .AddInputAttr(kNumberTypeComplex64)                                                                    \
+     .AddInputAttr(kNumberTypeComplex64)                                                                    \
+     .AddOutputAttr(kNumberTypeComplex64),                                                                  \
+   &BroadcastOptGpuKernelMod::LaunchKernel<op_type, Complex<float>, Complex<float>, Complex<float>>},       \
+    {KernelAttr()                                                                                           \
+       .AddInputAttr(kNumberTypeComplex128)                                                                 \
+       .AddInputAttr(kNumberTypeComplex128)                                                                 \
+       .AddOutputAttr(kNumberTypeComplex128),                                                               \
+     &BroadcastOptGpuKernelMod::LaunchKernel<op_type, Complex<double>, Complex<double>, Complex<double>>} { \
+      KernelAttr()                                                                                          \
+        .AddInputAttr(kNumberTypeComplex64)                                                                 \
+        .AddInputAttr(kNumberTypeFloat32)                                                                   \
+        .AddOutputAttr(kNumberTypeComplex64),                                                               \
+      &BroadcastOptGpuKernelMod::LaunchKernel<op_type, Complex<float>, float, Complex<float>>},             \
+    {KernelAttr()                                                                                           \
+       .AddInputAttr(kNumberTypeComplex128)                                                                 \
+       .AddInputAttr(kNumberTypeFloat64)                                                                    \
+       .AddOutputAttr(kNumberTypeComplex128),                                                               \
+     &BroadcastOptGpuKernelMod::LaunchKernel<op_type, Complex<double>, double, Complex<double>>},           \
+    {KernelAttr()                                                                                           \
+       .AddInputAttr(kNumberTypeFloat32)                                                                    \
+       .AddInputAttr(kNumberTypeComplex64)                                                                  \
+       .AddOutputAttr(kNumberTypeComplex64),                                                                \
+     &BroadcastOptGpuKernelMod::LaunchKernel<op_type, float, Complex<float>, Complex<float>>},              \
+  {                                                                                                         \
+    KernelAttr()                                                                                            \
+      .AddInputAttr(kNumberTypeFloat64)                                                                     \
+      .AddInputAttr(kNumberTypeComplex128)                                                                  \
+      .AddOutputAttr(kNumberTypeComplex128),                                                                \
+      &BroadcastOptGpuKernelMod::LaunchKernel<op_type, double, Complex<double>, Complex<double>>            \
   }
 
-#define MS_REG_BROADCAST_OP_MIX_COMPLEX_TYPE(op_type)                                             \
-  {KernelAttr()                                                                                   \
-     .AddInputAttr(kNumberTypeComplex64)                                                          \
-     .AddInputAttr(kNumberTypeFloat32)                                                            \
-     .AddOutputAttr(kNumberTypeComplex64),                                                        \
-   &BroadcastOptGpuKernelMod::LaunchKernel<op_type, Complex<float>, float, Complex<float>>},      \
-    {KernelAttr()                                                                                 \
-       .AddInputAttr(kNumberTypeComplex128)                                                       \
-       .AddInputAttr(kNumberTypeFloat64)                                                          \
-       .AddOutputAttr(kNumberTypeComplex128),                                                     \
-     &BroadcastOptGpuKernelMod::LaunchKernel<op_type, Complex<double>, double, Complex<double>>}, \
-    {KernelAttr()                                                                                 \
-       .AddInputAttr(kNumberTypeFloat32)                                                          \
-       .AddInputAttr(kNumberTypeComplex64)                                                        \
-       .AddOutputAttr(kNumberTypeComplex64),                                                      \
-     &BroadcastOptGpuKernelMod::LaunchKernel<op_type, float, Complex<float>, Complex<float>>},    \
-  {                                                                                               \
-    KernelAttr()                                                                                  \
-      .AddInputAttr(kNumberTypeFloat64)                                                           \
-      .AddInputAttr(kNumberTypeComplex128)                                                        \
-      .AddOutputAttr(kNumberTypeComplex128),                                                      \
-      &BroadcastOptGpuKernelMod::LaunchKernel<op_type, double, Complex<double>, Complex<double>>  \
+#define MS_REG_BROADCAST_OP_COMPARE_BASE_TYPE(op_type)                                                              \
+  {KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),         \
+   &BroadcastOptGpuKernelMod::LaunchKernel<op_type, bool, bool, bool>},                                             \
+    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeBool),     \
+     &BroadcastOptGpuKernelMod::LaunchKernel<op_type, uint8_t, uint8_t, bool>},                                     \
+    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeBool),   \
+     &BroadcastOptGpuKernelMod::LaunchKernel<op_type, uint16_t, uint16_t, bool>},                                   \
+    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeBool),   \
+     &BroadcastOptGpuKernelMod::LaunchKernel<op_type, uint32_t, uint32_t, bool>},                                   \
+    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeBool),   \
+     &BroadcastOptGpuKernelMod::LaunchKernel<op_type, uint64_t, uint64_t, bool>},                                   \
+    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeBool),       \
+     &BroadcastOptGpuKernelMod::LaunchKernel<op_type, int8_t, int8_t, bool>},                                       \
+    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeBool),     \
+     &BroadcastOptGpuKernelMod::LaunchKernel<op_type, int16_t, int16_t, bool>},                                     \
+    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),     \
+     &BroadcastOptGpuKernelMod::LaunchKernel<op_type, int, int, bool>},                                             \
+    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),     \
+     &BroadcastOptGpuKernelMod::LaunchKernel<op_type, int64_t, int64_t, bool>},                                     \
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeBool), \
+     &BroadcastOptGpuKernelMod::LaunchKernel<op_type, half, half, bool>},                                           \
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeBool), \
+     &BroadcastOptGpuKernelMod::LaunchKernel<op_type, float, float, bool>},                                         \
+  {                                                                                                                 \
+    KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeBool),  \
+      &BroadcastOptGpuKernelMod::LaunchKernel<op_type, double, double, double>                                      \
+  }
+
+// now only for op named Complex
+#define MS_REG_BROADCAST_OP_COMPLEX(op_type)                                                                           \
+  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeComplex64), \
+   &BroadcastOptGpuKernelMod::LaunchKernel<op_type, float, float, Complex<float>>},                                    \
+  {                                                                                                                    \
+    KernelAttr()                                                                                                       \
+      .AddInputAttr(kNumberTypeFloat64)                                                                                \
+      .AddInputAttr(kNumberTypeFloat64)                                                                                \
+      .AddOutputAttr(kNumberTypeComplex128),                                                                           \
+      &BroadcastOptGpuKernelMod::LaunchKernel<op_type, double, double, Complex<double>>                                \
   }
 
 std::map<std::string, std::vector<std::pair<KernelAttr, BroadcastOptGpuKernelMod::BroadCastFunc>>>
   BroadcastOptGpuKernelMod::supported_type_map_ = {
     {"Add",
-     {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::kAdd), MS_REG_BROADCAST_OP_SAME_COMPLEX_TYPE(BinaryOpType::kAdd),
-      MS_REG_BROADCAST_OP_MIX_COMPLEX_TYPE(BinaryOpType::kAdd)}},
+     {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::kAdd), MS_REG_BROADCAST_OP_COMPLEX_TYPE(BinaryOpType::kAdd)}},
     {"Sub",
-     {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::kSub), MS_REG_BROADCAST_OP_SAME_COMPLEX_TYPE(BinaryOpType::kSub),
-      MS_REG_BROADCAST_OP_MIX_COMPLEX_TYPE(BinaryOpType::kSub)}},
+     {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::kSub), MS_REG_BROADCAST_OP_COMPLEX_TYPE(BinaryOpType::kSub)}},
     {"Mul",
-     {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::kMul), MS_REG_BROADCAST_OP_SAME_COMPLEX_TYPE(BinaryOpType::kMul),
-      MS_REG_BROADCAST_OP_MIX_COMPLEX_TYPE(BinaryOpType::kMul)}},
+     {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::kMul), MS_REG_BROADCAST_OP_COMPLEX_TYPE(BinaryOpType::kMul)}},
     {"Div",
-     {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::kDiv), MS_REG_BROADCAST_OP_SAME_COMPLEX_TYPE(BinaryOpType::kDiv),
-      MS_REG_BROADCAST_OP_MIX_COMPLEX_TYPE(BinaryOpType::kDiv)}},
+     {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::kDiv), MS_REG_BROADCAST_OP_COMPLEX_TYPE(BinaryOpType::kDiv)}},
+    {"Pow",
+     {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::Pow), MS_REG_BROADCAST_OP_COMPLEX_TYPE(BinaryOpType::Pow)}},
+    {"Xdivy",
+     {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::Xdivy), MS_REG_BROADCAST_OP_COMPLEX_TYPE(BinaryOpType::Xdivy)}},
+    {"Xlogy",
+     {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::Xlogy), MS_REG_BROADCAST_OP_COMPLEX_TYPE(BinaryOpType::Xlogy)}},
+    {"RealDiv",
+     {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::RealDiv),
+      MS_REG_BROADCAST_OP_COMPLEX_TYPE(BinaryOpType::RealDiv)}},
+    {"MulNoNan",
+     {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::MulNoNan),
+      MS_REG_BROADCAST_OP_COMPLEX_TYPE(BinaryOpType::MulNoNan)}},
+    {"Atan2", {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::Atan2)}},
+    {"AbsGrad", {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::AbsGrad)}},
+    {"BitwiseAnd", {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::BitwiseAnd)}},
+    {"BitwiseOr", {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::BitwiseOr)}},
+    {"BitwiseXor", {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::BitwiseXor)}},
+    {"DivNoNan", {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::DivNoNan)}},
+    {"FloorMod", {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::FloorMod)}},
+    {"FloorDiv", {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::FloorDiv)}},
+    {"Mod", {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::Mod)}},
+    {"Minimum", {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::Minimum)}},
+    {"Maximum", {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::Maximum)}},
+    {"TruncateDiv", {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::TruncateDiv)}},
+    {"TruncateMod", {MS_REG_BROADCAST_OP_SAME_BASE_TYPE(BinaryOpType::TruncateMod)}},
+    {"Complex", {MS_REG_BROADCAST_OP_COMPLEX(BinaryOpType::Complex)}},
+    {"Greater", {MS_REG_BROADCAST_OP_COMPARE_BASE_TYPE(BinaryOpType::kGreater)}},
+    {"Less", {MS_REG_BROADCAST_OP_COMPARE_BASE_TYPE(BinaryOpType::Less)}},
+    {"Equal", {MS_REG_BROADCAST_OP_COMPARE_BASE_TYPE(BinaryOpType::Equal)}},
+    {"GreaterEqual", {MS_REG_BROADCAST_OP_COMPARE_BASE_TYPE(BinaryOpType::GreaterEqual)}},
+    {"LessEqual", {MS_REG_BROADCAST_OP_COMPARE_BASE_TYPE(BinaryOpType::LessEqual)}},
+    {"NotEqual", {MS_REG_BROADCAST_OP_COMPARE_BASE_TYPE(BinaryOpType::NotEqual)}},
+    {"LogicalAnd", {MS_REG_BROADCAST_OP_COMPARE_BASE_TYPE(BinaryOpType::LogicalAnd)}},
+    {"LogicalOr", {MS_REG_BROADCAST_OP_COMPARE_BASE_TYPE(BinaryOpType::LogicalOr)}},
 };
 
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Add,
@@ -241,5 +307,59 @@ MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Mul,
                                  []() { return std::make_shared<BroadcastOptGpuKernelMod>("Mul"); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Sub,
                                  []() { return std::make_shared<BroadcastOptGpuKernelMod>("Sub"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Atan2,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("Atan2"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, AbsGrad,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("AbsGrad"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, BitwiseAnd,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("BitwiseAnd"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, BitwiseOr,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("BitwiseOr"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, BitwiseXor,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("BitwiseXor"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, DivNoNan,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("DivNoNan"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, FloorMod,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("FloorMod"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, FloorDiv,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("FloorDiv"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, MulNoNan,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("MulNoNan"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Mod,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("Mod"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Minimum,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("Minimum"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Maximum,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("Maximum"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Pow,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("Pow"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, RealDiv,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("RealDiv"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, TruncateDiv,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("TruncateDiv"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, TruncateMod,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("TruncateMod"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Complex,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("Complex"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Xdivy,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("Xdivy"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Xlogy,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("Xlogy"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Greater,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("Greater"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Less,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("Less"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Equal,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("Equal"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, GreaterEqual,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("GreaterEqual"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, LessEqual,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("LessEqual"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, NotEqual,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("NotEqual"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, LogicalAnd,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("LogicalAnd"); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, LogicalOr,
+                                 []() { return std::make_shared<BroadcastOptGpuKernelMod>("LogicalOr"); });
 }  // namespace kernel
 }  // namespace mindspore

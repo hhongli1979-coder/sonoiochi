@@ -25,7 +25,10 @@ struct BinaryBroadcastStrideInfo {
   size_t input1_stride[8];
   size_t output_stride[8];
 };
-
+struct UnaryBroadcastStrideInfo {
+  size_t input_stride[8];
+  size_t output_stride[8];
+};
 template <typename T, size_t VecSize>
 struct alignas(sizeof(T) * VecSize) AlignVec {
   T data[VecSize];
@@ -287,21 +290,19 @@ cudaError_t BinaryOpWithBroadcastCudaFunc(const BroadcastType broadcast_type, co
   template CUDA_LIB_EXPORT cudaError_t BinaryOpWithBroadcastCudaFunc<op, uint64_t, uint64_t, uint64_t>(                \
     const BroadcastType broadcast_type, const size_t out_num, const std::vector<int64_t> &inp0_shape,                  \
     const std::vector<int64_t> &inp1_shape, const std::vector<int64_t> &out_shape, uint64_t *input0, uint64_t *input1, \
-    uint64_t *output, size_t device_id, cudaStream_t cuda_stream);
+    uint64_t *output, size_t device_id, cudaStream_t cuda_stream)
 
-#define REGISTER_BINARY_OP_CUDA_FUNC_SAME_COMPLEX_TYPE(op)                                                  \
-  template CUDA_LIB_EXPORT cudaError_t                                                                      \
-  BinaryOpWithBroadcastCudaFunc<op, Complex<float>, Complex<float>, Complex<float>>(                        \
-    const BroadcastType broadcast_type, const size_t out_num, const std::vector<int64_t> &inp0_shape,       \
-    const std::vector<int64_t> &inp1_shape, const std::vector<int64_t> &out_shape, Complex<float> *input0,  \
-    Complex<float> *input1, Complex<float> *output, size_t device_id, cudaStream_t cuda_stream);            \
-  template CUDA_LIB_EXPORT cudaError_t                                                                      \
-  BinaryOpWithBroadcastCudaFunc<op, Complex<double>, Complex<double>, Complex<double>>(                     \
-    const BroadcastType broadcast_type, const size_t out_num, const std::vector<int64_t> &inp0_shape,       \
-    const std::vector<int64_t> &inp1_shape, const std::vector<int64_t> &out_shape, Complex<double> *input0, \
-    Complex<double> *input1, Complex<double> *output, size_t device_id, cudaStream_t cuda_stream);
-
-#define REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(op)                                                           \
+#define REGISTER_BINARY_OP_CUDA_FUNC_COMPLEX_TYPE(op)                                                               \
+  template CUDA_LIB_EXPORT cudaError_t                                                                              \
+  BinaryOpWithBroadcastCudaFunc<op, Complex<float>, Complex<float>, Complex<float>>(                                \
+    const BroadcastType broadcast_type, const size_t out_num, const std::vector<int64_t> &inp0_shape,               \
+    const std::vector<int64_t> &inp1_shape, const std::vector<int64_t> &out_shape, Complex<float> *input0,          \
+    Complex<float> *input1, Complex<float> *output, size_t device_id, cudaStream_t cuda_stream);                    \
+  template CUDA_LIB_EXPORT cudaError_t                                                                              \
+  BinaryOpWithBroadcastCudaFunc<op, Complex<double>, Complex<double>, Complex<double>>(                             \
+    const BroadcastType broadcast_type, const size_t out_num, const std::vector<int64_t> &inp0_shape,               \
+    const std::vector<int64_t> &inp1_shape, const std::vector<int64_t> &out_shape, Complex<double> *input0,         \
+    Complex<double> *input1, Complex<double> *output, size_t device_id, cudaStream_t cuda_stream);                  \
   template CUDA_LIB_EXPORT cudaError_t BinaryOpWithBroadcastCudaFunc<op, Complex<float>, float, Complex<float>>(    \
     const BroadcastType broadcast_type, const size_t out_num, const std::vector<int64_t> &inp0_shape,               \
     const std::vector<int64_t> &inp1_shape, const std::vector<int64_t> &out_shape, Complex<float> *input0,          \
@@ -317,22 +318,113 @@ cudaError_t BinaryOpWithBroadcastCudaFunc(const BroadcastType broadcast_type, co
   template CUDA_LIB_EXPORT cudaError_t BinaryOpWithBroadcastCudaFunc<op, Complex<double>, double, Complex<double>>( \
     const BroadcastType broadcast_type, const size_t out_num, const std::vector<int64_t> &inp0_shape,               \
     const std::vector<int64_t> &inp1_shape, const std::vector<int64_t> &out_shape, Complex<double> *input0,         \
-    double *input1, Complex<double> *output, size_t device_id, cudaStream_t cuda_stream);
+    double *input1, Complex<double> *output, size_t device_id, cudaStream_t cuda_stream)
 
-// same base type
+#define REGISTER_BINARY_OP_CUDA_FUNC_COMPARE_SAME_TYPE(op)                                                             \
+  template CUDA_LIB_EXPORT cudaError_t BinaryOpWithBroadcastCudaFunc<op, double, double, bool>(                        \
+    const BroadcastType broadcast_type, const size_t out_num, const std::vector<int64_t> &inp0_shape,                  \
+    const std::vector<int64_t> &inp1_shape, const std::vector<int64_t> &out_shape, double *input0, double *input1,     \
+    bool *output, size_t device_id, cudaStream_t cuda_stream);                                                         \
+  template CUDA_LIB_EXPORT cudaError_t BinaryOpWithBroadcastCudaFunc<op, float, float, bool>(                          \
+    const BroadcastType broadcast_type, const size_t out_num, const std::vector<int64_t> &inp0_shape,                  \
+    const std::vector<int64_t> &inp1_shape, const std::vector<int64_t> &out_shape, float *input0, float *input1,       \
+    bool *output, size_t device_id, cudaStream_t cuda_stream);                                                         \
+  template CUDA_LIB_EXPORT cudaError_t BinaryOpWithBroadcastCudaFunc<op, half, half, bool>(                            \
+    const BroadcastType broadcast_type, const size_t out_num, const std::vector<int64_t> &inp0_shape,                  \
+    const std::vector<int64_t> &inp1_shape, const std::vector<int64_t> &out_shape, half *input0, half *input1,         \
+    bool *output, size_t device_id, cudaStream_t cuda_stream);                                                         \
+  template CUDA_LIB_EXPORT cudaError_t BinaryOpWithBroadcastCudaFunc<op, bool, bool, bool>(                            \
+    const BroadcastType broadcast_type, const size_t out_num, const std::vector<int64_t> &inp0_shape,                  \
+    const std::vector<int64_t> &inp1_shape, const std::vector<int64_t> &out_shape, bool *input0, bool *input1,         \
+    bool *output, size_t device_id, cudaStream_t cuda_stream);                                                         \
+  template CUDA_LIB_EXPORT cudaError_t BinaryOpWithBroadcastCudaFunc<op, int8_t, int8_t, bool>(                        \
+    const BroadcastType broadcast_type, const size_t out_num, const std::vector<int64_t> &inp0_shape,                  \
+    const std::vector<int64_t> &inp1_shape, const std::vector<int64_t> &out_shape, int8_t *input0, int8_t *input1,     \
+    bool *output, size_t device_id, cudaStream_t cuda_stream);                                                         \
+  template CUDA_LIB_EXPORT cudaError_t BinaryOpWithBroadcastCudaFunc<op, uint8_t, uint8_t, bool>(                      \
+    const BroadcastType broadcast_type, const size_t out_num, const std::vector<int64_t> &inp0_shape,                  \
+    const std::vector<int64_t> &inp1_shape, const std::vector<int64_t> &out_shape, uint8_t *input0, uint8_t *input1,   \
+    bool *output, size_t device_id, cudaStream_t cuda_stream);                                                         \
+  template CUDA_LIB_EXPORT cudaError_t BinaryOpWithBroadcastCudaFunc<op, int16_t, int16_t, bool>(                      \
+    const BroadcastType broadcast_type, const size_t out_num, const std::vector<int64_t> &inp0_shape,                  \
+    const std::vector<int64_t> &inp1_shape, const std::vector<int64_t> &out_shape, int16_t *input0, int16_t *input1,   \
+    bool *output, size_t device_id, cudaStream_t cuda_stream);                                                         \
+  template CUDA_LIB_EXPORT cudaError_t BinaryOpWithBroadcastCudaFunc<op, uint16_t, uint16_t, bool>(                    \
+    const BroadcastType broadcast_type, const size_t out_num, const std::vector<int64_t> &inp0_shape,                  \
+    const std::vector<int64_t> &inp1_shape, const std::vector<int64_t> &out_shape, uint16_t *input0, uint16_t *input1, \
+    bool *output, size_t device_id, cudaStream_t cuda_stream);                                                         \
+  template CUDA_LIB_EXPORT cudaError_t BinaryOpWithBroadcastCudaFunc<op, int32_t, int32_t, bool>(                      \
+    const BroadcastType broadcast_type, const size_t out_num, const std::vector<int64_t> &inp0_shape,                  \
+    const std::vector<int64_t> &inp1_shape, const std::vector<int64_t> &out_shape, int32_t *input0, int32_t *input1,   \
+    bool *output, size_t device_id, cudaStream_t cuda_stream);                                                         \
+  template CUDA_LIB_EXPORT cudaError_t BinaryOpWithBroadcastCudaFunc<op, uint32_t, uint32_t, bool>(                    \
+    const BroadcastType broadcast_type, const size_t out_num, const std::vector<int64_t> &inp0_shape,                  \
+    const std::vector<int64_t> &inp1_shape, const std::vector<int64_t> &out_shape, uint32_t *input0, uint32_t *input1, \
+    bool *output, size_t device_id, cudaStream_t cuda_stream);                                                         \
+  template CUDA_LIB_EXPORT cudaError_t BinaryOpWithBroadcastCudaFunc<op, int64_t, int64_t, bool>(                      \
+    const BroadcastType broadcast_type, const size_t out_num, const std::vector<int64_t> &inp0_shape,                  \
+    const std::vector<int64_t> &inp1_shape, const std::vector<int64_t> &out_shape, int64_t *input0, int64_t *input1,   \
+    bool *output, size_t device_id, cudaStream_t cuda_stream);                                                         \
+  template CUDA_LIB_EXPORT cudaError_t BinaryOpWithBroadcastCudaFunc<op, uint64_t, uint64_t, bool>(                    \
+    const BroadcastType broadcast_type, const size_t out_num, const std::vector<int64_t> &inp0_shape,                  \
+    const std::vector<int64_t> &inp1_shape, const std::vector<int64_t> &out_shape, uint64_t *input0, uint64_t *input1, \
+    bool *output, size_t device_id, cudaStream_t cuda_stream)
+
+// now only for complex op
+#define REGISTER_BINARY_OP_CUDA_FUNC_COMPLEX(op)                                                                   \
+  template CUDA_LIB_EXPORT cudaError_t BinaryOpWithBroadcastCudaFunc<op, float, float, Complex<float>>(            \
+    const BroadcastType broadcast_type, const size_t out_num, const std::vector<int64_t> &inp0_shape,              \
+    const std::vector<int64_t> &inp1_shape, const std::vector<int64_t> &out_shape, float *input0, float *input1,   \
+    Complex<float> *output, size_t device_id, cudaStream_t cuda_stream);                                           \
+  template CUDA_LIB_EXPORT cudaError_t BinaryOpWithBroadcastCudaFunc<op, double, double, Complex<double>>(         \
+    const BroadcastType broadcast_type, const size_t out_num, const std::vector<int64_t> &inp0_shape,              \
+    const std::vector<int64_t> &inp1_shape, const std::vector<int64_t> &out_shape, double *input0, double *input1, \
+    Complex<double> *output, size_t device_id, cudaStream_t cuda_stream)
+
+// only base type
+REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::Atan2);
+REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::AbsGrad);
+REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::BitwiseAnd);
+REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::BitwiseOr);
+REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::BitwiseXor);
+REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::DivNoNan);
+REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::FloorMod);
+REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::FloorDiv);
+REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::Mod);
+REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::Minimum);
+REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::Maximum);
+REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::TruncateDiv);
+REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::TruncateMod);
+
+// base complex type
 REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::kAdd);
+REGISTER_BINARY_OP_CUDA_FUNC_COMPLEX_TYPE(BinaryOpType::kAdd);
 REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::kSub);
+REGISTER_BINARY_OP_CUDA_FUNC_COMPLEX_TYPE(BinaryOpType::kSub);
 REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::kMul);
+REGISTER_BINARY_OP_CUDA_FUNC_COMPLEX_TYPE(BinaryOpType::kMul);
 REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::kDiv);
+REGISTER_BINARY_OP_CUDA_FUNC_COMPLEX_TYPE(BinaryOpType::kDiv);
+REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::kRealDiv);
+REGISTER_BINARY_OP_CUDA_FUNC_COMPLEX_TYPE(BinaryOpType::kRealDiv);
+REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::kMulNoNan);
+REGISTER_BINARY_OP_CUDA_FUNC_COMPLEX_TYPE(BinaryOpType::kMulNoNan);
+REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::Pow);
+REGISTER_BINARY_OP_CUDA_FUNC_COMPLEX_TYPE(BinaryOpType::Pow);
+REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::Xdivy);
+REGISTER_BINARY_OP_CUDA_FUNC_COMPLEX_TYPE(BinaryOpType::Xdivy);
+REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::Xlogy);
+REGISTER_BINARY_OP_CUDA_FUNC_COMPLEX_TYPE(BinaryOpType::Xlogy);
 
-// same Complex type
-REGISTER_BINARY_OP_CUDA_FUNC_SAME_COMPLEX_TYPE(BinaryOpType::kAdd);
-REGISTER_BINARY_OP_CUDA_FUNC_SAME_COMPLEX_TYPE(BinaryOpType::kSub);
-REGISTER_BINARY_OP_CUDA_FUNC_SAME_COMPLEX_TYPE(BinaryOpType::kMul);
-REGISTER_BINARY_OP_CUDA_FUNC_SAME_COMPLEX_TYPE(BinaryOpType::kDiv);
+// compare op type
+REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::kGreater);
+REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::Less);
+REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::Equal);
+REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::GreaterEqual);
+REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::LessEqual);
+REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::NotEqual);
+REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::LogicalAnd);
+REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::LogicalOr);
 
-// mix Complex type
-REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::kAdd);
-REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::kSub);
-REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::kMul);
-REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::kDiv);
+// Complex
+REGISTER_BINARY_OP_CUDA_FUNC_COMPLEX(BinaryOpType::kComplex);
