@@ -160,4 +160,11 @@ ATTR_MAP(CdistGrad) = {
 };
 OUTPUT_MAP(CdistGrad) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(CdistGrad, prim::kPrimCdistGrad->name(), ADPT_DESC(CdistGrad))
+
+// Conj
+INPUT_MAP(Conj) = {{1, INPUT_DESC(input)}};
+ATTR_MAP(Conj) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(Conj) = {{0, OUTPUT_DESC(output)}};
+REG_ADPT_DESC(Conj, prim::kPrimConj->name(), ADPT_DESC(Conj))
+
 }  // namespace mindspore::transform
