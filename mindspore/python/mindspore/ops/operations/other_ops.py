@@ -695,18 +695,16 @@ class Pull(PrimitiveWithInfer):
 
 class identity(Primitive):
     """
-    Makes a identify primitive, used for pynative mode.
+    The 'ops.identity' interface is deprecated, please use the :class: `mindspore.nn.Identity` instead.
 
-    Inputs:
-        - **x** (Any) - identity input value.
-
-    Outputs:
-        The same as input.
+    Supported Platforms:
+        Deprecated
     """
 
     # Side effect will propagated from the first argument to return value.
     side_effect_propagate = 1
 
+    @deprecated('2.0', 'nn.Identity', False)
     @prim_attr_register
     def __init__(self):
         """Initialize identity."""
