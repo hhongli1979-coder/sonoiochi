@@ -74,6 +74,7 @@ class MatmulDynamicBaseInt8CPUKernel : public LiteKernel {
   int8_t *pack_a_ptr_ = nullptr;
   int8_t *pack_b_ptr_ = nullptr;
 
+  bool input_per_channel_ = false;
   bool filter_per_channel_ = true;
   int8_t *batch_input_ptr_ = nullptr;
   int8_t *batch_weight_ptr_ = nullptr;
@@ -90,7 +91,8 @@ class MatmulDynamicBaseInt8CPUKernel : public LiteKernel {
   int row_tile_ = C4NUM;
   int col_tile_ = C4NUM;
   int deep_tile_ = C16NUM;
-  int channel_num_ = 0;
+  int input_channel_num_ = 0;
+  int filter_channel_num_ = 0;
   int thread_count_ = 1;
   int thread_stride_ = 0;
   bool enable_fp16_ = false;

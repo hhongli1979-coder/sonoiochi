@@ -202,6 +202,25 @@ int DoQuantizeFp32ToInt8(const float *real_values, int8_t *quant_values, float s
   return NNACL_OK;
 }
 
+int QuantizeDataFp32ToInt8(const float real_value, int8_t *quant_value, float scale, int32_t zp, int32_t min_value,
+                           int32_t max_value) {
+  if (quant_value == NULL) {
+    return NNACL_PARAM_INVALID;
+  }
+  const float inverse_scale = 1.0f / scale;
+  if (real_value == INFINITY) {
+    *quant_value = max_value;
+  } else if (real_value == -INFINITY) {
+    *quant_value = min_value;
+  } else {
+    int temp = round(real_value * inverse_scale + zp);
+    temp = temp < max_value ? temp : max_value;
+    temp = temp > min_value ? temp : min_value;
+    *quant_value = (int8_t)temp;
+  }
+  return NNACL_OK;
+}
+
 int DoQuantizeFp32ToInt8FromUint8Source(const float *real_values, int8_t *quant_values, float scale, int32_t zp,
                                         int size, int32_t min_value, int32_t max_value) {
   if (quant_values == NULL || real_values == NULL) {

@@ -1250,6 +1250,8 @@ OP_SCHEMA_DEF_END(ReduceScatter)
 OP_SCHEMA_DEF(DynamicQuant)
 OP_ATTR_WITH_VALUE(symmetric, bool, false)
 OP_ATTR_WITH_VALUE(dst_type, long, 32)
+OP_ATTR_WITH_VALUE(activation_perchannel, bool, false)
+OP_ATTR_WITH_VALUE(prefer_axis, long, 0)
 OP_SCHEMA_DEF_END(DynamicQuant)
 
 OP_SCHEMA_DEF(LSTMGradData)

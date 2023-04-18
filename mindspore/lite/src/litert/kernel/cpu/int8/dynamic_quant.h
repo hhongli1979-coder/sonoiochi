@@ -19,6 +19,7 @@
 
 #include <vector>
 #include <cfloat>
+#include <map>
 #include "src/litert/lite_kernel.h"
 
 namespace mindspore::kernel {
@@ -38,7 +39,8 @@ class DynamicQuantCPUKernel : public LiteKernel {
 
  private:
   void ReduceMinMaxFp32();
-  void CalculateScaleZp();
+  void CalculatePerlayerScaleZp();
+  void CalculatePerChannelScaleZp();
 
  private:
   int thread_num_;
@@ -48,11 +50,18 @@ class DynamicQuantCPUKernel : public LiteKernel {
   int8_t *int8_ptr_ = nullptr;
   float *float32_ptr_ = nullptr;
 
-  float real_min_array_[8] = {FLT_MAX};
-  float real_max_array_[8] = {-FLT_MAX};
+  // the map key is bucket index
+  std::vector<std::map<int, float>> real_min_;
+  std::vector<std::map<int, float>> real_max_;
+
   int32_t src_dtype_{0};
   int32_t dst_dtype_{0};
   bool symmetric_ = false;
+  bool activation_perchannel_ = false;
+  int32_t prefer_axis_{-1};
+  int32_t input_shape_[8];
+  int32_t shape_size_{0};
+  int32_t channel_num_{0};
 };
 }  // namespace mindspore::kernel
 

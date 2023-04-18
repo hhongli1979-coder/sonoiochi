@@ -103,17 +103,16 @@ int MatMulDynamicSdotInt8Kernel::MatMulDynamicArm64SdotImpl(int task_id) {
       CalcPartWeightSums(current_weight, param_->deep_, param_->col_, cur_oc, current_sums, RowMajor);
     }
   }
-
+  auto out_stride = param_->col_ * sizeof(float);
+#ifdef ENABLE_FP16
   std::vector<float> multi_scale(cur_oc);
   for (int i = 0; i < cur_oc; ++i) {
     if (!param_->b_const_) {
-      multi_scale[i] = quant_param_->input_scale_ * quant_param_->filter_scale_[0];
+      multi_scale[i] = quant_param_->input_scale_[0] * quant_param_->filter_scale_[0];
     } else {
-      multi_scale[i] = quant_param_->input_scale_ * quant_param_->filter_scale_[cur_stride + i];
+      multi_scale[i] = quant_param_->input_scale_[0] * quant_param_->filter_scale_[cur_stride + i];
     }
   }
-  auto out_stride = param_->col_ * sizeof(float);
-#ifdef ENABLE_FP16
   auto out_stride_fp16 = param_->col_ * sizeof(float16_t);
 #endif
   int64_t act_type = static_cast<int64_t>(param_->act_type_);
@@ -133,18 +132,25 @@ int MatMulDynamicSdotInt8Kernel::MatMulDynamicArm64SdotImpl(int task_id) {
         if (bias != nullptr) {
           bias += col_offset;
         }
-#if defined(ENABLE_ARM64) && !defined(SUPPORT_NNIE) && !defined(SUPPORT_34XX) && (!defined(MACHINE_LINUX_ARM64)) && \
-  !defined(USE_AOS_GCC_TOOLCHAIN)
-        DynamicMatmulSdot4x4x16AIWI(a_ptr, b_ptr, out_ptr, param_->deep_align_, multi_scale.data() + c, bias, row, col,
-                                    out_stride, input_sums_ptr, weight_sums_ptr, quant_param_->input_zp_,
-                                    quant_param_->filter_zp_[0] * param_->deep_, act_type);
-#else
-        DynamicMatmul4x4x16AIWI(a_ptr, b_ptr, out_ptr, param_->deep_align_, multi_scale.data() + c, bias, row, col,
-                                out_stride, input_sums_ptr, weight_sums_ptr, quant_param_->input_zp_,
+        float *input_scale = quant_param_->input_scale_;
+        if (input_per_channel_) {
+          input_scale += r;
+        }
+        float *filter_scale = quant_param_->filter_scale_;
+        if (filter_per_channel_) {
+          filter_scale += cur_stride;
+        }
+
+        DynamicMatmul4x4x16AIWI(a_ptr, b_ptr, out_ptr, param_->deep_align_, input_scale, input_per_channel_,
+                                filter_scale, filter_per_channel_, bias, row, col, out_stride, input_sums_ptr,
+                                weight_sums_ptr, quant_param_->input_zp_[0],
                                 quant_param_->filter_zp_[0] * param_->deep_, act_type);
-#endif
 #ifdef ENABLE_FP16
       } else {
+        if (input_per_channel_) {
+          MS_LOG(ERROR) << "Do not support activation perchannel for fp16.";
+          return RET_ERROR;
+        }
         auto out_ptr = fp16_batch_c_ptr_ + r * param_->col_ + col_offset;
         auto bias = fp16_bias_ptr_;
         if (bias != nullptr) {
@@ -154,12 +160,13 @@ int MatMulDynamicSdotInt8Kernel::MatMulDynamicArm64SdotImpl(int task_id) {
   !defined(USE_AOS_GCC_TOOLCHAIN)
         DynamicMatmulSdot4x4x16AIWIForFp16(a_ptr, b_ptr, out_ptr, param_->deep_align_, multi_scale.data() + c, bias,
                                            row, col, out_stride_fp16, input_sums_ptr, weight_sums_ptr,
-                                           quant_param_->input_zp_, quant_param_->filter_zp_[0] * param_->deep_,
+                                           quant_param_->input_zp_[0], quant_param_->filter_zp_[0] * param_->deep_,
                                            act_type);
 #else
         DynamicMatmul4x4x16AIWIForFp16(a_ptr, b_ptr, out_ptr, param_->deep_align_, multi_scale.data() + c, bias, row,
-                                       col, out_stride_fp16, input_sums_ptr, weight_sums_ptr, quant_param_->input_zp_,
-                                       quant_param_->filter_zp_[0] * param_->deep_, act_type);
+                                       col, out_stride_fp16, input_sums_ptr, weight_sums_ptr,
+                                       quant_param_->input_zp_[0], quant_param_->filter_zp_[0] * param_->deep_,
+                                       act_type);
 #endif
 #endif
       }

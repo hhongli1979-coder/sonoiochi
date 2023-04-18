@@ -61,6 +61,26 @@ class MIND_API DynamicQuant : public BaseOperator {
   ///
   /// \return the data type of output.
   int64_t get_dst_type() const;
+
+  /// \brief Method to set prefer_axis attribute.
+  ///
+  /// \param[in] prefer_axis Define the preferred axis.
+  void set_prefer_axis(const int64_t prefer_axis);
+
+  /// \brief Method to get prefer_axis attribute.
+  ///
+  /// \return the preferred axis.
+  int64_t get_prefer_axis() const;
+
+  /// \brief Method to set activation perchannel attribute.
+  ///
+  /// \param[in] activation_perchannel Define whether activation perchannel quantization.
+  void set_activation_perchannel(const bool activation_perchannel);
+
+  /// \brief Method to get activation perchannel attribute.
+  ///
+  /// \return Whether activation perchannel quantization.
+  bool get_activation_perchannel() const;
 };
 MIND_API abstract::AbstractBasePtr DynamicQuantInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                      const std::vector<abstract::AbstractBasePtr> &input_args);

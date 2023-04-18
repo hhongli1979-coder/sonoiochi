@@ -25,6 +25,10 @@
 extern "C" {
 #endif
 void CalculateMinMaxFp32(const float *data, int count, float *real_min, float *real_max);
+void CalculateAllChannelMinMax(const float *data, int count, float *real_min[], float *real_max[], int channel_num,
+                               int prefer_axis, int dims[], int dim_size);
+void GetMinMaxValue(const float *data, int data_size, float *real_min, float *real_max);
+int GetBucketIndex(int dims[], int dim_size, int prefer_axis, int data_index);
 #ifdef __cplusplus
 }
 #endif

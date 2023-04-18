@@ -18,13 +18,15 @@
 #include "nnacl/op_base.h"
 
 void DynamicGather(const int8_t *input, int outer_size, int inner_size, int limit, const int32_t *indices,
-                   int indices_element_size, float *output, const float *scale_in, const int32_t *zp_in) {
+                   int indices_element_size, float *output, const float *scale_in, const int32_t *zp_in,
+                   bool perchannel) {
   for (int m = 0; m < outer_size; ++m) {
     const int8_t *int8_in_m = input + inner_size * m * limit;
     float *int8_out_m = output + inner_size * m * indices_element_size;
     for (int i = 0; i < indices_element_size; ++i) {
       int index = indices[i];
       index = index < 0 ? index + limit : index;
+      index = perchannel ? index : 0;
       const float scale = scale_in[index];
       const int zp = zp_in[index];
       float *out = int8_out_m + i * inner_size;
