@@ -17,6 +17,7 @@
 
 #include "ir/dtype.h"
 #include "plugin/device/ascend/kernel/acl/acl_kernel_mod.h"
+#include "include/backend/anf_runtime_algorithm.h"
 
 namespace mindspore {
 namespace kernel {
@@ -24,6 +25,15 @@ KernelModPtr AclOpBuild(const std::shared_ptr<AnfNode> &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   auto kernel_mod_ptr = std::make_shared<AclKernelMod>(anf_node);
   MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
+
+  auto build_info = AnfAlgo::GetSelectKernelBuildInfo(anf_node);
+  MS_EXCEPTION_IF_NULL(build_info);
+  auto input_formats = build_info->GetAllInputFormats();
+  auto input_types = build_info->GetAllInputDeviceTypes();
+  auto output_formats = build_info->GetAllOutputFormats();
+  auto output_types = build_info->GetAllOutputDeviceTypes();
+  kernel_mod_ptr->SetDeviceInfo(input_formats, output_formats, input_types, output_types);
+
   return kernel_mod_ptr;
 }
 }  // namespace kernel

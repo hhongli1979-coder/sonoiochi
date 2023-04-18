@@ -57,12 +57,19 @@ class AclAdapterInfo {
     return *this;
   }
 
+  AclAdapterInfo &Set3D() {
+    is_3d_ops_ = true;
+    return *this;
+  }
+
   const std::string &op_type() const { return op_type_; }
+  const bool &is_3d() const { return is_3d_ops_; }
   const std::map<size_t, AclSpecialInfo> &inputs() const { return input_info_; }
   const std::map<size_t, AclSpecialInfo> &outputs() const { return output_info_; }
 
  private:
   std::string op_type_;
+  bool is_3d_ops_{false};
   std::map<size_t, AclSpecialInfo> input_info_{};
   std::map<size_t, AclSpecialInfo> output_info_{};
 };

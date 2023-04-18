@@ -39,26 +39,33 @@ class AclKernelMod : public AscendKernelMod {
   std::vector<TaskInfoPtr> GenTask(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
                                    const std::vector<AddressPtr> &, uint32_t) override;
 
-  int Resize(
-    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-    const std::vector<KernelTensorPtr> &outputs,
-    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs,
+             const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>());
+
+  void SetDeviceInfo(const std::vector<std::string> &input_device_formats,
+                     const std::vector<std::string> &output_device_formats,
+                     const std::vector<TypeId> &input_device_types, const std::vector<TypeId> &output_device_types);
 
  protected:
   std::string DebugString() const;
   void SyncData() override;
-  void GetInputInfo(const std::vector<KernelTensorPtr> &inputs, const std::vector<std::string> &input_formats,
-                    const std::vector<TypeId> &input_types);
-  int GetOutputInfo(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &outputs,
-                    const std::vector<std::string> &output_formats, const std::vector<TypeId> &output_types);
+  void GetInputInfo(const std::vector<KernelTensorPtr> &inputs);
+  int GetOutputInfo(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &outputs);
 
  private:
   std::vector<TensorParams> input_params_;
   std::vector<TensorParams> output_params_;
-  std::vector<std::string> ms_attr_str_;
+  std::map<uint32_t, tensor::TensorPtr> inputs_on_host_;
+
   PrimitivePtr primitive_ptr_;
   std::string kernel_name_;
-  std::map<uint32_t, tensor::TensorPtr> inputs_on_host_;
+  std::vector<std::string> input_device_formats_;
+  std::vector<std::string> output_device_formats_;
+  std::vector<TypeId> input_device_types_;
+  std::vector<TypeId> output_device_types_;
+
+  std::vector<std::string> ms_attr_str_;
 };
 
 using AclKernelModPtr = std::shared_ptr<AclKernelMod>;

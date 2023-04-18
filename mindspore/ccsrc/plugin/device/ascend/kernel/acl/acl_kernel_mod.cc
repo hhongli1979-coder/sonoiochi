@@ -40,56 +40,52 @@ std::string MsTensorDescString(const TensorParams &param) {
 }
 }  // namespace
 
-void AclKernelMod::GetInputInfo(const std::vector<KernelTensorPtr> &inputs,
-                                const std::vector<std::string> &input_formats, const std::vector<TypeId> &input_types) {
-  if (input_formats.size() != input_types.size() || input_formats.size() != inputs.size()) {
-    MS_LOG(EXCEPTION) << "Acl kernel's input size is not equal with" << input_formats.size() << " - "
-                      << input_types.size() << " - " << inputs.size();
+void AclKernelMod::GetInputInfo(const std::vector<KernelTensorPtr> &inputs) {
+  if (input_device_formats_.size() != inputs.size()) {
+    MS_LOG(EXCEPTION) << "Acl kernel's input size is not equal with format's size:" << input_device_formats_.size()
+                      << " - input's size:" << inputs.size();
   }
 
   size_t idx = 0;
   for (auto &input : inputs) {
     MS_EXCEPTION_IF_NULL(input);
     TensorParams params;
-    params.data_type = input->GetDtype();
-
+    auto device_type = input_device_types_[idx];
+    params.data_type = device_type;
     auto shape = input->GetShapeVector();
     auto device_shape = shape;
     if (!IsValidShape(shape)) {
       // early stop if any input shape contains -1/-2, which means input shape is dynamic
       MS_LOG(EXCEPTION) << "In Resize function, input shape must be valid!";
     }
-    // TODO(XXX): Special trans(reshape type, nd->nchw/nhwc)
-    MS_LOG(INFO) << "wyc debug, GetInputInfo, idx: " << idx << ", device_shape: " << device_shape;
-    params.ori_format = transform::AclHelper::ConvertOriginShapeAndFormat(anf_node_.lock(), idx, true, &shape);
+    params.ori_format = transform::AclHelper::ConvertOriginShapeAndFormat(kernel_name_, idx, true, &shape);
     params.ori_shape = shape;
-    params.dev_format = input_formats[idx];
-    device_shape = trans::TransShapeToDevice(shape, input_formats[idx], input_types[idx]);
+    params.dev_format = input_device_formats_[idx];
+    device_shape = trans::TransShapeToDevice(shape, params.dev_format, device_type);
     params.dev_shape = device_shape;
     (void)input_params_.emplace_back(params);
     ++idx;
   }
 }
 
-int AclKernelMod::GetOutputInfo(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &outputs,
-                                const std::vector<std::string> &output_formats,
-                                const std::vector<TypeId> &output_types) {
+int AclKernelMod::GetOutputInfo(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &outputs) {
   int ret = KRET_OK;
-  if (output_formats.size() != output_types.size() || output_formats.size() != outputs.size()) {
-    MS_LOG(EXCEPTION) << "Acl kernel's input size is not equal with" << output_formats.size() << " - "
-                      << output_types.size() << " - " << outputs.size();
+  if (output_device_formats_.size() != outputs.size()) {
+    MS_LOG(EXCEPTION) << "Acl kernel's output size is not equal with format's size:" << output_device_formats_.size()
+                      << " - output's size:" << outputs.size();
   }
 
   size_t idx = 0;
   for (auto &output : outputs) {
     MS_EXCEPTION_IF_NULL(output);
     TensorParams params;
-    params.data_type = output->GetDtype();
+    auto device_type = output_device_types_[idx];
+    params.data_type = device_type;
     size_t type_size = GetTypeByte(TypeIdToType(params.data_type));
     size_t tensor_size = 0;
 
     auto shape = output->GetShapeVector();
-    params.ori_format = transform::AclHelper::ConvertOriginShapeAndFormat(anf_node_.lock(), idx, false, &shape);
+    params.ori_format = transform::AclHelper::ConvertOriginShapeAndFormat(kernel_name_, idx, false, &shape);
     auto device_shape = shape;
     if (!IsValidShape(shape)) {
       auto max_shape = output->GetMaxShape();
@@ -103,15 +99,14 @@ int AclKernelMod::GetOutputInfo(const BaseOperatorPtr &base_operator, const std:
         ret = KRET_UNKNOWN_OUT_SHAPE;
       }
     } else {
-      // TODO(XXX): Special trans(reshape type, nd->nchw/nhwc)
-      device_shape = trans::TransShapeToDevice(shape, output_formats[idx], output_types[idx]);
+      device_shape = trans::TransShapeToDevice(shape, output_device_formats_[idx], device_type);
       tensor_size = device_shape.empty()
                       ? type_size
                       : std::accumulate(device_shape.begin(), device_shape.end(), type_size, std::multiplies<size_t>());
       tensor_size = std::max(tensor_size, type_size);
     }
     params.dev_shape = device_shape;
-    params.dev_format = output_formats[idx];
+    params.dev_format = output_device_formats_[idx];
     params.ori_shape = shape;
     (void)output_params_.emplace_back(params);
     (void)output_size_list_.emplace_back(tensor_size);
@@ -124,35 +119,23 @@ int AclKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector
                          const std::vector<KernelTensorPtr> &outputs,
                          const std::map<uint32_t, tensor::TensorPtr> &inputs_on_host) {
   int ret = KRET_OK;
-  this->inputs_ = inputs;
-  this->outputs_ = outputs;
-  workspace_size_list_.clear();
-  input_size_list_.clear();
-  output_size_list_.clear();
-  input_shapes_.clear();
-  input_params_.clear();
-  output_params_.clear();
-
-  // TODO(XXX): Remove node operate.
-  auto node = anf_node_.lock();
-  MS_EXCEPTION_IF_NULL(node);
-  auto build_info = AnfAlgo::GetSelectKernelBuildInfo(node);
-  MS_EXCEPTION_IF_NULL(build_info);
-  auto input_formats = build_info->GetAllInputFormats();
-  auto input_types = build_info->GetAllInputDeviceTypes();
-  GetInputInfo(inputs, input_formats, input_types);
-
-  auto output_formats = build_info->GetAllOutputFormats();
-  auto output_types = build_info->GetAllOutputDeviceTypes();
-  ret = GetOutputInfo(base_operator, outputs, output_formats, output_types);
-
   primitive_ptr_ = base_operator->GetPrim();
   MS_ERROR_IF_NULL(primitive_ptr_);
   kernel_name_ = primitive_ptr_->name();
 
-  // save `inputs_on_host` for using when launching kernel later
-  inputs_on_host_ = inputs_on_host;
+  this->inputs_ = inputs;
+  this->outputs_ = outputs;
 
+  input_size_list_.clear();
+  output_size_list_.clear();
+  workspace_size_list_.clear();
+  input_params_.clear();
+  output_params_.clear();
+
+  GetInputInfo(inputs);
+  ret = GetOutputInfo(base_operator, outputs);
+
+  inputs_on_host_ = inputs_on_host;
   return ret;
 }
 
@@ -182,6 +165,7 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
     return false;
   }
 
+  // TODO(REMOVE)
   for (const auto &in_addr : inputs) {
     MS_LOG(INFO) << "wyc debug, inputs: " << in_addr->addr << ", " << in_addr->size;
   }
@@ -189,22 +173,39 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
     MS_LOG(INFO) << "wyc debug, outputs: " << out_addr->addr << ", " << out_addr->size;
   }
 
-  auto node = anf_node_.lock();
-  MS_EXCEPTION_IF_NULL(node);
   transform::AclConverter converter;
   converter.ConvertToAclOpType(kernel_name_);
   converter.ConvertToAclInput(kernel_name_, inputs_on_host_, inputs, input_params_);
   converter.ConvertToAclOutput(kernel_name_, outputs, output_params_);
-  converter.ConvertToAclAttr(primitive_ptr_->attrs(), kernel_name_, ms_attr_str_);
+  converter.ConvertToAclAttr(primitive_ptr_->attrs(), kernel_name_, &ms_attr_str_);
   if (!inputs_on_host_.empty()) {
     converter.ConvertInputToAclAttr(inputs_on_host_, kernel_name_);
   }
   auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
-  MS_LOG(WARNING) << "New acl launch:" << node->DebugString();
+  // TODO(CHANGE TO DEBUG)
+  MS_LOG(WARNING) << "New acl launch:" << kernel_name_;
   MS_LOG(WARNING) << this->DebugString();
   MS_LOG(WARNING) << converter.DebugString();
   converter.Run(stream_ptr);
   return true;
+}
+
+void AclKernelMod::SetDeviceInfo(const std::vector<std::string> &input_device_formats,
+                                 const std::vector<std::string> &output_device_formats,
+                                 const std::vector<TypeId> &input_device_types,
+                                 const std::vector<TypeId> &output_device_types) {
+  if (input_device_formats.size() != input_device_types.size()) {
+    MS_LOG(EXCEPTION) << "Acl kernel's input size is not equal with format's size:" << input_device_formats.size()
+                      << " and type's size:" << input_device_types.size();
+  }
+  if (output_device_formats.size() != output_device_types.size()) {
+    MS_LOG(EXCEPTION) << "Acl kernel's output size is not equal with format's size:" << output_device_formats.size()
+                      << " and type's size:" << output_device_types.size();
+  }
+  input_device_formats_ = input_device_formats;
+  output_device_formats_ = output_device_formats;
+  input_device_types_ = input_device_types;
+  output_device_types_ = output_device_types;
 }
 
 std::vector<TaskInfoPtr> AclKernelMod::GenTask(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
@@ -212,14 +213,6 @@ std::vector<TaskInfoPtr> AclKernelMod::GenTask(const std::vector<AddressPtr> &, 
   return {};
 }
 
-void AclKernelMod::SyncData() {
-  auto node = anf_node_.lock();
-  MS_EXCEPTION_IF_NULL(node);
-  // update runtime cache
-  auto op_runtime_info = node->user_data<runtime::OpRuntimeInfo>();
-  if (op_runtime_info != nullptr) {
-    op_runtime_info->Resize(node);
-  }
-}
+void AclKernelMod::SyncData() {}
 }  // namespace kernel
 }  // namespace mindspore

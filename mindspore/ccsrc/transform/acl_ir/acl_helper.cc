@@ -62,8 +62,10 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
     MS_LOG(WARNING) << "Unsupported op type on acl, node name: " << node->fullname_with_scope();
     return UNKNOWN_KERNEL_TYPE;
   }
+
   auto input_supported_dtypes = info->input_supported_dtypes();
   size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
+  // TODO(DYNAMIC)
   for (size_t i = 0; i < input_num; ++i) {
     MS_LOG(WARNING) << "XXX input:" << i << " ---" << input_supported_dtypes[i];
     auto ge_input_info = info->GetGeInputByMsInputIndex(i);
@@ -75,14 +77,15 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
         MS_LOG(WARNING) << "Input is a placeholder, continue!";
         continue;
       }
-      MS_LOG(WARNING) << "Unsupported input dtype:" << TypeIdLabel(base_type)
-                      << " of node:" << node->fullname_with_scope();
+      MS_LOG(ERROR) << "Unsupported input dtype:" << TypeIdLabel(base_type)
+                    << " of node:" << node->fullname_with_scope();
       return UNKNOWN_KERNEL_TYPE;
     }
   }
 
   auto output_supported_dtypes = info->output_supported_dtypes();
   size_t output_num = AnfUtils::GetOutputTensorNum(node);
+  // TODO(DYNAMIC)
   for (size_t i = 0; i < output_num; ++i) {
     auto base_type = common::AnfAlgo::GetOutputInferDataType(node, i);
     // TODO(XXX): REMOVE
@@ -95,8 +98,7 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
     }
   }
 
-  // TODO(XXX): Return supported format from adapter.
-
+  // TODO(linqingke): Return supported format from adapter.
   return ACL_KERNEL;
 }
 
@@ -130,7 +132,6 @@ void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
   output_formats->clear();
   input_reshape_types->clear();
   output_reshape_types->clear();
-  // TODO(fanrui): Get index from ge_adapter.
   size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
   size_t output_num = AnfUtils::GetOutputTensorNum(node);
   input_formats->assign(input_num, kOpFormat_DEFAULT);
@@ -144,11 +145,11 @@ void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
 
   auto acl_info = AclAdapterManager::GetInstance().GetOpInfo(op_type);
   auto input_info = acl_info.inputs();
-  auto input_idx = info->input_idx();
+  // TODO(DYNAMIC)
   for (size_t i = 0; i < input_num; ++i) {
-    auto ge_idx = input_idx[i];
+    auto ge_idx = info->GetGeInputByMsInputIndex(i).first;
     if (ge_idx >= input_info.size()) {
-      MS_LOG(EXCEPTION) << "Please check acl adapter of " << op_type;
+      continue;
     }
     auto special_info = input_info.at(ge_idx);
     if (!special_info.dev_format.empty()) {
@@ -167,11 +168,11 @@ void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
   }
 
   auto output_info = acl_info.outputs();
-  auto output_idx = info->output_idx();
+  // TODO(DYNAMIC)
   for (size_t i = 0; i < output_num; ++i) {
-    auto ge_idx = output_idx[i];
+    auto ge_idx = info->GetGeOutputByMsOutputIndex(i).first;
     if (ge_idx >= output_info.size()) {
-      MS_LOG(EXCEPTION) << "Please check acl adapter of " << op_type;
+      continue;
     }
     auto special_info = output_info.at(ge_idx);
     if (!special_info.dev_format.empty()) {
@@ -195,13 +196,9 @@ void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
   }
 }
 
-std::string AclHelper::ConvertOriginShapeAndFormat(const AnfNodePtr &node, size_t idx, bool is_input,
+std::string AclHelper::ConvertOriginShapeAndFormat(const std::string &name, size_t idx, bool is_input,
                                                    ShapeVector *shape) {
-  MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(shape);
-  auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  std::string name = GetCNodeFuncName(cnode);
   auto info = GeAdapterManager::GetInstance().GetInfo(name, true);
   auto op_type = info->op_type();
   std::string default_format = (shape->size() == kDim4) ? kOpFormat_NCHW : kOpFormat_DEFAULT;
@@ -210,12 +207,14 @@ std::string AclHelper::ConvertOriginShapeAndFormat(const AnfNodePtr &node, size_
   }
 
   auto acl_info = AclAdapterManager::GetInstance().GetOpInfo(op_type);
-  auto info_list = is_input ? acl_info.inputs() : acl_info.outputs();
-  auto idx_list = is_input ? info->input_idx() : info->output_idx();
-  if (idx >= idx_list.size()) {
-    MS_LOG(EXCEPTION) << "Please check acl adapter of " << op_type << " and set index " << idx;
+  if (acl_info.is_3d()) {
+    *shape = trans::PaddingShape(*shape, kOpFormat_NCDHW);
+    return kOpFormat_NCDHW;
   }
-  auto special_info = info_list.at(idx_list[idx]);
+
+  auto info_list = is_input ? acl_info.inputs() : acl_info.outputs();
+  auto ge_idx = is_input ? info->GetGeInputByMsInputIndex(idx).first : info->GetGeOutputByMsOutputIndex(idx).first;
+  auto special_info = info_list.at(ge_idx);
   if (!special_info.ori_format.empty()) {
     auto iter = std::find(special_info.ori_format.begin(), special_info.ori_format.end(), default_format);
     if (iter != special_info.ori_format.end()) {
