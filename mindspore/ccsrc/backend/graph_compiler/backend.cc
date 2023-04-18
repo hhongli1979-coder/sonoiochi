@@ -594,13 +594,13 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
                                      const VectorRef &args, VectorRef *outputs) {
   MS_LOG(INFO) << "Start";
   WaitTaskFinish();
-  auto inputs = GetRunGraphInputs(graph_compiler_info, args);
+  auto input_tensors = GetRunGraphInputs(graph_compiler_info, args);
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   auto graphs = graph_compiler_info.graphs_;
   auto device_contexts = graph_compiler_info.device_contexts_;
-  if (graphs.size() > inputs.size()) {
+  if (graphs.size() > input_tensors.size()) {
     MS_LOG(EXCEPTION) << "The actor_set " << actor_info << " graphs size " << graphs.size()
-                      << " should less than or equal to inputs size " << inputs.size();
+                      << " should less than or equal to inputs size " << input_tensors.size();
   }
   if (device_contexts.size() != graphs.size()) {
     MS_LOG(EXCEPTION) << "Graphs size " << graphs.size() << " is not equal to device_contexts size "
@@ -624,7 +624,7 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
         MS_LOG(INFO) << "Replace parameter format";
         // The input tensors of heterogeneous graphs or control flow graphs are null.
         // Need to get tensor after ParseControlNodes.
-        pynative::GraphAdapter::ReplaceGraphParameterProperties(graph, inputs.at(i), device_contexts[i]);
+        pynative::GraphAdapter::ReplaceGraphParameterProperties(graph, input_tensors.at(i), device_contexts[i]);
       }
       (void)graph_compiler_->CompileGraphImpl(graph, device_contexts[i]);
       pynative::GraphAdapter::RemoveUnusedValueNodes(graph);
@@ -661,7 +661,9 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
     }
   }
 
-  std::vector<std::vector<tensor::TensorPtr>> input_tensors = GetRunGraphInputs(graph_compiler_info, args);
+  if (!no_control_flow) {
+    input_tensors = GetRunGraphInputs(graph_compiler_info, args);
+  }
   pynative::GraphAdapter::HandleHeterogeneousTensors(input_tensors, device_contexts);
 
   // Release GIL and run actor DAG.

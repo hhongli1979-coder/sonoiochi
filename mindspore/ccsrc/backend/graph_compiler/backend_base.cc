@@ -259,7 +259,9 @@ void PushInputTensor(const BaseRef &arg, std::vector<tensor::TensorPtr> *inputs,
 namespace {
 void FlattenValue(const BaseRef &arg, ValuePtrList *flatted_value) {
   MS_EXCEPTION_IF_NULL(flatted_value);
-  if (utils::isa<ValueSequencePtr>(arg)) {
+  if (utils::isa<TensorPtr>(arg)) {
+    flatted_value->emplace_back(utils::cast<TensorPtr>(arg));
+  } else if (utils::isa<ValueSequencePtr>(arg)) {
     auto value_sequence = utils::cast<ValueSequencePtr>(arg);
     MS_EXCEPTION_IF_NULL(value_sequence);
     auto sequence_value = value_sequence->value();
@@ -326,8 +328,9 @@ void PushTensor(const VectorRef &args, const std::vector<AnfNodePtr> &parameters
   PushInputTensor(args[position], input_tensors, front_node);
 }
 
-void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &parameters, const AnfNodePtr &front_node,
-                     size_t index, std::vector<tensor::TensorPtr> *input_tensors) {
+void PushTupleTensor(const VectorRef &args, const std::vector<ValuePtrList> &flatten_values,
+                     const std::vector<AnfNodePtr> &parameters, const AnfNodePtr &front_node, size_t index,
+                     std::vector<tensor::TensorPtr> *input_tensors) {
   MS_EXCEPTION_IF_NULL(input_tensors);
   const auto &iter = std::find(parameters.begin(), parameters.end(), front_node);
   const size_t position = iter - parameters.begin();
@@ -339,13 +342,13 @@ void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &param
     (void)input_tensors->emplace_back(nullptr);
     return;
   }
-  ValuePtrList flatted_value_tuple_value;
-  FlattenValue(args[position], &flatted_value_tuple_value);
-  if (index >= flatted_value_tuple_value.size()) {
-    MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Index out of flatted_value_tuple_value range, index value is "
-                      << index << " and flatted_value_tuple_value size is " << flatted_value_tuple_value.size() << ".";
+
+  const auto &flatten_value = flatten_values[position];
+  if (index >= flatten_value.size()) {
+    MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Index out of flatten_value range, index value is " << index
+                      << " and flatten_value size is " << flatten_value.size() << ".";
   }
-  auto input = flatted_value_tuple_value[index];
+  auto input = flatten_value[index];
   MS_EXCEPTION_IF_NULL(input);
   auto tensor_input = input->cast<tensor::TensorPtr>();
   input_tensors->push_back(tensor_input);
@@ -356,13 +359,22 @@ std::vector<std::vector<tensor::TensorPtr>> GetRunGraphInputs(const GraphCompile
                                                               const VectorRef &args) {
   const auto &origin_parameters = graph_compiler_info.origin_parameters_order_;
   std::vector<std::vector<tensor::TensorPtr>> input_tensor_lists;
+  std::vector<ValuePtrList> flatten_values;
+  size_t args_size = args.size();
+  for (size_t i = 0; i < args_size; ++i) {
+    ValuePtrList value_list;
+    FlattenValue(args[i], &value_list);
+    flatten_values.emplace_back(value_list);
+  }
+
   for (const auto &kernel_graph : graph_compiler_info.graphs_) {
     std::vector<tensor::TensorPtr> input_tensors;
     MS_EXCEPTION_IF_NULL(kernel_graph);
     for (const auto &input_node : kernel_graph->input_nodes()) {
       auto element_pair = kernel_graph->GetElementInTupleBackendFrontIndexMap(input_node);
       if (element_pair.first) {
-        PushTupleTensor(args, origin_parameters, element_pair.first, element_pair.second, &input_tensors);
+        PushTupleTensor(args, flatten_values, origin_parameters, element_pair.first, element_pair.second,
+                        &input_tensors);
       } else {
         const auto &front_node = kernel_graph->GetFrontAnfByBackendAnf(input_node);
         PushTensor(args, origin_parameters, front_node, &input_tensors);
@@ -383,7 +395,7 @@ std::vector<std::vector<tensor::TensorPtr>> GetRunGraphInputs(const GraphCompile
     MS_EXCEPTION_IF_NULL(abs);
     if (abs->isa<abstract::AbstractSequence>() && (!common::AnfAlgo::IsDynamicSequence(parameter))) {
       MS_LOG(DEBUG) << "Fetch input tensor for tuple parameter:" << parameter->DebugString() << " in control flow.";
-      PushTupleTensor(args, origin_parameters, parameter, parameter_with_index.second, &input_tensors);
+      PushTupleTensor(args, flatten_values, origin_parameters, parameter, parameter_with_index.second, &input_tensors);
     } else {
       PushTensor(args, origin_parameters, parameter, &input_tensors);
     }
