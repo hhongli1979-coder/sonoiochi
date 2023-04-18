@@ -63,7 +63,7 @@ OpAdapterPtr FindAdapter(const std::string &name, bool train) {
   if (it != OpAdapterMap::get().end()) {
     return it->second->Get(train);
   }
-  MS_LOG(WARNING) << "Can't find OpAdapter for " << name;
+  MS_LOG(EXCEPTION) << "Can't find OpAdapter for " << name;
   return nullptr;
 }
 
