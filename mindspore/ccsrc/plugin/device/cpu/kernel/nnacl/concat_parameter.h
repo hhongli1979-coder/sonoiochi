@@ -24,6 +24,8 @@ typedef struct ConcatParameter {
   OpParameter op_parameter_;
   ConcatQuantArg quant_arg_;
   int axis_;
+
+  /* micro */
   int thread_count_;
   int input_num_;
   int **input_shapes_;
