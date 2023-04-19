@@ -168,10 +168,6 @@ CNodePtr ConstInputToAttr(const CNodePtr &cnode, const mindspore::HashSet<size_t
           need_update = false;
           break;
         }
-        value = CreateValueFromTensor(tensor);
-        // TODO: what's it?
-//        value = UpdateValueByAttrDataType(value, attr_data_type);
-        MS_LOG(DEBUG) << "new attr value:" << value_node->ToString() << ", Type:" << value_node->type_name();
       }
       primitive->set_attr(input_names_vec[i], value);
       need_update = true;

@@ -131,9 +131,12 @@ REG_ADPT_DESC(Trunc, prim::kPrimTrunc->name(), ADPT_DESC(Trunc))
 
 // HistogramFixedWidth
 INPUT_MAP(HistogramFixedWidth) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(range)}, {3, INPUT_DESC(nbins)}};
-ATTR_MAP(HistogramFixedWidth) = {{"dtype", ATTR_DESC(dtype, AnyTraits<int32_t>())}};
+ATTR_MAP(HistogramFixedWidth) = {
+  {"dtype", ATTR_DESC(dtype, AnyTraits<int32_t>())},
+};
+ATTR_INPUT_MAP(HistogramFixedWidth) = {{"nbins", "nbins"}};
 OUTPUT_MAP(HistogramFixedWidth) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(HistogramFixedWidth, kNameHistogramFixedWidth, ADPT_DESC(HistogramFixedWidth))
+REG_ADPT_DESC(HistogramFixedWidth, kHistogramFixedWidthDOpName, ADPT_DESC(HistogramFixedWidth))
 
 // Pdist
 INPUT_MAP(Pdist) = {{1, INPUT_DESC(x)}};
