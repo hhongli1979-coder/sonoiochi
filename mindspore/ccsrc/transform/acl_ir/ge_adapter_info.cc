@@ -43,33 +43,8 @@ void GeAdapterInfo::GetAclInputsAndOutputs() {
 }
 
 void GeAdapterInfo::GetAclInputIndicesMap(::ge::OpDesc::OpDescPtr op_desc) {
-  auto &inputs = op_desc->GetIrInputs();
-  for (const auto &[k, v] : adapter_->getInputMap()) {
-    bool found = false;
-    for (size_t ge_idx = 0; ge_idx < inputs.size(); ge_idx++) {
-      if (inputs[ge_idx].first == v.name) {
-        if (inputs[ge_idx].second == ::ge::kIrInputDynamic) {
-          info_.input_mapping_flags |= GeTensorInfo::kDynamicInput;
-        } else if (inputs[ge_idx].second == ::ge::kIrInputOptional) {
-          info_.input_mapping_flags |= GeTensorInfo::kOptionalInput;
-        }
-        // for anf cnode, the 1st input is primitive name, so the real input index is `k - 1`
-        int ms_idx = k - 1;
-        // input: MindSpore Index --> GE(GraphEngine) Index
-        info_.input_idx_ms2ge[ms_idx] = {ge_idx, inputs[ge_idx].second};
-        if (ms_idx != static_cast<int>(ge_idx)) {
-          info_.input_mapping_flags |= GeTensorInfo::kPermutedInput;
-        }
-        // input: GE(GraphEngine) Index --> MindSpore Index
-        info_.input_idx_ge2ms[ge_idx] = ms_idx;
-        found = true;
-        break;
-      }
-    }
-    if (!found) {
-      MS_LOG(EXCEPTION) << " Can not find input param '" << v.name << "' in backend operator " << info_.op_type;
-    }
-  }
+  GenAclInputIndicesMap(op_desc, adapter_->getInputMap());
+  GenAclInputIndicesMap(op_desc, adapter_->getDynInputMap());
 #ifdef DEBUG_ACL
   // TODO(fanrui): TO BE DELETED
   std::ostringstream oss;
@@ -82,30 +57,8 @@ void GeAdapterInfo::GetAclInputIndicesMap(::ge::OpDesc::OpDescPtr op_desc) {
 }
 
 void GeAdapterInfo::GetAclOutputIndicesMap(::ge::OpDesc::OpDescPtr op_desc) {
-  auto &outputs = op_desc->GetIrOutputs();
-  for (const auto &[k, v] : adapter_->getOutputMap()) {
-    bool found = false;
-    for (size_t ge_idx = 0; ge_idx < outputs.size(); ge_idx++) {
-      if (outputs[ge_idx].first == v.name) {
-        if (outputs[ge_idx].second == ::ge::kIrOutputDynamic) {
-          info_.output_mapping_flags |= GeTensorInfo::kDynamicOutput;
-        }
-        int ms_idx = k;
-        // output: MindSpore Index --> GE(GraphEngine) Index
-        info_.output_idx_ms2ge[ms_idx] = {ge_idx, outputs[ge_idx].second};
-        if (ms_idx != static_cast<int>(ge_idx)) {
-          info_.output_mapping_flags |= GeTensorInfo::kPermutedOutput;
-        }
-        // output: GE(GraphEngine) Index --> MindSpore Index
-        info_.output_idx_ge2ms[ge_idx] = ms_idx;
-        found = true;
-        break;
-      }
-    }
-    if (!found) {
-      MS_LOG(EXCEPTION) << " Can not find output param '" << v.name << "' in backend operator " << info_.op_type;
-    }
-  }
+  GenAclOutputIndicesMap(op_desc, adapter_->getOutputMap());
+  GenAclOutputIndicesMap(op_desc, adapter_->getDynOutputMap());
 #ifdef DEBUG_ACL
   // TODO(fanrui): TO BE DELETED
   std::ostringstream oss;
@@ -177,11 +130,17 @@ void GeAdapterInfo::GetInputSupportedDataType() {
   for (const auto &[k, v] : adapter_->getInputMap()) {
     info_.input_supported_dtypes.emplace(k - 1, v.supported_dtypes);
   }
+  for (const auto &[k, v] : adapter_->getDynInputMap()) {
+    info_.input_supported_dtypes.emplace(k - 1, v.supported_dtypes);
+  }
 }
 
 void GeAdapterInfo::GetOutputSupportedDataType() {
   info_.output_supported_dtypes.clear();
   for (const auto &[k, v] : adapter_->getOutputMap()) {
+    info_.output_supported_dtypes.emplace(k, v.supported_dtypes);
+  }
+  for (const auto &[k, v] : adapter_->getDynOutputMap()) {
     info_.output_supported_dtypes.emplace(k, v.supported_dtypes);
   }
 }

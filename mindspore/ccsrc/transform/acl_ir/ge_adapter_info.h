@@ -162,7 +162,68 @@ class GeAdapterInfo {
 
   // TODO(fanrui): New input/output
   void GetAclInputsAndOutputs();
+
+  template <typename MapType>
+  void GenAclInputIndicesMap(::ge::OpDesc::OpDescPtr op_desc, const MapType &input_map) {
+    auto &inputs = op_desc->GetIrInputs();
+    for (const auto &[k, v] : input_map) {
+      bool found = false;
+      for (size_t ge_idx = 0; ge_idx < inputs.size(); ge_idx++) {
+        if (inputs[ge_idx].first == v.name) {
+          if (inputs[ge_idx].second == ::ge::kIrInputDynamic) {
+            info_.input_mapping_flags |= GeTensorInfo::kDynamicInput;
+          } else if (inputs[ge_idx].second == ::ge::kIrInputOptional) {
+            info_.input_mapping_flags |= GeTensorInfo::kOptionalInput;
+          }
+          // for anf cnode, the 1st input is primitive name, so the real input index is `k - 1`
+          int ms_idx = k - 1;
+          // input: MindSpore Index --> GE(GraphEngine) Index
+          info_.input_idx_ms2ge[ms_idx] = {ge_idx, inputs[ge_idx].second};
+          if (ms_idx != static_cast<int>(ge_idx)) {
+            info_.input_mapping_flags |= GeTensorInfo::kPermutedInput;
+          }
+          // input: GE(GraphEngine) Index --> MindSpore Index
+          info_.input_idx_ge2ms[ge_idx] = ms_idx;
+          found = true;
+          break;
+        }
+      }
+      if (!found) {
+        MS_LOG(EXCEPTION) << " Can not find input param '" << v.name << "' in backend operator " << info_.op_type;
+      }
+    }
+  }
+
   void GetAclInputIndicesMap(::ge::OpDesc::OpDescPtr op_desc);
+
+  template <typename MapType>
+  void GenAclOutputIndicesMap(::ge::OpDesc::OpDescPtr op_desc, const MapType &output_map) {
+    auto &outputs = op_desc->GetIrOutputs();
+    for (const auto &[k, v] : output_map) {
+      bool found = false;
+      for (size_t ge_idx = 0; ge_idx < outputs.size(); ge_idx++) {
+        if (outputs[ge_idx].first == v.name) {
+          if (outputs[ge_idx].second == ::ge::kIrOutputDynamic) {
+            info_.output_mapping_flags |= GeTensorInfo::kDynamicOutput;
+          }
+          int ms_idx = k;
+          // output: MindSpore Index --> GE(GraphEngine) Index
+          info_.output_idx_ms2ge[ms_idx] = {ge_idx, outputs[ge_idx].second};
+          if (ms_idx != static_cast<int>(ge_idx)) {
+            info_.output_mapping_flags |= GeTensorInfo::kPermutedOutput;
+          }
+          // output: GE(GraphEngine) Index --> MindSpore Index
+          info_.output_idx_ge2ms[ge_idx] = ms_idx;
+          found = true;
+          break;
+        }
+      }
+      if (!found) {
+        MS_LOG(EXCEPTION) << " Can not find output param '" << v.name << "' in backend operator " << info_.op_type;
+      }
+    }
+  }
+
   void GetAclOutputIndicesMap(::ge::OpDesc::OpDescPtr op_desc);
 
   bool IsDynamicInput(size_t idx);

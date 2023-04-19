@@ -65,13 +65,30 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
 
   auto input_supported_dtypes = info->input_supported_dtypes();
   size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
-  // TODO(DYNAMIC)
-  for (size_t i = 0; i < input_num; ++i) {
-    MS_LOG(WARNING) << "XXX input:" << i << " ---" << input_supported_dtypes[i];
-    auto ge_input_info = info->GetGeInputByMsInputIndex(i);
-    auto base_type = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, i);
+
+  size_t ms_real_idx = 0;   // index of actual input argument
+  size_t ms_proto_idx = 0;  // index of input parameter in operator prototype
+  while (ms_real_idx < input_num) {
+    MS_LOG(WARNING) << "XXX input:" << ms_proto_idx << " ---" << input_supported_dtypes[ms_proto_idx];
+    auto ge_input_info = info->GetGeInputByMsInputIndex(ms_proto_idx);
+    auto base_type = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, ms_real_idx);
+    auto input_idx = ms_proto_idx;
+    ms_proto_idx += 1;
+    if (ge_input_info.second == ::ge::kIrInputDynamic) {
+      std::vector<int64_t> dyn_input_sizes = {};
+      if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode)) {
+        dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrDynInputSizes);
+      }
+      if (dyn_input_sizes.size() != 1) {
+        MS_LOG(EXCEPTION) << "Attribute of " << node->fullname_with_scope() << " is " << dyn_input_sizes
+                          << ", of which size is not 1";
+      }
+      ms_real_idx += dyn_input_sizes[0];
+    } else {
+      ms_real_idx += 1;
+    }
     if (!std::any_of(
-          input_supported_dtypes[i].begin(), input_supported_dtypes[i].end(),
+          input_supported_dtypes[input_idx].begin(), input_supported_dtypes[input_idx].end(),
           [base_type, ge_input_info](const ::ge::DataType ge_type) { return ConvertGeType(ge_type) == base_type; })) {
       if (base_type == kMetaTypeNone && ge_input_info.second == ::ge::kIrInputOptional) {
         MS_LOG(WARNING) << "Input is a placeholder, continue!";
