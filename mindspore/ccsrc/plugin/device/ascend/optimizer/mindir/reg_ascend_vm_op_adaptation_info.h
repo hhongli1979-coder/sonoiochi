@@ -110,7 +110,7 @@ REG_ASCEND_VM_OP_ADAPTATION_INFO(kInplaceUpdateV2OpName)
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kIOUOpName).set_backend_op_name(kIouOpName).set_is_ascend_mindir();
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kKLDivLossOpName).set_backend_op_name(kKLDivOpName).set_is_ascend_mindir();
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kLARSUpdateOpName).set_backend_op_name(kLarsV2UpdateOpName).set_is_ascend_mindir();
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kLinSpaceOpName).set_backend_op_name(kLinSpaceDOpName).set_is_ascend_mindir();
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kLinSpaceOpName).set_backend_op_name(kLinSpaceDOpName);
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kLogSoftmaxOpName).set_backend_op_name(kLogSoftmaxV2OpName).set_is_ascend_mindir();
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kMatrixDiagOpName).set_backend_op_name(kMatrixDiagDOpName).set_is_ascend_mindir();
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kMatrixDiagPartOpName)
