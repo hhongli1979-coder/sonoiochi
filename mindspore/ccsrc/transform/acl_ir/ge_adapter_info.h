@@ -165,12 +165,15 @@ class GeAdapterInfo {
   void GetAclInputIndicesMap(::ge::OpDesc::OpDescPtr op_desc);
   void GetAclOutputIndicesMap(::ge::OpDesc::OpDescPtr op_desc);
 
-  void GetNeedAddInput();
   bool IsDynamicInput(size_t idx);
   void GetAclInputNames();
   void GetAclOutputNames();
+
+  // attr
   void GetAttrMap();
-  void GetInputAttrMap();
+  void GetInputToAttrMap();
+  void GetAttrToInputMap();
+
   void GetAclDynamicInputNames();
   void GetAclDynamicOutputNames();
   void GetInputIdx();

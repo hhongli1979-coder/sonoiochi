@@ -390,16 +390,20 @@ void AclConverter::ConvertToAclAttr(const mindspore::HashMap<std::string, ValueP
   MS_LOG(INFO) << "Start convert mindspore attr to acl attr";
   auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
   auto ms_ge_attr_map = info->attr_map();
-  for (const auto &[attr_name, attr_value] : attrs) {
-    auto iter = ms_ge_attr_map.find(attr_name);
-    if (iter == ms_ge_attr_map.end()) {
-      continue;
+
+  for (const auto &[ms_attr_name, ge_attr_name] : ms_ge_attr_map) {
+    ValuePtr attr_value = nullptr;
+    if (attrs.count(ms_attr_name) != 0) {
+      attr_value = attrs[ms_attr_name];
     }
-    std::stringstream ss;
-    ss << "attr name: " << attr_name << ", value: " << attr_value->ToString();
-    (void)ms_attr_str->emplace_back(ss.str());
     ValuePtr ge_attr_value;
     info->GetGeAttrValueByMsAttrValue(attr_name, attr_value, ge_attr_value);
+
+    // Dump Info
+    std::stringstream ss;
+    ss << "attr name: " << attr_name << ", value: " << ge_attr_value->ToString();
+    (void)ms_attr_str->emplace_back(ss.str());
+
     SetAclAttr(iter->second, ge_attr_value);
   }
   MS_LOG(INFO) << "convert mindspore attr to acl attr over";

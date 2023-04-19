@@ -29,8 +29,6 @@ void GeAdapterInfo::GetAttrAndValue() { info_.attr_value = adapter_->GetOpAttrLi
 
 void GeAdapterInfo::GetOpType() { info_.op_type = std::move(adapter_->getOpType()); }
 
-void GeAdapterInfo::GetNeedAddInput() { info_.attr_input_map = std::move(adapter_->getAttrInputMap()); }
-
 bool GeAdapterInfo::IsDynamicInput(size_t idx) { return adapter_->IsDynInputOp(idx); }
 
 void GeAdapterInfo::GetAclInputsAndOutputs() {
@@ -207,10 +205,13 @@ const std::string GeAdapterInfo::GetAttrNameByMsAttrName(const std::string &ms_a
 void GeAdapterInfo::GetGeAttrValueByMsAttrValue(const std::string &attr_name, const ValuePtr &ms_value,
                                                 ValuePtr &ge_value) {
   int ret = 0;
-  ret = adapter_->setAttr(attr_name, ms_value);
-  if (ret != 0) {
-    MS_LOG(EXCEPTION) << "failed to set attr:" << attr_name << " for primitive " << info_.op_type;
+  if (ms_value != nullptr) {
+    ret = adapter_->setAttr(attr_name, ms_value);
+    if (ret != 0) {
+      MS_LOG(EXCEPTION) << "failed to set attr:" << attr_name << " for primitive " << info_.op_type;
+    }
   }
+
   ret = adapter_->getAttr(attr_name, ge_value);
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "failed to get attr:" << attr_name << " for primitive " << info_.op_type;
@@ -237,12 +238,14 @@ void GeAdapterInfo::GetAttrMap() {
   }
 }
 
-void GeAdapterInfo::GetInputAttrMap() {
+void GeAdapterInfo::GetInputToAttrMap() {
   info_.input_attr_map.clear();
   for (const auto &[k, v] : adapter_->getInputAttrMap()) {
     info_.input_attr_map.emplace(k, v.name);
   }
 }
+
+void GeAdapterInfo::GetAttrToInputMap() { info_.attr_input_map = std::move(adapter_->getAttrInputMap()); }
 
 void GeAdapterInfo::InitInfo() {
   GetAttrAndValue();
@@ -255,7 +258,7 @@ void GeAdapterInfo::InitInfo() {
   GetOutputSupportedDataType();
 
   GetAttrMap();
-  GetInputAttrMap();
+  GetInputToAttrMap();
   GetAclInputsAndOutputs();
 
   MS_LOG(INFO) << "INIT INFO:" << info_.op_type << " -- " << info_.input_supported_dtypes[0] << " --- "
