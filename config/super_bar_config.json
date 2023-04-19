@@ -454,7 +454,6 @@
     "TransData ": "performance and accuracy",
     "ScatterNdD ": "Accuracy issues",
     "Trace": "Hadn't adapted tbe implementation",
-    "AssignAdd": "Frac_nz in pangu not support",
     "Range": "not support dynamic shape with tiling failed",
     "AtomicAddrClean": "need to clean addr larger than 2G, int32 is not enough",
     "TensorMove": "not support uint32 in op json",
@@ -462,7 +461,6 @@
     "PadV3": "Accuracy issues in AiCore, use AiCPU instead",
     "BNInferGrad": "Currently, the input whose format is NCH is not supported in AiCore.",
     "AvgPool": "not support strides > 63.",
-    "GatherNd": "Can't call check_supported function.",
     "AssignAdd": "Frac_nz in pangu not support"
   },
   "SkipNodes": [
@@ -493,7 +491,6 @@
     "ACos",
     "TransData",
     "ScatterNdD",
-    "AssignAdd",
     "Range",
     "AtomicAddrClean",
     "Assign",
@@ -502,7 +499,6 @@
     "PadV3",
     "BNInferGrad",
     "AvgPool",
-    "GatherNd",
     "AssignAdd"
   ],
   "FallbackOps": {
