@@ -107,8 +107,8 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
 
   auto output_supported_dtypes = info->output_supported_dtypes();
   size_t output_num = AnfUtils::GetOutputTensorNum(node);
-  // TODO(DYNAMIC)
-  for (size_t i = 0; i < output_num; ++i) {
+
+  auto is_support = [&node, &output_supported_dtypes](size_t i) {
     auto base_type = common::AnfAlgo::GetOutputInferDataType(node, i);
     // TODO(XXX): REMOVE
     MS_LOG(WARNING) << "XXX output:" << i << " ---" << output_supported_dtypes[i];
@@ -116,6 +116,25 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
                      [base_type](const ::ge::DataType ge_type) { return ConvertGeType(ge_type) == base_type; })) {
       MS_LOG(WARNING) << "Unsupported output dtype:" << TypeIdLabel(base_type)
                       << " in ACL, node:" << node->fullname_with_scope();
+      return false;
+    }
+    return true;
+  };
+
+  // operator has dynamic output
+  if ((info->GetOutputMappingFlags() & GeTensorInfo::kDynamicOutput) != 0) {
+    if (info->GetNumOutputsOfMsOpProto() == 1) {
+      return is_support(0) ? ACL_KERNEL : UNKNOWN_KERNEL_TYPE;
+    } else {
+      MS_LOG(WARNING)
+        << "Now not support operator containing dynamic output mixed with other outputs, the failed not is "
+        << node->fullname_with_scope();
+    }
+  }
+
+  // operator does not have dynamic output
+  for (size_t i = 0; i < output_num; ++i) {
+    if (!is_support(i)) {
       return UNKNOWN_KERNEL_TYPE;
     }
   }
