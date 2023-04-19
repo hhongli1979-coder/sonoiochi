@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_AKG_GPU_AKG_GPU_KERNEL_MOD_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_AKG_GPU_AKG_GPU_KERNEL_MOD_H_
 #include <cuda.h>
+#include <cuda_runtime.h>
 #include <string>
 #include <vector>
 #include <unordered_map>
@@ -64,6 +65,7 @@ class AkgGpuKernelMod : public GpuKernelMod {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
+  bool LaunchTensorRT(const void *const *inputs, void *const *outputs, void *const *workspace, cudaStream_t stream);
 
   static AkgGpuKernelManagerPtr kernel_manager_;
   std::vector<KernelAttr> GetOpSupport() override { return {}; }
@@ -72,6 +74,9 @@ class AkgGpuKernelMod : public GpuKernelMod {
   KernelPackPtr kernel_pack_;
   std::vector<uint32_t> thread_info_;
   CUfunction kernel_addr_{nullptr};
+  size_t num_of_inputs_;
+  size_t num_of_outputs_;
+  size_t num_of_workspace_;
 };
 class AkgGpuKernelModDebug : public AkgGpuKernelMod {
  public:

@@ -30,6 +30,12 @@ const int MAX_REGISTER_PER_THREAD_BLOCK = 65536;
 const int REGISTER_UNIT_IN_WARP = 256;
 const int WARP_SIZE = 32;
 const int WARP_ALLOC_GRAN = 4;
+const int AKG_KERNEL_MOD_BX_IDX = 0;
+const int AKG_KERNEL_MOD_BY_IDX = 1;
+const int AKG_KERNEL_MOD_BZ_IDX = 2;
+const int AKG_KERNEL_MOD_TX_IDX = 3;
+const int AKG_KERNEL_MOD_TY_IDX = 4;
+const int AKG_KERNEL_MOD_TZ_IDX = 5;
 
 AkgGpuKernelManagerPtr AkgGpuKernelMod::kernel_manager_ = std::make_shared<AkgGpuKernelManager>();
 AkgGpuKernelManager::AkgGpuKernelManager() {}
@@ -102,12 +108,6 @@ AkgGpuKernelMod::AkgGpuKernelMod(const KernelPackPtr &kernel_pack) : kernel_pack
 
 bool AkgGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                              const std::vector<AddressPtr> &outputs, void *stream_ptr) {
-  const int BX = 0;
-  const int BY = 1;
-  const int BZ = 2;
-  const int TX = 3;
-  const int TY = 4;
-  const int TZ = 5;
   if (stream_ptr == 0) {
     MS_LOG(ERROR) << "stream_ptr should not be nullptr. Kernel name: " << kernel_name_;
     return false;
@@ -136,9 +136,10 @@ bool AkgGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::v
     (void)std::transform(std::begin(workspace), std::end(workspace), std::back_inserter(runtimeargs),
                          [](const AddressPtr &addr) { return reinterpret_cast<void *>(&(addr->addr)); });
   }
-  result = cuLaunchKernel(kernel_addr_, thread_info_[BX], thread_info_[BY], thread_info_[BZ], thread_info_[TX],
-                          thread_info_[TY], thread_info_[TZ], 0, reinterpret_cast<CUstream>(stream_ptr),
-                          reinterpret_cast<void **>(&runtimeargs[0]), 0);
+  result = cuLaunchKernel(kernel_addr_, thread_info_[AKG_KERNEL_MOD_BX_IDX], thread_info_[AKG_KERNEL_MOD_BY_IDX],
+                          thread_info_[AKG_KERNEL_MOD_BZ_IDX], thread_info_[AKG_KERNEL_MOD_TX_IDX],
+                          thread_info_[AKG_KERNEL_MOD_TY_IDX], thread_info_[AKG_KERNEL_MOD_TZ_IDX], 0,
+                          reinterpret_cast<CUstream>(stream_ptr), reinterpret_cast<void **>(&runtimeargs[0]), 0);
   if (result != CUDA_SUCCESS) {
     const char *msg = nullptr;
     cuGetErrorName(result, &msg);
@@ -147,5 +148,46 @@ bool AkgGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::v
   }
   return true;
 }
+
+bool AkgGpuKernelMod::LaunchTensorRT(const void *const *inputs, void *const *outputs, void *const *workspace,
+                                     cudaStream_t stream) {
+  if (kernel_pack_ == nullptr) {
+    MS_LOG(ERROR) << "kernel pack should not be nullptr. Kernel name: " << kernel_name_;
+    return false;
+  }
+  CUresult result;
+  if (kernel_addr_ == nullptr) {
+    result = kernel_manager_->GetFunction(kernel_pack_, false, &thread_info_, &kernel_addr_);
+    if (result != CUDA_SUCCESS) {
+      const char *msg = nullptr;
+      cuGetErrorName(result, &msg);
+      MS_LOG(ERROR) << "Get function " << kernel_name_ << " failed. Error message: " << msg;
+      return false;
+    }
+  }
+  std::vector<void *> runtimeargs;
+  runtimeargs.reserve(num_of_inputs_ + num_of_outputs_ + num_of_workspace_);
+  for (size_t i = 0; i < num_of_inputs_; i++) {
+    runtimeargs.push_back(inputs[i]);
+  }
+  for (size_t i = 0; i < num_of_outputs_; i++) {
+    runtimeargs.push_back(outputs[i]);
+  }
+  for (size_t i = 0; i < num_of_workspace_; i++) {
+    runtimeargs.push_back(workspace[i]);
+  }
+  result = cuLaunchKernel(kernel_addr_, thread_info_[AKG_KERNEL_MOD_BX_IDX], thread_info_[AKG_KERNEL_MOD_BY_IDX],
+                          thread_info_[AKG_KERNEL_MOD_BZ_IDX], thread_info_[AKG_KERNEL_MOD_TX_IDX],
+                          thread_info_[AKG_KERNEL_MOD_TY_IDX], thread_info_[AKG_KERNEL_MOD_TZ_IDX], 0,
+                          reinterpret_cast<CUstream>(stream), reinterpret_cast<void **>(&runtimeargs[0]), 0);
+  if (result != CUDA_SUCCESS) {
+    const char *msg = nullptr;
+    cuGetErrorName(result, &msg);
+    MS_LOG(ERROR) << "Launch kernel failed. Kernel name: " << kernel_name_ << ". cuLaunchKernel error message: " << msg;
+    return false;
+  }
+  return true;
+}
+
 }  // namespace kernel
 }  // namespace mindspore
