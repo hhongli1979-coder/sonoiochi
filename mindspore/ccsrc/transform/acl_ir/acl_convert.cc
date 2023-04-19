@@ -237,7 +237,7 @@ void ConvertValueSequenceToTensor(const ValuePtr &value, tensor::TensorPtr &tens
   ShapeVector shape;
   TypePtr type_ptr;
   size_t data_length = 1;
-  tensor::DeviceInfo device_info{kOpFormat_DEFAULT, kInt64};
+  tensor::DeviceInfo device_info{kOpFormat_DEFAULT, kInt32};
   GetValueSequenceDataTypeAndShape(value_sequence, type_ptr, shape);
   if (value_sequence.size() == 0) {
     shape.push_back(0);
@@ -260,12 +260,7 @@ void ConvertValueSequenceToTensor(const ValuePtr &value, tensor::TensorPtr &tens
   auto data_ptr = tensor->data_c();
   MS_EXCEPTION_IF_NULL(data_ptr);
   uint32_t ret_code = 0;
-  if (type_id == TypeId::kNumberTypeBool) {
-    std::vector<bool> array_list;
-    data_length *= sizeof(bool);
-    ConvertValueSequenceToList(value, array_list);
-    // ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->data().nbytes()), array_list.data(), data_length);
-  } else if (type_id == TypeId::kNumberTypeFloat) {
+  if (type_id == TypeId::kNumberTypeFloat) {
     std::vector<float> array_list;
     data_length *= sizeof(float);
     ConvertValueSequenceToList(value, array_list);
@@ -476,7 +471,7 @@ void AclConverter::ConvertAttrToAclInput(const mindspore::HashMap<std::string, V
                                          std::map<uint32_t, tensor::TensorPtr> &inputs_on_host) {
   MS_LOG(DEBUG) << "Start convert attr to acl input";
   auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
-  for (const auto &[ms_attr_name, ge_input_name] : info->attr_input_map()) {
+  for (const auto &[input_idx, ms_attr_name] : info->attr_input_map()) {
     auto iter = attrs.find(ms_attr_name);
     if (iter == attrs.end()) {
       MS_LOG(EXCEPTION) << "failed to get attr " << ms_attr_name << " for primitive " << kernel_name;
@@ -487,7 +482,7 @@ void AclConverter::ConvertAttrToAclInput(const mindspore::HashMap<std::string, V
     }
     tensor::TensorPtr input_tensor;
     ConvertValueToTensor(iter->second, input_tensor);
-    inputs_on_host.emplace(3, input_tensor);
+    inputs_on_host.emplace(input_idx, input_tensor);
   }
   MS_LOG(DEBUG) << "Convert attr to acl input over";
 }

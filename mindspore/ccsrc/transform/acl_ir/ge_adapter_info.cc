@@ -25,8 +25,6 @@
 
 namespace mindspore {
 namespace transform {
-void GeAdapterInfo::GetAttrAndValue() { info_.attr_value = adapter_->GetOpAttrList(); }
-
 void GeAdapterInfo::GetOpType() { info_.op_type = std::move(adapter_->getOpType()); }
 
 bool GeAdapterInfo::IsDynamicInput(size_t idx) { return adapter_->IsDynInputOp(idx); }
@@ -111,20 +109,6 @@ void GeAdapterInfo::GetAclDynamicOutputNames() {
   info_.dyn_output_names = std::move(dyn_output_names);
 }
 
-void GeAdapterInfo::GetInputIdx() {
-  info_.input_idx.clear();
-  for (const auto &[k, v] : adapter_->getInputMap()) {
-    info_.input_idx.emplace(k - 1, v.index);
-  }
-}
-
-void GeAdapterInfo::GetOutputIdx() {
-  info_.output_idx.clear();
-  for (const auto &[k, v] : adapter_->getOutputMap()) {
-    info_.output_idx.emplace(k, v.index);
-  }
-}
-
 void GeAdapterInfo::GetInputSupportedDataType() {
   info_.input_supported_dtypes.clear();
   for (const auto &[k, v] : adapter_->getInputMap()) {
@@ -204,20 +188,28 @@ void GeAdapterInfo::GetInputToAttrMap() {
   }
 }
 
-void GeAdapterInfo::GetAttrToInputMap() { info_.attr_input_map = std::move(adapter_->getAttrInputMap()); }
+void GeAdapterInfo::GetAttrToInputMap() {
+  auto attr_input_map = adapter_->getAttrInputMap();
+  auto input_map = adapter_->getInputMap();
+  for (const auto &[ms_attr_name, ge_input_name] : attr_input_map) {
+    auto iter = std::find_if(input_map.begin(), input_map.end(), [&ge_input_name](const auto &desc) { return desc.second.name == ge_input_name; });
+    if (iter == input_map.end()) {
+      MS_LOG(EXCEPTION) << "Error adapter register of" << ms_attr_name << " and " << ge_input_name;
+    }
+    (void)info_.attr_input_map.emplace(IntToSize(iter->first - 1), ms_attr_name);
+  }
+}
 
 void GeAdapterInfo::InitInfo() {
-  GetAttrAndValue();
   GetOpType();
-
-  GetInputIdx();
-  GetOutputIdx();
 
   GetInputSupportedDataType();
   GetOutputSupportedDataType();
 
   GetAttrMap();
   GetInputToAttrMap();
+  GetAttrToInputMap();
+
   GetAclInputsAndOutputs();
   GetAttrToInputMap();
   MS_LOG(INFO) << "INIT INFO:" << info_.op_type << " -- " << info_.input_supported_dtypes[0] << " --- "

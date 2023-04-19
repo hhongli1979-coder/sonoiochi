@@ -79,6 +79,10 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
     auto base_type = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, ms_real_idx);
     auto input_idx = ms_proto_idx;
     ms_proto_idx += 1;
+    if (info->attr_input_map().count(input_idx) != 0) {
+      MS_LOG(WARNING) << "input idx:" << input_idx << " is attr to input, skip check";
+      continue;
+    }
     if (ge_input_info.second == ::ge::kIrInputDynamic) {
       std::vector<int64_t> dyn_input_sizes = {};
       if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode)) {
