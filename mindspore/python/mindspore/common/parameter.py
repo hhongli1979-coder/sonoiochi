@@ -321,7 +321,9 @@ class Parameter(Tensor_):
                 # make a copy of Tensor to init the parameter.
                 return (Tensor, data.asnumpy())
 
-            not_init_data = _is_role_sched() or (_is_role_pserver() and _cache_enable()) or _is_in_parallel_mode()
+            # not init data in graph mode.
+            not_init_data = (_is_role_sched() or (_is_role_pserver() and _cache_enable()) or _is_in_parallel_mode()) \
+                            and context.get_context("mode") == context.GRAPH_MODE
             if not_init_data:
                 # do not init data while in auto parallel.
                 return (Tensor, None, data.dtype, get_slice_shape(data.dtype, data.shape), data.init)
