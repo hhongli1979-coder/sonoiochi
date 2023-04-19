@@ -94,7 +94,9 @@ void AclAttrMaker::SetAttr(const string &attr_name, const std::vector<std::vecto
   }
 }
 
-AclRunner::~AclRunner() {
+AclRunner::~AclRunner() { Reset(); }
+
+void AclRunner::Reset() {
   std::for_each(acl_param_.input_desc.begin(), acl_param_.input_desc.end(), aclDestroyTensorDesc);
   std::for_each(acl_param_.output_desc.begin(), acl_param_.output_desc.end(), aclDestroyTensorDesc);
   std::for_each(acl_param_.input_buffer.begin(), acl_param_.input_buffer.end(), aclDestroyDataBuffer);
@@ -113,7 +115,7 @@ AclRunner::~AclRunner() {
   op_type_ = "";
 }
 
-void AclRunner::Run(void *stream_ptr) {
+void AclRunner::Run(void *stream_ptr, bool is_sync) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
   auto set_compile_flag = ACL_SUCCESS;
   if (is_dynamic_) {
@@ -126,17 +128,55 @@ void AclRunner::Run(void *stream_ptr) {
                       << set_compile_flag;
   }
 
-  // TODO(XXX): INFO for debug.
   MS_LOG(INFO) << "Start aclopCompileAndExecute of op_type: " << op_type_;
-  bool ret = aclopCompileAndExecute(
-    const_cast<char *>(op_type_.c_str()), acl_param_.input_desc.size(), acl_param_.input_desc.data(),
-    acl_param_.input_buffer.data(), acl_param_.output_desc.size(), acl_param_.output_desc.data(),
-    acl_param_.output_buffer.data(), acl_param_.attr, ACL_ENGINE_SYS, ACL_COMPILE_SYS, nullptr, stream_ptr);
-  if (ret != ACL_SUCCESS) {
-    MS_LOG(EXCEPTION) << "Acl compile and execute failed, op_type_:" << op_type_;
+  // TODO(XXX): INFO for debug.
+  if (is_sync) {
+    bool ret = aclrtSynchronizeStream(stream_ptr);
+    if (ret != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Acl syncsteam failed, op_type_:" << op_type_;
+    }
+    ret = aclopCompileAndExecuteV2(
+      const_cast<char *>(op_type_.c_str()), acl_param_.input_desc.size(),
+      const_cast<aclTensorDesc **>(acl_param_.input_desc.data()),
+      const_cast<aclDataBuffer **>(acl_param_.input_buffer.data()), acl_param_.output_desc.size(),
+      const_cast<aclTensorDesc **>(acl_param_.output_desc.data()), acl_param_.output_buffer.data(), acl_param_.attr,
+      ACL_ENGINE_SYS, ACL_COMPILE_SYS, nullptr, stream_ptr);
+    if (ret != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Acl compile and execute failed, op_type_:" << op_type_;
+    }
+  } else {
+    bool ret = aclopCompileAndExecute(
+      const_cast<char *>(op_type_.c_str()), acl_param_.input_desc.size(), acl_param_.input_desc.data(),
+      acl_param_.input_buffer.data(), acl_param_.output_desc.size(), acl_param_.output_desc.data(),
+      acl_param_.output_buffer.data(), acl_param_.attr, ACL_ENGINE_SYS, ACL_COMPILE_SYS, nullptr, stream_ptr);
+    if (ret != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Acl compile and execute failed, op_type_:" << op_type_;
+    }
   }
 
   MS_LOG(INFO) << "Success launch of op_type_: " << op_type_;
+}
+
+std::vector<std::vector<int64_t>> AclRunner::SyncData() {
+  // 2. get output shape
+  std::vector<std::vector<int64_t>> outputs_shape;
+  for (size_t out_idx = 0; out_idx < acl_param_.output_desc.size(); ++out_idx) {
+    size_t output_dim = aclGetTensorDescNumDims(acl_param_.output_desc.data()[out_idx]);
+    if (output_dim == ACL_UNKNOWN_RANK) {
+      MS_LOG(EXCEPTION) << "Acl get output shape dims failed, op_type_:" << op_type_;
+    }
+    std::vector<int64_t> output_shape(output_dim);
+    for (size_t index = 0; index < output_dim; ++index) {
+      auto ret = aclGetTensorDescDimV2(acl_param_.output_desc.data()[out_idx], index, &output_shape[index]);
+      if (ret != ACL_SUCCESS) {
+        MS_LOG(EXCEPTION) << "Acl get output shape failed, op_type_:" << op_type_;
+      }
+    }
+    outputs_shape.emplace_back(output_shape);
+  }
+
+  MS_LOG(INFO) << "Acl SyncData success, op_type_: " << op_type_ << ", output_shape: " << outputs_shape;
+  return outputs_shape;
 }
 }  // namespace transform
 }  // namespace mindspore

@@ -53,7 +53,10 @@ class AclConverter {
                         std::vector<std::string> *ms_attr_str);
   void ConvertToAclOpType(const std::string &prim_name);
   std::string DebugString() const;
-  void Run(void *stream_ptr) { runner_.Run(stream_ptr); }
+  void Run(void *stream_ptr);
+  std::vector<std::vector<int64_t>> SyncData() { return runner_.SyncData(); }
+  void Reset();
+  bool IsNeedRetrieveOutputShape();
 
  private:
   std::pair<aclTensorDesc *, aclDataBuffer *> ConvertTensorToAclDesc(const AddressPtr &address,
@@ -74,6 +77,8 @@ class AclConverter {
   std::vector<AclDumpString> output_str_;
   std::vector<std::string> attr_map_str_;
 };
+
+using AclConverterPtr = std::shared_ptr<AclConverter>;
 }  // namespace transform
 }  // namespace mindspore
 

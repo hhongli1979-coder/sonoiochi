@@ -593,4 +593,20 @@ std::string AclConverter::DebugString() const {
   }
   return ss.str();
 }
+
+void AclConverter::Run(void *stream_ptr) {
+  auto info = AclAdapterManager::GetInstance().GetOpInfo(runner_.GetName());
+  runner_.Run(stream_ptr, info.is_need_retrieve_output_shape());
+}
+
+void AclConverter::Reset() {
+  runner_.Reset();
+  input_str_.clear();
+  output_str_.clear();
+  attr_map_str_.clear();
+}
+bool AclConverter::IsNeedRetrieveOutputShape() {
+  auto info = AclAdapterManager::GetInstance().GetOpInfo(runner_.GetName());
+  return info.is_need_retrieve_output_shape();
+}
 }  // namespace mindspore::transform

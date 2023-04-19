@@ -172,7 +172,11 @@ class AclRunner {
     AclAttrMaker::SetAttr(attrName, value, acl_param_.attr);
   }
 
-  void Run(void *stream_ptr);
+  void Run(void *stream_ptr, bool is_sync);
+
+  std::vector<std::vector<int64_t>> SyncData();
+
+  void Reset();
 
  private:
   void InitAttr() {

@@ -46,12 +46,14 @@ class AclKernelMod : public AscendKernelMod {
   void SetDeviceInfo(const std::vector<std::string> &input_device_formats,
                      const std::vector<std::string> &output_device_formats,
                      const std::vector<TypeId> &input_device_types, const std::vector<TypeId> &output_device_types);
+  bool IsNeedRetrieveOutputShape() override { return converter_->IsNeedRetrieveOutputShape(); }
 
  protected:
   std::string DebugString() const;
   void SyncData() override;
   void GetInputInfo(const std::vector<KernelTensorPtr> &inputs);
   int GetOutputInfo(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &outputs);
+  std::vector<KernelTensorPtr> GetOutputs() override { return outputs_; }
 
  private:
   std::vector<TensorParams> input_params_;
@@ -66,6 +68,7 @@ class AclKernelMod : public AscendKernelMod {
   std::vector<TypeId> output_device_types_;
 
   std::vector<std::string> ms_attr_str_;
+  transform::AclConverterPtr converter_;
 };
 
 using AclKernelModPtr = std::shared_ptr<AclKernelMod>;
