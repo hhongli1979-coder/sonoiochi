@@ -92,7 +92,7 @@ class GeAdapterInfo {
   const std::map<int, size_t> &output_idx() const { return info_.output_idx; }
   const std::map<uint32_t, std::string> &input_attr_map() const { return info_.input_attr_map; }
   const std::map<std::string, std::string> &attr_map() const { return info_.attr_map; }
-
+  const mindspore::HashMap<std::string, std::string> &attr_input_map() const { return info_.attr_input_map; }
   // Get number of inputs in mindspore operator prototype, not the real number of inputs
   size_t GetNumInputsOfMsOpProto() const {
     // Note: number of ms operator inputs(not real inputs) is equal to size of info_.input_idx_ms2ge

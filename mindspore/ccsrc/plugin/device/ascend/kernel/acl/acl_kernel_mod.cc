@@ -175,6 +175,7 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
 
   transform::AclConverter converter;
   converter.ConvertToAclOpType(kernel_name_);
+  converter.ConvertAttrToAclInput(primitive_ptr_->attrs(), kernel_name_, inputs_on_host_);
   converter.ConvertToAclInput(kernel_name_, inputs_on_host_, inputs, input_params_);
   converter.ConvertToAclOutput(kernel_name_, outputs, output_params_);
   converter.ConvertToAclAttr(primitive_ptr_->attrs(), kernel_name_, &ms_attr_str_);

@@ -219,7 +219,7 @@ void GeAdapterInfo::InitInfo() {
   GetAttrMap();
   GetInputToAttrMap();
   GetAclInputsAndOutputs();
-
+  GetAttrToInputMap();
   MS_LOG(INFO) << "INIT INFO:" << info_.op_type << " -- " << info_.input_supported_dtypes[0] << " --- "
                << info_.output_supported_dtypes[0];
 }
