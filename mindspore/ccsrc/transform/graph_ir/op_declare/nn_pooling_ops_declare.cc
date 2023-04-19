@@ -58,7 +58,8 @@ INPUT_MAP(MaxPool3DGrad) = {{1, INPUT_DESC(orig_x)}, {2, INPUT_DESC(orig_y)}, {3
 ATTR_MAP(MaxPool3DGrad) = {{"kernel_size", ATTR_DESC(ksize, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())},
                            {"strides", ATTR_DESC(strides, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())},
                            {"pad_list", ATTR_DESC(pads, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())},
-                           {"format", ATTR_DESC(data_format, AnyTraits<std::string>())}};
+                           {"format", ATTR_DESC(data_format, AnyTraits<std::string>())},
+                           {"pad_mode", ATTR_DESC(padding, AnyTraits<std::string>())}};
 OUTPUT_MAP(MaxPool3DGrad) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(MaxPool3DGrad, kNameMaxPool3DGrad, ADPT_DESC(MaxPool3DGrad))
 

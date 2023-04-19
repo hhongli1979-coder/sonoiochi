@@ -108,6 +108,14 @@ class GeAdapterInfo {
     return iter->second;
   }
 
+  const std::optional<std::pair<size_t, enum ::ge::IrInputType>> GetOptGeInputByMsInputIndex(
+    size_t ms_input_idx) const {
+    auto iter = info_.input_idx_ms2ge.find(ms_input_idx);
+    if (iter == info_.input_idx_ms2ge.end()) return std::nullopt;
+
+    return iter->second;
+  }
+
   // Get number of outputs in mindspore operator prototype, not the real number of outputs
   size_t GetNumOutputsOfMsOpProto() const {
     // Note: number of ms operator outputs(not real outputs) is equal to size of info_.output_idx_ms2ge
@@ -119,6 +127,15 @@ class GeAdapterInfo {
     if (iter == info_.output_idx_ms2ge.end()) {
       MS_LOG(EXCEPTION) << "Find output info from GE operator " << info_.op_type << " for mindspore output index "
                         << ms_output_idx << " fail.";
+    }
+    return iter->second;
+  }
+
+  const std::optional<std::pair<size_t, enum ::ge::IrOutputType>> GetOptGeOutputByMsOutputIndex(
+    size_t ms_output_idx) const {
+    auto iter = info_.output_idx_ms2ge.find(ms_output_idx);
+    if (iter == info_.output_idx_ms2ge.end()) {
+      return std::nullopt;
     }
     return iter->second;
   }

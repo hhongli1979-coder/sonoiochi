@@ -70,7 +70,12 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
   size_t ms_proto_idx = 0;  // index of input parameter in operator prototype
   while (ms_real_idx < input_num) {
     MS_LOG(WARNING) << "XXX input:" << ms_proto_idx << " ---" << input_supported_dtypes[ms_proto_idx];
-    auto ge_input_info = info->GetGeInputByMsInputIndex(ms_proto_idx);
+    auto opt_ge_input_info = info->GetOptGeInputByMsInputIndex(ms_proto_idx);
+    if (!opt_ge_input_info.has_value()) {
+      MS_LOG(ERROR) << "Unsupported input idx:" << ms_proto_idx << " of node:" << node->fullname_with_scope();
+      return UNKNOWN_KERNEL_TYPE;
+    }
+    auto ge_input_info = opt_ge_input_info.value();
     auto base_type = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, ms_real_idx);
     auto input_idx = ms_proto_idx;
     ms_proto_idx += 1;

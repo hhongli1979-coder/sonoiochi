@@ -25,5 +25,7 @@ REGISTER_ACL_OP(GridSampler3D).Set3D();
 REGISTER_ACL_OP(AvgPool3D).Set3D();
 
 REGISTER_ACL_OP(MaxPool3D).Set3D();
+
+REGISTER_ACL_OP(MaxPool3DGrad).Set3D();
 }  // namespace transform
 }  // namespace mindspore
