@@ -235,9 +235,6 @@ std::string AclHelper::ConvertOriginShapeAndFormat(const std::string &name, size
   }
 
   auto info_list = is_input ? acl_info.inputs() : acl_info.outputs();
-  if (info_list.empty()) {
-    return default_format;
-  }
   auto ge_idx = is_input ? info->GetGeInputByMsInputIndex(idx).first : info->GetGeOutputByMsOutputIndex(idx).first;
   auto special_info = info_list.at(ge_idx);
   if (!special_info.ori_format.empty()) {
