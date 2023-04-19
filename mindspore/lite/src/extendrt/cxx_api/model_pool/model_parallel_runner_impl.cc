@@ -22,8 +22,8 @@
 #include "src/extendrt/signal_handler.h"
 #endif
 namespace mindspore {
-Status ModelParallelRunnerImpl::Init(const std::string &model_path,
-                                     const std::shared_ptr<RunnerConfig> &runner_config) {
+Status ModelParallelRunnerImpl::Init(const std::string &model_path, const std::shared_ptr<RunnerConfig> &runner_config,
+                                     ModelType model_type) {
   std::unique_lock<std::shared_mutex> l(model_parallel_runner_impl_mutex_);
   if (model_pool_ != nullptr) {
     MS_LOG(WARNING) << "ModelParallelRunner is already initialized, not need to initialize it again";
@@ -34,7 +34,7 @@ Status ModelParallelRunnerImpl::Init(const std::string &model_path,
     MS_LOG(ERROR) << "new model pool failed, model pool is nullptr.";
     return kLiteNullptr;
   }
-  auto status = model_pool_->InitByPath(model_path, runner_config);
+  auto status = model_pool_->InitByPath(model_path, runner_config, model_type);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "ModelParallelRunner init failed.";
     delete model_pool_;
@@ -48,7 +48,7 @@ Status ModelParallelRunnerImpl::Init(const std::string &model_path,
 }
 
 Status ModelParallelRunnerImpl::Init(const void *model_data, size_t data_size,
-                                     const std::shared_ptr<RunnerConfig> &runner_config) {
+                                     const std::shared_ptr<RunnerConfig> &runner_config, ModelType model_type) {
   std::unique_lock<std::shared_mutex> l(model_parallel_runner_impl_mutex_);
   if (model_pool_ != nullptr) {
     MS_LOG(WARNING) << "ModelParallelRunner is already initialized, not need to initialize it again";
@@ -59,7 +59,7 @@ Status ModelParallelRunnerImpl::Init(const void *model_data, size_t data_size,
     MS_LOG(ERROR) << "new model pool failed, model pool is nullptr.";
     return kLiteNullptr;
   }
-  auto status = model_pool_->InitByBuf(static_cast<const char *>(model_data), data_size, runner_config);
+  auto status = model_pool_->InitByBuf(static_cast<const char *>(model_data), data_size, runner_config, model_type);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "ModelParallelRunner init failed.";
     delete model_pool_;

@@ -1124,7 +1124,8 @@ int BenchmarkUnifiedApi::AddConfigInfo(const std::shared_ptr<RunnerConfig> &runn
   return RET_OK;
 }
 
-int BenchmarkUnifiedApi::ParallelInference(std::shared_ptr<mindspore::Context> context) {
+int BenchmarkUnifiedApi::ParallelInference(mindspore::ModelType model_type,
+                                           std::shared_ptr<mindspore::Context> context) {
   if (flags_->warm_up_loop_count_ > kMaxRequestNum || flags_->parallel_num_ > kMaxRequestNum) {
     MS_LOG(WARNING) << "in parallel predict warm up loop count should less than" << kMaxRequestNum;
   }
@@ -1139,7 +1140,7 @@ int BenchmarkUnifiedApi::ParallelInference(std::shared_ptr<mindspore::Context> c
   auto status = AddConfigInfo(runner_config);
   MS_CHECK_FALSE_MSG(status != kSuccess, RET_ERROR, "add config info for parallel predict failed.");
   auto model_init_start = GetTimeUs();
-  auto ret = model_runner_.Init(flags_->model_file_, runner_config);
+  auto ret = model_runner_.Init(flags_->model_file_, runner_config, model_type);
   MS_CHECK_FALSE_MSG(ret != kSuccess, RET_ERROR, "model pool init failed.");
   auto model_init_end = GetTimeUs();
 
@@ -1282,7 +1283,7 @@ int BenchmarkUnifiedApi::RunBenchmark() {
 #ifdef PARALLEL_INFERENCE
   if (flags_->enable_parallel_predict_) {
     MS_CHECK_FALSE_MSG(flags_->resize_dims_.empty(), RET_ERROR, "use parallel predict, inputShapes can not use empty.");
-    status = ParallelInference(context);
+    status = ParallelInference(model_type, context);
     MS_CHECK_FALSE_MSG(status != RET_OK, RET_ERROR, "run model pool failed.");
     return RET_OK;
   }

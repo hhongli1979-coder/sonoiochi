@@ -688,7 +688,7 @@ Status ModelPool::CheckSharingThreadPoolParam(const ModelPoolConfig &model_pool_
 }
 
 Status ModelPool::CreateWorkers(const char *graph_buf, size_t size, const ModelPoolConfig &model_pool_config,
-                                bool copy_model) {
+                                bool copy_model, ModelType model_type) {
   std::shared_ptr<ModelWorker> model_worker = nullptr;
   bool create_worker_success = true;
   runner_id_ = ResourceManager::GetInstance()->GenRunnerID();
@@ -729,12 +729,13 @@ Status ModelPool::CreateWorkers(const char *graph_buf, size_t size, const ModelP
                  << " | worker thread num: " << model_pool_config[i]->context->GetThreadNum()
                  << " | inter op parallel num: " << model_pool_config[i]->context->GetInterOpParallelNum();
     if (i == 0) {
-      model_worker->InitModelWorker(graph_buf, size, model_pool_config[i], predict_task_queue_, &create_worker_success);
+      model_worker->InitModelWorker(graph_buf, size, model_pool_config[i], predict_task_queue_, &create_worker_success,
+                                    model_type);
       thread_ = std::thread(&ModelWorker::Run, model_worker);
       model_worker->WaitCreateWorkerDone();
     } else {
       InitWorkerManager::GetInstance()->InitModelWorker(model_worker, graph_buf, size, model_pool_config[i],
-                                                        predict_task_queue_, &create_worker_success);
+                                                        predict_task_queue_, &create_worker_success, model_type);
     }
     if (all_model_workers_.find(task_queue_id) != all_model_workers_.end()) {
       all_model_workers_[task_queue_id].push_back(model_worker);
@@ -803,13 +804,15 @@ Status ModelPool::CanUseAllPhysicalResources() {
   return kSuccess;
 }
 
-Status ModelPool::InitByBuf(const char *model_data, size_t size, const std::shared_ptr<RunnerConfig> &runner_config) {
+Status ModelPool::InitByBuf(const char *model_data, size_t size, const std::shared_ptr<RunnerConfig> &runner_config,
+                            ModelType model_type) {
   auto model_pool_config = Init(runner_config);
   if (model_pool_config.empty() || model_pool_config.size() != workers_num_) {
     MS_LOG(ERROR) << "InitModelPoolConfig failed.";
     return kLiteFileError;
   }
-  auto status = CreateWorkers(model_data, size, model_pool_config, numa_available_ && (used_numa_node_num_ > 1));
+  auto status =
+    CreateWorkers(model_data, size, model_pool_config, numa_available_ && (used_numa_node_num_ > 1), model_type);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "create worker failed.";
     return kLiteError;
@@ -817,7 +820,8 @@ Status ModelPool::InitByBuf(const char *model_data, size_t size, const std::shar
   return kSuccess;
 }
 
-Status ModelPool::InitByPath(const std::string &model_path, const std::shared_ptr<RunnerConfig> &runner_config) {
+Status ModelPool::InitByPath(const std::string &model_path, const std::shared_ptr<RunnerConfig> &runner_config,
+                             ModelType model_type) {
   model_path_ = model_path;
   auto model_pool_config = Init(runner_config);
   if (model_pool_config.empty() || model_pool_config.size() != workers_num_) {
@@ -838,7 +842,7 @@ Status ModelPool::InitByPath(const std::string &model_path, const std::shared_pt
     MS_LOG(ERROR) << "read model failed, model path: " << model_path;
     return kLiteNullptr;
   }
-  auto status = CreateWorkers(graph_buf_, size, model_pool_config, numa_copy_buf);
+  auto status = CreateWorkers(graph_buf_, size, model_pool_config, numa_copy_buf, model_type);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "create worker failed.";
     return kLiteError;

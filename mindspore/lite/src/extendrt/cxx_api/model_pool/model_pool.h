@@ -47,9 +47,11 @@ class ModelPool {
 
   ~ModelPool();
 
-  Status InitByPath(const std::string &model_path, const std::shared_ptr<RunnerConfig> &runner_config = nullptr);
+  Status InitByPath(const std::string &model_path, const std::shared_ptr<RunnerConfig> &runner_config = nullptr,
+                    ModelType model_type = kMindIR);
 
-  Status InitByBuf(const char *model_data, size_t size, const std::shared_ptr<RunnerConfig> &runner_config = nullptr);
+  Status InitByBuf(const char *model_data, size_t size, const std::shared_ptr<RunnerConfig> &runner_config = nullptr,
+                   ModelType model_type = kMindIR);
 
   ModelPoolConfig Init(const std::shared_ptr<RunnerConfig> &runner_config);
 
@@ -100,7 +102,8 @@ class ModelPool {
 
   std::shared_ptr<Context> CopyContext(const std::shared_ptr<Context> &context);
 
-  Status CreateWorkers(const char *graph_buf, size_t size, const ModelPoolConfig &model_pool_config, bool copy_model);
+  Status CreateWorkers(const char *graph_buf, size_t size, const ModelPoolConfig &model_pool_config, bool copy_model,
+                       ModelType model_type);
 
   Status CheckAffinityCoreList(const std::shared_ptr<RunnerConfig> &runner_config);
 
