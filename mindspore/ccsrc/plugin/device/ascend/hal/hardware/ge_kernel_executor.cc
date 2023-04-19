@@ -51,24 +51,37 @@ using mindspore::profiler::ascend::MemoryProfiling;
 
 namespace mindspore::device::ascend {
 namespace {
-KernelType QueryKernelType(const AnfNodePtr &node) {
+std::pair<KernelType, std::vector<std::shared_ptr<kernel::KernelBuildInfo>>> QueryKernelType(const AnfNodePtr &node) {
   auto kernel_type = KernelType::UNKNOWN_KERNEL_TYPE;
   kernel_type = transform::AclHelper::GetKernelInfoFromGe(node);
   if (kernel_type != KernelType::UNKNOWN_KERNEL_TYPE) {
-    return kernel_type;
+    return {kernel_type, {}};
   }
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list{};
   kernel::AicpuMetadataInfo(cnode, &kernel_info_list);
   if (!kernel_info_list.empty()) {
-    return KernelType::AICPU_KERNEL;
+    return {KernelType::AICPU_KERNEL, kernel_info_list};
   }
   kernel::HostMetadataInfo(cnode, &kernel_info_list);
   if (!kernel_info_list.empty()) {
-    return KernelType::HOST_KERNEL;
+    return {KernelType::HOST_KERNEL, kernel_info_list};
   }
-  return KernelType::UNKNOWN_KERNEL_TYPE;
+  return {KernelType::UNKNOWN_KERNEL_TYPE, {}};
+}
+
+std::string KernelSelectDebugString(const kernel::KernelBuildInfo *build_info,
+                                    const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list) {
+  std::ostringstream output_buffer;
+  output_buffer << std::endl;
+  output_buffer << "need build info: " << std::endl;
+  output_buffer << build_info->ToString() << std::endl;
+  output_buffer << "candidate build info list: " << std::endl;
+  for (const auto &info : kernel_info_list) {
+    output_buffer << info->ToString() << std::endl;
+  }
+  return output_buffer.str();
 }
 
 using AclKernelFormatList = std::vector<std::pair<std::vector<string>, std::vector<string>>>;
@@ -230,7 +243,8 @@ void InsertCastForOutput(const FuncGraphPtr &func_graph, const FuncGraphManagerP
                         << "> is not support in acl. Node: " << output_node->fullname_with_scope();
         return;
       }
-      auto cast = CreateCastOp(func_graph, output_node->cast<CNodePtr>(), output_node, out_dtype, out_infer_type, 0, false);
+      auto cast =
+        CreateCastOp(func_graph, output_node->cast<CNodePtr>(), output_node, out_dtype, out_infer_type, 0, false);
       if (kernel_graph->IsInternalOutput(output_node, 0)) {
         kernel_graph->ReplaceInternalOutput(output_node, cast);
       }
@@ -262,7 +276,8 @@ void InsertCastForOutput(const FuncGraphPtr &func_graph, const FuncGraphManagerP
         (void)make_tuple_inputs.emplace_back(tuple_getitem);
         continue;
       }
-      auto cast = CreateCastOp(func_graph, output_node->cast<CNodePtr>(), tuple_getitem, out_dtype, out_infer_type, i, false);
+      auto cast =
+        CreateCastOp(func_graph, output_node->cast<CNodePtr>(), tuple_getitem, out_dtype, out_infer_type, i, false);
       (void)make_tuple_inputs.emplace_back(cast);
       continue;
     }
@@ -434,13 +449,30 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   // select kernel
   const auto &kernels = kernel_graph->execution_order();
   for (const auto &kernel : kernels) {
-    auto kernel_type = QueryKernelType(kernel);
+    auto [kernel_type, kernel_info_list] = QueryKernelType(kernel);
     if (kernel_type == KernelType::UNKNOWN_KERNEL_TYPE) {
       MS_LOG(EXCEPTION) << "Query kernel type failed, node name: " << kernel->fullname_with_scope()
                         << ", node info: " << kernel->DebugString();
     }
     // TODO: in this func, no select process, acl/aicpu/host kernel may not support pre node's format.
     GenerateKernelBuildInfo(kernel, kernel_type);
+    if (kernel_type != ACL_KERNEL) {
+      auto kernel_info = dynamic_cast<device::KernelInfo *>(kernel->kernel_info());
+      MS_EXCEPTION_IF_NULL(kernel_info);
+      auto build_info = kernel_info->select_kernel_build_info();
+      MS_EXCEPTION_IF_NULL(build_info);
+      bool find_valid = std::any_of(kernel_info_list.begin(), kernel_info_list.end(),
+                                    [&build_info](const kernel::KernelBuildInfoPtr &item) {
+                                      MS_EXCEPTION_IF_NULL(item);
+                                      return item->IsSimilarityKernelBuildInfo(*build_info);
+                                    });
+      if (!find_valid) {
+        std::string kernel_type_str = (kernel_type == AICPU_KERNEL) ? "AICPU_KERNEL" : "HOST_KERNEL";
+        MS_LOG(EXCEPTION) << "Invalid Kernel Build Info! Kernel type: " << kernel_type_str
+                          << ", node: " << kernel->fullname_with_scope()
+                          << KernelSelectDebugString(build_info, kernel_info_list);
+      }
+    }
   }
   auto manager = MakeManager({kernel_graph});
   if (manager) {

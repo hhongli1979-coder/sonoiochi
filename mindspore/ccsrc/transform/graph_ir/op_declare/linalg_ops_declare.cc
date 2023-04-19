@@ -37,4 +37,9 @@ INPUT_MAP(MatrixDeterminant) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(MatrixDeterminant) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(MatrixDeterminant) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(MatrixDeterminant, prim::kMatrixDeterminant, ADPT_DESC(MatrixDeterminant))
+
+INPUT_MAP(MatrixSolve) = {{1, INPUT_DESC(matrix)}, {2, INPUT_DESC(rhs)}};
+ATTR_MAP(MatrixSolve) = {{"adjoint", ATTR_DESC(adjoint, AnyTraits<bool>())}};
+OUTPUT_MAP(MatrixSolve) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(MatrixSolve, prim::kMatrixSolve, ADPT_DESC(MatrixSolve))
 }  // namespace mindspore::transform
