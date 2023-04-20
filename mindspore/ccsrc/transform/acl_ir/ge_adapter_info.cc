@@ -184,7 +184,7 @@ void GeAdapterInfo::GetAttrMap() {
 void GeAdapterInfo::GetInputToAttrMap() {
   info_.input_attr_map.clear();
   for (const auto &[k, v] : adapter_->getInputAttrMap()) {
-    info_.input_attr_map.emplace(k, v.name);
+    info_.input_attr_map.emplace(k - 1, v.name);
   }
 }
 
@@ -192,9 +192,11 @@ void GeAdapterInfo::GetAttrToInputMap() {
   auto attr_input_map = adapter_->getAttrInputMap();
   auto input_map = adapter_->getInputMap();
   for (const auto &[ms_attr_name, ge_input_name] : attr_input_map) {
-    auto iter = std::find_if(input_map.begin(), input_map.end(), [&ge_input_name](const auto &desc) { return desc.second.name == ge_input_name; });
+    auto iter = std::find_if(input_map.begin(), input_map.end(),
+                             [&ge_input_name](const auto &desc) { return desc.second.name == ge_input_name; });
     if (iter == input_map.end()) {
-      MS_LOG(EXCEPTION) << "Error adapter register of" << ms_attr_name << " and " << ge_input_name;
+      MS_LOG(EXCEPTION) << "Error adapter register of" << ms_attr_name << " and " << ge_input_name
+                        << ", type: " << adapter_->getOpType();
     }
     (void)info_.attr_input_map.emplace(IntToSize(iter->first - 1), ms_attr_name);
   }
@@ -211,7 +213,6 @@ void GeAdapterInfo::InitInfo() {
   GetAttrToInputMap();
 
   GetAclInputsAndOutputs();
-  GetAttrToInputMap();
   MS_LOG(INFO) << "INIT INFO:" << info_.op_type << " -- " << info_.input_supported_dtypes[0] << " --- "
                << info_.output_supported_dtypes[0];
 }

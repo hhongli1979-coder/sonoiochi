@@ -20,6 +20,7 @@
 #include <map>
 #include <string>
 #include <memory>
+#include <utility>
 #include <vector>
 #include "ir/anf.h"
 #include "ir/tensor.h"
@@ -28,8 +29,7 @@
 #include "include/transform/graph_ir/types.h"
 #include "transform/graph_ir/op_adapter_base.h"
 
-namespace mindspore {
-namespace transform {
+namespace mindspore::transform {
 using ShapeVector = std::vector<int64_t>;
 using TensorPtr = mindspore::tensor::TensorPtr;
 
@@ -76,7 +76,7 @@ struct GeTensorInfo {
 
 class GeAdapterInfo {
  public:
-  explicit GeAdapterInfo(const OpAdapterPtr &adpt) : adapter_(adpt) {}
+  explicit GeAdapterInfo(OpAdapterPtr adpt) : adapter_(std::move(adpt)) {}
   ~GeAdapterInfo() = default;
 
   void InitInfo();
@@ -268,7 +268,6 @@ class GeAdapterManager {
   ~GeAdapterManager() = default;
   mindspore::HashMap<std::string, GeAdapterInfoPtr> op_cache_;
 };
-}  // namespace transform
-}  // namespace mindspore
+}  // namespace mindspore::transform
 
 #endif  // MINDSPORE_CCSRC_TRANSFORM_ACL_IR_GE_ADAPTER_INFO_H_
