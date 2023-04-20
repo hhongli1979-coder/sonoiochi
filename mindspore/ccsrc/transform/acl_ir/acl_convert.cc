@@ -250,7 +250,7 @@ void ConvertValueSequenceToTensor(const ValuePtr &value, tensor::TensorPtr &tens
   }
   MS_EXCEPTION_IF_NULL(type_ptr);
   TypeId type_id = type_ptr->type_id();
-  MS_LOG(DEBUG) << "value sequence data type: " << TypeIdToString(type_ptr->type_id()) << ", shape = " << shape;
+  MS_LOG(DEBUG) << "value sequence data type: " << TypeIdToString(type_id) << ", shape = " << shape;
   for (auto &shp : shape) {
     data_length *= static_cast<size_t>(shp);
   }
@@ -264,7 +264,7 @@ void ConvertValueSequenceToTensor(const ValuePtr &value, tensor::TensorPtr &tens
     std::vector<bool> array_list;
     data_length *= sizeof(bool);
     ConvertValueSequenceToList(value, array_list);
-    ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->data().nbytes()), array_list.data(), data_length);
+    // ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->data().nbytes()), array_list.data(), data_length);
   } else if (type_id == TypeId::kNumberTypeFloat) {
     std::vector<float> array_list;
     data_length *= sizeof(float);
@@ -282,7 +282,7 @@ void ConvertValueSequenceToTensor(const ValuePtr &value, tensor::TensorPtr &tens
     ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->data().nbytes()), array_list.data(), data_length);
   } else {
     MS_LOG(EXCEPTION) << "Currently not support to convert input with value: " << value->ToString()
-                      << ", perhaps you should add more supported type: " << type_id;
+                      << ", perhaps you should add more supported type: " << TypeIdToString(type_id);
   }
   if (ret_code != 0) {
     MS_LOG(EXCEPTION) << "Failed to copy data into tensor, memcpy_s errorno: " << ret_code;
