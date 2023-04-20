@@ -274,10 +274,6 @@ void AddAscendIRFusionPass(PassManager *ir_fusion_pm) {
   ir_fusion_pm->AddPass(std::make_shared<SplitFission>());
   ir_fusion_pm->AddPass(std::make_shared<SplitVFission>());
   ir_fusion_pm->AddPass(std::make_shared<SpaceToDepthSplit>());
-  ir_fusion_pm->AddPass(std::make_shared<TensorScatterAddFission>());
-  ir_fusion_pm->AddPass(std::make_shared<TensorScatterSubFission>());
-  ir_fusion_pm->AddPass(std::make_shared<TensorScatterMaxFission>());
-  ir_fusion_pm->AddPass(std::make_shared<TensorScatterMinFission>());
   ir_fusion_pm->AddPass(std::make_shared<GetitemTuple>());
   ir_fusion_pm->AddPass(std::make_shared<PackFission>());
   ir_fusion_pm->AddPass(std::make_shared<ConcatFission>());
@@ -491,10 +487,6 @@ void RunOpAscendBackendIRFusionOptimization(const std::shared_ptr<session::Kerne
   ir_fusion_pm->AddPass(std::make_shared<AvgPool3DGradFusion>());
   ir_fusion_pm->AddPass(std::make_shared<AddnFission>());
   ir_fusion_pm->AddPass(std::make_shared<InsertPadForNMSWithMask>());
-  ir_fusion_pm->AddPass(std::make_shared<TensorScatterAddFission>());
-  ir_fusion_pm->AddPass(std::make_shared<TensorScatterSubFission>());
-  ir_fusion_pm->AddPass(std::make_shared<TensorScatterMaxFission>());
-  ir_fusion_pm->AddPass(std::make_shared<TensorScatterMinFission>());
   ir_fusion_pm->AddPass(std::make_shared<EraseVisitAttr>());
   ir_fusion_pm->AddPass(std::make_shared<BroadcasttoFission>());
   ir_fusion_pm->AddPass(std::make_shared<DynamicBroadcastToFission>());
@@ -786,6 +778,10 @@ PassManagerPtr GetAscendUnifyMindIRPassManager() {
   unify_mindir_pm->AddPass(std::make_shared<BatchNormGrad2BNInferGrad>());
   unify_mindir_pm->AddPass(std::make_shared<BatchNormGradInferFission>());
   unify_mindir_pm->AddPass(std::make_shared<opt::TensorShapeForGE>());
+  unify_mindir_pm->AddPass(std::make_shared<TensorScatterAddFission>());
+  unify_mindir_pm->AddPass(std::make_shared<TensorScatterSubFission>());
+  unify_mindir_pm->AddPass(std::make_shared<TensorScatterMaxFission>());
+  unify_mindir_pm->AddPass(std::make_shared<TensorScatterMinFission>());
   // just rename primitive name
   unify_mindir_pm->AddPass(std::make_shared<opt::AscendMindIROpAdapter>());
 
