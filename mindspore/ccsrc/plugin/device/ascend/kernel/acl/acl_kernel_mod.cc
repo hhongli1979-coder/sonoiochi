@@ -96,6 +96,8 @@ int AclKernelMod::GetOutputInfo(const BaseOperatorPtr &base_operator, const std:
                           << ", the max_shape should not be empty when input shape is known.";
       } else {
         tensor_size = SizeOf(max_shape) * type_size;
+        shape = max_shape;
+        device_shape = trans::TransShapeToDevice(shape, output_device_formats_[idx], device_type);
         ret = KRET_UNKNOWN_OUT_SHAPE;
       }
     } else {
@@ -173,21 +175,24 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
     MS_LOG(INFO) << "wyc debug, outputs: " << out_addr->addr << ", " << out_addr->size;
   }
 
-  transform::AclConverter converter;
-  converter.ConvertToAclOpType(kernel_name_);
-  converter.ConvertAttrToAclInput(primitive_ptr_->attrs(), kernel_name_, inputs_on_host_);
-  converter.ConvertToAclInput(kernel_name_, inputs_on_host_, inputs, input_params_);
-  converter.ConvertToAclOutput(kernel_name_, outputs, output_params_);
-  converter.ConvertToAclAttr(primitive_ptr_->attrs(), kernel_name_, &ms_attr_str_);
+  if (converter_ == nullptr) {
+    converter_ = std::make_shared<transform::AclConverter>();
+  }
+  converter_->Reset();
+  converter_->SetIsNeedRetrieveOutputShape(IsNeedRetrieveOutputShape());
+  converter_->ConvertToAclOpType(kernel_name_);
+  converter_->ConvertToAclInput(kernel_name_, inputs_on_host_, inputs, input_params_);
+  converter_->ConvertToAclOutput(kernel_name_, outputs, output_params_);
+  converter_->ConvertToAclAttr(primitive_ptr_->attrs(), kernel_name_, &ms_attr_str_);
   if (!inputs_on_host_.empty()) {
-    converter.ConvertInputToAclAttr(inputs_on_host_, kernel_name_);
+    converter_->ConvertInputToAclAttr(inputs_on_host_, kernel_name_);
   }
   auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
   // TODO(CHANGE TO DEBUG)
   MS_LOG(WARNING) << "New acl launch:" << kernel_name_;
   MS_LOG(WARNING) << this->DebugString();
-  MS_LOG(WARNING) << converter.DebugString();
-  converter.Run(stream_ptr);
+  MS_LOG(WARNING) << converter_->DebugString();
+  converter_->Run(stream_ptr);
   return true;
 }
 
@@ -214,6 +219,13 @@ std::vector<TaskInfoPtr> AclKernelMod::GenTask(const std::vector<AddressPtr> &, 
   return {};
 }
 
-void AclKernelMod::SyncData() {}
+void AclKernelMod::SyncData() {
+  std::vector<std::vector<int64_t>> output_shape = converter_->SyncData();
+  for (size_t i = 0; i < output_shape.size(); ++i) {
+    outputs_[i]->SetShapeVector(output_shape[i]);
+  }
+}
+
+bool AclKernelMod::IsNeedRetrieveOutputShape() { return transform::AclHelper::IsNeedRetrieveOutputShape(kernel_name_); }
 }  // namespace kernel
 }  // namespace mindspore

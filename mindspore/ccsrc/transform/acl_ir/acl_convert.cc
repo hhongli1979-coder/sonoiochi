@@ -721,4 +721,13 @@ std::string AclConverter::DebugString() const {
   }
   return ss.str();
 }
+
+void AclConverter::Run(void *stream_ptr) { runner_.Run(stream_ptr, is_need_retrieve_output_shape_); }
+
+void AclConverter::Reset() {
+  runner_.Reset();
+  input_str_.clear();
+  output_str_.clear();
+  attr_map_str_.clear();
+}
 }  // namespace mindspore::transform

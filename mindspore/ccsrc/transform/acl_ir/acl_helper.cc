@@ -254,6 +254,9 @@ std::string AclHelper::ConvertOriginShapeAndFormat(const std::string &name, size
   }
 
   auto info_list = is_input ? acl_info.inputs() : acl_info.outputs();
+  if (info_list.empty()) {
+    return default_format;
+  }
   auto ge_idx = is_input ? info->GetGeInputByMsInputIndex(idx).first : info->GetGeOutputByMsOutputIndex(idx).first;
   auto special_info = info_list.at(ge_idx);
   if (!special_info.ori_format.empty()) {
@@ -268,6 +271,16 @@ std::string AclHelper::ConvertOriginShapeAndFormat(const std::string &name, size
     return kOpFormat_DEFAULT;
   }
   return default_format;
+}
+
+bool AclHelper::IsNeedRetrieveOutputShape(const std::string &name) {
+  auto opinfo = GeAdapterManager::GetInstance().GetInfo(name, true);
+  auto op_type = opinfo->op_type();
+  if (!AclAdapterManager::GetInstance().CheckAclAdapter(op_type)) {
+    return false;
+  }
+  auto info = AclAdapterManager::GetInstance().GetOpInfo(op_type);
+  return info.is_need_retrieve_output_shape();
 }
 }  // namespace transform
 }  // namespace mindspore

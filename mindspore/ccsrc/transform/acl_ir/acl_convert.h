@@ -54,9 +54,14 @@ class AclConverter {
   void ConvertToAclAttr(const mindspore::HashMap<std::string, ValuePtr> &attrs, const std::string &prim_name,
                         std::vector<std::string> *ms_attr_str);
   void ConvertToAclOpType(const std::string &prim_name);
+  void SetIsNeedRetrieveOutputShape(const bool is_need_retrieve_output_shape) {
+    is_need_retrieve_output_shape_ = is_need_retrieve_output_shape;
+  }
   std::string DebugString() const;
   static aclDataType ConvertType(TypeId type);
-  void Run(void *stream_ptr) { runner_.Run(stream_ptr); }
+  void Run(void *stream_ptr);
+  std::vector<std::vector<int64_t>> SyncData() { return runner_.SyncData(); }
+  void Reset();
 
  private:
   std::pair<aclTensorDesc *, aclDataBuffer *> ConvertTensorToAclDesc(const AddressPtr &address,
@@ -75,7 +80,10 @@ class AclConverter {
   std::vector<AclDumpString> input_str_;
   std::vector<AclDumpString> output_str_;
   std::vector<std::string> attr_map_str_;
+  bool is_need_retrieve_output_shape_ = false;
 };
+
+using AclConverterPtr = std::shared_ptr<AclConverter>;
 }  // namespace transform
 }  // namespace mindspore
 

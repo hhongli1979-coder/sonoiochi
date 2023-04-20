@@ -34,6 +34,7 @@ class AclHelper {
   static bool IsDataTypeSupportedInGe(const std::string &op_name, const TypeId &ms_type, int idx, bool is_input);
 
   static std::string ConvertOriginShapeAndFormat(const std::string &name, size_t idx, bool is_input, ShapeVector *shape);
+  static bool IsNeedRetrieveOutputShape(const std::string &name);
 };
 }  // namespace transform
 }  // namespace mindspore
