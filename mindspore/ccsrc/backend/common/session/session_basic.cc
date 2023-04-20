@@ -838,8 +838,19 @@ void SessionBasic::GetConstValueDepend(const CNodePtr &cnode, std::set<int64_t> 
     return;
   }
   *const_input_attr_index = abstract::GetValueDependArgIndices(cnode);
-  if (const_input_attr_index->empty()) {
+  if (!const_input_attr_index->empty()) {
     return;
+  }
+  auto op_name = common::AnfAlgo::GetCNodeName(cnode);
+  auto op_adaptation_info = opt::OpAdaptationInfoRegister::GetOpAdaptationInfo(op_name, kAscendDevice, true);
+  if (op_adaptation_info == nullptr) {
+    return;
+  }
+  if (op_adaptation_info->is_ascend_mindir()) {
+    auto input_to_attr_map = op_adaptation_info->input_attr_map();
+    for (const auto &input_attr_info : input_to_attr_map) {
+      (void)const_input_attr_index->insert(SizeToLong(input_attr_info.first));
+    }
   }
 }
 
