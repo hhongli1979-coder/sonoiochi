@@ -160,49 +160,176 @@ AclDumpString DumpAclString(const aclDataType data_type, const ShapeVector &ori_
   return dump;
 }
 
-std::vector<std::vector<int64_t>> GetListListAttrBool(const ValuePtrList &value_sequence) {
-  std::vector<std::vector<int64_t>> value_lists;
-  for (const auto &val : value_sequence) {
-    if (!val->isa<ValueSequence>()) {
-      continue;
-    }
-    auto uint8_value = GetValue<std::vector<uint8_t>>(val);
-    std::vector<int64_t> tmp;
-    (void)std::transform(uint8_value.begin(), uint8_value.end(), std::back_inserter(tmp),
-                         [](uint8_t num) { return static_cast<int64_t>(num); });
-    (void)value_lists.emplace_back(tmp);
+// std::vector<std::vector<int64_t>> GetListListAttrBool(const ValuePtrList &value_sequence) {
+//   std::vector<std::vector<int64_t>> value_lists;
+//   for (const auto &val : value_sequence) {
+//     if (!val->isa<ValueSequence>()) {
+//       continue;
+//     }
+//     auto uint8_value = GetValue<std::vector<uint8_t>>(val);
+//     std::vector<int64_t> tmp;
+//     (void)std::transform(uint8_value.begin(), uint8_value.end(), std::back_inserter(tmp),
+//                          [](uint8_t num) { return static_cast<int64_t>(num); });
+//     (void)value_lists.emplace_back(tmp);
+//   }
+//   return value_lists;
+// }
+
+// std::vector<std::vector<int64_t>> GetListListAttrInt(const ValuePtrList &value_sequence) {
+//   std::vector<std::vector<int64_t>> value_lists;
+//   for (const auto &val : value_sequence) {
+//     if (!val->isa<ValueSequence>()) {
+//       continue;
+//     }
+//     (void)value_lists.emplace_back(GetValue<std::vector<int64_t>>(val));
+//   }
+//   return value_lists;
+// }
+
+// std::vector<std::vector<int64_t>> GetListListAttrFloat(const ValuePtrList &value_sequence) {
+//   std::vector<std::vector<int64_t>> value_lists;
+//   for (const auto &val : value_sequence) {
+//     if (!val->isa<ValueSequence>()) {
+//       continue;
+//     }
+//     auto float_value = GetValue<std::vector<float>>(val);
+//     std::vector<int64_t> tmp;
+//     (void)std::transform(float_value.begin(), float_value.end(), std::back_inserter(tmp), FloatToLong);
+//     (void)value_lists.emplace_back(tmp);
+//   }
+//   return value_lists;
+// }
+
+// void ConvertValueSequenceToTensor(const ValuePtr &value, tensor::TensorPtr &tensor) {
+//   MS_EXCEPTION_IF_NULL(value);
+//   const auto &value_sequence = value->cast<ValueSequencePtr>()->value();
+//   ShapeVector shape;
+//   TypePtr type_ptr;
+//   size_t data_length = 1;
+//   tensor::DeviceInfo device_info{kOpFormat_DEFAULT, kInt32};
+//   GetValueSequenceDataTypeAndShape(value_sequence, type_ptr, shape);
+//   if (value_sequence.size() == 0) {
+//     shape.push_back(0);
+//     tensor = std::make_shared<tensor::Tensor>(kInt32->type_id(), shape);
+//     MS_EXCEPTION_IF_NULL(tensor);
+//     tensor->set_device_info(device_info);
+//     tensor->set_user_data(kTensorValueIsEmpty, value);
+//     MS_LOG(INFO) << "value sequence is empty";
+//     return;
+//   }
+//   MS_EXCEPTION_IF_NULL(type_ptr);
+//   TypeId type_id = type_ptr->type_id();
+//   MS_LOG(DEBUG) << "value sequence data type: " << TypeIdToString(type_id) << ", shape = " << shape;
+//   for (auto &shp : shape) {
+//     data_length *= static_cast<size_t>(shp);
+//   }
+//   tensor = std::make_shared<tensor::Tensor>(type_ptr->type_id(), shape);
+//   MS_EXCEPTION_IF_NULL(tensor);
+//   tensor->set_device_info(device_info);
+//   auto data_ptr = tensor->data_c();
+//   MS_EXCEPTION_IF_NULL(data_ptr);
+//   uint32_t ret_code = 0;
+//   if (type_id == TypeId::kNumberTypeFloat) {
+//     std::vector<float> array_list;
+//     ConvertValueSequenceToList(value, array_list);
+//   } else if (type_id == TypeId::kNumberTypeInt32) {
+//     std::vector<int32_t> array_list;
+//     ConvertValueSequenceToList(value, array_list);
+//   } else if (type_id == TypeId::kNumberTypeInt64) {
+//     std::vector<int> array_list;
+//     ConvertValueSequenceToList(value, array_list);
+//   } else {
+//     MS_LOG(EXCEPTION) << "Currently not support to convert input with value: " << value->ToString()
+//                       << ", perhaps you should add more supported type: " << TypeIdToString(type_id);
+//   }
+//   if (ret_code != 0) {
+//     MS_LOG(EXCEPTION) << "Failed to copy data into tensor, memcpy_s errorno: " << ret_code;
+//   }
+//   MS_LOG(DEBUG) << "Convert ValueSequence To Tensor success " << tensor->ToString();
+// }
+}  // namespace
+
+template <typename ConvertType>
+void AttrHelper<ConvertType>::ConvertValueToRealType(const ValuePtr &value, const std::string &attr_name,
+                                                     AclConverter &acl_converter, TensorParams *param) {
+  MS_EXCEPTION_IF_NULL(value);
+  attr_name_ = attr_name;
+
+  auto sub_converter = static_cast<ConvertType *>(this);
+  // Set datatype
+  if (param != nullptr && value->isa<Scalar>()) {
+    auto scalar_type = value->type();
+    MS_EXCEPTION_IF_NULL(scalar_type);
+    TypeId scalar_type_id = scalar_type->type_id();
+    param->data_type = scalar_type_id;
   }
-  return value_lists;
+
+  if (value->isa<BoolImm>()) {
+    sub_converter->ConvertValue(value, AttrDeclType<bool>(), acl_converter, param);
+  } else if (value->isa<Int64Imm>()) {
+    sub_converter->ConvertValue(value, AttrDeclType<int64_t>(), acl_converter, param);
+  } else if (value->isa<Int32Imm>()) {
+    sub_converter->ConvertValue(value, AttrDeclType<int32_t>(), acl_converter, param);
+  } else if (value->isa<FP32Imm>()) {
+    sub_converter->ConvertValue(value, AttrDeclType<float>(), acl_converter, param);
+  } else if (value->isa<StringImm>()) {
+    sub_converter->ConvertValue(value, AttrDeclType<std::string>(), acl_converter, param);
+  } else if (value->isa<GeDataTypeImm>()) {
+    sub_converter->ConvertValue(value, AttrDeclType<::ge::DataType>(), acl_converter, param);
+  } else if (value->isa<ValueSequence>()) {
+    ConvertListAttr(value, acl_converter, param);
+  } else {
+    MS_LOG(EXCEPTION) << "Currently not support to Add the attr '" << attr_name << "' with value: " << value->ToString()
+                      << ", perhaps you should add more supported type.";
+  }
 }
 
-std::vector<std::vector<int64_t>> GetListListAttrInt(const ValuePtrList &value_sequence) {
-  std::vector<std::vector<int64_t>> value_lists;
-  for (const auto &val : value_sequence) {
-    if (!val->isa<ValueSequence>()) {
-      continue;
-    }
-    (void)value_lists.emplace_back(GetValue<std::vector<int64_t>>(val));
+template <typename ConvertType>
+void AttrHelper<ConvertType>::ConvertListAttr(const ValuePtr &value, AclConverter &acl_converter, TensorParams *param) {
+  const auto &value_sequence = value->cast<ValueSequencePtr>()->value();
+  ShapeVector shape;
+  TypePtr type_ptr;
+  GetValueSequenceDataTypeAndShape(value_sequence, type_ptr, shape);
+  MS_EXCEPTION_IF_NULL(type_ptr);
+  TypeId type_id = type_ptr->type_id();
+  if (param != nullptr) {
+    param->data_type = type_id;
+    param->ori_shape = shape;
+    param->dev_shape = shape;
   }
-  return value_lists;
+
+  auto sub_converter = static_cast<ConvertType *>(this);
+  if (shape.size() > 1) {
+    if (type_id == TypeId::kNumberTypeInt64) {
+      sub_converter->ConvertValue(value, AttrDeclType<std::vector<std::vector<int64_t>>>(), shape, acl_converter,
+                                  param);
+    } else {
+      MS_LOG(EXCEPTION) << "Currently not support to convert input with value: " << value->ToString()
+                        << ", perhaps you should add more supported type: " << TypeIdToString(type_id);
+    }
+  } else {
+    if (type_id == TypeId::kNumberTypeBool) {
+      sub_converter->ConvertValue(value, AttrDeclType<std::vector<uint8_t>>(), acl_converter, param);
+    } else if (type_id == TypeId::kNumberTypeFloat) {
+      sub_converter->ConvertValue(value, AttrDeclType<std::vector<float>>(), acl_converter, param);
+    } else if (type_id == TypeId::kNumberTypeInt32) {
+      sub_converter->ConvertValue(value, AttrDeclType<std::vector<int32_t>>(), acl_converter, param);
+    } else if (type_id == TypeId::kNumberTypeInt64) {
+      sub_converter->ConvertValue(value, AttrDeclType<std::vector<int64_t>>(), acl_converter, param);
+    } else if (type_id == TypeId::kObjectTypeString) {
+      sub_converter->ConvertValue(value, AttrDeclType<std::vector<std::string>>(), acl_converter, param);
+    } else {
+      MS_LOG(EXCEPTION) << "Currently not support to convert input with value: " << value->ToString()
+                        << ", perhaps you should add more supported type: " << TypeIdToString(type_id);
+    }
+  }
 }
 
-std::vector<std::vector<int64_t>> GetListListAttrFloat(const ValuePtrList &value_sequence) {
-  std::vector<std::vector<int64_t>> value_lists;
-  for (const auto &val : value_sequence) {
-    if (!val->isa<ValueSequence>()) {
-      continue;
-    }
-    auto float_value = GetValue<std::vector<float>>(val);
-    std::vector<int64_t> tmp;
-    (void)std::transform(float_value.begin(), float_value.end(), std::back_inserter(tmp), FloatToLong);
-    (void)value_lists.emplace_back(tmp);
-  }
-  return value_lists;
-}
-
-void GetValueSequenceDataTypeAndShape(const ValuePtrList &value_sequence, TypePtr &data_type, ShapeVector &shape) {
+template <typename ConvertType>
+void AttrHelper<ConvertType>::GetValueSequenceDataTypeAndShape(const ValuePtrList &value_sequence, TypePtr &data_type,
+                                                               ShapeVector &shape) {
   if (value_sequence.size() == 0) {
-    MS_LOG(WARNING) << "value sequence is empty, failed to get data type";
+    MS_LOG(EXCEPTION) << "value sequence is empty, failed to get data type";
   }
   shape.push_back(value_sequence.size());
   auto val = value_sequence[0];
@@ -215,91 +342,6 @@ void GetValueSequenceDataTypeAndShape(const ValuePtrList &value_sequence, TypePt
     GetValueSequenceDataTypeAndShape(sub_sequence, data_type, shape);
   }
 }
-
-template <typename T>
-void ConvertValueSequenceToList(const ValuePtr &value, std::vector<T> &array_list) {
-  const auto &value_sequence = value->cast<ValueSequencePtr>()->value();
-  auto val = value_sequence[0];
-  if (val->isa<Scalar>()) {
-    auto list_value = GetValue<std::vector<T>>(value);
-    array_list.insert(array_list.end(), list_value.begin(), list_value.end());
-  }
-  if (val->isa<ValueSequence>()) {
-    for (size_t i = 0; i < value_sequence.size(); i++) {
-      ConvertValueSequenceToList(value_sequence[i], array_list);
-    }
-  }
-}
-
-void ConvertValueSequenceToTensor(const ValuePtr &value, tensor::TensorPtr &tensor) {
-  MS_EXCEPTION_IF_NULL(value);
-  const auto &value_sequence = value->cast<ValueSequencePtr>()->value();
-  ShapeVector shape;
-  TypePtr type_ptr;
-  size_t data_length = 1;
-  tensor::DeviceInfo device_info{kOpFormat_DEFAULT, kInt32};
-  GetValueSequenceDataTypeAndShape(value_sequence, type_ptr, shape);
-  if (value_sequence.size() == 0) {
-    shape.push_back(0);
-    tensor = std::make_shared<tensor::Tensor>(kInt32->type_id(), shape);
-    MS_EXCEPTION_IF_NULL(tensor);
-    tensor->set_device_info(device_info);
-    tensor->set_user_data(kTensorValueIsEmpty, value);
-    MS_LOG(INFO) << "value sequence is empty";
-    return;
-  }
-  MS_EXCEPTION_IF_NULL(type_ptr);
-  TypeId type_id = type_ptr->type_id();
-  MS_LOG(DEBUG) << "value sequence data type: " << TypeIdToString(type_id) << ", shape = " << shape;
-  for (auto &shp : shape) {
-    data_length *= static_cast<size_t>(shp);
-  }
-  tensor = std::make_shared<tensor::Tensor>(type_id, shape);
-  MS_EXCEPTION_IF_NULL(tensor);
-  tensor->set_device_info(device_info);
-  auto data_ptr = tensor->data_c();
-  MS_EXCEPTION_IF_NULL(data_ptr);
-  uint32_t ret_code = 0;
-  if (type_id == TypeId::kNumberTypeFloat) {
-    std::vector<float> array_list;
-    data_length *= sizeof(float);
-    ConvertValueSequenceToList(value, array_list);
-    ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->data().nbytes()), array_list.data(), data_length);
-  } else if (type_id == TypeId::kNumberTypeInt32) {
-    std::vector<int32_t> array_list;
-    data_length *= sizeof(int32_t);
-    ConvertValueSequenceToList(value, array_list);
-    ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->data().nbytes()), array_list.data(), data_length);
-  } else if (type_id == TypeId::kNumberTypeInt64) {
-    std::vector<int64_t> array_list;
-    data_length *= sizeof(int64_t);
-    ConvertValueSequenceToList(value, array_list);
-    ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->data().nbytes()), array_list.data(), data_length);
-  } else {
-    MS_LOG(EXCEPTION) << "Currently not support to convert input with value: " << value->ToString()
-                      << ", perhaps you should add more supported type: " << TypeIdToString(type_id);
-  }
-  if (ret_code != 0) {
-    MS_LOG(EXCEPTION) << "Failed to copy data into tensor, memcpy_s errorno: " << ret_code;
-  }
-  MS_LOG(DEBUG) << "Convert ValueSequence " << value->ToString() << " to tensor";
-  MS_LOG(DEBUG) << "Convert ValueSequence To Tensor success " << tensor->ToString();
-}
-
-void ConvertValueToTensor(const ValuePtr &value, tensor::TensorPtr &tensor) {
-  MS_EXCEPTION_IF_NULL(value);
-  if (value->isa<tensor::Tensor>()) {
-    tensor = value->cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(tensor);
-  } else if (value->isa<Scalar>()) {
-    tensor = ScalarToTensor(value->cast<ScalarPtr>());
-    MS_EXCEPTION_IF_NULL(tensor);
-  } else if (value->isa<ValueSequence>()) {
-    ConvertValueSequenceToTensor(value, tensor);
-  }
-}
-
-}  // namespace
 
 void AclConverter::ConvertToAclInput(const std::string &kernel_name,
                                      const std::map<uint32_t, tensor::TensorPtr> &host_inputs,
@@ -315,10 +357,15 @@ void AclConverter::ConvertToAclInput(const std::string &kernel_name,
   auto flags = info->GetInputMappingFlags();
 
   // No dynamic input and the input sequences of MindSpore and GE are same
+  // TODO (ruige) : consider attr to input
   if ((flags & (GeTensorInfo::kDynamicInput | GeTensorInfo::kPermutedInput)) == 0) {
-    for (size_t ms_idx = 0; ms_idx < inputs.size(); ++ms_idx) {
+    for (size_t ms_idx = 0; ms_idx < input_params.size(); ++ms_idx) {
+      AddressPtr dev_address = nullptr;
+      if (ms_idx < inputs.size()) {
+        dev_address = inputs[ms_idx];
+      }
       auto [acl_desc, acl_data] =
-        ConvertTensorToAclDesc(inputs[ms_idx], input_params[ms_idx], true, get_host_tensor(ms_idx));
+        ConvertTensorToAclDesc(dev_address, input_params[ms_idx], true, get_host_tensor(ms_idx));
       runner_.AddInput(acl_desc, acl_data);
     }
     return;
@@ -469,19 +516,24 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
 
 void AclConverter::ConvertAttrToAclInput(const mindspore::HashMap<std::string, ValuePtr> &attrs,
                                          const std::string &kernel_name,
-                                         std::map<uint32_t, tensor::TensorPtr> &inputs_on_host) {
+                                         std::map<uint32_t, tensor::TensorPtr> &inputs_on_host,
+                                         std::vector<TensorParams> &params) {
   MS_LOG(DEBUG) << "Start convert attr to acl input";
   auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
   for (const auto &[input_idx, ms_attr_name] : info->attr_input_map()) {
     auto iter = attrs.find(ms_attr_name);
     if (iter == attrs.end()) {
-      MS_LOG(EXCEPTION) << "failed to get attr " << ms_attr_name << " for primitive " << kernel_name;
+      MS_LOG(WARNING) << "Failed to get attr " << ms_attr_name << " for primitive " << kernel_name;
       continue;
     }
-    MS_LOG(DEBUG) << "Convert Attr " << ms_attr_name << " to acl input " << input_idx; 
-    tensor::TensorPtr input_tensor;
-    ConvertValueToTensor(iter->second, input_tensor);
+
+    AttrToInputConverter attr_coverter;
+    TensorParams new_params;
+    attr_coverter.ConvertValueToRealType(iter->second, ms_attr_name, *this, &new_params);
+    auto input_tensor = attr_coverter.GetTensor();
     inputs_on_host.emplace(input_idx, input_tensor);
+    // TODO(fanrui) ： Check dynamic input
+    params.emplace_back(new_params);
   }
   MS_LOG(DEBUG) << "Convert attr to acl input over";
 }
@@ -499,7 +551,9 @@ void AclConverter::ConvertInputToAclAttr(const std::map<uint32_t, tensor::Tensor
     auto tensor_value = CreateValueFromTensor(iter->second);
     ValuePtr ge_attr_value;
     info->GetGeAttrValueByMsInputValue(input_idx, tensor_value, ge_attr_value);
-    SetAclAttr(attr_name, ge_attr_value);
+
+    AttrConverter attr_coverter;
+    attr_coverter.ConvertValueToRealType(ge_attr_value, attr_name, *this);
   }
   MS_LOG(DEBUG) << "Convert input to acl attr over";
 }
@@ -524,7 +578,8 @@ void AclConverter::ConvertToAclAttr(const mindspore::HashMap<std::string, ValueP
     ss << "attr name: " << ms_attr_name << ", value: " << ge_attr_value->ToString();
     (void)ms_attr_str->emplace_back(ss.str());
 
-    SetAclAttr(ge_attr_name, ge_attr_value);
+    AttrConverter attr_coverter;
+    attr_coverter.ConvertValueToRealType(ge_attr_value, ge_attr_name, *this);
   }
   MS_LOG(INFO) << "convert mindspore attr to acl attr over";
 }
@@ -547,7 +602,6 @@ aclDataType AclConverter::ConvertType(TypeId type) {
   if (type <= kNumberTypeBegin || type >= kNumberTypeEnd) {
     MS_LOG(EXCEPTION) << "Invalid datatype:" << type;
   }
-  // TODO(XXX): REMOVE
   MS_LOG(INFO) << "wyc debug, ConvertType: " << TypeIdToString(type);
   auto acl_type = kDataTypeToAclDataTypeTable[type - kNumberTypeBegin - 1];
   if (acl_type == ACL_DT_UNDEFINED) {
@@ -610,52 +664,6 @@ std::pair<aclTensorDesc *, aclDataBuffer *> AclConverter::ConvertTensorToAclDesc
   return std::make_pair(acl_desc, acl_data);
 }
 
-void AclConverter::SetAclAttr(const std::string &attr_name, const ValuePtr &value) {
-  if (value->isa<BoolImm>()) {
-    AclRunnerAddAttr(attr_name, GetValue<bool>(value));
-  } else if (value->isa<Int64Imm>()) {
-    AclRunnerAddAttr(attr_name, GetValue<int64_t>(value));
-  } else if (value->isa<Int32Imm>()) {
-    AclRunnerAddAttr(attr_name, static_cast<int64_t>(GetValue<int>(value)));
-  } else if (value->isa<FP32Imm>()) {
-    AclRunnerAddAttr(attr_name, GetValue<float>(value));
-  } else if (value->isa<StringImm>()) {
-    AclRunnerAddAttr(attr_name, GetValue<std::string>(value));
-  } else if (value->isa<ValueSequence>()) {
-    SetListAttr(attr_name, value);
-  } else if (value->isa<GeDataTypeImm>()) {
-    AclRunnerAddAttr<::ge::DataType>(attr_name, GetValue<::ge::DataType>(value));
-  } else {
-    MS_LOG(INFO) << "Currently not support to Add the attr '" << attr_name << "' with value: " << value->ToString()
-                 << ", perhaps you should add more supported type.";
-  }
-}
-
-void AclConverter::SetListListAttr(const std::string &attr_name, const ValuePtr &value) {
-  const auto &value_sequence = value->cast<ValueSequencePtr>()->value();
-  if (value_sequence.empty()) {
-    return;
-  }
-  auto val = value_sequence[0];
-  std::vector<std::vector<int64_t>> value_list;
-  if (val->isa<ValueSequence>()) {
-    const auto &sub_value_sequence = val->cast<ValueSequencePtr>()->value();
-    auto sub_val = sub_value_sequence[0];
-    if (sub_val->isa<BoolImm>()) {
-      value_list = GetListListAttrBool(value_sequence);
-    } else if (sub_val->isa<Int64Imm>()) {
-      value_list = GetListListAttrInt(value_sequence);
-    } else if (sub_val->isa<FP32Imm>()) {
-      value_list = GetListListAttrFloat(value_sequence);
-    } else {
-      MS_LOG(INFO) << "Currently not support to Add the attr '" << attr_name << "' with value: " << value->ToString()
-                   << ", perhaps you should add more supported type.";
-      return;
-    }
-    AclRunnerAddAttr(attr_name, value_list);
-  }
-}
-
 template <typename T>
 void AclConverter::AclRunnerAddAttr(const std::string &attrName, T value) {
   runner_.AddAttr(attrName, value);
@@ -663,40 +671,6 @@ void AclConverter::AclRunnerAddAttr(const std::string &attrName, T value) {
   ss << "attr name: " << attrName << ", value: " << value;
   attr_map_str_.emplace_back(ss.str());
   MS_LOG(INFO) << "set acl attr:" << attrName << " value:" << value;
-}
-
-void AclConverter::SetListAttr(const std::string &attr_name, const ValuePtr &value) {
-  MS_EXCEPTION_IF_NULL(value);
-  const auto &value_sequence = value->cast<ValueSequencePtr>()->value();
-  if (value_sequence.empty()) {
-    std::vector<int64_t> empty_vec = {};
-    AclRunnerAddAttr(attr_name, empty_vec);
-    return;
-  }
-
-  auto val = value_sequence[0];
-  if (val->isa<BoolImm>()) {
-    AclRunnerAddAttr(attr_name, GetValue<std::vector<uint8_t>>(value));
-  } else if (val->isa<Int64Imm>()) {
-    AclRunnerAddAttr(attr_name, GetValue<std::vector<int64_t>>(value));
-  } else if (val->isa<Int32Imm>()) {
-    auto value_list = GetValue<std::vector<int>>(value);
-    std::vector<int64_t> value_list_int64;
-    std::transform(value_list.begin(), value_list.end(), std::back_inserter(value_list_int64),
-                   [](const int val) { return IntToLong(val); });
-    AclRunnerAddAttr(attr_name, value_list_int64);
-  } else if (val->isa<FP32Imm>()) {
-    auto value_list = GetValue<std::vector<float>>(value);
-    AclRunnerAddAttr(attr_name, value_list);
-  } else if (val->isa<StringImm>()) {
-    auto value_list = GetValue<std::vector<std::string>>(value);
-    AclRunnerAddAttr(attr_name, value_list);
-  } else if (val->isa<ValueSequence>()) {
-    SetListListAttr(attr_name, value);
-  } else {
-    MS_LOG(INFO) << "Currently not support to Add the attr '" << attr_name << "' with value: " << value->ToString()
-                 << ", perhaps you should add more supported type.";
-  }
 }
 
 std::string AclConverter::DebugString() const {
@@ -724,4 +698,84 @@ void AclConverter::Reset() {
   output_str_.clear();
   attr_map_str_.clear();
 }
+
+// void AclConverter::SetAclAttr(const std::string &attr_name, const ValuePtr &value) {
+//   if (value->isa<BoolImm>()) {
+//     AclRunnerAddAttr(attr_name, GetValue<bool>(value));
+//   } else if (value->isa<Int64Imm>()) {
+//     AclRunnerAddAttr(attr_name, GetValue<int64_t>(value));
+//   } else if (value->isa<Int32Imm>()) {
+//     AclRunnerAddAttr(attr_name, static_cast<int64_t>(GetValue<int>(value)));
+//   } else if (value->isa<FP32Imm>()) {
+//     AclRunnerAddAttr(attr_name, GetValue<float>(value));
+//   } else if (value->isa<StringImm>()) {
+//     AclRunnerAddAttr(attr_name, GetValue<std::string>(value));
+//   } else if (value->isa<ValueSequence>()) {
+//     SetListAttr(attr_name, value);
+//   } else if (value->isa<GeDataTypeImm>()) {
+//     AclRunnerAddAttr<::ge::DataType>(attr_name, GetValue<::ge::DataType>(value));
+//   } else {
+//     MS_LOG(INFO) << "Currently not support to Add the attr '" << attr_name << "' with value: " << value->ToString()
+//                  << ", perhaps you should add more supported type.";
+//   }
+// }
+
+// void AclConverter::SetListListAttr(const std::string &attr_name, const ValuePtr &value) {
+//   const auto &value_sequence = value->cast<ValueSequencePtr>()->value();
+//   if (value_sequence.empty()) {
+//     return;
+//   }
+//   auto val = value_sequence[0];
+//   std::vector<std::vector<int64_t>> value_list;
+//   if (val->isa<ValueSequence>()) {
+//     const auto &sub_value_sequence = val->cast<ValueSequencePtr>()->value();
+//     auto sub_val = sub_value_sequence[0];
+//     if (sub_val->isa<BoolImm>()) {
+//       value_list = GetListListAttrBool(value_sequence);
+//     } else if (sub_val->isa<Int64Imm>()) {
+//       value_list = GetListListAttrInt(value_sequence);
+//     } else if (sub_val->isa<FP32Imm>()) {
+//       value_list = GetListListAttrFloat(value_sequence);
+//     } else {
+//       MS_LOG(INFO) << "Currently not support to Add the attr '" << attr_name << "' with value: " << value->ToString()
+//                    << ", perhaps you should add more supported type.";
+//       return;
+//     }
+//     AclRunnerAddAttr(attr_name, value_list);
+//   }
+// }
+
+// void AclConverter::SetListAttr(const std::string &attr_name, const ValuePtr &value) {
+//   MS_EXCEPTION_IF_NULL(value);
+//   const auto &value_sequence = value->cast<ValueSequencePtr>()->value();
+//   if (value_sequence.empty()) {
+//     std::vector<int64_t> empty_vec = {};
+//     AclRunnerAddAttr(attr_name, empty_vec);
+//     return;
+//   }
+
+//   auto val = value_sequence[0];
+//   if (val->isa<BoolImm>()) {
+//     AclRunnerAddAttr(attr_name, GetValue<std::vector<uint8_t>>(value));
+//   } else if (val->isa<Int64Imm>()) {
+//     AclRunnerAddAttr(attr_name, GetValue<std::vector<int64_t>>(value));
+//   } else if (val->isa<Int32Imm>()) {
+//     auto value_list = GetValue<std::vector<int>>(value);
+//     std::vector<int64_t> value_list_int64;
+//     std::transform(value_list.begin(), value_list.end(), std::back_inserter(value_list_int64),
+//                    [](const int val) { return IntToLong(val); });
+//     AclRunnerAddAttr(attr_name, value_list_int64);
+//   } else if (val->isa<FP32Imm>()) {
+//     auto value_list = GetValue<std::vector<float>>(value);
+//     AclRunnerAddAttr(attr_name, value_list);
+//   } else if (val->isa<StringImm>()) {
+//     auto value_list = GetValue<std::vector<std::string>>(value);
+//     AclRunnerAddAttr(attr_name, value_list);
+//   } else if (val->isa<ValueSequence>()) {
+//     SetListListAttr(attr_name, value);
+//   } else {
+//     MS_LOG(INFO) << "Currently not support to Add the attr '" << attr_name << "' with value: " << value->ToString()
+//                  << ", perhaps you should add more supported type.";
+//   }
+// }
 }  // namespace mindspore::transform
