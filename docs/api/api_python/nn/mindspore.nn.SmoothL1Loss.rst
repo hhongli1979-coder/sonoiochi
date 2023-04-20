@@ -33,7 +33,11 @@ mindspore.nn.SmoothL1Loss
 
     参数：
         - **beta** (float) - 损失函数计算在L1Loss和L2Loss间变换的阈值。默认值：1.0。
-        - **reduction** (str) - 缩减输出的方法。默认值：'none'。其他选项：'mean'和'sum'。
+        - **reduction** (str) - 指定输出结果的归约计算方式。可选值有："none"，"mean"，或"sum"。默认值："none"。
+
+          - "none": 输出结果不进行归约计算。
+          - "mean": 将输出结果求和并除以输出结果中的元素个数，得到平均值。
+          - "sum": 将输出结果求和。
 
     输入：
         - **logits** (Tensor) - 预测值，任意维度Tensor。数据类型为float16、float32或float64。

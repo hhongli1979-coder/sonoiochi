@@ -12,7 +12,11 @@ mindspore.nn.MarginRankingLoss
 
     参数：
         - **margin** (float, 可选) - 指定运算的调节因子。默认值：0.0。
-        - **reduction** (str, 可选) - 指定输出结果的计算方式。可选值为"none"、"mean"或"sum"，分别表示不指定计算方式、使用均值计算和使用求和计算。默认值："mean"。
+        - **reduction** (str, 可选) - 指定输出结果的归约计算方式。可选值有："none"，"mean"，或"sum"。默认值："mean"。
+
+          - "none": 输出结果不进行归约计算。
+          - "mean": 将输出结果求和并除以输出结果中的元素个数，得到平均值。
+          - "sum": 将输出结果求和。
 
     输入：
         - **input1** (Tensor) - 输入Tensor，shape :math:`(N, *)` ，其中 :math:`*` 代表任意数量的附加维度。

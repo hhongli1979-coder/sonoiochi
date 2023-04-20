@@ -13,7 +13,11 @@ mindspore.nn.SoftMarginLoss
     :math:`x.nelement()` 代表 `x` 中元素的个数。
 
     参数：
-        - **reduction** (str) - 指定应用于输出结果的计算方式。取值为"mean"，"sum"，或"none"。默认值："mean"。
+        - **reduction** (str) - 指定输出结果的归约计算方式。可选值有："none"，"mean"，或"sum"。默认值："mean"。
+
+          - "none": 输出结果不进行归约计算。
+          - "mean": 将输出结果求和并除以输出结果中的元素个数，得到平均值。
+          - "sum": 将输出结果求和。
 
     输入：
         - **logits** (Tensor) - 预测值，数据类型为float16或float32。

@@ -15,7 +15,12 @@ mindspore.nn.FocalLoss
     参数：
         - **gamma** (float) - gamma用于调整Focal Loss的权重曲线的陡峭程度。默认值：2.0。
         - **weight** (Union[Tensor, None]) - Focal Loss的权重，维度为1。如果为None，则不使用权重。默认值：None。
-        - **reduction** (str) - loss的计算方式。取值为"mean"，"sum"，或"none"。默认值："mean"。
+        - **reduction** (str) - 指定输出结果的归约计算方式。可选值有："none"，"mean"，或"sum"。默认值："mean"。
+
+          - "none": 输出结果不进行归约计算。
+          - "mean": 将输出结果求和并除以输出结果中的元素个数，得到平均值。
+          - "sum": 将输出结果求和。
+
 
     输入：
         - **logits** (Tensor) - shape为 :math:`(N, C)` 、 :math:`(N, C, H)` 、或 :math:`(N, C, H, W)` 的Tensor，其中 :math:`C` 是分类的数量，值大于1。如果shape为 :math:`(N, C, H, W)` 或 :math:`(N, C, H)` ，则 :math:`H` 或 :math:`H` 和 :math:`W` 的乘积应与 `labels` 的相同。
