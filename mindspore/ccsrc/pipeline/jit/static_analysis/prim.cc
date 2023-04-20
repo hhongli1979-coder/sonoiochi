@@ -3262,25 +3262,14 @@ class CondEvaluator : public TransitionPrimEvaluator {
       //   1. If the object has __bool__ attribute, call __bool__()
       //   2. Else if the object has __len__ attribute, call __len__()
       //   3. Else return true.
-      auto cond_type = cond_abs->BuildType();
-      MS_EXCEPTION_IF_NULL(cond_type);
-      auto cond_type_id = cond_type->type_id();
-      constexpr auto bool_attr_str = "__bool__";
-      constexpr auto len_attr_str = "__len__";
       constexpr auto standard_method_module = "mindspore._extends.parse.standard_method";
-      py::function prim_func;
-      if (!pipeline::Resource::GetMethodPtr(cond_type_id, bool_attr_str).empty()) {
-        prim_func = python_adapter::GetPyFn(standard_method_module, parse::NAMED_PRIMITIVE_BOOL);
-      } else if (!pipeline::Resource::GetMethodPtr(cond_type_id, len_attr_str).empty()) {
-        prim_func = python_adapter::GetPyFn(standard_method_module, parse::NAMED_PRIMITIVE_CHECK_LEN);
-      } else {
-        prim_func = python_adapter::GetPyFn(standard_method_module, parse::NAMED_PRIMITIVE_REAL_BOOL);
-      }
-      auto prim_fg = parse::ParsePythonCode(prim_func);
+      auto prim_val = prim::GetPythonOps(parse::NAMED_PRIMITIVE_REAL_BOOL, standard_method_module);
+      auto prim_node = NewValueNode(prim_val);
       auto mng = cur_graph->manager();
       MS_EXCEPTION_IF_NULL(mng);
+      auto prim_fg = GetValueNode<FuncGraphPtr>(prim_node);
       prim_fg->set_manager(mng);
-      new_node = cur_graph->NewCNodeInOrder({NewValueNode(prim_fg), cond_node});
+      new_node = cur_graph->NewCNodeInOrder({prim_node, cond_node});
     }
     cur_graph->ReplaceInOrder(node, new_node);
     AnalysisEnginePtr eng = out_conf->engine();

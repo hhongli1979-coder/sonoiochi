@@ -2771,16 +2771,6 @@ def scalar_floordiv(x, y):
     return x.__floordiv__(y)
 
 
-def bool_(x):
-    """Implementation of `bool`."""
-    return x.__bool__()
-
-
-def check_len_(x):
-    """Check length is not 0"""
-    return x.__len__() != 0
-
-
 def real_bool_(x):
     """bool function to get truth value"""
     if hasattr(x, "__bool__"):
