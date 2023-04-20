@@ -42,7 +42,7 @@ bool AclAdapterManager::CheckAclAdapter(const std::string &op_type) {
 
 const AclAdapterInfo &AclAdapterManager::GetOpInfo(const std::string &op_type) const {
   if (op_cache_.count(op_type) == 0) {
-    MS_LOG(EXCEPTION) << "Current node hasn't acl adapter";
+    MS_LOG(EXCEPTION) << "Current node " << op_type << " hasn't acl adapter";
   }
   return op_cache_.at(op_type);
 }

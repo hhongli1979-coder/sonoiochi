@@ -55,6 +55,7 @@ class AclConverter {
                         std::vector<std::string> *ms_attr_str);
   void ConvertToAclOpType(const std::string &prim_name);
   std::string DebugString() const;
+  static aclDataType ConvertType(TypeId type);
   void Run(void *stream_ptr) { runner_.Run(stream_ptr); }
 
  private:
@@ -62,7 +63,6 @@ class AclConverter {
                                                                      const TensorParams &params, bool is_input = true,
                                                                      tensor::TensorPtr host_tensor = nullptr);
 
-  static aclDataType ConvertType(TypeId type);
   static aclFormat ConvertFormat(const std::string &format);
   void SetAclAttr(const std::string &attr_name, const ValuePtr &value);
   void SetListAttr(const std::string &attr_name, const ValuePtr &value);

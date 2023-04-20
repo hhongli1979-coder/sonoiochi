@@ -35,7 +35,7 @@ constexpr auto kXs = "Xs";
 constexpr auto kV = "V";
 constexpr auto v_axis = "axis";
 
-tensor::TensorPtr CreateTensor(const std::vector<int64_t>& values) {
+tensor::TensorPtr CreateTensor(const std::vector<int64_t> &values) {
   auto type_ptr = kInt64;
   auto data_length = sizeof(int64_t);
   std::vector<int64_t> tensor_shape = {SizeToLong(values.size())};
@@ -46,9 +46,11 @@ tensor::TensorPtr CreateTensor(const std::vector<int64_t>& values) {
   auto data_ptr = tensor->data_c();
   MS_EXCEPTION_IF_NULL(data_ptr);
   auto elem_num = values.size() * data_length;
-  auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->data().nbytes()), values.data(), elem_num);
-  if (ret_code != EOK) {
-    MS_LOG(EXCEPTION) << "Failed to copy data into tensor, memcpy_s errorno: " << ret_code;
+  if (elem_num != 0) {
+    auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->data().nbytes()), values.data(), elem_num);
+    if (ret_code != EOK) {
+      MS_LOG(EXCEPTION) << "Failed to copy data into tensor, memcpy_s errorno: " << ret_code;
+    }
   }
   return tensor;
 }

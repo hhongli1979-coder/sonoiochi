@@ -15,7 +15,7 @@
  */
 
 #include "transform/acl_ir/acl_utils.h"
-
+#include "transform/acl_ir/acl_convert.h"
 #include <algorithm>
 
 namespace mindspore {
@@ -89,6 +89,14 @@ void AclAttrMaker::SetAttr(const string &attr_name, const std::vector<std::vecto
     (void)num_values.emplace_back(SizeToInt(value[i].size()));
   }
   auto ret = aclopSetAttrListListInt(attr, attr_name.c_str(), list_size, num_values.data(), values);
+  if (ret != ACL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Set node attr '" << attr_name << "' with value " << value << " failed!";
+  }
+}
+
+void AclAttrMaker::SetAttr(const string &attr_name, const ::ge::DataType value, aclopAttr *attr) {
+  auto ret =
+    aclopSetAttrDataType(attr, attr_name.c_str(), AclConverter::ConvertType(TransformUtil::ConvertGeDataType(value)));
   if (ret != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Set node attr '" << attr_name << "' with value " << value << " failed!";
   }

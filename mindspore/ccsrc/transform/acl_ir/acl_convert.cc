@@ -20,6 +20,7 @@
 #include <map>
 #include <algorithm>
 #include "transform/acl_ir/acl_adapter_info.h"
+#include "transform/graph_ir/op_adapter_util.h"
 
 namespace mindspore::transform {
 namespace {
@@ -628,6 +629,8 @@ void AclConverter::SetAclAttr(const std::string &attr_name, const ValuePtr &valu
     AclRunnerAddAttr(attr_name, GetValue<std::string>(value));
   } else if (value->isa<ValueSequence>()) {
     SetListAttr(attr_name, value);
+  } else if (value->isa<GeDataTypeImm>()) {
+    AclRunnerAddAttr<::ge::DataType>(attr_name, GetValue<::ge::DataType>(value));
   } else {
     MS_LOG(INFO) << "Currently not support to Add the attr '" << attr_name << "' with value: " << value->ToString()
                  << ", perhaps you should add more supported type.";
