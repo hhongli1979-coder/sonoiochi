@@ -79,6 +79,9 @@ link_libraries(${CUDA_LIB_PATH}/libcublasLt.so)
 add_library(libcudart SHARED IMPORTED)
 set_target_properties(libcudart PROPERTIES IMPORTED_LOCATION ${CUDA_LIB_PATH}/libcudart.so)
 
+add_library(libcuda SHARED IMPORTED)
+set_target_properties(libcuda PROPERTIES IMPORTED_LOCATION ${CUDA_LIB_PATH}/stubs/libcuda.so)
+
 add_library(libnvinfer SHARED IMPORTED)
 set_target_properties(libnvinfer PROPERTIES IMPORTED_LOCATION ${TENSORRT_LIB_PATH}/libnvinfer.so)
 
@@ -90,6 +93,7 @@ add_dependencies(tensorrt_plugin fbs_src)
 
 target_link_libraries(
     tensorrt_plugin
+    libcuda
     libcudart
     libcublas
     libnvinfer
