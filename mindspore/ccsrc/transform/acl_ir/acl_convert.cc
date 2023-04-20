@@ -224,7 +224,7 @@ void ConvertValueSequenceToList(const ValuePtr &value, std::vector<T> &array_lis
     array_list.insert(array_list.end(), list_value.begin(), list_value.end());
   }
   if (val->isa<ValueSequence>()) {
-    for (size_t i = 0; i <= value_sequence.size(); i++) {
+    for (size_t i = 0; i < value_sequence.size(); i++) {
       ConvertValueSequenceToList(value_sequence[i], array_list);
     }
   }
@@ -235,7 +235,7 @@ void ConvertValueSequenceToTensor(const ValuePtr &value, tensor::TensorPtr &tens
   const auto &value_sequence = value->cast<ValueSequencePtr>()->value();
   ShapeVector shape;
   TypePtr type_ptr;
-  size_t data_length = 0;
+  size_t data_length = 1;
   tensor::DeviceInfo device_info{kOpFormat_DEFAULT, kInt64};
   GetValueSequenceDataTypeAndShape(value_sequence, type_ptr, shape);
   if (value_sequence.size() == 0) {
@@ -250,40 +250,39 @@ void ConvertValueSequenceToTensor(const ValuePtr &value, tensor::TensorPtr &tens
   MS_EXCEPTION_IF_NULL(type_ptr);
   TypeId type_id = type_ptr->type_id();
   MS_LOG(DEBUG) << "value sequence data type: " << TypeIdToString(type_ptr->type_id()) << ", shape = " << shape;
+  for (auto &shp : shape) {
+    data_length *= static_cast<size_t>(shp);
+  }
   tensor = std::make_shared<tensor::Tensor>(type_ptr->type_id(), shape);
   MS_EXCEPTION_IF_NULL(tensor);
-  void *data_buffer = nullptr;
+  tensor->set_device_info(device_info);
+  auto data_ptr = tensor->data_c();
+  MS_EXCEPTION_IF_NULL(data_ptr);
+  uint32_t ret_code = 0;
   if (type_id == TypeId::kNumberTypeBool) {
     std::vector<bool> array_list;
-    data_length = sizeof(bool);
+    data_length *= sizeof(bool);
     ConvertValueSequenceToList(value, array_list);
-    // data_buffer = array_list.data();
+    ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->data().nbytes()), array_list.data(), data_length);
   } else if (type_id == TypeId::kNumberTypeFloat) {
     std::vector<float> array_list;
-    data_length = sizeof(float);
+    data_length *= sizeof(float);
     ConvertValueSequenceToList(value, array_list);
-    data_buffer = array_list.data();
+    ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->data().nbytes()), array_list.data(), data_length);
   } else if (type_id == TypeId::kNumberTypeInt32) {
     std::vector<int32_t> array_list;
-    data_length = sizeof(int32_t);
+    data_length *= sizeof(int32_t);
     ConvertValueSequenceToList(value, array_list);
-    data_buffer = array_list.data();
+    ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->data().nbytes()), array_list.data(), data_length);
   } else if (type_id == TypeId::kNumberTypeInt64) {
     std::vector<int64_t> array_list;
-    data_length = sizeof(int64_t);
+    data_length *= sizeof(int64_t);
     ConvertValueSequenceToList(value, array_list);
-    data_buffer = array_list.data();
+    ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->data().nbytes()), array_list.data(), data_length);
   } else {
     MS_LOG(EXCEPTION) << "Currently not support to convert input with value: " << value->ToString()
                       << ", perhaps you should add more supported type: " << type_id;
   }
-  for (auto &shp : shape) {
-    data_length *= static_cast<size_t>(shp);
-  }
-  tensor->set_device_info(device_info);
-  auto data_ptr = tensor->data_c();
-  MS_EXCEPTION_IF_NULL(data_ptr);
-  auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->data().nbytes()), data_buffer, data_length);
   if (ret_code != 0) {
     MS_LOG(EXCEPTION) << "Failed to copy data into tensor, memcpy_s errorno: " << ret_code;
   }
