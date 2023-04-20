@@ -642,11 +642,13 @@ void FindReturnUser(const CNodePtr &cnode, const std::vector<AnfNodePtr> &all_no
 
 void AddVisitedNode(std::queue<std::pair<std::shared_ptr<AnfNode>, int>> *visited, const NodeUsersMap &node_users_map,
                     const AnfNodePtr &key_node) {
+  if (IsPrimitiveCNode(key_node, prim::kPrimReturn)) {
+    return;
+  }
   auto node_users = node_users_map.at(key_node);
   for (auto &node_user : node_users) {
     auto cnode = node_user.first->cast<CNodePtr>();
-    if (!cnode || !cnode->in_forward_flag() ||
-        IsSomePrimitiveList(cnode->cast<CNodePtr>(), {MAKE_TUPLE, UPDATESTATE})) {
+    if (!cnode || IsSomePrimitiveList(cnode, {MAKE_TUPLE, UPDATESTATE})) {
       continue;
     }
     if (node_user.first) {
