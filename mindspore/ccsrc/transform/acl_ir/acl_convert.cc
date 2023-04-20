@@ -254,7 +254,7 @@ void ConvertValueSequenceToTensor(const ValuePtr &value, tensor::TensorPtr &tens
   for (auto &shp : shape) {
     data_length *= static_cast<size_t>(shp);
   }
-  tensor = std::make_shared<tensor::Tensor>(type_ptr->type_id(), shape);
+  tensor = std::make_shared<tensor::Tensor>(type_id, shape);
   MS_EXCEPTION_IF_NULL(tensor);
   tensor->set_device_info(device_info);
   auto data_ptr = tensor->data_c();
@@ -282,6 +282,7 @@ void ConvertValueSequenceToTensor(const ValuePtr &value, tensor::TensorPtr &tens
   if (ret_code != 0) {
     MS_LOG(EXCEPTION) << "Failed to copy data into tensor, memcpy_s errorno: " << ret_code;
   }
+  MS_LOG(DEBUG) << "Convert ValueSequence " << value->ToString() << " to tensor";
   MS_LOG(DEBUG) << "Convert ValueSequence To Tensor success " << tensor->ToString();
 }
 
@@ -477,9 +478,7 @@ void AclConverter::ConvertAttrToAclInput(const mindspore::HashMap<std::string, V
       MS_LOG(EXCEPTION) << "failed to get attr " << ms_attr_name << " for primitive " << kernel_name;
       continue;
     }
-    if(!ms_attr_name.empty()){
-      continue;
-    }
+    MS_LOG(DEBUG) << "Convert Attr " << ms_attr_name << " to acl input " << input_idx; 
     tensor::TensorPtr input_tensor;
     ConvertValueToTensor(iter->second, input_tensor);
     inputs_on_host.emplace(input_idx, input_tensor);
