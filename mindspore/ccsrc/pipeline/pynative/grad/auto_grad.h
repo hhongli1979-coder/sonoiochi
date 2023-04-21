@@ -212,6 +212,7 @@ class AutoGradCellImpl {
   void CreateParameterAdjoint(const GradParamPtr &grad_param) const;
   void ProcessMetaFuncGraphOp(const GradParamPtr &grad_param, const PrimitivePtr &prim, const CNodePtr &cnode,
                               const ValuePtrList &op_args, const ValuePtr &out);
+  CNodePtr InlineSubGraph(const FuncGraphPtr &sub_graph, const AnfNodePtrList &inputs);
   // Construct input as cnode for expander
   CNodePtr ConstructBpropGraphInput(const GradParamPtr &grad_param, const AnfNodePtr &dout,
                                     const VariableAdjointPtr &variable_adjoint, bool is_custom_prim);

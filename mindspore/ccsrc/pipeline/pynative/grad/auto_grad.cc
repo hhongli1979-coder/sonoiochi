@@ -456,12 +456,12 @@ void ClearGradMetaData(const ValuePtr &value) {
 AnfNodePtr FunctionNode::HyperAdd(const AnfNodePtr &left_node, const AnfNodePtr &right_node) {
   MS_EXCEPTION_IF_NULL(left_node);
   MS_EXCEPTION_IF_NULL(right_node);
-
-  if (IsZerosLikeNode(right_node)) {
-    return left_node;
-  }
+  
   if (IsZerosLikeNode(left_node)) {
     return right_node;
+  }
+  if (IsZerosLikeNode(right_node)) {
+    return left_node;
   }
   if (!IsPrimitiveCNode(left_node, prim::kPrimMakeTuple)) {
     auto add_result = tape_->NewCNode({NewValueNode(prim::kPrimAdd), left_node, right_node});
@@ -670,7 +670,6 @@ bool AutoGradCellImpl::KPynativeWithFProp(const GradParamPtr &grad_param) {
   UpdateNextEdges(variable_adjoint, outputs, grad_param->op_args);
   (void)ad_param()->variable_adjoint_set_.insert(variable_adjoint);
   SetGradMetaData(grad_param->out, variable_adjoint);
-  need_do_manager_replace_ = true;
   return true;
 }
 
@@ -679,6 +678,7 @@ CNodePtr AutoGradCellImpl::GetBpropGraphCNode(const GradParamPtr &grad_param, co
   MS_EXCEPTION_IF_NULL(grad_param);
   if (grad_param->is_not_support_by_expander) {
     MS_LOG(DEBUG) << "Get control flow graph or op not support by expander";
+    need_do_manager_replace_ = true;
     return GetBPropFromFProp(grad_param, args, tape_dout);
   }
   return GetBPropFromExpander(grad_param, args, tape_dout);
@@ -688,16 +688,12 @@ CNodePtr AutoGradCellImpl::GetBPropFromExpander(const GradParamPtr &grad_param, 
                                                 AnfNodePtr *const tape_dout) {
   auto ad_graph = GradFuncGraph(grad_param);
   AnfNodePtrList bprop_inputs(args.begin(), args.end());
-
   // Call by tape_
   MS_EXCEPTION_IF_NULL(tape_dout);
   *tape_dout = BuildZerosLikeNode(ad_param()->tape_, grad_param->out);
   (void)bprop_inputs.emplace_back(*tape_dout);
-  (void)bprop_inputs.insert(bprop_inputs.cbegin(), NewValueNode(ad_graph));
-  auto get_bprop = ad_param()->tape_->NewCNode(bprop_inputs);
+  auto get_bprop = InlineSubGraph(ad_graph, bprop_inputs);
   get_bprop->set_abstract(ad_graph->output()->abstract());
-  // tape_dout is set by next op
-  AddUser(*tape_dout, get_bprop, bprop_inputs.size() - 1);
   return get_bprop;
 }
 
@@ -926,7 +922,30 @@ void AutoGradCellImpl::ProcessMetaFuncGraphOp(const GradParamPtr &grad_param, co
   if (!KPynativeWithFProp(meta_graph_grad_param)) {
     MS_LOG(EXCEPTION) << "Failed to make meta graph, cnode info: " << cnode->DebugString();
   }
-  PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->top_cell()->set_need_do_final_opt(true);
+}
+
+CNodePtr AutoGradCellImpl::InlineSubGraph(const FuncGraphPtr &sub_graph, const AnfNodePtrList &inputs) {
+  auto cloned_output = InlineClone(sub_graph, ad_param()->tape_, sub_graph->parameters());
+  ad_param()->tape_->set_output(cloned_output);
+  auto mng = ad_param()->tape_->manager();
+  if (mng == nullptr) {
+    mng = Manage(ad_param()->tape_, true);
+    ad_param()->tape_->set_manager(mng);
+  }
+  auto sub_parameters = sub_graph->parameters();
+  if (sub_parameters.size() != inputs.size()) {
+    MS_LOG(EXCEPTION) << "inputs size is not same with parameters size, inputs size: " << inputs.size()
+                      << " parameters size: " << sub_parameters.size();
+  }
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    auto param = sub_parameters[i];
+    for (auto node : mng->node_users()[param]) {
+      auto cnode = node.first->cast<CNodePtr>();
+      AddUser(inputs[i], cnode, node.second);
+    }
+  }
+  pynative::PyNativeAlgo::Common::DumpGraphIR("ad_clone_graph.ir", ad_param()->tape_);
+  return cloned_output->cast<CNodePtr>();
 }
 
 void AutoGradCellImpl::CreateParameterAdjoint(const GradParamPtr &grad_param) const {
@@ -1625,7 +1644,7 @@ void AutoGradCellImpl::BackPropagate() {
                     << "variable is: " << variable->ToString();
       continue;
     }
-    if (variable->is_fake_bprop()) {
+    if (static_cast<bool>(MS_UNLIKELY(variable->is_fake_bprop()))) {
       MS_LOG(EXCEPTION) << "Illegal primitive " << variable->fake_prim_name() << "'s bprop not defined";
     }
 
