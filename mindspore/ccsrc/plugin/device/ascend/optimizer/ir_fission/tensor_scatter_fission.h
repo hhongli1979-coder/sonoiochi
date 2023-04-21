@@ -68,6 +68,17 @@ class TensorScatterSubFission : public TensorScatterFission {
   ValueNodePtr GetScatterNdPrimNode() const override;
 };
 
+class TensorScatterDivFission : public TensorScatterFission {
+ public:
+  explicit TensorScatterDivFission(bool multigraph = true, const string &name = "tensor_scatter_div_fission")
+      : TensorScatterFission(multigraph, name) {}
+  ~TensorScatterDivFission() override = default;
+  const BaseRef DefinePattern() const override;
+
+ protected:
+  ValueNodePtr GetScatterNdPrimNode() const override;
+};
+
 class TensorScatterMaxFission : public TensorScatterFission {
  public:
   explicit TensorScatterMaxFission(bool multigraph = true, const string &name = "tensor_scatter_max_fission")

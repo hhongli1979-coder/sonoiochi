@@ -4890,7 +4890,7 @@ def tensor_scatter_div(input_x, indices, updates):
         RuntimeError: If a value of `indices` is not in `input_x`.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import numpy as np
