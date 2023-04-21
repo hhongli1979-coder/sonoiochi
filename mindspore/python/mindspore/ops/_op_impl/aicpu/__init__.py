@@ -153,6 +153,7 @@ from .fused_sparse_lazy_adam import _fused_sparse_lazy_adam_aicpu
 from .fused_sparse_ftrl import _fused_sparse_ftrl_aicpu
 from .sparse_fill_empty_rows_grad import _sparse_fill_empty_rows_grad_aicpu
 from .sparse_reshape import _sparse_reshape_aicpu
+from .sparse_reorder import _sparse_reorder_aicpu
 from .sparse_segment_sqrt_n_grad import _sparse_segment_sqrt_n_grad_aicpu
 from .sparse_segment_sum import _sparse_segment_sum_aicpu
 from .sparse_segment_sum_with_num_segments import _sparse_segment_sum_with_num_segments_aicpu
@@ -180,6 +181,8 @@ from .matrix_diag_v3 import _matrix_diag_v3_aicpu
 from .matrix_diag_part_v3 import _matrix_diag_part_v3_aicpu
 from .tan import _tan_aicpu
 from .ctc_greedy_decoder import _ctc_greedy_decoder_aicpu
+from .resize_v2 import _resize_v2_aicpu
+from .resize_v2_grad import _resize_v2_grad_aicpu
 from .resize_bilinear import _resize_bilinear_aicpu
 from .resize_bilinear_grad import _resize_bilinear_grad_aicpu
 from .resize_bicubic_grad import _resize_bicubic_grad_aicpu
@@ -237,6 +240,7 @@ from .reservoir_replay_buffer import _rrb_push_op_cpu
 from .reservoir_replay_buffer import _rrb_sample_op_cpu
 from .reservoir_replay_buffer import _rrb_destroy_op_cpu
 from .concat_offset import _concat_offset_aicpu
+from .count_nonzero import _count_nonzero_aicpu
 from .range import _range_aicpu
 from .slice_grad import _slice_grad_aicpu
 from .median import _median_aicpu
@@ -321,6 +325,7 @@ from .bias_add_grad import _bias_add_grad_aicpu
 from .eig import _eig_aicpu
 from .eye import _eye_aicpu
 from .fmin import _fmin_aicpu
+from .fmax import _fmax_aicpu
 from .fractional_avg_pool import _fractional_avg_pool_aicpu
 from .fractional_avg_pool_grad import _fractional_avg_pool_grad_aicpu
 from .fractional_max_pool import _fractional_max_pool_aicpu
@@ -392,6 +397,7 @@ from .mvlgamma import _mvlgamma_aicpu
 from .mvlgamma_grad import _mvlgamma_grad_aicpu
 from .nextafter import _nextafter_aicpu
 from .non_deterministic_ints import _non_deterministic_ints_aicpu
+from .nuclear_norm import _nuclear_norm_aicpu
 from .pow import _pow_aicpu
 from .real import _real_aicpu
 from .resize_area import _resize_area_aicpu

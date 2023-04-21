@@ -127,13 +127,26 @@ uint32_t MedianCpuKernel::MedianCheck(CpuKernelContext &ctx) {
 }
 
 template <typename T>
+inline bool _isnan(T val) {
+  return std::isnan(T(val));
+}
+
+template <typename T>
+bool cmp_all(T pos1, T pos2) {
+  return pos1 < pos2 || (_isnan(pos2) && !_isnan(pos1));
+}
+
+template <typename T>
 uint32_t MedianCpuKernel::GlobalMedianCompute(CpuKernelContext &ctx) {
   auto input_x0 = reinterpret_cast<T *>(ctx.Input(0)->GetData());
   auto output_y0 = reinterpret_cast<T *>(ctx.Output(0)->GetData());
   size_t data_num = ctx.Input(0)->GetTensorShape()->NumElements();
   const int64_t half = 2;
-  std::nth_element(input_x0, input_x0 + static_cast<int64_t>((data_num - 1) / half), input_x0 + data_num);
-  *output_y0 = *(input_x0 + static_cast<int64_t>((data_num - 1) / half));
+  int64_t num_nan = std::count_if(input_x0, input_x0 + data_num, _isnan<T>);
+
+  std::nth_element(input_x0, input_x0 + static_cast<int64_t>((data_num - num_nan - 1) / half), input_x0 + data_num,
+                   cmp_all<T>);
+  *output_y0 = *(input_x0 + static_cast<int64_t>((data_num - num_nan - 1) / half));
   return KERNEL_STATUS_OK;
 }
 
@@ -142,8 +155,9 @@ uint32_t MedianCpuKernel::MedianCompute(CpuKernelContext &ctx) {
   auto input_x0 = reinterpret_cast<T *>(ctx.Input(0)->GetData());
   auto output_y0 = reinterpret_cast<T *>(ctx.Output(0)->GetData());
   auto output_y1 = reinterpret_cast<int64_t *>(ctx.Output(1)->GetData());
-
   auto input_shape_ptr = ctx.Input(0)->GetTensorShape();
+  const int64_t half = 2;
+
   int64_t input_shape_dims = input_shape_ptr->GetDims();
   if (input_shape_dims == 0) {
     *output_y0 = *input_x0;
@@ -154,15 +168,19 @@ uint32_t MedianCpuKernel::MedianCompute(CpuKernelContext &ctx) {
 
   int64_t dim_num = 0;
   AttrValue *dim_ptr = ctx.GetAttr("axis");
+
   if (dim_ptr != nullptr) {
     dim_num = dim_ptr->GetInt();
   }
   if (dim_num < 0) {
     dim_num += input_shape_dims;
   }
+
   auto input_shape_0 = ctx.Input(0)->GetTensorShape()->GetDimSizes();
+
   int64_t dim_data_num = input_shape_0[dim_num];
   T *temp_median_vec = new T[dim_data_num];
+
   int64_t *temp_median_index_vec = new int64_t[dim_data_num];
   int64_t group = 1;
   int64_t jump = 1;
@@ -188,15 +206,17 @@ uint32_t MedianCpuKernel::MedianCompute(CpuKernelContext &ctx) {
         temp_median_index_vec[k] = k;
         temp_median_vec[k] = *num_index;
       }
+      int64_t num_nan = std::count_if(temp_median_vec, temp_median_vec + dim_data_num, _isnan<T>);
+      median_pos = static_cast<int64_t>((dim_data_num - num_nan - 1) / half);
       std::nth_element(temp_median_index_vec, temp_median_index_vec + median_pos, temp_median_index_vec + dim_data_num,
                        [&temp_median_vec, dim_data_num](int64_t pos1, int64_t pos2) {
                          return (*(temp_median_vec + pos1) < *(temp_median_vec + pos2)) ||
                                 (pos1 >= 0 && pos1 < dim_data_num &&
-                                 *(temp_median_vec + pos1) == *(temp_median_vec + pos2) && pos1 < pos2);
+                                 *(temp_median_vec + pos1) == *(temp_median_vec + pos2) && pos1 < pos2) ||
+                                (_isnan(*(temp_median_vec + pos2)) && !_isnan(*(temp_median_vec + pos1)));
                        });
-      std::nth_element(temp_median_vec, temp_median_vec + median_pos, temp_median_vec + dim_data_num);
-      *(output_y0 + i * jump + j) = *(temp_median_vec + median_pos);
       *(output_y1 + i * jump + j) = *(temp_median_index_vec + median_pos);
+      *(output_y0 + i * jump + j) = *(temp_median_vec + *(output_y1 + i * jump + j));
     }
     if (i != group - 1) {
       start += jump * dim_data_num;
