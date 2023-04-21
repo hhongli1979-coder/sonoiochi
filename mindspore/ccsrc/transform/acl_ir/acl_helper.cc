@@ -79,6 +79,10 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
     auto base_type = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, ms_real_idx);
     auto input_idx = ms_proto_idx;
     ms_proto_idx += 1;
+    if (NeedCheckAttrToInput(cnode, info->attr_input_map(), input_idx)) {
+      MS_LOG(WARNING) << "input idx:" << input_idx << " is attr to input, skip check";
+      continue;
+    }
     if (ge_input_info.second == ::ge::kIrInputDynamic) {
       std::vector<int64_t> dyn_input_sizes = {};
       if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode)) {
@@ -91,10 +95,6 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
       ms_real_idx += dyn_input_sizes[0];
     } else {
       ms_real_idx += 1;
-    }
-    if (info->attr_input_map().count(input_idx) != 0) {
-      MS_LOG(WARNING) << "input idx:" << input_idx << " is attr to input, skip check";
-      continue;
     }
     if (!std::any_of(
           input_supported_dtypes[input_idx].begin(), input_supported_dtypes[input_idx].end(),
@@ -285,6 +285,19 @@ bool AclHelper::IsNeedRetrieveOutputShape(const std::string &name) {
   }
   auto info = AclAdapterManager::GetInstance().GetOpInfo(op_type);
   return info.is_need_retrieve_output_shape();
+}
+
+bool AclHelper::NeedCheckAttrToInput(const CNodePtr &node, const mindspore::HashMap<size_t, std::string> &attr_input_map, size_t index) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (attr_input_map.count(index) == 0) {
+    return false;
+  }
+
+  const auto &attr_name = attr_input_map.at(index);
+  if (common::AnfAlgo::HasNodeAttr(attr_name, node)) {
+    return true;
+  }
+  return false;
 }
 }  // namespace transform
 }  // namespace mindspore
