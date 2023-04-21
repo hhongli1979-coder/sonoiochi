@@ -58,11 +58,11 @@ std::shared_ptr<lite::LiteSession> CreateTrainSession(std::shared_ptr<Graph::Gra
     }
     shared_session.reset(session);
 
-    context->allocator = std::make_shared<StaticAllocator>();
-    if (context->allocator == nullptr) {
-      MS_LOG(ERROR) << " cannot convert to static allocation";
-      return nullptr;
-    }
+    //    context->allocator = std::make_shared<StaticAllocator>();
+    //    if (context->allocator == nullptr) {
+    //      MS_LOG(ERROR) << " cannot convert to static allocation";
+    //      return nullptr;
+    //    }
 
     lite::TrainCfg train_cfg;
     if (cfg != nullptr) {
