@@ -312,6 +312,8 @@ void AttrHelper<ConvertType>::ConvertListAttr(const ValuePtr &value, AclConverte
       sub_converter->ConvertValue(value, AttrDeclType<std::vector<uint8_t>>(), acl_converter, param);
     } else if (type_id == TypeId::kNumberTypeFloat) {
       sub_converter->ConvertValue(value, AttrDeclType<std::vector<float>>(), acl_converter, param);
+    } else if (type_id == TypeId::kNumberTypeFloat32) {
+      sub_converter->ConvertValue(value, AttrDeclType<std::vector<float>>(), acl_converter, param);
     } else if (type_id == TypeId::kNumberTypeInt32) {
       sub_converter->ConvertValue(value, AttrDeclType<std::vector<int32_t>>(), acl_converter, param);
     } else if (type_id == TypeId::kNumberTypeInt64) {
