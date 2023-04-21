@@ -53,8 +53,6 @@ struct GeTensorInfo {
   };
   std::map<int, std::string> input_names;
   std::map<int, std::string> output_names;
-  std::map<int, std::string> dyn_input_names;
-  std::map<int, std::string> dyn_output_names;
   std::map<int, size_t> input_idx;
   std::map<int, size_t> output_idx;
   // map input/output indices of operator from MindSpore frontend to GraphEngine backend
@@ -87,6 +85,8 @@ class GeAdapterInfo {
   const std::map<std::string, std::string> &attr_map() const { return info_.attr_map; }
   const std::map<uint32_t, std::string> &input_attr_map() const { return info_.input_attr_map; }
   const mindspore::HashMap<size_t, std::string> &attr_input_map() const { return info_.attr_input_map; }
+  const std::map<int, std::string> &input_names() const { return info_.input_names; }
+  const std::map<int, std::string> &output_names() const { return info_.output_names; }
 
   // Get number of inputs in mindspore operator prototype, not the real number of inputs
   size_t GetNumInputsOfMsOpProto() const {
@@ -245,9 +245,6 @@ class GeAdapterInfo {
   void GetAttrMap();
   void GetInputToAttrMap();
   void GetAttrToInputMap();
-
-  void GetAclDynamicInputNames();
-  void GetAclDynamicOutputNames();
 
   void GetInputSupportedDataType();
   void GetOutputSupportedDataType();

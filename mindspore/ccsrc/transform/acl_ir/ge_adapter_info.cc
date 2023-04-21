@@ -71,11 +71,11 @@ void GeAdapterInfo::GetAclOutputIndicesMap(::ge::OpDesc::OpDescPtr op_desc) {
 void GeAdapterInfo::GetAclInputNames() {
   std::map<int, std::string> input_names;
   for (const auto &[k, v] : adapter_->getInputMap()) {
-    input_names.emplace(k, v.name);
+    input_names.emplace(k - 1, v.name);
   }
   // dynamic input
   for (const auto &[k, v] : adapter_->getDynInputMap()) {
-    input_names.emplace(k, v.name);
+    input_names.emplace(k - 1, v.name);
   }
   info_.input_names = std::move(input_names);
 }
@@ -91,22 +91,6 @@ void GeAdapterInfo::GetAclOutputNames() {
     output_names.emplace(k, v.name);
   }
   info_.output_names = std::move(output_names);
-}
-
-void GeAdapterInfo::GetAclDynamicInputNames() {
-  std::map<int, std::string> dyn_input_names;
-  for (const auto &[k, v] : adapter_->getDynInputMap()) {
-    dyn_input_names.emplace(k, v.name);
-  }
-  info_.dyn_input_names = std::move(dyn_input_names);
-}
-
-void GeAdapterInfo::GetAclDynamicOutputNames() {
-  std::map<int, std::string> dyn_output_names;
-  for (const auto &[k, v] : adapter_->getDynOutputMap()) {
-    dyn_output_names.emplace(k, v.name);
-  }
-  info_.dyn_output_names = std::move(dyn_output_names);
 }
 
 void GeAdapterInfo::GetInputSupportedDataType() {
@@ -213,6 +197,8 @@ void GeAdapterInfo::InitInfo() {
   GetAttrToInputMap();
 
   GetAclInputsAndOutputs();
+  GetAclInputNames();
+  GetAclOutputNames();
   MS_LOG(INFO) << "INIT INFO:" << info_.op_type << " -- " << info_.input_supported_dtypes[0] << " --- "
                << info_.output_supported_dtypes[0];
 }
