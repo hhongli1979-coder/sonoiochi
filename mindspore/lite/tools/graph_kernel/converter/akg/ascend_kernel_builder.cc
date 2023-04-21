@@ -22,7 +22,37 @@
 namespace mindspore::graphkernel {
 bool AscendKernelBuilder::CompileJsonsInAnfnodes(const AnfNodePtrList &node_list) {
   dir_path_ = SaveNodesInfo(node_list, "./akg_kernel_meta", AkgKernelBuilder::json_option(), &node_info_map_, nullptr);
-  return !dir_path_.empty();
+  bool reg_flag = CustomOpsReg();  // true if registration success, false otherwise
+  return !dir_path_.empty() && reg_flag;
+}
+
+bool AscendKernelBuilder::CustomOpsReg() {
+  std::ostringstream sh_cmd;
+  std::ostringstream py_cmd;
+  sh_cmd << "out_dir=\"./custom_out\"\n";
+  sh_cmd << "if [ ! -d $out_dir ]; then\n";
+  sh_cmd << "  mkdir -pv $out_dir\n";
+  sh_cmd << "fi\n";
+
+  py_cmd << "from akg import gen_ge_ops_info\n";
+  py_cmd << "gen_ge_ops_info(\'./akg_kernel_meta/\', ";
+  py_cmd << "\'./custom_out/\')\n";
+  
+  sh_cmd << "python -c \"" + py_cmd.str() + "\"\n";
+  sh_cmd << "cd $out_dir\n";
+  sh_cmd << "cmake .\n";
+  sh_cmd << "make -j\n";
+
+  auto ret = std::system(sh_cmd.str().c_str());
+  if (!WIFEXITED(ret)) {
+    MS_LOG(ERROR) << "Process start fail! process content is as follows:\n" << sh_cmd.str();
+    return false;
+  }
+  if (WEXITSTATUS(ret) != 0) {
+    MS_LOG(ERROR) << "Failed to register ops";
+    return false;
+  }
+  return true;
 }
 
 AnfNodePtr AscendKernelBuilder::CreateCustomOp(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {

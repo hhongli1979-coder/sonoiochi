@@ -29,6 +29,7 @@ class AscendKernelBuilder : public AkgKernelBuilder {
  private:
   std::string dir_path_;
   std::map<AnfNodePtr, std::string> node_info_map_;
+  bool CustomOpsReg();
 };
 }  // namespace mindspore::graphkernel
 #endif  // MINDSPORE_LITE_TOOLS_GRAPH_KERNEL_CONVERTER_AKG_ASCEND_KERNEL_BUILDER_H_
