@@ -25,10 +25,8 @@ struct BinaryBroadcastStrideInfo {
   size_t input1_stride[8];
   size_t output_stride[8];
 };
-struct UnaryBroadcastStrideInfo {
-  size_t input_stride[8];
-  size_t output_stride[8];
-};
+
+
 template <typename T, size_t VecSize>
 struct alignas(sizeof(T) * VecSize) AlignVec {
   T data[VecSize];
@@ -396,7 +394,17 @@ REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::Maximum);
 REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::TruncateDiv);
 REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::TruncateMod);
 
-// base complex type
+// only compare op type
+REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::kGreater);
+REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::Less);
+REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::Equal);
+REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::GreaterEqual);
+REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::LessEqual);
+REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::NotEqual);
+REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::LogicalAnd);
+REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::LogicalOr);
+
+// base + complex type
 REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::kAdd);
 REGISTER_BINARY_OP_CUDA_FUNC_COMPLEX_TYPE(BinaryOpType::kAdd);
 REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::kSub);
@@ -415,16 +423,6 @@ REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::Xdivy);
 REGISTER_BINARY_OP_CUDA_FUNC_COMPLEX_TYPE(BinaryOpType::Xdivy);
 REGISTER_BINARY_OP_CUDA_FUNC_BASE_SAME_TYPE(BinaryOpType::Xlogy);
 REGISTER_BINARY_OP_CUDA_FUNC_COMPLEX_TYPE(BinaryOpType::Xlogy);
-
-// compare op type
-REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::kGreater);
-REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::Less);
-REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::Equal);
-REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::GreaterEqual);
-REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::LessEqual);
-REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::NotEqual);
-REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::LogicalAnd);
-REGISTER_BINARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(BinaryOpType::LogicalOr);
 
 // Complex
 REGISTER_BINARY_OP_CUDA_FUNC_COMPLEX(BinaryOpType::kComplex);
