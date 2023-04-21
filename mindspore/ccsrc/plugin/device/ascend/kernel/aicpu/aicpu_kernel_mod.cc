@@ -486,6 +486,9 @@ void AicpuOpKernelMod::UpdateOutputShapeFromExtInfo(const CNodePtr &cnode) {
     std::vector<int64_t> shape;
     TypeId type_id;
     (void)ext_info_handler_->GetOutputShapeAndType(SizeToUint(i), NOT_NULL(&shape), NOT_NULL(&type_id));
+    if (std::any_of(shape.begin(), shape.end(), [](int64_t x) { return x < 0; })) {
+      MS_LOG(EXCEPTION) << "output[" << i << "] shape = " << ShapeVectorToStr(shape) << " contains negative value.";
+    }
     (void)type_ids.emplace_back(type_id);
     (void)shapes.emplace_back(shape);
   }
