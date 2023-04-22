@@ -41,10 +41,38 @@ template <typename T>
 using Complex = mindspore::utils::Complex<T>;
 
 static const std::map<std::string, BinaryOpType> kBroadcastOpMap = {
+  {"Greater", BinaryOpType::kGreater},
+  {"Less", BinaryOpType::kLess},
+  {"Equal", BinaryOpType::kEqual},
+  {"GreaterEqual", BinaryOpType::kGreaterEqual},
+  {"LessEqual", BinaryOpType::kLessEqual},
+  {"NotEqual", BinaryOpType::kNotEqual},
+  {"LogicalAnd", BinaryOpType::kLogicalAnd},
+  {"LogicalOr", BinaryOpType::kLogicalOr},
+  {"Maximum", BinaryOpType::kMaximum},
+  {"Minimum", BinaryOpType::kMinimum},
   {"Mul", BinaryOpType::kMul},
   {"Sub", BinaryOpType::kSub},
   {"Add", BinaryOpType::kAdd},
   {"Div", BinaryOpType::kDiv},
+  {"Power", BinaryOpType::kPower},
+  {"RealDiv", BinaryOpType::kRealDiv},
+  {"BitwiseAnd", BinaryOpType::kBitwiseAnd},
+  {"BitwiseOr", BinaryOpType::kBitwiseOr},
+  {"BitwiseXor", BinaryOpType::kBitwiseXor},
+  {"Mod", BinaryOpType::kMod},
+  {"FloorMod", BinaryOpType::kFloorMod},
+  {"SquaredDifference", BinaryOpType::kSquaredDifference},
+  {"Atan2", BinaryOpType::kAtan2},
+  {"TruncateDiv", BinaryOpType::kTruncateDiv},
+  {"TruncateMod", BinaryOpType::kTruncateMod},
+  {"AbsGrad", BinaryOpType::kAbsGrad},
+  {"FloorDiv", BinaryOpType::kFloorDiv},
+  {"DivNoNan", BinaryOpType::kDivNoNan},
+  {"MulNoNan", BinaryOpType::kMulNoNan},
+  {"Xlogy", BinaryOpType::kXlogy},
+  {"Xdivy", BinaryOpType::kXdivy},
+  {"Complex", BinaryOpType::kComplex},
 };
 class BroadcastOptGpuKernelMod : public NativeGpuKernelMod {
  public:
