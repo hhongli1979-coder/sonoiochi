@@ -28,9 +28,98 @@ namespace device {
 constexpr char kLinuxAioLibName[] = "libaio_plugin.so";
 constexpr char kLinuxAioInstanceFuncName[] = "get_aio_instance";
 constexpr size_t kFirstSizeLevel = 0xFFFFFFFFFFFFFFFF << 24;  // 16M
+constexpr size_t kSizeLevelNum = 8;
+
+bool SwappableTensorCandidates::CandidateIter::IsEnd() {
+  return current_size_level_ == 0 && (current_candidate_idx_ == swappable_tensors_->at(current_size_level_).size());
+}
+
+void SwappableTensorCandidates::CandidateIter::Next() {
+  ++current_candidate_idx_;
+  if (current_candidate_idx_ == swappable_tensors_->at(current_size_level_).size()) {
+    if (current_size_level_ == 0) {
+      return;
+    }
+    current_candidate_idx_ = 0;
+    --current_size_level_;
+  }
+  auto &current_candidate = swappable_tensors_->at(current_size_level_).at(current_candidate_idx_);
+  if (current_candidate.second == nullptr) {
+    return Next();
+  }
+  if (current_candidate.first.lock() == nullptr) {
+    all_swappable_tensors_->erase(current_candidate.second);
+    current_candidate.second = nullptr;
+    null_index_->at(current_size_level_).push(current_candidate_idx_);
+    return Next();
+  }
+}
+
+DeviceAddressPtr SwappableTensorCandidates::CandidateIter::Get() {
+  if (IsEnd()) {
+    return nullptr;
+  }
+  return swappable_tensors_->at(current_size_level_).at(current_candidate_idx_).first.lock();
+}
+
+void SwappableTensorCandidates::Init(size_t size_level_num) {
+  size_level_num_ = size_level_num;
+  swappable_tensors_.resize(size_level_num);
+  null_index_.resize(size_level_num);
+}
+
+size_t SwappableTensorCandidates::GetSizeLevel(size_t size) const {
+  size_t mask = kFirstSizeLevel;
+  for (size_t i = 0; i < size_level_num_; i += 1) {
+    if ((size & mask) == 0) {
+      return i;
+    }
+    mask = mask << 1;
+  }
+  return size_level_num_;
+}
+
+SwappableTensorCandidates::CandidateIter SwappableTensorCandidates::Begin() { return CandidateIter(this); }
+
+DeviceAddressPtr SwappableTensorCandidates::GetLowerBoundCandidate(size_t size) {
+  const auto size_level = GetSizeLevel(size);
+  auto &candidates = swappable_tensors_[size_level];
+  for (size_t idx = 0; idx < candidates.size(); ++idx) {
+    auto candidate_lock = candidates[idx].first.lock();
+    if (candidate_lock == nullptr) {
+      all_swappable_tensors_.erase(candidates[idx].second);
+      candidates[idx].second = nullptr;
+      null_index_.at(size_level).push(idx);
+      continue;
+    }
+    if (candidate_lock->GetSize() >= size) {
+      return candidate_lock;
+    }
+  }
+  return nullptr;
+}
+
+void SwappableTensorCandidates::AddCandidate(const DeviceAddressPtr &candidate) {
+  if (candidate == nullptr) {
+    return;
+  }
+  all_swappable_tensors_.insert(candidate.get());
+  const auto size_level = GetSizeLevel(candidate->GetSize());
+  if (null_index_[size_level].empty()) {
+    swappable_tensors_[size_level].emplace_back(std::make_pair(candidate, candidate.get()));
+    return;
+  }
+  const auto idx = null_index_[size_level].front();
+  null_index_[size_level].pop();
+  swappable_tensors_[size_level][idx] = std::make_pair(candidate, candidate.get());
+}
+
 SwapManager::SwapManager(size_t stream_id, mindspore::device::DynamicMemPoolBestFit *device_memory_pool,
                          PinMemPool *pin_mem_pool)
-    : stream_id_(stream_id), device_memory_pool_(device_memory_pool), pin_mem_pool_(pin_mem_pool) {
+    : stream_id_(stream_id),
+      device_memory_pool_(device_memory_pool),
+      pin_mem_pool_(pin_mem_pool),
+      size_level_num_(kSizeLevelNum) {
   const auto &offload_context = OffloadContext::GetInstance();
   io_handle_ = std::make_shared<IOHandle>();
   if (offload_context != nullptr) {
@@ -39,7 +128,7 @@ SwapManager::SwapManager(size_t stream_id, mindspore::device::DynamicMemPoolBest
     }
     max_file_size_ = offload_context->offload_disk_size();
   }
-  swappable_tensors_.resize(size_level_num_ + 1);
+  candidates_.Init(size_level_num_);
 }
 
 template <class Input, class Output>
@@ -88,23 +177,14 @@ bool SwapManager::SwapOutTemp(const std::pair<DeviceAddressStatus, StorageType> 
     (*output) = (this->*allocate_func)(input);
     return success(*output);
   };
-  for (size_t sl = size_level; sl <= size_level_num_; ++sl) {
-    const auto &candidates = swappable_tensors_[sl];
-    for (const auto &swappable_tensor : candidates) {
-      if (swappable_tensor->GetSize() < total_size) {
-        continue;
-      }
-      if (swap_temp_func(swappable_tensor)) {
-        return true;
-      }
-    }
+  auto lower_bound_candidate = candidates_.GetLowerBoundCandidate(total_size);
+  if (swap_temp_func(lower_bound_candidate)) {
+    return true;
   }
-  for (auto riter = swappable_tensors_.crbegin(); riter != swappable_tensors_.crend(); ++riter) {
-    const auto &candidates = *riter;
-    for (const auto &swappable_tensor : candidates) {
-      if (swap_temp_func(swappable_tensor)) {
-        return true;
-      }
+  for (auto iter = candidates_.Begin(); !iter.IsEnd(); iter.Next()) {
+    const auto &candidate = iter.Get();
+    if (swap_temp_func(candidate)) {
+      return true;
     }
   }
   return false;
@@ -245,12 +325,7 @@ size_t SwapManager::GetSizeLevel(size_t size) const {
 }
 
 void SwapManager::AddSwappableTensor(const DeviceAddressPtr &device_address) {
-  if (all_swappable_tensors_.count(device_address) != 0) {
-    return;
-  }
-  size_t size_level = GetSizeLevel(device_address->GetSize());
-  swappable_tensors_[size_level].emplace_back(device_address);
-  all_swappable_tensors_.insert(device_address);
+  candidates_.AddCandidate(device_address);
 }
 
 void SwapManager::AddSwappingTensor(const mindspore::device::DeviceAddress *device_address) {
