@@ -257,107 +257,73 @@ void AttrHelper<ConvertType>::GetValueSequenceDataTypeAndShape(const ValuePtrLis
   }
 }
 
-void AclConverter::ConvertToAclInput(const std::string &kernel_name,
-                                     const std::map<uint32_t, tensor::TensorPtr> &host_inputs,
+void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, std::map<uint32_t, tensor::TensorPtr> &host_inputs,
                                      const std::vector<AddressPtr> &inputs,
                                      const std::vector<TensorParams> &input_params) {
-  // TODO(fanrui): 当输入存在 dynamic 的情况, host_inputs 的key是如何存的?展平的 index 吗?
-  auto get_host_tensor = [&host_inputs](size_t ms_idx) {
-    auto iter = host_inputs.find(ms_idx);
-    return iter == host_inputs.end() ? nullptr : iter->second;
-  };
-
-  auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
-  auto flags = info->GetInputMappingFlags();
+  auto &prim_name = prim->name();
+  auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
   auto input_names = info->input_names();
+  auto flags = info->GetInputMappingFlags();
 
   if ((flags & GeTensorInfo::kEmptyInput) != 0) {
     return;
   }
 
-  // No dynamic input and the input sequences of MindSpore and GE are same
-  // TODO (ruige) : consider attr to input
-  if ((flags & (GeTensorInfo::kDynamicInput | GeTensorInfo::kPermutedInput)) == 0) {
-    for (size_t ms_idx = 0; ms_idx < input_params.size(); ++ms_idx) {
-      AddressPtr dev_address = nullptr;
-      if (ms_idx < inputs.size()) {
-        dev_address = inputs[ms_idx];
-      }
-      auto [acl_desc, acl_data] =
-        ConvertTensorToAclDesc(dev_address, input_params[ms_idx], input_names[ms_idx], true, get_host_tensor(ms_idx));
-      runner_.AddInput(acl_desc, acl_data);
+  // NOTE: Key of `input_params` is input index of mindspore operator prototype in MS->GE op adapter
+  // this lambda function is used to process operator not containing dynamic input
+  auto get_input_param = [&inputs, &host_inputs, &prim](
+                           size_t ms_proto_idx, size_t ms_real_idx) -> std::pair<AddressPtr, tensor::TensorPtr> {
+    auto iter = host_inputs.find(ms_proto_idx);
+    if (iter != host_inputs.end()) {
+      return {nullptr, iter->second};
     }
-    return;
-  }
-
-  // No dynamic input but have permuted inputs(i.e. the input sequence changed)
-  if ((flags & GeTensorInfo::kDynamicInput) == 0) {
-    // TODO(fanrui): 假定GE的 optional 输入不会导致"空洞",此时GE的输入数目等于 MindSpore 输入个数
-    size_t num_ge_inputs = inputs.size();
-    for (size_t ge_idx = 0; ge_idx < num_ge_inputs; ge_idx++) {
-      int ms_idx = info->GetMsInputByGeInputIndex(ge_idx);
-      MS_LOG(INFO) << "wyc debug, ConvertToAclInput, fill acl real input " << ge_idx << " use ms real input " << ms_idx;
-      auto [acl_desc, acl_data] =
-        ConvertTensorToAclDesc(inputs[ms_idx], input_params[ms_idx], input_names[ms_idx], true, get_host_tensor(ms_idx));
-      runner_.AddInput(acl_desc, acl_data);
+    if (ms_real_idx >= inputs.size()) {
+      MS_LOG(EXCEPTION) << "Failed to find input " << ms_proto_idx << " for " << prim->name();
     }
-    return;
-  }
+    return {inputs[ms_real_idx], nullptr};
+  };
 
-  // record index of dynamic input in `inputs`. Note: suppose there is only ONE dynamic input in `inputs`
-  int dynamic_input_idx = -1;
-  size_t num_dynamic_folded_inputs = inputs.size() - info->GetNumInputsOfMsOpProto() + 1;
-  // divide mindspore real inputs(flattened) into groups according to mindspore operator proto info
-  // Key: GeInputIdx, Value: (MsRealInputBeginIdx, IsHostInput)
-  std::map<size_t, std::pair<int, tensor::TensorPtr>> grouped_inputs;
+  // NOTE: real inputs params may less than `info->GetNumInputsOfMsOpProto()`, e.g. Conv2D without bias
+  // grouped_real_inputs_.clear();
+  size_t num_real_inputs = inputs.size();
+  size_t ms_real_idx = 0;
   for (size_t ms_idx = 0; ms_idx < info->GetNumInputsOfMsOpProto(); ++ms_idx) {
-    auto &ge_input_info = info->GetGeInputByMsInputIndex(ms_idx);
-    // already found dynamic input
-    if (dynamic_input_idx >= 0) {
-      if (ge_input_info.second == ::ge::kIrInputDynamic) {
-        MS_LOG(EXCEPTION) << "Operator " << kernel_name << " contains multiple dynamic inputs.";
-      }
-      // calculate real input begin index for input after dynamic input
-      grouped_inputs[ge_input_info.first] = std::pair{ms_idx + num_dynamic_folded_inputs - 1, get_host_tensor(ms_idx)};
-    } else {
-      grouped_inputs[ge_input_info.first] = std::pair{ms_idx, get_host_tensor(ms_idx)};
+    // skip attribute covnerted input
+    auto attr_iter = info->attr_input_map().find(ms_idx);
+    if ((attr_iter != info->attr_input_map().end()) && (prim->attrs().count(attr_iter->second) > 0)) {
+      MS_LOG(INFO) << "Skip input " << ms_idx << " converted from attribute " << attr_iter->second;
+      continue;
     }
 
-    if (ge_input_info.second == ::ge::kIrInputDynamic) {
-      dynamic_input_idx = ms_idx;
+    if (ms_real_idx >= num_real_inputs) {
+      break;
     }
-  }
 
-  // Construct acl operator inputs according to the grouped mindspore inputs
-  size_t acl_proto_input_idx = 0;
-  size_t acl_real_input_idx = 0;
-  for (auto &[ge_input_idx, ms_input_info] : grouped_inputs) {
-    // TODO(fanrui): 由于GE的算子有很多输入是 optional 的,因此前端 MindSpoore 输入的个数可能不定义能和后端对应上,导致 GE
-    // 的输入存在某些"空洞"
-    // Note: since number of inputs in MindSpore and GraphEngine may not equal, it is necessary to check the
-    // continuousness of ge input
-    if (ge_input_idx != acl_proto_input_idx) {
-      MS_LOG(EXCEPTION) << "Now not support optional input " << acl_proto_input_idx << " for " << kernel_name;
+    auto opt_ge_input_info = info->GetOptGeInputByMsInputIndex(ms_idx);
+    // mindpore input mapped to GE attribute
+    if (!opt_ge_input_info.has_value()) {
+      MS_LOG(INFO) << "Not found matched GE input for mindspore input idx:" << ms_idx << " of primitive " << prim_name;
+      ms_real_idx += 1;
+      continue;
     }
-    acl_proto_input_idx += 1;
 
-    auto ms_input_idx = ms_input_info.first;
-    auto is_input_on_host = ms_input_info.second;
-    size_t cnt = (ms_input_idx == dynamic_input_idx ? num_dynamic_folded_inputs : 1);
-    auto ori_input_name = input_names[ms_input_idx];
-    for (size_t i = 0; i < cnt; i++) {
-      size_t ms_idx = ms_input_idx + i;
-      // TODO(REMOVE)
-      MS_LOG(WARNING) << "wyc debug, ConvertToAclInput, fill acl real input " << acl_real_input_idx
-                      << " use ms real input " << ms_idx;
-      auto input_name = ori_input_name;
-      if (ms_input_idx == dynamic_input_idx) {
-        input_name = ori_input_name + std::to_string(i);
-      }
-      auto [acl_desc, acl_data] = ConvertTensorToAclDesc(inputs[ms_idx], input_params[ms_idx], input_name, true, is_input_on_host);
-      runner_.AddInput(acl_desc, acl_data);
-      acl_real_input_idx += 1;
+    auto &ge_input_info = opt_ge_input_info.value();
+    size_t count = (ge_input_info.type == ::ge::kIrInputDynamic ? num_folded_inputs_ : 1);
+    size_t ge_start_idx = (ge_input_info.is_after_dynamic ? ge_input_info.index + count - 1 : ge_input_info.index);
+
+    for (size_t i = 0; i < count; i++) {
+      auto [dev_address, host_tensor] = get_input_param(ms_idx, ms_real_idx + i);
+      std::string arg_name =
+        (ge_input_info.type == ::ge::kIrInputDynamic ? input_names[ms_idx] + std::to_string(i) : input_names[ms_idx]);
+      size_t acl_real_input_idx = ge_start_idx + i;
+      MS_LOG(INFO) << "wyc debug, ConvertToAclInput, fill acl real input " << acl_real_input_idx
+                   << " use ms real input " << ms_real_idx;
+      auto [acl_desc, acl_data] =
+        ConvertTensorToAclDesc(dev_address, input_params[ms_real_idx], arg_name, true, host_tensor);
+      runner_.SetInput(acl_real_input_idx, acl_desc, acl_data);
     }
+
+    ms_real_idx += count;
   }
 }
 
@@ -375,7 +341,8 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
   // No dynamic output and the output sequences of MindSpore and GE are same
   if ((flags & (GeTensorInfo::kDynamicOutput | GeTensorInfo::kPermutedOutput)) == 0) {
     for (size_t ms_idx = 0; ms_idx < outputs.size(); ++ms_idx) {
-      auto [acl_desc, acl_data] = ConvertTensorToAclDesc(outputs[ms_idx], output_params[ms_idx], output_names[ms_idx], false);
+      auto [acl_desc, acl_data] =
+        ConvertTensorToAclDesc(outputs[ms_idx], output_params[ms_idx], output_names[ms_idx], false);
       runner_.AddOutput(acl_desc, acl_data);
     }
     return;
@@ -389,7 +356,8 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
       // TODO(REMOVE)
       MS_LOG(WARNING) << "wyc debug, ConvertToAclOutput, fill acl real output " << ge_idx << " use ms real output "
                       << ms_idx;
-      auto [acl_desc, acl_data] = ConvertTensorToAclDesc(outputs[ms_idx], output_params[ms_idx], output_names[ms_idx], false);
+      auto [acl_desc, acl_data] =
+        ConvertTensorToAclDesc(outputs[ms_idx], output_params[ms_idx], output_names[ms_idx], false);
       runner_.AddOutput(acl_desc, acl_data);
     }
     return;
@@ -454,6 +422,7 @@ void AclConverter::ConvertAttrToAclInput(const mindspore::HashMap<std::string, V
                                          std::vector<TensorParams> &params) {
   MS_LOG(DEBUG) << "Start convert attr to acl input";
   auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
+  auto input_names = info->input_names();
   for (const auto &[input_idx, ms_attr_name] : info->attr_input_map()) {
     auto iter = attrs.find(ms_attr_name);
     if (iter == attrs.end()) {
@@ -461,13 +430,30 @@ void AclConverter::ConvertAttrToAclInput(const mindspore::HashMap<std::string, V
       continue;
     }
 
+    auto opt_ge_input_info = info->GetOptGeInputByMsInputIndex(input_idx);
+    // mindpore input mapped to GE attribute
+    if (!opt_ge_input_info.has_value()) {
+      MS_LOG(INFO) << "Not found matched GE input for mindspore input idx:" << input_idx << " of primitive "
+                   << kernel_name;
+      continue;
+    }
+
+    auto &ge_input_info = opt_ge_input_info.value();
+    if (ge_input_info.type == ::ge::kIrInputDynamic) {
+      MS_LOG(EXCEPTION) << "Mindspore attribute " << ms_attr_name << " mapped to a dynamic GE input";
+    }
+    size_t acl_real_input_idx =
+      (ge_input_info.is_after_dynamic ? ge_input_info.index + num_folded_inputs_ - 1 : ge_input_info.index);
+
     AttrToInputConverter attr_coverter;
     TensorParams new_params;
     attr_coverter.ConvertValueToRealType(iter->second, ms_attr_name, *this, &new_params);
     auto input_tensor = attr_coverter.GetTensor();
-    inputs_on_host.emplace(input_idx, input_tensor);
-    // TODO(fanrui) ： Check dynamic input
-    params.emplace_back(new_params);
+    inputs_on_host.emplace(std::pair{input_idx, input_tensor});
+    auto [acl_desc, acl_data] = ConvertTensorToAclDesc(nullptr, new_params, input_names[input_idx], true, input_tensor);
+    runner_.SetInput(acl_real_input_idx, acl_desc, acl_data);
+    MS_LOG(INFO) << "Fill acl real input " << acl_real_input_idx << " with attribute " << ms_attr_name
+                 << " of primitive " << kernel_name;
   }
   MS_LOG(DEBUG) << "Convert attr to acl input over";
 }
@@ -524,6 +510,31 @@ void AclConverter::ConvertToAclOpType(const std::string &prim_name) {
   runner_.SetName(op_type);
 }
 
+void AclConverter::ResetAclOpInputs(const PrimitivePtr &prim) {
+  auto prim_name = prim->name();
+  auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
+  auto flags = info->GetInputMappingFlags();
+  size_t num_max_inputs = info->GetNumInputsOfMsOpProto();
+
+  if (flags & GeTensorInfo::kDynamicInput) {
+    std::vector<int64_t> dyn_input_sizes = {};
+    if (prim->HasAttr(kAttrDynInputSizes)) {
+      dyn_input_sizes = GetValue<std::vector<int64_t>>(prim->GetAttr(kAttrDynInputSizes));
+    }
+    if (dyn_input_sizes.size() != 1) {
+      MS_LOG(EXCEPTION) << "Attribute " << kAttrDynInputSizes << " of primitive " << prim_name << " is "
+                        << dyn_input_sizes << ", of which size is not 1";
+    }
+    num_folded_inputs_ = dyn_input_sizes[0];
+    num_max_inputs = info->GetNumInputsOfMsOpProto() + num_folded_inputs_ - 1;
+  }
+
+  runner_.ResizeOpInputs(num_max_inputs);
+  for (size_t i = 0; i < num_max_inputs; ++i) {
+    runner_.SetInput(i, nullptr, nullptr);
+  }
+}
+
 aclDataType AclConverter::ConvertType(TypeId type) {
   static constexpr aclDataType kDataTypeToAclDataTypeTable[static_cast<int64_t>(kNumberTypeEnd)] = {
 #define DEFINE_ENUM(_1, n) n,
@@ -578,8 +589,10 @@ std::pair<aclTensorDesc *, aclDataBuffer *> AclConverter::ConvertTensorToAclDesc
                    .SetName(desc_name)
                    .Get();
     } else {
-      acl_desc =
-        tensor.Create(acl_data_type, params.ori_shape, acl_ori_format).SetTensorPlaceMent(ACL_MEMTYPE_HOST).SetName(desc_name).Get();
+      acl_desc = tensor.Create(acl_data_type, params.ori_shape, acl_ori_format)
+                   .SetTensorPlaceMent(ACL_MEMTYPE_HOST)
+                   .SetName(desc_name)
+                   .Get();
     }
     dump_str = DumpAclString(acl_data_type, params.ori_shape, params.dev_shape, acl_ori_format, acl_dev_format);
   }

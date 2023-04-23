@@ -51,7 +51,8 @@ struct AclDumpString {
 class AclConverter {
  public:
   void ConvertToAclOpType(const std::string &prim_name);
-  void ConvertToAclInput(const std::string &kernel_name, const std::map<uint32_t, tensor::TensorPtr> &host_inputs,
+  void ResetAclOpInputs(const PrimitivePtr &prim);
+  void ConvertToAclInput(const PrimitivePtr &prim, std::map<uint32_t, tensor::TensorPtr> &host_inputs,
                          const std::vector<AddressPtr> &inputs, const std::vector<TensorParams> &input_params);
   void ConvertToAclOutput(const std::string &kernel_name, const std::vector<AddressPtr> &outputs,
                           const std::vector<TensorParams> &output_params);
@@ -78,7 +79,8 @@ class AclConverter {
  private:
   friend class AttrConverter;
   std::pair<aclTensorDesc *, aclDataBuffer *> ConvertTensorToAclDesc(const AddressPtr &address,
-                                                                     const TensorParams &params, const std::string &desc_name, bool is_input = true,
+                                                                     const TensorParams &params,
+                                                                     const std::string &desc_name, bool is_input = true,
                                                                      tensor::TensorPtr host_tensor = nullptr);
 
   static aclFormat ConvertFormat(const std::string &format);
@@ -94,6 +96,8 @@ class AclConverter {
   std::vector<AclDumpString> input_str_;
   std::vector<AclDumpString> output_str_;
   std::vector<std::string> attr_map_str_;
+  // number of folded inputs of dynamic input
+  size_t num_folded_inputs_ = 0;
 
   bool is_need_retrieve_output_shape_ = false;
 };

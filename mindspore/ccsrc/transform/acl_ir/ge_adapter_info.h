@@ -33,6 +33,12 @@ namespace mindspore::transform {
 using ShapeVector = std::vector<int64_t>;
 using TensorPtr = mindspore::tensor::TensorPtr;
 
+struct Ms2GeParamInfo {
+  uint32_t index;
+  uint8_t type;
+  bool is_after_dynamic = false;
+};
+
 struct GeTensorInfo {
   std::string op_type;
 
@@ -57,7 +63,7 @@ struct GeTensorInfo {
   std::map<int, std::string> output_names;
   // map input/output indices of operator from MindSpore frontend to GraphEngine backend
   // K: MindSpore operator input index, V: GE operator input index and type info
-  std::map<int, std::pair<size_t, enum ::ge::IrInputType>> input_idx_ms2ge;
+  std::map<int, Ms2GeParamInfo> input_idx_ms2ge;
   std::map<int, std::pair<size_t, enum ::ge::IrOutputType>> output_idx_ms2ge;
   // fields for recording the mapping flags of input/output
   unsigned int input_mapping_flags = 0;
@@ -92,7 +98,7 @@ class GeAdapterInfo {
     return info_.input_idx_ms2ge.size();
   }
 
-  const std::pair<size_t, enum ::ge::IrInputType> &GetGeInputByMsInputIndex(size_t ms_input_idx) const {
+  const Ms2GeParamInfo &GetGeInputByMsInputIndex(size_t ms_input_idx) const {
     auto iter = info_.input_idx_ms2ge.find(ms_input_idx);
     if (iter == info_.input_idx_ms2ge.end()) {
       MS_LOG(EXCEPTION) << "Find input info from GE operator " << info_.op_type << " for mindspore input index "
@@ -101,12 +107,12 @@ class GeAdapterInfo {
     return iter->second;
   }
 
-  const std::optional<std::pair<size_t, enum ::ge::IrInputType>> GetOptGeInputByMsInputIndex(
-    size_t ms_input_idx) const {
+  const std::optional<Ms2GeParamInfo> GetOptGeInputByMsInputIndex(size_t ms_input_idx) const {
     auto iter = info_.input_idx_ms2ge.find(ms_input_idx);
-    if (iter == info_.input_idx_ms2ge.end()) return std::nullopt;
-
-    return iter->second;
+    if (iter != info_.input_idx_ms2ge.end()) {
+      return iter->second;
+    }
+    return std::nullopt;
   }
 
   // Get number of outputs in mindspore operator prototype, not the real number of outputs
@@ -175,9 +181,17 @@ class GeAdapterInfo {
   template <typename MapType>
   void GenAclInputIndicesMap(::ge::OpDesc::OpDescPtr op_desc, const MapType &input_map) {
     auto &inputs = op_desc->GetIrInputs();
+    // ge input index of first dynamic input
+    size_t ge_dynmaic_idx = inputs.size();
+    for (size_t i = 0; i < inputs.size(); ++i) {
+      if (inputs[i].second == ::ge::kIrInputDynamic) {
+        ge_dynmaic_idx = i;
+        break;
+      }
+    }
     for (const auto &[k, v] : input_map) {
       bool found = false;
-      for (size_t ge_idx = 0; ge_idx < inputs.size(); ge_idx++) {
+      for (uint32_t ge_idx = 0; ge_idx < inputs.size(); ge_idx++) {
         if (inputs[ge_idx].first == v.name) {
           if (inputs[ge_idx].second == ::ge::kIrInputDynamic) {
             info_.input_mapping_flags |= GeTensorInfo::kDynamicInput;
@@ -187,7 +201,7 @@ class GeAdapterInfo {
           // for anf cnode, the 1st input is primitive name, so the real input index is `k - 1`
           int ms_idx = k - 1;
           // input: MindSpore Index --> GE(GraphEngine) Index
-          info_.input_idx_ms2ge[ms_idx] = {ge_idx, inputs[ge_idx].second};
+          info_.input_idx_ms2ge[ms_idx] = Ms2GeParamInfo{ge_idx, inputs[ge_idx].second, ge_idx > ge_dynmaic_idx};
           if (ms_idx != static_cast<int>(ge_idx)) {
             info_.input_mapping_flags |= GeTensorInfo::kPermutedInput;
           }
@@ -198,7 +212,7 @@ class GeAdapterInfo {
         }
       }
       if (!found) {
-        MS_LOG(EXCEPTION) << " Can not find input param '" << v.name << "' in backend operator " << info_.op_type;
+        MS_LOG(EXCEPTION) << " Can not find input param '" << v.name << "' in GE operator " << info_.op_type;
       }
     }
   }

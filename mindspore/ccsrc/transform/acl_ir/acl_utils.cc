@@ -144,7 +144,7 @@ void AclRunner::Run(void *stream_ptr, bool is_sync) {
       MS_LOG(EXCEPTION) << "Acl syncsteam failed, op_type_:" << op_type_;
     }
     ret = aclopCompileAndExecuteV2(
-      const_cast<char *>(op_type_.c_str()), acl_param_.input_desc.size(),
+      const_cast<char *>(op_type_.c_str()), GetNumRealInputs(),
       const_cast<aclTensorDesc **>(acl_param_.input_desc.data()),
       const_cast<aclDataBuffer **>(acl_param_.input_buffer.data()), acl_param_.output_desc.size(),
       const_cast<aclTensorDesc **>(acl_param_.output_desc.data()), acl_param_.output_buffer.data(), acl_param_.attr,
@@ -154,7 +154,7 @@ void AclRunner::Run(void *stream_ptr, bool is_sync) {
     }
   } else {
     bool ret = aclopCompileAndExecute(
-      const_cast<char *>(op_type_.c_str()), acl_param_.input_desc.size(), acl_param_.input_desc.data(),
+      const_cast<char *>(op_type_.c_str()), GetNumRealInputs(), acl_param_.input_desc.data(),
       acl_param_.input_buffer.data(), acl_param_.output_desc.size(), acl_param_.output_desc.data(),
       acl_param_.output_buffer.data(), acl_param_.attr, ACL_ENGINE_SYS, ACL_COMPILE_SYS, nullptr, stream_ptr);
     if (ret != ACL_SUCCESS) {
