@@ -354,6 +354,12 @@ int ConfigFileParser::ParseConfigParam(std::map<std::string, std::map<std::strin
     MS_LOG(ERROR) << "ParseTransformQuantString failed.";
     return ret;
   }
+  ret = ParseGraphKernelString(*maps);
+  (void)maps->erase(kGraphKernelParam);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "ParseGraphKernelString failed.";
+    return ret;
+  }
   return RET_OK;
 }
 
@@ -573,6 +579,7 @@ int ConfigFileParser::ParseGraphKernelString(const std::map<std::string, std::ma
       {"kernel_generator", graph_kernel_string_.kernel_generator},
       {"enable_expand_ops", graph_kernel_string_.enable_expand_ops},
       {"enable_expand_ops_only", graph_kernel_string_.enable_expand_ops_only},
+      {"disable_expand_ops", graph_kernel_string_.disable_expand_ops},
       {"enable_cluster_ops", graph_kernel_string_.enable_cluster_ops},
       {"enable_cluster_ops_only", graph_kernel_string_.enable_cluster_ops_only},
       {"disable_cluster_ops", graph_kernel_string_.disable_cluster_ops},

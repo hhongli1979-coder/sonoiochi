@@ -129,6 +129,29 @@ struct GraphKernelString{
   std::string enable_lite_conv_tuning;
   std::string enable_vectorization;
   std::string fusion_ops_level;
+  std::string enable_csr_fusion;
+  std::string reduce_fuse_depth;
+  std::string online_tuning;
+  std::string cpu_refer_thread_num;
+  std::string recompute_increment_threshold;
+  std::string recompute_peak_threshold;
+  std::string composite_op_limit_size;
+  std::string repository_path;
+  std::string target_os;
+  std::string cpu_arch;
+  std::string cpu_feature;
+  std::string cpu_type;
+  std::string kernel_generator;
+  std::string enable_expand_ops;
+  std::string enable_expand_ops_only;
+  std::string disable_expand_ops;
+  std::string enable_cluster_ops;
+  std::string enable_cluster_ops_only;
+  std::string disable_cluster_ops;
+  std::string enable_simplify_exprs_only;
+  std::string disable_simplify_exprs;
+  std::string enable_pass;
+  std::string disable_pass;
 };
 
 class ConfigFileParser {
