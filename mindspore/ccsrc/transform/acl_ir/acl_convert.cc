@@ -271,6 +271,10 @@ void AclConverter::ConvertToAclInput(const std::string &kernel_name,
   auto flags = info->GetInputMappingFlags();
   auto input_names = info->input_names();
 
+  if ((flags & GeTensorInfo::kEmptyInput) != 0) {
+    return;
+  }
+
   // No dynamic input and the input sequences of MindSpore and GE are same
   // TODO (ruige) : consider attr to input
   if ((flags & (GeTensorInfo::kDynamicInput | GeTensorInfo::kPermutedInput)) == 0) {
@@ -347,7 +351,7 @@ void AclConverter::ConvertToAclInput(const std::string &kernel_name,
       MS_LOG(WARNING) << "wyc debug, ConvertToAclInput, fill acl real input " << acl_real_input_idx
                       << " use ms real input " << ms_idx;
       auto input_name = ori_input_name;
-      if (cnt > 1) {
+      if (ms_input_idx == dynamic_input_idx) {
         input_name = ori_input_name + std::to_string(i);
       }
       auto [acl_desc, acl_data] = ConvertTensorToAclDesc(inputs[ms_idx], input_params[ms_idx], input_name, true, is_input_on_host);
@@ -363,6 +367,10 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
   auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
   auto flags = info->GetOutputMappingFlags();
   auto output_names = info->output_names();
+
+  if ((flags & GeTensorInfo::kEmptyOutput) != 0) {
+    return;
+  }
 
   // No dynamic output and the output sequences of MindSpore and GE are same
   if ((flags & (GeTensorInfo::kDynamicOutput | GeTensorInfo::kPermutedOutput)) == 0) {
@@ -430,7 +438,7 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
       MS_LOG(WARNING) << "wyc debug, ConvertToAclOutput, fill acl real output " << acl_real_output_idx
                       << " use ms real output " << ms_idx;
       auto output_name = ori_output_name;
-      if (cnt > 1) {
+      if (ms_output_idx == dynamic_output_idx) {
         output_name = ori_output_name + std::to_string(i);
       }
       auto [acl_desc, acl_data] = ConvertTensorToAclDesc(outputs[ms_idx], output_params[ms_idx], output_name, false);

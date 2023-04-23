@@ -133,6 +133,7 @@ int AclKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector
   workspace_size_list_.clear();
   input_params_.clear();
   output_params_.clear();
+  ms_attr_str_.clear();
 
   GetInputInfo(inputs);
   ret = GetOutputInfo(base_operator, outputs);

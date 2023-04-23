@@ -46,15 +46,15 @@ struct GeTensorInfo {
     kDynamicInput = 1 << 0,   // has dynamic input
     kOptionalInput = 1 << 1,  // has optional input
     kPermutedInput = 1 << 2,  // input sequence changed
+    kEmptyInput = 1 << 3  // empty input
   };
   enum OutputMappingFlag {
     kDynamicOutput = 1 << 0,   // has dynamic output
     kPermutedOutput = 1 << 1,  // output sequence changed
+    kEmptyOutput = 1 << 2  // empty output
   };
   std::map<int, std::string> input_names;
   std::map<int, std::string> output_names;
-  std::map<int, size_t> input_idx;
-  std::map<int, size_t> output_idx;
   // map input/output indices of operator from MindSpore frontend to GraphEngine backend
   // K: MindSpore operator input index, V: GE operator input index and type info
   std::map<int, std::pair<size_t, enum ::ge::IrInputType>> input_idx_ms2ge;
@@ -80,8 +80,6 @@ class GeAdapterInfo {
   void InitInfo();
 
   const std::string &op_type() const { return info_.op_type; }
-  const std::map<int, size_t> &input_idx() const { return info_.input_idx; }
-  const std::map<int, size_t> &output_idx() const { return info_.output_idx; }
   const std::map<std::string, std::string> &attr_map() const { return info_.attr_map; }
   const std::map<uint32_t, std::string> &input_attr_map() const { return info_.input_attr_map; }
   const mindspore::HashMap<size_t, std::string> &attr_input_map() const { return info_.attr_input_map; }

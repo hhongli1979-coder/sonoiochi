@@ -64,7 +64,10 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
   }
 
   auto input_supported_dtypes = info->input_supported_dtypes();
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
+  auto input_flags = info->GetInputMappingFlags();
+  size_t input_num = ((input_flags & (GeTensorInfo::kDynamicInput | GeTensorInfo::kOptionalInput)) == 0)
+                       ? info->GetNumInputsOfMsOpProto()
+                       : common::AnfAlgo::GetInputTensorNum(node);
 
   size_t ms_real_idx = 0;   // index of actual input argument
   size_t ms_proto_idx = 0;  // index of input parameter in operator prototype
@@ -110,7 +113,9 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
   }
 
   auto output_supported_dtypes = info->output_supported_dtypes();
-  size_t output_num = AnfUtils::GetOutputTensorNum(node);
+  auto output_flags = info->GetOutputMappingFlags();
+  size_t output_num = ((output_flags & GeTensorInfo::kDynamicOutput) == 0) ? info->GetNumOutputsOfMsOpProto()
+                                                                           : AnfAlgo::GetOutputTensorNum(node);
 
   auto is_support = [&node, &output_supported_dtypes](size_t i) {
     auto base_type = common::AnfAlgo::GetOutputInferDataType(node, i);
@@ -287,7 +292,8 @@ bool AclHelper::IsNeedRetrieveOutputShape(const std::string &name) {
   return info.is_need_retrieve_output_shape();
 }
 
-bool AclHelper::NeedCheckAttrToInput(const CNodePtr &node, const mindspore::HashMap<size_t, std::string> &attr_input_map, size_t index) {
+bool AclHelper::NeedCheckAttrToInput(const CNodePtr &node,
+                                     const mindspore::HashMap<size_t, std::string> &attr_input_map, size_t index) {
   MS_EXCEPTION_IF_NULL(node);
   if (attr_input_map.count(index) == 0) {
     return false;

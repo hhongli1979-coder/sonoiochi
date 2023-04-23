@@ -43,6 +43,9 @@ void GeAdapterInfo::GetAclInputsAndOutputs() {
 void GeAdapterInfo::GetAclInputIndicesMap(::ge::OpDesc::OpDescPtr op_desc) {
   GenAclInputIndicesMap(op_desc, adapter_->getInputMap());
   GenAclInputIndicesMap(op_desc, adapter_->getDynInputMap());
+  if (adapter_->getInputMap().empty() && adapter_->getDynInputMap().empty()) {
+    info_.input_mapping_flags |= GeTensorInfo::kEmptyInput;
+  }
 #ifdef DEBUG_ACL
   // TODO(fanrui): TO BE DELETED
   std::ostringstream oss;
@@ -57,6 +60,9 @@ void GeAdapterInfo::GetAclInputIndicesMap(::ge::OpDesc::OpDescPtr op_desc) {
 void GeAdapterInfo::GetAclOutputIndicesMap(::ge::OpDesc::OpDescPtr op_desc) {
   GenAclOutputIndicesMap(op_desc, adapter_->getOutputMap());
   GenAclOutputIndicesMap(op_desc, adapter_->getDynOutputMap());
+  if (adapter_->getOutputMap().empty() && adapter_->getDynOutputMap().empty()) {
+    info_.output_mapping_flags |= GeTensorInfo::kEmptyOutput;
+  }
 #ifdef DEBUG_ACL
   // TODO(fanrui): TO BE DELETED
   std::ostringstream oss;
