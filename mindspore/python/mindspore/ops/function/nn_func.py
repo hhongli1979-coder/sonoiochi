@@ -1,17 +1,17 @@
-# Copyright 2022 Huawei Technologies Co., Ltd
+#Copyright 2022 Huawei Technologies Co., Ltd
 #
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
+#Licensed under the Apache License, Version 2.0(the "License");
+#you may not use this file except in compliance with the License.
+#You may obtain a copy of the License at
 #
-# http://www.apache.org/licenses/LICENSE-2.0
+#http:  // www.apache.org/licenses/LICENSE-2.0
 #
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-# ============================================================================
+#Unless required by applicable law or agreed to in writing, software
+#distributed under the License is distributed on an "AS IS" BASIS,
+#WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#See the License for the specific language governing permissions and
+#limitations under the License.
+#== == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==
 
 """Defines nn operators with functional form."""
 from __future__ import absolute_import
@@ -73,8 +73,9 @@ def adaptive_avg_pool2d(input, output_size):
         h_{end} &= ceil((i + 1) * H_{in} / H_{out})\\
         w_{start} &= floor(j * W_{in} / W_{out})\\
         w_{end} &= ceil((j + 1) * W_{in} / W_{out})\\
-        Output(i,j) &= \frac{\sum Input[h_{start}:h_{end}, w_{start}:w_{end}]}{(h_{end}- h_{start})
-        * (w_{end}- w_{start})}
+        Output(i,j) &= \frac{\sum Input[h_{start}:h_{end}, w_{start}:w_{end}]}{
+  (h_{end} - h_{start}) * (w_{end} - w_{start})
+}
         \end{align}
 
     Args:
@@ -92,11 +93,26 @@ def adaptive_avg_pool2d(input, output_size):
     .. math::
 
         out\_shape = \begin{cases}
-        input\_x\_shape[-2] + output\_size[1], & \text{if output_size is (None, w);}\\
-        output\_size[0] + input\_x\_shape[-1], & \text{if output_size is (h, None);}\\
-        input\_x\_shape[-2:], & \text{if output_size is (None, None);}\\
-        (h, h), & \text{if output_size is h;}\\
-        (h, w), & \text{if output_size is (h, w)}
+        input\_x\_shape[-2] + output\_size[1], & \text{
+          if output_size
+            is(None, w);
+        }
+        \ output\_size[0] + input\_x\_shape[-1], & \text {
+          if output_size
+            is(h, None);
+        }
+        \ input\_x\_shape [-2:], & \text {
+          if output_size
+            is(None, None);
+        }
+        \ (h, h), & \text {
+          if output_size
+            is h;
+        }
+        \ (h, w), & \text {
+          if output_size
+            is(h, w)
+        }
         \end{cases}
 
     Raises:
@@ -154,17 +170,25 @@ def adaptive_avg_pool3d(input, output_size):
     :math:`(outD, outH, outW)`.
 
     .. math::
-        \begin{array}{ll} \\
-            \forall \quad od \in [0,outD-1], oh \in [0,outH-1], ow \in [0,outW-1]\\
-            output[od,oh,ow] = \\
-            \qquad mean(x[istartD:iendD+1,istartH:iendH+1,istartW:iendW+1])\\
-            where,\\
-            \qquad istartD= \left\lceil \frac{od * inD}{outD} \right\rceil \\
-            \qquad iendD=\left\lfloor \frac{(od+1)* inD}{outD} \right\rfloor \\
-            \qquad istartH=\left\lceil \frac{oh * inH}{outH} \right\rceil \\
-            \qquad iendH=\left\lfloor \frac{(oh+1) * inH}{outH} \right\rfloor \\
-            \qquad istartW=\left\lceil \frac{ow * inW}{outW} \right\rceil \\
-            \qquad iendW=\left\lfloor \frac{(ow+1) * inW}{outW} \right\rfloor
+        \begin{array}{
+          ll
+        }
+        \\
+            \forall \quad od \in[0, outD - 1], oh \in[0, outH - 1], ow \in[0, outW - 1]\ output[od, oh, ow] = \\
+            \qquad mean(x [istartD:iendD + 1, istartH:iendH + 1, istartW:iendW + 1])\ where,\\
+            \qquad istartD = \left\lceil \frac{od * inD} {
+          outD
+        }
+        \right\rceil \\
+            \qquad iendD =\left\lfloor \frac{(od + 1) * inD} { outD }
+        \right\rfloor \\
+            \qquad istartH =\left\lceil \frac{oh * inH} { outH }
+        \right\rceil \\
+            \qquad iendH =\left\lfloor \frac{(oh + 1) * inH} { outH }
+        \right\rfloor \\
+            \qquad istartW =\left\lceil \frac{ow * inW} { outW }
+        \right\rceil \\
+            \qquad iendW =\left\lfloor \frac{(ow + 1) * inW} { outW } \right\rfloor
         \end{array}
 
     Args:
@@ -234,11 +258,17 @@ def avg_pool1d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
     Applies a 1D average pooling over an input Tensor which can be regarded as a composition of 1D input planes.
 
     Typically the input is of shape :math:`(N_{in}, C_{in}, L_{in})`, avg_pool1d outputs regional average in the
-    :math:`(L_{in})`-dimension. Given kernel size :math:`ks = l_{ker}` and `stride` :math:`s = s_0`, the
-    operation is as follows.
+    :math:`(L_{in})`-dimension. Given kernel size :math:`ks = l_{
+          ker
+        }
+        ` and `stride` : math :`s = s_0`, the operation is as follows
+                                            .
 
-    .. math::
-        \text{output}(N_i, C_j, l) = \frac{1}{l_{ker}} \sum_{n=0}^{l_{ker}-1}
+                                            ..math::
+        \text{output}(N_i, C_j, l) = \frac{1} {
+          l_ { ker }
+        } \sum_{n=0}^{
+  l_{ker} - 1}
         \text{input}(N_i, C_j, s_0 \times l + n)
 
     .. warning::
@@ -379,7 +409,11 @@ def avg_pool2d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
     is as follows.
 
     .. math::
-        \text{output}(N_i, C_j, h, w) = \frac{1}{k_{h} * k_{w}} \sum_{m=0}^{k_{h}-1} \sum_{n=0}^{k_{w}-1}
+        \text{output}(N_i, C_j, h, w) = \frac{1}{
+          k_{h} * k_ { w }
+        } \sum_{m=0}^{
+  k_{h} - 1} \sum_{n=0}^{
+  k_{w} - 1}
         \text{input}(N_i, C_j, stride[0] \times h + m, stride[1] \times w + n)
 
     .. warning::
@@ -480,7 +514,10 @@ def avg_pool3d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
 
     .. math::
         \text{output}(N_i, C_j, d, h, w) =
-        \frac{1}{d_{ker} * h_{ker} * w_{ker}} \sum_{l=0}^{d_{ker}-1} \sum_{m=0}^{h_{ker}-1} \sum_{n=0}^{w_{ker}-1}
+        \frac{1}{
+          d_{ker} * h_{ker} * w_ { ker }
+        }
+        \sum_{l=0}^{d_{ker}-1} \sum_{m=0}^{h_{ker}-1} \sum_{n=0}^{w_{ker}-1}
 
         \text{input}(N_i, C_j, s_0 \times d + l, s_1 \times h + m, s_2 \times w + n)
 
@@ -560,15 +597,22 @@ def adaptive_max_pool1d(input, output_size):
     a composition of 1D input planes.
 
     Typically, the input is of shape :math:`(N, C, L_{in})`,
-    adaptive_max_pool1d outputs regional maximum in the :math:`L_{in}`-dimension. The output is of
-    shape :math:`(N, C, L_{out})`, where :math:`L_{out}` is defined by `output_size`.
+    adaptive_max_pool1d outputs regional maximum in the :math:`L_{
+          in
+        }
+        `- dimension.The output is of shape : math :`(N, C, L_{out})`, where : math :`L_ { out }
+        ` is defined by `output_size`.
 
-    Note:
-        :math:`L_{in}` must be divisible by `output_size`.
+          Note : : math :`L_ {
+          in
+        }
+        ` must be divisible by `output_size`.
 
-    Args:
-        input (Tensor): Tensor of shape :math:`(N, C, L_{in})`, with float16 or float32 data type.
-        output_size (int): the target output size :math:`L_{out}`.
+          Args : input(Tensor)
+            : Tensor of shape : math :`(N, C, L_{in})`,
+        with float16 or float32 data type.output_size(int) : the target output size : math :`L_ {
+          out
+        }`.
 
     Returns:
         Tensor of shape :math:`(N, C, L_{out})`, has the same type as `input`.
@@ -651,7 +695,9 @@ def adaptive_max_pool2d(input, output_size, return_indices=False):
         h_{end} &= ceil((i + 1) * H_{in} / H_{out})\\
         w_{start} &= floor(j * W_{in} / W_{out})\\
         w_{end} &= ceil((j + 1) * W_{in} / W_{out})\\
-        Output(i,j) &= {\max Input[h_{start}:h_{end}, w_{start}:w_{end}]}
+        Output(i,j) &= {
+          \max Input [h_{start}:h_{end}, w_{start}:w_{end}]
+        }
         \end{align}
 
     Note:
@@ -784,7 +830,10 @@ def max_unpool1d(x, indices, kernel_size, stride=None, padding=0, output_size=No
     :math:`(N, C, H_{out})` or :math:`(C, H_{out})`. The operation is as follows.
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+          ll
+        }
+        \\
         H_{out} = (H{in} - 1) \times stride[0] - 2 \times padding[0] + kernel\_size[0] \\
         \end{array}
 
@@ -895,7 +944,10 @@ def max_unpool2d(x, indices, kernel_size, stride=None, padding=0, output_size=No
     shape :math:`(N, C, H_{out}, W_{out})` or :math:`(C, H_{out}, W_{out})`. The operation is as follows.
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+          ll
+        }
+        \\
         H_{out} = (H{in} - 1) \times stride[0] - 2 \times padding[0] + kernel\_size[0] \\
         W_{out} = (W{in} - 1) \times stride[1] - 2 \times padding[1] + kernel\_size[1] \\
         \end{array}
@@ -998,7 +1050,10 @@ def max_unpool3d(x, indices, kernel_size, stride=None, padding=0, output_size=No
     The operation is as follows.
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+          ll
+        }
+        \\
         D_{out} = (D{in} - 1) \times stride[0] - 2 \times padding[0] + kernel\_size[0] \\
         H_{out} = (H{in} - 1) \times stride[1] - 2 \times padding[1] + kernel\_size[1] \\
         W_{out} = (W{in} - 1) \times stride[2] - 2 \times padding[2] + kernel\_size[2] \\
@@ -1102,35 +1157,63 @@ def binary_cross_entropy_with_logits(logits, label, weight, pos_weight, reductio
 
     .. math::
 
-        \begin{array}{ll} \\
-            p_{ij} = sigmoid(X_{ij}) = \frac{1}{1 + e^{-X_{ij}}} \\
-            L_{ij} = -[Y_{ij}log(p_{ij}) + (1 - Y_{ij})log(1 - p_{ij})]
+        \begin{array}{
+          ll
+        }
+        \ p_{ij} = sigmoid(X_{ij}) = \frac{1} {
+          1 + e ^ {
+            -X_ {
+              ij
+            }
+          }
+        }
+        \ L_{ij} = -[Y_{ij} log(p_{ij}) + (1 - Y_{ij}) log(1 - p_{ij})]
         \end{array}
 
-    :math:`i` indicates the :math:`i^{th}` sample, :math:`j` indicates the category. Then,
+            : math :`i` indicates the : math :`i ^
+        { th }` sample,
+          : math :`j` indicates the category.Then,
 
-    .. math::
-        \ell(x, y) = \begin{cases}
-        L, & \text{if reduction} = \text{'none';}\\
-        \operatorname{mean}(L), & \text{if reduction} = \text{'mean';}\\
-        \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
+          ..math::
+        \ell(x, y) = \begin{cases} L,
+          & \text {
+          if reduction
+        }
+        = \text { 'none'; }
+        \\
+        \operatorname{mean}(L), & \text { if reduction }
+        = \text { 'mean'; }
+        \\
+        \operatorname{sum}(L), & \text { if reduction }
+        = \text { 'sum'. }
         \end{cases}
 
-    :math:`\ell` indicates the method of calculating the loss. There are three methods:
-    the first method is to provide the loss value directly,
-    the second method is to calculate the average value of all losses,
-    and the third method is to calculate the sum of all losses.
+            : math :`\ell` indicates the method of calculating the loss.There are three methods
+            : the first method is to provide the loss value directly,
+          the second method is to calculate the average value of all losses,
+          and the third method is to calculate the sum of all losses
+                .
 
-    This operator will multiply the output by the corresponding weight.
-    The tensor :math:`weight` assigns different weights to each piece of data in the batch,
-    and the tensor :math:`pos_weight` adds corresponding weights to the positive examples of each category.
+              This
+              operator will multiply the output by the corresponding weight.The tensor : math
+            :`weight` assigns different weights to each piece of data in the batch,
+          and the tensor : math :`pos_weight` adds corresponding weights to the positive examples of each category.
 
-    In addition, it can trade off recall and precision by adding weights to positive examples.
-    In the case of multi-label classification the loss can be described as:
+            In addition,
+          it can trade off recall and precision by adding weights to positive examples.In the case of multi -
+            label classification the loss can be described as :
 
-    .. math::
-        \begin{array}{ll} \\
-            p_{ij,c} = sigmoid(X_{ij,c}) = \frac{1}{1 + e^{-X_{ij,c}}} \\
+              ..math::
+        \begin{array} {
+          ll
+        }
+        \ p_{ij, c} = sigmoid(X_{ij, c}) = \frac{1} {
+          1 + e ^ {
+            -X_ {
+              ij, c
+            }
+          }
+        } \\
             L_{ij,c} = -[P_{c}Y_{ij,c} * log(p_{ij,c}) + (1 - Y_{ij,c})log(1 - p_{ij,c})]
         \end{array}
 
@@ -1693,10 +1776,19 @@ def kl_div(logits, labels, reduction='mean'):
 
     .. math::
         \ell(x, target) = \begin{cases}
-        L, & \text{if reduction} = \text{'none';}\\
-        \operatorname{mean}(L), & \text{if reduction} = \text{'mean';}\\
-        \operatorname{batchmean}(L), & \text{if reduction} = \text{'batchmean';}\\
-        \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
+        L, & \text{
+          if reduction
+        }
+        = \text { 'none'; }
+        \\
+        \operatorname{mean}(L), & \text { if reduction }
+        = \text { 'mean'; }
+        \\
+        \operatorname{batchmean}(L), & \text { if reduction }
+        = \text { 'batchmean'; }
+        \\
+        \operatorname{sum}(L), & \text { if reduction }
+        = \text { 'sum'. }
         \end{cases}
 
     where :math:`x` represents `logits`.
@@ -1763,9 +1855,11 @@ def hardshrink(x, lambd=0.5):
     .. math::
         \text{HardShrink}(x) =
         \begin{cases}
-        x, & \text{ if } x > \lambda \\
-        x, & \text{ if } x < -\lambda \\
-        0, & \text{ otherwise }
+        x, & \text{
+          if
+        }
+        x > \lambda \ x, & \text { if }
+        x < -\lambda \ 0, & \text { otherwise }
         \end{cases}
 
     Args:
@@ -2119,7 +2213,7 @@ def interpolate(input, size=None, scale_factor=None, mode="nearest", align_corne
     """
 
     def run_nearest(x, size, align_corners=None, scale_factor=None):
-        # 3D 4D use ResizeNearestNeighborV2, 5D use UpsampleNearest3D
+# 3D 4D use ResizeNearestNeighborV2, 5D use UpsampleNearest3D
         if x.ndim == 3:
             size = seq.TupleToTensor()((size[0], 1), mstype.int32)
             x = x.unsqueeze(-1)
@@ -2179,7 +2273,7 @@ def interpolate(input, size=None, scale_factor=None, mode="nearest", align_corne
     def run_nearest_exact(x, size, align_corners=None, scale_factor=None):
         if x.ndim == 3:
             size = seq.TupleToTensor()((size[0], 1), mstype.int32)
-            # For impl of nearest 3D use 4D.
+#For impl of nearest 3D use 4D.
             x = x.unsqueeze(-1)
             resize = _get_cache_prim(P.ResizeNearestNeighborV2)(
                 data_format="NCHW", align_corners=False, half_pixel_centers=True
@@ -2208,13 +2302,13 @@ def interpolate(input, size=None, scale_factor=None, mode="nearest", align_corne
         "nearest-exact": {3: (), 4: ()},
     }
     resize_func = {
-        "nearest": run_nearest,
-        "linear": run_linear,
-        "bilinear": run_bilinear,
-        "bicubic": run_bicubic,
-        "trilinear": run_trilinear,
-        "area": run_area,
-        "nearest-exact": run_nearest_exact,
+  "nearest" : run_nearest,
+              "linear" : run_linear,
+                         "bilinear" : run_bilinear,
+                                      "bicubic" : run_bicubic,
+                                                  "trilinear" : run_trilinear,
+                                                                "area" : run_area,
+                                                                         "nearest-exact" : run_nearest_exact,
     }
     if not isinstance(input, Tensor):
         raise TypeError(f"For 'interpolate', 'input' must be a tensor, but got {type(input)}")
@@ -2257,7 +2351,7 @@ def interpolate(input, size=None, scale_factor=None, mode="nearest", align_corne
         raise ValueError(
             f"For 'interpolate', {mode} only support '{list(supported_dict.get(mode, {}))}'D, but got {input.ndim}D"
         )
-    # "area" mode always requires an explicit size rather than scale factor.
+#"area" mode always requires an explicit size rather than scale factor.
     if mode == "area" and size is None:
         recompute_scale_factor = True
     if recompute_scale_factor is not None and recompute_scale_factor:
@@ -2431,9 +2525,12 @@ def softshrink(x, lambd=0.5):
     .. math::
         \text{SoftShrink}(x) =
         \begin{cases}
-        x - \lambda, & \text{ if } x > \lambda \\
-        x + \lambda, & \text{ if } x < -\lambda \\
-        0, & \text{ otherwise }
+        x - \lambda, & \text{
+  if } x > \lambda \\
+        x + \lambda, & \text{
+  if } x < -\lambda \\
+        0, & \text{
+  otherwise }
         \end{cases}
 
     Args:
@@ -2518,8 +2615,11 @@ def selu(input_x):
         E_{i} =
         scale *
         \begin{cases}
-        x_{i}, &\text{if } x_{i} \geq 0; \cr
-        \text{alpha} * (\exp(x_i) - 1), &\text{otherwise.}
+        x_{i}, &\text{
+  if } x_{
+  i} \geq 0; \cr
+        \text{alpha} * (\exp(x_i) - 1), &\text{
+  otherwise.}
         \end{cases}
 
     where :math:`alpha` and :math:`scale` are pre-defined constants(:math:`alpha=1.67326324`
@@ -2590,7 +2690,8 @@ def logsigmoid(x):
     .. math::
         \text{logsigmoid}(x_{i}) = log(\frac{1}{1 + \exp(-x_i)}),
 
-    where :math:`x_{i}` is the element of the input.
+    where :math:`x_{
+  i}` is the element of the input.
 
     Args:
         x (Tensor): The input of LogSigmoid with data type of float16 or float32.
@@ -2628,14 +2729,19 @@ def deformable_conv2d(x, weight, offsets, kernel_size, strides, padding, bias=No
     Deformable Convolution v1:
 
     .. math::
-        y(p)=\sum_{k=1}^{K}w_{k}\cdot x(p+p_{k}+\Delta{p_{k}})
+        y(p)=\sum_{k=1}^{K}w_{
+  k}\cdot x(p+p_{k}+\Delta{p_{k}})
 
     Deformable Convolution v2:
 
     .. math::
-        y(p)=\sum_{k=1}^{K}w_{k}\cdot x(p+p_{k}+\Delta{p_{k}})\cdot \Delta{m_{k}}
+        y(p)=\sum_{k=1}^{K}w_{
+  k}\cdot x(p+p_{k}+\Delta{p_{k}})\cdot \Delta{
+  m_ { k }}
 
-    Where :math:`\Delta{p_{k}}` and :math:`\Delta{m_{k}}` are the learnable offset and modulation scalar for the k-th
+    Where :math:`\Delta{
+  p_ { k }}` and :math:`\Delta{
+  m_ { k }}` are the learnable offset and modulation scalar for the k-th
     location. For details, please refer to `Deformable ConvNets v2: More Deformable, Better Results
     <https://arxiv.org/abs/1811.11168>`_ and `Deformable Convolutional Networks <https://arxiv.org/abs/1703.06211>`_.
 
@@ -2670,11 +2776,14 @@ def deformable_conv2d(x, weight, offsets, kernel_size, strides, padding, bias=No
         the shape is :math:`(N, C_{out}, H_{out}, W_{out})`.
 
         .. math::
-            \begin{array}{ll} \\
-                H_{out} = \left \lfloor{\frac{H_{in} + padding[0] + padding[1] - (H_{f} - 1) \times
-                \text{dilations[2]} - 1 }{\text{stride[0]}} + 1} \right \rfloor \\
-                W_{out} = \left \lfloor{\frac{W_{in} + padding[2] + padding[3] - (W_{f} - 1) \times
-                \text{dilations[3]} - 1 }{\text{stride[1]}} + 1} \right \rfloor \\
+            \begin{array}{
+  ll} \\
+                H_{out} = \left \lfloor{
+  \frac{H_{in} + padding[0] + padding[1] - (H_{f} - 1) \times
+                \text{dilations[2]} - 1} {\text{stride[0]}} + 1} \right \rfloor \\
+                W_{out} = \left \lfloor{
+  \frac{W_{in} + padding[2] + padding[3] - (W_{f} - 1) \times
+                \text{dilations[3]} - 1} {\text{stride[1]}} + 1} \right \rfloor \\
             \end{array}
 
     Raises:
@@ -2727,7 +2836,8 @@ def pdist(input, p=2.0):
     .. math::
         y[n] = \sqrt[p]{{\mid x_{i} - x_{j} \mid}^p}
 
-    where :math:`x_{i}, x_{j}` are two different row vectors in the input.
+    where :math:`x_{i}, x_{
+  j}` are two different row vectors in the input.
 
     Args:
         input (Tensor): Input tensor of shape :math:`(*B, N, M)`. :math:`*B` is batch size, one-dim or multi-dim.
@@ -2777,7 +2887,8 @@ def pad(input_x, padding, mode='constant', value=None):
     Args:
         input_x (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of additional dimensions.
         padding (Union[tuple[int], list[int], Tensor]): Filling position of pad.
-            :math:`\left\lfloor\frac{\text{len(padding)}}{2}\right\rfloor` dimensions
+            :math:`\left\lfloor\frac{\text{len(padding)}}{
+  2}\right\rfloor` dimensions
             of `input_x` will be padded.
 
             Example: to pad only the last dimension of the input tensor, then
@@ -2785,12 +2896,15 @@ def pad(input_x, padding, mode='constant', value=None):
             :math:`(\text{padding_left}, \text{padding_right})`;
 
             Example: to pad the last 2 dimensions of the input tensor, then use
-            :math:`(\text{padding_left}, \text{padding_right}`,
+            :math:`(\text{padding_left}, \text{
+  padding_right}`,
             :math:`\text{padding_top}, \text{padding_bottom})`;
 
             Example: to pad the last 3 dimensions, use
-            :math:`(\text{padding_left}, \text{padding_right}`,
-            :math:`\text{padding_top}, \text{padding_bottom}`,
+            :math:`(\text{padding_left}, \text{
+  padding_right}`,
+            :math:`\text{padding_top}, \text{
+  padding_bottom}`,
             :math:`\text{padding_front}, \text{padding_back})` and so on.
 
         mode (str, optional): Pad filling mode, "constant", "reflect" or "replicate". Default: "constant".
@@ -3021,10 +3135,14 @@ def rrelu(input, lower=1.0 / 8, upper=1.0 / 3):
     The activation function is defined as:
 
     .. math::
-        \text{rrelu}(input_{ji}) = \begin{cases}input_{ji}, &\text{if } input_{ji} \geq 0; \cr
-        {\alpha_{ji}} * input_{ji}, &\text{otherwise.}\end{cases}
+        \text{rrelu}(input_{ji}) = \begin{cases}input_{ji}, &\text{
+  if } input_{
+  ji} \geq 0; \cr
+        {\alpha_{ji}} * input_{ji}, &\text{
+  otherwise.}\end{cases}
 
-    where :math:`\alpha_{ji}` ~ :math:`U(l, u)`, :math:`l \le u`.
+    where :math:`\alpha_{
+  ji}` ~ :math:`U(l, u)`, :math:`l \le u`.
 
     Applies the rrelu function elementally, as described in the paper:
     `Empirical Evaluation of Rectified Activations in Convolution Network <https://arxiv.org/pdf/1505.00853.pdf>`_ .
@@ -3145,8 +3263,11 @@ def cross_entropy(input, target, weight=None, ignore_index=-100, reduction='mean
       .. math::
 
           \ell(x, y) = L = \{l_1,\dots,l_N\}^\top, \quad
-          l_n = - w_{y_n} \log \frac{\exp(x_{n,y_n})}{\sum_{c=1}^C \exp(x_{n,c})}
-          \cdot \mathbb{1}\{y_n \not= \text{ignore_index}\}
+          l_n = - w_{
+  y_n} \log \frac{\exp(x_{n,y_n})}{
+  \sum_{c = 1} ^ C \exp(x_{n, c})}
+          \cdot \mathbb{
+  1}\{y_n \not= \text{ignore_index}\}
 
       where :math:`x` is the inputs, :math:`t` is the target, :math:`w` is the weight,
       N is the batch size, :math:`c` belonging to [0, C-1] is class index, where :math:`C` is the number of classes.
@@ -3155,11 +3276,22 @@ def cross_entropy(input, target, weight=None, ignore_index=-100, reduction='mean
 
       .. math::
 
-          \ell(x, y) = \begin{cases}
-              \sum_{n=1}^N \frac{1}{\sum_{n=1}^N w_{y_n} \cdot \mathbb{1}\{y_n \not= \text{ignore_index}\}} l_n, &
-              \text{if reduction} = \text{'mean',}\\
+          \ell(x, y) = \begin{
+  cases}
+              \sum_{n=1}^N \frac{1}{
+  \sum_{n = 1} ^ N w_ { y_n }
+  \cdot \mathbb { 1 }
+  \{
+    y_n \not = \text { ignore_index }
+    \
+  }} l_n, &
+              \text{
+  if reduction} = \text{
+  'mean',}\\
               \sum_{n=1}^N l_n,  &
-              \text{if reduction} = \text{'sum'.}
+              \text{
+  if reduction} = \text{
+  'sum'.}
               \end{cases}
 
     - Probabilities (float) for each class, useful when labels beyond a single class per minibatch item
@@ -3177,11 +3309,16 @@ def cross_entropy(input, target, weight=None, ignore_index=-100, reduction='mean
 
       .. math::
 
-          \ell(x, y) = \begin{cases}
+          \ell(x, y) = \begin{
+  cases}
               \frac{\sum_{n=1}^N l_n}{N}, &
-              \text{if reduction} = \text{'mean',}\\
+              \text{
+  if reduction} = \text{
+  'mean',}\\
               \sum_{n=1}^N l_n,  &
-              \text{if reduction} = \text{'sum'.}
+              \text{
+  if reduction} = \text{
+  'sum'.}
               \end{cases}
 
     Args:
@@ -3255,8 +3392,10 @@ def nll_loss(inputs, target, weight=None, ignore_index=-100, reduction='mean', l
     .. math::
 
         \ell(x, t)=L=\left\{l_{1}, \ldots, l_{N}\right\}^{\top},
-        \quad l_{n}=-w_{t_{n}} x_{n, t_{n}},
-        \quad w_{c}=\text { weight }[c] \cdot \mathbb{1}
+        \quad l_{n}=-w_{
+  t_ { n }} x_{n, t_{n}},
+        \quad w_{c}=\text { weight }[c] \cdot \mathbb{
+  1}
         \{c \not= \text{ignore_index}\},
 
     where :math:`x` is the inputs, :math:`t` is the target, :math:`w` is the weight,
@@ -3266,10 +3405,17 @@ def nll_loss(inputs, target, weight=None, ignore_index=-100, reduction='mean', l
 
     .. math::
 
-        \ell(x, t)=\left\{\begin{array}{ll}
-        \sum_{n=1}^{N} \frac{1}{\sum_{n=1}^{N} w_{t n}} l_{n}, & \text { if reduction }=\text { 'mean', } \\
-        \sum_{n=1}^{N} l_{n}, & \text { if reduction }=\text { 'sum' }
-        \end{array}\right.
+        \ell(x, t)=\left\{
+  \begin{array} { ll }
+  \sum_{n = 1} ^ { N } \frac{1} {
+    \sum_{n = 1} ^ { N } w_ { t n }
+  }
+  l_{n}, & \text { if reduction }
+  =\text { 'mean', }
+  \\
+        \sum_{n = 1} ^ { N } l_{n}, & \text { if reduction }
+  =\text { 'sum' }
+  \end { array }\right.
 
     Args:
         inputs (Tensor): :math:`(N, C)` where `C = number of classes` or :math:`(N, C, H, W)`
@@ -3389,10 +3535,15 @@ def l1_loss(input, target, reduction='mean'):
 
     .. math::
         \ell(x, y) =
-        \begin{cases}
-            \operatorname{mean}(L), & \text{if reduction} = \text{'mean';}\\
-            \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
-        \end{cases}
+        \begin{
+    cases
+  }
+  \operatorname{mean}(L), & \text { if reduction }
+  = \text { 'mean'; }
+  \\
+            \operatorname{sum}(L), & \text { if reduction }
+  = \text { 'sum'. }
+  \end{cases}
 
     Args:
         input (Tensor): Predicted value, Tensor of any dimension.
@@ -3440,21 +3591,31 @@ def smooth_l1_loss(input, target, beta=1.0, reduction='none'):
 
     .. math::
         L_{i} =
-        \begin{cases}
-        \frac{0.5 (x_i - y_i)^{2}}{\beta}, & \text{if } |x_i - y_i| < \beta \\
-        |x_i - y_i| - 0.5 * \beta, & \text{otherwise. }
-        \end{cases}
+        \begin{
+    cases
+  }
+  \frac{0.5(x_i - y_i) ^ {2}} {\beta}, & \text { if }
+  | x_i - y_i | < \beta \ | x_i - y_i | -0.5 * \beta, & \text { otherwise. }
+  \end{cases}
 
-    If `reduction` is not `none`, then:
+  If `reduction` is not `none`,
+    then :
 
-    .. math::
-        L =
-        \begin{cases}
-            \operatorname{mean}(L_{i}), &  \text{if reduction} = \text{'mean';}\\
-            \operatorname{sum}(L_{i}),  &  \text{if reduction} = \text{'sum'.}
-        \end{cases}
+        ..math::L =
+        \begin {
+    cases
+  }
+  \operatorname{mean}(L_{i}), &  \text { if reduction }
+  = \text { 'mean'; }
+  \\
+            \operatorname{sum}(L_{i}), &  \text { if reduction }
+  = \text { 'sum'. }
+  \end{cases}
 
-    Here :math:`\text{beta}` controls the point where the loss function changes from quadratic to linear.
+  Here : math :`\text {
+    beta
+  }
+  ` controls the point where the loss function changes from quadratic to linear.
     :math:`\text{beta}>0` , its default value is 1.0. :math:`N` is the batch size.
 
     Args:
@@ -3498,9 +3659,13 @@ def threshold(input, thr, value):
     .. math::
         y =
         \begin{cases}
-        input, &\text{ if } input > \text{thr} \\
-        \text{value}, &\text{ otherwise }
-        \end{cases}
+        input, &\text{
+    if
+  }
+  input > \text { thr }
+  \\
+        \text{value}, &\text { otherwise }
+  \end{cases}
 
     Args:
         input (Tensor): The input of threshold with data type of float16 or float32.
@@ -3543,8 +3708,11 @@ def leaky_relu(input, alpha=0.2):
     The activation function is defined as:
 
     .. math::
-        \text{leaky_relu}(input) = \begin{cases}input, &\text{if } input \geq 0; \cr
-        {\alpha} * input, &\text{otherwise.}\end{cases}
+        \text{leaky_relu}(input) = \begin{cases}input, &\text{
+    if
+  }
+  input \geq 0;
+  \cr{\alpha} * input, &\text { otherwise. }\end{cases}
 
     where :math:`\alpha` represents the `alpha` parameter.
 
@@ -3622,7 +3790,8 @@ def log_softmax(logits, axis=-1):
     the Log Softmax function is shown as follows:
 
     .. math::
-        \text{output}(x_i) = \log \left(\frac{\exp(x_i)} {\sum_{j = 0}^{N-1}\exp(x_j)}\right),
+        \text{output}(x_i) = \log \left(\frac{\exp(x_i)} {
+    \sum_{j = 0} ^ { N - 1 }\exp(x_j)}\right),
 
     where :math:`N` is the length of the Tensor.
 
@@ -3658,10 +3827,13 @@ def lrn(x, depth_radius=5, bias=1.0, alpha=1.0, beta=0.5, norm_region="ACROSS_CH
 
     .. math::
 
-        b_{c} = a_{c}\left(k + \frac{\alpha}{n}
+        b_{c} = a_{
+    c}\left(k + \frac{\alpha}{
+    n}
         \sum_{c'=\max(0, c-n/2)}^{\min(N-1,c+n/2)}a_{c'}^2\right)^{-\beta}
 
-    where the :math:`a_{c}` indicates the specific value of the pixel corresponding to :math:`c` in feature map;
+    where the :math:`a_{
+    c}` indicates the specific value of the pixel corresponding to :math:`c` in feature map;
     where the :math:`n/2` indicates the `depth_radius`; where the :math:`k` indicates the `bias`;
     where the :math:`\alpha` indicates the `alpha`; where the :math:`\beta` indicates the `beta`.
 
@@ -3837,9 +4009,12 @@ def cosine_embedding_loss(input1, input2, target, margin=0.0, reduction="mean"):
     Given two tensors :math:`input1`, :math:`input2`, and a Tensor label :math:`target` with values 1 or -1:
 
     .. math::
-        loss(input1, input2, target) = \begin{cases}
-        1-cos(input1, input2), & \text{if } target = 1\\
-        max(0, cos(input1, input2)-margin), & \text{if } target = -1\\
+        loss(input1, input2, target) = \begin{
+    cases}
+        1-cos(input1, input2), & \text{
+    if } target = 1\\
+        max(0, cos(input1, input2)-margin), & \text{
+    if } target = -1\\
         \end{cases}
 
     Args:
@@ -3916,7 +4091,10 @@ def max_pool3d(x, kernel_size, stride=None, padding=0, dilation=1, ceil_mode=Fal
 
     .. math::
         \text{output}(N_i, C_j, d, h, w) =
-        \max_{l=0, \ldots, d_{ker}-1} \max_{m=0, \ldots, h_{ker}-1} \max_{n=0, \ldots, w_{ker}-1}
+        \max_{
+    l = 0, \ldots, d_{ker} - 1} \max_{
+    m = 0, \ldots, h_{ker} - 1} \max_{
+    n = 0, \ldots, w_{ker} - 1}
         \text{input}(N_i, C_j, s_0 \times d + l, s_1 \times h + m, s_2 \times w + n)
 
     Args:
@@ -3981,8 +4159,8 @@ def grid_sample(input, grid, mode='bilinear', padding_mode='zeros', align_corner
     For each output location `output[n, :, h, w]`, the size-2 vector `grid[n, h, w]` specifies `input` pixel
     locations `x` and `y`, which are used to interpolate the output value `output[n, :, h, w]`. In the case of 5D
     inputs, `grid[n, d, h, w]`, specifies the `x`, `y`, `z` pixel locations for interpolating
-    `output[n, :, d, h, w]`. And `mode` argument specifies "nearest" or "bilinear" or "bicubic"
-    (supported in 4D case only) interpolation method to sample the input pixels.
+    `output[n, :, d, h, w]`. And `mode` argument specifies "nearest" or "bilinear" ("bicubic" is not supported yet)
+    interpolation method to sample the input pixels.
 
     `grid` specifies the sampling pixel locations normalized by the `input` spatial dimensions. Therefore, it should
     have most values in the range of :math:`[-1, 1]`.
@@ -4144,9 +4322,15 @@ def gaussian_nll_loss(x, target, var, full=False, eps=1e-6, reduction='mean'):
     and the variance `var` (elements are all positive), the calculated loss is:
 
     .. math::
-        \text{loss} = \frac{1}{2}\left(\log\left(\text{max}\left(\text{var},
-        \ \text{eps}\right)\right) + \frac{\left(\text{x} - \text{target}\right)^2}
-        {\text{max}\left(\text{var}, \ \text{eps}\right)}\right) + \text{const.}
+        \text{loss} = \frac{1}{
+    2}\left(\log\left(\text{
+    max}\left(\text{var},
+        \ \text{
+    eps}\right)\right) + \frac{\left(\text{x} - \text{
+    target}\right)^2}
+        {
+    \text { max }
+    \left(\text{var}, \ \text { eps }\right)}\right) + \text{const.}
 
     where :math:`eps` is used for stability of :math:`log`. When :math:`full=True`,
     a constant will be added to the loss. If
@@ -4245,16 +4429,23 @@ def hinge_embedding_loss(inputs, targets, margin=1.0, reduction='mean'):
 
     .. math::
         l_n = \begin{cases}
-        x_n, & \text{if}\; y_n = 1,\\
-        \max \{0, \Delta - x_n\}, & \text{if}\; y_n = -1,
+        x_n, & \text{
+    if}\; y_n = 1,\\
+        \max \{0, \Delta - x_n\}, & \text{
+    if}\; y_n = -1,
         \end{cases}
 
     and the total loss functions is
 
     .. math::
-        \ell(x, y) = \begin{cases}
-        \operatorname{mean}(L), & \text{if reduction} = \text{'mean';}\\
-        \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
+        \ell(x, y) = \begin{
+    cases}
+        \operatorname{mean}(L), & \text{
+    if reduction} = \text{
+    'mean';}\\
+        \operatorname{sum}(L),  & \text{
+    if reduction} = \text{
+    'sum'.}
         \end{cases}
 
     where :math:`L = \{l_1,\dots,l_N\}^\top`.
@@ -4505,8 +4696,11 @@ def conv1d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
     r"""
     Applies a 1D convolution over an input tensor.
     The input tensor is typically of shape :math:`(N, C_{in}, W_{in})`,
-    where :math:`N` is batch size, :math:`C_{in}` is channel number, :math:`W` is width, :math:`X_i` is
-    the :math:`i^{th}` input value and :math:`b_i` indicates the deviation value of the :math:`i^{th}` input value.
+    where :math:`N` is batch size, :math:`C_{
+    in}` is channel number, :math:`W` is width, :math:`X_i` is
+    the :math:`i^{
+    th}` input value and :math:`b_i` indicates the deviation value of the :math:`i^{
+    th}` input value.
     For each batch of shape :math:`(C_{in}, W_{in})`, the formula is defined as:
 
     .. math::
@@ -4514,16 +4708,22 @@ def conv1d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
         out_j = \sum_{i=0}^{C_{in} - 1} ccor(W_{j}, X_i) + b_j,
 
     where :math:`ccor` is the `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_  operator,
-    :math:`C_{in}` is the input channel number, :math:`j` ranges
-    from :math:`0` to :math:`C_{out} - 1`, :math:`W_{ij}` corresponds to the :math:`i`-th channel of the :math:`j`-th
-    filter and :math:`out_{j}` corresponds to the :math:`j`-th channel of the output. :math:`W_{j}` is a slice
-    of kernel, and it has shape :math:`(\text{kernal_size})`, where :math:`\text{kernel_size}` is the width of
+    :math:`C_{
+    in}` is the input channel number, :math:`j` ranges
+    from :math:`0` to :math:`C_{out} - 1`, :math:`W_{
+    ij}` corresponds to the :math:`i`-th channel of the :math:`j`-th
+    filter and :math:`out_{
+    j}` corresponds to the :math:`j`-th channel of the output. :math:`W_{
+    j}` is a slice
+    of kernel, and it has shape :math:`(\text{kernal_size})`, where :math:`\text{
+    kernel_size}` is the width of
     the convolution kernel. The full kernel has shape :math:`(C_{out}, C_{in} / \text{groups}, \text{kernel_size})`,
     where `groups` is the group number to split the input in the channel dimension.
 
     If the `pad_mode` is set to be "valid", the output width will be :math:`\left \lfloor{
-    1 + \frac{W_{in} + \text{padding[0]} - \text{kernel_size} - (\text{kernel_size} - 1) \times(\text{dilation} - 1)}
-    {\text { stride }}} \right \rfloor`.
+    1 + \frac{W_{in} + \text{padding[0]} - \text{kernel_size} - (\text{kernel_size} - 1) \times(\text{dilation} - 1)} {
+      \text { stride }
+    }} \right \rfloor`.
 
     where :math:`dilation` is spacing between kernel elements, :math:`stride` is The step length of each step,
     :math:`padding` is zero-padding added to both sides of the input.
@@ -4536,7 +4736,9 @@ def conv1d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
 
     Note:
         On Ascend platform, only group convolution in depthwise convolution scenarios is supported.
-        That is, when `groups>1`, condition `C_{in}` = `C_{out}` = `groups` must be satisfied.
+        That is, when `groups>1`, condition `C_{
+    in}` = `C_{
+    out}` = `groups` must be satisfied.
 
     Args:
         input (Tensor): Tensor of shape :math:`(N, C_{in}, W_{in})`.
@@ -4624,7 +4826,9 @@ def conv2d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
     Applies a 2D convolution over an input tensor.
     The input tensor is typically of shape :math:`(N, C_{in}, H_{in}, W_{in})`,
     where :math:`N` is batch size, :math:`C` is channel number, :math:`H` is height, :math:`W` is width, :math:`X_i` is
-    the :math:`i^{th}` input value and :math:`b_i` indicates the deviation value of the :math:`i^{th}` input value.
+    the :math:`i^{
+    th}` input value and :math:`b_i` indicates the deviation value of the :math:`i^{
+    th}` input value.
     For each batch of shape :math:`(C_{in}, H_{in}, W_{in})`, the formula is defined as:
 
     .. math::
@@ -4632,20 +4836,30 @@ def conv2d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
         out_j = \sum_{i=0}^{C_{in} - 1} ccor(W_{ij}, X_i) + b_j,
 
     where :math:`ccor` is the `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_  operator,
-    :math:`C_{in}` is the input channel number, :math:`j` ranges
-    from :math:`0` to :math:`C_{out} - 1`, :math:`W_{ij}` corresponds to the :math:`i`-th channel of the :math:`j`-th
-    filter and :math:`out_{j}` corresponds to the :math:`j`-th channel of the output. :math:`W_{ij}` is a slice
+    :math:`C_{
+    in}` is the input channel number, :math:`j` ranges
+    from :math:`0` to :math:`C_{out} - 1`, :math:`W_{
+    ij}` corresponds to the :math:`i`-th channel of the :math:`j`-th
+    filter and :math:`out_{
+    j}` corresponds to the :math:`j`-th channel of the output. :math:`W_{
+    ij}` is a slice
     of kernel, and it has shape :math:`(\text{kernel_size[0]}, \text{kernel_size[1]})`, where :math:`\text{
-    kernel_size[0]}` and :math:`\text{kernel_size[1]}` are the height and width of the convolution kernel.
+    kernel_size[0]}` and :math:`\text{
+    kernel_size[1]}` are the height and width of the convolution kernel.
     The full kernel has shape :math:`(C_{out}, C_{in} / \text{groups}, \text{kernel_size[0]}, \text{kernel_size[1]})`,
     where `groups` is the group number to split the input in the channel dimension.
 
     If the `pad_mode` is set to be "valid", the output height and width will be :math:`\left \lfloor{
     1 + \frac{H_{in} + \text{padding[0]} + \text{padding[1]} - \text{kernel_size[0]} -
-    (\text{kernel_size[0]} - 1) \times(\text{dilation[0]} - 1)} {\text { stride[0] }}} \right \rfloor` and
+              (\text{kernel_size[0]} - 1) \times(\text{dilation[0]} - 1)} {
+      \text { stride[0] }
+    }} \right \rfloor` and
 
-    :math:`\left \lfloor{1 + \frac{W_{in} + \text{padding[2]} + \text{padding[3]} - \text{kernel_size[1]} -
-    (\text{kernel_size[1]} - 1) \times(\text{dilation[1]} - 1)} {\text { stride[1] }}} \right \rfloor` respectively.
+    :math:`\left \lfloor{
+    1 + \frac{W_{in} + \text{padding[2]} + \text{padding[3]} - \text{kernel_size[1]} -
+              (\text{kernel_size[1]} - 1) \times(\text{dilation[1]} - 1)} {
+      \text { stride[1] }
+    }} \right \rfloor` respectively.
 
     where :math:`dilation` is spacing between kernel elements, :math:`stride` is The step length of each step,
     :math:`padding` is zero-padding added to both sides of the input.
@@ -4658,7 +4872,9 @@ def conv2d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
 
     Note:
         On Ascend platform, only group convolution in depthwise convolution scenarios is supported.
-        That is, when `groups>1`, condition `C_{in}` = `C_{out}` = `groups` must be satisfied.
+        That is, when `groups>1`, condition `C_{
+    in}` = `C_{
+    out}` = `groups` must be satisfied.
 
     Args:
         input (Tensor): Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
@@ -4699,7 +4915,8 @@ def conv2d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
         TypeError: If `stride`, `padding` or `dilation` is neither an int nor a tuple.
         TypeError: `groups` is not an int.
         TypeError: If `bias` is not a Tensor.
-        ValueError: If  the shape of `bias` is not :math:`C_{out}` .
+        ValueError: If  the shape of `bias` is not :math:`C_{
+    out}` .
         ValueError: If `stride` or `dilation` is less than 1.
         ValueError: If `pad_mode` is not one of 'same', 'valid' or 'pad'.
         ValueError: If `padding` is a tuple whose length is not equal to 2.
@@ -4773,9 +4990,12 @@ def hardtanh(input, min_val=-1.0, max_val=1.0):
 
     .. math::
         \text{hardtanh}(input) = \begin{cases}
-            max\_val, & \text{ if } input > max\_val \\
-            min\_val, & \text{ if } input < min\_val \\
-            input, & \text{ otherwise. }
+            max\_val, & \text{
+    if } input > max\_val \\
+            min\_val, & \text{
+    if } input < min\_val \\
+            input, & \text{
+    otherwise. }
         \end{cases}
 
     Linear region range :math:`[min\_val, max\_val]` can be adjusted using `min_val` and `max_val`.
@@ -4824,9 +5044,12 @@ def huber_loss(input, target, reduction='mean', delta=1.0):
     with
 
     .. math::
-        l_n = \begin{cases}
-            0.5 * (x_n - y_n)^2, & \text{if } |x_n - y_n| < delta; \\
-            delta * (|x_n - y_n| - 0.5 * delta), & \text{otherwise. }
+        l_n = \begin{
+    cases}
+            0.5 * (x_n - y_n)^2, & \text{
+    if } |x_n - y_n| < delta; \\
+            delta * (|x_n - y_n| - 0.5 * delta), & \text{
+    otherwise. }
         \end{cases}
 
     where :math:`N` is the batch size.
@@ -4835,9 +5058,14 @@ def huber_loss(input, target, reduction='mean', delta=1.0):
 
     .. math::
         \ell(x, y) =
-        \begin{cases}
-            \operatorname{mean}(L), & \text{if reduction} = \text{"mean";}\\
-            \operatorname{sum}(L),  & \text{if reduction} = \text{"sum".}
+        \begin{
+    cases}
+            \operatorname{mean}(L), & \text{
+    if reduction} = \text{
+    "mean";}\\
+            \operatorname{sum}(L),  & \text{
+    if reduction} = \text{
+    "sum".}
         \end{cases}
 
     Args:
@@ -4899,15 +5127,19 @@ def adaptive_avg_pool1d(input, output_size):
     planes.
 
     Typically, the input is of shape :math:`(N, C, L_{in})`, adaptive_avg_pool1d outputs regional average
-    in the :math:`L_{in}`-dimension. The output is of shape :math:`(N, C, L_{out})`, where :math:`L_{out}`
+    in the :math:`L_{
+    in}`-dimension. The output is of shape :math:`(N, C, L_{out})`, where :math:`L_{
+    out}`
     is defined by `output_size`.
 
     Note:
-        :math:`L_{in}` must be divisible by `output_size`.
+        :math:`L_{
+    in}` must be divisible by `output_size`.
 
     Args:
         input (Tensor): Tensor of shape :math:`(N, C, L_{in})`, with float16 or float32 data type.
-        output_size (int): the target output size :math:`L_{out}`.
+        output_size (int): the target output size :math:`L_{
+    out}`.
 
     Returns:
         Tensor of shape :math:`(N, C, L_{out})`, has the same type as `input`.
@@ -5084,9 +5316,15 @@ def binary_cross_entropy(logits, labels, weight=None, reduction='mean'):
 
     .. math::
         \ell(x, y) = \begin{cases}
-        L, & \text{if reduction} = \text{'none';}\\
-        \operatorname{mean}(L), & \text{if reduction} = \text{'mean';}\\
-        \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
+        L, & \text{
+    if reduction} = \text{
+    'none';}\\
+        \operatorname{mean}(L), & \text{
+    if reduction} = \text{
+    'mean';}\\
+        \operatorname{sum}(L),  & \text{
+    if reduction} = \text{
+    'sum'.}
         \end{cases}
 
     .. warning::
@@ -5139,19 +5377,32 @@ def conv3d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
     the output value of a layer is calculated as:
 
     .. math::
-        \operatorname{out}\left(N_{i}, C_{\text {out}_j}\right)=\operatorname{bias}\left(C_{\text {out}_j}\right)+
-        \sum_{k=0}^{C_{in}-1} ccor(\text {weight}\left(C_{\text {out}_j}, k\right),
-        \operatorname{input}\left(N_{i}, k\right))
+        \operatorname{
+    out}\left(N_{i}, C_{
+    \text{out} _j}\right)=\operatorname{
+    bias}\left(C_{
+    \text{out} _j}\right)+
+        \sum_{k=0}^{C_{in}-1} ccor(\text {
+    weight}\left(C_{\text {out}_j}, k\right),
+        \operatorname{
+    input}\left(N_{i}, k\right))
 
     where :math:`k` is kernel,
     :math:`ccor` is the `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_ ,
-    :math:`C_{in}` is the channel number of the input, :math:`out_{j}` corresponds to the jth channel of
+    :math:`C_{
+    in}` is the channel number of the input, :math:`out_{
+    j}` corresponds to the jth channel of
     the output and :math:`j` is in the range of :math:`[0, C_{out}-1]`. :math:`\text{weight}(C_{\text{out}_j}, k)`
     is a convolution kernel slice with shape
     :math:`(\text{kernel_size[0]}, \text{kernel_size[1]}, \text{kernel_size[2]})`,
-    where :math:`\text{kernel_size[0]}`, :math:`\text{kernel_size[1]}` and :math:`\text{kernel_size[2]}` are
-    the depth, height and width of the convolution kernel respectively. :math:`\text{bias}` is the bias parameter
-    and :math:`\text{X}` is the input tensor.
+    where :math:`\text{
+    kernel_size[0]}`, :math:`\text{
+    kernel_size[1]}` and :math:`\text{
+    kernel_size[2]}` are
+    the depth, height and width of the convolution kernel respectively. :math:`\text{
+    bias}` is the bias parameter
+    and :math:`\text{
+    X}` is the input tensor.
     The shape of full convolution kernel is
     :math:`(C_{out}, C_{in} / \text{groups}, \text{kernel_size[0]}, \text{kernel_size[1]}, \text{kernel_size[2]})`,
     where `groups` is the number of groups to split `input` in the channel dimension.
@@ -5209,41 +5460,68 @@ def conv3d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
         `pad_mode` is 'same':
 
         .. math::
-            \begin{array}{ll} \\
-                D_{out} ＝ \left \lceil{\frac{D_{in}}{\text{stride[0]}}} \right \rceil \\
-                H_{out} ＝ \left \lceil{\frac{H_{in}}{\text{stride[1]}}} \right \rceil \\
-                W_{out} ＝ \left \lceil{\frac{W_{in}}{\text{stride[2]}}} \right \rceil \\
-            \end{array}
+            \begin{array}{
+    ll} \\
+                D_{
+    out} ＝ \left \lceil{
+    \frac{D_{in}} {
+      \text { stride[0] }
+    }} \right \rceil \\
+                H_{
+    out} ＝ \left \lceil{
+    \frac{H_{in}} {
+      \text { stride[1] }
+    }} \right \rceil \\
+                W_{
+    out} ＝ \left \lceil{
+    \frac{W_{in}} {
+      \text { stride[2] }
+    }} \right \rceil \\
+            \end{
+    array}
 
         `pad_mode` is 'valid':
 
         .. math::
-            \begin{array}{ll} \\
-                D_{out} ＝ \left \lfloor{\frac{D_{in} - \text{dilation[0]} \times (\text{kernel_size[0]} - 1) }
-                {\text{stride[0]}} + 1} \right \rfloor \\
-                H_{out} ＝ \left \lfloor{\frac{H_{in} - \text{dilation[1]} \times (\text{kernel_size[1]} - 1) }
-                {\text{stride[1]}} + 1} \right \rfloor \\
-                W_{out} ＝ \left \lfloor{\frac{W_{in} - \text{dilation[2]} \times (\text{kernel_size[2]} - 1) }
-                {\text{stride[2]}} + 1} \right \rfloor \\
-            \end{array}
+            \begin{array}{
+    ll} \\
+                D_{
+    out} ＝ \left \lfloor{
+    \frac{D_{in} - \text{dilation[0]} \times(\text{kernel_size[0]} - 1)} {\text{stride[0]}} + 1} \right \rfloor \\
+                H_{
+    out} ＝ \left \lfloor{
+    \frac{H_{in} - \text{dilation[1]} \times(\text{kernel_size[1]} - 1)} {\text{stride[1]}} + 1} \right \rfloor \\
+                W_{
+    out} ＝ \left \lfloor{
+    \frac{W_{in} - \text{dilation[2]} \times(\text{kernel_size[2]} - 1)} {\text{stride[2]}} + 1} \right \rfloor \\
+            \end{
+    array}
 
         `pad_mode` is 'pad':
 
         .. math::
-            \begin{array}{ll} \\
-                D_{out} ＝ \left \lfloor{\frac{D_{in} + padding[0] + padding[1] - (\text{dilation[0]} - 1) \times
-                \text{kernel_size[0]} - 1 }{\text{stride[0]}} + 1} \right \rfloor \\
-                H_{out} ＝ \left \lfloor{\frac{H_{in} + padding[2] + padding[3] - (\text{dilation[1]} - 1) \times
-                \text{kernel_size[1]} - 1 }{\text{stride[1]}} + 1} \right \rfloor \\
-                W_{out} ＝ \left \lfloor{\frac{W_{in} + padding[4] + padding[5] - (\text{dilation[2]} - 1) \times
-                \text{kernel_size[2]} - 1 }{\text{stride[2]}} + 1} \right \rfloor \\
+            \begin{array}{
+    ll} \\
+                D_{
+    out} ＝ \left \lfloor{
+    \frac{D_{in} + padding[0] + padding[1] - (\text{dilation[0]} - 1) \times
+                \text{kernel_size[0]} - 1} {\text{stride[0]}} + 1} \right \rfloor \\
+                H_{
+    out} ＝ \left \lfloor{
+    \frac{H_{in} + padding[2] + padding[3] - (\text{dilation[1]} - 1) \times
+                \text{kernel_size[1]} - 1} {\text{stride[1]}} + 1} \right \rfloor \\
+                W_{
+    out} ＝ \left \lfloor{
+    \frac{W_{in} + padding[4] + padding[5] - (\text{dilation[2]} - 1) \times
+                \text{kernel_size[2]} - 1} {\text{stride[2]}} + 1} \right \rfloor \\
             \end{array}
 
     Raises:
         TypeError: If `out_channel` or `groups` is not an int.
         TypeError: If `stride`, `padding` or `dilation` is neither an int nor a tuple.
         TypeError: If `bias` is not a Tensor.
-        ValueError: If the shape of `bias` is not :math:`C_{out}`.
+        ValueError: If the shape of `bias` is not :math:`C_{
+    out}`.
         ValueError: If `stride` or `dilation` is less than 1.
         ValueError: If `pad_mode` is not one of 'same', 'valid' or 'pad'.
         ValueError: If `padding` is a tuple whose length is not equal to 4.
@@ -5465,7 +5743,8 @@ def multi_margin_loss(input, target, p=1, margin=1, weight=None, reduction='mean
     .. math::
         \text{loss}(x, y) = \frac{\sum_i \max(0, \text{margin} - x[y] + x[i])^p}{\text{x.size}(0)}
 
-    where :math:`i\in \{0,⋯,x.size(0)−1\}` and :math:`i \ne y`.
+    where :math:`i\in \{
+    0,⋯, x.size(0)−1\}` and :math:`i \ne y`.
 
     Args:
         input (Tensor): Input , with shape :math:`(N, C)`. Data type only support float32, float16 or float64.
@@ -5529,10 +5808,17 @@ def multilabel_margin_loss(input, target, reduction='mean'):
     For each sample in the mini-batch:
 
     .. math::
-        \text{loss}(x, y) = \sum_{ij}\frac{\max(0, 1 - (x[y[j]] - x[i]))}{\text{x.size}(0)}
+        \text{loss}(x, y) = \sum_{
+    ij}\frac{\max(0, 1 - (x[y[j]] - x[i]))}{\text{x.size}(0)}
 
-    where :math:`x \in \left\{0, \; \cdots , \; \text{x.size}(0) - 1\right\}`, \
-    :math:`y \in \left\{0, \; \cdots , \; \text{y.size}(0) - 1\right\}`, \
+    where :math:`x \in \left\{
+    0, \;
+    \cdots, \;
+    \text{x.size}(0) - 1\right\}`, \
+    :math:`y \in \left\{
+    0, \;
+    \cdots, \;
+    \text{y.size}(0) - 1\right\}`, \
     :math:`0 \leq y[j] \leq \text{x.size}(0)-1`, \
     and :math:`i \neq y[j]` for all :math:`i` and :math:`j`.
     :math:`y` and :math:`x` must have the same size.
@@ -5590,12 +5876,25 @@ def multilabel_soft_margin_loss(input, target, weight=None, reduction='mean'):
     and :math:`C` denotes the number of classes.
 
     .. math::
-        \mathcal{loss\left( input , output \right)} = - \frac{1}{N}\frac{1}{C}\sum_{i = 1}^{N}
-        \sum_{j = 1}^{C}\left(output_{ij}\log\frac{1}{1 + e^{- input_{ij}}} + \left( 1 - output_{ij}
-        \right)\log\frac{e^{-input_{ij}}}{1 + e^{-input_{ij}}} \right)
+        \mathcal{loss\left( input , output \right)} = - \frac{1}{
+    N}\frac{1}{
+    C}\sum_{i = 1}^{
+    N}
+        \sum_{j = 1}^{
+    C}\left(output_{
+    ij}\log\frac{1}{1 + e^{- input_{ij}}} + \left( 1 - output_{
+    ij}
+        \right)\log\frac{e^{-input_{ij}}}{
+    1 + e ^ {
+      -input_ {
+        ij
+      }
+    }} \right)
 
-    where :math:`input_{ij}` represents the predicted score of sample :math:`i` for class :math:`j`.
-    :math:`output_{ij}` represents the binary label of sample :math:`i` for class :math:`j`, where
+    where :math:`input_{
+    ij}` represents the predicted score of sample :math:`i` for class :math:`j`.
+    :math:`output_{
+    ij}` represents the binary label of sample :math:`i` for class :math:`j`, where
     sample :math:`i` belongs to class :math:`j` if :math:`output_{ij}=1` , and sample :math:`i` does
     not belong to class :math:`j` if :math:`output_{ij}=0`. For a multi-label classification task, each
     sample may have multiple labels with a value of 1 in the binary label :math:`output`. `weight` will
@@ -5663,10 +5962,11 @@ def elu(input_x, alpha=1.0):
     .. math::
 
         \text{ELU}(x)= \left\{
-        \begin{array}{align}
-            \alpha(e^{x}  - 1) & \text{if } x \le 0\\
-            x & \text{if } x \gt 0\\
-        \end{array}\right.
+    \begin{array} { align }
+    \alpha(e ^ {x} - 1) & \text { if }
+    x \le 0\ x & \text { if }
+    x \gt 0\\
+        \end { array }\right.
 
     Where :math:`x` is the element of input Tensor `input_x`, :math:`\alpha` is param `alpha`,
     it determines the smoothness of ELU.
@@ -5822,19 +6122,27 @@ def lp_pool1d(x, norm_type, kernel_size, stride=None, ceil_mode=False):
     The operation is as follows.
 
     .. math::
-        f(X) = \sqrt[p]{\sum_{x \in X} x^{p}}
+        f(X) = \sqrt[p]{
+      \sum_{x \in X} x ^ { p }
+    }
 
-    Args:
-        x (Tensor): Tensor of shape :math:`(N, C, L_{in})` or :math:`(C, L_{in})`.
-        norm_type (Union[int, float]): Type of normalization, represents p in the formula, can not be 0,
+  Args:
+    x(Tensor)
+        : Tensor of shape : math :`(N, C, L_{in})` or : math :`(C, L_{in})`.norm_type(Union[int, float])
+        : Type of normalization,
+    represents p in the formula, can not be 0,
 
-            - if p = 1, the result obtained is the sum of elements in the pool nucleus(Proportional to average pooling).
-            - if p = :math:`\infty`, the result is the result of maximum pooling.
+    -if p = 1, the result obtained is the sum of elements in the pool nucleus(Proportional to average pooling).- if p =
+                 : math :`\infty`,
+        the result is the result of maximum pooling
+          .
 
-        kernel_size (int): The size of kernel window.
-        stride (int): The distance of kernel moving, an int number that represents
-            the width of movement is stride, if the value is None, the default value `kernel_size` is used;
-        ceil_mode (bool): Whether to use ceil or floor to calculate output shape. Default: False.
+        kernel_size(int)
+        : The size of kernel window.stride(int)
+        : The distance of kernel moving,
+        an int number that represents the width of movement is stride, if the value is None,
+        the default value `kernel_size` is used;
+    ceil_mode (bool): Whether to use ceil or floor to calculate output shape. Default: False.
 
     Returns:
         - **output** (Tensor) - LPPool1d result, with shape :math:`(N, C, L_{out})` or :math:`(C, L_{out})`,
@@ -5900,9 +6208,11 @@ def lp_pool2d(x, norm_type, kernel_size, stride=None, ceil_mode=False):
     :math:`(N, C, H_{in}, W_{in})`, with the same shape as input, the operation is as follows.
 
     .. math::
-        f(X) = \sqrt[p]{\sum_{x \in X} x^{p}}
+        f(X) = \sqrt[p]{
+      \sum_{x \in X} x ^ { p }
+    }
 
-    Args:
+  Args:
         x (Tensor): Tensor of shape :math:`(N, C, H_{in}, W_{in})`.
         norm_type (Union[int, float]): Type of normalization, represents p in the formula, can not be 0,
 
@@ -6176,9 +6486,9 @@ def _in_projection_packed(q, k, v, w, b, k_is_v, q_is_k):
     E = q.shape[-1]
     if k_is_v:
         if q_is_k:
-            # self-attention
+#self - attention
             return linear(q, w, b).tensor_split(3, axis=-1)
-        # encoder-decoder attention
+#encoder - decoder attention
         w_q, w_kv = w.split([E, E * 2])
         if b is None:
             b_q = b_kv = None
@@ -6217,15 +6527,15 @@ def _scaled_dot_product_attention(query, key, value, attn_mask, dropout_p, is_ca
 @constexpr
 def _check_qkv_shape(query_ndim, key_ndim, value_ndim):
     """Check the expected shape for `query, `key`, `value` and returns whether the input is batched."""
-    # Shape check.
+#Shape check.
     if query_ndim == 3:
-        # Batched Inputs
+#Batched Inputs
         is_batched = True
         if key_ndim != 3 or value_ndim != 3:
             raise ValueError(f"For batched `query`, the `key` and `value` must be 3D tensor, "
                              f"but got `key` with {key_ndim}D and `value` with {value_ndim}D.")
     elif query_ndim == 2:
-        # Unbatched Inputs
+#Unbatched Inputs
         is_batched = False
         if key_ndim != 2 or value_ndim != 2:
             raise ValueError(f"For unbatched `query`, the `key` and `value` must be 2D tensor, "
@@ -6257,7 +6567,7 @@ def _check_attn_mask_shape(query_ndim, query_shape, key_shape, attn_mask_ndim,
     """
     Check the expected shape for `attn_mask`.
     """
-    # Shape check.
+#Shape check.
     if query_ndim == 3:
         if attn_mask_ndim not in (2, 3):
             raise ValueError(f"For batched `query`, the `attn_mask` must be `None`, 2-D or 3-D, "
@@ -6318,7 +6628,7 @@ def multi_head_attention_forward(query, key, value, embed_dim_to_check, num_head
     if head_dim * num_heads != embed_dim:
         raise ValueError(f"The `embed_dim` {embed_dim} can not be divisible by `num_heads` {num_heads}.")
     if use_separate_proj_weight:
-        # allow MHA to have different embedding dims when separate projection weights are used
+#allow MHA to have different embedding dims when separate projection weights are used
         if key.shape[:2] != value.shape[:2]:
             raise ValueError(f"The sequence length and batch dims of `key`: {key.shape[:2]} do not match "
                              f"`value`: {value.shape[:2]}.")
@@ -6326,7 +6636,7 @@ def multi_head_attention_forward(query, key, value, embed_dim_to_check, num_head
         if key.shape != value.shape:
             raise ValueError(f"The shape of `key` {key.shape} does not match `value` {value.shape}.")
 
-    # compute in-projection
+#compute in - projection
     if not use_separate_proj_weight:
         if in_proj_weight is None:
             raise ValueError("`use_separate_proj_weight` is ``False`` but `in_proj_weight` got ``None``.")
@@ -6344,7 +6654,7 @@ def multi_head_attention_forward(query, key, value, embed_dim_to_check, num_head
             b_q, b_k, b_v = in_proj_bias.tensor_split(3)
         q, k, v = _in_projection(query, key, value, q_proj_weight, k_proj_weight, v_proj_weight, b_q, b_k, b_v)
 
-    # prep attention mask
+#prep attention mask
     if attn_mask is not None:
         if attn_mask.dtype == mstype.uint8:
             attn_mask = attn_mask.astype(mstype.bool_)
@@ -6352,7 +6662,7 @@ def multi_head_attention_forward(query, key, value, embed_dim_to_check, num_head
             if not ops.is_floating_point(attn_mask) and attn_mask.dtype != mstype.bool_:
                 raise ValueError(f"`attn_mask` only support float, byte, and bool types, "
                                  f"but got not {attn_mask.dtype}.")
-        # ensure attn_mask's ndim is 3
+#ensure attn_mask's ndim is 3
         if attn_mask.ndim == 2:
             correct_2d_size = (tgt_len, src_len)
             if attn_mask.shape != correct_2d_size:
@@ -6472,8 +6782,11 @@ def max_pool2d(x, kernel_size, stride=None, padding=0, dilation=1, return_indice
 
     .. math::
         \text{output}(N_i, C_j, h, w) =
-        \max_{m=0, \ldots, h_{ker}-1} \max_{n=0, \ldots, w_{ker}-1}
-        \text{input}(N_i, C_j, s_0 \times h + m, s_1 \times w + n)
+        \max_{
+          m = 0, \ldots, h_{ker} - 1
+        }
+        \max_ { n = 0, \ldots, w_{ker} - 1 }
+  \text{input}(N_i, C_j, s_0 \times h + m, s_1 \times w + n)
 
     Args:
         x (Tensor): Tensor of shape :math:`(N_{in}, C_{in}, H_{in}, W_{in})` with data type of int8,
