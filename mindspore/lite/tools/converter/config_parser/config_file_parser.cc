@@ -15,6 +15,7 @@
  */
 
 #include "tools/converter/config_parser/config_file_parser.h"
+#include <regex>
 #include "tools/common/parse_config_utils.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
@@ -549,51 +550,67 @@ int ConfigFileParser::ParseTransformQuantString(const std::map<std::string, std:
   return RET_OK;
 }
 
-int ConfigFileParser::ParseGraphKernelString(const std::map<std::string, std::map<std::string, std::string>> &maps){
+int ConfigFileParser::ParseGraphKernelString(const std::map<std::string, std::map<std::string, std::string>> &maps) {
   if (maps.find(kGraphKernelParam) != maps.end()) {
     const auto &map = maps.at(kGraphKernelParam);
-    std::map<std::string, std::string &> parse_map{
-      {"opt_level", graph_kernel_string_.opt_level},
-      {"dump_as_text", graph_kernel_string_.dump_as_text},
-      {"enable_stitch_fusion", graph_kernel_string_.enable_stitch_fusion},
-      {"enable_recompute_fusion", graph_kernel_string_.enable_recompute_fusion},
-      {"enable_parallel_fusion", graph_kernel_string_.enable_parallel_fusion},
-      {"parallel_ops_level", graph_kernel_string_.parallel_ops_level},
-      {"enable_horizontal_fusion", graph_kernel_string_.enable_horizontal_fusion},
-      {"enable_auto_tensor_inplace", graph_kernel_string_.enable_auto_tensor_inplace},
-      {"enable_dynamic_batch", graph_kernel_string_.enable_dynamic_batch},
-      {"enable_low_precision", graph_kernel_string_.enable_low_precision},
-      {"enable_debug_mode", graph_kernel_string_.enable_debug_mode},
-      {"enable_lite_conv_tuning", graph_kernel_string_.enable_lite_conv_tuning},
-      {"enable_vectorization", graph_kernel_string_.enable_vectorization},
-      {"fusion_ops_level", graph_kernel_string_.fusion_ops_level},
-      {"enable_csr_fusion", graph_kernel_string_.enable_csr_fusion},
-      {"reduce_fuse_depth", graph_kernel_string_.reduce_fuse_depth},
-      {"online_tuning", graph_kernel_string_.online_tuning},
-      {"cpu_refer_thread_num", graph_kernel_string_.cpu_refer_thread_num},
-      {"recompute_increment_threshold", graph_kernel_string_.recompute_increment_threshold},
-      {"recompute_peak_threshold", graph_kernel_string_.recompute_peak_threshold},
-      {"composite_op_limit_size", graph_kernel_string_.composite_op_limit_size},
-      {"repository_path", graph_kernel_string_.repository_path},
-      {"target_os", graph_kernel_string_.target_os},
-      {"cpu_arch", graph_kernel_string_.cpu_arch},
-      {"cpu_feature", graph_kernel_string_.cpu_feature},
-      {"cpu_type", graph_kernel_string_.cpu_type},
-      {"kernel_generator", graph_kernel_string_.kernel_generator},
-      {"enable_expand_ops", graph_kernel_string_.enable_expand_ops},
-      {"enable_expand_ops_only", graph_kernel_string_.enable_expand_ops_only},
-      {"disable_expand_ops", graph_kernel_string_.disable_expand_ops},
-      {"enable_cluster_ops", graph_kernel_string_.enable_cluster_ops},
-      {"enable_cluster_ops_only", graph_kernel_string_.enable_cluster_ops_only},
-      {"disable_cluster_ops", graph_kernel_string_.disable_cluster_ops},
-      {"enable_simplify_exprs_only", graph_kernel_string_.enable_simplify_exprs_only},
-      {"disable_simplify_exprs", graph_kernel_string_.disable_simplify_exprs},
-      {"enable_pass", graph_kernel_string_.enable_pass},
-      {"disable_pass", graph_kernel_string_.disable_pass},
+    std::unordered_set<std::string> parse_set{
+      "opt_level",
+      "dump_as_text",
+      "enable_stitch_fusion",
+      "enable_recompute_fusion",
+      "enable_parallel_fusion",
+      "parallel_ops_level",
+      "enable_horizontal_fusion",
+      "enable_auto_tensor_inplace",
+      "enable_dynamic_batch",
+      "enable_low_precision",
+      "enable_debug_mode",
+      "enable_lite_conv_tuning",
+      "enable_vectorization",
+      "fusion_ops_level",
+      "enable_csr_fusion",
+      "reduce_fuse_depth",
+      "online_tuning",
+      "cpu_refer_thread_num",
+      "recompute_increment_threshold",
+      "recompute_peak_threshold",
+      "composite_op_limit_size",
+      "repository_path",
+      "target_os",
+      "cpu_arch",
+      "cpu_feature",
+      "cpu_type",
+      "kernel_generator",
+      "enable_expand_ops",
+      "enable_expand_ops_only",
+      "disable_expand_ops",
+      "enable_cluster_ops",
+      "enable_cluster_ops_only",
+      "disable_cluster_ops",
+      "enable_simplify_exprs_only",
+      "disable_simplify_exprs",
+      "enable_pass",
+      "disable_pass",
     };
-    return SetMapData(map, parse_map, kTransformQuantParam);
+    std::regex reg_on("[oO][nN]");
+    for (const auto &item : map) {
+      if (parse_set.find(item.first) == parse_set.end()) {
+        MS_LOG(ERROR) << "INPUT ILLEGAL: `" << item.first << "` is not supported in "
+                      << "[" << kGraphKernelParam << "]";
+        return RET_INPUT_PARAM_INVALID;
+      } else {
+        std::stringstream oss;
+        if (std::regex_match(item.second, reg_on)) {
+          oss << "--" << item.first;
+        } else {
+          oss << "--" << item.first << "=" << item.second;
+        }
+        graph_kernel_string_.emplace_back(oss.str());
+      }
+    }
+    return RET_OK;
   }
-  return RET_OK; 
+  return RET_OK;
 }
 }  // namespace lite
 }  // namespace mindspore

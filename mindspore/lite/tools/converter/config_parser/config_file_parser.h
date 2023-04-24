@@ -116,45 +116,7 @@ struct TransformQuantString {
   std::string export_precision_mode;
 };
 
-struct GraphKernelString{
-  std::string opt_level;
-  std::string dump_as_text;
-  std::string enable_stitch_fusion;
-  std::string enable_recompute_fusion;
-  std::string enable_parallel_fusion;
-  std::string parallel_ops_level;
-  std::string enable_horizontal_fusion;
-  std::string enable_auto_tensor_inplace;
-  std::string enable_dynamic_batch;
-  std::string enable_low_precision;
-  std::string enable_debug_mode;
-  std::string enable_lite_conv_tuning;
-  std::string enable_vectorization;
-  std::string fusion_ops_level;
-  std::string enable_csr_fusion;
-  std::string reduce_fuse_depth;
-  std::string online_tuning;
-  std::string cpu_refer_thread_num;
-  std::string recompute_increment_threshold;
-  std::string recompute_peak_threshold;
-  std::string composite_op_limit_size;
-  std::string repository_path;
-  std::string target_os;
-  std::string cpu_arch;
-  std::string cpu_feature;
-  std::string cpu_type;
-  std::string kernel_generator;
-  std::string enable_expand_ops;
-  std::string enable_expand_ops_only;
-  std::string disable_expand_ops;
-  std::string enable_cluster_ops;
-  std::string enable_cluster_ops_only;
-  std::string disable_cluster_ops;
-  std::string enable_simplify_exprs_only;
-  std::string disable_simplify_exprs;
-  std::string enable_pass;
-  std::string disable_pass;
-};
+using GraphKernelString = std::vector<std::string>;
 
 class ConfigFileParser {
  public:
@@ -173,6 +135,7 @@ class ConfigFileParser {
   MicroParamString GetMicroParamString() { return this->micro_param_string_; }
   CpuOptionCfgString GetCpuOptionCfgString() { return this->cpu_option_cfg_string_; }
   TransformQuantString GetTransformQuantString() const { return this->transform_quant_string_; }
+  GraphKernelString GetGraphKernelString() const { return this->graph_kernel_string_; }
 
  private:
   int ParseDataPreProcessString(const std::map<std::string, std::map<std::string, std::string>> &maps);
