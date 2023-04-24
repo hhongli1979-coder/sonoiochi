@@ -36,6 +36,8 @@ MS_API std::vector<std::string> SplitStringToVector(const std::string &raw_str, 
 
 std::vector<std::string> SplitStringToVector(const std::string &raw_str, const std::string &delimiter);
 
+std::vector<std::string> SplitFirstDelimiterStringToVector(const std::string &raw_str, const char &delimiter);
+
 MS_API bool ConvertIntNum(const std::string &str, int *value);
 
 bool ConvertDoubleNum(const std::string &str, double *value);
