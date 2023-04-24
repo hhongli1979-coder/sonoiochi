@@ -29,7 +29,6 @@
 #include "frontend/operator/composite/composite.h"
 #include "utils/info.h"
 #include "pipeline/jit/debug/trace.h"
-#include "frontend/expander/bprop/bprop.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "utils/profile.h"
 #include "include/common/utils/primitive_utils.h"
@@ -1655,7 +1654,7 @@ void AutoGradCellImpl::BackPropagate() {
     }
     // Replace real dout to fake dout, update replace result to eliminate tuplegetitem
     // when accumulate_dout is tuplegetitem
-    Replace(fn->fake_dout(), fn->accumulate_dout(), true);
+    Replace(fn->fake_dout(), fn->accumulate_dout(), &ad_param()->users_.dout_user_, true);
     // replace edges which exist fake dout
     fn->ReplaceEdges();
     MS_LOG(DEBUG) << "Begin backpropagate: " << variable->ToString();
@@ -1801,18 +1800,26 @@ void AutoGradCellImpl::SetOutput(const tensor::TensorPtrList &weights, const std
 
 void AutoGradCellImpl::AddUser(const AnfNodePtr &node, const CNodePtr &user, size_t index) {
   MS_EXCEPTION_IF_NULL(ad_param_);
-  if (ad_param()->users_.find(node) == ad_param()->users_.end()) {
-    ad_param()->users_[node] = {};
+  if (ad_param()->users_.dout_user_.find(node) == ad_param()->users_.dout_user_.end()) {
+    ad_param()->users_.dout_user_[node] = {};
   }
-  (void)ad_param()->users_[node].emplace_back(user, index);
+  (void)ad_param()->users_.dout_user_[node].emplace_back(user, index);
 }
 
-void AutoGradCellImpl::Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node, bool need_update) {
+void AutoGradCellImpl::AddTupleGetItemUser(const AnfNodePtr &node, const CNodePtr &user, size_t index) {
   MS_EXCEPTION_IF_NULL(ad_param_);
-  if (ad_param()->users_.find(old_node) == ad_param()->users_.end()) {
+  if (ad_param()->users_.tuple_getitem_user_.find(node) == ad_param()->users_.tuple_getitem_user_.end()) {
+    ad_param()->users_.tuple_getitem_user_[node] = {};
+  }
+  (void)ad_param()->users_.tuple_getitem_user_[node].emplace_back(user, index);
+}
+
+void AutoGradCellImpl::Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node, UserType *user, bool need_update) {
+  MS_EXCEPTION_IF_NULL(ad_param_);
+  if ((*user).find(old_node) == (*user).end()) {
     return;
   }
-  auto &old_node_users = ad_param()->users_[old_node];
+  const auto &old_node_users = (*user)[old_node];
   for (const auto &pair_node : old_node_users) {
     auto cnode = pair_node.first.lock();
     if (cnode == nullptr) {
@@ -1823,29 +1830,25 @@ void AutoGradCellImpl::Replace(const AnfNodePtr &old_node, const AnfNodePtr &new
       MS_LOG(EXCEPTION) << "exception for index:" << index << "greater than cnode size:" << cnode->size();
     }
     cnode->set_input(index, new_node);
-    if (need_update) {
-      AddUser(new_node, cnode, index);
+    if (need_update && IsPrimitiveCNode(new_node, prim::kPrimTupleGetItem)) {
+      AddTupleGetItemUser(new_node, cnode, index);
     }
   }
 }
 
 void AutoGradCellImpl::ElimateTupleGetItem() {
-  for (auto &user : ad_param()->users_) {
+  for (auto &user : ad_param()->users_.tuple_getitem_user_) {
     auto old_node = user.first;
-    if (!old_node->isa<CNode>()) {
+    auto old_cnode = old_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(old_cnode);
+    auto tuple_node = old_cnode->input(kIndex1);
+    if (!IsPrimitiveCNode(tuple_node, prim::kPrimMakeTuple)) {
       continue;
     }
-    auto old_cnode = old_node->cast<CNodePtr>();
-    if (IsPrimitiveCNode(old_cnode, prim::kPrimTupleGetItem)) {
-      auto tuple_node = old_cnode->input(kIndex1);
-      if (!tuple_node->isa<CNode>() || !IsPrimitiveCNode(tuple_node->cast<CNodePtr>(), prim::kPrimMakeTuple)) {
-        continue;
-      }
-      auto index_value = GetValueNode<Int64ImmPtr>(old_cnode->input(kIndex2));
-      size_t index = LongToSize(index_value->value());
-      auto tuple_cnode = tuple_node->cast<CNodePtr>();
-      Replace(old_node, tuple_cnode->input(index + 1));
-    }
+    auto index_value = GetValueNode<Int64ImmPtr>(old_cnode->input(kIndex2));
+    size_t index = LongToSize(index_value->value());
+    auto tuple_cnode = tuple_node->cast<CNodePtr>();
+    Replace(old_node, tuple_cnode->input(index + 1), &ad_param()->users_.tuple_getitem_user_);
   }
 }
 
@@ -1882,14 +1885,14 @@ void AutoGradCellImpl::DoParameterReplaceByUser(const AnfNodePtrList &weights, b
   const auto &parameters = ad_param()->tape_->parameters();
   auto cell_inputs_size = cell_inputs_.size();
   for (size_t i = 0; i < cell_inputs_size; ++i) {
-    Replace(cell_inputs_[i].first, parameters[i]);
+    Replace(cell_inputs_[i].first, parameters[i], &ad_param()->users_.dout_user_);
   }
   size_t weight_offset = cell_inputs_size;
   if (has_sens_arg) {
     weight_offset = weight_offset + 1;
   }
   for (size_t i = 0; i < weights.size(); ++i) {
-    Replace(weights[i], parameters[weight_offset + i]);
+    Replace(weights[i], parameters[weight_offset + i], &ad_param()->users_.dout_user_);
   }
   for (auto &weight : weights_used_in_graph_) {
     auto t = PyNativeAlgo::Common::GetTensorFromParam(weight);
@@ -1899,7 +1902,7 @@ void AutoGradCellImpl::DoParameterReplaceByUser(const AnfNodePtrList &weights, b
       auto value_node = NewValueNode(t);
       MS_EXCEPTION_IF_NULL(weight->abstract());
       value_node->set_abstract(weight->abstract());
-      Replace(weight, value_node);
+      Replace(weight, value_node, &ad_param()->users_.dout_user_);
     }
   }
 }
