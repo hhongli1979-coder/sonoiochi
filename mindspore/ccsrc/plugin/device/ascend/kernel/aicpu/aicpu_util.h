@@ -138,9 +138,6 @@ constexpr auto kUniqueConsecutive = "UniqueConsecutive";
 constexpr auto kRandomShuffle = "RandomShuffle";
 constexpr auto kHSigmoid = "HSigmoid";
 constexpr auto kHSigmoidGrad = "HSigmoidGrad";
-constexpr auto kIsInf = "IsInf";
-constexpr auto kIsNan = "IsNan";
-constexpr auto kLogMatrixDeterminant = "LogMatrixDeterminant";
 constexpr auto kSegmentMean = "SegmentMean";
 constexpr auto kSegmentSum = "SegmentSum";
 constexpr auto kCross = "Cross";
@@ -152,13 +149,10 @@ constexpr auto kScatterNdMax = "ScatterNdMax";
 constexpr auto kScatterNdMin = "ScatterNdMin";
 constexpr auto kTril = "Tril";
 constexpr auto kSub = "Sub";
-constexpr auto kDiv = "Div";
 constexpr auto kNeg = "Neg";
 constexpr auto kNotEqual = "NotEqual";
 constexpr auto kConj = "Conj";
 constexpr auto kConjugateTranspose = "ConjugateTranspose";
-constexpr auto kCheckNumerics = "CheckNumerics";
-constexpr auto kLog1p = "Log1p";
 constexpr auto kRsqrt = "Rsqrt";
 constexpr auto kSquare = "Square";
 constexpr auto kSparseSegmentMeanGrad = "SparseSegmentMeanGrad";
@@ -174,13 +168,11 @@ constexpr auto kTan = "Tan";
 constexpr auto kTanhGrad = "TanhGrad";
 constexpr auto kRound = "Round";
 constexpr auto kRightShift = "RightShift";
-constexpr auto kFloorDiv = "FloorDiv";
 constexpr auto kAddcdiv = "Addcdiv";
 constexpr auto kAddcmul = "Addcmul";
 constexpr auto kAdd = "Add";
 constexpr auto kTriu = "Triu";
 constexpr auto kUniformCandidateSampler = "UniformCandidateSampler";
-constexpr auto kExpand = "Expand";
 constexpr auto kExpandDims = "ExpandDims";
 constexpr auto kReshape = "Reshape";
 constexpr auto kFlatten = "Flatten";
@@ -188,16 +180,13 @@ constexpr auto kSqueeze = "Squeeze";
 constexpr auto kMatrixBandPart = "MatrixBandPart";
 constexpr auto kMatrixDiagPartV3 = "MatrixDiagPartV3";
 constexpr auto kMatrixDiagV3 = "MatrixDiagV3";
-constexpr auto kBetainc = "Betainc";
 constexpr auto kCompareAndBitpack = "CompareAndBitpack";
 constexpr auto kZeta = "Zeta";
 constexpr auto kSquaredDifference = "SquaredDifference";
-constexpr auto kZerosLike = "ZerosLike";
 constexpr auto kEqual = "Equal";
 constexpr auto kGreaterEqual = "GreaterEqual";
 constexpr auto kGreater = "Greater";
 constexpr auto kOnesLike = "OnesLike";
-constexpr auto kSign = "Sign";
 constexpr auto kFmax = "Fmax";
 constexpr auto kGLU = "GLU";
 constexpr auto kFmin = "Fmin";
@@ -245,9 +234,6 @@ const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kAdd,
                                           kLess,
                                           kLinSpace,
-                                          kIsInf,
-                                          kIsNan,
-                                          kLogMatrixDeterminant,
                                           kCross,
                                           kGridSampler2D,
                                           kGridSampler2DGrad,
@@ -257,18 +243,14 @@ const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kScatterNdMin,
                                           kTril,
                                           kSub,
-                                          kDiv,
                                           kNeg,
                                           kNonZero,
                                           kNotEqual,
                                           kConjugateTranspose,
-                                          kCheckNumerics,
                                           kCumSum,
                                           kUpsampleNearest3D,
                                           kUpsampleNearest3DGrad,
                                           kUpsampleTrilinear3D,
-                                          kUpsampleNearest3DGrad,
-                                          kLog1p,
                                           kRsqrt,
                                           kSquare,
                                           kACos,
@@ -281,24 +263,19 @@ const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kTanhGrad,
                                           kRound,
                                           kRightShift,
-                                          kFloorDiv,
                                           kAddcdiv,
                                           kAddcmul,
                                           kTriu,
-                                          kExpand,
                                           kMatrixBandPart,
                                           kMatrixDiagPartV3,
                                           kMatrixDiagV3,
-                                          kBetainc,
                                           kCompareAndBitpack,
                                           kZeta,
                                           kSquaredDifference,
-                                          kZerosLike,
                                           kEqual,
                                           kOnesLike,
                                           kStatelessDropOutGenMask,
                                           kTopK,
-                                          kSign,
                                           kRealDiv,
                                           kGreaterEqual,
                                           kAffineGrid};

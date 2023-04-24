@@ -1,5 +1,5 @@
 /**
- * Copyright (c) Huawei Technologies Co., Ltd. 2021-2021. All rights reserved.
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,9 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#ifndef AICPU_KERNELS_NORMALIZED_REDUCE_SUM_H
-#define AICPU_KERNELS_NORMALIZED_REDUCE_SUM_H
+#ifndef AICPU_KERNELS_NORMALIZED_REDUCE_SUM_H_
+#define AICPU_KERNELS_NORMALIZED_REDUCE_SUM_H_
 
 #include "cpu_ops_kernel.h"
 
@@ -25,32 +24,22 @@ class ReduceSumCpuKernel : public CpuKernel {
   ReduceSumCpuKernel() = default;
   ~ReduceSumCpuKernel() override = default;
 
+ protected:
   uint32_t Compute(CpuKernelContext &ctx) override;
 
  private:
-  uint32_t ReduceSumCheck(const CpuKernelContext &ctx) const;
+  template <typename T1, typename T2>
+  uint32_t ReduceSumCompute1(CpuKernelContext &ctx);
+
+  template <typename T1, typename T2>
+  uint32_t ReduceSumCompute2(CpuKernelContext &ctx);
+
+  bool NextIndex(const int32_t num_dims, const std::vector<int64_t> *dims, std::vector<int64_t> *current);
 
   template <typename T>
-  uint32_t ReduceSumCompute(const CpuKernelContext &ctx);
-
-  template <typename T>
-  uint32_t ReduceSumOneAxes(const T *input_data, std::vector<int64_t> &input_shape, T *output_data, int64_t output_num,
-                            std::vector<int64_t> &axes, uint32_t &axes_idx);
-
-  template <typename T, typename T2>
-  uint32_t ReduceSumCompute2(const CpuKernelContext &ctx);
-
-  template <typename T, typename T2>
-  uint32_t ReduceSumOneAxes2(const T *input_data, int64_t input_num, std::vector<int64_t> input_shape, T *output_data,
-                             int64_t output_num, std::vector<int64_t> &axes, uint32_t &axes_idx);
-
-  template <typename T1>
-  uint32_t ReduceSumDedupAxes(CpuKernelContext &ctx);
-
-  uint32_t ReduceSumParseAxes(std::vector<int64_t> &input_shape, std::vector<int64_t> &axes, uint32_t &axes_idx,
-                              int64_t &inner, int64_t &outer, int64_t &depth) const;
-
-  std::vector<int64_t> axes_;
+  size_t ReducedOutputOffset(const int32_t num_dims, const std::vector<int64_t> *dims,
+                             const std::vector<int64_t> *index, const int64_t num_axis, const std::vector<T> *axis);
+  bool ignore_nan_ = false;
 };
 }  // namespace aicpu
 #endif
