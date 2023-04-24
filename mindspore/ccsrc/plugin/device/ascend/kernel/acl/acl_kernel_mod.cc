@@ -46,6 +46,17 @@ void AclKernelMod::GetInputInfo(const std::vector<KernelTensorPtr> &inputs) {
                       << " - input's size:" << inputs.size();
   }
 
+  auto attrs = primitive_ptr_->attrs();
+  string format;
+  if (attrs.count("format") != 0) {
+    auto attr_value = attrs.at("format");
+    if (attr_value->isa<StringImm>()) {
+      format = GetValue<std::string>(attr_value);
+    } else {
+      MS_LOG(WARNING) << "The attr format is not a valid value.";
+    }
+  }
+
   size_t idx = 0;
   for (auto &input : inputs) {
     MS_EXCEPTION_IF_NULL(input);
@@ -58,7 +69,12 @@ void AclKernelMod::GetInputInfo(const std::vector<KernelTensorPtr> &inputs) {
       // early stop if any input shape contains -1/-2, which means input shape is dynamic
       MS_LOG(EXCEPTION) << "In Resize function, input shape must be valid!";
     }
-    params.ori_format = transform::AclHelper::ConvertOriginShapeAndFormat(kernel_name_, idx, true, &shape);
+    if (format.length() != 0) {
+      params.ori_format = format;
+    } else {
+      params.ori_format = transform::AclHelper::ConvertOriginShapeAndFormat(kernel_name_, idx, true, &shape);
+    }
+
     params.ori_shape = shape;
     params.dev_format = input_device_formats_[idx];
     device_shape = trans::TransShapeToDevice(shape, params.dev_format, device_type);
@@ -75,6 +91,17 @@ int AclKernelMod::GetOutputInfo(const BaseOperatorPtr &base_operator, const std:
                       << " - output's size:" << outputs.size();
   }
 
+  auto attrs = primitive_ptr_->attrs();
+  string format;
+  if (attrs.count("format") != 0) {
+    auto attr_value = attrs.at("format");
+    if (attr_value->isa<StringImm>()) {
+      format = GetValue<std::string>(attr_value);
+    } else {
+      MS_LOG(WARNING) << "The attr format is not a valid value.";
+    }
+  }
+
   size_t idx = 0;
   for (auto &output : outputs) {
     MS_EXCEPTION_IF_NULL(output);
@@ -85,7 +112,11 @@ int AclKernelMod::GetOutputInfo(const BaseOperatorPtr &base_operator, const std:
     size_t tensor_size = 0;
 
     auto shape = output->GetShapeVector();
-    params.ori_format = transform::AclHelper::ConvertOriginShapeAndFormat(kernel_name_, idx, false, &shape);
+    if (format.length() != 0) {
+      params.ori_format = format;
+    } else {
+      params.ori_format = transform::AclHelper::ConvertOriginShapeAndFormat(kernel_name_, idx, false, &shape);
+    }
     auto device_shape = shape;
     if (!IsValidShape(shape)) {
       auto max_shape = output->GetMaxShape();
