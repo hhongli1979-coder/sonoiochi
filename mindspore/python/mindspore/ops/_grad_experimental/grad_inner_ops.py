@@ -273,6 +273,16 @@ def get_bprop_convert_to_ms_tensor(self):
     return bprop
 
 
+@bprop_getters.register(inner.CastToScalar)
+def get_bprop_cast_to_scalar(self):
+    """Generate bprop for CastToScalar"""
+
+    def bprop(x, t, out, dout):
+        return dout, t
+
+    return bprop
+
+
 @bprop_getters.register(inner.SiLU)
 def get_bprop_silu(self):
     """Generate bprop for SiLU"""

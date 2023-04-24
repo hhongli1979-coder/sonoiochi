@@ -191,6 +191,10 @@ abstract::AbstractBasePtr MakeNewAbstract(const AnfNodePtr &input, const tensor:
       auto tensor_data = reinterpret_cast<int64_t *>(depended_value->data_c());
       MS_EXCEPTION_IF_NULL(tensor_data);
       new_abs = std::make_shared<abstract::AbstractScalar>(*tensor_data);
+    } else if (type == kNumberTypeFloat32) {
+      auto tensor_data = reinterpret_cast<float *>(depended_value->data_c());
+      MS_EXCEPTION_IF_NULL(tensor_data);
+      new_abs = std::make_shared<abstract::AbstractScalar>(*tensor_data);
     } else {
       MS_LOG(EXCEPTION) << "Unsupported type: " << type;
     }

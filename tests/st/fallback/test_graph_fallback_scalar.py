@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ test graph JIT Fallback runtime feature """
+import os
 import math
 import pytest
 import mindspore as ms
@@ -58,7 +59,11 @@ def test_return_scalar_tuple():
     assert isinstance(out[2], int) and out[2] == 24
 
 
-@pytest.mark.skip(reason="No support by now.")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_builtin_int():
     """
     Feature: Return scalar.
@@ -69,13 +74,19 @@ def test_builtin_int():
     def func(x):
         return int(x)
 
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '1'
     x = ms.Tensor(1)
     out = func(x)
     print(f'out: {out}')
     assert isinstance(out, int) and out == 1
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '0'
 
 
-@pytest.mark.skip(reason="No support by now.")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_builtin_float():
     """
     Feature: Return scalar.
@@ -86,13 +97,20 @@ def test_builtin_float():
     def func(x):
         return float(x)
 
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '1'
     x = ms.Tensor(1.0)
     out = func(x)
     print(f'out: {out}')
     assert isinstance(out, float) and math.isclose(out, 1, abs_tol=1e-5)
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '0'
 
 
 @pytest.mark.skip(reason="No support by now.")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_builtin_bool():
     """
     Feature: Return scalar.
@@ -103,13 +121,19 @@ def test_builtin_bool():
     def func(x):
         return bool(x)
 
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '1'
     x = ms.Tensor(1)
     out = func(x)
     print(f'out: {out}')
     assert out is True
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '0'
 
 
-@pytest.mark.skip(reason="No support by now.")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_scalar_in_tuple_output():
     """
     Feature: Return scalar.
@@ -118,17 +142,91 @@ def test_scalar_in_tuple_output():
     """
     @ms.jit
     def func(x):
-        return int(x), float(x), bool(x)
+        return int(x), float(x)
 
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '1'
     x = ms.Tensor(10)
     out = func(x)
     print(f'out: {out}')
     assert isinstance(out[0], int) and out[0] == 10
     assert isinstance(out[1], float) and math.isclose(out[1], 10, abs_tol=1e-5)
-    assert isinstance(out[2], bool) and out[2] is True
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '0'
 
 
 @pytest.mark.skip(reason="No support by now.")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_int_asnumpy():
+    """
+    Feature: Return scalar.
+    Description: Support tensor.asnumpy().
+    Expectation: No exception.
+    """
+    @ms.jit
+    def func(x):
+        return int(x.asnumpy())
+
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '1'
+    x = ms.Tensor([5])
+    out = func(x)
+    print(f'out: {out}')
+    assert out == 5
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '0'
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_int_mutable():
+    """
+    Feature: Return scalar.
+    Description: Support mutable.
+    Expectation: No exception.
+    """
+    @ms.jit
+    def func(x):
+        return int(x)
+
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '1'
+    out = func(ms.mutable(1))
+    print(f'out: {out}')
+    assert isinstance(out, int) and out == 1
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '0'
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_float_mutable():
+    """
+    Feature: Return scalar.
+    Description: Support mutable.
+    Expectation: No exception.
+    """
+    @ms.jit
+    def func(x):
+        return float(x)
+
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '1'
+    out = func(ms.mutable(1.0))
+    print(f'out: {out}')
+    assert isinstance(out, float) and math.isclose(out, 1, abs_tol=1e-5)
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '0'
+
+
+@pytest.mark.skip(reason="No support by now.")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_bool_condition():
     """
     Feature: Return scalar.
@@ -141,13 +239,98 @@ def test_bool_condition():
             return x + 1
         return x - 1
 
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '1'
     x = ms.Tensor(5)
     out = func(x)
     print(f'out: {out}')
-    assert isinstance(out, int) and out == 6
+    assert out == 6
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '0'
 
 
 @pytest.mark.skip(reason="No support by now.")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_int_condition():
+    """
+    Feature: Return scalar.
+    Description: Support scalar calculation.
+    Expectation: No exception.
+    """
+    @ms.jit
+    def func(x):
+        if int(x) == 5:
+            return x + 2
+        return x + 3
+
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '1'
+    x = ms.Tensor(5)
+    out = func(x)
+    print(f'out: {out}')
+    assert out == 7
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '0'
+
+
+@pytest.mark.skip(reason="No support by now.")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_float_condition():
+    """
+    Feature: Return scalar.
+    Description: Support scalar calculation.
+    Expectation: No exception.
+    """
+    @ms.jit
+    def func(x):
+        if float(x):
+            return x - 2
+        return x - 3
+
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '1'
+    x = ms.Tensor(5)
+    out = func(x)
+    print(f'out: {out}')
+    assert out == 3
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '0'
+
+
+@pytest.mark.skip(reason="No support by now.")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_tensor_condition():
+    """
+    Feature: Return scalar.
+    Description: Support scalar calculation.
+    Expectation: No exception.
+    """
+    @ms.jit
+    def func(x):
+        if ms.Tensor(int(x)):
+            return x * 2
+        return x * 3
+
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '1'
+    x = ms.Tensor(5)
+    out = func(x)
+    print(f'out: {out}')
+    assert out == 10
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '0'
+
+
+@pytest.mark.skip(reason="No support by now.")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_scalar_int_calculation():
     """
     Feature: Return scalar.
@@ -158,13 +341,20 @@ def test_scalar_int_calculation():
     def func(x):
         return int(x) + 1
 
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '1'
     x = ms.Tensor(5)
     out = func(x)
     print(f'out: {out}')
-    assert out == 6
+    assert isinstance(out, int) and out == 6
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '0'
 
 
 @pytest.mark.skip(reason="No support by now.")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_combine_calculation():
     """
     Feature: Return scalar.
@@ -175,12 +365,72 @@ def test_combine_calculation():
     def func(x):
         return int(x) + float(x), int(float(x) + 1.5), float(int(x) + 1.5)
 
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '1'
     x = ms.Tensor(5)
     out = func(x)
     print(f'out: {out}')
     assert isinstance(out[0], float) and abs(out[0] - 10) < 1e-6
     assert isinstance(out[1], int) and out[1] == 6
-    assert isinstance(out[2], float) and abs(out[0] - 6.5) < 1e-6
+    assert isinstance(out[2], float) and abs(out[2] - 6.5) < 1e-6
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '0'
+
+
+@pytest.mark.skip(reason="No support by now.")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_scalar_in_inner_function():
+    """
+    Feature: Return scalar.
+    Description: Support scalar in output list.
+    Expectation: No exception.
+    """
+    def inner_func(x):
+        if bool(x):
+            return int(x) + 1
+        return int(x) + 2
+
+    @ms.jit
+    def func(x):
+        return inner_func(x)
+
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '1'
+    x = ms.Tensor(10)
+    out = func(x)
+    print(f'out: {out}')
+    assert out == 11
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '0'
+
+
+@pytest.mark.skip(reason="No support by now.")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_scalar_tuple_in_inner_function():
+    """
+    Feature: Return scalar.
+    Description: Support scalar in output list.
+    Expectation: No exception.
+    """
+    def inner_func(x):
+        if bool(x):
+            return int(x) + 1, x
+        return int(x) + 2, x * 2
+
+    @ms.jit
+    def func(x):
+        return inner_func(x)
+
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '1'
+    x = ms.Tensor(10)
+    out = func(x)
+    print(f'out: {out}')
+    assert out[0] == 11
+    os.environ['MS_DEV_ENABLE_FALLBACK_SCALAR'] = '0'
 
 
 @pytest.mark.level0
@@ -272,25 +522,3 @@ def test_scalar_in_dict_with_empty_tuple():
     out = func()
     print(f'out: {out}')
     assert out == {'x': 1, 'y': (), 'z': 2}
-
-
-@pytest.mark.skip(reason="No support by now.")
-def test_scalar_in_inner_function():
-    """
-    Feature: Return scalar.
-    Description: Support scalar in output list.
-    Expectation: No exception.
-    """
-    def inner_func(x):
-        if bool(x):
-            return int(x) + 1, x
-        return int(x) + 2, x * 2
-
-    @ms.jit
-    def func(x):
-        return inner_func(x)
-
-    x = ms.Tensor(1)
-    out = func(x)
-    print(f'out: {out}')
-    assert out[0] == 2

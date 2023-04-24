@@ -38,7 +38,7 @@ from ...ops.composite import tail, MultitypeFuncGraph, env_get, hyper_add, \
 from ...ops.composite.multitype_ops import _constexpr_utils as const_utils
 from ...ops.composite.multitype_ops import _compile_utils as compile_utils
 from ...ops.operations.math_ops import Median
-from ...ops.operations._inner_ops import Format
+from ...ops.operations._inner_ops import Format, CastToScalar
 from ...ops.operations import _csr_ops
 from ...ops.operations import _map_tensor_ops
 from ...ops.primitive import constexpr, _primexpr
@@ -60,6 +60,7 @@ _reduce_sum_default = P.ReduceSum()
 _reduce_sum_keepdims = P.ReduceSum(True)
 _mean_keepdims = P.ReduceMean(True)
 _csr_mm = _csr_ops.CSRMM()
+_cast_to_scalar = CastToScalar()
 
 itemsize_map = {mstype.bool_: 1, mstype.int8: 1, mstype.uint8: 1,
                 mstype.float16: 2, mstype.int16: 2, mstype.uint16: 2,
@@ -2418,11 +2419,10 @@ def int_func(*data):
     base = 10
     if data_len == 2:
         base = data[1]
-    if isinstance(target, (Tensor, Tensor_, int, float, bool)) and base == 10 and not F.isconstant(target):
-        return F.scalar_cast(target, mstype.int64)
     if not F.isconstant(target):
-        const_utils.raise_type_error(
-            "int() does not support non-constant input.")
+        if base != 10:
+            const_utils.raise_type_error("int() does not support non-constant input when 'base' is specified.")
+        return _cast_to_scalar(target, mstype.int64)
     if isinstance(target, (CSRTensor, COOTensor, RowTensorInner)):
         const_utils.raise_type_error(
             "int() does not support sparse tensor input.")
@@ -2444,11 +2444,8 @@ def float_func(*data):
     if data_len == 0:
         return 0.0
     data = data[0]
-    if isinstance(data, (Tensor, Tensor_, int, float, bool)) and not F.isconstant(data):
-        return F.scalar_cast(data, mstype.float32)
     if not F.isconstant(data):
-        const_utils.raise_type_error(
-            "float() does not support non-constant input.")
+        return _cast_to_scalar(data, mstype.float32)
     if isinstance(data, (CSRTensor, COOTensor, RowTensorInner)):
         const_utils.raise_type_error(
             "float() does not support sparse tensor input.")

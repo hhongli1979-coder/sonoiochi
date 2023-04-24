@@ -3386,6 +3386,56 @@ class CondEvaluator : public TransitionPrimEvaluator {
   }
 };
 
+class CastToScalarEvaluator : public TransitionPrimEvaluator {
+ public:
+  CastToScalarEvaluator() : TransitionPrimEvaluator("CastToScalarEvaluator") {}
+  ~CastToScalarEvaluator() override = default;
+  MS_DECLARE_PARENT(CastToScalarEvaluator, TransitionPrimEvaluator);
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
+                         const AnfNodeConfigPtr &out_conf) override {
+    auto cnode = out_conf->node()->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto cur_graph = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(cur_graph);
+    constexpr auto required_args_size = 2;
+    if (args_abs_list.size() != required_args_size) {
+      MS_LOG(EXCEPTION) << "Expected 2 arguments, but got size: " << args_abs_list.size();
+    }
+    // Check "dtype" argument.
+    constexpr auto dtype_index = 1;
+    auto dtype_abs = args_abs_list[dtype_index];
+    if (!dtype_abs->isa<abstract::AbstractType>()) {
+      MS_LOG(EXCEPTION) << "The second argument should be of type 'mstype.Type', but got " << dtype_abs->ToString();
+    }
+    auto dtype_val = dtype_abs->BuildValue();
+    MS_EXCEPTION_IF_NULL(dtype_val);
+    auto scalar_type = dtype_val->cast<TypePtr>();
+    MS_EXCEPTION_IF_NULL(scalar_type);
+
+    static const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
+    static const auto support_fallback_scalar = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_SCALAR") == "1");
+    if (allow_fallback_runtime && support_fallback_scalar) {
+      // The CastToScalar node will be converted to PyExecute node later.
+      AbstractBasePtr res = std::make_shared<AbstractScalar>(kValueAny, scalar_type);
+      res->set_user_data("__py_execute_abstract__", MakeValue(true));
+      return std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
+    }
+
+    // Convert kPrimCastToScalar to kPrimScalarCast.
+    auto cnode_inputs = cnode->inputs();
+    auto scalar_cast_prim = std::make_shared<Primitive>(kScalarCastOpName);
+    // Need to specify the 'dtype' in input_names.
+    scalar_cast_prim->AddAttr("input_names", MakeValue<std::vector<std::string>>({"input_scalar", "dtype"}));
+    std::vector<AnfNodePtr> new_inputs{NewValueNode(scalar_cast_prim)};
+    (void)new_inputs.insert(new_inputs.end(), cnode_inputs.begin() + 1, cnode_inputs.end());
+    auto new_node = cur_graph->NewCNodeInOrder(new_inputs);
+    new_node->set_debug_info(cnode->debug_info());
+    cur_graph->ReplaceInOrder(cnode, new_node);
+    AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_node, out_conf->context(), out_conf->func_graph());
+    return engine->ForwardConfig(out_conf, fn_conf);
+  }
+};
+
 struct PrimitiveImplInferValue {
   PrimitiveImpl impl_;        // implement function of primitive
   bool eval_value_;           // whether evaluate value
@@ -3450,6 +3500,7 @@ void InitPrimEvaluatorConstructors() {
   constructor[prim::kPrimWithExit] = std::make_shared<WithExitEvaluator>();
   constructor[prim::kPrimJoinedStr] = std::make_shared<JoinedStrEvaluator>();
   constructor[prim::kPrimCond] = std::make_shared<CondEvaluator>();
+  constructor[prim::kPrimCastToScalar] = std::make_shared<CastToScalarEvaluator>();
 }
 }  // namespace
 

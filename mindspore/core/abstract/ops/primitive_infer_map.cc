@@ -220,9 +220,10 @@ std::set<int64_t> RectifyDependListFromDynamicInputAttr(const CNodePtr &cnode, c
         auto is_tensor = input_abstract->isa<abstract::AbstractTensor>();
         bool is_integer = false;
         if (input_abstract->isa<abstract::AbstractScalar>()) {
-          // Now, only scalar with int32/int64 will be used as the output of operator, so only add them to list.
+          // Now, only scalar with int32/int64/float32 will be used as the output of operator, so only add them to list.
           auto scalar_id = input_abstract->BuildType()->type_id();
-          is_integer = (scalar_id == kNumberTypeInt32 || scalar_id == kNumberTypeInt64);
+          is_integer =
+            (scalar_id == kNumberTypeInt32 || scalar_id == kNumberTypeInt64 || scalar_id == kNumberTypeFloat32);
         }
         if (is_tensor || is_integer) {
           (void)rec_depend_list.emplace(SizeToLong(i - 1));

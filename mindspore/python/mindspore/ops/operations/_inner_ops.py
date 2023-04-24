@@ -2429,6 +2429,31 @@ class ConvertToMsTensor(Primitive):
 convert_to_ms_tensor = ConvertToMsTensor()
 
 
+class CastToScalar(Primitive):
+    """
+    Cast the input to scalar type.
+
+    Inputs:
+        - **x** (Any Object) - The instance to be casted to scalar type.
+        - **dtype_** (mindspore.dtype) - The type to be cast.
+
+    Outputs:
+        A scalar.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(10)
+        >>> output = ops.CastToScalar()(x, mstype.Int64)
+        >>> print(output)
+        10
+    """
+    @prim_attr_register
+    def __init__(self):
+        pass
+
+
 class GetGrad(Primitive):
     """
         Use the position id or Parameter object to get the gradient from the output

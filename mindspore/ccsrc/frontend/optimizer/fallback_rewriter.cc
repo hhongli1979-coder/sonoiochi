@@ -900,6 +900,44 @@ class AfterOptARewriter : public BaseRewriter {
     return raise_pyexecute_node;
   }
 
+  // CastToScalar(x, dtype) --> PyExecute()
+  AnfNodePtr ConvertCastToScalar(const CNodePtr &cnode) const {
+    const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
+    if (!allow_fallback_runtime) {
+      return nullptr;
+    }
+
+    constexpr size_t x_index = 1;
+    constexpr size_t dtype_index = 2;
+    auto dtype_abs = cnode->input(dtype_index)->abstract();
+    MS_EXCEPTION_IF_NULL(dtype_abs);
+    auto dtype_val = dtype_abs->BuildValue();
+    MS_EXCEPTION_IF_NULL(dtype_val);
+    auto scalar_type = dtype_val->cast<TypePtr>();
+    MS_EXCEPTION_IF_NULL(scalar_type);
+    auto type_id = NormalizeTypeId(scalar_type->type_id());
+    std::string internal_scalar_arg_str = "__internal_scalar_arg__";
+    std::string script;
+    if (type_id == kNumberTypeInt) {
+      script = "int(" + internal_scalar_arg_str + ")";
+    } else if (type_id == kNumberTypeFloat) {
+      script = "float(" + internal_scalar_arg_str + ")";
+    } else {
+      MS_LOG(EXCEPTION) << "Unsupported type: " << scalar_type->ToString();
+    }
+
+    const auto &fg = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    auto script_node = NewValueNode(std::make_shared<StringImm>(script));
+    auto arg_name_node = NewValueNode(std::make_shared<StringImm>(internal_scalar_arg_str));
+    auto keys_tuple_node = fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), arg_name_node});
+    auto values_tuple_node = fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), cnode->input(x_index)});
+    auto new_node =
+      fg->NewCNodeInOrder({NewValueNode(prim::kPrimPyExecute), script_node, keys_tuple_node, values_tuple_node});
+    MS_LOG(DEBUG) << "Convert CastToScalar: " << cnode->DebugString() << " -> " << new_node->DebugString();
+    return new_node;
+  }
+
   using Converter = AnfNodePtr (ThisClass::*)(const CNodePtr &) const;
   using ConverterMap = std::unordered_map<PrimitivePtr, Converter, PrimitiveHasher, PrimitiveEqual>;
   static inline const ConverterMap converters_{
@@ -921,6 +959,7 @@ class AfterOptARewriter : public BaseRewriter {
     {prim::kPrimDictSetItem, &ThisClass::ConvertDictSetItem},
     {prim::kPrimMakeDict, &ThisClass::ConvertMakeDict},
     {prim::kPrimRaise, &ThisClass::ConvertRaise},
+    {prim::kPrimCastToScalar, &ThisClass::ConvertCastToScalar},
   };
 
   // Convert ValueNode<None> to PyExecute("None", ("None"), ("None")).
