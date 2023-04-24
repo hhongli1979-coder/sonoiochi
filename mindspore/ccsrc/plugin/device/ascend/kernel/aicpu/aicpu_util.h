@@ -172,8 +172,10 @@ constexpr auto kEqual = "Equal";
 constexpr auto kOnesLike = "OnesLike";
 constexpr auto kSign = "Sign";
 constexpr auto kStatelessDropOutGenMask = "StatelessDropOutGenMask";
+constexpr auto kNMSWithMask = "NMSWithMask";
 
-const std::set<std::string> kCpuKernelOps{kIdentity,
+const std::set<std::string> kCpuKernelOps{kNMSWithMask,
+                                          kIdentity,
                                           kMaskedSelect,
                                           kMaskedSelectGrad,
                                           kDynamicStitch,

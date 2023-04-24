@@ -13,6 +13,7 @@
 # limitations under the License.
 
 """aicpu ops"""
+from .nms_with_mask import _nms_with_mask_aicpu
 from .sparse_dense_cwise_add import _sparse_dense_cwise_add_aicpu
 from .sparse_dense_cwise_div import _sparse_dense_cwise_div_aicpu
 from .sparse_dense_cwise_mul import _sparse_dense_cwise_mul_aicpu
