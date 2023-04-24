@@ -76,6 +76,15 @@ void TopCellInfo::GetOpInfo(const FrontendOpRunInfoPtr &op_run_info) const {
   MS_EXCEPTION_IF_NULL(op_run_info);
   op_run_info->op_info.clear();
   op_run_info->op_info += op_run_info->base_op_run_info.op_name + "-" + std::to_string(op_index_);
+  if (PyNativeAlgo::PackFunc::IsPackFunc(op_run_info->op_grad_info->op_prim)) {
+    // The op_name of all PackFunc are same, so ops are distinguished by the corresponding graph id.
+    std::stringstream ss;
+    auto func_graph = op_run_info->op_grad_info->op_prim->GetAttr("recent_graph");
+    MS_EXCEPTION_IF_NULL(func_graph);
+    ss << func_graph.get();
+    auto graph_id = ss.str();
+    op_run_info->op_info += ("-" + graph_id);
+  }
 }
 
 void TopCellInfo::UpdateTopCellInfo(bool forward_already_run, bool need_compile_graph, bool vm_compile) {

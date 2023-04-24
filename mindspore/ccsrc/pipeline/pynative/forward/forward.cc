@@ -262,6 +262,65 @@ void UpdateStubTensor(const FrontendOpRunInfoPtr &op_run_info) {
     op_run_info->stub_output->SetValue(op_run_info->real_out);
   }
 }
+
+size_t GetSizeFromAbstract(const AbstractBasePtr &abstract) {
+  if (!abstract->isa<abstract::AbstractSequence>()) {
+    return 1;
+  }
+  auto tuple_abstract = abstract->cast<abstract::AbstractSequencePtr>();
+  MS_EXCEPTION_IF_NULL(tuple_abstract);
+  return tuple_abstract->elements().size();
+}
+
+void PreProcessForPackFunc(const FrontendOpRunInfoPtr &op_run_info) {
+  auto recent_graph = op_run_info->op_grad_info->op_prim->GetAttr("recent_graph");
+  MS_EXCEPTION_IF_NULL(recent_graph);
+  auto func_graph = recent_graph->cast<FuncGraphPtr>();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  PyNativeAlgo::Common::SetGraphInputAndWeightsInfo(op_run_info, func_graph);
+  op_run_info->input_size = op_run_info->op_grad_info->input_value.size();
+  if (op_run_info->requires_grad) {
+    auto graph_added_output = PyNativeAlgo::PackFunc::GetFuncGraphAddedOutput(func_graph);
+    if (graph_added_output != nullptr) {
+      auto ori_abstract = op_run_info->base_op_run_info.abstract;
+      op_run_info->base_op_run_info.has_added_output = true;
+      auto new_abstract = graph_added_output->output()->abstract();
+      op_run_info->base_op_run_info.abstract = new_abstract;
+      auto added_out_size = GetSizeFromAbstract(new_abstract) - GetSizeFromAbstract(ori_abstract);
+      // Just to record the added_out_size with added_out_value,
+      // added_out_value will be updated in subsequent processing
+      ValuePtrList added_out_values(added_out_size, std::make_shared<Null>());
+      op_run_info->op_grad_info->added_out_value = std::make_shared<ValueSequence>(added_out_values);
+    }
+  }
+}
+
+size_t GetAddedOutSize(const FrontendOpRunInfoPtr &op_run_info) {
+  auto value_tuple = op_run_info->op_grad_info->added_out_value->cast<ValueSequencePtr>();
+  MS_EXCEPTION_IF_NULL(value_tuple);
+  return value_tuple->size();
+}
+
+void ProcessAddedOutput(const FrontendOpRunInfoPtr &op_run_info) {
+  auto value_seq = op_run_info->real_out->cast<ValueSequencePtr>();
+  MS_EXCEPTION_IF_NULL(value_seq);
+  auto values = value_seq->value();
+  // added value:
+  auto added_out_size = GetAddedOutSize(op_run_info);
+  ValuePtrList added_value_vec(values.end() - added_out_size, values.end());
+  op_run_info->op_grad_info->added_out_value = std::make_shared<ValueTuple>(added_value_vec);
+  // update op_run_info:
+  ValuePtrList origin_value_vec(values.begin(), values.end() - added_out_size);
+  if (origin_value_vec.size() == 1) {
+    op_run_info->real_out = origin_value_vec[0];
+    auto output_tensor = utils::cast<tensor::TensorPtr>(op_run_info->real_out);
+    MS_EXCEPTION_IF_NULL(output_tensor);
+    op_run_info->base_op_run_info.abstract = output_tensor->ToAbstract();
+  } else {
+    op_run_info->real_out = std::make_shared<ValueTuple>(origin_value_vec);
+    op_run_info->base_op_run_info.abstract = op_run_info->real_out->ToAbstract();
+  }
+}
 }  // namespace
 
 void ForwardExecutor::ClearForwardTask() {
@@ -388,6 +447,10 @@ void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
     MS_LOG(DEBUG) << "Grad flag: " << op_run_info->requires_grad
                   << " output_get_by_infer_value: " << op_run_info->output_get_by_infer_value;
     return;
+  }
+
+  if (PyNativeAlgo::PackFunc::IsPackFunc(op_run_info->op_grad_info->op_prim)) {
+    PreProcessForPackFunc(op_run_info);
   }
 
   PrepareOpInputs(op_run_info);
@@ -519,6 +582,12 @@ void ForwardExecutor::RunOpBackend(const FrontendOpRunInfoPtr &op_run_info,
                                    const BackendOpRunInfoPtr &backend_op_run_info) {
   // Run op with selected backend, nop is no need run backend
   op_run_info->real_out = RunOpWithBackendPolicy(op_run_info, backend_op_run_info);
+
+  // The PackFunc may have added output
+  if (op_run_info->base_op_run_info.has_added_output) {
+    ProcessAddedOutput(op_run_info);
+  }
+
   // Not use GetNext abs
   if (op_run_info->base_op_run_info.op_name != kGetNextOpName) {
     op_run_info->out_value_id = PyNativeAlgo::Common::GetIdByValue(op_run_info->real_out);
@@ -747,6 +816,12 @@ void ForwardExecutor::PrepareOpOutputs(const FrontendOpRunInfoPtr &op_run_info) 
   CreateOutputTensor(op_run_info->base_op_run_info.abstract, &op_run_info->output_tensors,
                      &op_run_info->device_sync_promises);
   TransformOutputValues(op_run_info);
+
+  // The PackFunc may have added output
+  if (op_run_info->base_op_run_info.has_added_output) {
+    ProcessAddedOutput(op_run_info);
+  }
+
   UpdateOutputStubNodeValue(op_run_info, op_run_info->real_out);
   // Not use GetNext abs
   if (op_run_info->base_op_run_info.op_name != kGetNextOpName) {

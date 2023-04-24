@@ -45,6 +45,9 @@ class MsFunction {
   FuncGraphPtr ProcessMsFunctionFuncGraph(const FuncGraphPtr &ms_func_graph);
   py::object GradMsFunction(const py::object &out, const py::args &args);
   void SaveForwardOutputTensorInfoInBpropGraph(const FuncGraphPtr &func_graph);
+  static void GetUsedCNodeInBpropGraph(const CNodePtr &cnode, const mindspore::HashSet<size_t> &unused_inputs,
+                                       AnfNodePtrList *node_list);
+  static void RunReplace(const std::vector<AnfNodePtr> &added_nodes, const ValuePtrList &total_output_tensors);
 
  private:
   void GradMsFunctionInner(const FrontendOpRunInfoPtr &op_run_info, const GradExecutor *grad_executor,

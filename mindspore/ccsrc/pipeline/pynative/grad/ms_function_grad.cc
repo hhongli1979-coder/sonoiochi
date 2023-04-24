@@ -29,23 +29,6 @@
 namespace mindspore {
 namespace pynative {
 namespace {
-const mindspore::HashSet<std::string> kNotRealOP{
-  kMakeTupleOpName,
-  kMakeListNewOpName,
-  kTupleGetItemOpName,
-  kStopGradientOpName,
-  kUpdateStateOpName,
-  kLoadOPName,
-  kDependOpName,
-  kReturnOpName,
-  kNPUAllocFloatStatusOpName,
-  kNPUGetFloatStatusOpName,
-  kNPUClearFloatStatusOpName,
-  kMirrorOperatorOpName,
-  kSequenceSliceOpName,
-  kSequenceMulOpName,
-};
-
 const mindspore::HashSet<std::string> kExpanderWhiteList{
   kVmapStackAssignOpName,
   kVmapUnstackAssignOpName,
@@ -141,53 +124,6 @@ void ModifyOutputNode(const FuncGraphPtr &func_graph) {
   func_graph->ClearUsedForwardNodes();
 }
 
-bool IsRealOp(const PrimitivePtr &prim) {
-  MS_EXCEPTION_IF_NULL(prim);
-  return kNotRealOP.find(prim->name()) == kNotRealOP.end();
-}
-
-bool IsRealOp(const AnfNodePtr &cnode) {
-  MS_EXCEPTION_IF_NULL(cnode);
-  const auto &prim = GetCNodePrimitive(cnode);
-  if (prim == nullptr) {
-    return false;
-  }
-  return IsRealOp(prim);
-}
-
-void GetUsedCNodeInBpropGraph(const CNodePtr &cnode, const mindspore::HashSet<size_t> &unused_inputs,
-                              AnfNodePtrList *node_list) {
-  MS_EXCEPTION_IF_NULL(cnode);
-  MS_EXCEPTION_IF_NULL(node_list);
-  // Check input used in single op bprop graph. For example,
-  // A = a * b;
-  // B = A * c;
-  // So, A can also replace by its output
-  size_t input_num = cnode->size() - 1;
-  for (size_t i = 0; i < input_num; ++i) {
-    if (unused_inputs.find(i) != unused_inputs.end() && cnode->input(i + 1)->isa<CNode>()) {
-      // Input used by bprop graph, and it is a cnode have produce real output
-      const auto &input_c = cnode->input(i + 1)->cast<CNodePtr>();
-      if (IsPrimitive(input_c, prim::kPrimMakeTuple)) {
-        size_t tuple_input_num = input_c->size() - 1;
-        for (size_t j = 0; j < tuple_input_num; ++j) {
-          if (auto f_node = common::AnfAlgo::VisitKernel(input_c, j).first; f_node->isa<CNode>() && IsRealOp(f_node)) {
-            (void)node_list->emplace_back(f_node);
-          }
-        }
-      } else {
-        if (auto f_node = common::AnfAlgo::VisitKernel(input_c, 0).first; f_node->isa<CNode>() && IsRealOp(f_node)) {
-          (void)node_list->emplace_back(f_node);
-        }
-      }
-    }
-  }
-  // Check output used in single op bprop graph
-  if (unused_inputs.find(cnode->size()) == unused_inputs.end()) {
-    (void)node_list->emplace_back(cnode);
-  }
-}
-
 CNodePtr GetAddedNode(const FuncGraphPtr &ms_func_graph) {
   MS_EXCEPTION_IF_NULL(ms_func_graph);
   if (!ms_func_graph->modify_output()) {
@@ -208,11 +144,54 @@ CNodePtr GetAddedNode(const FuncGraphPtr &ms_func_graph) {
 }
 }  // namespace
 
+void MsFunction::GetUsedCNodeInBpropGraph(const CNodePtr &cnode, const mindspore::HashSet<size_t> &unused_inputs,
+                                          AnfNodePtrList *node_list) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(node_list);
+  // Check input used in single op bprop graph. For example,
+  // A = a * b;
+  // B = A * c;
+  // So, A can also replace by its output
+  size_t input_num = cnode->size() - 1;
+  for (size_t i = 0; i < input_num; ++i) {
+    if (unused_inputs.find(i) == unused_inputs.end() && cnode->input(i + 1)->isa<CNode>()) {
+      // Input used by bprop graph, and it is a cnode have produce real output
+      const auto &input_c = cnode->input(i + 1)->cast<CNodePtr>();
+      if (IsPrimitive(input_c, prim::kPrimMakeTuple)) {
+        size_t tuple_input_num = input_c->size() - 1;
+        for (size_t j = 0; j < tuple_input_num; ++j) {
+          if (auto f_node = common::AnfAlgo::VisitKernel(input_c, j).first;
+              f_node->isa<CNode>() && PyNativeAlgo::Common::IsRealOp(f_node)) {
+            (void)node_list->emplace_back(f_node);
+          }
+        }
+      } else {
+        if (auto f_node = common::AnfAlgo::VisitKernel(input_c, 0).first;
+            f_node->isa<CNode>() && PyNativeAlgo::Common::IsRealOp(f_node)) {
+          (void)node_list->emplace_back(f_node);
+        }
+      }
+    }
+  }
+  // Check output used in single op bprop graph
+  if (unused_inputs.find(cnode->size() - 1) == unused_inputs.end()) {
+    (void)node_list->emplace_back(cnode);
+  }
+}
+
 void MsFunction::RunReplace(const CNodePtr &added_node, const ValuePtrList &total_output_tensors) const {
   MS_EXCEPTION_IF_NULL(added_node);
-  size_t index = 0;
+  std::vector<AnfNodePtr> added_nodes;
   for (size_t i = 1; i < added_node->size(); ++i) {
-    const auto &input_i = added_node->input(i);
+    added_nodes.push_back(added_node->input(i));
+  }
+  return RunReplace(added_nodes, total_output_tensors);
+}
+
+void MsFunction::RunReplace(const std::vector<AnfNodePtr> &added_nodes, const ValuePtrList &total_output_tensors) {
+  size_t index = 0;
+  for (size_t i = 0; i < added_nodes.size(); ++i) {
+    const auto &input_i = added_nodes[i];
     MS_EXCEPTION_IF_NULL(input_i);
     auto cnode = input_i->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
@@ -492,7 +471,7 @@ FuncGraphPtr MsFunction::ProcessMsFunctionFuncGraph(const FuncGraphPtr &ms_func_
     if (prim == nullptr) {
       MS_LOG(EXCEPTION) << "Should be primitive, but: " << node->DebugString();
     }
-    if (!IsRealOp(prim)) {
+    if (!PyNativeAlgo::Common::IsRealOp(prim)) {
       continue;
     }
     MS_LOG(DEBUG) << "Get cnode " << cnode->DebugString();
@@ -509,12 +488,7 @@ FuncGraphPtr MsFunction::ProcessMsFunctionFuncGraph(const FuncGraphPtr &ms_func_
     MS_LOG(DEBUG) << "No need do replace";
     return ms_func_graph;
   }
-  for (const auto &cn : node_list) {
-    auto out = pynative::PyNativeAlgo::Common::CreatOutputTensorValueByAbstract(cn->abstract());
-    const auto &c_node = cn->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(c_node);
-    c_node->set_forward(PyNativeAlgo::Common::CreateValueNodeByValue(out, cn->abstract()), "");
-  }
+  pynative::PyNativeAlgo::Common::SetForward(node_list);
   // Ms_func_graph will be changed output
   auto clone_graph = BasicClone(ms_func_graph);
   ms_func_graph->set_used_forward_nodes(node_list);

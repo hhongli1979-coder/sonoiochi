@@ -67,6 +67,9 @@ struct Common {
                                          TensorGradType grad_type);
   static TensorGradType SetTensorGradInfo(const tensor::TensorPtr &tensor, const TopCellInfoPtr &top_cell);
   static void SetGraphInputAndWeightsInfo(const FrontendOpRunInfoPtr &op_run_info, const FuncGraphPtr &func_graph);
+  static bool IsRealOp(const PrimitivePtr &prim);
+  static bool IsRealOp(const AnfNodePtr &cnode);
+  static void SetForward(const AnfNodePtrList &node_list);
 };
 
 // Parser python
@@ -102,6 +105,16 @@ struct DataConvert {
                                    const TopCellInfoPtr &top_cell);
   static bool RunOpConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v,
                                            size_t input_index);
+};
+
+// pack func
+struct PackFunc {
+  static constexpr auto kAddedOutputGraph = "graph_added_output";
+  static constexpr auto kGradGraph = "grad_graph";
+  static FuncGraphPtr GetFuncGraphAddedOutput(const FuncGraphPtr &func_graph);
+  static bool IsPackFunc(const PrimitivePtr &op_prim) {
+    return op_prim != nullptr && op_prim->name() == prim::kPackFunc;
+  }
 };
 };  // namespace PyNativeAlgo
 }  // namespace pynative

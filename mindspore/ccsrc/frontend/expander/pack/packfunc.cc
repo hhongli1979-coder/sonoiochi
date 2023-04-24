@@ -18,6 +18,7 @@
 #include <unordered_map>
 #include <vector>
 #include <memory>
+#include <string>
 #include "mindspore/core/ops/framework_ops.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "frontend/expander/pack/pack_expander.h"
@@ -45,13 +46,26 @@ bool IsAbstractOutputTensor(const AbstractBasePtr &abs) {
 using PackGraphMap = std::unordered_map<abstract::AbstractBasePtrList, FuncGraphPtr,
                                         abstract::AbstractBasePtrListHasher, abstract::AbstractBasePtrListEqual>;
 
-static std::unordered_map<std::string, PackGraphMap> pack_graph_cache;
-void ClearAllCache() { pack_graph_cache.clear(); }
+// GraphMode needs to clear the PackGraphCache after compilation, but PyNativeMode needs to keep the PackGraphCache.
+constexpr auto kPynativeCacheIndex = 0;
+constexpr auto kGraphCacheIndex = 1;
+static std::unordered_map<std::string, PackGraphMap> pack_graph_cache[kGraphCacheIndex + 1];
+
+void CompileClearAllCache() {
+  pack_graph_cache[kGraphCacheIndex].clear();
+  return;
+}
+
+void ClearAllCache() {
+  pack_graph_cache[kPynativeCacheIndex].clear();
+  pack_graph_cache[kGraphCacheIndex].clear();
+}
 
 FuncGraphPtr ExpandPackFunc(const PrimitivePtr &prim, const abstract::AbstractBasePtrList &abs_list) {
   auto key = GetValue<std::string>(prim->GetAttr("unique_key"));
   PackExpander::is_pynative_mode = GetValue<bool>(prim->GetAttr("is_pynative_mode"));
-  auto &graph_map = pack_graph_cache[key];
+  auto cache_index = PackExpander::is_pynative_mode ? kPynativeCacheIndex : kGraphCacheIndex;
+  auto &graph_map = pack_graph_cache[cache_index][key];
   auto it = graph_map.find(abs_list);
   if (it != graph_map.end()) {
     return it->second;

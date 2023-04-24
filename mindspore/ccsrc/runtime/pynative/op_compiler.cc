@@ -27,6 +27,7 @@
 #ifdef ENABLE_D
 #include "transform/acl_ir/acl_adapter_info.h"
 #endif
+#include "pipeline/pynative/pynative_utils.h"
 
 namespace mindspore {
 using runtime::DeviceAddressUtils;
@@ -209,13 +210,21 @@ KernelGraphPtr OpCompiler::GenerateKernelGraph(const session::BackendOpRunInfoPt
                                                device::DeviceContext *device_context) const {
   MS_EXCEPTION_IF_NULL(session_);
   KernelGraphPtr graph;
-  if (op_run_info->op_prim->name() == "PackFunc") {
+  if (PyNativeAlgo::PackFunc::IsPackFunc(op_run_info->op_prim)) {
     auto recent_graph = op_run_info->op_prim->GetAttr("recent_graph");
     MS_EXCEPTION_IF_NULL(recent_graph);
     auto func_graph = recent_graph->cast<FuncGraphPtr>();
+    MS_EXCEPTION_IF_NULL(func_graph);
+    // grad may be requires the output of some operators in pack
+    if (op_run_info->base_op_run_info.has_added_output) {
+      auto graph_added_output_v = func_graph->get_attr(PyNativeAlgo::PackFunc::kAddedOutputGraph);
+      MS_EXCEPTION_IF_NULL(graph_added_output_v);
+      auto graph_added_output = graph_added_output_v->cast<FuncGraphPtr>();
+      func_graph = graph_added_output;
+    }
     std::vector<KernelGraphPtr> all_out_graph;
     graph = session_->ConstructPackKernelGraph(func_graph, &all_out_graph, device_context->GetDeviceType());
-    graph->set_attr(kAttrPackFunction, MakeValue(True));
+    graph->set_attr(kAttrPackFunction, MakeValue(true));
   } else {
     graph = session_->ConstructSingleOpGraph(op_run_info, op_run_info->base_op_run_info.input_tensor,
                                              op_run_info->base_op_run_info.input_mask,
@@ -342,6 +351,16 @@ void OpCompiler::BatchBuild(const std::vector<KernelGraphPtr> &graphs, const Dev
   }
 }
 
+static std::string PackFuncAddInfo(const pynative::BaseOpRunInfo &op_info, const PrimitivePtr &op_prim) {
+  auto graph_info = GetValue<std::string>(op_prim->GetAttr("unique_key"));
+  if (op_info.has_added_output) {
+    graph_info += "_1_";
+  } else {
+    graph_info += "_0_";
+  }
+  return graph_info;
+}
+
 std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_info, const PrimitivePtr &op_prim) {
   MS_EXCEPTION_IF_NULL(op_prim);
   if (op_info.input_tensor.size() != op_info.input_mask.size()) {
@@ -357,6 +376,9 @@ std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_i
   }
   auto op_name = op_prim->name();
   graph_info += op_name;
+  if (op_name == prim::kPackFunc) {
+    graph_info += PackFuncAddInfo(op_info, op_prim);
+  }
   bool has_hidden_side_effect = op_prim->HasAttr(GRAPH_FLAG_SIDE_EFFECT_HIDDEN);
   for (size_t index = 0; index < op_info.input_tensor.size(); ++index) {
     const auto &input_tensor = op_info.input_tensor[index];
@@ -437,7 +459,7 @@ std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_i
   return graph_info;
 }
 
-void OpCompiler::ClearOpCache(const GraphInfo &graph_info) { (void)op_compiler_infos_.erase(graph_info); }
+void OpCompiler::ClearOpCache(const mindspore::GraphInfo &graph_info) { (void)op_compiler_infos_.erase(graph_info); }
 
 void OpCompiler::ClearAllCache() { op_compiler_infos_.clear(); }
 }  // namespace pynative

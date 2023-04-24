@@ -56,6 +56,9 @@ struct BaseOpRunInfo {
   AbstractBasePtr abstract;
   std::vector<size_t> output_indexes;
   std::vector<int64_t> dyn_input_sizes;
+  // The PackFunc may increase the intermediate output required for grad to the final output.
+  // If it is not a PakcFunc scenario, the `has_added_output` must be false.
+  bool has_added_output = false;
 };
 
 struct AsyncStatus {
@@ -71,6 +74,9 @@ struct OpGradInfo {
   std::vector<ValuePtr> input_value{};
   ValuePtr out_value{nullptr};
   std::vector<TensorGradType> input_value_grad_type{};
+  // The PackFunc may increase the intermediate output required for grad to the final output.
+  // If it is not a PakcFunc scenario, the `added_out_value` must be nullptr.
+  ValuePtr added_out_value{nullptr};
 };
 using OpGradInfoPtr = std::shared_ptr<OpGradInfo>;
 

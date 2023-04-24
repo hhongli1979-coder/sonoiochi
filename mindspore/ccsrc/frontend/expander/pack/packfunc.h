@@ -23,6 +23,7 @@ namespace mindspore {
 namespace expander {
 FuncGraphPtr ExpandPackFunc(const PrimitivePtr &prim, const abstract::AbstractBasePtrList &abs_list);
 void ClearAllCache();
+void CompileClearAllCache();
 }  // namespace expander
 }  // namespace mindspore
 

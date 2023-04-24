@@ -1,4 +1,4 @@
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -28,6 +28,7 @@ from mindspore.nn.optim import Adam
 from mindspore.ops import operations as P
 from mindspore.ops.functional import vmap
 from mindspore.experimental import MapParameter
+from mindspore.ops._packfunc import pack
 
 context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
 
@@ -235,3 +236,37 @@ def test_adam_net_with_map_tensor():
 
         _, values, _ = net.weight.export_data()
         assert np.allclose(values, np.array([[[0.9, 0.9]], [[0.9, 0.9]], [[0.9, 0.9]]]))
+
+
+class NetAdamPack(NetAdam):
+    @pack
+    def construct(self, input_x):
+        return super().construct(input_x)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_adam_pack():
+    """
+    Feature: Adam optimizer
+    Description: Verify if the loss is converged with pack
+    Expectation: success
+    """
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
+    epoch = 3
+    net = NetAdamPack()
+    optimizer = Adam(filter(lambda x: x.requires_grad, net.get_parameters()), learning_rate=0.01)
+    criterion = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
+    net_with_criterion = WithLossCell(net, criterion)
+    train_network = TrainOneStepCell(net_with_criterion, optimizer)
+    train_network.set_train()
+
+    losses2 = []
+    for _ in range(epoch):
+        data = Tensor(np.arange(0, 16).reshape((1, 1, 4, 4)).astype(np.float32) * 0.01)
+        label = Tensor(np.array([0]).astype(np.int32))
+        loss = train_network(data, label)
+        losses2.append(loss.asnumpy())
+    assert losses2[0] > losses2[1]
+    assert losses2[1] > losses2[2]
