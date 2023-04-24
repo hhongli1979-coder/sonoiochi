@@ -58,6 +58,7 @@ class GPUDeviceResManager : public DeviceResManager {
   bool SyncAllStreams() const override;
 
   bool LoadCollectiveCommLib() override;
+  void DumpMemPool() override;
 
  protected:
   // Relevant function to allocate and free device memory of raw ptr.

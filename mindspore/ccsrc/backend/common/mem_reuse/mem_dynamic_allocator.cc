@@ -23,6 +23,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
+#include <cuda_runtime.h>
 
 namespace mindspore {
 namespace device {
@@ -32,6 +33,15 @@ constexpr size_t kGBToByte = 1024 << 20;
 // The smallest memory request size, if it is smaller than this size, the device memory request may fail
 // Set experience value to 10M
 const size_t kMinimumAllocMem = 10 << 20;
+
+constexpr size_t kMinBlockSize = 512;        // all sizes are rounded to at least 512 bytes
+constexpr size_t kSmallSize = 1048576;       // largest "small" allocation is 1 MiB
+constexpr size_t kSmallBuffer = 2097152;     // "small" allocations are packed in 2 MiB blocks
+constexpr size_t kLargeBuffer = 20971520;    // "large" allocations may be packed in 20 MiB blocks
+constexpr size_t kMinLargeAlloc = 10485760;  // allocations between 1 and 10 MiB may use kLargeBuffer
+constexpr size_t kRoundLarge = 2097152;      // round up large allocations to 2 MiB
+constexpr size_t kRoundUpPowerOfTwoIntervals = 16;
+constexpr size_t kPersistentBuffer = 536870912;  // "large" allocations may be packed in 512 MiB blocks
 
 thread_local AllocatorDebugInfo DynamicMemAllocatorDebugInfo::debug_info_;
 
@@ -52,6 +62,163 @@ DynamicMemPoolBestFit::~DynamicMemPoolBestFit() {
   common_mem_->clear();
 }
 
+BlockPool &DynamicMemPoolBestFit::get_pool(size_t size, bool is_persistent) {
+  if (is_persistent) {
+    return persistent_blocks;
+  }
+  if (size <= kSmallSize) {
+    return small_blocks;
+  } else {
+    return large_blocks;
+  }
+}
+
+bool DynamicMemPoolBestFit::get_free_block(AllocParams &p) {
+  BlockPool &pool = *p.pool;
+  /*
+  if (C10_UNLIKELY(set_fraction && CachingAllocatorConfig::garbage_collection_threshold() > 0.0)) {
+    // Track block reuse interval only when garbage collection is enabled.
+    for (auto &b : pool.blocks) {
+      ++b->gc_count;
+    }
+  }*/
+
+  auto it = pool.blocks.lower_bound(&p.search_key);
+  if (it == pool.blocks.end()) {
+    return false;
+  }
+
+  /*
+  // Do not return an oversized block for a large request
+  if ((p.size() < CachingAllocatorConfig::max_split_size()) &&
+      ((*it)->size >= CachingAllocatorConfig::max_split_size()))
+    return false;
+  // Allow oversized block size to be rounded up but within a limit
+  if ((p.size() >= CachingAllocatorConfig::max_split_size()) && ((*it)->size >= p.size() + kLargeBuffer)) return false;
+
+  */
+  p.block = *it;
+  (*it)->gc_count = 0;  // Denote this block has been used
+  pool.blocks.erase(it);
+  return true;
+}
+
+bool DynamicMemPoolBestFit::release_available_cached_blocks(const AllocParams &p) {
+  /*
+  if (CachingAllocatorConfig::max_split_size() == std::numeric_limits<size_t>::max()) return false;*/
+  BlockPool &pool = *p.pool;
+
+  // because of std::unique_ptr, block cannot be trivially copied
+  Block key(p.search_key.device, p.search_key.size, p.search_key.pool, p.search_key.ptr);
+  /*
+  key.size =
+    (key.size < CachingAllocatorConfig::max_split_size()) ? CachingAllocatorConfig::max_split_size() : key.size;*/
+  auto it = pool.blocks.lower_bound(&key);
+  if (it == pool.blocks.end()) {
+    // No single block is large enough; free multiple oversize blocks,
+    // starting with the largest
+    if (it == pool.blocks.begin()) return false;
+    size_t totalReleased = 0;
+    --it;  // Back up one item.  Now on the largest block for the correct
+           /*
+    while ((totalReleased < key.size) && ((*it)->size >= CachingAllocatorConfig::max_split_size())) {
+            */
+    while ((totalReleased < key.size)) {
+      auto cur = it;
+      totalReleased += (*it)->size;
+      if (it != pool.blocks.begin()) {
+        --it;
+        release_block(*cur);
+      } else {
+        release_block(*cur);
+        break;
+      }
+    }
+    if (totalReleased < key.size) return false;
+  } else {
+    release_block(*it);
+  }
+  return true;
+}
+
+bool DynamicMemPoolBestFit::release_cached_blocks() {
+  // Free all non-split cached blocks to system allocator
+  release_blocks(large_blocks);
+  release_blocks(small_blocks);
+
+  return true;
+}
+
+void DynamicMemPoolBestFit::release_block(Block *block) {
+  auto ret = FreeDeviceMem((void *)block->ptr);
+  if (ret != cudaSuccess) {
+    MS_LOG(ERROR) << "cudaFree failed, ret:" << static_cast<int>(ret);
+    return;
+  }
+
+  auto *pool = block->pool;
+  pool->blocks.erase(block);
+  delete block;
+}
+
+void DynamicMemPoolBestFit::release_blocks(BlockPool &pool) {
+  // Frees all non-split blocks
+  auto it = pool.blocks.begin();
+  while (it != pool.blocks.end()) {
+    Block *block = *it;
+    ++it;
+    if (!block->prev && !block->next) {
+      release_block(block);
+    }
+  }
+}
+
+bool DynamicMemPoolBestFit::alloc_block(AllocParams &p, bool isRetry) {
+  // Defensively checks for preexisting CUDA error state.
+  size_t size = p.alloc_size;
+  DeviceMemPtr device_addr = nullptr;
+  auto real_alloc_size = AllocDeviceMem(p.alloc_size, &device_addr);
+  if (real_alloc_size < p.size()) {
+    MS_LOG(WARNING) << "Memory not enough: alloc size[" << real_alloc_size << "] is smaller than required size[" << size
+                    << "].";
+    return false;
+  }
+  p.block = new Block(p.device(), size, p.pool, (char *)device_addr);
+
+  // p.block came from new, not cudaMalloc. It should not be nullptr here.
+  MS_EXCEPTION_IF_NULL(p.block);
+  MS_EXCEPTION_IF_NULL(p.block->ptr);
+
+  return true;
+}
+
+bool DynamicMemPoolBestFit::should_split(const Block *block, size_t size) {
+  size_t remaining = block->size - size;
+  if (block->pool->is_persistent) {
+    return remaining >= kMinBlockSize;
+  }
+  if (block->pool->is_small) {
+    return remaining >= kMinBlockSize;
+  } else {
+    // return (size < CachingAllocatorConfig::max_split_size()) && (remaining > kSmallSize);
+    return (remaining > kSmallSize);
+  }
+}
+
+static size_t get_allocation_size(size_t size, bool from_persistent_mem) {
+  if (from_persistent_mem) {
+    return kPersistentBuffer;
+  }
+
+  if (size <= kSmallSize) {
+    return kSmallBuffer;
+  } else if (size < kMinLargeAlloc) {
+    return kLargeBuffer;
+  } else {
+    return kRoundLarge * ((size + kRoundLarge - 1) / kRoundLarge);
+  }
+}
+
 DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persistent_mem) {
   size_t align_size = AlignMemorySize(size);
 #ifdef __APPLE__
@@ -59,23 +226,72 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
 #else
   std::lock_guard<std::mutex> locker(mutex_);
 #endif
-  // Find the idle memory buf by tensor size, if not find, then add new memory block and memory buf.
-  DeviceMemPtr device_addr = FindIdleMemBuf(align_size, from_persistent_mem);
-  if (!device_addr) {
-    device_addr = AddMemBlockAndMemBuf(align_size, from_persistent_mem);
+  auto &pool = get_pool(align_size, from_persistent_mem);
+  const size_t alloc_size = get_allocation_size(align_size, from_persistent_mem);
+  auto device = 0;
+  AllocParams params(device, align_size, &pool, alloc_size);
+
+  bool block_found = get_free_block(params);
+  if (!block_found) {
+    // TODO garbage collection
+    block_found = alloc_block(params, false)
+                  // Free enough available cached blocks to satisfy alloc and retry
+                  // alloc.
+                  || (release_available_cached_blocks(params) && alloc_block(params, false))
+                  // Free all non-split cached blocks and retry alloc.
+                  || (release_cached_blocks() && alloc_block(params, true));
   }
 
-  // Alloc memory failed and dump the info.
-  if (!device_addr) {
-    DumpDynamicMemPoolDebugInfo();
-    DumpDynamicMemPoolStateInfo();
+  if (!block_found) {
+    MS_LOG(EXCEPTION) << "OOM";
   }
 
-  MS_LOG(DEBUG) << "Alloc memory details, name:" << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_
-                << ", address:" << device_addr << ", size:" << size << "B, total allocated mem:" << TotalMemStatistics()
-                << "B, peak used mem:" << UsedMemPeakStatistics() << "B, in used mem:" << TotalUsedMemStatistics()
-                << "B, total idle mem:" << (TotalMemStatistics() - TotalUsedMemStatistics()) << "B.";
+  Block *block = params.block;
+  Block *remaining = nullptr;
+
+  // const bool already_split = block->is_split();
+  if (should_split(block, align_size)) {
+    remaining = block;
+
+    auto device = 0;
+
+    block = new Block(device, align_size, &pool, block->ptr);
+    block->prev = remaining->prev;
+    if (block->prev) {
+      block->prev->next = block;
+    }
+    block->next = remaining;
+
+    remaining->prev = block;
+    remaining->ptr = static_cast<char *>(remaining->ptr) + align_size;
+    remaining->size -= align_size;
+    (void)pool.blocks.insert(remaining).second;
+  }
+
+  block->allocated = true;
+  block->requested_size = size;
+  allocated_blocks[block->ptr] = block;
+  return block->ptr;
+  /*
+    // Find the idle memory buf by tensor size, if not find, then add new memory block and memory buf.
+    DeviceMemPtr device_addr = FindIdleMemBuf(align_size, from_persistent_mem);
+    if (!device_addr) {
+      device_addr = AddMemBlockAndMemBuf(align_size, from_persistent_mem);
+    }
+
+    // Alloc memory failed and dump the info.
+    if (!device_addr) {
+      DumpDynamicMemPoolDebugInfo();
+      DumpDynamicMemPoolStateInfo();
+    }
+
+    MS_LOG(DEBUG) << "Alloc memory details, name:" << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_
+                  << ", address:" << device_addr << ", size:" << size << "B, total allocated mem:" <<
+    TotalMemStatistics()
+                  << "B, peak used mem:" << UsedMemPeakStatistics() << "B, in used mem:" << TotalUsedMemStatistics()
+                  << "B, total idle mem:" << (TotalMemStatistics() - TotalUsedMemStatistics()) << "B.";
   return device_addr;
+  */
 }
 
 std::vector<DeviceMemPtr> DynamicMemPoolBestFit::AllocContinuousTensorMem(const std::vector<size_t> &size_list) {
@@ -327,6 +543,85 @@ DynamicMemBlockPtr DynamicMemPoolBestFit::FindMemBlock(const DeviceMemPtr &devic
   return nullptr;
 }
 
+size_t try_merge_blocks(Block *dst, Block *src, BlockPool &pool) {
+  if (!src || src->allocated) {
+    return 0;
+  }
+
+  if (!dst->is_split() || !src->is_split()) {
+    MS_LOG(EXCEPTION) << "dst and src split";
+  }
+
+  if (dst->prev == src) {  // [src dst]
+    dst->ptr = src->ptr;
+    dst->prev = src->prev;
+    if (dst->prev) {
+      dst->prev->next = dst;
+    }
+  } else {  // [dest src]
+    dst->next = src->next;
+    if (dst->next) {
+      dst->next->prev = dst;
+    }
+  }
+  const size_t subsumed_size = src->size;
+  dst->size += subsumed_size;
+  auto erased = pool.blocks.erase(src);
+  if (erased != 1) {
+    MS_LOG(EXCEPTION) << "erased " << erased;
+  }
+  delete src;
+
+  return subsumed_size;
+}
+
+void free_block(Block *block) {
+  if (!block->allocated) {
+    MS_LOG(EXCEPTION) << " block is not allocated";
+  }
+  block->allocated = false;
+
+  // size_t original_block_size = block->size;
+  // size_t requested_size = block->requested_size;
+
+  auto &pool = *block->pool;
+  int64_t net_change_inactive_split_blocks = 0;
+  int64_t net_change_inactive_split_size = 0;
+
+  const std::array<Block *, 2> merge_candidates = {block->prev, block->next};
+  for (Block *merge_candidate : merge_candidates) {
+    const int64_t subsumed_size = try_merge_blocks(block, merge_candidate, pool);
+    if (subsumed_size > 0) {
+      net_change_inactive_split_blocks -= 1;
+      net_change_inactive_split_size -= subsumed_size;
+    }
+  }
+
+  // Makes sure the Block* isn't already present in the pool we're freeing it
+  // back into.
+  bool inserted = pool.blocks.insert(block).second;
+  if (!inserted) {
+    MS_LOG(EXCEPTION) << " block insert failed";
+  }
+
+  if (block->is_split()) {
+    net_change_inactive_split_blocks += 1;
+    net_change_inactive_split_size += block->size;
+  }
+}
+
+Block *DynamicMemPoolBestFit::get_allocated_block(void *ptr, bool remove) {
+  auto it = allocated_blocks.find(ptr);
+  if (it == allocated_blocks.end()) {
+    return nullptr;
+  }
+  Block *block = it->second;
+  if (remove) {
+    allocated_blocks.erase(it);
+  }
+  return block;
+}
+
 void DynamicMemPoolBestFit::FreeTensorMem(const DeviceMemPtr &device_addr) {
   MS_EXCEPTION_IF_NULL(device_addr);
 #ifdef __APPLE__
@@ -334,33 +629,74 @@ void DynamicMemPoolBestFit::FreeTensorMem(const DeviceMemPtr &device_addr) {
 #else
   std::lock_guard<std::mutex> locker(mutex_);
 #endif
-  auto fn = [this](const MemStatusManagerPtr &mem_mng, const DeviceMemPtr &device_addr) -> DynamicMemBlockPtr {
-    auto mem_block = FindMemBlock(device_addr, mem_mng);
-    if (mem_block != nullptr) {
-      const auto &iter = mem_block->block_all_mem_buf_map_.find(device_addr);
-      if (iter != mem_block->block_all_mem_buf_map_.end()) {
-        return mem_block;
-      }
-    }
-    return nullptr;
-  };
-  auto mem_block = fn(common_mem_, device_addr);
-  if (mem_block == nullptr) {
-    mem_block = fn(persistent_mem_, device_addr);
-    if (mem_block == nullptr) {
-      // Maybe destroy the memory pool first, then destroy the address, so this is normal case.
-      MS_LOG(DEBUG) << "Can't find the mem_block of the device address[" << device_addr << "].";
-      return;
-    }
-    CombineMemBuf(mem_block, device_addr, persistent_mem_);
-  } else {
-    CombineMemBuf(mem_block, device_addr, common_mem_);
+  Block *block = get_allocated_block(device_addr, true /* remove */);
+  if (block == nullptr) {
+    MS_LOG(EXCEPTION) << "not found " << device_addr;
   }
 
-  MS_LOG(DEBUG) << "Free memory details, name:" << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_
-                << ", address:" << device_addr << ", total allocated mem:" << TotalMemStatistics()
-                << "B, peak used mem:" << UsedMemPeakStatistics() << "B, in used mem:" << TotalUsedMemStatistics()
-                << "B, total idle mem:" << (TotalMemStatistics() - TotalUsedMemStatistics()) << "B.";
+  free_block(block);
+  /*
+    auto fn = [this](const MemStatusManagerPtr &mem_mng, const DeviceMemPtr &device_addr) -> DynamicMemBlockPtr {
+      auto mem_block = FindMemBlock(device_addr, mem_mng);
+      if (mem_block != nullptr) {
+        const auto &iter = mem_block->block_all_mem_buf_map_.find(device_addr);
+        if (iter != mem_block->block_all_mem_buf_map_.end()) {
+          return mem_block;
+        }
+      }
+      return nullptr;
+    };
+    auto mem_block = fn(common_mem_, device_addr);
+    if (mem_block == nullptr) {
+      mem_block = fn(persistent_mem_, device_addr);
+      if (mem_block == nullptr) {
+        // Maybe destroy the memory pool first, then destroy the address, so this is normal case.
+        MS_LOG(DEBUG) << "Can't find the mem_block of the device address[" << device_addr << "].";
+        return;
+      }
+      CombineMemBuf(mem_block, device_addr, persistent_mem_);
+    } else {
+      CombineMemBuf(mem_block, device_addr, common_mem_);
+    }
+
+    MS_LOG(DEBUG) << "Free memory details, name:" << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_
+                  << ", address:" << device_addr << ", total allocated mem:" << TotalMemStatistics()
+                  << "B, peak used mem:" << UsedMemPeakStatistics() << "B, in used mem:" << TotalUsedMemStatistics()
+                  << "B, total idle mem:" << (TotalMemStatistics() - TotalUsedMemStatistics()) << "B.";
+                  */
+}
+
+void DynamicMemPoolBestFit::DumpMemPool() {
+  for (auto tmp : allocated_blocks) {
+    MS_EXCEPTION_IF_NULL(tmp.second);
+    std::string pool_type;
+    if (tmp.second->pool == &large_blocks) {
+      pool_type = "large";
+    }
+    if (tmp.second->pool == &persistent_blocks) {
+      pool_type = "persistent";
+    }
+    if (tmp.second->pool == &small_blocks) {
+      pool_type = "small";
+    }
+    MS_LOG(ERROR) << "Dump allocated_blocks:" << tmp.first << " size:" << tmp.second->size
+                  << " pool_type:" << pool_type;
+  }
+
+  for (auto tmp : persistent_blocks.blocks) {
+    MS_EXCEPTION_IF_NULL(tmp);
+    MS_LOG(ERROR) << "Dump pool persistent_blocks:" << tmp->ptr << " size:" << tmp->size;
+  }
+
+  for (auto tmp : large_blocks.blocks) {
+    MS_EXCEPTION_IF_NULL(tmp);
+    MS_LOG(ERROR) << "Dump pool persistent_blocks:" << tmp->ptr << " size:" << tmp->size;
+  }
+
+  for (auto tmp : small_blocks.blocks) {
+    MS_EXCEPTION_IF_NULL(tmp);
+    MS_LOG(ERROR) << "Dump pool persistent_blocks:" << tmp->ptr << " size:" << tmp->size;
+  }
 }
 
 void DynamicMemPoolBestFit::CombineMemBuf(const DynamicMemBlockPtr &mem_block, const DeviceMemPtr &device_addr,

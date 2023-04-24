@@ -25,7 +25,9 @@
 #include <thread>
 #include <mutex>
 #include <string>
+#include <set>
 #include "utils/ms_utils.h"
+#include "utils/hash_map.h"
 #include "include/backend/visible.h"
 #ifdef __APPLE__
 #include "mindrt/include/async/spinlock.h"
@@ -33,6 +35,62 @@
 
 namespace mindspore {
 namespace device {
+
+struct Block;
+struct PrivatePool;
+typedef bool (*Comparison)(const Block *, const Block *);
+
+struct BlockPool {
+  BlockPool(Comparison comparator, bool small, bool is_persistent = false)
+      : blocks(comparator), is_small(small), is_persistent(is_persistent) {}
+  std::set<Block *, Comparison> blocks;
+  const bool is_small;
+  bool is_persistent;
+};
+
+struct Block {
+  int device;                // gpu
+  size_t size;               // block size in bytes
+  size_t requested_size;     // memory originally requested
+  BlockPool *pool{nullptr};  // owning memory pool
+  void *ptr{nullptr};        // memory address
+  bool allocated{false};     // in-use flag
+  Block *prev{nullptr};      // prev block if split from a larger allocation
+  Block *next{nullptr};      // next block if split from a larger allocation
+  int event_count{0};        // number of outstanding CUDA events
+  int gc_count{0};           // counter for prioritizing older / less useful blocks for
+                             // garbage collection
+  Block(int device, size_t size, BlockPool *pool, void *ptr)
+      : device(device), size(size), requested_size(0), pool(pool), ptr(ptr) {}
+
+  // constructor for search key
+  Block(int device, size_t size) : device(device), size(size), requested_size(0) {}
+
+  bool is_split() const { return (prev != nullptr) || (next != nullptr); }
+};
+
+static bool BlockComparator(const Block *a, const Block *b) {
+  if (a->size != b->size) {
+    return a->size < b->size;
+  }
+  return (uintptr_t)a->ptr < (uintptr_t)b->ptr;
+}
+
+struct AllocParams {
+  AllocParams(int device, size_t size, BlockPool *pool, size_t alloc_size)
+      : search_key(device, size), pool(pool), alloc_size(alloc_size), block(nullptr) {}
+
+  int device() const { return search_key.device; }
+  size_t size() const { return search_key.size; }
+
+  Block search_key;
+  BlockPool *pool;
+  size_t alloc_size;
+  Block *block;
+  // StatTypes stat_types = {false};
+  // cudaError_t err;
+};
+
 // The status of memory buf.
 enum class DynamicMemBufStatus : int { kMemBufIdle, kMemBufUsed };
 // Memory allocator type is used to record the memory classification statistics information.
@@ -69,7 +127,11 @@ using MemStatusManagerPtr = std::shared_ptr<MemStatusManager>;
 class BACKEND_EXPORT DynamicMemPoolBestFit {
  public:
   DynamicMemPoolBestFit()
-      : persistent_mem_(std::make_shared<MemStatusManager>()), common_mem_(std::make_shared<MemStatusManager>()) {}
+      : persistent_mem_(std::make_shared<MemStatusManager>()),
+        common_mem_(std::make_shared<MemStatusManager>()),
+        persistent_blocks(BlockComparator, false, true),
+        large_blocks(BlockComparator, false),
+        small_blocks(BlockComparator, true) {}
   virtual ~DynamicMemPoolBestFit();
 
   // The main program entry of memory alloc.
@@ -78,6 +140,7 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   std::vector<DeviceMemPtr> AllocContinuousTensorMem(const std::vector<size_t> &size_list);
   // The main program entry of memory free.
   void FreeTensorMem(const DeviceMemPtr &device_addr);
+  void DumpMemPool();
 
   // Release the real device memory.
   void ReleaseDeviceRes();
@@ -103,7 +166,7 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   virtual size_t free_mem_size() = 0;
   // Set mem pool block size
   virtual void SetMemPoolBlockSize(size_t available_device_mem_size);
-
+  
  protected:
   const MemStatusManagerPtr &common_mem() const { return common_mem_; }
   const MemStatusManagerPtr &persistent_mem() const { return persistent_mem_; }
@@ -131,6 +194,17 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   // Erase the idle memory buf by size and device address when idle memory buf is combined.
   void EraseIdleMemBuf(size_t size, const DeviceMemPtr &device_addr, const MemStatusManagerPtr &mem_mng) const;
 
+  BlockPool &get_pool(size_t size, bool from_persistent_mems);
+  bool get_free_block(AllocParams &p);
+  bool release_available_cached_blocks(const AllocParams &p);
+  bool release_cached_blocks();
+  bool alloc_block(AllocParams &p, bool isRetry);
+
+  void release_block(Block *block);
+  void release_blocks(BlockPool &pool);
+  bool should_split(const Block *block, size_t size);
+  Block *get_allocated_block(void *ptr, bool remove = false);
+
 #ifdef __APPLE__
   // There are some problems with using mutex on Mac, use spinlocks instead.
   SpinLock spin_lock_;
@@ -143,6 +217,11 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   // In the graph mode, the unit size set in the context will be modified through the FetchMemUnitSize function, so it
   // needs to be changed back after that
   size_t config_unit_size_{kDynamicMemAllocUnitSize};
+  BlockPool persistent_blocks;
+
+  BlockPool large_blocks;
+  BlockPool small_blocks;
+  mindspore::HashMap<DeviceMemPtr, Block *> allocated_blocks;
 };
 
 // Recording information for debugging the memory allocator.

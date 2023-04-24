@@ -87,6 +87,7 @@ void GPUMemoryManager::Initialize() {
 }
 
 void GPUMemoryManager::Finalize() { GPUMemoryAllocator::GetInstance().ReleaseDeviceRes(); }
+void GPUMemoryManager::DumpMemPool() { GPUMemoryAllocator::GetInstance().DumpMemPool(); }
 
 uint8_t *GPUMemoryManager::MallocStaticMem(size_t size, bool, uint32_t) {
   auto context_ptr = MsContext::GetInstance();

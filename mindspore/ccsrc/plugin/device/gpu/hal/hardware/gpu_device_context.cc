@@ -236,6 +236,11 @@ void GPUDeviceResManager::FreeMemory(void *ptr) const {
   mem_manager_->FreeMemFromMemPool(ptr);
 }
 
+void GPUDeviceResManager::DumpMemPool() {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  mem_manager_->DumpMemPool();
+}
+
 bool GPUDeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
   MS_EXCEPTION_IF_NULL(address);
   auto device_name_in_address = GetDeviceNameByType(static_cast<const DeviceType>(address->GetDeviceType()));
