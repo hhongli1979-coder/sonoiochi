@@ -83,6 +83,26 @@ std::vector<std::string> SplitStringToVector(const std::string &raw_str, const c
   return res;
 }
 
+std::vector<std::string> SplitFirstDelimiterStringToVector(const std::string &raw_str, const char &delimiter) {
+  if (raw_str.empty()) {
+    MS_LOG(ERROR) << "input string is empty.";
+    return {};
+  }
+  std::vector<std::string> res;
+  std::string::size_type last_pos = 0;
+  auto cur_pos = raw_str.find(delimiter);
+  if (cur_pos != std::string::npos) {
+    res.push_back(raw_str.substr(last_pos, cur_pos - last_pos));
+    cur_pos++;
+    last_pos = cur_pos;
+    cur_pos = raw_str.find(delimiter, cur_pos);
+  }
+  if (last_pos < raw_str.size()) {
+    res.push_back(raw_str.substr(last_pos, raw_str.size() - last_pos + 1));
+  }
+  return res;
+}
+
 std::vector<std::string> SplitStringToVector(const std::string &raw_str, const std::string &delimiter) {
   size_t pos_start = 0;
   size_t pos_end = 0;

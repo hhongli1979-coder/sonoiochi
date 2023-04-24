@@ -56,7 +56,7 @@
 #include "tools/common/parse_config_utils.h"
 #include "tools/converter/converter_packed_node.h"
 #include "tools/converter/config_parser/cpu_option_param_parser.h"
-
+#include "tools/converter/config_parser/graph_kernel_param_parser.h"
 namespace mindspore {
 std::map<std::string, Format> StrToEnumFormatMap = {{"NHWC", Format::NHWC}, {"NCHW", Format::NCHW}};
 extern "C" {
@@ -500,6 +500,12 @@ int ConverterImpl::InitConfigParam(const std::shared_ptr<ConverterPara> &param,
     lite::QuantParamParser::ParseTransformQuant(config_parser.GetTransformQuantString(), &param->transformQuantParam);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Parse transform quant param failed.";
+    return ret;
+  }
+  lite::GraphKernelParamParser graph_kernel_parser;
+  ret = graph_kernel_parser.ParseGraphKernelCfg(config_parser.GetGraphKernelString(), &param->graphKernelParam);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Parse graph kernel param failed.";
     return ret;
   }
   return RET_OK;

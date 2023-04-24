@@ -40,6 +40,7 @@ constexpr auto kMicroParam = "micro_param";
 constexpr auto kCpuOptionParam = "cpu_option_cfg_param";
 constexpr auto kCustomOppPath = "custom_opp_path";
 constexpr auto kTransformQuantParam = "transform_quant_param";
+constexpr auto kGraphKernelParam = "graph_kernel_param";
 }  // namespace
 using ShapeVector = std::vector<int64_t>;
 const int kBatchDim = 0;
@@ -353,6 +354,12 @@ int ConfigFileParser::ParseConfigParam(std::map<std::string, std::map<std::strin
     MS_LOG(ERROR) << "ParseTransformQuantString failed.";
     return ret;
   }
+  ret = ParseGraphKernelString(*maps);
+  (void)maps->erase(kGraphKernelParam);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "ParseGraphKernelString failed.";
+    return ret;
+  }
   return RET_OK;
 }
 
@@ -537,6 +544,15 @@ int ConfigFileParser::ParseTransformQuantString(const std::map<std::string, std:
     std::map<std::string, std::string &> parse_map{
       {"export_precision_mode", transform_quant_string_.export_precision_mode},
     };
+    return SetMapData(map, parse_map, kTransformQuantParam);
+  }
+  return RET_OK;
+}
+
+int ConfigFileParser::ParseGraphKernelString(const std::map<std::string, std::map<std::string, std::string>> &maps) {
+  if (maps.find(kGraphKernelParam) != maps.end()) {
+    const auto &map = maps.at(kGraphKernelParam);
+    std::map<std::string, std::string &> parse_map{{"graph_kernel_flags", graph_kernel_string_.graph_kernel_flags}};
     return SetMapData(map, parse_map, kTransformQuantParam);
   }
   return RET_OK;
