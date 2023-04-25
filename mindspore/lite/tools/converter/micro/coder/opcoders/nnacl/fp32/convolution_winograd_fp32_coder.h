@@ -37,38 +37,42 @@ class ConvolutionWinogradFP32Coder : public Conv2DBaseCoder {
 
   ~ConvolutionWinogradFP32Coder() override = default;
 
- private:
-  int InitWeightBias();
+ protected:
+  virtual void CollectFilesForFunc(CoderContext *const context);
 
-  int ConfigInputOutput();
+  virtual int InitWeightBias(CoderContext *const context);
 
-  int InitTmpBuffer();
+  virtual int ConfigInputOutput();
 
-  int ReSize();
+  virtual int InitTmpBuffer();
 
   int WinogradFilterTransform(const float *weight_data, float *matrix_g, const float *matrix_gt, int oc_block);
 
-  std::string GetInputTransFunc(int input_unit);
+  virtual std::string GetInputTransFunc(int input_unit);
 
-  std::string GetOutputTransFunc(int input_unit, int output_unit, ActType act_type);
+  virtual std::string GetOutputTransFunc(int input_unit, int output_unit, ActType act_type);
 
-  float *trans_weight_{nullptr};
-  float *new_bias_{nullptr};
+  void *trans_weight_{nullptr};
+  void *new_bias_{nullptr};
 
   int kernel_unit_{0};
   int input_unit_{0};
   int output_unit_{0};
+  int col_tile_{C8NUM};
+  int row_tile_{C12NUM};
 
   size_t tmp_data_size_{0};
   size_t tile_buffer_size_{0};
   size_t gemm_out_size_{0};
   size_t col_buffer_size_{0};
 
-  float *tmp_data_{nullptr};
-  float *trans_input_{nullptr};
-  float *gemm_out_{nullptr};
-  float *col_buffer_{nullptr};
+  void *tmp_data_{nullptr};
+  void *trans_input_{nullptr};
+  void *gemm_out_{nullptr};
+  void *col_buffer_{nullptr};
+  TypeId data_type_{kNumberTypeFloat32};
 
+ private:
   TransFuncStr trans_func_str_;
 };
 }  // namespace mindspore::lite::micro::nnacl
