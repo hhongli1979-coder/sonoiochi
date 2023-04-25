@@ -54,6 +54,9 @@ Status StackInfo::GetAttrs() {
   if (axis < 0) {
     axis = axis + dim;
   }
+  if (axis < 0) {
+    axis = 0;
+  }
   axis_ = LongToSize(axis);
   return SUCCESS;
 }
