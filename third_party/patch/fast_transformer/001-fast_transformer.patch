@@ -608543,10 +608543,10 @@ index 0000000..d9997dc
 +#endif // MOE_FFN_LAYER_H_
 diff --git a/src/fastertransformer/layers/ms_layers/attention.cc b/src/fastertransformer/layers/ms_layers/attention.cc
 new file mode 100644
-index 0000000..7c6ad2a
+index 0000000..eeb5a84
 --- /dev/null
 +++ b/src/fastertransformer/layers/ms_layers/attention.cc
-@@ -0,0 +1,503 @@
+@@ -0,0 +1,501 @@
 +
 +#include "src/fastertransformer/layers/ms_layers/attention.h"
 +#include "src/fastertransformer/kernels/activation_kernels.h"
@@ -608620,11 +608620,9 @@ index 0000000..7c6ad2a
 +            src_seq_len = param->common_param->h_token_num;
 +            tgt_seq_len = param->common_param->cur_token_id + 1;
 +            if (param->common_param->incremental_mode) {
-+                tgt_seq_len = param->common_param->cur_token_id;
 +                attention_mask = nullptr; // no mask is needed
 +            }
 +        }
-+        printf("src_seq_len=%d tgt_seq_len=%d\n", src_seq_len, tgt_seq_len);
 +        // run unfused attention
 +        int gemm_dims[] = {tgt_seq_len, src_seq_len, (int)param->common_param->head_size};
 +        int gemm_lds[] = {(int)param->common_param->head_size,
@@ -608724,9 +608722,9 @@ index 0000000..7c6ad2a
 +class fusedCutlassMhaDispatch: public mhaDispatch<T> {
 +public:
 +    bool isSupport(attentionParamRun* param) override
-+    { 
-+        return false;
-+        typedef typename std::conditional<std::is_same<T, half>::value, cutlass::half_t, float>::type Type;
++    {
++        if (param->common_param->use_past) return false;
++        typedef typename std::conditional<std::is_same<T, cutlass::half_t>::value, cutlass::half_t, float>::type Type;
 +        return is_fmha_support<Type>(param);
 +    }
 +
@@ -608756,7 +608754,7 @@ index 0000000..7c6ad2a
 +        param->attn.qkv_buf_2 = allocator.Malloc(qkv_buf_2_len * sizeof(T));
 +        param->attn.qkv_buf_3 = allocator.Malloc(qkv_buf_3_len * sizeof(T));        
 +        size_t size = 0;
-+        typedef typename std::conditional<std::is_same<T, half>::value, cutlass::half_t, float>::type Type;
++        typedef typename std::conditional<std::is_same<T, cutlass::half_t>::value, cutlass::half_t, float>::type Type;
 +        size = get_fmha_workspace<Type>(param);
 +        if (size > 0) {
 +            param->attn.mha = allocator.Malloc(size);
@@ -608822,8 +608820,8 @@ index 0000000..7c6ad2a
 +        output1 = reinterpret_cast<T*>(param->common_param->k_cache);
 +        output2 = reinterpret_cast<T*>(param->common_param->v_cache);
 +        if (param->common_param->incremental_mode) {
-+           output1 += (param->common_param->cur_token_id - 1) * param->common_param->head_size;
-+           output2 += (param->common_param->cur_token_id - 1) * param->common_param->head_size;
++           output1 += (param->common_param->cur_token_id) * param->common_param->head_size;
++           output2 += (param->common_param->cur_token_id) * param->common_param->head_size;
 +        }
 +    } else {
 +        output1 = reinterpret_cast<T*>(static_cast<uint8_t*>(ws) + param->attn.output1);
@@ -609076,7 +609074,7 @@ index 0000000..ab45efd
 +}  // namespace fastertransformer
 diff --git a/src/fastertransformer/layers/ms_layers/cuda_kernels.h b/src/fastertransformer/layers/ms_layers/cuda_kernels.h
 new file mode 100644
-index 0000000..b24594d
+index 0000000..38ebfae
 --- /dev/null
 +++ b/src/fastertransformer/layers/ms_layers/cuda_kernels.h
 @@ -0,0 +1,399 @@
@@ -610783,10 +610781,10 @@ index 0000000..8b27d8b
 +}  // namespace fastertransformer
 diff --git a/src/fastertransformer/layers/ms_layers/fmha_cutlass.cu b/src/fastertransformer/layers/ms_layers/fmha_cutlass.cu
 new file mode 100644
-index 0000000..87363d4
+index 0000000..d162050
 --- /dev/null
 +++ b/src/fastertransformer/layers/ms_layers/fmha_cutlass.cu
-@@ -0,0 +1,262 @@
+@@ -0,0 +1,259 @@
 +/*
 + * Copyright (c) 2019-2021, NVIDIA CORPORATION.  All rights reserved.
 + *
@@ -610876,10 +610874,7 @@ index 0000000..87363d4
 +            p.num_queries = param->common_param->h_token_num;                                                          \
 +            p.num_keys = param->common_param->cur_token_id + 1;                                                        \
 +            p.attn_mask_ptr = nullptr;                                                                                 \
-+            if (param->common_param->incremental_mode) {                                                               \
-+                p.num_keys = param->common_param->cur_token_id;                                                        \
-+            }                                                                                                          \
-+            else {                                                                                                     \
++            if (!param->common_param->incremental_mode) {                                                              \
 +                p.causal = true;                                                                                       \
 +            }                                                                                                          \
 +        }                                                                                                              \
