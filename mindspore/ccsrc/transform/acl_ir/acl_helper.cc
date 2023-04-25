@@ -56,7 +56,14 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
+
+  // TODO: for excuded nodes, acl have some bugs
+  const static std::set<std::string> excuded_nodes = {prim::kCTCLoss};
   std::string name = GetCNodeFuncName(cnode);
+  if (excuded_nodes.count(name) != 0) {
+    return KernelType::UNKNOWN_KERNEL_TYPE;
+  }
+
   auto info = GeAdapterManager::GetInstance().GetInfo(name, true);
   if (info == nullptr) {
     MS_LOG(WARNING) << "Unsupported op type on acl, node name: " << node->fullname_with_scope();
