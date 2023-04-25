@@ -36,6 +36,19 @@ class ForwardTask : public AsyncTask {
   std::function<void(const FrontendOpRunInfoPtr &op_run_info)> run_func_;
   FrontendOpRunInfoPtr op_run_info_;
 };
+
+class ForwardTask2 : public AsyncTask {
+ public:
+  ForwardTask2(std::function<void(const FrontendOpRunInfoPtr &op_run_info)> run_func, FrontendOpRunInfoPtr op_run_info)
+    : AsyncTask(kForwardTask), run_func_(std::move(run_func)), op_run_info_(std::move(op_run_info)) {}
+  ~ForwardTask2() override;
+  void Run() override;
+  void SetException(const std::exception_ptr &e) override;
+
+ private:
+  std::function<void(const FrontendOpRunInfoPtr &op_run_info)> run_func_;
+  FrontendOpRunInfoPtr op_run_info_;
+};
 }  // namespace pynative
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_PIPELINE_PYNATIVE_FORWARD_FORWARD_TASK_H_

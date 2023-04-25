@@ -58,8 +58,8 @@ ValuePtr ShallowCopyValue(const FrontendOpRunInfoPtr &op_run_info, const ValuePt
   } else if (value->isa<ValueTuple>()) {
     std::vector<ValuePtr> values;
     auto value_tuple = value->cast<ValueTuplePtr>();
-    (void)std::transform(value_tuple->value().begin(), value_tuple->value().end(), std::back_inserter(values),
-                         [op_run_info](const ValuePtr &elem) { return ShallowCopyValue(op_run_info, elem); });
+    (void) std::transform(value_tuple->value().begin(), value_tuple->value().end(), std::back_inserter(values),
+                          [op_run_info](const ValuePtr &elem) { return ShallowCopyValue(op_run_info, elem); });
     return std::make_shared<ValueTuple>(values);
   } else {
     return value;
@@ -170,6 +170,7 @@ void ForwardExecutor::ClearForwardTask() {
   if (forward_queue_ != nullptr) {
     GilReleaseWithCheck gil_release;
     forward_queue_->Clear();
+    forward_queue_2_->Clear();
   }
 }
 
@@ -177,6 +178,7 @@ void ForwardExecutor::WaitForwardTask() {
   if (forward_queue_ != nullptr) {
     GilReleaseWithCheck gil_release;
     forward_queue_->Wait();
+    forward_queue_2_->Wait();
   }
 }
 
@@ -198,7 +200,10 @@ void ForwardExecutor::Init() {
   compile::SetMindRTEnable();
   python_adapter::set_python_env_flag(true);
   init_ = true;
-  runtime::OpExecutor::GetInstance().RegisterForwardCallback([this]() { forward_queue_->Wait(); });
+  runtime::OpExecutor::GetInstance().RegisterForwardCallback([this]() {
+    forward_queue_->Wait();
+    forward_queue_2_->Wait();
+  });
 }
 
 void ForwardExecutor::RunOpForwardAsyncImpl(const FrontendOpRunInfoPtr &op_run_info) {
@@ -333,7 +338,7 @@ void ForwardExecutor::GetOutput(const FrontendOpRunInfoPtr &op_run_info) {
   if (op_run_info->out_value->isa<ValueSequence>()) {
     const auto &result_v_list = op_run_info->out_value->cast<ValueSequencePtr>();
     if (result_v_list->size() == 1 && op_run_info->base_op_run_info.abstract != nullptr &&
-        !op_run_info->base_op_run_info.abstract->isa<abstract::AbstractSequence>()) {
+      !op_run_info->base_op_run_info.abstract->isa<abstract::AbstractSequence>()) {
       op_run_info->out_value = result_v_list->value().front();
     }
   }
@@ -392,7 +397,7 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
     for (size_t i = 0; i < op_run_info->input_size; i++) {
       bool input_is_tensor = op_run_info->input_value[i]->isa<tensor::Tensor>();
       if (input_is_tensor && op_run_info->base_op_run_info.op_name != prim::kPrimHookBackward->name() &&
-          op_run_info->base_op_run_info.op_name != prim::kPrimCellBackwardHook->name()) {
+        op_run_info->base_op_run_info.op_name != prim::kPrimCellBackwardHook->name()) {
         auto tensor = op_run_info->input_value[i]->cast<tensor::TensorPtr>();
         // Just get new tensor id
         auto new_tensor = std::make_shared<tensor::Tensor>(tensor->data_type(), tensor->shape(), tensor->data_ptr());
@@ -495,6 +500,7 @@ void ForwardExecutor::ProcessBeforeEndGraph(const py::object &obj, bool is_cell)
     if (forward_queue_ != nullptr) {
       GilReleaseWithCheck gil_release;
       forward_queue_->Wait();
+      forward_queue_2_->Wait();
     }
     // Finish lazy task
     ExecuteLazyTask();
@@ -528,7 +534,7 @@ std::string ForwardExecutor::GetCurrentDeviceTarget(const PrimitivePtr &op_prim)
 void ForwardExecutor::Sync() {
   ExecuteLazyTask();
 
-  for (auto &item : mindrt_backends_) {
+  for (auto &item: mindrt_backends_) {
     MS_EXCEPTION_IF_NULL(item.second);
     item.second->SyncStream();
   }
@@ -541,9 +547,77 @@ void ForwardExecutor::Sync() {
 ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   if (!ScopedFallbackRunning::on()) {
     GilReleaseWithCheck gil_relase;
+    return RunOpInMsInnerAsync(op_run_info);
+  }
+  return RunOpInMsInnerAsync(op_run_info);
+}
+
+device::DeviceAddressPtr CreateDeviceAddress(device::DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(device_context);
+  auto device_address =
+    device_context->device_res_manager_->CreateDeviceAddress(nullptr, 0, "", TypeId::kTypeUnknown, ShapeVector());
+  device_address->set_valid(false);
+}
+
+void CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs,
+                        device::DeviceContext *device_context) {
+  if (abstract->isa<abstract::AbstractSequence>()) {
+    auto seq = abstract->cast<abstract::AbstractSequencePtr>();
+    auto elements = seq->elements();
+    for (const auto &element: elements) {
+      CreateOutputTensor(element, outputs, device_context);
+    }
+  } else if (abstract->isa<abstract::AbstractTensor>()) {
+    auto abstract_tensor = abstract->cast<abstract::AbstractTensorPtr>();
+    auto shape = abstract_tensor->BuildShape();
+    auto type = abstract_tensor->BuildType();
+    MS_LOG(DEBUG) << "get abstract tensor shape " << shape->ToString()
+                  << " type " << type->ToString();
+    if (!shape->isa<abstract::Shape>()) {
+      MS_LOG(EXCEPTION) << "AbstractTensor shape is valid " << shape->ToString();
+    }
+    auto shape_vector = shape->cast<abstract::ShapePtr>()->shape();
+    auto output_tensor = std::make_shared<tensor::Tensor>(type->type_id(), shape_vector);
+    output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
+    outputs->emplace_back(output_tensor);
+    output_tensor->set_device_address(CreateDeviceAddress(device_context));
+  } else {
+    MS_LOG(EXCEPTION) << "Not support abstract " << abstract->ToString();
+  }
+}
+
+ValuePtr ForwardExecutor::RunOpInMsInnerAsync(const FrontendOpRunInfoPtr &op_run_info) {
+  auto output_abstract = op_run_info->base_op_run_info.abstract;
+  MS_EXCEPTION_IF_NULL(output_abstract);
+  auto output_shape = output_abstract->BuildShape();
+  if (output_shape->IsDynamic()) {
     return RunOpInMsInner(op_run_info);
   }
-  return RunOpInMsInner(op_run_info);
+
+  const auto &device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_target_, device_id_});
+  // create output Tensor
+  std::vector<tensor::TensorPtr> output_tensors;
+  CreateOutputTensor(output_abstract, &output_tensors, device_context);
+  op_run_info->base_op_run_info.output_tensors = output_tensors;
+
+  // Update Ref address.
+  const static std::unordered_map<std::string, std::vector<std::pair<int, int>>> ref_map = {
+    // TODO
+  };
+
+  // Distribute async backend task
+  forward_queue_2_->Push(std::make_shared<ForwardTask2>(
+    [this](const FrontendOpRunInfoPtr &op_run_info) { RunOpInMsInner(op_run_info); }, op_run_info
+  ));
+
+  // tensor to value
+  VectorRef out_ref;
+  for (const auto &t : output_tensors) {
+    out_ref.emplace_back(t);
+  }
+  const auto &result_v = PyNativeAlgo::DataConvert::VectorRefToValue(out_ref);
+  return result_v;
 }
 
 ValuePtr ForwardExecutor::RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info) {
@@ -591,8 +665,9 @@ void ForwardExecutor::ClearRes() {
   {
     GilReleaseWithCheck gil_release;
     forward_queue_->Clear();
+    forward_queue_2_->Clear();
   }
-  for (const auto &item : mindrt_backends_) {
+  for (const auto &item: mindrt_backends_) {
     MS_EXCEPTION_IF_NULL(item.second);
     item.second->ClearOpExecutorResource();
   }

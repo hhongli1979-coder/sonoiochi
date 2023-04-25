@@ -26,5 +26,14 @@ ForwardTask::~ForwardTask() {
 void ForwardTask::Run() { run_func_(op_run_info_); }
 
 void ForwardTask::SetException(const std::exception_ptr &e) { op_run_info_->stub_output->SetException(e); }
+
+ForwardTask2::~ForwardTask2() {
+  py::gil_scoped_acquire acquire_gil;
+  op_run_info_ = nullptr;
+}
+
+void ForwardTask2::Run() { run_func_(op_run_info_); }
+
+void ForwardTask2::SetException(const std::exception_ptr &e) { op_run_info_->stub_output->SetException(e); }
 }  // namespace pynative
 }  // namespace mindspore

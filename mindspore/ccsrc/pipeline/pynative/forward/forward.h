@@ -43,7 +43,8 @@ class ForwardExecutor {
       : cast_operation_(std::make_shared<CastOperation>()),
         infer_operation_(std::make_shared<InferOperation>()),
         enable_async_(std::getenv("ENABLE_ASYNC")),
-        forward_queue_(std::make_shared<AsyncQueue>()) {}
+        forward_queue_(std::make_shared<AsyncQueue>()),
+        forward_queue_2_(std::make_shared<AsyncQueue>()) {}
   ~ForwardExecutor() = default;
 
   void Init();
@@ -106,6 +107,7 @@ class ForwardExecutor {
   ValuePtr RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) const;
   ValuePtr RunOpInMs(const FrontendOpRunInfoPtr &op_run_info);
   ValuePtr RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info);
+  ValuePtr RunOpInMsInnerAsync(const FrontendOpRunInfoPtr &op_run_info);
   ValuePtr RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_run_info);
   void GetOutput(const FrontendOpRunInfoPtr &op_run_info);
   // Mix precision and Implicit transform
@@ -129,6 +131,7 @@ class ForwardExecutor {
   bool enable_async_ = false;
   mutable std::vector<PrimitivePtr> op_run_prim_py_list_;
   AsyncQueuePtr forward_queue_;
+  AsyncQueuePtr forward_queue_2_;
 };
 }  // namespace pynative
 }  // namespace mindspore

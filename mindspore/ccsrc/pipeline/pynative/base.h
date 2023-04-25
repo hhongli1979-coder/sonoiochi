@@ -52,6 +52,7 @@ struct BaseOpRunInfo {
   std::vector<tensor::TensorPtr> input_tensor;
   std::vector<int64_t> input_mask;
   AbstractBasePtr abstract;
+  std::vector<tensor::TensorPtr> output_tensors;
 };
 
 struct AsyncStatus {

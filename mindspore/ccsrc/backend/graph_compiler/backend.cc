@@ -1046,6 +1046,29 @@ void MindRTBackend::RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerI
   }
 }
 
+void UpdateOutputTensorAddressToGraph(const OpCompilerInfoPtr &op_compiler_info,
+                                      const session::BackendOpRunInfoPtr &op_run_info) {
+  if (op_run_info->base_op_run_info.output_tensors.empty()) {
+    return;
+  }
+  const auto &outputs = op_compiler_info->graph_output_nodes_;
+  const auto &tensors = op_run_info->base_op_run_info.output_tensors;
+  auto size = outputs.size();
+  if (size != tensors.size()) {
+    MS_LOG(EXCEPTION) << "output not equal, op outputs " << outputs.size()
+                      << " tensors " << tensors.size();
+  }
+
+  for (size_t i = 0; i < size; ++i) {
+    auto [node, index] = outputs[i];
+    auto node_address = AnfAlgo::GetMutableOutputAddr(node, index);
+    auto tensor_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensors[i]->device_address());
+    tensor_address->SetSize(node_address->GetSize());
+    node_address->CopyAddressInfoTo(tensor_address.get());
+    AnfAlgo::SetOutputAddr(tensor_address, index, node.get());
+  }
+}
+
 void MindRTBackend::RunOp(const session::BackendOpRunInfoPtr &op_run_info, VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(graph_compiler_);
@@ -1072,6 +1095,8 @@ void MindRTBackend::RunOp(const session::BackendOpRunInfoPtr &op_run_info, Vecto
     op_compiler_info->need_erase_ = !enable_cache;
   }
 
+  // Update output tensor DeviceAddress to Graph.
+  UpdateOutputTensorAddressToGraph(op_compiler_info, op_run_info);
   RunOpImpl(single_op_cache_hit, op_compiler_info, op_run_info, outputs);
 }
 

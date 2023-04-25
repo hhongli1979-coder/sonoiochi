@@ -144,6 +144,15 @@ class DeviceAddress : public mindspore::DeviceSync {
   }
   size_t GetSize() const { return size_; }
   void SetSize(size_t size) { size_ = size; }
+  void CopyAddressInfoTo(DeviceAddress *device_address) {
+    device_address->ptr_ = ptr_;
+    device_address->size_ = size_;
+    device_address->format_ = format_;
+    device_address->type_id_ = type_id_;
+    device_address->host_shape_ = host_shape_;
+    device_address->device_id_ = device_id_;
+    device_address->device_name_ = device_name_;
+  }
 
   std::string format() const { return format_; }
   TypeId type_id() const { return type_id_; }
@@ -255,6 +264,9 @@ class DeviceAddress : public mindspore::DeviceSync {
   void UpdateFlag(size_t flag) { SET_FLAG(flag_, flag); }
   void ClearFlag(size_t flag) { CLEAR_FLAG(flag_, flag); }
 
+  bool valid() const { return valid_; }
+  void set_valid(bool valid) { valid_ = valid; }
+
   std::pair<AnfNodeWeakPtr, size_t> node_index() const { return node_index_; }
   void set_deleter(const std::function<void(uint8_t *)> &deleter) { deleter_ = deleter; }
   std::function<void(uint8_t *)> deleter() const { return deleter_; }
@@ -292,6 +304,7 @@ class DeviceAddress : public mindspore::DeviceSync {
 
   // The device address flag.
   size_t flag_{0};
+  bool valid_{true};
 
   // The flag identify where data is stored
   mutable DeviceAddressStatus status_{DeviceAddressStatus::kInDevice};
