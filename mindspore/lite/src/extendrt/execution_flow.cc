@@ -24,6 +24,7 @@ ExecutionFlow::~ExecutionFlow() {
   for (auto kernel : kernels_) {
     delete kernel;
   }
+  // todo free tensors?
 }
 
 abstract::Kernel *ExecutionFlow::ConstructFusionKernel() {

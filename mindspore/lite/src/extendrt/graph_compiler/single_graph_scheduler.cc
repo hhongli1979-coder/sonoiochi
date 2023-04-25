@@ -59,6 +59,12 @@ abstract::Kernel *SingleGraphScheduler::Schedule(const CompileResultPtr &node_li
     MS_LOG(ERROR) << "Construct subgraph kernel failed.";
     return nullptr;
   }
+  std::vector<kernel::KernelExec *> subkernels = {kernel};
+  auto ret = OptimizeTranspose(&subkernels);
+  if (ret != kSuccess) {
+    MS_LOG(ERROR) << "Optimize format of executionplan failed.";
+    return nullptr;
+  }
   return kernel;
 }
 
