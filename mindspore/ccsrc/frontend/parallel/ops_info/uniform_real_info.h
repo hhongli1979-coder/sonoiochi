@@ -56,6 +56,26 @@ class UniformRealInfo : public OperatorInfo {
   int64_t seed2_ = 0;
   static int64_t SEED_NUM;
 };
+
+class StandardNormalInfo : public UniformRealInfo {
+ public:
+  StandardNormalInfo(const std::string &operator_name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                     const PrimitiveAttrs &attrs)
+      : UniformRealInfo(operator_name, inputs_shape, outputs_shape, attrs) {}
+  ~StandardNormalInfo() override = default;
+};
+
+class UniformIntInfo : public UniformRealInfo {
+ public:
+  UniformIntInfo(const std::string &operator_name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                 const PrimitiveAttrs &attrs)
+      : UniformRealInfo(operator_name, inputs_shape, outputs_shape, attrs) {}
+  ~UniformIntInfo() override = default;
+
+ protected:
+  Status InferTensorMap() override;
+  Status CheckStrategy(const StrategyPtr &strategy) override;
+};
 }  // namespace parallel
 }  // namespace mindspore
 
