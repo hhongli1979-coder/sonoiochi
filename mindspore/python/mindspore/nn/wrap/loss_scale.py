@@ -311,7 +311,6 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         self.hyper_map = C.HyperMap()
         self.base = Tensor(1, mstype.float32)
         self.base_int = Tensor(1, mstype.int32)
-        self.abs = P.Abs()
         self.reduce_sum = P.ReduceSum(keep_dims=False)
         self.cast = P.Cast()
         self.less_equal = P.LessEqual()
@@ -425,7 +424,6 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
             get_status = NPUGetFloatStatusV2()(status)
             # sum overflow buffer elements, 0:not overflow , !=0:overflow
             flag_sum = self.reduce_sum(get_status, (0,))
-            flag_sum = self.abs(flag_sum)
 
             if self.is_distributed:
                 # sum overflow flag over devices
