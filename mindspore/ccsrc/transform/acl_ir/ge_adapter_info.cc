@@ -225,6 +225,10 @@ GeAdapterInfoPtr GeAdapterManager::GetInfo(const std::string &prim_name, bool is
     MS_LOG(WARNING) << "The current name '" << prim_name << "' needs to add adapter.";
     return nullptr;
   }
+  if (prim_name != adpt->getOpType()) {
+    MS_LOG(WARNING) << "Note: primitive name is difference with adapter: prim name: " << prim_name
+                    << ", ge name: " << adpt->getOpType();
+  }
   auto info_ptr = std::make_shared<GeAdapterInfo>(adpt);
   info_ptr->InitInfo();
   op_cache_[prim_name] = info_ptr;

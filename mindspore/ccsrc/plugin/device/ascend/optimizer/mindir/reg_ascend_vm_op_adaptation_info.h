@@ -374,11 +374,7 @@ REG_ASCEND_VM_OP_ADAPTATION_INFO(kSpaceToBatchOpName)
   .set_need_tbe_check_supported(true)
   .set_input_attr_info(1, "listInt");
 
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kSpaceToBatchNDOpName)
-  .set_target_op_name(kSpaceToBatchNDDOpName)
-  .set_need_tbe_check_supported(true)
-  .set_input_attr_info(1, "listInt")
-  .set_input_attr_info(2, "listInt");
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kSpaceToBatchNDOpName).set_backend_op_name(kSpaceToBatchNDDOpName);
 
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kSparseApplyAdadeltaOpName)
   .set_target_op_name(kSparseApplyAdadeltaDOpName)
