@@ -162,8 +162,10 @@ class AclRunner {
   }
 
   void ResizeOpInputs(size_t size) {
-    acl_param_.input_desc.resize(size);
-    acl_param_.input_buffer.resize(size);
+    acl_param_.input_desc.clear();
+    acl_param_.input_desc.resize(size, nullptr);
+    acl_param_.input_buffer.clear();
+    acl_param_.input_buffer.resize(size, nullptr);
   }
 
   void SetInput(size_t i, const aclTensorDesc *desc, const aclDataBuffer *buffer) {
@@ -187,6 +189,31 @@ class AclRunner {
   void AddOutput(const aclTensorDesc *desc, aclDataBuffer *buffer) {
     acl_param_.output_desc.emplace_back(std::move(desc));
     acl_param_.output_buffer.emplace_back(std::move(buffer));
+  }
+
+  void ResizeOpOutputs(size_t size) {
+    acl_param_.output_desc.clear();
+    acl_param_.output_desc.resize(size, nullptr);
+    acl_param_.output_buffer.clear();
+    acl_param_.output_buffer.resize(size, nullptr);
+  }
+
+  void SetOutput(size_t i, const aclTensorDesc *desc, aclDataBuffer *buffer) {
+    if (i >= acl_param_.output_desc.size() || i >= acl_param_.output_buffer.size()) {
+      MS_LOG(EXCEPTION) << "Index " << i << " is out of bounds " << acl_param_.output_desc.size();
+    }
+
+    acl_param_.output_desc[i] = desc;
+    acl_param_.output_buffer[i] = buffer;
+  }
+
+  size_t GetNumRealOutputs() {
+    for (int i = acl_param_.output_desc.size() - 1; i >= 0; --i) {
+      if (acl_param_.output_desc[i] != nullptr && acl_param_.output_buffer[i] != nullptr) {
+        return i + 1;
+      }
+    }
+    return 0;
   }
 
   template <typename data_type>

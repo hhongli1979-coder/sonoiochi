@@ -68,7 +68,7 @@ void GeAdapterInfo::GetAclOutputIndicesMap(::ge::OpDesc::OpDescPtr op_desc) {
   std::ostringstream oss;
   oss << "GE " << info_.op_type << "'s output map(MindSpore -> GE):";
   for (const auto &[k, v] : info_.output_idx_ms2ge) {
-    oss << " [" << k << " -> " << v.first << "{" << v.second << "}]";
+    oss << " [" << k << " -> " << v.index << "{" << v.type << "," << std::boolalpha << v.is_after_dynamic << "}]";
   }
   MS_LOG(WARNING) << oss.str();
 #endif

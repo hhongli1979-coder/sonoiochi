@@ -233,7 +233,7 @@ void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
   auto output_info = acl_info.outputs();
   // TODO(DYNAMIC)
   for (size_t i = 0; i < output_num; ++i) {
-    auto ge_idx = info->GetGeOutputByMsOutputIndex(i).first;
+    auto ge_idx = info->GetGeOutputByMsOutputIndex(i).index;
     if (ge_idx >= output_info.size()) {
       continue;
     }
@@ -279,7 +279,7 @@ std::string AclHelper::ConvertOriginShapeAndFormat(const std::string &name, size
   if (info_list.empty()) {
     return default_format;
   }
-  auto ge_idx = is_input ? info->GetGeInputByMsInputIndex(idx).index : info->GetGeOutputByMsOutputIndex(idx).first;
+  auto ge_idx = is_input ? info->GetGeInputByMsInputIndex(idx).index : info->GetGeOutputByMsOutputIndex(idx).index;
   auto special_info = info_list.at(ge_idx);
   if (!special_info.ori_format.empty()) {
     auto iter = std::find(special_info.ori_format.begin(), special_info.ori_format.end(), default_format);

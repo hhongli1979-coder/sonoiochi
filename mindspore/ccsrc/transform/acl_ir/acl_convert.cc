@@ -283,8 +283,7 @@ void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, std::map<uint32_t
     return {inputs[ms_real_idx], nullptr};
   };
 
-  // NOTE: real inputs params may less than `info->GetNumInputsOfMsOpProto()`, e.g. Conv2D without bias
-  // grouped_real_inputs_.clear();
+  // NOTE: num of real inputs params may less than `info->GetNumInputsOfMsOpProto()`, e.g. Conv2D without bias
   size_t num_real_inputs = inputs.size();
   size_t ms_real_idx = 0;
   for (size_t ms_idx = 0; ms_idx < info->GetNumInputsOfMsOpProto(); ++ms_idx) {
@@ -312,18 +311,18 @@ void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, std::map<uint32_t
     size_t ge_start_idx = (ge_input_info.is_after_dynamic ? ge_input_info.index + count - 1 : ge_input_info.index);
 
     for (size_t i = 0; i < count; i++) {
-      auto [dev_address, host_tensor] = get_input_param(ms_idx, ms_real_idx + i);
+      auto [dev_address, host_tensor] = get_input_param(ms_idx, ms_real_idx);
       std::string arg_name =
         (ge_input_info.type == ::ge::kIrInputDynamic ? input_names[ms_idx] + std::to_string(i) : input_names[ms_idx]);
       size_t acl_real_input_idx = ge_start_idx + i;
+      // TODO(REMOVE)
       MS_LOG(INFO) << "wyc debug, ConvertToAclInput, fill acl real input " << acl_real_input_idx
                    << " use ms real input " << ms_real_idx;
       auto [acl_desc, acl_data] =
         ConvertTensorToAclDesc(dev_address, input_params[ms_real_idx], arg_name, true, host_tensor);
       runner_.SetInput(acl_real_input_idx, acl_desc, acl_data);
+      ms_real_idx += 1;
     }
-
-    ms_real_idx += count;
   }
 }
 
@@ -332,86 +331,53 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
   // Get output real index
   auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
   auto flags = info->GetOutputMappingFlags();
-  auto output_names = info->output_names();
+
+  // pre-allocate output bufer
+  size_t num_max_outputs = ((flags & GeTensorInfo::kDynamicOutput) ? outputs.size() : info->GetNumOutputsOfMsOpProto());
+  runner_.ResizeOpOutputs(num_max_outputs);
 
   if ((flags & GeTensorInfo::kEmptyOutput) != 0) {
     return;
   }
 
-  // No dynamic output and the output sequences of MindSpore and GE are same
-  if ((flags & (GeTensorInfo::kDynamicOutput | GeTensorInfo::kPermutedOutput)) == 0) {
-    for (size_t ms_idx = 0; ms_idx < outputs.size(); ++ms_idx) {
-      auto [acl_desc, acl_data] =
-        ConvertTensorToAclDesc(outputs[ms_idx], output_params[ms_idx], output_names[ms_idx], false);
-      runner_.AddOutput(acl_desc, acl_data);
-    }
-    return;
-  }
-
-  // No dynamic output but have permuted outputs(i.e. the output sequence changed)
-  if ((flags & GeTensorInfo::kDynamicOutput) == 0) {
-    size_t num_ge_outputs = outputs.size();
-    for (size_t ge_idx = 0; ge_idx < num_ge_outputs; ge_idx++) {
-      int ms_idx = info->GetMsOutputByGeOutputIndex(ge_idx);
-      // TODO(REMOVE)
-      MS_LOG(WARNING) << "wyc debug, ConvertToAclOutput, fill acl real output " << ge_idx << " use ms real output "
-                      << ms_idx;
-      auto [acl_desc, acl_data] =
-        ConvertTensorToAclDesc(outputs[ms_idx], output_params[ms_idx], output_names[ms_idx], false);
-      runner_.AddOutput(acl_desc, acl_data);
-    }
-    return;
-  }
-
-  // Record index of dynamic output in `outputs`. Note: suppose there is only ONE dynamic output in `outputs`
-  int dynamic_output_idx = -1;
-  size_t num_dynamic_folded_outputs = outputs.size() - info->GetNumOutputsOfMsOpProto() + 1;
-  // divide mindspore real outputs(flattened) into groups according to mindspore operator proto info
-  // Key: GeOutputIdx, Value: MsRealOutputBeginIdx in outputs
-  std::map<size_t, int> grouped_outputs;
+  auto output_names = info->output_names();
+  // NOTE: suppose there is only one dynamic output
+  size_t num_folded_outputs =
+    ((flags & GeTensorInfo::kDynamicOutput) ? outputs.size() - info->GetNumOutputsOfMsOpProto() + 1 : 0);
+  // NOTE: num of real outputs params may larger than `info->GetNumOutputsOfMsOpProto()`, e.g. ApplyAdagradV2, ApplyAdam
+  size_t num_real_outputs = outputs.size();
+  size_t ms_real_idx = 0;
   for (size_t ms_idx = 0; ms_idx < info->GetNumOutputsOfMsOpProto(); ++ms_idx) {
-    auto &ge_output_info = info->GetGeOutputByMsOutputIndex(ms_idx);
-    // already found dynamic output
-    if (dynamic_output_idx >= 0) {
-      if (ge_output_info.second == ::ge::kIrOutputDynamic) {
-        MS_LOG(EXCEPTION) << "Operator " << kernel_name << " contains multiple dynamic outputs.";
-      }
-      // calculate real output begin index for output after dynamic output
-      grouped_outputs[ge_output_info.first] = ms_idx + num_dynamic_folded_outputs - 1;
-    } else {
-      grouped_outputs[ge_output_info.first] = ms_idx;
+    if (ms_real_idx >= num_real_outputs) {
+      break;
     }
 
-    if (ge_output_info.second == ::ge::kIrOutputDynamic) {
-      dynamic_output_idx = ms_idx;
+    auto opt_ge_output_info = info->GetOptGeOutputByMsOutputIndex(ms_idx);
+    // mindpore op contains extra output parameters, e.g. ApplyAdagradV2, ApplyAdam
+    if (!opt_ge_output_info.has_value()) {
+      MS_LOG(INFO) << "Not found matched GE input for mindspore input idx:" << ms_idx << " of primitive "
+                   << kernel_name;
+      ms_real_idx += 1;
+      continue;
     }
-  }
 
-  // construct acl operator outputs according to the grouped mindspore outputs
-  size_t acl_proto_output_idx = 0;
-  size_t acl_real_output_idx = 0;
-  // std::map default sort its keys ascendly
-  for (auto &[ge_output_idx, ms_output_idx] : grouped_outputs) {
-    // check the continuousness of ge output
-    if (ge_output_idx != acl_proto_output_idx) {
-      MS_LOG(EXCEPTION) << "Output " << acl_proto_output_idx << " is missing for " << kernel_name;
-    }
-    acl_proto_output_idx += 1;
+    auto &ge_output_info = opt_ge_output_info.value();
+    size_t count = (ge_output_info.type == ::ge::kIrOutputDynamic ? num_folded_outputs : 1);
+    size_t ge_start_idx = (ge_output_info.is_after_dynamic ? ge_output_info.index + count - 1 : ge_output_info.index);
 
-    size_t cnt = (ms_output_idx == dynamic_output_idx ? num_dynamic_folded_outputs : 1);
-    auto ori_output_name = output_names[ms_output_idx];
-    for (size_t i = 0; i < cnt; i++) {
-      size_t ms_idx = ms_output_idx + i;
+    for (size_t i = 0; i < count; i++) {
+      std::string arg_name = (ge_output_info.type == ::ge::kIrOutputDynamic ? output_names[ms_idx] + std::to_string(i)
+                                                                            : output_names[ms_idx]);
+
+      size_t acl_real_output_idx = ge_start_idx + i;
       // TODO(REMOVE)
-      MS_LOG(WARNING) << "wyc debug, ConvertToAclOutput, fill acl real output " << acl_real_output_idx
-                      << " use ms real output " << ms_idx;
-      auto output_name = ori_output_name;
-      if (ms_output_idx == dynamic_output_idx) {
-        output_name = ori_output_name + std::to_string(i);
-      }
-      auto [acl_desc, acl_data] = ConvertTensorToAclDesc(outputs[ms_idx], output_params[ms_idx], output_name, false);
-      runner_.AddOutput(acl_desc, acl_data);
-      acl_real_output_idx += 1;
+      MS_LOG(INFO) << "wyc debug, ConvertToAclInput, fill acl real output " << acl_real_output_idx
+                   << " use ms real output " << ms_real_idx;
+      auto [acl_desc, acl_data] =
+        ConvertTensorToAclDesc(outputs[ms_real_idx], output_params[ms_real_idx], arg_name, false);
+      runner_.SetOutput(acl_real_output_idx, acl_desc, acl_data);
+
+      ms_real_idx += 1;
     }
   }
 }
@@ -510,7 +476,7 @@ void AclConverter::ConvertToAclOpType(const std::string &prim_name) {
   runner_.SetName(op_type);
 }
 
-void AclConverter::ResetAclOpInputs(const PrimitivePtr &prim) {
+void AclConverter::ResizeAclOpInputs(const PrimitivePtr &prim) {
   auto prim_name = prim->name();
   auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
   auto flags = info->GetInputMappingFlags();
@@ -530,9 +496,6 @@ void AclConverter::ResetAclOpInputs(const PrimitivePtr &prim) {
   }
 
   runner_.ResizeOpInputs(num_max_inputs);
-  for (size_t i = 0; i < num_max_inputs; ++i) {
-    runner_.SetInput(i, nullptr, nullptr);
-  }
 }
 
 aclDataType AclConverter::ConvertType(TypeId type) {

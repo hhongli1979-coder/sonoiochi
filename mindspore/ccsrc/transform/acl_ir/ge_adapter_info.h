@@ -52,19 +52,19 @@ struct GeTensorInfo {
     kDynamicInput = 1 << 0,   // has dynamic input
     kOptionalInput = 1 << 1,  // has optional input
     kPermutedInput = 1 << 2,  // input sequence changed
-    kEmptyInput = 1 << 3  // empty input
+    kEmptyInput = 1 << 3      // empty input
   };
   enum OutputMappingFlag {
     kDynamicOutput = 1 << 0,   // has dynamic output
     kPermutedOutput = 1 << 1,  // output sequence changed
-    kEmptyOutput = 1 << 2  // empty output
+    kEmptyOutput = 1 << 2      // empty output
   };
   std::map<int, std::string> input_names;
   std::map<int, std::string> output_names;
   // map input/output indices of operator from MindSpore frontend to GraphEngine backend
   // K: MindSpore operator input index, V: GE operator input index and type info
   std::map<int, Ms2GeParamInfo> input_idx_ms2ge;
-  std::map<int, std::pair<size_t, enum ::ge::IrOutputType>> output_idx_ms2ge;
+  std::map<int, Ms2GeParamInfo> output_idx_ms2ge;
   // fields for recording the mapping flags of input/output
   unsigned int input_mapping_flags = 0;
   unsigned int output_mapping_flags = 0;
@@ -121,7 +121,7 @@ class GeAdapterInfo {
     return info_.output_idx_ms2ge.size();
   }
 
-  const std::pair<size_t, enum ::ge::IrOutputType> &GetGeOutputByMsOutputIndex(size_t ms_output_idx) const {
+  const Ms2GeParamInfo GetGeOutputByMsOutputIndex(size_t ms_output_idx) const {
     auto iter = info_.output_idx_ms2ge.find(ms_output_idx);
     if (iter == info_.output_idx_ms2ge.end()) {
       MS_LOG(EXCEPTION) << "Find output info from GE operator " << info_.op_type << " for mindspore output index "
@@ -130,13 +130,12 @@ class GeAdapterInfo {
     return iter->second;
   }
 
-  const std::optional<std::pair<size_t, enum ::ge::IrOutputType>> GetOptGeOutputByMsOutputIndex(
-    size_t ms_output_idx) const {
+  const std::optional<Ms2GeParamInfo> GetOptGeOutputByMsOutputIndex(size_t ms_output_idx) const {
     auto iter = info_.output_idx_ms2ge.find(ms_output_idx);
-    if (iter == info_.output_idx_ms2ge.end()) {
-      return std::nullopt;
+    if (iter != info_.output_idx_ms2ge.end()) {
+      return iter->second;
     }
-    return iter->second;
+    return std::nullopt;
   }
 
   int GetMsInputByGeInputIndex(size_t ge_input_idx) const {
@@ -200,7 +199,7 @@ class GeAdapterInfo {
           }
           // for anf cnode, the 1st input is primitive name, so the real input index is `k - 1`
           int ms_idx = k - 1;
-          // input: MindSpore Index --> GE(GraphEngine) Index
+          // input: MindSpore Index --> GE(GraphEngine) Index Info
           info_.input_idx_ms2ge[ms_idx] = Ms2GeParamInfo{ge_idx, inputs[ge_idx].second, ge_idx > ge_dynmaic_idx};
           if (ms_idx != static_cast<int>(ge_idx)) {
             info_.input_mapping_flags |= GeTensorInfo::kPermutedInput;
@@ -222,16 +221,24 @@ class GeAdapterInfo {
   template <typename MapType>
   void GenAclOutputIndicesMap(::ge::OpDesc::OpDescPtr op_desc, const MapType &output_map) {
     auto &outputs = op_desc->GetIrOutputs();
+    // ge output index of first dynamic output
+    size_t ge_dynmaic_idx = outputs.size();
+    for (size_t i = 0; i < outputs.size(); ++i) {
+      if (outputs[i].second == ::ge::kIrOutputDynamic) {
+        ge_dynmaic_idx = i;
+        break;
+      }
+    }
     for (const auto &[k, v] : output_map) {
       bool found = false;
-      for (size_t ge_idx = 0; ge_idx < outputs.size(); ge_idx++) {
+      for (uint32_t ge_idx = 0; ge_idx < outputs.size(); ge_idx++) {
         if (outputs[ge_idx].first == v.name) {
           if (outputs[ge_idx].second == ::ge::kIrOutputDynamic) {
             info_.output_mapping_flags |= GeTensorInfo::kDynamicOutput;
           }
           int ms_idx = k;
-          // output: MindSpore Index --> GE(GraphEngine) Index
-          info_.output_idx_ms2ge[ms_idx] = {ge_idx, outputs[ge_idx].second};
+          // output: MindSpore Index --> GE(GraphEngine) Index Info
+          info_.output_idx_ms2ge[ms_idx] = Ms2GeParamInfo{ge_idx, outputs[ge_idx].second, ge_idx > ge_dynmaic_idx};
           if (ms_idx != static_cast<int>(ge_idx)) {
             info_.output_mapping_flags |= GeTensorInfo::kPermutedOutput;
           }

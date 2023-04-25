@@ -51,7 +51,7 @@ struct AclDumpString {
 class AclConverter {
  public:
   void ConvertToAclOpType(const std::string &prim_name);
-  void ResetAclOpInputs(const PrimitivePtr &prim);
+  void ResizeAclOpInputs(const PrimitivePtr &prim);
   void ConvertToAclInput(const PrimitivePtr &prim, std::map<uint32_t, tensor::TensorPtr> &host_inputs,
                          const std::vector<AddressPtr> &inputs, const std::vector<TensorParams> &input_params);
   void ConvertToAclOutput(const std::string &kernel_name, const std::vector<AddressPtr> &outputs,
