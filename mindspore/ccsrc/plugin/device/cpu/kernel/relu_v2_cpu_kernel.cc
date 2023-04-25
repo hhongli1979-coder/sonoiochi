@@ -81,7 +81,7 @@ bool ReLUV2CpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::v
 
   kernel_name_ = kernel_ptr->name();
   if (inputs.size() != kReLUV2InputsNum || outputs.size() != kReLUV2OutputsNum) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', input and output size must be " << kReLUV2InputsNum << " and "
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', input and output should be " << kReLUV2InputsNum << " and "
                   << kReLUV2OutputsNum << ", but got " << inputs.size() << " and " << outputs.size();
     return false;
   }
