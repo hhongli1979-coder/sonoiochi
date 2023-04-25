@@ -354,12 +354,7 @@ Status TreeConsumer::Reset(int64_t step, const int64_t epoch_num) {
   MS_LOG(INFO) << "Terminating pipeline with UUID:" << tree_adapter_->tree_->GetUniqueId();
   std::shared_ptr<DatasetNode> old_root = tree_adapter_->input_ir_;
   RETURN_IF_NOT_OK(this->Stop());
-  {
-#ifdef ENABLE_PYTHON
-    py::gil_scoped_release gil_release;  // release GIL to allow python threads to terminate.
-#endif
-    RETURN_IF_NOT_OK(this->Terminate());
-  }
+  RETURN_IF_NOT_OK(this->Terminate());
 #ifdef WITH_BACKEND
   RETURN_UNEXPECTED_IF_NULL(MsContext::GetInstance());
   if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice) {
