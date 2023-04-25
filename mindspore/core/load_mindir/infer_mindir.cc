@@ -217,7 +217,8 @@ void MindIREngine::EvalCommonPrimitive(const PrimitivePtr &prim, const CNodePtr 
 }
 
 void MindIREngine::EvalReturnPrimitive(const CNodePtr &node) {
-  if (node->inputs().size() < 2) {
+  constexpr size_t required_inputs_size = 2;
+  if (node->inputs().size() < required_inputs_size) {
     MS_LOG(EXCEPTION) << node->DebugString() << " input size < 2";
   }
   auto result = infer_result_[node->inputs()[1]];
@@ -244,7 +245,8 @@ void MindIREngine::EvalReturnPrimitive(const CNodePtr &node) {
 void MindIREngine::EvalPartialPrimitive(const CNodePtr &node, const AbstractBasePtrListPtr &args) {
   // Args has  been resolved
   if (args != nullptr) {
-    if (args->size() < 2) {
+    constexpr size_t required_args_size = 2;
+    if (args->size() < required_args_size) {
       MS_LOG(EXCEPTION) << node->DebugString() << " input size < 2";
     }
     auto real_func = (*args)[0]->cast<abstract::AbstractFuncAtomPtr>();
