@@ -149,7 +149,7 @@ Status FlashAttentionPrimitiveInfo::CheckStrategy(const StrategyPtr &strategy) {
   bool attn_msk_stgy_shard_ok =
     std::equal(stgy_attn_mask_dim.begin(), stgy_attn_mask_dim.end(), attn_mask_shard_cfg.begin());
   bool dropout_msk_stgy_shard_ok =
-    std::equal(stgy_dropout_mask_dim.begin(), stgy_dropout_mask_dim.end(), dropout_mask_shard_cfg.begin());
+    std::equal(stgy_dropout_mask_dim.begin(), stgy_dropout_mask_dim.end(), dp_mp_shard_cfg.begin());
 
   if (!(q_stgy_shard_ok && k_stgy_shard_ok && v_stgy_shard_ok && attn_msk_stgy_shard_ok && dropout_msk_stgy_shard_ok &&
         stgy_dim_mask_dim[0] == 1)) {
@@ -186,7 +186,7 @@ Status FlashAttentionPrimitiveInfo::InferTensorMap() {
   } else {
     inputs_tensor_map_.push_back({3, 1, 0});    // attn_mask
   }
-  inputs_tensor_map_.push_back({3, 1, 0});     // dropout_mask
+  inputs_tensor_map_.push_back({3, 2, 1, 0});     // dropout_mask
 
   outputs_tensor_map_.push_back({3, 2, 1, 0});  // O
   outputs_tensor_map_.push_back({3, 2, 1});     // L
