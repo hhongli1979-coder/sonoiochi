@@ -26,9 +26,11 @@ namespace dataset {
 PYBIND_REGISTER(TreeConsumer, 0, ([](const py::module *m) {
                   (void)py::class_<TreeConsumer, std::shared_ptr<TreeConsumer>>(*m, "TreeConsumer")
                     .def("Reset", [](TreeConsumer &self, int64_t step, int64_t epoch) {
+                      py::gil_scoped_release gil_release;
                       THROW_IF_ERROR(self.Reset(step, epoch));
                     });
                 }));
+
 PYBIND_REGISTER(PythonIteratorConsumer, 1, ([](const py::module *m) {
                   (void)py::class_<PythonIteratorConsumer, TreeConsumer, std::shared_ptr<PythonIteratorConsumer>>(
                     *m, "PythonIteratorConsumer")

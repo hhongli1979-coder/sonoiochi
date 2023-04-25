@@ -89,6 +89,14 @@ class SkipPushdownPass : public IRTreePass {
     /// \return Status The status code returned
     Status Visit(std::shared_ptr<MappableSourceNode> node, bool *const modified) override;
 
+#ifdef ENABLE_PYTHON
+    /// \brief Perform skip node pushdown check on a GeneratorNode
+    /// \param[in] node The node being visited
+    /// \param[in, out] modified Indicator if the node was changed at all
+    /// \return Status The status code returned
+    Status Visit(std::shared_ptr<GeneratorNode> node, bool *const modified) override;
+#endif
+
     /// \brief Perform skip node pushdown check on a MapNode
     /// \param[in] node The node being visited
     /// \param[in, out] modified Indicator if the node was changed at all
@@ -132,6 +140,19 @@ class SkipPushdownPass : public IRTreePass {
     const std::vector<std::shared_ptr<DatasetNode>> &nodes_to_remove() const { return nodes_to_remove_; }
 
    private:
+    template <typename T>
+    Status InsertSkipNode(std::shared_ptr<T> node) {
+      CHECK_FAIL_RETURN_UNEXPECTED(skip_count_ >= 0, "The skip size cannot be negative.");
+      if (skip_count_ == 0) {
+        return Status::OK();
+      }  // no active skip node above. normal flow
+
+      // insert a skip node above
+      (void)insert_skip_above_.emplace_back(node, skip_count_);
+      skip_count_ = 0;
+      return Status::OK();
+    }
+
     std::vector<std::pair<std::shared_ptr<DatasetNode>, int64_t>> insert_skip_above_;
     std::vector<std::shared_ptr<DatasetNode>> nodes_to_remove_;
     int64_t skip_count_;
