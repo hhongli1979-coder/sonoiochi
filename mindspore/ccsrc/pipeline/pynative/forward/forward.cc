@@ -557,6 +557,7 @@ device::DeviceAddressPtr CreateDeviceAddress(device::DeviceContext *device_conte
   auto device_address =
     device_context->device_res_manager_->CreateDeviceAddress(nullptr, 0, "", TypeId::kTypeUnknown, ShapeVector());
   device_address->set_valid(false);
+  return device_address;
 }
 
 void CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs,
@@ -570,7 +571,7 @@ void CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::Ten
   } else if (abstract->isa<abstract::AbstractTensor>()) {
     auto abstract_tensor = abstract->cast<abstract::AbstractTensorPtr>();
     auto shape = abstract_tensor->BuildShape();
-    auto type = abstract_tensor->BuildType();
+    auto type = abstract_tensor->element()->BuildType();
     MS_LOG(DEBUG) << "get abstract tensor shape " << shape->ToString()
                   << " type " << type->ToString();
     if (!shape->isa<abstract::Shape>()) {
@@ -595,7 +596,7 @@ ValuePtr ForwardExecutor::RunOpInMsInnerAsync(const FrontendOpRunInfoPtr &op_run
   }
 
   const auto &device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_target_, device_id_});
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({GetCurrentDeviceTarget(op_run_info->op_prim), device_id_});
   // create output Tensor
   std::vector<tensor::TensorPtr> output_tensors;
   CreateOutputTensor(output_abstract, &output_tensors, device_context);
