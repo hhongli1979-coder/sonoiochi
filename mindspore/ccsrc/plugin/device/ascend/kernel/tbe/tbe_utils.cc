@@ -32,7 +32,7 @@
 #include "ir/dtype/type.h"
 #include "runtime/dev.h"
 #include "plugin/device/ascend/hal/device/lic_manager.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_version.h"
@@ -149,8 +149,7 @@ std::vector<std::string> TbeUtils::SplitAndRemoveSpace(const std::string &s, cha
   std::istringstream is(s);
   std::vector<std::string> ret;
   while (std::getline(is, item, delim)) {
-    auto end_pos = std::remove(item.begin(), item.end(), ' ');
-    item.erase(end_pos, item.end());
+    item.erase(std::remove(item.begin(), item.end(), ' '), item.end());
     ret.push_back(item);
   }
   return ret;
@@ -208,6 +207,8 @@ nlohmann::json TbeUtils::GenSocInfo() {
   soc_info_json["op_debug_config"] = GetOpDebugConfig();
   soc_info_json["autoTilingMode"] = context_ptr->get_param<std::string>(MS_CTX_TUNE_MODE);
   soc_info_json["deviceId"] = std::to_string(context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID));
+  soc_info_json["status_check"] = "true";
+
   std::string config_path;
   if (!Common::CommonFuncForConfigPath("", common::GetEnv("OP_BANK_PATH"), &config_path)) {
     MS_LOG(EXCEPTION) << "Invalid environment variable 'OP_BANK_PATH', the path is " << common::GetEnv("OP_BANK_PATH")
@@ -237,10 +238,11 @@ void TbeUtils::SaveJsonInfo(const std::string &json_name, const std::string &inf
     MS_LOG(WARNING) << "Save type not supported.";
     return;
   }
-  auto realpath = Common::CreatePrefixPath(path);
+  auto realpath = Common::CreatePrefixPath(path, true);
   if (!realpath.has_value()) {
     MS_LOG(WARNING) << "Invalid environment variable '" << kCOMPILER_CACHE_PATH
-                    << "', the path is: " << realpath.value() << ". Please check (1) whether the path exists, "
+                    << "' and invalid arg compile_cache_path in context, the path is: " << realpath.value()
+                    << ". Please check (1) whether the path exists, "
                     << "(2) whether the path has the access permission, (3) whether the path is too long. ";
     return;
   }
@@ -371,6 +373,7 @@ uintptr_t KernelManager::GenFuncStub(const mindspore::kernel::KernelPack &kernel
   }
   if (kernel_json_info.has_kernel_list) {
     MS_EXCEPTION_IF_NULL(handle);
+    std::lock_guard<std::mutex> lock(info_table_mutex_);
     *handle = module;
     info_table_[func_name] = std::make_shared<KernelMetaInfo>(KernelMetaInfo{1, *block_dim, module});
     return 1;
@@ -491,7 +494,7 @@ void TbeUtils::GetCompileInfo(const AnfNodePtr &node, std::string *compile_info,
   if (!ParseJson(build_res_str, &build_res_json)) {
     MS_LOG(EXCEPTION) << "Parse build result for " << node->fullname_with_scope() << " error :" << build_res_str;
   }
-  *compile_info = build_res_json.dump();
+  *compile_info = read_new_json.at("compileInfo").dump();
   file.close();
   file.clear();
   MS_LOG(DEBUG) << "Get compile info from json file success.";

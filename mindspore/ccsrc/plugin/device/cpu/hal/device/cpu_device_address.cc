@@ -20,7 +20,7 @@
 #include "plugin/device/cpu/hal/hardware/cpu_memory_pool.h"
 #include "plugin/device/cpu/hal/device/cpu_hash_table_util.h"
 #ifndef ENABLE_SECURITY
-#include "debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
 #endif
 
 namespace mindspore {
@@ -71,9 +71,9 @@ bool SyncUserDataToDevice(const UserDataPtr &user_data, const void *host_ptr, si
   return true;
 }
 }  // namespace
-CPUDeviceAddress::~CPUDeviceAddress() { DoClearDeviceMemory(); }
+CPUDeviceAddress::~CPUDeviceAddress() { ClearDeviceMemory(); }
 
-void CPUDeviceAddress::DoClearDeviceMemory() {
+void CPUDeviceAddress::ClearDeviceMemory() {
   if (ptr_ == nullptr) {
     return;
   }
@@ -82,8 +82,6 @@ void CPUDeviceAddress::DoClearDeviceMemory() {
     ptr_ = nullptr;
   }
 }
-
-void CPUDeviceAddress::ClearDeviceMemory() { DoClearDeviceMemory(); }
 
 void CPUDeviceAddress::ClearUserData() {
   if (user_data_ == nullptr) {
@@ -117,6 +115,10 @@ bool CPUDeviceAddress::DumpMemToFile(const std::string &filepath, const std::str
   }
   std::string path = filepath + '.' + format_;
   MS_LOG(DEBUG) << "E2E Dump path is " << path;
+  if (size_ == 0) {
+    MS_LOG(INFO) << "Data size is 0 for file: " << path << ", no need to dump.";
+    return true;
+  }
   ret = DumpJsonParser::DumpToFile(path, ptr_, size_, host_shape, host_type);
 #endif
   return ret;
@@ -128,10 +130,7 @@ bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId
     MS_LOG(INFO) << "No need sync, host size: " << size << ", device size: " << size_;
     return true;
   }
-  if (ptr_ == nullptr) {
-    MS_LOG(ERROR) << "The pointer ptr_ is null!";
-    return false;
-  }
+  MS_EXCEPTION_IF_NULL(ptr_);
   if (host_ptr == ptr_) {
     MS_LOG(DEBUG) << "host_ptr is equal to ptr_, request ignored.";
     return true;

@@ -28,7 +28,7 @@
 #include <algorithm>
 #include "utils/hash_map.h"
 #include "runtime/hardware/device_context.h"
-#include "backend/common/session/kernel_graph.h"
+#include "include/backend/kernel_graph.h"
 
 namespace mindspore {
 namespace runtime {
@@ -115,8 +115,6 @@ bool IsCooNode(const AnfNodePtr &node);
 KernelWithIndex GetFrontNodeByKernelGraph(const AnfNodePtr &backend_node, const KernelGraph *const graph);
 // Get all the real input of the frontend node, skip the virtual node like maketuple, tuplegetitem.
 std::vector<KernelWithIndex> FetchInputNodeByCNode(const AnfNodePtr &node);
-// Fetch the sub abstract from the top abstract by the index.
-abstract::AbstractBasePtr FetchAbstractByIndex(const AbstractBasePtr &abstract, size_t index);
 // Fetch the real input of tuple get item node.
 KernelWithIndex FetchRealNodeByGetItem(const KernelWithIndex &node_with_index);
 // Check if the partial node is valid.
@@ -128,6 +126,7 @@ bool IsPartialInput(const AnfNodePtr &node);
 void FetchRealDependNodeByAutoMonad(const AnfNodePtr &node, std::set<AnfNodePtr> *const depend_nodes);
 // Get all the depend nodes of node in side effect.
 std::vector<AnfNodePtr> FetchAllMonadNodeByNode(const AnfNodePtr &node);
+void CreateBuildInfoForFrontNode(const KernelWithIndex &front_node_with_index, const AnfNodePtr &backend_node);
 // ControlNodeParser is used to parse control nodes, and get the edges between nodes.
 class ControlNodeParser {
  public:

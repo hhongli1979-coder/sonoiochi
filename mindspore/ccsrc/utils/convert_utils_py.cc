@@ -24,6 +24,7 @@
 #include <utility>
 #include <cfloat>
 
+#include "Eigen/Core"
 #include "abstract/abstract_value.h"
 #include "abstract/utils.h"
 #include "pipeline/jit/parse/parse_base.h"
@@ -74,6 +75,45 @@ py::object SetAdaptedAttrToTensor(const py::object &tensor, const AbstractBasePt
   return tensor;
 }
 
+py::object CheckAndConvertToScalar(const tensor::TensorPtr &tensor, const AbstractBasePtr &abs) {
+  if (abs == nullptr || !abs->isa<abstract::AbstractScalar>()) {
+    return py::none();
+  }
+  tensor->data_sync();
+  auto *data = tensor->data_c();
+  auto type = abs->BuildType()->type_id();
+  switch (type) {
+    case kNumberTypeBool:
+      return py::bool_(*reinterpret_cast<const bool *>(data));
+    case kNumberTypeInt16:
+      return py::int_(*reinterpret_cast<const int16_t *>(data));
+    case kNumberTypeUInt16:
+      return py::int_(*reinterpret_cast<const uint16_t *>(data));
+    case kNumberTypeInt8:
+      return py::int_(*reinterpret_cast<const int8_t *>(data));
+    case kNumberTypeUInt8:
+      return py::int_(*reinterpret_cast<const uint8_t *>(data));
+    case kNumberTypeInt32:
+      return py::int_(*reinterpret_cast<const int32_t *>(data));
+    case kNumberTypeUInt32:
+      return py::int_(*reinterpret_cast<const uint32_t *>(data));
+    case kNumberTypeInt64:
+      return py::int_(*reinterpret_cast<const int64_t *>(data));
+    case kNumberTypeUInt64:
+      return py::int_(*reinterpret_cast<const uint64_t *>(data));
+    case kNumberTypeFloat16: {
+      const Eigen::half_impl::__half_raw data_half(*reinterpret_cast<const uint16_t *>(data));
+      return py::float_(Eigen::half_impl::half_to_float(data_half));
+    }
+    case kNumberTypeFloat32:
+      return py::float_(*reinterpret_cast<const float *>(data));
+    case kNumberTypeFloat64:
+      return py::float_(*reinterpret_cast<const double *>(data));
+    default:
+      return py::none();
+  }
+}
+
 py::object CSRTensorToPyData(const tensor::CSRTensorPtr &csr_tensor) {
   auto ref = py::tuple(1);
   ref[0] = csr_tensor;
@@ -86,6 +126,11 @@ py::object TensorToPyData(const tensor::TensorPtr &tensor, const AbstractBasePtr
     py::gil_scoped_release release;
     tensor->Wait();
   }
+  auto scalar_obj = CheckAndConvertToScalar(tensor, abs);
+  if (!py::isinstance<py::none>(scalar_obj)) {
+    return scalar_obj;
+  }
+
   py::tuple v(1);
   v[0] = tensor;
   v[0] = SetAdaptedAttrToTensor(v[0], abs);
@@ -93,10 +138,13 @@ py::object TensorToPyData(const tensor::TensorPtr &tensor, const AbstractBasePtr
 }
 
 py::object ScalarPtrToPyData(const ScalarPtr &value) {
+  constexpr double eps = 1e-6;
   py::int_ int_v;
   py::float_ float_v;
   py::bool_ bool_v;
   TypeId scalar_type = value->type()->type_id();
+  float float_value;
+  double doubel_value;
   switch (scalar_type) {
     case kNumberTypeUInt8:
       MS_LOG(DEBUG) << "uint8";
@@ -132,7 +180,15 @@ py::object ScalarPtrToPyData(const ScalarPtr &value) {
       return int_v;
     case kNumberTypeFloat32:
       MS_LOG(DEBUG) << "float";
-      float_v = value->cast<FP32ImmPtr>()->value();
+      float_value = value->cast<FP32ImmPtr>()->value();
+      doubel_value = value->cast<FP32ImmPtr>()->prim_value();
+      // If double value is default value 0, don't use double value.
+      if (std::abs(doubel_value) > std::numeric_limits<double>::epsilon() &&
+          std::abs(float_value - doubel_value) < eps) {
+        float_v = doubel_value;
+      } else {
+        float_v = float_value;
+      }
       return float_v;
     case kNumberTypeFloat64:
       MS_LOG(DEBUG) << "double";
@@ -150,15 +206,31 @@ py::object ScalarPtrToPyData(const ScalarPtr &value) {
 py::object ValueSequenceToPyData(const ValueSequencePtr &value, const AbstractBasePtr &abs) {
   auto value_sequeue = value->value();
   auto value_size = value_sequeue.size();
+  if (value_size == 0) {
+    // If output size of value sequence is 0, return an empty sequence.
+    py::tuple res_sequeue(value_size);
+    if (value->isa<ValueTuple>()) {
+      return res_sequeue;
+    }
+    return res_sequeue.cast<py::list>();
+  }
   py::tuple res_sequeue(value_size);
-  auto abs_sequeue = CheckAbstractElementsSize<abstract::AbstractSequencePtr>(abs, value_size);
-  if (abs_sequeue == nullptr) {
+  if (abs != nullptr && abs->isa<abstract::AbstractSequence>() &&
+      abs->cast<abstract::AbstractSequencePtr>()->dynamic_len()) {
+    // Dynamic length sequence directly use value to create python object.
     for (size_t i = 0; i < value_size; i++) {
       res_sequeue[i] = ValueToPyData(value_sequeue[i]);
     }
   } else {
-    for (size_t i = 0; i < value_size; i++) {
-      res_sequeue[i] = ValueToPyData(value_sequeue[i], abs_sequeue->elements()[i]);
+    auto abs_sequeue = CheckAbstractElementsSize<abstract::AbstractSequencePtr>(abs, value_size);
+    if (abs_sequeue == nullptr) {
+      for (size_t i = 0; i < value_size; i++) {
+        res_sequeue[i] = ValueToPyData(value_sequeue[i]);
+      }
+    } else {
+      for (size_t i = 0; i < value_size; i++) {
+        res_sequeue[i] = ValueToPyData(value_sequeue[i], abs_sequeue->elements()[i]);
+      }
     }
   }
   if (value->isa<ValueTuple>()) {
@@ -292,12 +364,18 @@ static ValueNameToConverterVector value_name_to_converter = {
      auto interpreted_object = value->cast<parse::InterpretedObjectPtr>();
      return interpreted_object->obj();
    }},
+  // parse::PyObjectWrapper
+  {parse::PyObjectWrapper::kTypeId,
+   [](const ValuePtr &value, const AbstractBasePtr &) -> py::object {
+     auto py_object = value->cast<parse::PyObjectWrapperPtr>();
+     return py_object->obj();
+   }},
   // None
   {None::kTypeId, [](const ValuePtr &, const AbstractBasePtr &) -> py::object { return py::none(); }},
-  // AnyValue
-  {AnyValue::kTypeId, [](const ValuePtr &, const AbstractBasePtr &) -> py::object { return py::none(); }},
-  // ErrorValue
-  {ErrorValue::kTypeId, [](const ValuePtr &, const AbstractBasePtr &) -> py::object { return py::none(); }},
+  // ValueAny
+  {ValueAny::kTypeId, [](const ValuePtr &, const AbstractBasePtr &) -> py::object { return py::none(); }},
+  // ValueProblem
+  {ValueProblem::kTypeId, [](const ValuePtr &, const AbstractBasePtr &) -> py::object { return py::none(); }},
   // FuncGraph
   {FuncGraph::kTypeId, [](const ValuePtr &, const AbstractBasePtr &) -> py::object { return py::none(); }},
   // Primitive
@@ -451,6 +529,49 @@ py::object VectorToPyData(const Any &value) {
   }
   return ret;
 }
+template <typename T>
+py::object AbstractSequenceToPyData(const VectorRef &value_list, const AbstractBasePtr &abs) {
+  auto value_size = value_list.size();
+  auto ret = T(value_size);
+  auto seq_abs = abs->cast<abstract::AbstractSequencePtr>();
+  MS_EXCEPTION_IF_NULL(seq_abs);
+  bool dynamic_len = seq_abs->dynamic_len();
+  auto dynamic_len_element_abs = seq_abs->dynamic_len_element_abs();
+  if (dynamic_len || dynamic_len_element_abs != nullptr) {
+    if (dynamic_len_element_abs == nullptr) {
+      MS_LOG(INFO) << "Dynamic length sequence with no specified element abstract convert to empty tuple.";
+      for (size_t i = 0; i < value_size; i++) {
+        ret[i] = BaseRefToPyData(value_list[i]);
+      }
+      return ret;
+    }
+    if (dynamic_len_element_abs->isa<abstract::AbstractNone>()) {
+      MS_LOG(INFO) << "Dynamic length sequence with element None convert to empty sequence.";
+      return ret;
+    }
+    for (size_t i = 0; i < value_size; ++i) {
+      ret[i] = BaseRefToPyData(value_list[i], dynamic_len_element_abs);
+    }
+    return ret;
+  }
+  static const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
+  // If FALLBACK_RUNTIME is not enable
+  // The size of seq_abs may be larger than the size of value_list, because the backend will eliminate None.
+  size_t ref_idx = 0;
+  for (size_t i = 0; i < seq_abs->size(); i++) {
+    auto elem_abs = seq_abs->elements()[i];
+    if (elem_abs->isa<abstract::AbstractNone>() && !allow_fallback_runtime) {
+      continue;
+    }
+    ret[ref_idx] = BaseRefToPyData(value_list[ref_idx], elem_abs);
+    ref_idx++;
+  }
+  if (ref_idx != value_size) {
+    MS_LOG(EXCEPTION) << "The size of elements (excluding None) should be equal to " << value_size << ", but got "
+                      << ref_idx;
+  }
+  return ret;
+}
 
 py::object VectorRefToPyData(const VectorRef &value_list, const AbstractBasePtr &abs) {
   py::object ret;
@@ -464,53 +585,21 @@ py::object VectorRefToPyData(const VectorRef &value_list, const AbstractBasePtr 
     return ret;
   }
 
+  if (value_size == 0) {
+    return ref_tuple;
+  }
+
   // Current VectorRef reflects a COOTensor type
-  MS_LOG(DEBUG) << "abs: " << abs->ToString();
   if (abs->isa<abstract::AbstractCSRTensor>()) {
     return MakeCSRTensor(value_list);
   }
   if (abs->isa<abstract::AbstractCOOTensor>()) {
     return MakeCOOTensor(value_list);
   }
-  if (!abs->isa<abstract::AbstractSequence>()) {
-    return VectorRefToPyData(value_list, nullptr);
+  if (abs->isa<abstract::AbstractList>()) {
+    return AbstractSequenceToPyData<py::list>(value_list, abs);
   }
-  auto seq_abs = abs->cast<abstract::AbstractSequencePtr>();
-  MS_EXCEPTION_IF_NULL(seq_abs);
-  bool dynamic_len = seq_abs->dynamic_len();
-  auto dynamic_len_element_abs = seq_abs->dynamic_len_element_abs();
-  if (dynamic_len || dynamic_len_element_abs != nullptr) {
-    if (dynamic_len_element_abs == nullptr) {
-      MS_LOG(INFO) << "Dynamic length sequence with no specified element abstract convert to empty tuple.";
-      return ref_tuple;
-    }
-    if (dynamic_len_element_abs->isa<abstract::AbstractNone>()) {
-      MS_LOG(INFO) << "Dynamic length sequence with element None convert to empty tuple.";
-      return ref_tuple;
-    }
-    for (size_t i = 0; i < value_size; ++i) {
-      ref_tuple[i] = BaseRefToPyData(value_list[i], dynamic_len_element_abs);
-    }
-    return ref_tuple;
-  }
-  static const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
-  // If FALLBACK_RUNTIME is not enable
-  // The size of seq_abs may be larger than the size of value_list, because the backend will eliminate None.
-  size_t ref_idx = 0;
-  for (size_t i = 0; i < seq_abs->size(); i++) {
-    auto elem_abs = seq_abs->elements()[i];
-    if (elem_abs->isa<abstract::AbstractNone>() && !support_fallback_runtime) {
-      continue;
-    }
-    ref_tuple[ref_idx] = BaseRefToPyData(value_list[ref_idx], elem_abs);
-    ref_idx++;
-  }
-  if (ref_idx != value_size) {
-    MS_LOG(EXCEPTION) << "The size of elements (excluding None) should be equal to " << value_size << ", but got "
-                      << ref_idx;
-  }
-  ret = ref_tuple;
-  return ret;
+  return AbstractSequenceToPyData<py::tuple>(value_list, abs);
 }
 
 bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &output, const py::tuple &args,
@@ -685,20 +774,49 @@ py::object MakeCOOTensor(const VectorRef &value_list) {
   return ret[0];
 }
 
-tensor::TensorPtr PyTensorCast(const py::handle &obj) {
-  if (!py::isinstance<tensor::Tensor>(obj)) {
-    return nullptr;
+bool IsStubTensor(const py::handle &obj) { return py::hasattr(obj, stub::PY_ATTR_STUB); }
+
+tensor::TensorPtr ConvertStubTensor(const py::handle &obj) {
+  auto py_stub = py::getattr(obj, stub::PY_ATTR_STUB);
+  auto stub = py_stub.cast<stub::StubNodePtr>();
+  if (stub == nullptr) {
+    return py::getattr(obj, stub::PY_ATTR_TENSOR).cast<tensor::TensorPtr>();
   }
-  auto is_stub_tensor = py::hasattr(obj, stub::PY_ATTR_STUB);
-  if (!is_stub_tensor) {
-    return py::cast<tensor::TensorPtr>(obj);
+  auto func_sync = obj.attr(stub::PY_ATTR_SYNC);
+  auto res = func_sync();
+  return res.cast<tensor::TensorPtr>();
+}
+
+ValuePtr PyStubNodeCast(const py::handle &obj) {
+  auto py_stub = py::getattr(obj, stub::PY_ATTR_STUB);
+  auto stub = py_stub.cast<stub::StubNodePtr>();
+  if (stub == nullptr) {
+    return py::getattr(obj, stub::PY_ATTR_TENSOR).cast<tensor::TensorPtr>();
   }
-  auto stub_node = py::getattr(obj, stub::PY_ATTR_STUB);
-  auto is_stub_tensor_sync = py::isinstance<stub::StubNode>(stub_node);
-  if (!is_stub_tensor_sync) {
-    return py::cast<tensor::TensorPtr>(obj);
+  return stub;
+}
+
+ValuePtr ShallowCopyTensorValue(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<tensor::Tensor>()) {
+    auto tensor_value = value->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor_value);
+    auto shallow_tensor = std::make_shared<tensor::Tensor>(*tensor_value);
+    shallow_tensor->set_base_shape(tensor_value->base_shape_ptr());
+    return shallow_tensor;
+  } else if (value->isa<ValueSequence>()) {
+    std::vector<ValuePtr> values;
+    const auto &value_seq = value->cast<ValueSequencePtr>();
+    MS_EXCEPTION_IF_NULL(value_seq);
+    (void)std::transform(value_seq->value().begin(), value_seq->value().end(), std::back_inserter(values),
+                         [](const ValuePtr &elem) { return ShallowCopyTensorValue(elem); });
+    return std::make_shared<ValueTuple>(values);
+  } else if (value->isa<stub::StubNode>()) {
+    auto stub_node = value->cast<stub::StubNodePtr>();
+    MS_EXCEPTION_IF_NULL(stub_node);
+    return ShallowCopyTensorValue(stub_node->WaitValue());
+  } else {
+    return value;
   }
-  auto stub = py::getattr(obj, stub::PY_ATTR_STUB).cast<stub::StubNodePtr>();
-  return stub->WaitValue()->cast<tensor::TensorPtr>();
 }
 }  // namespace mindspore

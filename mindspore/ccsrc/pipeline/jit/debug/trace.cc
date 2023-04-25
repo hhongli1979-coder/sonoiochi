@@ -62,18 +62,18 @@ std::string GetAbstractStr(const abstract::AbstractBasePtr &abs) {
   return oss.str();
 }
 
-std::string GetGraphParamString(const FuncGraphPtr &graph, const abstract::AbstractBasePtrList &args_spec_list) {
+std::string GetGraphParamString(const FuncGraphPtr &graph, const abstract::AbstractBasePtrList &args_abs_list) {
   MS_EXCEPTION_IF_NULL(graph);
   std::ostringstream oss;
   oss << "graph:" << graph->ToString() << " with args[";
   auto params = graph->parameters();
-  if (params.size() < args_spec_list.size()) {
-    MS_EXCEPTION(TypeError) << "The size of parameters less than args_spec_list's size.";
+  if (params.size() < args_abs_list.size()) {
+    MS_EXCEPTION(TypeError) << "The size of parameters less than args_abs_list's size.";
   }
-  for (size_t i = 0; i < args_spec_list.size(); i++) {
+  for (size_t i = 0; i < args_abs_list.size(); i++) {
     auto parameter = params[i];
     MS_EXCEPTION_IF_NULL(parameter);
-    oss << parameter->ToString() << ":<" << GetAbstractStr(args_spec_list[i]) << ">,";
+    oss << parameter->ToString() << ":<" << GetAbstractStr(args_abs_list[i]) << ">,";
   }
   oss << "]";
   oss << GetDebugInfo(graph->debug_info(), kSourceLineTipDiscard);
@@ -102,11 +102,11 @@ void DumpInferStack(std::ostringstream &oss) {
     if (graph == nullptr) {  // Top context.
       continue;
     }
-    const auto &args_spec_list = context->args_spec_list();
-    if (graph->parameters().size() < args_spec_list.size()) {
+    const auto &args_abs_list = context->args_abs_list();
+    if (graph->parameters().size() < args_abs_list.size()) {
       continue;
     }
-    oss << "    #" << index++ << " " << GetGraphParamString(graph, args_spec_list) << "\n";
+    oss << "    #" << index++ << " " << GetGraphParamString(graph, args_abs_list) << "\n";
   }
 }
 
@@ -126,7 +126,7 @@ void TraceGraphEval() {
 
 class AnalyzeFailExporter : public AnfExporter {
  public:
-  AnalyzeFailExporter() : AnfExporter(true, false) {}
+  AnalyzeFailExporter() : AnfExporter(true, false) { is_top_graph = false; }
   ~AnalyzeFailExporter() override = default;
 
   bool ExportFuncGraph(const std::string &filename, const TraceCNodeEvalStack &node_config_stack);
@@ -268,7 +268,7 @@ void AnalyzeFailExporter::ProcessFuncGraphCall(const CNodePtr &node, std::string
         std::ostringstream oss;
         oss << "(";
         bool first_flag = false;
-        for (const auto &arg : func->args_spec_list()) {
+        for (const auto &arg : func->args_abs_list()) {
           if (!first_flag) {
             first_flag = true;
           } else {
@@ -316,7 +316,7 @@ bool AnalyzeFailExporter::ExportFuncGraph(const std::string &filename, const Tra
   }
   ofs << "# 1.This file shows the parsed IR info when graph evaluating failed to help find the problem.\n";
   ofs << "# 2.You can search the last `------------------------>` to the node which is inferred failed.\n";
-  ofs << "# 3.Refer to https://www.mindspore.cn/search?inputValue=analyze_fail.dat to get more instructions.\n";
+  ofs << "# 3.Refer to https://www.mindspore.cn/search?inputValue=analyze_fail.ir to get more instructions.\n";
   ofs << "# ===============================================================================\n\n";
 
   if (engine_ == nullptr) {
@@ -370,7 +370,7 @@ std::string GetEvalFailDatPath() {
   } else {
     path = ".";
   }
-  path += "/rank_" + std::to_string(GetRank()) + "/om/analyze_fail.dat";
+  path += "/rank_" + std::to_string(GetRank()) + "/om/analyze_fail.ir";
   // Support "../" in path.
   auto realpath = Common::CreatePrefixPath(path, true);
   if (!realpath.has_value()) {
@@ -392,8 +392,8 @@ void GetEvalStackInfo(std::ostringstream &oss) {
   auto ret = OutputAnalyzedGraphWithType(file_name);
   if (ret) {
     oss << " (See file '" << file_name
-        << "' for more details. Get instructions about `analyze_fail.dat` at "
-           "https://www.mindspore.cn/search?inputValue=analyze_fail.dat)";
+        << "' for more details. Get instructions about `analyze_fail.ir` at "
+           "https://www.mindspore.cn/search?inputValue=analyze_fail.ir)";
   }
 #endif
   oss << ":\n";
@@ -436,7 +436,11 @@ void TraceGraphEvalEnter(const abstract::AnalysisContextPtr &context, const abst
 }
 
 void TraceGraphEvalLeave(const abstract::AnalysisContextPtr &context) {
-  if (context == nullptr || graph_infer_stack.empty()) {
+  // The stack maybe empty in multiple thread.
+  if (graph_infer_stack.empty()) {
+    return;
+  }
+  if (context == nullptr) {
     MS_LOG(EXCEPTION) << "The context is null, or call stack is empty.";
   }
   if (context != graph_infer_stack.back().first) {

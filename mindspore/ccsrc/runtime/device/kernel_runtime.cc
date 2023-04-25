@@ -21,15 +21,14 @@
 #include <vector>
 #include <set>
 #include <shared_mutex>
-#include "backend/common/optimizer/helper.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
-#include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#include "include/backend/optimizer/helper.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "backend/common/session/kernel_graph.h"
+#include "include/backend/kernel_graph.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/pynative/op_runtime_info.h"
 #include "runtime/device/kernel_runtime_manager.h"
-#include "debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "frontend/operator/ops.h"
 #include "ir/value.h"
 #include "utils/ms_context.h"
@@ -250,7 +249,7 @@ void KernelRuntime::GetCommunicationOutputInfo(const AnfNodePtr &node, size_t *t
     MS_EXCEPTION_IF_NULL(address);
     auto align_size = MemoryManager::GetCommonAlignSize(address->size());
     *total_size += align_size;
-    align_size_list->emplace_back(align_size);
+    (void)align_size_list->emplace_back(align_size);
     (void)address_list->emplace_back(address);
   }
 }
@@ -273,62 +272,6 @@ void KernelRuntime::AssignCommunicationOutputFromMemoryPool(const AnfNodePtr &no
 
   if (!mem_manager_->MallocContinuousMemFromMemPool(address_list, total_size, align_size_list)) {
     MS_LOG(EXCEPTION) << "Allocate continuous memory failed, totol_size:" << total_size;
-  }
-}
-
-void KernelRuntime::RunOpMallocPre(const session::KernelGraph &graph,
-                                   const std::vector<tensor::TensorPtr> &input_tensors) {
-  const auto &nodes = graph.execution_order();
-  // Malloc for Node output
-  for (const auto &node : nodes) {
-    auto output_num = AnfAlgo::GetOutputTensorNum(node);
-    for (size_t i = 0; i < output_num; ++i) {
-      MS_EXCEPTION_IF_NULL(node);
-      auto runtime_info = node->user_data<runtime::OpRuntimeInfo>();
-      MS_EXCEPTION_IF_NULL(runtime_info);
-      auto const &output_format = runtime_info->output_format(i);
-      auto output_type = runtime_info->output_type(i);
-      auto tensor_size = runtime_info->output_tensor_size(i);
-      // Create DeviceAddress without ptr.
-      // Get real device ptr after KernelBuild finish.
-      auto device_address = CreateDeviceAddress(nullptr, tensor_size, output_format, output_type);
-      device_address->set_host_shape(trans::GetRuntimePaddingShape(node, i));
-      AnfAlgo::SetOutputAddr(device_address, i, node.get());
-    }
-  }
-
-  // Malloc for graph input
-  if (input_tensors.size() != graph.inputs().size()) {
-    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size()
-                      << " should be equal to graph input parameter size " << graph.inputs().size();
-  }
-  for (size_t input_index = 0; input_index < graph.inputs().size(); ++input_index) {
-    auto item = graph.inputs()[input_index];
-    MS_EXCEPTION_IF_NULL(item);
-    if (!item->isa<Parameter>()) {
-      continue;
-    }
-    auto output_size = AnfAlgo::GetOutputTensorNum(item);
-    for (size_t index = 0; index < output_size; index++) {
-      auto current_tensor = input_tensors[input_index];
-      MS_EXCEPTION_IF_NULL(current_tensor);
-      auto output_address = std::dynamic_pointer_cast<device::DeviceAddress>(current_tensor->device_address());
-      if (output_address != nullptr && output_address->GetDeviceType() == GetTargetDeviceType()) {
-        AnfAlgo::SetOutputAddr(output_address, index, item.get());
-        continue;
-      }
-      auto op_runtime_info = item->user_data<runtime::OpRuntimeInfo>();
-      MS_EXCEPTION_IF_NULL(op_runtime_info);
-      TypeId output_type_id = op_runtime_info->output_type(index);
-      auto output_tensor_size = op_runtime_info->output_tensor_size(index);
-      auto output_format = op_runtime_info->output_format(index);
-      auto device_address =
-        CreateDeviceAddress(nullptr, output_tensor_size, output_format, output_type_id, {item, index});
-      device_address->set_from_persistent_mem(current_tensor->is_parameter());
-      AnfAlgo::SetOutputAddr(device_address, index, item.get());
-      current_tensor->set_device_address(device_address);
-      current_tensor->set_sync_status(kNeedSyncHostToDevice);
-    }
   }
 }
 
@@ -1067,18 +1010,29 @@ void KernelRuntime::AssignValueNodeTensor(const ValueNodePtr &value_node, const 
                              value_node.get());
       continue;
     }
-    size_t tensor_size = LongToSize(tensor->data().nbytes());
-    auto node_size = AnfAlgo::GetOutputTensorMemSize(value_node, output_idx);
-    TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(value_node, output_idx);
-    if (output_type_id == kTypeUnknown) {
-      output_type_id = common::AnfAlgo::GetOutputInferDataType(value_node, output_idx);
+
+    DeviceAddressPtr address = nullptr;
+    size_t node_size = 0;
+    if (node_value->isa<Scalar>()) {
+      auto scalar_value = node_value->cast<ScalarPtr>();
+      MS_EXCEPTION_IF_NULL(scalar_value);
+      TypePtr data_type = scalar_value->type();
+      MS_EXCEPTION_IF_NULL(data_type);
+      TypeId type_id = data_type->type_id();
+      node_size = GetTypeByte(TypeIdToType(type_id));
+      address = CreateDeviceAddress(nullptr, node_size, kOpFormat_DEFAULT, type_id, {value_node, output_idx});
+    } else {
+      node_size = AnfAlgo::GetOutputTensorMemSize(value_node, output_idx);
+      TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(value_node, output_idx);
+      if (output_type_id == kTypeUnknown) {
+        output_type_id = common::AnfAlgo::GetOutputInferDataType(value_node, output_idx);
+      }
+      auto output_format = AnfAlgo::GetOutputFormat(value_node, output_idx);
+      address = CreateDeviceAddress(nullptr, node_size, output_format, output_type_id, {value_node, output_idx});
     }
-    auto output_format = AnfAlgo::GetOutputFormat(value_node, output_idx);
-    DeviceAddressPtr address =
-      CreateDeviceAddress(nullptr, node_size, output_format, output_type_id, {value_node, output_idx});
+    MS_EXCEPTION_IF_NULL(address);
     address->set_host_shape(trans::GetRuntimePaddingShape(value_node, output_idx));
     address->set_from_persistent_mem(true);
-    MS_EXCEPTION_IF_NULL(address);
     if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER) &&
         !mem_manager_->MallocMemFromMemPool(address, node_size)) {
       MS_LOG(EXCEPTION) << "Device memory isn't enough and alloc failed, alloc size:" << node_size;
@@ -1090,6 +1044,7 @@ void KernelRuntime::AssignValueNodeTensor(const ValueNodePtr &value_node, const 
       }
     }
     AnfAlgo::SetOutputAddr(address, output_idx, value_node.get());
+    size_t tensor_size = LongToSize(tensor->data().nbytes());
     if (!address->SyncHostToDevice(trans::GetRuntimePaddingShape(value_node, 0), tensor_size, tensor->data_type(),
                                    tensor->data_c(), tensor->device_info().host_format_)) {
       MS_EXCEPTION(NotExistsError) << "ValueNode SyncHostToDevice fail!" << value_node->DebugString()
@@ -1134,7 +1089,7 @@ void KernelRuntime::AssignStaticMemoryValueNode(const session::KernelGraph &grap
     auto &node_value = value_node->value();
     MS_EXCEPTION_IF_NULL(node_value);
     MS_LOG(DEBUG) << "Malloc memory for " << value_node->fullname_with_scope();
-    if (node_value->isa<Tensor>() || node_value->isa<ValueTuple>()) {
+    if (node_value->isa<Tensor>() || node_value->isa<ValueTuple>() || node_value->isa<Scalar>()) {
       AssignValueNodeTensor(value_node, node_value, 0);
     } else if (node_value->isa<StringImm>()) {
       const bool use_mem_from_memory_pool = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER) ||
@@ -1755,7 +1710,7 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
     if (common::AnfAlgo::IsDynamicShape(kernel)) {
       auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
       MS_EXCEPTION_IF_NULL(kernel_mod);
-      opt::dynamic_shape::InferOp(kernel);
+      opt::InferOp(kernel);
       auto args = kernel::GetArgsFromCNode(kernel);
       if (kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map) ==
           static_cast<int>(kernel::KRET_RESIZE_FAILED)) {

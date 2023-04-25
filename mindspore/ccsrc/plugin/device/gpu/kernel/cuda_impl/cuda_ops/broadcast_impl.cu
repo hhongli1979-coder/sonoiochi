@@ -47,6 +47,9 @@ struct EqualFunc<half> {
 template <>
 struct EqualFunc<float> {
   __device__ __host__ __forceinline__ bool operator()(const float &lhs, const float &rhs) {
+    if (std::isinf(lhs) && std::isinf(rhs)) {
+      return true;
+    }
     return abs(lhs - rhs) < 1e-9;
   }
 };
@@ -1124,7 +1127,7 @@ template <>
 struct TruncateDivFunc<half> {
   __device__ __forceinline__ half operator()(const half &lhs, const half &rhs) {
     half res = __hdiv(lhs, rhs);
-    return res;
+    return htrunc(res);
   }
 };
 

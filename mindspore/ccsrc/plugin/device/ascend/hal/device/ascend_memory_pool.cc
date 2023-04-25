@@ -20,12 +20,14 @@
 #include "runtime/mem.h"
 #include "utils/log_adapter.h"
 #include "utils/convert_utils_base.h"
+#include "acl/acl_rt.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
 // The minimum unit size (8MB) of memory block used for dynamic extend in graph run mode.
 static const size_t ASCEND_COMMON_POOL_ALLOC_UNIT_SIZE_FOR_GRAPH_RUN_MODE = 8 << 20;
+constexpr char kGlobalOverflowWorkspace[] = "GLOBAL_OVERFLOW_WORKSPACE";
 
 void AscendMemoryPool::SetMemPoolBlockSize(size_t available_device_mem_size) {
   auto ms_context = MsContext::GetInstance();
@@ -40,11 +42,11 @@ void AscendMemoryPool::SetMemPoolBlockSize(size_t available_device_mem_size) {
                       << ", and the actual effective value will be " << available_device_mem_size;
     }
     // Reserve 1G for persistent_mem
-    if (available_device_mem_size > DYNAMIC_MEM_ALLOC_UNIT_SIZE) {
-      available_device_mem_size -= DYNAMIC_MEM_ALLOC_UNIT_SIZE;
+    if (available_device_mem_size > kDynamicMemAllocUnitSize) {
+      available_device_mem_size -= kDynamicMemAllocUnitSize;
     }
     size_t real_block_size = std::min(config_size, available_device_mem_size);
-    SetMemAllocUintSize(real_block_size, DYNAMIC_MEM_ALLOC_UNIT_SIZE);
+    SetMemAllocUintSize(real_block_size, kDynamicMemAllocUnitSize);
     return;
   }
 
@@ -55,25 +57,20 @@ void AscendMemoryPool::SetMemPoolBlockSize(size_t available_device_mem_size) {
     SetMemAllocUintSize(ASCEND_COMMON_POOL_ALLOC_UNIT_SIZE_FOR_GRAPH_RUN_MODE,
                         ASCEND_COMMON_POOL_ALLOC_UNIT_SIZE_FOR_GRAPH_RUN_MODE);
   } else {
-    SetMemAllocUintSize(DYNAMIC_MEM_ALLOC_UNIT_SIZE, DYNAMIC_MEM_ALLOC_UNIT_SIZE);
+    SetMemAllocUintSize(kDynamicMemAllocUnitSize, kDynamicMemAllocUnitSize);
   }
 }
 
 size_t AscendMemoryPool::CalMemBlockAllocSize(size_t size, bool from_persistent_mem) {
   auto device_free_mem_size = free_mem_size();
   if (device_free_mem_size < size) {
-    MS_LOG(WARNING) << "The dynamic memory pool total size is "
-                    << device::ascend::AscendMemoryPool::GetInstance().TotalMemStatistics() / kMBToByte
-                    << "M, total used size is "
-                    << device::ascend::AscendMemoryPool::GetInstance().TotalUsedMemStatistics() / kMBToByte
-                    << "M, used peak size is "
-                    << device::ascend::AscendMemoryPool::GetInstance().UsedMemPeakStatistics() / kMBToByte << "M.";
-    MS_LOG(WARNING) << "Out of Memory. Request memory size: " << size << ", device free size " << device_free_mem_size
-                    << ", Memory Statistic:" << AscendMemAdapter::GetInstance().DevMemStatistics()
-                    << "Please try to reduce 'batch_size' or check whether exists extra large shape. More "
-                       "details can be found in MindSpore's FAQ with keyword 'Out of Memory'.";
-    MS_LOG(WARNING) << "Memory Statistics:" << AscendMemAdapter::GetInstance().DevMemStatistics();
-    DumpDynamicMemPoolDebugInfo();
+    MS_LOG(INFO) << "The dynamic memory pool total size is "
+                 << device::ascend::AscendMemoryPool::GetInstance().TotalMemStatistics() / kMBToByte
+                 << "M, total used size is "
+                 << device::ascend::AscendMemoryPool::GetInstance().TotalUsedMemStatistics() / kMBToByte
+                 << "M, used peak size is "
+                 << device::ascend::AscendMemoryPool::GetInstance().UsedMemPeakStatistics() / kMBToByte << "M.";
+    MS_LOG(INFO) << "Memory Statistics:" << AscendMemAdapter::GetInstance().DevMemStatistics();
     return 0;
   }
 
@@ -113,6 +110,23 @@ size_t AscendMemoryPool::AllocDeviceMem(size_t size, DeviceMemPtr *addr) {
     MS_LOG(EXCEPTION) << "Alloc device memory pool address is nullptr, failed to alloc memory pool resource!";
   }
   return size;
+}
+
+DeviceMemPtr AscendMemoryPool::AllocOverflowTensorMem(size_t size, bool from_persistent_mem) {
+  size_t align_size = AlignMemorySize(size);
+  std::lock_guard<std::mutex> locker(mutex_);
+  auto iter = overflow_memory_info_map_.find(kGlobalOverflowWorkspace);
+  if (iter != overflow_memory_info_map_.cend()) {
+    return iter->second;
+  }
+  DeviceMemPtr overflow_memory_ptr = AllocTensorMem(align_size, from_persistent_mem);
+  MS_EXCEPTION_IF_NULL(overflow_memory_ptr);
+  auto acl_ret = aclrtMemset(overflow_memory_ptr, align_size, 0, align_size);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Clear overflow memory failed, aclrtMemset size = " << align_size << ", ret = " << acl_ret;
+  }
+  (void)overflow_memory_info_map_.emplace(kGlobalOverflowWorkspace, overflow_memory_ptr);
+  return overflow_memory_ptr;
 }
 
 bool AscendMemoryPool::FreeDeviceMem(const DeviceMemPtr &addr) {

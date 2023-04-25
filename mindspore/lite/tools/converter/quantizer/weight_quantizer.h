@@ -91,6 +91,7 @@ class WeightQuantizer : public Quantizer {
     }
     quant_type_ = param_->commonQuantParam.quant_type;
     dequant_strategy_ = param_->weightQuantParam.dequant_strategy;
+    max_segments_ = param_->weightQuantParam.max_segments;
     if (param_->weightQuantParam.dequant_strategy == ON_THE_FLY) {
       weight_quant_type_ = WeightQuantType::FIXED_BIT_PER_LAYER;
     }
@@ -111,6 +112,8 @@ class WeightQuantizer : public Quantizer {
                           const std::set<PrimitivePtr> &support_weight_quant_types,
                           const std::set<PrimitivePtr> &per_layer_types, const std::set<PrimitivePtr> &symmetric_types,
                           bool compression = true);
+  int PreLinearQuant(const CNodePtr &cnode, int idx, const AnfNodePtr &input, ParameterPtr *parameter,
+                     tensor::TensorPtr *tensor_info);
   int LinearQuant(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::set<PrimitivePtr> &per_layer_types,
                   const std::set<PrimitivePtr> &symmetric_types, const std::vector<int> &weight_indices,
                   bool compression = true);
@@ -139,6 +142,7 @@ class WeightQuantizer : public Quantizer {
   bool enable_encode_{true};
   WeightQuantType weight_quant_type_ = WeightQuantType::FIXED_BIT_PER_CHANNEL;
   DequantStrategy dequant_strategy_ = DEFAULT;
+  int max_segments_{1};
   // Support for mark shared weight node.
   std::set<tensor::TensorPtr> weight_quantized_tensors_;
 };

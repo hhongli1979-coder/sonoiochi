@@ -59,6 +59,8 @@ struct MixedBitWeightQuantString {
 struct WeightQuantString {
   std::string dequant_strategy;
   std::string update_mindir;
+  std::string max_segments;  // Define how many segments to use for parallel FSE
+                             // It's recommended to use the max number of cores of your device
 };
 
 struct FullQuantString {
@@ -88,6 +90,9 @@ struct AclOptionCfgString {
   std::string insert_op_config_file_path;
   std::string dynamic_image_size;
   std::string aoe_mode;
+  std::string custom_opp_path;
+  std::map<std::string, std::string> init_options_map;
+  std::map<std::string, std::string> build_options_map;
 };
 
 struct MicroParamString {
@@ -96,6 +101,10 @@ struct MicroParamString {
   std::string support_parallel;
   std::string debug_mode;
   std::string enable_micro;
+  std::string save_path;
+  std::string project_name;
+  std::string keep_original_weight;
+  std::string changeable_weights_name;
 };
 
 struct CpuOptionCfgString {
@@ -103,9 +112,14 @@ struct CpuOptionCfgString {
   std::string instruction;
 };
 
+struct TransformQuantString {
+  std::string export_precision_mode;
+};
+
 class ConfigFileParser {
  public:
-  int ParseConfigFile(const std::string &config_file_path);
+  int ParseConfigFile(const std::string &config_file_path,
+                      std::map<int, std::map<std::string, std::string>> *model_param_infos);
   int ParseConfigParam(std::map<std::string, std::map<std::string, std::string>> *maps);
   void SetParamByConfigfile(const std::shared_ptr<mindspore::ConverterPara> &param,
                             const std::map<std::string, std::string> &ascend_map);
@@ -118,6 +132,7 @@ class ConfigFileParser {
   AclOptionCfgString GetAclOptionCfgString() { return this->acl_option_cfg_string_; }
   MicroParamString GetMicroParamString() { return this->micro_param_string_; }
   CpuOptionCfgString GetCpuOptionCfgString() { return this->cpu_option_cfg_string_; }
+  TransformQuantString GetTransformQuantString() const { return this->transform_quant_string_; }
 
  private:
   int ParseDataPreProcessString(const std::map<std::string, std::map<std::string, std::string>> &maps);
@@ -131,6 +146,7 @@ class ConfigFileParser {
                  const std::map<std::string, std::string &> &parse_map, const std::string &section);
   int ParseMicroParamString(const std::map<std::string, std::map<std::string, std::string>> &maps);
   int ParseCpuOptionCfgString(const std::map<std::string, std::map<std::string, std::string>> &maps);
+  int ParseTransformQuantString(const std::map<std::string, std::map<std::string, std::string>> &maps);
 
  private:
   DataPreProcessString data_pre_process_string_;
@@ -142,6 +158,7 @@ class ConfigFileParser {
   AclOptionCfgString acl_option_cfg_string_;
   MicroParamString micro_param_string_;
   CpuOptionCfgString cpu_option_cfg_string_;
+  TransformQuantString transform_quant_string_;
 };
 
 }  // namespace lite

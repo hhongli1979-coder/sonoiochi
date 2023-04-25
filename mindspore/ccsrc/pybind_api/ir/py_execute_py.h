@@ -22,6 +22,7 @@
 #include <vector>
 #include <string>
 #include <memory>
+#include <utility>
 
 #include "pybind11/pybind11.h"
 #include "pybind_api/pybind_patch.h"
@@ -29,15 +30,42 @@
 #include "include/common/fallback.h"
 #include "mindspore/core/ops/py_execute.h"
 #include "mindspore/ccsrc/include/common/utils/convert_utils_py.h"
+#include "mindspore/ccsrc/include/common/utils/python_utils.h"
 #include "mindspore/ccsrc/include/common/utils/python_adapter.h"
 #include "mindspore/ccsrc/include/common/utils/python_fallback_running.h"
+#include "mindspore/ccsrc/include/backend/optimizer/helper.h"
 #include "mindspore/ccsrc/pipeline/jit/parse/data_converter.h"
 #include "mindspore/ccsrc/pybind_api/ir/tensor_py.h"
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
-#include "mindspore/ccsrc/backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#include "mindspore/ccsrc/pipeline/jit/parse/resolve.h"
+#include "include/common/utils/convert_utils_py.h"
 
 namespace py = pybind11;
 namespace mindspore {
+namespace abstract {
+using PyObjectWrapperPtr = std::shared_ptr<parse::PyObjectWrapper>;
+namespace pyexecute_user_data_catcher {
+std::pair<bool, ValuePtr> PyExecuteUserDataCatcher(const AbstractBasePtr &element_abs) {
+  MS_EXCEPTION_IF_NULL(element_abs);
+  if (element_abs->has_user_data<kernel::PyExecuteOutputUserData>()) {
+    const auto &data = element_abs->user_data<kernel::PyExecuteOutputUserData>();
+    MS_EXCEPTION_IF_NULL(data);
+    auto python_obj = std::make_shared<parse::PyObjectWrapper>(data->obj, "graph python obj");
+    return {true, python_obj};
+  }
+  return {false, nullptr};
+}
+
+struct PyExecuteUserDataCatcherRegister {
+  PyExecuteUserDataCatcherRegister() noexcept {
+    abstract::AbstractBase::set_pyexecute_user_data_catcher(
+      [](const AbstractBasePtr &element_abs) { return PyExecuteUserDataCatcher(element_abs); });
+  }
+  ~PyExecuteUserDataCatcherRegister() {}
+} pyexecute_user_data_catcher_register;
+}  // namespace pyexecute_user_data_catcher
+}  // namespace abstract
+
 static py::object CallPythonGetGlobalParams() {
   constexpr auto python_mod_parse = "mindspore._extends.parse";  // The same as PYTHON_MOD_PARSE_MODULE[]
   py::module mod = python_adapter::GetPyModule(python_mod_parse);
@@ -45,11 +73,31 @@ static py::object CallPythonGetGlobalParams() {
   return python_adapter::CallPyModFn(mod, python_get_dict);
 }
 
+bool ContainStubTensor(const py::object &obj) {
+  if (py::isinstance<py::list>(obj)) {
+    auto list_obj = py::cast<py::list>(obj);
+    return std::any_of(list_obj.begin(), list_obj.end(),
+                       [](const auto &e) { return ContainStubTensor(py::cast<py::object>(e)); });
+  }
+  if (py::isinstance<py::tuple>(obj)) {
+    auto tuple_obj = py::cast<py::tuple>(obj);
+    return std::any_of(tuple_obj.begin(), tuple_obj.end(),
+                       [](const auto &e) { return ContainStubTensor(py::cast<py::object>(e)); });
+  }
+  if (py::isinstance<py::dict>(obj)) {
+    auto dict_obj = py::cast<py::dict>(obj);
+    return std::any_of(dict_obj.begin(), dict_obj.end(), [](const auto &e) {
+      return ContainStubTensor(py::cast<py::object>(e.first)) || ContainStubTensor(py::cast<py::object>(e.second));
+    });
+  }
+  return IsStubTensor(obj);
+}
+
 class PyExecuteInitializer {
  public:
   PyExecuteInitializer() {
     mindspore::ops::PyExecuteInfer::set_infer_handler(PyExecuteInferPy);
-    mindspore::opt::dynamic_shape::set_cpp_infer_py_handler(CppInferShapeAndTypePy);
+    mindspore::opt::SetCppInferPyHanbdler(CppInferShapeAndTypePy);
   }
 
   ~PyExecuteInitializer() = default;
@@ -63,17 +111,6 @@ class PyExecuteInitializer {
     const auto &keys_tuple_abs = input_args[1];
     const auto &keys_tuple = keys_tuple_abs->BuildValue();
     const auto &keys = dyn_cast<ValueSequence>(keys_tuple);
-
-    // Process PyExecute("None", (), (), io)
-    // Since the backend converts the empty tuple into an empty tensor(not keep ValueSequence),
-    // so special handling of None is required.
-    if (script->ToString() == "None") {
-      const auto &output = py::none();
-      PushPyExecuteOutput(output);
-      const auto &infer_shape = std::make_shared<abstract::Shape>(ShapeVector({1}));
-      return abstract::MakeAbstract(infer_shape, kFloat64);
-    }
-
     if (keys == nullptr) {
       MS_LOG(DEBUG) << "The keys is not tuple value, but got " << keys_tuple->ToString();
       const auto &infer_shape = std::make_shared<abstract::Shape>(ShapeVector({1}));
@@ -82,7 +119,7 @@ class PyExecuteInitializer {
     constexpr auto number_two = 2;
     const auto &values_tuple_abs = input_args[number_two];
     const auto &values_tuple = values_tuple_abs->BuildValue();
-    if (values_tuple == kAnyValue) {
+    if (values_tuple == kValueAny) {
       MS_LOG(EXCEPTION) << "Value tuple should not be anyvalue.";
     }
     const auto &values = dyn_cast<ValueSequence>(values_tuple);
@@ -91,42 +128,40 @@ class PyExecuteInitializer {
       const auto &infer_shape = std::make_shared<abstract::Shape>(ShapeVector({1}));
       return abstract::MakeAbstract(infer_shape, kFloat64);
     }
-    MS_LOG(DEBUG) << "script: " << script->ToString() << ", keys_tuple: " << keys_tuple->ToString()
+    MS_LOG(DEBUG) << "The script is: " << script->ToString() << ", keys_tuple: " << keys_tuple->ToString()
                   << ", values_tuple: " << values_tuple->ToString();
-
+    if (keys->size() != values->size()) {
+      MS_LOG(EXCEPTION) << "The length of keys(" << keys->size() << ") is not equal of the length of values("
+                        << values->size() << ").";
+    }
     py::gil_scoped_acquire gil_acquire;
     py::dict local_dict;
+
     for (size_t i = 0; i < keys->size(); ++i) {
       const auto &key = (*keys)[i];
       const auto &key_str = dyn_cast<StringImm>(key);
       MS_EXCEPTION_IF_NULL(key_str);
       const auto &value = (*values)[i];
+      MS_LOG(DEBUG) << "input[" << i << "], value : " << value->ToString();
       const auto &tuple_abs = values_tuple_abs->cast<abstract::AbstractSequencePtr>();
       const auto &value_abs = (*tuple_abs)[i];
-      if (value->isa<tensor::Tensor>()) {
-        if (value_abs->has_user_data<kernel::PyExecuteOutputUserData>()) {
-          const auto &output_data = value_abs->user_data<kernel::PyExecuteOutputUserData>();
-          auto obj = output_data->obj;
-          MS_LOG(DEBUG) << "input[" << i << "], obj: " << obj;
-          local_dict[py::str(key_str->value())] = obj;
-        } else {
-          const auto &py_tensor = ValueToPyData(value);
-          MS_LOG(DEBUG) << "input[" << i << "], py_tensor: " << py_tensor;
-          local_dict[py::str(key_str->value())] = py_tensor;
-        }
-        continue;
-      } else if (value->isa<StringImm>()) {
-        const auto &str_imm = value->cast<StringImmPtr>();
-        const auto &py_str = py::str(str_imm->value());
-        MS_LOG(DEBUG) << "input[" << i << "], py_str: " << py_str;
-        local_dict[py::str(key_str->value())] = py_str;
-        continue;
+
+      if (value_abs->has_user_data(kPyObject)) {
+        auto obj = *(value_abs->user_data<py::object>(kPyObject));
+        local_dict[py::str(key_str->value())] = obj;
+      } else if (value_abs->has_user_data<kernel::PyExecuteOutputUserData>()) {
+        const auto &output_data = value_abs->user_data<kernel::PyExecuteOutputUserData>();
+        auto obj = output_data->obj;
+        MS_LOG(DEBUG) << "input[" << i << "] convert value from user data, obj: " << obj;
+        local_dict[py::str(key_str->value())] = obj;
+      } else {
+        auto obj = ValueToPyData(value, value_abs);
+        local_dict[py::str(key_str->value())] = obj;
+        MS_LOG(DEBUG) << "input[" << i << "] convert value from abstract, obj: " << obj;
       }
-      MS_LOG(DEBUG) << "input[" << i << "], value: " << value;
-      local_dict[py::str(key_str->value())] = value;
     }
-    const auto &global_dict = CallPythonGetGlobalParams();
     const auto &py_script = py::str(script_str->value());
+    const auto &global_dict = CallPythonGetGlobalParams();
     auto params = py::tuple(number_two);
     params[0] = global_dict;
     params[1] = local_dict;
@@ -134,10 +169,13 @@ class PyExecuteInitializer {
     try {
       mindspore::ScopedFallbackRunning fallback_running;
       const auto &output = parse::data_converter::CallPythonScript(py_script, params);
+      if (ContainStubTensor(output)) {
+        MS_EXCEPTION(TypeError) << "PyExecute node output can not contain stub tensor.";
+      }
       MS_LOG(DEBUG) << "Python output type: " << py::str(output.get_type()) << ", output: " << output;
       PushPyExecuteOutput(output);
-      if (py::isinstance<tensor::Tensor>(output)) {
-        const auto &tensor = output.cast<tensor::TensorPtr>();
+      if (py::isinstance<tensor::Tensor>(output) || IsStubTensor(output)) {
+        const auto &tensor = IsStubTensor(output) ? ConvertStubTensor(output) : output.cast<tensor::TensorPtr>();
         const auto &infer_shape = std::make_shared<abstract::Shape>(tensor->shape());
         return abstract::MakeAbstract(infer_shape, tensor->Dtype());
       }
@@ -158,99 +196,23 @@ class PyExecuteInitializer {
   }
 
   static abstract::AbstractBasePtr CppInferShapeAndTypePy(const CNodePtr &cnode, const PrimitivePtr &primitive,
-                                                          const AbstractBasePtrList &args_spec_list) {
+                                                          const AbstractBasePtrList &args_abs_list) {
     // We can't catch the pybind11 exception by py::builtin_exception or its base class,
     // so we have to list all pybind11 exceptions and catch one by one here.
-    try {
-      const auto &abs = opt::CppInferShapeAndType(primitive, args_spec_list);
-      MS_LOG(DEBUG) << "The abstract of " << cnode->fullname_with_scope() << " changes from " << cnode->abstract()
-                    << " to " << abs;
-      return abs;
-    } catch (const py::type_error &e) {
-      std::stringstream ss;
-      ss << e.what() << ".\n\n" << trace::GetDebugInfo(cnode->debug_info());
-      throw py::type_error(ss.str());
-    } catch (const py::value_error &e) {
-      std::stringstream ss;
-      ss << e.what() << ".\n\n" << trace::GetDebugInfo(cnode->debug_info());
-      throw py::value_error(ss.str());
-    } catch (const py::index_error &e) {
-      std::stringstream ss;
-      ss << e.what() << ".\n\n" << trace::GetDebugInfo(cnode->debug_info());
-      throw py::index_error(ss.str());
-    } catch (const py::key_error &e) {
-      std::stringstream ss;
-      ss << e.what() << ".\n\n" << trace::GetDebugInfo(cnode->debug_info());
-      throw py::key_error(ss.str());
-    } catch (const py::attribute_error &e) {
-      std::stringstream ss;
-      ss << e.what() << ".\n\n" << trace::GetDebugInfo(cnode->debug_info());
-      throw py::attribute_error(ss.str());
-    } catch (const py::name_error &e) {
-      std::stringstream ss;
-      ss << e.what() << ".\n\n" << trace::GetDebugInfo(cnode->debug_info());
-      throw py::name_error(ss.str());
-    } catch (const py::assertion_error &e) {
-      std::stringstream ss;
-      ss << e.what() << ".\n\n" << trace::GetDebugInfo(cnode->debug_info());
-      throw py::assertion_error(ss.str());
-    } catch (const py::base_exception &e) {
-      std::stringstream ss;
-      ss << e.what() << ".\n\n" << trace::GetDebugInfo(cnode->debug_info());
-      throw py::base_exception(ss.str());
-    } catch (const py::keyboard_interrupt &e) {
-      std::stringstream ss;
-      ss << e.what() << ".\n\n" << trace::GetDebugInfo(cnode->debug_info());
-      throw py::keyboard_interrupt(ss.str());
-    } catch (const py::stop_iteration &e) {
-      std::stringstream ss;
-      ss << e.what() << ".\n\n" << trace::GetDebugInfo(cnode->debug_info());
-      throw py::stop_iteration(ss.str());
-    } catch (const py::overflow_error &e) {
-      std::stringstream ss;
-      ss << e.what() << ".\n\n" << trace::GetDebugInfo(cnode->debug_info());
-      throw py::overflow_error(ss.str());
-    } catch (const py::zero_division_error &e) {
-      std::stringstream ss;
-      ss << e.what() << ".\n\n" << trace::GetDebugInfo(cnode->debug_info());
-      throw py::zero_division_error(ss.str());
-    } catch (const py::environment_error &e) {
-      std::stringstream ss;
-      ss << e.what() << ".\n\n" << trace::GetDebugInfo(cnode->debug_info());
-      throw py::environment_error(ss.str());
-    } catch (const py::io_error &e) {
-      std::stringstream ss;
-      ss << e.what() << ".\n\n" << trace::GetDebugInfo(cnode->debug_info());
-      throw py::io_error(ss.str());
-    } catch (const py::os_error &e) {
-      std::stringstream ss;
-      ss << e.what() << ".\n\n" << trace::GetDebugInfo(cnode->debug_info());
-      throw py::os_error(ss.str());
-    } catch (const py::memory_error &e) {
-      std::stringstream ss;
-      ss << e.what() << ".\n\n" << trace::GetDebugInfo(cnode->debug_info());
-      throw py::memory_error(ss.str());
-    } catch (const py::unbound_local_error &e) {
-      std::stringstream ss;
-      ss << e.what() << ".\n\n" << trace::GetDebugInfo(cnode->debug_info());
-      throw py::unbound_local_error(ss.str());
-    } catch (const py::not_implemented_error &e) {
-      std::stringstream ss;
-      ss << e.what() << ".\n\n" << trace::GetDebugInfo(cnode->debug_info());
-      throw py::not_implemented_error(ss.str());
-    } catch (const py::indentation_error &e) {
-      std::stringstream ss;
-      ss << e.what() << ".\n\n" << trace::GetDebugInfo(cnode->debug_info());
-      throw py::indentation_error(ss.str());
-    } catch (const py::runtime_warning &e) {
-      std::stringstream ss;
-      ss << e.what() << ".\n\n" << trace::GetDebugInfo(cnode->debug_info());
-      throw py::runtime_warning(ss.str());
-    } catch (const std::runtime_error &e) {
-      std::stringstream ss;
-      ss << e.what() << ".\n\n" << trace::GetDebugInfo(cnode->debug_info());
-      throw std::runtime_error(ss.str());
-    }
+    AbstractBasePtr res;
+    std::function<void(void)> already_set_error_handler;
+    std::function<void(void)> other_error_handler;
+    std::function<void(void)> default_error_handler;
+    HandleExceptionRethrow(
+      [&res, &cnode, &primitive, &args_abs_list]() {
+        res = opt::CppInferShapeAndType(primitive, args_abs_list);
+        MS_LOG(DEBUG) << "The abstract of " << cnode->fullname_with_scope() << " changes from " << cnode->abstract()
+                      << " to " << res;
+        return res;
+      },
+      already_set_error_handler, other_error_handler, default_error_handler,
+      cnode->debug_info());  // Use debug_info to re-throw.
+    return res;
   }
 };
 

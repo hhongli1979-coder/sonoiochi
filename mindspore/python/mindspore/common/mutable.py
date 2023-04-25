@@ -51,7 +51,7 @@ def _check_element_type(value):
             if not _check_element_type(element):
                 return False
         return True
-    return isinstance(value, (Tensor_, int, float)) and not isinstance(value, bool)
+    return isinstance(value, (Tensor, Tensor_, int, float)) and not isinstance(value, bool)
 
 
 def mutable(input_data, dynamic_len=False):
@@ -79,21 +79,23 @@ def mutable(input_data, dynamic_len=False):
         input_data (Union[int, float, Tensor, tuple, list, dict]): The input data to be made mutable. If
             'input_data' is list/tuple/dict, the type of each element should also in the valid types.
         dynamic_len (bool): Whether to set the whole sequence to be dynamic length. In graph compilation, if
-            `dynamic_len` is True, the `input_data` must be list or tuple and the elements of `input_data` must have
-            the same type and shape. Default: False.
+            `dynamic_len` is ``True`` , the `input_data` must be list or tuple and the elements of `input_data` must
+            have the same type and shape. Default: ``False`` .
 
     .. warning::
-        - This is an experimental prototype that is subject to change or deletion.
-        - Currently this api only works in GRAPH mode.
+        This is an experimental API that is subject to change or deletion.
+
+    Note:
+        Currently this api only works in GRAPH mode.
 
     Returns:
         The origin input data which has been set mutable.
 
     Raises:
         TypeError: If `input_data` is not one of int, float, Tensor, tuple, list, dict or their nested structure.
-        TypeError: If `dynamic_len` is True and `input_data` is not tuple or list.
-        ValueError: If `dynamic_len` is True, `input_data` is tuple or list but the elements within `input_data` do not
-            have the same shape and type.
+        TypeError: If `dynamic_len` is ``True`` and `input_data` is not tuple or list.
+        ValueError: If `dynamic_len` is ``True`` , `input_data` is tuple or list but the elements within `input_data`
+        do not have the same shape and type.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -104,6 +106,8 @@ def mutable(input_data, dynamic_len=False):
         >>> from mindspore.common import mutable
         >>> from mindspore.common import dtype as mstype
         >>> from mindspore import Tensor
+        >>> from mindspore import context
+        >>> context.set_context(mode=context.GRAPH_MODE)
         >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super(Net, self).__init__()
@@ -130,11 +134,11 @@ def mutable(input_data, dynamic_len=False):
         >>> output = GradNetWrtX(Net())(z)
         >>> print(output)
         (Tensor(shape=[2, 3], dtype=Float32, value=
-        [[ 1.41000009e+00, 1.60000002e+00, 6.59999943e+00],
-         [ 1.41000009e+00, 1.60000002e+00, 6.59999943e+00]]), Tensor(shape=[3, 3], dtype=Float32, value=
-        [[ 1.70000005e+00, 1.70000005e+00, 1.70000005e+00],
-         [ 1.89999998e+00, 1.89999998e+00, 1.89999998e+00],
-         [ 1.50000000e+00, 1.50000000e+00, 1.50000000e+00]]))
+        [[ 1.41000009e+00,  1.60000002e+00,  6.59999943e+00],
+         [ 1.41000009e+00,  1.60000002e+00,  6.59999943e+00]]), Tensor(shape=[3, 3], dtype=Float32, value=
+        [[ 1.70000005e+00,  1.70000005e+00,  1.70000005e+00],
+         [ 1.89999998e+00,  1.89999998e+00,  1.89999998e+00],
+         [ 1.50000000e+00,  1.50000000e+00,  1.50000000e+00]]))
     """
     if not _check_element_type(input_data):
         raise TypeError(

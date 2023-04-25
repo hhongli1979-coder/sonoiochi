@@ -20,9 +20,9 @@
 #include <utility>
 #include <vector>
 #include <string>
-#include "runtime/device/device_address.h"
-#include "runtime/device/kernel_info.h"
-#include "backend/common/session/kernel_graph.h"
+#include "include/backend/device_address.h"
+#include "include/backend/kernel_info.h"
+#include "include/backend/kernel_graph.h"
 
 namespace mindspore::runtime {
 class AclRuntimeInfo {
@@ -46,12 +46,12 @@ class AclRuntimeInfo {
     output_names_ = std::move(output_names);
   }
 
-  bool use() { return use_; }
-  bool is_dynamic_input_size() {
+  bool use() const { return use_; }
+  bool is_dynamic_input_size() const {
     CheckInUse();
     return is_dynamic_input_size_;
   }
-  bool is_dynamic_output_size() {
+  bool is_dynamic_output_size() const {
     CheckInUse();
     return is_dynamic_output_size_;
   }
@@ -69,7 +69,7 @@ class AclRuntimeInfo {
   }
 
  private:
-  void CheckInUse() {
+  void CheckInUse() const {
     if (!use()) {
       MS_LOG(EXCEPTION) << "AclRuntimeInfo is not in use.";
     }

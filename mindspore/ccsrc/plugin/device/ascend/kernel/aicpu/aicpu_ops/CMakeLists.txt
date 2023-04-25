@@ -11,6 +11,17 @@ set(CMAKE_C_COMPILER ${TOOLCHAIN_PATH}/hcc/bin/aarch64-target-linux-gnu-gcc)
 set(CMAKE_CXX_COMPILER ${TOOLCHAIN_PATH}/hcc/bin/aarch64-target-linux-gnu-g++)
 
 if(EXISTS ${CMAKE_C_COMPILER} AND EXISTS ${CMAKE_CXX_COMPILER})
+    find_program(CCACHE_EXECUTABLE ccache)
+    if(CCACHE_EXECUTABLE)
+        message(STATUS "using ccache to compile aicpu kernels")
+        set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_EXECUTABLE})
+        set(CMAKE_C_COMPILER_LAUNCHER ${CCACHE_EXECUTABLE})
+    endif()
+    if(ENABLE_SYM_FILE)
+        string(REPLACE "-ggdb" " " CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE}")
+        string(REPLACE "-g" " " CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE}")
+    endif()
+
     include(${CMAKE_SOURCE_DIR}/cmake/dependency_securec_arm.cmake)
     include(${CMAKE_SOURCE_DIR}/cmake/external_libs/protobuf_arm.cmake)
 
@@ -23,11 +34,17 @@ if(EXISTS ${CMAKE_C_COMPILER} AND EXISTS ${CMAKE_CXX_COMPILER})
     set(AICPU_SRC
         ${PROTO_SRCS}
         ${CMAKE_CURRENT_SOURCE_DIR}/common/kernel_base.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/range_sampler.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_sharder/aicpu_async_event.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_sharder/aicpu_context.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_sharder/aicpu_pulse.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/random_choice_with_mask_kernels.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/gather_grad_kernels.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/candidate_sampler_kernels.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/expand_dims_kernels.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/flatten_kernels.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/reshape_kernels.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/squeeze_kernels.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/environ/aicpu_environ_manager.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/environ/environ_create.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/environ/environ_set.cc
@@ -39,7 +56,9 @@ if(EXISTS ${CMAKE_C_COMPILER} AND EXISTS ${CMAKE_CXX_COMPILER})
         ${CMAKE_CURRENT_SOURCE_DIR}/concat_offset_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/drop_out_gen_mask_kernels.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/sequence_add.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/sequence_addn.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/sequence_add_offset.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/sequence_concat.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/slice_grad_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/random_shuffle_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/range_kernel.cc
@@ -49,6 +68,8 @@ if(EXISTS ${CMAKE_C_COMPILER} AND EXISTS ${CMAKE_CXX_COMPILER})
         ${CMAKE_CURRENT_SOURCE_DIR}/replay_buffer/reservoir_replay_buffer_kernels.cc
     )
 
+    string(REGEX REPLACE "-B.*mold" " " CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
+    string(REGEX REPLACE "-B.*mold" " " CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
     add_library(mindspore_aicpu_kernels SHARED
         ${AICPU_SRC}
     )
@@ -90,5 +111,8 @@ if(EXISTS ${CMAKE_C_COMPILER} AND EXISTS ${CMAKE_CXX_COMPILER})
     include_directories(${CMAKE_CURRENT_SOURCE_DIR}/cpu_kernel/utils)
     include_directories(${CMAKE_CURRENT_SOURCE_DIR}/cpu_kernel/)
     add_subdirectory(cpu_kernel)
-
+else()
+    message("[WARNING]Due to the lack of cross compiler, the aicpu operator is not compiled.
+    If you need to use a custom aicpu operator, please confirm whether the relevant directory
+    [${CMAKE_C_COMPILER}] and [${CMAKE_CXX_COMPILER}] is exists")
 endif()

@@ -16,8 +16,7 @@
 
 #include "plugin/device/cpu/kernel/sequence/sequence_getitem_cpu_kernel.h"
 #include <algorithm>
-#include <utility>
-#include <complex>
+#include <functional>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "utils/ms_utils.h"
 #include "include/common/thread_pool.h"
@@ -45,18 +44,39 @@ int SequenceGetItemCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
   if (ret != 0) {
     return ret;
   }
+  tuple_shape_ = inputs[0]->GetShapeVector();
+  if (tuple_shape_.empty()) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << " the input tuple size must greater 0";
+  }
   return KRET_OK;
 }
 
 template <typename T>
-bool SequenceGetItemCpuKernelMod::LaunchKernel(const std::vector<KernelTensorPtr> &inputs,
-                                               const std::vector<KernelTensorPtr> &outputs,
-                                               const std::vector<AddressPtr> &workspace) {
-  const auto input_addr = reinterpret_cast<T *>(inputs[0]->GetData()->addr);
-  const auto index = reinterpret_cast<int64_t *>(inputs[1]->GetData()->addr);
-  auto output_addr = reinterpret_cast<T *>(outputs[0]->GetData()->addr);
-
-  *output_addr = input_addr[*index];
+bool SequenceGetItemCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+                                               const std::vector<AddressPtr> &outputs) {
+  const auto input_addr = GetDeviceAddress<T>(inputs, 0);
+  auto index = *(GetDeviceAddress<int64_t>(inputs, 1));
+  auto output_addr = GetDeviceAddress<T>(outputs, 0);
+  auto len = static_cast<int64_t>(tuple_shape_[0]);
+  if (index >= len || index < -len) {
+    MS_EXCEPTION(ValueError) << "index is out of range: " << -len << " <= index < " << len << ", but got " << index
+                             << ".";
+  }
+  if (index < 0) {
+    index += len;
+  }
+  if (tuple_shape_.size() == 1) {
+    *output_addr = input_addr[index];
+    return true;
+  }
+  auto output_size = output_size_list_[0];
+  size_t element_index_size =
+    static_cast<size_t>(std::accumulate(tuple_shape_.begin() + 1, tuple_shape_.end(), 1, std::multiplies<int64_t>()));
+  size_t input_addr_offset = element_index_size * index;
+  auto cp_ret = memcpy_s(output_addr, output_size, input_addr + input_addr_offset, element_index_size * sizeof(T));
+  if (cp_ret != EOK) {
+    MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", memcpy error, errorno: " << cp_ret;
+  }
 
   return true;
 }
@@ -65,24 +85,24 @@ const std::vector<std::pair<KernelAttr, SequenceGetItemCpuKernelMod::KernelRunFu
   &SequenceGetItemCpuKernelMod::GetFuncList() const {
   static const std::vector<std::pair<KernelAttr, SequenceGetItemCpuKernelMod::KernelRunFunc>> func_list = {
     {KernelAttr()
-       .AddInputAttr(kObjectTypeList, kNumberTypeFloat32)
+       .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat32)
        .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
-       .AddOutputAttr(kObjectTypeNumber, kNumberTypeFloat32),
+       .AddOutputAttr(kNumberTypeFloat32),
      &SequenceGetItemCpuKernelMod::LaunchKernel<float>},
     {KernelAttr()
-       .AddInputAttr(kObjectTypeList, kNumberTypeFloat64)
+       .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat64)
        .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
-       .AddOutputAttr(kObjectTypeNumber, kNumberTypeFloat64),
+       .AddOutputAttr(kNumberTypeFloat64),
      &SequenceGetItemCpuKernelMod::LaunchKernel<double>},
     {KernelAttr()
-       .AddInputAttr(kObjectTypeList, kNumberTypeInt32)
+       .AddInputAttr(kObjectTypeTuple, kNumberTypeInt32)
        .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
-       .AddOutputAttr(kObjectTypeNumber, kNumberTypeInt32),
+       .AddOutputAttr(kNumberTypeInt32),
      &SequenceGetItemCpuKernelMod::LaunchKernel<int>},
     {KernelAttr()
-       .AddInputAttr(kObjectTypeList, kNumberTypeInt64)
+       .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
        .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
-       .AddOutputAttr(kObjectTypeNumber, kNumberTypeInt64),
+       .AddOutputAttr(kNumberTypeInt64),
      &SequenceGetItemCpuKernelMod::LaunchKernel<int64_t>},
     {KernelAttr()
        .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat32)
@@ -107,6 +127,5 @@ const std::vector<std::pair<KernelAttr, SequenceGetItemCpuKernelMod::KernelRunFu
   return func_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, RealTupleGetItem, SequenceGetItemCpuKernelMod);
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, RealListGetItem, SequenceGetItemCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

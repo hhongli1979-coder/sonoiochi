@@ -20,7 +20,8 @@
 #include "kernel/common_utils.h"
 #include "runtime/graph_scheduler/actor/rpc/rpc_actor.h"
 #include "proto/topology.pb.h"
-#include "distributed/constants.h"
+#include "include/backend/distributed/constants.h"
+#include "include/backend/distributed/rpc/tcp/constants.h"
 #include "runtime/graph_scheduler/actor/embedding_cache/device_dense_embedding_operation.h"
 #include "runtime/graph_scheduler/actor/embedding_cache/device_sparse_embedding_operation.h"
 
@@ -93,24 +94,38 @@ int32_t GetCacheOpsServiceId(const std::string &cache_operation, int32_t param_k
   return id;
 }
 
-// Async copy device memory to host.
-bool MemcpyDeviceToHostAsync(void *dst, const void *src, size_t size, const DeviceContext *device_context,
-                             size_t stream_id) {
-  MS_ERROR_IF_NULL(dst);
-  MS_ERROR_IF_NULL(src);
-  MS_ERROR_IF_NULL(device_context);
-  MS_ERROR_IF_NULL(device_context->device_res_manager_);
+// Parallelly generate fixed or random numbers continuously using specified algorithm.
+template <typename T, typename Generator, typename Distribution, typename... Args>
+void GenerateDistributionParallel(size_t size, T *output, Args... args) {
+  std::thread threads[kMaxThreadNum];
+  std::random_device rd;
+  const std::uint64_t seed = rd();
 
-  void *device_ptr = const_cast<void *>(src);
-  void *host_ptr = dst;
+  // 1. Compute total thread number need to parallelly generate distribution and the size of new numbers that each
+  // thread need to generate.
+  // Once calculation of the normal distribution may produce two random values, so each thread should be responsible for
+  // producing an even number of random numbers, except for the last thread.
+  auto [thread_num, size_per_thread] = random::ComputeTaskNumSize(size, kMaxThreadNum);
 
-  auto device_address = device_context->device_res_manager_->CreateDeviceAddress(device_ptr, size, kOpFormat_DEFAULT,
-                                                                                 kTypeUnknown, ShapeVector());
-  MS_ERROR_IF_NULL(device_address);
-  RETURN_IF_FALSE_WITH_LOG(device_address->AsyncDeviceToHost({}, size, kTypeUnknown, host_ptr, stream_id),
-                           "Async memcpy device to host failed.");
+  // For performance, multi-thread concurrency is not required when the total size is small.
+  if (thread_num == 1) {
+    random::GenerateRandoms<T, Generator, Distribution, Args...>(seed, 0, output, size, args...);
+    return;
+  }
 
-  return true;
+  // 2. Parallelly generate specified distribution using specified algorithm.
+  // Note that the offset need to be set to 'Generator' to prevent generating same sequence of each thread.
+  size_t offset = 0;
+  for (size_t i = 0; i < thread_num; ++i) {
+    size_t task_len = ((i < (thread_num - 1)) ? size_per_thread : (size - ((thread_num - 1) * size_per_thread)));
+    threads[i] = std::thread(&random::GenerateRandoms<T, Generator, Distribution, Args...>, seed, offset,
+                             output + offset, task_len, args...);
+    offset += task_len;
+  }
+
+  for (size_t j = 0; j < thread_num; j++) {
+    threads[j].join();
+  }
 }
 }  // namespace
 
@@ -124,23 +139,11 @@ void EmbeddingCachePrefetchActor::Initialize() {
     MS_LOG(EXCEPTION) << "Create stream failed.";
   }
 
-  // Create and Initialize the random number generator for embedding values.
-  const std::uint64_t seed = 0;
-  const size_t skip = 0;
-  rnd_gen_ = std::make_unique<distributed::RandomGenerator<DataType, Generator, Distribution>>(seed, skip);
-
-  const double mean = 0.0;
-  const double sigma = 0.01;
-  rnd_gen_->Initialize(mean, sigma);
-
   // Get embedding cache table info.
   local_host_cache_size_ = embedding_cache_table_manager.host_cache_size_;
   vocab_size_ = embedding_cache_table_manager.vocab_size_;
   local_embedding_slice_bounds_ = embedding_cache_table_manager.local_embedding_slice_bounds_;
   local_device_cache_bounds_ = embedding_cache_table_manager.local_device_cache_bounds_;
-
-  // Get the id range of each server's embedding table slice.
-  GetRemoteEmbeddingSliceBound();
 
   // Initialize CPU device context. The origin device context for embedding cache prefetch actor is GPU or NPU. But we
   // still need the CPU device context to allocate host memory.
@@ -148,6 +151,11 @@ void EmbeddingCachePrefetchActor::Initialize() {
   cpu_device_context_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
   MS_EXCEPTION_IF_NULL(cpu_device_context_);
   cpu_device_context_->Initialize();
+
+  server_num_ = PSContext::instance()->server_num();
+  if (server_num_ == 0) {
+    MS_LOG(EXCEPTION) << "The number of servers is at least 1, but get 0";
+  }
 
   // Build and link rpc operators.
   BuildRpcOperators();
@@ -165,6 +173,9 @@ void EmbeddingCachePrefetchActor::Initialize() {
   if (!emb_ops_->Initialize()) {
     MS_LOG(ERROR) << "Failed to initialize the device embedding operation.";
   }
+
+  // Get the id range of each server's embedding table slice.
+  emb_ops_->GetRemoteEmbeddingSliceBound(vocab_size_, server_num_, &remote_embedding_slice_bounds_);
 
   initialized_ = true;
 }
@@ -187,10 +198,6 @@ void EmbeddingCachePrefetchActor::Finalize(bool finalize_remote) {
   if (emb_ops_ != nullptr) {
     delete emb_ops_;
     emb_ops_ = nullptr;
-  }
-
-  if (rnd_gen_ != nullptr) {
-    (void)rnd_gen_->Finalize();
   }
 
   rpc_operators_.clear();
@@ -465,14 +472,12 @@ bool EmbeddingCachePrefetchActor::InitLocalCacheForNewIds(const HashTableInfo &h
   // Initialize accumulate values with the configured constant value.
   if (hash_info.param_init_info_.param_type_ == distributed::ParamType::kAccumulation) {
     auto init_value = hash_info.param_init_info_.init_val_;
-    for (size_t i = 0; i < total_size; ++i) {
-      init_result[i] = init_value;
-    }
+    GenerateDistributionParallel<DataType, Generator, ConstantDistribution>(total_size, init_result.data(), init_value);
   } else {
     // Initialize embedding values from local random generator for feature ids that have never been seen before.
-    for (size_t i = 0; i < total_size; ++i) {
-      init_result[i] = rnd_gen_->Next();
-    }
+    const double mean = 0.0;
+    const double sigma = 0.01;
+    GenerateDistributionParallel<DataType, Generator, NormalDistribution>(total_size, init_result.data(), mean, sigma);
   }
 
   // Insert initialized feature values into the local hash cache.
@@ -656,32 +661,6 @@ bool EmbeddingCachePrefetchActor::PushEmbeddingsToRemote(int32_t param_key, cons
   }
 
   return true;
-}
-
-void EmbeddingCachePrefetchActor::GetRemoteEmbeddingSliceBound() {
-  server_num_ = PSContext::instance()->server_num();
-  if (server_num_ == 0) {
-    MS_LOG(EXCEPTION) << "The server num is 0";
-  }
-  size_t average_slice_size = vocab_size_ / server_num_;
-  std::vector<size_t> remote_embedding_slice_sizes = std::vector<size_t>(server_num_, average_slice_size);
-  size_t rest_vocab_size = vocab_size_ % server_num_;
-  for (size_t i = 0; i < rest_vocab_size; i++) {
-    remote_embedding_slice_sizes[i] += 1;
-  }
-
-  size_t begin;
-  size_t end;
-  for (size_t i = 0; i < server_num_; i++) {
-    if (i == 0) {
-      begin = 0;
-      end = remote_embedding_slice_sizes[0] - 1;
-    } else {
-      begin = remote_embedding_slice_bounds_[i - 1].second + 1;
-      end = begin + remote_embedding_slice_sizes[i] - 1;
-    }
-    (void)remote_embedding_slice_bounds_.emplace_back(begin, end);
-  }
 }
 
 bool EmbeddingCachePrefetchActor::PartitionIds(const int *ids, size_t ids_num,
@@ -951,9 +930,10 @@ bool EmbeddingCachePrefetchActor::SyncDeviceEmbeddingTable() {
     auto hash_table_addr = reinterpret_cast<float *>(hash_info.address.addr);
     MS_ERROR_IF_NULL(hash_table_addr);
     auto hash_table_size = hash_info.address.size;
-    RETURN_IF_FALSE_WITH_LOG(MemcpyDeviceToHostAsync(device_hash_table_addr_tmp.get(), hash_table_addr, hash_table_size,
-                                                     device_context_, stream_id_),
-                             "Memcpy device to host asynchronously failed.");
+    RETURN_IF_FALSE_WITH_LOG(
+      DeviceEmbeddingOperation::MemcpyDeviceToHostAsync(device_hash_table_addr_tmp.get(), hash_table_addr,
+                                                        hash_table_size, device_context_, stream_id_),
+      "Memcpy device to host asynchronously failed.");
     RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(stream_id_),
                              "Synchronize stream failed.");
     RETURN_IF_FALSE(LookupLocalHostCache(embedding_size, swap_indices_lens, device_hash_table_addr_tmp.get(),
@@ -1165,6 +1145,7 @@ std::unique_ptr<MessageBase> Sender::BuildRpcMessage(const std::vector<ShapeVect
   message->data = rpc_data;
   message->size = data_size;
 
+  errno_t ret;
   size_t offset = 0;
   for (size_t i = 0; i < data_list.size(); i++) {
     const ShapeVector &shape = shapes[i];
@@ -1179,29 +1160,29 @@ std::unique_ptr<MessageBase> Sender::BuildRpcMessage(const std::vector<ShapeVect
     // Message format:
     // |RPC_DYNAMIC_SHAPE_DATA | dynamic shape PB data size |---dynamic shape PB data----|---real data----|
     // 1. The dynamic shape header.
-    if (EOK !=
-        memcpy_s(rpc_data + offset, strlen(kRpcDynamicShapeData), kRpcDynamicShapeData, strlen(kRpcDynamicShapeData))) {
-      MS_LOG(EXCEPTION) << "Failed to memcpy_s for kRpcDynamicShapeData";
+    if ((ret = memcpy_s(rpc_data + offset, strlen(kRpcDynamicShapeData), kRpcDynamicShapeData,
+                        strlen(kRpcDynamicShapeData))) != EOK) {
+      MS_LOG(EXCEPTION) << "Failed to memcpy_s for kRpcDynamicShapeData, errno[" << ret << "].";
     }
     offset += strlen(kRpcDynamicShapeData);
 
     // 2. The size of the protobuf DynamicShapeMessage.
     size_t ds_pb_msg_size = ds_pb_msg_str.size();
-    if (EOK != memcpy_s(rpc_data + offset, sizeof(ds_pb_msg_size), &ds_pb_msg_size, sizeof(ds_pb_msg_size))) {
-      MS_LOG(EXCEPTION) << "Failed to memcpy_s for pb message size.";
+    if ((ret = memcpy_s(rpc_data + offset, sizeof(ds_pb_msg_size), &ds_pb_msg_size, sizeof(ds_pb_msg_size))) != EOK) {
+      MS_LOG(EXCEPTION) << "Failed to memcpy_s for pb message size, errno[" << ret << "].";
     }
     offset += sizeof(ds_pb_msg_size);
 
     // 3. Protobuf DynamicShapeMessage.
-    if (EOK != memcpy_s(rpc_data + offset, ds_pb_msg_str.size(), ds_pb_msg_str.c_str(), ds_pb_msg_str.size())) {
-      MS_LOG(EXCEPTION) << "Failed to memcpy_s for pb message.";
+    if ((ret = memcpy_s(rpc_data + offset, ds_pb_msg_str.size(), ds_pb_msg_str.c_str(), ds_pb_msg_str.size())) != EOK) {
+      MS_LOG(EXCEPTION) << "Failed to memcpy_s for pb message, errno[" << ret << "].";
     }
     offset += ds_pb_msg_str.size();
 
     // 4. The real data buffer need to be sent.
     MS_EXCEPTION_IF_NULL(data);
-    if (EOK != memcpy_s(rpc_data + offset, data->size, data->addr, data->size)) {
-      MS_LOG(EXCEPTION) << "Failed to memcpy_s for real data.";
+    if ((ret = memcpy_s(rpc_data + offset, data->size, data->addr, data->size)) != EOK) {
+      MS_LOG(EXCEPTION) << "Failed to memcpy_s for real data, errno[" << ret << "].";
     }
     offset += data->size;
   }
@@ -1209,13 +1190,14 @@ std::unique_ptr<MessageBase> Sender::BuildRpcMessage(const std::vector<ShapeVect
   // 5. Finalize remote command.
   if (finalize_remote) {
     size_t header_len = strlen(distributed::kFinalizeMuxRecvActor);
-    if (EOK != memcpy_s(rpc_data + offset, header_len, distributed::kFinalizeMuxRecvActor, header_len)) {
-      MS_LOG(EXCEPTION) << "Failed to memcpy_s for kFinalizeMuxRecvActor.";
+    if ((ret = memcpy_s(rpc_data + offset, header_len, distributed::kFinalizeMuxRecvActor, header_len)) != EOK) {
+      MS_LOG(EXCEPTION) << "Failed to memcpy_s for kFinalizeMuxRecvActor, errno[" << ret << "].";
     }
     offset += header_len;
 
-    if (EOK != memcpy_s(rpc_data + offset, sizeof(finalize_remote), &finalize_remote, sizeof(finalize_remote))) {
-      MS_LOG(EXCEPTION) << "Failed to memcpy_s for finalize_remote.";
+    if ((ret = memcpy_s(rpc_data + offset, sizeof(finalize_remote), &finalize_remote, sizeof(finalize_remote))) !=
+        EOK) {
+      MS_LOG(EXCEPTION) << "Failed to memcpy_s for finalize_remote, errno[" << ret << "].";
     }
   }
 

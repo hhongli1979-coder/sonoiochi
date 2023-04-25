@@ -40,14 +40,15 @@ import mindspore
 import mindspore.nn as nn
 from mindspore import context
 from mindspore import log as logger
-from mindspore._checkparam import check_input_data, check_input_dataset, Validator
+from mindspore._checkparam import check_input_data, check_input_dataset
+from mindspore import _checkparam as Validator
 from mindspore.common import dtype as mstype
 from mindspore.common.api import _cell_graph_executor as _executor
 from mindspore.common.api import _MindsporeFunctionExecutor
 from mindspore.common.api import _get_parameter_layout
 from mindspore.common.api import _generate_branch_control_input
 from mindspore.common.initializer import initializer, One
-from mindspore.common.parameter import Parameter
+from mindspore.common.parameter import Parameter, _offload_if_config
 from mindspore.common.tensor import Tensor
 from mindspore.common._utils import is_shape_unknown
 from mindspore.communication.management import get_rank, get_group_size
@@ -204,7 +205,6 @@ def _save_weight(checkpoint_dir, model_name, iteration, params):
         logger.warning(f"Checkpoint dir: '{checkpoint_dir}' is not existed.")
 
 
-# pylint: disable=too-many-function-args
 def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
     """Execute the process of saving checkpoint into file."""
     try:
@@ -213,37 +213,28 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
                 os.chmod(ckpt_file_name, stat.S_IWUSR)
                 os.remove(ckpt_file_name)
             with open(ckpt_file_name, "ab") as f:
+                plain_data = None
                 if enc_key is not None:
                     plain_data = BytesIO()
 
                 for name, value in data_list.items():
+                    if name == "random_op":
+                        _write_random_seed(name, value, f)
+                        continue
                     if value[0] == "mapparameter":
                         _write_mapparameter(name, value, f)
+                        continue
+                    if value[0] == "offload_parameter":
+                        new_value = value[1:]
+                        new_value[2] = value[3].asnumpy().reshape(-1)
+                        _write_parameter_data(name, new_value, f, enc_key, plain_data)
+                        _offload_if_config(value[3])
                         continue
                     if isinstance(value[2], Tensor):
                         _write_hugeparameter(name, value, f)
                         continue
 
-                    data_size = value[2].nbytes / 1024
-                    if data_size > SLICE_SIZE:
-                        slice_count = math.ceil(data_size / SLICE_SIZE)
-                        param_slice_list = np.array_split(value[2], slice_count)
-                    else:
-                        param_slice_list = [value[2]]
-
-                    for param_slice in param_slice_list:
-                        checkpoint_list = Checkpoint()
-                        param_value = checkpoint_list.value.add()
-                        param_value.tag = name
-                        param_tensor = param_value.tensor
-                        param_tensor.dims.extend(value[0])
-                        param_tensor.tensor_type = value[1]
-                        param_tensor.tensor_content = param_slice.tobytes()
-
-                        if enc_key is None:
-                            f.write(checkpoint_list.SerializeToString())
-                        else:
-                            plain_data.write(checkpoint_list.SerializeToString())
+                    _write_parameter_data(name, value, f, enc_key, plain_data)
 
                 if enc_key is not None:
                     plain_data.seek(0)
@@ -259,6 +250,42 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
         logger.critical("Failed to save the checkpoint file %s. Maybe don't have the permission to write files, "
                         "or the disk space is insufficient and so on.", ckpt_file_name)
         raise e
+
+
+def _write_random_seed(name, value, f):
+    """Write random op into protobuf file."""
+    checkpoint_list = Checkpoint()
+    param_value = checkpoint_list.value.add()
+    param_value.tag = name
+    param_tensor = param_value.tensor
+    param_tensor.dims.extend(0)
+    param_tensor.tensor_type = "random_op"
+    param_tensor.tensor_content = value
+    f.write(checkpoint_list.SerializeToString())
+
+
+def _write_parameter_data(name, value, f, enc_key, plain_data):
+    """Write parameter data into protobuf file."""
+    data_size = value[2].nbytes / 1024
+    if data_size > SLICE_SIZE:
+        slice_count = math.ceil(data_size / SLICE_SIZE)
+        param_slice_list = np.array_split(value[2], slice_count)
+    else:
+        param_slice_list = [value[2]]
+
+    for param_slice in param_slice_list:
+        checkpoint_list = Checkpoint()
+        param_value = checkpoint_list.value.add()
+        param_value.tag = name
+        param_tensor = param_value.tensor
+        param_tensor.dims.extend(value[0])
+        param_tensor.tensor_type = value[1]
+        param_tensor.tensor_content = param_slice.tobytes()
+
+        if enc_key is None:
+            f.write(checkpoint_list.SerializeToString())
+        else:
+            plain_data.write(checkpoint_list.SerializeToString())
 
 
 def _write_mapparameter(name, value, f):
@@ -325,14 +352,15 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                                       param_name would be string, and the type of param_data would
                                       be parameter or Tensor).
         ckpt_file_name (str): Checkpoint file name. If the file name already exists, it will be overwritten.
-        integrated_save (bool): Whether to integrated save in automatic model parallel scene. Default: True
-        async_save (bool): Whether to open an independent thread to save the checkpoint file. Default: False
+        integrated_save (bool): Whether to integrated save in automatic model parallel scene. Default: ``True`` .
+        async_save (bool): Whether to open an independent thread to save the checkpoint file. Default: ``False`` .
         append_dict (dict): Additional information that needs to be saved. The key of dict must be str, the value
-                            of dict must be one of int, float, bool, string, Parameter or Tensor. Default: None.
-        enc_key (Union[None, bytes]): Byte type key used for encryption. If the value is None, the encryption
-                                      is not required. Default: None.
-        enc_mode (str): This parameter is valid only when enc_key is not set to None. Specifies the encryption
-                        mode, currently supports 'AES-GCM' and 'AES-CBC' and 'SM4-CBC'. Default: 'AES-GCM'.
+                            of dict must be one of int, float, bool, string, Parameter or Tensor. Default: ``None`` .
+        enc_key (Union[None, bytes]): Byte type key used for encryption. If the value is ``None`` , the encryption
+                                      is not required. Default: ``None`` .
+        enc_mode (str): This parameter is valid only when enc_key is not set to ``None`` . Specifies the encryption
+                        mode, currently supports ``'AES-GCM'`` and ``'AES-CBC'`` and ``'SM4-CBC'`` .
+                        Default: ``'AES-GCM'`` .
 
     Raises:
         TypeError: If the parameter save_obj is not `nn.Cell` or list type. And if the parameter `integrated_save`
@@ -343,6 +371,10 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
         >>>
         >>> net = Net()
         >>> ms.save_checkpoint(net, "lenet.ckpt")
+
+    Tutorial Examples:
+        - `Saving and Loading the Model - Saving and Loading the Model Weight
+          <https://mindspore.cn/tutorials/en/master/beginner/save_load.html#saving-and-loading-the-model-weight>`_
     """
     ckpt_file_name = _check_save_obj_and_ckpt_file_name(save_obj, ckpt_file_name)
     integrated_save = Validator.check_bool(integrated_save)
@@ -362,6 +394,12 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
         for _, param in save_obj.parameters_and_names():
             param_dict[param.name] = param
         param_list = []
+        if append_dict and "random_op" in append_dict:
+            phase = 'train' + '.' + str(save_obj.create_time) + '.' + str(id(save_obj)) + '.' + save_obj.arguments_key
+            if phase in save_obj.compile_cache and _executor.has_compiled(phase):
+                random_byte = _executor._graph_executor.get_random_status(phase)
+                param_list.append({"name": "random_op", "data": random_byte})
+            append_dict.pop("random_op")
         for (key, value) in param_dict.items():
             each_param = {"name": key}
             if isinstance(value, MapParameter):
@@ -379,13 +417,25 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                 param_data.append(value.param_info.origin_shape)
                 param_data.append(str(value.dtype))
                 param_data.append(value.key)
+            elif value.data.offload_file_path() != "":
+                # list save offload data: [Param, shape, type, param.key]
+                param_data = ["offload_parameter"]
+                param_tensor = value.data
+                if key in parameter_layout_dict:
+                    param_tensor = _get_merged_param_data(save_obj, parameter_layout_dict, key, param_tensor,
+                                                          integrated_save)
+                param_data.append(param_tensor)
+                param_data.append(param_tensor.shape)
+                param_data.append(str(param_tensor.dtype))
+                param_data.append(value.key)
             else:
                 param_data = Tensor(value.data.asnumpy())
 
-            # in automatic model parallel scenario, some parameters were split to all the devices,
-            # which should be combined before saving
-            if key in parameter_layout_dict:
-                param_data = _get_merged_param_data(save_obj, parameter_layout_dict, key, param_data, integrated_save)
+                # in automatic model parallel scenario, some parameters were split to all the devices,
+                # which should be combined before saving
+                if key in parameter_layout_dict:
+                    param_data = _get_merged_param_data(save_obj, parameter_layout_dict, key, param_data,
+                                                        integrated_save)
 
             each_param["data"] = param_data
             param_list.append(each_param)
@@ -399,15 +449,20 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
             append_info_list.append({"name": k_name, "data": value})
             save_obj.extend(append_info_list)
 
-    # data_dict format as {"key1": [shape, type, data], "key2": [shape, type, data]}
     data_list = OrderedDict()
     with _ckpt_mutex:
         for param in save_obj:
+            if param["name"] == "random_op":
+                data_list["random_op"] = param["data"]
+                continue
             key = param["name"]
             data_list[key] = []
             if isinstance(param["data"], list):
                 if param["data"][0] == "persistent_data":
-                    _save_persistent_data(data_list, key, param)
+                    _save_param_list_data(data_list, key, param)
+                elif param["data"][0] == "offload_parameter":
+                    data_list[key].append("offload_parameter")
+                    _save_param_list_data(data_list, key, param)
                 else:
                     _save_mapparameter(data_list, param)
                 continue
@@ -457,7 +512,7 @@ def _save_mapparameter(data_list, param):
         data_list[param["name"]].append(tmp_list)
 
 
-def _save_persistent_data(data_list, key, param):
+def _save_param_list_data(data_list, key, param):
     """Save persistent data into save_obj."""
     dims = []
     # persistent_data shape can not be ()
@@ -539,6 +594,10 @@ def load(file_name, **kwargs):
         [[[[4. 6. 4.]
            [6. 9. 6.]
            [4. 6. 4.]]]]
+
+    Tutorial Examples:
+        - `Saving and Loading the Model - Saving and Loading MindIR
+          <https://mindspore.cn/tutorials/en/master/beginner/save_load.html#saving-and-loading-mindir>`_
     """
     if not isinstance(file_name, str):
         raise ValueError("For 'load', the argument 'file_name' must be string, but "
@@ -654,14 +713,14 @@ def obfuscate_model(obf_config, **kwargs):
               model is encrypted, then enc_key and enc_mode should be provided.
             - save_model_path (str): The path to save the obfuscated model.
             - model_inputs (list(Tensor)): The inputs of the original model, the values of Tensor can be random, which
-              is the same as using `export()`.
+              is the same as using :func:`mindspore.export`.
             - obf_ratio (Union(float, str)): The ratio of nodes in original model that would be obfuscated. `obf_ratio`
               should be in range of (0, 1] or in ["small", "medium", "large"].
             - customized_func (function): A python function used for customized function mode, which used for control
               the switch branch of obfuscation structure. The outputs of customized_func should be boolean. This
               function needs to ensure that its result is constant for any input. Users can refer to opaque
-              predicates. If customized_func is set, then it should be passed to `load()` interface when loading
-              obfuscated model.
+              predicates. If customized_func is set, then it should be passed to :func:`mindspore.load` interface
+              when loading obfuscated model.
             - obf_random_seed (int): The random seed used for determine the distribution of confusion branches and the
               weight confusion coefficient, which should be in (0, 9223372036854775807]. If `obf_random_seed` is set,
               then it should be passed to :class:`nn.GraphCell()` interface when loading obfuscated model. It should be
@@ -750,29 +809,37 @@ def obfuscate_model(obf_config, **kwargs):
 
 
 def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None,
-                    dec_key=None, dec_mode="AES-GCM", specify_prefix=None):
+                    dec_key=None, dec_mode="AES-GCM", specify_prefix=None, choice_func=None):
     """
     Load checkpoint info from a specified file.
 
     Note:
-        1. `specify_prefix` and `filter_prefix` do not affect each other.
-        2. If none of the parameters are loaded from checkpoint file, it will throw ValueError.
+        - `specify_prefix` and `filter_prefix` do not affect each other.
+        - If none of the parameters are loaded from checkpoint file, it will throw ValueError.
+        - `specify_prefix` and `filter_prefix` are in the process of being deprecated,
+          `choice_func` is recommended instead.
+          And using either of those two args will override `choice_func` at the same time.
 
     Args:
         ckpt_file_name (str): Checkpoint file name.
-        net (Cell): The network where the parameters will be loaded. Default: None
-        strict_load (bool): Whether to strict load the parameter into net. If False, it will load parameter
+        net (Cell): The network where the parameters will be loaded. Default: ``None`` .
+        strict_load (bool): Whether to strict load the parameter into net. If ``False`` , it will load parameter
                             into net when parameter name's suffix in checkpoint file is the same as the
                             parameter in the network. When the types are inconsistent perform type conversion
-                            on the parameters of the same type, such as float32 to float16. Default: False.
-        filter_prefix (Union[str, list[str], tuple[str]]): Parameters starting with the filter_prefix
-            will not be loaded. Default: None.
-        dec_key (Union[None, bytes]): Byte type key used for decryption. If the value is None, the decryption
-                                      is not required. Default: None.
-        dec_mode (str): This parameter is valid only when dec_key is not set to None. Specifies the decryption
-                        mode, currently supports 'AES-GCM' and 'AES-CBC' and 'SM4-CBC'. Default: 'AES-GCM'.
-        specify_prefix (Union[str, list[str], tuple[str]]): Parameters starting with the specify_prefix
-            will be loaded. Default: None.
+                            on the parameters of the same type, such as float32 to float16. Default: ``False`` .
+        filter_prefix (Union[str, list[str], tuple[str]]): Deprecated(see `choice_func`). Parameters starting with the
+            filter_prefix will not be loaded. Default: ``None`` .
+        dec_key (Union[None, bytes]): Byte type key used for decryption. If the value is ``None`` , the decryption
+                                      is not required. Default: ``None`` .
+        dec_mode (str): This parameter is valid only when dec_key is not set to ``None`` . Specifies the decryption
+                        mode, currently supports ``'AES-GCM'`` and ``'AES-CBC'`` and ``'SM4-CBC'`` .
+                        Default: ``'AES-GCM'`` .
+        specify_prefix (Union[str, list[str], tuple[str]]): Deprecated(see `choice_func`). Parameters starting with the
+            specify_prefix will be loaded. Default: ``None`` .
+        choice_func (Union[None, function]) : Input value of the function is a Parameter name of type string,
+            and the return value is a bool. If returns ``True`` , the Parameter
+            that matches the custom condition will be loaded. If returns ``False`` , the Parameter that
+            matches the custom condition will be removed. Default: ``None`` .
 
     Returns:
         Dict, key is parameter name, value is a Parameter or string. When the `append_dict` parameter of
@@ -790,9 +857,32 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
         >>> import mindspore as ms
         >>>
         >>> ckpt_file_name = "./checkpoint/LeNet5-1_32.ckpt"
-        >>> param_dict = ms.load_checkpoint(ckpt_file_name, filter_prefix="conv1", specify_prefix="conv", )
+        >>> param_dict = ms.load_checkpoint(ckpt_file_name,
+        ...                                 choice_func=lambda x: x.startswith("conv") and not x.startswith("conv1"))
         >>> print(param_dict["conv2.weight"])
         Parameter (name=conv2.weight, shape=(16, 6, 5, 5), dtype=Float32, requires_grad=True)
+        >>> def func(param_name):
+        >>>     whether_load = False
+        >>>     if param_name.startswith("conv"):
+        >>>         whether_load = True
+        >>>     if param_name.startswith("conv1"):
+        >>>         whether_load = False
+        >>>     return whether_load
+        >>> param_dict1 = ms.load_checkpoint(ckpt_file_name, choice_func=func)
+        >>> print(param_dict1["conv2.weight"])
+        Parameter (name=conv2.weight, shape=(16, 6, 5, 5), dtype=Float32, requires_grad=True)
+        >>> def func(param_name):
+        >>>     whether_load = False
+        >>>     if param_name.startswith("conv1"):
+        >>>         whether_load = True
+        >>>     return whether_load
+        >>> param_dict2 = ms.load_checkpoint(ckpt_file_name, choice_func=func)
+        >>> print(param_dict2)
+        {'conv1.weight': Parameter (name=conv1.weight, shape=(6, 1, 5, 5), dtype=Float32, requires_grad=True)}
+
+    Tutorial Examples:
+        - `Saving and Loading the Model - Saving and Loading the Model Weight
+          <https://mindspore.cn/tutorials/en/master/beginner/save_load.html#saving-and-loading-the-model-weight>`_
     """
     ckpt_file_name = _check_ckpt_file_name(ckpt_file_name)
     specify_prefix = _check_prefix(specify_prefix)
@@ -805,8 +895,20 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
     parameter_dict = {}
     try:
         param_data_list = []
+        if specify_prefix:
+            logger.warning("For load_checkpoint, this parameter `specity_prefix` will be deprecated, "
+                           "please use `choice_func` instead.")
+        if filter_prefix:
+            logger.warning("For load_checkpoint, this parameter `filter_prefix` will be deprecated, "
+                           "please use `choice_func` instead.")
         for element_id, element in enumerate(checkpoint_list.value):
+            if element.tag == "random_op":
+                parameter_dict["random_op"] = element.tensor.tensor_content
+                continue
             if not _whether_load_param(specify_prefix, filter_prefix, element.tag):
+                continue
+            if specify_prefix is None and filter_prefix is None and \
+                    choice_func is not None and not choice_func(element.tag):
                 continue
             if element.tensor.ByteSize() == 0:
                 _load_mapparameter(element, parameter_dict)
@@ -834,7 +936,9 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
                         param_data = int(param_data[0])
                     if dims not in ([0], [1]):
                         param_data = param_data.reshape(list(dims))
-                    parameter_dict[element.tag] = Parameter(Tensor(param_data, ms_type), name=element.tag)
+                    parameter = Parameter(Tensor(param_data, ms_type), name=element.tag)
+                    parameter_dict[element.tag] = parameter
+                    _offload_if_config(parameter)
 
         logger.info("Loading checkpoint files process is finished.")
 
@@ -957,13 +1061,14 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
         net (Cell): The network where the parameters will be loaded.
         parameter_dict (dict): The dictionary generated by load checkpoint file,
                                it is a dictionary consisting of key: parameters's name, value: parameter.
-        strict_load (bool): Whether to strict load the parameter into net. If False, it will load parameter
+        strict_load (bool): Whether to strict load the parameter into net. If ``False`` , it will load parameter
                             into net when parameter name's suffix in checkpoint file is the same as the
                             parameter in the network. When the types are inconsistent perform type conversion
-                            on the parameters of the same type, such as float32 to float16. Default: False.
+                            on the parameters of the same type, such as float32 to float16. Default: ``False`` .
 
     Returns:
-        List, the parameter name which are not loaded into the network.
+        param_not_load (List), the parameter name in model which are not loaded into the network.
+        ckpt_not_load (List), the parameter name in checkpoint file which are not loaded into the network.
 
     Raises:
         TypeError: Argument is not a Cell, or parameter_dict is not a Parameter dictionary.
@@ -974,20 +1079,26 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
         >>> net = Net()
         >>> ckpt_file_name = "./checkpoint/LeNet5-1_32.ckpt"
         >>> param_dict = ms.load_checkpoint(ckpt_file_name, filter_prefix="conv1")
-        >>> param_not_load = ms.load_param_into_net(net, param_dict)
+        >>> param_not_load, _ = ms.load_param_into_net(net, param_dict)
         >>> print(param_not_load)
         ['conv1.weight']
+
+    Tutorial Examples:
+        - `Saving and Loading the Model - Saving and Loading the Model Weight
+          <https://mindspore.cn/tutorials/en/master/beginner/save_load.html#saving-and-loading-the-model-weight>`_
     """
     if not isinstance(net, nn.Cell):
         logger.critical("Failed to combine the net and the parameters.")
         msg = ("For 'load_param_into_net', the argument 'net' should be a Cell, but got {}.".format(type(net)))
         raise TypeError(msg)
-
     if not isinstance(parameter_dict, dict):
         logger.critical("Failed to combine the net and the parameters.")
         msg = ("For 'load_param_into_net', the argument 'parameter_dict' should be a dict, "
                "but got {}.".format(type(parameter_dict)))
         raise TypeError(msg)
+    if "random_op" in parameter_dict.keys():
+        net._add_attr("random_op_snapshot", parameter_dict["random_op"])
+        parameter_dict.pop("random_op")
     for key, value in parameter_dict.items():
         if not isinstance(key, str) or not isinstance(value, (Parameter, str)):
             logger.critical("Load parameters into net failed.")
@@ -999,10 +1110,12 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
     logger.info("Execute the process of loading parameters into net.")
     net.init_parameters_data()
     param_not_load = []
+    ckpt_not_load = list(parameter_dict.keys())
     for _, param in net.parameters_and_names():
         if param.name in parameter_dict:
             new_param = copy.deepcopy(parameter_dict[param.name])
             _update_param(param, new_param, strict_load)
+            ckpt_not_load.remove(param.name)
         else:
             param_not_load.append(param.name)
 
@@ -1021,7 +1134,7 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
                        "when training and loading checkpoint.".format(len(param_not_load)))
         for param_name in param_not_load:
             logger.warning("{} is not loaded.".format(param_name))
-    return param_not_load
+    return param_not_load, ckpt_not_load
 
 
 def _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_load):
@@ -1216,6 +1329,10 @@ def export(net, *inputs, file_name, file_format, **kwargs):
         >>> net = LeNet()
         >>> input_tensor = Tensor(np.ones([1, 1, 32, 32]).astype(np.float32))
         >>> ms.export(net, input_tensor, file_name='lenet', file_format='MINDIR')
+
+    Tutorial Examples:
+        - `Saving and Loading the Model - Saving and Loading MindIR
+          <https://mindspore.cn/tutorials/en/master/beginner/save_load.html#saving-and-loading-mindir>`_
     """
     supported_formats = ['AIR', 'ONNX', 'MINDIR']
     if file_format not in supported_formats:
@@ -1246,6 +1363,43 @@ def export(net, *inputs, file_name, file_format, **kwargs):
     _export(net, file_name, file_format, *inputs, **kwargs)
 
 
+def _get_funcgraph(net, *inputs):
+    """
+    Compile the MindSpore network and get FuncGraph.
+
+    Arg:
+        net (Union[Cell, function]): MindSpore network.
+        inputs (Union[Tensor, Dataset, List, Tuple, Number, Bool]): It represents the inputs
+             of the `net`, if the network has multiple inputs, set them together. While its type is Dataset,
+             it represents the preprocess behavior of the `net`, data preprocess operations will be serialized.
+             In second situation, you should adjust batch size of dataset script manually which will impact on
+             the batch size of 'net' input. Only supports parse "image" column from dataset currently.
+
+    Returns:
+        FuncGraph, a mindspore._c_expression.FuncGraph obj.
+
+    Raises:
+        ValueError: input `net` is not a nn.Cell.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>>
+        >>> net = LeNet()
+        >>> input_tensor = Tensor(np.ones([1, 1, 32, 32]).astype(np.float32))
+        >>> ms.get_funcgraph(net, input_tensor)
+
+    """
+    if not isinstance(net, nn.Cell):
+        raise ValueError(f"For get_funcgraph's parameter 'net', currently only support Cell right now.")
+    phase_name = "lite_infer_predict" if _is_in_auto_parallel_mode() else "lite_infer_get_func_graph"
+    graph_id, _ = _executor.compile(net, *inputs, phase=phase_name, do_convert=False)
+    # pylint: disable=protected-access
+    func_graph = _executor._get_func_graph(net, graph_id)
+    return func_graph
+
+
 def _export(net, file_name, file_format, *inputs, **kwargs):
     """
     It is an internal conversion function. Export the MindSpore prediction model to a file in the specified format.
@@ -1253,10 +1407,6 @@ def _export(net, file_name, file_format, *inputs, **kwargs):
     logger.info("exporting model file:%s format:%s.", file_name, file_format)
     if "obf_config" in kwargs and file_format != "MINDIR":
         raise ValueError(f"Dynamic obfuscation only support for MindIR format, but got {file_format} format.")
-    if file_format == 'GEIR':
-        logger.warning(f"For 'export', format 'GEIR' is deprecated, "
-                       f"it would be removed in future release, use 'AIR' instead.")
-        file_format = 'AIR'
 
     if file_format == 'AIR':
         _save_air(net, file_name, *inputs, **kwargs)
@@ -1335,7 +1485,7 @@ def _save_onnx(net, file_name, *inputs, **kwargs):
 def _check_dynamic_input(inputs):
     for ele in inputs:
         if isinstance(ele, Tensor) and -1 in ele.shape:
-            raise ValueError(f"Export ONNX format model not support dynamic shape mode, but got input {ele}.")
+            raise ValueError(f"Export ONNX format model not support dynamic shape mode.")
 
 
 def _generate_front_info_for_param_data_file(is_encrypt, kwargs):
@@ -1385,7 +1535,19 @@ def _get_data_file(is_encrypt, kwargs, data_file_name):
     return f, parameter_size, offset
 
 
-def _spilt_save(net_dict, model, file_name, is_encrypt, **kwargs):
+def _encrypt_data(is_encrypt, write_data, kwargs):
+    """Encrypt parameter data."""
+    if is_encrypt():
+        if callable(kwargs.get('enc_mode')):
+            enc_func = kwargs.get('enc_mode')
+            write_data = enc_func(write_data, kwargs.get('enc_key'))
+        else:
+            write_data = _encrypt(write_data, len(write_data), kwargs.get('enc_key'),
+                                  len(kwargs.get('enc_key')), kwargs.get('enc_mode'))
+    return write_data
+
+
+def _split_save(net_dict, model, file_name, is_encrypt, **kwargs):
     """The function to save parameter data."""
     logger.warning("Parameters in the net capacity exceeds 1G, save MindIR model and parameters separately.")
     # save parameter
@@ -1425,13 +1587,7 @@ def _spilt_save(net_dict, model, file_name, is_encrypt, **kwargs):
             param_proto.external_data.offset = offset
             write_data = raw_data + bytes(append_size)
             offset += (data_length + append_size)
-            if is_encrypt():
-                if callable(kwargs.get('enc_mode')):
-                    enc_func = kwargs.get('enc_mode')
-                    write_data = enc_func(write_data, kwargs.get('enc_key'))
-                else:
-                    write_data = _encrypt(write_data, len(write_data), kwargs.get('enc_key'),
-                                          len(kwargs.get('enc_key')), kwargs.get('enc_mode'))
+            write_data = _encrypt_data(is_encrypt, write_data, kwargs)
             f.write(write_data)
 
         graph_file_name = os.path.join(dirname, file_prefix + "_graph.mindir")
@@ -1469,7 +1625,7 @@ def _msfunc_info(net, *inputs):
 
 def _cell_info(net, incremental, *inputs):
     """Get mindir stream and net dict of cell"""
-    phase_name = "predict" if _is_in_auto_parallel_mode() else "export.mindir"
+    phase_name = "export.mindir"
     graph_id, _ = _executor.compile(net, *inputs, phase=phase_name, do_convert=False)
     # pylint: disable=protected-access
     mindir_stream = _executor._get_func_graph_proto(net, graph_id, 'mind_ir', incremental=incremental)
@@ -1534,7 +1690,7 @@ def _save_mindir(net, file_name, *inputs, **kwargs):
     if save_together:
         _save_mindir_together(net_dict, model, file_name, is_encrypt, **kwargs)
     else:
-        _spilt_save(net_dict, model, file_name, is_encrypt, **kwargs)
+        _split_save(net_dict, model, file_name, is_encrypt, **kwargs)
 
 
 def _save_mindir_together(net_dict, model, file_name, is_encrypt, **kwargs):
@@ -1955,20 +2111,21 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
         network (Cell): Network for distributed predication.
         checkpoint_filenames (list[str]): The name of Checkpoint files in order of rank id.
         predict_strategy (dict): Strategy of predication process. It means that using one device to predict
-                                 when setting predict_strategy as None. Default: None.
+                                 when setting predict_strategy as None. Default: ``None`` .
         train_strategy_filename (str): The filename of training strategy protocol buffer file.
                                        When train_strategy_filename is None, the training strategy file will be
                                        obtained from context.get_auto_parallel_context("strategy_ckpt_load_file").
                                        Therefore, the training strategy file needs to be specified
-                                       in at least one of them. Default: None.
-        strict_load (bool): Whether to strict load the parameter into net. If False, it will load parameter
+                                       in at least one of them. Default: ``None`` .
+        strict_load (bool): Whether to strict load the parameter into net. If ``False`` , it will load parameter
                             into net when parameter name's suffix in checkpoint file is the same as the
                             parameter in the network. When the types are inconsistent perform type conversion
-                            on the parameters of the same type, such as float32 to float16. Default: False.
-        dec_key (Union[None, bytes]): Byte type key used for decryption. If the value is None, the decryption
-                                      is not required. Default: None.
-        dec_mode (str): This parameter is valid only when dec_key is not set to None. Specifies the decryption
-                        mode, currently supports 'AES-GCM', 'AES-CBC' and 'SM4-CBC'. Default: 'AES-GCM'.
+                            on the parameters of the same type, such as float32 to float16. Default: ``False`` .
+        dec_key (Union[None, bytes]): Byte type key used for decryption. If the value is ``None`` , the decryption
+                                      is not required. Default: ``None`` .
+        dec_mode (str): This parameter is valid only when dec_key is not set to ``None`` . Specifies the decryption
+                        mode, currently supports ``'AES-GCM'`` , ``'AES-CBC'``  and ``'SM4-CBC'`` .
+                        Default: ``'AES-GCM'`` .
 
     Raises:
         TypeError: The type of inputs do not match the requirements.
@@ -2215,8 +2372,8 @@ def convert_model(mindir_file, convert_file, file_format):
     """
     Convert mindir model to other format model. Current version only support convert to "ONNX" format.
 
-    Note:
-        This is an experimental function that is subject to change or deletion.
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Args:
         mindir_file (str): MindIR file name.

@@ -20,7 +20,7 @@
 #include <memory>
 
 #include "abstract/abstract_value.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
@@ -93,7 +93,7 @@ bool FtrlUnifyOutput::CheckMatchedDAG(const PatternMap &, const FuncGraphPtr &, 
 }
 
 void FtrlUnifyOutput::DefineSrcPattern(SrcPattern *src_pattern) {
-  (*src_pattern)
+  (void)(*src_pattern)
     .AddVar(kOptVar)
     .AddVar(kOptAccum)
     .AddVar(kOptLinear)
@@ -102,13 +102,13 @@ void FtrlUnifyOutput::DefineSrcPattern(SrcPattern *src_pattern) {
     .AddVar(kOptL1)
     .AddVar(kOptL2)
     .AddVar(kOptLrPower)
-    .AddVar(kOptU)
+    .AddSeqVar(kOptU)
     .AddCNode(kMOptimizer, {prim::kPrimApplyFtrl, kOptVar, kOptAccum, kOptLinear, kOptGrad, kOptLr, kOptL1, kOptL2,
                             kOptLrPower, kOptU});
 }
 
 void FtrlUnifyOutput::DefineDstPattern(DstPattern *dst_pattern) {
-  (*dst_pattern)
+  (void)(*dst_pattern)
     .AddValueNode(kOptIndex, BuildZero)
     .AddCNode(kRTupleGet, {prim::kPrimTupleGetItem, kMOptimizer, kOptIndex}, BuildTupleGetFunc(kFtrlOutputNum));
 }
@@ -118,18 +118,18 @@ bool MomentumUnifyOutput::CheckMatchedDAG(const PatternMap &, const FuncGraphPtr
 }
 
 void MomentumUnifyOutput::DefineSrcPattern(SrcPattern *src_pattern) {
-  (*src_pattern)
+  (void)(*src_pattern)
     .AddVar(kOptVar)
     .AddVar(kOptAccum)
     .AddVar(kOptLr)
     .AddVar(kOptGrad)
     .AddVar(kMomentum)
-    .AddVar(kOptU)
+    .AddSeqVar(kOptU)
     .AddCNode(kMOptimizer, {prim::kPrimApplyMomentum, kOptVar, kOptAccum, kOptLr, kOptGrad, kMomentum, kOptU});
 }
 
 void MomentumUnifyOutput::DefineDstPattern(DstPattern *dst_pattern) {
-  (*dst_pattern)
+  (void)(*dst_pattern)
     .AddValueNode(kOptIndex, BuildZero)
     .AddCNode(kRTupleGet, {prim::kPrimTupleGetItem, kMOptimizer, kOptIndex}, BuildTupleGetFunc(kMomentumOutputNum));
 }
@@ -139,11 +139,11 @@ bool RMSPropUnifyOutput::CheckMatchedDAG(const PatternMap &, const FuncGraphPtr 
 }
 
 void RMSPropUnifyOutput::DefineSrcPattern(SrcPattern *src_pattern) {
-  (*src_pattern).AddSeqVar(kInputs).AddCNode(kMOptimizer, {prim::kPrimApplyRMSProp, kInputs});
+  (void)(*src_pattern).AddSeqVar(kInputs).AddCNode(kMOptimizer, {prim::kPrimApplyRMSProp, kInputs});
 }
 
 void RMSPropUnifyOutput::DefineDstPattern(DstPattern *dst_pattern) {
-  (*dst_pattern)
+  (void)(*dst_pattern)
     .AddValueNode(kOptIndex, BuildZero)
     .AddCNode(kRTupleGet, {prim::kPrimTupleGetItem, kMOptimizer, kOptIndex}, BuildTupleGetFunc(kRMSPropOutputNum));
 }
@@ -154,7 +154,7 @@ bool CenteredRMSPropUnifyOutput::CheckMatchedDAG(const PatternMap &, const FuncG
 }
 
 void CenteredRMSPropUnifyOutput::DefineSrcPattern(SrcPattern *src_pattern) {
-  (*src_pattern)
+  (void)(*src_pattern)
     .AddVar(kOptVar)
     .AddVar(kMg)
     .AddVar(kMs)
@@ -164,13 +164,13 @@ void CenteredRMSPropUnifyOutput::DefineSrcPattern(SrcPattern *src_pattern) {
     .AddVar(kRho)
     .AddVar(kMomentum)
     .AddVar(kEpsilon)
-    .AddVar(kOptU)
+    .AddSeqVar(kOptU)
     .AddCNode(kMOptimizer, {prim::kPrimApplyCenteredRMSProp, kOptVar, kMg, kMs, kMom, kOptGrad, kOptLr, kRho, kMomentum,
                             kEpsilon, kOptU});
 }
 
 void CenteredRMSPropUnifyOutput::DefineDstPattern(DstPattern *dst_pattern) {
-  (*dst_pattern)
+  (void)(*dst_pattern)
     .AddValueNode(kOptIndex, BuildZero)
     .AddCNode(kRTupleGet, {prim::kPrimTupleGetItem, kMOptimizer, kOptIndex},
               BuildTupleGetFunc(kCenteredRMSPropOutputNum));

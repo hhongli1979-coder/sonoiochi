@@ -98,7 +98,7 @@ static ParameterUsersInfo FindRefKeyNodeUsers(const RefKeyPair &ref_key_pair, bo
   return parameter_user_info;
 }
 
-static ParameterUsersInfo FindParameterNodeUsers(const AnfNodePtr &node) {
+static ParameterUsersInfo FindParameterNodeUsers(const AnfNodePtr &node, const std::vector<AnfNodePtr> &all_nodes) {
   // In this case, node is a Parameter
   ParameterUsersInfo parameter_user_info;
   MS_EXCEPTION_IF_NULL(node->func_graph());
@@ -110,30 +110,28 @@ static ParameterUsersInfo FindParameterNodeUsers(const AnfNodePtr &node) {
       if (candidate.second != 1) {
         continue;
       }
-      auto load_node_users = node->func_graph()->manager()->node_users()[candidate_node];
+      auto &node_user_map = node->func_graph()->manager()->node_users();
+      auto load_node_users = node_user_map[candidate_node];
       for (auto &node_user : load_node_users) {
         auto cnode = node_user.first->cast<CNodePtr>();
-        if (IsSomePrimitive(cnode, DEPEND)) {
-          auto depend_node_users = node->func_graph()->manager()->node_users()[node_user.first];
-          for (auto depend_user : depend_node_users) {
-            if (IsPrimitiveCNode(depend_user.first, prim::kPrimLoad)) {
-              auto local_load_node_users = node->func_graph()->manager()->node_users()[depend_user.first];
-              for (auto local_load_user : local_load_node_users) {
-                auto local_cnode = local_load_user.first->cast<CNodePtr>();
-                if (local_cnode == nullptr || !local_cnode->has_user_data<OperatorInfo>() ||
-                    IsSomePrimitive(local_cnode, RECEIVE)) {
-                  continue;
-                }
-                parameter_user_info.second.second.insert(local_load_user);
-              }
-            }
-          }
+        std::pair<AnfNodePtr, int> child_parallel_care_node;
+        if (IsSomePrimitive(cnode, UPDATESTATE) || !cnode->in_forward_flag()) {
+          continue;
         }
-
+        if (!IsSomePrimitive(cnode, MAKE_TUPLE) && (IsParallelCareNode(cnode) || IsAutoParallelCareNode(cnode))) {
+          child_parallel_care_node = node_user;
+        } else {
+          child_parallel_care_node = BFSParallelCareNode(cnode, node_user_map, node_user.second, all_nodes);
+        }
+        if (child_parallel_care_node.first) {
+          cnode = child_parallel_care_node.first->cast<CNodePtr>();
+        } else {
+          continue;
+        }
         if (cnode == nullptr || !cnode->has_user_data<OperatorInfo>() || IsSomePrimitive(cnode, RECEIVE)) {
           continue;
         }
-        parameter_user_info.second.second.insert(node_user);
+        parameter_user_info.second.second.insert(child_parallel_care_node);
       }
     } else {
       auto c = candidate_node->cast<CNodePtr>();
@@ -166,7 +164,8 @@ static RefKeyPair CNodeWithRefKeys(const AnfNodePtr &cnode) {
   return {nullptr, refkeys};
 }
 
-ParameterUsersInfo FindParameterUsers(const AnfNodePtr &node, bool (*IsCareNode)(const CNodePtr &)) {
+ParameterUsersInfo FindParameterUsers(const AnfNodePtr &node, bool (*IsCareNode)(const CNodePtr &),
+                                      const std::vector<AnfNodePtr> &all_nodes) {
   ParameterUsersInfo parameter_users_info;
 
   auto cnode_with_refkeys = CNodeWithRefKeys(node);
@@ -178,7 +177,7 @@ ParameterUsersInfo FindParameterUsers(const AnfNodePtr &node, bool (*IsCareNode)
     MS_EXCEPTION_IF_NULL(param_ptr);
     // the node is a parameter node
     if (param_ptr->has_default()) {
-      return FindParameterNodeUsers(node);
+      return FindParameterNodeUsers(node, all_nodes);
     }
   }
 
@@ -219,9 +218,76 @@ static bool IsUsedParameter(const FuncGraphPtr &graph, const AnfNodePtr &paramet
   return true;
 }
 
+static RankList GetDevListByTensorMapValue(DeviceMatrix dev_matrix, int64_t tensor_map_value, size_t dev_matrix_size) {
+  RankList rank_list;
+  if (tensor_map_value >= SizeToLong(dev_matrix_size) || tensor_map_value < MAP_NONE) {
+    MS_LOG(ERROR) << "The size of dev_matrix is " << dev_matrix_size << ", but the tensor map value is "
+                  << tensor_map_value;
+    return rank_list;
+  }
+
+  if (tensor_map_value == MAP_NONE) {
+    rank_list.push_back(g_device_manager->global_rank());
+    return rank_list;
+  }
+
+  uint64_t dim = dev_matrix_size - LongToSize(tensor_map_value) - 1;
+  if (dev_matrix.GetDevicesAlongDim(dim, &rank_list) != SUCCESS) {
+    MS_LOG(ERROR) << "Get devices along dim failed";
+  }
+
+  return rank_list;
+}
+
+static bool IsSameTensorLayout(const TensorLayout &a, const TensorLayout &b) {
+  if (!a.IsSameTensorShape(b)) {
+    return false;
+  }
+  if (a.IsSameDeviceArrangement(b) && a.IsSameTensorMap(b)) {
+    return true;
+  }
+
+  Shape a_tensor_map = a.tensor_map().array();
+  Shape b_tensor_map = b.tensor_map().array();
+  if (a_tensor_map.size() != b_tensor_map.size()) {
+    return false;
+  }
+
+  CheckGlobalDeviceManager();
+  int64_t rank = g_device_manager->global_rank();
+  DeviceMatrix a_dev_matrix(rank, g_device_manager->GetDeviceListInThisStage(), a.device_arrangement().array());
+  DeviceMatrix b_dev_matrix(rank, g_device_manager->GetDeviceListInThisStage(), b.device_arrangement().array());
+  size_t a_dev_mat_size = a.device_arrangement().array().size();
+  size_t b_dev_mat_size = b.device_arrangement().array().size();
+
+  for (size_t i = 0; i < a_tensor_map.size(); ++i) {
+    if (a_tensor_map[i] == MAP_NONE && b_tensor_map[i] == MAP_NONE) {
+      continue;
+    }
+
+    RankList a_dev_list_by_dim = GetDevListByTensorMapValue(a_dev_matrix, a_tensor_map[i], a_dev_mat_size);
+    RankList b_dev_list_by_dim = GetDevListByTensorMapValue(b_dev_matrix, b_tensor_map[i], b_dev_mat_size);
+    if (a_dev_list_by_dim.empty() || b_dev_list_by_dim.empty()) {
+      MS_LOG(EXCEPTION) << "Can not get device list by tensor map value, these layouts are " << a.ToString()
+                        << std::endl
+                        << " and " << b.ToString();
+    }
+
+    if (a_dev_list_by_dim != b_dev_list_by_dim) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+bool IsSameTensorInfo(const TensorInfo &a, const TensorInfo &b) {
+  return IsSameTensorLayout(a.tensor_layout(), b.tensor_layout());
+}
+
 void CheckParameterSplit(const std::vector<AnfNodePtr> &all_nodes) {
   for (auto &node : all_nodes) {
-    ParameterUsersInfo parameter_users_info = FindParameterUsers(node, IsParallelCareNode);
+    ParameterUsersInfo parameter_users_info = FindParameterUsers(node, IsParallelCareNode, all_nodes);
     auto &users_set = parameter_users_info.second.second;
     if (users_set.size() <= 1) {
       continue;
@@ -235,11 +301,13 @@ void CheckParameterSplit(const std::vector<AnfNodePtr> &all_nodes) {
     for (auto iter = users_set.begin() + 1; iter != users_set.end(); ++iter) {
       auto &user = *iter;
       auto user_tensor_info = GetInputsTensorInfo(user);
-      if (parameter_tensor_info == user_tensor_info) {
+      if (IsSameTensorInfo(parameter_tensor_info, user_tensor_info)) {
         continue;
       } else {
         MS_LOG(EXCEPTION) << "The parameter: " << parameter_name
-                          << " has multiple users, but the TensorInfo are different";
+                          << " has multiple users, but the TensorInfo are different, they are "
+                          << parameter_tensor_info.tensor_layout().ToString() << std::endl
+                          << " and " << user_tensor_info.tensor_layout().ToString();
       }
     }
   }

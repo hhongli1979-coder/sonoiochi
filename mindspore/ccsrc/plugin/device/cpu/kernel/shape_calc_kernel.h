@@ -19,10 +19,9 @@
 
 #include <map>
 #include <vector>
-#include <unordered_set>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
-#include "mindspore/core/ops/shape_clac.h"
+#include "mindspore/core/ops/shape_calc.h"
 
 namespace mindspore {
 namespace kernel {
@@ -46,8 +45,9 @@ class ShapeCalcCpuKernelMod : public NativeCpuKernelMod {
   std::vector<KernelTensorPtr> GetOutputs() override { return outputs_; }
 
  private:
-  ops::ShapeFunc func_{nullptr};
+  ShapeCalcFunctorPtr functor_{nullptr};
   std::vector<int64_t> inputs_size_;
+  std::vector<TypeId> inputs_type_;
   ShapeArray outs_shape_;
   std::vector<KernelTensorPtr> outputs_{};
 };

@@ -20,7 +20,6 @@
 #define MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_CSE_H_
 
 #include <vector>
-#include <utility>
 #include <map>
 #include "utils/hash_map.h"
 #include "ir/anf.h"
@@ -44,13 +43,13 @@ class COMMON_EXPORT CSE {
 
  protected:
   void Init();
-  bool BuildOrderGroupForOneGraph(const FuncGraphPtr &fg, const FuncGraphManagerPtr &manager);
+  bool BuildOrderGroupForOneGraph(const FuncGraphPtr &fg);
   void DoReplace(const FuncGraphManagerPtr &manager);
   AnfNodePtr GetReplicatedNode(const AnfNodePtr &node) const;
 
  private:
   bool BuildOrderGroupAndDoReplace(const FuncGraphManagerPtr manager);
-  bool CalReplaceNodes(const FuncGraphManagerPtr manager, const std::vector<std::size_t> &order_group,
+  bool CalReplaceNodes(const std::vector<std::size_t> &order_group,
                        mindspore::HashMap<std::size_t, std::vector<AnfNodePtr>> *groups);
   void AddReplicatedNode(const AnfNodePtr &node, const AnfNodePtr &main);
   bool IsHiddenSideEffectCall(const AnfNodePtr &node);

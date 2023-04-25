@@ -47,7 +47,6 @@ option(MSLITE_ENABLE_DYNAMIC_THREAD_DISTRIBUTE "enable distribute thread dynamic
 option(MSLITE_ENABLE_BFC_MEMORY "enable distribute BFC memory" off)
 option(MSLITE_ENABLE_PARALLEL_INFERENCE "enable parallel inference interface" off)
 option(MSLITE_ENABLE_SHARING_MODEL_WEIGHT "enable sharing model weight" off)
-option(MSLITE_ENABLE_EXPERIMENTAL_KERNEL "enable experimental kernel" on)
 option(MSLITE_ENABLE_GRAPH_KERNEL "enable graph kernel" off)
 option(MSLITE_ENABLE_CONVERT_PYTORCH_MODEL "enable to convert pytorch model" off)
 option(MSLITE_ENABLE_KERNEL_EXECUTOR "enable kernel executor" off)
@@ -56,6 +55,7 @@ option(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE "enable cloud and device fusion infe
 option(MSLITE_ENABLE_CLOUD_INFERENCE "alias to MSLITE_ENABLE_CLOUD_FUSION_INFERENCE" off)
 option(MSLITE_ENABLE_MODEL_OBF "enable model obfuscation" off)
 option(MSLITE_ENABLE_MODEL_PRE_INFERENCE "enable model do pre-inference when Build interface is called" off)
+option(MSLITE_EXPORT_COMPUTE_IR "export graph structure dotfile when debug mode" off)
 
 #Option that can be configured through manually
 option(ENABLE_VERBOSE "" off)
@@ -76,10 +76,6 @@ endif()
 
 if(DEFINED ENV{MSLITE_ENABLE_CLOUD_INFERENCE})
     set(MSLITE_ENABLE_CLOUD_INFERENCE $ENV{MSLITE_ENABLE_CLOUD_INFERENCE})
-endif()
-
-if(DEFINED ENV{MSLITE_ENABLE_EXPERIMENTAL_KERNEL})
-    set(MSLITE_ENABLE_EXPERIMENTAL_KERNEL $ENV{MSLITE_ENABLE_EXPERIMENTAL_KERNEL})
 endif()
 
 if(DEFINED ENV{MSLITE_GPU_BACKEND})
@@ -195,8 +191,8 @@ if(DEFINED ENV{MSLITE_ENABLE_ACL_QUANT_PARAM})
     set(MSLITE_ENABLE_ACL_QUANT_PARAM $ENV{MSLITE_ENABLE_ACL_QUANT_PARAM})
 endif()
 if(DEFINED ENV{MSLITE_ENABLE_MODEL_ENCRYPTION})
-    if((${CMAKE_SYSTEM_NAME} MATCHES "Linux" AND PLATFORM_X86_64)
-            OR((PLATFORM_ARM64 OR PLATFORM_ARM32) AND ANDROID_NDK_TOOLCHAIN_INCLUDED))
+    if((${CMAKE_SYSTEM_NAME} MATCHES "Linux" AND PLATFORM_X86_64) OR (
+        (PLATFORM_ARM64 OR PLATFORM_ARM32) AND (ANDROID_NDK_TOOLCHAIN_INCLUDED OR TARGET_AOS_ARM)))
         set(MSLITE_ENABLE_MODEL_ENCRYPTION $ENV{MSLITE_ENABLE_MODEL_ENCRYPTION})
     elseif(MSLITE_ENABLE_ACL)
         set(MSLITE_ENABLE_MODEL_ENCRYPTION $ENV{MSLITE_ENABLE_MODEL_ENCRYPTION})
@@ -234,6 +230,10 @@ if(DEFINED ENV{MSLITE_ENABLE_GITEE_MIRROR})
     set(MSLITE_ENABLE_GITEE_MIRROR $ENV{MSLITE_ENABLE_GITEE_MIRROR})
 endif()
 
+if(MSLITE_EXPORT_COMPUTE_IR)
+    set(MSLITE_EXPORT_COMPUTE_IR $ENV{MSLITE_EXPORT_COMPUTE_IR})
+endif()
+
 if(MSLITE_ENABLE_GITEE_MIRROR)
     set(ENABLE_GITEE ON)
 endif()
@@ -251,6 +251,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
     add_compile_definitions(ENABLE_CLOUD_FUSION_INFERENCE)
     add_compile_definitions(ENABLE_CLOUD_INFERENCE)
     add_compile_definitions(SUPPORT_GPU)
+    add_compile_definitions(USE_GLOG)
 endif()
 
 if(MSLITE_ENABLE_ACL AND (MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE))
@@ -308,7 +309,7 @@ elseif(PLATFORM_ARM32)
         set(MSLITE_GPU_BACKEND "off")
     endif()
 elseif(WIN32)
-    set(MSLITE_GPU_BACKEND "off")
+#    set(MSLITE_GPU_BACKEND "off")
 else()
     if(${MSLITE_REGISTRY_DEVICE}  STREQUAL "SD3403" AND (NOT MSLITE_ENABLE_ACL))
         set(MSLITE_ENABLE_DPICO_ATC_ADAPTER on)
@@ -393,6 +394,7 @@ endif()
 if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
     set(MSLITE_ENABLE_RUNTIME_GLOG on)
     set(MSLITE_ENABLE_TRAIN off)
+    add_compile_definitions(ENABLE_MINDDATA_PYTHON)
 endif()
 
 if(MSLITE_ENABLE_TRAIN AND NOT MSLITE_ENABLE_WEIGHT_DECODE)
@@ -439,6 +441,11 @@ endif()
 
 if(MSVC)
   set(MSLITE_ENABLE_CONVERTER off)
+  if(MSLITE_ENABLE_RUNTIME_GLOG)
+    add_definitions(-DNOMINMAX)
+    add_definitions(-DNOGDI)
+    set(MSLITE_DEPS_DIRENT on)
+  endif()
 endif()
 
 if(MSLITE_GPU_BACKEND STREQUAL cuda)
@@ -451,6 +458,10 @@ if(MSLITE_ENABLE_CONVERTER)
     add_compile_definitions(ENABLE_CONVERTER)
 endif()
 
+if(MSLITE_ENABLE_KERNEL_EXECUTOR)
+    set(MSLITE_ENABLE_RUNTIME_GLOG on)
+endif()
+
 if(MSLITE_ENABLE_FP16 AND PLATFORM_ARM32 AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
     if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9.0 OR CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 12.0)
         message(STATUS "If you want to build fp16 in arm82_a32, please use android nkd r21e or r22b!")
@@ -460,6 +471,16 @@ endif()
 
 if(MSLITE_ENABLE_MODEL_PRE_INFERENCE)
     add_compile_definitions(ENABLE_PRE_INFERENCE)
+endif()
+
+if(TARGET_AOS_ARM)
+    if(TOOLCHAIN_NAME STREQUAL "gcc")
+        add_compile_definitions(USE_AOS_GCC_TOOLCHAIN)
+    endif()
+    add_compile_definitions(ENABLE_AOS_ARM)
+    if(MSLITE_ENABLE_MODEL_ENCRYPTION)
+        add_compile_definitions(ENABLE_OPENSSL)
+    endif()
 endif()
 
 message(STATUS "************MindSpore Lite Build Option:************")
@@ -499,7 +520,6 @@ message(STATUS "\tMSLITE_ENABLE_DYNAMIC_THREAD_DISTRIBUTE    = \t${MSLITE_ENABLE
 message(STATUS "\tMSLITE_ENABLE_BFC_MEMORY                   = \t${MSLITE_ENABLE_BFC_MEMORY}")
 message(STATUS "\tMSLITE_ENABLE_PARALLEL_INFERENCE           = \t${MSLITE_ENABLE_PARALLEL_INFERENCE}")
 message(STATUS "\tMSLITE_ENABLE_SHARING_MODEL_WEIGHT         = \t${MSLITE_ENABLE_SHARING_MODEL_WEIGHT}")
-message(STATUS "\tMSLITE_ENABLE_EXPERIMENTAL_KERNEL          = \t${MSLITE_ENABLE_EXPERIMENTAL_KERNEL}")
 message(STATUS "\tMSLITE_ENABLE_GRAPH_KERNEL                 = \t${MSLITE_ENABLE_GRAPH_KERNEL}")
 message(STATUS "\tMSLITE_ENABLE_KERNEL_EXECUTOR              = \t${MSLITE_ENABLE_KERNEL_EXECUTOR}")
 message(STATUS "\tMSLITE_ENABLE_CLOUD_FUSION_INFERENCE       = \t${MSLITE_ENABLE_CLOUD_FUSION_INFERENCE}")
@@ -507,6 +527,7 @@ message(STATUS "\tMSLITE_ENABLE_CLOUD_INFERENCE              = \t${MSLITE_ENABLE
 message(STATUS "\tMSLITE_ENABLE_CAPTURE_SIGNALS              = \t${MSLITE_ENABLE_CAPTURE_SIGNALS}")
 message(STATUS "\tMSLITE_ENABLE_MODEL_OBF                    = \t${MSLITE_ENABLE_MODEL_OBF}")
 message(STATUS "\tMSLITE_ENABLE_MODEL_PRE_INFERENCE          = \t${MSLITE_ENABLE_MODEL_PRE_INFERENCE}")
+message(STATUS "\tMSLITE_EXPORT_COMPUTE_IR                   = \t${tMSLITE_EXPORT_COMPUTE_IR}")
 
 if((MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_TESTCASES) AND (
         NOT MSLITE_ENABLE_MINDRT
@@ -517,10 +538,6 @@ if((MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_TESTCASES) AND (
     message(FATAL_ERROR "If one of 'MSLITE_ENABLE_MINDRT MSLITE_ENABLE_STRING_KERNEL "
             "MSLITE_ENABLE_CONTROLFLOW MSLITE_ENABLE_WEIGHT_DECODE MSLITE_ENABLE_CUSTOM_KERNEL'"
             "is configured as off, MSLITE_ENABLE_CONVERTER and MSLITE_ENABLE_TESTCASES must also be configured as off")
-endif()
-
-if(MSLITE_ENABLE_EXPERIMENTAL_KERNEL)
-    add_compile_definitions(MSLITE_ENABLE_EXPERIMENTAL_KERNEL)
 endif()
 
 if(((MSLITE_GPU_BACKEND STREQUAL tensorrt) OR MSLITE_ENABLE_NPU OR MSLITE_ENABLE_COREML OR MSLITE_ENABLE_NNAPI) AND (
@@ -597,6 +614,8 @@ if(PLATFORM_ARM64)
         set(RUNTIME_COMPONENT_NAME "linux-aarch64")
     elseif(TARGET_OHOS)
         set(RUNTIME_COMPONENT_NAME "ohos-aarch64")
+    elseif(TARGET_AOS_ARM)
+        set(RUNTIME_COMPONENT_NAME "aos-aarch64")
     else()
         set(RUNTIME_COMPONENT_NAME "android-aarch64")
     endif()
@@ -780,12 +799,6 @@ endif()
 include_directories(${CORE_DIR}/mindrt/include)
 include_directories(${CORE_DIR}/mindrt/src)
 
-if(NOT WIN32 AND NOT APPLE)
-    if(MSLITE_ENABLE_MODEL_OBF)
-        add_compile_definitions(ENABLE_MODEL_OBF)
-    endif()
-endif()
-
 if(MSLITE_ENABLE_MODEL_OBF)
     if(PLATFORM_ARM32)
         set(OBF_LIB_DIR ${TOP_DIR}/mindspore/lite/tools/obfuscator/lib/android-aarch32)
@@ -831,11 +844,12 @@ endif()
 # In core/CMakelists, core link mindspore::crypto, and crypto need the OPENSSL lib,
 # So before enter into core/CMakelists, you need to set MSLITE_DEPS_OPENSSL on to contain the OPENSSL lib,
 # Such as when MSLITE_ENABLE_CONVERTER is on or MSLITE_ENABLE_KERNEL_EXECUTOR is on.
-if((${CMAKE_SYSTEM_NAME} MATCHES "Linux" OR APPLE) AND (MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_KERNEL_EXECUTOR))
+if((${CMAKE_SYSTEM_NAME} MATCHES "Linux" OR APPLE) AND (
+    MSLITE_ENABLE_CONVERTER OR (MSLITE_ENABLE_KERNEL_EXECUTOR AND NOT TARGET_AOS_ARM)))
     set(MSLITE_DEPS_OPENSSL on)
 endif()
 
-if(MSLITE_ENABLE_MODEL_ENCRYPTION)
+if(MSLITE_ENABLE_MODEL_ENCRYPTION AND NOT TARGET_AOS_ARM)
     set(MSLITE_DEPS_OPENSSL on)
     add_compile_definitions(ENABLE_OPENSSL)
 endif()
@@ -870,6 +884,12 @@ if(MSLITE_ENABLE_CONVERTER)
     #     include(${TOP_DIR}/cmake/external_libs/eigen.cmake)
     # endif()
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/converter)
+endif()
+
+if(NOT WIN32 AND NOT APPLE)
+    if(MSLITE_ENABLE_MODEL_OBF)
+        add_compile_definitions(ENABLE_MODEL_OBF)
+    endif()
 endif()
 
 if(MSLITE_ENABLE_FP16)

@@ -16,10 +16,10 @@
 #include "kernel/akg/akg_kernel_json_decoder.h"
 
 #include <memory>
-#include "kernel/akg/akg_kernel_json_generator.h"
+#include "kernel/akg/graph_kernel_json_generator.h"
 #include "kernel/common_utils.h"
-#include "common/graph_kernel/adapter/fake_abstract_shape.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "backend/common/graph_kernel/adapter/fake_abstract_shape.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "frontend/operator/ops.h"
@@ -31,7 +31,7 @@
 #include "ir/meta_tensor.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "include/common/utils/python_adapter.h"
-#include "runtime/device/kernel_info.h"
+#include "include/backend/kernel_info.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/utils.h"
@@ -111,7 +111,7 @@ class CNodeDecoder {
     }
   }
 
-  void InitIOName(const CNodePtr &cnode) {
+  void InitIOName(const CNodePtr &cnode) const {
     auto primitive = GetCNodePrimitive(cnode);
     MS_EXCEPTION_IF_NULL(primitive);
     const auto &op_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();

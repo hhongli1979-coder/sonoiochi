@@ -22,7 +22,7 @@
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/gathernd.cuh"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "mindspore/core/ops/gather_nd.h"
 
@@ -104,7 +104,7 @@ class GatherNdFwdGpuKernelMod : public NativeGpuKernelMod {
       batch_strides_[dim_indices_last - 1] = input_shapes_[dim_indices_last - 1];
       batch_indices_[dim_indices_last - 1] = dims_[1];
     }
-    for (size_t i = dim_indices_last - 1; i > 0; --i) {
+    for (int i = static_cast<int>(dim_indices_last) - 1; i > 0; --i) {
       batch_strides_[i - 1] = input_shapes_[i - 1];
       batch_indices_[i - 1] = batch_indices_[i] * input_shapes_[i];
     }

@@ -35,28 +35,21 @@ class MsFunction {
   MsFunction() = default;
   ~MsFunction() = default;
   inline void set_graph_phase(const std::string &graph_phase) { graph_phase_ = graph_phase; }
-  void ModifyMsFunctionForwardOutput(const FuncGraphPtr &ms_func_graph);
+  FuncGraphPtr ProcessMsFunctionFuncGraph(const FuncGraphPtr &ms_func_graph) const;
   py::object GradMsFunction(const py::object &out, const py::args &args);
 
  private:
-  void SetMsFuncGraphParameters(const FuncGraphPtr &ms_func_graph);
   void GradMsFunctionInner(const FrontendOpRunInfoPtr &op_run_info, const GradExecutor *grad_executor,
-                           const ValuePtr &added_out_v, const FuncGraphPtr &ms_func_graph,
-                           const FuncGraphPtr &grad_graph) const;
-  void AsyncGradMsFunctionInner(const FrontendOpRunInfoPtr &op_run_info, const GradExecutor *grad_executor,
-                                const ValuePtr &added_out_v, const FuncGraphPtr &ms_func_graph,
-                                const FuncGraphPtr &grad_graph) const;
+                           const FuncGraphPtr &primal_func_graph, const FuncGraphPtr &grad_graph,
+                           const AnfNodePtr &added_node, const ValuePtr &added_out_v) const;
   void AsyncKPynativeWithFProp(const GradExecutor *grad_executor,
                                const autograd::AutoGradCellImplPtr &auto_grad_cell_ptr,
                                const autograd::GradParamPtr &grad_param) const;
   // Update device address of value node in grad graph by forward tensors.
-  void RunReplace(const CNodePtr &added_make_tuple, const std::vector<tensor::TensorPtr> &total_output_tensors,
+  void RunReplace(const CNodePtr &added_make_tuple, const vector<ValuePtr> &total_output_tensors,
                   const FuncGraphPtr &grad_graph, bool is_dynamic_shape) const;
-  void ReplaceWithRealTensorsInGradGraph(const GradExecutor *grad_executor, const ValuePtr &added_out,
-                                         const FuncGraphPtr &ms_func_graph, const FuncGraphPtr &grad_graph,
-                                         const FrontendOpRunInfoPtr &op_run_info) const;
-  void UpdateMsFunctionForwardTensors(const GradExecutor *grad_executor, const TopCellInfoPtr &top_cell,
-                                      const string &op_info, const ValuePtr &new_forward_value) const;
+  void ReplaceAddedCnodeActualOutput(const GradExecutor *grad_executor, const FuncGraphPtr &grad_graph,
+                                     const AnfNodePtr &added_node, const vector<ValuePtr> &total_output_tensors) const;
   // Make CNode for ms_function forward graph.
   void GetInputArgsNode(const FrontendOpRunInfoPtr &op_run_info, AnfNodePtrList *input_nodes,
                         const GradExecutor *grad_executor) const;
@@ -67,12 +60,11 @@ class MsFunction {
   // Make adjoint for ms_function fprop graph and connect it with previous op
   CNodePtr MakeAdjointForMsFunction(const FrontendOpRunInfoPtr &op_run_info, const GradExecutor *grad_executor,
                                     const FuncGraphPtr &ms_func_graph, const FuncGraphPtr &grad_graph) const;
+  void Reset();
 
-  bool is_not_support_by_expander_{false};
+  bool is_not_support_by_expander_{true};
   // The graph phase is used to obtain backend graph that is complied by ms_function
   std::string graph_phase_;
-  // Stores parameter in ms_function
-  std::vector<std::string> ms_function_params_;
 };
 using MsFunctionPtr = std::shared_ptr<MsFunction>;
 }  // namespace pynative

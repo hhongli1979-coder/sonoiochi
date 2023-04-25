@@ -16,18 +16,16 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_SEQUENCE_ZEROS_LIKE_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_SEQUENCE_ZEROS_LIKE_CPU_KERNEL_H_
 
-#include <complex>
 #include <vector>
 #include <utility>
 #include <map>
-#include <string>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
 class SequenceZerosLikeCpuKernelMod : public NativeCpuKernelMod,
-                                      public MatchKernelHelper<SequenceZerosLikeCpuKernelMod, KernelTensorPtr> {
+                                      public MatchKernelHelper<SequenceZerosLikeCpuKernelMod, AddressPtr> {
  public:
   SequenceZerosLikeCpuKernelMod() = default;
   ~SequenceZerosLikeCpuKernelMod() override = default;
@@ -39,10 +37,10 @@ class SequenceZerosLikeCpuKernelMod : public NativeCpuKernelMod,
              const std::vector<KernelTensorPtr> &outputs,
              const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) override;
 
-  bool Launch(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
-              const std::vector<AddressPtr> &workspace) {
+  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+              const std::vector<AddressPtr> &outputs) {
     MS_EXCEPTION_IF_NULL(kernel_func_);
-    return kernel_func_(this, inputs, outputs, workspace);
+    return kernel_func_(this, inputs, workspace, outputs);
   }
 
   const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
@@ -51,8 +49,8 @@ class SequenceZerosLikeCpuKernelMod : public NativeCpuKernelMod,
   std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
   template <typename T>
-  bool LaunchKernel(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
-                    const std::vector<AddressPtr> &workspace);
+  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                    const std::vector<AddressPtr> &outputs);
 };
 }  // namespace kernel
 }  // namespace mindspore

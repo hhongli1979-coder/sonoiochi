@@ -21,6 +21,7 @@ set(LITE_SRC
         ${MOCK_SRC}
         ${LITE_DIR}/src/common/context_util.cc
         ${LITE_DIR}/src/common/file_utils.cc
+        ${LITE_DIR}/src/common/mmap_utils.cc
         ${LITE_DIR}/src/common/utils.cc
         ${LITE_DIR}/src/common/graph_util.cc
         ${LITE_DIR}/src/common/log.cc
@@ -43,9 +44,9 @@ set(LITE_SRC
         ${LITE_DIR}/src/litert/lite_model.cc
         ${LITE_DIR}/src/litert/kernel_registry.cc
         ${LITE_DIR}/src/litert/lite_kernel.cc
-        ${LITE_DIR}/src/litert/kernel_exec.cc
+        ${LITE_DIR}/src/executor/kernel_exec.cc
         ${LITE_DIR}/src/litert/kernel_exec_util.cc
-        ${LITE_DIR}/src/litert/sub_graph_kernel.cc
+        ${LITE_DIR}/src/executor/sub_graph_kernel.cc
         ${LITE_DIR}/src/litert/scheduler.cc
         ${LITE_DIR}/src/litert/lite_session.cc
         ${LITE_DIR}/src/errorcode.cc

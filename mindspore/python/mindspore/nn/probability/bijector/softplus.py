@@ -31,8 +31,8 @@ class Softplus(Bijector):
     where k is the sharpness factor.
 
     Args:
-        sharpness (float, list, numpy.ndarray, Tensor): The scale factor. Default: 1.0.
-        name (str): The name of the Bijector. Default: 'Softplus'.
+        sharpness (float, list, numpy.ndarray, Tensor): The scale factor. Default: ``1.0`` .
+        name (str): The name of the Bijector. Default: ``'Softplus'`` .
 
     Note:
         The dtype of `sharpness` must be float.
@@ -41,7 +41,7 @@ class Softplus(Bijector):
         TypeError: When the dtype of the sharpness is not float.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -51,7 +51,7 @@ class Softplus(Bijector):
         >>>
         >>> # To initialize a Softplus bijector of sharpness 2.0.
         >>> softplus = msb.Softplus(2.0)
-        >>> # To use a ScalarAffine bijector in a network.
+        >>> # To use a Softplus bijector in a network.
         >>> value = Tensor([1, 2, 3], dtype=mindspore.float32)
         >>> ans1 = softplus.forward(value)
         >>> print(ans1.shape)

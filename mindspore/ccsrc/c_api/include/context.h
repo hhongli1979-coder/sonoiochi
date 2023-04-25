@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_C_API_IR_CONTEXT_H_
-#define MINDSPORE_CCSRC_C_API_IR_CONTEXT_H_
+#ifndef MINDSPORE_CCSRC_C_API_INCLUDE_CONTEXT_H_
+#define MINDSPORE_CCSRC_C_API_INCLUDE_CONTEXT_H_
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -45,6 +45,14 @@ MIND_C_API void MSSetEagerMode(bool eager_mode);
 ///
 /// \return Error code indicates whether the function executed successfully.
 MIND_C_API STATUS MSSetBackendPolicy(const char *policy);
+
+/// \brief Get backend policy context.
+///
+/// \param[in] str_buf The char array to contain the backend policy string.
+/// \param[in] str_len The size of the char array.
+///
+/// \return name of the device under current context
+MIND_C_API STATUS MSGetBackendPolicy(char str_buf[], size_t str_len);
 
 /// \brief set device type context.
 ///
@@ -88,4 +96,4 @@ MIND_C_API bool MSGetInfer(ResMgrHandle res_mgr);
 #ifdef __cplusplus
 }
 #endif
-#endif  // MINDSPORE_CCSRC_C_API_IR_CONTEXT_H_
+#endif  // MINDSPORE_CCSRC_C_API_INCLUDE_CONTEXT_H_

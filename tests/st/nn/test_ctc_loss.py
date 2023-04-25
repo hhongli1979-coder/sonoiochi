@@ -31,14 +31,13 @@ class CTCLossNet(nn.Cell):
         return self.ctcloss(log_probs, target, input_length, target_length)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-@pytest.mark.skip(reason="has bug, already record by 30032396")
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize('reduct', ["none", "mean", "sum"])
 def test_ctc_loss_tnc(mode, reduct):
@@ -72,7 +71,7 @@ def test_ctc_loss_tnc(mode, reduct):
     assert np.allclose(output.asnumpy(), expect_output)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_cpu
 @pytest.mark.platform_x86_gpu_training

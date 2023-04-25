@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -118,7 +118,7 @@ ValuePtr AbstractBase::BuildValue() const {
 AbstractBasePtr AbstractBase::Broaden() const {
   AbstractBasePtr clone = Clone();
   MS_EXCEPTION_IF_NULL(clone);
-  clone->set_value(kAnyValue);
+  clone->set_value(kValueAny);
   return clone;
 }
 
@@ -147,12 +147,12 @@ std::string AbstractBase::ToString(bool verbose) const {
   auto type = BuildType();
   if (shape != nullptr && type != nullptr) {
     buffer << type << ", " << shape->ToString();
-    if (tensor_value != nullptr && tensor_value != kAnyValue) {
+    if (tensor_value != nullptr && tensor_value != kValueAny) {
       buffer << ", value=...";
     }
   } else if (type != nullptr) {
     buffer << type;
-    if (tensor_value != nullptr && tensor_value != kAnyValue) {
+    if (tensor_value != nullptr && tensor_value != kValueAny) {
       buffer << ", value=...";
     }
   }
@@ -183,7 +183,7 @@ AbstractBasePtr AbstractScalar::Join(const AbstractBasePtr &other) {
   const auto &type_self = GetTypeTrack();
   const auto &type_other = other->GetTypeTrack();
   TypePtr res_type = TypeJoin(type_self, type_other);
-  if (res_type == kAnyType) {
+  if (res_type == kTypeAny) {
     TypeJoinLogging(type_self, type_other, shared_from_base<AbstractBase>(), other);
   }
   const auto &value_self = GetValueTrack();
@@ -229,7 +229,7 @@ std::string AbstractType::ToString() const {
   return buffer.str();
 }
 
-std::string AbstractError::ToString() const {
+std::string AbstractProblem::ToString() const {
   std::ostringstream buffer;
   auto value_track = GetValueTrack();
   MS_EXCEPTION_IF_NULL(value_track);
@@ -439,11 +439,21 @@ const AbstractBasePtr AbstractSequence::operator[](const std::size_t &dim) const
 
 std::string AbstractSequence::ToStringInternal() const {
   std::ostringstream buffer;
+  if (dynamic_len_) {
+    buffer << "dynamic_len_element_abs: "
+           << (dynamic_len_element_abs_ == nullptr ? "nullptr" : dynamic_len_element_abs_->ToString());
+    return buffer.str();
+  }
   size_t i = 0;
   size_t size = elements_.size();
+  auto prefix_space = std::string(" ", space_num_);
   for (const auto &element : elements_) {
     MS_EXCEPTION_IF_NULL(element);
-    buffer << "element[" << i << "]: " << element->ToString();
+    if (element->isa<AbstractSequence>()) {
+      constexpr auto kIndent = 4;
+      element->cast<AbstractSequencePtr>()->space_num_ = space_num_ + kIndent;
+    }
+    buffer << "\n" << prefix_space << "element[" << i << "]: " << element->ToString();
     if (i < size - 1) {
       buffer << ", ";
     }
@@ -454,11 +464,12 @@ std::string AbstractSequence::ToStringInternal() const {
 
 std::string AbstractSequence::ToString() const {
   std::stringstream ss;
+  ss << "\n";
   ss << type_name();
   ss << "{";
   ss << ToStringInternal();
   if (!dynamic_len_ && sequence_nodes() != nullptr && !sequence_nodes()->empty()) {
-    ss << ", sequence_nodes: {";
+    ss << ", " << std::string(" ", space_num_) << "sequence_nodes: {";
     for (size_t i = 0; i < sequence_nodes()->size(); ++i) {
       auto sequence_node = (*sequence_nodes())[i].lock();
       if (sequence_node == nullptr) {
@@ -477,7 +488,9 @@ std::string AbstractSequence::ToString() const {
     }
     ss << "}";
   }
+  ss << ", dynamic_len:" << dynamic_len_;
   ss << "}";
+  ss << "\n";
   return ss.str();
 }
 
@@ -655,7 +668,7 @@ bool AbstractSequence::PurifyElements() {
     MS_EXCEPTION_IF_NULL(elements_[i]);
     if (!elements_use_flags[i]) {
       const auto unuse_node_none = std::make_shared<AbstractScalar>(std::make_shared<Int32Imm>(0));
-      if (elements_[i]->isa<AbstractError>()) {
+      if (elements_[i]->isa<AbstractProblem>()) {
         unuse_node_none->set_type(std::make_shared<Problem>());
       }
       elements_[i] = unuse_node_none;
@@ -667,8 +680,9 @@ bool AbstractSequence::PurifyElements() {
   return true;
 }
 
-void AbstractSequence::CheckAndConvertToDynamicLenSequence() {
-  const size_t input_len = size();
+void AbstractSequence::CheckAndConvertToDynamicLenSequence(bool raise_exception) {
+  // Can not use size() since it will raise error when sequence is already dynamic length.
+  const size_t input_len = elements_.size();
   if (input_len > 1) {
     auto first_element = elements()[0];
     MS_EXCEPTION_IF_NULL(first_element);
@@ -680,17 +694,23 @@ void AbstractSequence::CheckAndConvertToDynamicLenSequence() {
       MS_EXCEPTION_IF_NULL(cur_element);
       auto cur_element_type_id = cur_element->BuildType()->generic_type_id();
       if (first_element_type_id != cur_element_type_id) {
+        if (!raise_exception) {
+          return;
+        }
         MS_EXCEPTION(ValueError) << "In graph mode, the element type of dynamic length array must be the same."
                                  << "The element type do not match, can not convert to dynamic length sequence. "
-                                 << "The first element type is: " << TypeIdToString(first_element_type_id) << "The "
+                                 << "The 0th element type is: " << TypeIdToString(first_element_type_id) << ". The "
                                  << i << "th element type is: " << TypeIdToString(cur_element_type_id);
       }
       auto cur_element_shape = cur_element->BuildShape();
       MS_EXCEPTION_IF_NULL(cur_element_shape);
       if (*first_element_shape != *cur_element_shape) {
+        if (!raise_exception) {
+          return;
+        }
         MS_EXCEPTION(ValueError) << "In graph mode, the element shape of dynamic length array must be the same."
                                  << "The element shape do not match, can not convert to dynamic length sequence. "
-                                 << "The first element shape is: " << first_element_shape->ToString() << "The " << i
+                                 << "The 0th element shape is: " << first_element_shape->ToString() << ". The " << i
                                  << "th element shape is: " << cur_element_shape->ToString();
       }
     }
@@ -698,6 +718,9 @@ void AbstractSequence::CheckAndConvertToDynamicLenSequence() {
   } else if (input_len == 1) {
     set_dynamic_len_element_abs(elements()[0]);
   }
+  set_value(kValueAny);
+  // Set sequence nodes to nulltpr to disable DDE.
+  sequence_nodes_ = nullptr;
   set_dynamic_len(true);
 }
 
@@ -751,15 +774,28 @@ AbstractBasePtrList AbstractSequence::ElementsPartialBroaden() const {
   return element_list;
 }
 
+std::pair<bool, ValuePtr> GetValueFromUserData(const AbstractBasePtr &element_abs) {
+  MS_EXCEPTION_IF_NULL(element_abs);
+  if (abstract::AbstractBase::pyexecute_user_data_catcher()) {
+    return abstract::AbstractBase::pyexecute_user_data_catcher()(element_abs);
+  }
+  return {false, nullptr};
+}
+
 template <typename T>
 ValuePtr AbstractSequence::ElementsBuildValue() const {
   std::vector<ValuePtr> element_value_list;
   for (const auto &element : elements_) {
     MS_EXCEPTION_IF_NULL(element);
-    ValuePtr element_value = element->BuildValue();
+    auto [has_user_data, element_value] = GetValueFromUserData(element);
+    if (has_user_data && element_value != nullptr) {
+      element_value_list.push_back(element_value);
+      continue;
+    }
+    element_value = element->BuildValue();
     MS_EXCEPTION_IF_NULL(element_value);
-    if (element_value->isa<AnyValue>()) {
-      return kAnyValue;
+    if (element_value->isa<ValueAny>()) {
+      return kValueAny;
     }
     element_value_list.push_back(element_value);
   }
@@ -769,13 +805,9 @@ template MS_CORE_API ValuePtr AbstractSequence::ElementsBuildValue<ValueTuple>()
 template MS_CORE_API ValuePtr AbstractSequence::ElementsBuildValue<ValueList>() const;
 
 template <typename T>
-AbstractBasePtr AbstractSequence::ElementsJoin(const AbstractBasePtr &other) {
+AbstractBasePtr AbstractSequence::ElementsJoin(const AbstractSequencePtr &other) {
   MS_EXCEPTION_IF_NULL(other);
-  auto other_sequeue = dyn_cast_ptr<T>(other);
-  if (other_sequeue == nullptr) {
-    AbstractTypeJoinLogging(shared_from_base<AbstractBase>(), other);
-  }
-  auto joined_list = AbstractJoin(elements_, other_sequeue->elements_);
+  auto joined_list = AbstractJoin(elements_, other->elements_);
   bool changes = false;
   for (std::size_t i = 0; i < elements_.size(); i++) {
     if (elements_[i] != joined_list[i]) {
@@ -788,8 +820,8 @@ AbstractBasePtr AbstractSequence::ElementsJoin(const AbstractBasePtr &other) {
   }
   return std::make_shared<T>(joined_list);
 }
-template AbstractBasePtr AbstractSequence::ElementsJoin<AbstractList>(const AbstractBasePtr &);
-template AbstractBasePtr AbstractSequence::ElementsJoin<AbstractTuple>(const AbstractBasePtr &);
+template AbstractBasePtr AbstractSequence::ElementsJoin<AbstractList>(const AbstractSequencePtr &);
+template AbstractBasePtr AbstractSequence::ElementsJoin<AbstractTuple>(const AbstractSequencePtr &);
 
 std::size_t AbstractSequence::hash() const {
   if (dynamic_len_) {
@@ -910,7 +942,7 @@ AbstractBasePtr AbstractTuple::PartialBroaden() const {
 
 ValuePtr AbstractTuple::RealBuildValue() const {
   if (dynamic_len_) {
-    return kAnyValue;
+    return kValueAny;
   }
   return ElementsBuildValue<ValueTuple>();
 }
@@ -951,7 +983,7 @@ bool AbstractTuple::ContainsAllConstants() const {
     MS_EXCEPTION_IF_NULL(element_value);
     // Check if tuple contains only constants, i.e. string, number, constant tensor and tuple.
     if (!(element_value->isa<StringImm>() || element_value->isa<Scalar>() ||
-          (element->isa<abstract::AbstractTensor>() && element_value != kAnyValue) ||
+          (element->isa<abstract::AbstractTensor>() && element_value != kValueAny) ||
           element->isa<abstract::AbstractTuple>())) {
       return false;
     }
@@ -1025,23 +1057,19 @@ AbstractBasePtr AbstractList::PartialBroaden() const {
 
 ValuePtr AbstractList::RealBuildValue() const {
   if (dynamic_len_) {
-    return kAnyValue;
+    return kValueAny;
   }
   return ElementsBuildValue<ValueList>();
 }
 
-template <typename T>
-AbstractBasePtr AbstractSequence::DynamicLenSequenceJoin(const AbstractBasePtr &other) {
-  auto other_seq = dyn_cast_ptr<T>(other);
-  if (other_seq == nullptr) {
-    MS_LOG(EXCEPTION) << "Can not join AbstractTuple with AbstractList, the first abstract is: " << ToString()
-                      << " and the second abstract is: " << other->ToString();
-  }
-  if (!dynamic_len_ || !other_seq->dynamic_len()) {
-    MS_LOG(EXCEPTION) << "Can not join dynamic length sequence with constant length Sequence.";
+std::shared_ptr<AbstractSequence> AbstractSequence::DynamicLenSequenceJoin(const AbstractSequencePtr &other) {
+  auto other_dyn_sequence_abs = other;
+  if (!other->dynamic_len()) {
+    other_dyn_sequence_abs = other->Clone()->cast<AbstractSequencePtr>();
+    other_dyn_sequence_abs->CheckAndConvertToDynamicLenSequence();
   }
   auto element_abs1 = dynamic_len_element_abs_;
-  auto element_abs2 = other_seq->dynamic_len_element_abs();
+  auto element_abs2 = other_dyn_sequence_abs->dynamic_len_element_abs();
   AbstractBasePtr join_element_abs = nullptr;
 
   // When two element abstracts are not nullptr, join them to get the new element abstract.
@@ -1049,26 +1077,59 @@ AbstractBasePtr AbstractSequence::DynamicLenSequenceJoin(const AbstractBasePtr &
   if (element_abs1 != nullptr && element_abs2 != nullptr) {
     join_element_abs = element_abs1->Join(element_abs2);
   }
-  auto ret = Clone();
-  ret->cast<AbstractSequencePtr>()->set_dynamic_len_element_abs(join_element_abs);
+  auto ret = Clone()->cast<AbstractSequencePtr>();
+  ret->set_dynamic_len_element_abs(join_element_abs);
   return ret;
 }
 
 AbstractBasePtr AbstractTuple::Join(const AbstractBasePtr &other) {
-  if (dynamic_len_) {
-    return DynamicLenSequenceJoin<AbstractTuple>(other);
+  auto other_sequence = other->cast<AbstractSequencePtr>();
+  if (other_sequence == nullptr) {
+    AbstractTypeJoinLogging(shared_from_base<AbstractBase>(), other);
   }
-  auto res = dyn_cast<AbstractSequence>(ElementsJoin<AbstractTuple>(other));
+  try {
+    if (dynamic_len_) {
+      return DynamicLenSequenceJoin(other_sequence);
+    }
+    if (other_sequence->dynamic_len()) {
+      return other->Join(shared_from_base<AbstractTuple>());
+    }
+    if (other_sequence->size() != size()) {
+      auto dyn_len_sequence = Clone()->cast<AbstractTuplePtr>();
+      dyn_len_sequence->CheckAndConvertToDynamicLenSequence();
+      return dyn_len_sequence->Join(other_sequence);
+    }
+  } catch (std::exception &) {
+    AbstractTypeJoinLogging(shared_from_base<AbstractBase>(), other);
+  }
+  auto res = dyn_cast<AbstractSequence>(ElementsJoin<AbstractTuple>(other_sequence));
   MS_EXCEPTION_IF_NULL(res);
   res->InsertSequenceNodes(SequenceNodesJoin(other));
   return res;
 }
 
 AbstractBasePtr AbstractList::Join(const AbstractBasePtr &other) {
-  if (dynamic_len_) {
-    return DynamicLenSequenceJoin<AbstractList>(other);
+  auto other_sequence = other->cast<AbstractSequencePtr>();
+  if (other_sequence == nullptr) {
+    AbstractTypeJoinLogging(shared_from_base<AbstractBase>(), other);
   }
-  auto res = dyn_cast<AbstractSequence>(ElementsJoin<AbstractList>(other));
+  try {
+    if (dynamic_len_) {
+      return DynamicLenSequenceJoin(other_sequence);
+    }
+    if (other_sequence->dynamic_len()) {
+      return other->Join(shared_from_base<AbstractList>());
+    }
+    if (other_sequence->size() != size()) {
+      auto dyn_len_sequence = Clone()->cast<AbstractListPtr>();
+      dyn_len_sequence->CheckAndConvertToDynamicLenSequence();
+      return dyn_len_sequence->Join(other_sequence);
+    }
+  } catch (std::exception &) {
+    AbstractTypeJoinLogging(shared_from_base<AbstractBase>(), other);
+  }
+
+  auto res = dyn_cast<AbstractSequence>(ElementsJoin<AbstractList>(other_sequence));
   MS_EXCEPTION_IF_NULL(res);
   res->InsertSequenceNodes(SequenceNodesJoin(other));
   return res;
@@ -1135,8 +1196,8 @@ ValuePtr AbstractSlice::RealBuildValue() const {
   ValuePtr start = start_->BuildValue();
   ValuePtr stop = stop_->BuildValue();
   ValuePtr step = step_->BuildValue();
-  if (start->isa<AnyValue>() || stop->isa<AnyValue>() || step->isa<AnyValue>()) {
-    return kAnyValue;
+  if (start->isa<ValueAny>() || stop->isa<ValueAny>() || step->isa<ValueAny>()) {
+    return kValueAny;
   }
   return std::make_shared<ValueSlice>(start, stop, step);
 }
@@ -1184,6 +1245,15 @@ AbstractBasePtr AbstractTensor::Join(const AbstractBasePtr &other) {
   auto other_type = other->BuildType();
   MS_EXCEPTION_IF_NULL(other_type);
   MS_EXCEPTION_IF_NULL(element_);
+
+  // AbstractTensor(raise) join with AbstractNone.
+  bool is_none = other->isa<AbstractNone>();
+  bool is_raise = other->isa<AbstractTensor>() && other->has_user_data("__raise_flag__");
+  if (this->has_user_data("__raise_flag__") && (is_none || is_raise)) {
+    auto join_res = std::make_shared<AbstractAny>();
+    join_res->set_user_data("__raise_flag__", MakeValue(true));
+    return join_res;
+  }
 
   // AbstractTensor join with AbstractUndetermined
   if (other_type->type_id() == kObjectTypeUndeterminedType) {
@@ -1234,11 +1304,11 @@ bool AbstractTensor::equal_to(const AbstractTensor &other) const {
   MS_EXCEPTION_IF_NULL(v1);
   MS_EXCEPTION_IF_NULL(v2);
   // Check if both point to same specific value.
-  if (!v1->isa<AnyValue>()) {
+  if (!v1->isa<ValueAny>()) {
     return v1 == v2;
   }
-  // Check if both are AnyValue.
-  if (!v2->isa<AnyValue>()) {
+  // Check if both are ValueAny.
+  if (!v2->isa<ValueAny>()) {
     return false;
   }
   // Check element type.
@@ -1278,6 +1348,9 @@ AbstractBasePtr AbstractTensor::Clone() const {
   clone->set_value_range(get_min_value(), get_max_value());
   clone->set_shape_value(get_shape_value());
   clone->set_is_adapter(is_adapter());
+  if (has_user_data("__raise_flag__")) {
+    clone->set_user_data("__raise_flag__", MakeValue(true));
+  }
   return clone;
 }
 
@@ -1287,8 +1360,11 @@ AbstractBasePtr AbstractTensor::Broaden() const {
   auto shp = shape();
   MS_EXCEPTION_IF_NULL(shp);
   broaden->set_shape(shp->Clone());
-  broaden->set_value(kAnyValue);
+  broaden->set_value(kValueAny);
   broaden->set_is_adapter(is_adapter());
+  if (has_user_data("__raise_flag__")) {
+    broaden->set_user_data("__raise_flag__", MakeValue(true));
+  }
   return broaden;
 }
 
@@ -1299,7 +1375,7 @@ AbstractBasePtr AbstractTensor::BroadenWithShape() const {
   MS_EXCEPTION_IF_NULL(shp);
   shp->Broaden();
   broaden->set_shape(shp);
-  broaden->set_value(kAnyValue);
+  broaden->set_value(kValueAny);
   broaden->set_is_adapter(is_adapter());
   return broaden;
 }
@@ -1319,6 +1395,12 @@ std::string AbstractTensor::ToString() const {
   return buffer.str();
 }
 
+TypePtr AbstractAny::BuildType() const {
+  MS_EXCEPTION_IF_NULL(element_);
+  TypePtr element_type = element_->BuildType();
+  return std::make_shared<AnyType>(element_type);
+}
+
 TypePtr AbstractDictionary::BuildType() const {
   std::vector<std::pair<ValuePtr, TypePtr>> key_values;
   for (const auto &item : key_values_) {
@@ -1326,7 +1408,7 @@ TypePtr AbstractDictionary::BuildType() const {
     MS_EXCEPTION_IF_NULL(item.second);
     ValuePtr key_type = item.first->BuildValue();
     TypePtr value_type = item.second->BuildType();
-    key_values.emplace_back(key_type, value_type);
+    (void)key_values.emplace_back(key_type, value_type);
   }
   return std::make_shared<Dictionary>(key_values);
 }
@@ -1406,10 +1488,10 @@ ValuePtr AbstractDictionary::RealBuildValue() const {
     auto value_element_value = item.second->BuildValue();
     MS_EXCEPTION_IF_NULL(key_element_value);
     MS_EXCEPTION_IF_NULL(value_element_value);
-    if (value_element_value->isa<AnyValue>()) {
-      return kAnyValue;
+    if (value_element_value->isa<ValueAny>()) {
+      return kValueAny;
     }
-    key_values.emplace_back(key_element_value, value_element_value);
+    (void)key_values.emplace_back(key_element_value, value_element_value);
   }
   return std::make_shared<ValueDictionary>(key_values);
 }
@@ -1455,8 +1537,8 @@ AbstractRefTensor::AbstractRefTensor(const AbstractTensorPtr &ref_value, const V
   set_type(std::make_shared<RefType>());
   set_is_adapter(ref_value->is_adapter());
   MS_EXCEPTION_IF_NULL(ref_key_value);
-  if (ref_key_value != kAnyValue && !ref_key_value->isa<RefKey>()) {
-    MS_LOG(EXCEPTION) << "ref_key_value must be kAnyValue or RefKey, but got:" << ref_key_value->ToString();
+  if (ref_key_value != kValueAny && !ref_key_value->isa<RefKey>()) {
+    MS_LOG(EXCEPTION) << "ref_key_value must be kValueAny or RefKey, but got:" << ref_key_value->ToString();
   }
 }
 
@@ -1540,6 +1622,19 @@ std::string AbstractNone::ToString() const {
   return buffer.str();
 }
 
+AbstractBasePtr AbstractNone::Join(const AbstractBasePtr &other) {
+  MS_EXCEPTION_IF_NULL(other);
+  bool is_raise = other->isa<AbstractTensor>() && other->has_user_data("__raise_flag__");
+  if (!other->isa<AbstractNone>() && !is_raise) {
+    AbstractTypeJoinLogging(shared_from_base<AbstractBase>(), other);
+  }
+  auto join_res = std::make_shared<AbstractAny>();
+  if (is_raise) {
+    join_res->set_user_data("__raise_flag__", MakeValue(true));
+  }
+  return join_res;
+}
+
 ValuePtr AbstractNone::RealBuildValue() const { return kNone; }
 
 bool AbstractNull::operator==(const AbstractBase &other) const { return other.isa<AbstractNull>(); }
@@ -1619,15 +1714,15 @@ ValuePtr AbstractKeywordArg::RealBuildValue() const {
   MS_EXCEPTION_IF_NULL(arg_value_);
   ValuePtr value = arg_value_->BuildValue();
   MS_EXCEPTION_IF_NULL(value);
-  if (value->isa<AnyValue>()) {
-    return kAnyValue;
+  if (value->isa<ValueAny>()) {
+    return kValueAny;
   }
   return std::make_shared<KeywordArg>(arg_name_, value);
 }
 
-std::size_t AbstractBasePtrListHash(const AbstractBasePtrList &args_spec_list) {
+std::size_t AbstractBasePtrListHash(const AbstractBasePtrList &args_abs_list) {
   // Hash for empty list is zero.
-  if (args_spec_list.empty()) {
+  if (args_abs_list.empty()) {
     return 0;
   }
   // Hashing all elements is costly, we only calculate hash from
@@ -1636,13 +1731,13 @@ std::size_t AbstractBasePtrListHash(const AbstractBasePtrList &args_spec_list) {
   // we should use this hash function in hash tables that can tolerate
   // high hash conflicts, such as std::unordered_map.
   constexpr size_t kMaxLastElements = 4;
-  const size_t n_args = args_spec_list.size();
+  const size_t n_args = args_abs_list.size();
   // Hash from list size and the first element.
-  std::size_t hash_value = hash_combine(n_args, args_spec_list[0]->hash());
+  std::size_t hash_value = hash_combine(n_args, args_abs_list[0]->hash());
   // Hash from last few elements.
   const size_t start = ((n_args > kMaxLastElements) ? (n_args - kMaxLastElements) : 1);
   for (size_t i = start; i < n_args; ++i) {
-    hash_value = hash_combine(hash_value, args_spec_list[i]->hash());
+    hash_value = hash_combine(hash_value, args_abs_list[i]->hash());
   }
   return hash_value;
 }
@@ -1751,7 +1846,7 @@ AbstractRowTensorPtr AbstractRowTensor::MakeAbstract(const BaseShapePtr &shp) co
   MS_EXCEPTION_IF_NULL(element());
   auto broaden = std::make_shared<AbstractRowTensor>(element()->Broaden());
   broaden->set_shape(shp);
-  broaden->set_value(kAnyValue);
+  broaden->set_value(kValueAny);
   MS_EXCEPTION_IF_NULL(indices_);
   MS_EXCEPTION_IF_NULL(values_);
   MS_EXCEPTION_IF_NULL(dense_shape_);
@@ -1913,14 +2008,14 @@ const AbstractTensorPtr AbstractCSRTensor::values() const {
 AbstractMapTensor::AbstractMapTensor(const MapTensorPtr &map_tensor)
     : AbstractBase(map_tensor, std::make_shared<MapTensorType>(map_tensor->KeyDtype(), map_tensor->ValueDtype()),
                    std::make_shared<Shape>(map_tensor->shape())),
-      ref_key_value_(kAnyValue),
+      ref_key_value_(kValueAny),
       default_value_(map_tensor->default_value()),
       permit_filter_value_(map_tensor->permit_filter_value()),
       evict_filter_value_(map_tensor->evict_filter_value()),
       value_shape_(std::make_shared<Shape>(map_tensor->value_shape())) {}
 
 AbstractMapTensor::AbstractMapTensor(const MapTensorPtr &map_tensor, const ValuePtr &ref_key_value)
-    : AbstractBase(kAnyValue, std::make_shared<MapTensorType>(map_tensor->KeyDtype(), map_tensor->ValueDtype()),
+    : AbstractBase(kValueAny, std::make_shared<MapTensorType>(map_tensor->KeyDtype(), map_tensor->ValueDtype()),
                    std::make_shared<Shape>(map_tensor->shape())),
       ref_key_value_(ref_key_value),
       default_value_(map_tensor->default_value()),
@@ -1929,7 +2024,7 @@ AbstractMapTensor::AbstractMapTensor(const MapTensorPtr &map_tensor, const Value
       value_shape_(std::make_shared<Shape>(map_tensor->value_shape())) {}
 
 AbstractMapTensor::AbstractMapTensor(const AbstractMapTensor &other)
-    : AbstractBase(other.GetValueTrack(), other.GetTypeTrack(), other.GetShapeTrack()),
+    : AbstractBase(other),
       ref_key_value_(other.ref_key_value_),
       default_value_(other.default_value_),
       permit_filter_value_(other.permit_filter_value()),
@@ -1952,6 +2047,19 @@ AbstractMapTensor::AbstractMapTensor(const TypePtr &type, const ShapePtr &value_
   set_shape(std::make_shared<mindspore::abstract::Shape>(shape));
 }
 
+AbstractMapTensor &AbstractMapTensor::operator=(const AbstractMapTensor &other) {
+  if (this == &other) {
+    return *this;
+  }
+  this->ref_key_value_ = other.ref_key_value();
+  this->default_value_ = other.default_value();
+  this->permit_filter_value_ = other.permit_filter_value();
+  this->evict_filter_value_ = other.evict_filter_value();
+  this->value_shape_ = other.value_shape_;
+  this->set_shape(other.shape());
+  return *this;
+}
+
 AbstractBasePtr AbstractMapTensor::Clone() const { return std::make_shared<AbstractMapTensor>(*this); }
 
 AbstractBasePtr AbstractMapTensor::Join(const AbstractBasePtr &other) {
@@ -1969,7 +2077,7 @@ AbstractBasePtr AbstractMapTensor::Join(const AbstractBasePtr &other) {
 
   // Join type.
   auto joined_type = TypeJoin(GetTypeTrack(), other_abs->GetTypeTrack());
-  if (joined_type == kAnyType) {
+  if (joined_type == kTypeAny) {
     TypeJoinLogging(GetTypeTrack(), other_abs->GetTypeTrack(), shared_from_base<AbstractBase>(), other);
   }
 
@@ -1980,28 +2088,28 @@ AbstractBasePtr AbstractMapTensor::Join(const AbstractBasePtr &other) {
   }
 
   // Join value.
-  auto joined_value = (GetValueTrack() == other_abs->GetValueTrack() ? GetValueTrack() : kAnyValue);
+  auto joined_value = (GetValueTrack() == other_abs->GetValueTrack() ? GetValueTrack() : kValueAny);
 
   // Join the ref_key_value.
   auto joined_ref_key = ValueJoin(ref_key_value_, other_abs->ref_key_value_);
 
   // Join the default_value.
   auto joined_default_value = ValueJoin(default_value_, other_abs->default_value_);
-  if (joined_default_value == kAnyValue) {
+  if (joined_default_value == kValueAny) {
     MS_EXCEPTION(ValueError) << "Join default value failed for MapTensor. " << default_value_->ToString()
                              << " != " << other_abs->default_value_->ToString();
   }
 
   // Join the permit_filter_value.
   auto joined_permit_filter_value = ValueJoin(permit_filter_value_, other_abs->permit_filter_value_);
-  if (joined_permit_filter_value == kAnyValue) {
+  if (joined_permit_filter_value == kValueAny) {
     MS_EXCEPTION(ValueError) << "Join default value failed for MapTensor. " << permit_filter_value_->ToString()
                              << " != " << other_abs->permit_filter_value_->ToString();
   }
 
   // Join the evict_filter_value.
   auto joined_evict_filter_value = ValueJoin(evict_filter_value_, other_abs->evict_filter_value_);
-  if (joined_evict_filter_value == kAnyValue) {
+  if (joined_evict_filter_value == kValueAny) {
     MS_EXCEPTION(ValueError) << "Join evict_filter_value failed for MapTensor. " << evict_filter_value_->ToString()
                              << " != " << other_abs->evict_filter_value_->ToString();
   }
@@ -2023,11 +2131,11 @@ bool AbstractMapTensor::operator==(const AbstractBase &other) const {
   MS_EXCEPTION_IF_NULL(v1);
   MS_EXCEPTION_IF_NULL(v2);
   // Check if both point to same specific value.
-  if (!v1->isa<AnyValue>()) {
+  if (!v1->isa<ValueAny>()) {
     return v1 == v2;
   }
-  // Check if both are AnyValue.
-  if (!v2->isa<AnyValue>()) {
+  // Check if both are ValueAny.
+  if (!v2->isa<ValueAny>()) {
     return false;
   }
   const auto &other_map_tensor = dynamic_cast<const AbstractMapTensor &>(other);

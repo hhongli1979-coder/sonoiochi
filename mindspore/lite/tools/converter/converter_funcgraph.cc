@@ -72,6 +72,10 @@ FuncGraphPtr ConverterFuncGraph::Load3rdModelToFuncgraph(const std::shared_ptr<C
     MS_LOG(ERROR) << "Unsupported to converter models with fmk: " << param->fmk_type;
     return nullptr;
   }
+  if (!param->decrypt_key.empty()) {
+    MS_LOG(ERROR) << "The 3rd model do not support decrypt.";
+    return nullptr;
+  }
   converter::ConverterParameters converter_parameters;
   converter_parameters.fmk = param->fmk_type;
   converter_parameters.save_type = param->save_type;
@@ -124,6 +128,20 @@ FuncGraphPtr ConverterFuncGraph::Load(const std::shared_ptr<ConverterPara> &para
   return func_graph;
 }
 
+void SetIsGraphDynamicShapeAttr(const FuncGraphPtr &func_graph) {
+  bool dyn_shape_value = false;
+  for (auto input : func_graph->get_inputs()) {
+    if (input->Shape()->IsDynamic()) {
+      dyn_shape_value = true;
+    }
+  }
+  if (func_graph->has_attr(lite::kIsDynamicShape)) {
+    func_graph->set_attr(lite::kIsDynamicShape, MakeValue(dyn_shape_value));
+  } else {
+    func_graph->attrs().emplace(lite::kIsDynamicShape, MakeValue(dyn_shape_value));
+  }
+}
+
 FuncGraphPtr ConverterFuncGraph::Build(const std::shared_ptr<ConverterPara> &param) {
   FuncGraphPtr func_graph = nullptr;
   ConverterInnerContext::GetInstance()->SetTargetDevice(param->device);
@@ -135,6 +153,13 @@ FuncGraphPtr ConverterFuncGraph::Build(const std::shared_ptr<ConverterPara> &par
   } else {
     func_graph = Load3rdModelToFuncgraph(param);
   }
+  if (func_graph == nullptr) {
+    MS_LOG(ERROR) << "Load model file failed";
+    return nullptr;
+  }
+
+  // Add attribute "isDynamicShape" to the func_graph to mark if the graph has dynamic input shapes.
+  SetIsGraphDynamicShapeAttr(func_graph);
 
   return func_graph;
 }
@@ -177,7 +202,9 @@ STATUS ConverterFuncGraph::UnifyFuncGraphForInfer(const std::shared_ptr<Converte
     MS_LOG(ERROR) << "GetFuncGraphOutputNames failed.";
     return RET_ERROR;
   }
-  if (param->device.find("Ascend") != std::string::npos) {
+
+  // Ascend quant still need to use lite op.
+  if (param->device.find("Ascend") != std::string::npos && param->fullQuantParam.target_device != quant::ASCEND) {
     MS_LOG(INFO) << "There is no need to adjust and pass graph when in Ascend.";
     return RET_OK;
   }
@@ -239,6 +266,9 @@ STATUS ConverterFuncGraph::UnifyFuncGraphInputFormat(const std::shared_ptr<Conve
 STATUS ConverterFuncGraph::UnifyFuncGraphInputDataType(const std::shared_ptr<ConverterPara> &param,
                                                        FuncGraphPtr func_graph) {
   if (param->input_data_type == DataType::kNumberTypeInt64) {
+    if (param->fmk_type != FmkType::kFmkTypeTf) {
+      MS_LOG(WARNING) << "In the current version, only TF model setting int64 input data type is supported.";
+    }
     return RET_OK;
   }
 
@@ -285,8 +315,15 @@ STATUS ConverterFuncGraph::Optimize(const std::shared_ptr<ConverterPara> &param,
   if (is_optimized) {
     return RET_OK;
   }
+
+  auto status = ReplacePrimitivePyToC(func_graph);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "ReplacePrimitivePyToC failed.";
+    return status;
+  }
+
   std::vector<std::string> output_names;
-  auto status = UnifyFuncGraphForInfer(param, func_graph, &output_names);
+  status = UnifyFuncGraphForInfer(param, func_graph, &output_names);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "UnifyFuncGraphForInfer failed.";
     return status;

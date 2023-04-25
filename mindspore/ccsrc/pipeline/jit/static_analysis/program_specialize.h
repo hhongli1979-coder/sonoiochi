@@ -167,7 +167,7 @@ class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecia
   void SecondPass();
   void ProcessNode(const AnfNodePtr &node);
   bool ProcessCNode(const CNodePtr &cnode);
-  bool ParentNotSpecialized(const AnalysisContextPtr &context);
+  bool ParentNotSpecialized(const AnalysisContextPtr &context) const;
 
   void EliminateUnusedSequenceItem(const CNodePtr &cnode) const;
 
@@ -179,7 +179,7 @@ class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecia
 
   inline AnalysisContextPtr GetAnalysisContext(const AnalysisEnginePtr &engine,
                                                const BaseFuncGraphEvaluatorPtr &evaluator,
-                                               const AbstractBasePtrList &args_spec_list) const;
+                                               const AbstractBasePtrList &args_abs_list) const;
 
   inline void AddTodoItem(const AnfNodePtr &node) { todo_.push_back(node); }
   inline void AddTodoItem(const std::vector<AnfNodePtr> &nodes) {

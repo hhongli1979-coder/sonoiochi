@@ -33,7 +33,6 @@ class OptimizeIRPassLib {
   ~OptimizeIRPassLib() = default;
 
   SubstitutionPtr arithmetic_simplify_;
-  SubstitutionPtr arithmetic_simplify2_;
   SubstitutionPtr special_op_eliminate_;
   SubstitutionPtr ad_related_special_op_eliminate_;
   SubstitutionPtr zero_like_fill_zero_;
@@ -167,6 +166,9 @@ class OptimizeIRPassLib {
 
   // Recompute
   SubstitutionPtr set_cell_output_no_recompute_;
+  SubstitutionPtr add_recompute_primal_;
+  SubstitutionPtr remove_not_recompute_node_;
+  SubstitutionPtr add_recompute_depend_;
 };
 
 // the collection of irpass for resolve action

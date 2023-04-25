@@ -121,6 +121,7 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
     if (kernel_name_ == kAvgPool3D) {
       divisor_override_ = GetValue<int64_t>(prim->GetAttr("divisor_override"));
       ceil_mode_ = GetValue<bool>(prim->GetAttr("ceil_mode"));
+      AvgPool3DPadListCheck(base_operator);
     }
     cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(inputs[0]->GetDtype()));
     data_format_ = mindspore::FormatEnumToString(inputs[0]->GetFormat());
@@ -397,6 +398,32 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
       }
     }
     return edge_kernel;
+  }
+
+  void AvgPool3DPadListCheck(const BaseOperatorPtr &base_operator) {
+    auto prim = base_operator->GetPrim();
+    auto pad_mode = GetValue<std::string>(prim->GetAttr("pad_mode"));
+    if (pad_mode == kSamePadModeUpperCase || pad_mode == kSamePadModeLowerCase || pad_mode == kValidPadModeUpperCase ||
+        pad_mode == kValidPadModeLowerCase) {
+      return;
+    }
+
+    const std::vector<int64_t> &pad_list = GetValue<std::vector<int64_t>>(prim->GetAttr("pad_list"));
+    if (prim->HasAttr("count_include_pad") && !GetValue<bool>(prim->GetAttr("count_include_pad")) &&
+        base_operator->HasAttr("divisor_override") &&
+        GetValue<int64_t>(base_operator->GetAttr("divisor_override")) != 0 &&
+        std::any_of(pad_list.begin(), pad_list.end(), [](int64_t pad) { return pad > 0; })) {
+      MS_LOG(EXCEPTION) << kernel_name_ << "does not support the scenes while padmode == " << pad_mode
+                        << " && padding > 0 && count_include_pad == False && divisor_override != None";
+    }
+
+    const size_t kPadScale = 2;
+    for (size_t idx = 0; idx < pad_list.size(); idx += kPadScale) {
+      if (pad_list[idx] != pad_list[idx + 1]) {
+        MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", pad[" << idx << "] and pad[" << (idx + 1)
+                          << "] must be equal, but got " << pad_list[idx] << " and " << pad_list[idx + 1];
+      }
+    }
   }
 
   cudnnHandle_t cudnn_handle_;

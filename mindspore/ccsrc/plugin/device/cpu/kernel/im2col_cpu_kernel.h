@@ -20,7 +20,6 @@
 #include <map>
 #include <vector>
 #include <utility>
-#include <string>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 
 namespace mindspore {
@@ -56,7 +55,6 @@ class Im2ColCpuKernelMod : public NativeCpuKernelMod {
   std::vector<int64_t> ksizes_;
   std::vector<int64_t> strides_ = {1};
   std::vector<int64_t> dilations_ = {1};
-  std::string padding_mode_ = "CALCULATED";
   std::vector<int64_t> pads_ = {0};
 };
 }  // namespace kernel

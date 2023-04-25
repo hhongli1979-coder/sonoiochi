@@ -91,7 +91,7 @@ class MultiheadAttention(nn.Cell):
         self.matmul = P.BatchMatMul()
 
         self.softmax = nn.Softmax()
-        self.dropout = nn.Dropout(1 - attention_probs_dropout_prob)
+        self.dropout = nn.Dropout(p=attention_probs_dropout_prob)
         self.sub = P.Sub()
         self.add = P.TensorAdd()
         self.cast = P.Cast()
@@ -192,7 +192,7 @@ class ResidualNorm(nn.Cell):
 
     def __init__(self, size, dropout_prob=0.1):
         super(ResidualNorm, self).__init__()
-        self.dropout = nn.Dropout(1 - dropout_prob)
+        self.dropout = nn.Dropout(p=dropout_prob)
         self.add = P.TensorAdd()
         self.layernorm = nn.LayerNorm([size])
         self.out_shape = (-1, size)
@@ -213,7 +213,7 @@ class FeedForward(nn.Cell):
     def __init__(self, attention_size, intermediate_size,
                  hidden_act, hidden_dropout_prob):
         super(FeedForward, self).__init__()
-        self.dropout = nn.Dropout(1 - hidden_dropout_prob)
+        self.dropout = nn.Dropout(p=hidden_dropout_prob)
         self.linear1 = CustomDense(in_channels=attention_size,
                                    out_channels=intermediate_size,
                                    activation=hidden_act,
@@ -303,7 +303,7 @@ class EncoderCell(nn.Cell):
             has_attention_mask=has_attention_mask,
             compute_type=compute_type)
 
-        self.dropout = nn.Dropout(1 - hidden_dropout_prob)
+        self.dropout = nn.Dropout(p=hidden_dropout_prob)
         self.intermediate = CustomDense(in_channels=size, out_channels=intermediate_size,
                                         activation=hidden_act, weight_init="zeros")
         self.res_norm = ResidualNorm(size, dropout_prob=hidden_dropout_prob)
@@ -345,7 +345,7 @@ class PositionalEncoding(nn.Cell):
         super(PositionalEncoding, self).__init__()
 
         xscale = math.sqrt(dim)
-        self.dropout = nn.Dropout(1 - dropout_rate)
+        self.dropout = nn.Dropout(p=dropout_rate)
         self.mul = P.Mul()
         self.add = P.TensorAdd()
         self.shape = P.Shape()
@@ -593,7 +593,7 @@ class CTC(nn.Cell):
         self.reshape = P.Reshape()
         self.adim = adim
         self.odim = odim
-        self.dropout = nn.Dropout(1 - dropout_prob)
+        self.dropout = nn.Dropout(p=dropout_prob)
         self.cast = P.Cast()
         self.not_equal = P.NotEqual()
         self.ignore_id = ignore_id
@@ -950,7 +950,7 @@ class TimeMonitor(Callback):
         self.step += 1
 
 
-def asr_run(input_dict=None):
+def asr_run(exec_mode, input_dict=None):
     args_dict = {
         "adim": 256,
         "aheads": 1,
@@ -977,7 +977,7 @@ def asr_run(input_dict=None):
 
     args = argparse.Namespace(**args_dict)
     time.sleep(3)
-    context.set_context(mode=context.GRAPH_MODE)
+    context.set_context(mode=exec_mode)
 
     mindspore.set_seed(0)
     dataset = create_dataset(args.batch_size, args.feats_dim, args.text_dim)
@@ -1030,25 +1030,47 @@ def _compare_result(outputs, expects):
                 "[ERROR] compare as followings:\n ==> outputs: {},\n ==> expects: {}".format(output, expect))
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_ascend_train():
+def test_ascend_train_by_mode(mode):
     """
     Feature: Test the simplified dynamic shape ASR network with small data in Ascend.
     Description:  The sequence length of inputs is dynamic.
     Expectation: Assert that the training loss of fixed data is consistent with the expected loss.
     """
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    context.set_context(mode=mode, device_target="Ascend")
     start_time = time.time()
-    losses = asr_run()
+    losses = asr_run(mode)
     current_time = time.time()
     logging.info("Run asr with %f s.", current_time - start_time)
     expect_losses = [np.array(106.237755, dtype=np.float32), np.array(90.78951, dtype=np.float32),
                      np.array(89.331894, dtype=np.float32), np.array(102.211105, dtype=np.float32)]
     _compare_result(losses[:1], expect_losses[:1])
     logging.info("Test asr done.")
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_ascend_train_graph():
+    """
+    Feature: Test the simplified dynamic shape ASR network with small data in Ascend.
+    Description:  The sequence length of inputs is dynamic.
+    Expectation: Assert that the training loss of fixed data is consistent with the expected loss.
+    """
+    test_ascend_train_by_mode(context.GRAPH_MODE)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_ascend_train_pynative():
+    """
+    Feature: Test the simplified dynamic shape ASR network with small data in Ascend.
+    Description:  The sequence length of inputs is dynamic.
+    Expectation: Assert that the training loss of fixed data is consistent with the expected loss.
+    """
+    test_ascend_train_by_mode(context.PYNATIVE_MODE)
 
 
 @pytest.mark.level0
@@ -1062,7 +1084,7 @@ def test_gpu_train():
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
     start_time = time.time()
-    losses = asr_run()
+    losses = asr_run(context.GRAPH_MODE)
     current_time = time.time()
     logging.info("Run asr with %f s.", current_time - start_time)
     expect_losses = [np.array(727.7395, dtype=np.float32), np.array(518.216, dtype=np.float32),

@@ -43,21 +43,6 @@ T BitwiseImpl(const ValuePtr &x_value, const ValuePtr &y_value, const std::strin
 
 class ScalarBitwiseInfer : public abstract::OpInferBase {
  public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) const override {
-    MS_EXCEPTION_IF_NULL(primitive);
-    auto op_name = primitive->name();
-    constexpr size_t input_len = 2;
-    (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_len, op_name);
-    auto elem_x = input_args[0];
-    auto elem_y = input_args[kIndex1];
-    if (!elem_x->isa<abstract::AbstractScalar>() && !elem_y->isa<abstract::AbstractScalar>()) {
-      MS_EXCEPTION(TypeError) << "For '" << op_name << "', the input should be scalar but got x: " << elem_x->ToString()
-                              << " and y: " << elem_y->ToString();
-    }
-    return abstract::kNoShape;
-  }
-
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
     MS_EXCEPTION_IF_NULL(primitive);
     auto prim_name = primitive->name();
@@ -69,9 +54,24 @@ class ScalarBitwiseInfer : public abstract::OpInferBase {
     return HighPriorityType(x_type, y_type, prim_name);
   }
 
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    MS_EXCEPTION_IF_NULL(primitive);
+    auto op_name = primitive->name();
+    const int64_t input_len = 2;
+    (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_len, op_name);
+    auto elem_x = input_args[0];
+    auto elem_y = input_args[kIndex1];
+    if (!elem_x->isa<abstract::AbstractScalar>() && !elem_y->isa<abstract::AbstractScalar>()) {
+      MS_EXCEPTION(TypeError) << "For '" << op_name << "', the input should be scalar but got x: " << elem_x->ToString()
+                              << " and y: " << elem_y->ToString();
+    }
+    return abstract::kNoShape;
+  }
+
   ValuePtr InferValue(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
     MS_EXCEPTION_IF_NULL(primitive);
-    constexpr size_t input_num = 2;
+    const int64_t input_num = 2;
     auto op_name = primitive->name();
     CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, op_name);
     for (const auto &item : input_args) {
@@ -79,16 +79,16 @@ class ScalarBitwiseInfer : public abstract::OpInferBase {
     }
     constexpr size_t x_index = 0;
     constexpr size_t y_index = 1;
-    auto elem_x = input_args[x_index];
-    auto elem_y = input_args[y_index];
-    if (!elem_x->isa<abstract::AbstractScalar>() && !elem_y->isa<abstract::AbstractScalar>()) {
-      MS_EXCEPTION(TypeError) << "For '" << op_name << "', the input should be scalar but got x: " << elem_x->ToString()
-                              << " and y: " << elem_y->ToString();
+    auto x_elem = input_args[x_index];
+    auto y_elem = input_args[y_index];
+    if (!x_elem->isa<abstract::AbstractScalar>() && !y_elem->isa<abstract::AbstractScalar>()) {
+      MS_EXCEPTION(TypeError) << "For '" << op_name << "', the input should be scalar but got x: " << x_elem->ToString()
+                              << " and y: " << y_elem->ToString();
     }
 
-    auto x_value = elem_x->BuildValue();
-    auto y_value = elem_y->BuildValue();
-    if (x_value == kAnyValue || y_value == kAnyValue) {
+    auto x_value = x_elem->BuildValue();
+    auto y_value = y_elem->BuildValue();
+    if (x_value == kValueAny || y_value == kValueAny) {
       return nullptr;
     }
     auto res_type = InferType(primitive, input_args);

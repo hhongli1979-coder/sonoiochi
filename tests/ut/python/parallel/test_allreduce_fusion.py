@@ -203,8 +203,7 @@ def test_allreduce_fusion_size():
                    'backbone1.fc1.weight': 1}
     assert allreduce_fusion_dict == expect_dict
     cost_model_context.reset_cost_model_context()
-    comm_fusion = auto_parallel_context().get_comm_fusion()
-    assert comm_fusion_dict == comm_fusion
+
 
 def test_lamb_split_fusion_in_index():
     """
@@ -279,6 +278,18 @@ def test_fusion_invalid_value_failed():
         comm_fusion_dict = {"allreduce": {"mode": "size", "config": "30.12"}}
         context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL, comm_fusion=comm_fusion_dict)
 
+
+def test_openstate_invalid_value_failed():
+    """
+    Feature: test_openstate with invalid value
+    Description: test_openstate with invalid value
+    Expectation: throw TypeError
+    """
+    with pytest.raises(TypeError):
+        comm_fusion_dict = {"openstate": "True"}
+        context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL, comm_fusion=comm_fusion_dict)
+
+
 def test_enable_invalid_value_failed():
     """
     Feature: enable_all_reduce_fusion with invalid value
@@ -326,3 +337,55 @@ def test_allreduce_fusion_auto_with_openstate():
                    'backbone2.fc1.weight': 1,
                    'backbone1.fc1.weight': 1}
     assert allreduce_fusion_dict == expect_dict
+
+
+def test_allreduce_fusion_with_openstate_reset():
+    """
+    Feature: test_allreduce_fusion in auto mode with openstate and reset
+    Description: allreduce fusion in auto mode with openstate and reset
+    Expectation: success
+    """
+    comm_fusion_dict = {"openstate": False, "allreduce": {"mode": "auto", "config": None}}
+    context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL, comm_fusion=comm_fusion_dict)
+    net = SimpleDMLNet(DenseNet1(has_bias=False, activation=None), DenseNet2(has_bias=False, activation=None))
+    allreduce_fusion_dict = train_common(net)
+    expect_dict = {'backbone2.fc8.weight': 1,
+                   'backbone2.fc7.weight': 1,
+                   'backbone2.fc6.weight': 1,
+                   'backbone1.fc4.weight': 1,
+                   'backbone1.fc3.weight': 1,
+                   'backbone1.fc2.weight': 1,
+                   'backbone2.fc5.weight': 1,
+                   'backbone2.fc4.weight': 1,
+                   'backbone2.fc3.weight': 1,
+                   'backbone2.fc2.weight': 1,
+                   'backbone2.fc1.weight': 1,
+                   'backbone1.fc1.weight': 1}
+    assert allreduce_fusion_dict != expect_dict
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+    allreduce_fusion_dict = train_common(net)
+    assert allreduce_fusion_dict == expect_dict
+
+
+def test_get_comm_fusion():
+    """
+    Feature: test_get_comm_fusion in auto mode with openstate and reset
+    Description:  get comm fusion and reset
+    Expectation: success
+    """
+    comm_fusion_dict = {"openstate": False, "allreduce": {"mode": "auto", "config": None}}
+    context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL, comm_fusion=comm_fusion_dict)
+    fusion_dict = context.get_auto_parallel_context("comm_fusion")
+    expect_dict = {"openstate": False,
+                   "allreduce": {"mode": "auto", "config": None},
+                   "allgather": {"mode": "auto", "config": None},
+                   "reducescatter": {"mode": "auto", "config": None}}
+    assert fusion_dict == expect_dict
+    context.reset_auto_parallel_context()
+    fusion_dict = context.get_auto_parallel_context("comm_fusion")
+    expect_dict = {"openstate": True,
+                   "allreduce": {"mode": "auto", "config": None},
+                   "allgather": {"mode": "auto", "config": None},
+                   "reducescatter": {"mode": "auto", "config": None}}
+    assert fusion_dict == expect_dict

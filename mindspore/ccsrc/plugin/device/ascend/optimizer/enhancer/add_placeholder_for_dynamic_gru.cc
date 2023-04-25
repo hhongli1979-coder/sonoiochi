@@ -15,8 +15,9 @@
  */
 
 #include "plugin/device/ascend/optimizer/enhancer/add_placeholder_for_dynamic_gru.h"
-#include "backend/common/optimizer/helper.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include <vector>
+#include "include/backend/optimizer/helper.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "abstract/abstract_value.h"
@@ -75,6 +76,7 @@ const AnfNodePtr InsertPlaceholderForDynamicGRUV2::Process(const FuncGraphPtr &f
   CNodePtr new_node = nullptr;
   if (kernel_graph == nullptr) {
     new_node = std::make_shared<CNode>(*cnode);
+    new_node->CloneUserData(cnode);
   } else {
     new_node = NewCNode(cnode, kernel_graph);
   }

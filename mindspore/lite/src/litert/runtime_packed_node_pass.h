@@ -22,19 +22,19 @@
 #include <vector>
 #include "src/litert/lite_model.h"
 #include "src/tensor.h"
-#include "src/litert/kernel_exec.h"
+#include "src/executor/kernel_exec.h"
 
 namespace mindspore {
 namespace lite {
 struct PackInfo {
   bool is_packed_{false};
-  int weight_sums_index_;
+  int weight_sums_index_{-1};
   int b_batch_;
   int deep_;
   int col_;
   int deep_align_;
   int col_align_;
-  bool b_transpose_;
+  bool b_transpose_{false};
   std::string cpu_option_;
 };
 
@@ -52,7 +52,7 @@ class PackedNodePass {
     return this->node_pack_info_map_[node_name];
   }
   void Run(Model *model, const std::vector<Tensor *> &tensors);
-  void CopyWeightBiasSumsTensor(const std::vector<Tensor *> &tensors);
+  void CopyWeightBiasSumsTensor(Tensor *tensor);
 
  protected:
   void AddNodePackInfo(const std::string &node_name, PackInfo *pack_info) {

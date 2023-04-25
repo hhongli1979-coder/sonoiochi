@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -59,16 +59,21 @@ using AttrValueMapPtr = std::shared_ptr<AttrValueMap>;
 // the class to save evaluated result: abstract value and modified attribute
 class EvalResult : public Base {
  public:
-  EvalResult(const AbstractBasePtr &abs, const AttrValueMapPtr &attr) : abstract_(abs), attribute_(attr) {}
+  EvalResult(const AbstractBasePtr &abs, const AttrValueMapPtr &attr)
+      : abstract_(abs), attribute_(attr), has_side_effect_node_(false) {}
   ~EvalResult() override = default;
   MS_DECLARE_PARENT(EvalResult, Base);
   const AbstractBasePtr &abstract() const { return abstract_; }
   const AttrValueMapPtr &attribute() const { return attribute_; }
+  bool has_side_effect_node() const { return has_side_effect_node_; }
+  void set_has_side_effect_node(bool has_side_effect_node) { has_side_effect_node_ = has_side_effect_node; }
 
  private:
   AbstractBasePtr abstract_;
   // Attribute related to PrimEvaluator;
   AttrValueMapPtr attribute_;
+
+  bool has_side_effect_node_;
 };
 using EvalResultPtr = std::shared_ptr<EvalResult>;
 
@@ -289,12 +294,12 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
         func_graph_manager_(func_graph_manager),
         forward_count_(0),
         enable_recursive_eval_(common::GetEnv("MS_DEV_RECURSIVE_EVAL") == "1"),
-        check_isolated_side_effect_(false) {}
+        check_side_effect_(false) {}
   virtual ~AnalysisEngine() = default;
 
   // func_graph: The func_graph to analyze.
-  // args_spec_list: The abstracted arguments for the func_graph. Must be a tuple of AbstractBase.
-  AnalysisResult Run(const FuncGraphPtr &func_graph, const AbstractBasePtrList &args_spec_list);
+  // args_abs_list: The abstracted arguments for the func_graph. Must be a tuple of AbstractBase.
+  AnalysisResult Run(const FuncGraphPtr &func_graph, const AbstractBasePtrList &args_abs_list);
   void SaveEvalResultInCache(const AnfNodeConfigPtr &conf, const EvalResultPtr &result) const;
   EvalResultPtr ObtainEvalResultWithCache(const AnfNodeConfigPtr &conf);
   // Evaluate a CNode without look up cache.
@@ -309,7 +314,7 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   AbstractBasePtr EvalValueNode(const ValueNodePtr &value_node, const AnfNodeConfigPtr &conf) const;
   EvalResultPtr EvalCNode(const CNodePtr &cnode, const AnfNodeConfigPtr &conf);
   // Infer the result of fn(args).
-  EvalResultPtr Execute(const AbstractFunctionPtr &func, const AbstractBasePtrList &args_spec_list);
+  EvalResultPtr Execute(const AbstractFunctionPtr &func, const AbstractBasePtrList &args_abs_list);
   void Clear();
   void ClearEvaluatorCache();
   AnfNodeConfigPtr MakeConfig(const AnfNodePtr &node, const AnalysisContextPtr &context,
@@ -322,7 +327,8 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
 
   // Set the analysis result for orig to the result for new.
   // This sets an entry in anfnode_config_map from orig to new.
-  EvalResultPtr ForwardConfig(const AnfNodeConfigPtr &orig_conf, const AnfNodeConfigPtr new_conf);
+  EvalResultPtr ForwardConfig(const AnfNodeConfigPtr &orig_conf, const AnfNodeConfigPtr new_conf,
+                              bool need_erase = true);
   const PrimEvaluatorMap &PrimConstructors() const { return prim_constructors_; }
 
   FuncGraphPtr root_func_graph() const { return root_func_graph_; }
@@ -332,12 +338,10 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   mindspore::HashMap<PrimitivePyPtr, EvaluatorPtr> prim_py_evaluators_;
 
   bool enable_recursive_eval() const { return enable_recursive_eval_; }
-  static EvalResultPtr ProcessEvalResults(const AbstractBasePtrList &out_specs, const AnfNodePtr &node);
+  static EvalResultPtr ProcessEvalResults(const AbstractBasePtrList &out_abs_list, const AnfNodePtr &node);
 
-  bool check_isolated_side_effect() const { return check_isolated_side_effect_; }
-  void set_check_isolated_side_effect(bool check_isolated_side_effect) {
-    check_isolated_side_effect_ = check_isolated_side_effect;
-  }
+  bool check_side_effect() const { return check_side_effect_; }
+  void set_check_side_effect(bool check_side_effect) { check_side_effect_ = check_side_effect; }
   void SetUndeterminedFlag(const std::string &thread_id, const FuncGraph &fg);
   void SetIgnoreValueFlag(const std::string &thread_id, FuncGraph *fg);
 
@@ -354,7 +358,7 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<VmapTransformedAbstractClosure> &func);
 
   EvaluatorPtr HandleNestedRecursion(const std::vector<EvaluatorPtr> &evaluators, const EvaluatorPtr &eval,
-                                     const AbstractBasePtrList &args_spec_list, const EvalTraceRevIter &it,
+                                     const AbstractBasePtrList &args_abs_list, const EvalTraceRevIter &it,
                                      bool *continue_flag);
 
   const PrimEvaluatorMap &prim_constructors_;
@@ -389,7 +393,7 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
 
   bool enable_recursive_eval_;
 
-  bool check_isolated_side_effect_;
+  bool check_side_effect_;
 
 #ifdef DEBUG
   std::vector<AnfNodePtr> compute_conf_stack_;

@@ -29,7 +29,7 @@
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "ps/ps_context.h"
+#include "include/backend/distributed/ps/ps_context.h"
 #endif
 
 namespace mindspore {
@@ -307,7 +307,7 @@ void CompileGraph::AddPartial(const CNodePtr &node) {
   }
   auto fn = inputs[1];
   if (!IsValueNode<FuncGraph>(fn)) {
-    MS_LOG(EXCEPTION) << "The type of 1st input of node must be FuncGraph";
+    MS_LOG(EXCEPTION) << "The type of 1st input of node must be FuncGraph, but got:" << fn->ToString();
   }
   for (size_t i = 1; i < inputs.size(); i++) {
     args.emplace_back(Ref(inputs[i]));
@@ -475,7 +475,7 @@ FuncGraphPtr WrapPrimitives(const FuncGraphPtr &graph) {
       TypedPrimitiveAbstractClosurePtr tp = dyn_cast<abstract::TypedPrimitiveAbstractClosure>(type->GetUnique());
       MS_EXCEPTION_IF_NULL(tp);
       MS_EXCEPTION_IF_NULL(g);
-      for (auto t : tp->args_spec_list()) {
+      for (auto t : tp->args_abs_list()) {
         ParameterPtr p = g->add_parameter();
         p->set_abstract(t);
         args.push_back(p);

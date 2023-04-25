@@ -21,17 +21,17 @@
 #include <vector>
 #include <memory>
 #include <map>
-#include "runtime/hardware/device_type.h"
-#include "runtime/device/device_address.h"
+#include "include/backend/device_type.h"
+#include "include/backend/device_address.h"
 #include "runtime/device/gsm/swap_manager.h"
 #include "runtime/collective/collective_communication_lib.h"
 #include "runtime/collective/collective_comm_lib_loader.h"
-#include "backend/common/session/kernel_graph.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/kernel_graph.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "backend/common/optimizer/common_backend_optimization.h"
 #include "runtime/hardware/deprecated_interface.h"
 #include "runtime/device/auto_mem_offload.h"
+#include "include/backend/optimizer/graph_optimizer.h"
 
 namespace mindspore {
 namespace device {
@@ -189,6 +189,7 @@ class GraphExecutor {
                         std::vector<tensor::Tensor> *outputs, const std::map<string, string> &compile_options) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
+  virtual std::string GetRandomStatus(const std::vector<FuncGraphPtr> &graphs) { return ""; }
 
  protected:
   DeviceContext *device_context_{nullptr};
@@ -231,11 +232,12 @@ class KernelExecutor {
   void SetDeviceContext(DeviceContext *device_context) { device_context_ = device_context; }
 };
 
-class DeprecatedKernelExecutor : public KernelExecutor {
+class BACKEND_EXPORT DeprecatedKernelExecutor : public KernelExecutor {
  public:
   // Unify the MindIR, the default behavior uses the common unified MindIR.
   // It is deprecated and will be removed in a future version
-  virtual void UnifyMindIR(const KernelGraphPtr &graph) const { opt::CommonUnifyMindIR(graph); }
+  virtual void UnifyMindIR(const KernelGraphPtr &graph) const;
+  virtual void AddUnifyMindIRPass(const std::shared_ptr<opt::GraphOptimizer> &opt) const;
 
   // Get rank id for distributed training.
   // It is deprecated and will be removed in a future version

@@ -17,9 +17,9 @@
 #include "plugin/device/ascend/optimizer/mindir/space_batch_nd_attr_update.h"
 #include <memory>
 #include <vector>
-#include "backend/common/optimizer/helper.h"
-#include "runtime/device/kernel_info.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/optimizer/helper.h"
+#include "include/backend/kernel_info.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "include/common/utils/utils.h"
@@ -37,7 +37,7 @@ constexpr auto kRSpace = "r_space";
 constexpr auto kMBatch = "m_batch";
 constexpr auto kRBatch = "r_batch";
 
-AnfNodePtr BuildSpace(const PatternMap &m, const AnfNodePtr &default_node) {
+AnfNodePtr BuildSpace(const PatternMap &m, const AnfNodePtr &) {
   auto node = m.Get(kMSpace);
   auto block_shape = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(node, kAttrBlockShape);
   if (block_shape.size() == kBlockShapeDimNum) {
@@ -52,7 +52,7 @@ AnfNodePtr BuildSpace(const PatternMap &m, const AnfNodePtr &default_node) {
   return node;
 }
 
-AnfNodePtr BuildBatch(const PatternMap &m, const AnfNodePtr &default_node) {
+AnfNodePtr BuildBatch(const PatternMap &m, const AnfNodePtr &) {
   auto node = m.Get(kMBatch);
   auto block_shape = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(node, kAttrBlockShape);
   if (block_shape.size() == kBlockShapeDimNum) {
@@ -73,11 +73,11 @@ bool SpaceToBatchNDAttrUpdate::CheckMatchedDAG(const PatternMap &, const FuncGra
 }
 
 void SpaceToBatchNDAttrUpdate::DefineSrcPattern(SrcPattern *src_pattern) {
-  (*src_pattern).AddVar(kV).AddCNode(kMSpace, {prim::kPrimSpaceToBatchND, kV});
+  (void)(*src_pattern).AddVar(kV).AddCNode(kMSpace, {prim::kPrimSpaceToBatchND, kV});
 }
 
 void SpaceToBatchNDAttrUpdate::DefineDstPattern(DstPattern *dst_pattern) {
-  (*dst_pattern).AddCNode(kRSpace, {prim::kPrimSpaceToBatchND, kV}, BuildSpace);
+  (void)(*dst_pattern).AddCNode(kRSpace, {prim::kPrimSpaceToBatchND, kV}, BuildSpace);
 }
 
 bool BatchToSpaceNDAttrUpdate::CheckMatchedDAG(const PatternMap &, const FuncGraphPtr &, const AnfNodePtr &) const {
@@ -85,11 +85,11 @@ bool BatchToSpaceNDAttrUpdate::CheckMatchedDAG(const PatternMap &, const FuncGra
 }
 
 void BatchToSpaceNDAttrUpdate::DefineSrcPattern(SrcPattern *src_pattern) {
-  (*src_pattern).AddVar(kV).AddCNode(kMBatch, {prim::kPrimBatchToSpaceND, kV});
+  (void)(*src_pattern).AddVar(kV).AddCNode(kMBatch, {prim::kPrimBatchToSpaceND, kV});
 }
 
 void BatchToSpaceNDAttrUpdate::DefineDstPattern(DstPattern *dst_pattern) {
-  (*dst_pattern).AddCNode(kRBatch, {prim::kPrimBatchToSpaceND, kV}, BuildBatch);
+  (void)(*dst_pattern).AddCNode(kRBatch, {prim::kPrimBatchToSpaceND, kV}, BuildBatch);
 }
 }  // namespace opt
 }  // namespace mindspore

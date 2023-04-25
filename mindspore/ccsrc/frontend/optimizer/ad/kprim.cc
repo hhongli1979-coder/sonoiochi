@@ -30,7 +30,7 @@
 #include "pipeline/jit/resource.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "frontend/operator/composite/composite.h"
-#include "pipeline/pynative/grad/bprop_expander/bprop.h"
+#include "frontend/expander/bprop/bprop.h"
 #include "include/common/utils/utils.h"
 #include "utils/symbolic.h"
 #include "utils/ms_context.h"
@@ -38,7 +38,7 @@
 #include "pipeline/jit/debug/trace.h"
 #include "utils/anf_utils.h"
 #include "frontend/optimizer/ad/bprop_utils.h"
-#include "frontend/optimizer/expander.h"
+#include "frontend/expander/utils.h"
 
 namespace mindspore {
 namespace ad {
@@ -69,7 +69,7 @@ FuncGraphPtr KPrim::GetPrimBprop(const PrimitivePtr &prim, const ValueNodePtr &v
 }
 
 FuncGraphPtr KPrim::GetFprop(const PrimitivePtr &prim) const {
-  static const std::string ad_module = "mindspore.ops._grad.grad_implementations";
+  static const std::string ad_module = "mindspore.ops._grad_experimental.grad_implementations";
   std::string func_name = "_fprop_" + prim->name();
   py::function fn = python_adapter::GetPyFn(ad_module, func_name);
   auto func_graph = parse::ParsePythonCode(fn);
@@ -106,6 +106,12 @@ MetaFuncGraphPtr KPrim::KMetaFuncGraph(const PrimitivePtr &prim) {
   if (IsPrimitiveEquals(prim, prim::kPrimPyExecute)) {
     MetaFuncGraphPtr meta = std::make_shared<prim::PyExecuteGradient>("PyExecuteGradient");
     bprop_registry_meta_[prim::kPrimPyExecute] = meta;
+    return meta;
+  }
+
+  if (IsPrimitiveEquals(prim, prim::kPrimMutable)) {
+    MetaFuncGraphPtr meta = std::make_shared<prim::MutableGradient>("MutableGradient");
+    bprop_registry_meta_[prim::kPrimMutable] = meta;
     return meta;
   }
 
@@ -195,8 +201,14 @@ void SetDumpFlag(const PrimitivePtr &prim, const FuncGraphPtr &bprop_fg) {
     return;
   }
   auto attr = prim->GetAttr(kAttrDump);
-  if (attr != nullptr && attr->isa<StringImm>() && attr->cast_ptr<StringImm>()->value() == kValueTrue) {
-    bprop_fg->set_flag(FUNC_GRAPH_FLAG_DUMP, true);
+  if (attr != nullptr) {
+    if (attr->isa<StringImm>()) {
+      auto str_attr = attr->cast_ptr<StringImm>();
+      MS_EXCEPTION_IF_NULL(str_attr);
+      if (str_attr->value() == kValueTrue) {
+        bprop_fg->set_flag(FUNC_GRAPH_FLAG_DUMP, true);
+      }
+    }
   }
 }
 
@@ -212,7 +224,8 @@ FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_
     fprop->transforms().emplace("primal", FuncGraphTransform(prim::kPrimSwitchLayer));
     return fprop;
   } else if (IsPrimitiveEquals(prim, prim::kPrimMakeTuple) || IsPrimitiveEquals(prim, prim::kPrimMakeList) ||
-             IsPrimitiveEquals(prim, prim::kPrimMakeDict) || IsPrimitiveEquals(prim, prim::kPrimPyExecute)) {
+             IsPrimitiveEquals(prim, prim::kPrimMakeDict) || IsPrimitiveEquals(prim, prim::kPrimPyExecute) ||
+             IsPrimitiveEquals(prim, prim::kPrimMutable)) {
     // Return null to use Meta bprop.
     return nullptr;
   }
@@ -503,7 +516,9 @@ FuncGraphPtr KPrim::BpropCut(const ValueNodePtr &value_node, const pipeline::Res
   if (cnode == users.end()) {
     MS_LOG(EXCEPTION) << "Fail to find cnode.";
   }
-  auto inputs_num = cnode->first->cast_ptr<CNode>()->size() - 1;
+  auto cnode_first = cnode->first->cast_ptr<CNode>();
+  MS_EXCEPTION_IF_NULL(cnode_first);
+  auto inputs_num = cnode_first->size() - 1;
 
   auto func_graph = std::make_shared<FuncGraph>();
   std::vector<AnfNodePtr> outputs;
@@ -544,7 +559,9 @@ FuncGraphPtr KPrim::FakeBprop(const ValueNodePtr &value_node, const pipeline::Re
   if (cnode == users.end()) {
     MS_LOG(EXCEPTION) << "Fail to find user for " << prim->ToString();
   }
-  auto inputs_num = cnode->first->cast_ptr<CNode>()->inputs().size() - 1;
+  auto cnode_first = cnode->first->cast_ptr<CNode>();
+  MS_EXCEPTION_IF_NULL(cnode_first);
+  auto inputs_num = cnode_first->size() - 1;
   auto effect_info = GetPrimEffectInfo(prim);
   // Don't add U or IO monad parameters as it will be added later.
   size_t monad_params_size = 0;
@@ -586,14 +603,14 @@ FuncGraphPtr KPrim::FakeBprop(const ValueNodePtr &value_node, const pipeline::Re
 
 bool KPrim::CheckCustomVjp(const FuncGraphPtr &bprop_fg) const {
   MS_EXCEPTION_IF_NULL(bprop_fg);
-  int parameters_size = bprop_fg->parameters().size();
+  auto parameters_size = bprop_fg->parameters().size();
   if (bprop_fg->has_flag("custom_vjp") && parameters_size == 1) {
     return true;
   }
   return false;
 }
 
-FuncGraphPtr KPrim::GetCustomVjpBprop(const FuncGraphPtr &bprop_fg) {
+FuncGraphPtr KPrim::GetCustomVjpBprop(const FuncGraphPtr &bprop_fg) const {
   MS_EXCEPTION_IF_NULL(bprop_fg);
   auto bprop_fg_output = dyn_cast<CNode>(bprop_fg->output());
   MS_EXCEPTION_IF_NULL(bprop_fg_output);

@@ -201,17 +201,17 @@ bool StringImm::operator==(const Value &other) const {
 
 bool StringImm::operator==(const StringImm &other) const { return str_ == other.str_; }
 
-bool AnyValue::operator==(const Value &other) const { return other.isa<AnyValue>(); }
+bool ValueAny::operator==(const Value &other) const { return other.isa<ValueAny>(); }
 
-bool ErrorValue::operator==(const Value &other) const {
-  if (other.isa<ErrorValue>()) {
-    auto other_ = static_cast<const ErrorValue &>(other);
+bool ValueProblem::operator==(const Value &other) const {
+  if (other.isa<ValueProblem>()) {
+    auto other_ = static_cast<const ValueProblem &>(other);
     return err_type_ == other_.err_type_;
   }
   return false;
 }
 
-bool ErrorValue::operator==(const ErrorValue &other) const { return err_type_ == other.err_type_; }
+bool ValueProblem::operator==(const ValueProblem &other) const { return err_type_ == other.err_type_; }
 
 std::size_t ValueSlice::hash() const {
   MS_EXCEPTION_IF_NULL(start_);
@@ -299,8 +299,9 @@ bool ValueDictionary::operator==(const ValueDictionary &other) const {
   }
   for (size_t index = 0; index < key_values_.size(); index++) {
     if (!(*key_values_[index].first == *other.key_values_[index].first) ||
-        !(*key_values_[index].second == *other.key_values_[index].second))
+        !(*key_values_[index].second == *other.key_values_[index].second)) {
       return false;
+    }
   }
   return true;
 }

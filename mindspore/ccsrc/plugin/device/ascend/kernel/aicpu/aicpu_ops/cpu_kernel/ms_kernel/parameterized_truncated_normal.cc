@@ -274,6 +274,9 @@ uint32_t BatchGenerate(CpuKernelContext &ctx) {
   for (int batch = 0; batch < batch_size; batch++) {
     auto maxval = *params[3];
     auto minval = *params[2];
+    auto stdevs_val = *params[1];
+    KERNEL_CHECK_FALSE(stdevs_val >= static_cast<T_val>(0), KERNEL_STATUS_PARAM_INVALID,
+                       "'stdevs' must be greater than 0.")
     KERNEL_CHECK_FALSE((maxval > minval), KERNEL_STATUS_PARAM_INVALID,
                        "Max value must be greater than min value in each batch")
     Generate<T_val>(int64_t(sample_size), *params[0], *params[1], minval, maxval, &output_data, rng);
@@ -369,10 +372,10 @@ uint32_t ParameterizedTruncatedNormalCpuKernel::Compute(CpuKernelContext &ctx) {
   DataType shape_datatype = ctx.Input(0)->GetDataType();
 
   SetMap();
-  calls_[shape_datatype][val_datatype](ctx);
+  auto ret = calls_[shape_datatype][val_datatype](ctx);
   calls_.clear();
 
-  return KERNEL_STATUS_OK;
+  return ret;
 }
 
 REGISTER_CPU_KERNEL(kParameterizedTruncatedNormal, ParameterizedTruncatedNormalCpuKernel);

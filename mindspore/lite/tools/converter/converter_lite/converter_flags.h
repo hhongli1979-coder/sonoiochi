@@ -33,7 +33,6 @@ class Flags : public virtual mindspore::lite::FlagParser {
   int InitInputOutputDataType();
   int InitFmk();
   int InitTrainModel();
-  int InitConfigParam();
   int InitInTensorShape() const;
   int InitGraphInputFormat();
   int InitEncrypt();
@@ -61,7 +60,7 @@ class Flags : public virtual mindspore::lite::FlagParser {
   std::string outputDataTypeStr;
   DataType outputDataType;
   std::string configFile;
-  std::string trainModelIn;
+  std::string trainModelIn = "false";
   bool trainModel = false;
   std::string inTensorShape;
   mutable std::map<std::string, std::vector<int64_t>> graph_input_shape_map;

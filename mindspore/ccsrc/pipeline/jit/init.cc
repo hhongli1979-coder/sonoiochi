@@ -31,16 +31,16 @@
 #include "utils/ms_utils.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/parallel_context.h"
+#include "include/common/utils/offload_context.h"
 #include "frontend/parallel/costmodel_context.h"
 #include "frontend/optimizer/ad/bprop_utils.h"
-#include "frontend/operator/graph_bprop/bprop_meta_func_graph.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
-#include "ps/util.h"
+#include "include/backend/distributed/ps/util.h"
 #endif
-#include "ps/ps_context.h"
-#include "distributed/init.h"
-#include "distributed/recovery/recovery_context.h"
-#include "distributed/collective/collective_manager.h"
+#include "include/backend/distributed/ps/ps_context.h"
+#include "include/backend/distributed/init.h"
+#include "include/backend/distributed/recovery/recovery_context.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
 #endif
@@ -49,8 +49,9 @@
 #include "pybind_api/gil_scoped_long_running.h"
 
 #ifndef ENABLE_SECURITY
-#include "profiler/device/profiling.h"
+#include "include/backend/debug/profiler/profiling.h"
 #endif
+#include "frontend/expander/pack/pack_expander.h"
 
 namespace py = pybind11;
 
@@ -65,6 +66,7 @@ using OpLib = mindspore::kernel::OpLib;
 using ParallelContext = mindspore::parallel::ParallelContext;
 using CostModelContext = mindspore::parallel::CostModelContext;
 using TensorTransform = mindspore::parallel::TensorTransform;
+using OffloadContext = mindspore::OffloadContext;
 using mindspore::MsCtxParam;
 using PSContext = mindspore::ps::PSContext;
 using CollectiveManager = mindspore::distributed::collective::CollectiveManager;
@@ -117,7 +119,6 @@ void RegModule(py::module *m) {
   RegSecurity(m);
   mindspore::pynative::RegPyNativeExecutor(m);
   mindspore::prim::RegCompositeOpsGroup(m);
-  mindspore::graph_bprop::RegBpropMetaFuncGraph();
 #ifndef ENABLE_SECURITY
   mindspore::profiler::RegProfilerManager(m);
   mindspore::profiler::RegProfiler(m);
@@ -125,6 +126,7 @@ void RegModule(py::module *m) {
 #ifdef _MSC_VER
   mindspore::abstract::RegPrimitiveFrontEval();
 #endif
+  mindspore::expander::RegPackExpanderPy(m);
 }
 
 void RegModuleHelper(py::module *m) {
@@ -157,6 +159,8 @@ PYBIND11_MODULE(_c_expression, m) {
          py::arg("incremental") = py::bool_(false), py::arg("obf_ratio") = py::float_(1.0),
          py::arg("branch_control_input") = py::int_(0), "Get graph proto of dynamic-obfuscated model.")
     .def("get_params", &GraphExecutorPy::GetParams, py::arg("phase") = py::str(""), "Get Parameters from graph")
+    .def("get_random_status", &GraphExecutorPy::GetRandomStatus, py::arg("phase") = py::str(""),
+         "Get random status from graph")
     .def("compile", &GraphExecutorPy::Compile, py::arg("obj"), py::arg("args"), py::arg("kwargs"),
          py::arg("phase") = py::str(""), py::arg("use_vm") = py::bool_(false), "Compile obj by executor.")
     .def("updata_param_node_default_input", &GraphExecutorPy::UpdataParamNodeDefaultInput, py::arg("phase"),
@@ -303,6 +307,10 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("get_full_batch_is_set", &ParallelContext::full_batch_is_set, "Get whether attr full_batch is set.")
     .def("set_dataset_strategy", &ParallelContext::set_dataset_strategy, "Set dataset sharding strategy.")
     .def("get_dataset_strategy", &ParallelContext::dataset_strategy, "Get dataset sharding strategy.")
+    .def("set_stra_file_only_trainable_params", &ParallelContext::set_stra_file_only_trainable_params,
+         "Set strategy ckpt only save trainable params.")
+    .def("get_stra_file_only_trainable_params", &ParallelContext::stra_file_only_trainable_params,
+         "Get strategy ckpt only save trainable params.")
     .def("set_enable_parallel_optimizer", &ParallelContext::set_enable_parallel_optimizer,
          "Set enable/disable parallel optimizer.")
     .def("get_enable_parallel_optimizer", &ParallelContext::enable_parallel_optimizer,
@@ -421,6 +429,29 @@ PYBIND11_MODULE(_c_expression, m) {
          "Get the flag of whether or not generating a single suite of OperatorInfos in for-loop.")
     .def("reset_cost_model", &CostModelContext::ResetCostModel, "Reset the CostModelContext.")
     .def("reset_algo_parameters", &CostModelContext::ResetAlgoParameters, "Reset the AlgoParameters.");
+
+  (void)py::class_<OffloadContext, std::shared_ptr<OffloadContext>>(m, "OffloadContext")
+    .def_static("get_instance", &OffloadContext::GetInstance, "Get offload context instance.")
+    .def("set_offload_param", &OffloadContext::set_offload_param, "Set the param for offload destination, cpu or disk.")
+    .def("offload_param", &OffloadContext::offload_param, "Get the param for offload destination.")
+    .def("set_offload_path", &OffloadContext::set_offload_path, "Set the path of offload.")
+    .def("offload_path", &OffloadContext::offload_path, "Get the path of offload.")
+    .def("set_offload_checkpoint", &OffloadContext::set_offload_checkpoint,
+         "Set the checkpoint for offload destination, cpu or disk.")
+    .def("offload_checkpoint", &OffloadContext::offload_checkpoint, "Get the checkpoint for offload destination.")
+    .def("set_offload_ddr_size", &OffloadContext::set_offload_ddr_size, "Set the ddr size for offload.")
+    .def("offload_ddr_size", &OffloadContext::offload_ddr_size, "Get the ddr size for offload.")
+    .def("set_offload_disk_size", &OffloadContext::set_offload_disk_size, "Set the disk size for offload.")
+    .def("offload_disk_size", &OffloadContext::offload_disk_size, "Get the disk size for offload.")
+    .def("set_enable_aio", &OffloadContext::set_enable_aio, "Set the flag of whether enabling aio.")
+    .def("enable_aio", &OffloadContext::enable_aio, "Get the flag of whether enabling aio.")
+    .def("set_aio_block_size", &OffloadContext::set_aio_block_size, "Set the size of aio block.")
+    .def("aio_block_size", &OffloadContext::aio_block_size, "Get the size of aio block.")
+    .def("set_aio_queue_depth", &OffloadContext::set_aio_queue_depth, "Set the depth of aio queue.")
+    .def("aio_queue_depth", &OffloadContext::aio_queue_depth, "Get the depth of aio queue.")
+    .def("set_enable_pinned_mem", &OffloadContext::set_enable_pinned_mem,
+         "Set the flag of whether enabling pinned memory.")
+    .def("enable_pinned_mem", &OffloadContext::enable_pinned_mem, "Get the flag of whether enabling pinned memory.");
 
   (void)py::module::import("atexit").attr("register")(py::cpp_function{[&]() -> void {
     mindspore::MsContext::GetInstance()->RegisterCheckEnv(nullptr);

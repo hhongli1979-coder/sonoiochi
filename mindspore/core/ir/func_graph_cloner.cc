@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,6 +17,7 @@
 #include "ir/func_graph_cloner.h"
 
 #include <algorithm>
+#include <set>
 
 #include "ir/manager.h"
 #include "ir/param_info.h"
@@ -28,11 +29,12 @@
 #include "ir/graph_utils.h"
 #include "utils/parallel_node_check.h"
 #include "mindspore/core/ops/core_ops.h"
+#include "utils/trace_base.h"
 
 // namespace to support intermediate representation definition
 namespace mindspore {
 namespace {
-NodeDebugInfoPtr CloneNodeDebugInfo(const NodeDebugInfoPtr &debug_info, const TraceInfoPtr &relation) {
+NodeDebugInfoPtr CloneNodeDebugInfo(const DebugInfoPtr &debug_info, const TraceInfoPtr &relation) {
   auto trace_info = relation->clone();
   trace_info->set_debug_info(debug_info);
   return std::make_shared<NodeDebugInfo>(std::move(trace_info));
@@ -110,14 +112,24 @@ void Cloner::CloneCNode(const AnfNodePtr &node, const FuncGraphPtr &target) {
   auto old_node = node->cast<CNodePtr>();
   AnfNodePtrList inputs;
   inputs.reserve(old_node->size());
-  NodeDebugInfoPtr debug_info;
+  DebugInfoPtr debug_info;
   if (this->update_info() != nullptr && this->update_info()->debug_info_ != nullptr) {
     debug_info = this->update_info()->debug_info_;
   } else {
     debug_info = node->debug_info();
   }
+
+  if (inline_call_node_debug_info_ != nullptr) {
+    MS_LOG(DEBUG) << "Start move inlined node:" << node->DebugString();
+    debug_info = DebugInfo::UpdateInlineCNodeDebugInfo(inline_call_node_debug_info_, debug_info);
+  }
   auto cloned_debug_info = CloneNodeDebugInfo(debug_info, relation_);
   CNodePtr new_node = std::make_shared<CNode>(std::move(inputs), target, std::move(cloned_debug_info));
+  new_node->debug_info()->set_node(new_node);
+  auto node_debug_info = std::dynamic_pointer_cast<NodeDebugInfo>(debug_info);
+  if (node_debug_info != nullptr) {
+    node_debug_info->set_node(new_node);
+  }
   new_node->CloneCNodeInfo(old_node);
   ScopePtr scope;
   if (this->update_info() != nullptr && this->update_info()->scope_ != nullptr) {
@@ -517,12 +529,12 @@ void Cloner::AddInputs(const FuncGraphPtr &func_graph_user, const FuncGraphPtr &
   cnode->set_inputs(inputs);
   OrderParameters(func_graph, inputs, caller_first_arg_index);
 
-  AbstractBasePtrList args_spec_list;
+  AbstractBasePtrList args_abs_list;
   (void)std::for_each(inputs.begin() + caller_first_arg_index, inputs.end(),
-                      [&args_spec_list](const AnfNodePtr &node) { args_spec_list.push_back(node->abstract()); });
+                      [&args_abs_list](const AnfNodePtr &node) { args_abs_list.push_back(node->abstract()); });
   MS_EXCEPTION_IF_NULL(func_graph->ToAbstract());
   auto abs = std::make_shared<abstract::PartialAbstractClosure>(
-    func_graph->ToAbstract()->cast<abstract::AbstractFuncAtomPtr>(), args_spec_list, cnode);
+    func_graph->ToAbstract()->cast<abstract::AbstractFuncAtomPtr>(), args_abs_list, cnode);
   cnode->set_abstract(abs);
 }
 
@@ -842,13 +854,15 @@ FuncGraphPtr BasicClone(const FuncGraphPtr &func_graph, bool clone_value_nodes, 
 }
 
 AnfNodePtr InlineClone(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph,
-                       const AnfNodePtrList &func_graph_args, const ScopePtr &scope) {
+                       const AnfNodePtrList &func_graph_args, const ScopePtr &scope,
+                       const NodeDebugInfoPtr &call_debug_info) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(target_func_graph);
   Cloner cloner({}, false);
   if (scope != nullptr) {
     cloner.set_scope(scope);
   }
+  cloner.set_inline_call_node_debug_info(call_debug_info);
   cloner.AddClone(func_graph, target_func_graph, func_graph_args, kInline);
   if (func_graph->has_flag(GRAPH_FLAG_IS_WHILE_HEADER)) {
     target_func_graph->set_flag(GRAPH_FLAG_IS_WHILE_HEADER, true);

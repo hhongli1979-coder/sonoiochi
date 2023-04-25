@@ -20,7 +20,7 @@
 #include "kernel/kernel.h"
 #include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "include/common/utils/utils.h"
-#include "backend/common/session/kernel_graph.h"
+#include "include/backend/kernel_graph.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
 #include "plugin/device/ascend/hal/profiler/parallel_strategy_profiling.h"
@@ -108,7 +108,8 @@ void ProfilingReporter::ReportTasks() const {
 
     ++task_index;
   }
-  MS_LOG(INFO) << "Profiling report task data finish. cnode_size: " << task_index;
+  MS_LOG(INFO) << "Profiling report task data finish.graph_id: " << graph_id_ << ", rt_model_id: " << rt_model_id_
+               << ",  cnode_size: " << task_index;
 }
 
 // This function only report model start and model end.
@@ -305,6 +306,7 @@ void ProfilingReporter::ReportTask(const CNodePtr &node, const uint32_t stream_i
   task_info.taskId = task_id;
   task_info.timeStamp = 0;
   task_info.threadId = 0;
+  task_info.contextId = DEFAULT_CONTEXT_ID;
 
   ReportData(device_id_, reinterpret_cast<unsigned char *>(&task_info), sizeof(task_info), "task_desc_info");
 }

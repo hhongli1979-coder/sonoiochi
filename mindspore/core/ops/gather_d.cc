@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -56,7 +56,6 @@ bool GetGatherDimValue(const AbstractBasePtr dim_ptr, int64_t *dim_v) {
   MS_EXCEPTION_IF_NULL(dim_value_ptr);
   auto dim_type_ptr = dim_ptr->BuildType();
   MS_EXCEPTION_IF_NULL(dim_type_ptr);
-  bool dim_value_type_error = false;
   if (dim_value_ptr->isa<tensor::Tensor>()) {
     auto dim_tensor = dim_value_ptr->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(dim_tensor);
@@ -79,21 +78,15 @@ bool GetGatherDimValue(const AbstractBasePtr dim_ptr, int64_t *dim_v) {
       MS_EXCEPTION_IF_NULL(dim_data32);
       *dim_v = static_cast<int64_t>(*dim_data32);
       return true;
-    } else {
-      dim_value_type_error = true;
     }
   } else {
     if (dim_value_ptr->isa<Int32Imm>() || dim_value_ptr->isa<Int64Imm>()) {
       *dim_v = GetValue<int64_t>(dim_value_ptr);
       return true;
-    } else {
-      dim_value_type_error = true;
     }
   }
 
-  if (dim_value_type_error) {
-    MS_LOG(EXCEPTION) << "For GatherD, 'dim' must be one of these types: [int32/int64].";
-  }
+  MS_LOG(EXCEPTION) << "For GatherD, 'dim' must be one of these types: [int32/int64].";
   return false;
 }
 
@@ -126,7 +119,7 @@ abstract::ShapePtr GatherDInferShape(const PrimitivePtr &primitive, const std::v
   MS_EXCEPTION_IF_CHECK_FAIL(input_args[kInputIndex2]->BuildShape()->isa<abstract::Shape>(), "index's shape wrong.");
   auto index_shape_element = input_args[kInputIndex2]->BuildShape()->cast<abstract::ShapePtr>();
   auto index_shape = index_shape_element->shape();
-  bool is_dim_dynamic = input_args[kInputIndex1]->BuildValue()->isa<AnyValue>();
+  bool is_dim_dynamic = input_args[kInputIndex1]->BuildValue()->isa<ValueAny>();
   if (IsDynamicRank(x_shape) || is_dim_dynamic) {
     return std::make_shared<abstract::Shape>(index_shape);
   }

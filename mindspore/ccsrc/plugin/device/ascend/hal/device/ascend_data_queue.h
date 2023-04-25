@@ -27,13 +27,12 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "include/backend/data_queue/data_queue.h"
 #include "include/backend/data_queue/blocking_queue.h"
-#include "include/backend/visible.h"
 #include "runtime/rt.h"
 #include "acl/acl_tdt.h"
 
 namespace mindspore {
 namespace device {
-class BACKEND_EXPORT AscendDataQueueDynamic : public DataQueue {
+class AscendDataQueueDynamic : public DataQueue {
  public:
   explicit AscendDataQueueDynamic(const std::string &channel_name, const size_t capacity);
   ~AscendDataQueueDynamic() override = default;

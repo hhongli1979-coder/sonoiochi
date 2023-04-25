@@ -877,7 +877,7 @@ void MaxPool3DInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
   Shape s2 = {s[4], s[0], s[1], s[2] + recv_lens_[0] + recv_lens_[1], s[3] + recv_lens_[2] + recv_lens_[3]};
   auto reshape_2 = gen_g_.PushBack({gen_g_.NewOpInst(RESHAPE), neighbor_exchange_v2, CreateTuple(s2)});
 
-  // transopse-2
+  // transpose-2
   std::vector<int64_t> t2 = {1, 2, 3, 4, 0};
   auto transpose_2 = gen_g_.PushBack({gen_g_.NewOpInst(TRANSPOSE), reshape_2, CreateTuple(t2)});
 
@@ -938,7 +938,7 @@ std::vector<StrategyPtr> MaxPool3DInfo::GenerateOpStrategies(int64_t stage_id) {
     return sp_vector;
   }
 
-  Shapes splittable_input = {{1, 1, 1, 1, 1}};
+  Shapes splittable_input = {{1, 1, 1, 1, 0}};
   Shapes tmp_inputs_shape = inputs_shape_;
   if (GenerateStrategiesForIndependentInputs(stage_id, tmp_inputs_shape, splittable_input, &sp_vector) != SUCCESS) {
     MS_LOG(EXCEPTION) << name_ << ": Generate strategies failed";

@@ -1,7 +1,7 @@
 mindspore.ops.triu_indices
 ==========================
 
-.. py:function:: mindspore.ops.triu_indices(row, col, offset=0, dtype=mstype.int64)
+.. py:function:: mindspore.ops.triu_indices(row, col, offset=0, *, dtype=mstype.int64)
 
     计算 `row` * `col` 行列矩阵的上三角元素的索引，并将它们作为一个 2xN 的Tensor返回。张量的第一行包含行坐标，第二行包含列坐标。坐标按行排序，然后按列排序。
 
@@ -13,11 +13,13 @@ mindspore.ops.triu_indices
     参数：
         - **row** (int) - 2-D 矩阵的行数。
         - **col** (int) - 2-D 矩阵的列数。
-        - **offset** (int，可选) - 对角线偏移量。默认值：0。
-        - **dtype** (:class:`mindspore.dtype`，可选) - 指定输出Tensor数据类型，支持的数据类型为 `mstype.int32` 和 `mstype.int64` ，默认值： `mstype.int64` 。
+        - **offset** (int，可选) - 对角线偏移量。默认值： ``0`` 。
+
+    关键字参数：
+        - **dtype** (:class:`mindspore.dtype`，可选) - 指定输出Tensor数据类型，支持的数据类型为 ``mstype.int32`` 和 ``mstype.int64`` ，默认值： ``mstype.int64`` 。
 
     返回：
-        - **y** (Tensor) - 矩阵的下三角形部分的索引。数据类型由 `dtype` 指定，shape为 :math:`(2, tril\_size)` ，其中， `tril_size` 为上三角矩阵的元素总数。
+        - **y** (Tensor) - 矩阵的上三角形部分的索引。数据类型由 `dtype` 指定，shape为 :math:`(2, triu\_size)` ，其中， :math:`triu\_size` 为上三角矩阵的元素总数。
 
     异常：
         - **TypeError** - 如果 `row` 、 `col` 或 `offset` 不是int。

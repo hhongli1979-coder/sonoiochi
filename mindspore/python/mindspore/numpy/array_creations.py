@@ -29,6 +29,7 @@ from mindspore.common.seed import get_seed
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops.primitive import constexpr, _primexpr
+from mindspore.ops.function.random_func import _get_seed
 from mindspore.nn.layer.basic import tril as nn_tril
 from mindspore.nn.layer.basic import triu as nn_triu
 from mindspore._c_expression import Tensor as Tensor_
@@ -455,7 +456,8 @@ def randn(*shape, dtype=mstype.float32):
     size = _generate_shapes(shape)
     seed = get_seed()
     if seed is not None:
-        stdnormal = P.StandardNormal(seed=seed)
+        seed1, seed2 = _get_seed(seed, "StandardNormal")
+        stdnormal = P.StandardNormal(seed=seed1, seed2=seed2)
     else:
         stdnormal = P.StandardNormal()
     return stdnormal(size).astype(dtype)
@@ -495,7 +497,8 @@ def rand(*shape, dtype=mstype.float32):
     size = _generate_shapes(shape)
     seed = get_seed()
     if seed is not None:
-        uniformreal = P.UniformReal(seed=seed)
+        seed1, seed2 = _get_seed(seed, "UniformReal")
+        uniformreal = P.UniformReal(seed=seed1, seed2=seed2)
     else:
         uniformreal = P.UniformReal()
     return uniformreal(size).astype(dtype)
@@ -564,7 +567,8 @@ def randint(minval, maxval=None, shape=None, dtype=mstype.int32):
         shape = _check_shape(shape)
     seed = get_seed()
     if seed is not None:
-        uniformint = P.UniformInt(seed=seed)
+        seed1, seed2 = _get_seed(seed, "UniformInt")
+        uniformint = P.UniformInt(seed=seed1, seed2=seed2)
     else:
         uniformint = P.UniformInt()
     t_min = _type_convert(Tensor, minval).astype(dtype)
@@ -972,8 +976,8 @@ def empty(shape, dtype=mstype.float32):
         >>> import mindspore.numpy as np
         >>> output = np.empty((2, 3))
         >>> print(output)
-        Tensor(shape=[2, 3], dtype=Float32, value=
-        <uninitialized>)
+        [[0. 0. 0.]
+         [0. 0. 0.]]
     """
     return ops.zeros(shape, dtype)
 
@@ -1041,8 +1045,10 @@ def empty_like(prototype, dtype=None, shape=None):
         >>> a = np.ones((4,1,2))
         >>> output = np.empty_like(a)
         >>> print(output)
-        Tensor(shape=[4, 1, 2], dtype=Float32, value=
-        <uninitialized>)
+        [[[0. 0.]]
+         [[0. 0.]]
+         [[0. 0.]]
+         [[0. 0.]]]
     """
     return _x_like(prototype, dtype, shape, empty)
 
@@ -1239,6 +1245,13 @@ def tril(m, k=0):
         m = asarray_const(m)
     dtype = m.dtype
     device_target = _device_target()
+    # check rank
+    rank = len(m.shape)
+    if rank < 1:
+        _raise_value_error("input m's rank should be larger than 0")
+    elif rank == 1:
+        mask = tri(m.shape[0], k=k, dtype=mstype.bool_)
+        return where(mask, m, zeros(1, m.dtype))
     # Only Ascend hardware will reduce accuracy
     if device_target == "Ascend":
         m = m.astype(mstype.float32)
@@ -1286,6 +1299,13 @@ def triu(m, k=0):
         m = asarray_const(m)
     dtype = m.dtype
     device_target = _device_target()
+    # check rank
+    rank = len(m.shape)
+    if rank < 1:
+        _raise_value_error("input m's rank should be larger than 0")
+    elif rank == 1:
+        mask = tri(m.shape[0], k=k-1, dtype=mstype.bool_)
+        return where(mask, zeros(1, m.dtype), m)
     # Only Ascend hardware will reduce accuracy
     if device_target == "Ascend":
         m = m.astype(mstype.float32)
@@ -1402,14 +1422,6 @@ def trace(a, offset=0, axis1=0, axis2=1, dtype=None):
         >>> output = np.trace(np.eye(3))
         >>> print(output)
         3.0
-        >>> a = np.arange(8).reshape((2,2,2))
-        >>> output = np.trace(a)
-        >>> print(output)
-        [6 8]
-        >>> a = np.arange(24).reshape((2,2,2,3))
-        >>> output = np.trace(a).shape
-        >>> print(output)
-        (2, 3)
     """
     return a.trace(offset=offset, axis1=axis1, axis2=axis2, dtype=dtype)
 
@@ -1564,7 +1576,7 @@ class NdGrid:
         if self.sparse:
             return grids
 
-        if isinstance(grids, Tensor_):
+        if isinstance(grids, (Tensor, Tensor_)):
             return grids
         expanded = []
         for grid in grids:

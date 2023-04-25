@@ -74,7 +74,7 @@ BasePtr AbsOf(const AnfNodePtr &node, bool ignore_fg_abs_tracking_id) {
   auto node_abs = node->abstract();
   // In testcase: TestOptOpt.CSE, node->abstract() is null.
   if (node_abs == nullptr) {
-    return kAnyValue;
+    return kValueAny;
   }
   if (node_abs->isa<abstract::PrimitiveAbstractClosure>()) {
     // Ignore the tracking_id and prim pointer hash.
@@ -87,7 +87,7 @@ BasePtr AbsOf(const AnfNodePtr &node, bool ignore_fg_abs_tracking_id) {
   return node_abs;
 }
 
-bool CSE::BuildOrderGroupForOneGraph(const FuncGraphPtr &fg, const FuncGraphManagerPtr &manager) {
+bool CSE::BuildOrderGroupForOneGraph(const FuncGraphPtr &fg) {
   MS_EXCEPTION_IF_NULL(fg);
   std::vector<std::size_t> order_group;
   mindspore::HashMap<std::size_t, std::vector<AnfNodePtr>> groups;
@@ -135,7 +135,7 @@ bool CSE::BuildOrderGroupForOneGraph(const FuncGraphPtr &fg, const FuncGraphMana
       groups[h].push_back(node);
     }
   }
-  return CalReplaceNodes(manager, order_group, &groups);
+  return CalReplaceNodes(order_group, &groups);
 }
 
 void CSE::DoReplace(const FuncGraphManagerPtr &manager) {
@@ -167,7 +167,7 @@ void CSE::DoReplace(const FuncGraphManagerPtr &manager) {
 bool CSE::BuildOrderGroupAndDoReplace(const FuncGraphManagerPtr manager) {
   bool changed = false;
   for (const auto &fg : manager->func_graphs()) {
-    changed = BuildOrderGroupForOneGraph(fg, manager) || changed;
+    changed = BuildOrderGroupForOneGraph(fg) || changed;
   }
   DoReplace(manager);
   return changed;
@@ -184,7 +184,7 @@ bool CSE::IsHiddenSideEffectCall(const AnfNodePtr &node) {
     return false;
   }
   // If it is a func graph call node, get all graphs  from abstract.
-  auto func_graphs = abstract::GetFuncGraphsFromAbs(cnode->input(0));
+  auto func_graphs = abstract::GetFuncGraphsFromCallNode(cnode);
   auto is_hidden_side_effect_graph = [this](const FuncGraphPtr &fg) -> bool {
     return hidden_side_effect_func_graphs_.find(fg) != hidden_side_effect_func_graphs_.end();
   };
@@ -203,7 +203,6 @@ bool CSE::HasHiddenSideEffect(const AnfNodePtr &node) {
 
 AnfNodePtr CSE::GetReplicatedNode(const AnfNodePtr &node) const {
   MS_EXCEPTION_IF_NULL(node);
-  HashSet<AnfNodePtr> visited_nodes;
   auto it = replicated_nodes_.find(node);
   if (it != replicated_nodes_.cend()) {
     return it->second;
@@ -269,7 +268,7 @@ bool CSE::CheckReplace(const AnfNodePtr &main, const AnfNodePtr &node) {
   return false;
 }
 
-bool CSE::CalReplaceNodes(const FuncGraphManagerPtr manager, const std::vector<std::size_t> &order_group,
+bool CSE::CalReplaceNodes(const std::vector<std::size_t> &order_group,
                           mindspore::HashMap<std::size_t, std::vector<AnfNodePtr>> *groups) {
   bool changes = false;
   std::set<size_t> clear_set;

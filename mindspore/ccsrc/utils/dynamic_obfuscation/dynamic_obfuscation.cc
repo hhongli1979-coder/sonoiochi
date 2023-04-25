@@ -13,14 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "utils/dynamic_obfuscation/dynamic_obfuscation.h"
+#include "include/common/utils/dynamic_obfuscation/dynamic_obfuscation.h"
 #include <cstdlib>
 #include <algorithm>
 #include <map>
 #include <memory>
 #include <functional>
 #include <random>
-#include "utils/dynamic_obfuscation/registry_opaque_predicate.h"
+#include "include/common/utils/dynamic_obfuscation/registry_opaque_predicate.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "utils/info.h"
 #include "include/common/utils/utils.h"
@@ -35,8 +35,8 @@ ParameterPtr AddObfuscatedParam(FuncGraphPtr func_graph) {
   auto add_param = std::make_shared<Parameter>(func_graph);
   std::vector<AnfNodePtr> new_para_list(params.begin(), params.begin() + params.size() - func_graph->fv_param_count());
   (void)new_para_list.emplace_back(add_param);
-  new_para_list.insert(new_para_list.cend(), params.begin() + params.size() - func_graph->fv_param_count(),
-                       params.end());
+  (void)new_para_list.insert(new_para_list.cend(), params.begin() + params.size() - func_graph->fv_param_count(),
+                             params.end());
   func_graph->set_parameters(new_para_list);
   return add_param;
 }
@@ -51,10 +51,6 @@ constexpr int keyExpandRate = 10;  // total node need for a switch graph
 constexpr int kWeightIndex = 2;
 constexpr int kSwitchInputsNum = 2;
 constexpr int kNodeWithWeightInputsNum = 3;
-constexpr auto keyConv2DOpName = "Conv2D-op";
-constexpr auto keyReluOpName = "ReLU-op";
-constexpr auto keySigmoidOpName = "Sigmoid-op";
-constexpr auto keyMatMulOpName = "MatMul-op";
 
 ShapeVector get_node_shape(const AnfNodePtr &input_node) {
   if (input_node == nullptr) {
@@ -112,19 +108,17 @@ std::vector<std::string> name_split(const std::string &node_name_, const std::st
   return res;
 }
 
-std::string get_node_name(const AnfNodePtr &node) {
+std::string get_node_prim_name(const AnfNodePtr &node) {
   if (node == nullptr) {
     MS_LOG(ERROR) << "Input node is nullptr, get name failed!";
     return "";
   }
-  std::string node_name = node->fullname_with_scope();
-  std::vector<string> split_words = name_split(node_name, "/");
-  if (split_words.empty()) {
-    MS_LOG(WARNING) << "Input node name is empty.";
+  PrimitivePtr node_prim = GetCNodePrimitive(node);
+  if (node_prim == nullptr) {
+    MS_LOG(DEBUG) << "The primitive of node " << node->fullname_with_scope() << " is nullptr!";
     return "";
   }
-  std::string name = split_words[split_words.size() - 1];
-  return name;
+  return node_prim->ToString();
 }
 
 int get_op_num(const AnfNodePtr &node) {
@@ -153,10 +147,9 @@ ParameterPtr get_node_param(const FuncGraphPtr func_graph, const CNodePtr &node)
   }
   std::string parameter_name = "";
   for (auto input : node->inputs()) {
-    std::string op_name = get_node_name(input);
-    int op_name_len = LongToInt(op_name.size());
-    int load_len = 7;
-    if ((op_name_len >= load_len) && (op_name.substr(0, load_len) == "Load-op")) {
+    std::string op_name = get_node_prim_name(input);
+    MS_LOG(INFO) << "op_name is: " << op_name;
+    if (op_name == "Load") {
       for (auto param : input->cast<mindspore::CNodePtr>()->inputs()) {
         if (param->fullname_with_scope().find("weight") != std::string::npos) {
           parameter_name = param->fullname_with_scope();
@@ -178,10 +171,10 @@ ParameterPtr get_node_param(const FuncGraphPtr func_graph, const CNodePtr &node)
   return nullptr;
 }
 
-ValueNodePtr build_tuple_value_node(std::vector<int64_t> values) {
+ValueNodePtr build_tuple_value_node(const std::vector<int64_t> &values) {
   mindspore::ValueNodePtr v_node = std::make_shared<mindspore::ValueNode>(MakeValue(values));
   AbstractBasePtrList abs_list;
-  std::transform(values.cbegin(), values.cend(), std::back_inserter(abs_list), [](const int64 &item) {
+  (void)std::transform(values.cbegin(), values.cend(), std::back_inserter(abs_list), [](const int64_t &item) {
     return std::make_shared<mindspore::abstract::AbstractScalar>(int64_t(item));
   });
   auto abs_tuple = std::make_shared<mindspore::abstract::AbstractTuple>(abs_list);
@@ -278,19 +271,17 @@ std::string DynamicObfuscator::ObfuscateOpType(const AnfNodePtr &node) {
   }
   if (node->isa<CNode>()) {
     MS_LOG(INFO) << "The node_name is: " << node->fullname_with_scope();
-    std::string op_name = get_node_name(node);
+    std::string op_name = get_node_prim_name(node);
     std::vector<std::string> target_op_list;
     target_op_list.insert(target_op_list.end(), single_input_target_op_.begin(), single_input_target_op_.end());
     target_op_list.insert(target_op_list.end(), single_input_with_weight_target_op_.begin(),
                           single_input_with_weight_target_op_.end());
-    for (const auto &target_op_name : target_op_list) {
-      int op_name_len = SizeToInt(op_name.size());
-      int target_name_len = SizeToInt(target_op_name.size());
-      if ((op_name_len >= target_name_len) && (op_name.substr(0, target_name_len) == target_op_name)) {
-        return target_op_name;
-      }
+
+    auto found = std::find_if(target_op_list.cbegin(), target_op_list.cend(),
+                              [&](const auto &target_name) { return op_name == target_name; });
+    if (found != target_op_list.cend()) {
+      return *found;
     }
-    return "";
   }
   return "";
 }
@@ -329,6 +320,10 @@ CNodePtr DynamicObfuscator::RandomSeedModeControl(const FuncGraphPtr func_graph)
     func_graph->AddValueNode(equal_v_node);
     ValueNodePtr equal_compa_node = make_int_node(func_graph, branch_control_input_);
     CNodePtr equal_c_node = func_graph->NewCNode({equal_v_node, y_append, equal_compa_node});
+    if (equal_c_node == nullptr) {
+      MS_LOG(ERROR) << "equal_c_node is nullptr.";
+      return nullptr;
+    }
     tensor::TensorPtr equal_tensor = std::make_shared<Tensor>(mindspore::kNumberTypeBool, y_shape);
     equal_c_node->set_abstract(equal_tensor->ToAbstract());
     func_graph->AddNode(equal_c_node);
@@ -342,6 +337,10 @@ CNodePtr DynamicObfuscator::RandomSeedModeControl(const FuncGraphPtr func_graph)
   func_graph->AddValueNode(greater_v_node);
   ValueNodePtr greater_compa_node = make_int_node(func_graph, comparison_int);
   CNodePtr greater_c_node = func_graph->NewCNode({greater_v_node, y_append, greater_compa_node});
+  if (greater_c_node == nullptr) {
+    MS_LOG(ERROR) << "greater_c_node is nullptr.";
+    return nullptr;
+  }
   tensor::TensorPtr greater_tensor = std::make_shared<Tensor>(mindspore::kNumberTypeBool, y_shape);
   greater_c_node->set_abstract(greater_tensor->ToAbstract());
   func_graph->AddNode(greater_c_node);
@@ -373,7 +372,7 @@ mindspore::CNodePtr add_stride_slice_node(FuncGraphPtr func_graph, ShapeVector b
   return slice_c_node;
 }
 
-CNodePtr DynamicObfuscator::CustomOpModeControl(const FuncGraphPtr func_graph, const AnfNodePtr &prev_node) {
+CNodePtr DynamicObfuscator::CustomOpModeControl(const FuncGraphPtr func_graph, const AnfNodePtr &prev_node) const {
   mindspore::PrimitivePtr reshape_prim = mindspore::prim::kPrimReshape;
   reshape_prim->set_attr("is_load", MakeValue(true));
   mindspore::ValueNodePtr reshape_v_node = std::make_shared<mindspore::ValueNode>(reshape_prim);
@@ -532,23 +531,17 @@ void DynamicObfuscator::CheckDuplicatedParent(const AnfNodePtr &node) {
   }
 }
 
-bool DynamicObfuscator::IsTarget(std::string &cnode_name) {
-  std::vector<string> split_words = name_split(cnode_name, "/");
-  if (split_words.empty()) {
-    MS_LOG(WARNING) << "CNode name is empty.";
+bool DynamicObfuscator::IsTarget(const std::string &cnode_name) {
+  if (cnode_name.empty()) {
+    MS_LOG(INFO) << "CNode name is empty.";
     return false;
   }
-  std::string op_name = split_words[split_words.size() - 1];
   std::vector<std::string> target_op_list;
   target_op_list.insert(target_op_list.end(), single_input_target_op_.begin(), single_input_target_op_.end());
   target_op_list.insert(target_op_list.end(), single_input_with_weight_target_op_.begin(),
                         single_input_with_weight_target_op_.end());
-  for (std::string target_op_name : target_op_list) {
-    int op_name_len = SizeToInt(op_name.size());
-    int target_name_len = SizeToInt(target_op_name.size());
-    if ((op_name_len >= target_name_len) && (op_name.substr(0, target_name_len) == target_op_name)) {
-      return true;
-    }
+  if (std::find(target_op_list.cbegin(), target_op_list.cend(), cnode_name) != target_op_list.cend()) {
+    return true;
   }
   return false;
 }
@@ -560,7 +553,7 @@ mindspore::CNodePtr DynamicObfuscator::CheckInputNodes(const mindspore::CNodePtr
   }
   auto node_inputs = node->inputs();
   for (auto input_node : node_inputs) {
-    std::string cnode_name = get_node_name(input_node);
+    std::string cnode_name = get_node_prim_name(input_node);
     if (IsTarget(cnode_name)) {
       return input_node->cast<mindspore::CNodePtr>();
     }
@@ -570,7 +563,7 @@ mindspore::CNodePtr DynamicObfuscator::CheckInputNodes(const mindspore::CNodePtr
 
 mindspore::CNodePtr DynamicObfuscator::BuildOneInputNoWeightNode(const FuncGraphPtr &fg,
                                                                  const mindspore::AnfNodePtr &input_node,
-                                                                 const mindspore::PrimitivePtr prim_node) {
+                                                                 const mindspore::PrimitivePtr prim_node) const {
   if (input_node == nullptr) {
     MS_LOG(ERROR) << "Build Node failed: input node is nullptr.";
     return nullptr;
@@ -609,12 +602,12 @@ mindspore::CNodePtr DynamicObfuscator::BuildOneInputNoWeightNode(const FuncGraph
 mindspore::CNodePtr DynamicObfuscator::BuildOneInputWithWeightNode(const FuncGraphPtr &fg,
                                                                    const mindspore::AnfNodePtr &input_node,
                                                                    const mindspore::CNodePtr &node,
-                                                                   const mindspore::AnfNodePtr &weights) {
+                                                                   const mindspore::AnfNodePtr &weights) const {
   if (node == nullptr) {
     MS_LOG(ERROR) << "Build one input with weight node failed: node is nullptr.";
     return nullptr;
   }
-  std::string node_name = get_node_name(node);
+  std::string node_name = node->fullname_with_scope();
   if (input_node == nullptr) {
     MS_LOG(ERROR) << "Build " << node_name << " failed: input node is nullptr.";
     return nullptr;
@@ -671,6 +664,7 @@ FuncGraphPtr DynamicObfuscator::CloneSubGraph(const std::vector<mindspore::CNode
   mindspore::AnfNodePtr last_node = input_x;
   for (auto node : node_arr) {
     std::string obf_type = ObfuscateOpType(node);
+    MS_LOG(INFO) << "obf_type: " << obf_type;
     mindspore::ObfCase obf_case = ObfuscateOpCase(obf_type);
     switch (obf_case) {
       case ObfCase::OneInputNoWeightNode: {
@@ -836,7 +830,7 @@ mindspore::CNodePtr DynamicObfuscator::AddPartialBranch(const FuncGraphPtr fg, F
   subgraph_inputs.push_back(nodes[0]->inputs()[1]);
   for (unsigned i = 0; i < nodes.size(); i++) {
     std::string obf_type = ObfuscateOpType(nodes[i]);
-    if ((obf_type == keyConv2DOpName || obf_type == keyMatMulOpName) &&
+    if ((obf_type == kConv2DOpName || obf_type == kMatMulOpName) &&
         nodes[i]->inputs().size() >= kNodeWithWeightInputsNum) {
       subgraph_inputs.push_back(nodes[i]->inputs()[kWeightIndex]);
     }
@@ -914,10 +908,18 @@ void DynamicObfuscator::AddSwitchNode(const FuncGraphPtr fg) {
     } else {
       switch_c_node = fg->NewCNode({switch_v_node, control_node, switch_partial_fake_c, switch_partial_clone_c});
     }
+    if (switch_c_node == nullptr) {
+      MS_LOG(ERROR) << "switch_c_node is nullptr.";
+      return;
+    }
     switch_c_node->set_abstract(fg_subgraph_clone->ToAbstract());
     fg->AddNode(switch_c_node);
 
     mindspore::CNodePtr call_cnode = fg->NewCNode({switch_c_node});
+    if (call_cnode == nullptr) {
+      MS_LOG(ERROR) << "call_cnode is nullptr.";
+      return;
+    }
     fg->AddNode(call_cnode);
 
     if (child_node != nullptr) {
@@ -984,31 +986,33 @@ void DynamicObfuscator::SubGraphFakeBranch(const FuncGraphPtr func_graph) {
       MS_LOG(INFO) << "Find null node!" << std::endl;
       continue;
     }
-    if (node->isa<CNode>()) {
-      std::string cnode_name = get_node_name(node);
-      MS_LOG(INFO) << "CNode name is: " << cnode_name;
-      int cur_op_num = get_op_num(node);
-      float dropout_rate = 0.1;
-      int dropout_rand = rand() % static_cast<int>(1.0 / dropout_rate);
-      if (IsTarget(cnode_name) && IsValidOpNum(cur_op_num, op_num) && dropout_rand != 0 &&
-          (node_dict_.find(node->fullname_with_scope()) == node_dict_.cend())) {
-        UpdateDict(node, false);
-        op_num = cur_op_num;
-        bool stop_traverse = false;
-        mindspore::CNodePtr curr_cnode = node->cast<mindspore::CNodePtr>();
-        while (!stop_traverse) {
-          mindspore::CNodePtr valid_input = CheckInputNodes(curr_cnode);
-          dropout_rand = rand() % static_cast<int>(1.0 / dropout_rate);
-          if (valid_input && dropout_rand != 0 &&
-              (node_dict_.find(valid_input->fullname_with_scope()) == node_dict_.cend())) {
-            UpdateDict(valid_input, false);
-            op_num = get_op_num(valid_input);
-            curr_cnode = valid_input;
-          } else {
-            stop_traverse = true;
-            if (curr_cnode->inputs().size() > 1) {
-              CheckDuplicatedParent(curr_cnode->inputs()[1]);
-            }
+    if (!node->isa<CNode>()) {
+      MS_LOG(INFO) << "Not a Cnode." << std::endl;
+      continue;
+    }
+    std::string cnode_name = get_node_prim_name(node);
+    MS_LOG(INFO) << "CNode name is: " << cnode_name;
+    int cur_op_num = get_op_num(node);
+    float dropout_rate = 0.1;
+    int dropout_rand = rand() % static_cast<int>(1.0 / dropout_rate);
+    if (IsTarget(cnode_name) && IsValidOpNum(cur_op_num, op_num) && dropout_rand != 0 &&
+        (node_dict_.find(node->fullname_with_scope()) == node_dict_.cend())) {
+      UpdateDict(node, false);
+      op_num = cur_op_num;
+      bool stop_traverse = false;
+      mindspore::CNodePtr curr_cnode = node->cast<mindspore::CNodePtr>();
+      while (!stop_traverse) {
+        mindspore::CNodePtr valid_input = CheckInputNodes(curr_cnode);
+        dropout_rand = rand() % static_cast<int>(1.0 / dropout_rate);
+        if (valid_input && dropout_rand != 0 &&
+            (node_dict_.find(valid_input->fullname_with_scope()) == node_dict_.cend())) {
+          UpdateDict(valid_input, false);
+          op_num = get_op_num(valid_input);
+          curr_cnode = valid_input;
+        } else {
+          stop_traverse = true;
+          if (curr_cnode->inputs().size() > 1) {
+            CheckDuplicatedParent(curr_cnode->inputs()[1]);
           }
         }
       }

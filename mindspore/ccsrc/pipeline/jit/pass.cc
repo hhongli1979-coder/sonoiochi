@@ -30,7 +30,7 @@
 #include "frontend/optimizer/opt.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/cse_pass.h"
-#include "frontend/optimizer/clean.h"
+#include "frontend/optimizer/fallback_rewriter.h"
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/graph_transform.h"
 #include "frontend/optimizer/auto_monad_eliminate.h"
@@ -43,14 +43,16 @@
 #include "frontend/parallel/pynative_shard/pynative_shard.h"
 #include "frontend/parallel/pass/label_micro_interleaved_index.h"
 #include "frontend/parallel/pass/reorder_send_recv_between_fp_bp.h"
+#include "frontend/parallel/pass/micro_interleaved_order_control.h"
+#include "frontend/parallel/pass/overlap_opt_shard_in_pipeline.h"
+#include "frontend/parallel/pass/handle_group_info.h"
 #include "frontend/optimizer/recompute.h"
 #include "frontend/optimizer/slice_activation_in_recompute.h"
-#include "frontend/optimizer/micro_interleaved_order_control.h"
+#include "frontend/optimizer/grouped_pairwise_exchange_alltoall.h"
 #include "frontend/optimizer/comm_op_attrs.h"
 #include "frontend/optimizer/environ_conversion.h"
 #include "frontend/optimizer/comm_op_reuse_tag.h"
 #include "frontend/optimizer/py_interpret_to_execute.h"
-#include "frontend/optimizer/overlap_opt_shard_in_pipeline.h"
 #include "utils/log_adapter.h"
 #include "pipeline/jit/pipeline_split.h"
 #include "pipeline/pynative/pynative_execute.h"
@@ -64,8 +66,8 @@
 #include "frontend/optimizer/irpass/updatestate_eliminate.h"
 #include "frontend/optimizer/irpass/expand_dump_flag.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "ps/util.h"
-#include "ps/ps_context.h"
+#include "include/backend/distributed/ps/util.h"
+#include "include/backend/distributed/ps/ps_context.h"
 #endif
 
 namespace mindspore {
@@ -90,8 +92,8 @@ void UpdateArgsSpec(const FuncGraphPtr &func_graph, const ResourcePtr &resource)
 }  // namespace
 
 bool PyInterpretToExecutePass(const ResourcePtr &resource) {
-  static const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
-  if (!support_fallback_runtime) {
+  static const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() == kLax);
+  if (!allow_fallback_runtime) {
     return true;
   }
   MS_EXCEPTION_IF_NULL(resource);
@@ -102,11 +104,11 @@ bool PyInterpretToExecutePass(const ResourcePtr &resource) {
   return true;
 }
 
-bool SimplifyDataStructuresPass(const ResourcePtr &resource) {
+bool RewriterBeforeOptAPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   FuncGraphPtr func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
-  (void)opt::SimplifyDataStructures(func_graph, resource->manager());
+  (void)opt::RewriterBeforeOptA(func_graph, resource->manager());
   UpdateArgsSpec(func_graph, resource);
   return true;
 }
@@ -130,11 +132,38 @@ bool TransformTopGraphPass(const ResourcePtr &resource) {
   return true;
 }
 
-bool CleanAfterOptAPass(const ResourcePtr &resource) {
+bool RewriterAfterOptAPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   FuncGraphPtr func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
-  (void)opt::CleanAfterOptA(func_graph, resource->manager());
+  (void)opt::RewriterAfterOptA(func_graph, resource);
+  UpdateArgsSpec(func_graph, resource);
+  return true;
+}
+
+bool OrderPyExecuteAfterRewriterPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  FuncGraphPtr func_graph = resource->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  (void)opt::OrderPyExecuteAfterRewriter(func_graph, resource);
+  UpdateArgsSpec(func_graph, resource);
+  return true;
+}
+
+bool ConvertListToTupleForExportPass(const ResourcePtr &resource) {
+  if (MsContext::GetInstance()->GetJitSyntaxLevel() == kStrict) {
+    return true;
+  } else if (MsContext::GetInstance()->GetJitSyntaxLevel() == kLax) {
+    // Throw exception later.
+    MS_LOG(ERROR) << "Not allow to export when set JIT syntax level to Lax.";
+    return true;
+  }
+
+  // When phase is export, and set level kCompatible, do rewriter firstly.
+  MS_EXCEPTION_IF_NULL(resource);
+  FuncGraphPtr func_graph = resource->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  (void)opt::RewriterForExport(func_graph, resource);
   UpdateArgsSpec(func_graph, resource);
   return true;
 }
@@ -235,7 +264,6 @@ FuncGraphPtr MsFunctionBpropGraphPass(const ResourcePtr &resource, bool need_ren
   auto graph_opt = opt::Optimizer::MakeOptimizer("ms_function_bprop_graph_opt", resource, map);
   func_graph = graph_opt->step(func_graph, false);
   func_graph = LiftingClone(func_graph);
-  //  Validate(func_graph);
   return func_graph;
 }
 
@@ -254,7 +282,6 @@ FuncGraphPtr FinalBpropGraphPass(const ResourcePtr &resource) {
   auto func_graph = resource->func_graph();
   auto graph_opt = opt::Optimizer::MakeOptimizer("final_bprop_graph_opt", resource, map);
   return graph_opt->step(func_graph, false);
-  //  Validate(func_graph);
 }
 
 namespace {
@@ -366,7 +393,6 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
 
   opt::OptPassConfig a_3 = opt::OptPassConfig(
     {
-      irpass.arithmetic_simplify2_,
       irpass.same_eliminate_,
       irpass.check_bprop_eliminate_,
       irpass.switch_layer_defer_inline_,
@@ -386,6 +412,14 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig recompute_prepare = opt::OptPassConfig({irpass.set_cell_output_no_recompute_});
   opt::OptPassConfig get_grad = opt::OptPassConfig({irpass.get_grad_eliminate_});
 
+  opt::OptPassConfig cell_reuse_recompute_pass = opt::OptPassConfig(
+    {
+      irpass.add_recompute_primal_,
+      irpass.remove_not_recompute_node_,
+      irpass.add_recompute_depend_,
+    },
+    false, true);
+
   // Before adjusting map_a, check GetA1A2() and GetOptPynativeGradEpiloguePhases().
   OptPassGroupMap map_a({{"expand_dump_flag", opt::OptPassConfig(opt::irpass::ExpandDumpFlag())},
                          {"switch_simplify", opt::OptPassConfig({irpass.switch_simplify_})},
@@ -404,6 +438,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"virtual_dataset", virtual_dataset},
                          {"get_grad_eliminate_", get_grad},
                          {"virtual_output", opt::OptPassConfig({irpass.virtual_output_eliminate_})},
+                         {"cell_reuse_recompute_pass", cell_reuse_recompute_pass},
                          {"meta_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
                          {"after_resolve", after_resolve_pass},
                          {"a_after_grad", a_after_grad},
@@ -552,14 +587,6 @@ OptPassGroupMap GetAfterRecomputePass(const opt::irpass::OptimizeIRPassLib &) {
   return map;
 }
 
-OptPassGroupMap GetItemDictEliminateAfterOptAPass(const opt::irpass::OptimizeIRPassLib &irpass) {
-  OptPassGroupMap map({{"mutable_eliminate", opt::OptPassConfig({irpass.mutable_op_eliminate_})},
-                       {"item_dict_eliminate",
-                        opt::OptPassConfig({irpass.dict_get_item_eliminator_, irpass.dict_get_item_const_eliminator_,
-                                            irpass.dict_set_item_eliminator_})}});
-  return map;
-}
-
 static mindspore::HashMap<std::string, std::shared_ptr<Optimizer>> g_pass_opts = {};
 
 void InitOpt(const ResourcePtr &resource) {
@@ -578,8 +605,6 @@ void InitOpt(const ResourcePtr &resource) {
     g_pass_opts["opt_prepare"] = Optimizer::MakeOptimizer("opt_prepare", resource, GetPreparePhases(irpass));
     g_pass_opts["opt_after_recompute"] =
       Optimizer::MakeOptimizer("opt_after_recompute", resource, GetAfterRecomputePass(irpass));
-    g_pass_opts["item_dict_eliminate_after_opt_a"] =
-      Optimizer::MakeOptimizer("item_dict_eliminate_after_opt_a", resource, GetItemDictEliminateAfterOptAPass(irpass));
   }
 }
 }  // namespace
@@ -618,15 +643,17 @@ bool OptPassTransformGraphGroup(const ResourcePtr &resource) { return OptPassGro
 bool ControlGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "opt_control"); }
 bool PrepareGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "opt_prepare"); }
 bool OptAfterRecomputeGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "opt_after_recompute"); }
-bool ItemDictEliminateAfterOptAGroup(const ResourcePtr &resource) {
-  return OptPassGroup(resource, "item_dict_eliminate_after_opt_a");
-}
 
 bool OptPassRNGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "renormal"); }
 
 bool OptPassGradEpilogueGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "opt_grad_epilogue"); }
 
 bool AddRecomputationPass(const ResourcePtr &resource) {
+  static const auto cell_reuse_env = common::GetEnv("MS_DEV_CELL_REUSE");
+  static const auto cell_reuse = (cell_reuse_env == "1" || cell_reuse_env == "2");
+  if (cell_reuse) {
+    return true;
+  }
   MS_EXCEPTION_IF_NULL(resource);
   opt::InsertRecomputedNodes(resource->func_graph());
   return true;
@@ -635,6 +662,12 @@ bool AddRecomputationPass(const ResourcePtr &resource) {
 bool SliceRecomputeActivationPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   opt::SliceRecomputedActivationNodes(resource->func_graph());
+  return true;
+}
+
+bool GroupedPairwiseExchangeAllToAllPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  opt::SetGroupedPairwiseExchangeAllToAll(resource);
   return true;
 }
 
@@ -652,7 +685,7 @@ bool ReorderSendRecvBetweenFpBpPass(const ResourcePtr &resource) {
 
 bool MicroInterLeavedOrderControlPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
-  opt::MicroInterleavedOrderControl(resource->func_graph());
+  parallel::MicroInterleavedOrderControl(resource->func_graph());
   return true;
 }
 
@@ -670,7 +703,13 @@ bool AddCommOpReusePass(const ResourcePtr &resource) {
 
 bool OverlapOptShardInPipelinePass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
-  opt::OverlapOptShardInPipeline(resource->func_graph());
+  parallel::OverlapOptShardInPipeline(resource->func_graph());
+  return true;
+}
+
+bool HandleGroupInfoPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::HandleGroupInfo();
   return true;
 }
 
@@ -687,10 +726,10 @@ bool AddCacheEmbeddingPass(const ResourcePtr &resource) {
   parallel::AddCacheEmbedding(func_graph);
   if (func_graph->has_flag(GRAPH_FLAG_CACHE_ENABLE)) {
     auto params = func_graph->parameters();
-    AbstractBasePtrList args_spec_list;
+    AbstractBasePtrList args_abs_list;
     std::for_each(params.begin(), params.end(),
-                  [&args_spec_list](const AnfNodePtr &node) { args_spec_list.push_back(node->abstract()); });
-    func_graph = pipeline::Renormalize(resource, func_graph, args_spec_list);
+                  [&args_abs_list](const AnfNodePtr &node) { args_abs_list.push_back(node->abstract()); });
+    func_graph = pipeline::Renormalize(resource, func_graph, args_abs_list);
   }
   return true;
 }
@@ -744,6 +783,12 @@ bool CconvPass(const ResourcePtr &resource) {
 }
 
 bool PipelineSplitPass(const ResourcePtr &resource) { return PipelineSplit(resource); }
+
+bool AutoParallelPass(const ResourcePtr &resource) {
+  auto func_graph = resource->func_graph();
+  auto opt = opt::Optimizer::MakeEmptyOptimizer(resource);
+  return parallel::StepAutoParallel(func_graph, opt);
+}
 
 bool ValidatePass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
@@ -877,38 +922,42 @@ bool AddEmbeddingCachePass(const ResourcePtr &resource) {
   return true;
 }
 
-std::vector<PassItem> kVmPasses = {
-  {"py_interpret_to_execute", PyInterpretToExecutePass},
-  {"simplify_data_structures", SimplifyDataStructuresPass},
-  {"opt_a", OptPassAGroup},
-  {"item_dict_eliminate_after_opt_a", ItemDictEliminateAfterOptAGroup},
-  {"clean_after_opta", CleanAfterOptAPass},
-  {"opt_b", OptPassBGroup},
-  {"cconv", CconvPass},
-  {"opt_after_cconv", OptPassAfterCconvGroup},
-  {"remove_dup_value", RemoveValueNodeDuplicationsPass},
-  {"tuple_transform", OptPassTransformGraphGroup},
-  {"add_cache_embedding", AddCacheEmbeddingPass},
-  {"add_recomputation", AddRecomputationPass},
-  {"cse_after_recomputation", OptAfterRecomputeGroup},
-  {"environ_conv", EnvironConversionPass},
-  {"label_micro_interleaved_index", LabelMicroInterleavedIndexPass},
-  {"slice_recompute_activation", SliceRecomputeActivationPass},
-  {"micro_interleaved_order_control", MicroInterLeavedOrderControlPass},
-  {"reorder_send_recv_between_fp_bp", ReorderSendRecvBetweenFpBpPass},
-  {"comm_op_add_attrs", CommOpAddAttrs},
-  {"add_comm_op_reuse_tag", AddCommOpReusePass},
-  {"overlap_opt_shard_in_pipeline", OverlapOptShardInPipelinePass},
-};
+std::vector<PassItem> kVmPasses = {{"py_interpret_to_execute", PyInterpretToExecutePass},
+                                   {"rewriter_before_opt_a", RewriterBeforeOptAPass},
+                                   {"opt_a", OptPassAGroup},
+                                   {"rewriter_after_opt_a", RewriterAfterOptAPass},
+                                   {"order_py_execute_after_rewriter", OrderPyExecuteAfterRewriterPass},
+                                   {"opt_b", OptPassBGroup},
+                                   {"cconv", CconvPass},
+                                   {"opt_after_cconv", OptPassAfterCconvGroup},
+                                   {"remove_dup_value", RemoveValueNodeDuplicationsPass},
+                                   {"tuple_transform", OptPassTransformGraphGroup},
+                                   {"add_cache_embedding", AddCacheEmbeddingPass},
+                                   {"add_recomputation", AddRecomputationPass},
+                                   {"cse_after_recomputation", OptAfterRecomputeGroup},
+                                   {"environ_conv", EnvironConversionPass},
+                                   {"label_micro_interleaved_index", LabelMicroInterleavedIndexPass},
+                                   {"slice_recompute_activation", SliceRecomputeActivationPass},
+                                   {"micro_interleaved_order_control", MicroInterLeavedOrderControlPass},
+                                   {"reorder_send_recv_between_fp_bp", ReorderSendRecvBetweenFpBpPass},
+                                   {"comm_op_add_attrs", CommOpAddAttrs},
+                                   {"add_comm_op_reuse_tag", AddCommOpReusePass},
+                                   {"overlap_opt_shard_in_pipeline", OverlapOptShardInPipelinePass},
+                                   {"grouped_pairwise_exchange_alltoall", GroupedPairwiseExchangeAllToAllPass},
+                                   // The pass cache hccl group, so the hccl group should be created before the pass
+                                   {"handle_group_info", HandleGroupInfoPass}};
 
 std::vector<PassItem> kGePasses = {{"py_interpret_to_execute", PyInterpretToExecutePass},
-                                   {"simplify_data_structures", SimplifyDataStructuresPass},
+                                   {"rewriter_before_opt_a", RewriterBeforeOptAPass},
                                    {"opt_a", OptPassAGroup},
-                                   {"clean_after_opta", CleanAfterOptAPass},
+                                   {"rewriter_after_opt_a", RewriterAfterOptAPass},
+                                   {"order_py_execute_after_rewriter", OrderPyExecuteAfterRewriterPass},
                                    {"opt_b", OptPassBGroup},
                                    {"opt_control", ControlGroup},
                                    {"opt_prepare", PrepareGroup},
-                                   {"cconv", CconvPass}};
+                                   {"cconv", CconvPass},
+                                   // The pass cache hccl group, so the hccl group should be created before the pass
+                                   {"handle_group_info", HandleGroupInfoPass}};
 
 std::vector<PassItem> kPynativePasses = {{"opt_a", OptPassAGroup},
                                          {"opt_b", OptPassBGroup},
@@ -916,6 +965,6 @@ std::vector<PassItem> kPynativePasses = {{"opt_a", OptPassAGroup},
                                          {"transform_top", TransformTopGraphPass},
                                          {"transform_graph", OptPassTransformGraphGroup}};
 
-std::vector<PassItem> kInlinePasses = {{"simplify_data_structures", SimplifyDataStructuresPass}, {"a1a2", OptPassA1A2}};
+std::vector<PassItem> kInlinePasses = {{"rewriter_before_opt_a", RewriterBeforeOptAPass}, {"a1a2", OptPassA1A2}};
 }  // namespace pipeline
 }  // namespace mindspore

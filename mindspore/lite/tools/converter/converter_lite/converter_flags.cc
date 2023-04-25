@@ -50,10 +50,13 @@ Flags::Flags() {
   AddFlag(&Flags::saveFP16Str, "fp16",
           "Serialize const tensor in Float16 data type, only effective for const tensor in Float32 data type. on | off",
           "off");
+// Cloud infer do not support trainModel para
+#if !defined(ENABLE_CLOUD_FUSION_INFERENCE) && !defined(ENABLE_CLOUD_INFERENCE)
   AddFlag(&Flags::trainModelIn, "trainModel",
           "whether the model is going to be trained on device. "
           "true | false",
           "false");
+#endif
   AddFlag(&Flags::dec_key, "decryptKey",
           "The key used to decrypt the file, expressed in hexadecimal characters. Only valid when fmkIn is 'MINDIR'",
           "");
@@ -92,7 +95,8 @@ Flags::Flags() {
 #else
   AddFlag(&Flags::saveTypeStr, "saveType", "The type of saved model. MINDIR | MINDIR_LITE", "MINDIR_LITE");
 #endif
-  AddFlag(&Flags::optimizeStr, "optimize", "The type of optimization. none | general | ascend_oriented", "general");
+  AddFlag(&Flags::optimizeStr, "optimize", "The type of optimization. none | general | gpu_oriented | ascend_oriented",
+          "general");
   AddFlag(&Flags::optimizeTransformerStr, "optimizeTransformer", "Enable Fast-Transformer fusion true|false", "false");
 }
 
@@ -259,11 +263,14 @@ int Flags::InitOptimize() {
     this->disableFusion = true;
   } else if (this->optimizeStr == "general") {
     this->disableFusion = false;
+  } else if (this->optimizeStr == "gpu_oriented") {
+    this->disableFusion = false;
+    this->device = "GPU";
   } else if (this->optimizeStr == "ascend_oriented") {
     this->disableFusion = false;
     this->device = "Ascend";
   } else if (!this->optimizeStr.empty()) {
-    std::cerr << "INPUT ILLEGAL: optimize must be none|general|ascend_oriented " << std::endl;
+    std::cerr << "INPUT ILLEGAL: optimize must be none|general|gpu_oriented|ascend_oriented " << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
   return RET_OK;
@@ -322,21 +329,11 @@ int Flags::PreInit(int argc, const char **argv) {
     std::cout << this->Usage() << std::endl;
     return lite::RET_SUCCESS_EXIT;
   }
-
-  if (this->fmkIn.empty()) {
-    std::cerr << "INPUT MISSING: fmk is necessary" << std::endl;
-    return RET_INPUT_PARAM_INVALID;
-  }
-
   return RET_OK;
 }
 
 int Flags::Init(int argc, const char **argv) {
-  auto ret = PreInit(argc, argv);
-  if (ret != RET_OK) {
-    return ret;
-  }
-  ret = InitSaveFP16();
+  auto ret = InitSaveFP16();
   if (ret != RET_OK) {
     std::cerr << "Init save fp16 failed." << std::endl;
     return RET_INPUT_PARAM_INVALID;

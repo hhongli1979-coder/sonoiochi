@@ -53,4 +53,14 @@ message ActorAddress {
   string actor_id = 1;
   string ip = 2;
   uint32 port = 3;
+  uint32 func_id = 4;
+}
+
+message PortRange {
+  uint32 min_port = 1;
+  uint32 max_port = 2;
+}
+
+message NodePortRanges {
+  map<string, PortRange> data = 1;
 }

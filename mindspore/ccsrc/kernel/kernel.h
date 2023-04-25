@@ -22,6 +22,7 @@
 #include <set>
 #include <optional>
 #include <variant>
+#include <utility>
 #include "nlohmann/json.hpp"
 #include "ir/anf.h"
 #include "ir/dtype.h"
@@ -123,25 +124,32 @@ struct FlexArray {
   char contents[];
 };
 
+struct GlobalWorkspace {
+  size_t size{0};
+  size_t type{0};
+  bool is_overflow = false;
+};
+
 struct KernelJsonInfo {
   std::string bin_file_name;
   std::string bin_file_suffix;
-  uint32_t block_dim;
+  uint32_t block_dim{0};
   std::string kernel_name;
   std::string magic;
   std::vector<size_t> parameters;
   std::string sha256;
   std::vector<size_t> workspaces_type;
   std::vector<size_t> workspaces;
-  bool has_kernel_list = false;
-  uint32_t op_para_size;
-  int32_t KBHit;
-  uint32_t mode_in_args_first_field;
-  uint32_t batch_bind_only;
-  uint32_t task_ration;
+  GlobalWorkspace global_workspace;
+  bool has_kernel_list{false};
+  uint32_t op_para_size{0};
+  int32_t KBHit{0};
+  uint32_t mode_in_args_first_field{0};
+  uint32_t batch_bind_only{0};
+  uint32_t task_ration{0};
   std::string core_type;
   std::vector<std::vector<size_t>> args_remap;
-  KernelJsonInfo() : block_dim(0), op_para_size(0) {}
+  KernelJsonInfo() = default;
 };
 
 class BACKEND_EXPORT KernelPack {
@@ -185,6 +193,7 @@ class BACKEND_EXPORT KernelPack {
   static void ParseModeInArgsFirstField(const std::string &key, const nlohmann::json &js,
                                         KernelJsonInfo *kernel_json_info);
   static void ParseArgsRemap(const std::string &key, const nlohmann::json &js, KernelJsonInfo *kernel_json_info);
+  static void ParseGlogbleWorkSpace(const std::string &key, const nlohmann::json &js, KernelJsonInfo *kernel_json_info);
 
   KernelJsonInfo kernel_json_info_;
   FlexArray *json_;
@@ -286,6 +295,8 @@ class BACKEND_EXPORT KernelTensor {
     meta_type_ = kObjectTypeList;
     meta_ = info;
   }
+  void SetDynOutput(std::unique_ptr<uint8_t[]> &&new_buffer) { dyn_output_data_ = std::move(new_buffer); }
+  uint8_t *GetDynOutput() { return dyn_output_data_.get(); }
   // deprecated field for dynamic shape
   const ShapeVector &GetDeviceShapeAdaptively() const;
   void SetDeviceShapeAdaptively(const ShapeVector &device_shape_adaptively);
@@ -294,8 +305,9 @@ class BACKEND_EXPORT KernelTensor {
   TypeId meta_type_{kObjectTypeTensorType};
   // meta is a type-safe union of TensorInfo, ScalarInfo, TupleInfo, ListInfo.
   std::variant<TensorInfo, ScalarInfo, TupleInfo, ListInfo> meta_{TensorInfo()};
-  AddressPtr data_{nullptr};       // Device data address.
-  AddressPtr host_data_{nullptr};  // Host data address.
+  AddressPtr data_{nullptr};                             // Device data address.
+  AddressPtr host_data_{nullptr};                        // Host data address.
+  std::unique_ptr<uint8_t[]> dyn_output_data_{nullptr};  // Create new output memory buffer for dynamic output
   string GetAbstractName() const;
 };
 using KernelTensorPtr = std::shared_ptr<KernelTensor>;
@@ -310,6 +322,7 @@ enum class KernelModType {
   NativeCpuKernelMod,
   DeprecatedNativeCpuKernelMod,
   HostKernelMod,
+  BiShengCpuKernelMod,
 };
 
 enum KernelErrorCode : int { KRET_OK = 0, KRET_RESIZE_FAILED = 1, KRET_UNKNOWN_SHAPE = 2, KRET_UNKNOWN_OUT_SHAPE = 3 };
@@ -332,7 +345,6 @@ class BACKEND_EXPORT KernelMod {
   virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                       const std::vector<AddressPtr> &outputs, void *stream_ptr);
   virtual std::vector<size_t> GenParameters() { return {}; }
-  virtual void ReleaseResource() {}
   // Initialization for the kernel mod.
   virtual bool Init(const BaseOperatorPtr & /* base_operator */, const std::vector<KernelTensorPtr> &inputs,
                     const std::vector<KernelTensorPtr> &outputs) {
@@ -354,6 +366,10 @@ class BACKEND_EXPORT KernelMod {
     SyncData();
     return GetOutputs();
   }
+
+  // Some kernels, e.g., Shape/Reshape, don't use some input addresses in the kernel launch.
+  virtual std::vector<size_t> GetLaunchIgnoredInputAddressIdx() const { return {}; }
+  virtual bool IsLaunchIgnoredInputAddress(size_t input_index) const { return false; }
 
   // Get input kernel tensor.
   virtual std::vector<KernelTensorPtr> GetInputKernelTensor() { return {}; }
@@ -430,9 +446,10 @@ inline T *GetDeviceAddress(const std::vector<AddressPtr> &addr_list, size_t inde
     return nullptr;
   }
 
+  // When the input is an empty tuple, the input size will be 0.
   if (addr_list[index]->size == 0) {
-    MS_LOG(WARNING) << "The size of device address is zero, address index: " << index
-                    << ", and the length of 'addr_list' is " << addr_list.size();
+    MS_LOG(INFO) << "The size of device address is zero, address index: " << index
+                 << ", and the length of 'addr_list' is " << addr_list.size();
     return nullptr;
   }
   return reinterpret_cast<T *>(addr_list[index]->addr);

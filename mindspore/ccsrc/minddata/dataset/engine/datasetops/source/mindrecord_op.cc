@@ -148,7 +148,7 @@ Status MindRecordOp::WorkerEntry(int32_t worker_id) {
   while (io_block != nullptr) {
     if (io_block->wait()) {
       RETURN_IF_NOT_OK(worker_out_queues_[worker_id]->EmplaceBack(TensorRow(TensorRow::TensorRowFlags::kFlagWait)));
-      TaskManager::FindMe()->Wait();  // wait for auto tune update workers successful
+      RETURN_IF_NOT_OK(TaskManager::FindMe()->Wait());  // wait for auto tune update workers successful
       TaskManager::FindMe()->Clear();
     } else if (io_block->eoe()) {
       RETURN_IF_NOT_OK(worker_out_queues_[worker_id]->EmplaceBack(TensorRow(TensorRow::TensorRowFlags::kFlagEOE)));
@@ -242,7 +242,7 @@ Status MindRecordOp::LoadTensorRow(TensorRow *tensor_row, const std::vector<uint
         std::string ss(sample_bytes_[column_name]);
         n_bytes = ss.size();
         data_ptr = std::make_unique<unsigned char[]>(n_bytes);
-        std::copy(ss.begin(), ss.end(), data_ptr.get());
+        (void)std::copy(ss.begin(), ss.end(), data_ptr.get());
       } else {
         RETURN_STATUS_UNEXPECTED("Invalid datatype, retrieved data type is unknown.");
       }
@@ -400,13 +400,14 @@ Status MindRecordOp::RemoveWorkers(int32_t num_workers) {
 }
 
 Status MindRecordOp::InitPullMode() {
+  num_workers_ = 1;
   RETURN_IF_NOT_OK(Init());
   RETURN_IF_NOT_OK(shard_reader_->Launch(true));
   return this->PrepareData();
 }
 
 Status MindRecordOp::LoadTensorRowPullMode(row_id_type row_id, TensorRow *row) {
-  return GetRowFromReader(row, row_id, id());
+  return GetRowFromReader(row, row_id, 0);
 }
 
 }  // namespace dataset

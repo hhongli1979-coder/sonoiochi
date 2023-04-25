@@ -27,8 +27,8 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
-#include "profiler/device/profiling.h"
-#include "profiler/device/data_saver.h"
+#include "include/backend/debug/profiler/profiling.h"
+#include "include/backend/debug/profiler/data_saver.h"
 #include "plugin/device/gpu/hal/profiler/gpu_profiling_utils.h"
 
 namespace mindspore {
@@ -177,6 +177,7 @@ class GPU_EXPORT GPUProfiler : public Profiler {
   uint64_t op_host_time_start_;
   uint64_t op_host_time_stop_;
   uint64_t op_cupti_time_start_;
+  std::mutex event_lock_;
   std::string profile_data_path_;
   std::map<std::string, std::shared_ptr<ProfilingOp>> profiling_op_;
   ProfilingTraceInfo step_trace_op_name_;

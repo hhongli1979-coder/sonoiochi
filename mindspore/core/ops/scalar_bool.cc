@@ -42,19 +42,6 @@ namespace mindspore {
 namespace ops {
 class ScalarBoolInfer : public abstract::OpInferBase {
  public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) const override {
-    MS_EXCEPTION_IF_NULL(primitive);
-    auto op_name = primitive->name();
-    constexpr size_t input_len = 1;
-    (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_len, op_name);
-    auto elem = input_args[0];
-    if (!elem->isa<abstract::AbstractScalar>()) {
-      MS_EXCEPTION(TypeError) << "For '" << op_name << "', the input should be scalar but got : " << elem->ToString();
-    }
-    return abstract::kNoShape;
-  }
-
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
     MS_EXCEPTION_IF_NULL(primitive);
     auto prim_name = primitive->name();
@@ -64,9 +51,22 @@ class ScalarBoolInfer : public abstract::OpInferBase {
     return kBool;
   }
 
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    MS_EXCEPTION_IF_NULL(primitive);
+    auto op_name = primitive->name();
+    const int64_t input_len = 1;
+    (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_len, op_name);
+    auto elem = input_args[0];
+    if (!elem->isa<abstract::AbstractScalar>()) {
+      MS_EXCEPTION(TypeError) << "For '" << op_name << "', the input should be scalar but got : " << elem->ToString();
+    }
+    return abstract::kNoShape;
+  }
+
   ValuePtr InferValue(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
     MS_EXCEPTION_IF_NULL(primitive);
-    constexpr size_t input_num = 1;
+    const int64_t input_num = 1;
     auto op_name = primitive->name();
     CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, op_name);
     MS_EXCEPTION_IF_NULL(input_args[0]);
@@ -76,7 +76,7 @@ class ScalarBoolInfer : public abstract::OpInferBase {
     }
 
     auto x_valueptr = elem->BuildValue();
-    if (x_valueptr == kAnyValue) {
+    if (x_valueptr == kValueAny) {
       return nullptr;
     }
     auto x_type = input_args[0]->BuildType();
@@ -105,6 +105,7 @@ class ScalarBoolInfer : public abstract::OpInferBase {
       case kNumberTypeBool: {
         auto elem_value = GetValue<bool>(x_valueptr);
         res = static_cast<bool>(elem_value);
+        break;
       }
       default: {
         MS_EXCEPTION(TypeError)

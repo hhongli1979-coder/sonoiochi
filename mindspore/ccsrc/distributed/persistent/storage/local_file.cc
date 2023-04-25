@@ -57,11 +57,6 @@ LocalFile<KeyType, ValueType>::LocalFile(const std::map<std::string, std::string
 }
 
 template <typename KeyType, typename ValueType>
-LocalFile<KeyType, ValueType>::~LocalFile() {
-  Finalize();
-}
-
-template <typename KeyType, typename ValueType>
 void LocalFile<KeyType, ValueType>::Initialize() {
   fs_ = system::Env::GetFileSystem();
   MS_EXCEPTION_IF_NULL(fs_);
@@ -275,7 +270,7 @@ void LocalFile<KeyType, ValueType>::Write(const ConstDataWithLen &keys, const Co
       auto block_file_ptr = fs_->CreateWriteFile(block_file_name, "wb+");
       MS_EXCEPTION_IF_NULL(block_file_ptr);
       MS_EXCEPTION_IF_CHECK_FAIL(block_file_ptr->Trunc(block_size_ * element_len), "Truncate file failed.");
-      block_files_.emplace_back(block_file_ptr);
+      (void)block_files_.emplace_back(block_file_ptr);
 
       // Reset offset cursor in block.
       current_offset_in_block_ = 0;

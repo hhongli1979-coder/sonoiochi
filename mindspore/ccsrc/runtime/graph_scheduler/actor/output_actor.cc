@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,8 +17,8 @@
 #include "runtime/graph_scheduler/actor/output_actor.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/log_adapter.h"
-#include "distributed/recovery/recovery_context.h"
-#include "distributed/collective/collective_manager.h"
+#include "include/backend/distributed/recovery/recovery_context.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 
 namespace mindspore {
 namespace runtime {
@@ -199,39 +199,28 @@ void OutputActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<De
   outputs_[output_position] = tensor;
   current_outputs_num_++;
 }
-namespace {
-TensorPtr CreateOutputMapTensor(const AnfNodePtr &output_node, size_t output_index) {
-  const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
-  MS_EXCEPTION_IF_NULL(device_tensor);
-  const auto &user_data = device_tensor->user_data();
-  MS_EXCEPTION_IF_NULL(user_data);
-  const auto &user_data_type = user_data->get<UserDataType>(kUserDataType);
-  MS_EXCEPTION_IF_NULL(user_data_type);
-  if (*user_data_type == UserDataType::kUserTypeHashTable) {
-    auto shape_vector = user_data->get<ShapeVector>(kHashTableShapeVector);
-    auto key_type = user_data->get<TypeId>(kHashTableKeyType);
-    auto value_type = user_data->get<TypeId>(kHashTableValueType);
-    auto default_value = user_data->get<Value>(kHashTableDefaultValue);
-    MS_EXCEPTION_IF_NULL(shape_vector);
-    MS_EXCEPTION_IF_NULL(key_type);
-    MS_EXCEPTION_IF_NULL(value_type);
-    MS_EXCEPTION_IF_NULL(default_value);
-    auto map_tensor = std::make_shared<tensor::MapTensor>(*key_type, *value_type, *shape_vector, default_value);
-    map_tensor->set_device_address(device_tensor);
-    return map_tensor;
-  }
-  MS_LOG(WARNING) << "Invalid user data type:" << *user_data_type;
-  return nullptr;
-}
-}  // namespace
 
 TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index, size_t output_position) {
   MS_EXCEPTION_IF_NULL(output_node);
   MS_LOG(INFO) << "Create output tensor, output node: " << output_node->fullname_with_scope()
                << ", output index: " << output_index << ", output position: " << output_position;
+
+  // If output is an empty sequence return an empty tensor directly.
+  if (output_node->abstract() != nullptr && output_node->abstract()->isa<abstract::AbstractSequence>() &&
+      output_node->abstract()->cast<abstract::AbstractSequencePtr>()->size() == 0) {
+    const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
+    MS_EXCEPTION_IF_NULL(device_tensor);
+    ShapeVector shape = {0};
+    TypeId type_id =
+      (device_tensor->type_id() == TypeId::kTypeUnknown ? TypeId::kNumberTypeInt64 : device_tensor->type_id());
+    const auto &tensor = std::make_shared<tensor::Tensor>(type_id, shape);
+    tensor->set_base_shape(output_node->Shape());
+    return tensor;
+  }
+
   const auto &abstract = common::AnfAlgo::GetNodeAbstractByIndex(output_node, output_index);
   if (abstract != nullptr && abstract->isa<abstract::AbstractMapTensor>()) {
-    return CreateOutputMapTensor(output_node, output_index);
+    return AnfAlgo::CreateMapTensor(output_node, output_index);
   }
   // Create host tensor, the output tensor should use the infer type, it will be handed correctly by tensor data sync
   // when infer type is not equal to device type.
@@ -293,6 +282,10 @@ void OutputActor::UpdateOutputDeviceAddress() {
 
     auto &tensor = outputs_[i];
     MS_EXCEPTION_IF_NULL(tensor);
+    if (tensor->base_shape_ptr() != nullptr && tensor->base_shape_ptr()->isa<abstract::SequenceShape>() &&
+        tensor->base_shape_ptr()->cast<abstract::SequenceShapePtr>()->size() == 0) {
+      continue;
+    }
     auto tensor_device_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
     MS_EXCEPTION_IF_NULL(tensor_device_address);
     // Update tensor device address by device tensor of output node.
@@ -325,12 +318,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
       }
     } else {
       // Move the device ptr from device_tensor to tensor_device_address.
-      tensor_device_address->set_ptr(device_tensor->GetMutablePtr());
-      tensor_device_address->set_from_mem_pool(device_tensor->from_mem_pool());
-      tensor_device_address->SetOffloadPtr(device_tensor->GetOffloadPtr());
-      device_tensor->set_ptr(nullptr);
-      device_tensor->set_from_mem_pool(false);
-      device_tensor->SetOffloadPtr(nullptr);
+      device_tensor->Swap(tensor_device_address.get());
     }
   }
 

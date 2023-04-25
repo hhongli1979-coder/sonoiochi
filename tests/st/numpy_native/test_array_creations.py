@@ -21,6 +21,7 @@ import mindspore.ops.functional as F
 from mindspore import context
 from mindspore import set_seed
 from mindspore.common import dtype as mstype
+from mindspore.common.api import _pynative_executor
 
 from .utils import rand_int, rand_bool, match_array, match_res, match_meta, \
     match_all_arrays, run_multi_test, to_tensor
@@ -330,7 +331,7 @@ def test_arange():
     match_array(actual, expected, error=6)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -416,7 +417,7 @@ def test_logspace():
     match_array(actual, expected, error=3)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -434,7 +435,7 @@ def test_empty():
             match_meta(actual, expected)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -903,16 +904,24 @@ def test_randn():
     set_seed(1)
     t1 = mnp.randn(1, 2, 3)
     t2 = mnp.randn(1, 2, 3)
-    assert (t1.asnumpy() == t2.asnumpy()).all()
+    assert onp.array_equal(t1.asnumpy(), t2.asnumpy()) is False
+
+    set_seed(1)
+    t3 = mnp.randn(1, 2, 3)
+    assert (t1.asnumpy() == t3.asnumpy()).all()
 
     with pytest.raises(ValueError):
         mnp.randn(dtype="int32")
+        _pynative_executor.sync()
     with pytest.raises(ValueError):
         mnp.randn(dtype=mstype.int32)
+        _pynative_executor.sync()
     with pytest.raises(TypeError):
         mnp.randn({1})
+        _pynative_executor.sync()
     with pytest.raises(TypeError):
         mnp.randn(1, 1.2, 2)
+        _pynative_executor.sync()
 
 
 
@@ -931,16 +940,24 @@ def test_rand():
     set_seed(1)
     t1 = mnp.rand(1, 2, 3)
     t2 = mnp.rand(1, 2, 3)
-    assert (t1.asnumpy() == t2.asnumpy()).all()
+    assert onp.array_equal(t1.asnumpy(), t2.asnumpy()) is False
+
+    set_seed(1)
+    t3 = mnp.rand(1, 2, 3)
+    assert (t1.asnumpy() == t3.asnumpy()).all()
 
     with pytest.raises(ValueError):
         mnp.rand(dtype="int32")
+        _pynative_executor.sync()
     with pytest.raises(ValueError):
         mnp.rand(dtype=mstype.int32)
+        _pynative_executor.sync()
     with pytest.raises(TypeError):
         mnp.rand({1})
+        _pynative_executor.sync()
     with pytest.raises(TypeError):
         mnp.rand(1, 1.2, 2)
+        _pynative_executor.sync()
 
 
 @pytest.mark.level1
@@ -958,20 +975,30 @@ def test_randint():
     set_seed(1)
     t1 = mnp.randint(1, 5, 3)
     t2 = mnp.randint(1, 5, 3)
-    assert (t1.asnumpy() == t2.asnumpy()).all()
+    assert onp.array_equal(t1.asnumpy(), t2.asnumpy()) is False
+
+    set_seed(1)
+    t3 = mnp.randint(1, 5, 3)
+    assert (t1.asnumpy() == t3.asnumpy()).all()
 
     with pytest.raises(TypeError):
         mnp.randint(1.2)
+        _pynative_executor.sync()
     with pytest.raises(ValueError):
         mnp.randint(0)
+        _pynative_executor.sync()
     with pytest.raises(TypeError):
         mnp.randint(1, 1.2)
+        _pynative_executor.sync()
     with pytest.raises(ValueError):
         mnp.randint(2, 1)
+        _pynative_executor.sync()
     with pytest.raises(ValueError):
         mnp.randint(1, dtype="float")
+        _pynative_executor.sync()
     with pytest.raises(ValueError):
         mnp.randint(1, dtype=mstype.float32)
+        _pynative_executor.sync()
 
 
 @pytest.mark.level1
@@ -1004,8 +1031,10 @@ def test_ops_arange():
 
     with pytest.raises(TypeError):
         F.arange([1])
+        _pynative_executor.sync()
     with pytest.raises(ValueError):
         F.arange(10, 1)
+        _pynative_executor.sync()
 
 
 @pytest.mark.level1
@@ -1017,6 +1046,7 @@ def test_ops_arange():
 def test_asarray_exception():
     with pytest.raises(TypeError):
         mnp.asarray({1, 2, 3})
+        _pynative_executor.sync()
 
 
 @pytest.mark.level1
@@ -1028,6 +1058,7 @@ def test_asarray_exception():
 def test_linspace_exception():
     with pytest.raises(TypeError):
         mnp.linspace(0, 1, num=2.5)
+        _pynative_executor.sync()
 
 
 @pytest.mark.level1
@@ -1039,6 +1070,7 @@ def test_linspace_exception():
 def test_empty_like_exception():
     with pytest.raises(ValueError):
         mnp.empty_like([[1, 2, 3], [4, 5]])
+        _pynative_executor.sync()
 
 
 @pytest.mark.level1

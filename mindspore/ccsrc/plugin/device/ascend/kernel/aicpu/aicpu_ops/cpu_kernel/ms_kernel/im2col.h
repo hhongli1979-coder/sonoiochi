@@ -35,26 +35,23 @@ class Im2colCpuKernel : public CpuKernel {
   template <typename T>
   uint32_t Im2colCompute(CpuKernelContext &ctx);
   template <typename T>
-  void InnerCompute(
-    int64_t batch_idx, int64_t c_col,
-    Eigen::TensorMap<Eigen::Tensor<T, kValue4, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned> x_4d,
-    Eigen::TensorMap<Eigen::Tensor<T, kValue4, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned> y_4d);
+  void InnerCompute(int64_t c_col, T *x_ptr, T *y_ptr);
   uint32_t Im2colParamCheck(CpuKernelContext &ctx);
 
   std::vector<int64_t> ksizes;
   // default value for input attr
   std::vector<int64_t> strides = {1};
   std::vector<int64_t> dilations = {1};
-  std::string padding_mode = "CALCULATED";
   std::vector<int64_t> pads = {0};
-  const std::vector<std::string> padding_modes = {"SAME", "VALID", "CALCULATED"};
 
   bool is_NCHW;
+  int64_t input_channel;
   int64_t input_height;
   int64_t input_width;
   int64_t out_height;
   int64_t out_width;
-  int64_t out_channel;
+  int64_t out_plane;
+  int64_t total_block;
   int64_t kernel_height;
   int64_t kernel_width;
   int64_t stride_height;
@@ -62,8 +59,8 @@ class Im2colCpuKernel : public CpuKernel {
   int64_t dilation_height;
   int64_t dilation_width;
   // pad distance
-  int64_t pad_height_top;
-  int64_t pad_width_left;
+  int64_t pad_height;
+  int64_t pad_width;
 };
 }  // namespace aicpu
 #endif

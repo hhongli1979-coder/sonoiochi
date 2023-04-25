@@ -18,11 +18,11 @@
 #include <vector>
 #include <memory>
 
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "ops/core_ops.h"
-#include "backend/common/optimizer/helper.h"
+#include "include/backend/optimizer/helper.h"
 #include "utils/trace_base.h"
 
 namespace mindspore {
@@ -54,17 +54,6 @@ const AnfNodePtr TensorScatterFission::Process(const FuncGraphPtr &graph, const 
     common::AnfAlgo::CopyNodeAttr(kAttrCustAicpu, cnode, scatter_nd_node);
   }
   return scatter_nd_node;
-}
-
-ValueNodePtr TensorScatterUpdateFission::GetScatterNdPrimNode() const {
-  return NewValueNode(std::make_shared<Primitive>(prim::kPrimScatterNdUpdate->name()));
-}
-
-const BaseRef TensorScatterUpdateFission::DefinePattern() const {
-  VarPtr input = std::make_shared<Var>();
-  VarPtr indices = std::make_shared<Var>();
-  VarPtr updates = std::make_shared<Var>();
-  return VectorRef({prim::kPrimTensorScatterUpdate, input, indices, updates});
 }
 
 ValueNodePtr TensorScatterAddFission::GetScatterNdPrimNode() const {

@@ -64,6 +64,9 @@ ShapeVector update_shape(const std::vector<int> &padding_axis_value, const Shape
   for (int64_t value : shape) {
     shape_num = LongMulWithOverflowCheck(value, shape_num);
   }
+  if (shape_num == abstract::Shape::kShapeRankAny) {
+    return {abstract::Shape::kShapeRankAny};
+  }
   if (shape_num != x_num) {
     MS_EXCEPTION(ValueError) << "The accumulate of x_shape must be equal to out_shape, but got x_shape: " << x_shape
                              << ", and out_shape: " << shape;
@@ -79,7 +82,7 @@ class ReshapeInfer : public abstract::OpInferBase {
     MS_EXCEPTION_IF_NULL(primitive);
     auto prim_name = primitive->name();
     constexpr int64_t empty_tensor_num = 0;
-    (void)CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterThan, empty_tensor_num, prim_name);
+    CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterThan, empty_tensor_num, prim_name);
     constexpr size_t max_size = 2;
     (void)CheckAndConvertUtils::CheckValue<size_t>("input size", input_args.size(), kLessEqual, max_size, prim_name);
     auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
@@ -138,12 +141,14 @@ class ReshapeInfer : public abstract::OpInferBase {
       MS_EXCEPTION_IF_NULL(item);
     }
     constexpr int64_t empty_tensor_num = 0;
-    (void)CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterThan, empty_tensor_num, prim->name());
+    CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterThan, empty_tensor_num, prim->name());
     auto x_dtype = input_args[0]->BuildType();
     std::set<TypePtr> template_types = {kTensorType};
     (void)CheckAndConvertUtils::CheckSubClass("x_dtype", x_dtype, template_types, prim->name());
     return x_dtype;
   }
+
+  std::set<int64_t> GetValueDependArgIndices() const override { return {1}; }
 };
 REGISTER_PRIMITIVE_OP_INFER_IMPL(Reshape, prim::kPrimReshape, ReshapeInfer, false);
 }  // namespace ops

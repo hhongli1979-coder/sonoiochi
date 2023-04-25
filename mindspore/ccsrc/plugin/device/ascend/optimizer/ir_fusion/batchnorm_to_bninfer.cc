@@ -16,14 +16,14 @@
 #include "plugin/device/ascend/optimizer/ir_fusion/batchnorm_to_bninfer.h"
 #include <memory>
 #include <vector>
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/primitive.h"
 #include "include/common/utils/utils.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "abstract/abstract_value.h"
 #include "utils/ms_context.h"
-#include "backend/common/optimizer/helper.h"
+#include "include/backend/optimizer/helper.h"
 
 namespace mindspore {
 namespace opt {
@@ -62,7 +62,7 @@ CNodePtr BatchNorm2BNInfer::CreateBNInfer(const FuncGraphPtr &graph, const CNode
   auto origin_prim = common::AnfAlgo::GetCNodePrimitive(batchnorm);
   if (origin_prim->HasAttr(kAttrFormat)) {
     auto format = origin_prim->GetAttr(kAttrFormat);
-    prim->AddAttr(kAttrFormat, MakeValue(format));
+    (void)prim->AddAttr(kAttrFormat, MakeValue(format));
   }
 
   std::vector<AnfNodePtr> inputs = {NewValueNode(prim)};
@@ -106,7 +106,9 @@ const AnfNodePtr BatchNorm2BNInfer::Process(const FuncGraphPtr &graph, const Anf
   MS_EXCEPTION_IF_NULL(ms_context);
   auto bn_infer = CreateBNInfer(graph, cnode);
   TransferDependOrUpdateState(cnode, graph, bn_infer);
-  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+  auto kernel_graph = graph->cast<KernelGraphPtr>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  if (kernel_graph->is_from_single_op()) {
     const auto ori_inputs = cnode->inputs();
     if (ori_inputs.size() < kBatchNormInputNum) {
       MS_LOG(EXCEPTION) << "BatchNorm's inputs size is less than 5.";

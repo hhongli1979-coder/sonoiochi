@@ -18,11 +18,10 @@
 
 #include <string>
 #include <memory>
-#include <set>
 #include <functional>
 #include "runtime/graph_scheduler/actor/embedding_cache/embedding_cache_prefetch_actor.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
-#include "distributed/embedding_cache/embedding_cache_utils.h"
+#include "include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/parallel_context.h"
 
@@ -65,9 +64,10 @@ void GetFirstEmbeddingCacheTableInfo(const KernelGraph &graph, AnfNodePtr *const
   MS_EXCEPTION_IF_NULL(first_cache_size);
   for (const auto &kernel : graph.execution_order()) {
     MS_EXCEPTION_IF_NULL(kernel);
+    const mindspore::HashSet<std::string> kNeedCheckNodes = {kGatherOpName, kSparseGatherV2OpName, kGatherV2OpName,
+                                                             kGatherV2DOpName, kMapTensorGetOpName};
     auto kernel_name = common::AnfAlgo::GetCNodeName(kernel);
-    if (kernel_name != kGatherOpName && kernel_name != kSparseGatherV2OpName && kernel_name != kGatherV2OpName &&
-        kernel_name != kGatherV2DOpName) {
+    if (kNeedCheckNodes.find(kernel_name) == kNeedCheckNodes.end()) {
       continue;
     }
     auto input_param = common::AnfAlgo::GetPrevNodeOutput(kernel, 0, true);
@@ -122,8 +122,8 @@ void CheckSparseModeForEmbeddingCache(const CNodePtr &node) {
     MS_EXCEPTION_IF_NULL(pre_node.first);
   }
   if (!(pre_node.first->isa<CNode>()) || (common::AnfAlgo::GetCNodeName(pre_node.first) != kUniqueOpName)) {
-    FinalizeEmbeddingCachePrefetch(
-      "The input_indices of kernel[SparseGatherV2] must be unique in parameter server cache mode");
+    FinalizeEmbeddingCachePrefetch(std::string("The input_indices of kernel[") + node->DebugString() +
+                                   "] must be unique in parameter server cache mode");
   }
 
   pre_node = common::AnfAlgo::GetPrevNodeOutput(pre_node.first, 0, true);
@@ -148,8 +148,8 @@ void CheckGraphValidForEmbeddingCache(const KernelGraph &graph) {
   for (const auto &kernel : graph.execution_order()) {
     MS_EXCEPTION_IF_NULL(kernel);
     auto kernel_name = common::AnfAlgo::GetCNodeName(kernel);
-    const std::set<std::string> kNeedCacheNodes = {kGatherOpName, kSparseGatherV2OpName, kGatherV2OpName,
-                                                   kGatherV2DOpName};
+    const mindspore::HashSet<std::string> kNeedCacheNodes = {kGatherOpName, kSparseGatherV2OpName, kGatherV2OpName,
+                                                             kGatherV2DOpName, kMapTensorGetOpName};
     if (kNeedCacheNodes.count(kernel_name) == 0) {
       continue;
     }
@@ -290,8 +290,7 @@ void EmbeddingCacheScheduler::ParseBatchIdsNum(const KernelGraphPtr &graph) {
   parsed_batch_ids_num_ = true;
 }
 
-void EmbeddingCacheScheduler::AllocMemForEmbeddingCacheTable(const DeviceContext *device_context,
-                                                             const KernelGraphPtr &graph) {
+void EmbeddingCacheScheduler::AllocMemForEmbeddingCacheTable(const DeviceContext *device_context) {
   if (allocated_embed_cache_mem_) {
     return;
   }
@@ -323,7 +322,10 @@ void EmbeddingCacheScheduler::SetEmbedCachedParamAddress(const DeviceContext *de
   }
 
   // Graph valid check.
-  CheckGraphValidForEmbeddingCache(*graph);
+  // The sparse mode does not perform graph structure verification currently.
+  if (!embedding_cache_table_manager.is_sparse_format()) {
+    CheckGraphValidForEmbeddingCache(*graph);
+  }
 
   // 2. Set parameter device address to embedding cache table.
   for (const auto &node : input_nodes) {
@@ -343,7 +345,7 @@ void EmbeddingCacheScheduler::SetEmbedCachedParamAddress(const DeviceContext *de
   }
 
   // 3. Allocate device memory for embedding cache table.
-  AllocMemForEmbeddingCacheTable(device_context, graph);
+  AllocMemForEmbeddingCacheTable(device_context);
 }
 
 void EmbeddingCacheScheduler::SetDataSetChannel(const std::string &actor_id,
@@ -369,7 +371,7 @@ void EmbeddingCacheScheduler::SetDataSetChannel(const std::string &actor_id,
   }
 }
 
-void EmbeddingCacheScheduler::InitEmbeddingStorage(const std::vector<AnfNodePtr> &parameters) {
+void EmbeddingCacheScheduler::InitEmbeddingStorage(const std::vector<AnfNodePtr> &parameters) const {
   if (!CheckEmbeddingCacheServer()) {
     return;
   }

@@ -1,4 +1,4 @@
-# Copyright 2021-2022 Huawei Technologies Co., Ltd
+# Copyright 2021-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,6 +19,9 @@ import mindspore.dataset as ds
 import mindspore.common.dtype as mstype
 import mindspore.dataset.vision as C
 import mindspore.dataset.transforms as C2
+
+# Run these tests in separate processes since some tests update config parameters, like offload
+pytestmark = pytest.mark.forked
 
 DATA_DIR = "../data/dataset/testPK/data"
 BATCH_SIZE = 2

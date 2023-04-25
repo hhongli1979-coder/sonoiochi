@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/hal/device/dump/data_dumper.h"
-
+#include <utility>
 #include <map>
 #include <memory>
 #include <string>
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/convert_utils_base.h"
 #include "runtime/dev.h"
@@ -29,12 +29,13 @@
 #include "proto/op_mapping_info.pb.h"
 #include "include/common/utils/comm_manager.h"
 #include "utils/ms_context.h"
+#include "include/common/debug/anf_dump_utils.h"
 #ifndef ENABLE_SECURITY
-#include "debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "plugin/device/ascend/hal/device/dump/dumper_base.h"
 #endif
 #ifdef ENABLE_DEBUGGER
-#include "debug/debugger/debugger.h"
+#include "include/backend/debug/debugger/debugger.h"
 #endif
 
 namespace mindspore {
@@ -49,36 +50,6 @@ DataDumper::~DataDumper() {
 }
 
 #ifndef ENABLE_SECURITY
-void DataDumper::GetNeedDumpKernelList(NotNull<std::map<std::string, CNodePtr> *> kernel_map) const {
-  MS_EXCEPTION_IF_NULL(kernel_graph_);
-  for (const auto &kernel : kernel_graph_->execution_order()) {
-    MS_EXCEPTION_IF_NULL(kernel);
-    if (AnfAlgo::GetKernelType(kernel) == HCCL_KERNEL &&
-        DumpJsonParser::GetInstance().NeedDump(kernel->fullname_with_scope())) {
-      auto input_size = common::AnfAlgo::GetInputTensorNum(kernel);
-      for (size_t i = 0; i < input_size; ++i) {
-        auto input_with_index = common::AnfAlgo::GetPrevNodeOutput(kernel, i);
-        auto input = input_with_index.first;
-        MS_EXCEPTION_IF_NULL(input);
-        if (input->isa<CNode>()) {
-          MS_LOG(INFO) << "[AsyncDump] Match Hccl Node:" << kernel->fullname_with_scope()
-                       << " Input:" << input->fullname_with_scope();
-          auto it = kernel_map->try_emplace(input->fullname_with_scope(), input->cast<CNodePtr>());
-          if (!it.second) {
-            MS_LOG(INFO) << "Node name already exist: " << input->fullname_with_scope();
-          }
-        }
-      }
-    } else if (KernelNeedDump(kernel)) {
-      MS_LOG(INFO) << "[AsyncDump] Match Node:" << kernel->fullname_with_scope();
-      auto it = kernel_map->try_emplace(kernel->fullname_with_scope(), kernel);
-      if (!it.second) {
-        MS_LOG(INFO) << "Node name already exist: " << kernel->fullname_with_scope();
-      }
-    }
-  }
-}
-
 void DataDumper::LoadDumpInfo() {
   MS_LOG(INFO) << "[DataDump] LoadDumpInfo start";
   MS_EXCEPTION_IF_NULL(kernel_graph_);
@@ -90,7 +61,7 @@ void DataDumper::LoadDumpInfo() {
   auto kernels = kernel_graph_->execution_order();
   for (const auto &kernel : kernels) {
     MS_EXCEPTION_IF_NULL(kernel);
-    if (!KernelNeedDump(kernel)) {
+    if (!(KernelNeedDump(kernel) || DumpJsonParser::GetInstance().IsHCCLKernelInput(GetKernelNodeName(kernel)))) {
       continue;
     }
     if (common::AnfAlgo::IsNonTaskOp(kernel)) {
@@ -98,9 +69,12 @@ void DataDumper::LoadDumpInfo() {
       continue;
     }
     MS_LOG(INFO) << "[DataDump] LoadDumpInfo kernel:" << kernel->UniqueName();
+    if (AnfAlgo::GetKernelType(kernel) == HCCL_KERNEL) {
+      MS_LOG(INFO) << "Skip HCCL kernel.";
+      continue;
+    }
     (void)dump_kernel_names_.emplace_back(kernel->UniqueName());
     DumpJsonParser::GetInstance().MatchKernel(kernel->fullname_with_scope());
-
     aicpu::dump::Task task;
     ConstructDumpTask(NOT_NULL(kernel), NOT_NULL(&task));
     MS_EXCEPTION_IF_NULL(dump_info.mutable_task());
@@ -299,8 +273,7 @@ void DataDumper::OpDebugRegister() {
 }
 
 void DataDumper::OpDebugUnregister() {
-  uint32_t op_debug_mode = DumpJsonParser::GetInstance().op_debug_mode();
-  if (op_debug_mode == kNoOverflow) {
+  if (!is_op_debug_) {
     MS_LOG(INFO) << "[DataDump] Op debug mode is no overflow, no need to unregister.";
     return;
   }
@@ -316,11 +289,12 @@ void DataDumper::OpDebugUnregister() {
 
 #ifndef ENABLE_SECURITY
 void DataDumper::DumpKernelOutput(const CNodePtr &kernel, void *args, NotNull<aicpu::dump::Task *> task) {
-  if (!DumpJsonParser::GetInstance().OutputNeedDump()) {
+  MS_EXCEPTION_IF_NULL(kernel);
+  if (!(DumpJsonParser::GetInstance().OutputNeedDump() ||
+        DumpJsonParser::GetInstance().IsHCCLKernelInput(kernel->fullname_with_scope()))) {
     MS_LOG(INFO) << "Skip dump output";
     return;
   }
-  MS_EXCEPTION_IF_NULL(kernel);
   if (HasAbstractMonad(kernel)) {
     MS_LOG(WARNING) << "Skip Monad node output:" << kernel->fullname_with_scope();
     return;

@@ -24,7 +24,7 @@
 #include <string>
 #include <cfloat>
 #include "src/litert/lite_kernel.h"
-#include "src/litert/kernel_exec.h"
+#include "src/executor/kernel_exec.h"
 #include "include/errorcode.h"
 #include "src/litert/kernel/gpu/opencl/opencl_runtime.h"
 #include "mindspore/lite/src/litert/tensor_category.h"
@@ -142,7 +142,7 @@ struct GpuTensorInfo {
     Slice = UP_DIV(C, C4NUM);
 
     FLT_size = tensor->data_type() == kNumberTypeFloat16 ? sizeof(cl_half) : sizeof(cl_float);
-    FLT4_size = FLT_size * 4;
+    FLT4_size = FLT_size * C4NUM;
     if (W * Slice <= ocl_runtime_wrap_.GetInstance()->GetMaxImage2DWidth()) {
       height = N * D * H;
       width = W * Slice;
@@ -238,7 +238,7 @@ struct GpuTensorInfo {
     if (no_neg_axis == 0) {
       return 0;
     }
-    return static_cast<int>(no_neg_axis + 4 - NDim);
+    return static_cast<int>(no_neg_axis + C4NUM - NDim);
   }
 
   bool IsImageSizeValid() { return width > 0 && height > 0; }
@@ -284,7 +284,12 @@ class OpenCLKernel : public LiteKernel {
   int PreProcess() override;
   int ReSize() override;
   int Run() override { return RET_ERROR; }
-  int PostProcess() override { return RET_OK; }
+  int PostProcess() override {
+    if (is_oversize_kernel_) {
+      return FreeInWorkTensor();
+    }
+    return RET_OK;
+  }
 
   bool MallocDataDone();
   std::string OpenCLKernelHeader();
@@ -336,6 +341,7 @@ class OpenCLKernel : public LiteKernel {
   cl::Event event_;
   void *restore_quant_data_{nullptr};
   bool dequant_flag_{false};
+  bool is_oversize_kernel_{false};
 
  private:
   lite::opencl::OpenCLRuntimeInnerWrapper ocl_runtime_wrap_;

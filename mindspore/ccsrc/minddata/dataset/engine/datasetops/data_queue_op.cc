@@ -23,13 +23,14 @@
 
 #include "minddata/dataset/engine/gpu_item_connector.h"
 #include "minddata/dataset/engine/dataset_iterator.h"
+#include "minddata/dataset/engine/datasetops/epoch_ctrl_op.h"
 #include "minddata/dataset/util/status.h"
 #include "minddata/dataset/util/task_manager.h"
 #ifdef WITH_BACKEND
 #include "mindspore/ccsrc/include/backend/data_queue/data_queue_mgr.h"
 #endif
 #ifndef _WIN32
-#include "mindspore/ccsrc/ps/ps_cache/ps_data/ps_data_prefetch.h"
+#include "mindspore/ccsrc/include/backend/distributed/ps/ps_cache/ps_data_prefetch.h"
 #endif
 #ifdef WITH_BACKEND
 #include "utils/ms_context.h"
@@ -88,8 +89,29 @@ DataQueueOp::DataQueueOp(const std::string channel_name, DeviceType device_type,
 
 DataQueueOp::~DataQueueOp() {
 #ifdef ENABLE_DUMP_IR
+  // BFS iter execution tree to get send epoch from EpochControl Op
+  std::vector<std::shared_ptr<DatasetOp>> child_node = this->Children();
+  size_t node_index = 0;
+  int32_t num_epochs = 0;
+  while (child_node.size() != 0 && node_index < child_node.size()) {
+    auto node = child_node[node_index];
+    if (node->Name() == kEpochCtrlOp) {
+      EpochCtrlOp *op = dynamic_cast<EpochCtrlOp *>(node.get());
+      if (op != nullptr) {
+        num_epochs = op->NumEpochs();
+        break;
+      }
+    }
+    auto child_child_node = node->Children();
+    if (!child_child_node.empty()) {
+      (void)std::copy(child_child_node.begin(), child_child_node.end(), std::back_inserter(child_node));
+    }
+    ++node_index;
+  }
+
+  // won't print rdr if call stop_send manually or send infinite epoch
   std::string rdr_msg = md_channel_info_->ToString();
-  if (!send_finished_ && !rdr_msg.empty()) {
+  if (!send_finished_ && !rdr_msg.empty() && num_epochs != -1) {
     MS_LOG(WARNING) << rdr_msg;
   }
 #endif
@@ -136,7 +158,8 @@ Status DataQueueOp::FilterMetadata(TensorRow *row) const {
 Status DataQueueOp::CheckExceptions(const TensorRow &row) const {
   // this method checks if the row meets the conditions to be sent to TDT
   for (const auto &item : row) {
-    CHECK_FAIL_RETURN_UNEXPECTED(item->type().IsNumeric(), "Invalid datatype, cannot send string data to device.");
+    CHECK_FAIL_RETURN_UNEXPECTED(item->type().IsNumeric(),
+                                 "Invalid datatype, cannot send string, or Python dict to device.");
     CHECK_FAIL_RETURN_UNEXPECTED(item->HasData(), "Invalid data, the data send to device is null.");
   }
   return Status::OK();
@@ -285,7 +308,9 @@ Status DataQueueOp::SendDataToAscend() {
       RecordProfilingData(is_profiling_enable, false, &connector_size, &connector_capacity, &send_batch);
 #endif
       RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
-
+#ifndef ENABLE_SECURITY
+      uint64_t batch_fetch_end = ProfilingTime::GetCurMilliSecond();
+#endif
       if (ascend_data_queue_->QueueType() == "Ascend_MBUF") {
         // Queue control logic for mbuf in host, to prevent from hang/exit abnormally
         // case 1: If mbuf queue memory + next row memory < 2G then continue send, else suspend;
@@ -315,6 +340,11 @@ Status DataQueueOp::SendDataToAscend() {
           std::this_thread::sleep_for(std::chrono::microseconds(send_interval));
         }
       }
+#ifndef ENABLE_SECURITY
+      uint64_t queue_wait_end = ProfilingTime::GetCurMilliSecond();
+      // Skip the time looping in the mbuf queue control, FetchNextTensorRow time is what we need
+      batch_record_start = batch_record_start + (queue_wait_end - batch_fetch_end);
+#endif
     }
 
     // send epoch end flag: ACL_TENSOR_DATA_END_OF_SEQUENCE to tdt
@@ -337,7 +367,7 @@ Status DataQueueOp::SendDataToAscend() {
 }
 
 void DataQueueOp::RecordProfilingData(bool is_profiling_enable, bool end_of_epoch, int32_t *connector_size,
-                                      int32_t *connector_capacity, int64_t *send_batch) {
+                                      int32_t *connector_capacity, const int64_t *send_batch) const {
   if (is_profiling_enable) {
     *connector_size = ChildOpConnectorSize();
     *connector_capacity = ChildOpConnectorCapacity();

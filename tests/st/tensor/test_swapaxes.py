@@ -15,7 +15,7 @@
 import pytest
 import mindspore as ms
 import mindspore.nn as nn
-from tests.st.numpy_native.utils import to_tensor
+from mindspore import Tensor
 
 
 class Net(nn.Cell):
@@ -23,7 +23,7 @@ class Net(nn.Cell):
         return x.swapaxes(axis0, axis1)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -39,7 +39,7 @@ def test_tensor_swapaxes(mode):
     """
     ms.set_context(mode=mode)
     lst = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]
-    tensor_list = to_tensor(lst)
+    tensor_list = Tensor(lst)
     net = Net()
     with pytest.raises(TypeError):
         tensor_list = net(tensor_list, 0, (1,))

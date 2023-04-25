@@ -29,7 +29,7 @@ bool ShapeCalcCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
     return false;
   }
   kernel_name_ = kernel_ptr->name();
-  func_ = kernel_ptr->get_shape_func();
+  functor_ = kernel_ptr->get_functor();
   outputs_ = outputs;
   return true;
 }
@@ -44,10 +44,24 @@ int ShapeCalcCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
   outputs_ = outputs;
   is_need_retrieve_output_shape_ = (ret == KRET_UNKNOWN_OUT_SHAPE);
   inputs_size_.clear();
+  inputs_type_.clear();
   for (size_t i = 0; i < inputs.size(); ++i) {
     auto input_shape = inputs[i]->GetShapeVector();
     auto sz = std::accumulate(input_shape.begin(), input_shape.end(), 1, std::multiplies<int64_t>());
     inputs_size_.push_back(sz);
+
+    auto type_id = inputs[i]->GetDtype();
+    if (type_id != kNumberTypeInt32 && type_id != kNumberTypeInt64) {
+      MS_LOG(EXCEPTION) << "For ShapeCalc input should be int32 or int64, but got " << TypeIdToString(type_id);
+    }
+    inputs_type_.push_back(type_id);
+  }
+
+  for (size_t i = 0; i < outputs.size(); ++i) {
+    auto type_id = outputs[i]->GetDtype();
+    if (type_id != kNumberTypeInt64) {
+      MS_LOG(EXCEPTION) << "For ShapeCalc output should be int64, but got " << TypeIdToString(type_id);
+    }
   }
   return ret;
 }
@@ -55,24 +69,30 @@ int ShapeCalcCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
 bool ShapeCalcCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                    const std::vector<kernel::AddressPtr> &,
                                    const std::vector<kernel::AddressPtr> &outputs) {
-  if (func_ == nullptr) {
+  if (functor_ == nullptr) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', shape func pointer is nullptr";
     return false;
   }
-  if (inputs.size() != inputs_size_.size()) {
-    MS_LOG(ERROR) << "For '" << kernel_name_
-                  << "', inputs address list size must be equal to inputs shape list size, but got " << inputs.size()
-                  << " vs " << inputs_size_.size();
+  if (inputs.size() != inputs_size_.size() || inputs.size() != inputs_type_.size()) {
+    MS_LOG(ERROR)
+      << "For '" << kernel_name_
+      << "', inputs address list size must be equal to inputs shape list size and inputs dtype list size, but got "
+      << inputs.size() << " vs " << inputs_size_.size() << " vs " << inputs_type_.size();
     return false;
   }
 
   ShapeArray args;
   args.reserve(inputs.size());
   for (size_t i = 0; i < inputs.size(); ++i) {
-    auto input_addr = reinterpret_cast<int64_t *>(inputs[i]->addr);
-    args.emplace_back(input_addr, input_addr + inputs_size_[i]);
+    if (inputs_type_.at(i) == kNumberTypeInt32) {
+      auto input_addr = reinterpret_cast<int32_t *>(inputs[i]->addr);
+      (void)args.emplace_back(input_addr, input_addr + inputs_size_[i]);
+    } else {
+      auto input_addr = reinterpret_cast<int64_t *>(inputs[i]->addr);
+      (void)args.emplace_back(input_addr, input_addr + inputs_size_[i]);
+    }
   }
-  outs_shape_ = func_(args);
+  outs_shape_ = functor_->Calc(args);
   if (outputs.size() != outs_shape_.size()) {
     MS_LOG(ERROR) << "For '" << kernel_name_
                   << "', outputs address list size must be equal to the number of outputs of shape func, but got "
@@ -90,8 +110,7 @@ bool ShapeCalcCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs
 }
 
 std::vector<KernelAttr> ShapeCalcCpuKernelMod::GetOpSupport() {
-  static std::vector<KernelAttr> support_list = {
-    {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64)}};
+  static std::vector<KernelAttr> support_list = {KernelAttr().AddSkipCheckAttr(true)};
   return support_list;
 }
 

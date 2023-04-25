@@ -55,7 +55,7 @@ int ShapeCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
 
 bool ShapeCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                                      const std::vector<AddressPtr> &outputs) {
-  auto output_addr = reinterpret_cast<int64_t *>(outputs[0]->addr);
+  auto output_addr = GetDeviceAddress<int64_t>(outputs, 0);
   for (size_t i = 0; i < LongToSize(output_shape_[0]); ++i) {
     output_addr[i] = input_shape_[i];
   }
@@ -70,14 +70,29 @@ const std::vector<std::pair<KernelAttr, ShapeCpuKernelMod::KernelRunFunc>> &Shap
      &ShapeCpuKernelMod::LaunchKernel},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
      &ShapeCpuKernelMod::LaunchKernel},
+    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
+     &ShapeCpuKernelMod::LaunchKernel},
     {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
      &ShapeCpuKernelMod::LaunchKernel},
     {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
      &ShapeCpuKernelMod::LaunchKernel},
     {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
      &ShapeCpuKernelMod::LaunchKernel},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
+     &ShapeCpuKernelMod::LaunchKernel},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
+     &ShapeCpuKernelMod::LaunchKernel},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
+     &ShapeCpuKernelMod::LaunchKernel},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
+     &ShapeCpuKernelMod::LaunchKernel},
     {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
-     &ShapeCpuKernelMod::LaunchKernel}};
+     &ShapeCpuKernelMod::LaunchKernel},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
+     &ShapeCpuKernelMod::LaunchKernel},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
+     &ShapeCpuKernelMod::LaunchKernel},
+  };
   return func_list;
 }
 

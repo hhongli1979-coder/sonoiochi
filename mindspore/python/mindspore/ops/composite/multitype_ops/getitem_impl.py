@@ -137,6 +137,12 @@ def _tuple_getitem_by_slice(data, slice_index):
         start = slice_getitem(slice_index, "start")
         stop = slice_getitem(slice_index, "stop")
         step = slice_getitem(slice_index, "step")
+        if start is None:
+            start = 0
+        if step is None:
+            step = 1
+        if stop is None:
+            stop = (2**31-1) if step >= 1 else -(2**31-1)
         return sequence_slice(data, start, stop, step)
     return _tuple_slice(data, slice_index)
 
@@ -192,7 +198,7 @@ def _list_getitem_by_slice(data, slice_index):
         if step is None:
             step = 1
         if stop is None:
-            stop = (2**31-1) if step >= 1 else 0
+            stop = (2**31-1) if step >= 1 else -(2**31-1)
         return sequence_slice(data, start, stop, step)
     return _list_slice(data, slice_index)
 

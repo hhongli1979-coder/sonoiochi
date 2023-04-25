@@ -16,8 +16,8 @@
 #include "backend/common/pass/convert_const_input_to_attr.h"
 
 #include <algorithm>
-#include "backend/common/optimizer/const_input_to_attr.h"
-#include "backend/common/optimizer/op_adaptation_info_factory.h"
+#include "backend/common/pass/const_input_to_attr.h"
+#include "include/backend/optimizer/op_adaptation_info_factory.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
 
@@ -38,8 +38,8 @@ const AnfNodePtr ConvertConstInputToAttr::Process(const FuncGraphPtr &, const An
   MS_EXCEPTION_IF_NULL(ms_context);
   auto backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (backend != primitive_target && !primitive_target.empty()) {
-    MS_LOG(WARNING) << "primitive target does not match backend: " << backend
-                    << ", primitive_target: " << primitive_target;
+    MS_LOG(INFO) << "primitive target does not match backend: " << backend << ", primitive_target: " << primitive_target
+                 << ", node name: " << node->fullname_with_scope();
     backend = primitive_target;
   }
 

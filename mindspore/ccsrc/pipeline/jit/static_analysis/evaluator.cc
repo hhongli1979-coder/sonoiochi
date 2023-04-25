@@ -27,22 +27,22 @@
 #include "pipeline/jit/static_analysis/stack_frame.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
 #include "mindspore/core/ops/core_ops.h"
-#include "frontend/operator/graph_bprop/bprop_meta_func_graph.h"
+#include "frontend/expander/bprop/bprop_meta_func_graph.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 
 namespace mindspore {
 namespace abstract {
 namespace {
-string EvalEntryLogging(const EvaluatorPtr &evaluator, const AbstractBasePtrList &arg_spec_list,
+string EvalEntryLogging(const EvaluatorPtr &evaluator, const AbstractBasePtrList &arg_abs_list,
                         const AnfNodeConfigPtr &out_conf) {
   MS_EXCEPTION_IF_NULL(evaluator);
   std::stringstream ss;
   if (out_conf != nullptr) {
     ss << "Evaluator " << evaluator->ToString() << " run for " << out_conf->node()->scope()->name();
   }
-  for (size_t i = 0; i < arg_spec_list.size(); i++) {
+  for (size_t i = 0; i < arg_abs_list.size(); i++) {
     ss << evaluator->ToString() << " input[" << i
-       << "] abstract value: " << (arg_spec_list[i] ? arg_spec_list[i]->ToString() : "null abstract.");
+       << "] abstract value: " << (arg_abs_list[i] ? arg_abs_list[i]->ToString() : "null abstract.");
   }
   return ss.str();
 }
@@ -60,7 +60,18 @@ void EvalFailLogging(const EvaluatorPtr &evaluator, const AbstractBasePtrList &,
     }
   }
 }
+
+bool ContainsAnyType(const AbstractBasePtrList &args_abs_list) {
+  // Not check sequence elements.
+  // We suppose all sequential types are reserved.
+  return std::any_of(args_abs_list.cbegin(), args_abs_list.cend(),
+                     [](const AbstractBasePtr &item) { return item->isa<AbstractAny>(); });
+}
 }  // namespace
+
+const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> ignore_any_type_checking_prims{
+  prim::kPrimReturn,      prim::kPrimDepend, prim::kPrimSwitch,    prim::kPrimSwitchLayer,
+  prim::kPrimUpdateState, prim::kPrimLoad,   prim::kPrimIsConstant};
 
 AbstractBasePtrList EvaluateArguments(const ConfigPtrList &args_conf_list) {
   AbstractBasePtrList args_abs_list;
@@ -224,12 +235,20 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
         static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
         if (enable_eliminate_unused_element) {
           const auto &cnode = node->cast<CNodePtr>();
+          MS_EXCEPTION_IF_NULL(cnode);
           const auto &maybe_func = engine->GetCNodeOperatorAbstract(cnode, context, fg);
           if (maybe_func->isa<abstract::MetaFuncGraphAbstractClosure>() ||
               maybe_func->isa<abstract::FuncGraphAbstractClosure>()) {
             const auto &abs_func_graph = maybe_func->cast<AbstractFunctionPtr>();
             SynchronizeSequenceElementsUseFlagsForFuncGraphArgs(engine, fg, cnode, abs_func_graph, context);
           }
+        }
+        if (engine->check_side_effect() && node_eval_result->has_side_effect_node()) {
+          auto cnode = dyn_cast_ptr<CNode>(node);
+          MS_EXCEPTION_IF_NULL(cnode);
+          MS_LOG(DEBUG) << "Found side-effect, cnode: " << cnode->DebugString() << ", func_graph: " << fg->ToString();
+          cnode->set_has_side_effect_node(true);
+          fg->set_has_side_effect_node(true);
         }
         MS_LOG(DEBUG) << "No need to jump as found result from cache for node_config";
       } else {
@@ -337,7 +356,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   }
   MS_LOG(DEBUG) << GetInferThread() << "} //" << fg->ToString() << " = " << abstract->ToString();
 
-  SyncFuncGraphIsolatedSideEffectFlag(fg);
+  SyncFuncGraphSideEffectFlag(fg);
 
   trace::TraceGraphEvalLeave(context);
   // Decrease the func graph call depth.
@@ -352,7 +371,11 @@ void BroadenArgs(const AbstractBasePtrList &args_abs_list, AbstractBasePtrList *
   MS_EXCEPTION_IF_NULL(broaded_args);
   (void)std::transform(args_abs_list.begin(), args_abs_list.end(), std::back_inserter(*broaded_args),
                        [&broaden_scalar](const AbstractBasePtr &arg) -> AbstractBasePtr {
-                         if (arg->GetValueTrack() != kAnyValue) {
+                         if (arg->isa<AbstractSequence>() && !arg->cast<AbstractSequencePtr>()->dynamic_len() &&
+                             !arg->isa<AbstractSparseTensor>()) {
+                           arg->Clone()->cast<AbstractSequencePtr>()->CheckAndConvertToDynamicLenSequence(false);
+                         }
+                         if (arg->GetValueTrack() != kValueAny) {
                            if (broaden_scalar) {
                              return AbstractBroaden(arg);
                            }
@@ -389,9 +412,9 @@ AbstractBasePtrList FuncGraphEvaluator::BroadenUndeterminedArgs(const AbstractBa
     MS_LOG(DEBUG) << "Set " << func_graph_->ToString() << " with IGNORE_VALUES flag in recursive eval.";
   }
   if (func_graph_->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE)) {
-    auto normalized_args_spec_list = NormalizeArgs(args_abs_list);
-    MS_LOG(DEBUG) << "Normalized args " << mindspore::ToString(normalized_args_spec_list);
-    return normalized_args_spec_list;
+    auto normalized_args_abs_list = NormalizeArgs(args_abs_list);
+    MS_LOG(DEBUG) << "Normalized args " << mindspore::ToString(normalized_args_abs_list);
+    return normalized_args_abs_list;
   }
   return args_abs_list;
 }
@@ -446,7 +469,7 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
   if (iter != func_graph_cache_.end()) {
     return iter->second;
   }
-  meta_func_graph_->GetChecker("check_infer_inputs").Execute(args_abs_list);
+  (void)meta_func_graph_->GetChecker("check_infer_inputs").Execute(args_abs_list);
 
   MS_EXCEPTION_IF_NULL(meta_func_graph_);
   FuncGraphPtr generated_func_graph;
@@ -462,8 +485,10 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
   if (this->bound_node() != nullptr) {
     debug_info = this->bound_node()->debug_info();
   }
-  if (meta_func_graph_->isa<graph_bprop::BpropMetaFuncGraph>()) {
-    cloned_func_graph = GetCloneBpropGraph(meta_func_graph_, generated_func_graph, this->bound_node(), scope_);
+  if (meta_func_graph_->isa<expander::bprop::BpropMetaFuncGraph>()) {
+    auto method = "-expand";
+    auto new_scope = std::make_shared<Scope>(scope_->name() + method);
+    cloned_func_graph = GetCloneBpropGraph(meta_func_graph_, generated_func_graph, this->bound_node(), new_scope);
   } else {
     cloned_func_graph = BasicClone(generated_func_graph, false, std::make_shared<UpdateInfo>(scope_, debug_info));
   }
@@ -524,6 +549,18 @@ EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args
 EvalResultPtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                         const AnfNodeConfigPtr &) {
   AbstractBasePtrList args_abs_list = EvaluateArguments(args_conf_list);
+
+  // If the arguments contain Any, return Any directly.
+  // Only check in TrivialPrimEvaluator, not in TransitionPrimEvaluator.
+  const auto standard_prim_eval = dyn_cast_ptr<StandardPrimEvaluator>(shared_from_this());
+  bool ignore_any_type_checking =
+    (standard_prim_eval != nullptr &&
+     ignore_any_type_checking_prims.find(standard_prim_eval->prim()) != ignore_any_type_checking_prims.end());
+  if (!ignore_any_type_checking && ContainsAnyType(args_abs_list)) {
+    MS_LOG(INFO) << ToString() << " receives arguments that contain Any.";
+    return std::make_shared<EvalResult>(std::make_shared<AbstractAny>(), std::make_shared<AttrValueMap>());
+  }
+
   return EvalPrim(engine, args_abs_list);
 }
 
@@ -565,7 +602,7 @@ EvalResultPtr PartialAppEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtr
 
   ConfigPtrList partial_args_conf_list;
   // Join arguments in partial and the rest arguments from args_conf_list.
-  (void)std::transform(args_spec_list_.begin(), args_spec_list_.end(), std::back_inserter(partial_args_conf_list),
+  (void)std::transform(args_abs_list_.begin(), args_abs_list_.end(), std::back_inserter(partial_args_conf_list),
                        [](const AbstractBasePtr &arg) -> ConfigPtr { return std::make_shared<VirtualConfig>(arg); });
 
   (void)std::transform(args_abs_list.begin(), args_abs_list.end(), std::back_inserter(partial_args_conf_list),
@@ -789,20 +826,20 @@ AbstractBasePtr GetPhysicalViewAbs(const AbstractBasePtr &logical_view_abs, cons
     int index = 0;
     (void)std::transform(
       logical_view_abs_list.begin(), logical_view_abs_list.end(), std::back_inserter(physical_view_abs_list),
-      [&axis_size, &index, out_axes_seq, out_axes](const AbstractBasePtr &arg_spec) -> AbstractBasePtr {
+      [&axis_size, &index, out_axes_seq, out_axes](const AbstractBasePtr &arg_abs) -> AbstractBasePtr {
         ValuePtr sub_out_axes = out_axes;
         if (out_axes->isa<ValueSequeue>()) {
           sub_out_axes = (*out_axes_seq)[index];
           index++;
         }
-        if (arg_spec->isa<AbstractSequence>()) {
-          return GetPhysicalViewAbs(arg_spec, sub_out_axes, axis_size);
+        if (arg_abs->isa<AbstractSequence>()) {
+          return GetPhysicalViewAbs(arg_abs, sub_out_axes, axis_size);
         }
         if (sub_out_axes->isa<Int64Imm>()) {
           int axis = static_cast<int>(dyn_cast_ptr<Int64Imm>(sub_out_axes)->value());
-          return ExtendDim(&axis, arg_spec, axis_size);
+          return ExtendDim(&axis, arg_abs, axis_size);
         } else if (sub_out_axes->isa<None>()) {
-          return arg_spec;
+          return arg_abs;
         }
         MS_LOG(EXCEPTION) << "The axis in vmap's 'out_axes' should be a None or a scalar of type Int64Imm, but got a "
                           << sub_out_axes->ToString() << ".";
@@ -902,8 +939,8 @@ EvalResultPtr VmapEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &
 
 EvalResultPtr VirtualEvaluator::Eval(AnalysisEnginePtr, const AbstractBasePtrList &args_abs_list,
                                      const AnfNodeConfigPtr &out_conf) {
-  if (args_abs_list.size() != args_spec_list_.size()) {
-    MS_LOG(EXCEPTION) << "Arguments mismatch, parameters no: " << args_spec_list_.size()
+  if (args_abs_list.size() != args_abs_list_.size()) {
+    MS_LOG(EXCEPTION) << "Arguments mismatch, parameters no: " << args_abs_list_.size()
                       << ", arguments no: " << args_abs_list.size();
   }
   static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
@@ -916,7 +953,7 @@ EvalResultPtr VirtualEvaluator::Eval(AnalysisEnginePtr, const AbstractBasePtrLis
                    << "]: " << args_abs_list[i]->ToString();
       SetSequenceElementsUseFlagsRecursively(args_abs_list[i], true);
     }
-    (void)args_abs_list[i]->Join(args_spec_list_[i]);
+    (void)args_abs_list[i]->Join(args_abs_list_[i]);
   }
   return std::make_shared<EvalResult>(output_, std::make_shared<AttrValueMap>());
 }

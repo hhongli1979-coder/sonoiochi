@@ -21,8 +21,8 @@
 #include "acl/acl_rt.h"
 #include "runtime/kernel.h"
 #include "runtime/rt_model.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
-#include "debug/data_dump/dump_json_parser.h"
+#include "include/backend/anf_runtime_algorithm.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "proto/op_mapping_info.pb.h"
 #include "plugin/device/ascend/hal/device/ge_types_convert.h"
 #include "runtime/dev.h"
@@ -36,10 +36,17 @@ namespace ascend {
 #ifndef ENABLE_SECURITY
 bool KernelNeedDump(const CNodePtr &kernel) {
   if (AnfAlgo::GetKernelType(kernel) != TBE_KERNEL && AnfAlgo::GetKernelType(kernel) != AICPU_KERNEL &&
-      AnfAlgo::GetKernelType(kernel) != AKG_KERNEL) {
+      AnfAlgo::GetKernelType(kernel) != AKG_KERNEL && AnfAlgo::GetKernelType(kernel) != HCCL_KERNEL &&
+      AnfAlgo::GetKernelType(kernel) != ACL_KERNEL) {
     return false;
   }
   MS_EXCEPTION_IF_NULL(kernel);
+  uint32_t op_debug_mode = DumpJsonParser::GetInstance().op_debug_mode();
+  // If overflow detection is turned on, all kernels should be monitored.
+  if (op_debug_mode != kNoOverflow) {
+    MS_LOG(INFO) << "Overflow detection is turned on, all kernels should be monitored.";
+    return true;
+  }
   // dump all kernel if mode is set 0 in data_dump.json
   return DumpJsonParser::GetInstance().NeedDump(kernel->fullname_with_scope());
 }

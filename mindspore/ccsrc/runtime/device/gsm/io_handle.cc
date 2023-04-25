@@ -15,12 +15,54 @@
  */
 
 #include "runtime/device/gsm/io_handle.h"
+#ifdef _MSC_VER
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
 #include <memory>
 #include "utils/system/env.h"
+#include "include/common/utils/offload_context.h"
 
 namespace mindspore {
 namespace device {
 constexpr size_t kFileHeadOffset = 0;
+constexpr char kReadFileMode[] = "r+";
+
+void IOHandle::LoadAio(const std::string &aio_shared_lib_name, const std::string &instance_func_name) {
+#ifdef _MSC_VER
+  auto handle = LoadLibrary(aio_shared_lib_name.c_str());
+  if (handle == nullptr) {
+    MS_LOG(WARNING) << "Loading " << aio_shared_lib_name << " failed.";
+  }
+  auto get_aio_instance = reinterpret_cast<AsyncIO *(*)()>(GetProcAddress(handle, instance_func_name.c_str()));
+  if (get_aio_instance == nullptr) {
+    MS_LOG(WARNING) << "Getting function " << instance_func_name << " from " << aio_shared_lib_name << " failed.";
+    return;
+  }
+#else
+  auto handle = dlopen(aio_shared_lib_name.c_str(), RTLD_NOW);
+  if (handle == nullptr) {
+    MS_LOG(WARNING) << "Loading " << aio_shared_lib_name << " failed. Error message: " << dlerror();
+    return;
+  }
+  auto get_aio_instance = reinterpret_cast<AsyncIO *(*)()>(dlsym(handle, instance_func_name.c_str()));
+  if (get_aio_instance == nullptr) {
+    MS_LOG(WARNING) << "Getting function " << instance_func_name << " from " << aio_shared_lib_name
+                    << " failed. Error message: " << dlerror();
+    return;
+  }
+#endif
+  aio_ = get_aio_instance();
+  MS_EXCEPTION_IF_NULL(aio_);
+  const auto &offload_context = OffloadContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(offload_context);
+  if (!aio_->Init({offload_context->aio_block_size(), offload_context->aio_queue_depth()})) {
+    MS_LOG(WARNING) << "Init aio plugin failed, block size: " << offload_context->aio_block_size()
+                    << ", queue depth: " << offload_context->aio_queue_depth();
+    aio_ = nullptr;
+  }
+}
 
 bool IOHandle::Read(const std::string &file_name, void *data, size_t byte_num) {
   if (aio_ != nullptr) {
@@ -28,7 +70,7 @@ bool IOHandle::Read(const std::string &file_name, void *data, size_t byte_num) {
   }
   const auto &fs = system::Env::GetFileSystem();
   MS_EXCEPTION_IF_NULL(fs);
-  auto file = fs->CreateWriteFile(GetSwapFileWholeName(file_name));
+  auto file = fs->CreateWriteFile(file_name, kReadFileMode);
   MS_EXCEPTION_IF_NULL(file);
   return file->PRead(data, byte_num, kFileHeadOffset);
 }
@@ -39,7 +81,7 @@ bool IOHandle::Write(const std::string &file_name, const void *data, size_t byte
   }
   const auto &fs = system::Env::GetFileSystem();
   MS_EXCEPTION_IF_NULL(fs);
-  auto file = fs->CreateWriteFile(GetSwapFileWholeName(file_name));
+  auto file = fs->CreateWriteFile(file_name);
   MS_EXCEPTION_IF_NULL(file);
   return file->PWrite(data, byte_num, kFileHeadOffset);
 }
@@ -50,7 +92,7 @@ bool IOHandle::ReadAsync(const std::string &file_name, void *data, size_t byte_n
   }
   const auto &fs = system::Env::GetFileSystem();
   MS_EXCEPTION_IF_NULL(fs);
-  auto file = fs->CreateWriteFile(GetSwapFileWholeName(file_name));
+  auto file = fs->CreateWriteFile(file_name, kReadFileMode);
   MS_EXCEPTION_IF_NULL(file);
   *token = kInvalidAsyncIOToken;
   return file->PRead(data, byte_num, kFileHeadOffset);
@@ -62,7 +104,7 @@ bool IOHandle::WriteAsync(const std::string &file_name, const void *data, size_t
   }
   const auto &fs = system::Env::GetFileSystem();
   MS_EXCEPTION_IF_NULL(fs);
-  auto file = fs->CreateWriteFile(GetSwapFileWholeName(file_name));
+  auto file = fs->CreateWriteFile(file_name);
   MS_EXCEPTION_IF_NULL(file);
   *token = kInvalidAsyncIOToken;
   return file->PWrite(data, byte_num, kFileHeadOffset);
@@ -73,19 +115,15 @@ bool IOHandle::Wait(AsyncIOToken token) { return aio_ == nullptr || aio_->Wait(t
 bool IOHandle::DeleteSwapFile(const std::string &file_name) const {
   const auto &fs = system::Env::GetFileSystem();
   MS_EXCEPTION_IF_NULL(fs);
-  return fs->DeleteFile(GetSwapFileWholeName(file_name));
+  return fs->DeleteFile(file_name);
 }
 
 bool IOHandle::CreateSwapFile(const std::string &file_name) const {
   const auto &fs = system::Env::GetFileSystem();
   MS_EXCEPTION_IF_NULL(fs);
-  auto file = fs->CreateWriteFile(GetSwapFileWholeName(file_name));
+  auto file = fs->CreateWriteFile(file_name);
   MS_EXCEPTION_IF_NULL(file);
   return true;
-}
-
-std::string IOHandle::GetSwapFileWholeName(const std::string &file_name) const {
-  return swap_path_ + file_name + ".data";
 }
 }  // namespace device
 }  // namespace mindspore

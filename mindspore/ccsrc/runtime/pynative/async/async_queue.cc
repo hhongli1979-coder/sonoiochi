@@ -25,12 +25,11 @@
 
 namespace mindspore {
 namespace pynative {
-AsyncQueue::AsyncQueue() { worker_ = std::make_shared<std::thread>(&AsyncQueue::WorkerLoop, this); }
-
 AsyncQueue::~AsyncQueue() { WorkerJoin(); }
 
 void AsyncQueue::WorkerLoop() {
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
+  // cppcheck-suppress unreadVariable
   SignalGuard sig([](int, siginfo_t *, void *) {
     int this_pid = getpid();
     MS_LOG(WARNING) << "Process " << this_pid << " receive KeyboardInterrupt signal.";
@@ -65,12 +64,24 @@ void AsyncQueue::WorkerLoop() {
         task_cond_var_.notify_all();
       }
     } catch (const std::exception &e) {
-      MS_LOG(ERROR) << "Run task failed, error msg:" << e.what();
+      MS_LOG(WARNING) << "Run task failed, error msg:" << e.what();
       {
+        // cppcheck-suppress unreadVariable
         std::unique_lock<std::mutex> lock(task_mutex_);
-        std::queue<std::shared_ptr<AsyncTask>> empty;
-        std::swap(tasks_, empty);
+
         MsException::Instance().SetException();
+        // MsException is unreliable because it gets modified everywhere.
+        auto e_ptr = std::current_exception();
+        task->SetException(e_ptr);
+        while (!tasks_.empty()) {
+          auto &t = tasks_.front();
+          if (t->task_type() == kExitTask) {
+            break;
+          }
+          t->SetException(e_ptr);
+          tasks_.pop();
+        }
+
         task_cond_var_.notify_all();
       }
     }
@@ -78,32 +89,50 @@ void AsyncQueue::WorkerLoop() {
 }
 
 void AsyncQueue::Push(const std::shared_ptr<AsyncTask> &task) {
+  if (worker_ == nullptr) {
+    worker_ = std::make_shared<std::thread>(&AsyncQueue::WorkerLoop, this);
+  }
+  // cppcheck-suppress unreadVariable
   std::lock_guard<std::mutex> lock(task_mutex_);
   tasks_.push(task);
   task_cond_var_.notify_all();
 }
 
 void AsyncQueue::Wait() {
+  if (worker_ == nullptr) {
+    return;
+  }
+  // Avoid deadlock.
+  if (worker_->get_id() == std::this_thread::get_id()) {
+    return;
+  }
   std::unique_lock<std::mutex> lock(task_mutex_);
   task_cond_var_.wait(lock, [this]() { return tasks_.empty(); });
   MsException::Instance().CheckException();
 }
 
 bool AsyncQueue::Empty() {
+  // cppcheck-suppress unreadVariable
   std::lock_guard<std::mutex> lock(task_mutex_);
   return tasks_.empty();
 }
 
 void AsyncQueue::Clear() {
   {
+    // cppcheck-suppress unreadVariable
     std::lock_guard<std::mutex> lock(task_mutex_);
     if (tasks_.empty()) {
       return;
     }
-    std::queue<std::shared_ptr<AsyncTask>> empty;
-    std::swap(tasks_, empty);
-    auto task = std::make_shared<WaitTask>();
-    tasks_.push(task);
+
+    ClearTaskWithException();
+
+    // Avoid to push task after WorkerJoin.
+    if (worker_ != nullptr && worker_->joinable()) {
+      auto task = std::make_shared<WaitTask>();
+      tasks_.push(task);
+    }
+
     task_cond_var_.notify_all();
   }
   // There is still one task in progress
@@ -112,20 +141,34 @@ void AsyncQueue::Clear() {
 
 void AsyncQueue::Reset() {
   {
+    // cppcheck-suppress unreadVariable
     std::lock_guard<std::mutex> lock(task_mutex_);
     if (tasks_.empty()) {
       return;
     }
-    std::queue<std::shared_ptr<AsyncTask>> empty;
-    std::swap(tasks_, empty);
+
+    ClearTaskWithException();
+    MS_LOG(DEBUG) << "Reset AsyncQueue";
+  }
+}
+
+void AsyncQueue::ClearTaskWithException() {
+  while (!tasks_.empty()) {
+    auto &t = tasks_.front();
+    t->SetException(std::make_exception_ptr(std::runtime_error("Clean up tasks that are not yet running")));
+    tasks_.pop();
   }
 }
 
 void AsyncQueue::WorkerJoin() {
   try {
+    if (worker_ == nullptr) {
+      return;
+    }
     // Avoid worker thread join itself which will cause deadlock
     if (worker_->joinable() && worker_->get_id() != std::this_thread::get_id()) {
       {
+        // cppcheck-suppress unreadVariable
         std::lock_guard<std::mutex> lock(task_mutex_);
         auto task = std::make_shared<ExitTask>();
         tasks_.push(task);
@@ -134,6 +177,7 @@ void AsyncQueue::WorkerJoin() {
       }
       worker_->join();
       MS_LOG(DEBUG) << "Worker join finish";
+      MsException::Instance().CheckException();
     }
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "WorkerJoin failed: " << e.what();

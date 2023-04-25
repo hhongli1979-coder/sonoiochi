@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,7 +20,7 @@
 
 #include "plugin/device/ascend/kernel/tbe/tiling/op_tiling_adapter.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/hal/device/ge_types_convert.h"
 #include "include/common/utils/utils.h"
@@ -87,16 +87,22 @@ std::string OpTilingCalculateAdapter::GetRealOpType(const std::string &op_type) 
   return iter->second;
 }
 
-std::map<std::string, std::string> OpTilingCalculateAdapter::GetConvertAttr(const std::string &op_type) const {
-  std::map<std::string, std::string> attrs;
-  static const std::map<std::string, std::map<std::string, std::string>> op_type_map = {
-    {"ArgMaxWithValue", {{"axis", "dimension"}}},
-    {"ArgMinWithValue", {{"axis", "dimension"}}},
-    {"DepthToSpace", {{"block_size", "block_size"}}},
-    {"Conv2D", {{"pad_list", "pads"}, {"dilation", "dilations"}, {"stride", "strides"}}},
-    {"BatchMatMul", {{"transpose_x1", "adj_x1"}, {"transpose_x2", "adj_x2"}}}};
+ValuePtr OpTilingCalculateAdapter::GetAttrDefaultValue(const std::string &op_type, const std::string &attr_name) const {
+  static const std::map<std::string, std::map<std::string, ValuePtr>> op_type_map = {
+    {"Iou", {{"aligned", std::make_shared<BoolImm>(false)}}},
+    {"NLLLoss", {{"ignore_index", std::make_shared<Int64Imm>(-100)}}}};
   auto iter = op_type_map.find(op_type);
-  return iter == op_type_map.end() ? attrs : iter->second;
+  if (iter == op_type_map.end()) {
+    return nullptr;
+  } else {
+    auto attrs_map = iter->second;
+    auto ret = attrs_map.find(attr_name);
+    if (ret == attrs_map.end()) {
+      return nullptr;
+    } else {
+      return ret->second;
+    }
+  }
 }
 
 std::string OpTilingCalculateAdapter::GetOutputName(const CNodePtr &node, size_t index) {
@@ -128,6 +134,41 @@ ShapeVector OpTilingCalculateAdapter::UpdateShape(const ShapeVector &shape, cons
     return trans::PaddingShape(shape, check_format);
   }
   return shape;
+}
+
+void OpTilingCalculateAdapter::ConstructNodeInputAnchor(
+  const ::ge::NodePtr &node, ::ge::ComputeGraphPtr *ge_graph,
+  const std::map<std::size_t, ::ge::NodePtr> &constant_ops) const {
+  MS_EXCEPTION_IF_NULL(ge_graph);
+  MS_EXCEPTION_IF_NULL(node);
+  auto input_data_anchors = node->GetAllInDataAnchors();
+  for (size_t i = 0; i < input_data_anchors.size(); ++i) {
+    ::ge::NodePtr input_node = nullptr;
+    auto iter = constant_ops.find(i);
+    if (iter != constant_ops.end()) {
+      input_node = iter->second;
+    } else {
+      auto node_type = node->GetType();
+      auto op_name_tmp = node_type + "_input_" + std::to_string(i);
+      auto op_desc_tmp = std::make_shared<::ge::OpDesc>(op_name_tmp, op_name_tmp);
+      MS_EXCEPTION_IF_NULL(op_desc_tmp);
+      ::ge::GeTensorDesc output_tensor;
+      (void)op_desc_tmp->AddOutputDesc("y", output_tensor);
+      input_node = (*ge_graph)->AddNode(op_desc_tmp);
+    }
+    if (input_node->Init() != ::ge::GRAPH_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Construct tmp node failed.";
+    }
+    auto output_data_anchor = input_node->GetOutDataAnchor(0);
+    auto input_data_anchor = input_data_anchors.at(i);
+    if (!output_data_anchor || !input_data_anchor) {
+      MS_LOG(EXCEPTION) << "Output_data_anchor or input_data_anchor is null, idx: " << i
+                        << ", node name: " << node->GetType();
+    }
+    if (input_data_anchor->LinkFrom(output_data_anchor) != ::ge::GRAPH_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Link from output anchor failed, input idx:" << i << ", node name: " << node->GetType();
+    }
+  }
 }
 
 void OpTilingCalculateAdapter::ConvertInputShapeAndType(const CNodePtr &node, ::ge::OpDescPtr *op_desc) {
@@ -163,6 +204,7 @@ void OpTilingCalculateAdapter::ConvertInputShapeAndType(const CNodePtr &node, ::
     ge_tensor_desc.SetOriginShape(::ge::GeShape(ms_ori_tmp_shape));
     ge_tensor_desc.SetName(input_name);
     (void)(*op_desc)->AddInputDesc(input_name, ge_tensor_desc);
+    (*op_desc)->AppendIrInput(input_name, ::ge::IrInputType::kIrInputRequired);
   }
 }
 
@@ -193,6 +235,7 @@ void OpTilingCalculateAdapter::ConvertOutputShapeAndType(const CNodePtr &node, :
     ge_tensor_desc.SetOriginShape(::ge::GeShape(ms_ori_tmp_shape));
     ge_tensor_desc.SetName(output_name);
     (void)(*op_desc)->AddOutputDesc(output_name, ge_tensor_desc);
+    (*op_desc)->AppendIrOutput(output_name, ::ge::IrOutputType::kIrOutputRequired);
   }
 }
 
@@ -204,7 +247,7 @@ void OpTilingCalculateAdapter::ConvertAttrs(const CNodePtr &node, ::ge::OpDescPt
   if (primitive == nullptr || SkipOpConvert(primitive->name())) {
     return;
   }
-  auto to_convert_attr = GetConvertAttr(primitive->name());
+
   auto op_info_ptr = mindspore::kernel::tbe::TbeDynamicShapeUtil::FindOp(op_name_, node);
   MS_EXCEPTION_IF_NULL(op_info_ptr);
   for (const auto &attr : op_info_ptr->attrs_ptr()) {
@@ -212,8 +255,11 @@ void OpTilingCalculateAdapter::ConvertAttrs(const CNodePtr &node, ::ge::OpDescPt
     auto ms_attr_name = kernel::SuperBar::GetSBMSAttrByKernelAttr(primitive->name(), kernel_attr_name);
     auto value = primitive->GetAttr(ms_attr_name);
     if (value == nullptr) {
-      MS_LOG(DEBUG) << "kernel attr: " << kernel_attr_name << ", ms attr: " << ms_attr_name << "s value is empty!";
-      continue;
+      value = GetAttrDefaultValue(primitive->name(), kernel_attr_name);
+      if (value == nullptr) {
+        MS_LOG(DEBUG) << "kernel attr: " << kernel_attr_name << ", ms attr: " << ms_attr_name << "s value is empty!";
+        continue;
+      }
     }
 
     MS_EXCEPTION_IF_NULL(value);
@@ -250,6 +296,7 @@ void OpTilingCalculateAdapter::ConvertAttrs(const CNodePtr &node, ::ge::OpDescPt
       MS_LOG(EXCEPTION) << "Currently not support to convert the attr '" << kernel_attr_name
                         << "' with value: " << value->ToString() << ", perhaps you should add more supported type.";
     }
+    (*op_desc)->AppendIrAttrName(kernel_attr_name);
   }
 }
 
@@ -284,7 +331,7 @@ void OpTilingCalculateAdapter::ConvertAtomicCompileInfo(const CNodePtr &node, ::
     vector<int64_t> output_indexs;
     auto help = common::AnfAlgo::GetNodeAttr<std::vector<size_t>>(node, kAttrAtomicOutputIndexs);
     std::transform(help.begin(), help.end(), std::back_inserter(output_indexs), SizeToLong);
-    ::ge::AttrUtils::SetListInt(*(*op_desc), ::ge::ATOMIC_ATTR_OUTPUT_INDEX, output_indexs);
+    (void)::ge::AttrUtils::SetListInt(*(*op_desc), ::ge::ATOMIC_ATTR_OUTPUT_INDEX, output_indexs);
     auto output_mem_size = kernel_mod->GetOutputSizeList();
     for (auto index : output_indexs) {
       auto output_size = static_cast<int64_t>((output_mem_size.at(index) + kMemAlignSize + kAlignBtyes - 1) /
@@ -341,17 +388,15 @@ void OpTilingCalculateAdapter::ConvertAtomicCompileInfo(const CNodePtr &node, ::
     ge_tensor_desc, static_cast<uint8_t *>(tensor_data->data_c()), IntToSize(tensor_data->Size()));
   (void)op_desc->AddOutputDesc(name, ge_tensor_desc);
   ::ge::NodePtr constant_op = (*ge_graph)->AddNode(op_desc);
-  ::ge::OpDescUtils::SetWeights(constant_op, {ge_tensor});
+  (void)::ge::OpDescUtils::SetWeights(constant_op, {ge_tensor});
   (void)::ge::AttrUtils::SetTensor(op_desc, ATTR_NAME_WEIGHTS, ge_tensor);
   return constant_op;
 }
 
-std::vector<std::tuple<std::size_t, ::ge::NodePtr>> OpTilingCalculateAdapter::ConvertDepends(
-  const CNodePtr &node, const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map, ::ge::OpDescPtr *op_desc,
+std::map<std::size_t, ::ge::NodePtr> OpTilingCalculateAdapter::ConvertDepends(
+  const CNodePtr &node, const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map, const ::ge::OpDescPtr &op_desc,
   ::ge::ComputeGraphPtr *ge_graph) {
   MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(op_desc);
-  MS_EXCEPTION_IF_NULL(*op_desc);
   auto depends_list_me = abstract::GetValueDependArgIndices(node);
   if (depends_list_me.empty() || AnfAlgo::IsDynamicShapeSkipExecute(node)) {
     MS_LOG(DEBUG) << "The node " << op_name_ << " has no infer depend.";
@@ -364,7 +409,7 @@ std::vector<std::tuple<std::size_t, ::ge::NodePtr>> OpTilingCalculateAdapter::Co
 
   auto input_names_attr = common::AnfAlgo::GetNodeAttr<std::vector<std::string>>(node, "input_names");
   std::vector<std::string> op_infer_depends;
-  std::vector<std::tuple<std::size_t, ::ge::NodePtr>> constant_ops;
+  std::map<std::size_t, ::ge::NodePtr> constant_ops;
   for (auto index : depends_list_me) {
     if (LongToSize(index) > input_names_attr.size()) {
       MS_LOG(EXCEPTION) << "Input index " << index << " should not be greater than input_names' size "
@@ -379,14 +424,14 @@ std::vector<std::tuple<std::size_t, ::ge::NodePtr>> OpTilingCalculateAdapter::Co
     auto const_tensor = iter->second;
     auto device_type = AnfAlgo::GetInputDeviceDataType(node, index);
     if (const_tensor->data_type() != device_type) {
-      const_tensor->set_data_type(device_type);
+      (void)const_tensor->set_data_type(device_type);
     }
     ::ge::NodePtr ge_constant_op = NewConstantOp(node, depend_name, const_tensor, ge_graph, index);
     auto original_index = AnfAlgo::GetInputKernelIdxByGraphIdx(node, index);
-    constant_ops.emplace_back(std::tuple<std::size_t, ::ge::NodePtr>(original_index, ge_constant_op));
+    constant_ops[original_index] = ge_constant_op;
     op_infer_depends.emplace_back(depend_name);
   }
-  (void)(*op_desc)->SetOpInferDepends(op_infer_depends);
+  (void)op_desc->SetOpInferDepends(op_infer_depends);
   return constant_ops;
 }
 
@@ -446,7 +491,7 @@ void OpTilingCalculateAdapter::InitOpIoName(const CNodePtr &node) {
 }
 
 ::ge::NodePtr OpTilingCalculateAdapter::CreateGeNode(const CNodePtr &node, ::ge::ComputeGraphPtr *ge_graph,
-                                                     const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map,
+                                                     const std::map<uint32_t, tensor::TensorPtr> &,
                                                      const std::string &op_compile_info) {
   MS_EXCEPTION_IF_NULL(node);
   op_name_ = common::AnfAlgo::GetCNodeName(node);
@@ -461,12 +506,9 @@ void OpTilingCalculateAdapter::InitOpIoName(const CNodePtr &node) {
   ConvertAttrs(node, &op_desc);
   ConvertCompileInfo(node, &op_desc);
   ConvertAtomicCompileInfo(node, &op_desc);
-  std::vector<std::tuple<std::size_t, ::ge::NodePtr>> constant_ops =
-    ConvertDepends(node, depend_tensor_map, &op_desc, ge_graph);
   MS_EXCEPTION_IF_NULL(ge_graph);
   MS_EXCEPTION_IF_NULL(*ge_graph);
   auto ge_node = (*ge_graph)->AddNode(op_desc);
-  AddEdge(ge_node, constant_ops);
   return ge_node;
 }
 
@@ -481,7 +523,10 @@ void OpTilingCalculateAdapter::InitOpIoName(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(ge_graph);
   MS_EXCEPTION_IF_NULL(*ge_graph);
-  return CreateGeNode(node, ge_graph, depend_tensor_map, op_compile_info);
+  auto ge_node = CreateGeNode(node, ge_graph, depend_tensor_map, op_compile_info);
+  auto constant_ops = ConvertDepends(node, depend_tensor_map, ge_node->GetOpDesc(), ge_graph);
+  ConstructNodeInputAnchor(ge_node, ge_graph, constant_ops);
+  return ge_node;
 }
 
 ::ge::Operator OpTilingCalculateAdapter::AnfNodeToGeOperatorAdapter(

@@ -25,6 +25,7 @@
 #include "ir/param_info.h"
 #include "ir/value.h"
 #include "ir/map_tensor.h"
+#include "pipeline/jit/fallback.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/parse/parse.h"
 #include "include/common/utils/python_adapter.h"
@@ -74,10 +75,16 @@ struct AnfDumpHandlerRegister {
 } callback_register;
 }  // namespace
 
+PyObjectWrapper::~PyObjectWrapper() {
+  py::gil_scoped_acquire acquire_gil;
+  obj_ = nullptr;
+}
+
 abstract::AbstractBasePtr MsClassObject::ToAbstract() {
+  py::gil_scoped_acquire acquire;
   auto abs_scalar =
     std::make_shared<abstract::AbstractScalar>(shared_from_base<MsClassObject>(), std::make_shared<MsClassType>());
-  AbstractBasePtrList args_spec_list = {abs_scalar};
+  AbstractBasePtrList args_abs_list = {abs_scalar};
   abstract::PrimitiveAbstractClosurePtr func_ptr = nullptr;
   bool is_class_type = parse::data_converter::IsClassType(obj());
   if (is_class_type) {
@@ -87,7 +94,7 @@ abstract::AbstractBasePtr MsClassObject::ToAbstract() {
     // Class instance as func, such as net(x, y)
     func_ptr = std::make_shared<abstract::PrimitiveAbstractClosure>(prim::kPrimCallInstance);
   }
-  auto ret_val = std::make_shared<abstract::PartialAbstractClosure>(func_ptr, args_spec_list);
+  auto ret_val = std::make_shared<abstract::PartialAbstractClosure>(func_ptr, args_abs_list);
   ret_val->set_value_desc(ToString());
   return ret_val;
 }
@@ -103,6 +110,7 @@ static inline bool IsSupportedCreateInstanceType(const py::object &obj) {
 }
 
 abstract::AbstractBasePtr ClassType::ToAbstract() {
+  py::gil_scoped_acquire acquire;
   auto abs_scalar =
     std::make_shared<abstract::AbstractScalar>(shared_from_base<ClassType>(), std::make_shared<TypeType>());
 
@@ -112,10 +120,10 @@ abstract::AbstractBasePtr ClassType::ToAbstract() {
   if (use_fallback && !IsSupportedCreateInstanceType(obj())) {
     return abs_scalar;
   }
-  AbstractBasePtrList args_spec_list = {abs_scalar};
+  AbstractBasePtrList args_abs_list = {abs_scalar};
 
   auto func_ptr = std::make_shared<abstract::PrimitiveAbstractClosure>(prim::kPrimCreateInstance);
-  auto ret_val = std::make_shared<abstract::PartialAbstractClosure>(func_ptr, args_spec_list);
+  auto ret_val = std::make_shared<abstract::PartialAbstractClosure>(func_ptr, args_abs_list);
   ret_val->set_value_desc(ToString());
   return ret_val;
 }
@@ -271,6 +279,30 @@ bool HasVariableLenAttr(const py::object &obj) {
   return py::hasattr(obj, variable_len_attr) && py::cast<bool>(py::getattr(obj, variable_len_attr));
 }
 
+AnfNodePtr ConvertInterpretedObjForResolve(const AnfNodePtr &origin_node, const ValuePtr &convert_result,
+                                           const FuncGraphPtr &func_graph) {
+  if (convert_result->isa<InterpretedObject>() && !origin_node->has_user_data("__py_interpret_local_value_flag__")) {
+    constexpr auto recursive_level = 2;
+    MS_LOG(DEBUG) << "Convert InterpretedObj for resolve, node: " << origin_node->DebugString(recursive_level);
+    return ConvertInterpretedObjectToPyExecute(func_graph, convert_result, origin_node);
+  }
+  return nullptr;
+}
+
+void UpdateRecomputeScope(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple);
+
+  for (const auto &node : nodes) {
+    const auto &origin_scope_name = node->scope()->name();
+    if (node->isa<CNode>() && origin_scope_name.compare(0, strlen(kAttrRecompute), kAttrRecompute) != 0) {
+      std::stringstream scope_name_buffer;
+      scope_name_buffer << kAttrRecompute << "_" << origin_scope_name;
+      node->set_scope(std::make_shared<Scope>(scope_name_buffer.str()));
+    }
+  }
+}
+
 AnfNodePtr ConvertObjectToNode(const AnfNodePtr &origin_node, const py::object &obj, const FuncGraphPtr &func_graph) {
   // When the cell is set recomputed, it should not use old scope from cache.
   MS_EXCEPTION_IF_NULL(origin_node);
@@ -297,17 +329,23 @@ AnfNodePtr ConvertObjectToNode(const AnfNodePtr &origin_node, const py::object &
   bool interpret_without_internal =
     (IsPrimitiveCNode(origin_node, prim::kPrimPyInterpret) && !origin_node->interpret_internal_type()) ||
     origin_node->interpret();
-  static const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
-  if (!support_fallback_runtime && !interpret_without_internal && convert_result->isa<InterpretedObject>()) {
+  static const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() == kLax);
+  MS_EXCEPTION_IF_NULL(convert_result);
+  if (allow_fallback_runtime) {
+    AnfNodePtr interpreted_output = ConvertInterpretedObjForResolve(origin_node, convert_result, func_graph);
+    if (interpreted_output != nullptr) {
+      return interpreted_output;
+    }
+  } else if (!interpret_without_internal && convert_result->isa<InterpretedObject>()) {
     auto type_str = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_PARSE_GET_TYPE, obj);
     MS_EXCEPTION(TypeError) << "Do not support to convert " << py::str(type_str) << " object into graph node."
                             << ".\nFor more details, please refer to "
                             << "https://mindspore.cn/docs/zh-CN/master/search.html?q=Do+not+support+to+convert+object"
                             << "+into+graph+node&check_keywords=yes&area=default\n";
   }
-  MS_EXCEPTION_IF_NULL(convert_result);
+
   if (convert_result->isa<FuncGraph>() && has_recompute_scope) {
-    UpdateDebugInfo(convert_result->cast<FuncGraphPtr>(), origin_node->scope(), origin_node->debug_info());
+    UpdateRecomputeScope(convert_result->cast<FuncGraphPtr>());
   }
   ConvertLoadedGraph(func_graph, convert_result);
   AnfNodePtr output = NewValueNode(convert_result);
@@ -515,8 +553,10 @@ AnfNodePtr ResolveCellWithAttr(const FuncGraphManagerPtr &manager, const py::obj
   if (!data_converter::IsCellInstance(obj)) {
     AnfNodePtr resolved_node = ResolveObjectAndAddToManager(manager, obj, resolve_node);
     AnfNodePtrList inputs = {NewValueNode(prim::kPrimGetAttr), resolved_node, attr};
-    MS_EXCEPTION_IF_NULL(get_attr_node->func_graph());
-    AnfNodePtr res_node = get_attr_node->func_graph()->NewCNodeInOrder(std::move(inputs));
+    auto cur_func = get_attr_node->func_graph();
+    MS_EXCEPTION_IF_NULL(cur_func);
+    AnfNodePtr res_node = cur_func->NewCNode(std::move(inputs));
+    cur_func->ReplaceInOrder(get_attr_node, res_node);
     return res_node;
   }
 

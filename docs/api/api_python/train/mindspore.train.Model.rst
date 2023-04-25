@@ -42,9 +42,9 @@
 
         数据下沉模式下构建计算图和数据图。
 
-        .. warning:: 这是一个实验性接口，后续可能删除或修改。
+        .. warning:: 这是一个实验性API，后续可能修改或删除。
 
-        .. note:: 如果预先调用该接口构建计算图，那么 `Model.train` 会直接执行计算图。预构建计算图目前仅支持GRAPH_MOD模式和Ascend处理器。仅支持数据下沉模式。
+        .. note:: 如果预先调用该接口构建计算图，那么 `Model.train` 会直接执行计算图。预构建计算图目前仅支持GRAPH_MODE模式和Ascend处理器。仅支持数据下沉模式。
 
         参数：
             - **train_dataset** (Dataset) - 一个训练集迭代器。如果定义了 `train_dataset` ，将会构建训练计算图。默认值：None。
@@ -70,6 +70,10 @@
         返回：
             Dict，key是用户定义的评价指标名称，value是以推理模式运行的评估结果。
 
+        教程样例：
+            - `高阶封装：Model - 训练及保存模型
+              <https://mindspore.cn/tutorials/zh-CN/master/advanced/model.html#训练及保存模型>`_
+
     .. py:method:: eval_network
         :property:
 
@@ -84,7 +88,7 @@
 
         如果 `valid_dataset` 不为None，在训练过程中同时执行推理。
 
-        更多详细信息请参考 `mindspore.train.Model.train` 和 `mindspore.train.Model.eval`。
+        更多详细信息请参考 :func:`mindspore.train.Model.train` 和 :func:`mindspore.train.Model.eval`。
 
         参数：
             - **epoch** (int) - 训练执行轮次。通常每个epoch都会使用全量数据集进行训练。当 `dataset_sink_mode` 设置为True且 `sink_size` 大于零时，则每个epoch训练次数为 `sink_size` 而不是数据集的总步数。如果 `epoch` 与 `initial_epoch` 一起使用，它表示训练的最后一个 `epoch` 是多少。
@@ -96,6 +100,10 @@
             - **valid_dataset_sink_mode** (bool) - 推理数据是否直接下沉至处理器进行处理。默认值：False。
             - **sink_size** (int) - 控制每次数据下沉的数据量。`dataset_sink_mode` 为False时 `sink_size` 无效。如果sink_size=-1，则每一次epoch下沉完整数据集。如果sink_size>0，则每一次epoch下沉数据量为sink_size的数据集。默认值：-1。
             - **initial_epoch** (int) - 从哪个epoch开始训练，一般用于中断恢复训练场景。
+
+        教程样例：
+            - `高阶封装：Model - 训练及保存模型
+              <https://mindspore.cn/tutorials/zh-CN/master/advanced/model.html#训练及保存模型>`_
 
     .. py:method:: infer_predict_layout(*predict_data)
 
@@ -116,7 +124,7 @@
 
         在 `AUTO_PARALLEL` 或 `SEMI_AUTO_PARALLEL` 模式下为训练网络生成参数layout。当前仅支持在数据下沉模式下使用。
 
-        .. warning:: 这是一个实验性的原型，可能会被改变或删除。
+        .. warning:: 这是一个实验性API，后续可能修改或删除。
 
         .. note:: 这是一个预编译函数。参数必须与Model.train()函数相同。
 
@@ -173,4 +181,4 @@
         获得该模型的训练网络。
 
         返回：
-            预测网络实例。
+            训练网络实例。

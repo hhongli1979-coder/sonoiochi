@@ -20,9 +20,9 @@
 #include "include/common/utils/utils.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "plugin/device/ascend/optimizer/create_node_helper.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "runtime/device/kernel_info.h"
+#include "include/backend/kernel_info.h"
 #include "kernel/oplib/oplib.h"
 #include "utils/ms_context.h"
 
@@ -63,6 +63,7 @@ CNodePtr Insert(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std
     }
     if (kernel_graph == nullptr) {
       new_node = std::make_shared<CNode>(*cnode);
+      new_node->CloneUserData(cnode);
     } else {
       new_node = kernel_graph->NewCNode(cnode);
     }

@@ -114,9 +114,13 @@ mindspore.dataset
     mindspore.dataset.Flowers102Dataset
     mindspore.dataset.Food101Dataset
     mindspore.dataset.ImageFolderDataset
+    mindspore.dataset.KITTIDataset
     mindspore.dataset.KMnistDataset
+    mindspore.dataset.LFWDataset
+    mindspore.dataset.LSUNDataset
     mindspore.dataset.ManifestDataset
     mindspore.dataset.MnistDataset
+    mindspore.dataset.OmniglotDataset
     mindspore.dataset.PhotoTourDataset
     mindspore.dataset.Places365Dataset
     mindspore.dataset.QMnistDataset
@@ -148,8 +152,10 @@ mindspore.dataset
     mindspore.dataset.IMDBDataset
     mindspore.dataset.IWSLT2016Dataset
     mindspore.dataset.IWSLT2017Dataset
+    mindspore.dataset.Multi30kDataset
     mindspore.dataset.PennTreebankDataset
     mindspore.dataset.SogouNewsDataset
+    mindspore.dataset.SQuADDataset
     mindspore.dataset.SST2Dataset
     mindspore.dataset.TextFileDataset
     mindspore.dataset.UDPOSDataset
@@ -165,6 +171,9 @@ mindspore.dataset
     :nosignatures:
     :template: classtemplate_inherited.rst
 
+    mindspore.dataset.CMUArcticDataset
+    mindspore.dataset.GTZANDataset
+    mindspore.dataset.LibriTTSDataset
     mindspore.dataset.LJSpeechDataset
     mindspore.dataset.SpeechCommandsDataset
     mindspore.dataset.TedliumDataset
@@ -261,6 +270,7 @@ config模块能够设置或获取数据处理的全局配置参数。
     mindspore.dataset.config.get_multiprocessing_timeout_interval
     mindspore.dataset.config.set_error_samples_mode
     mindspore.dataset.config.get_error_samples_mode
+    mindspore.dataset.config.ErrorSamplesMode
 
 其他
 -----
@@ -284,3 +294,4 @@ config模块能够设置或获取数据处理的全局配置参数。
     mindspore.dataset.show
     mindspore.dataset.sync_wait_for_dataset
     mindspore.dataset.utils.imshow_det_bbox
+    mindspore.dataset.utils.LineReader

@@ -32,10 +32,10 @@
 #include "backend/common/somas/somas_solver_pre.h"
 #include "backend/common/somas/somas_stream.h"
 #include "backend/common/somas/somas_parameter.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "backend/common/session/kernel_graph.h"
-#include "runtime/hardware/device_type.h"
+#include "include/backend/kernel_graph.h"
+#include "include/backend/device_type.h"
 #include "include/backend/visible.h"
 
 namespace mindspore {
@@ -80,7 +80,7 @@ class BACKEND_EXPORT Somas {
   Somas &operator=(const Somas &) = delete;
   virtual ~Somas() = default;
 
-  bool IsSupportSomas(const session::KernelGraph &graph);
+  bool IsSupportSomas(const session::KernelGraph &graph) const;
   bool Assign(const session::KernelGraph &graph);
   bool Assign(const KernelGraphPtr &graph_ptr);
   std::string SomasInfo(bool calc_hash = false) const;

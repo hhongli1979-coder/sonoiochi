@@ -30,7 +30,6 @@
 #include "utils/any.h"
 #include "utils/hash_map.h"
 #include "base/base.h"
-#include "base/user_data.h"
 #include "ir/dtype.h"
 #include "ir/value.h"
 #include "ir/tensor.h"
@@ -54,11 +53,39 @@ class MS_CORE_API AbstractBase : public Base {
   /// \brief Constructor of AbstractBase.
   ///
   /// \param[in] value The real value (if any) of an anf node. Default: nullptr.
-  /// \param[in] type The type of an anf node. Default: kAnyType.
+  /// \param[in] type The type of an anf node. Default: kTypeAny.
   /// \param[in] shape The dimension of an anf node. Default: kNoShape.
-  explicit AbstractBase(const ValuePtr &value = nullptr, const TypePtr &type = kAnyType,
+  explicit AbstractBase(const ValuePtr &value = nullptr, const TypePtr &type = kTypeAny,
                         const BaseShapePtr &shape = kNoShape)
       : value_(value), type_(type), shape_(shape) {}
+
+  /// \brief Copy constructor
+  /// \param[in] abstract_base an abstract
+  AbstractBase(const AbstractBase &other)
+      : Base(other),
+        name_(other.name_),
+        value_(other.value_),
+        type_(other.type_),
+        shape_(other.shape_),
+        value_desc_(other.value_desc_) {
+    user_data_ = other.user_data_;
+  }
+
+  /// \brief Overloads operator '=' for Named.
+  ///
+  /// \param[in] other An an abstract.
+  /// \return An abstract set with the same type, value and shape as abstract_base.
+  AbstractBase &operator=(const AbstractBase &other) {
+    if (&other != this) {
+      this->value_ = other.value_;
+      this->type_ = other.type_;
+      this->shape_ = other.shape_;
+      this->name_ = other.name_;
+      this->user_data_ = other.user_data_;
+      this->value_desc_ = other.value_desc_;
+    }
+    return *this;
+  }
 
   /// \brief Destructor of AbstractBase.
   ~AbstractBase() override = default;
@@ -137,7 +164,7 @@ class MS_CORE_API AbstractBase : public Base {
 
   /// \brief Try to build a real value from an abstract value.
   ///
-  /// \note If the value cannot be built, a default value (AnyValue) is returned.
+  /// \note If the value cannot be built, a default value (ValueAny) is returned.
   ///
   /// \return A pointer to the Value.
   ValuePtr BuildValue() const;
@@ -181,7 +208,7 @@ class MS_CORE_API AbstractBase : public Base {
   ///
   /// \return A pointer to the combined abstract.
   virtual AbstractBasePtr Join(const AbstractBasePtr &other) { return shared_from_base<AbstractBase>(); }
-  bool IsBroaden() const { return value_ == kAnyValue; }
+  bool IsBroaden() const { return value_ == kValueAny; }
 
   /// \brief Write the abstract's string to the std::ostream.
   ///
@@ -200,64 +227,19 @@ class MS_CORE_API AbstractBase : public Base {
   /// \return A pointer to the broadened abstract.
   virtual AbstractBasePtr PartialBroaden() const;
 
-  /// \brief Set user data.
-  ///
-  /// \param[in] key The key of user data.
-  /// \param[in] value The value of user data.
-  template <typename T>
-  void set_user_data(const std::string &key, const std::shared_ptr<T> &value) {
-    user_data_.set<T>(key, value);
-  }
-
-  /// \brief Set user data.
-  ///
-  /// \param[in] value The value of user data.
-  template <typename T>
-  void set_user_data(const std::shared_ptr<T> &value) {
-    user_data_.set<T>(T::key, value);
-  }
-
-  /// \brief Get user data.
-  ///
-  /// \param[in] key The key of user data.
-  /// \return Pointer to user data.
-  template <typename T>
-  std::shared_ptr<T> user_data(const std::string &key) const {
-    return user_data_.get<T>(key);
-  }
-
-  /// \brief Set user data.
-  ///
-  /// \return Pointer to user data.
-  template <typename T>
-  std::shared_ptr<T> user_data() const {
-    return user_data_.get<T>(T::key);
-  }
-
-  /// \brief Check whether there is corresponding user data by the given key.
-  ///
-  /// \param[in] key The key of user data.
-  /// \return True if it exists, otherwise false.
-  bool has_user_data(const std::string &key) const { return user_data_.has(key); }
-
-  /// \brief Check if there is user data.
-  ///
-  /// \return True if it exists, otherwise false.
-  template <typename T>
-  bool has_user_data() const {
-    return user_data_.has(T::key);
-  }
-
-  /// \brief Clone user data.
-  ///
-  /// \param[in] abstract Abstract used to copy user data.
-  void CloneUserData(const AbstractBasePtr &abstract) { user_data_ = abstract->user_data_; }
-
   /// \brief Process the abstract with InterpretedObject.
   using InterpretBoolChecker = std::pair<bool, bool> (*)(const AbstractBasePtr &cond);
   static inline InterpretBoolChecker interpret_bool_checker_ = nullptr;
   static void set_interpret_bool_checker(InterpretBoolChecker checker) { interpret_bool_checker_ = checker; }
   static inline InterpretBoolChecker interpret_bool_checker() { return interpret_bool_checker_; }
+
+  /// \brief Process the user date of abstract with PyExecute node.
+  using PyExecuteUserDataCatcher = std::pair<bool, ValuePtr> (*)(const AbstractBasePtr &element_abs);
+  static inline PyExecuteUserDataCatcher pyexecute_user_data_catcher_ = nullptr;
+  static void set_pyexecute_user_data_catcher(PyExecuteUserDataCatcher catcher) {
+    pyexecute_user_data_catcher_ = catcher;
+  }
+  static inline PyExecuteUserDataCatcher pyexecute_user_data_catcher() { return pyexecute_user_data_catcher_; }
 
   std::string name() const { return name_; }
 
@@ -267,7 +249,7 @@ class MS_CORE_API AbstractBase : public Base {
   /// \brief Build a value when value is not set.
   ///
   /// \return A pointer to the Value.
-  virtual ValuePtr RealBuildValue() const { return kAnyValue; }
+  virtual ValuePtr RealBuildValue() const { return kValueAny; }
   std::string name_;
 
  private:
@@ -275,14 +257,13 @@ class MS_CORE_API AbstractBase : public Base {
   TypePtr type_;
   BaseShapePtr shape_;
   std::string value_desc_;  // store initial value description for error report
-  UserData user_data_;
 };
 
 /// \brief Class AbstractScalar describes a scalar's type and value.
 class MS_CORE_API AbstractScalar final : public AbstractBase {
  public:
   /// \brief Constructor of AbstractScalar.
-  AbstractScalar() : AbstractBase(kAnyValue, kAnyType) {}
+  AbstractScalar() : AbstractBase(kValueAny, kTypeAny) {}
 
   /// \brief Constructor of AbstractScalar.
   ///
@@ -328,7 +309,7 @@ class MS_CORE_API AbstractScalar final : public AbstractBase {
   /// \brief Constructor of AbstractScalar, inited with a type.
   ///
   /// \param[in] type The type.
-  explicit AbstractScalar(const TypePtr &type) : AbstractBase(kAnyValue, type) {}
+  explicit AbstractScalar(const TypePtr &type) : AbstractBase(kValueAny, type) {}
 
   /// \brief Destructor of AbstractScalar.
   ~AbstractScalar() override = default;
@@ -386,35 +367,35 @@ class MS_CORE_API AbstractType final : public AbstractBase {
 };
 using AbstractTypePtr = std::shared_ptr<AbstractType>;
 
-/// \brief Class AbstractError describes the abstract value from an error.
-class MS_CORE_API AbstractError final : public AbstractBase {
+/// \brief Class AbstractProblem describes the abstract value from an error.
+class MS_CORE_API AbstractProblem final : public AbstractBase {
  public:
-  /// \brief Constructor of AbstractError.
+  /// \brief Constructor of AbstractProblem.
   ///
   /// \param[in] err the error string.
   /// \param[in] node the binding anf node.
-  AbstractError(const ErrorValuePtr &err, const AnfNodePtr &node) : AbstractBase(err), node_(node) {
+  AbstractProblem(const ValueProblemPtr &err, const AnfNodePtr &node) : AbstractBase(err), node_(node) {
     if (err == nullptr || node == nullptr) {
       MS_LOG(EXCEPTION) << "err or node is nullptr";
     }
   }
 
-  /// \brief Destructor of AbstractError.
-  ~AbstractError() override = default;
-  MS_DECLARE_PARENT(AbstractError, AbstractBase)
+  /// \brief Destructor of AbstractProblem.
+  ~AbstractProblem() override = default;
+  MS_DECLARE_PARENT(AbstractProblem, AbstractBase)
 
   TypePtr BuildType() const override { return std::make_shared<Problem>(); }
 
   AbstractBasePtr Broaden() const override { return Clone(); }
 
   AbstractBasePtr Clone() const override {
-    return std::make_shared<AbstractError>(GetValueTrack()->cast<ErrorValuePtr>(), node_);
+    return std::make_shared<AbstractProblem>(GetValueTrack()->cast<ValueProblemPtr>(), node_);
   }
 
   std::string ToString() const override;
 
  private:
-  // Origin node been specialized to AbstractError, for debug purpose only.
+  // Origin node been specialized to AbstractProblem, for debug purpose only.
   const AnfNodePtr node_;
 };
 
@@ -422,7 +403,7 @@ class MS_CORE_API AbstractError final : public AbstractBase {
 class MS_CORE_API AbstractScript final : public AbstractBase {
  public:
   /// \brief Constructor of AbstractScript.
-  AbstractScript() : AbstractBase(kAnyValue, kAnyType) {}
+  AbstractScript() : AbstractBase(kValueAny, kTypeAny) {}
 
   /// \brief Constructor of AbstractScript.
   ///
@@ -608,7 +589,7 @@ class MS_CORE_API AbstractUndetermined : public AbstractBase {
   /// \brief Constructor of AbstractUndetermined.
   ///
   /// Shape and type are all unknown.
-  AbstractUndetermined() : AbstractBase(kAnyValue) {}
+  AbstractUndetermined() : AbstractBase(kValueAny) {}
 
   /// \brief Constructor of AbstractUndetermined.
   ///
@@ -617,7 +598,7 @@ class MS_CORE_API AbstractUndetermined : public AbstractBase {
   /// \param[in] element The abstract which is undetermined.
   /// \param[in] shape The dimension of value.
   explicit AbstractUndetermined(const AbstractBasePtr &element, const BaseShapePtr &shape = std::make_shared<Shape>())
-      : AbstractBase(kAnyValue), element_(element) {
+      : AbstractBase(kValueAny), element_(element) {
     if (element == nullptr) {
       MS_LOG(EXCEPTION) << "element is nullptr";
     }
@@ -636,7 +617,7 @@ class MS_CORE_API AbstractUndetermined : public AbstractBase {
   /// \param[in] element_type A type of the undetermined abstract.
   /// \param[in] shape A vector of shape.
   AbstractUndetermined(const TypePtr &element_type, const ShapeVector &shape)
-      : AbstractBase(kAnyValue), element_(std::make_shared<AbstractScalar>(kAnyValue, element_type)) {
+      : AbstractBase(kValueAny), element_(std::make_shared<AbstractScalar>(kValueAny, element_type)) {
     if (element_type == nullptr) {
       MS_LOG(EXCEPTION) << "element_type is nullptr";
     }
@@ -648,7 +629,7 @@ class MS_CORE_API AbstractUndetermined : public AbstractBase {
   /// \param[in] element_type A type of the undetermined abstract.
   /// \param[in] shape A shape of the undetermined abstract.
   explicit AbstractUndetermined(const TypePtr &element_type, const BaseShapePtr &shape = std::make_shared<Shape>())
-      : AbstractBase(kAnyValue), element_(std::make_shared<AbstractScalar>(kAnyValue, element_type)) {
+      : AbstractBase(kValueAny), element_(std::make_shared<AbstractScalar>(kValueAny, element_type)) {
     if (element_type == nullptr) {
       MS_LOG(EXCEPTION) << "element_type is nullptr";
     }
@@ -798,6 +779,77 @@ class MS_CORE_API AbstractTensor : public AbstractUndetermined {
 using AbstractTensorPtr = std::shared_ptr<AbstractTensor>;
 using AbstractTensorPtrList = std::vector<AbstractTensorPtr>;
 
+/// \brief Class AbstractAny describes a type, whose shape and value is unknown.
+///
+/// AbstractAny is even not a Tensor type, but any type.
+class MS_CORE_API AbstractAny : public AbstractTensor {
+ public:
+  /// \brief Constructor of AbstractAny.
+  ///
+  /// \param[in] element The abstract to be wrapper as a abstract tensor.
+  /// \param[in] shape The dimension of abstract tensor.
+  AbstractAny() : AbstractTensor(kFloat64, std::make_shared<Shape>(ShapeVector({Shape::kShapeRankAny}))) {}
+
+  /// \brief Destructor of AbstractAny.
+  ~AbstractAny() override = default;
+  MS_DECLARE_PARENT(AbstractAny, AbstractTensor)
+
+  AbstractBasePtr Join(const AbstractBasePtr &other) override {
+    MS_EXCEPTION_IF_NULL(other);
+    return Clone();
+  }
+
+  AbstractBasePtr Broaden() const override { return Clone(); }
+
+  AbstractBasePtr Clone() const override { return std::make_shared<AbstractAny>(); }
+
+  TypePtr BuildType() const override;
+
+  std::string ToString() const override { return type_name(); }
+};
+using AbstractAnyPtr = std::shared_ptr<AbstractAny>;
+using AbstractAnyPtrList = std::vector<AbstractAnyPtr>;
+
+/// \brief Class AbstractJoinedAny describes a type, whose shape and value is unknown.
+///
+/// AbstractJoinedAny is even not a Tensor type, but any type.
+class MS_CORE_API AbstractJoinedAny : public AbstractAny {
+ public:
+  /// \brief Constructor of AbstractJoinedAny.
+  AbstractJoinedAny() : AbstractAny() {}
+
+  /// \brief Destructor of AbstractJoinedAny.
+  ~AbstractJoinedAny() override = default;
+  MS_DECLARE_PARENT(AbstractJoinedAny, AbstractAny)
+
+  enum ExceptionType {
+    kDefault,
+    kTypeError,
+    kValueError,
+  };
+
+  const std::string &message() const { return message_; }
+  void set_message(const std::string &message) { message_ = message; }
+  ExceptionType exception() const { return exception_; }
+  void set_exception(ExceptionType exception) { exception_ = exception; }
+
+  void ThrowException() const {
+    if (exception_ == kTypeError) {
+      MS_EXCEPTION(TypeError) << message_;
+    } else if (exception_ == kValueError) {
+      MS_EXCEPTION(ValueError) << message_;
+    } else {
+      MS_LOG(EXCEPTION) << message_;
+    }
+  }
+
+ private:
+  std::string message_;
+  ExceptionType exception_{kDefault};
+};
+using AbstractJoinedAnyPtr = std::shared_ptr<AbstractJoinedAny>;
+using AbstractJoinedAnyPtrList = std::vector<AbstractJoinedAnyPtr>;
+
 /// \brief Class AbstractSequence describes the abstract value of a tuple or list.
 class MS_CORE_API AbstractSequence : public AbstractBase {
  public:
@@ -856,7 +908,7 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
   /// \param[in] other The other abstract to be joined.
   /// \return A pointer to the combined abstract.
   template <typename T>
-  AbstractBasePtr ElementsJoin(const AbstractBasePtr &other);
+  AbstractBasePtr ElementsJoin(const std::shared_ptr<AbstractSequence> &other);
 
   /// \brief Combine other sequence nodes with this one.
   ///
@@ -952,7 +1004,7 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
   void set_dynamic_len_element_abs(const AbstractBasePtr &dynamic_len_element_abs);
 
   /// \brief Check and convert the sequence to dynamic length sequence.
-  void CheckAndConvertToDynamicLenSequence();
+  void CheckAndConvertToDynamicLenSequence(bool raise_exception = true);
 
  protected:
   AbstractBasePtrList elements_;
@@ -960,10 +1012,10 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
   std::shared_ptr<AnfNodeWeakPtrList> sequence_nodes_;
   // Dynamic len sequence related.
   bool dynamic_len_ = false;
+  size_t space_num_{0};
   AbstractBasePtr dynamic_len_element_abs_ = nullptr;
 
-  template <typename T>
-  AbstractBasePtr DynamicLenSequenceJoin(const AbstractBasePtr &other);
+  std::shared_ptr<AbstractSequence> DynamicLenSequenceJoin(const std::shared_ptr<AbstractSequence> &other);
 };
 using AbstractSequencePtr = std::shared_ptr<AbstractSequence>;
 
@@ -1236,6 +1288,8 @@ class MS_CORE_API AbstractNone final : public AbstractBase {
 
   std::string ToString() const override;
 
+  AbstractBasePtr Join(const AbstractBasePtr &other) override;
+
  protected:
   ValuePtr RealBuildValue() const override;
 };
@@ -1371,16 +1425,16 @@ class MS_CORE_API AbstractRefTensor final : public AbstractTensor {
   AbstractBasePtr PartialBroaden() const override;
 
  private:
-  // ref_key_value is the reference key of AbstractRef, the value can be a string value or kAnyValue
+  // ref_key_value is the reference key of AbstractRef, the value can be a string value or kValueAny
   ValuePtr ref_key_value_;
 };
 using AbstractRefPtr = std::shared_ptr<AbstractRefTensor>;
 
 /// \brief Compute the hash of a list of abstracts.
 ///
-/// \param[in] args_spec_list A list of abstracts.
+/// \param[in] args_abs_list A list of abstracts.
 /// \return A hash number.
-MS_CORE_API std::size_t AbstractBasePtrListHash(const AbstractBasePtrList &args_spec_list);
+MS_CORE_API std::size_t AbstractBasePtrListHash(const AbstractBasePtrList &args_abs_list);
 
 /// \brief Determine whether a list of abstracts is equal to another.
 ///
@@ -1391,8 +1445,8 @@ MS_CORE_API bool AbstractBasePtrListDeepEqual(const AbstractBasePtrList &lhs, co
 
 /// \brief Struct AbstractBasePtrListHasher provides a function to compute the hash of a list of abstracts.
 struct AbstractBasePtrListHasher {
-  std::size_t operator()(const AbstractBasePtrList &args_spec_list) const {
-    return AbstractBasePtrListHash(args_spec_list);
+  std::size_t operator()(const AbstractBasePtrList &args_abs_list) const {
+    return AbstractBasePtrListHash(args_abs_list);
   }
 };
 
@@ -1619,8 +1673,6 @@ class MS_CORE_API AbstractMapTensor final : public AbstractBase {
  public:
   explicit AbstractMapTensor(const MapTensorPtr &map_tensor);
   AbstractMapTensor(const MapTensorPtr &map_tensor, const ValuePtr &ref_key_value);
-  AbstractMapTensor(const TypePtr &type, const ShapePtr &value_shape, const ValuePtr &value,
-                    const ValuePtr &ref_key_value, const ValuePtr &default_value);
   AbstractMapTensor(const AbstractMapTensor &other);
   AbstractMapTensor(const TypePtr &type, const ShapePtr &value_shape, const ValuePtr &value,
                     const ValuePtr &ref_key_value, const ValuePtr &default_value, const ValuePtr &permit_filter_value,
@@ -1628,6 +1680,8 @@ class MS_CORE_API AbstractMapTensor final : public AbstractBase {
   ~AbstractMapTensor() override = default;
 
   MS_DECLARE_PARENT(AbstractMapTensor, AbstractBase)
+
+  AbstractMapTensor &operator=(const AbstractMapTensor &other);
 
   MapTensorTypePtr map_tensor_type() const { return dyn_cast<MapTensorType>(GetTypeTrack()); }
   ShapePtr shape() const { return dyn_cast<Shape>(GetShapeTrack()); }
@@ -1646,7 +1700,7 @@ class MS_CORE_API AbstractMapTensor final : public AbstractBase {
   std::string ToString() const override;
 
  private:
-  // The reference key value, can be a string value or kAnyValue.
+  // The reference key value, can be a string value or kValueAny.
   ValuePtr ref_key_value_;
   // The default value, a scalar or string with initializer name.
   ValuePtr default_value_;

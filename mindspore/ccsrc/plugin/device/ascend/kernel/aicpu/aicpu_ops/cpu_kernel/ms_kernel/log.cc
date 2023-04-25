@@ -81,11 +81,6 @@ uint32_t LogCpuKernel::LogCheck(CpuKernelContext &ctx) {
   KERNEL_CHECK_NULLPTR(output_0->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output 0 data failed")
   KERNEL_CHECK_NULLPTR(input_0->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID, "Get input tensor shape failed.")
   std::vector<int64_t> shape_x = input_0->GetTensorShape()->GetDimSizes();
-  size_t shape_size = shape_x.size();
-  KERNEL_CHECK_FALSE((shape_size > 0), KERNEL_STATUS_PARAM_INVALID, "Input must be at least rank 1, got [%zu].",
-                     shape_x.size())
-  KERNEL_CHECK_FALSE((shape_x[shape_size - 1] > 0), KERNEL_STATUS_PARAM_INVALID,
-                     "Input last dimension must be at least 1.")
   AttrValue *base_ptr = ctx.GetAttr("base");
   KERNEL_CHECK_NULLPTR(base_ptr, KERNEL_STATUS_PARAM_INVALID, "Get attr base failed.");
   float base_ = base_ptr->GetFloat();
@@ -122,10 +117,10 @@ uint32_t LogCpuKernel::LogCompute(CpuKernelContext &ctx) {
   if (data_num <= 4 * 1024) {
     for (size_t i = 0; i < data_num; i++) {
       if (*(input_x + i) <= static_cast<T>(0)) {
-        KERNEL_LOG_ERROR("[%llu] must be at least more than 0.", i);
-        return KERNEL_STATUS_PARAM_INVALID;
+        *(output_y + i) = std::numeric_limits<T>::quiet_NaN();
+      } else {
+        *(output_y + i) = std::log(*(input_x + i) * scale_ + shift_) / std::log(base_);
       }
-      *(output_y + i) = std::log(*(input_x + i) * scale_ + shift_) / std::log(base_);
     }
   } else {
     uint32_t min_core_num = 1;
@@ -136,10 +131,10 @@ uint32_t LogCpuKernel::LogCompute(CpuKernelContext &ctx) {
     auto shard_log = [&](size_t start, size_t end) {
       for (size_t i = start; i < end; i++) {
         if (*(input_x + i) <= static_cast<T>(0)) {
-          KERNEL_LOG_ERROR("[%llu] must be at least more than 0.", i);
-          return KERNEL_STATUS_PARAM_INVALID;
+          *(output_y + i) = std::numeric_limits<T>::quiet_NaN();
+        } else {
+          *(output_y + i) = std::log(*(input_x + i) * scale_ + shift_) / std::log(base_);
         }
-        *(output_y + i) = std::log(*(input_x + i) * scale_ + shift_) / std::log(base_);
       }
       return KERNEL_STATUS_PARAM_INVALID;
     };

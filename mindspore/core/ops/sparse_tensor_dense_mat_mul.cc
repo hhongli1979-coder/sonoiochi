@@ -153,9 +153,9 @@ void SparseTensorDenseMatmulCheckShapeSetShape(const std::string &prim_name, int
     auto a_shape_ptr = a_shape_tensor->data_c();
     for (size_t i = 0; i < kDimensionTwo; ++i) {
       if (a_shape_tensor->Dtype() == kInt32) {
-        shape_ptr[i] = IntToLong(*(reinterpret_cast<int *>(a_shape_ptr) + i));
+        shape_ptr[i] = IntToLong(*(static_cast<int *>(a_shape_ptr) + i));
       } else {
-        shape_ptr[i] = *(reinterpret_cast<int64_t *>(a_shape_ptr) + i);
+        shape_ptr[i] = *(static_cast<int64_t *>(a_shape_ptr) + i);
       }
     }
   } else if (IsIdentidityOrSubclass(x1_shape->BuildType(), kTuple)) {
@@ -193,7 +193,7 @@ abstract::ShapePtr SparseTensorDenseMatmulInferShape(const PrimitivePtr &primiti
   SparseTensorDenseMatmulCheckShape(prim_name, is_dynamic_rank, is_dynamic, indices_shape, values_shape, shape_shape,
                                     x2_shape);
   if (!is_dynamic) {
-    if (x1_shape_value->isa<AnyValue>() || x1_shape_value->isa<None>()) {
+    if (x1_shape_value->isa<ValueAny>() || x1_shape_value->isa<None>()) {
       if (!x1_shape->isa<abstract::AbstractTensor>()) {
         MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the input sparse_shape "
                                  << "should be constant.";

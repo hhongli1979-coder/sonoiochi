@@ -70,7 +70,7 @@ abstract::ShapePtr SetSizeInferShape(const PrimitivePtr &primitive, const std::v
                                                      output_size_valid_types, op_name);
     auto set_shape_value = set_shape_tensor->BuildValue();
     MS_EXCEPTION_IF_NULL(set_shape_value);
-    if (!set_shape_value->isa<None>() && !set_shape_value->isa<AnyValue>()) {
+    if (!set_shape_value->isa<None>() && !set_shape_value->isa<ValueAny>()) {
       auto set_shape_value_tensor = set_shape_value->cast<tensor::TensorPtr>();
       auto value = static_cast<int64_t *>(set_shape_value_tensor->data_c());
       MS_EXCEPTION_IF_NULL(value);
@@ -82,7 +82,7 @@ abstract::ShapePtr SetSizeInferShape(const PrimitivePtr &primitive, const std::v
   }
   if (!gen_value_succ) {
     auto dense_size = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->BuildShape())[kShape];
-    ShapeVector dynamic_shape(dense_size[0] - 1), min_shape(dense_size[0] - 1), max_shape(dense_size[0] - 1);
+    ShapeVector dynamic_shape(dense_size[0] - 1), max_shape(dense_size[0] - 1);
     auto max_length_ptr = primitive->GetAttr("max_length");
     MS_EXCEPTION_IF_NULL(max_length_ptr);
     int64_t max_length = GetValue<int64_t>(max_length_ptr);

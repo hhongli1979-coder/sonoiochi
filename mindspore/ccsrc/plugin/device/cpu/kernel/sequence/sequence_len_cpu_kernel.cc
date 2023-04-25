@@ -16,7 +16,6 @@
 
 #include "plugin/device/cpu/kernel/sequence/sequence_len_cpu_kernel.h"
 #include <algorithm>
-#include <utility>
 #include <complex>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "utils/ms_utils.h"
@@ -49,10 +48,9 @@ int SequenceLenCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const 
 }
 
 template <typename T>
-bool SequenceLenCpuKernelMod::LaunchKernel(const std::vector<KernelTensorPtr> &inputs,
-                                           const std::vector<KernelTensorPtr> &outputs,
-                                           const std::vector<AddressPtr> &workspace) {
-  auto output_addr = reinterpret_cast<int64_t *>(outputs[0]->GetData()->addr);
+bool SequenceLenCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
+                                           const std::vector<AddressPtr> &outputs) {
+  int64_t *output_addr = GetDeviceAddress<int64_t>(outputs, 0);
 
   output_addr[0] = input_shape_.at(kIndex0);
 

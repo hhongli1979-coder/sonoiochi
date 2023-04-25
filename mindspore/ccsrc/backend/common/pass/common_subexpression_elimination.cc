@@ -19,12 +19,12 @@
 #include <vector>
 #include <map>
 #include <utility>
-#include "runtime/device/kernel_info.h"
+#include "include/backend/kernel_info.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
-#include "backend/common/optimizer/helper.h"
+#include "include/backend/optimizer/helper.h"
 
 namespace mindspore {
 namespace opt {
@@ -185,7 +185,7 @@ bool BackendCSE::CheckReplace(const AnfNodePtr &main, const AnfNodePtr &node) {
 bool BackendCSE::Cse(const FuncGraphPtr graph, const FuncGraphManagerPtr manager) {
   MS_EXCEPTION_IF_NULL(manager);
   Init();
-  auto ret = BuildOrderGroupForOneGraph(graph, manager);
+  auto ret = BuildOrderGroupForOneGraph(graph);
   if (ret) {
     DoReplace(manager);
     EliminateDuplicatedTupleGetItem(graph, manager);

@@ -25,6 +25,7 @@
 #include "google/protobuf/util/json_util.h"
 
 #include "proto/anf_ir.pb.h"
+#include "proto/mind_ir.pb.h"
 #include "ir/graph_utils.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
@@ -89,7 +90,8 @@ static std::map<TypeId, irpb::DataType> number_data_type_map = {{kNumberTypeBool
                                                                 {kNumberTypeFloat, irpb::DT_BASE_FLOAT},
                                                                 {kNumberTypeComplex64, irpb::DT_COMPLEX64},
                                                                 {kNumberTypeComplex128, irpb::DT_COMPLEX128},
-                                                                {kObjectTypeString, irpb::DT_STRING}};
+                                                                {kObjectTypeString, irpb::DT_STRING},
+                                                                {kObjectTypeTuple, irpb::DT_TUPLE}};
 
 static irpb::DataType GetNumberDataType(const TypePtr &type) {
   auto iter = number_data_type_map.find(type->type_id());
@@ -113,9 +115,9 @@ void CheckIfValidType(const TypePtr &type) {
     return;
   }
   if (!(type->isa<Number>() || IsKindOfTensorType(type) || type->isa<Tuple>() || type->isa<TypeType>() ||
-        type->isa<List>() || type->isa<TypeAnything>() || type->isa<RefKeyType>() || type->isa<RefType>() ||
+        type->isa<List>() || type->isa<TypeAny>() || type->isa<RefKeyType>() || type->isa<RefType>() ||
         type->isa<Function>() || type->isa<TypeNone>() || type->isa<String>() || type->isa<UndeterminedType>() ||
-        type->isa<SymbolicKeyType>() || type->isa<MonadType>())) {
+        type->isa<SymbolicKeyType>() || type->isa<MonadType>() || type->isa<Dictionary>())) {
     MS_LOG(EXCEPTION) << "Unknown type: " << type->type_name();
   }
 }
@@ -162,8 +164,8 @@ void ProtoExporter::SetNodeOutputType(const TypePtr &type, const BaseShapePtr &s
     for (const auto &elem_type : list_type->elements()) {
       SetNodeOutputType(elem_type, nullptr, type_proto->mutable_sequence_type()->add_elem_types());
     }
-  } else if (type->isa<TypeAnything>()) {
-    type_proto->set_data_type(irpb::DT_ANYTHING);
+  } else if (type->isa<TypeAny>()) {
+    type_proto->set_data_type(irpb::DT_ANY);
   } else if (type->isa<RefKeyType>()) {
     type_proto->set_data_type(irpb::DT_REFKEY);
   } else if (type->isa<RefType>()) {

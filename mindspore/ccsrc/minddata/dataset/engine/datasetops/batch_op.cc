@@ -72,7 +72,7 @@ BatchOp::BatchOp(int32_t batch_size, bool drop, bool pad, int32_t op_queue_size,
   // Adjust connector queue size.  After batch each row is batch_size times larger
   worker_connector_size_ = std::max(1, worker_connector_size_ / start_batch_size_);
   if (num_workers == 1) {
-    // ensure there is at least 2 queue slots for whole operation..  If only 1 worker, incrase it to 2
+    // Ensure there are at least 2 queue slots for whole operation.  If only 1 worker, increase queue size to 2.
     worker_connector_size_ = std::max(2, worker_connector_size_);
   }
 }
@@ -105,7 +105,7 @@ Status BatchOp::operator()() {
         total_step++;
         RETURN_IF_NOT_OK(callback_manager_.StepBegin(CallbackParam(op_current_epochs_ + 1, ep_step, total_step)));
       }
-      table->emplace_back(new_row);
+      (void)table->emplace_back(new_row);
       // if # of rows is enough to make 1 batch, send it to worker_queue
       if (table->size() == static_cast<size_t>(cur_batch_size)) {
         RETURN_IF_NOT_OK(worker_in_queues_[NextWorkerID()]->EmplaceBack(
@@ -134,7 +134,7 @@ Status BatchOp::operator()() {
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__) && ENABLE_PYTHON
     if ((num_workers_ > 1 || batch_map_func_) && GetMemoryUsage() > MAX_MEMORY_USAGE_THRESHOLD) {
       MS_LOG(WARNING) << "Memory consumption is more than " << (GetMemoryUsage() * 100) << "%, "
-                      << "which may cause oom error. Please reduce num_parallel_workers size / "
+                      << "which may cause OOM. Please reduce num_parallel_workers size / "
                       << "optimize 'per_batch_map' function / other python data preprocess function to "
                       << "reduce memory usage.";
     }
@@ -165,7 +165,7 @@ void BatchOp::Print(std::ostream &out, bool show_all) const {
 }
 
 Status BatchOp::BatchRows(const std::unique_ptr<TensorQTable> *src, TensorRow *dest, dsize_t batch_size,
-                          bool concat_batch) {
+                          bool concat_batch, bool contains_per_batch_map) {
   RETURN_UNEXPECTED_IF_NULL(src);
   RETURN_UNEXPECTED_IF_NULL(dest);
   if ((*src)->size() != batch_size) {
@@ -188,15 +188,15 @@ Status BatchOp::BatchRows(const std::unique_ptr<TensorQTable> *src, TensorRow *d
   auto num_columns = (*src)->front().size();
   for (size_t i = 0; i < num_columns; i++) {
     std::shared_ptr<Tensor> new_tensor;
-    RETURN_IF_NOT_OK(ConvertRowsToTensor(src, &new_tensor, batch_size, i));
-    dest->emplace_back(new_tensor);
+    RETURN_IF_NOT_OK(ConvertRowsToTensor(src, &new_tensor, batch_size, i, contains_per_batch_map));
+    (void)dest->emplace_back(new_tensor);
   }
 
   return Status::OK();
 }
 
 Status BatchOp::ConvertRowsToTensor(const std::unique_ptr<TensorQTable> *src, std::shared_ptr<Tensor> *dst,
-                                    dsize_t batch_size, size_t col) {
+                                    dsize_t batch_size, size_t col, bool contains_per_batch_map) {
   RETURN_UNEXPECTED_IF_NULL(src);
   RETURN_UNEXPECTED_IF_NULL(dst);
   std::shared_ptr<Tensor> first_tensor = (*src)->at(0).at(col);  // first row, column i
@@ -234,12 +234,68 @@ Status BatchOp::ConvertRowsToTensor(const std::unique_ptr<TensorQTable> *src, st
           std::to_string(col) + ", expected type for this column is:" + type1 + ", got type:" + type2);
       }
     }
+#ifdef ENABLE_PYTHON
+  } else if (first_type.IsPython()) {
+    // handle python dictionary columns differently:
+    // each column of new batch will be a python dictionary where each key stores
+    // all values of corresponding rows in a python list if user has provided a per_batch_map.
+    // If no per_batch_map is provided, all values of that key will be combined in a single NumPy array.
+    // and we will error out if that is not feasible.
+    {
+      // Acquire Python GIL
+      py::gil_scoped_acquire gil_acquire;
+
+      py::dict new_dict;
+      size_t num_keys = 0;
+      for (size_t j = 0; j < batch_size; j++) {
+        std::shared_ptr<Tensor> old_tensor = (*src)->at(j).at(col);  // row j, column col
+        py::dict old_dict;
+        RETURN_IF_NOT_OK(old_tensor->GetDataAsPythonObject(&old_dict));
+        if (j == 0) {
+          num_keys = py::len(old_dict);
+          for (auto key_val : old_dict) {
+            py::list li;
+            li.append(key_val.second);
+            new_dict[key_val.first] = li;
+          }
+        } else {
+          CHECK_FAIL_RETURN_UNEXPECTED(
+            num_keys == py::len(old_dict),
+            "Failed to create a batch since number of key/value pairs in dictionaries do not match. First row: " +
+              std::to_string(num_keys) + ", current row: " + std::to_string(py::len(new_dict)));
+          for (auto key_val : old_dict) {
+            CHECK_FAIL_RETURN_UNEXPECTED(new_dict.contains(key_val.first),
+                                         "Python dictionary keys do not match when creating a batch: " +
+                                           key_val.first.cast<std::string>() + " was not found in previous rows.");
+            py::list li = new_dict[key_val.first];
+            li.append(key_val.second);
+          }
+        }
+      }
+      if (contains_per_batch_map) {
+        RETURN_IF_NOT_OK(Tensor::CreateFromPythonObject(new_dict, &new_tensor));
+      } else {  // convert to NumPy array
+        py::dict np_dict;
+        for (auto item : new_dict) {
+          py::list li = new_dict[item.first];
+          py::array arr = py::array(li);
+          CHECK_FAIL_RETURN_UNEXPECTED(
+            arr.dtype() != py::dtype("object_"),
+            std::string("Batch operation: failed to create a NumPy array with primitive types for the dictionary ") +
+              "objects in column " + std::to_string(col) + ", key: '" + item.first.cast<std::string>() +
+              "'.\nIf you want a customized array, define a custom 'per_batch_map' function.");
+          np_dict[item.first] = arr;
+        }
+        RETURN_IF_NOT_OK(Tensor::CreateFromPythonObject(np_dict, &new_tensor));
+      }
+    }
+#endif
   } else {  // handle string column differently
     std::vector<std::string> strings;
     for (dsize_t j = 0; j < batch_size; j++) {
       std::shared_ptr<Tensor> old_tensor = (*src)->at(j).at(col);
       for (auto itr = old_tensor->begin<std::string_view>(); itr != old_tensor->end<std::string_view>(); ++itr) {
-        strings.emplace_back(*itr);
+        (void)strings.emplace_back(*itr);
       }
     }
     RETURN_IF_NOT_OK(Tensor::CreateFromVector(strings, new_shape, first_type, &new_tensor));
@@ -263,7 +319,7 @@ Status BatchOp::WorkerEntry(int32_t workerId) {
       RETURN_IF_NOT_OK(worker_out_queues_[workerId]->EmplaceBack(TensorRow(TensorRow::TensorRowFlags::kFlagEOF)));
     } else if (table_pair.second.ctrl_ == batchCtrl::kWait) {
       RETURN_IF_NOT_OK(worker_out_queues_[workerId]->EmplaceBack(TensorRow(TensorRow::TensorRowFlags::kFlagWait)));
-      TaskManager::FindMe()->Wait();  // wait for auto tune update workers successful
+      RETURN_IF_NOT_OK(TaskManager::FindMe()->Wait());  // wait for auto tune update workers successful
       TaskManager::FindMe()->Clear();
     } else if (table_pair.second.ctrl_ == batchCtrl::kNoCtrl) {
       TensorRow new_row;
@@ -278,15 +334,18 @@ Status BatchOp::WorkerEntry(int32_t workerId) {
 Status BatchOp::MakeBatchedRow(std::pair<std::unique_ptr<TensorQTable>, CBatchInfo> table_pair, TensorRow *new_row) {
   RETURN_UNEXPECTED_IF_NULL(table_pair.first);
   bool concat_batch = false;
+  bool contains_per_batch_map = false;
 #ifdef ENABLE_PYTHON
   if (batch_map_func_) {
+    contains_per_batch_map = true;
     RETURN_IF_NOT_OK(MapColumns(&table_pair, &concat_batch));
-  }  // pass it through pyfun
+  }  // pass it through pyfunc
 #endif
   if (pad_) {
     RETURN_IF_NOT_OK(PadColumns(&table_pair.first, pad_info_, column_name_id_map_));
   }  // do padding if needed
-  RETURN_IF_NOT_OK(BatchRows(&table_pair.first, new_row, table_pair.first->size(), concat_batch));
+  RETURN_IF_NOT_OK(
+    BatchRows(&table_pair.first, new_row, table_pair.first->size(), concat_batch, contains_per_batch_map));
   return Status::OK();
 }
 
@@ -335,8 +394,8 @@ Status BatchOp::MapColumns(std::pair<std::unique_ptr<TensorQTable>, CBatchInfo> 
       size_t col_id = column_name_id_map_[itr.first];
       if (*concat_batch) {
         std::shared_ptr<Tensor> new_tensor;
-        RETURN_IF_NOT_OK(
-          ConvertRowsToTensor(&in_q_table, &new_tensor, in_q_table->size(), static_cast<size_t>(itr.second)));
+        RETURN_IF_NOT_OK(ConvertRowsToTensor(&in_q_table, &new_tensor, in_q_table->size(),
+                                             static_cast<size_t>(itr.second), static_cast<bool>(batch_map_func_)));
         (*out_q_table)[0][col_id] = std::move(new_tensor);
       } else {
         for (size_t i = 0; i < num_rows; i++) {
@@ -419,20 +478,36 @@ Status BatchOp::InvokeBatchMapFunc(TensorTable *input, TensorTable *output, CBat
     try {
       // Prepare batch map call back parameters
       py::tuple input_args(input->size() + 1);
-      for (size_t i = 0; i < input->size(); i++) {
-        std::vector<py::array> np_batch;
-        for (std::shared_ptr<Tensor> t : input->at(i)) {
-          py::array np_array;
-          RETURN_IF_NOT_OK(t->GetDataAsNumpy(&np_array));
-          np_batch.push_back(std::move(np_array));
+      for (size_t i = 0; i < input->size(); i++) {  // iterate over columns
+        std::vector<py::object> column_batch;
+        for (std::shared_ptr<Tensor> t : input->at(i)) {  // iterate over rows
+          if (t->type().IsPython()) {
+            py::dict new_data;
+            RETURN_IF_NOT_OK(t->GetDataAsPythonObject(&new_data));
+            column_batch.push_back(new_data);
+          } else {
+            py::array np_array;
+            RETURN_IF_NOT_OK(t->GetDataAsNumpy(&np_array));
+            column_batch.push_back(std::move(np_array));
+          }
         }
-        input_args[i] = np_batch;
+        input_args[i] = column_batch;
       }
       input_args[input->size()] = info;
       // Invoke batch map func
       py::object ret_py_obj = batch_map_func_(*input_args);
+
+      // return value from per_batch_map can be:
+      // case 1: int, float, str, bytes, np.ndarray, dict
+      // case 2: item1, item2, item3, ...
+      py::tuple ret_tuple;
+      if (py::isinstance<py::dict>(ret_py_obj)) {
+        ret_tuple = py::make_tuple(ret_py_obj);
+      } else {
+        ret_tuple = py::cast<py::tuple>(ret_py_obj);
+      }
+
       // Parse batch map return value
-      py::tuple ret_tuple = py::cast<py::tuple>(ret_py_obj);
       CHECK_FAIL_RETURN_UNEXPECTED(py::isinstance<py::tuple>(ret_tuple),
                                    "Invalid per_batch_map, 'per_batch_map' function should return a tuple, but got " +
                                      std::string(ret_py_obj.get_type().str()));
@@ -441,32 +516,45 @@ Status BatchOp::InvokeBatchMapFunc(TensorTable *input, TensorTable *output, CBat
                                    "should be " +
                                      std::to_string(out_col_names_.size()) +
                                      " , but got: " + std::to_string(ret_tuple.size()));
-      bool all_array = true;
+      bool all_array_or_dict = true;
       for (size_t i = 0; i < ret_tuple.size(); i++) {
-        if (!py::isinstance<py::array>(ret_tuple[i])) {
-          all_array = false;
+        if (!py::isinstance<py::array>(ret_tuple[i]) && !py::isinstance<py::dict>(ret_tuple[i])) {
+          all_array_or_dict = false;
           break;
         }
       }
-      *concat_batch = all_array;
+      *concat_batch = all_array_or_dict;
       for (size_t i = 0; i < ret_tuple.size(); i++) {
         TensorRow output_batch;
-        // If user returns a type that is neither a list nor an array, issue a error msg.
-        if (!py::isinstance<py::list>(ret_tuple[i])) {
+        // If user returns a type that is neither a list nor a Python dictionary, issue a error msg.
+        if (!py::isinstance<py::list>(ret_tuple[i]) && !py::isinstance<py::dict>(ret_tuple[i])) {
           MS_LOG(INFO) << "column: " << out_col_names_[i]
-                       << " returned by per_batch_map is not a list, this could lead to conversion failure.";
+                       << " returned by per_batch_map is not a list nor a Python dict, "
+                       << "this could lead to conversion failure.";
         }
 
         if (*concat_batch) {
-          std::shared_ptr<Tensor> out;
           // If concat batch rows, the batch map function result should be in 1 row.
-          RETURN_IF_NOT_OK(Tensor::CreateFromNpArray(py::cast<py::array>(ret_tuple[i]), &out));
+          std::shared_ptr<Tensor> out;
+          if (py::isinstance<py::dict>(ret_tuple[i])) {
+            RETURN_IF_NOT_OK(Tensor::CreateFromPythonObject(py::cast<py::object>(ret_tuple[i]), &out));
+          } else {
+            RETURN_IF_NOT_OK(Tensor::CreateFromNpArray(py::cast<py::array>(ret_tuple[i]), &out));
+          }
           output_batch.push_back(std::move(out));
         } else {
+          CHECK_FAIL_RETURN_UNEXPECTED(
+            !py::isinstance<py::dict>(ret_tuple[i]),
+            "Failed to convert rows: mismatched types returned from per_batch_map function. If different types are "
+            "returned, all of them should be convertible to Python lists. Got: Python dict");
           py::list output_list = py::cast<py::list>(ret_tuple[i]);
           for (size_t j = 0; j < output_list.size(); j++) {
             std::shared_ptr<Tensor> out;
-            RETURN_IF_NOT_OK(Tensor::CreateFromNpArray(py::cast<py::array>(output_list[j]), &out));
+            if (py::isinstance<py::dict>(output_list[j])) {
+              RETURN_IF_NOT_OK(Tensor::CreateFromPythonObject(py::cast<py::object>(output_list[j]), &out));
+            } else {
+              RETURN_IF_NOT_OK(Tensor::CreateFromNpArray(py::cast<py::array>(output_list[j]), &out));
+            }
             output_batch.push_back(std::move(out));
           }
         }
@@ -592,7 +680,7 @@ Status BatchOp::ComputeColMap() {
   if (batch_map_func_ && in_col_names_.empty()) {
     auto column_name = child_[0]->column_name_id_map();
     std::vector<std::pair<std::string, int32_t>> tmp;
-    std::copy(column_name.begin(), column_name.end(), std::back_inserter(tmp));
+    (void)std::copy(column_name.begin(), column_name.end(), std::back_inserter(tmp));
     std::sort(tmp.begin(), tmp.end(),
               [=](const std::pair<std::string, int32_t> &a, const std::pair<std::string, int32_t> &b) {
                 return a.second < b.second;
@@ -684,19 +772,26 @@ Status BatchOp::GetNextRowPullMode(TensorRow *const row) {
     UpdateRepeatAndEpochCounter();
     *row = TensorRow(TensorRow::kFlagEOE);
     eoe_received_ = false;
+    // Reset batch_num_
+    batch_num_ = 0;
     return Status::OK();
   }
   std::unique_ptr<TensorQTable> table = std::make_unique<TensorQTable>();
+  // Note: Create table_pair since needed for per_batch_support when calling MapColumns()
+  std::pair<std::unique_ptr<TensorQTable>, CBatchInfo> table_pair =
+    std::make_pair(std::move(table), CBatchInfo(op_current_epochs_, batch_num_, batch_cnt_));
   child_iterator_ = std::make_unique<ChildIterator>(this, 0, 0);
   int32_t cur_batch_size = 0;
-  RETURN_IF_NOT_OK(GetBatchSize(&cur_batch_size, CBatchInfo(0, batch_num_, batch_cnt_)));
+  RETURN_IF_NOT_OK(GetBatchSize(&cur_batch_size, table_pair.second));
   for (int i = 0; i < cur_batch_size; i++) {
     TensorRow new_row;
     RETURN_IF_NOT_OK(child_[0]->GetNextRowPullMode(&new_row));
     if (new_row.eoe()) {
-      if (drop_ || table->empty()) {
+      if (drop_ || table_pair.first->empty()) {
         *row = TensorRow(TensorRow::kFlagEOE);
         UpdateRepeatAndEpochCounter();
+        // Reset batch_num_
+        batch_num_ = 0;
         return Status::OK();
       } else {
         eoe_received_ = true;
@@ -704,22 +799,22 @@ Status BatchOp::GetNextRowPullMode(TensorRow *const row) {
       break;
     }
     if (!new_row.empty()) {
-      table->emplace_back(new_row);
-      if (table->size() == static_cast<size_t>(cur_batch_size)) {
+      (void)table_pair.first->emplace_back(new_row);
+      if (table_pair.first->size() == static_cast<size_t>(cur_batch_size)) {
         break;
       }
     } else {
-      if (drop_ || table->empty()) {
-        table = std::make_unique<TensorQTable>();  // this drops when drop == true
+      if (drop_ || table_pair.first->empty()) {
+        table_pair.first = std::make_unique<TensorQTable>();  // this drops when drop == true
       }
     }
   }
-  RETURN_UNEXPECTED_IF_NULL(table);
-  if (!table->empty()) {
-    if (pad_) {
-      RETURN_IF_NOT_OK(PadColumns(&table, pad_info_, column_name_id_map_));
-    }  // do padding if needed
-    RETURN_IF_NOT_OK(BatchRows(&table, row, table->size()));
+  RETURN_UNEXPECTED_IF_NULL(table_pair.first);
+  if (!table_pair.first->empty()) {
+    table_pair.second = std::move(CBatchInfo(op_current_epochs_, batch_num_, batch_cnt_));
+    // Generate row with batched tensors
+    RETURN_IF_NOT_OK(MakeBatchedRow(std::move(table_pair), row));
+    // Increment batch counters
     batch_cnt_++;
     batch_num_++;
   }

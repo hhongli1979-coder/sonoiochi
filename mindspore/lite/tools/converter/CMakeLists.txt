@@ -10,7 +10,7 @@ set(TOOLS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
 set(CCSRC_SRC
         ${CCSRC_DIR}/backend/common/optimizer/pattern_engine.cc
-        ${CCSRC_DIR}/backend/common/optimizer/visit.cc
+        ${CCSRC_DIR}/backend/common/optimizer/visitor.cc
         ${CCSRC_DIR}/backend/common/optimizer/graph_optimizer.cc
         ${CCSRC_DIR}/backend/operator/ops_backend_infer_function.cc
         ${CCSRC_DIR}/kernel/kernel_factory.cc
@@ -38,7 +38,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         ${CCSRC_DIR}/backend/common/session/exec_order_builder.cc
         ${CCSRC_DIR}/backend/common/session/kernel_graph.cc
         ${CCSRC_DIR}/backend/common/session/anf_runtime_algorithm.cc
-        ${SRC_DIR}/extendrt/lite_kernel_mod.cc
         ${SRC_DIR}/extendrt/utils/tensor_utils.cc
         )
 endif()
@@ -52,17 +51,21 @@ if(NOT WIN32)
         )
 endif()
 
+if(ENABLE_GPU)
+    add_compile_definitions(ENABLE_GPU)
+endif()
+
 if(MSLITE_ENABLE_GRAPH_KERNEL)
     add_compile_definitions(MSLITE_ENABLE_GRAPH_KERNEL)
     file(GLOB_RECURSE GRAPH_KERNEL_SRC
             ${TOOLS_DIR}/graph_kernel/common/*.cc
             ${TOOLS_DIR}/graph_kernel/converter/*.cc
-            ${CCSRC_DIR}/common/graph_kernel/core/*.cc
-            ${CCSRC_DIR}/common/graph_kernel/expanders/*.cc
-            ${CCSRC_DIR}/common/graph_kernel/model/*.cc
-            ${CCSRC_DIR}/common/graph_kernel/split_model/*.cc
-            ${CCSRC_DIR}/common/graph_kernel/graph_kernel_flags.cc
-            ${CCSRC_DIR}/kernel/akg/akg_kernel_json_generator.cc
+            ${CCSRC_DIR}/backend/common/graph_kernel/core/*.cc
+            ${CCSRC_DIR}/backend/common/graph_kernel/expanders/*.cc
+            ${CCSRC_DIR}/backend/common/graph_kernel/model/*.cc
+            ${CCSRC_DIR}/backend/common/graph_kernel/split_model/*.cc
+            ${CCSRC_DIR}/backend/common/graph_kernel/graph_kernel_flags.cc
+            ${CCSRC_DIR}/kernel/akg/graph_kernel_json_generator.cc
             )
     set(CCSRC_SRC
             ${CCSRC_SRC}
@@ -115,6 +118,13 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/*.cc
         )
 
+if(MSLITE_ENABLE_CLOUD_INFERENCE)
+    add_compile_definitions(MSLITE_ENABLE_CLOUD_INFERENCE)
+    set(CONVERTER_SRC ${CONVERTER_SRC}
+            ${CMAKE_CURRENT_SOURCE_DIR}/parser/primitivepy_to_c.cc
+            )
+endif()
+
 if((NOT WIN32) AND MSLITE_ENABLE_DPICO_ATC_ADAPTER)
     add_subdirectory(adapter/dpico)
 endif()
@@ -139,7 +149,7 @@ add_subdirectory(micro/coder)
 add_subdirectory(${CORE_DIR} mindspore_core)
 
 if(MSLITE_ENABLE_ACL)
-    include_directories(${TOP_DIR}/graphengine/inc/external)
+    include_directories(${TOP_DIR}/graphengine/910/inc/external)
     set(MODE_ASCEND_ACL ON)
     include(${TOP_DIR}/cmake/dependency_graphengine.cmake)
     add_subdirectory(adapter/acl)
@@ -163,21 +173,21 @@ if(MSLITE_ENABLE_PARALLEL_INFERENCE)
             )
 endif()
 
-file(GLOB RUNTIME_PASS_SRCS
-        ${SRC_DIR}/litert/pass/*.cc)
-
 if(MSLITE_ENABLE_RUNTIME_PASS)
         file(GLOB KERNEL_ONLINE_FUSION_SRC ${SRC_DIR}/litert/pass/online_fusion/*.cc)
 endif()
 
+file(GLOB FORMAT_PASS_SRCS ${SRC_DIR}/litert/pass/format_pass/*.cc)
+
 set(LITE_SRC ${API_SRC}
         ${CXX_API_SRCS}
-        ${RUNTIME_PASS_SRCS}
+        ${FORMAT_PASS_SRCS}
         ${SRC_DIR}/common/ops/ops_def.cc
         ${SRC_DIR}/common/ops/ops_utils.cc
         ${SRC_DIR}/common/ops/anf_utils.cc
         ${SRC_DIR}/common/utils.cc
         ${SRC_DIR}/common/file_utils.cc
+        ${SRC_DIR}/common/mmap_utils.cc
         ${SRC_DIR}/common/context_util.cc
         ${SRC_DIR}/common/graph_util.cc
         ${SRC_DIR}/common/string_util.cc
@@ -200,10 +210,10 @@ set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/litert/kernel_registry.cc
         ${SRC_DIR}/registry/register_kernel_impl.cc
         ${SRC_DIR}/litert/lite_kernel.cc
-        ${SRC_DIR}/litert/kernel_exec.cc
+        ${SRC_DIR}/executor/kernel_exec.cc
         ${SRC_DIR}/litert/kernel_exec_util.cc
         ${SRC_DIR}/litert/scheduler.cc
-        ${SRC_DIR}/litert/sub_graph_kernel.cc
+        ${SRC_DIR}/executor/sub_graph_kernel.cc
         ${SRC_DIR}/litert/sub_graph_split.cc
         ${KERNEL_ONLINE_FUSION_SRC}
         ${SRC_DIR}/litert/lite_session.cc
@@ -282,12 +292,6 @@ if(MSLITE_ENABLE_BFC_MEMORY)
         ${SRC_DIR}/extendrt/numa_adapter.cc
         )
 endif()
-
-if(MSLITE_ENABLE_EXPERIMENTAL_KERNEL)
-    set(LITE_SRC ${LITE_SRC}
-        ${SRC_DIR}/../experimental/src/exec_env_utils.cc)
-endif()
-
 
 if(MSLITE_ENABLE_SHARING_MODEL_WEIGHT)
     set(LITE_SRC
@@ -455,11 +459,6 @@ endif()
 
 if(NOT WIN32)
     target_link_libraries(mindspore_converter dl)
-endif()
-
-if(MSLITE_ENABLE_MODEL_OBF)
-    target_link_libraries(mindspore_converter
-            ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
 endif()
 
 add_subdirectory(converter_lite)

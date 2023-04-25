@@ -56,7 +56,11 @@ void MakeEdge(const std::vector<std::vector<std::string>> &input_tensor_names, c
 size_t GetIndexInInputTensorNames(const std::vector<std::vector<std::string>> &input_tensor_name,
                                   const std::string &input_name);
 
-void Eliminate_Aux(const size_t node_index, const std::shared_ptr<Graph> &graph,
+void Eliminate_Aux_Outgoing(size_t node_index, const std::shared_ptr<Graph> &graph);
+void EliminateAuxOutgoingInput(size_t node_index, const std::shared_ptr<Graph> &graph, size_t i);
+void EliminateAuxOutgoingAuxInput(size_t node_index, const std::shared_ptr<Graph> &graph, size_t i);
+
+void Eliminate_Aux(size_t node_index, const std::shared_ptr<Graph> &graph,
                    const std::shared_ptr<std::vector<std::vector<size_t>>> &eli_list);
 
 std::shared_ptr<Graph> EliminateGraph(const std::shared_ptr<Graph> &graph,

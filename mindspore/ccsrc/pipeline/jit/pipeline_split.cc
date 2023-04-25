@@ -28,8 +28,8 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/parameter_manager.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "ps/util.h"
-#include "ps/ps_context.h"
+#include "include/backend/distributed/ps/util.h"
+#include "include/backend/distributed/ps/ps_context.h"
 #endif
 
 namespace mindspore {
@@ -76,7 +76,7 @@ static int64_t InferStage(int64_t rank_id, int64_t stage_num, int64_t device_num
   return rank_id / per_stage_rank_num;
 }
 
-static bool HasVirtualDataset(const std::vector<AnfNodePtr> &all_nodes) {
+bool HasVirtualDataset(const std::vector<AnfNodePtr> &all_nodes) {
   for (auto &node : all_nodes) {
     if (IsPrimitiveCNode(node, prim::kPrimVirtualDataset)) {
       return true;
@@ -175,7 +175,7 @@ static std::set<FuncGraphPtr> FindForwardGraph(const FuncGraphPtr &root, const s
   return graph_sets;
 }
 
-static void InsertVirtualDataset(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes) {
+void InsertVirtualDataset(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes) {
   MS_EXCEPTION_IF_NULL(root);
   std::set<FuncGraphPtr> forward_graph_set = FindForwardGraph(root, all_nodes);
   for (const auto &forward_graph : forward_graph_set) {
@@ -305,11 +305,7 @@ bool PipelineSplit(const ResourcePtr &res) {
   transformer->ParameterColoring();
   // step4: Cut Graph
   transformer->CutGraph();
-  // step5: Handle Sens
-  if (parallel::IsTraining(manager)) {
-    transformer->CoverSensShape();
-  }
-  // step6: Elim Graph stages and no used parameter
+  // step5: Elim Graph stages and no used parameter
   transformer->ModifyParameterList();
   transformer->ElimGraphStage();
   return true;

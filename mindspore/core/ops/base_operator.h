@@ -63,7 +63,7 @@ class MIND_API OperatorRegister {
 
   static OperatorRegister &GetInstance();
 
-  const std::map<std::string, OperatorDefineFunc> &GetOperatorMap();
+  const std::map<std::string, OperatorDefineFunc> &GetOperatorMap() const;
 
   void SetOperatorMap(const std::string &kname, const OperatorDefineFunc &fn);
 
@@ -76,6 +76,7 @@ class MIND_API OperatorRegisterHelper {
  public:
   OperatorRegisterHelper(const std::string &kname, const OperatorDefineFunc &fn) {
     OperatorRegister::GetInstance().SetOperatorMap(kname, fn);
+    (void)id_;  // make compiler happy on macos
   }
 
   ~OperatorRegisterHelper() = default;

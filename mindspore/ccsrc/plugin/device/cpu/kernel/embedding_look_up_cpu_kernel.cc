@@ -17,7 +17,7 @@
 #include "plugin/device/cpu/kernel/embedding_look_up_cpu_kernel.h"
 #include "mindspore/core/ops/embedding_lookup.h"
 #include "utils/check_convert_utils.h"
-#include "distributed/embedding_cache/embedding_cache_utils.h"
+#include "include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -166,9 +166,9 @@ int EmbeddingLookUpCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
 template <typename T, typename S, typename G>
 bool EmbeddingLookUpCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                                                const std::vector<AddressPtr> &outputs) {
-  T *input_params_addr = reinterpret_cast<T *>(inputs[0]->addr);
-  S *input_indices_addr = reinterpret_cast<S *>(inputs[1]->addr);
-  T *output_addr = reinterpret_cast<T *>(outputs[0]->addr);
+  T *input_params_addr = GetDeviceAddress<T>(inputs, 0);
+  S *input_indices_addr = GetDeviceAddress<S>(inputs, 1);
+  T *output_addr = GetDeviceAddress<T>(outputs, 0);
   G offset = static_cast<G *>(inputs[kOffsetIndex]->addr)[0];
   offset_ = static_cast<int64_t>(offset);
 

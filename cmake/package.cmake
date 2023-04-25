@@ -79,9 +79,10 @@ install(
 
 if(ENABLE_D)
     install(
-        TARGETS mindspore_ascend
+        TARGETS mindspore_ascend LIBRARY
         DESTINATION ${INSTALL_PLUGIN_DIR}
         COMPONENT mindspore
+        NAMELINK_SKIP
     )
 endif()
 
@@ -179,14 +180,15 @@ if(ENABLE_GPU)
           COMPONENT mindspore
         )
         if(CMAKE_SYSTEM_NAME MATCHES "Linux" AND GPU_BACKEND_CUDA)
-            install(FILES ${nccl_LIBPATH}/libnccl.so.2.7.6 DESTINATION ${INSTALL_PLUGIN_DIR}/gpu${CUDA_VERSION}
+            install(FILES ${nccl_LIBPATH}/libnccl.so.2.16.5 DESTINATION ${INSTALL_PLUGIN_DIR}/gpu${CUDA_VERSION}
                     RENAME libnccl.so.2 COMPONENT mindspore)
         endif()
     endif()
     install(
-            TARGETS cuda_ops
+            TARGETS cuda_ops LIBRARY
             DESTINATION ${INSTALL_PLUGIN_DIR}/gpu${CUDA_VERSION}
             COMPONENT mindspore
+            NAMELINK_SKIP
     )
 endif()
 
@@ -390,3 +392,10 @@ install(
     COMPONENT mindspore
 )
 
+if(ENABLE_AIO)
+    install(
+        TARGETS aio_plugin
+        DESTINATION ${INSTALL_LIB_DIR}
+        COMPONENT mindspore
+    )
+endif()

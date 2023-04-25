@@ -28,6 +28,13 @@ constexpr size_t kMaxConfigNumPerSection = 1000;
 namespace lite {
 int RunConverter(const std::shared_ptr<ConverterPara> &data_);
 }
+Converter::Converter() {
+  data_ = std::make_shared<ConverterPara>();
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Create ConverterPara failed";
+  }
+}
+
 Converter::Converter(converter::FmkType fmk_type, const std::vector<char> &model_file,
                      const std::vector<char> &output_file, const std::vector<char> &weight_file) {
   data_ = std::make_shared<ConverterPara>();
@@ -325,5 +332,24 @@ void *Converter::Convert(size_t *data_size) {
     MS_LOG(ERROR) << "Convert model failed, data is null.";
   }
   return model_data;
+}
+
+Status Converter::Convert(converter::FmkType fmk_type, const std::vector<char> &model_file,
+                          const std::vector<char> &output_file, const std::vector<char> &weight_file) {
+  if (data_ != nullptr) {
+    data_->fmk_type = fmk_type;
+    data_->model_file = CharToString(model_file);
+    data_->output_file = CharToString(output_file);
+    data_->weight_file = CharToString(weight_file);
+    Status ret = Converter::Convert();
+    if (ret != kSuccess) {
+      MS_LOG(ERROR) << "Convert model " << CharToString(model_file) << " failed, ret=" << ret;
+    }
+    lite::ConverterInnerContext::GetInstance()->Free();
+    return ret;
+  } else {
+    MS_LOG(ERROR) << "Convert model " << CharToString(model_file) << " failed, data is null.";
+    return kLiteError;
+  }
 }
 }  // namespace mindspore

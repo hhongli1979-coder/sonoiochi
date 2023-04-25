@@ -41,9 +41,15 @@
 #define C12NUM 12
 #define C13NUM 13
 #define C14NUM 14
+#define C15NUM 15
 #define C16NUM 16
+#define C17NUM 17
+#define C18NUM 18
+#define C19NUM 19
 #define C20NUM 20
 #define C21NUM 21
+#define C22NUM 22
+#define C23NUM 23
 #define C24NUM 24
 #define C28NUM 28
 #define C32NUM 32
@@ -59,6 +65,7 @@
 #define C512NUM 512
 #define C1500NUM 1500
 #define TILE_NUM 8
+#define MAX_SPLIT_NUM 2048
 
 #define FP16_DATA_TYPE_LEN 2
 
@@ -67,6 +74,14 @@
 #define MS_UNLIKELY(x) (x)
 #else
 #define MS_UNLIKELY(x) __builtin_expect(!!(x), 0)
+#endif
+#endif
+
+#ifndef MS_LIKELY
+#ifdef _MSC_VER
+#define MS_LIKELY(x) (x)
+#else
+#define MS_LIKELY(x) __builtin_expect(!!(x), 1)
 #endif
 #endif
 
@@ -98,12 +113,39 @@
 #define COMM_SHAPE_SIZE 4
 #define MAX_SHAPE_SIZE 8
 
+#define OUTPUT_INDEX 0
 #define FIRST_INPUT 0
 #define SECOND_INPUT 1
 #define THIRD_INPUT 2
 #define FOURTH_INPUT 3
 #define FIFTH_INPUT 4
 #define SIXTH_INPUT 5
+
+#define ONE_TENSOR 1
+#define TWO_TENSOR 2
+#define THREE_TENSOR 3
+
+#define Index0 0
+#define Index1 1
+#define Index2 2
+#define Index3 3
+#define Index4 4
+#define Index5 5
+#define Index6 6
+#define Index7 7
+#define Index8 8
+#define Index9 9
+
+#define Num0 0
+#define Num1 1
+#define Num2 2
+#define Num3 3
+#define Num4 4
+#define Num5 5
+#define Num6 6
+#define Num7 7
+#define Num8 8
+#define Num9 9
 
 #define DIMENSION_0D 0
 #define DIMENSION_1D 1
@@ -141,6 +183,7 @@
 #define kInputSize2 3
 #define MAX_AXIS_SIZE 6
 #define MAX_LEN 256
+#define MAX_THREAD_NUM 64
 #define FLT16_MAX 65504
 #define kDefaulLiteMaxSpinCount 300000
 #define kDefaulLiteMinSpinCount 1
@@ -167,20 +210,31 @@
 #define RELU6_MIN_VAL 0
 #define RELU6_MAX_VAL 6
 
-#if ENABLE_HIGH_PERFORMANCE
-#define MS_CHECK_TRUE_RET(value, errcode)
-#define MS_CHECK_TRUE_RET_VOID(value)
-#define MS_CHECK_FALSE(value, errcode)
-#define MS_CHECK_TRUE_MSG(value, errcode, msg)
-#define MS_CHECK_FALSE_MSG(value, errcode, msg)
-#define MS_CHECK_LT(value1, value2, errcode)
-#define MS_CHECK_GT(value1, value2, errcode)
-#define MS_CHECK_LE(value1, value2, errcode)
-#define MS_CHECK_GE(value1, value2, errcode)
-#define MS_CHECK_PTR_IF_NULL(ptr)
+/* index for primitive_type & activation_type */
+#define TC_PTYPE(primitive_type) (primitive_type << 16)
+#define TC_ATYPE(activation_type) (activation_type)
+#define TC_TYPE(primitive_type, activation_type) (TC_PTYPE(primitive_type) + TC_ATYPE(activation_type))
 
-#define MS_CHECK_INT_MUL_NOT_OVERFLOW(value1, value2, errcode)
-#define MS_CHECK_INT_ADD_NOT_OVERFLOW(value1, value2, errcode)
+#define NNACL_MALLOC_CHECK_NULL_RETURN_ERR(ptr) \
+  do {                                          \
+    if ((ptr) == NULL) {                        \
+      return NNACL_NULL_PTR;                    \
+    }                                           \
+  } while (0)
+
+#define NNACL_MALLOC_CHECK_NULL_RETURN_NULL(ptr) \
+  do {                                           \
+    if ((ptr) == NULL) {                         \
+      return NULL;                               \
+    }                                            \
+  } while (0)
+
+#if ENABLE_HIGH_PERFORMANCE
+#define NNACL_CHECK_TRUE_RET(value, errcode)
+#define NNACL_CHECK_TRUE_RET_VOID(value)
+#define NNACL_CHECK_FALSE(value, errcode)
+#define NNACL_CHECK_INT_MUL_NOT_OVERFLOW(value1, value2, errcode)
+#define NNACL_CHECK_INT_ADD_NOT_OVERFLOW(value1, value2, errcode)
 
 #define NNACL_CHECK_ZERO_RETURN_ERR(val)
 #define NNACL_CHECK_ZERO_RETURN(val)
@@ -188,99 +242,32 @@
 #define NNACL_CHECK_NULL_RETURN_VOID(ptr)
 #define NNACL_CHECK_NULL_RETURN_NULL(ptr)
 #else
-// Check whether value is true, if not return 'errcode'
-#define MS_CHECK_TRUE_RET(value, errcode) \
+#define NNACL_CHECK_TRUE_RET(value, errcode) \
+  do {                                       \
+    if (!(value)) {                          \
+      return errcode;                        \
+    }                                        \
+  } while (0)
+
+#define NNACL_CHECK_TRUE_RET_VOID(value) \
+  do {                                   \
+    if (!(value)) {                      \
+      return;                            \
+    }                                    \
+  } while (0)
+
+// Check whether value is false, if not return 'errcode'
+#define NNACL_CHECK_FALSE(value, errcode) \
   do {                                    \
-    if (!(value)) {                       \
+    if ((value)) {                        \
       return errcode;                     \
     }                                     \
   } while (0)
 
-#define MS_CHECK_TRUE_RET_VOID(value) \
-  do {                                \
-    if (!(value)) {                   \
-      return;                         \
-    }                                 \
-  } while (0)
-
-// Check whether value is false, if not return 'errcode'
-#define MS_CHECK_FALSE(value, errcode) \
-  do {                                 \
-    if ((value)) {                     \
-      return errcode;                  \
-    }                                  \
-  } while (0)
-
-// Check whether value is true, if not return 'errcode'
-// and print error string msg
-#define MS_CHECK_TRUE_MSG(value, errcode, msg) \
-  do {                                         \
-    if (!(value)) {                            \
-      MS_LOG(ERROR) << #msg;                   \
-      return errcode;                          \
-    }                                          \
-  } while (0)
-
-#define MS_CHECK_FALSE_MSG(value, errcode, msg) \
-  do {                                          \
-    if ((value)) {                              \
-      MS_LOG(ERROR) << #msg;                    \
-      return errcode;                           \
-    }                                           \
-  } while (0)
-
-#define MS_CHECK_LT(value1, value2, errcode)                                         \
-  do {                                                                               \
-    if ((value1) >= (value2)) {                                                      \
-      MS_LOG(ERROR) << "check ge fail, value1: " << value1 << " value2: " << value2; \
-      return errcode;                                                                \
-    }                                                                                \
-  } while (0)
-
-#define MS_CHECK_GT(value1, value2, errcode)                                         \
-  do {                                                                               \
-    if ((value1) <= (value2)) {                                                      \
-      MS_LOG(ERROR) << "check gt fail, value1: " << value1 << " value2: " << value2; \
-      return errcode;                                                                \
-    }                                                                                \
-  } while (0)
-
-#define MS_CHECK_LE(value1, value2, errcode)                                         \
-  do {                                                                               \
-    if ((value1) > (value2)) {                                                       \
-      MS_LOG(ERROR) << "check le fail, value1: " << value1 << " value2: " << value2; \
-      return errcode;                                                                \
-    }                                                                                \
-  } while (0)
-
-#define MS_CHECK_GE(value1, value2, errcode)                                         \
-  do {                                                                               \
-    if ((value1) < (value2)) {                                                       \
-      MS_LOG(ERROR) << "check ge fail, value1: " << value1 << " value2: " << value2; \
-      return errcode;                                                                \
-    }                                                                                \
-  } while (0)
-
-#define MS_CHECK_EQ(value1, value2, errcode)                                         \
-  do {                                                                               \
-    if ((value1) != (value2)) {                                                      \
-      MS_LOG(ERROR) << "check eq fail, value1: " << value1 << " value2: " << value2; \
-      return errcode;                                                                \
-    }                                                                                \
-  } while (0)
-
-#define MS_CHECK_PTR_IF_NULL(ptr)                                \
-  do {                                                           \
-    if ((ptr) == nullptr) {                                      \
-      MS_LOG(ERROR) << ": The pointer[" << #ptr << "] is null."; \
-      return;                                                    \
-    }                                                            \
-  } while (0)
-
-#define MS_CHECK_INT_MUL_NOT_OVERFLOW(value1, value2, errcode) \
-  MS_CHECK_TRUE_RET(!(INT_MUL_OVERFLOW(value1, value2)), errcode)
-#define MS_CHECK_INT_ADD_NOT_OVERFLOW(value1, value2, errcode) \
-  MS_CHECK_TRUE_RET(!(INT_ADD_OVERFLOW(value1, value2)), errcode)
+#define NNACL_CHECK_INT_MUL_NOT_OVERFLOW(value1, value2, errcode) \
+  NNACL_CHECK_TRUE_RET(!(INT_MUL_OVERFLOW(value1, value2)), errcode)
+#define NNACL_CHECK_INT_ADD_NOT_OVERFLOW(value1, value2, errcode) \
+  NNACL_CHECK_TRUE_RET(!(INT_ADD_OVERFLOW(value1, value2)), errcode)
 
 #define NNACL_CHECK_ZERO_RETURN_ERR(val) \
   do {                                   \
@@ -551,6 +538,10 @@ enum PrimType {
   PrimType_Inner_GraphKernel = 10004,
   PrimType_Inner_SplitReduceConcatFusion = 10005,
   PrimType_Inner_EncoderLayer = 10006,
+  PrimType_Inner_FseDecode = 10007,
+  PrimType_Inner_DecoderLayer = 10008,
+  PrimType_Inner_UsePastEmbedding = 10009,
+  PrimType_Inner_CustomGru = 10010,
   PrimType_InnerOpMax,
   PrimType_InnerOpMin = PrimType_Inner_ToFormat
 };
@@ -586,7 +577,7 @@ typedef enum TypeIdC {
   kTypeUnknown = 0,
   kMetaTypeBegin = kTypeUnknown,
   kMetaTypeType,  // Type
-  kMetaTypeAnything,
+  kMetaTypeAny,
   kMetaTypeObject,
   kMetaTypeTypeType,  // TypeType
   kMetaTypeProblem,
@@ -693,6 +684,7 @@ typedef enum ActType {
   ActType_Unknown = 20
 } ActType;
 typedef enum PadMode { Pad_pad, Pad_same, Pad_valid } PadMode;
+typedef enum EltwiseMode { Eltwise_PROD, Eltwise_SUM, Eltwise_MAXIMUM, Eltwise_UNKNOWN } EltwiseMode;
 typedef enum RoundingMode { Rounding_No, Rounding_Away_from_zero, Rounding_Up } RoundingMode;
 typedef enum CalFixedMultiplierMode {
   Method_No,

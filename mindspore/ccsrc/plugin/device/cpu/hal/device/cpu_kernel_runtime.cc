@@ -27,7 +27,7 @@
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
 #include "utils/ms_context.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/session_basic.h"
 #include "frontend/operator/ops.h"
@@ -38,7 +38,7 @@
 #include "debug/data_dump/cpu_e2e_dump.h"
 #include "include/common/debug/env_config_parser.h"
 #ifdef MEM_REUSE_DEBUG
-#include "common/mem_reuse/mem_reuse_checker.h"
+#include "backend/common/mem_reuse/mem_reuse_checker.h"
 #endif
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"

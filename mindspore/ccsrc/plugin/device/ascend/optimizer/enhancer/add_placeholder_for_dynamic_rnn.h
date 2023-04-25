@@ -17,12 +17,12 @@
 #define MINDSPORE_CCSRC_PRE_ACTIVATE_ASCEND_ENHANCER_ADD_PLACEHOLDER_FOR_DYNAMIC_RNN_H
 
 #include <memory>
-#include "backend/common/optimizer/optimizer.h"
+#include "include/backend/optimizer/optimizer.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 
 namespace mindspore {
 namespace opt {
-class BACKEND_EXPORT InsertPlaceholderForDynamicRNN : public PatternProcessPass {
+class InsertPlaceholderForDynamicRNN : public PatternProcessPass {
  public:
   explicit InsertPlaceholderForDynamicRNN(bool multigraph = true)
       : PatternProcessPass("add_placeholder_for_dynamic_rnn", multigraph) {}

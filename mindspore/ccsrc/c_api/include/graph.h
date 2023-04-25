@@ -14,15 +14,14 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_C_API_IR_GRAPH_H_
-#define MINDSPORE_CCSRC_C_API_IR_GRAPH_H_
+#ifndef MINDSPORE_CCSRC_C_API_INCLUDE_GRAPH_H_
+#define MINDSPORE_CCSRC_C_API_INCLUDE_GRAPH_H_
 
 #include <stdbool.h>
 #include <stdlib.h>
 #include "c_api/include/node.h"
 #include "c_api/base/macros.h"
 #include "c_api/base/status.h"
-#include "c_api/base/types.h"
 #include "c_api/include/context.h"
 
 #ifdef __cplusplus
@@ -133,7 +132,7 @@ MIND_C_API STATUS MSFuncGraphReplace(ResMgrHandle res_mgr, GraphHandle graph, Co
 /// \param[in] graph The given function graph pointer handle.
 ///
 /// \return Error code that indicate whether the function graph compiled successfully.
-MIND_C_API STATUS MSFuncGraphCompile(ResMgrHandle res_mgr, GraphHandle graph);
+MIND_C_API STATUS MSFuncGraphCompile(ResMgrHandle res_mgr, GraphHandle graph, OptPassID *opt_pass, size_t pass_num);
 
 /// \brief Run the function graph.
 ///
@@ -150,4 +149,4 @@ MIND_C_API STATUS MSFuncGraphRun(ResMgrHandle res_mgr, GraphHandle graph, Tensor
 #ifdef __cplusplus
 }
 #endif
-#endif  // MINDSPORE_CCSRC_C_API_IR_GRAPH_H_
+#endif  // MINDSPORE_CCSRC_C_API_INCLUDE_GRAPH_H_

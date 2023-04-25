@@ -35,9 +35,7 @@ include_directories(${CMAKE_BINARY_DIR}/proto/ge)
 include_directories(${CUDA_INCLUDE_DIRS})
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/plugin/device/cpu/kernel)
 # graphengine include directories
-if(ENABLE_D OR ENABLE_ACL OR ENABLE_TESTCASES)
-    include(${CMAKE_SOURCE_DIR}/cmake/graphengine_variables.cmake)
-endif()
+include(${CMAKE_SOURCE_DIR}/cmake/graphengine_variables.cmake)
 MESSAGE("check  ut_test ${CMAKE_BINARY_DIR}")
 
 link_directories(${MS_CCSRC_BUILD_PATH})
@@ -165,7 +163,6 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/kernel_select_ascend.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/ascend_launch_kernel.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/ascend_launch_mul.cc"
-        "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/ascend_launch_atomic_clean.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/ascend_launch_transdata.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/kernel_select_graph_kernel.cc"
         "../../../mindspore/ccsrc/runtime/device/convert_tensor_utils.cc"
@@ -187,13 +184,13 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_kernel_executor.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_graph_executor.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/common/ascend_utils.cc"
+        "../../../mindspore/ccsrc/plugin/device/ascend/hal/common/platform_info_util.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_somas.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_graph_optimization.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/hal/hardware/ms_collective_topo.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/hal/hardware/cpu_memory_pool.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/hal/device/cpu_device_address.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/hal/device/cpu_hash_table.cc"
-        "../../../mindspore/ccsrc/plugin/device/cpu/optimizer/softmax_grad_fusion.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/cpu_kernel.cc"
         "../../../mindspore/ccsrc/plugin/factory/ms_factory.h"
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/sparse_apply_adam_cpu_kernel.cc"
@@ -204,6 +201,7 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/unique_with_pad_cpu_kernel.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/adam_delta_cpu_kernel.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/fused_ada_factor_cpu_kernel.cc"
+        "../../../mindspore/ccsrc/plugin/device/cpu/optimizer/*.cc"
         "../../../mindspore/ccsrc/kernel/akg/*.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/kernel/akg/*.cc"
         "../../../mindspore/ccsrc/plugin/device/gpu/kernel/akg/*.cc"
@@ -221,7 +219,8 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/plugin/device/ascend/kernel/rts/rt_kernel_info.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/kernel/tbe/*.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/*.cc"
-        "../../../mindspore/ccsrc/common/graph_kernel/*.cc"
+        "../../../mindspore/ccsrc/backend/common/graph_kernel/*.cc"
+        "../../../mindspore/ccsrc/common/expander/*.cc"
         "../../../mindspore/ccsrc/backend/common/session/anf_runtime_algorithm.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_session.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_auto_monad.cc"
@@ -245,7 +244,7 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/distributed/cluster/topology/*.cc"
         "../../../mindspore/ccsrc/distributed/embedding_cache/*.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/profiler/*.cc"
-        "../../../mindspore/ccsrc/profiler/device/profiling.cc"
+        "../../../mindspore/ccsrc/debug/profiler/profiling.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/fp32/adam_fp32.c"
         "../../../mindspore/ccsrc/kernel/kernel.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/kernel/akg/akg_kernel_metadata.cc"
@@ -256,8 +255,8 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         )
 if(${ENABLE_RDMA} STREQUAL "OFF")
     list(REMOVE_ITEM MINDSPORE_SRC_LIST
-    "../../../mindspore/ccsrc/distributed/rpc/rdma/rdma_client.cc"
-    "../../../mindspore/ccsrc/distributed/rpc/rdma/rdma_server.cc")
+            "../../../mindspore/ccsrc/distributed/rpc/rdma/rdma_client.cc"
+            "../../../mindspore/ccsrc/distributed/rpc/rdma/rdma_server.cc")
 endif()
 
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/ps/util.cc")
@@ -277,7 +276,7 @@ list(REMOVE_ITEM MINDSPORE_SRC_LIST
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/plugin/device/ascend/kernel/tbe/tbe_kernel_compile.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/plugin/device/ascend/kernel/tbe/tbe_version.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST
-  "../../../mindspore/ccsrc/plugin/device/ascend/kernel/tbe/tiling/op_tiling_adapter.cc")
+        "../../../mindspore/ccsrc/plugin/device/ascend/kernel/tbe/tiling/op_tiling_adapter.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/plugin/device/cpu/kernel/akg/akg_cpu_kernel_mod.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/plugin/device/cpu/kernel/akg/akg_cpu_kernel_build.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/runtime/graph_scheduler/rpc_node_scheduler.cc")
@@ -291,11 +290,11 @@ list(REMOVE_ITEM MINDSPORE_SRC_LIST
         "../../../mindspore/ccsrc/runtime/graph_scheduler/actor/embedding_cache/embedding_cache_prefetch_actor.cc")
 
 if(ENABLE_SECURITY)
-    list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/profiler/device/profiling.cc")
+    list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/debug/profiler/profiling.cc")
     list(REMOVE_ITEM MINDSPORE_SRC_LIST
-        "../../../mindspore/ccsrc/plugin/device/ascend/hal/profiler/memory_profiling.cc")
+            "../../../mindspore/ccsrc/plugin/device/ascend/hal/profiler/memory_profiling.cc")
     list(REMOVE_ITEM MINDSPORE_SRC_LIST
-        "../../../mindspore/ccsrc/plugin/device/ascend/hal/profiler/ascend_profiling.cc")
+            "../../../mindspore/ccsrc/plugin/device/ascend/hal/profiler/ascend_profiling.cc")
     list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/plugin/device/ascend/hal/profiler/options.cc")
     list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/debug/data_dump/dump_json_parser.cc")
 endif()
@@ -306,6 +305,7 @@ list(REMOVE_ITEM MINDSPORE_SRC_LIST
 add_library(_ut_mindspore_obj STATIC ${MINDSPORE_SRC_LIST})
 add_library(_ut_ut_obj OBJECT ${UT_SRCS} ${EXTEND_SRC_LIST})
 add_dependencies(_ut_ut_obj engine-cache-server)
+add_dependencies(_ut_mindspore_obj proto_input_ut)
 
 foreach(number RANGE 1 ${CORE_OBJECT_COUNT})
     list(APPEND CORE_OBJECT_LIST $<TARGET_OBJECTS:core_obj_${number}>)
@@ -313,22 +313,23 @@ endforeach()
 
 set(ut_objects ${CORE_OBJECT_LIST} $<TARGET_OBJECTS:_ut_ut_obj>
         $<TARGET_OBJECTS:core_proto_obj> $<TARGET_OBJECTS:mindrt_mid>
-        $<TARGET_OBJECTS:mindspore_shared_lib_obj> $<TARGET_OBJECTS:_mindspore_utils_obj>
+        $<TARGET_OBJECTS:common_shared_lib_obj> $<TARGET_OBJECTS:_mindspore_utils_obj>
         $<TARGET_OBJECTS:_mindspore_common_obj> $<TARGET_OBJECTS:mindspore_c_api_obj>)
 
 if(ENABLE_MINDDATA)
     set(ut_objects ${ut_objects} ${dataengine_submodules} $<TARGET_OBJECTS:mindrecord_obj>
-        $<TARGET_OBJECTS:md_log_adapter_obj>)
+            $<TARGET_OBJECTS:md_log_adapter_obj>)
 endif()
 add_executable(ut_tests ${ut_objects})
 
 include_directories("${CMAKE_BINARY_DIR}/plugin/device/ascend/kernel/aicpu")
 file(GLOB_RECURSE PROTO_IN RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-    "../../../mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/proto/*.proto")
-ms_protobuf_generate(PROTOSRCS PROTOHDRS ${PROTO_IN})
+        "../../../mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/proto/*.proto")
+ms_protobuf_generate(PROTOSRCS PROTOHDRS ${PROTO_IN}
+        ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/plugin/device/ascend/optimizer/ir_fission/random_status.proto)
 
 file(GLOB_RECURSE PROTO_DUMP RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-    "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/dump/proto/*.proto")
+        "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/dump/proto/*.proto")
 ms_protobuf_generate(DUMP_PROTOSRCS PROTOHDRS ${PROTO_DUMP})
 
 list(APPEND MINDSPORE_PROTO_LIST ${PROTOSRCS})
@@ -343,11 +344,11 @@ endif()
 add_library(backend_static STATIC
         $<TARGET_OBJECTS:_mindspore_debug_obj>
         $<TARGET_OBJECTS:_mindspore_common_debug_obj>
-        $<TARGET_OBJECTS:_mindspore_profiler_obj>
+        $<TARGET_OBJECTS:_mindspore_debug_profiler_obj>
         $<TARGET_OBJECTS:_mindspore_ps_obj>
         $<TARGET_OBJECTS:_mindspore_distributed_obj>
         $<TARGET_OBJECTS:_mindspore_kernel_obj>
-        $<TARGET_OBJECTS:_mindspore_common_mem_reuse_obj>
+        $<TARGET_OBJECTS:_mindspore_backend_common_mem_reuse_obj>
         $<TARGET_OBJECTS:_mindspore_backend_common_optimizer_obj>
         $<TARGET_OBJECTS:_mindspore_backend_common_pass_obj>
         $<TARGET_OBJECTS:_mindspore_backend_common_session_obj>
@@ -360,11 +361,11 @@ add_library(backend_static STATIC
         $<TARGET_OBJECTS:_mindspore_runtime_pynative_obj>
         $<TARGET_OBJECTS:_mindspore_runtime_data_queue_obj>)
 target_link_libraries(ut_tests PRIVATE -Wl,--start-group mindspore backend_static proto_input _ut_mindspore_obj
-        -Wl,--end-group)
+        -Wl,--end-group proto_input_ut)
 
 if(CMAKE_SYSTEM_NAME MATCHES "Linux")
     target_link_libraries(ut_tests PRIVATE mindspore::gtest mindspore::event mindspore::event_pthreads
-                          mindspore::event_openssl mindspore::ssl mindspore::crypto ${PYTHON_LIBRARIES} pthread util dl)
+            mindspore::event_openssl mindspore::ssl mindspore::crypto ${PYTHON_LIBRARIES} pthread util dl)
     if(ENABLE_MINDDATA)
         target_link_libraries(ut_tests PRIVATE mindspore::sqlite mindspore::jpeg_turbo mindspore::turbojpeg
                 mindspore::opencv_core mindspore::opencv_imgcodecs mindspore::opencv_imgproc mindspore::tinyxml2

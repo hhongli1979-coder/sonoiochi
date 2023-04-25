@@ -26,9 +26,9 @@
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/trace_base.h"
-#include "backend/common/optimizer/helper.h"
-#include "runtime/device/kernel_info.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/optimizer/helper.h"
+#include "include/backend/kernel_info.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
@@ -262,12 +262,24 @@ AnfNodePtr BuildAvgPoolGrad(const PatternMap &m, const AnfNodePtr &new_node) {
 }
 }  // namespace
 
+bool AvgPoolGradUnifyMindIR::CheckMatchedDAG(const PatternMap &, const FuncGraphPtr &, const AnfNodePtr &node) const {
+  MS_EXCEPTION_IF_NULL(node);
+  if (common::AnfAlgo::IsDynamicShape(node)) {
+    return false;
+  }
+  return true;
+}
+
 void AvgPoolGradUnifyMindIR::DefineSrcPattern(SrcPattern *src_pattern) {
-  (*src_pattern).AddVar(kX1).AddVar(kX2).AddVar(kG).AddCNode(kMAvgPoolGrad, {prim::kPrimAvgPoolGrad, kX1, kX2, kG});
+  (void)(*src_pattern)
+    .AddVar(kX1)
+    .AddVar(kX2)
+    .AddVar(kG)
+    .AddCNode(kMAvgPoolGrad, {prim::kPrimAvgPoolGrad, kX1, kX2, kG});
 }
 
 void AvgPoolGradUnifyMindIR::DefineDstPattern(DstPattern *dst_pattern) {
-  (*dst_pattern)
+  (void)(*dst_pattern)
     .AddValueNode(kXShapeVNode, BuildXShapeVNode())
     .AddValueNode(kMeanMatrixVNode, BuildMeanMatrixVNode())
     .AddValueNode(kKernelMatrixVNode, BuildKernelMatrixVNode())

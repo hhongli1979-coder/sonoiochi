@@ -29,8 +29,8 @@ abstract::ShapePtr ResizeV2InferShape(const PrimitivePtr &primitive, const std::
   auto op_name = primitive->name();
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
-  int64_t x_shape_0 = SizeToLong(x_shape[0]);
-  int64_t x_shape_1 = SizeToLong(x_shape[1]);
+  int64_t x_shape_0 = SizeToLong(x_shape[LongToSize(0)]);
+  int64_t x_shape_1 = SizeToLong(x_shape[LongToSize(1)]);
   const int64_t kXDimSize = 4;
   (void)CheckAndConvertUtils::CheckInteger("dim of x", SizeToLong(x_shape.size()), kEqual, kXDimSize, op_name);
 
@@ -54,7 +54,7 @@ abstract::ShapePtr ResizeV2InferShape(const PrimitivePtr &primitive, const std::
   auto mode_ptr = primitive->GetAttr("mode");
   std::string mode_str = GetValue<std::string>(mode_ptr);
 
-  if (!sizes_input->isa<AnyValue>() && !sizes_input->isa<None>()) {
+  if (!sizes_input->isa<ValueAny>() && !sizes_input->isa<None>()) {
     auto sizes = CheckAndConvertUtils::CheckTensorIntValue("sizes", sizes_input, op_name);
     const size_t kSizesSize = 4;
     if (sizes.size() != kSizesSize) {

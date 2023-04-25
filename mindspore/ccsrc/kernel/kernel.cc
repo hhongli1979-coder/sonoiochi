@@ -20,7 +20,7 @@
 #include <algorithm>
 #include <iterator>
 #include <numeric>
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/common_utils.h"
 using AnfAlgo = mindspore::session::AnfRuntimeAlgorithm;
@@ -63,6 +63,38 @@ size_t KernelTensor::GetSizeInBytes() const {
   return cur_size;
 }
 
+TypeId GetSeqElementsDtype(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  if (!abs->isa<abstract::AbstractSequence>()) {
+    return TypeId::kTypeUnknown;
+  }
+  TypePtr type_ptr;
+  auto seq_abs = abs->cast<abstract::AbstractSequencePtr>();
+  MS_EXCEPTION_IF_NULL(seq_abs);
+  if (seq_abs->dynamic_len()) {
+    if (seq_abs->dynamic_len_element_abs() == nullptr) {
+      return TypeId::kTypeUnknown;
+    }
+    type_ptr = seq_abs->dynamic_len_element_abs()->BuildType();
+  } else {
+    if (seq_abs->elements().empty() || seq_abs->elements()[0] == nullptr) {
+      return TypeId::kTypeUnknown;
+    }
+    type_ptr = seq_abs->elements()[0]->BuildType();
+  }
+  MS_EXCEPTION_IF_NULL(type_ptr);
+  if (type_ptr->isa<TensorType>()) {
+    auto tensor_ptr = type_ptr->cast<TensorTypePtr>();
+    MS_EXCEPTION_IF_NULL(tensor_ptr);
+    auto elem = tensor_ptr->element();
+    if (elem == nullptr) {
+      return TypeId::kTypeUnknown;
+    }
+    return elem->type_id();
+  }
+  return type_ptr->type_id();
+}
+
 TypeId KernelTensor::GetDtype() const {
   if (meta_type_ == kObjectTypeNumber) {
     // Scalar
@@ -71,23 +103,11 @@ TypeId KernelTensor::GetDtype() const {
   } else if (meta_type_ == kObjectTypeTuple) {
     // Tuple
     const TupleInfo &info = std::get<TupleInfo>(meta_);
-    if (info.base_->dynamic_len()) {
-      return info.base_->dynamic_len_element_abs()->BuildType()->type_id();
-    }
-    if (info.base_->elements().empty()) {
-      return TypeId::kTypeUnknown;
-    }
-    return info.base_->elements()[0]->BuildType()->type_id();
+    return GetSeqElementsDtype(info.base_);
   } else if (meta_type_ == kObjectTypeList) {
     // List
     const ListInfo &info = std::get<ListInfo>(meta_);
-    if (info.base_->dynamic_len()) {
-      return info.base_->dynamic_len_element_abs()->BuildType()->type_id();
-    }
-    if (info.base_->elements().empty()) {
-      return TypeId::kTypeUnknown;
-    }
-    return info.base_->elements()[0]->BuildType()->type_id();
+    return GetSeqElementsDtype(info.base_);
   } else {
     // Tensor
     const TensorInfo &info = std::get<TensorInfo>(meta_);
@@ -108,6 +128,37 @@ TypeId KernelTensor::GetDtype() const {
   return kTypeUnknown;
 }
 
+ShapeVector GetSequenceFlattenShape(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  if (!abs->isa<abstract::AbstractSequence>()) {
+    return {};
+  }
+  auto seq_abs = abs->cast<abstract::AbstractSequencePtr>();
+  MS_EXCEPTION_IF_NULL(seq_abs);
+  if (seq_abs->dynamic_len()) {
+    return {-1};
+  }
+  if (seq_abs->elements().empty() || seq_abs->elements()[0] == nullptr) {
+    MS_LOG(INFO) << "Empty sequence abstract:" << seq_abs->ToString();
+    return {0};
+  }
+  auto type_ptr = seq_abs->elements()[0]->BuildType();
+  MS_EXCEPTION_IF_NULL(type_ptr);
+  if (!type_ptr->isa<TensorType>()) {
+    return {(int64_t)seq_abs->elements().size()};
+  }
+  // for tuple of tensor, the tensors shape must be same
+  ShapeVector flatten_shp;
+  (void)flatten_shp.emplace_back(seq_abs->elements().size());
+  if (seq_abs->elements().empty()) {
+    return flatten_shp;
+  }
+  auto tensor_shp_ptr = seq_abs->elements()[0]->BuildShape();
+  auto shape = tensor_shp_ptr->cast<abstract::ShapePtr>()->shape();
+  (void)flatten_shp.insert(flatten_shp.end(), shape.begin(), shape.end());
+  return flatten_shp;
+}
+
 ShapeVector KernelTensor::GetShapeVector() const {
   if (meta_type_ == kObjectTypeTensorType) {
     // Tensor
@@ -118,21 +169,11 @@ ShapeVector KernelTensor::GetShapeVector() const {
     auto shape = base_shape_ptr->cast<abstract::ShapePtr>()->shape();
     return shape;
   } else if (meta_type_ == kObjectTypeTuple) {
-    // Tuple: only for depth=1 cases
     const TupleInfo &tuple_info = std::get<TupleInfo>(meta_);
-    if (tuple_info.base_->dynamic_len()) {
-      return {-1};
-    } else {
-      return {(int64_t)tuple_info.base_->elements().size()};
-    }
+    return GetSequenceFlattenShape(tuple_info.base_);
   } else if (meta_type_ == kObjectTypeList) {
-    // List: only for depth=1 cases
     const ListInfo &list_info = std::get<ListInfo>(meta_);
-    if (list_info.base_->dynamic_len()) {
-      return {-1};
-    } else {
-      return {(int64_t)list_info.base_->elements().size()};
-    }
+    return GetSequenceFlattenShape(list_info.base_);
   } else {
     // Scalar
     return {};
@@ -171,6 +212,11 @@ std::vector<TypeId> KernelTensor::GetListOrTupleDtype() const {
   } else if (type_ptr->isa<Tuple>()) {
     auto tuple_ptr = type_ptr->cast<TuplePtr>();
     auto elements = tuple_ptr->elements();
+    (void)std::transform(elements.begin(), elements.end(), std::back_inserter(types),
+                         [](const TypePtr &t) { return t->type_id(); });
+  } else if (type_ptr->isa<List>()) {
+    auto list_ptr = type_ptr->cast<ListPtr>();
+    auto elements = list_ptr->elements();
     (void)std::transform(elements.begin(), elements.end(), std::back_inserter(types),
                          [](const TypePtr &t) { return t->type_id(); });
   } else {
@@ -272,6 +318,8 @@ int KernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<Ke
   }
   output_shapes_.clear();
   output_size_list_.clear();
+  auto primitive = base_operator->GetPrim();
+  MS_ERROR_IF_NULL(primitive);
   for (auto &output : outputs) {
     size_t tensor_size = 0;
     size_t type_size = GetTypeByte(TypeIdToType(output->GetDtype()));
@@ -283,8 +331,6 @@ int KernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<Ke
       // and the output_size_list_ can be set by max_shape
       auto max_shape = output->GetMaxShape();
       if (max_shape.empty()) {
-        auto primitive = base_operator->GetPrim();
-        MS_ERROR_IF_NULL(primitive);
         MS_LOG(DEBUG) << "For " << primitive->name()
                       << ", the max_shape should not be empty when input shape is known.";
         ret = KRET_UNKNOWN_OUT_SHAPE;
@@ -293,8 +339,17 @@ int KernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<Ke
         ret = KRET_UNKNOWN_OUT_SHAPE;
       }
     } else {
-      tensor_size =
-        shape.empty() ? type_size : std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
+      if (shape.empty()) {
+        tensor_size = type_size;
+      } else {
+        auto cur_out_shape_num = SizeOf(shape);
+        tensor_size = cur_out_shape_num * type_size;
+        if (type_size != 0 && tensor_size / type_size != cur_out_shape_num) {
+          MS_EXCEPTION(ValueError) << "For " << primitive->name() << ", the shape of outputs["
+                                   << output_size_list_.size() << "]: " << shape
+                                   << " is too big, mindspore cannot apply for such a large amount of memory.";
+        }
+      }
       tensor_size = std::max(tensor_size, type_size);
     }
     (void)output_size_list_.emplace_back(tensor_size);

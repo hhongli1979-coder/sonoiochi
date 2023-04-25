@@ -22,7 +22,7 @@
 
 #include "include/common/utils/utils.h"
 #include "utils/trace_base.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/common_utils.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
@@ -167,18 +167,15 @@ const AnfNodePtr ChangeAxisOfReduceKernel::Process(const FuncGraphPtr &, const A
   if (AnfAlgo::GetOpPattern(node) != kernel::kReducePattern) {
     return nullptr;
   }
-  NormalizeReduceAttrAxis(node->cast<CNodePtr>());
-  auto convert_map = kReduceConvertMap.find(AnfAlgo::GetInputFormat(node, 0));
-  if (convert_map == kReduceConvertMap.end()) {
-    if (common::AnfAlgo::IsDynamicShape(node)) {
-      DynamicAttrUpdate(node);
-    }
-    return nullptr;
-  }
-  convert_map->second(node->cast<CNodePtr>());
   if (common::AnfAlgo::IsDynamicShape(node)) {
     DynamicAttrUpdate(node);
   }
+  auto convert_map = kReduceConvertMap.find(AnfAlgo::GetInputFormat(node, 0));
+  if (convert_map == kReduceConvertMap.end()) {
+    return nullptr;
+  }
+  NormalizeReduceAttrAxis(node->cast<CNodePtr>());
+  convert_map->second(node->cast<CNodePtr>());
   return nullptr;
 }
 }  // namespace mindspore::opt

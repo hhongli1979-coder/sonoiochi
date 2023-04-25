@@ -32,6 +32,7 @@
 #include "graph/operator_reg.h"
 #include "external/ge/ge_api.h"
 #include "graph/tensor.h"
+#include "graph/types.h"
 
 namespace ge {
 class CustomOperator : public Operator {
@@ -43,6 +44,8 @@ class CustomOperator : public Operator {
   void CustomInputRegister(const string &name) { Operator::InputRegister(name); }
 
   void CustomOutputRegister(const string &name) { Operator::OutputRegister(name); }
+
+  void CustomRequiredAttrRegister(const string &name) { Operator::RequiredAttrRegister(name); }
 
   void CustomInferFuncRegister(const std::function<graphStatus(Operator &)> &func) {
     Operator::InferFuncRegister(func);
@@ -74,20 +77,34 @@ struct AttrDesc {
   std::string name;
   AttrFunc set_attr;
   GetAttrFunc get_attr;
+  enum {
+    REQUIRED = 0,
+    OPTIONAL = 1,
+    DEFAULT = OPTIONAL,
+  } type = DEFAULT;
 };
 
 struct InputDesc {
   std::string name;
+  size_t index;
   InputOpFunc set_op;
   InputHandleFunc set_handle;
   UpdateOutputDescFunc update_input_desc;
+  enum {
+    REQUIRED = 0,
+    OPTIONAL = 1,
+    DEFAULT = REQUIRED,
+  } type = DEFAULT;
+  std::vector<enum ::ge::DataType> supported_dtypes;
 };
 
 struct DynInputDesc {
   std::string name;
+  size_t index;
   CreateDynInputOpFunc create_dyn_input;
   DynInputOpFunc set_op;
   DynInputHandleFunc set_handle;
+  std::vector<enum ::ge::DataType> supported_dtypes;
 };
 
 struct SubGraphDesc {
@@ -103,13 +120,17 @@ struct DynSubGraphDesc {
 
 struct OutputDesc {
   std::string name;
+  size_t index;
   UpdateOutputDescFunc update_out_desc;
+  std::vector<enum ::ge::DataType> supported_dtypes;
 };
 
 struct DynOutputDesc {
   std::string name;
+  size_t index;
   CreateDynOutputOpFunc create_dyn_output;
   UpdateDynOutputDescFunc update_dyn_output_desc;
+  std::vector<enum ::ge::DataType> supported_dtypes;
 };
 
 class BaseOpAdapter {
@@ -153,7 +174,7 @@ class BaseOpAdapter {
   virtual std::map<std::string, ValuePtr> GetNormalOpAttrList(const AnfNodePtr &node) = 0;
   virtual bool IsDynInputOp(uint64_t index) = 0;
   virtual bool IsDyOutputOp(uint64_t index) = 0;
-  virtual bool IsMultipleOutputOp() = 0;
+  virtual bool IsMultipleOutputOp(const AnfNodePtr &anf) = 0;
   void AddAttrToDrawGraph(const std::string &attr_str) { attrs_vec_.push_back(attr_str); }
   const std::vector<std::string> &GetAttrsFromDrawGraph() const { return attrs_vec_; }
   void clearAttrVect() { attrs_vec_.clear(); }

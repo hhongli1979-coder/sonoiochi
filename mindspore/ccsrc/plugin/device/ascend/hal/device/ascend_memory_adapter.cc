@@ -19,9 +19,9 @@
 #include <algorithm>
 #include "ir/func_graph.h"
 #include "runtime/mem.h"
+#include "acl/acl_rt.h"
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
-#include "graphengine/inc/external/runtime/rt_error_codes.h"
 
 namespace mindspore {
 namespace device {
@@ -35,6 +35,7 @@ constexpr double kHalfRatio = 0.5;
 // The Ascend max available device memory is 32GB.
 constexpr float kAscendMaxDeviceMemory = 32;
 constexpr uint64_t kOverflowAddrSize = 512;
+constexpr char kGlobalOverflowWorkspace[] = "GLOBAL_OVERFLOW_WORKSPACE";
 
 size_t AscendMemAdapter::GetRoundDownAlignSize(size_t input_size) {
   return (input_size / kAscendMemAlignSize) * kAscendMemAlignSize;
@@ -145,15 +146,14 @@ bool AscendMemAdapter::DeInitialize() {
 uint8_t *AscendMemAdapter::MallocStaticDevMem(size_t size, const std::string &tag) {
   std::lock_guard<std::mutex> locker(mutex_);
   size = GetRoundUpAlignSize(size);
-  auto new_static_offset = static_mem_offset_ - size;
-  if (new_static_offset < max_dynamic_mem_offset_) {
+  if (static_mem_offset_ < size || (static_mem_offset_ - size) < max_dynamic_mem_offset_) {
     MS_LOG(INFO) << DevMemDetailInfo();
     MS_LOG(EXCEPTION) << "#umsg#Framework Error Message:#umsg#Out of Memory!!! Request memory size: " << size
                       << ", Memory Statistic:" << DevMemStatistics()
                       << "\nPlease try to reduce 'batch_size' or check whether exists extra large shape. For more "
                          "details, please refer to 'Out of Memory' at https://www.mindspore.cn .";
   }
-
+  auto new_static_offset = static_mem_offset_ - size;
   auto memory_block_ptr = device_mem_base_addr_ + new_static_offset;
   static_mem_offset_ = new_static_offset;
   static_memory_block_list_.push_back(std::make_shared<MemoryBlock>(memory_block_ptr, size, tag));
@@ -178,20 +178,6 @@ uint8_t *AscendMemAdapter::MallocDynamicDevMem(size_t size, const std::string &t
   dynamic_memory_block_list_.push_back(std::make_shared<MemoryBlock>(memory_block_ptr, size, tag));
 
   return memory_block_ptr;
-}
-
-uint8_t *AscendMemAdapter::MallocOverflowMem(const CNodePtr &kernel) {
-  std::lock_guard<std::mutex> locker(overflow_mutex_);
-  auto funcGraph = kernel->func_graph();
-  MS_EXCEPTION_IF_NULL(funcGraph);
-  if (overflow_memory_info_map_.find(funcGraph->ToString()) != overflow_memory_info_map_.cend()) {
-    return overflow_memory_info_map_.find(funcGraph->ToString())->second;
-  } else {
-    auto overflow_memory_ptr = MallocStaticDevMem(kOverflowAddrSize, "overflow memory ptr");
-    MS_EXCEPTION_IF_NULL(overflow_memory_ptr);
-    (void)overflow_memory_info_map_.emplace(funcGraph->ToString(), overflow_memory_ptr);
-    return overflow_memory_ptr;
-  }
 }
 
 void AscendMemAdapter::ResetDynamicMemory() { cur_dynamic_mem_offset_ = 0; }

@@ -26,18 +26,20 @@
 
 #include "include/api/types.h"
 #include "ir/tensor.h"
-#include "runtime/device/device_address.h"
+#include "include/backend/device_address.h"
 #include "common/utils.h"
 #include "common/mutable_tensor_impl.h"
 #include "mindspore/core/ir/tensor.h"
 #include "kernel/kernel.h"
 #include "src/tensor.h"
+#include "infer/tensor.h"
 
 namespace mindspore {
 class TensorRefData : public tensor::TensorData {
  public:
-  TensorRefData(void *data, size_t elem_count, size_t data_size, size_t ndim);
-  ~TensorRefData() = default;
+  TensorRefData(void *data, size_t elem_count, size_t data_size, size_t ndim,
+                const std::function<void(uint8_t *)> &deleter = nullptr);
+  ~TensorRefData();
 
   ssize_t size() const override;
   ssize_t itemsize() const override;
@@ -54,6 +56,7 @@ class TensorRefData : public tensor::TensorData {
   size_t elem_count_ = 0;
   size_t data_size_ = 0;
   size_t ndim_ = 0;
+  std::function<void(uint8_t *)> deleter_ = nullptr;
 };
 
 constexpr auto kLiteDeviceName = "LiteDevice";
@@ -159,10 +162,6 @@ class TensorTensorImpl : public MutableTensorImpl {
     tensor_->set_user_data("quant_param", std::make_shared<std::vector<QuantParam>>(quant_param));
   }
 
-  int64_t ElementNum() const {
-    auto &shape = Shape();
-    return std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>());
-  }
   size_t DataSize() const override { return ElementNum() * lite::DataTypeSize(static_cast<enum TypeId>(DataType())); }
 
   std::shared_ptr<Impl> Clone() const override { return std::make_shared<TensorTensorImpl>(tensor_); }
@@ -200,6 +199,13 @@ class CloudTensorUtils {
   static kernel::KernelTensorPtr LiteTensorToKernelTensorPtr(const lite::Tensor *lite_tensor);
   static std::vector<kernel::KernelTensorPtr> LiteTensorToKernelTensorPtrVec(
     const std::vector<lite::Tensor *> &lite_tensors);
+};
+
+class AbstractTensorUtils {
+ public:
+  static std::vector<std::vector<int64_t>> GetTensorListShapes(const std::vector<infer::abstract::Tensor *> &tensors);
+  static bool SetTensorListShapse(const std::vector<infer::abstract::Tensor *> &tensors,
+                                  const std::vector<std::vector<int64_t>> &shapes);
 };
 }  // namespace mindspore
 

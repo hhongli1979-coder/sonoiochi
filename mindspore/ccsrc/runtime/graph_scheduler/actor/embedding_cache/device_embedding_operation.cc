@@ -17,7 +17,7 @@
 #include <string>
 #include <limits>
 #include "kernel/common_utils.h"
-#include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#include "include/backend/optimizer/helper.h"
 #include "runtime/graph_scheduler/actor/embedding_cache/embedding_cache_prefetch_actor.h"
 #include "runtime/graph_scheduler/actor/embedding_cache/device_embedding_operation.h"
 
@@ -26,154 +26,6 @@ namespace runtime {
 bool DeviceEmbeddingOperation::Initialize() {
   BuildEmbeddingCacheLookupKernel();
   BuildEmbeddingCacheUpdateKernel();
-  return true;
-}
-bool DeviceEmbeddingOperation::PullCacheFromLocalHostToDevice(const HashTableInfo &hash_info) {
-  auto swap_indices_size = statistics_info_->host_to_device_size_;
-  if (swap_indices_size == 0) {
-    return true;
-  }
-
-  MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_device_cache_);
-  MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_host_cache_);
-
-  auto host_cache_host_to_device_index =
-    embedding_cache_table_manager.embedding_host_cache_->host_to_device_index.get();
-  auto device_cache_host_to_device_index =
-    embedding_cache_table_manager.embedding_device_cache_->host_to_device_index.get();
-  MS_ERROR_IF_NULL(host_cache_host_to_device_index);
-  MS_ERROR_IF_NULL(device_cache_host_to_device_index);
-
-  auto embedding_size = hash_info.embedding_size;
-  MS_ERROR_IF_NULL(hash_info.address.addr);
-  auto hash_table_addr = reinterpret_cast<float *>(hash_info.address.addr);
-  auto cache_vocab_size = hash_info.cache_vocab_size;
-  MS_ERROR_IF_NULL(hash_info.host_address);
-  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
-  auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
-  RETURN_IF_FALSE_WITH_LOG(actor_->LookupLocalHostCache(embedding_size, swap_indices_size, host_hash_table_addr,
-                                                        host_cache_host_to_device_index, swap_out_data.get()),
-                           "Lookup local host cache failed.");
-
-  RETURN_IF_FALSE_WITH_LOG(
-    MemcpyHostToDeviceAsync(embedding_cache_table_manager.embedding_device_cache_->hash_swap_value_addr_,
-                            swap_out_data.get(), swap_indices_size * embedding_size * sizeof(float), device_context_,
-                            stream_id_),
-    "Memcpy host to device asynchronously failed.");
-  RETURN_IF_FALSE_WITH_LOG(
-    MemcpyHostToDeviceAsync(embedding_cache_table_manager.embedding_device_cache_->hash_swap_index_addr_,
-                            device_cache_host_to_device_index, swap_indices_size * sizeof(int), device_context_,
-                            stream_id_),
-    "Memcpy host to device asynchronously failed.");
-
-  RETURN_IF_FALSE_WITH_LOG(
-    UpdateDeviceCache(embedding_cache_table_manager.embedding_device_cache_->hash_swap_index_addr_,
-                      embedding_cache_table_manager.embedding_device_cache_->hash_swap_value_addr_, swap_indices_size,
-                      cache_vocab_size, embedding_size, hash_table_addr),
-    "Update device embedding cache failed.");
-  MS_ERROR_IF_NULL(device_context_);
-  MS_ERROR_IF_NULL(device_context_->device_res_manager_);
-  RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(stream_id_), "Synchronize stream failed.");
-  return true;
-}
-
-bool DeviceEmbeddingOperation::PushCacheFromDeviceToLocalHost(const HashTableInfo &hash_info) {
-  auto swap_indices_size = statistics_info_->device_to_host_size_;
-  if (swap_indices_size == 0) {
-    return true;
-  }
-
-  MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_device_cache_);
-  MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_host_cache_);
-
-  auto device_cache_device_to_host_index =
-    embedding_cache_table_manager.embedding_device_cache_->device_to_host_index.get();
-  auto host_cache_device_to_host_index =
-    embedding_cache_table_manager.embedding_host_cache_->device_to_host_index.get();
-  MS_ERROR_IF_NULL(device_cache_device_to_host_index);
-  MS_ERROR_IF_NULL(host_cache_device_to_host_index);
-  auto hash_table_addr = reinterpret_cast<float *>(hash_info.address.addr);
-  auto cache_vocab_size = hash_info.cache_vocab_size;
-  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
-  auto embedding_size = hash_info.embedding_size;
-  auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
-
-  RETURN_IF_FALSE_WITH_LOG(
-    MemcpyHostToDeviceAsync(embedding_cache_table_manager.embedding_device_cache_->hash_swap_index_addr_,
-                            device_cache_device_to_host_index, swap_indices_size * sizeof(int), device_context_,
-                            stream_id_),
-    "Memcpy host to device asynchronously failed.");
-
-  RETURN_IF_FALSE_WITH_LOG(
-    LookupDeviceCache(embedding_cache_table_manager.embedding_device_cache_->hash_swap_index_addr_, hash_table_addr,
-                      swap_indices_size, cache_vocab_size, embedding_size,
-                      embedding_cache_table_manager.embedding_device_cache_->hash_swap_value_addr_),
-    "Lookup device cache failed.");
-
-  RETURN_IF_FALSE_WITH_LOG(
-    MemcpyDeviceToHostAsync(swap_out_data.get(),
-                            embedding_cache_table_manager.embedding_device_cache_->hash_swap_value_addr_,
-                            swap_indices_size * embedding_size * sizeof(float), device_context_, stream_id_),
-    "Memcpy device to host asynchronously failed.");
-
-  MS_ERROR_IF_NULL(device_context_);
-  MS_ERROR_IF_NULL(device_context_->device_res_manager_);
-  RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(stream_id_), "Synchronize stream failed.");
-  RETURN_IF_FALSE_WITH_LOG(
-    actor_->InsertLocalHostCache(embedding_size, IntToSize(swap_indices_size), host_cache_device_to_host_index,
-                                 swap_out_data.get(), host_hash_table_addr),
-    "Insert local host cache failed.");
-  return true;
-}
-
-bool DeviceEmbeddingOperation::UpdateDeviceCache(void *indices, void *update_value, size_t indices_num,
-                                                 size_t cache_size, size_t embedding_size, void *embedding_cache) {
-  MS_ERROR_IF_NULL(indices);
-  MS_ERROR_IF_NULL(update_value);
-  MS_ERROR_IF_NULL(embedding_cache);
-  MS_ERROR_IF_NULL(embedding_cache_update_node_);
-
-  // 1. Update parameter nodes' shape.
-  auto input_param_node = common::AnfAlgo::GetInputNode(embedding_cache_update_node_, kInputIndexZero);
-  MS_ERROR_IF_NULL(input_param_node);
-  const ShapeVector input_param_shape = {SizeToLong(cache_size), SizeToLong(embedding_size)};
-  auto input_param_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, input_param_shape);
-  input_param_node->set_abstract(input_param_abstract);
-
-  auto input_indices_node = common::AnfAlgo::GetInputNode(embedding_cache_update_node_, kInputIndexOne);
-  MS_ERROR_IF_NULL(input_indices_node);
-  const ShapeVector input_indices_shape = {SizeToLong(indices_num)};
-  auto input_indices_abstract = std::make_shared<abstract::AbstractTensor>(kInt32, input_indices_shape);
-  input_indices_node->set_abstract(input_indices_abstract);
-
-  auto update_values_node = common::AnfAlgo::GetInputNode(embedding_cache_update_node_, kInputIndexTwo);
-  MS_ERROR_IF_NULL(update_values_node);
-  const ShapeVector update_values_shape = {SizeToLong(indices_num), SizeToLong(embedding_size)};
-  auto update_values_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, update_values_shape);
-  update_values_node->set_abstract(update_values_abstract);
-
-  // 2. Infer shape for embedding cache update kernel(operator name: 'ScatterUpdate') which is dynamic shape kernel.
-  if (!InferOpShape(embedding_cache_update_node_)) {
-    MS_LOG(ERROR) << "Infer operator shape failed, op name: " << embedding_cache_update_node_->fullname_with_scope();
-    return false;
-  }
-
-  // 3. Do update cache on device.
-  AddressPtrList kernel_inputs = {
-    std::make_shared<Address>(embedding_cache, cache_size * embedding_size * sizeof(float)),
-    std::make_shared<Address>(indices, indices_num * sizeof(int)),
-    std::make_shared<Address>(update_value, indices_num * embedding_size * sizeof(float))};
-  AddressPtrList kernel_outputs = {
-    std::make_shared<Address>(embedding_cache, cache_size * embedding_size * sizeof(float))};
-
-  MS_ERROR_IF_NULL(device_context_);
-  MS_ERROR_IF_NULL(device_context_->kernel_executor_);
-  auto ret = device_context_->kernel_executor_->LaunchKernel(embedding_cache_update_node_, kernel_inputs, {},
-                                                             kernel_outputs, stream_id_);
-  if (!ret) {
-    MS_LOG(ERROR) << "Launch kernel: " << embedding_cache_update_node_->fullname_with_scope() << " failed.";
-    return false;
-  }
   return true;
 }
 
@@ -211,7 +63,7 @@ bool DeviceEmbeddingOperation::ParseHostDataHostToDevice(int id, size_t data_ste
         int *new_id_index = embedding_cache_table_manager.embedding_host_cache_->new_id_index.get();
         MS_ERROR_IF_NULL(new_id_index);
         new_id_index[statistics_info_->new_id_size_++] = index;
-        initialized_ids_.insert(id);
+        (void)initialized_ids_.insert(id);
         // This feature id has been initialized already, so it's latest value has been kept in the remote server.
       } else {
         int *server_to_host_index = embedding_cache_table_manager.embedding_host_cache_->server_to_host_index.get();
@@ -375,7 +227,7 @@ ValueNodePtr DeviceEmbeddingOperation::NewValueNode(int64_t value, const DeviceC
 
 bool DeviceEmbeddingOperation::InferOpShape(const CNodePtr &kernel) {
   MS_EXCEPTION_IF_NULL(kernel);
-  opt::dynamic_shape::InferOp(kernel);
+  opt::InferOp(kernel);
   auto args = kernel::GetArgsFromCNode(kernel);
   MS_EXCEPTION_IF_NULL(args);
 

@@ -22,11 +22,11 @@
 #include <map>
 #include <set>
 #include "utils/hash_map.h"
-#include "backend/common/session/kernel_graph.h"
+#include "include/backend/kernel_graph.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/anf.h"
 #include "ir/tensor.h"
-#include "runtime/device/kernel_info.h"
+#include "include/backend/kernel_info.h"
 #include "utils/ms_context.h"
 #include "runtime/hardware/device_context.h"
 #include "include/backend/visible.h"
@@ -64,6 +64,10 @@ class BACKEND_EXPORT KernelGraphMgr {
   std::shared_ptr<KernelGraph> ConstructKernelGraph(const FuncGraphPtr &func_graph,
                                                     std::vector<KernelGraphPtr> *all_out_graph,
                                                     DeviceType device_target);
+
+  std::shared_ptr<KernelGraph> ConstructPackKernelGraph(const FuncGraphPtr &func_graph,
+                                                        std::vector<KernelGraphPtr> *all_out_graph,
+                                                        DeviceType device_target);
 
   void SetInputNodeUsage(const KernelGraphPtr &graph, const FuncGraphManagerPtr &manager) const;
 
@@ -118,6 +122,8 @@ class BACKEND_EXPORT KernelGraphMgr {
   CNodePtr ConstructOutput(const AnfNodePtrList &outputs, const std::shared_ptr<KernelGraph> &graph);
 
   void InitInternalOutputParameter(const AnfNodePtr &out_node, const AnfNodePtr &parameter) const;
+  void ConstructKernelGraphInner(const FuncGraphPtr &func_graph, std::vector<KernelGraphPtr> *all_out_graph,
+                                 DeviceType device_target, const KernelGraphPtr &graph);
 
   mindspore::HashMap<GraphId, std::shared_ptr<KernelGraph>> graphs_;
   mindspore::HashMap<AnfNodePtr, AnfNodePtr> partial_parameters_map_;

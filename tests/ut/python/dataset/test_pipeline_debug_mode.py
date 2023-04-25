@@ -21,8 +21,10 @@ import pytest
 import mindspore.dataset as ds
 import mindspore.dataset.transforms as transforms
 import mindspore.dataset.vision as vision
+import mindspore.nn as nn
 from mindspore.dataset.vision import Inter
 from mindspore import log as logger
+from mindspore.train import Model
 
 # Need to run all these tests in separate processes since
 # the global configuration setting of debug_mode may impact other tests running in parallel.
@@ -114,12 +116,14 @@ def test_pipeline_debug_mode_minddata():
     Expectation: Successful.
     """
     logger.info("test_pipeline_debug_mode_minddata")
-    data = ds.MindDataset("../data/mindrecord/testMindDataSet/testImageNetData/imagenet.mindrecord0")
+    data = ds.MindDataset("../data/mindrecord/testMindDataSet/testImageNetData/imagenet.mindrecord0",
+                          num_parallel_workers=1)
+    data = data.repeat(2)
     data_lst = []
     for item in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         assert len(item) == 3
         data_lst.append(item["data"].copy())
-    assert len(data_lst) == 20
+    assert len(data_lst) == 40
 
 
 def test_pipeline_debug_mode_numpy_slice_dataset():
@@ -160,13 +164,13 @@ def test_pipeline_debug_mode_map_pyfunc():
     assert num_rows == 4
 
 
-def test_pipeline_debug_mode_batch_pyfunc():
+def test_pipeline_debug_mode_mnist_batch_batch_size_get_batch_num():
     """
     Feature: Pipeline debug mode.
-    Description: Test creating dict iterator with Batch(PyFunc).
-    Expectation: Successful.
+    Description: Test MnistDataset with Batch op using per_batch_map calling get_batch_num()
+    Expectation: Output is equal to the expected output
     """
-    logger.info("test_pipeline_debug_mode_batch_pyfunc")
+    logger.info("test_pipeline_debug_mode_mnist_batch_batch_size_get_batch_num")
 
     def add_one(batch_info):
         return batch_info.get_batch_num() + 1
@@ -180,11 +184,79 @@ def test_pipeline_debug_mode_batch_pyfunc():
     assert num_rows == 5
 
 
+# this generator function yield two columns
+# col1d: [0], [1], [2], [3]
+# col2d: [[100],[200]], [[101],[201]], [102],[202]], [103],[203]]
+def gen_2cols(num):
+    for i in range(num):
+        yield (np.array([i]), np.array([[i + 100], [i + 200]]))
+
+
+def test_pipeline_debug_mode_batch_padding():
+    """
+    Feature: Pipeline debug mode.
+    Description: Test padded_batch operation with pad_info
+    Expectation: Output is equal to the expected output
+    """
+    data1 = ds.GeneratorDataset((lambda: gen_2cols(2)), ["col1d", "col2d"])
+    # Apply batch padding where input_shape=[x] and output_shape=[y] in which y > x
+    data1 = data1.padded_batch(batch_size=2, drop_remainder=False, pad_info={"col2d": ([2, 2], -2), "col1d": ([2], -1)})
+    data1 = data1.repeat(2)
+    row_count = 0
+    for data in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
+        np.testing.assert_array_equal([[0, -1], [1, -1]], data["col1d"])
+        np.testing.assert_array_equal([[[100, -2], [200, -2]], [[101, -2], [201, -2]]], data["col2d"])
+        row_count += 1
+    assert row_count == 2
+
+
+def test_pipeline_debug_mode_batch_padding_get_batch_num():
+    """
+    Feature: Pipeline debug mode.
+    Description: Test padded_batch operation with dynamic batch_size that uses get_batch_num()
+    Expectation: Output is equal to the expected output
+    """
+
+    def add_one(batch_info):
+        return batch_info.get_batch_num() + 1
+
+    data1 = ds.GeneratorDataset((lambda: gen_2cols(3)), ["col1d", "col2d"],
+                                python_multiprocessing=False)
+    # Apply batch padding with dynamic batch_size
+    data1 = data1.padded_batch(batch_size=add_one, drop_remainder=False,
+                               pad_info={"col2d": ([2, 2], -2), "col1d": ([2], -1)},
+                               num_parallel_workers=1)
+    data1 = data1.repeat(2)
+
+    exp1 = [[[0, -1]],
+            [[1, -1], [2, -1]],
+            [[0, -1]],
+            [[1, -1], [2, -1]]]
+    exp2 = [[[[100, -2], [200, -2]]],
+            [[[101, -2], [201, -2]], [[102, -2], [202, -2]]],
+            [[[100, -2], [200, -2]]],
+            [[[101, -2], [201, -2]], [[102, -2], [202, -2]]]]
+    i = 0
+    for data in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
+        np.testing.assert_array_equal(exp1[i], data["col1d"])
+        np.testing.assert_array_equal(exp2[i], data["col2d"])
+        i += 1
+    assert i == 4
+
+
 def generator_md():
     """
     Create a dataset with [0-9]
     """
     for i in range(10):
+        yield (np.array([i]),)
+
+
+def generator_ten_to_twelve():
+    """
+    Create a dataset with [10-12]
+    """
+    for i in range(10, 13):
         yield (np.array([i]),)
 
 
@@ -195,9 +267,6 @@ def test_pipeline_debug_mode_generator_pipeline():
     Expectation: Output is equal to the expected output
     """
     logger.info("test_pipeline_debug_mode_generator_pipeline")
-    # Note: set seed to make sure consistent results of Shuffle op. Even in debug mode, seed has
-    # been set internally in IR pre-pass, results are still random (needs further investigation).
-    ds.set_seed(8)
     ds1 = ds.GeneratorDataset(generator_md, ["data"])
 
     # Here ds1 should be [2, 3, 4, 5, 6, 7, 8, 9]
@@ -207,6 +276,7 @@ def test_pipeline_debug_mode_generator_pipeline():
     ds1 = ds1.take(7)
 
     # do shuffle followed by batch
+    # Note: Since the internal seed is set in debug mode, the consistency of results after ShuffleOp can be ensured.
     ds1 = ds1.shuffle(5)
     ds1 = ds1.batch(3, drop_remainder=True)
 
@@ -214,7 +284,7 @@ def test_pipeline_debug_mode_generator_pipeline():
     for data in ds1.create_tuple_iterator(num_epochs=1, output_numpy=True):
         buf.append(data[0])
     assert len(buf) == 2
-    out_expect = [[[6], [3], [8]], [[4], [7], [2]]]
+    out_expect = [[[5], [4], [2]], [[7], [8], [3]]]
     np.testing.assert_array_equal(buf, out_expect)
 
 
@@ -355,15 +425,13 @@ def test_pipeline_debug_mode_shuffle():
     Expectation: Successful.
     """
     logger.info("test_pipeline_debug_mode_shuffle")
-    # Note: set seed to make sure consistent results of Shuffle op. Even in debug mode, seed has
-    # been set internally in IR pre-pass, results are still random (needs further investigation).
-    ds.set_seed(150)
 
     buffer_size = 5
     data = ds.TextFileDataset(TEXTFILE_DATA, shuffle=False)
+    # Note: Since the internal seed is set in debug mode, the consistency of results after ShuffleOp can be ensured.
     data = data.shuffle(buffer_size=buffer_size)
-    out_expect = ["Good luck to everyone.", "Be happy every day.", "This is a text file.",
-                  "Another file.", "End of file."]
+    out_expect = ["End of file.", "Be happy every day.", "This is a text file.", "Good luck to everyone.",
+                  "Another file."]
     num_rows = 0
     for item in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         assert item["text"] == out_expect[num_rows]
@@ -488,7 +556,7 @@ def run_celeba_pyop_pipeline(python_multiprocessing=False):
                       python_multiprocessing=python_multiprocessing)
     data1 = data1.map(operations=[lambda x: x], input_columns=["image"],
                       python_multiprocessing=python_multiprocessing)
-    data1 = data1.batch(batch_size=2)
+    data1 = data1.batch(batch_size=2, python_multiprocessing=python_multiprocessing)
 
     # Iterate over data pipeline
     row_count = 0
@@ -510,8 +578,7 @@ def test_pipeline_debug_mode_celeba_pyop():
     run_celeba_pyop_pipeline()
 
 
-@pytest.mark.skip(reason="debug mode and python_multiprocessing map op pyfunc failure")
-def test_pipeline_debug_mode_celeba_py_multiproc():
+def test_pipeline_debug_mode_celeba_pyop_mp():
     """
     Feature: Debug Mode
     Description: Test Debug Mode enabled with CelebADataset with python_multiprocessing=True
@@ -528,6 +595,284 @@ def test_pipeline_debug_mode_celeba_py_multiproc():
     ds.config.set_enable_shared_mem(mem_original)
 
 
+def test_pipeline_debug_mode_im_per_batch_map():
+    """
+    Feature: Debug Mode
+    Description: Test Debug Mode enabled with Batch op using per_batch_map parameter
+    Expectation: Output is equal to the expected output
+    """
+
+    def split_imgs_and_labels(imgs, labels, batch_info):
+        """split data into labels and images"""
+        ret_imgs = []
+        ret_labels = []
+
+        for i, image in enumerate(imgs):
+            ret_imgs.append(image)
+            ret_labels.append(labels[i])
+        return np.array(ret_imgs), np.array(ret_labels)
+
+    data1 = ds.ImageFolderDataset("../data/dataset/testImageNetData4/train", decode=True)
+    batch_size = 1
+    data1 = data1.batch(batch_size=batch_size, drop_remainder=True,
+                        input_columns=["image", "label"],
+                        per_batch_map=split_imgs_and_labels)
+
+    row_count = 0
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
+        assert len(item) == 2
+        assert item["image"].shape == (batch_size, 384, 682, 3)
+        row_count += 1
+    assert row_count == 7
+
+
+def test_pipeline_debug_mode_im_per_batch_map_resize():
+    """
+    Feature: Debug Mode
+    Description: Test Debug Mode enabled with Batch op plus per_batch_map that resizes and dynamic batch_size
+    Expectation: Output is equal to the expected output
+    """
+
+    # Fake resize image according to its batch number. e.g. if it's 5-th batch, resize to (5^2, 5^2) = (25, 25)
+    def np_pseudo_resize(col, batch_info):
+        s = (batch_info.get_batch_num() + 1) ** 2
+        return ([np.copy(c[0:s, 0:s, :]) for c in col],)
+
+    def add_one(batch_info):
+        return batch_info.get_batch_num() + 1
+
+    data1 = ds.ImageFolderDataset("../data/dataset/testPK/data/", decode=True)
+    # Set batch_size to callable function that dynamics updates the batch_size
+    # Set per_batch_map to callable function that resizes the input image
+    data1 = data1.batch(batch_size=add_one, drop_remainder=True,
+                        input_columns=["image"], per_batch_map=np_pseudo_resize)
+    # i-th batch has shape (i, i^2, i^2, 3)
+    i = 1
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
+        assert item["image"].shape == (i, i ** 2, i ** 2, 3)
+        i += 1
+    # Note: There are 9-1=8 rows
+    assert i == 9
+
+
+def run_cifar100_per_batch_map_pipeline(python_multiprocessing=False, num_parallel_workers=1):
+    """ Create and execute Cifar100 dataset pipline with Batch op using per_batch_map """
+    # Define dataset pipeline
+    num_samples = 300
+    cifar100_ds = ds.Cifar100Dataset("../data/dataset/testCifar100Data", num_samples=num_samples)
+    cifar100_ds = cifar100_ds.map(operations=[vision.ToType(np.int32)], input_columns="fine_label")
+    cifar100_ds = cifar100_ds.map(operations=[lambda z: z], input_columns="image")
+
+    # Callable function to delete 3rd column
+    def del_column(col1, col2, col3, batch_info):
+        return (col1, col2,)
+
+    # Apply Dataset Ops
+    buffer_size = 10000
+    batch_size = 32
+    repeat_size = 3
+    cifar100_ds = cifar100_ds.shuffle(buffer_size=buffer_size)
+    # Note: Test repeat before batch
+    cifar100_ds = cifar100_ds.repeat(repeat_size)
+    cifar100_ds = cifar100_ds.batch(batch_size, per_batch_map=del_column,
+                                    input_columns=['image', 'fine_label', 'coarse_label'],
+                                    output_columns=['image', 'label'], drop_remainder=True,
+                                    num_parallel_workers=num_parallel_workers,
+                                    python_multiprocessing=python_multiprocessing)
+
+    # Iterate over data pipeline
+    row_count = 0
+    for item in cifar100_ds.create_dict_iterator(num_epochs=1):
+        assert len(item) == 2
+        assert item["image"].shape == (batch_size, 32, 32, 3)
+        row_count += 1
+    assert row_count == 28
+
+
+def test_pipeline_debug_mode_cifar100_per_batch_map():
+    """
+    Feature: Debug Mode
+    Description: Test Debug Mode enabled with Cifar100Dataset with Batch op using per_batch_map
+    Expectation: Sanity check of data pipeline is done. Output is equal to the expected output
+    """
+    # Create and execute data pipeline
+    # Note: In Debug Mode, using num_parallel_workers > 1 is ignored
+    run_cifar100_per_batch_map_pipeline(python_multiprocessing=False, num_parallel_workers=3)
+
+
+def test_pipeline_debug_mode_cifar100_per_batch_map_mp():
+    """
+    Feature: Debug Mode
+    Description: Test Debug Mode enabled with Cifar100Dataset with Batch op using per_batch_map and
+        python_multiprocessing=True
+    Expectation: Sanity check of data pipeline is done. Output is equal to the expected output
+    """
+    # Reduce memory required by disabling the shared memory optimization
+    mem_original = ds.config.get_enable_shared_mem()
+    ds.config.set_enable_shared_mem(False)
+
+    # Create and execute data pipeline
+    # Note: In Debug Mode, using num_parallel_workers > 1 is ignored
+    run_cifar100_per_batch_map_pipeline(python_multiprocessing=True, num_parallel_workers=5)
+
+    # Restore configuration
+    ds.config.set_enable_shared_mem(mem_original)
+
+
+def test_pipeline_debug_mode_batch_map_get_epoch_batch_num():
+    """
+    Feature: Debug Mode
+    Description: Test Debug Mode with Batch op with per_batch_map calling get_epoch_num(), get_batch_num()
+    Expectation: Output is equal to the expected output
+    """
+
+    def check_res(arr1, arr2):
+        assert len(arr1) == len(arr2)
+        for ind, _ in enumerate(arr1):
+            assert np.array_equal(arr1[ind], np.array(arr2[ind]))
+
+    def gen(num):
+        for i in range(num):
+            yield (np.array([i]),)
+
+    def invert_sign_per_epoch(col_list, batch_info):
+        return ([np.copy(((-1) ** batch_info.get_epoch_num()) * arr) for arr in col_list],)
+
+    def invert_sign_per_batch(col_list, batch_info):
+        return ([np.copy(((-1) ** batch_info.get_batch_num()) * arr) for arr in col_list],)
+
+    def batch_map_config(num, r, batch_size, func, res):
+        data1 = ds.GeneratorDataset((lambda: gen(num)), ["num"],
+                                    python_multiprocessing=False)
+        data1 = data1.batch(batch_size=batch_size, input_columns=["num"], per_batch_map=func,
+                            python_multiprocessing=False, num_parallel_workers=1)
+        data1 = data1.repeat(r)
+        for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
+            res.append(item["num"])
+
+    tst1, tst2, = [], []
+    batch_map_config(4, 2, 2, invert_sign_per_epoch, tst1)
+    # Note: There is only one epoch; get_epoch_num() returns 0.
+    check_res(tst1, [[[0], [1]], [[2], [3]], [[0], [1]], [[2], [3]]])
+
+    # For each batch, the sign of a row is changed.
+    batch_map_config(4, 2, 2, invert_sign_per_batch, tst2)
+    check_res(tst2, [[[0], [1]], [[-2], [-3]], [[0], [1]], [[-2], [-3]]])
+
+
+def test_pipeline_debug_mode_batch_map_get_epoch_num():
+    """
+    Feature: Dataset Debug Mode
+    Description: Test basic map Batch op with per_batch_map function calling get_epoch_num()
+    Expectation: Output is equal to the expected output
+    """
+
+    def check_res(arr1, arr2):
+        assert len(arr1) == len(arr2)
+        for ind, _ in enumerate(arr1):
+            assert np.array_equal(arr1[ind], np.array(arr2[ind]))
+
+    def gen(num):
+        for i in range(num):
+            yield (np.array([i]),)
+
+    def invert_sign_per_epoch(col_list, batch_info):
+        return ([np.copy(((-1) ** batch_info.get_epoch_num()) * arr) for arr in col_list],)
+
+    def batch_map_config(num_samples, num_repeat, batch_size, num_epoch, func, res):
+        data1 = ds.GeneratorDataset((lambda: gen(num_samples)), ["num"],
+                                    python_multiprocessing=False)
+        data1 = data1.batch(batch_size=batch_size, input_columns=["num"], per_batch_map=func,
+                            python_multiprocessing=False, num_parallel_workers=1)
+        data1 = data1.repeat(num_repeat)
+
+        # Iterate over data pipeline
+        iter1 = data1.create_dict_iterator(num_epochs=num_epoch, output_numpy=True)
+        epoch_count = 0
+        sample_count = 0
+        for _ in range(num_epoch):
+            row_count = 0
+            for item in iter1:
+                res.append(item["num"])
+                row_count += 1
+            assert row_count == int(num_samples * num_repeat / batch_size)
+            epoch_count += 1
+            sample_count += row_count
+        assert epoch_count == num_epoch
+        assert sample_count == int(num_samples * num_repeat / batch_size) * num_epoch
+
+    res1, res2, res3, res4, = [], [], [], []
+
+    # Test repeat=1, num_epochs=1
+    batch_map_config(4, 1, 2, 1, invert_sign_per_epoch, res1)
+    check_res(res1, [[[0], [1]], [[2], [3]]])
+
+    # Test repeat=2, num_epochs=1
+    batch_map_config(4, 2, 2, 1, invert_sign_per_epoch, res2)
+    check_res(res2, [[[0], [1]], [[2], [3]], [[0], [1]], [[2], [3]]])
+
+    # Test repeat=1, num_epochs=2
+    batch_map_config(4, 1, 2, 2, invert_sign_per_epoch, res3)
+    check_res(res3, [[[0], [1]], [[2], [3]], [[0], [-1]], [[-2], [-3]]])
+
+    # Test repeat=2, num_epochs=2
+    batch_map_config(4, 2, 2, 2, invert_sign_per_epoch, res4)
+    check_res(res4, [[[0], [1]], [[2], [3]], [[0], [1]], [[2], [3]],
+                     [[0], [-1]], [[-2], [-3]], [[0], [-1]], [[-2], [-3]]])
+
+
+def test_pipeline_debug_mode_dataset_sink_not_support():
+    """
+    Feature: Dataset Debug Mode
+    Description: Test dataset sink mode with debug mode enabled.
+    Expectation: Raise ValueError and give proper log.
+    """
+    dataset = ds.Cifar100Dataset("../data/dataset/testCifar100Data", num_samples=100)
+    def create_model():
+        class Net(nn.Cell):
+            def construct(self, x):
+                return x
+        net = Net()
+        return Model(net)
+    model = create_model()
+    with pytest.raises(ValueError) as error_info:
+        model.train(2, dataset, dataset_sink_mode=True)
+    assert "Dataset sink mode is not supported when dataset pipeline debug mode is on. "\
+           "Please manually turn off sink mode" in str(error_info.value)
+
+
+@pytest.mark.parametrize("num_epochs", (1, 3))
+def test_pipeline_debug_mode_batch_concat(num_epochs):
+    """
+    Feature: Dataset Debug Mode
+    Description: Test batch before concat
+    Expectation: Success
+    """
+    data1 = ds.GeneratorDataset(generator_md, ["col1"])
+    data2 = ds.GeneratorDataset(generator_ten_to_twelve, ["col1"])
+
+    data1 = data1.batch(5)
+    data2 = data2.batch(3)
+
+    data3 = data1 + data2
+    expects = [[[0], [1], [2], [3], [4]], [[5], [6], [7], [8], [9]], [[10], [11], [12]]]
+    outputs = []
+    iter1 = data3.create_tuple_iterator(num_epochs=num_epochs, output_numpy=True)
+    epoch_count = 0
+    sample_count = 0
+
+    for _ in range(num_epochs):
+        outputs = []
+        for i, row_item in enumerate(iter1):
+            assert len(row_item[0]) == len(expects[i])
+            outputs.append(row_item[0])
+        epoch_count += 1
+        sample_count += len(outputs)
+        np.testing.assert_equal(expects, outputs)
+    assert epoch_count == num_epochs
+    assert sample_count == 3 * num_epochs
+
+
 if __name__ == '__main__':
     setup_function()
     test_pipeline_debug_mode_tuple()
@@ -535,18 +880,29 @@ if __name__ == '__main__':
     test_pipeline_debug_mode_minddata()
     test_pipeline_debug_mode_numpy_slice_dataset()
     test_pipeline_debug_mode_map_pyfunc()
-    test_pipeline_debug_mode_batch_pyfunc()
+    test_pipeline_debug_mode_mnist_batch_batch_size_get_batch_num()
+    test_pipeline_debug_mode_batch_padding()
+    test_pipeline_debug_mode_batch_padding_get_batch_num()
     test_pipeline_debug_mode_generator_pipeline()
     test_pipeline_debug_mode_generator_repeat()
     test_pipeline_debug_mode_concat()
     test_pipeline_debug_mode_tfrecord_rename_zip()
     test_pipeline_debug_mode_imagefolder_rename_zip()
-    test_pipeline_debug_mode_shuffle()
     test_pipeline_debug_mode_map_random()
+    test_pipeline_debug_mode_shuffle()
     test_pipeline_debug_mode_imdb_shuffle()
     test_pipeline_debug_mode_tfrecord_shard()
     test_pipeline_debug_mode_tfrecord_shard_equal_rows()
     test_pipeline_debug_mode_clue_shuffle()
     test_pipeline_debug_mode_celeba_pyop()
-    test_pipeline_debug_mode_celeba_py_multiproc()
+    test_pipeline_debug_mode_celeba_pyop_mp()
+    test_pipeline_debug_mode_im_per_batch_map()
+    test_pipeline_debug_mode_im_per_batch_map_resize()
+    test_pipeline_debug_mode_cifar100_per_batch_map()
+    test_pipeline_debug_mode_cifar100_per_batch_map_mp()
+    test_pipeline_debug_mode_batch_map_get_epoch_batch_num()
+    test_pipeline_debug_mode_batch_map_get_epoch_num()
+    test_pipeline_debug_mode_dataset_sink_not_support()
+    test_pipeline_debug_mode_batch_concat(1)
+    test_pipeline_debug_mode_batch_concat(3)
     teardown_function()

@@ -73,6 +73,7 @@ class BACKEND_EXPORT Backend {
 void PushInputTensor(const BaseRef &arg, std::vector<tensor::TensorPtr> *inputs, const AnfNodePtr &node = nullptr);
 std::vector<std::vector<tensor::TensorPtr>> GetRunGraphInputs(const GraphCompilerInfo &graph_compiler_info,
                                                               const VectorRef &args);
+runtime::KernelMapPosition FetchOriginOutputOrder(const AnfNodePtr &root_output);
 
 class BACKEND_EXPORT MindRTBackendBase : public Backend {
  public:
@@ -90,6 +91,9 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
   void SetDebuggerInit() const;
 #endif
 
+  // Get serialized random status of all random kernels in this graph
+  std::string GetRandomStatus(const ActorInfo &actor_info);
+
   // Get the device target.
   std::string GetDeviceTarget() { return device_name_; }
 
@@ -98,6 +102,9 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
                                    const VectorRef &args, VectorRef *outputs) {}
 
  protected:
+  // Convert the nodes which are not supported in the backend.
+  void UnifyMindIR(const FuncGraphPtr &func_graph) const;
+
   // The parameter func_graph is a graph, it can be either a root graph or a sub graph,
   // The result of graph compiler is stored in graph_id_to_device_context_ and control_nodes_.
   void CompileGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode);
@@ -112,7 +119,7 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
                         size_t *output_position, VectorRef *outputs, std::vector<tensor::TensorPtr> *tuple_tensors);
   // Spit the tuple tensor to multi tensors for restoring the tuple output.
   void ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor, const abstract::SequenceShapePtr &tensor_shape,
-                                    VectorRef *outputs, std::vector<tensor::TensorPtr> *tuple_tensors);
+                                    VectorRef *outputs, std::vector<tensor::TensorPtr> *tuple_tensors) const;
   // In the control flow, the output of the call node needs to be created by abstract.
   BaseRef ConstructOutputByAbstract(const abstract::AbstractBasePtr &abstract,
                                     const std::vector<tensor::TensorPtr> &output_tensors, size_t *output_position,
@@ -122,6 +129,7 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
 
   void ParseControlNodes(const GraphCompilerInfo &graph_compile_info);
 
+  void UpdateGraphCompilerInfo(const ActorInfo &actor_info);
   // When compiling FuncGraph, it is divided according to the control nodes, and obtain the control nodes and several
   // node segments. Node segments will be compiled into kernelGraphs which are expressed as GraphId and bound to
   // the corresponding device_context.

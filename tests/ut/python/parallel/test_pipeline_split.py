@@ -320,7 +320,7 @@ def test_pipeline_split_shared_parameter_stage0_opt_shard():
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     data = Tensor(np.ones([32, 64]), dtype=ms.float32)
     label = Tensor(np.ones([64, 64]), dtype=ms.float32)
-    strategy1 = ((16, 1), (1, 1))
+    strategy1 = ((1, 1), (1, 16))
     strategy2 = ((8, 1), (1, 1))
     net = PipelineCell(PipelineSplit2(strategy1, strategy2), 4)
     params = net.network.cell.block[0].trainable_params()
@@ -486,7 +486,7 @@ class TestPipelineSplitWithNoOptimizer:
         run_pipeline_split_function(pipeline_net, micro_batch_interleaved=1)
         self.cat_fp16_from_ir(pattern='grad_mirror_MirrorMicroStepOperator',
                               target_count=2)
-        self.cat_fp16_from_ir(pattern='Cast(',
+        self.cat_fp16_from_ir(pattern='Cast[',
                               target_count=14)
 
     def test_pipeline_with_micro_batch_no_parallel_optimizer(self):
@@ -505,7 +505,7 @@ class TestPipelineSplitWithNoOptimizer:
         run_pipeline_split_function(pipeline_net, micro_batch_interleaved=2)
         self.cat_fp16_from_ir(pattern='grad_mirror_MirrorMicroStepOperator',
                               target_count=2)
-        self.cat_fp16_from_ir(pattern='Cast(',
+        self.cat_fp16_from_ir(pattern='Cast[',
                               target_count=26)
 
 def test_pipeline_split_stage0_device_num_48():

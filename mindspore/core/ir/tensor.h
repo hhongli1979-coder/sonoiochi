@@ -29,7 +29,6 @@
 #include "ir/meta_tensor.h"
 #include "utils/log_adapter.h"
 #include "base/float16.h"
-#include "base/user_data.h"
 #include "utils/shape_utils.h"
 #include "utils/ms_exception.h"
 #include "ir/device_event.h"
@@ -144,6 +143,17 @@ class MS_CORE_API TensorData {
   /// \param[in] use_comma Whether to use comma.
   /// \return The display information.
   virtual std::string ToString(TypeId type, const ShapeVector &shape, bool use_comma) const = 0;
+
+  /// \brief Set data saved file path.
+  ///
+  /// \param[in] data file path.
+  /// \return Void.
+  virtual void set_file_path(const std::string &path) {}
+
+  /// \brief Get data saved file path.
+  ///
+  /// \return data file path.
+  virtual const std::string file_path() const { return ""; }
 };
 
 using TensorDataPtr = std::shared_ptr<TensorData>;
@@ -334,6 +344,37 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \param[in] TensorCompressionType The tensor compression type.
   Tensor(TypeId origin_data_type, const ShapeVector &shape, size_t compression_data_size,
          TensorCompressionType compression_type);
+
+  Tensor &operator=(const Tensor &tensor) {
+    if (this == &tensor) {
+      return *this;
+    }
+    init_flag_ = tensor.init_flag_;
+    is_forward_output_ = tensor.is_forward_output_;
+    data_ = tensor.data_;
+    id_ = tensor.id_;
+    event_ = tensor.event_;
+    need_wait_ = tensor.need_wait_;
+    sync_status_ = tensor.sync_status_;
+    device_sync_ = tensor.device_sync_;
+    need_release_device_mem_ = tensor.need_release_device_mem_;
+    cache_enable_ = tensor.cache_enable_;
+    base_shape_ptr_ = tensor.base_shape_ptr_;
+    cache_tensor_ptr_ = tensor.cache_tensor_ptr_;
+    hashmap_tensor_ptr_ = tensor.hashmap_tensor_ptr_;
+    padding_type_ = tensor.padding_type();
+    device_event_ = tensor.device_event_;
+    lazy_callback_ = tensor.lazy_callback_;
+    user_data_ = tensor.user_data_;
+    compression_type_ = tensor.compression_type_;
+    tensor_name_ = tensor.tensor_name_;
+    adapter_flag_ = tensor.adapter_flag_;
+    cast_dtype_ = tensor.cast_dtype_;
+    graph_output_ = tensor.graph_output_;
+    quant_params_ = tensor.quant_params_;
+    updated_by_device_ = tensor.updated_by_device_;
+    return *this;
+  }
 
   /// Destructor of Tensor.
   ~Tensor() override = default;
@@ -697,32 +738,6 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \return The memory chunk pointer and offset, nullptr and 0 if no memory chunk exists.
   std::pair<void *, size_t> GetChunkOffset() const;
 
-  /// \brief Set user data.
-  ///
-  /// \param[in] key The key of user data.
-  /// \param[in] value The value of user data, nullptr to erase the user data.
-  template <typename T>
-  void set_user_data(const std::string &key, const std::shared_ptr<T> &value) {
-    user_data_.set<T>(key, value);
-  }
-
-  /// \brief Get user data.
-  ///
-  /// \param[in] key The key of user data.
-  ///
-  /// \return Pointer to user data.
-  template <typename T>
-  std::shared_ptr<T> user_data(const std::string &key) const {
-    return user_data_.get<T>(key);
-  }
-
-  /// \brief Check whether there is corresponding user data by the given key.
-  ///
-  /// \param[in] key The key of user data.
-  ///
-  /// \return True if it exists, otherwise false.
-  bool has_user_data(const std::string &key) const { return user_data_.has(key); }
-
   /// \brief Reset tensors data so that they are using contiguous memory chunks grouped by data type.
   ///
   /// \param[in] tensors The tensors to be processed.
@@ -784,6 +799,16 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \return tensor quant param.
   const std::vector<std::shared_ptr<QuantizationParam>> &quant_params() const { return quant_params_; }
 
+  /// \brief Offload tensor to file.
+  ///
+  /// \return offload tensor success.
+  bool Offload(const std::string &file_path);
+
+  /// \brief Get tensor offload file path.
+  ///
+  /// \return offload file path, or empty string if tensor has not offload.
+  const std::string GetOffloadFilePath() const;
+
  private:
   void ExecuteLazyTask() const;
 
@@ -797,7 +822,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   mutable TensorSyncStatus sync_status_{kNeedSyncHostToDevice};
   bool graph_output_{false};
   bool updated_by_device_{false};
-  DeviceSyncPtr device_sync_{nullptr};
+  mutable DeviceSyncPtr device_sync_{nullptr};
   // Release device address of graph output tensor or not.
   bool need_release_device_mem_{false};
   bool cache_enable_{false};
@@ -809,7 +834,6 @@ class MS_CORE_API Tensor : public MetaTensor {
   TypePtr cast_dtype_{nullptr};
   std::shared_ptr<DeviceEvent> device_event_{nullptr};
   std::function<void(void)> lazy_callback_{nullptr};
-  UserData user_data_;
   TensorCompressionType compression_type_{kNoCompression};
   std::vector<std::shared_ptr<QuantizationParam>> quant_params_;
   std::string tensor_name_;

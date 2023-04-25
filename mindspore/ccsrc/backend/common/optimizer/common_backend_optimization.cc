@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,10 +16,11 @@
 #include "backend/common/optimizer/common_backend_optimization.h"
 #include <memory>
 #include <string>
-#include "backend/common/optimizer/optimizer.h"
+#include "include/backend/optimizer/optimizer.h"
 #include "backend/common/pass/convert_list_to_tuple.h"
 #include "backend/common/pass/eliminate_func_data_type.h"
 #include "backend/common/pass/convert_const_input_to_attr.h"
+#include "backend/common/pass/add_input_structural_for_py_execute.h"
 #include "backend/common/pass/custom_op_const_input_to_attr.h"
 #include "backend/common/pass/custom_op_reg_info_to_attr.h"
 #include "backend/common/pass/convert_tuple_output_to_maketuple.h"
@@ -41,22 +42,16 @@
 #include "backend/common/pass/convert_dynamic_broadcast_to.h"
 #include "utils/ms_context.h"
 #include "include/common/debug/anf_ir_dump.h"
+#ifdef ENABLE_DUMP_IR
+#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/dump_utils.h"
+#include "include/backend/debug/debugger/proto_exporter.h"
+#include "backend/common/session/session_basic.h"
+#endif
 
 namespace mindspore {
 namespace opt {
-void BackendCommonOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
-  MS_LOG(INFO) << "Status record: start common optimization. graph id: " << kernel_graph->graph_id();
-  PROF_START(backend_common_optimization);
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-#ifdef ENABLE_DUMP_IR
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->CanDump(kIntroductory)) {
-    std::string file_name = "hwopt_common_before_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
-    DumpIR(file_name, kernel_graph);
-  }
-#endif
-  auto optimizer = std::make_shared<GraphOptimizer>();
+PassManagerPtr GetBackendCommonOptimizationPassManagerPtr(const FuncGraphPtr &graph) {
   auto common_pm = std::make_shared<PassManager>("common_pm");
   common_pm->AddPass(std::make_shared<AddDynamicShapeAttr>());
   common_pm->AddPass(std::make_shared<ConvertDynamicBroadcastTo>());
@@ -67,17 +62,29 @@ void BackendCommonOptimization(const std::shared_ptr<session::KernelGraph> &kern
   common_pm->AddPass(std::make_shared<ConvertTupleOutputToMaketuple>());
   common_pm->AddPass(std::make_shared<ConvertUnusedTupleParaToMakeTuple>());
   common_pm->AddPass(std::make_shared<ConvertConstScalarToTensor>());
-#ifdef ENABLE_TUPLE_UNFOLD
-  MS_LOG(INFO) << "Enable tuple unfold.";
-  if (kernel_graph->has_flag(kAttrMutableKernel) || kernel_graph->has_flag(kFlagEnableRunGraphBySingleOp)) {
+  if (graph->has_flag(kAttrMutableKernel) || graph->has_flag(kFlagEnableRunGraphBySingleOp)) {
     common_pm->AddPass(std::make_shared<ConvertTupleInputToDynamicInput>());
   }
-#else
-  common_pm->AddPass(std::make_shared<ConvertTupleInputToDynamicInput>());
-#endif
   common_pm->AddPass(std::make_shared<FlattenConcatFission>());
   common_pm->AddPass(std::make_shared<AddDropoutAttrs>());
-  optimizer->AddPassManager(common_pm);
+  common_pm->AddPass(std::make_shared<AddInputStructuralForPyExecute>());
+  return common_pm;
+}
+
+void BackendCommonOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
+  PROF_START(backend_common_optimization);
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_LOG(INFO) << "Status record: start common optimization. graph id: " << kernel_graph->graph_id();
+#ifdef ENABLE_DUMP_IR
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->CanDump(kIntroductory)) {
+    std::string file_name = "hwopt_common_before_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
+    DumpIR(file_name, kernel_graph);
+  }
+#endif
+  auto optimizer = std::make_shared<GraphOptimizer>();
+  optimizer->AddPassManager(GetBackendCommonOptimizationPassManagerPtr(kernel_graph));
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
   PROF_END(backend_common_optimization);
@@ -92,12 +99,15 @@ void BackendCommonOptimization(const std::shared_ptr<session::KernelGraph> &kern
 
 // Delete this optimizer when dynamic and static ReduceSum is unified.
 void OpBackendCommonOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
-  MS_LOG(INFO) << "Status record: start op common optimization. graph id: " << kernel_graph->graph_id();
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_LOG(INFO) << "Status record: start op common optimization. graph id: " << kernel_graph->graph_id();
   auto optimizer = std::make_shared<GraphOptimizer>();
   auto common_pm = std::make_shared<PassManager>("op_common_pm");
   common_pm->AddPass(std::make_shared<ReduceOptimizer>());
   common_pm->AddPass(std::make_shared<ConvertConstInputToTensorInput>());
+  if (kernel_graph->has_attr(kAttrPackFunction)) {
+    common_pm->AddPass(std::make_shared<ConvertConstInputToAttr>());
+  }
   optimizer->AddPassManager(common_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
@@ -122,7 +132,41 @@ void CommonFinalOptimization(const std::shared_ptr<session::KernelGraph> &kernel
     std::string filename = "hwopt_common_final_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
     DumpIR(filename, kernel_graph);
   }
+  std::string device_target = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  int execution_mode = context->get_param<int>(MS_CTX_EXECUTION_MODE);
+  if (device_target != kAscendDevice || execution_mode != kPynativeMode) {
+    // Here dump graphs only for Ascend pynative mode.
+    return;
+  }
+  std::string final_graph = "trace_code_graph_" + std::to_string(kernel_graph->graph_id());
+  auto &json_parser = DumpJsonParser::GetInstance();
+  if (json_parser.e2e_dump_enabled() || json_parser.async_dump_enabled()) {
+    uint32_t rank_id = GetRankId();
+    std::string root_dir = json_parser.path() + "/rank_" + std::to_string(rank_id);
+    MS_LOG(INFO) << "Dump graph and exeorder for graph: " << kernel_graph->graph_id()
+                 << "root_graph_id: " << kernel_graph->root_graph_id();
+    std::string target_dir = root_dir + "/graphs";
+    std::string cst_file_dir = GenerateDumpPath(kernel_graph->root_graph_id(), rank_id, true);
+    std::string ir_file_path = target_dir + "/" + "ms_output_" + final_graph + ".ir";
+    DumpIRProtoWithSrcInfo(kernel_graph, final_graph, target_dir, kDebugWholeStack);
+    if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
+      // Dump constant data for old runtime ascend.
+      DumpConstantInfo(kernel_graph, cst_file_dir);
+    }
+    DumpIR("trace_code_graph", kernel_graph, true, kWholeStack, ir_file_path);
+    DumpGraphExeOrder("ms_execution_order_graph_" + std::to_string(kernel_graph->graph_id()) + ".csv", root_dir,
+                      kernel_graph->execution_order());
+  }
 #endif
+}
+
+PassManagerPtr GetCommonUnifyMindIRPassManager() {
+  auto pm = std::make_shared<PassManager>("common_unify_mindir_pm");
+  pm->AddPass(std::make_shared<ConvTransposeToConvBackpropInputPass>());
+  pm->AddPass(std::make_shared<CustomOpRegInfoToAttr>());
+  pm->AddPass(std::make_shared<InplaceAssignForCustomOp>());
+  pm->AddPass(std::make_shared<ConvertAttrToUnifyMindIR>());
+  return pm;
 }
 
 void CommonUnifyMindIR(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
@@ -138,12 +182,7 @@ void CommonUnifyMindIR(const std::shared_ptr<session::KernelGraph> &kernel_graph
   }
 #endif
   auto opt = std::make_shared<GraphOptimizer>();
-  auto pm = std::make_shared<PassManager>("common_unify_mindir_pm");
-  pm->AddPass(std::make_shared<ConvTransposeToConvBackpropInputPass>());
-  pm->AddPass(std::make_shared<CustomOpRegInfoToAttr>());
-  pm->AddPass(std::make_shared<InplaceAssignForCustomOp>());
-  pm->AddPass(std::make_shared<ConvertAttrToUnifyMindIR>());
-  opt->AddPassManager(pm);
+  opt->AddPassManager(GetCommonUnifyMindIRPassManager());
   (void)opt->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
 #ifdef ENABLE_DUMP_IR
@@ -162,6 +201,13 @@ void AddDynamicShapeAttrPass(const std::shared_ptr<session::KernelGraph> &kernel
   (void)opt->Optimize(kernel_graph);
 }
 
+PassManagerPtr GetEliminateIllegalDataTypePassManager() {
+  auto pm = std::make_shared<PassManager>("common_eliminate_illegal_data_type_pm");
+  pm->AddPass(std::make_shared<ConvertListToTuple>("convert_list_to_tuple"));
+  pm->AddPass(std::make_shared<EliminateFuncDataType>());
+  return pm;
+}
+
 void EliminateIllegalDataTypePass(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(INFO) << "Start eliminate illegal data type for kernel graph id:" << kernel_graph->graph_id();
@@ -175,11 +221,7 @@ void EliminateIllegalDataTypePass(const std::shared_ptr<session::KernelGraph> &k
   }
 #endif
   auto opt = std::make_shared<GraphOptimizer>();
-  auto pm = std::make_shared<PassManager>("common_eliminate_illegal_data_type_pm");
-  // Backend support the list data type converted to tuple.
-  pm->AddPass(std::make_shared<ConvertListToTuple>());
-  pm->AddPass(std::make_shared<EliminateFuncDataType>());
-  opt->AddPassManager(pm);
+  opt->AddPassManager(GetEliminateIllegalDataTypePassManager());
   (void)opt->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
 #ifdef ENABLE_DUMP_IR

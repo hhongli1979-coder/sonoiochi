@@ -42,11 +42,10 @@ from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
 from mindspore.ops.operations import _grad_ops as G
-from mindspore.ops._grad.grad_base import bprop_getters
+from mindspore.ops._grad_experimental.grad_base import bprop_getters
 from mindspore import context
 
 # Unused parameters are placeholders.
-dyn_shape_op = P.TensorShape()
 is_sub_class = IsSubClass()
 
 
@@ -133,7 +132,7 @@ def get_bprop_sparse_softmax(self):
         default_values = _create_tensor(0, values.dtype)
         out_dout = mul(out, dout)
         sp_product = sparse_to_dense(indices, shape, out_dout, default_values)
-        sum_reduced = -reduce_sum(sp_product, -1)
+        sum_reduced = -1 * reduce_sum(sp_product, -1)
         sp_sum = sparse_dense_cwise_add(indices, dout, shape, sum_reduced)
         grad_x = mul(sp_sum, out)
         return zeros_like(indices), grad_x, zeros_like(shape)
@@ -188,8 +187,6 @@ def get_bprop_sparse_segment_sqrt_n(self):
 
     def bprop(x, indices, segment_ids, out, dout):
         shape_x = shape(x)
-        if F.is_sequence_value_unknown(shape_x):
-            shape_x = dyn_shape_op(x)
         output_dim0 = P.Cast()(shape_x[0], mstype.int32)
         indices = F.cast(indices, mstype.int32)
         segment_ids = F.cast(segment_ids, mstype.int32)
@@ -208,8 +205,6 @@ def get_bprop_sparse_segment_sqrt_n_with_num_segments(self):
 
     def bprop(x, indices, segment_ids, num_segments, out, dout):
         shape_x = shape(x)
-        if F.is_sequence_value_unknown(shape_x):
-            shape_x = dyn_shape_op(x)
         output_dim0 = P.Cast()(shape_x[0], mstype.int32)
         indices = F.cast(indices, mstype.int32)
         segment_ids = F.cast(segment_ids, mstype.int32)
@@ -230,8 +225,6 @@ def get_bprop_sparse_segment_sum(self):
     def bprop_gpu(x, indices, segment_ids, out, dout):
         input_grad = G.SparseSegmentSumGrad()
         shape_x = shape(x)
-        if F.is_sequence_value_unknown(shape_x):
-            shape_x = dyn_shape_op(x)
         output_dim0 = P.Cast()(shape_x[0], mstype.int32)
         indices = F.cast(indices, mstype.int32)
         segment_ids = F.cast(segment_ids, mstype.int32)
@@ -240,7 +233,7 @@ def get_bprop_sparse_segment_sum(self):
         return all_d
 
     def bprop(x, indices, segment_ids, out, dout):
-        shape_x = dyn_shape_op(x)
+        shape_x = shape(x)
         output_dim0 = P.Cast()(shape_x[0], mstype.int32)
         segment_ids = F.cast(segment_ids, mstype.int32)
         input0 = gather(dout, segment_ids, 0)
@@ -278,8 +271,6 @@ def get_bprop_sparse_segment_sum_with_num_segments(self):
     def bprop_gpu(x, indices, segment_ids, num_segments, out, dout):
         input_grad = G.SparseSegmentSumGrad()
         shape_x = shape(x)
-        if F.is_sequence_value_unknown(shape_x):
-            shape_x = dyn_shape_op(x)
         output_dim0 = P.Cast()(shape_x[0], mstype.int32)
         indices = F.cast(indices, mstype.int32)
         segment_ids = F.cast(segment_ids, mstype.int32)
@@ -288,7 +279,7 @@ def get_bprop_sparse_segment_sum_with_num_segments(self):
         return all_d
 
     def bprop(x, indices, segment_ids, num_segments, out, dout):
-        shape_x = dyn_shape_op(x)
+        shape_x = shape(x)
         output_dim0 = P.Cast()(shape_x[0], mstype.int32)
         segment_ids = F.cast(segment_ids, mstype.int32)
         input0 = gather(dout, segment_ids, 0)
@@ -314,7 +305,6 @@ def get_bprop_sparse_segment_mean_with_num_segments(self):
     def bprop(x, indices, segment_ids, num_segments, out, dout):
         x_shp = shape(x)
         if F.is_sequence_value_unknown(x_shp):
-            x_shp = dyn_shape_op(x)
             output_dim0 = F.cast(x_shp[0], mstype.int32)
         else:
             output_dim0 = F.scalar_to_tensor(x_shp[0], mstype.int32)
@@ -387,7 +377,7 @@ def get_bprop_sparse_reorder(self):
     def bprop(indices, values, shape, out, dout):
         num_entries = F.shape(indices)[0]
         start = Tensor(0, dtype=mstype.int32)
-        limit = Tensor(num_entries, dtype=mstype.int32)
+        limit = P.Cast()(num_entries, mstype.int32)
         delta = Tensor(1, dtype=mstype.int32)
         entry_indices = range_op(start, limit, delta)
         output = sparse_reorder_op(indices, entry_indices, shape)

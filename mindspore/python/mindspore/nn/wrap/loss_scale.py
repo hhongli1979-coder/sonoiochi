@@ -23,6 +23,7 @@ from mindspore.nn.cell import Cell
 from mindspore.common import Tensor
 from mindspore.common.sparse_tensor import RowTensorInner
 from mindspore.common.parameter import Parameter
+from mindspore.ops.operations.math_ops import NPUGetFloatStatusV2, NPUClearFloatStatusV2
 from mindspore.ops import functional as F
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
@@ -255,7 +256,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
 
     Raises:
         TypeError: If `scale_sense` is neither Cell nor Tensor.
-        ValueError: If shape of `scale_sense` is neither (1,) nor ().
+        ValueError: If shape of `scale_sense` is neither :math:`(1,)` nor :math:`()`.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -309,7 +310,10 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         super(TrainOneStepWithLossScaleCell, self).__init__(network, optimizer, sens=None)
         self.hyper_map = C.HyperMap()
         self.base = Tensor(1, mstype.float32)
+        self.base_int = Tensor(1, mstype.int32)
+        self.abs = P.Abs()
         self.reduce_sum = P.ReduceSum(keep_dims=False)
+        self.cast = P.Cast()
         self.less_equal = P.LessEqual()
         self.allreduce = P.AllReduce()
         self.is_distributed = (self.parallel_mode != ParallelMode.STAND_ALONE)
@@ -385,18 +389,17 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
               cleared before executing the computation.
 
         Returns:
-            Tuple[object, object], the first value is False for GPU backend, while it is an instance of
-            NPUAllocFloatStatus for other backend. The status is used to detect overflow during `get_overflow_status`.
-            The second value is the same as the input of `compute_input`, but contains some information about the
-            execution order.
+            Tuple[object, object], the first output is used to control the execution sequence. To ensure that the
+            `start_overflow_check` is executed before get_overflow_status after compilation optimization is performed.
+            This value should be used as the first input of get_overflow_status. The second output is the same as
+            the input of compute_input, used to control the execution sequence, and make ensure that the overflow flag
+            is cleaned up when the function returns.
         """
-        status = False
+        status = Tensor([0] * 8, mstype.int32)
         if not self.gpu_target:
-            # init overflow buffer
-            status = P.NPUAllocFloatStatus()()
             status = F.depend(status, pre_cond)
             # clear overflow buffer
-            clear_status = P.NPUClearFloatStatus()(status)
+            clear_status = NPUClearFloatStatusV2()(status)
             compute_input = F.depend(compute_input, clear_status)
         return status, compute_input
 
@@ -409,32 +412,45 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         based on this class can also call this interface to process the overflow.
 
         Args:
-            status (object): A status instance used to detect the overflow.
-            compute_output: Overflow detection should be performed on a certain computation. Set `compute_output`
-              as the output of the computation, to ensure overflow `status` is acquired before executing the
-              computation.
+            status (object): To control the execution sequence with start_overflow_check, it should be set as the first
+              output of start_overflow_check.
+            compute_output: Overflow detection should be performed in a certain computation process. Set
+              `compute_output` as the output of the computation process.
 
         Returns:
             bool, whether the overflow occurs or not.
         """
         if not self.gpu_target:
             status = F.depend(status, compute_output)
-            get_status = P.NPUGetFloatStatus()(status)
-            status = F.depend(status, get_status)
-            # sum overflow buffer elements, 0:not overflow , >0:overflow
-            flag_sum = self.reduce_sum(status, (0,))
+            get_status = NPUGetFloatStatusV2()(status)
+            # sum overflow buffer elements, 0:not overflow , !=0:overflow
+            flag_sum = self.reduce_sum(get_status, (0,))
+            flag_sum = self.abs(flag_sum)
+
+            if self.is_distributed:
+                # sum overflow flag over devices
+                flag_reduce = self.allreduce(flag_sum)
+                status = F.depend(status, flag_reduce)
+                clear_status = NPUClearFloatStatusV2()(status)
+                flag_reduce = F.depend(flag_reduce, clear_status)
+                overflow = self.less_equal(self.base_int, flag_reduce)
+            else:
+                status = F.depend(status, flag_sum)
+                clear_status = NPUClearFloatStatusV2()(status)
+                flag_sum = F.depend(flag_sum, clear_status)
+                overflow = self.less_equal(self.base_int, flag_sum)
         else:
             flag_sum = self.hyper_map(F.partial(_grad_overflow), compute_output)
             flag_sum = P.AddN()(flag_sum)
             # convert flag_sum to scalar
             flag_sum = P.Reshape()(flag_sum, (()))
 
-        if self.is_distributed:
-            # sum overflow flag over devices
-            flag_reduce = self.allreduce(flag_sum)
-            overflow = self.less_equal(self.base, flag_reduce)
-        else:
-            overflow = self.less_equal(self.base, flag_sum)
+            if self.is_distributed:
+                # sum overflow flag over devices
+                flag_reduce = self.allreduce(flag_sum)
+                overflow = self.less_equal(self.base, flag_reduce)
+            else:
+                overflow = self.less_equal(self.base, flag_sum)
         return overflow
 
     def process_loss_scale(self, overflow):
@@ -531,12 +547,12 @@ class _TrainPipelineWithLossScaleCell(TrainOneStepCell):
         scaling_sens = self.scale_sense
         init = self.alloc_status()
         scaling_sens_filled = C.ones_like(loss) * F.cast(scaling_sens, F.dtype(loss))
+        scaling_sens_filled = F.depend(scaling_sens_filled, self.clear_before_grad(init))
         grads = self.grad(self.network, self.weights)(*inputs, scaling_sens_filled)
         init = F.depend(init, grads)
         get_status = self.get_status(init)
         init = F.depend(init, get_status)
         flag_sum = self.reduce_sum(init, (0,))
-        loss = F.depend(loss, self.clear_before_grad(init))
         if self.opt_shard:
             grads = self.grad_reducer(grads)
             grads = self.hyper_map(F.partial(shard_grad_scale, scaling_sens * self.degree), grads, self.accu_grads)

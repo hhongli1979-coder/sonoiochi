@@ -20,7 +20,9 @@
 #include <atomic>
 #include <vector>
 #include <utility>
+#include <exception>
 
+#include "pybind11/pytypes.h"
 #include "pybind11/pybind11.h"
 #include "base/base.h"
 #include "ir/value.h"
@@ -31,6 +33,8 @@
 namespace mindspore {
 namespace stub {
 constexpr auto PY_ATTR_STUB = "stub";
+constexpr auto PY_ATTR_TENSOR = "tensor";
+constexpr auto PY_ATTR_SYNC = "stub_sync";
 
 namespace py = pybind11;
 class StubNode;
@@ -43,8 +47,9 @@ class COMMON_EXPORT StubNode : public Value {
   virtual ~StubNode() = default;
   MS_DECLARE_PARENT(StubNode, Value);
 
-  virtual void SetAbstract(const AbstractBasePtr &abs);
+  virtual bool SetAbstract(const AbstractBasePtr &abs);
   virtual void SetValue(const ValuePtr &val);
+  virtual void SetException(const std::exception_ptr &e_ptr);
 
   AbstractBasePtr WaitAbstract();
   ValuePtr WaitValue();
@@ -52,19 +57,18 @@ class COMMON_EXPORT StubNode : public Value {
   AbstractBasePtr ToAbstract() override { return WaitAbstract(); }
   bool operator==(const Value &other) const override { return other.isa<StubNode>() && &other == this; }
 
-  void SetTopNode(const std::shared_ptr<StubNode> &node) { top_node_ = node; }
-
  protected:
   AbstractBasePtr abstract_;
   ValuePtr value_;
   std::atomic<bool> wait_flag_{false};
-  StubNodePtr top_node_;
+  std::exception_ptr e_ptr_{};
 };
 
 class TensorNode : public StubNode {
  public:
   TensorNode() = default;
   MS_DECLARE_PARENT(TensorNode, StubNode);
+  bool SetAbstract(const AbstractBasePtr &abs) override;
 
   py::object GetValue();
   py::object GetShape();
@@ -73,19 +77,42 @@ class TensorNode : public StubNode {
 
 class SequenceNode : public StubNode {
  public:
-  explicit SequenceNode(size_t size = 0) : elements_(size) {}
+  explicit SequenceNode(size_t size = 0) : elements_(size), is_elements_build_(size > 0) {}
   MS_DECLARE_PARENT(SequenceNode, StubNode);
 
   py::object GetElements();
 
-  void SetAbstract(const AbstractBasePtr &abs) override;
+  bool SetAbstract(const AbstractBasePtr &abs) override;
   void SetValue(const ValuePtr &val) override;
+  void SetException(const std::exception_ptr &e_ptr) override;
 
-  void SetElement(int i, StubNodePtr node) { elements_[i] = node; }
-  std::vector<StubNodePtr> &Elements() { return elements_; }
+  void SetElement(size_t i, const StubNodePtr &node) { elements_[i] = node; }
+  const std::vector<StubNodePtr> &Elements() const { return elements_; }
 
  private:
   std::vector<StubNodePtr> elements_;
+  std::atomic<bool> is_elements_build_{false};
+};
+using SequenceNodePtr = std::shared_ptr<SequenceNode>;
+
+class AnyTypeNode : public StubNode {
+ public:
+  AnyTypeNode() = default;
+  MS_DECLARE_PARENT(AnyTypeNode, StubNode);
+  bool SetAbstract(const AbstractBasePtr &abs) override;
+  void SetValue(const ValuePtr &val) override;
+  void SetException(const std::exception_ptr &e_ptr) override;
+  py::object GetRealNode();
+
+ private:
+  StubNodePtr real_node_;
+};
+
+class NoneTypeNode : public StubNode {
+ public:
+  NoneTypeNode() = default;
+  MS_DECLARE_PARENT(NoneTypeNode, StubNode);
+  py::object GetRealValue();
 };
 
 COMMON_EXPORT std::pair<py::object, StubNodePtr> MakeTopNode(const TypePtr &type);

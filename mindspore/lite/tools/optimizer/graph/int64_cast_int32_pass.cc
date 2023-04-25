@@ -75,7 +75,7 @@ bool Int64CastInt32Pass::Run(const FuncGraphPtr &graph) {
       continue;
     }
     if (CheckPrimitiveType(node, prim::kPrimCast) || CheckPrimitiveType(node, prim::kPrimSplit) ||
-        CheckPrimitiveType(node, prim::kPrimGather)) {
+        CheckPrimitiveType(node, prim::kPrimGather) || CheckPrimitiveType(node, prim::kPrimCustom)) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
@@ -92,7 +92,10 @@ bool Int64CastInt32Pass::Run(const FuncGraphPtr &graph) {
 
     for (size_t index = kInputIndexOne; index < inputs_size; index++) {
       auto abstract = GetCNodeInputAbstract(cnode, index);
-      MS_CHECK_TRUE_MSG(abstract != nullptr, change_flag, "Abstract of CNode is nullptr");
+      if (abstract == nullptr) {
+        MS_LOG(DEBUG) << "Cnode " << cnode->fullname_with_scope() << " input " << index << " abstract is nullptr";
+        continue;
+      }
       if (!utils::isa<abstract::AbstractTensorPtr>(abstract)) {
         MS_LOG(DEBUG) << "abstract is not AbstractTensor";
         continue;
@@ -120,7 +123,7 @@ bool Int64CastInt32Pass::Run(const FuncGraphPtr &graph) {
         cast_cnode->set_abstract(abstract->Clone());
         auto cast_abstract = cast_cnode->abstract();
         MS_ASSERT(cast_abstract != nullptr);
-        cast_abstract->set_value(std::make_shared<AnyValue>());
+        cast_abstract->set_value(std::make_shared<ValueAny>());
 
         auto manager = Manage(graph);
         auto input_node = cnode->input(index);

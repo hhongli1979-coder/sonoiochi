@@ -24,12 +24,13 @@
 #include "kernel/kernel.h"
 #include "kernel/common_utils.h"
 #ifndef ENABLE_SECURITY
-#include "debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
 #endif
 
 using TaskInfoPtr = std::shared_ptr<mindspore::ge::model_runner::TaskInfo>;
 namespace mindspore {
 namespace kernel {
+constexpr uint64_t kOverflowAddrSize = 512;
 class AscendKernelMod : public KernelMod {
  public:
   AscendKernelMod() = default;

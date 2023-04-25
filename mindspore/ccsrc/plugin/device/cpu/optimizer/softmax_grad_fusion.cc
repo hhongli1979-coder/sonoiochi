@@ -17,7 +17,7 @@
 #include <memory>
 #include <vector>
 #include <set>
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/utils.h"
@@ -104,6 +104,9 @@ const AnfNodePtr SoftmaxGradFusionCpu::Process(const FuncGraphPtr &graph, const 
   AnfNodePtr reduce_sum = GetAnfNodeByVar(equiv, reduce_sum_);
   MS_EXCEPTION_IF_NULL(input0);
   MS_EXCEPTION_IF_NULL(input1);
+  if (common::AnfAlgo::IsDynamicShape(node)) {
+    return nullptr;
+  }
   if (!NeedFusion(reduce_sum, input0, input1)) {
     return nullptr;
   }

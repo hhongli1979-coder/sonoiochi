@@ -42,9 +42,8 @@ namespace mindspore {
 namespace pynative {
 namespace py = pybind11;
 class GradExecutor;
-using OpInfoWithTensorId = mindspore::HashMap<std::string, std::vector<std::string>>;
-using TensorIdWithTensorObject = mindspore::HashMap<std::string, std::vector<tensor::TensorPtr>>;
-using OpInfoWithMsFuncForwardTensors = mindspore::HashMap<std::string, std::vector<tensor::TensorPtr>>;
+using TensorIdWithOpInfo = mindspore::HashMap<std::string, std::pair<std::string, size_t>>;
+using OpInfoWithTensorObject = std::map<std::string, std::vector<std::pair<size_t, tensor::TensorPtr>>>;
 using CellIdWithBackwardHookOp = mindspore::HashMap<std::string, std::vector<AnfNodePtr>>;
 
 struct GraphInfo {
@@ -62,9 +61,9 @@ class TopCellInfo {
               std::string cellid, const std::string &already_run_cell_id, pipeline::ResourcePtr r, FuncGraphPtr fg)
       : is_high_order_top_cell_(is_high_order_top_cell),
         grad_order_(grad_order),
-        obj_id_with_grad_order_(std::move(obj_id_with_grad_order)),
+        obj_id_with_grad_order_(obj_id_with_grad_order),
         cell_id_(std::move(cellid)),
-        already_run_cell_id_(std::move(already_run_cell_id)),
+        already_run_cell_id_(already_run_cell_id),
         resource_(std::move(r)),
         fg_(std::move(fg)) {}
 
@@ -75,7 +74,7 @@ class TopCellInfo {
   inline void set_sub_cell_hook_changed(const std::string &sub_cell) { (void)sub_cell_hook_changed_.emplace(sub_cell); }
   inline const CellIdWithBackwardHookOp &cell_backward_hook_op() const { return cell_backward_hook_op_; }
   void RecordCellBackwardHookOp(const std::string &cell_order, const AnfNodePtr &hook_op);
-  void GetOpInfo(const FrontendOpRunInfoPtr &op_run_info);
+  void GetOpInfo(const FrontendOpRunInfoPtr &op_run_info) const;
   inline void ClearCellHookOp() { cell_backward_hook_op_.clear(); }
   inline bool forward_already_run() const { return forward_already_run_; }
   inline void set_forward_already_run(bool set_forward_already_run) { forward_already_run_ = set_forward_already_run; }
@@ -118,18 +117,12 @@ class TopCellInfo {
   void set_auto_grad_cell_ptr(const autograd::AutoGradCellImplPtr &auto_grad_cell_ptr) {
     auto_grad_cell_ptr_ = auto_grad_cell_ptr;
   }
-  inline const OpInfoWithTensorId &op_info_with_tensor_id() const { return op_info_with_tensor_id_; }
-  void set_opinfo_with_tensor_id(const std::string &op_info, const std::vector<tensor::TensorPtr> &op_out_tensors);
-  inline const TensorIdWithTensorObject &tensor_id_with_tensor_object() const { return tensor_id_with_tensor_object_; }
-  inline void set_tensor_id_with_tensor_object(const std::string &id, const tensor::TensorPtr &tensor) {
-    (void)tensor_id_with_tensor_object_[id].emplace_back(tensor);
-  }
-  inline const OpInfoWithMsFuncForwardTensors &op_info_with_ms_func_forward_tensors() const {
-    return op_info_with_ms_func_forward_tensors_;
-  }
-  inline void set_op_info_with_ms_func_forward_tensors(const std::string &op_info,
-                                                       const std::vector<tensor::TensorPtr> &forward_tensors) {
-    op_info_with_ms_func_forward_tensors_[op_info] = forward_tensors;
+  inline const TensorIdWithOpInfo &id_with_op_info() const { return id_with_op_info_; }
+  void SetIdWithOpInfo(const ValuePtr &v, const std::string &op_info, size_t out_index);
+  inline const OpInfoWithTensorObject &op_info_with_tensor_object() const { return op_info_with_tensor_object_; }
+  inline void set_opinfo_with_tensor_object(const std::string &op_info, size_t out_index,
+                                            const tensor::TensorPtr &tensor) {
+    (void)op_info_with_tensor_object_[op_info].emplace_back(std::make_pair(out_index, tensor));
   }
   inline size_t op_index() const { return op_index_; }
   inline void IncreaseOpIndex() { ++op_index_; }
@@ -146,7 +139,7 @@ class TopCellInfo {
     return iter->second;
   }
 
-  void DeleteParamNodeInfo(const FuncGraphPtr &g, const std::string &id);
+  void DeleteParamNodeInfo(const FuncGraphPtr &g, const std::string &id) const;
   void SetParamNodeMapInGraphInfoMap(const std::string &id, const ParameterPtr &param, bool is_weight = false) const;
   void SetNodeMapInGraphInfoMap(const std::string &id, const AnfNodePtr &node, int64_t index = -1,
                                 bool need_save_sub_id = true) const;
@@ -154,7 +147,7 @@ class TopCellInfo {
   void ClearDeviceMemory() const;
   void Clear();
 
-  inline bool use_dynamic_shape_process() { return use_dynamic_shape_process_; }
+  inline bool use_dynamic_shape_process() const { return use_dynamic_shape_process_; }
   inline void set_use_dynamic_shape_process(bool use_dynamic_shape_process) {
     use_dynamic_shape_process_ = use_dynamic_shape_process;
   }
@@ -192,9 +185,8 @@ class TopCellInfo {
   // Record backward hook ops for each cell object.
   // Each cell object has two backward hook ops.
   CellIdWithBackwardHookOp cell_backward_hook_op_;
-  OpInfoWithTensorId op_info_with_tensor_id_;
-  TensorIdWithTensorObject tensor_id_with_tensor_object_;
-  OpInfoWithMsFuncForwardTensors op_info_with_ms_func_forward_tensors_;
+  TensorIdWithOpInfo id_with_op_info_;
+  OpInfoWithTensorObject op_info_with_tensor_object_;
   mindspore::HashMap<size_t, size_t> cnode_hash_with_op_index_;
   bool use_dynamic_shape_process_{false};
 };

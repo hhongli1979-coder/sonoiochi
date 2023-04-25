@@ -120,7 +120,7 @@ void ReduceFuncCheckAxisInferImpl(const PrimitivePtr &prim, std::vector<int64_t>
   }
 }
 
-ShapeVector ReduceFuncCalShapeInferImpl(const PrimitivePtr &primitive, const ShapeVector &x_shape,
+ShapeVector ReduceFuncCalShapeInferImpl(const PrimitivePtr &, const ShapeVector &x_shape,
                                         const std::vector<int64_t> &axis, bool keep_dims_value) {
   ShapeVector out_shape;
   ShapeVector axis_value;
@@ -153,7 +153,7 @@ ShapeVector ReduceFuncCalShapeInferImpl(const PrimitivePtr &primitive, const Sha
   return out_shape;
 }
 
-ShapeVector ReduceFuncCalShapeAxisDyn(const ShapeVector &x_shape, const int64_t axis_shape, bool keep_dims) {
+ShapeVector ReduceFuncCalShapeAxisDyn(const ShapeVector &x_shape, bool keep_dims) {
   ShapeVector out_shape;
   constexpr int dynamic_rank_value = -2;
   if (!keep_dims) {
@@ -200,7 +200,7 @@ bool CheckAndGetAxisValueFromSequence(const abstract::AbstractBasePtr &abs, cons
     is_dynamic = true;
     auto seq_abs = abs->cast<abstract::AbstractSequencePtr>();
     MS_EXCEPTION_IF_NULL(seq_abs);
-    *axis_shape_v = seq_abs->dynamic_len() ? -1 : seq_abs->size();
+    *axis_shape_v = seq_abs->dynamic_len() ? -1 : SizeToLong(seq_abs->size());
   }
 
   return is_dynamic;
@@ -308,7 +308,7 @@ abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
   ReduceFuncCheckAxisInferImpl(primitive, &axis_value, x_shape.size());
 
   if (axis_is_dynamic) {
-    out_shape = ReduceFuncCalShapeAxisDyn(x_shape, axis_shape, keep_dims);
+    out_shape = ReduceFuncCalShapeAxisDyn(x_shape, keep_dims);
     return std::make_shared<abstract::Shape>(out_shape);
   }
   out_shape = ReduceFuncCalShapeInferImpl(primitive, x_shape, axis_value, keep_dims);
@@ -497,7 +497,7 @@ std::vector<int64_t> GetSequenceValue(const std::string &arg_name, const Abstrac
   std::vector<int64_t> out_shape;
   for (auto element : abs_seq->elements()) {
     auto element_val = element->BuildValue();
-    if (element_val == kAnyValue) {
+    if (element_val == kValueAny) {
       out_shape.push_back(abstract::Shape::kShapeDimAny);
     } else if (element_val->isa<Int64Imm>()) {
       (void)out_shape.emplace_back(GetValue<ShapeValueDType>(element_val));
@@ -526,7 +526,10 @@ ShapeVector GetShapeValue(const PrimitivePtr &primitive, const AbstractBasePtr &
   } else if (arg->isa<abstract::AbstractTensor>()) {
     auto abs_tensor = arg->cast<abstract::AbstractTensorPtr>();
     auto abs_tensor_shape = abs_tensor->shape()->shape();
-    MS_EXCEPTION_IF_CHECK_FAIL(abs_tensor_shape.size() == 1, "Shape of shape value only could be one-dimensional");
+    if (abs_tensor_shape.size() != 1) {
+      MS_EXCEPTION(ValueError) << "For Primitive[" << primitive->name()
+                               << "], Shape of shape value only could be one-dimensional";
+    }
     if (IsDynamic(abs_tensor_shape)) {
       return {abstract::Shape::kShapeRankAny};
     }
@@ -624,15 +627,15 @@ ShapeVector ConvertToShapeVector(const abstract::AbstractTuplePtr &shape) {
 }
 
 template <typename T>
-std::shared_ptr<T> InferSparseAttr(const PrimitivePtr &primitive, const AbstractBasePtrList &args_spec_list) {
+std::shared_ptr<T> InferSparseAttr(const PrimitivePtr &primitive, const AbstractBasePtrList &args_abs_list) {
   MS_EXCEPTION_IF_NULL(primitive);
   constexpr size_t kSizeExpect = 1;
-  if (args_spec_list.size() != kSizeExpect) {
+  if (args_abs_list.size() != kSizeExpect) {
     MS_LOG(EXCEPTION) << "For '" << primitive->name() << "', the number of input should be " << kSizeExpect
-                      << ", but got " << args_spec_list.size() << ".";
+                      << ", but got " << args_abs_list.size() << ".";
   }
   constexpr size_t kIndex = 0;
-  auto abs = args_spec_list[kIndex];
+  auto abs = args_abs_list[kIndex];
   MS_EXCEPTION_IF_NULL(abs);
   // To avoid AbstractSparseTensors being generalized to AbstractTuple.
   if (dyn_cast<T>(abs) == nullptr) {
@@ -648,15 +651,15 @@ std::shared_ptr<T> InferSparseAttr(const PrimitivePtr &primitive, const Abstract
                           << abs->BuildType()->ToString() << ".";
 }
 template std::shared_ptr<abstract::AbstractCSRTensor> InferSparseAttr(const PrimitivePtr &primitive,
-                                                                      const AbstractBasePtrList &args_spec_list);
+                                                                      const AbstractBasePtrList &args_abs_list);
 template std::shared_ptr<abstract::AbstractCOOTensor> InferSparseAttr(const PrimitivePtr &primitive,
-                                                                      const AbstractBasePtrList &args_spec_list);
+                                                                      const AbstractBasePtrList &args_abs_list);
 
 template <typename T>
 AbstractBasePtr TensorToSequenceInfer(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  constexpr size_t input_len = 1;
+  const int64_t input_len = 1;
   constexpr size_t input_0_index = 0;
   (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_len, prim_name);
 
@@ -679,13 +682,13 @@ AbstractBasePtr TensorToSequenceInfer(const PrimitivePtr &primitive, const std::
   MS_EXCEPTION_IF_NULL(element_type);
   AbstractBasePtrList abs_list;
   if (IsDynamic(x_shape)) {
-    abs_list.push_back(std::make_shared<abstract::AbstractScalar>(kAnyValue, element_type));
+    abs_list.push_back(std::make_shared<abstract::AbstractScalar>(kValueAny, element_type));
     auto abs = std::make_shared<T>(abs_list);
     abs->CheckAndConvertToDynamicLenSequence();
     return abs;
   }
   for (int64_t i = 0; i < x_shape[0]; i++) {
-    abs_list.push_back(std::make_shared<abstract::AbstractScalar>(kAnyValue, element_type));
+    abs_list.push_back(std::make_shared<abstract::AbstractScalar>(kValueAny, element_type));
   }
   auto abs = std::make_shared<T>(abs_list);
   return abs;
@@ -705,31 +708,31 @@ void CheckDynamicLengthSequenceSetItem(const std::string &op_name, const abstrac
 }
 
 template <typename T>
-AbstractBasePtr InferSequenceSetItem(const PrimitivePtr &primitive, const AbstractBasePtrList &args_spec_list) {
+AbstractBasePtr InferSequenceSetItem(const PrimitivePtr &primitive, const AbstractBasePtrList &args_abs_list) {
   // Inputs: a tuple or list, a scalar whose value is an int64 number and an object of a subclass of AbstractBase.
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   constexpr int args_spec_size = 3;
   constexpr size_t kIndex2 = 2;
-  abstract::CheckArgsSize(op_name, args_spec_list, args_spec_size);
-  auto queue = abstract::CheckArg<T>(op_name, args_spec_list, 0);
-  auto index = abstract::CheckArg<abstract::AbstractScalar>(op_name, args_spec_list, 1);
+  abstract::CheckArgsSize(op_name, args_abs_list, args_spec_size);
+  auto queue = abstract::CheckArg<T>(op_name, args_abs_list, 0);
+  auto index = abstract::CheckArg<abstract::AbstractScalar>(op_name, args_abs_list, 1);
 
   auto index_type = index->BuildType();
   MS_EXCEPTION_IF_NULL(index_type);
   if (index_type->type_id() != kInt64->type_id()) {
-    MS_EXCEPTION(IndexError) << op_name << " evaluator index should be an int64 number, but got a "
-                             << index_type->ToString() << " number.";
+    MS_EXCEPTION(TypeError) << op_name << " evaluator index should be an int64 number, but got a "
+                            << index_type->ToString() << " number.";
   }
   ValuePtr index_value = index->BuildValue();
   MS_EXCEPTION_IF_NULL(index_value);
-  auto target = args_spec_list[kIndex2];
+  auto target = args_abs_list[kIndex2];
   MS_EXCEPTION_IF_NULL(target);
   if (queue->dynamic_len()) {
     CheckDynamicLengthSequenceSetItem(op_name, queue, target);
     return queue->Clone();
   }
-  if (index_value == kAnyValue) {
+  if (index_value == kValueAny) {
     // If the index is variable and the sequence is constant length, then all of the element within the sequence
     // should have the same type and shape with the target input. The element within the return sequence should
     // be all broadened.
@@ -751,7 +754,7 @@ AbstractBasePtr InferSequenceSetItem(const PrimitivePtr &primitive, const Abstra
   AbstractBasePtrList elements = queue->elements();
   std::size_t nelems = elements.size();
   if (nelems == 0) {
-    MS_EXCEPTION(IndexError) << "Can not setitem for an empty sequence.";
+    MS_EXCEPTION(ValueError) << "Can not setitem for an empty sequence.";
   }
   int64_t index_positive_value = index_int64_value >= 0 ? index_int64_value : index_int64_value + SizeToLong(nelems);
   if (index_positive_value < 0 || index_positive_value >= SizeToLong(nelems)) {
@@ -759,15 +762,15 @@ AbstractBasePtr InferSequenceSetItem(const PrimitivePtr &primitive, const Abstra
                              << nelems << "," << (nelems - 1) << "].";
   }
   size_t index_unsigned_value = LongToSize(index_positive_value);
-  elements[index_unsigned_value] = args_spec_list[kIndex2];
+  elements[index_unsigned_value] = args_abs_list[kIndex2];
   MS_LOG(DEBUG) << "SetItem use flags, index: " << index_unsigned_value << ", for " << queue->ToString();
   return std::make_shared<T>(elements, queue->sequence_nodes());
 }
 
 template AbstractBasePtr InferSequenceSetItem<abstract::AbstractList>(const PrimitivePtr &primitive,
-                                                                      const AbstractBasePtrList &args_spec_list);
+                                                                      const AbstractBasePtrList &args_abs_list);
 template AbstractBasePtr InferSequenceSetItem<abstract::AbstractTuple>(const PrimitivePtr &primitive,
-                                                                       const AbstractBasePtrList &args_spec_list);
+                                                                       const AbstractBasePtrList &args_abs_list);
 
 template AbstractBasePtr TensorToSequenceInfer<abstract::AbstractList>(const PrimitivePtr &primitive,
                                                                        const std::vector<AbstractBasePtr> &input_args);
@@ -784,6 +787,24 @@ T GetScalarValue(const std::string &op_name, const ValuePtr &elem) {
     res = static_cast<T>(elem_value);
   } else if (elem->isa<Int32Imm>()) {
     auto elem_value = GetValue<int32_t>(elem);
+    res = static_cast<T>(elem_value);
+  } else if (elem->isa<Int16Imm>()) {
+    auto elem_value = GetValue<int16_t>(elem);
+    res = static_cast<T>(elem_value);
+  } else if (elem->isa<Int8Imm>()) {
+    auto elem_value = GetValue<int8_t>(elem);
+    res = static_cast<T>(elem_value);
+  } else if (elem->isa<UInt64Imm>()) {
+    auto elem_value = GetValue<uint64_t>(elem);
+    res = static_cast<T>(elem_value);
+  } else if (elem->isa<UInt32Imm>()) {
+    auto elem_value = GetValue<uint32_t>(elem);
+    res = static_cast<T>(elem_value);
+  } else if (elem->isa<UInt16Imm>()) {
+    auto elem_value = GetValue<uint16_t>(elem);
+    res = static_cast<T>(elem_value);
+  } else if (elem->isa<UInt8Imm>()) {
+    auto elem_value = GetValue<uint8_t>(elem);
     res = static_cast<T>(elem_value);
   } else if (elem->isa<FP64Imm>()) {
     auto elem_value = GetValue<double>(elem);
@@ -803,6 +824,12 @@ T GetScalarValue(const std::string &op_name, const ValuePtr &elem) {
 
 template int64_t GetScalarValue(const std::string &op_name, const ValuePtr &elem);
 template int32_t GetScalarValue(const std::string &op_name, const ValuePtr &elem);
+template int16_t GetScalarValue(const std::string &op_name, const ValuePtr &elem);
+template int8_t GetScalarValue(const std::string &op_name, const ValuePtr &elem);
+template uint64_t GetScalarValue(const std::string &op_name, const ValuePtr &elem);
+template uint32_t GetScalarValue(const std::string &op_name, const ValuePtr &elem);
+template uint16_t GetScalarValue(const std::string &op_name, const ValuePtr &elem);
+template uint8_t GetScalarValue(const std::string &op_name, const ValuePtr &elem);
 template double GetScalarValue(const std::string &op_name, const ValuePtr &elem);
 template float GetScalarValue(const std::string &op_name, const ValuePtr &elem);
 template bool GetScalarValue(const std::string &op_name, const ValuePtr &elem);
@@ -823,13 +850,16 @@ TypePtr HighPriorityType(const TypePtr &x_type, const TypePtr &y_type, const std
   if (x_iter->second < y_iter->second) {
     return x_type;
   }
+  if (x_iter->second == y_iter->second && x_iter->first == kNumberTypeBool) {
+    return kInt32;
+  }
   return y_type;
 }
 
 bool IsValueKnown(const ValuePtr &value) {
   // For now if the Abstract is a container of elements such as AbstractSequence and AbstractDictionary,
-  // the BuildValue returns AnyValue if any one of the elements' value is AnyValue
-  if (value->isa<AnyValue>() || value->isa<None>()) {
+  // the BuildValue returns ValueAny if any one of the elements' value is ValueAny
+  if (value->isa<ValueAny>() || value->isa<None>()) {
     return false;
   }
 

@@ -36,22 +36,23 @@
 #include "backend/common/optimizer/common_backend_optimization.h"
 #include "plugin/device/ascend/hal/device/kernel_adjust.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_assign.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/utils.h"
-#include "common/graph_kernel/graph_kernel_flags.h"
-#include "backend/common/optimizer/helper.h"
+#include "backend/common/graph_kernel/graph_kernel_flags.h"
+#include "include/backend/optimizer/helper.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/pynative/op_runtime_info.h"
+#include "runtime/pynative/op_compiler.h"
 #include "include/common/utils/config_manager.h"
 #ifndef ENABLE_SECURITY
-#include "debug/data_dump/dump_json_parser.h"
-#include "debug/data_dump/e2e_dump.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/e2e_dump.h"
 #include "debug/debugger/debugger_utils.h"
 #include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
 #endif
-#include "common/graph_kernel/adapter/graph_kernel_optimization.h"
+#include "backend/common/graph_kernel/adapter/graph_kernel_optimization.h"
 #include "plugin/device/ascend/hal/hardware/ascend_auto_monad.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/debug/dump_proto.h"
@@ -59,9 +60,8 @@
 #ifdef ENABLE_DEBUGGER
 #include "debug/tensor_load.h"
 #include "debug/debugger/proto_exporter.h"
-#else
-#include "debug/debugger/proto_exporter_stub.h"
 #endif
+#include "include/backend/debug/debugger/proto_exporter.h"
 #include "common/util/error_manager/error_manager.h"
 #include "toolchain/adx_datadump_callback.h"
 #include "toolchain/adx_datadump_server.h"
@@ -70,7 +70,7 @@
 #include "debug/rdr/graph_recorder.h"
 #endif
 #ifdef WITH_BACKEND
-#include "ps/util.h"
+#include "include/backend/distributed/ps/util.h"
 #endif
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #ifndef ENABLE_SECURITY
@@ -796,7 +796,8 @@ void AscendSession::BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfN
     // Get OpRunInfo and GraphInfo
     GraphInfo graph_info;
     BackendOpRunInfoPtr op_run_info = GetSingleOpRunInfo(kernel, graph_info, input_tensor_info, nullptr);
-    GetSingleOpGraphInfo(kernel, input_tensor_info, &graph_info, op_run_info);
+    graph_info =
+      pynative::OpCompiler::GetInstance().GetSingleOpGraphInfo(op_run_info->base_op_run_info, op_run_info->op_prim);
     op_run_info->base_op_run_info.graph_info = graph_info;
     const auto &single_op_graph_iter = run_op_graphs_.find(graph_info);
     if (single_op_graph_iter != run_op_graphs_.end()) {
@@ -811,7 +812,8 @@ void AscendSession::BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfN
     opt::HideNopNode(single_op_graph.get());
     // The graph info could have been changed in PreBuildOp
     GraphInfo new_graph_info;
-    GetSingleOpGraphInfo(kernel, input_tensor_info, &new_graph_info, op_run_info);
+    new_graph_info =
+      pynative::OpCompiler::GetInstance().GetSingleOpGraphInfo(op_run_info->base_op_run_info, op_run_info->op_prim);
     single_op_graphs.emplace(single_op_graph, new_graph_info);
     const auto &execution_order = single_op_graph->execution_order();
     std::copy(execution_order.begin(), execution_order.end(), std::back_inserter(kernels));

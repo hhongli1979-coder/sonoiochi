@@ -31,18 +31,19 @@
 #include "plugin/device/ascend/hal/device/kernel_adjust.h"
 
 #ifndef ENABLE_SECURITY
-#include "debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "toolchain/adx_datadump_server.h"
 #include "toolchain/adx_datadump_callback.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/debug/dump_proto.h"
-#include "debug/data_dump/e2e_dump.h"
+#include "include/backend/debug/data_dump/e2e_dump.h"
 #include "debug/debugger/debugger_utils.h"
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
 #include "utils/anf_utils.h"
 #include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
+#include "include/backend/debug/data_dump/overflow_dumper.h"
 
 using Adx::AdxRegDumpProcessCallBack;
 using mindspore::device::ascend::ProfilingManager;
@@ -80,6 +81,38 @@ void DumpInit(uint32_t device_id) {
   }
 }
 #endif
+
+void RemovePlaceHolder(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  const auto &nodes = graph->execution_order();
+
+  for (const auto &node : nodes) {
+    auto op_name = common::AnfAlgo::GetCNodeName(node);
+    static const std::set<std::string> place_holder_nodes = {kDynamicRNNOpName, kDynamicGRUV2OpName};
+    auto iter = place_holder_nodes.find(op_name);
+    if (iter != place_holder_nodes.end()) {
+      // keep placeholder for acl_kernel
+      auto is_acl_kernel = AnfAlgo::GetKernelType(node) == KernelType::ACL_KERNEL;
+      if (!is_acl_kernel) {
+        auto none_index = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(node, kAttrPlaceHolderIndex);
+        // Remove seq_length
+        auto input_num = common::AnfAlgo::GetInputTensorNum(node);
+        std::vector<AnfNodePtr> new_inputs = {common::AnfAlgo::GetCNodePrimitiveNode(node)};
+        for (size_t i = 0; i < input_num; ++i) {
+          auto item = std::find(none_index.begin(), none_index.end(), i);
+          if (item == none_index.end()) {
+            auto input_node = common::AnfAlgo::GetInputNode(node, i);
+            new_inputs.emplace_back(input_node);
+          }
+        }
+        (void)node->set_inputs(new_inputs);
+        // update attr
+        common::AnfAlgo::EraseNodeAttr(kAttrPlaceHolderIndex, node);
+        MS_LOG(DEBUG) << "Remove placeholder input and kAttrPlaceHolderIndex for " << op_name;
+      }
+    }
+  }
+}
 }  // namespace
 
 void AscendKernelExecutor::Initialize() {
@@ -102,6 +135,10 @@ void AscendKernelExecutor::Destroy() {
 void AscendKernelExecutor::UnifyMindIR(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   AscendGraphOptimization::GetInstance().UnifyMindIR(graph);
+}
+
+void AscendKernelExecutor::AddUnifyMindIRPass(const std::shared_ptr<opt::GraphOptimizer> &opt) const {
+  AscendGraphOptimization::GetInstance().AddUnifyMindIRPass(opt);
 }
 
 void AscendKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
@@ -160,8 +197,12 @@ void AscendKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const 
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
+#ifdef ENABLE_DEBUGGER
   device::KernelAdjust::GetInstance().InsertDeviceLoopCtrl(kernel_graph);
-  device::KernelAdjust::GetInstance().AssignLoopCtrlMemory(*kernel_graph);
+  if (DumpJsonParser::GetInstance().async_dump_enabled()) {
+    device::KernelAdjust::GetInstance().AssignLoopCtrlMemory(*kernel_graph);
+  }
+#endif
   if (kernel_graph->is_from_single_op()) {
     PreprocessBeforeRunSingleOpGraph(kernel_graph);
   } else {
@@ -177,9 +218,11 @@ void AscendKernelExecutor::PreprocessBeforeRunGraph(const KernelGraphPtr &graph)
     if (graph->is_graph_run_mode()) {
       graph_executor_->PreprocessBeforeRun(graph);
     } else if (graph->is_dynamic_shape() && (IsGraphMode() || graph->has_flag(kFlagPyNativeRunInGraph))) {
+      RemovePlaceHolder(graph);
       device::ascend::InsertAtomicCleanOps(graph->execution_order(), &node_atomics_);
       SetAtomicCleanToNodes(graph, node_atomics_);  // graph mode may can do it too, instead of update execorder
       AscendStreamAssign::GetInstance().AssignStream(NOT_NULL(graph));
+      graph->PrintGraphExecuteOrder();
       AssignOutputNopNodeDeviceAddress(graph, device_context_);
       LaunchDeviceLibrary();
     } else {
@@ -222,35 +265,10 @@ void AscendKernelExecutor::DoSomas(const KernelGraphPtr &graph) {
 
 void AscendKernelExecutor::PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
+  RemovePlaceHolder(graph);
   const auto &nodes = graph->execution_order();
-
   for (const auto &node : nodes) {
-    // Remove placeholder
     auto op_name = common::AnfAlgo::GetCNodeName(node);
-    static const std::set<std::string> place_holder_nodes = {kDynamicRNNOpName, kDynamicGRUV2OpName};
-    auto iter = place_holder_nodes.find(op_name);
-    if (iter != place_holder_nodes.end()) {
-      // keep placeholder for acl_kernel
-      auto is_acl_kernel = AnfAlgo::GetKernelType(node) == KernelType::ACL_KERNEL;
-      if (!is_acl_kernel) {
-        auto none_index = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(node, kAttrPlaceHolderIndex);
-        // Remove seq_length
-        auto input_num = common::AnfAlgo::GetInputTensorNum(node);
-        std::vector<AnfNodePtr> new_inputs = {common::AnfAlgo::GetCNodePrimitiveNode(node)};
-        for (size_t i = 0; i < input_num; ++i) {
-          auto item = std::find(none_index.begin(), none_index.end(), i);
-          if (item == none_index.end()) {
-            auto input_node = common::AnfAlgo::GetInputNode(node, i);
-            new_inputs.emplace_back(input_node);
-          }
-        }
-        (void)node->set_inputs(new_inputs);
-        // update attr
-        common::AnfAlgo::EraseNodeAttr(kAttrPlaceHolderIndex, node);
-        MS_LOG(DEBUG) << "Remove placeholder input and kAttrPlaceHolderIndex for " << op_name;
-      }
-    }
-
     // Save the nop_op that needs to be memcpy
     static mindspore::HashSet<std::string> nop_nodes = {prim::kPrimReshape->name(), prim::kPrimExpandDims->name(),
                                                         prim::kPrimSqueeze->name(), prim::kPrimFlatten->name(),
@@ -262,10 +280,10 @@ void AscendKernelExecutor::PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr
       MS_EXCEPTION_IF_NULL(kernel_mod);
       is_host_reshape_op = kernel_mod->GetKernelModType() == kernel::KernelModType::HostKernelMod;
     }
-    bool nop_op_is_not_dynamic_shape = !graph->is_dynamic_shape() && nop_nodes.find(op_name) != nop_nodes.end();
+    bool is_nop_op = nop_nodes.find(op_name) != nop_nodes.end();
     bool is_transpose_nop = (op_name == prim::kPrimTranspose->name() || op_name == prim::kPrimTransposeD->name()) &&
                             common::AnfAlgo::HasNodeAttr(kAttrNopOp, node);
-    if (is_transpose_nop || (nop_op_is_not_dynamic_shape && !is_host_reshape_op)) {
+    if (is_transpose_nop || (is_nop_op && !is_host_reshape_op)) {
       nop_op_to_memcpy_.insert(node);
     }
   }
@@ -366,7 +384,13 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
     stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
   }
   MS_EXCEPTION_IF_NULL(stream);
-
+#ifdef ENABLE_DEBUGGER
+  if (DumpJsonParser::GetInstance().async_dump_enabled()) {
+    auto register_dumper = debug::OverflowDumper::GetInstance(kAscendDevice);
+    register_dumper->Init();
+    register_dumper->OpDebugRegisterForStream(kernel);
+  }
+#endif
   bool is_dynamic_shape = common::AnfAlgo::IsDynamicShape(kernel);
   if (!is_dynamic_shape || !(common::AnfAlgo::GetBooleanAttr(kernel, kAttrMSFunction))) {
     auto iter = node_atomics_persistent_cache_.find(kernel);
@@ -400,6 +424,12 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
   MS_EXCEPTION_IF_NULL(ascend_instance);
   if (ProfilingManager::GetInstance().IsProfilingInitialized()) {
     ascend_instance->GetNodeTaskIdStreamId(kernel, graph_id, UintToInt(device_id), kernel_type, kernel_mod->task_id());
+  }
+#endif
+#ifdef ENABLE_DEBUGGER
+  if (DumpJsonParser::GetInstance().async_dump_enabled()) {
+    auto kernel_dumper = debug::OverflowDumper::GetInstance(kAscendDevice);
+    kernel_dumper->OpLoadDumpInfo(kernel);
   }
 #endif
   return PySyncRuning();

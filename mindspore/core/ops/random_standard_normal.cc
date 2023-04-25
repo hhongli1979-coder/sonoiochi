@@ -43,6 +43,25 @@ int64_t RandomStandardNormal::get_seed2() const {
   return GetValue<int64_t>(value_ptr);
 }
 
+void StandardNormal::Init(const int64_t seed, const int64_t seed2) {
+  this->set_seed(seed);
+  this->set_seed2(seed2);
+}
+
+void StandardNormal::set_seed(int64_t seed) { (void)this->AddAttr(kSeed, api::MakeValue(seed)); }
+
+void StandardNormal::set_seed2(int64_t seed2) { (void)this->AddAttr(kSeed2, api::MakeValue(seed2)); }
+
+int64_t StandardNormal::get_seed() const {
+  auto value_ptr = GetAttr(kSeed);
+  return GetValue<int64_t>(value_ptr);
+}
+
+int64_t StandardNormal::get_seed2() const {
+  auto value_ptr = GetAttr(kSeed2);
+  return GetValue<int64_t>(value_ptr);
+}
+
 namespace {
 abstract::ShapePtr RandomStandardNormalInferShape(const PrimitivePtr &primitive,
                                                   const std::vector<AbstractBasePtr> &input_args) {
@@ -52,8 +71,8 @@ abstract::ShapePtr RandomStandardNormalInferShape(const PrimitivePtr &primitive,
   auto shape_value = input_args[kInputIndex0]->BuildValue();
   MS_EXCEPTION_IF_NULL(shape_value);
   if (input_args[kInputIndex0]->isa<abstract::AbstractTuple>()) {
+    std::vector<int64_t> out_shape = CheckAndConvertUtils::CheckIntOrTupleInt("input[shape]", shape_value, prim_name);
     if (IsValueKnown(shape_value)) {
-      std::vector<int64_t> out_shape = CheckAndConvertUtils::CheckIntOrTupleInt("input[shape]", shape_value, prim_name);
       (void)CheckAndConvertUtils::CheckPositiveVector("shape", out_shape, prim_name);
       return std::make_shared<abstract::Shape>(out_shape);
     } else {
@@ -62,7 +81,7 @@ abstract::ShapePtr RandomStandardNormalInferShape(const PrimitivePtr &primitive,
       return std::make_shared<abstract::Shape>(shape);
     }
   } else if (input_args[kInputIndex0]->isa<abstract::AbstractTensor>()) {
-    if (!shape_value->isa<AnyValue>() && !shape_value->isa<None>()) {
+    if (!shape_value->isa<ValueAny>() && !shape_value->isa<None>()) {
       ShapeVector input_shape = CheckAndConvertUtils::CheckTensorIntValue("input[shape]", shape_value, prim_name);
       (void)CheckAndConvertUtils::CheckPositiveVector("shape", input_shape, prim_name);
       return std::make_shared<abstract::Shape>(input_shape);

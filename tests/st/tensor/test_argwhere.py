@@ -20,11 +20,11 @@ from mindspore import Tensor, nn
 
 
 class Net(nn.Cell):
-    def construct(self, x):
-        return x.argwhere()
+    def construct(self, input_x):
+        return input_x.argwhere()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_cpu
 @pytest.mark.platform_x86_gpu_training

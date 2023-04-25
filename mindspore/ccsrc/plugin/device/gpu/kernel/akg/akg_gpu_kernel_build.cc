@@ -20,15 +20,15 @@
 #include "kernel/common_utils.h"
 #include "plugin/device/gpu/kernel/akg/akg_gpu_kernel_mod.h"
 #include "utils/ms_utils.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
-#include "common/graph_kernel/graph_kernel_flags.h"
+#include "include/backend/anf_runtime_algorithm.h"
+#include "backend/common/graph_kernel/graph_kernel_flags.h"
 
 namespace mindspore {
 namespace kernel {
 constexpr int32_t ARGS_SIZE = 1;
 
 void AkgGpuKernelBuilder::AkgSetKernelMod(const KernelPackPtr &kernel_pack,
-                                          const AkgKernelJsonGenerator &json_generator, const AnfNodePtr &anf_node) {
+                                          const GraphKernelJsonGenerator &json_generator, const AnfNodePtr &anf_node) {
   const auto &flags = graphkernel::GraphKernelFlags::GetInstance();
   auto kernel_mod_ptr = flags.enable_debug_mode ? std::make_shared<AkgGpuKernelModDebug>(kernel_pack)
                                                 : std::make_shared<AkgGpuKernelMod>(kernel_pack);

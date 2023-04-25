@@ -5,13 +5,13 @@ mindspore.ops.coo_concat
 
     根据指定的轴concat_dim对输入的COO Tensor（sp_input）进行合并操作。
 
-    .. note::
-        实验特性接口，目前只支持CPU。
+    .. warning::
+        这是一个实验性API，后续可能修改或删除。目前只支持CPU。
 
     参数：
         - **sp_input** (Union[list(COOTensor), tuple(COOTensor)]) - 输入的需要concat合并的稀疏张量。
         - **concat_dim** (scalar) - 指定需要合并的轴序号, 它的取值必须是在[-rank, rank)之内，
-          其中rank为sp_input中COOTensor的shape的维度值。缺省值为0。
+          其中rank为sp_input中COOTensor的shape的维度值，默认值： ``0`` 。
 
     返回：
         COOTensor，按concat_dim轴合并后的COOTensor。这个COOTensor的稠密shape值为：

@@ -17,7 +17,7 @@ from __future__ import absolute_import
 
 import numpy as np
 
-from mindspore._checkparam import Validator as validator
+from mindspore import _checkparam as validator
 from mindspore._extends import cell_attr_register
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
@@ -27,6 +27,7 @@ from mindspore.ops import operations as P
 from mindspore.ops.operations import nn_ops as NN_OPS
 from mindspore.nn.cell import Cell
 from mindspore import ops
+from mindspore.ops.primitive import _primexpr
 
 __all__ = ['Softmin',
            'Softmax',
@@ -74,7 +75,7 @@ class CELU(Cell):
     The picture about CELU looks like this `CELU <https://arxiv.org/abs/1704.07483>`_.
 
     Args:
-        alpha (float): The :math:`\alpha` value for the Celu formulation. Default: 1.0
+        alpha (float): The :math:`\alpha` value for the Celu formulation. Default: ``1.0`` .
 
     Inputs:
         - **x** (Tensor) - The input of CELU. The required dtype is float16 or float32.
@@ -126,7 +127,7 @@ class Softmin(Cell):
 
     Args:
         axis (Union[int, tuple[int]]): The axis to apply Softmin operation, if the dimension of input `x` is x.ndim,
-            the range of axis is `[-x.ndim, x.ndim)`. -1 means the last dimension. Default: -1.
+            the range of axis is `[-x.ndim, x.ndim)`. -1 means the last dimension. Default: ``-1`` .
 
     Inputs:
         - **x** (Tensor) - Tensor for computing Softmin functions with data type of float16 or float32.
@@ -164,10 +165,9 @@ class Softmin(Cell):
 
 class Softmax2d(Cell):
     r"""
-    Applies SoftMax over features to each spatial location.
+    Softmax function applied to 2D features data.
 
-    When given a Tensor with shape of :math:`(C, H, W)` , it will
-    apply `Softmax` to each location :math:`(c, h, w)`.
+    Applies `Softmax` to each location :math:`(c, h, w)` with an input Tensor of shape :math:`(C, H, W)` .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})` or :math:`(C_{in}, H_{in}, W_{in})`.
@@ -194,9 +194,18 @@ class Softmax2d(Cell):
         """Initialize Softmax2d."""
         super(Softmax2d, self).__init__()
         self.softmax = P.Softmax(axis=-3)
+        self.shape = P.Shape()
 
+    @staticmethod
+    @_primexpr
+    def _check_input_dim(shape, cls_name):
+        dim = len(shape)
+        if dim not in (3, 4):
+            raise ValueError(f"For '{cls_name}', the in_shape must have 3 or 4 dims, but got {dim}.")
 
     def construct(self, x):
+        x_shape = self.shape(x)
+        self._check_input_dim(x_shape, self.cls_name)
         return self.softmax(x)
 
 
@@ -217,7 +226,7 @@ class Softmax(Cell):
 
     Args:
         axis (Union[int, tuple[int]]): The axis to apply Softmax operation, if the dimension of input `x` is x.ndim,
-            the range of axis is `[-x.ndim, x.ndim)`, -1 means the last dimension. Default: -1.
+            the range of axis is `[-x.ndim, x.ndim)`, -1 means the last dimension. Default: ``-1`` .
 
     Inputs:
         - **x** (Tensor) - The input of Softmax with data type of float16 or float32.
@@ -265,10 +274,8 @@ class LogSoftmax(Cell):
 
         \text{logsoftmax}(x_i) = \log \left(\frac{\exp(x_i)}{\sum_{j=0}^{n-1} \exp(x_j)}\right),
 
-    where :math:`x_{i}` is the :math:`i`-th slice in the given dimension of the input Tensor.
-
     Args:
-        axis (int): The axis to apply LogSoftmax operation, -1 means the last dimension. Default: -1.
+        axis (int): The axis to apply LogSoftmax operation, -1 means the last dimension. Default: ``-1`` .
 
     Inputs:
         - **x** (Tensor) - The input of LogSoftmax, with float16 or float32 data type.
@@ -322,7 +329,7 @@ class ELU(Cell):
     Activation_function#/media/File:Activation_elu.svg>`_.
 
     Args:
-        alpha (float): The alpha value of ELU, the data type is float. Default: 1.0.
+        alpha (float): The alpha value of ELU, the data type is float. Default: ``1.0`` .
 
     Inputs:
         - **x** (Tensor) - The input of ELU is a Tensor of any dimension with data type of float16 or float32.
@@ -415,7 +422,6 @@ class ReLU6(Cell):
 
     Inputs:
         - **x** (Tensor) - The input of ReLU6 with data type of float16 or float32.
-          The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
 
     Outputs:
         Tensor, which has the same type as `x`.
@@ -459,7 +465,7 @@ class LeakyReLU(Cell):
     <https://ai.stanford.edu/~amaas/papers/relu_hybrid_icml2013_final.pdf>`_.
 
     Args:
-        alpha (Union[int, float]): Slope of the activation function at x < 0. Default: 0.2.
+        alpha (Union[int, float]): Slope of the activation function at x < 0. Default: ``0.2`` .
 
     Inputs:
         - **x** (Tensor) - The input of LeakyReLU is a Tensor of any dimension.
@@ -507,8 +513,8 @@ class RReLU(Cell):
     The activation function is defined as:
 
     .. math::
-            \text{RReLU}(x_{ji}) = \begin{cases}x_{ji}, &\text{if } x_{ji} \geq 0; \cr
-            {\alpha_{ji}} * x_{ji}, &\text{otherwise.}\end{cases}
+        \text{RReLU}(x_{ji}) = \begin{cases}x_{ji}, &\text{if } x_{ji} \geq 0; \cr
+        {\alpha_{ji}} * x_{ji}, &\text{otherwise.}\end{cases}
 
     where :math:`\alpha_{ji}` ~ :math:`U(l, u)`, :math:`l \le u`.
 
@@ -516,8 +522,8 @@ class RReLU(Cell):
     `Empirical Evaluation of Rectified Activations in Convolution Network <https://arxiv.org/pdf/1505.00853.pdf>`_ .
 
     Args:
-        lower (Union[int, float]): Slope of the activation function at x < 0. Default: 1/8.
-        upper (Union[int, float]): Slope of the activation function at x < 0. Default: 1/3.
+        lower (Union[int, float]): Slope of the activation function at x < 0. Default: ``1/8`` .
+        upper (Union[int, float]): Slope of the activation function at x < 0. Default: ``1/3`` .
 
     Inputs:
         - **x** (Tensor) - The input of RReLU is a Tensor of any dimension.
@@ -555,9 +561,8 @@ class RReLU(Cell):
         if lower > upper:
             raise ValueError(f"For {self.cls_name}, the value of 'upper' must be greater than 'lower', "
                              f"but got upper: {upper}, lower: {lower}. ")
-
-        self.lower = Tensor(lower)
-        self.upper = Tensor(upper)
+        self.lower = Tensor(lower, dtype=mstype.float32)
+        self.upper = Tensor(upper, dtype=mstype.float32)
         self.sign = P.Sign()
 
     def construct(self, x):
@@ -566,7 +571,7 @@ class RReLU(Cell):
         sign_matrix = self.sign(x)
         negative_filter = sign_matrix.clip(None, 0)
         positive_filter = sign_matrix.clip(0, None)
-        mask = ops.uniform(_size, self.lower.astype(_dtype), self.upper.astype((_dtype)), dtype=_dtype)
+        mask = ops.uniform(_size, self.lower, self.upper).astype(_dtype)
         negative_mask = negative_filter * mask * -1
         total_mask = negative_mask + positive_filter
         out = total_mask * x
@@ -706,7 +711,7 @@ class Tanhshrink(Cell):
         - **x** (Tensor) - Tensor of any dimension.
 
     Outputs:
-        Tensor, with the same type and shape as the `x`.
+        Tensor, with the same shape as the `x`.
 
     Raises:
         TypeError: If `x` is not a Tensor.
@@ -751,8 +756,8 @@ class Hardtanh(Cell):
         On Ascend, data type of float16 might lead to accidental accuracy problem.
 
     Args:
-        min_val (Union[int, float]): Minimum value of the linear region range. Default: -1.0.
-        max_val (Union[int, float]): Maximum value of the linear region range. Default: 1.0.
+        min_val (Union[int, float]): Minimum value of the linear region range. Default: ``-1.0`` .
+        max_val (Union[int, float]): Maximum value of the linear region range. Default: ``1.0`` .
 
     Inputs:
         - **x** (Tensor) - Input Tensor with data type of float16 or float32.
@@ -766,7 +771,7 @@ class Hardtanh(Cell):
         TypeError: If dtype of `x` is neither float16 nor float32.
         TypeError: If dtype of `min_val` is neither float nor int.
         TypeError: If dtype of `max_val` is neither float nor int.
-        ValueError: If `max_val` is less than `min_val`.
+        ValueError: If `min_val` is not less than `max_val`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -787,6 +792,9 @@ class Hardtanh(Cell):
         super(Hardtanh, self).__init__()
         self.min_val = min_val
         self.max_val = max_val
+        if self.min_val >= self.max_val:
+            raise ValueError(f"For Hardtanh, min_val should be less than max_val,"
+                             f"but got {self.min_val} and {self.max_val}")
 
     def construct(self, x):
         return F.hardtanh(x, self.min_val, self.max_val)
@@ -811,7 +819,7 @@ class GELU(Cell):
     Activation_function#/media/File:Activation_gelu.png>`_.
 
     Args:
-        approximate (bool): Whether to enable approximation. Default: True.
+        approximate (bool): Whether to enable approximation. Default: ``True`` .
 
             If approximate is True, The gaussian error linear activation is:
 
@@ -1012,14 +1020,14 @@ class PReLU(Cell):
     Activation_function#/media/File:Activation_prelu.svg>`_.
 
     Args:
-        channel (int): The elements number of parameter.
-          It could be an int, and the value is 1 or the channels number of input tensor `x`. Default: 1.
+        channel (int): The elements number of parameter :math:`w`.
+          It could be an int, and the value is 1 or the channels number of input tensor `x`. Default: ``1`` .
         w (Union[float, list, Tensor]): The initial value of parameter. It could be a float, a float list or
-          a tensor has the same dtype as the input tensor `x`. Default: 0.25.
+          a tensor has the same dtype as the input tensor `x`. Default: ``0.25`` .
 
     Inputs:
         - **x** (Tensor) - The input of PReLU with data type of float16 or float32.
-          The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
 
     Outputs:
         Tensor, with the same dtype and shape as the `x`.
@@ -1090,8 +1098,6 @@ class HSwish(Cell):
     .. math::
         \text{hswish}(x_{i}) = x_{i} * \frac{ReLU6(x_{i} + 3)}{6},
 
-    where :math:`x_{i}` is the :math:`i`-th slice in the given dimension of the input Tensor.
-
     Inputs:
         - **x** (Tensor) - The input of HSwish, data type must be float16 or float32.
           The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
@@ -1130,8 +1136,6 @@ class HSigmoid(Cell):
 
     .. math::
         \text{hsigmoid}(x_{i}) = max(0, min(1, \frac{x_{i} + 3}{6})),
-
-    where :math:`x_{i}` is the :math:`i`-th slice in the given dimension of the input Tensor.
 
     Inputs:
         - **input_x** (Tensor) - The input of HSigmoid. Tensor of any dimension.
@@ -1184,7 +1188,7 @@ class LogSigmoid(Cell):
         TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> net = nn.LogSigmoid()
@@ -1254,7 +1258,8 @@ class SoftShrink(Cell):
         \end{cases}
 
     Args:
-        lambd: the :math:`\lambda` must be no less than zero for the SoftShrink formulation. Default: 0.5.
+        lambd (float): the :math:`\lambda` must be no less than zero for the SoftShrink formulation.
+            Default: ``0.5`` .
 
     Inputs:
         - **input_x** (Tensor) - The input of SoftShrink with data type of float16 or float32.
@@ -1305,7 +1310,7 @@ class HShrink(Cell):
         \end{cases}
 
     Args:
-        lambd (float): The threshold :math:`\lambda` defined by the Hard Shrink formula. Default: 0.5.
+        lambd (float): The threshold :math:`\lambda` defined by the Hard Shrink formula. Default: ``0.5`` .
 
     Inputs:
         - **input_x** (Tensor) - The input of Hard Shrink with data type of float16 or float32.
@@ -1418,17 +1423,17 @@ class Mish(Cell):
 
 class GLU(Cell):
     r"""
-    Applies the gated linear unit function.
+    The gated linear unit function.
 
     .. math::
         {GLU}(a, b)= a \otimes \sigma(b)
 
     where :math:`a` is the first half of the input matrices and :math:`b` is the second half.
 
-    Here :math:`\sigma` is the sigmoid function, and :math:`*` is the Hadamard product.
+    Here :math:`\sigma` is the sigmoid function, and :math:`\otimes` is the Hadamard product.
 
     Args:
-        axis (int): the dimension on which to split the input. Default: -1
+        axis (int): the axis to split the input. Default: ``-1`` , the last axis in `x`.
 
     Inputs:
         - **x** (Tensor) - :math:`(\ast_1, N, \ast_2)` where `*` means, any number of additional dimensions.
@@ -1444,7 +1449,7 @@ class GLU(Cell):
         >>> input = Tensor([[0.1,0.2,0.3,0.4],[0.5,0.6,0.7,0.8]])
         >>> output = m(input)
         >>> print(output)
-        [[0.05744425 0.11973753
+        [[0.05744425 0.11973753]
          [0.33409387 0.41398472]]
     """
 
@@ -1496,7 +1501,7 @@ def get_activation(name, prim_name=None):
 
     Args:
         name (str): The name of the activation function.
-        prim_name (Union[str, None]): The name of primitive. Default: None.
+        prim_name (Union[str, None]): The name of primitive. Default: ``None`` .
 
     Returns:
         Function, the activation function.

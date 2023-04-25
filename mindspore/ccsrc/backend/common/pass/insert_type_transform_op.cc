@@ -18,7 +18,8 @@
 
 #include <memory>
 #include <vector>
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include <algorithm>
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/convert_utils.h"
@@ -49,7 +50,8 @@ int64_t SplitTupleInputsForInsertType(const FuncGraphPtr &graph, const AnfNodePt
       auto dyn_input_node = common::AnfAlgo::GetInputNode(make_tuple, j);
       MS_EXCEPTION_IF_NULL(dyn_input_node);
       // Handle tuple nested scenes.
-      if (dyn_input_node->isa<CNode>() && common::AnfAlgo::CheckPrimitiveType(dyn_input_node, prim::kPrimMakeTuple)) {
+      if (dyn_input_node->isa<CNode>() && (common::AnfAlgo::CheckPrimitiveType(dyn_input_node, prim::kPrimMakeTuple) ||
+                                           common::AnfAlgo::IsTupleOutput(dyn_input_node))) {
         int64_t dyn_input_size = SplitTupleInputsForInsertType(graph, dyn_input_node, plant_inputs);
         input_size += LongToSize(dyn_input_size);
         continue;
@@ -84,6 +86,13 @@ AnfNodePtr CreateNewNode(const FuncGraphPtr &func_graph, const AnfNodePtrList &i
   new_cnode->set_attrs(origin_node->attrs());
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   if (kernel_graph != nullptr) {
+    const auto &front_node = kernel_graph->GetFrontAnfByBackendAnf(origin_node);
+    if (front_node != nullptr && front_node->isa<CNode>()) {
+      const auto front_cnode = front_node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(front_cnode);
+      MS_LOG(INFO) << "Add replace real kernel flag for front node:" << front_node->DebugString();
+      front_cnode->AddAttr(kAttrReplaceRealKernelInBackend, MakeValue(true));
+    }
     kernel_graph->FrontBackendlMapUpdate(origin_node, new_cnode);
   }
 
@@ -139,16 +148,22 @@ AnfNodePtr CreateRealMakeTupleByMakeTuple(const FuncGraphPtr &func_graph, const 
 
   SetKernelInfoForNewCNode(real_make_tuple);
 
-  // RealMakeTuple's inputs must be scalar. To avoid failing to select kernel, we must override RealMakeTuple's
-  // KernelObjectTypes, which is created from MakeTuple.
+  // RealMakeTuple's inputs must be scalar or tensor. To avoid failing to select kernel, we must override
+  // RealMakeTuple's KernelObjectTypes to TENSOR, which is created from MakeTuple.
   KernelBuildInfoPtr real_make_tuple_build_info = AnfAlgo::GetSelectKernelBuildInfo(real_make_tuple);
   MS_EXCEPTION_IF_NULL(real_make_tuple_build_info);
   auto inputs_obj_types = real_make_tuple_build_info->GetAllInputKernelObjectTypes();
-  auto new_obj_types = inputs_obj_types;
-  std::transform(new_obj_types.begin(), new_obj_types.end(), new_obj_types.begin(),
-                 [](const auto &obj_type) { return KernelObjectType::SCALAR; });
-  real_make_tuple_build_info->SetInputsKernelObjectType(new_obj_types);
-  MS_LOG(DEBUG) << "Override RealMakeTuple input kernel object types from " << inputs_obj_types << " " << new_obj_types;
+  if (!std::all_of(inputs_obj_types.begin(), inputs_obj_types.end(),
+                   [](const auto &obj_type) { return obj_type == KernelObjectType::TENSOR; }) &&
+      !std::all_of(inputs_obj_types.begin(), inputs_obj_types.end(),
+                   [](const auto &obj_type) { return obj_type == KernelObjectType::SCALAR; })) {
+    auto new_obj_types = inputs_obj_types;
+    (void)std::transform(new_obj_types.begin(), new_obj_types.end(), new_obj_types.begin(),
+                         [](const auto &) { return KernelObjectType::TENSOR; });
+    real_make_tuple_build_info->SetInputsKernelObjectType(new_obj_types);
+    MS_LOG(DEBUG) << "Override RealMakeTuple input kernel object types from " << inputs_obj_types << " "
+                  << new_obj_types;
+  }
   return real_make_tuple;
 }
 
@@ -233,9 +248,9 @@ void SetKernelInfoForNewCNode(const CNodePtr &cnode, bool set_format_type) {
       MS_EXCEPTION_IF_NULL(real_input_node);
       auto output_index = real_input.second;
       if (real_input_node->kernel_info() == nullptr) {
-        inputs_format.emplace_back(kOpFormat_DEFAULT);
+        (void)inputs_format.emplace_back(kOpFormat_DEFAULT);
       } else {
-        inputs_format.emplace_back(AnfAlgo::GetOutputFormat(real_input_node, output_index));
+        (void)inputs_format.emplace_back(AnfAlgo::GetOutputFormat(real_input_node, output_index));
       }
       inputs_type.push_back(common::AnfAlgo::GetPrevNodeOutputInferDataType(cnode, input_index));
     }
@@ -249,7 +264,7 @@ void SetKernelInfoForNewCNode(const CNodePtr &cnode, bool set_format_type) {
       output_num = kSizeOne;
     }
     for (size_t output_index = 0; output_index < output_num; ++output_index) {
-      outputs_format.emplace_back(GenerateOutputFormatForNewCNode(cnode));
+      (void)outputs_format.emplace_back(GenerateOutputFormatForNewCNode(cnode));
       outputs_type.push_back(common::AnfAlgo::GetOutputInferDataType(cnode, output_index));
     }
 
@@ -300,8 +315,8 @@ abstract::AbstractBasePtr GenerateAbsByOpInfer(const PrimitivePtr &primitive, co
   }
 
   std::vector<AbstractBasePtr> input_args;
-  std::for_each(input_list.begin(), input_list.end(),
-                [&input_args](const auto &input) { input_args.emplace_back(input->abstract()); });
+  (void)std::for_each(input_list.begin(), input_list.end(),
+                      [&input_args](const auto &input) { (void)input_args.emplace_back(input->abstract()); });
   auto infer_impl = found.value();
   auto abs = infer_impl.InferShapeAndType(nullptr, primitive, input_args);
   MS_EXCEPTION_IF_NULL(abs);
@@ -312,8 +327,8 @@ abstract::AbstractBasePtr GenerateAbsByOpInfer(const PrimitivePtr &primitive, co
 std::string GenerateOutputFormatForNewCNode(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   if (IsPrimitiveCNode(cnode, prim::kPrimRealMakeTuple) || IsPrimitiveCNode(cnode, prim::kPrimTupleToTensor)) {
-    // We take first input format as the output format because multiple types and formats of RealMakeTuple/TupleToTensor
-    // are not supported.
+    // We take first input format as the output format because multiple types and formats of
+    // RealMakeTuple/TupleToTensor are not supported.
     std::string represent_format = AnfAlgo::GetPrevNodeOutputFormat(cnode, kIndex0);
     return represent_format;
   }
@@ -379,34 +394,6 @@ void GenerateKernelObjectTypeForNewCNode(const CNodePtr &cnode, std::vector<Kern
                << ". Output object types: " << *output_obj_type;
 }
 
-void UpdateAbsForTupleGetItem(const CNodePtr &tuple_get_item_node) {
-  MS_EXCEPTION_IF_NULL(tuple_get_item_node);
-  if (!IsPrimitiveCNode(tuple_get_item_node, prim::kPrimTupleGetItem)) {
-    MS_LOG(EXCEPTION) << "Node should be TupleGetItem, but got " << tuple_get_item_node->fullname_with_scope() << ", "
-                      << tuple_get_item_node->DebugString();
-  }
-  auto tuple_input = common::AnfAlgo::GetInputNode(tuple_get_item_node, kIndex0);
-  MS_EXCEPTION_IF_NULL(tuple_input);
-  auto input_abs = tuple_input->abstract();
-  MS_EXCEPTION_IF_NULL(input_abs);
-  if (!input_abs->isa<abstract::AbstractSequence>()) {
-    MS_LOG(EXCEPTION) << "TupleGetItem's first input abstract should be Sequence, but got " << input_abs->ToString();
-  }
-
-  auto seq_abs = input_abs->cast<abstract::AbstractSequencePtr>();
-  MS_EXCEPTION_IF_NULL(seq_abs);
-  AbstractBasePtrList seq_element = seq_abs->elements();
-  // This method is used for TupleGetItem to RealTupleGetItem converting, the tuple elements must be scalar for now.
-  for (const auto &ele : seq_element) {
-    if (!ele->isa<abstract::AbstractScalar>()) {
-      MS_LOG(EXCEPTION) << "Element of the tuple should be scalar, but got " << ele->ToString();
-    }
-  }
-
-  int64_t item_index = GetGetitemIndex(tuple_get_item_node);
-  tuple_get_item_node->set_abstract(seq_element[item_index]);
-}
-
 // A map of kernel object type pairs to processing functions.
 static std::map<ObjectTypePair, ProcessTypeTransformFunc> kTypePairToProcessFunc;
 
@@ -457,7 +444,8 @@ const AnfNodePtr InsertTypeTransformOp::Process(const FuncGraphPtr &func_graph, 
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   AnfNodePtrList new_input_list = {common::AnfAlgo::GetCNodePrimitiveNode(cnode)};
-  // If kernel object types are matched, set this flag to true and new node will be created to replace original node.
+  // If kernel object types are matched, set this flag to true and new node will be created to replace original
+  // node.
   bool matched = false;
   for (size_t i = 0; i < common::AnfAlgo::GetInputNum(cnode); ++i) {
     const auto &input_node = common::AnfAlgo::GetInputNode(cnode, i);
@@ -507,10 +495,10 @@ const AnfNodePtr InsertTypeTransformOp::Process(const FuncGraphPtr &func_graph, 
         // If new primitive is created, replace the old one, which is the first element of the input list.
         new_input_list[kIndex0] = processed_input_list[kIndex0];
         // Jump the primitive node the first one, and the rest is the new inputs.
-        new_input_list.insert(new_input_list.end(), std::begin(processed_input_list) + kIndex1,
-                              processed_input_list.end());
+        (void)new_input_list.insert(new_input_list.end(), std::begin(processed_input_list) + kIndex1,
+                                    processed_input_list.end());
       } else {
-        new_input_list.insert(new_input_list.end(), processed_input_list.begin(), processed_input_list.end());
+        (void)new_input_list.insert(new_input_list.end(), processed_input_list.begin(), processed_input_list.end());
       }
     } else {
       // If this input type is valid, just push back the origin input.
@@ -532,7 +520,8 @@ const AnfNodePtr InsertTypeTransformOp::Process(const FuncGraphPtr &func_graph, 
 bool InsertTypeTransformOp::IsInputUpdated(const AnfNodePtr &origin_input, const AnfNodePtrList &new_input_list) const {
   MS_EXCEPTION_IF_NULL(origin_input);
   if (new_input_list.empty()) {
-    MS_LOG(EXCEPTION) << "The new input list size should be at least 1, but got 0.";
+    MS_LOG(INFO) << "The new input list size should be at least 1, but got 0.";
+    return false;
   }
 
   if (new_input_list.size() == kSizeOne && new_input_list[kIndex0] == origin_input) {
@@ -552,8 +541,8 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTupleUnfoldToTupleUnfold(const Func
   MS_EXCEPTION_IF_NULL(input);
   MS_EXCEPTION_IF_NULL(node);
 
-  // If the input needs to be skipped as ConvertTupleInputToDynamicInput does, return the input node itself for caller
-  // to construct input list.
+  // If the input needs to be skipped as ConvertTupleInputToDynamicInput does, return the input node itself for
+  // caller to construct input list.
   bool is_bprop_cut = common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimBpropCut);
   bool skip = (is_bprop_cut && input->abstract()->isa<abstract::AbstractSparseTensor>()) ||
               IsPrimitiveCNode(node, prim::kPrimTupleGetItem);
@@ -673,8 +662,10 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTupleToTupleUnfold(const FuncGraphP
     kg->AddValueNodeToGraph(index_input->cast<ValueNodePtr>());
   }
 
-  // Need to update TupleGetItem abstract.
-  UpdateAbsForTupleGetItem(node);
+  auto abs = GenerateAbsByOpInfer(prim::kPrimRealTupleGetItem, {input, index_input});
+  MS_EXCEPTION_IF_NULL(abs);
+  MS_LOG(DEBUG) << "Abstract for RealTupleGetItem op is " << abs->ToString();
+  node->set_abstract(abs);
 
   // The primitive of user is changed.
   *new_prim = true;
@@ -720,7 +711,7 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTupleToTensor(const FuncGraphPtr &f
 }
 
 AnfNodePtrList InsertTypeTransformOp::ProcessScalarToTensor(const FuncGraphPtr &func_graph, const AnfNodePtr &input,
-                                                            const CNodePtr &node, bool *new_prim) {
+                                                            const CNodePtr &node, bool *) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(input);
   MS_EXCEPTION_IF_NULL(node);
@@ -769,7 +760,7 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTensorToTuple(const FuncGraphPtr &f
 }
 
 AnfNodePtrList InsertTypeTransformOp::ProcessTensorToScalar(const FuncGraphPtr &func_graph, const AnfNodePtr &input,
-                                                            const CNodePtr &node, bool *new_prim) {
+                                                            const CNodePtr &node, bool *) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(input);
   MS_EXCEPTION_IF_NULL(node);

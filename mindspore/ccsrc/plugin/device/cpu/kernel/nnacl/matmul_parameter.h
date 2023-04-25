@@ -41,6 +41,8 @@ typedef enum MatmulType {
   kMatmulInt8Cpu,
   kMatmulDynamicInt8Cpu,
   kMatmulDynamicSdotInt8Cpu,
+  kMatmulFp32BaseCpu,
+  kMatmulFp32Arm64Cpu,
 } MatmulType;
 
 typedef struct MatMulParameter {
@@ -88,8 +90,8 @@ typedef struct MatmulQuantParameter {
 } MatmulQuantParameter;
 
 typedef struct MatmulDynamicQuantParameter {
-  float input_scale_;
-  int32_t input_zp_;
+  float *input_scale_;
+  int32_t *input_zp_;
   float *filter_scale_;
   int32_t *filter_zp_;
 } MatmulDynamicQuantParameter;

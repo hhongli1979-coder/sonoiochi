@@ -43,7 +43,7 @@ const size_t kMultinomialWithReplacementInputsNum = 3;
 const size_t kMultinomialWithReplacementOutputsNum = 1;
 }  // namespace
 
-uint64_t MultinomialWithReplacementCpuKernelMod::New64() {
+uint64_t MultinomialWithReplacementCpuKernelMod::New64() const {
   std::random_device device("/dev/urandom");
   static std::mt19937_64 rng = std::mt19937_64(device());
   return (rng)();
@@ -51,8 +51,8 @@ uint64_t MultinomialWithReplacementCpuKernelMod::New64() {
 
 void MultinomialWithReplacementCpuKernelMod::InitMSPhiloxRandom(int64_t seed_, int64_t offset_) {
   if (seed_ == 0 && offset_ == 0) {
-    seed_ = New64();
-    offset_ = New64();
+    seed_ = static_cast<int64_t>(New64());
+    offset_ = static_cast<int64_t>(New64());
   }
   generator_ = random::MSPhiloxRandom(seed_, offset_);
 }
@@ -64,7 +64,7 @@ float MultinomialWithReplacementCpuKernelMod::RandFloat() {
   const uint32_t val = (exp << 23) | man;
 
   float result;
-  memcpy_s(&result, sizeof(result), &val, sizeof(val));
+  (void)memcpy_s(&result, sizeof(result), &val, sizeof(val));
   return result - 1.0f;
 }
 
@@ -117,8 +117,8 @@ bool MultinomialWithReplacementCpuKernelMod::LaunchKernel(const std::vector<kern
                              << numsamples_ << ".";
   }
   auto x = reinterpret_cast<T *>(inputs[0]->addr);
-  auto seed_ = reinterpret_cast<int64_t>(inputs[1]->addr);
-  auto offset_ = reinterpret_cast<int64_t>(inputs[2]->addr);
+  auto seed_ = *reinterpret_cast<int64_t *>(inputs[1]->addr);
+  auto offset_ = *reinterpret_cast<int64_t *>(inputs[2]->addr);
   InitMSPhiloxRandom(seed_, offset_);
 
   int64_t num_row_ = 1;
@@ -166,7 +166,7 @@ bool MultinomialWithReplacementCpuKernelMod::LaunchKernel(const std::vector<kern
 
 template <typename T>
 int64_t *MultinomialWithReplacementCpuKernelMod::TrueCompute(T *in, int64_t *out, T *RandomData, int64_t i,
-                                                             int64_t num_col_) {
+                                                             int64_t num_col_) const {
   double *cumulative_distribution_function = new double[num_col_];
   double running_total = 0;
   auto random = RandomData + i * numsamples_;
@@ -174,7 +174,7 @@ int64_t *MultinomialWithReplacementCpuKernelMod::TrueCompute(T *in, int64_t *out
     *(cumulative_distribution_function + j) = static_cast<double>(*(in + j));
   }
   for (int64_t j = 0; j < num_col_; ++j) {
-    if (*(cumulative_distribution_function + j) != 0.0) {
+    if (static_cast<double>(*(cumulative_distribution_function + j)) != static_cast<double>(0.0)) {
       running_total += *(cumulative_distribution_function + j);
       *(cumulative_distribution_function + j) = running_total;
     }
@@ -190,7 +190,7 @@ int64_t *MultinomialWithReplacementCpuKernelMod::TrueCompute(T *in, int64_t *out
       }
     }
     for (int k = 0; k < num_col_; k++) {
-      if (*temp == *(cumulative_distribution_function + k)) {
+      if (static_cast<double>(*temp) == static_cast<double>(*(cumulative_distribution_function + k))) {
         *out = static_cast<int64_t>(k);
       }
     }
@@ -201,7 +201,7 @@ int64_t *MultinomialWithReplacementCpuKernelMod::TrueCompute(T *in, int64_t *out
 
 template <typename T>
 int64_t *MultinomialWithReplacementCpuKernelMod::FalseCompute(T *in, int64_t *out, T *RandomData, int64_t i,
-                                                              int64_t num_col_) {
+                                                              int64_t num_col_) const {
   double *cumulative_distribution_function = new double[num_col_];
   T *weight = new T[num_col_];
   int64_t zero_num = 0;
@@ -213,7 +213,7 @@ int64_t *MultinomialWithReplacementCpuKernelMod::FalseCompute(T *in, int64_t *ou
     *(cumulative_distribution_function + j) = static_cast<double>(*(in + j));
   }
   for (int64_t j = 0; j < num_col_; ++j) {
-    if (*(cumulative_distribution_function + j) != 0.0) {
+    if (static_cast<double>(*(cumulative_distribution_function + j)) != static_cast<double>(0.0)) {
       running_total += *(cumulative_distribution_function + j);
       *(cumulative_distribution_function + j) = running_total;
     } else {
@@ -233,7 +233,7 @@ int64_t *MultinomialWithReplacementCpuKernelMod::FalseCompute(T *in, int64_t *ou
         }
       }
       for (int k = 0; k < num_col_; k++) {
-        if (*temp == *(cumulative_distribution_function + k)) {
+        if (static_cast<double>(*temp) == static_cast<double>(*(cumulative_distribution_function + k))) {
           *out = static_cast<int64_t>(k);
         }
       }
@@ -244,7 +244,7 @@ int64_t *MultinomialWithReplacementCpuKernelMod::FalseCompute(T *in, int64_t *ou
         *(cumulative_distribution_function + t) = static_cast<double>(*(weight + t));
       }
       for (int64_t t = 0; t < num_col_; t++) {
-        if (*(cumulative_distribution_function + t) != 0.0) {
+        if (static_cast<double>(*(cumulative_distribution_function + t)) != static_cast<double>(0.0)) {
           running_total += *(cumulative_distribution_function + t);
           *(cumulative_distribution_function + t) = running_total;
         }

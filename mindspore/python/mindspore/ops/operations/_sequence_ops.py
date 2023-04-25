@@ -13,8 +13,10 @@
 # limitations under the License.
 # ============================================================================
 """Operations for sequence"""
-
-from mindspore.ops.primitive import Primitive, prim_attr_register
+from mindspore.ops.primitive import Primitive, PrimitiveWithCheck, prim_attr_register
+import mindspore._checkparam  as validator
+from mindspore.common import Tensor
+from mindspore._c_expression import Tensor as Tensor_
 
 
 class ListAppend(Primitive):
@@ -46,6 +48,124 @@ class ListAppend(Primitive):
         self.init_prim_io_names(inputs=['input_data', 'target'], outputs=['output_data'])
 
 
+class ListInsert(Primitive):
+    r"""
+    Insert element to the index of list.
+
+    .. note::
+        This operation is used for dynamic length list and this it is only for internal used.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **input_data** (List) - The list for target to append. Must be dynamic length sequence
+        - **index** (Int) - The list for index to insert.
+        - **target** (Any Object) - The target element to be inserted. The shape and type of target must be the same as
+          as the element within 'input_data'.
+
+    Outputs:
+        Dynamic length list after insert.
+
+    Raises:
+        TypeError: The 'input_data' is not dynamic length list.
+        ValueError: The shape or type of 'target' is not the same as the element within 'input_data'.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize ListInsert"""
+        self.init_prim_io_names(inputs=['input_data', 'index', 'target'], outputs=['output_data'])
+
+
+class ListAppendAndInsertGrad(Primitive):
+    r"""
+    Pop the end of element from list.
+
+    .. note::
+        This operation is used for dynamic length list and this it is only for internal used.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **input_data** (List) - The list for target to pop. Must be dynamic length sequence
+        - **index** (Int) - The list for index to pop.
+
+    Outputs:
+        Dynamic length list after pop and the pop value.
+
+    Raises:
+        TypeError: The 'input_data' is not dynamic length list.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize ListAppendAndInsertGrad"""
+        self.init_prim_io_names(inputs=['input_data', 'index'], outputs=['output_data'])
+
+
+class ShapeMulGrad(Primitive):
+    r"""
+    shape_mul grad.
+
+    .. note::
+        This operation is used for dynamic length list and this it is only for internal used.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **input_data** (List) - The list for target to pop. Must be dynamic length sequence
+        - **dout** (Int) - The dout of shape_mul.
+
+    Outputs:
+        Dynamic length tuple.
+
+    Raises:
+        TypeError: The 'input_data' is not dynamic length list.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize ListAppendAndInsertGrad"""
+        self.init_prim_io_names(inputs=['input_data', 'dout'], outputs=['output_data'])
+
+
+class shape_mul(Primitive):
+    r"""
+    shape_mul.
+
+    .. note::
+        This operation is used for dynamic length list and this it is only for internal used.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **input_data** (List) - The list to shape_mul. Must be dynamic length sequence
+
+    Outputs:
+        Scalar.
+
+    Raises:
+        TypeError: The 'input_data' is not dynamic length list.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize ListAppendAndInsertGrad"""
+        self.init_prim_io_names(inputs=['input_data'], outputs=['output_data'])
+
+    def __call__(self, input_data):
+        if not isinstance(input_data, tuple):
+            raise ValueError("For primitive [shape_mul], input must be tuple")
+        out = 1
+        for x in input_data:
+            out *= x
+        return out
+
+
 class SequenceSlice(Primitive):
     r"""
     Sequence slice operation.
@@ -75,6 +195,33 @@ class SequenceSlice(Primitive):
     def __init__(self):
         """Initialize SequenceSlice"""
         self.init_prim_io_names(inputs=['seq', 'start', 'stop', 'step'], outputs=['output_data'])
+
+
+class InSequence(Primitive):
+    r"""
+    element in sequence.
+
+    .. note::
+        This operation is used for dynamic length list and this it is only for internal used.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **element** (Any Object) - The element can be a tensor or scalar
+        - **input_data** (Sequence) - The sequence. Must be dynamic length sequence
+
+    Outputs:
+        element in sequence, True or False.
+
+    Raises:
+        TypeError: The 'input_data' is not dynamic length list.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize ListAppend"""
+        self.init_prim_io_names(inputs=['element', 'input_data'], outputs=['output_data'])
 
 
 class SequenceSliceSetItem(Primitive):
@@ -202,6 +349,19 @@ class TupleToTensor(Primitive):
         """Initialize TupleToTensor"""
         self.init_prim_io_names(inputs=['input_tuple', 'dtype'], outputs=['output_data'])
 
+    def __call__(self, x, dtype):
+        return self.infer_value(x, dtype)
+
+    def infer_value(self, x, dtype):
+        """infer value"""
+        if x is None:
+            return None
+        if isinstance(x, range):
+            x = tuple(x)
+        if isinstance(x, tuple) and None not in x:
+            return Tensor(x, dtype=dtype)
+        return None
+
 
 class ListToTensor(Primitive):
     r"""
@@ -233,8 +393,13 @@ class ListToTensor(Primitive):
         """Initialize ListToTensor"""
         self.init_prim_io_names(inputs=['input_list', 'dtype'], outputs=['output_data'])
 
+    def __call__(self, x, dtype):
+        if x is not None and None not in x and isinstance(x, list):
+            return Tensor(x, dtype)
+        return None
 
-class TensorToTuple(Primitive):
+
+class TensorToTuple(PrimitiveWithCheck):
     r"""
     Convert tensor to tuple
 
@@ -260,8 +425,18 @@ class TensorToTuple(Primitive):
         """Initialize TensorToTuple"""
         self.init_prim_io_names(inputs=['input_tensor'], outputs=['output_data'])
 
+    def __call__(self, x):
+        return self.infer_value(x)
 
-class TensorToList(Primitive):
+    def infer_value(self, x):
+        """Infer_value TensorToTuple"""
+        value = None
+        if x is not None and None not in x and isinstance(x, (Tensor, Tensor_)):
+            value = tuple(x.asnumpy().tolist())
+        return value
+
+
+class TensorToList(PrimitiveWithCheck):
     r"""
     Convert tensor to list
 
@@ -287,8 +462,18 @@ class TensorToList(Primitive):
         """Initialize TensorToList"""
         self.init_prim_io_names(inputs=['input_tensor'], outputs=['output_data'])
 
+    def __call__(self, x):
+        return self.infer_value(x)
 
-class TensorToScalar(Primitive):
+    def infer_value(self, x):
+        """infer_value TensorToList"""
+        value = None
+        if x is not None and None not in x and isinstance(x, (Tensor, Tensor_)):
+            value = x.asnumpy().tolist()
+        return value
+
+
+class TensorToScalar(PrimitiveWithCheck):
     r"""
     Convert tensor to scalar
 
@@ -313,6 +498,16 @@ class TensorToScalar(Primitive):
     def __init__(self):
         """Initialize TensorToScalar"""
         self.init_prim_io_names(inputs=['input_tensor'], outputs=['output_data'])
+
+    def __call__(self, x):
+        return self.infer_value(x)
+
+    def infer_value(self, x):
+        """infer_value TensorToScalar"""
+        value = None
+        if x is not None and None not in x and isinstance(x, (Tensor, Tensor_)):
+            value = x.asnumpy().tolist()
+        return value
 
 
 class SequenceCount(Primitive):
@@ -353,12 +548,15 @@ class SequenceIndex(Primitive):
     Inputs:
         - **sequence** (Union[List, Tuple]) - The sequence to find the index value of the first occurrence.
         - **target** (Any Object) - The target element to find in sequence.
+        - **start** (Integer) - The start index to find in sequence.
+        - **end** (Integer) - The end index to find in sequence.
 
     Outputs:
         Integer, the index value of the first occurrence of the target element.
 
     Raises:
         TypeError: The 'sequence' is not list or tuple.
+        ValueError: The 'target' is not in the 'sequence'.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -366,7 +564,7 @@ class SequenceIndex(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize SequenceIndex"""
-        self.init_prim_io_names(inputs=['sequence', 'target'], outputs=['output_data'])
+        self.init_prim_io_names(inputs=['sequence', 'target', 'start', 'end'], outputs=['output_data'])
 
 
 class SequenceMul(Primitive):
@@ -454,6 +652,67 @@ class make_range(Primitive):
         """Initialize make_range"""
         self.init_prim_io_names(inputs=['start', 'limit', 'delta'], outputs=['output_data'])
 
+    def __call__(self, start, limit, delta):
+        return range(start, limit, delta)
+
+
+class tuple_equal(Primitive):
+    r"""
+    Support sequence equal operation 'equal(target)'.
+
+    .. note::
+        This it is only for internal used.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **x** (Union[Tuple]) - The tuple.
+        - **y** (Union[Tuple]) - The tuple.
+
+    Outputs:
+        Bool.
+
+    Raises:
+        TypeError: The 'x' is not tuple.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize tuple_equal"""
+
+    def __call__(self, x, y):
+        return x == y
+
+
+class list_equal(Primitive):
+    r"""
+    Support sequence equal operation 'equal(target)'.
+
+    .. note::
+        This it is only for internal used.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **x** (Union[List]) - The list.
+        - **y** (Union[List]) - The list.
+
+    Outputs:
+        Bool.
+
+    Raises:
+        TypeError: The 'x' is not list.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize list_equal"""
+
+    def __call__(self, x, y):
+        return x == y
+
 
 class sequence_len(Primitive):
     r"""
@@ -479,6 +738,9 @@ class sequence_len(Primitive):
     def __init__(self):
         """Initialize sequence_len"""
         self.init_prim_io_names(inputs=['sequence'], outputs=['output_data'])
+
+    def __call__(self, x):
+        return len(x)
 
 
 class SequenceMax(Primitive):
@@ -531,3 +793,281 @@ class SequenceMin(Primitive):
     def __init__(self):
         """Initialize SequenceMax"""
         self.init_prim_io_names(inputs=['sequence'], outputs=['output_data'])
+
+
+class SequenceAddN(Primitive):
+    r"""
+    Support sequence AddN operation.
+
+    .. note::
+        This it is only for internal used.
+
+    Inputs:
+        - **sequence** (Union[List, Tuple]) - The sequence.
+
+    Outputs:
+        The addition of all input.
+
+    Raises:
+        TypeError: The 'sequence' is not list or tuple.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SequenceAddN"""
+        self.init_prim_io_names(inputs=["inputs"], outputs=["sum"])
+
+
+class SequenceConcat(Primitive):
+    r"""
+    Support sequence Concat operation.
+
+    .. note::
+        This is only for internal used.
+
+    Args:
+        axis (Int): The axis to be concat.
+
+    Inputs:
+        - **sequence** (Union[List, Tuple]) - A sequence of Tensor objects with same shape and type..
+
+    Outputs:
+        The concat of all input.
+
+    Raises:
+        TypeError: The 'sequence' is not list or tuple.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self, axis=0):
+        """Initialize SequenceConcat"""
+        self.axis = axis
+        validator.check_value_type("axis", axis, [int], self.name)
+
+
+class tuple_greater_than(Primitive):
+    r"""
+    Support tuple_greater_than operation 'greater_than(target)'.
+
+    .. note::
+        This it is only for internal used.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **input_0** (Union[Tuple]) - The first tuple.
+        - **input_1** (Union[Tuple]) - The second tuple.
+
+    Outputs:
+        A bool value to indicate whether tuple 'input_0' is greater than tuple 'input_1'.
+
+    Raises:
+        TypeError: The 'input_0' or 'input_1' is not list or tuple.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize tuple_greater_than"""
+        self.init_prim_io_names(
+            inputs=['input_0', 'input_1'], outputs=['output_data'])
+
+
+class tuple_greater_equal(Primitive):
+    r"""
+    Support tuple_greater_equal  operation 'greater_equal(target)'.
+
+    .. note::
+        This it is only for internal used.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **input_0** (Union[Tuple]) - The first tuple.
+        - **input_1** (Union[Tuple]) - The second tuple.
+
+    Outputs:
+        A bool value to indicate whether tuple 'input_0' is greater than or equal to tuple 'input_1'.
+
+    Raises:
+        TypeError: The 'input_0' or 'input_1' is not list or tuple.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize tuple_greater_equal"""
+        self.init_prim_io_names(
+            inputs=['input_0', 'input_1'], outputs=['output_data'])
+
+
+class list_greater_than(Primitive):
+    r"""
+    Support list_greater_than operation 'greater_than(target)'.
+
+    .. note::
+        This it is only for internal used.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **input_0** (Union[List]) - The first list.
+        - **input_1** (Union[List]) - The second list.
+
+    Outputs:
+        A bool value to indicate whether list 'input_0' is greater than list 'input_1'.
+
+    Raises:
+        TypeError: The 'input_0' or 'input_1' is not list or list.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize list_greater_than"""
+        self.init_prim_io_names(
+            inputs=['input_0', 'input_1'], outputs=['output_data'])
+
+
+class list_greater_equal(Primitive):
+    r"""
+    Support list_greater_equal  operation 'greater_equal(target)'.
+
+    .. note::
+        This it is only for internal used.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **input_0** (Union[List]) - The first list.
+        - **input_1** (Union[List]) - The second list.
+
+    Outputs:
+        A bool value to indicate whether list 'input_0' is greater than or equal to list 'input_1'.
+
+    Raises:
+        TypeError: The 'input_0' or 'input_1' is not list or list.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize list_greater_equal"""
+        self.init_prim_io_names(
+            inputs=['input_0', 'input_1'], outputs=['output_data'])
+
+
+class tuple_lt(Primitive):
+    r"""
+    Support tuple less_than operation 'less_than(target)'.
+
+    .. note::
+        This it is only for internal used.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **input_0** (Union[Tuple]) - The first sequence.
+        - **input_1** (Union[Tuple]) - The second sequence, dtype and shape should be same as 'input_0'.
+
+    Outputs:
+        A bool value to indicate whether every element in 'input_0' is less than element in 'input_1' correspondingly.
+
+    Raises:
+        TypeError: The 'input_0' or 'input_1' is not tuple.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize tuple_lt"""
+        self.init_prim_io_names(
+            inputs=['input_0', 'input_1'], outputs=['output_data'])
+
+
+class list_lt(Primitive):
+    r"""
+    Support list less_than operation 'less_than(target)'.
+
+    .. note::
+        This it is only for internal used.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **input_0** (Union[List]) - The first sequence.
+        - **input_1** (Union[List]) - The second sequence, dtype and shape should be same as 'input_0'.
+
+    Outputs:
+        A bool value to indicate whether every element in 'input_0' is less than element in 'input_1' correspondingly.
+
+    Raises:
+        TypeError: The 'input_0' or 'input_1' is not list.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize list_lt"""
+        self.init_prim_io_names(
+            inputs=['input_0', 'input_1'], outputs=['output_data'])
+
+
+class tuple_le(Primitive):
+    r"""
+    Support tuple less_equal operation 'less_equal(target)'.
+
+    .. note::
+        This it is only for internal used.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **input_0** (Union[Tuple]) - The first sequence.
+        - **input_1** (Union[Tuple]) - The second sequence, dtype and shape should be same as 'input_0'.
+
+    Outputs:
+        A bool value to indicate whether every element in 'input_0' is less equal element in 'input_1' correspondingly.
+
+    Raises:
+        TypeError: The 'input_0' or 'input_1' is not tuple.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize tuple_le"""
+        self.init_prim_io_names(
+            inputs=['input_0', 'input_1'], outputs=['output_data'])
+
+
+class list_le(Primitive):
+    r"""
+    Support list less equal operation 'less_equal(target)'.
+
+    .. note::
+        This it is only for internal used.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **input_0** (Union[List]) - The first sequence.
+        - **input_1** (Union[List]) - The second sequence, dtype and shape should be same as 'input_0'.
+
+    Outputs:
+        A bool value to indicate whether every element in 'input_0' is less equal element in 'input_1' correspondingly.
+
+    Raises:
+        TypeError: The 'input_0' or 'input_1' is not list.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize list_le"""
+        self.init_prim_io_names(
+            inputs=['input_0', 'input_1'], outputs=['output_data'])

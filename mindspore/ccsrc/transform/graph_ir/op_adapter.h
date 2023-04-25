@@ -66,8 +66,8 @@ class OpAdapterImpl {
   ~OpAdapterImpl() {}
   bool IsCustomOp(const OperatorPtr &op) const;
   std::string GetCustomOpType(const PrimitivePtr &prim) const;
-  Status GenerateCustomOpInputMap(const CusOperatorPtr &op, const PrimitivePtr &prim) const;
-  Status GenerateCustomOpOutputMap(const CusOperatorPtr &op, const PrimitivePtr &prim) const;
+  Status GenerateCustomOpInputMap(const CusOperatorPtr &op, const PrimitivePtr &prim);
+  Status GenerateCustomOpOutputMap(const CusOperatorPtr &op, const PrimitivePtr &prim);
   OperatorPtr GenerateCustomOp(const AnfNodePtr anf);
   Status SetOpSubgraphFunc(const OperatorPtr &op, const std::shared_ptr<std::vector<DfGraph>> &subgraphs);
   Status SetOpSubgraphFunc(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<DfGraph>> &branches);
@@ -228,8 +228,7 @@ class OpAdapter : public BaseOpAdapter {
 
   std::string getOpType() override {
     if (op_type_.empty()) {
-      auto op = std::make_unique<OpType>();
-      op_type_ = op->GetOpType();
+      op_type_ = getOp()->GetOpType();
     }
     return op_type_;
   }
@@ -242,11 +241,26 @@ class OpAdapter : public BaseOpAdapter {
   const mindspore::HashMap<int, DynOutputDesc> &getDynOutputMap() override { return dyn_output_map_; }
   const mindspore::HashMap<int, DynSubGraphDesc> &getDynSubgraphMap() override { return dyn_subgraph_map_; }
   std::map<std::string, ValuePtr> GetNormalOpAttrList(const AnfNodePtr &node) override {
-    return impl_->GetNormalOpAttrList(std::make_shared<::ge::Operator>(op_type_), node);
+    return impl_->GetNormalOpAttrList(getOp(), node);
   }
   bool IsDynInputOp(uint64_t index) override { return dyn_input_map_.find(index) != dyn_input_map_.end(); }
   bool IsDyOutputOp(uint64_t index) override { return dyn_output_map_.find(index) != dyn_output_map_.end(); }
-  bool IsMultipleOutputOp() override { return output_map_.size() > 1; }
+  bool IsMultipleOutputOp(const AnfNodePtr &anf) override {
+    if (IsCustomCNode(anf)) {
+      // Custom op
+      auto node = anf->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(node);
+      auto prim = GetValueNode<PrimitivePtr>(node->inputs().at(0));
+      MS_EXCEPTION_IF_NULL(prim);
+      auto op_type = impl_->GetCustomOpType(prim);
+      if (cus_output_map_.find(op_type) != cus_output_map_.end()) {
+        return cus_output_map_[op_type].size() > 1;
+      }
+      return false;
+    }
+    // Normal op
+    return output_map_.size() > 1;
+  }
 
   Status SetOpSubgraphFunc(const OperatorPtr &op, std::shared_ptr<std::vector<DfGraph>> subgraphs) {
     return impl_->SetOpSubgraphFunc(op, subgraphs);
@@ -495,7 +509,7 @@ class OpAdapter : public BaseOpAdapter {
   }
 
   // convert any value to tensor
-  static GeTensor ConvertAny(const ValuePtr &value, const AnyTraits<AnyValue> anyTraitsValue) {
+  static GeTensor ConvertAny(const ValuePtr &value, const AnyTraits<ValueAny> anyTraitsValue) {
     return ConvertAnyUtil(value, anyTraitsValue);
   }
 
@@ -516,6 +530,13 @@ class OpAdapter : public BaseOpAdapter {
     return output_size;
   }
 
+  static OperatorPtr getOp() {
+    if (op_ == nullptr) {
+      op_ = std::make_shared<OpType>();
+    }
+    return op_;
+  }
+
   static const mindspore::HashMap<int, InputDesc> input_map_;
   static const mindspore::HashMap<int, DynInputDesc> dyn_input_map_;
   // note: To keep the outputs in order, the 'output_map_' and 'cus_output_map_' must be std::map instead of Hashmap.
@@ -534,6 +555,8 @@ class OpAdapter : public BaseOpAdapter {
   mindspore::HashMap<std::string, int> name_counts_;
   const std::shared_ptr<OpAdapterImpl> impl_;
   std::string op_type_;
+  // cache the Operator to avoid memory leak caused by 'std::make_shared<OpType>()'
+  inline static OperatorPtr op_ = nullptr;
 };
 
 template <typename T>

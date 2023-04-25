@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -42,7 +42,8 @@ from mindspore._c_expression import GraphExecutor_, Tensor, CSRTensor, RowTensor
 from mindspore.parallel._ps_context import _is_role_sched
 from mindspore.parallel._utils import _check_full_batch, _get_parameter_broadcast, _is_pynative_parallel, \
     _get_pipeline_stages, _is_in_auto_parallel_mode
-from mindspore._checkparam import Validator
+from mindspore import _checkparam as Validator
+from mindspore._checkparam import is_stub_tensor
 from mindspore.common._utils import is_shape_unknown
 from mindspore.common.mutable import mutable
 from mindspore.common._register_for_adapter import ms_adapter_registry
@@ -106,7 +107,8 @@ def _wrap_func(fn):
 
 def _check_all_tensor(sequence):
     for element in sequence:
-        if not isinstance(element, Tensor) and not (isinstance(element, tuple) and _check_all_tensor(element)):
+        if not isinstance(element, Tensor) and not is_stub_tensor(element) and not (isinstance(element, tuple)
+                                                                                    and _check_all_tensor(element)):
             return False
     return True
 
@@ -127,8 +129,6 @@ def _handle_func_args(func, *args, **kwargs):
     for value in inspect.signature(func).parameters.values():
         if value.kind is inspect.Parameter.VAR_POSITIONAL or value.kind is inspect.Parameter.VAR_KEYWORD:
             has_var = True
-        if value.kind is inspect.Parameter.KEYWORD_ONLY:
-            raise TypeError(f"Function {func.__name__}, MindSpore does not support keyword-only arg: {value}.")
         if value.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD:
             if value.default is inspect.Parameter.empty:
                 positional_args += 1
@@ -252,6 +252,9 @@ def _handle_arg(obj, arg):
     elif isinstance(arg, (Tensor, CSRTensor, COOTensor)):
         return arg
     elif hasattr(arg, "__ms_mutable__") and getattr(arg, "__ms_mutable__"):
+        # mutable([]) will be eliminated by FuncGraphSpecializer, and empty list is not supported by backend.
+        if isinstance(arg, list) and not arg:
+            return None
         return arg
     elif context.get_context("grad_for_scalar") and isinstance(arg, (int, float)):
         return arg
@@ -316,8 +319,8 @@ class _MindsporeFunctionExecutor:
         args_list = args
         if self.obj is not None:
             args_list = args_list[1:]
+        phase = ""
         try:
-            phase = ""
             if context.get_context("mode") == context.PYNATIVE_MODE:
                 _pynative_executor.set_ms_function_compile_status(True, phase)
                 phase = self.compile(self.fn.__name__, *args_list, **kwargs)
@@ -361,7 +364,7 @@ class _MindsporeFunctionExecutor:
         compile_args = _restore_mutable_attr(args, compile_args)
 
         generate_name = self.fn.__module__ + "." + self.fn.__name__ + "." + self.fn.__code__.co_filename + "." + \
-                        str(self.fn.__code__.co_firstlineno)
+            str(self.fn.__code__.co_firstlineno)
         if _pynative_executor.grad_flag():
             generate_name = generate_name + ".grad"
         if _is_pynative_parallel():
@@ -459,7 +462,7 @@ class _MindsporeFunctionExecutor:
                                    f"be 'sens' and added it to compile args.")
                     self.input_signature.append(args_list[-1])
                 compile_args = tuple(self.input_signature)
-                _pynative_executor.set_dynamic_input(self.obj, *compile_args)
+                _pynative_executor.set_dynamic_input(self.obj)
             else:
                 if not verify_inputs_signature(self.input_signature, args_list):
                     raise ValueError("The input args is incompatible with the args in `input_signature`!")
@@ -692,7 +695,7 @@ def ms_function(fn=None, input_signature=None, hash_args=None, jit_config=None):
         ...     closure_fn(inputs, func)
     """
 
-    logger.warning("'mindspore.ms_function' will be deprecated and removed in a future version. " \
+    logger.warning("'mindspore.ms_function' will be deprecated and removed in a future version. "
                    "Please use 'mindspore.jit' instead.")
     return jit(fn=fn, input_signature=input_signature, hash_args=hash_args, jit_config=jit_config)
 
@@ -838,7 +841,7 @@ def ms_class(cls):
         20
     """
 
-    logger.warning("'mindspore.ms_class' will be deprecated and removed in a future version. " \
+    logger.warning("'mindspore.ms_class' will be deprecated and removed in a future version. "
                    "Please use 'mindspore.jit_class' instead.")
 
     # Check if cls is of type class.
@@ -865,8 +868,8 @@ def jit_class(cls):
         Class.
 
     Raises:
-        TypeError: If jit_class is used for non-class types or nn.Cell.
-        AttributeError: If the private attributes or magic methods of the class decorated with jit_class is called.
+        TypeError: If `jit_class` is used for non-class types or nn.Cell.
+        AttributeError: If the private attributes or magic methods of the class decorated with `jit_class` is called.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -921,6 +924,9 @@ def set_adapter_config(config):
         if key == "Tensor":
             setattr(value, "__adapter_tensor__", True)
             ms_adapter_registry.register_tensor(value)
+        elif key == "Parameter":
+            setattr(value, "__adapter_tensor__", True)
+            ms_adapter_registry.register_parameter(value)
         elif key == "convert_object_map":
             ms_adapter_registry.register_convert_map(value)
         else:
@@ -1000,7 +1006,6 @@ class _PyNativeExecutor:
         self._executor = PyNativeExecutor_.get_instance()
         self._executor.set_py_exe_path(sys.executable)
         self._executor.set_kernel_build_server_dir(os.path.split(kernel_build_server.__file__)[0] + os.sep)
-        self._optimizer = None
         self._top_cell = None
 
     def __call__(self):
@@ -1039,18 +1044,17 @@ class _PyNativeExecutor:
         """
         return self._executor.real_run_op(*args)
 
-    def run_op_async(self, prim, args):
+    def run_op_async(self, *args):
         """
         Run single op async.
 
         Args:
-            prim (Primitive): Op primitive
-            args (tuple): input arguments.
+            args (tuple): Op prim and input arguments.
 
         Return:
             StubNode, result of run op.
         """
-        return self._executor.run_op_async(prim, args)
+        return self._executor.run_op_async(*args)
 
     def new_graph(self, obj, *args, **kwargs):
         """
@@ -1081,7 +1085,7 @@ class _PyNativeExecutor:
         """
         self._executor.end_graph(obj, output, *args, *(kwargs.values()))
 
-    def check_run(self, grad, obj, grad_hash_id, *args, **kwargs):
+    def check_run(self, grad, obj, weights, grad_hash_id, *args, **kwargs):
         """
         Whether the forward graph need to construct.
 
@@ -1095,7 +1099,7 @@ class _PyNativeExecutor:
         Return:
             bool, specifies whether the forward graph need to construct.
         """
-        return self._executor.check_run(grad, obj, grad_hash_id, *args, *(kwargs.values()))
+        return self._executor.check_run(grad, obj, weights, grad_hash_id, *args, *(kwargs.values()))
 
     def grad(self, obj, grad, weights, grad_position, *args, **kwargs):
         """
@@ -1191,18 +1195,17 @@ class _PyNativeExecutor:
         """
         self._executor.set_ms_function_compile_status(status, phase)
 
-    def set_dynamic_input(self, obj, *args):
+    def set_dynamic_input(self, obj):
         """
         Set dynamic shape tensor of input arguments.
 
         Args:
             obj (Function/Cell): The function or cell instance.
-            args (tuple): Function or cell dynamic input arguments.
 
         Return:
             None.
         """
-        self._executor.set_dynamic_input(obj, *args)
+        self._executor.set_dynamic_input(obj)
 
     def is_first_cell(self):
         """
@@ -1226,14 +1229,6 @@ class _PyNativeExecutor:
         """
         self._executor.set_hook_changed(cell)
 
-    def get_optimizer(self):
-        """
-        Get the optimizer.
-
-        Return:
-            The optimizer.
-        """
-        return self._optimizer
 
     def get_top_cell(self):
         """
@@ -1244,17 +1239,6 @@ class _PyNativeExecutor:
         """
         return self._top_cell
 
-    def get_shape(self, *args):
-        """
-        Get shape of input arguments.
-
-        Args:
-            args (Tensor/tuple(Tensor)): Input arguments.
-
-        Return:
-            tuple(int), the shape of input arguments.
-        """
-        return self._executor.get_shape(*args)
 
     def constant_folding(self, *args):
         """
@@ -1493,6 +1477,7 @@ class _CellGraphExecutor:
         raise KeyError('{} graph is not exist.'.format(phase_real))
 
     def del_net_res(self, obj, net_id):
+        """Clear the memory resource of a network."""
         self._graph_executor.del_net_res(obj, net_id)
 
     def _get_branch_control_input(self):
@@ -1505,6 +1490,16 @@ class _CellGraphExecutor:
         else:
             branch_control_input = _generate_branch_control_input(obf_random_seed)
         return branch_control_input
+
+    def _get_func_graph(self, obj, exec_id, use_prefix=False):
+        """Get func graph from pipeline."""
+        if use_prefix:
+            exec_id = exec_id + '.' + obj.arguments_key
+        if self._graph_executor.has_compiled(exec_id) is False:
+            return None
+        if self.obfuscate_config is not None:
+            raise ValueError('For get func graph, obfuscate_config is currently not supported now.')
+        return self._graph_executor.get_func_graph(exec_id)
 
     def _get_func_graph_proto(self, obj, exec_id, ir_type="onnx_ir", use_prefix=False, incremental=False):
         """Get graph proto from pipeline."""
@@ -1585,6 +1580,7 @@ def _generate_branch_control_input(obf_random_seed):
 def _bind_device_context():
     """Bind device context to current thread"""
     _bind_device_ctx()
+
 
 _cell_graph_executor = _CellGraphExecutor()
 _pynative_executor = _PyNativeExecutor()

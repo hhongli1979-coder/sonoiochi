@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -41,6 +41,7 @@ from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
 from mindspore.common import mutable
 from mindspore.common._register_for_adapter import ms_adapter_registry
+from mindspore._checkparam import is_stub_tensor
 from .namespace import Namespace, CellNamespace, ClosureNamespace, ClassMemberNamespace, ClassAttrNamespace
 from .resources import parse_object_map, ops_symbol_map, convert_object_map, convert_class_to_function_map, trope_ns
 from .resources import SYMBOL_UNDEFINE
@@ -112,7 +113,7 @@ _unsupported_internal_type = (
 )
 
 _hybrid_type = (
-    print, enumerate, zip, map, filter, abs, round, max, min, sum, hasattr, list, tuple
+    print, enumerate, zip, map, filter, abs, round, max, min, sum, getattr, hasattr, list, tuple
 )
 
 # Unsupported python builtin type in JIT Fallback.
@@ -554,7 +555,8 @@ def get_class_member_namespace_symbol(obj):
 def get_obj_defined_from_obj_type(obj_type):
     """Get the class defined from object type which is in BuiltInMap."""
     logger.debug("get the object type: %r", obj_type)
-    def foo():
+
+    def func():
         pass
 
     obj_type_defined_map = {
@@ -564,7 +566,7 @@ def get_obj_defined_from_obj_type(obj_type):
         "CSRTensor": CSRTensor,
         "Parameter": Parameter,
         "String": "",
-        "Function": foo,
+        "Function": func,
         "Int": int,
         "Float": float,
         "UInt": int,
@@ -736,29 +738,29 @@ def get_args_default_values(node):
             args=[arg(a), arg(b), arg(c)], vararg=None, kwonlyargs=[], kw_defaults=[], kwarg=None, defaults=[Num(1)]
         )
     """
-    nondefaults = [None] * (len(node.args.args) - len(node.args.defaults))
-    defaults = nondefaults + node.args.defaults + node.args.kw_defaults
+    defaults = [None] * (len(node.args.args) - len(node.args.defaults))
+    defaults = defaults + node.args.defaults
     if node.args.vararg:
         defaults.append(None)
+    defaults = defaults + node.args.kw_defaults
     if node.args.kwarg:
         defaults.append(None)
     return defaults
 
 
 def get_args(node):
-    """Get the arg of parse object."""
+    """Get the arg of parse object. The order is [args, vararg, kwonlyargs, kwarg]"""
     args = []
     # Process position args.
     for arg in node.args.args:
         args.append(arg)
-
-    # Process kwonlyargs: kwonlyargs is append after position args.
+    # Process vararg: vararg is append after position.
+    if node.args.vararg:
+        args.append(node.args.vararg)
+    # Process kwonlyargs: kwonlyargs is append after vararg.
     if node.args.kwonlyargs:
         for kwonlyarg in node.args.kwonlyargs:
             args.append(kwonlyarg)
-    # Process vararg: vararg is append after kwonlyargs.
-    if node.args.vararg:
-        args.append(node.args.vararg)
     # Process kwarg: kwarg is append after vararg.
     if node.args.kwarg:
         args.append(node.args.kwarg)
@@ -797,6 +799,22 @@ def is_third_party_module(value):
     return False
 
 
+def _convert_stub_tensor(data):
+    """Convert stub tensor output to tensor"""
+    if is_stub_tensor(data):
+        return data.stub_sync()
+    if isinstance(data, tuple):
+        return tuple(_convert_stub_tensor(x) for x in data)
+    if isinstance(data, list):
+        # Keep the list object not change.
+        for _, input_data in enumerate(data):
+            input_data = _convert_stub_tensor(input_data)
+        return data
+    if isinstance(data, dict):
+        return dict((_convert_stub_tensor(key), _convert_stub_tensor(value)) for key, value in data.items())
+    return data
+
+
 def eval_script(exp_str, params):
     """Evaluate a python expression."""
     if not isinstance(params, tuple):
@@ -807,15 +825,14 @@ def eval_script(exp_str, params):
     # Eval function parses the expression argument and evaluates it as a python expression.
     global_params = params[0]
     local_params = params[1]
-    logger.debug(f"exp_str: '{exp_str}', params: '{params}'")
     try:
         local_params = _convert_python_data(local_params)
         res = eval(exp_str, global_params, local_params)
-        logger.debug(f"eval res: '{res}'")
+        res = _convert_stub_tensor(res)
     except Exception as e:
         error_info = f"When eval '{exp_str}' by using JIT Fallback feature, an error occurred: " + str(e) + \
             ". You can try to turn off JIT Fallback feature by 'export MS_DEV_ENABLE_FALLBACK=0'."
-        logger.error(error_info)
+        logger.debug(error_info)
         raise e
 
     # Convert set to tuple.
@@ -824,31 +841,50 @@ def eval_script(exp_str, params):
     return res
 
 
-def get_script_ids(script):
+def get_script_id_attrs(script):
     """Get the ids for the ast of script"""
     ast_tokens = asttokens.ASTTokens(script, parse=True)
     ast_tree = ast_tokens.tree
     ast_str = astunparse.dump(ast_tree)
     ids = re.findall(r"id='(.+?)'", ast_str)
-    return set(ids)
+    id_sets = set(ids)
+    pattern = r"Attribute\(\s*value.*?id='(.*?)'.*?attr='(.*?)'.*?\)"
+    matches = re.findall(pattern, ast_str, re.DOTALL)
+    id_attrs = ["{}.{}".format(match[0], match[1]) for match in matches]
+    logger.debug(f'id_attrs: {id_attrs}')
+    id_attrs_set = set(id_attrs)
+    logger.debug(f'id_attrs_set: {id_attrs_set}')
+    res = id_sets.union(id_attrs_set)
+    logger.debug(f'res: {res}')
+    return res
 
 
 def merge_global_params(global_dict):
+    """Merge the global parameter."""
     logger.debug(f'merge global_dict: {global_dict}')
     _global_params.update(global_dict)
 
 
 def get_global_params():
+    """Get the global parameter."""
     logger.debug(f'get global_dict: {_global_params}')
     return _global_params
 
 
 def set_local_variable(name, value):
+    """Set the local variable with name and value."""
     _local_value_nodes[name] = value
 
 
 def get_local_variable(name):
+    """Get the local variable according name."""
     return _local_value_nodes.get(name)
+
+
+def get_dtype(name: str):
+    if not hasattr(mstype, name):
+        return None
+    return getattr(mstype, name)
 
 
 class Parser:
@@ -930,26 +966,26 @@ class Parser:
            type(self.fn).__name__ == 'cython_function_or_method':
             attr = 'source'
             try:
-                source = inspect.getsourcelines(self.fn)
+                source_lines = inspect.getsourcelines(self.fn)
                 if context.get_context('support_binary') and \
                    '/mindspore/' not in self.filename and '\\mindspore\\' not in self.filename and \
-                   (not hasattr(self.fn, attr) or getattr(self.fn, attr) != source):
+                   (not hasattr(self.fn, attr) or getattr(self.fn, attr) != source_lines):
                     if not os.access(self.filename, os.W_OK):
                         raise PermissionError(f"Don't have the write permission on the file {self.filename}.")
                     with open(self.filename, 'a') as f:
                         f.write(f"\n# Set source attribute for function {self.function_name} "
                                 f"to support run so or pyc file in Graph Mode."
-                                f"\nsetattr({self.function_name}, '{attr}', {source})\n")
-                        setattr(self.fn, attr, source)
+                                f"\nsetattr({self.function_name}, '{attr}', {source_lines})\n")
+                        setattr(self.fn, attr, source_lines)
             except (OSError, TypeError) as e:
                 if hasattr(self.fn, attr):
-                    source = getattr(self.fn, attr)
+                    source_lines = getattr(self.fn, attr)
                 else:
                     if e.__str__() == "could not get source code":
                         raise OSError(f"Mindspore can not compile temporary source code in terminal. "
                                       f"Please write source code to a python file and run the file.")
                     raise e
-            self.lines, self.line_offset = source
+            self.lines, self.line_offset = source_lines
             original_src = ''.join(self.lines)
             hexstr = hashlib.sha256(original_src.encode()).hexdigest()
             ast_tokens_cache = Parser.ast_cache.get(hexstr)
@@ -1051,6 +1087,42 @@ class Parser:
                              f"but got {subclass_instance}.")
         return super(target_father_class, subclass_instance)
 
+    def get_jit_comments(self, start_lineno, end_lineno):
+        """
+        Get the comments at the location, starting with '# @jit'.
+
+        Args:
+            start_lineno: The start line no.
+            end_lineno: The end line no.
+
+        Returns:
+            list[str], the comment strings.
+        """
+        comments = []
+        # Ignore if to fetch the whole lines's comments.
+        if start_lineno == 1 and end_lineno == len(self.lines):
+            return comments
+
+        # Add previous line comment.
+        if start_lineno > 1:
+            previous_lineno = start_lineno - 1
+            previous_line = self.lines[previous_lineno - 1]
+            striped_previous_line = previous_line.strip(' \t')
+            result = re.search(r'^#\s*@jit[^\'\"]*?(?=\n|$)', striped_previous_line)
+            if result:
+                comments.append(result.group())
+
+        # Add line ending comments.
+        if start_lineno >= 1:
+            while start_lineno <= end_lineno:
+                line = self.lines[start_lineno - 1]
+                result = re.search(r'#\s*@jit[^\'\"]*?(?=\n|$)', line)
+                if result:
+                    comments.append(result.group())
+                start_lineno += 1
+        return comments
+
+
     def get_source_code(self, start_lineno, start_colno, end_lineno, end_colno):
         """
         Get the script source at the location.
@@ -1110,11 +1182,12 @@ class Parser:
                 start_lineno, start_colno = start_node.first_token.start
                 end_lineno, end_colno = end_node.last_token.end
                 expr_src = self.get_source_code(start_lineno, start_colno, end_lineno, end_colno)
+                comments = self.get_jit_comments(start_lineno, end_lineno)
                 start_lineno += self.line_offset - 1
                 start_colno += self.col_offset
                 end_lineno += self.line_offset - 1
                 end_colno += self.col_offset
-                res = res + [start_lineno, start_colno, end_lineno, end_colno, expr_src]
+                res = res + [start_lineno, start_colno, end_lineno, end_colno, expr_src, comments]
             else:
-                res = res + [0, 0, 0, 0, '']
+                res = res + [0, 0, 0, 0, '', []]
         return res

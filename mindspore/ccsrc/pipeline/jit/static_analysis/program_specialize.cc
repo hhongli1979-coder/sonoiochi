@@ -28,6 +28,8 @@
 #include "ir/graph_utils.h"
 #include "utils/log_adapter.h"
 #include "pipeline/jit/debug/trace.h"
+#include "include/common/fallback.h"
+#include "include/common/utils/convert_utils_py.h"
 
 namespace mindspore {
 namespace abstract {
@@ -142,7 +144,7 @@ void EliminateCollectedSequenceNodes(ProgramSpecializer *const specializer) {
         continue;
       }
       ValuePtr element_value = sequence_value->value()[pos];
-      auto element_err_value = element_value->cast_ptr<ErrorValue>();
+      auto element_err_value = element_value->cast_ptr<ValueProblem>();
       if (element_err_value == nullptr || !element_err_value->IsDead()) {
         continue;
       }
@@ -170,7 +172,7 @@ void BroadenArgs(const AbstractBasePtrList &args_abs_list, AbstractBasePtrList *
   (void)std::transform(args_abs_list.begin(), args_abs_list.end(), std::back_inserter(*broaded_args),
                        [](const AbstractBasePtr &arg) -> AbstractBasePtr {
                          MS_EXCEPTION_IF_NULL(arg);
-                         if (arg->GetValueTrack() != kAnyValue) {
+                         if (arg->GetValueTrack() != kValueAny) {
                            return arg->Broaden();
                          }
                          return arg;
@@ -542,7 +544,7 @@ void FuncGraphSpecializer::FirstPass() {
       if (new_node->isa<CNode>()) {
         MS_LOG(DEBUG) << "ProcessCNode in FirstPass for " << func_graph_->ToString()
                       << ", node: " << node->DebugString() << ", new_node: " << new_node->DebugString();
-        parent->ProcessCNode(new_node->cast<CNodePtr>());
+        (void)parent->ProcessCNode(new_node->cast<CNodePtr>());
       }
       continue;
     }
@@ -678,7 +680,7 @@ void PurifySequenceValueNode(const CNodePtr &cnode, size_t index, ProgramSpecial
   }
   for (size_t i = 0; i < sequence_value_size; ++i) {
     ValuePtr old_sequence_value = sequence_value->value()[i];
-    auto old_sequence_err_value = old_sequence_value->cast_ptr<ErrorValue>();
+    auto old_sequence_err_value = old_sequence_value->cast_ptr<ValueProblem>();
     if (old_sequence_err_value != nullptr && old_sequence_err_value->IsDead()) {
       MS_LOG(DEBUG) << "Collect for erasing elements[" << i << "] DeadNode as zero for " << old_input->DebugString()
                     << ", which is inputs[" << index << "] of " << cnode->DebugString();
@@ -842,12 +844,12 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
     }
     bool ignore_build_value = false;
     AnfNodePtr replace_node = nullptr;
-    if (specializer_->engine()->check_isolated_side_effect()) {
+    if (specializer_->engine()->check_side_effect()) {
       auto cnode_input = dyn_cast_ptr<CNode>(node_input);
-      ignore_build_value = (cnode_input != nullptr && cnode_input->has_isolated_side_effect_node());
+      ignore_build_value = (cnode_input != nullptr && cnode_input->has_side_effect_node());
       if (ignore_build_value) {
         MS_LOG(INFO) << "Don't build value node for CNode which contains isolated side-effect inputs, node: "
-                     << cnode_input->DebugString() << ", flag: " << cnode_input->has_isolated_side_effect_node();
+                     << cnode_input->DebugString() << ", flag: " << cnode_input->has_side_effect_node();
       }
     }
     if (!ignore_build_value) {
@@ -948,14 +950,14 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNode(const CNodePtr &cnode, con
       return nullptr;
     }
     if (errcode == kSpecializeDead) {
-      const auto err_dead_value = std::make_shared<ErrorValue>(ErrorValueType::kDead);
-      const auto err_dead_abstract = std::make_shared<AbstractError>(err_dead_value, func);
+      const auto err_dead_value = std::make_shared<ValueProblem>(ValueProblemType::kDead);
+      const auto err_dead_abstract = std::make_shared<AbstractProblem>(err_dead_value, func);
       repl = BuildValueNode(err_dead_value, err_dead_abstract);
       constexpr auto recursive_level = 2;
       MS_LOG(DEBUG) << "DEAD for func: " << func->DebugString(recursive_level) << ", abstract: " << abs->ToString();
     } else if (errcode == kSpecializePoly) {
-      const auto error_poly_value = std::make_shared<ErrorValue>(ErrorValueType::kPoly);
-      const auto error_poly_abstract = std::make_shared<AbstractError>(error_poly_value, func);
+      const auto error_poly_value = std::make_shared<ValueProblem>(ValueProblemType::kPoly);
+      const auto error_poly_abstract = std::make_shared<AbstractProblem>(error_poly_value, func);
       repl = BuildValueNode(error_poly_value, error_poly_abstract);
       constexpr auto recursive_level = 2;
       MS_LOG(DEBUG) << "POLY for func: " << func->DebugString(recursive_level) << ", abstract: " << abs->ToString();
@@ -1225,7 +1227,9 @@ bool FuncGraphSpecializer::ProcessCNode(const CNodePtr &cnode) {
   // CNode(CNode(Partial, f, arg1), arg2, ...) --> CNode(f, arg1, arg2, ...)
   const size_t arg_start_index = 2;
   while (IsPrimitiveCNode(func, prim::kPrimPartial)) {
-    std::vector<AnfNodePtr> inputs = func->cast_ptr<CNode>()->inputs();
+    auto func_cnode = func->cast_ptr<CNode>();
+    MS_EXCEPTION_IF_NULL(func_cnode);
+    std::vector<AnfNodePtr> inputs = func_cnode->inputs();
     // First element is partial, second is func so arg is start from 2
     (void)args.insert(args.cbegin(), inputs.cbegin() + SizeToInt(arg_start_index), inputs.cend());
     func = inputs[1];
@@ -1308,7 +1312,7 @@ bool FuncGraphSpecializer::ProcessCNode(const CNodePtr &cnode) {
   return true;
 }
 
-bool FuncGraphSpecializer::ParentNotSpecialized(const AnalysisContextPtr &context) {
+bool FuncGraphSpecializer::ParentNotSpecialized(const AnalysisContextPtr &context) const {
   auto parent_context = context->parent();
   auto parent_specializer = specializer_->GetFuncGraphSpecializer(parent_context);
   // If can't get specializer of parent and parent is not DummyContext, it means parent not specialized.
@@ -1487,7 +1491,7 @@ AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin
     return BuildValueNodeForAbstractFunction(origin_node, ival, attrs, cnode, abs);
   } else {
     ValuePtr val = ival->BuildValue();
-    if (val->isa<AnyValue>()) {
+    if (val->isa<ValueAny>()) {
       return nullptr;
     }
     // If node is an AutoMonad node, don't convert the node to value node `U` or `IO` to avoid side-effect op miss.
@@ -1498,30 +1502,36 @@ AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin
     if (IsPrimitiveCNode(origin_node, prim::kPrimDepend)) {
       return nullptr;
     }
-    return BuildValueNode(val, ival);
+
+    auto ret = BuildValueNode(val, ival);
+    if (ival->has_user_data(kPyObject)) {
+      MS_LOG(DEBUG) << "When build possible value node, the origin has python object, attach it to new node abs.";
+      ret->abstract()->set_user_data<PyExecObject>(kPyObject, ival->user_data<PyExecObject>(kPyObject));
+    }
+    return ret;
   }
 }
 
 inline AnalysisContextPtr FuncGraphSpecializer::GetAnalysisContext(const AnalysisEnginePtr &engine,
                                                                    const BaseFuncGraphEvaluatorPtr &evaluator,
-                                                                   const AbstractBasePtrList &args_spec_list) const {
+                                                                   const AbstractBasePtrList &args_abs_list) const {
   // If it is common calling header, try to use the context generated by the infer process of body calling header, so
   // need broaden the args to keep context of common calling header same with context of body calling header.
-  AbstractBasePtrList normalized_args_spec_list = evaluator->NormalizeArgs(args_spec_list);
-  FuncGraphPtr fg = evaluator->GetFuncGraph(engine, normalized_args_spec_list);
+  AbstractBasePtrList normalized_args_abs_list = evaluator->NormalizeArgs(args_abs_list);
+  FuncGraphPtr fg = evaluator->GetFuncGraph(engine, normalized_args_abs_list);
   auto parent_context = evaluator->parent_context();
   MS_EXCEPTION_IF_NULL(parent_context);
-  auto cached_context = parent_context->GetCachedContext(fg, normalized_args_spec_list);
+  auto cached_context = parent_context->GetCachedContext(fg, normalized_args_abs_list);
   if (cached_context != nullptr) {
     return cached_context;
   }
   // If can't get context by broadened args, try to get context by not broadened args.
-  cached_context = parent_context->GetCachedContext(fg, args_spec_list);
+  cached_context = parent_context->GetCachedContext(fg, args_abs_list);
   if (cached_context != nullptr) {
     return cached_context;
   }
   // if it is a bprop meta func graph, need to make a new context and do static analysis in ProcessNode.
-  return parent_context->NewContext(fg, normalized_args_spec_list);
+  return parent_context->NewContext(fg, normalized_args_abs_list);
 }
 }  // namespace abstract
 }  // namespace mindspore

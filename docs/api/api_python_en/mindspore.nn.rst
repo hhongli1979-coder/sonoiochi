@@ -209,7 +209,6 @@ Pooling Layer
     mindspore.nn.AvgPool1d
     mindspore.nn.AvgPool2d
     mindspore.nn.AvgPool3d
-    mindspore.nn.FractionalMaxPool2d
     mindspore.nn.FractionalMaxPool3d
     mindspore.nn.LPPool1d
     mindspore.nn.LPPool2d
@@ -263,7 +262,9 @@ Loss Function
     mindspore.nn.MarginRankingLoss
     mindspore.nn.MSELoss
     mindspore.nn.MultiClassDiceLoss
+    mindspore.nn.MultilabelMarginLoss
     mindspore.nn.MultiLabelSoftMarginLoss
+    mindspore.nn.MultiMarginLoss
     mindspore.nn.NLLLoss
     mindspore.nn.PoissonNLLLoss
     mindspore.nn.RMSELoss
@@ -394,13 +395,3 @@ Tools
     mindspore.nn.Flatten
     mindspore.nn.Identity
     mindspore.nn.Unflatten
-
-Mathematical Operations
------------------------
-
-.. msplatformautosummary::
-    :toctree: nn
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.nn.Moments

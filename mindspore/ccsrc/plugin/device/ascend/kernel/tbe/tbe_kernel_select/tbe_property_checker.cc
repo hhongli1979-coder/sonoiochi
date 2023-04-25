@@ -36,7 +36,9 @@ constexpr char kAttrShrinkAxisMask[] = "shrink_axis_mask";
 bool CheckValueType(const AnfNodePtr &input_node, size_t inputs_num) {
   MS_EXCEPTION_IF_NULL(input_node);
   auto value_node = input_node->cast<ValueNodePtr>();
-  MS_EXCEPTION_IF_NULL(value_node);
+  if (value_node == nullptr) {
+    return true;
+  }
   auto value = value_node->value();
   MS_EXCEPTION_IF_NULL(value);
   if (!value->isa<tensor::Tensor>()) {
@@ -97,6 +99,13 @@ static bool CheckTopK(const CNodePtr &cnode) {
   MS_LOG(EXCEPTION) << "For 'TopK', it should be have attribute 'sorted'." << trace::DumpSourceLines(cnode);
 }
 
+static bool CheckScatterNd(const CNodePtr &cnode) {
+  if (common::AnfAlgo::IsDynamicShape(cnode)) {
+    return true;
+  }
+  return false;
+}
+
 static bool CheckKLDivLoss(const CNodePtr &cnode) {
   if (common::AnfAlgo::HasNodeAttr(kAttrReduction, cnode)) {
     auto reduction = common::AnfAlgo::GetNodeAttr<string>(cnode, kAttrReduction);
@@ -115,7 +124,8 @@ bool TbePropertyChecker::CheckTbeProperties(const mindspore::CNodePtr &cnode) {
                                                                         {kStridedSliceDOpName, CheckStridedSlice},
                                                                         {kStridedSliceGradOpName, CheckStridedSlice},
                                                                         {kTopKOpName, CheckTopK},
-                                                                        {kKLDivOpName, CheckKLDivLoss}};
+                                                                        {kKLDivOpName, CheckKLDivLoss},
+                                                                        {kScatterNdOpName, CheckScatterNd}};
   auto cnode_type = common::AnfAlgo::GetCNodeName(cnode);
   auto find_iter = tbe_property_checker.find(cnode_type);
   if (find_iter != tbe_property_checker.end()) {

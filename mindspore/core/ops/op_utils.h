@@ -54,7 +54,7 @@ abstract::ShapePtr BroadCastInferShape(const std::string &op_name,
 void ReduceFuncCheckAxisInferImpl(const PrimitivePtr &prim, std::vector<int64_t> *axis, const size_t dim);
 bool CheckAndGetAxisValue(const std::vector<abstract::AbstractBasePtr> &input_args, std::vector<int64_t> *axis_value,
                           int64_t *axis_shape_v, const PrimitivePtr &primitive);
-ShapeVector ReduceFuncCalShapeAxisDyn(const ShapeVector &x_shape, const int64_t axis_shape, bool keep_dims = false);
+ShapeVector ReduceFuncCalShapeAxisDyn(const ShapeVector &x_shape, bool keep_dims = false);
 ShapeVector ReduceFuncCalShapeInferImpl(const PrimitivePtr &primitive, const ShapeVector &x_shape,
                                         const std::vector<int64_t> &axis, bool keep_dims_value = false);
 abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
@@ -108,13 +108,13 @@ inline void CheckInputShapeEmpty(const std::string &prim_name, const std::vector
 ShapeVector ConvertToShapeVector(const abstract::AbstractTuplePtr &shape);
 
 template <typename T>
-std::shared_ptr<T> InferSparseAttr(const PrimitivePtr &primitive, const AbstractBasePtrList &args_spec_list);
+std::shared_ptr<T> InferSparseAttr(const PrimitivePtr &primitive, const AbstractBasePtrList &args_abs_list);
 
 template <typename T>
 AbstractBasePtr TensorToSequenceInfer(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args);
 
 template <typename T>
-AbstractBasePtr InferSequenceSetItem(const PrimitivePtr &primitive, const AbstractBasePtrList &args_spec_list);
+AbstractBasePtr InferSequenceSetItem(const PrimitivePtr &primitive, const AbstractBasePtrList &args_abs_list);
 
 template <typename T>
 T GetScalarValue(const std::string &op_name, const ValuePtr &elem);

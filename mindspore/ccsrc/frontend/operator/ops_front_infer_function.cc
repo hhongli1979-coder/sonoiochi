@@ -62,24 +62,6 @@ enum class State {
   Y_ONE,
 };
 
-struct SlideInfo {
-  int64_t start;
-  int64_t step;
-  int64_t stop;
-};
-
-template <typename T>
-AbstractBasePtr InferImplTupleOrListEqual(const std::string &op_name, const AbstractBasePtrList &args_spec_list) {
-  // Inputs: two tuples or two lists.
-  const size_t args_num = 2;
-  CheckArgsSize(op_name, args_spec_list, args_num);
-  auto input_x = CheckArg<T>(op_name, args_spec_list, 0);
-  auto input_y = CheckArg<T>(op_name, args_spec_list, 1);
-  ValuePtr x_value = input_x->BuildValue();
-  ValuePtr y_value = input_y->BuildValue();
-  return std::make_shared<AbstractScalar>(*x_value == *y_value);
-}
-
 void ComputeReduceIndex(const std::vector<int64_t> &reverse_x, const std::vector<int64_t> &reverse_y,
                         std::vector<int64_t> *grad_x_reduce_idx, std::vector<int64_t> *grad_y_reduce_idy) {
   MS_EXCEPTION_IF_NULL(grad_x_reduce_idx);
@@ -150,57 +132,57 @@ AbstractBasePtr BroadcastGradientArgsDiff(const std::vector<ValuePtr> &x_shape, 
 }
 
 AbstractBasePtr InferImplTypeof(const AnalysisEnginePtr &, const PrimitivePtr &,
-                                const AbstractBasePtrList &args_spec_list) {
+                                const AbstractBasePtrList &args_abs_list) {
   // Inputs: a pointer to an AbstractBase object
-  if (args_spec_list.size() != 1) {
+  if (args_abs_list.size() != 1) {
     MS_LOG(EXCEPTION) << "The Typeof operator must requires 1 argument, but the size of arguments is "
-                      << args_spec_list.size() << ".";
+                      << args_abs_list.size() << ".";
   }
-  AbstractBasePtr abs_base = args_spec_list[0];
+  AbstractBasePtr abs_base = args_abs_list[0];
   MS_EXCEPTION_IF_NULL(abs_base);
   TypePtr type = abs_base->BuildType();
   return std::make_shared<AbstractType>(type);
 }
 
 AbstractBasePtr InferImplTopTypeof(const AnalysisEnginePtr &, const PrimitivePtr &,
-                                   const AbstractBasePtrList &args_spec_list) {
+                                   const AbstractBasePtrList &args_abs_list) {
   // Inputs: a pointer to an AbstractBase object
-  if (args_spec_list.size() != 1) {
+  if (args_abs_list.size() != 1) {
     MS_LOG(EXCEPTION) << "The Typeof operator must requires 1 argument, but the size of arguments is "
-                      << args_spec_list.size() << ".";
+                      << args_abs_list.size() << ".";
   }
-  AbstractBasePtr abs_base = args_spec_list[0];
+  AbstractBasePtr abs_base = args_abs_list[0];
   MS_EXCEPTION_IF_NULL(abs_base);
   TypeId type_id = abs_base->BuildType()->type_id();
   return std::make_shared<AbstractType>(TypeIdToType(type_id));
 }
 
 AbstractBasePtr InferImplLower(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                               const AbstractBasePtrList &args_spec_list) {
+                               const AbstractBasePtrList &args_abs_list) {
   MS_EXCEPTION_IF_NULL(primitive);
-  if (args_spec_list.empty()) {
+  if (args_abs_list.empty()) {
     MS_LOG(EXCEPTION) << "The lower must has one input at least.";
   }
-  MS_EXCEPTION_IF_NULL(args_spec_list[0]);
-  auto input = args_spec_list[0]->BuildValue();
+  MS_EXCEPTION_IF_NULL(args_abs_list[0]);
+  auto input = args_abs_list[0]->BuildValue();
   if (input == nullptr || !input->isa<StringImm>()) {
-    auto type = args_spec_list[0]->BuildType();
+    auto type = args_abs_list[0]->BuildType();
     MS_EXCEPTION(TypeError) << "Function lower should be call using a string type but got:" << type->ToString();
   }
   auto str = input->cast<StringImmPtr>()->value();
-  std::transform(str.begin(), str.end(), str.begin(), ::tolower);
+  (void)std::transform(str.begin(), str.end(), str.begin(), ::tolower);
   auto new_str = MakeValue(str);
   return new_str->ToAbstract();
 }
 
 AbstractBasePtr InferImplHasType(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                 const AbstractBasePtrList &args_spec_list) {
+                                 const AbstractBasePtrList &args_abs_list) {
   MS_EXCEPTION_IF_NULL(primitive);
   // Inputs: a pointer to an AbstractBase object and a pointer to a Type
   const std::string op_name = primitive->name();
   const size_t args_num = 2;
-  CheckArgsSize(op_name, args_spec_list, args_num);
-  AbstractTypePtr abs_type = CheckArg<AbstractType>(op_name, args_spec_list, 1);
+  CheckArgsSize(op_name, args_abs_list, args_num);
+  AbstractTypePtr abs_type = CheckArg<AbstractType>(op_name, args_abs_list, 1);
   MS_EXCEPTION_IF_NULL(abs_type);
   auto mode_v = abs_type->GetValueTrack();
   MS_EXCEPTION_IF_NULL(mode_v);
@@ -209,8 +191,8 @@ AbstractBasePtr InferImplHasType(const AnalysisEnginePtr &, const PrimitivePtr &
   }
 
   auto tmpMode = mode_v->cast<TypePtr>();
-  MS_EXCEPTION_IF_NULL(args_spec_list[0]);
-  bool v = IsSubtype(args_spec_list[0], tmpMode);
+  MS_EXCEPTION_IF_NULL(args_abs_list[0]);
+  bool v = IsSubtype(args_abs_list[0], tmpMode);
   return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(v), kBool);
 }
 
@@ -221,13 +203,31 @@ bool IsAdapterTensor(const AbstractBasePtr &x) {
   return x->cast<abstract::AbstractTensorPtr>()->is_adapter();
 }
 
-bool IsAdapterTensorClassType(const AbstractBasePtr &cmp) {
-  auto cmp_value = cmp->BuildValue();
-  if (!cmp_value->isa<parse::ClassType>()) {
-    return false;
+bool HasAdapterTensorClassType(const AbstractBasePtr &cmp, bool is_parameter) {
+  if (cmp->isa<abstract::AbstractTuple>()) {
+    const auto &elements = cmp->cast<abstract::AbstractTuplePtr>()->elements();
+    return std::any_of(elements.begin(), elements.end(), [=](const AbstractBasePtr &element) {
+      return HasAdapterTensorClassType(element, is_parameter);
+    });
   }
-  auto class_obj = cmp_value->cast<parse::ClassTypePtr>()->obj();
-  return py::hasattr(class_obj, PYTHON_ADAPTER_TENSOR);
+  auto cmp_value = cmp->BuildValue();
+  MS_EXCEPTION_IF_NULL(cmp_value);
+  if (cmp_value->isa<parse::ClassType>()) {
+    auto class_obj = cmp_value->cast<parse::ClassTypePtr>()->obj();
+    // isinstance(tensor_x, Tensor) -> true, isinstance(tensor_x, Parameter) -> false.
+    // isinstance(parameter_x, Tensor) -> true, isinstance(parameter_x, Parameter) -> true.
+    if (py::hasattr(class_obj, PYTHON_ADAPTER_TENSOR) || py::hasattr(class_obj, "adapter_flag")) {
+      return is_parameter || !py::hasattr(class_obj, "__parameter__");
+    }
+  }
+  return false;
+}
+
+bool CheckIsInstanceForAdapter(const AbstractBasePtr &x, const AbstractBasePtr &cmp) {
+  if (x->isa<abstract::AbstractRefTensor>()) {
+    return HasAdapterTensorClassType(cmp, true);
+  }
+  return HasAdapterTensorClassType(cmp, false);
 }
 
 bool CheckPythonIsInstance(const py::object &x, const AbstractBasePtr &cmp, const py::module &mod, bool is_const) {
@@ -250,7 +250,7 @@ bool CheckPythonIsInstance(const py::object &x, const AbstractBasePtr &cmp, cons
     cmp_type = ValueToPyData(cmp_closure_first_input->BuildValue());
   } else {
     auto cmp_value = cmp->BuildValue();
-    if (cmp_value == kAnyValue) {
+    if (cmp_value == kValueAny) {
       return false;
     }
     cmp_type = ValueToPyData(cmp_value);
@@ -353,14 +353,14 @@ bool CheckCmpValid(const AbstractBasePtr &cmp) {
 }
 
 AbstractBasePtr InferImplIsInstance(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                    const AbstractBasePtrList &args_spec_list) {
+                                    const AbstractBasePtrList &args_abs_list) {
   MS_EXCEPTION_IF_NULL(primitive);
   constexpr size_t args_num = 2;
-  CheckArgsSize(primitive->name(), args_spec_list, args_num);
+  CheckArgsSize(primitive->name(), args_abs_list, args_num);
   py::gil_scoped_acquire gil;
   py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
-  auto x = args_spec_list[0];
-  auto cmp = args_spec_list[1];
+  auto x = args_abs_list[0];
+  auto cmp = args_abs_list[1];
   bool result = false;
 
   if (!CheckCmpValid(cmp)) {
@@ -418,13 +418,14 @@ AbstractBasePtr InferImplIsInstance(const AnalysisEnginePtr &, const PrimitivePt
   }
 
   // x is adapter tensor.
-  if (IsAdapterTensor(x) && IsAdapterTensorClassType(cmp)) {
-    return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(true), kBool);
+  if (IsAdapterTensor(x)) {
+    result = CheckIsInstanceForAdapter(x, cmp);
+    return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(result), kBool);
   }
 
   auto x_value = x->BuildValue();
   // x is variable built-in type.
-  if (x_value == kAnyValue) {
+  if (x_value == kValueAny) {
     auto x_abs_type = std::make_shared<AbstractType>(x->BuildType());
     auto py_x_type = ValueToPyData(x_abs_type->BuildValue());
     result = CheckPythonIsInstance(py_x_type, cmp, mod, false);
@@ -492,16 +493,16 @@ AbstractBasePtr DoInferReduceShape(const AbstractTuplePtr &x_shape, const ValueP
 }
 
 AbstractBasePtr InferImplBroadcastGradientArgs(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                               const AbstractBasePtrList &args_spec_list) {
+                                               const AbstractBasePtrList &args_abs_list) {
   // this primitive get the index that need to reduce
   // input: x's shape and y's shape, inputs should be tuple
   // output: tuple of x and y 's reduce index, reduce index should be a tuple
   MS_EXCEPTION_IF_NULL(primitive);
   const std::string op_name = primitive->name();
   const size_t inputs_size = 2;
-  CheckArgsSize(op_name, args_spec_list, inputs_size);
-  auto arg_x = CheckArg<AbstractTuple>(op_name, args_spec_list, 0);
-  auto arg_y = CheckArg<AbstractTuple>(op_name, args_spec_list, 1);
+  CheckArgsSize(op_name, args_abs_list, inputs_size);
+  auto arg_x = CheckArg<AbstractTuple>(op_name, args_abs_list, 0);
+  auto arg_y = CheckArg<AbstractTuple>(op_name, args_abs_list, 1);
 
   auto arg_x_value = arg_x->BuildValue()->cast<ValueTuplePtr>();
   MS_EXCEPTION_IF_NULL(arg_x_value);
@@ -528,17 +529,17 @@ AbstractBasePtr InferImplBroadcastGradientArgs(const AnalysisEnginePtr &, const 
 }
 
 AbstractBasePtr InferImplListReduce(const AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
-                                    const AbstractBasePtrList &args_spec_list) {
+                                    const AbstractBasePtrList &args_abs_list) {
   // Inputs: a fn, a list and an object of a subclass of a AbstractBase.
   MS_EXCEPTION_IF_NULL(engine);
   MS_EXCEPTION_IF_NULL(primitive);
   const std::string op_name = primitive->name();
   const size_t inputs_size = 3;
-  CheckArgsSize(op_name, args_spec_list, inputs_size);
-  AbstractFunctionPtr fn = CheckArg<AbstractFunction>(op_name, args_spec_list, 0);
-  AbstractListPtr lst = CheckArg<AbstractList>(op_name, args_spec_list, 1);
+  CheckArgsSize(op_name, args_abs_list, inputs_size);
+  AbstractFunctionPtr fn = CheckArg<AbstractFunction>(op_name, args_abs_list, 0);
+  AbstractListPtr lst = CheckArg<AbstractList>(op_name, args_abs_list, 1);
   MS_EXCEPTION_IF_NULL(lst);
-  AbstractBasePtr dflt = args_spec_list[2];
+  AbstractBasePtr dflt = args_abs_list[2];
 
   AbstractBasePtr list_type = AbstractJoin(lst->elements());
   auto result1 = engine->Execute(fn, lst->elements());
@@ -551,12 +552,12 @@ AbstractBasePtr InferImplListReduce(const AnalysisEnginePtr &engine, const Primi
 }
 
 AbstractBasePtr InferImplTupleReversed(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                       const AbstractBasePtrList &args_spec_list) {
+                                       const AbstractBasePtrList &args_abs_list) {
   // Inputs: a tuple
   MS_EXCEPTION_IF_NULL(primitive);
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 1);
-  AbstractTuplePtr input = CheckArg<AbstractTuple>(op_name, args_spec_list, 0);
+  CheckArgsSize(op_name, args_abs_list, 1);
+  AbstractTuplePtr input = CheckArg<AbstractTuple>(op_name, args_abs_list, 0);
   MS_EXCEPTION_IF_NULL(input);
   auto tuple_elements = input->elements();
   AbstractBasePtrList elem_list;
@@ -566,39 +567,39 @@ AbstractBasePtr InferImplTupleReversed(const AnalysisEnginePtr &, const Primitiv
 }
 
 AbstractBasePtr InferImplReduceShape(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                     const AbstractBasePtrList &args_spec_list) {
+                                     const AbstractBasePtrList &args_abs_list) {
   // Inputs: x_shape, axis
   MS_EXCEPTION_IF_NULL(primitive);
   const std::string op_name = primitive->name();
   constexpr size_t arg_size = 2;
-  CheckArgsSize(op_name, args_spec_list, arg_size);
-  AbstractTuplePtr shape_x = CheckArg<AbstractTuple>(op_name, args_spec_list, 0);
+  CheckArgsSize(op_name, args_abs_list, arg_size);
+  AbstractTuplePtr shape_x = CheckArg<AbstractTuple>(op_name, args_abs_list, 0);
   MS_EXCEPTION_IF_NULL(shape_x);
-  MS_EXCEPTION_IF_NULL(args_spec_list[1]);
+  MS_EXCEPTION_IF_NULL(args_abs_list[1]);
 
   auto x_shp_value = shape_x->BuildValue();
-  if (x_shp_value->isa<AnyValue>()) {
-    MS_LOG(EXCEPTION) << "The ReduceShape operator's data field can't be anything: " << args_spec_list[1]->ToString()
+  if (x_shp_value->isa<ValueAny>()) {
+    MS_LOG(EXCEPTION) << "The ReduceShape operator's data field can't be anything: " << args_abs_list[1]->ToString()
                       << ".";
   }
 
   // Axis can be scalar, tuple or list
   AbstractSequencePtr axis = nullptr;
-  if (args_spec_list[1]->isa<AbstractScalar>()) {
+  if (args_abs_list[1]->isa<AbstractScalar>()) {
     MS_LOG(DEBUG) << op_name << " evaluator second parameter is scalar.";
-    AbstractBasePtrList axis_list = {dyn_cast<AbstractScalar>(args_spec_list[1])};
+    AbstractBasePtrList axis_list = {dyn_cast<AbstractScalar>(args_abs_list[1])};
     axis = std::make_shared<AbstractTuple>(axis_list);
-  } else if (args_spec_list[1]->isa<AbstractSequence>()) {
+  } else if (args_abs_list[1]->isa<AbstractSequence>()) {
     MS_LOG(DEBUG) << "The type of second argument of ReduceShape operator is sequence.";
-    axis = args_spec_list[1]->cast<AbstractSequencePtr>();
+    axis = args_abs_list[1]->cast<AbstractSequencePtr>();
   } else {
     MS_LOG(EXCEPTION) << "The second argument of ReduceShape operator should be a scalar or tuple or list, "
-                      << "but got " << args_spec_list[1]->ToString() << ".";
+                      << "but got " << args_abs_list[1]->ToString() << ".";
   }
 
   auto axis_value = axis->BuildValue();
-  if (axis_value->isa<AnyValue>()) {
-    MS_LOG(EXCEPTION) << "The ReduceShape operator's data field can't be anything: " << args_spec_list[1]->ToString()
+  if (axis_value->isa<ValueAny>()) {
+    MS_LOG(EXCEPTION) << "The ReduceShape operator's data field can't be anything: " << args_abs_list[1]->ToString()
                       << ".";
   }
   auto axis_value_ptr = axis_value->cast<ValueSequencePtr>();
@@ -607,30 +608,30 @@ AbstractBasePtr InferImplReduceShape(const AnalysisEnginePtr &, const PrimitiveP
 }
 
 AbstractBasePtr InferImplTupleDiv(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                  const AbstractBasePtrList &args_spec_list) {
+                                  const AbstractBasePtrList &args_abs_list) {
   // Inputs: two tuples.
   MS_EXCEPTION_IF_NULL(primitive);
   const std::string op_name = primitive->name();
   constexpr size_t arg_size = 2;
-  CheckArgsSize(op_name, args_spec_list, arg_size);
-  AbstractTuplePtr shape_x = CheckArg<AbstractTuple>(op_name, args_spec_list, 0);
-  AbstractTuplePtr div_shp = CheckArg<AbstractTuple>(op_name, args_spec_list, 1);
+  CheckArgsSize(op_name, args_abs_list, arg_size);
+  AbstractTuplePtr shape_x = CheckArg<AbstractTuple>(op_name, args_abs_list, 0);
+  AbstractTuplePtr div_shp = CheckArg<AbstractTuple>(op_name, args_abs_list, 1);
   MS_EXCEPTION_IF_NULL(shape_x);
   MS_EXCEPTION_IF_NULL(div_shp);
   MS_LOG(INFO) << "The shape of dividend:" << shape_x->ToString() << ", the shape of divisor:" << div_shp->ToString();
 
   auto div_shp_value = div_shp->BuildValue();
   MS_EXCEPTION_IF_NULL(div_shp_value);
-  if (div_shp_value->isa<AnyValue>()) {
+  if (div_shp_value->isa<ValueAny>()) {
     MS_LOG(EXCEPTION) << "The 'tuple_div' operator shape's data field can't be anything, but got "
-                      << args_spec_list[0]->ToString() << ".";
+                      << args_abs_list[0]->ToString() << ".";
   }
 
   auto shape_x_value = shape_x->BuildValue();
   MS_EXCEPTION_IF_NULL(shape_x_value);
-  if (shape_x_value->isa<AnyValue>()) {
+  if (shape_x_value->isa<ValueAny>()) {
     MS_LOG(EXCEPTION) << "The 'tuple_div' operator shape's data field can't be anything, but got "
-                      << args_spec_list[1]->ToString() << ".";
+                      << args_abs_list[1]->ToString() << ".";
   }
 
   if (div_shp->size() != shape_x->size()) {
@@ -653,7 +654,7 @@ AbstractBasePtr InferImplTupleDiv(const AnalysisEnginePtr &, const PrimitivePtr 
       if (value_type) {
         str_type = value_type->ToString();
       } else {
-        str_type = "AnyValue";
+        str_type = "ValueAny";
       }
       MS_LOG(EXCEPTION) << "The data type of inputs of 'tuple_div' operator should be an int64 number, but got a "
                         << str_type << " number " << div_shape_data[i]->ToString() << ".";
@@ -677,11 +678,11 @@ AbstractBasePtr InferImplTupleDiv(const AnalysisEnginePtr &, const PrimitivePtr 
 }
 
 AbstractBasePtr InferImplTuple2Array(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                     const AbstractBasePtrList &args_spec_list) {
+                                     const AbstractBasePtrList &args_abs_list) {
   // Inputs: a tuple
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 1);
-  AbstractTuplePtr input = CheckArg<AbstractTuple>(op_name, args_spec_list, 0);
+  CheckArgsSize(op_name, args_abs_list, 1);
+  AbstractTuplePtr input = CheckArg<AbstractTuple>(op_name, args_abs_list, 0);
   MS_EXCEPTION_IF_NULL(input);
   py::tuple data_tuple = ValueToPyData(input->BuildValue());
   py::array data = py::array(data_tuple);
@@ -692,42 +693,15 @@ AbstractBasePtr InferImplTuple2Array(const AnalysisEnginePtr &, const PrimitiveP
   return ret;
 }
 
-AbstractBasePtr InferImplShapeMul(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                  const AbstractBasePtrList &args_spec_list) {
-  // Inputs: a tuple
-  // example: tuple = (1, 2, 3), shape_mul(tuple) = 1*2*3 = 6
-  const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 1);
-  AbstractTuplePtr shape_x = CheckArg<AbstractTuple>(op_name, args_spec_list, 0);
-
-  auto shpx_value = shape_x->BuildValue();
-  if (shpx_value->isa<AnyValue>()) {
-    MS_LOG(EXCEPTION) << "The ShapeMul operator shape's data field can't be anything, but got " << shape_x->ToString()
-                      << ".";
-  }
-
-  auto shpx_data = shpx_value->cast<ValueTuplePtr>()->value();
-
-  int64_t result = 1;
-  for (size_t i = 0; i < shpx_data.size(); i++) {
-    int64_t value = GetValue<int64_t>(shpx_data[i]);
-    result = IntMulWithOverflowCheck(result, value);
-  }
-
-  auto result_v = MakeValue(result);
-  MS_LOG(DEBUG) << "The infer result of ShapeMul is " << result_v->ToString();
-  return std::make_shared<AbstractScalar>(result_v, result_v->type());
-}
-
 AbstractBasePtr InferImplSliceGetItem(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                      const AbstractBasePtrList &args_spec_list) {
+                                      const AbstractBasePtrList &args_abs_list) {
   auto op_name = primitive->name();
   constexpr auto slice_getitem_input_size = 2;
-  CheckArgsSize(op_name, args_spec_list, slice_getitem_input_size);
-  AbstractSlicePtr slice_abs = CheckArg<AbstractSlice>(op_name, args_spec_list, 0);
+  CheckArgsSize(op_name, args_abs_list, slice_getitem_input_size);
+  AbstractSlicePtr slice_abs = CheckArg<AbstractSlice>(op_name, args_abs_list, 0);
   const std::map<std::string, AbstractBasePtr> result_map = {
     {kSliceStart, slice_abs->start()}, {kSliceStop, slice_abs->stop()}, {kSliceStep, slice_abs->step()}};
-  auto slice_attr = args_spec_list[1]->BuildValue();
+  auto slice_attr = args_abs_list[1]->BuildValue();
   MS_EXCEPTION_IF_NULL(slice_attr);
   if (!slice_attr->isa<StringImm>()) {
     MS_LOG(EXCEPTION) << "The second argument of SliceGetItem operator should be a string, but got "
@@ -742,21 +716,21 @@ AbstractBasePtr InferImplSliceGetItem(const AnalysisEnginePtr &, const Primitive
 }
 
 AbstractBasePtr InferImplMakeSlice(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                   const AbstractBasePtrList &args_spec_list) {
+                                   const AbstractBasePtrList &args_abs_list) {
   // Inputs: three scalars whose value is an int32 number.
   constexpr auto make_slice_input_size = 3;
-  CheckArgsSize(primitive->name(), args_spec_list, make_slice_input_size);
-  size_t args_size = args_spec_list.size();
+  CheckArgsSize(primitive->name(), args_abs_list, make_slice_input_size);
+  size_t args_size = args_abs_list.size();
   AbstractBasePtrList slice_args;
   for (size_t index = 0; index < args_size; index++) {
-    MS_EXCEPTION_IF_NULL(args_spec_list[index]);
-    if (args_spec_list[index]->isa<AbstractNone>()) {
-      slice_args.push_back(args_spec_list[index]);
-    } else if (args_spec_list[index]->isa<AbstractScalar>()) {
-      ValuePtr scalar_value = args_spec_list[index]->cast<AbstractScalarPtr>()->BuildValue();
+    MS_EXCEPTION_IF_NULL(args_abs_list[index]);
+    if (args_abs_list[index]->isa<AbstractNone>()) {
+      slice_args.push_back(args_abs_list[index]);
+    } else if (args_abs_list[index]->isa<AbstractScalar>()) {
+      ValuePtr scalar_value = args_abs_list[index]->cast<AbstractScalarPtr>()->BuildValue();
       MS_EXCEPTION_IF_NULL(scalar_value);
-      if (scalar_value->isa<IntegerImm>() || scalar_value == kAnyValue) {
-        slice_args.push_back(args_spec_list[index]);
+      if (scalar_value->isa<IntegerImm>() || scalar_value == kValueAny) {
+        slice_args.push_back(args_abs_list[index]);
       } else if (scalar_value->isa<BoolImm>()) {
         ValuePtr scalar_index = MakeValue(static_cast<int64_t>(scalar_value->cast<BoolImmPtr>()->value()));
         slice_args.push_back(scalar_index->ToAbstract());
@@ -766,8 +740,8 @@ AbstractBasePtr InferImplMakeSlice(const AnalysisEnginePtr &, const PrimitivePtr
         MS_EXCEPTION(TypeError) << "Slice indices must be integers or bool. But got a " << type->ToString()
                                 << " number.";
       }
-    } else if (args_spec_list[index]->isa<AbstractTensor>()) {
-      auto arg = args_spec_list[index]->cast<AbstractTensorPtr>();
+    } else if (args_abs_list[index]->isa<AbstractTensor>()) {
+      auto arg = args_abs_list[index]->cast<AbstractTensorPtr>();
       TypePtr tensor_dtype = arg->element()->BuildType();
       auto build_value = arg->BuildValue();
       MS_EXCEPTION_IF_NULL(build_value);
@@ -792,11 +766,11 @@ AbstractBasePtr InferImplMakeSlice(const AnalysisEnginePtr &, const PrimitivePtr
                                   << tensor_dtype->ToString();
         }
       } else {
-        slice_args.push_back(args_spec_list[index]);
+        slice_args.push_back(args_abs_list[index]);
       }
     } else {
       MS_EXCEPTION(TypeError) << "The " << index << "th input of MakeSlice operator should be scalar, none or tensor, "
-                              << "but got " << args_spec_list[index]->ToString() << ".";
+                              << "but got " << args_abs_list[index]->ToString() << ".";
     }
   }
   // Slice: start, end, step
@@ -808,36 +782,26 @@ AbstractBasePtr InferImplMakeSlice(const AnalysisEnginePtr &, const PrimitivePtr
 }
 
 AbstractBasePtr InferImplStopGradient(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                      const AbstractBasePtrList &args_spec_list) {
+                                      const AbstractBasePtrList &args_abs_list) {
   // Inputs: any value;
-  CheckArgsSize(primitive->name(), args_spec_list, 1);
-  return args_spec_list[0]->Clone();
-}
-
-AbstractBasePtr InferImplTupleEqual(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                    const AbstractBasePtrList &args_spec_list) {
-  return InferImplTupleOrListEqual<AbstractTuple>(primitive->name(), args_spec_list);
-}
-
-AbstractBasePtr InferImplListEqual(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                   const AbstractBasePtrList &args_spec_list) {
-  return InferImplTupleOrListEqual<AbstractList>(primitive->name(), args_spec_list);
+  CheckArgsSize(primitive->name(), args_abs_list, 1);
+  return args_abs_list[0]->Clone();
 }
 
 AbstractBasePtr InferImplDictLen(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                 const AbstractBasePtrList &args_spec_list) {
-  return InferTupleOrListOrDictLen<AbstractDictionary>(primitive->name(), args_spec_list);
+                                 const AbstractBasePtrList &args_abs_list) {
+  return InferTupleOrListOrDictLen<AbstractDictionary>(primitive->name(), args_abs_list);
 }
 
 AbstractBasePtr InferImplJ(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                           const AbstractBasePtrList &args_spec_list) {
+                           const AbstractBasePtrList &args_abs_list) {
   // args: An object of AbstractFunction.
-  CheckArgsSize(primitive->name(), args_spec_list, 1);
-  MS_LOG(DEBUG) << "evaluate J: " << args_spec_list[0]->ToString();
+  CheckArgsSize(primitive->name(), args_abs_list, 1);
+  MS_LOG(DEBUG) << "evaluate J: " << args_abs_list[0]->ToString();
 
-  AbstractFunctionPtr x = dyn_cast<AbstractFunction>(args_spec_list[0]);
+  AbstractFunctionPtr x = dyn_cast<AbstractFunction>(args_abs_list[0]);
   if (x == nullptr) {
-    return std::make_shared<AbstractJTagged>(args_spec_list[0]);
+    return std::make_shared<AbstractJTagged>(args_abs_list[0]);
   }
 
   AbstractFuncAtomPtrList jv;
@@ -851,12 +815,12 @@ AbstractBasePtr InferImplJ(const AnalysisEnginePtr &, const PrimitivePtr &primit
 }
 
 AbstractBasePtr InferImplTaylor(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const AbstractBasePtrList &args_spec_list) {
+                                const AbstractBasePtrList &args_abs_list) {
   // args: An object of AbstractFunction.
-  CheckArgsSize(primitive->name(), args_spec_list, 1);
-  MS_LOG(DEBUG) << "evaluate Taylor: " << args_spec_list[0]->ToString();
+  CheckArgsSize(primitive->name(), args_abs_list, 1);
+  MS_LOG(DEBUG) << "evaluate Taylor: " << args_abs_list[0]->ToString();
 
-  AbstractFunctionPtr x = dyn_cast<AbstractFunction>(args_spec_list[0]);
+  AbstractFunctionPtr x = dyn_cast<AbstractFunction>(args_abs_list[0]);
   MS_EXCEPTION_IF_NULL(x);
 
   AbstractFuncAtomPtrList taylor_v;
@@ -870,13 +834,13 @@ AbstractBasePtr InferImplTaylor(const AnalysisEnginePtr &, const PrimitivePtr &p
 }
 
 AbstractBasePtr InferImplShard(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                               const AbstractBasePtrList &args_spec_list) {
+                               const AbstractBasePtrList &args_abs_list) {
   // Inputs: func, in_axes, out_axes, device, level.
   constexpr size_t shard_input_size = 5;
-  CheckArgsSize(primitive->name(), args_spec_list, shard_input_size);
-  MS_LOG(DEBUG) << "Evaluate Shard: " << args_spec_list[0]->ToString();
+  CheckArgsSize(primitive->name(), args_abs_list, shard_input_size);
+  MS_LOG(DEBUG) << "Evaluate Shard: " << args_abs_list[0]->ToString();
 
-  AbstractFunctionPtr x = dyn_cast<AbstractFunction>(args_spec_list[0]);
+  AbstractFunctionPtr x = dyn_cast<AbstractFunction>(args_abs_list[0]);
   MS_EXCEPTION_IF_NULL(x);
 
   AbstractFuncAtomPtrList shard_v;
@@ -890,10 +854,10 @@ AbstractBasePtr InferImplShard(const AnalysisEnginePtr &, const PrimitivePtr &pr
 }
 
 AbstractBasePtr InferImplVmap(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                              const AbstractBasePtrList &args_spec_list) {
+                              const AbstractBasePtrList &args_abs_list) {
   // args: An object of AbstractFunction.
-  CheckArgsSize(primitive->name(), args_spec_list, 1);
-  auto fn_arg = args_spec_list[0];
+  CheckArgsSize(primitive->name(), args_abs_list, 1);
+  auto fn_arg = args_abs_list[0];
   MS_LOG(DEBUG) << "Evaluate Vmap: " << fn_arg->ToString() << ".";
 
   AbstractFuncAtomPtrList vmap_v;
@@ -927,18 +891,18 @@ AbstractBasePtr InferImplVmap(const AnalysisEnginePtr &, const PrimitivePtr &pri
 }
 
 AbstractBasePtr InferImplFakeBprop(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                   const AbstractBasePtrList &args_spec_list) {
+                                   const AbstractBasePtrList &args_abs_list) {
   // Inputs: a tensor.
-  CheckArgsSize(primitive->name(), args_spec_list, 1);
-  return args_spec_list[0]->Broaden();
+  CheckArgsSize(primitive->name(), args_abs_list, 1);
+  return args_abs_list[0]->Broaden();
 }
 
-void GetStringAndNumberFromAbstract(const std::string &op_name, const AbstractBasePtrList &args_spec_list,
+void GetStringAndNumberFromAbstract(const std::string &op_name, const AbstractBasePtrList &args_abs_list,
                                     std::string *str, int64_t *num) {
   constexpr size_t args_num = 2;
-  CheckArgsSize(op_name, args_spec_list, args_num);
-  AbstractScalarPtr scalar_x = CheckArg<AbstractScalar>(op_name, args_spec_list, 0);
-  AbstractScalarPtr scalar_y = CheckArg<AbstractScalar>(op_name, args_spec_list, 1);
+  CheckArgsSize(op_name, args_abs_list, args_num);
+  AbstractScalarPtr scalar_x = CheckArg<AbstractScalar>(op_name, args_abs_list, 0);
+  AbstractScalarPtr scalar_y = CheckArg<AbstractScalar>(op_name, args_abs_list, 1);
   ValuePtr value_x = scalar_x->BuildValue();
   ValuePtr value_y = scalar_y->BuildValue();
 
@@ -969,12 +933,12 @@ void GetStringAndNumberFromAbstract(const std::string &op_name, const AbstractBa
 }
 
 AbstractBasePtr InferImplStringMul(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                   const AbstractBasePtrList &args_spec_list) {
+                                   const AbstractBasePtrList &args_abs_list) {
   // Inputs: a string and an integer.
   std::string str;
   int64_t num = 0;
   const std::string op_name = primitive->name();
-  GetStringAndNumberFromAbstract(op_name, args_spec_list, &str, &num);
+  GetStringAndNumberFromAbstract(op_name, args_abs_list, &str, &num);
   std::string res;
   // If num is less than or equal to 0, return an empty string.
   if (num > 0) {
@@ -986,12 +950,12 @@ AbstractBasePtr InferImplStringMul(const AnalysisEnginePtr &, const PrimitivePtr
 }
 
 AbstractBasePtr InferImplStringGetItem(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                       const AbstractBasePtrList &args_spec_list) {
+                                       const AbstractBasePtrList &args_abs_list) {
   // Inputs: a string and an integer.
   std::string str;
   int64_t num = 0;
   const std::string op_name = primitive->name();
-  GetStringAndNumberFromAbstract(op_name, args_spec_list, &str, &num);
+  GetStringAndNumberFromAbstract(op_name, args_abs_list, &str, &num);
   int64_t len = SizeToLong(str.length());
   if (num >= len || num < -len) {
     MS_LOG(EXCEPTION) << "String index out of range, expect:[" << -len << ", " << (len - 1) << "], but got " << num
@@ -1021,7 +985,6 @@ bool PrimNeedFrontendInferValue(const PrimitivePtr &primitive) {
   return false;
 }
 
-// using R = PrimitiveEvalImplMap::mapped_type;
 static PrimitiveEvalImplMap frontend_prim_infer_map{
   // frontend
 };
@@ -1062,23 +1025,23 @@ AbstractBasePtr SetAdapterFlag(const std::string &op_name, const AbstractBasePtr
 }
 
 AbstractBasePtr InferImplConvertToAdapterTensor(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                                const AbstractBasePtrList &args_spec_list) {
+                                                const AbstractBasePtrList &args_abs_list) {
   // Inputs: a tensor.
   constexpr size_t args_num = 1;
   constexpr size_t input_index = 0;
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, args_num);
-  return SetAdapterFlag(op_name, args_spec_list[input_index], true);
+  CheckArgsSize(op_name, args_abs_list, args_num);
+  return SetAdapterFlag(op_name, args_abs_list[input_index], true);
 }
 
 AbstractBasePtr InferImplConvertToMsTensor(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                           const AbstractBasePtrList &args_spec_list) {
+                                           const AbstractBasePtrList &args_abs_list) {
   // Inputs: a tensor.
   constexpr size_t args_num = 1;
   constexpr size_t input_index = 0;
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, args_num);
-  return SetAdapterFlag(op_name, args_spec_list[input_index], false);
+  CheckArgsSize(op_name, args_abs_list, args_num);
+  return SetAdapterFlag(op_name, args_abs_list[input_index], false);
 }
 
 #ifndef _MSC_VER
@@ -1089,10 +1052,8 @@ REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(StringGetItem, prim::kPrimStringGetItem, Infe
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(TupleReversed, prim::kPrimTupleReversed, InferImplTupleReversed, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(TupleDiv, prim::kPrimTupleDiv, InferImplTupleDiv, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(TupleToArray, prim::kPrimTupleToArray, InferImplTuple2Array, nullptr);
-REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(TupleEqual, prim::kPrimTupleEqual, InferImplTupleEqual, nullptr);
 // List
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(ListReduce, prim::kPrimListReduce, InferImplListReduce, nullptr);
-REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(ListEqual, prim::kPrimListEqual, InferImplListEqual, nullptr);
 // Dict
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(DictLen, prim::kPrimDictLen, InferImplDictLen, nullptr);
 // Slice
@@ -1105,7 +1066,6 @@ REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(HasType, prim::kPrimHasType, InferImplHasType
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(IsInstance, prim::kPrimIsInstance, InferImplIsInstance, nullptr);
 // Shape
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(ReducedShape, prim::kPrimReducedShape, InferImplReduceShape, nullptr);
-REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(ShapeMul, prim::kPrimShapeMul, InferImplShapeMul, nullptr);
 // Auto-Grad
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(StopGradient, prim::kPrimStopGradient, InferImplStopGradient, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(FakeBprop, prim::kPrimFakeBprop, InferImplFakeBprop, nullptr);
@@ -1135,13 +1095,9 @@ void RegPrimitiveFrontEval() {
                                                 InferImplTupleDiv, nullptr);
   abstract::RegisterStandardPrimitiveEvalHelper(abstract::GetFrontendPrimitiveInferMapPtr(), prim::kPrimTupleToArray,
                                                 InferImplTuple2Array, nullptr);
-  abstract::RegisterStandardPrimitiveEvalHelper(abstract::GetFrontendPrimitiveInferMapPtr(), prim::kPrimTupleEqual,
-                                                InferImplTupleEqual, nullptr);
   // List
   abstract::RegisterStandardPrimitiveEvalHelper(abstract::GetFrontendPrimitiveInferMapPtr(), prim::kPrimListReduce,
                                                 InferImplListReduce, nullptr);
-  abstract::RegisterStandardPrimitiveEvalHelper(abstract::GetFrontendPrimitiveInferMapPtr(), prim::kPrimListEqual,
-                                                InferImplListEqual, nullptr);
   // Dict
   abstract::RegisterStandardPrimitiveEvalHelper(abstract::GetFrontendPrimitiveInferMapPtr(), prim::kPrimDictLen,
                                                 InferImplDictLen, nullptr);
@@ -1162,8 +1118,6 @@ void RegPrimitiveFrontEval() {
   // Shape
   abstract::RegisterStandardPrimitiveEvalHelper(abstract::GetFrontendPrimitiveInferMapPtr(), prim::kPrimReducedShape,
                                                 InferImplReduceShape, nullptr);
-  abstract::RegisterStandardPrimitiveEvalHelper(abstract::GetFrontendPrimitiveInferMapPtr(), prim::kPrimShapeMul,
-                                                InferImplShapeMul, nullptr);
   // Auto-Grad
   abstract::RegisterStandardPrimitiveEvalHelper(abstract::GetFrontendPrimitiveInferMapPtr(), prim::kPrimStopGradient,
                                                 InferImplStopGradient, nullptr);

@@ -23,7 +23,7 @@
 #include <set>
 #include <unordered_map>
 #include "include/model.h"
-#include "src/litert/kernel_exec.h"
+#include "src/executor/kernel_exec.h"
 #include "src/litert/lite_model.h"
 #include "src/litert/inner_context.h"
 #include "src/common/prim_util.h"
@@ -40,7 +40,7 @@ constexpr int kMinSubgraphCost = 50;
 constexpr double kDefaultGpu = 0.5;
 class SearchSubGraph {
  public:
-  enum TensorType { NORMAL, CONST, INPUT };
+  enum TensorType { NORMAL, CONSTANT, INPUT };
 
   struct Tensor {
     std::vector<uint32_t> in_nodes_; /* used current tensor as input */

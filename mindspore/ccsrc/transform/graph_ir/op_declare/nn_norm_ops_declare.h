@@ -21,7 +21,6 @@
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
 #include "ops/nn_norm_ops.h"
 
-namespace mindspore::transform {
 DECLARE_OP_ADAPTER(SmoothL1LossV2)
 DECLARE_OP_USE_OUTPUT(SmoothL1LossV2)
 
@@ -63,6 +62,13 @@ DECLARE_OP_USE_OUTPUT(LRNGrad)
 
 DECLARE_OP_ADAPTER(DropOutDoMask)
 DECLARE_OP_USE_OUTPUT(DropOutDoMask)
+
+DECLARE_OP_ADAPTER(DropOutDoMaskV3)
+DECLARE_OP_USE_OUTPUT(DropOutDoMaskV3)
+
+DECLARE_OP_ADAPTER(DropOutDoMaskV3D)
+DECLARE_OP_USE_OUTPUT(DropOutDoMaskV3D)
+DECLARE_OP_USE_INPUT_ATTR(DropOutDoMaskV3D)
 
 DECLARE_OP_ADAPTER(SoftmaxCrossEntropyWithLogits)
 DECLARE_OP_USE_OUTPUT(SoftmaxCrossEntropyWithLogits)
@@ -109,5 +115,4 @@ DECLARE_OP_USE_OUTPUT(SoftmaxGradExt)
 
 DECLARE_OP_ADAPTER(ConfusionSoftmaxGrad)
 DECLARE_OP_USE_OUTPUT(ConfusionSoftmaxGrad)
-}  // namespace mindspore::transform
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_IMAGE_OPS_DECLARE_H_

@@ -48,7 +48,7 @@ int CpuAxis2GpuAxis(size_t ndim, int cpu_axis, int *gpu_axis) {
   }
 
   const auto &axis_map = kCpuAxis2GpuAxisMapTable[ndim - 1];
-  if ((cpu_axis < 0) || (cpu_axis >= axis_map.size())) {
+  if ((cpu_axis < 0) || (static_cast<size_t>(cpu_axis) >= axis_map.size())) {
     MS_LOG(WARNING) << "Input cpu axis: " << cpu_axis << " is out of range [0," << axis_map.size() << "]";
     return RET_ERROR;
   }
@@ -220,10 +220,6 @@ std::string OpenCLKernel::OpenCLKernelHeader() {
 }
 
 bool OpenCLKernel::MallocDataDone() {
-  if ((op_parameter_->type_ >= PrimType::PrimType_InnerOpMin) &&
-      (op_parameter_->type_ < PrimType::PrimType_InnerOpMax)) {
-    return false;
-  }
   for (auto &out_tensor : out_tensors_) {
     if (out_tensor->data() == nullptr) {
       return false;
@@ -277,6 +273,7 @@ int OpenCLKernel::PreProcess() {
     }
     output->ResetRefCount();
   }
+  is_oversize_kernel_ = ocl_runtime_->GetAllocator()->IsOverSize();
   return RET_OK;
 }
 

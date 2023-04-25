@@ -62,7 +62,7 @@ build_mindspore()
         CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_MPI=ON"
     fi
     if [[ "X$ENABLE_D" = "Xon" ]]; then
-        CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_D=ON"
+        CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_D=ON -DASCEND_VERSION=${ASCEND_VERSION}"
     fi
     if [[ "X$ENABLE_GPU" = "Xon" ]]; then
         CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_GPU=ON"
@@ -111,6 +111,9 @@ build_mindspore()
     fi
     if [[ "X$FASTER_BUILD_FOR_PLUGINS" == "Xon" ]]; then
         CMAKE_ARGS="${CMAKE_ARGS} -DONLY_BUILD_DEVICE_PLUGINS=ON"
+    fi
+    if [[ "X$ENABLE_AIO" = "Xon" ]]; then
+        CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_AIO=ON"
     fi
     echo "${CMAKE_ARGS}"
     if [[ "X$INC_BUILD" = "Xoff" ]]; then

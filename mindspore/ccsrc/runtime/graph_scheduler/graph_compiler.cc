@@ -23,31 +23,34 @@
 #include "runtime/graph_scheduler/graph_scheduler.h"
 #include "runtime/device/device_address_utils.h"
 #include "runtime/pynative/op_executor.h"
-#include "runtime/device/device_address.h"
+#include "include/backend/device_address.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/pynative/op_runtime_info.h"
+#include "runtime/pynative/op_compiler.h"
 #include "include/common/utils/convert_utils.h"
-#include "common/graph_kernel/graph_kernel_flags.h"
+#include "backend/common/graph_kernel/graph_kernel_flags.h"
+#include "backend/common/optimizer/common_backend_optimization.h"
 #include "utils/ms_context.h"
 #include "ir/tensor.h"
 #include "kernel/common_utils.h"
-#include "profiler/device/profiling.h"
-#include "backend/common/optimizer/helper.h"
+#include "include/backend/debug/profiler/profiling.h"
+#include "include/backend/optimizer/helper.h"
 #include "base/base_ref_utils.h"
 #include "include/common/debug/dump_proto.h"
 #include "include/common/utils/parallel_context.h"
 #include "plugin/device/cpu/hal/hardware/cpu_device_context.h"
 #ifdef ENABLE_DEBUGGER
-#include "debug/debugger/debugger.h"
+#include "include/backend/debug/debugger/debugger.h"
 #endif
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/anf_ir_dump.h"
 #endif
 #ifndef ENABLE_SECURITY
-#include "debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "include/backend/optimizer/graph_optimizer.h"
 #endif
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "ps/ps_context.h"
+#include "include/backend/distributed/ps/ps_context.h"
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
 #endif
 
@@ -93,7 +96,7 @@ AnfNodePtr FetchRealNodeByNopNode(const AnfNodePtr &node) {
 
   const auto &inputs = cnode->inputs();
   if (inputs.size() <= 1) {
-    MS_LOG(EXCEPTION) << "Invalid cnode:" << cnode->DebugString();
+    MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid cnode:" << cnode->DebugString();
   }
   return FetchRealNodeByNopNode(inputs[1]);
 }
@@ -142,19 +145,6 @@ void EliminateNodesFromGraph(CNode *node, const std::set<AnfNodePtr> &eliminate_
     EliminateNodesFromGraph(cnode.get(), eliminate_nodes, checked_nodes);
   }
   node->set_inputs(new_inputs);
-}
-
-// Check whether a cnode has a monad input.
-bool HasMonadInput(const CNodePtr &cnode) {
-  MS_EXCEPTION_IF_NULL(cnode);
-  const auto &inputs = cnode->inputs();
-  for (const auto &input : inputs) {
-    MS_EXCEPTION_IF_NULL(input);
-    if (HasAbstractMonad(input)) {
-      return true;
-    }
-  }
-  return false;
 }
 
 // Collect all nopnodes which are input of kernel that not support multi-thread execute.
@@ -223,7 +213,8 @@ void OptimizeNopNode(KernelGraph *graph) {
     }
     // The nopnode which satisfies the following conditions cannot be eliminated and set to ref node:
     // 1.dynamic shape 2.side effect 3. must not be eliminated.
-    if (graph->is_dynamic_shape() || HasMonadInput(cnode) || (invalid_nopnodes.find(cnode) != invalid_nopnodes.end())) {
+    if (graph->is_dynamic_shape() || common::AnfAlgo::HasMonadInput(cnode) ||
+        (invalid_nopnodes.find(cnode) != invalid_nopnodes.end())) {
       (void)new_execution_order.emplace_back(cnode);
       (void)nop_nodes_need_set_ref.emplace_back(cnode);
     } else {
@@ -232,12 +223,19 @@ void OptimizeNopNode(KernelGraph *graph) {
     }
   }
 
-  // Add the ref node pairs.
+  // Eliminate the nop nodes.
+  std::set<CNode *> checked_nodes;
+  MS_EXCEPTION_IF_NULL(graph->return_node());
+  EliminateNodesFromGraph(graph->return_node().get(), nop_nodes_need_eliminated, &checked_nodes);
+  graph->set_execution_order(new_execution_order);
+
+  // Add the ref node pairs, which must be after elimination to avoid using elimination nodes.
   for (auto &ref_node : nop_nodes_need_set_ref) {
     MS_EXCEPTION_IF_NULL(ref_node);
     auto input_node = common::AnfAlgo::GetInputNode(ref_node, 0);
     MS_EXCEPTION_IF_NULL(input_node);
-    auto origin_pair = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, true);
+    // Record the original information of ref node.
+    auto origin_pair = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, false);
     MS_EXCEPTION_IF_NULL(origin_pair.first);
     // The device address of parameter as input may be not the running used in the heterogeneous or control flow
     // scenarios, and not set the ref node.
@@ -252,11 +250,6 @@ void OptimizeNopNode(KernelGraph *graph) {
                  << " to input " << origin_pair.first->fullname_with_scope() << ", index: " << origin_pair.second;
     graph->AddRefCorrespondPairs(std::make_pair(ref_node, 0), origin_pair);
   }
-
-  std::set<CNode *> checked_nodes;
-  MS_EXCEPTION_IF_NULL(graph->return_node());
-  EliminateNodesFromGraph(graph->return_node().get(), nop_nodes_need_eliminated, &checked_nodes);
-  graph->set_execution_order(new_execution_order);
 }
 
 bool IsEnableZeroCopy(bool run_in_pynative) {
@@ -290,10 +283,6 @@ bool IsEnableZeroCopy(bool run_in_pynative) {
   if (is_parallel_mode) {
     return false;
   }
-
-  if (common::GetEnv("DISABLE_ZERO_COPY") == "1") {
-    return false;
-  }
   return true;
 }
 }  // namespace
@@ -303,12 +292,15 @@ void SetRunGraphBySingleOpFlag(const KernelGraphPtr &graph) {
     bool enable = false;
     if (!AnfAlgo::NodeValueIsFuncGraph(node->input(0))) {
       if (kernel::IfNeedSkipResize(node) && graph->has_flag(kFlagPyNativeRunInGraph)) {
-        MS_LOG(DEBUG) << "Enable Run Graph By Single Op";
+        MS_LOG(INFO) << "Enable Run Graph By Single Op";
         enable = true;
       }
     }
     // BpGraph contain bprop_cut node.
-    if (common::AnfAlgo::IsControlOpExecInBackend(node) || enable) {
+    auto contain_bprop_cut = common::AnfAlgo::IsControlOpExecInBackend(node);
+    if (enable || contain_bprop_cut) {
+      MS_LOG(INFO) << "Set kFlagEnableRunGraphBySingleOp: NeedSkipResize:" << enable
+                   << "     BpGraph contain bprop_cut node:" << contain_bprop_cut;
       graph->set_flag(kFlagEnableRunGraphBySingleOp, true);
       break;
     }
@@ -387,6 +379,41 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   return graph_id;
 }
 
+namespace {
+void OptimizeDynamicGraph(const KernelGraphPtr &graph, const DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(device_context);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+#ifdef ENABLE_DUMP_IR
+  if (context_ptr->CanDump(kIntroductory)) {
+    std::string file_name = "hwopt_d_before_opt_dynamic_graph_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(file_name, graph);
+    DumpIRProto(graph, "before_opt_dynamic_graph_hwopt_" + std::to_string(graph->graph_id()));
+  }
+#endif
+  auto opt = std::make_shared<opt::GraphOptimizer>();
+  opt->AddPassManager(opt::GetEliminateIllegalDataTypePassManager());
+  // Unify the MindIR, must be before of the graph optimization.
+  auto deprecated_kernel_executor =
+    dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->kernel_executor_.get());
+  if (deprecated_kernel_executor != nullptr) {
+    deprecated_kernel_executor->AddUnifyMindIRPass(opt);
+  } else {
+    opt->AddPassManager(opt::GetCommonUnifyMindIRPassManager());
+  }
+  opt->AddPassManager(opt::GetBackendCommonOptimizationPassManagerPtr(graph));
+  (void)opt->Optimize(graph);
+  graph->SetExecOrderByDefault();
+#ifdef ENABLE_DUMP_IR
+  if (context_ptr->CanDump(kIntroductory)) {
+    std::string file_name = "hwopt_d_after_opt_dynamic_graph_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(file_name, graph);
+  }
+#endif
+}
+}  // namespace
+
 GraphId GraphCompiler::CompileDynamicGraph(const GraphSegmentPtr &segment, const AnfNodePtrList &outputs,
                                            const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(session_);
@@ -401,23 +428,14 @@ GraphId GraphCompiler::CompileDynamicGraph(const GraphSegmentPtr &segment, const
 
   // Dynamic shape or dynamic graph structure flag.
   graph->set_flag(kAttrMutableKernel, true);
+  MS_LOG(INFO) << "Set kFlagEnableRunGraphBySingleOp: Dynamic shape or dynamic graph structure flag";
   graph->set_flag(kFlagEnableRunGraphBySingleOp, true);
 
-  opt::EliminateIllegalDataTypePass(graph);
-  // Unify the MindIR, must be before of the graph optimization.
-  auto deprecated_kernel_executor =
-    dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->kernel_executor_.get());
-  if (deprecated_kernel_executor != nullptr) {
-    deprecated_kernel_executor->UnifyMindIR(graph);
-  } else {
-    opt::CommonUnifyMindIR(graph);
-  }
+  OptimizeDynamicGraph(graph, device_context);
 
-  // The graph common optimization.
   graph->UpdateGraphAquireGilAttr();
-  opt::BackendCommonOptimization(graph);
   graph->SetInputNodes();
-  auto manager = MakeManager({graph});
+  auto manager = Manage(graph);
   if (manager) {
     manager->AddFuncGraph(graph);
     graph->set_manager(manager);
@@ -433,9 +451,10 @@ GraphId GraphCompiler::CompileDynamicGraph(const GraphSegmentPtr &segment, const
   graph->set_root_graph_id(graph_id);
   session_->DumpGraphs({graph});
 
-  auto exec_nodes = graph->execution_order();
-  std::for_each(exec_nodes.begin(), exec_nodes.end(),
-                [](const CNodePtr &node) { common::AnfAlgo::SetNodeAttr(kAttrMutableKernel, MakeValue(true), node); });
+  auto &exec_nodes = graph->execution_order();
+  (void)std::for_each(exec_nodes.begin(), exec_nodes.end(), [](const CNodePtr &node) {
+    common::AnfAlgo::SetNodeAttr(kAttrMutableKernel, MakeValue(true), node);
+  });
 
   MS_LOG(INFO) << "Status record: end compile graph. graph id: " << graph_id;
   return graph_id;
@@ -458,6 +477,7 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
     graph->set_root_graph_id(root_graph->graph_id());
     graph->set_run_mode(device::RunMode::kGraphMode);
     graph->set_is_loop_count_sink(true);
+    graph->set_attrs(func_graph->attrs());
     // Convert the illegal data type.
     opt::EliminateIllegalDataTypePass(graph);
   }
@@ -530,6 +550,7 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
   } else {
     for (auto &node : root_graph->execution_order()) {
       if (common::AnfAlgo::IsControlOpExecInBackend(node)) {
+        MS_LOG(INFO) << "Set kFlagEnableRunGraphBySingleOp: IsControlOpExecInBackend";
         root_graph->set_flag(kFlagEnableRunGraphBySingleOp, true);
       }
     }
@@ -608,7 +629,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 
   // Adjust kernel graph before run graph.
   device_context->kernel_executor_->PreprocessBeforeRun(graph);
-
+  graph->UpdateInternalParameter();
   // Create device address for all anf nodes of graph.
   CreateDeviceAddress(graph, device_context);
 
@@ -694,7 +715,8 @@ void GraphCompiler::GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const
   MS_EXCEPTION_IF_NULL(graph_info);
   *op_run_info = session_->GetSingleOpRunInfo(kernel, *graph_info, tensor_info, graph_output_info);
   (*op_run_info)->base_op_run_info.use_dynamic_shape_process = use_dynamic_shape_process;
-  session_->GetSingleOpGraphInfo(kernel, tensor_info, graph_info, *op_run_info);
+  *graph_info =
+    pynative::OpCompiler::GetInstance().GetSingleOpGraphInfo((*op_run_info)->base_op_run_info, (*op_run_info)->op_prim);
   MS_EXCEPTION_IF_NULL(*op_run_info);
   (*op_run_info)->base_op_run_info.graph_info = *graph_info;
 }

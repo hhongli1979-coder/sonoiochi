@@ -24,14 +24,14 @@
 #include "utils/log_adapter.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/pynative/graph_adapter.h"
-#include "distributed/recovery/recovery_context.h"
+#include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/common/utils/scoped_long_running.h"
 #include "include/common/utils/callbacks.h"
 #ifdef ENABLE_DEBUGGER
-#include "debug/debugger/debugger.h"
+#include "include/backend/debug/debugger/debugger.h"
 #endif
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "ps/ps_context.h"
+#include "include/backend/distributed/ps/ps_context.h"
 #endif
 
 namespace mindspore {
@@ -47,122 +47,21 @@ Backend::Backend(const std::string &name) : name_(name), is_multi_graph_sink_(fa
   convert_fn_ = MsVmConvert;
 }
 
-namespace {
-using Tensor = tensor::Tensor;
-bool CheckValidTensorTuple(const std::vector<ValuePtr> &values) {
-  if (values.empty() || values[0] == nullptr || (!values[0]->isa<tensor::Tensor>())) {
-    return false;
-  }
-  const auto &const_tensor = values[0]->cast<TensorPtr>();
-  MS_EXCEPTION_IF_NULL(const_tensor);
-  const auto &const_shape = const_tensor->shape();
-  const auto &const_type_id = const_tensor->data_type();
-  size_t const_size = const_tensor->Size();
-  for (size_t i = 1; i < values.size(); ++i) {
-    if (values[i] == nullptr || (!values[i]->isa<Tensor>())) {
-      MS_LOG(ERROR) << "Invalid value:" << (values[i] == nullptr ? "nullptr" : values[i]->ToString()) << " index:" << i
-                    << " in value tuple";
-      return false;
-    }
-    const auto &tensor = values[i]->cast<TensorPtr>();
-    MS_EXCEPTION_IF_NULL(tensor);
-    const auto &shape = tensor->shape();
-    const auto &type_id = tensor->data_type();
-    size_t size = tensor->Size();
-    if (shape != const_shape || type_id != const_type_id || size != const_size) {
-      return false;
-    }
-  }
-  return true;
-}
-// In dynamic sequence, since the number of members is not determined in compile time, the entire sequence needs
-// to be placed in single tensor, and the shape of the tuple needs to be recorded in the tensor, so that the shape
-// of the tensor can be accurately restored during the dynamic shape derivation process in runtime.
-TensorPtr SequenceToTensor(const ValuePtr &value) {
-  MS_EXCEPTION_IF_NULL(value);
-  if (!value->isa<ValueSequence>()) {
-    MS_LOG(EXCEPTION) << "Invalid sequence value:" << value->ToString();
-  }
-
-  const auto &sequence_value = value->cast<ValueSequencePtr>();
-  const auto &values = sequence_value->value();
-  if (values.empty() || values[0] == nullptr || ((!values[0]->isa<Scalar>()) && (!values[0]->isa<Tensor>()))) {
-    MS_LOG(WARNING) << "Empty sequence in sequence value:" << value->ToString();
-    return std::make_shared<tensor::Tensor>();
-  }
-
-  if (values[0]->isa<Tensor>()) {
-    MS_LOG(DEBUG) << "Check dynamic tuple tensor";
-    if (!CheckValidTensorTuple(values)) {
-      MS_LOG(EXCEPTION) << "Invalid dynamic sequence tuple:" << value->ToString();
-    }
-    const auto &tensor = values[0]->cast<TensorPtr>();
-    MS_EXCEPTION_IF_NULL(tensor);
-    size_t size = tensor->Size();
-    const auto &type_id = tensor->data_type();
-    ShapeVector shape_vector{SizeToLong(values.size())};
-    auto single_shape_vector = tensor->shape();
-    const auto &single_shape = std::make_shared<abstract::Shape>(single_shape_vector);
-    shape_vector.insert(shape_vector.end(), single_shape_vector.begin(), single_shape_vector.end());
-    const auto &shape = std::make_shared<abstract::Shape>(shape_vector);
-    auto new_tensor = std::make_shared<tensor::Tensor>(type_id, shape_vector);
-    MS_EXCEPTION_IF_NULL(new_tensor);
-    const auto dst_ptr = new_tensor->data_c();
-    MS_EXCEPTION_IF_NULL(dst_ptr);
-    MS_LOG(DEBUG) << "Copy start, dst size:" << new_tensor->data().nbytes();
-    for (size_t i = 0; i < values.size(); ++i) {
-      const auto &sub_value = values[i];
-      MS_EXCEPTION_IF_NULL(sub_value);
-      const auto &src_tensor = sub_value->cast<TensorPtr>();
-      MS_EXCEPTION_IF_NULL(src_tensor);
-      MS_EXCEPTION_IF_NULL(src_tensor->data_c());
-      auto ret = memcpy_s((reinterpret_cast<char *>(dst_ptr)) + i * size,
-                          static_cast<size_t>(new_tensor->data().nbytes()), src_tensor->data_c(), size);
-      if (ret != EOK) {
-        MS_LOG(EXCEPTION) << "Failed to copy data into tensor, memcpy_s errorno: " << ret;
-      }
-    }
-    const auto &element_shapes = std::vector<abstract::BaseShapePtr>(values.size(), single_shape);
-    new_tensor->set_base_shape(std::make_shared<abstract::TupleShape>(element_shapes));
-    MS_LOG(DEBUG) << "merge tensor from:" << value->ToString() << " to:" << new_tensor->ToString() << " tensor addr"
-                  << new_tensor;
-    return new_tensor;
-  }
-
-  // Create the tensor.
-  TensorPtr tensor;
-  MS_EXCEPTION_IF_NULL(values[0]->type());
-  if (values[0]->type()->type_id() == TypeId::kNumberTypeInt64) {
-    tensor = std::make_shared<tensor::Tensor>(GetValue<std::vector<int64_t>>(value), values[0]->type());
-  } else if (values[0]->type()->type_id() == TypeId::kNumberTypeInt32) {
-    tensor = std::make_shared<tensor::Tensor>(GetValue<std::vector<int32_t>>(value), values[0]->type());
-  } else {
-    MS_LOG(EXCEPTION) << "Invalid tuple type:" << values[0]->type()->type_id() << " for value:" << value->ToString();
-  }
-  MS_EXCEPTION_IF_NULL(tensor);
-
-  // Build the tuple shape and set into tensor.
-  const auto &element_shape = std::make_shared<abstract::Shape>(ShapeVector({1}));
-  const auto &element_shapes = std::vector<abstract::BaseShapePtr>(values.size(), element_shape);
-  tensor->set_base_shape(std::make_shared<abstract::TupleShape>(element_shapes));
-  return tensor;
-}
-}  // namespace
-
 void PushInputTensor(const BaseRef &arg, std::vector<tensor::TensorPtr> *inputs, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(inputs);
   if (node != nullptr && node->abstract() != nullptr && common::AnfAlgo::IsDynamicSequence(node)) {
     MS_LOG(DEBUG) << "node:" << node->fullname_with_scope() << " abs:" << node->abstract()->ToString();
     if (!utils::isa<ValuePtr>(arg)) {
-      MS_LOG(EXCEPTION) << "Invalid input for dynamic sequence node:" << node->DebugString();
+      MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid input for dynamic sequence node:"
+                        << node->DebugString();
     }
     auto value = utils::cast<ValuePtr>(arg);
     MS_EXCEPTION_IF_NULL(value);
     if (!value->isa<ValueSequence>()) {
-      MS_LOG(EXCEPTION) << "Invalid value:" << value->ToString()
+      MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid value:" << value->ToString()
                         << " for dynamic sequence node:" << node->DebugString();
     }
-    const auto &tensor = SequenceToTensor(value);
+    const auto &tensor = AnfAlgo::SequenceToTensor(value);
     inputs->push_back(tensor);
     return;
   }
@@ -173,8 +72,8 @@ void PushInputTensor(const BaseRef &arg, std::vector<tensor::TensorPtr> *inputs,
   } else if (utils::isa<ValuePtr>(arg)) {
     auto value = utils::cast<ValuePtr>(arg);
     MS_EXCEPTION_IF_NULL(value);
-    if (value->isa<ValueTuple>()) {
-      auto value_tuple = value->cast<ValueTuplePtr>();
+    if (value->isa<ValueSequence>()) {
+      auto value_tuple = value->cast<ValueSequencePtr>();
       MS_EXCEPTION_IF_NULL(value_tuple);
       auto tuple_value = value_tuple->value();
       (void)std::transform(tuple_value.begin(), tuple_value.end(), std::back_inserter(*inputs),
@@ -202,23 +101,6 @@ void PushInputTensor(const BaseRef &arg, std::vector<tensor::TensorPtr> *inputs,
 }
 
 namespace {
-// Move these function to anonymous namespace
-void FlatValueTupleValue(const ValuePtrList &value, ValuePtrList *flatted_value) {
-  MS_EXCEPTION_IF_NULL(flatted_value);
-  for (auto value_element : value) {
-    MS_EXCEPTION_IF_NULL(value_element);
-    if (utils::isa<tensor::TensorPtr>(value_element)) {
-      (void)flatted_value->emplace_back(value_element);
-    } else if (utils::isa<ValueTuplePtr>(value_element)) {
-      auto value_tuple_element = value_element->cast<ValueTuplePtr>();
-      MS_EXCEPTION_IF_NULL(value_tuple_element);
-      FlatValueTupleValue(value_tuple_element->value(), flatted_value);
-    } else {
-      MS_LOG(EXCEPTION) << "The value input to FlatValueTupleValue should only contains Tensor and ValueTuple.";
-    }
-  }
-}
-
 void FlattenValue(const BaseRef &arg, ValuePtrList *flatted_value) {
   MS_EXCEPTION_IF_NULL(flatted_value);
   if (utils::isa<ValueSequencePtr>(arg)) {
@@ -267,7 +149,8 @@ void FlattenValue(const BaseRef &arg, ValuePtrList *flatted_value) {
       (void)flatted_value->emplace_back(csr_tensor->GetTensorAt(i));
     }
   } else {
-    MS_LOG(EXCEPTION) << "The value input to flatten should only contains be sequence or dictionary, but it is "
+    MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#The value input to flatten should only contains be sequence "
+                         "or dictionary, but it is "
                       << arg.ToString();
   }
 }
@@ -303,8 +186,8 @@ void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &param
   ValuePtrList flatted_value_tuple_value;
   FlattenValue(args[position], &flatted_value_tuple_value);
   if (index >= flatted_value_tuple_value.size()) {
-    MS_LOG(EXCEPTION) << "Index out of flatted_value_tuple_value range, index value is " << index
-                      << " and flatted_value_tuple_value size is " << flatted_value_tuple_value.size() << ".";
+    MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Index out of flatted_value_tuple_value range, index value is "
+                      << index << " and flatted_value_tuple_value size is " << flatted_value_tuple_value.size() << ".";
   }
   auto input = flatted_value_tuple_value[index];
   MS_EXCEPTION_IF_NULL(input);
@@ -342,7 +225,7 @@ std::vector<std::vector<tensor::TensorPtr>> GetRunGraphInputs(const GraphCompile
     MS_EXCEPTION_IF_NULL(parameter);
     const auto &abs = parameter->abstract();
     MS_EXCEPTION_IF_NULL(abs);
-    if (abs->isa<abstract::AbstractTuple>() && (!common::AnfAlgo::IsDynamicSequence(parameter))) {
+    if (abs->isa<abstract::AbstractSequence>() && (!common::AnfAlgo::IsDynamicSequence(parameter))) {
       MS_LOG(DEBUG) << "Fetch input tensor for tuple parameter:" << parameter->DebugString() << " in control flow.";
       PushTupleTensor(args, origin_parameters, parameter, parameter_with_index.second, &input_tensors);
     } else {
@@ -352,6 +235,22 @@ std::vector<std::vector<tensor::TensorPtr>> GetRunGraphInputs(const GraphCompile
   (void)input_tensor_lists.emplace_back(input_tensors);
 
   return input_tensor_lists;
+}
+
+runtime::KernelMapPosition FetchOriginOutputOrder(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  runtime::KernelMapPosition outputs_order;
+  const auto &root_output = common::AnfAlgo::VisitKernelWithReturnType(node, 0, false, {prim::kPrimTupleGetItem}).first;
+  size_t position = 0;
+  auto outputs = common::AnfAlgo::GetAllOutputWithIndex(root_output);
+  for (const auto &output : outputs) {
+    if (outputs_order.count(output) == 0) {
+      outputs_order[output] = {position++};
+    } else {
+      (void)outputs_order[output].emplace_back(position++);
+    }
+  }
+  return outputs_order;
 }
 
 MindRTBackendBase::MindRTBackendBase(const std::string &backend_name, const std::string &device_name,
@@ -399,31 +298,82 @@ void MindRTBackendBase::ProcessNotSupportCnode(const FuncGraphPtr &func_graph,
 }
 
 namespace {
-void ExchangeRealTupleGetItem(const FuncGraphPtr &root_graph) {
-  MS_EXCEPTION_IF_NULL(root_graph);
-  MS_EXCEPTION_IF_NULL(root_graph->manager());
-  FuncGraphSet graphs = root_graph->manager()->func_graphs();
-  for (const auto &graph : graphs) {
-    MS_EXCEPTION_IF_NULL(graph);
-    auto nodes = TopoSort(graph->get_return());
-    for (const auto &node : nodes) {
-      if (node == nullptr || (!node->isa<CNode>())) {
-        continue;
-      }
-      const auto &cnode = node->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(cnode);
-      if (common::AnfAlgo::GetCNodeName(cnode) == prim::kTupleGetItem &&
-          cnode->inputs().size() == kTupleGetItemInputSize &&
-          (!cnode->input(kInputNodeOutputIndexInTupleGetItem)->isa<ValueNode>())) {
-        cnode->set_input(0, mindspore::NewValueNode(std::make_shared<Primitive>(prim::kRealTupleGetItem)));
-        MS_LOG(INFO) << "Exchange tuple get item to real tuple get item for node:" << cnode->DebugString();
-      }
+int64_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item) {
+  MS_EXCEPTION_IF_NULL(tuple_get_item);
+  if (tuple_get_item->size() != kTupleGetItemInputSize) {
+    MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#The node tuple_get_item must have 2 inputs!";
+  }
+  auto output_index_value_node = tuple_get_item->input(kInputNodeOutputIndexInTupleGetItem);
+  MS_EXCEPTION_IF_NULL(output_index_value_node);
+  auto value_node = output_index_value_node->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(value_node);
+  auto value = value_node->value();
+  MS_EXCEPTION_IF_NULL(value);
+  auto idx = value->isa<Int64Imm>() ? GetValue<int64_t>(value) : GetValue<int>(value);
+  return idx;
+}
+
+KernelWithIndex VisitRealNodeWithNestLevel(const AnfNodePtr &anf_node, size_t index, size_t *nest_level) {
+  if (!anf_node->isa<CNode>()) {
+    return {anf_node, index};
+  }
+  auto cnode = anf_node->cast<CNodePtr>();
+  if (common::AnfAlgo::GetCNodeName(cnode) == prim::kTupleGetItem) {
+    (*nest_level)++;
+    auto real_node_with_index = VisitRealNodeWithNestLevel(common::AnfAlgo::GetTupleGetItemRealInput(cnode),
+                                                           common::AnfAlgo::GetTupleGetItemOutIndex(cnode), nest_level);
+    auto real_node = real_node_with_index.first;
+    auto real_index = real_node_with_index.second;
+    if (real_node->isa<CNode>() && common::AnfAlgo::GetCNodeName(real_node) == prim::kMakeTuple) {
+      (*nest_level)--;
+      auto make_tuple = real_node->cast<CNodePtr>();
+      return VisitRealNodeWithNestLevel(make_tuple->input(real_index + 1), index, nest_level);
+    }
+    return real_node_with_index;
+  }
+  return common::AnfAlgo::VisitKernelWithReturnType(anf_node, index, false,
+                                                    {prim::kPrimMakeTuple, prim::kPrimTupleGetItem});
+}
+
+bool NeedConvertToRealTupleGetItem(const CNodePtr &cnode) {
+  if (common::AnfAlgo::GetCNodeName(cnode) != prim::kTupleGetItem || cnode->inputs().size() != kTupleGetItemInputSize) {
+    return false;
+  }
+  if (!cnode->input(kInputNodeOutputIndexInTupleGetItem)->isa<ValueNode>() || GetTupleGetItemOutIndex(cnode) < 0) {
+    return true;
+  }
+  size_t nest_level = 0;
+  const size_t nest_limit = 1;
+  auto real_node = VisitRealNodeWithNestLevel(cnode, 0, &nest_level);
+  if (!common::AnfAlgo::IsCallNode(real_node.first) && AnfUtils::IsRealCNodeKernel(real_node.first) &&
+      nest_level > nest_limit) {
+    return true;
+  }
+  return false;
+}
+
+void SetPyExecuteCastAttr(const CNodePtr &cnode) {
+  if (!AnfUtils::IsRealKernel(cnode)) {
+    return;
+  }
+  if (IsPrimitiveCNode(cnode, prim::kPrimPyExecute)) {
+    return;
+  }
+  auto inputs = cnode->inputs();
+  for (const auto &input : inputs) {
+    if (IsPrimitiveCNode(input, prim::kPrimPyExecute)) {
+      // Frontend PyExecute Primitive is all same pointer
+      auto prim = std::make_shared<Primitive>(*common::AnfAlgo::GetCNodePrimitive(input));
+      prim->set_attr(kAttrNeedCast, MakeValue(true));
+      auto input_node = input->cast_ptr<CNode>();
+      input_node->set_input(0, std::make_shared<ValueNode>(prim));
     }
   }
 }
 }  // namespace
 
 const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph) {
+  WaitTaskFinish();
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_LOG(INFO) << "Status record: start compile function graph: " << func_graph->ToString();
@@ -431,9 +381,8 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
 
   auto root_graph = WrapPrimitives(func_graph);
   MS_EXCEPTION_IF_NULL(root_graph);
+  UnifyMindIR(root_graph);
   root_graph_ = root_graph;
-
-  ExchangeRealTupleGetItem(root_graph);
 
   // Register a summary callback function, which is called in the final stages of summary.
   graph_compiler_->RegisterSummaryCallBackFunc(callbacks::SummarySaveCallback);
@@ -487,6 +436,185 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   return actor_info;
 }
 
+namespace {
+constexpr size_t kPartialFuncGraphPos = 1;
+constexpr size_t kPartialInputStartPos = 2;
+
+bool CheckAbstractUnify(const abstract::AbstractBasePtr abs1, const abstract::AbstractBasePtr abs2) {
+  if (abs1 == nullptr || abs2 == nullptr) {
+    MS_LOG(WARNING) << "Invaliad check as abstract is null.";
+    return true;
+  }
+  if ((!abs1->isa<abstract::AbstractSequence>()) && (!abs2->isa<abstract::AbstractSequence>())) {
+    return true;
+  }
+  if ((abs1->isa<abstract::AbstractSequence>() && (!abs2->isa<abstract::AbstractSequence>())) ||
+      (abs2->isa<abstract::AbstractSequence>() && (!abs1->isa<abstract::AbstractSequence>()))) {
+    MS_LOG(ERROR) << "Abstract:" << abs1->ToString() << " and abstract:" << abs2->ToString() << " is inconsistent.";
+    return false;
+  }
+  const auto &sequence_abs1 = abs1->cast<abstract::AbstractSequencePtr>();
+  const auto &sequence_abs2 = abs2->cast<abstract::AbstractSequencePtr>();
+  MS_EXCEPTION_IF_NULL(sequence_abs1);
+  MS_EXCEPTION_IF_NULL(sequence_abs2);
+  if (sequence_abs1->dynamic_len() != sequence_abs2->dynamic_len()) {
+    MS_LOG(ERROR) << "Abstract:" << abs1->ToString() << " and abstract:" << abs2->ToString() << " is inconsistent.";
+    return false;
+  }
+  if (sequence_abs1->dynamic_len()) {
+    return true;
+  }
+  for (size_t i = 0; i < sequence_abs1->size(); ++i) {
+    if (!CheckAbstractUnify(sequence_abs1->elements()[i], sequence_abs2->elements()[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool CheckTupleDynamicLenUnify(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (common::AnfAlgo::IsCallNode(node)) {
+    const auto &cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    const auto &func_graphs = abstract::GetFuncGraphsFromCallNode(cnode);
+    if (func_graphs.empty()) {
+      MS_LOG(EXCEPTION) << "Get func graphs from abstract failed.";
+    }
+    for (auto func_graph : func_graphs) {
+      MS_EXCEPTION_IF_NULL(func_graph);
+      // Check the consistency of return outputs and call outputs.
+      MS_EXCEPTION_IF_NULL(func_graph->return_node());
+      if (!CheckAbstractUnify(func_graph->return_node()->abstract(), node->abstract())) {
+        MS_LOG(ERROR) << "Invalid abs:" << func_graph->return_node()->abstract()->ToString()
+                      << " for node:" << func_graph->return_node()->DebugString()
+                      << " and:" << node->abstract()->ToString() << " for node:" << node->DebugString();
+        return false;
+      }
+      // Check the consistency of arguments and parameters.
+      size_t args_num = cnode->inputs().size() - 1;
+      size_t para_num = func_graph->parameters().size();
+      if (args_num > para_num) {
+        MS_LOG(EXCEPTION) << "Invalid args num:" << args_num << " for funcgraph:" << func_graph->ToString()
+                          << " parameters num:" << func_graph->parameters().size();
+      }
+      for (size_t i = 0; i < args_num; ++i) {
+        MS_EXCEPTION_IF_NULL(cnode->input(args_num - i));
+        MS_EXCEPTION_IF_NULL((func_graph->parameters())[para_num - 1 - i]);
+        if (!CheckAbstractUnify(cnode->input(args_num - i)->abstract(),
+                                (func_graph->parameters())[para_num - 1 - i]->abstract())) {
+          MS_LOG(ERROR) << "Invalid abs:" << cnode->input(args_num - i)->abstract()->ToString()
+                        << " for node:" << cnode->DebugString()
+                        << " and:" << (func_graph->parameters())[para_num - 1 - i]->ToString()
+                        << " for node:" << (func_graph->parameters())[para_num - 1 - i]->DebugString();
+          return false;
+        }
+      }
+    }
+  } else if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimPartial)) {
+    const auto &cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    size_t input_num = cnode->inputs().size();
+    if (input_num <= kPartialFuncGraphPos || cnode->input(kPartialFuncGraphPos) == nullptr ||
+        (!cnode->input(kPartialFuncGraphPos)->isa<ValueNode>())) {
+      MS_LOG(EXCEPTION) << "Invalid partial node:" << node->DebugString();
+    }
+    const auto &func_graph = GetValueNode<FuncGraphPtr>(cnode->input(kPartialFuncGraphPos));
+    MS_EXCEPTION_IF_NULL(func_graph);
+    if (func_graph->parameters().size() < input_num - kPartialInputStartPos) {
+      MS_LOG(EXCEPTION) << "Invalid args num:" << input_num - kPartialInputStartPos
+                        << " in partial node:" << cnode->DebugString() << " for fungraph:" << func_graph->ToString()
+                        << " parameter num:" << func_graph->parameters().size();
+    }
+    for (size_t i = kPartialInputStartPos; i < input_num; ++i) {
+      MS_EXCEPTION_IF_NULL(cnode->input(i));
+      MS_EXCEPTION_IF_NULL(func_graph->parameters()[i - kPartialInputStartPos]);
+      if (!CheckAbstractUnify(cnode->input(i)->abstract(),
+                              func_graph->parameters()[i - kPartialInputStartPos]->abstract())) {
+        MS_LOG(ERROR) << "Invalid abs:" << cnode->input(i)->abstract()->ToString()
+                      << " for node:" << cnode->input(i)->DebugString()
+                      << " and:" << func_graph->parameters()[i - kPartialInputStartPos]->ToString()
+                      << " for node:" << func_graph->parameters()[i - kPartialInputStartPos]->DebugString();
+        return false;
+      }
+    }
+  }
+  return true;
+}
+}  // namespace
+
+void MindRTBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
+  MS_EXCEPTION_IF_NULL(root_graph);
+  MS_EXCEPTION_IF_NULL(root_graph->manager());
+  const std::map<std::string, std::string> kOpListToTupleNames = {{prim::kMakeListNew, prim::kMakeTuple},
+                                                                  {prim::kListGetItem, prim::kTupleGetItem},
+                                                                  {prim::kListSetItem, prim::kTupleSetItem}};
+  // When the input is an empty sequence, the number of inputs will be recorded as 0, and the tensor cannot be
+  // expressed, so the empty sequence is set to dynamic len.
+  for (const auto &parameter : root_graph->parameters()) {
+    MS_EXCEPTION_IF_NULL(parameter);
+    const auto &abs = parameter->abstract();
+    if (abs != nullptr && abs->isa<abstract::AbstractSequence>()) {
+      const auto &sequence_abs = abs->cast<abstract::AbstractSequencePtr>();
+      MS_EXCEPTION_IF_NULL(sequence_abs);
+      if ((!sequence_abs->dynamic_len()) && sequence_abs->size() == 0) {
+        MS_LOG(INFO) << "Set dynamic len flag for empty sequence input:" << parameter->DebugString();
+        sequence_abs->set_dynamic_len(true);
+      }
+    }
+  }
+  FuncGraphSet graphs = root_graph->manager()->func_graphs();
+  for (const auto &graph : graphs) {
+    MS_EXCEPTION_IF_NULL(graph);
+    auto nodes = TopoSort(graph->get_return());
+    for (const auto &node : nodes) {
+      if (node == nullptr || (!node->isa<CNode>())) {
+        continue;
+      }
+      // Check consistency of dynamic len flag in partial and call.
+      if ((common::AnfAlgo::IsCallNode(node) || common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimPartial)) &&
+          (!CheckTupleDynamicLenUnify(node))) {
+        MS_LOG(EXCEPTION) << "Invalid abs in node:" << node->DebugString();
+      }
+
+      const auto &cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      // List name --> tuple name.
+      auto iter = kOpListToTupleNames.find(common::AnfAlgo::GetCNodeName(cnode));
+      if (iter != kOpListToTupleNames.end()) {
+        common::AnfAlgo::SetNodeAttr(kAttrOpAdaptationProcessed, MakeValue(true), cnode);
+        cnode->set_input(0, mindspore::NewValueNode(std::make_shared<Primitive>(iter->second)));
+        // Reset full scope name.
+        cnode->set_fullname_with_scope("");
+        MS_LOG(INFO) << "Rename op from " << iter->first << " to " << iter->second << " for op "
+                     << cnode->fullname_with_scope() << ", debug name:" << cnode->DebugString();
+      }
+
+      // TupleGetItem --> RealTupleGetItem.
+      if (NeedConvertToRealTupleGetItem(cnode)) {
+        common::AnfAlgo::SetNodeAttr(kAttrOpAdaptationProcessed, MakeValue(true), cnode);
+        cnode->set_input(0, mindspore::NewValueNode(std::make_shared<Primitive>(prim::kRealTupleGetItem)));
+        // Reset full scope name.
+        cnode->set_fullname_with_scope("");
+        MS_LOG(INFO) << "Rename op from TupleGetItem to RealTupleGetItem for op " << cnode->fullname_with_scope()
+                     << ", debug name:" << cnode->DebugString();
+      }
+
+      // MakeTuple --> RealMakeTuple
+      if (common::AnfAlgo::GetCNodeName(cnode) == prim::kMakeTuple && common::AnfAlgo::IsDynamicSequence(cnode)) {
+        common::AnfAlgo::SetNodeAttr(kAttrOpAdaptationProcessed, MakeValue(true), cnode);
+        cnode->set_input(0, mindspore::NewValueNode(std::make_shared<Primitive>(prim::kRealMakeTuple)));
+        // Reset full scope name.
+        cnode->set_fullname_with_scope("");
+        MS_LOG(INFO) << "Rename op from MakeTuple to RealMakeTuple for op " << cnode->fullname_with_scope()
+                     << ", debug name:" << cnode->DebugString();
+      }
+
+      SetPyExecuteCastAttr(cnode);
+    }
+  }
+}
+
 void MindRTBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode) {
   auto root_graph = WrapPrimitives(func_graph);
   MS_EXCEPTION_IF_NULL(root_graph);
@@ -521,7 +649,7 @@ void MindRTBackendBase::CompileGraph(const GraphSegmentPtr &segment, device::Run
   MS_EXCEPTION_IF_NULL(segment);
   // Compile the normal nodes, which doesn't contain the cut node.
   if (segment->nodes_.size() == 0) {
-    MS_LOG(EXCEPTION) << "The segments size is 0.";
+    MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#The segments size is 0.";
   }
   if (!segment->is_cut_) {
     MS_EXCEPTION_IF_NULL(segment->nodes_[0]);
@@ -549,6 +677,8 @@ void MindRTBackendBase::CompileGraph(const GraphSegmentPtr &segment, device::Run
       graph_id =
         graph_compiler_->CompileGraph(segment, outputs, device_context, run_mode, ms_execution_mode_ == kPynativeMode);
       if (graph_compiler_->Fetch(graph_id)->has_flag(kFlagEnableRunGraphBySingleOp)) {
+        MS_LOG(INFO)
+          << "Set kFlagEnableRunGraphBySingleOp: require the root_graph and subgraph to have the same markings ";
         root_graph_->set_flag(kFlagEnableRunGraphBySingleOp, true);
       }
     }
@@ -581,8 +711,8 @@ namespace {
 void TensorValueToVector(const ValuePtr &value, VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(value);
   MS_EXCEPTION_IF_NULL(outputs);
-  if (value->isa<ValueTuple>()) {
-    auto value_tuple = value->cast<ValueTuplePtr>();
+  if (value->isa<ValueSequence>()) {
+    auto value_tuple = value->cast<ValueSequencePtr>();
     MS_EXCEPTION_IF_NULL(value_tuple);
     for (size_t i = 0; i < value_tuple->size(); ++i) {
       ValuePtr element = value_tuple->value()[i];
@@ -595,7 +725,7 @@ void TensorValueToVector(const ValuePtr &value, VectorRef *outputs) {
         auto scalar = element->cast<ScalarPtr>();
         MS_EXCEPTION_IF_NULL(scalar);
         outputs->emplace_back(ScalarToTensor(scalar));
-      } else if (element->isa<ValueTuple>()) {
+      } else if (element->isa<ValueSequence>()) {
         VectorRef tuple;
         TensorValueToVector(element, &tuple);
         outputs->emplace_back(tuple);
@@ -621,7 +751,7 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &graph_output, const Vec
     ValuePtr value = GetValueNode(graph_output);
     TensorValueToVector(value, &output_tmp);
     MS_EXCEPTION_IF_NULL(value);
-    if (value->isa<ValueTuple>()) {
+    if (value->isa<ValueSequence>()) {
       outputs->emplace_back(output_tmp);
     } else if (value->isa<tensor::Tensor>() || value->isa<Scalar>()) {
       *outputs = output_tmp;
@@ -638,7 +768,8 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &graph_output, const Vec
     MS_EXCEPTION_IF_NULL(func_graph);
     auto params = func_graph->parameters();
     if (args.size() != params.size()) {
-      MS_LOG(EXCEPTION) << "Input size " << args.size() << " not equal to graph input size " << params.size();
+      MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Input size " << args.size()
+                        << " not equal to graph input size " << params.size();
     }
 
     auto it = std::find(params.begin(), params.end(), graph_output);
@@ -709,7 +840,7 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   // Fetch the graph compiler info.
   const auto &graph_iter = actor_to_graph_compiler_info_.find(actor_info);
   if (graph_iter == actor_to_graph_compiler_info_.end()) {
-    MS_LOG(EXCEPTION) << "Can't find the graph compiler info.";
+    MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Can't find the graph compiler info.";
   }
   MS_EXCEPTION_IF_NULL(graph_iter->second);
   const auto &graph_compiler_info = *(graph_iter->second);
@@ -743,6 +874,25 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
 }
 
+std::string MindRTBackendBase::GetRandomStatus(const ActorInfo &actor_info) {
+  auto iter = actor_to_graph_compiler_info_.find(actor_info);
+  if (iter == actor_to_graph_compiler_info_.end()) {
+    MS_LOG(EXCEPTION) << "Cannot find actor info " << actor_info;
+  }
+  MS_EXCEPTION_IF_NULL(iter->second);
+
+  auto device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
+  MS_EXCEPTION_IF_NULL(device_context);
+  if (device_context->graph_executor_ == nullptr) {
+    return "";
+  }
+  std::vector<FuncGraphPtr> graphs;
+  std::transform(iter->second->graphs_.begin(), iter->second->graphs_.end(), std::back_inserter(graphs),
+                 [](const auto &g) -> FuncGraphPtr { return g; });
+  return device_context->graph_executor_->GetRandomStatus(graphs);
+}
+
 BaseRef MindRTBackendBase::ConstructOutputByAbstract(const abstract::AbstractBasePtr &abstract,
                                                      const std::vector<tensor::TensorPtr> &output_tensors,
                                                      size_t *output_position,
@@ -753,8 +903,8 @@ BaseRef MindRTBackendBase::ConstructOutputByAbstract(const abstract::AbstractBas
 
   size_t outputs_num = common::AnfAlgo::GetOutputNumByAbstract(abstract);
   if (*output_position + outputs_num > output_tensors.size()) {
-    MS_LOG(EXCEPTION) << "The output position is out of range: " << *output_position << " need:" << outputs_num
-                      << " total:" << output_tensors.size();
+    MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#The output position is out of range: " << *output_position
+                      << " need:" << outputs_num << " total:" << output_tensors.size();
   }
 
   if (!abstract->isa<abstract::AbstractSequence>()) {
@@ -789,11 +939,20 @@ BaseRef MindRTBackendBase::ConstructOutputByAbstract(const abstract::AbstractBas
 
 void MindRTBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor,
                                                      const abstract::SequenceShapePtr &tensor_shape, VectorRef *outputs,
-                                                     std::vector<tensor::TensorPtr> *tuple_tensors) {
+                                                     std::vector<tensor::TensorPtr> *tuple_tensors) const {
   MS_EXCEPTION_IF_NULL(output_tensor);
   MS_EXCEPTION_IF_NULL(tensor_shape);
   MS_EXCEPTION_IF_NULL(outputs);
   MS_EXCEPTION_IF_NULL(tuple_tensors);
+  // If outputs an empty sequence return an empty sequence value.
+  if (tensor_shape->size() == 0) {
+    if (tensor_shape->isa<abstract::TupleShape>()) {
+      outputs->emplace_back(std::make_shared<ValueTuple>(std::vector<ValuePtr>()));
+    } else {
+      outputs->emplace_back(std::make_shared<ValueList>(std::vector<ValuePtr>()));
+    }
+    return;
+  }
   // No need split multi tensors when the tuple size is not greater than 1.
   if (tensor_shape->size() <= 1) {
     outputs->emplace_back(output_tensor);
@@ -812,7 +971,7 @@ void MindRTBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_te
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 
   // Split the tensor of tuple to tensors.
-  tuple_tensors->emplace_back(output_tensor);
+  (void)tuple_tensors->emplace_back(output_tensor);
   size_t copy_offset_size = 0;
   for (size_t i = 0; i < tensor_shape->size(); ++i) {
     // Create split tensor.
@@ -825,19 +984,21 @@ void MindRTBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_te
     // Copy data from origin tensor to the split tensor.
     device::DynamicMemAllocatorDebugInfo::SetDebugInfo("Split tuple outputs", device::AllocatorType::kOther);
     if (!device_context->device_res_manager_->AllocateMemory(split_device_tensor.get())) {
-      MS_LOG(EXCEPTION) << "Device(id:" << device_context->device_context_key().device_id_
+      MS_LOG(EXCEPTION) << "#umsg#Memory not enough:#umsg#Device(id:" << device_context->device_context_key().device_id_
                         << ") memory isn't enough and alloc failed, kernel name: Split tuple outputs, alloc size: "
                         << split_device_tensor->GetSize() << "B.";
     }
     if (copy_offset_size + split_tensor_size > tensor_device_size) {
-      MS_LOG(EXCEPTION) << "The copy size is out of range, copy size:" << split_tensor_size
-                        << ", copy offset size:" << copy_offset_size << ", total size:" << tensor_device_size;
+      MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#The copy size is out of range, copy size:"
+                        << split_tensor_size << ", copy offset size:" << copy_offset_size
+                        << ", total size:" << tensor_device_size;
     }
     if (!split_device_tensor->SyncDeviceToDevice(split_tensor_shape, split_tensor_size, device_tensor->type_id(),
                                                  AddressOffset(tensor_device_ptr, copy_offset_size),
                                                  device_tensor->format())) {
-      MS_LOG(EXCEPTION) << "Sync device to device failed, device type:" << split_device_tensor->GetDeviceType()
-                        << ", copy size:" << split_tensor_size << ", output node: Split tuple outputs.";
+      MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Sync device to device failed, device type:"
+                        << split_device_tensor->GetDeviceType() << ", copy size:" << split_tensor_size
+                        << ", output node: Split tuple outputs.";
     }
     copy_offset_size += split_tensor_size;
 
@@ -846,6 +1007,35 @@ void MindRTBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_te
     outputs->emplace_back(split_tensor);
   }
 }
+
+namespace {
+bool IsEmptySequence(const AnfNodePtr &output_node, const std::vector<tensor::TensorPtr> &output_tensors,
+                     const size_t *const output_position) {
+  MS_EXCEPTION_IF_NULL(output_node);
+  MS_EXCEPTION_IF_NULL(output_position);
+  // When the output node is a valuenode, the position may out of range.
+  if (*output_position >= output_tensors.size()) {
+    return false;
+  }
+
+  if (output_node->abstract() == nullptr || (!output_node->abstract()->isa<abstract::AbstractSequence>())) {
+    return false;
+  }
+  const auto &tuple_abs = output_node->abstract()->cast<abstract::AbstractSequencePtr>();
+  MS_EXCEPTION_IF_NULL(tuple_abs);
+  if ((!tuple_abs->dynamic_len()) && tuple_abs->dynamic_len_element_abs() == nullptr) {
+    return false;
+  }
+  const auto &tensor = output_tensors[*output_position];
+  MS_EXCEPTION_IF_NULL(tensor);
+  if (tensor->base_shape_ptr() == nullptr || (!tensor->base_shape_ptr()->isa<abstract::SequenceShape>())) {
+    return false;
+  }
+  const auto &sequence_shape = tensor->base_shape_ptr()->cast<abstract::SequenceShapePtr>();
+  MS_EXCEPTION_IF_NULL(sequence_shape);
+  return sequence_shape->size() == 0;
+}
+}  // namespace
 
 void MindRTBackendBase::ConstructOutputs(const AnfNodePtr &output_node,
                                          const std::vector<tensor::TensorPtr> &output_tensors, size_t *output_position,
@@ -860,6 +1050,18 @@ void MindRTBackendBase::ConstructOutputs(const AnfNodePtr &output_node,
     prim::kPrimMakeCOOTensor,
     prim::kPrimMakeRowTensor,
   };
+
+  // If outputs an empty sequence return an empty sequence value.
+  if (IsEmptySequence(output_node, output_tensors, output_position)) {
+    if (output_node->abstract()->isa<abstract::AbstractTuple>()) {
+      outputs->emplace_back(std::make_shared<ValueTuple>(std::vector<ValuePtr>()));
+    } else {
+      outputs->emplace_back(std::make_shared<ValueList>(std::vector<ValuePtr>()));
+    }
+    ++(*output_position);
+    return;
+  }
+
   // The MakeTuple/MakeSaprse node need expand and recurse.
   if (IsOneOfPrimitiveCNode(output_node, expand_prims)) {
     auto make_tuple = output_node->cast<CNodePtr>();
@@ -886,9 +1088,9 @@ void MindRTBackendBase::ConstructOutputs(const AnfNodePtr &output_node,
   if (output_node->isa<ValueNode>()) {
     auto value = output_node->cast<ValueNodePtr>()->value();
     MS_EXCEPTION_IF_NULL(value);
-    if (value->isa<ValueTuple>()) {
+    if (value->isa<ValueSequence>()) {
       outputs->emplace_back(value);
-      (*output_position) += CountValueNum(value->cast<ValueTuplePtr>());
+      (*output_position) += CountValueNum(value->cast<ValueSequencePtr>());
     } else if (outputs_num != 0) {
       outputs->emplace_back(value);
       (*output_position) += outputs_num;
@@ -907,11 +1109,11 @@ void MindRTBackendBase::ConstructOutputs(const AnfNodePtr &output_node,
   auto &output_abstract = output_node->abstract();
   MS_EXCEPTION_IF_NULL(output_abstract);
   // Wrap output to VectorRef if the output is tuple.
-  if (output_abstract->isa<abstract::AbstractTuple>()) {
+  if (output_abstract->isa<abstract::AbstractSequence>()) {
     VectorRef output_tuple;
     for (size_t i = 0; i < outputs_num; ++i) {
       if (*output_position >= output_tensors.size()) {
-        MS_LOG(EXCEPTION) << "The output position is out of range: " << *output_position;
+        MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#The output position is out of range: " << *output_position;
       }
       auto &output_tensor = output_tensors[*output_position];
       MS_EXCEPTION_IF_NULL(output_tensor);
@@ -929,7 +1131,7 @@ void MindRTBackendBase::ConstructOutputs(const AnfNodePtr &output_node,
   } else {
     for (size_t i = 0; i < outputs_num; ++i) {
       if (*output_position >= output_tensors.size()) {
-        MS_LOG(EXCEPTION) << "The output position is out of range: " << *output_position;
+        MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#The output position is out of range: " << *output_position;
       }
       outputs->emplace_back(output_tensors[*output_position]);
       ++(*output_position);
@@ -966,20 +1168,10 @@ std::shared_ptr<GraphCompilerInfo> MindRTBackendBase::ConstructGraphCompilerInfo
   }
 
   auto parser = std::make_shared<ControlNodeParser>();
-
-  runtime::KernelMapPosition outputs_order;
   const auto &root_output =
     common::AnfAlgo::VisitKernelWithReturnType(root_graph->output(), 0, false, {prim::kPrimTupleGetItem}).first;
-  size_t position = 0;
-  auto outputs = common::AnfAlgo::GetAllOutputWithIndex(root_output);
-  size_t outputs_num = outputs.size();
-  for (const auto &output : outputs) {
-    if (outputs_order.count(output) == 0) {
-      outputs_order[output] = {position++};
-    } else {
-      (void)outputs_order[output].emplace_back(position++);
-    }
-  }
+  auto outputs_num = common::AnfAlgo::GetAllOutputWithIndex(root_output).size();
+  runtime::KernelMapPosition outputs_order = FetchOriginOutputOrder(root_graph->output());
 
   std::vector<std::vector<int64_t> *> tensors_mask;
   std::vector<std::vector<tensor::TensorPtr> *> input_tensors;
@@ -1013,6 +1205,15 @@ void MindRTBackendBase::ParseControlNodes(const GraphCompilerInfo &graph_compile
   graph_compile_info.control_node_parser_->Parse(control_nodes_, graph_compile_info.graphs_,
                                                  graph_compile_info.device_contexts_, root_graph_,
                                                  func_graph_to_kernel_graphs);
+}
+
+void MindRTBackendBase::UpdateGraphCompilerInfo(const ActorInfo &actor_info) {
+  const auto &graph_iter = actor_to_graph_compiler_info_.find(actor_info);
+  if (graph_iter == actor_to_graph_compiler_info_.end()) {
+    return;
+  }
+  MS_EXCEPTION_IF_NULL(graph_iter->second);
+  graph_iter->second->origin_outputs_order_ = FetchOriginOutputOrder(root_graph_->output());
 }
 }  // namespace compile
 }  // namespace mindspore

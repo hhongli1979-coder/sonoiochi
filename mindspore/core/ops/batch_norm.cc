@@ -116,7 +116,7 @@ bool MeanAndVarianceValid(const std::vector<AbstractBasePtr> &input_args) {
   std::vector<int> params_ids = {3, 4};
   size_t valid_param = 0;
   for (auto idx : params_ids) {
-    auto type = input_args[idx]->BuildType();
+    auto type = input_args[IntToSize(idx)]->BuildType();
     if (type->isa<TensorType>()) {
       auto tensor_type = type->cast<TensorTypePtr>();
       auto element = tensor_type->element();
@@ -141,7 +141,7 @@ class BatchNormInfer : public abstract::OpInferBase {
   BaseShapePtr InferShape(const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) const override {
     const auto prim_name = primitive->name();
-    (void)CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterThan, 0, prim_name);
+    CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterThan, 0, prim_name);
     auto x_shape_ptr = input_args[kInputIndex0]->BuildShape();
     auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape_ptr)[kShape];
     auto scale_shape_ptr = input_args[kInputIndex1]->BuildShape();
@@ -159,9 +159,7 @@ class BatchNormInfer : public abstract::OpInferBase {
     (void)CheckAndConvertUtils::CheckInteger("rank of bias", SizeToLong(bias_shape.size()), kEqual, 1, prim_name);
 
     if (!x_shape_ptr->IsDynamic() && !scale_shape_ptr->IsDynamic()) {
-      // auto format = GetValue<std::string>(primitive->GetAttr(kFormat));
-      (void)CheckAndConvertUtils::CheckInRange("rank of images", SizeToLong(x_shape.size()), kIncludeBoth, {2, 4},
-                                               prim_name);
+      CheckAndConvertUtils::CheckInRange("rank of images", SizeToLong(x_shape.size()), kIncludeBoth, {2, 4}, prim_name);
       auto format = get_format_in_infer(primitive);
       auto channel = format == "NHWC" ? x_shape.back() : x_shape[1];
       if (scale_shape[kInputIndex0] != channel) {
@@ -199,10 +197,10 @@ class BatchNormInfer : public abstract::OpInferBase {
 
   TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const override {
     const auto prim_name = prim->name();
-    (void)CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterThan, 0, prim_name);
+    CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterThan, 0, prim_name);
     const std::set valid_types = {kFloat16, kFloat32};
     auto x_type = input_args[0]->BuildType();
-    (void)CheckAndConvertUtils::CheckTensorTypeValid("input_x", x_type, valid_types, prim->name());
+    (void)CheckAndConvertUtils::CheckTensorTypeValid("input_x", x_type, valid_types, prim_name);
 
     std::map<std::string, TypePtr> types;
     auto scale_type = input_args[kInputIndex1]->BuildType();
@@ -212,7 +210,7 @@ class BatchNormInfer : public abstract::OpInferBase {
       (void)types.emplace("mean", input_args[kInputIndex3]->BuildType());
       (void)types.emplace("variance", input_args[kInputIndex4]->BuildType());
     }
-    (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
+    (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim_name);
     return std::make_shared<Tuple>(std::vector<TypePtr>{x_type, scale_type, scale_type, scale_type, scale_type});
   }
 };

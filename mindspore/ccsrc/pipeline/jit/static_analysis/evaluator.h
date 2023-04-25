@@ -221,7 +221,7 @@ class BaseFuncGraphEvaluator : public Evaluator {
     return always_eval_flags_.back();
   }
 
-  virtual void SyncFuncGraphIsolatedSideEffectFlag(const FuncGraphPtr &func_graph) = 0;
+  virtual void SyncFuncGraphSideEffectFlag(const FuncGraphPtr &func_graph) = 0;
 
  protected:
   AnalysisContextPtr parent_context_;
@@ -256,9 +256,9 @@ class FuncGraphEvaluator : public BaseFuncGraphEvaluator {
                                               const AnalysisEnginePtr &engine) override;
   std::string ToString() const override { return identifier_ + "_" + func_graph_->ToString(); }
 
-  void SyncFuncGraphIsolatedSideEffectFlag(const FuncGraphPtr &func_graph) override {
-    if (func_graph->has_isolated_side_effect_node()) {
-      func_graph_->set_has_isolated_side_effect_node(true);
+  void SyncFuncGraphSideEffectFlag(const FuncGraphPtr &func_graph) override {
+    if (func_graph->has_side_effect_node()) {
+      func_graph_->set_has_side_effect_node(true);
     }
   }
 
@@ -285,9 +285,9 @@ class MetaFuncGraphEvaluator : public BaseFuncGraphEvaluator {
   }
   std::string ToString() const override { return identifier_ + "_" + meta_func_graph_->ToString(); }
 
-  void SyncFuncGraphIsolatedSideEffectFlag(const FuncGraphPtr &func_graph) override {
-    if (func_graph->has_isolated_side_effect_node()) {
-      meta_func_graph_->set_has_isolated_side_effect_node(true);
+  void SyncFuncGraphSideEffectFlag(const FuncGraphPtr &func_graph) override {
+    if (func_graph->has_side_effect_node()) {
+      meta_func_graph_->set_has_side_effect_node(true);
     }
   }
 
@@ -300,7 +300,7 @@ class MetaFuncGraphEvaluator : public BaseFuncGraphEvaluator {
 class PartialAppEvaluator : public Evaluator {
  public:
   PartialAppEvaluator(const EvaluatorPtr &evaluator, const AbstractBasePtrList &args)
-      : Evaluator("PartialAppEvaluator"), evaluator_(evaluator), args_spec_list_(args) {}
+      : Evaluator("PartialAppEvaluator"), evaluator_(evaluator), args_abs_list_(args) {}
   ~PartialAppEvaluator() override = default;
   MS_DECLARE_PARENT(PartialAppEvaluator, Evaluator);
   AnfNodePtr bound_node() const override {
@@ -327,13 +327,13 @@ class PartialAppEvaluator : public Evaluator {
 
  private:
   EvaluatorPtr evaluator_;
-  AbstractBasePtrList args_spec_list_;
+  AbstractBasePtrList args_abs_list_;
 };
 
 class VirtualEvaluator : public Evaluator {
  public:
   VirtualEvaluator(const AbstractBasePtrList &args_abs_list, const AbstractBasePtr &output)
-      : Evaluator("virtual"), args_spec_list_(args_abs_list), output_(output) {}
+      : Evaluator("virtual"), args_abs_list_(args_abs_list), output_(output) {}
   ~VirtualEvaluator() override = default;
   MS_DECLARE_PARENT(VirtualEvaluator, Evaluator);
 
@@ -342,7 +342,7 @@ class VirtualEvaluator : public Evaluator {
   std::string ToString() const override { return identifier_; }
 
  private:
-  AbstractBasePtrList args_spec_list_;
+  AbstractBasePtrList args_abs_list_;
   AbstractBasePtr output_;
 };
 

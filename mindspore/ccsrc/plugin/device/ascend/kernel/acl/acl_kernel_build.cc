@@ -20,14 +20,14 @@
 #include "ir/dtype.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/common_utils.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "plugin/device/ascend/kernel/acl/acl_kernel_mod.h"
 #include "plugin/device/ascend/kernel/acl/acl_kernel_utils.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
-static const std::unordered_set<std::string> kAclStaticList = {kTensorMoveOpName, kAddNOpName};
+static const std::unordered_set<std::string> kAclStaticList = {kTensorMoveOpName, kAddNOpName, kCheckValidOpName};
 
 void GetStringTypeSize(const AnfNodePtr &node, size_t current_idx, size_t real_index,
                        std::vector<size_t> *input_size_list) {

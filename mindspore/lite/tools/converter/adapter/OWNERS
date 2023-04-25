@@ -1,4 +1,7 @@
 approvers:
+- jianghui58 #
 - jpc_chenjianping
-reviewers:
-- jianghui58
+- fangzhou0329
+
+options:
+  no_parent_owners: true

@@ -44,16 +44,16 @@ constexpr float kAdamBlock = 1000;
 template <typename T>
 void AdamCpuKernelMod::LaunchAdam(const std::vector<kernel::AddressPtr> &inputs,
                                   const std::vector<kernel::AddressPtr> &) {
-  T *var = reinterpret_cast<T *>(inputs[kIndexVar]->addr);
-  T *m = reinterpret_cast<T *>(inputs[kIndexM]->addr);
-  T *v = reinterpret_cast<T *>(inputs[kIndexV]->addr);
-  float *beta1_power = reinterpret_cast<float *>(inputs[kIndexBeta1Power]->addr);
-  float *beta2_power = reinterpret_cast<float *>(inputs[kIndexBeta2Power]->addr);
-  float *lr = reinterpret_cast<float *>(inputs[kIndexLr]->addr);
-  T beta1 = static_cast<T>(reinterpret_cast<float *>(inputs[kIndexBeta1]->addr)[kScalarIndex]);
-  T beta2 = static_cast<T>(reinterpret_cast<float *>(inputs[kIndexBeta2]->addr)[kScalarIndex]);
-  T epsilon = static_cast<T>(reinterpret_cast<float *>(inputs[kIndexEpsilon]->addr)[kScalarIndex]);
-  T *gradient = reinterpret_cast<T *>(inputs[kIndexGrad]->addr);
+  T *var = static_cast<T *>(inputs[kIndexVar]->addr);
+  T *m = static_cast<T *>(inputs[kIndexM]->addr);
+  T *v = static_cast<T *>(inputs[kIndexV]->addr);
+  float *beta1_power = static_cast<float *>(inputs[kIndexBeta1Power]->addr);
+  float *beta2_power = static_cast<float *>(inputs[kIndexBeta2Power]->addr);
+  float *lr = static_cast<float *>(inputs[kIndexLr]->addr);
+  T beta1 = static_cast<T>(static_cast<float *>(inputs[kIndexBeta1]->addr)[kScalarIndex]);
+  T beta2 = static_cast<T>(static_cast<float *>(inputs[kIndexBeta2]->addr)[kScalarIndex]);
+  T epsilon = static_cast<T>(static_cast<float *>(inputs[kIndexEpsilon]->addr)[kScalarIndex]);
+  T *gradient = static_cast<T *>(inputs[kIndexGrad]->addr);
   constexpr float ONE = 1.0;
 
   for (int64_t b = 0; b < batch_size_; b++) {
@@ -82,12 +82,12 @@ void AdamCpuKernelMod::LaunchAdam(const std::vector<kernel::AddressPtr> &inputs,
 
 void AdamCpuKernelMod::LaunchAdamNnacl(const std::vector<kernel::AddressPtr> &inputs,
                                        const std::vector<kernel::AddressPtr> &) {
-  float *var = reinterpret_cast<float *>(inputs[kIndexVar]->addr);
-  float *m = reinterpret_cast<float *>(inputs[kIndexM]->addr);
-  float *v = reinterpret_cast<float *>(inputs[kIndexV]->addr);
-  float *beta1_power = reinterpret_cast<float *>(inputs[kIndexBeta1Power]->addr);
-  float *beta2_power = reinterpret_cast<float *>(inputs[kIndexBeta2Power]->addr);
-  float *lr = reinterpret_cast<float *>(inputs[kIndexLr]->addr);
+  float *var = static_cast<float *>(inputs[kIndexVar]->addr);
+  float *m = static_cast<float *>(inputs[kIndexM]->addr);
+  float *v = static_cast<float *>(inputs[kIndexV]->addr);
+  float *beta1_power = static_cast<float *>(inputs[kIndexBeta1Power]->addr);
+  float *beta2_power = static_cast<float *>(inputs[kIndexBeta2Power]->addr);
+  float *lr = static_cast<float *>(inputs[kIndexLr]->addr);
   float beta1 = reinterpret_cast<float *>(inputs[kIndexBeta1]->addr)[kScalarIndex];
   float beta2 = reinterpret_cast<float *>(inputs[kIndexBeta2]->addr)[kScalarIndex];
   float epsilon = reinterpret_cast<float *>(inputs[kIndexEpsilon]->addr)[kScalarIndex];
@@ -176,8 +176,8 @@ int AdamCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
     return KRET_RESIZE_FAILED;
   }
 
-  input_elements_ = std::accumulate(var_shape.begin(), var_shape.end(), 1, std::multiplies<int64_t>());
-  input_elements_ = input_elements_ / batch_size_;
+  input_elements_ = IntToSize(std::accumulate(var_shape.begin(), var_shape.end(), 1, std::multiplies<int64_t>()));
+  input_elements_ = input_elements_ / LongToSize(batch_size_);
   if (batch_rank_ > 1) {
     if (var_shape.size() < lr_shape.size()) {
       MS_LOG(ERROR) << "For '" << kernel_name_
@@ -202,42 +202,6 @@ template <typename T>
 bool AdamCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                     const std::vector<kernel::AddressPtr> &workspace,
                                     const std::vector<kernel::AddressPtr> &outputs) {
-  if (inputs[kIndexVar]->size != inputs[kIndexM]->size) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the shape and dtype of 'm' and 'var' must be the same, but got the memory size of 'm': "
-                      << inputs[kIndexM]->size << " and 'var': " << inputs[kIndexVar]->size;
-  }
-  if (inputs[kIndexVar]->size != inputs[kIndexV]->size) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the shape and dtype of 'v' and 'var' must be the same, but got the memory size of 'v': "
-                      << inputs[kIndexV]->size << " and 'var': " << inputs[kIndexVar]->size;
-  }
-
-  size_t f_size = sizeof(float) * batch_size_;
-  if (inputs[kIndexBeta1Power]->size != f_size) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the 'beta1_power' must be float, but got 'beta1_power': " << inputs[kIndexBeta1Power];
-  }
-  if (inputs[kIndexBeta2Power]->size != f_size) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the 'beta2_power' must be float, but got 'beta2_power': " << inputs[kIndexBeta2Power];
-  }
-  if (inputs[kIndexLr]->size != f_size) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'lr' must be float, but got 'lr': " << inputs[kIndexLr];
-  }
-  if (inputs[kIndexBeta1]->size != f_size) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the 'beta1' must be float, but got 'beta1': " << inputs[kIndexBeta1];
-  }
-  if (inputs[kIndexBeta2]->size != f_size) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the 'beta2' must be float, but got 'beta2': " << inputs[kIndexBeta2];
-  }
-  if (inputs[kIndexEpsilon]->size != f_size) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the 'epsilon' must be float, but got 'epsilon': " << inputs[kIndexEpsilon];
-  }
-
   if (dtype_ == kNumberTypeFloat32) {
     LaunchAdamNnacl(inputs, outputs);
   } else if (dtype_ == kNumberTypeFloat16) {

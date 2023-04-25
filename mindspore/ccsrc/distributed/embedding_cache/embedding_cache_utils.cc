@@ -14,16 +14,17 @@
  * limitations under the License.
  */
 
-#include "distributed/embedding_cache/embedding_cache_utils.h"
+#include "include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 #include <algorithm>
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
-#include "distributed/cluster/cluster_context.h"
+#include "include/backend/distributed/cluster/cluster_context.h"
 #endif
-#include "ps/ps_context.h"
+#include "include/backend/distributed/ps/ps_context.h"
 #include "distributed/embedding_cache/embedding_storage/dense_embedding_storage.h"
 #include "distributed/embedding_cache/embedding_storage/sparse_embedding_storage.h"
+#include "include/backend/distributed/embedding_cache/embedding_storage/abstract_embedding_storage.h"
 
 namespace mindspore {
 namespace distributed {
@@ -64,11 +65,7 @@ void EmbeddingCacheTableManager::InsertHashTableSize(const std::string &param_na
 }
 
 void EmbeddingCacheTableManager::ReInsertHashTableSize(const std::string &new_param_name,
-                                                       const std::string &cur_param_name, size_t cache_vocab_size,
-                                                       size_t embedding_size) {
-  if (cache_vocab_size == 0 || embedding_size == 0) {
-    MS_LOG(EXCEPTION) << "The size of hash table can not equal to zero.";
-  }
+                                                       const std::string &cur_param_name) {
   if (new_param_name.empty() || cur_param_name.empty()) {
     MS_LOG(EXCEPTION) << "Parameter name can not be empty.";
   }
@@ -76,13 +73,11 @@ void EmbeddingCacheTableManager::ReInsertHashTableSize(const std::string &new_pa
     return;
   }
   auto iter = hash_tables_.find(cur_param_name);
-  if (iter != hash_tables_.end()) {
-    (void)hash_tables_.emplace(new_param_name, iter->second);
-    (void)hash_tables_.erase(iter);
-  } else {
-    hash_tables_[new_param_name].cache_vocab_size = cache_vocab_size;
-    hash_tables_[new_param_name].embedding_size = embedding_size;
+  if (iter == hash_tables_.end()) {
+    MS_LOG(EXCEPTION) << "Can not find parameter[" << cur_param_name << "] in hash table.";
   }
+  (void)hash_tables_.emplace(new_param_name, iter->second);
+  (void)hash_tables_.erase(iter);
 }
 
 void EmbeddingCacheTableManager::InsertAccumuInitInfo(const std::string &param_name, float init_val) {
@@ -150,7 +145,8 @@ void EmbeddingCacheTableManager::AllocMemForEmbedding(const device::DeviceContex
     auto *device_address = item.second.device_address;
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_address->GetPtr() == nullptr) {
-      device_context->device_res_manager_->AllocateMemory(device_address);
+      MS_EXCEPTION_IF_CHECK_FAIL(device_context->device_res_manager_->AllocateMemory(device_address),
+                                 "Allocate device memory for embedding table failed.");
     }
     item.second.address = Address(device_address->GetMutablePtr(), device_address->GetSize());
 
@@ -218,8 +214,8 @@ void EmbeddingCacheTableManager::DumpHashTables() const {
                  << " param_key:" << param_key << ", embedding table name:" << param_name
                  << ", vocab size:" << vocab_size << ", embedding size:" << embedding_size
                  << ", device cache size:" << cache_vocab_size << ", host cache size:" << host_cache_vocab_size
-                 << ", device cache address:" << reinterpret_cast<void *>(item.second.address.addr)
-                 << ", host cache address:" << reinterpret_cast<void *>(item.second.host_address.get());
+                 << ", device cache address:" << item.second.address.addr
+                 << ", host cache address:" << item.second.host_address.get();
   }
 }
 
@@ -288,6 +284,50 @@ void CreateEmbeddingStorage(std::pair<TypeId, TypeId> key_value_types, int32_t e
                       << ", value type:" << TypeIdToString(key_value_types.second);
   }
   iter->second(embedding_key, embedding_dim, capacity);
+}
+
+EmbeddingDeviceCache::EmbeddingDeviceCache(size_t batch_ids_num, size_t cache_vocab_size)
+    : hash_swap_index_addr_(nullptr), hash_swap_value_addr_(nullptr) {
+  device_to_host_index = std::make_unique<int[]>(batch_ids_num);
+  device_to_host_ids = std::make_unique<int[]>(batch_ids_num);
+  host_to_device_index = std::make_unique<int[]>(batch_ids_num);
+  host_to_device_ids = std::make_unique<int[]>(batch_ids_num);
+  device_hash_map_ = std::make_shared<EmbeddingHashMap>(0, cache_vocab_size);
+}
+
+EmbeddingHostCache::EmbeddingHostCache(size_t batch_ids_num, size_t host_cache_vocab_size) {
+  host_to_server_index = std::make_unique<int[]>(batch_ids_num);
+  host_to_server_ids = std::make_unique<int[]>(batch_ids_num);
+  server_to_host_index = std::make_unique<int[]>(batch_ids_num);
+  server_to_host_ids = std::make_unique<int[]>(batch_ids_num);
+  new_id_index = std::make_unique<int[]>(batch_ids_num);
+  host_to_device_index = std::make_unique<int[]>(batch_ids_num);
+  device_to_host_index = std::make_unique<int[]>(batch_ids_num);
+  host_hash_map_ = std::make_shared<EmbeddingHashMap>(0, host_cache_vocab_size);
+}
+
+void EmbeddingStorageManager::Add(int32_t param_key,
+                                  const std::shared_ptr<storage::AbstractEmbeddingStorage> &embed_storage) {
+  MS_EXCEPTION_IF_NULL(embed_storage);
+  embedding_storages_[param_key] = embed_storage;
+}
+
+std::shared_ptr<storage::AbstractEmbeddingStorage> EmbeddingStorageManager::Get(int32_t param_key) {
+  const auto &iter = embedding_storages_.find(param_key);
+  if (iter != embedding_storages_.end()) {
+    return iter->second;
+  }
+  MS_LOG(EXCEPTION) << "Can not find embedding storage for parameter key[" << param_key << "].";
+}
+
+void EmbeddingStorageManager::Clear() {
+  for (const auto &item : embedding_storages_) {
+    const auto &embedding_storage = item.second;
+    MS_EXCEPTION_IF_NULL(embedding_storage);
+    embedding_storage->Finalize();
+  }
+
+  embedding_storages_.clear();
 }
 }  // namespace distributed
 }  // namespace mindspore

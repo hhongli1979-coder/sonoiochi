@@ -45,13 +45,11 @@ class MatmulDynamicBaseInt8CPUKernel : public LiteKernel {
   const int8_t *GetPackBPtr() const { return pack_b_ptr_; }
   const int *GetWeightSums() const { return weight_sums_; }
   const int GetBBatch() const { return b_batch_; }
-  void SetWeightIsPacked(bool weight_is_packed) { this->weight_is_packed_ = weight_is_packed; }
-  void SetWeightSumsTensor(lite::Tensor *weight_sums_tensor) { this->weight_sums_tensor_ = weight_sums_tensor; }
+  int PreparePackedWeight(const lite::Tensor *tensor) override;
 
  private:
   void ResizeMatrixBParameter();
   int CopyBias();
-  int InitMatrixABuffer();
   int InitMatrixBBuffer();
   int MallocQuantParam();
 
@@ -63,11 +61,13 @@ class MatmulDynamicBaseInt8CPUKernel : public LiteKernel {
   typedef void (*PackFunc)(const int8_t *src, int8_t *dst, int row, int col);
   virtual void InitParameter() = 0;
   int TransferA();
-  int InitInputQuantParam();
+  int InitInputQuantParam(std::vector<float> *scales, std::vector<int32_t> *zp);
   int InitFilterQuantParam();
   int TransferB();
   void FreeTmpBuffer();
   void FreeQuantParam();
+  int InitMatrixABuffer();
+  void FreeMatrixABuffer();
 
  protected:
   MatMulParameter *param_ = nullptr;
@@ -75,29 +75,24 @@ class MatmulDynamicBaseInt8CPUKernel : public LiteKernel {
   int8_t *pack_a_ptr_ = nullptr;
   int8_t *pack_b_ptr_ = nullptr;
 
+  bool input_per_channel_ = false;
   bool filter_per_channel_ = true;
   int8_t *batch_input_ptr_ = nullptr;
   int8_t *batch_weight_ptr_ = nullptr;
   int8_t *batch_a_ptr_ = nullptr;
   int8_t *batch_b_ptr_ = nullptr;
-#ifdef ENABLE_FP16
-  float16_t *fp16_bias_ptr_ = nullptr;
-  float16_t *fp16_batch_c_ptr_ = nullptr;
-#endif
-  float *fp32_bias_ptr_ = nullptr;
-  float *fp32_batch_c_ptr_ = nullptr;
+  void *bias_ptr_ = nullptr;
+  void *batch_c_ptr_ = nullptr;
   int *input_sums_ = nullptr;
   int *weight_sums_ = nullptr;
   int row_tile_ = C4NUM;
   int col_tile_ = C4NUM;
   int deep_tile_ = C16NUM;
-  int channel_num_ = 0;
-  int thread_count_ = 1;
   int thread_stride_ = 0;
   bool enable_fp16_ = false;
   PackFunc b_pack_func_ = nullptr;
   bool weight_is_packed_ = false;
-  lite::Tensor *weight_sums_tensor_ = nullptr;
+  const lite::Tensor *weight_sums_tensor_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

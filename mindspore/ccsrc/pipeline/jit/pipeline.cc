@@ -40,15 +40,18 @@
 #include "frontend/parallel/parameter_manager.h"
 #include "frontend/parallel/graph_util/get_parallel_info.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
+#include "frontend/expander/pack/packfunc.h"
 #include "include/common/utils/config_manager.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/convert_utils_py.h"
+#include "include/common/utils/python_utils.h"
 #include "utils/ms_context.h"
 #include "utils/shape_utils.h"
 #include "utils/info.h"
 #include "utils/crypto.h"
 #include "utils/phase.h"
 #include "include/common/utils/comm_manager.h"
+#include "include/common/utils/stub_tensor.h"
 #include "utils/interpret_node_recorder.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/debug/dump_proto.h"
@@ -65,26 +68,27 @@
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/device/stream_synchronizer.h"
-#include "distributed/collective/collective_manager.h"
-#include "mindspore/ccsrc/utils/dynamic_obfuscation/dynamic_obfuscation.h"
-#include "mindspore/ccsrc/utils/dynamic_obfuscation/registry_opaque_predicate.h"
+#include "include/backend/distributed/collective/collective_manager.h"
+#include "include/common/utils/dynamic_obfuscation/dynamic_obfuscation.h"
+#include "include/common/utils/dynamic_obfuscation/registry_opaque_predicate.h"
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
-#include "distributed/init.h"
-#include "profiler/device/profiling.h"
+#include "include/backend/distributed/init.h"
+#include "include/backend/debug/profiler/profiling.h"
 #include "kernel/akg/akg_kernel_build_manager.h"
 #include "kernel/graph_kernel_info.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
+
 #ifndef ENABLE_SECURITY
-#include "debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "abstract/abstract_value.h"
 #endif
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "ps/constants.h"
-#include "ps/util.h"
-#include "ps/ps_cache/ps_data/ps_data_prefetch.h"
-#include "distributed/cluster/cluster_context.h"
+#include "include/backend/distributed/ps/constants.h"
+#include "include/backend/distributed/ps/util.h"
+#include "include/backend/distributed/ps/ps_cache/ps_data_prefetch.h"
+#include "include/backend/distributed/cluster/cluster_context.h"
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
-#include "ps/scheduler.h"
+#include "include/backend/distributed/ps/ps_context.h"
 #endif
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/graph_recorder.h"
@@ -162,7 +166,7 @@ void CheckAndConvertToVariableLenSequence(const py::object &obj, AbstractBasePtr
     return;
   }
   if (!abs->isa<abstract::AbstractSequence>()) {
-    MS_EXCEPTION(TypeError) << "For mutable, when the variable_len the True, the first input should be"
+    MS_EXCEPTION(TypeError) << "For mutable, when the dynamic_len the True, the first input should be"
                             << " list or tuple, but got: " << abs->ToString();
   }
   auto abs_seq = abs->cast<abstract::AbstractSequencePtr>();
@@ -207,8 +211,8 @@ bool CheckArgValid(const py::handle &arg) {
     return std::all_of(dict_arg.begin(), dict_arg.end(), [](const auto &pair) { return CheckArgValid(pair.second); });
   }
 
-  if (py::isinstance<Tensor>(arg)) {
-    TensorPtr tensor = PyTensorCast(arg);
+  if (py::isinstance<Tensor>(arg) || IsStubTensor(arg)) {
+    auto tensor = IsStubTensor(arg) ? ConvertStubTensor(arg) : py::cast<TensorPtr>(arg);
     if (tensor->data_type() == kNumberTypeBool) {
       MS_LOG(INFO) << "It is not recommended to use a tensor of bool data type as network input, which may cause "
                    << "operator compilation failure. For more details, please refer to the FAQ at "
@@ -216,9 +220,9 @@ bool CheckArgValid(const py::handle &arg) {
     }
   }
 
-  return py::isinstance<py::int_>(arg) || py::isinstance<py::float_>(arg) || py::isinstance<py::none>(arg) ||
-         py::isinstance<Number>(arg) || py::isinstance<Tensor>(arg) || py::isinstance<CSRTensor>(arg) ||
-         py::isinstance<COOTensor>(arg);
+  return IsStubTensor(arg) || py::isinstance<py::int_>(arg) || py::isinstance<py::float_>(arg) ||
+         py::isinstance<py::none>(arg) || py::isinstance<Number>(arg) || py::isinstance<Tensor>(arg) ||
+         py::isinstance<CSRTensor>(arg) || py::isinstance<COOTensor>(arg);
 }
 
 std::string GetCompileExceptionInfo() {
@@ -288,60 +292,9 @@ AnfNodePtr GetRealOutput(const AnfNodePtr &node) {
   return node;
 }
 
-bool ContainPyExecuteOutputData(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  if (node->has_user_data<kernel::PyExecuteOutputUserData>()) {
-    return true;
-  }
-  auto abs = node->abstract();
-  if (abs == nullptr || !abs->isa<abstract::AbstractSequence>()) {
-    return false;
-  }
-  if (!node->isa<CNode>()) {
-    return false;
-  }
-  auto cnode = node->cast<CNodePtr>();
-  auto inputs = cnode->inputs();
-  if (std::any_of(inputs.begin(), inputs.end(),
-                  [](const AnfNodePtr &input) { return ContainPyExecuteOutputData(input); })) {
-    return true;
-  }
-  return false;
-}
-
-py::object GetVectorRefOutputDataWithPyExecuteObject(const AnfNodePtr &node, const BaseRef &value) {
-  MS_EXCEPTION_IF_NULL(node);
-  auto real_node = GetRealOutput(node);
-  MS_EXCEPTION_IF_NULL(real_node);
-  auto abs = real_node->abstract();
-  if (!abs->isa<abstract::AbstractSequence>() || !real_node->isa<CNode>()) {
-    if (real_node->has_user_data<kernel::PyExecuteOutputUserData>()) {
-      // None case will consider later.
-      const auto &output_data = real_node->user_data<kernel::PyExecuteOutputUserData>();
-      return output_data->obj;
-    }
-    return BaseRefToPyData(value, abs);
-  }
-  auto abs_seq = utils::cast<abstract::AbstractSequencePtr>(abs);
-  auto value_seq = utils::cast<VectorRef>(value);
-  if (abs_seq->size() != value_seq.size()) {
-    MS_LOG(EXCEPTION) << "abs size and value size not match. abs size: " << abs_seq->size()
-                      << ", value size: " << value_seq.size();
-  }
-
-  size_t seq_size = abs_seq->size();
-  // List output will be convert to PyExecute real_node, only need to consider tuple here.
-  py::tuple ret = py::tuple(seq_size);
-  auto real_cnode = real_node->cast<CNodePtr>();
-  for (size_t i = 0; i < seq_size; ++i) {
-    ret[i] = GetVectorRefOutputDataWithPyExecuteObject(real_cnode->input(i + 1), value_seq[i]);
-  }
-  return ret;
-}
-
 std::pair<py::object, bool> GetPyExecuteOutput(const AnfNodePtr &output, const BaseRef &value) {
-  static const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
-  if (support_fallback_runtime) {
+  static const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
+  if (allow_fallback_runtime) {
     const auto &real_output = GetRealOutput(output);
     MS_LOG(INFO) << "Real output: " << real_output << ", " << real_output->DebugString()
                  << ", has \'PyExecuteOutputUserData\': "
@@ -354,43 +307,33 @@ std::pair<py::object, bool> GetPyExecuteOutput(const AnfNodePtr &output, const B
       // Need support real none.
       return {res_obj, true};
     }
-    // Handle multiple input case.
-    auto real_output_abs = real_output->abstract();
-    MS_EXCEPTION_IF_NULL(real_output_abs);
-    if (real_output_abs->isa<AbstractTuple>() && ContainPyExecuteOutputData(real_output)) {
-      MS_LOG(DEBUG) << "Contains PyExecute output data.";
-      if (!utils::isa<VectorRef>(value)) {
-        MS_LOG(EXCEPTION) << "When the output is tuple, value should be vector ref.";
-      }
-      return {GetVectorRefOutputDataWithPyExecuteObject(real_output, value), true};
-    }
   }
   return {py::none(), false};
 }
 }  // namespace
 
-std::string GetObjDesc(const py::object &source_obj) {
+std::string GetObjDesc(const py::object &source) {
   std::string obj_desc;
-  if (py::hasattr(source_obj, parse::PYTHON_PARSE_METHOD)) {
-    auto cell_class_name = source_obj.attr("__class__").attr("__name__");
-    auto ms_function_name = source_obj.attr(parse::PYTHON_PARSE_METHOD);
+  if (py::hasattr(source, parse::PYTHON_PARSE_METHOD)) {
+    auto cell_class_name = source.attr("__class__").attr("__name__");
+    auto ms_function_name = source.attr(parse::PYTHON_PARSE_METHOD);
     obj_desc = "'" + py::cast<std::string>(cell_class_name) + "." + py::cast<std::string>(ms_function_name) + "'";
   } else {
-    if (py::hasattr(source_obj, "__name__")) {
-      auto ms_function_name = source_obj.attr("__name__");
+    if (py::hasattr(source, "__name__")) {
+      auto ms_function_name = source.attr("__name__");
       obj_desc = "'" + py::cast<std::string>(ms_function_name) + "'";
-    } else if (py::isinstance<Cell>(source_obj)) {
-      auto cell_class_name = source_obj.attr("__class__").attr("__name__");
+    } else if (py::isinstance<Cell>(source)) {
+      auto cell_class_name = source.attr("__class__").attr("__name__");
       obj_desc = "'" + py::cast<std::string>(cell_class_name) + ".construct'";
     } else {
-      MS_EXCEPTION(TypeError) << "The source object is invalid: " << py::str(source_obj);
+      MS_EXCEPTION(TypeError) << "The source object is invalid: " << py::str(source);
     }
   }
   return obj_desc;
 }
 
-void CheckArgsValid(const py::object &source_obj, const py::tuple &args) {
-  std::string obj_desc = GetObjDesc(source_obj);
+void CheckArgsValid(const py::object &source, const py::tuple &args) {
+  std::string obj_desc = GetObjDesc(source);
   for (size_t i = 0; i < args.size(); i++) {
     if (!CheckArgValid(args[i])) {
       MS_EXCEPTION(TypeError)
@@ -473,13 +416,22 @@ py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple 
 
   size_t count = 0;
   for (auto arg_obj : inputs) {
+    std::shared_ptr<Tensor> m_tensor = nullptr;
+    bool is_tensor = false;
     if (py::isinstance<Tensor>(arg_obj)) {
+      m_tensor = arg_obj.cast<std::shared_ptr<Tensor>>();
+      is_tensor = true;
+    } else if (IsStubTensor(arg_obj)) {
+      m_tensor = ConvertStubTensor(arg_obj);
+      is_tensor = true;
+    }
+    if (is_tensor && m_tensor == nullptr) {
+      MS_LOG(ERROR) << "Verify Tensor error, get ptr is null";
+      return false;
+    }
+
+    if (m_tensor != nullptr) {
       MS_LOG(DEBUG) << "Verify Tensor";
-      std::shared_ptr<Tensor> m_tensor = PyTensorCast(arg_obj);
-      if (m_tensor == nullptr) {
-        MS_LOG(ERROR) << "Verify Tensor error, get ptr is null";
-        return false;
-      }
       auto sig = input_signature[count].cast<std::shared_ptr<MetaTensor>>();
       ShapeVector sig_shape = sig->shape();
       TypePtr sig_type = sig->Dtype();
@@ -512,6 +464,23 @@ ResourcePtr GraphExecutorPy::GetResource(const std::string &phase) {
 
 FuncGraphPtr GraphExecutorPy::GetFuncGraph(const std::string &phase) {
   if (info_.count(phase) == 0) {
+    MS_LOG(INFO) << "No executor info. found for phase: " << phase;
+    return nullptr;
+  }
+  return info_[phase]->func_graph;
+}
+
+void GraphExecutorPy::SetPrimalFuncGraph(const FuncGraphPtr &primal_func_graph, const std::string &phase) {
+  MS_EXCEPTION_IF_NULL(primal_func_graph);
+  if (info_.find(phase) == info_.end()) {
+    MS_LOG(EXCEPTION) << "No executor info. found for phase: " << phase;
+    return;
+  }
+  info_[phase]->primal_func_graph = primal_func_graph;
+}
+
+FuncGraphPtr GraphExecutorPy::GetPrimalFuncGraph(const std::string &phase) {
+  if (info_.find(phase) == info_.end()) {
     MS_LOG(INFO) << "No executor info. found for phase: " << phase;
     return nullptr;
   }
@@ -696,8 +665,8 @@ py::dict GraphExecutorPy::GetAllreduceFusion(const std::string &phase) {
 
 // Not support multi thread, not support nested call too.
 // Here using nested_called flg to avoid nested call.
-void GraphExecutorPy::DelNetRes(const py::object &source_obj, const py::set &id) {
-  ClearArgCache(source_obj);
+void GraphExecutorPy::DelNetRes(const py::object &source, const py::set &id) {
+  ClearArgCache(source);
   // Del all graphs by different phase
   for (auto item : id) {
     DelOneNetRes(item);
@@ -881,38 +850,41 @@ void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
   MS_LOG(INFO) << "Clean compile resource end";
 }
 
-bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple &args, const py::dict &kwargs,
-                                   const py::object &phase_obj, bool use_vm) {
+bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &args, const py::dict &kwargs,
+                                   const py::object &phase, bool use_vm) {
   // Check if the phase is valid.
-  if ((!py::isinstance<py::str>(phase_obj))) {
+  if ((!py::isinstance<py::str>(phase))) {
     MS_LOG(ERROR) << "The `phase` must be string.";
     return false;
   }
   // Check if the function or net is valid.
-  if (py::isinstance<py::none>(source_obj)) {
+  if (py::isinstance<py::none>(source)) {
     MS_LOG(ERROR) << "The source object to compile should not be None.";
     return false;
   }
   // Check if the args of function or net is valid.
-  CheckArgsValid(source_obj, args);
+  CheckArgsValid(source, args);
 
-  auto phase = py::cast<std::string>(phase_obj);
-  PhaseManager::GetInstance().set_phase(phase);
-  phase_ = phase;
-  auto obj_desc = GetObjDesc(source_obj);
-  MS_LOG(INFO) << "Start compiling, phase: " << phase;
-  MS_LOG(DEBUG) << "source: {" << py::str(source_obj) << "}\nargs: " << py::str(const_cast<py::tuple &>(args))
+  source_ = py::cast<std::string>(py::str(source));
+  phase_ = py::cast<std::string>(phase);
+  if (phase_.find("export") != std::string::npos) {
+    (void)common::SetEnv("MS_DEV_JIT_SYNTAX_LEVEL", "0");  // Set level kCompatible later.
+  }
+  PhaseManager::GetInstance().set_phase(phase_);
+  auto obj_desc = GetObjDesc(source);
+  MS_LOG(INFO) << "Start compiling, phase: " << phase_;
+  MS_LOG(DEBUG) << "source: {" << source_ << "}\nargs: " << py::str(const_cast<py::tuple &>(args))
                 << "\nkwargs: " << py::str(const_cast<py::dict &>(kwargs));
-  EventMessage::PrintCompileStartMsg(phase, obj_desc);
+  EventMessage::PrintCompileStartMsg(phase_, obj_desc);
 
   ExecutorInfoPtr executor_info = std::make_shared<ExecutorInfo>();
-  ResourcePtr resource = std::make_shared<Resource>(source_obj);
-  InitCompileCacheInfo(resource, phase);
+  ResourcePtr resource = std::make_shared<Resource>(source);
+  InitCompileCacheInfo(resource, phase_);
   bool use_compile_cache = resource->EnableCompileCache() && resource->func_graph();
   ConfigManager::GetInstance().ResetQueue(queue_name_);
 
-  auto actions = GetPipeline(resource, phase, use_vm);
-  std::shared_ptr<Pipeline> pip = std::make_shared<Pipeline>(resource, FilterActions(actions, phase));
+  auto actions = GetPipeline(resource, phase_, use_vm);
+  std::shared_ptr<Pipeline> pip = std::make_shared<Pipeline>(resource, FilterActions(actions, phase_));
 
   if (pip->NeedCreateBackend()) {
     // Create backend asynchronously.
@@ -932,26 +904,33 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
   MS_EXCEPTION_IF_NULL(parallel::ParallelContext::GetInstance());
   bool is_parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode() == parallel::kSemiAutoParallel ||
                           parallel::ParallelContext::GetInstance()->parallel_mode() == parallel::kAutoParallel;
-  bool is_auto_parallel = is_parallel_mode && !py::hasattr(source_obj, parallel::kSkipAutoParallelCompile) &&
-                          !py::hasattr(source_obj, parallel::kKeepInputUnchanged);
+  bool is_auto_parallel = is_parallel_mode && !py::hasattr(source, parallel::kSkipAutoParallelCompile) &&
+                          !py::hasattr(source, parallel::kKeepInputUnchanged);
   ConvertArgs(args, kwargs, is_auto_parallel, &args_abs, &arguments);
   resource->set_arguments(arguments);
   resource->set_args_abs(args_abs);
   executor_info->arg_list_size = args.size() + kwargs.size();
   executor_info->resource = resource;
-  info_[phase] = executor_info;
+  info_[phase_] = executor_info;
   pip->Run();
 
   // Save the compiled graph to MsPipeLine.
-  SaveCompiledGraph(phase);
+  SaveCompiledGraph(phase_);
   if (is_parallel_mode) {
-    ParallelPostProcess(phase, use_compile_cache);
+    ParallelPostProcess(phase_, use_compile_cache);
   }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+#ifdef WITH_BACKEND
+  if (ms_context->backend_policy() == "ge") {
+    InitParams(GetParams(phase_), phase_);
+  }
+#endif
 #ifdef ENABLE_DUMP_IR
   mindspore::RDR::Snapshot();
 #endif
   CleanCompileRes(resource);
-  EventMessage::PrintCompileEndMsg(phase, obj_desc);
+  EventMessage::PrintCompileEndMsg(phase_, obj_desc);
   PhaseManager::GetInstance().ClearPhase();
   MS_LOG(INFO) << "Finish compiling.";
   return true;
@@ -1027,7 +1006,7 @@ std::vector<ActionItem> GraphExecutorPy::FilterActions(const std::vector<ActionI
   return filtered_actions;
 }
 
-void GraphExecutorPy::ReleaseResource(const py::object &phase) {
+void GraphExecutorPy::ReleaseResourceOnException(const py::object &phase) {
   bool clear = false;
   // Be sure the pointer res destroyed before do DelOneNetRes.
   {
@@ -1043,100 +1022,33 @@ void GraphExecutorPy::ReleaseResource(const py::object &phase) {
   }
 }
 
-bool GraphExecutorPy::Compile(const py::object &source_obj, const py::tuple &args, const py::dict &kwargs,
+bool GraphExecutorPy::Compile(const py::object &source, const py::tuple &args, const py::dict &kwargs,
                               const py::object &phase, bool use_vm) {
-  bool ret_value = false;
-  try {
-    ProcessStatus::GetInstance().RecordStart("CompileInner");
-    ret_value = CompileInner(source_obj, args, kwargs, phase, use_vm);
-    ProcessStatus::GetInstance().RecordEnd();
-    ProcessStatus::GetInstance().Print();
-  } catch (const py::error_already_set &ex) {
-    if (!StaticAnalysisException::Instance().HasException()) {
-      // print function call stack info before release
-      std::string compile_exception_info = GetCompileExceptionInfo();
-      if (!compile_exception_info.empty()) {
-        MS_LOG(ERROR) << compile_exception_info;
+  bool res = false;
+  HandleExceptionRethrow(
+    [this, &res, &source, &args, &kwargs, &phase, use_vm]() {
+      if (executor_running_) {
+        MS_LOG(EXCEPTION) << "Nested execution during JIT execution is not supported."
+                          << "\n\touter phase: " << phase_ << "\n\touter source: " << source_
+                          << "\n\tinner phase: " << py::cast<std::string>(phase) << "\n\tinner source: " << source;
       }
-    }
-    ReleaseResource(phase);
-
-    // re-throw this exception to Python interpreter to handle it
-    throw(py::error_already_set(ex));
-  } catch (const py::type_error &ex) {
-    ReleaseResource(phase);
-    throw py::type_error(ex);
-  } catch (const py::value_error &ex) {
-    ReleaseResource(phase);
-    throw py::value_error(ex);
-  } catch (const py::index_error &ex) {
-    ReleaseResource(phase);
-    throw py::index_error(ex);
-  } catch (const py::key_error &ex) {
-    ReleaseResource(phase);
-    throw py::key_error(ex);
-  } catch (const py::attribute_error &ex) {
-    ReleaseResource(phase);
-    throw py::attribute_error(ex);
-  } catch (const py::name_error &ex) {
-    ReleaseResource(phase);
-    throw py::name_error(ex);
-  } catch (const py::assertion_error &ex) {
-    ReleaseResource(phase);
-    throw py::assertion_error(ex);
-  } catch (const py::base_exception &ex) {
-    ReleaseResource(phase);
-    throw py::base_exception(ex);
-  } catch (const py::keyboard_interrupt &ex) {
-    ReleaseResource(phase);
-    throw py::keyboard_interrupt(ex);
-  } catch (const py::stop_iteration &ex) {
-    ReleaseResource(phase);
-    throw py::stop_iteration(ex);
-  } catch (const py::overflow_error &ex) {
-    ReleaseResource(phase);
-    throw py::overflow_error(ex);
-  } catch (const py::zero_division_error &ex) {
-    ReleaseResource(phase);
-    throw py::zero_division_error(ex);
-  } catch (const py::environment_error &ex) {
-    ReleaseResource(phase);
-    throw py::environment_error(ex);
-  } catch (const py::io_error &ex) {
-    ReleaseResource(phase);
-    throw py::io_error(ex);
-  } catch (const py::os_error &ex) {
-    ReleaseResource(phase);
-    throw py::os_error(ex);
-  } catch (const py::memory_error &ex) {
-    ReleaseResource(phase);
-    throw py::memory_error(ex);
-  } catch (const py::unbound_local_error &ex) {
-    ReleaseResource(phase);
-    throw py::unbound_local_error(ex);
-  } catch (const py::not_implemented_error &ex) {
-    ReleaseResource(phase);
-    throw py::not_implemented_error(ex);
-  } catch (const py::indentation_error &ex) {
-    ReleaseResource(phase);
-    throw py::indentation_error(ex);
-  } catch (const py::runtime_warning &ex) {
-    ReleaseResource(phase);
-    throw py::runtime_warning(ex);
-  } catch (const std::exception &ex) {
-    ReleaseResource(phase);
-    // re-throw this exception to Python interpreter to handle it
-    throw(std::runtime_error(ex.what()));
-  } catch (...) {
-    ReleaseResource(phase);
-#ifndef _MSC_VER
-    std::string exName(abi::__cxa_current_exception_type()->name());
-    MS_LOG(EXCEPTION) << "Error occurred when compile graph. Exception name: " << exName;
-#else
-    MS_LOG(EXCEPTION) << "Error occurred when compile graph. Exception name: ";
-#endif
-  }
-  return ret_value;
+      ProcessStatus::GetInstance().RecordStart("CompileInner");
+      res = CompileInner(source, args, kwargs, phase, use_vm);
+      ProcessStatus::GetInstance().RecordEnd();
+      ProcessStatus::GetInstance().Print();
+    },
+    [this, &phase]() {
+      if (!StaticAnalysisException::Instance().HasException()) {
+        // print function call stack info before release
+        std::string compile_exception_info = GetCompileExceptionInfo();
+        if (!compile_exception_info.empty()) {
+          MS_LOG(ERROR) << compile_exception_info;
+        }
+      }
+      ReleaseResourceOnException(phase);
+    },
+    [this, &phase]() { ReleaseResourceOnException(phase); }, [this, &phase]() { ReleaseResourceOnException(phase); });
+  return res;
 }
 
 void CacheValidateFuncGraph(const ResourcePtr &resource) {
@@ -1374,14 +1286,14 @@ void GraphExecutorPy::TerminateDebugger() {
 #endif
 
 std::pair<py::object, bool> GraphExecutorPy::GetPyExecuteOutputFromAddress(const py::object &res,
-                                                                           const BaseRef &value) {
-  if (py::isinstance<tensor::Tensor>(res)) {
-    auto res_tensor = res.cast<tensor::TensorPtr>();
+                                                                           const BaseRef &value) const {
+  if (py::isinstance<tensor::Tensor>(res) || IsStubTensor(res)) {
+    auto res_tensor = IsStubTensor(res) ? ConvertStubTensor(res) : res.cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(res_tensor);
     if (res_tensor->device_address() != nullptr) {
       auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(res_tensor->device_address());
       MS_LOG(DEBUG) << "res tensor_address:" << tensor_address;
-      AnfNodePtr real_node = AnfNodePtr(tensor_address->node_index().first);
+      AnfNodePtr real_node = AnfNodePtr(tensor_address->node_index().first.lock());
       if (real_node != nullptr) {
         MS_LOG(DEBUG) << "real_node:" << real_node->DebugString();
         const auto &[py_res, has_real_output] = GetPyExecuteOutput(real_node, value);
@@ -1395,8 +1307,63 @@ std::pair<py::object, bool> GraphExecutorPy::GetPyExecuteOutputFromAddress(const
   return {py::none(), false};
 }
 
-py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase_obj) {
-  // init for dynamic-obfuscated model infer
+std::pair<py::object, bool> GraphExecutorPy::GetPyExecuteSequenceOutputFromAddress(const py::object &obj,
+                                                                                   const BaseRef &value) const {
+  bool has_real_node_address = false;
+  py::object output = py::none();
+  if (py::isinstance<py::tuple>(obj)) {
+    const auto &[py_res, has_real_output] = GetPyExecuteData<py::tuple>(obj, value);
+    if (has_real_output) {
+      output = py_res;
+      has_real_node_address = true;
+    }
+  } else if (py::isinstance<py::list>(obj)) {
+    const auto &[py_res, has_real_output] = GetPyExecuteData<py::list>(obj, value);
+    if (has_real_output) {
+      output = py_res;
+      has_real_node_address = true;
+    }
+  }
+  const auto &[py_res, has_real_output] = GetPyExecuteOutputFromAddress(obj, value);
+  if (has_real_output) {
+    output = py_res;
+    has_real_node_address = true;
+  }
+  return {output, has_real_node_address};
+}
+
+template <typename T>
+std::pair<py::object, bool> GraphExecutorPy::GetPyExecuteData(const py::object &res, const BaseRef &value) const {
+  const auto &res_seq = res.cast<T>();
+  T output_seq = T(res_seq.size());
+  bool has_real_node_address = false;
+  for (size_t i = 0; i < res_seq.size(); ++i) {
+    const auto &[py_res, has_real_output] = GetPyExecuteSequenceOutputFromAddress(res_seq[i], value);
+    if (has_real_output) {
+      output_seq[i] = py_res;
+      has_real_node_address = true;
+    } else {
+      output_seq[i] = res_seq[i];
+    }
+  }
+  return {output_seq, has_real_node_address};
+}
+
+py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase) {
+  py::object res;
+  HandleExceptionRethrow(
+    [this, &res, &args, &phase]() {
+      executor_running_ = true;
+      res = RunInner(args, phase);
+      executor_running_ = false;
+    },
+    [this]() { executor_running_ = false; }, [this]() { executor_running_ = false; },
+    [this]() { executor_running_ = false; }, nullptr, true);
+  return res;
+}
+
+py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &phase_obj) {
+  // Init for dynamic-obfuscated model infer
   (void)mindspore::kernel::CustomizedOpaquePredicate::GetInstance().init_calling_count();
   // Mindspore debugger notify main thread to exit after one step, and will not run next step
 #ifdef ENABLE_DEBUGGER
@@ -1483,20 +1450,33 @@ py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase_o
     res = BaseRefToPyData(value, output_abs);
     // If crossing the graph, may not get PyExecuteOutputUserData in the parent graph.
     // Get PyExecuteOutputUserData by device_address bound AnfNode which is in sub graph.
-    const auto &[py_res, has_real_node_address] = GetPyExecuteOutputFromAddress(res, value);
+    const auto &[py_res, has_real_node_address] = GetPyExecuteSequenceOutputFromAddress(res, value);
+    // Replace the output if it's not Tensor, but Python data.
     if (has_real_node_address) {
       return py_res;
     }
-  }
-  // Replace the output if it's not Tensor, but Python data.
-  const auto &[py_res, has_real_output] = GetPyExecuteOutput(output, value);
-  if (has_real_output) {
-    return py_res;
   }
 
   MS_LOG(DEBUG) << "Run end";
   return res;
 }  // namespace pipeline
+
+void GraphExecutorPy::InitParams(const py::dict &init_params, const std::string &phase) const {
+  MS_LOG(INFO) << "Init params when ge backend, phase = " << phase;
+  if (info_.count(phase) == 0) {
+    MS_LOG(EXCEPTION) << "No phase in executor: " << GetPhasePrefix(phase);
+  }
+  DeviceContext *device_context = nullptr;
+  try {
+    device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({"GE", 0});
+  } catch (const std::exception &) {
+    return;
+  }
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
+  device_context->GetDeprecatedInterface()->RunInitGraph(info_.at(phase)->func_graph, init_params);
+  return;
+}
 
 FuncGraphPtr GraphExecutorPy::BuildGraph(const py::dict &init_params, const std::string &phase) const {
   MS_LOG(INFO) << "Start build df graph, phase = " << phase;
@@ -1547,6 +1527,23 @@ py::dict GraphExecutorPy::GetParams(const std::string &phase) {
     }
   }
   return parameter_dict;
+}
+
+py::bytes GraphExecutorPy::GetRandomStatus(const std::string &phase) const {
+  auto iter = info_.find(phase);
+  if (iter == info_.end()) {
+    MS_LOG(ERROR) << "Phase " << phase << " must compile.";
+    return "";
+  }
+  MS_EXCEPTION_IF_NULL(iter->second);
+  MS_EXCEPTION_IF_NULL(iter->second->resource);
+  auto &resource = iter->second->resource;
+  auto backend = resource->GetBackend();
+  const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
+  MS_EXCEPTION_IF_NULL(mindrt_backend);
+  auto actor_info = resource->GetResult(kActorInfo).cast<compile::ActorInfo>();
+  auto random_status = mindrt_backend->GetRandomStatus(actor_info);
+  return py::bytes(random_status.c_str(), random_status.size());
 }
 
 void GraphExecutorPy::PyExePath(const py::object &py_exe_path) const {
@@ -1911,7 +1908,6 @@ void MemoryRecycle() {
   trace::ClearTraceStack();
   pynative::autograd::ClearPyNativeAutoGradStaticRes();
   pynative::PyNativeExecutor::GetInstance()->ClearRes();
-  pynative::PyNativeExecutor::GetInstance()->WorkerJoin();
   ConfigManager::GetInstance().ResetConfig();
   ScopeManager::GetInstance().ClearScope();
   FuncGraphLoopBreaker::Inst().CleanMetaFuncGraphCache();
@@ -1921,6 +1917,7 @@ void MemoryRecycle() {
 void BindDeviceCtx() { device::DeviceContextManager::GetInstance().BindDeviceCtx(); }
 
 void ClearResPart1() {
+  pynative::PyNativeExecutor::GetInstance()->WorkerJoin();
   runtime::OpExecutor::GetInstance().WorkerJoin();
   // When the python process exits, the kernels on the device may not have finished executing.
   device::KernelRuntimeManager::Instance().WaitTaskFinishOnDevice();
@@ -1993,11 +1990,6 @@ void ClearResPart2() {
   MS_LOG(INFO) << "Start clear AnalysisSchedule...";
   abstract::AnalysisSchedule::GetInstance().Stop();
   MS_LOG(INFO) << "End clear AnalysisSchedule...";
-
-  // Python object needs to be freed after AnalysisResultCacheMgr and AnalysisContext.
-  MS_LOG(INFO) << "Start clear python_adapter...";
-  python_adapter::ResetPythonScope();
-  MS_LOG(INFO) << "End clear python_adapter.";
 #ifdef ENABLE_DEBUGGER
   Debugger::GetInstance()->Reset();
 #endif
@@ -2031,6 +2023,10 @@ void ClearResPart3() {
   MS_LOG(INFO) << "Start clear ProtobufLibrary...";
   google::protobuf::ShutdownProtobufLibrary();
   MS_LOG(INFO) << "End clear ProtobufLibrary...";
+  // ResetPythonScope after all py::object is freed.
+  MS_LOG(INFO) << "Start clear python_adapter...";
+  python_adapter::ResetPythonScope();
+  MS_LOG(INFO) << "End clear python_adapter.";
 }
 
 void ClearSingleton() {
@@ -2044,15 +2040,22 @@ void ClearSingleton() {
   device::DataQueueMgr::GetInstance().Clear();
   session::SessionFactory::Get().Clear();
   device::KernelRuntimeManager::Instance().Clear();
+  OpPrimPyRegister::GetInstance().Clear();
 #ifndef ENABLE_SECURITY
   DumpJsonParser::Finalize();
 #endif
   CommManager::Clear();
+  expander::ClearAllCache();
   MS_LOG(INFO) << "End clear singleton.";
 }
 
 void ClearResAtexit() {
   MS_LOG(INFO) << "Pipeline clear all resource";
+  try {
+    MsException::Instance().CheckException();
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Check exception before process exit: " << e.what();
+  }
   ClearResPart1();
   ClearResPart2();
   ClearResPart3();

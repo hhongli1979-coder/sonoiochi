@@ -35,21 +35,26 @@
 #include "mindspore/core/ops/core_ops.h"
 #include "cxx_api/model/acl/model_converter.h"
 #include "plugin/device/cpu/kernel/nnacl/op_base.h"
+#include "src/common/utils.h"
 #include "src/common/log_util.h"
 #include "src/common/file_utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/optimizer/graph/specify_graph_input_format.h"
 #include "mindspore/core/utils/ms_utils_secure.h"
-#include "mindspore/ccsrc/backend/common/optimizer/graph_optimizer.h"
+#include "mindspore/ccsrc/include/backend/optimizer/graph_optimizer.h"
 #include "tools/optimizer/fusion/conv_biasadd_fusion.h"
 #include "tools/optimizer/fusion/conv_bn_fusion.h"
 #include "tools/optimizer/fusion/conv_scale_fusion.h"
 #include "tools/optimizer/common/pass_manager_extends.h"
 #include "tools/optimizer/graph/clip_convert_activation_pass.h"
 #include "tools/optimizer/fusion/transpose_fusion.h"
+#include "tools/optimizer/fusion/batchnorm_to_scale_fusion.h"
 #include "tools/converter/quantizer/full_quant_quantizer.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
 #include "tools/converter/parser/unify_format.h"
+#include "tools/converter/adapter/acl/src/acl_custom_opp_installer.h"
+#include "tools/graph_kernel/converter/graph_kernel_optimization.h"
+#include "tools/lite_exporter/fetch_content.h"
 
 namespace mindspore {
 namespace opt {
@@ -159,17 +164,48 @@ bool AclPassImpl::IsDynamicInput() {
   return !user_options_cfg_.dynamic_image_size.empty() || !user_options_cfg_.dynamic_batch_size.empty();
 }
 
+STATUS AclPassImpl::RemoveSingleInputConcatNode(const FuncGraphPtr &func_graph) {
+  auto manager = Manage(func_graph, true);
+  if (manager == nullptr) {
+    MS_LOG(ERROR) << "Failed to get func graph manager";
+    return lite::RET_ERROR;
+  }
+  auto node_list = TopoSort(func_graph->get_return());
+  for (auto &node : node_list) {
+    auto cnode = node->cast<CNodePtr>();
+    if (!cnode) {
+      continue;
+    }
+    if (!opt::CheckPrimitiveType(cnode, prim::kPrimConcat)) {
+      continue;
+    }
+    if (cnode->size() != kInputSize1) {
+      continue;
+    }
+    auto src_node = cnode->input(kIndex1);
+    if (src_node && src_node->abstract() && !src_node->abstract()->isa<abstract::AbstractSequence>()) {
+      manager->Replace(cnode, src_node);
+    }
+  }
+  return RET_OK;
+}
+
 STATUS AclPassImpl::CommonPass(const FuncGraphPtr &func_graph) {
+  if (RemoveSingleInputConcatNode(func_graph) != RET_OK) {
+    MS_LOG(ERROR) << "Remove single input concat node failed.";
+    return lite::RET_ERROR;
+  }
   if (!lite::RunOptimizerPass(func_graph, {kRemoveRedundantOpPass})) {
     MS_LOG(ERROR) << "Remove redundant op pass failed.";
     return lite::RET_ERROR;
   }
-  if (IsDynamicInput()) {
-    MS_LOG(INFO) << "Dynamic input no need to run const fold pass.";
-    return lite::RET_OK;
-  }
   if (fmk_type_ == converter::kFmkTypeMs) {
     MS_LOG(INFO) << "Ms model no need to run const fold pass.";
+    return lite::RET_OK;
+  }
+  // Quantization dynamic model must set inputShape for calibration.
+  if (is_ascend_quant_ && IsDynamicInput()) {
+    MS_LOG(INFO) << "Dynamic input no need to run const fold pass.";
     return lite::RET_OK;
   }
   if (!lite::RunOptimizerPass(func_graph, {kConstFoldPass})) {
@@ -230,7 +266,7 @@ std::string AclPassImpl::AdjustCnodeName(const PrimitivePtr &prim) {
     auto val_ptr = prim->GetAttr(ops::kOriginalOpName);
     if (val_ptr != nullptr) {
       auto origin_name = GetValue<std::string>(val_ptr);
-      MS_LOG(DEBUG) << "Change old name " << name << " to new name " << origin_name;
+      MS_LOG(DEBUG) << "Change name " << name << " to " << origin_name;
       name = origin_name;
     }
   }
@@ -307,7 +343,7 @@ STATUS AclPassImpl::MapperForOrgMindIR(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::DeparseGraph(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager) {
-  if (fmk_type_ == converter::kFmkTypeMs) {
+  if (!is_ascend_quant_ && fmk_type_ == converter::kFmkTypeMs) {
     MapperForOrgMindIR(func_graph);
     return lite::RET_OK;
   }
@@ -326,6 +362,56 @@ STATUS AclPassImpl::DeparseGraph(const FuncGraphPtr &func_graph, const FuncGraph
   return lite::RET_OK;
 }
 
+STATUS AclPassImpl::SetGraphInputShape(const FuncGraphPtr &func_graph) {
+  if (options_ == nullptr || func_graph == nullptr) {
+    MS_LOG(ERROR) << "Options or func_graph cannot be nullptr";
+    return lite::RET_ERROR;
+  }
+  const auto &input_shape = options_->GetInputShape();
+  if (input_shape.empty()) {
+    MS_LOG(INFO) << "Input shape option is empty";
+    return lite::RET_OK;
+  }
+  auto input_shape_strs = lite::StrSplit(input_shape, ";");
+  auto inputs = func_graph->get_inputs();
+  if (inputs.size() != input_shape_strs.size()) {
+    MS_LOG(ERROR) << "FuncGraph input size " << inputs.size() << " != input size in input_shape "
+                  << input_shape_strs.size() << ", input_shape " << input_shape;
+    return lite::RET_ERROR;
+  }
+  std::map<std::string, ShapeVector> input_shapes;
+  for (auto &input_shape_str : input_shape_strs) {
+    auto split_pos = input_shape_str.rfind(":");
+    if (split_pos == std::string::npos) {
+      MS_LOG(ERROR) << "The input_shape should be in format of name:shape;name:shape, but got [" << input_shape_str
+                    << "]";
+      return lite::RET_ERROR;
+    }
+    std::string name = input_shape_str.substr(0, split_pos);
+    std::string shape_str = input_shape_str.substr(split_pos + 1);
+    ShapeVector shape;
+    if (!lite::ParseShapeStr(shape_str, &shape)) {
+      MS_LOG(ERROR) << "Invalid input shape dims: " << shape_str << ", input_shape: " << input_shape;
+      return false;
+    }
+    input_shapes[name] = shape;
+  }
+  for (auto node : inputs) {
+    CHECK_NULL_RETURN(node);
+    auto para = node->cast<ParameterPtr>();
+    CHECK_NULL_RETURN(para);
+    auto it = input_shapes.find(para->name());
+    if (it == input_shapes.end()) {
+      MS_LOG(ERROR) << "Failed to find input " << para->name() << " in input_shape " << input_shape;
+      return lite::RET_ERROR;
+    }
+    auto abstract = para->abstract();
+    CHECK_NULL_RETURN(abstract);
+    abstract->set_shape(std::make_shared<abstract::Shape>(it->second));
+  }
+  return lite::RET_OK;
+}
+
 STATUS AclPassImpl::ConvertGraphToOm(const FuncGraphPtr &func_graph, Buffer *om_data) {
   if (om_data == nullptr) {
     MS_LOG(ERROR) << "Om data is nullptr.";
@@ -334,6 +420,11 @@ STATUS AclPassImpl::ConvertGraphToOm(const FuncGraphPtr &func_graph, Buffer *om_
   auto ret = SetAclModelOptions(func_graph);
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "Set acl model options error!";
+    return lite::RET_ERROR;
+  }
+  ret = SetGraphInputShape(func_graph);
+  if (ret != lite::RET_OK) {
+    MS_LOG(ERROR) << "Failed to set graph input shape";
     return lite::RET_ERROR;
   }
   // call interface of cloud
@@ -429,6 +520,8 @@ STATUS AclPassImpl::SetAclModelOptions(const FuncGraphPtr &func_graph) {
   options_->SetOmFilePath(user_options_cfg_.om_file_path);
   options_->SetDumpModelName(user_options_cfg_.dump_model_name);
   options_->SetAoeMode(user_options_cfg_.aoe_mode);
+  options_->SetInitOptionsMap(user_options_cfg_.init_options_map);
+  options_->SetBuildOptionsMap(user_options_cfg_.build_options_map);
   MS_LOG(INFO) << "Set acl model options success.";
   return lite::RET_OK;
 }
@@ -691,6 +784,11 @@ STATUS AclPassImpl::ModifyGraphByCustomNode(const FuncGraphPtr &func_graph, cons
 }
 
 STATUS AclPassImpl::PreQuantization(const FuncGraphPtr &func_graph) {
+  auto ret = lite::quant::MarkOriginDataType(func_graph);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "mark origin data type failed.";
+    return ret;
+  }
   auto value = func_graph->get_attr(ops::kFormat);
   if (value == nullptr) {
     auto unify_format = std::make_shared<lite::UnifyFormatToNHWC>(fmk_type_, false, param_->save_type);
@@ -715,6 +813,8 @@ STATUS AclPassImpl::PreQuantization(const FuncGraphPtr &func_graph) {
   auto fusion_pm = std::make_shared<opt::LitePassManager>("anf fusion pass manager", false);
   CHECK_NULL_RETURN(fusion_pm);
   std::vector<opt::PassPtr> fusions{
+    std::make_shared<opt::ClipConvertActivationPass>(true),
+    std::make_shared<opt::BatchNormToScaleFusion>(),
     std::make_shared<opt::ConvBiasaddFusion>(),
     std::make_shared<opt::ConvBatchNormFusion>(param_->fmk_type),
     std::make_shared<opt::ConvScaleFusion>(param_->fmk_type),
@@ -729,6 +829,12 @@ STATUS AclPassImpl::PreQuantization(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "run op fusion failed.";
     return RET_ERROR;
   }
+  lite::quant::InsertQuantNodeManager quant_manager;
+  if (quant_manager.AdjustTransposeNodeForMatMul(func_graph) != lite::RET_OK) {
+    MS_LOG(ERROR) << "InsertTransposeNodeForMatMul failed.";
+    return lite::RET_ERROR;
+  }
+
   if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
     MS_LOG(ERROR) << "Infer shape pass failed.";
     return lite::RET_ERROR;
@@ -737,6 +843,10 @@ STATUS AclPassImpl::PreQuantization(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::PostQuantization(const FuncGraphPtr &func_graph) {
+  if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
+    MS_LOG(ERROR) << "Infer shape pass failed.";
+    return lite::RET_ERROR;
+  }
   // Remove QuantDtypeCast & unused format
   for (auto &cnode : func_graph->GetOrderedCnodes()) {
     if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
@@ -817,14 +927,20 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
   auto manager = Manage(func_graph, true);
   MS_CHECK_TRUE_MSG(manager != nullptr, false, "manager is nullptr.");
 
+  if (!user_options_cfg_.custom_opp_path.empty()) {
+    // if set custom_opp_path config, first install custom ops to cann
+    AclCustomOppInstaller::InstallCustomOpp(user_options_cfg_.custom_opp_path, "");
+  }
+
+  is_ascend_quant_ = param_->commonQuantParam.quant_type == lite::quant::QUANT_ALL &&
+                     param_->fullQuantParam.target_device == lite::quant::ASCEND;
+
   if (PreProcGraph(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Pre proc graph failed.";
     return false;
   }
 
-  bool is_ascend_quant = param_->commonQuantParam.quant_type == lite::quant::QUANT_ALL &&
-                         param_->fullQuantParam.target_device == lite::quant::ASCEND;
-  if (is_ascend_quant && Quantization(func_graph) != lite::RET_OK) {
+  if (is_ascend_quant_ && Quantization(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Quantization failed.";
     return false;
   }
@@ -833,6 +949,15 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "Deparse graph failed.";
     return false;
   }
+
+#ifdef MSLITE_ENABLE_GRAPH_KERNEL
+  if (param_->device.find("Ascend") != std::string::npos) {
+    if (GraphKernelOptimize(func_graph, param_) != lite::RET_OK) {
+      MS_LOG(ERROR) << "Run graphkernel optimization failed.";
+      return false;
+    }
+  }
+#endif
 
   if (BuildGraph(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Build graph failed.";

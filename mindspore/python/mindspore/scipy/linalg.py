@@ -14,7 +14,6 @@
 # ============================================================================
 """Linear algebra submodule"""
 from __future__ import absolute_import
-from .ops import Eigh
 from .ops import LU
 from .ops import SolveTriangular
 from .utils import _nd_transpose, _value_check, _type_check, _dtype_check, _mstype_check, _square_check, _solve_check
@@ -23,10 +22,11 @@ from .. import numpy as mnp
 from .. import ops
 from ..common import dtype as mstype
 from ..ops.operations.math_ops import Cholesky
+from ..ops.operations.linalg_ops import Eigh
 from ..ops import functional as F
 from ..ops import operations as P
 
-__all__ = ['block_diag', 'solve_triangular', 'inv', 'cho_factor', 'cholesky', 'cho_solve', 'eigh', 'lu_factor', 'lu']
+__all__ = ['block_diag', 'inv', 'cho_factor', 'cholesky', 'eigh', 'lu_factor', 'lu']
 
 
 def block_diag(*arrs):
@@ -96,110 +96,6 @@ def block_diag(*arrs):
     return accum
 
 
-def solve_triangular(a, b, trans=0, lower=False, unit_diagonal=False,
-                     overwrite_b=False, debug=None, check_finite=True):
-    """
-    Assuming a is a batched triangular matrix, solve the equation
-
-    .. math::
-        a x = b
-
-    Note:
-        - `solve_triangular` is not supported on Windows platform yet.
-        - Only `float32`, `float64`, `int32`, `int64` are supported Tensor dtypes. If Tensor with dtype `int32` or
-          `int64` is passed, it will be cast to :class:`mstype.float64`.
-        - The floating point error will accumulate when the size of input matrix gets larger. Substituting
-          result `x` back into :math:`a x = b` would be a way to evaluate the result. If the input shape is large
-          enough, using `float64` instead of `float32` is also a way to mitigate the error.
-
-    Args:
-        a (Tensor): A non-singular triangular matrix of shape :math:`(M, M)`.
-        b (Tensor): A Tensor of shape :math:`(M,)` or :math:`(M, N)`. Right-hand side matrix in :math:`a x = b`.
-        lower (bool, optional): Use only data contained in the lower triangle of `a`. Default: False.
-        trans (0, 1, 2, 'N', 'T', 'C', optional): Type of system to solve. Default: 0.
-
-            ========  =========
-            trans     system
-            ========  =========
-            0 or 'N'  a x  = b
-            1 or 'T'  a^T x = b
-            2 or 'C'  a^H x = b
-            ========  =========
-        unit_diagonal (bool, optional): If True, diagonal elements of :math:`a` are assumed to be 1 and
-            will not be referenced. Default: False.
-        overwrite_b (bool, optional): Allow overwriting data in :math:`b` (may enhance performance). Default: False.
-        debug (None): Not implemented now. Default: None.
-        check_finite (bool, optional): Whether to check that the input matrices contain only finite numbers.
-            Disabling may give a performance gain, but may result in problems
-            (crashes, non-termination) if the inputs do contain infinities or NaNs. Default: True.
-
-    Returns:
-        Tensor of shape :math:`(M,)` or :math:`(M, N)`,
-        which is the solution to the system :math:`a x = b`.
-        Shape of :math:`x` matches :math:`b`.
-
-    Raises:
-        TypeError: If `a` is not Tensor.
-        ValueError: If `a` is not 2 dimension.
-        TypeError: If `b` is not Tensor.
-        ValueError: If `b` is not 1 or 2 dimension.
-        TypeError: If dtype of `a` and `b` are not the same.
-        ValueError: If the shape of `a` and `b` are not matched.
-        TypeError: If `trans` is not int or str.
-        ValueError: If `trans` is not in set {0, 1, 2, 'N', 'T', 'C'}.
-        TypeError: If `lower` is not bool.
-        TypeError: If `unit_diagonal` is not bool.
-        TypeError: If `overwrite_b` is not bool.
-        TypeError: If `check_finite` is not bool.
-        ValueError: If `debug` is not None.
-        ValueError: If `a` is singular matrix.
-
-    Supported Platforms:
-        ``GPU`` ``CPU``
-
-    Examples:
-        Solve the lower triangular system :math:`a x = b`, where::
-
-                 [3  0  0  0]       [4]
-            a =  [2  1  0  0]   b = [2]
-                 [1  0  1  0]       [4]
-                 [1  1  1  1]       [2]
-
-        >>> import numpy as onp
-        >>> from mindspore.common import Tensor
-        >>> import mindspore.numpy as mnp
-        >>> from mindspore.scipy.linalg import solve_triangular
-        >>> a = Tensor(onp.array([[3, 0, 0, 0], [2, 1, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1]], onp.float64))
-        >>> b = Tensor(onp.array([4, 2, 4, 2], onp.float64))
-        >>> x = solve_triangular(a, b, lower=True, unit_diagonal=False, trans='N')
-        >>> print(x)
-        [ 1.33333333 -0.66666667  2.66666667 -1.33333333]
-        >>> print(mnp.dot(a, x))  # Check the result
-        [4. 2. 4. 2.]
-    """
-    func_name = 'solve_triangular'
-    _mstype_check(func_name, a, mstype.tensor_type, 'a')
-    _mstype_check(func_name, b, mstype.tensor_type, 'b')
-    _type_check(func_name, trans, (int, str), 'trans')
-    _type_check(func_name, lower, bool, 'lower')
-    _type_check(func_name, overwrite_b, bool, 'overwrite_b')
-    _type_check(func_name, check_finite, bool, 'check_finite')
-    _dtype_check(func_name, a, [mstype.int32, mstype.int64, mstype.float32, mstype.float64], 'a')
-    _dtype_check(func_name, b, [mstype.int32, mstype.int64, mstype.float32, mstype.float64], 'b')
-    _solve_check(func_name, a, b)
-    _value_check(func_name, debug, None, 'debug', op='is', fmt='todo')
-    _value_check(func_name, trans, (0, 1, 2, 'N', 'T', 'C'), "trans", "value")
-
-    if F.dtype(a) in (mstype.int32, mstype.int64):
-        a = F.cast(a, mstype.float64)
-        b = F.cast(b, mstype.float64)
-    if isinstance(trans, int):
-        trans_table = ['N', 'T', 'C']
-        trans = trans_table[trans]
-    solve = SolveTriangular(lower, unit_diagonal, trans)
-    return solve(a, b)
-
-
 def inv(a, overwrite_a=False, check_finite=True):
     """
     Compute the inverse of a matrix.
@@ -254,11 +150,10 @@ def inv(a, overwrite_a=False, check_finite=True):
 
 def cho_factor(a, lower=False, overwrite_a=False, check_finite=True):
     """
-    Compute the cholesky decomposition of a matrix, to use in cho_solve.
+    Compute the cholesky decomposition of a matrix.
 
     Returns a matrix containing the cholesky decomposition,
     :math:`a = l l*` or :math:`a = u* u` of a Hermitian positive-definite matrix `a`.
-    The return value can be directly used as the first parameter to `cho_solve`.
 
     Note:
         - `cho_factor` is not supported on Windows platform yet.
@@ -377,68 +272,6 @@ def cholesky(a, lower=False, overwrite_a=False, check_finite=True):
     if not lower:
         c = _nd_transpose(c)
     return c
-
-
-def cho_solve(c_and_lower, b, overwrite_b=False, check_finite=True):
-    """Given the cholesky factorization of a, solve the linear equation
-
-    .. math::
-        a x = b
-
-    Note:
-        - `cho_solve` is not supported on Windows platform yet.
-        - Only `float32`, `float64`, `int32`, `int64` are supported Tensor dtypes. If Tensor with dtype `int32` or
-          `int64` is passed, it will be cast to :class:`mstype.float64`.
-
-    Args:
-        c_and_lower ((Tensor, bool)): cholesky factorization of a, as given by cho_factor.
-        b (Tensor): Right-hand side.
-        overwrite_b (bool, optional): Whether to overwrite data in b (may improve performance). Default: False.
-        check_finite (bool, optional): Whether to check that the input matrices contain only finite numbers.
-            Disabling may give a performance gain, but may result in problems
-            (crashes, non-termination) if the inputs do contain infinities or NaNs. Default: True.
-
-    Returns:
-        Tensor, the solution to the system a x = b
-
-    Supported Platforms:
-        ``GPU`` ``CPU``
-
-    Examples:
-        >>> import numpy as onp
-        >>> from mindspore.common import Tensor
-        >>> from mindspore.scipy.linalg import cho_factor, cho_solve
-        >>> a = Tensor(onp.array([[9, 3, 1, 5], [3, 7, 5, 1], [1, 5, 9, 2], [5, 1, 2, 6]]).astype(onp.float32))
-        >>> b = Tensor(onp.array([1, 1, 1, 1]).astype(onp.float32))
-        >>> c, low = cho_factor(a)
-        >>> x = cho_solve((c, low), b)
-        >>> print(x)
-        [-0.01749266  0.11953348  0.01166185  0.15743434]
-    """
-    func_name = "cho_solve"
-    (c, lower) = c_and_lower
-    _type_check(func_name, overwrite_b, bool, 'overwrite_b')
-    _type_check(func_name, check_finite, bool, 'check_finite')
-    _type_check(func_name, lower, bool, 'lower')
-    _mstype_check(func_name, c, mstype.tensor_type, 'c')
-    _mstype_check(func_name, b, mstype.tensor_type, 'b')
-    _dtype_check(func_name, c, [mstype.int32, mstype.int64, mstype.float32, mstype.float64], 'c')
-    _dtype_check(func_name, b, [mstype.int32, mstype.int64, mstype.float32, mstype.float64], 'b')
-    _solve_check(func_name, c, b, 'c', 'b')
-
-    if F.dtype(c) in (mstype.int32, mstype.int64):
-        c = F.cast(c, mstype.float64)
-        b = F.cast(b, mstype.float64)
-    # Do not support complex, so trans is chosen from ('T', 'N')
-    if lower:
-        l_trans = 'N'
-        l_t_trans = 'T'
-    else:
-        l_trans = 'T'
-        l_t_trans = 'N'
-    b = SolveTriangular(lower=lower, unit_diagonal=False, trans=l_trans)(c, b)
-    b = SolveTriangular(lower=lower, unit_diagonal=False, trans=l_t_trans)(c, b)
-    return b
 
 
 def eigh(a, b=None, lower=True, eigvals_only=False, overwrite_a=False,

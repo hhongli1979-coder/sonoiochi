@@ -24,7 +24,7 @@
 #include <set>
 #include <algorithm>
 #include <unordered_map>
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/oplib/opinfo.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
@@ -188,6 +188,7 @@ bool TbeAdapter::IsPlaceHolderInput(const AnfNodePtr &node, const OpIOInfoPtr &i
     MS_LOG(EXCEPTION) << "Cnode: " << cnode_name << " doesn't has attribute placeholder_index.";
   }
 }
+
 void TbeAdapter::CastAttrJsonPrePass(const AnfNodePtr &anf_node, std::vector<OpAttrPtr> *op_info_attrs,
                                      nlohmann::json *attrs_json) {
   MS_EXCEPTION_IF_NULL(anf_node);

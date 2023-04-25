@@ -145,9 +145,9 @@ from mindspore.ops.operations.nn_ops import MaxUnpool3D
 from mindspore.ops.operations.nn_ops import InstanceNormV2
 from mindspore.ops.operations._grad_ops import InstanceNormV2Grad
 from mindspore.ops.operations.linalg_ops import Geqrf
-from mindspore.nn.loss.loss import MultiMarginLoss
-from mindspore.nn.loss.loss import MultilabelMarginLoss
-from mindspore.nn.loss.loss import TripletMarginLoss
+from mindspore.ops.operations.nn_ops import MultiMarginLoss
+from mindspore.ops.operations.nn_ops import MultilabelMarginLoss
+from mindspore.ops.operations.nn_ops import TripletMarginLoss
 from mindspore.ops.operations.array_ops import Mvlgamma
 from mindspore.ops.operations.spectral_ops import BartlettWindow
 from mindspore.ops.operations.nn_ops import SparseSoftmaxCrossEntropyWithLogitsV2
@@ -2720,7 +2720,7 @@ test_case_nn_ops = [
                         ([9], {'dtype': np.int64})],
         'skip': ['backward']}),
     ('FractionalMaxPool3DWithFixedKsize', {
-        'block': FractionalMaxPool3DWithFixedKsize(ksize=(1.0, 1.0, 2.0), output_shape=(2, 2, 3)),
+        'block': FractionalMaxPool3DWithFixedKsize(ksize=(1, 1, 2), output_shape=(2, 2, 3)),
         'desc_inputs': [([1, 1, 4, 4, 7], {'dtype': np.int64}),
                         ([1, 1, 3], {'dtype': np.float32})],
         'desc_bprop': [([1, 1, 2, 2, 3], {'dtype': np.int64}),
@@ -3102,7 +3102,7 @@ test_case_nn_ops = [
         'desc_inputs': [[64, 12, 128, 128], Tensor(np.ones(1572864).astype(np.uint8))],
         'desc_bprop': [[64, 12, 128, 128]]}),
     ('Dropout', {
-        'block': nn.Dropout(0.5),
+        'block': nn.Dropout(p=0.5),
         'desc_inputs': [[64, 12, 128, 128]],
         'desc_bprop': [[64, 12, 128, 128]]}),
     ('ReduceMean0', {
@@ -3367,7 +3367,7 @@ test_case_nn_ops = [
     ('MultiMarginLoss', {
         'block': MultiMarginLoss(reduction="mean"),
         'desc_inputs': [Tensor(np.array([[0.3, 0.7], [0.5, 0.5]]).astype(np.float32)),
-                        Tensor(np.array([0, 0]).astype(np.int64))],
+                        Tensor(np.array([0, 0]).astype(np.int64)), None],
         'desc_bprop': [[1]]}),
     ('L2Loss_1', {
         'block': P.L2Loss(),
@@ -3573,7 +3573,8 @@ test_case_nn_ops = [
         'block': MultilabelMarginLoss(reduction="none"),
         'desc_inputs': [Tensor(np.array([[0.1, 0.2, 0.4, 0.8], [0.1, 0.2, 0.3, 0.4]]).astype(np.float32)),
                         Tensor(np.array([[2, 1, -1, 1], [1, -1, 2, 1]]).astype(np.int32))],
-        'desc_bprop': [Tensor(np.array([1, 2]).astype(np.float32))]}),
+        'desc_bprop': [Tensor(np.array([1, 2]).astype(np.float32)),
+                       Tensor(np.array([[1, 1, 2, 1], [1, 1, 2, 1]]).astype(np.int32))]}),
     ('GridSampler3D', {
         'block': GridSampler3D(interpolation_mode='bilinear', padding_mode='zeros', align_corners=False),
         'desc_inputs': [Tensor(np.arange(32).reshape((2, 2, 2, 2, 2)).astype(np.float32)),
@@ -3858,8 +3859,7 @@ test_case_array_ops = [
         'desc_bprop': [Tensor(np.array([[3, 4, 5], [4, 2, 6]]).astype(np.float32))]
         }),
     ('Im2Col', {
-        'block': Im2Col(ksizes=[2, 2], dilations=[1, 1], strides=[2, 2],
-                        padding_mode="CALCULATED", pads=[1]),
+        'block': Im2Col(ksizes=[2, 2], dilations=[1, 1], strides=[2, 2], pads=[1]),
         'desc_inputs': [[2, 5, 16, 16]],
         'skip': ['backward']}),
     ('Col2Im', {

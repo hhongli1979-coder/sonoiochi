@@ -32,7 +32,6 @@ void MSResourceManagerDestroy(ResMgrHandle res_mgr) {
   auto res_mgr_ptr = reinterpret_cast<ResourceManager *>(res_mgr);
   delete res_mgr_ptr;
   res_mgr_ptr = nullptr;
-  return;
 }
 
 void MSSetEagerMode(bool eager_mode) {
@@ -40,7 +39,6 @@ void MSSetEagerMode(bool eager_mode) {
   MS_LOG(WARNING) << "Set Execution mode: " << mode;
   auto context = mindspore::MsContext::GetInstance();
   context->set_param<int>(mindspore::MS_CTX_EXECUTION_MODE, mode);
-  return;
 }
 
 STATUS MSSetBackendPolicy(const char *policy) {
@@ -49,11 +47,25 @@ STATUS MSSetBackendPolicy(const char *policy) {
   return context->set_backend_policy(policy) ? RET_OK : RET_ERROR;
 }
 
+STATUS MSGetBackendPolicy(char str_buf[], size_t str_len) {
+  if (str_buf == nullptr) {
+    MS_LOG(ERROR) << "Input char array [str_buf] is nullptr.";
+    return RET_NULL_PTR;
+  }
+  auto context = mindspore::MsContext::GetInstance();
+  auto policy = context->backend_policy();
+  size_t valid_size = policy.size() < str_len - 1 ? policy.size() : str_len - 1;
+  for (size_t i = 0; i < valid_size; i++) {
+    str_buf[i] = policy.c_str()[i];
+  }
+  str_buf[valid_size] = '\0';
+  return RET_OK;
+}
+
 void MSSetDeviceTarget(const char *device) {
   MS_LOG(WARNING) << "Set Device Target: " << device;
   auto context = mindspore::MsContext::GetInstance();
   context->set_param<std::string>(mindspore::MS_CTX_DEVICE_TARGET, device);
-  return;
 }
 
 STATUS MSGetDeviceTarget(char str_buf[], size_t str_len) {
@@ -75,28 +87,24 @@ void MSSetDeviceId(uint32_t deviceId) {
   MS_LOG(WARNING) << "Set Device ID: " << deviceId;
   auto context = mindspore::MsContext::GetInstance();
   context->set_param<std::uint32_t>(mindspore::MS_CTX_DEVICE_ID, deviceId);
-  return;
 }
 
 void MSSetGraphsSaveMode(int save_mode) {
   MS_LOG(DEBUG) << "Set Graphs Save Mode: " << save_mode;
   auto context = mindspore::MsContext::GetInstance();
   context->set_param<int>(mindspore::MS_CTX_SAVE_GRAPHS_FLAG, save_mode);
-  return;
 }
 
 void MSSetGraphsSavePath(const char *save_path) {
   MS_LOG(DEBUG) << "Set Graphs Save Path: " << save_path;
   auto context = mindspore::MsContext::GetInstance();
   context->set_param<std::string>(mindspore::MS_CTX_SAVE_GRAPHS_PATH, save_path);
-  return;
 }
 
 void MSSetInfer(ResMgrHandle res_mgr, bool infer) {
   MS_LOG(DEBUG) << "Set Infer Graph: " << infer;
   auto res_mgr_ptr = reinterpret_cast<ResourceManager *>(res_mgr);
   res_mgr_ptr->SetInfer(infer);
-  return;
 }
 
 bool MSGetInfer(ResMgrHandle res_mgr) {

@@ -24,10 +24,14 @@ from collections import defaultdict
 
 from mindspore import log as logger
 from mindspore.nn import Cell
-from mindspore._c_expression import Tensor, security
-from mindspore._checkparam import Validator
+from mindspore import context
+from mindspore._c_expression import security
+from mindspore._c_expression import Tensor as Tensor_
+from mindspore.common.tensor import Tensor
+from mindspore import _checkparam as Validator
 from mindspore.common.api import _cell_graph_executor
-from mindspore.train._utils import _check_lineage_value, _check_to_numpy, _make_directory, check_value_type
+from mindspore.train._utils import _check_lineage_value, _check_to_numpy, _make_directory, check_value_type, \
+    check_summary_param
 from mindspore.train.summary._summary_adapter import get_event_file_name, package_graph_event
 from mindspore.train.summary._writer_pool import WriterPool
 from mindspore.train.summary.enums import PluginEnum
@@ -71,6 +75,7 @@ def _record_summary_tensor_data():
     """Record summary tensor data."""
     summary_list = list()
     for data in debug_ops.SUMMARY_TENSOR_CACHE:
+        check_summary_param(data[0], data[1], data[2])
         if data[0] == "TensorSummary":
             summary_op_name = data[1] + "[:Tensor]"
         elif data[0] == "ScalarSummary":
@@ -136,22 +141,23 @@ class SummaryRecord:
 
     Args:
         log_dir (str): The log_dir is a directory location to save the summary.
-        file_prefix (str): The prefix of file. Default: "events".
-        file_suffix (str): The suffix of file. Default: "_MS".
-        network (Cell): Obtain a pipeline through network for saving graph summary. Default: None.
+        file_prefix (str): The prefix of file. Default: ``"events"`` .
+        file_suffix (str): The suffix of file. Default: ``"_MS"`` .
+        network (Cell): Obtain a pipeline through network for saving graph summary. Default: ``None`` .
         max_file_size (int, optional): The maximum size of each file that can be written to disk (in bytes).
             For example, to write not larger than 4GB, specify `max_file_size=4*1024**3`.
-            Default: None, which means no limit.
+            Default: ``None`` , which means no limit.
         raise_exception (bool, optional): Sets whether to throw an exception when a RuntimeError or OSError exception
-            occurs in recording data. Default: False, this means that error logs are printed and no exception is thrown.
+            occurs in recording data. Default: ``False`` , this means that error logs are printed and no exception is
+            thrown.
         export_options (Union[None, dict]): Perform custom operations on the export data.
             Note that the size of export files is not limited by the max_file_size.
             You can customize the export data with a dictionary. For example, you can set {'tensor_format': 'npy'}
-            to export tensor as npy file. The data that supports control is shown below. Default: None, it means that
-            the data is not exported.
+            to export tensor as npy file. The data that supports control is shown below. Default: ``None`` , it means
+            that the data is not exported.
 
             - tensor_format (Union[str, None]): Customize the export tensor format. Supports ["npy", None].
-              Default: None, it means that the tensor is not exported.
+              Default: ``None`` , it means that the tensor is not exported.
 
               - npy: export tensor as npy file.
 
@@ -305,7 +311,7 @@ class SummaryRecord:
             if not name or not isinstance(name, str):
                 raise ValueError(f'For "{self.__class__.__name__}", the parameter "name" type should be str, '
                                  f'but got {type(name)}.')
-            if not isinstance(value, Tensor):
+            if not isinstance(value, (Tensor, Tensor_)):
                 raise TypeError(f'For "{self.__class__.__name__}", the parameter "value" expect to be Tensor, '
                                 f'but got {type(value).__name__}')
             np_value = _check_to_numpy(plugin, value)
@@ -374,7 +380,8 @@ class SummaryRecord:
             if graph_proto is None and train_network is not None:
                 graph_proto = _cell_graph_executor.get_optimize_graph_proto(train_network)
             if graph_proto is None:
-                logger.error("Failed to get proto for graph")
+                if not context.get_context("mode") == context.PYNATIVE_MODE:
+                    logger.error("Failed to get proto for graph.")
             else:
                 self._event_writer.write({'graph': [{'step': step, 'value': graph_proto}]})
                 self._status['has_graph'] = True

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,13 +32,14 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_assign.h"
 #include "plugin/device/ascend/hal/device/ge_runtime/model_runner.h"
 #include "plugin/device/ascend/hal/device/tasksink/task_generator.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
-#include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#include "include/backend/anf_runtime_algorithm.h"
+#include "include/backend/optimizer/helper.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_build_client.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_load.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "kernel/oplib/op_info_utils.h"
+#include "common/plugin/opp_so_manager.h"
 #ifndef ENABLE_SECURITY
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_utils.h"
@@ -47,18 +48,18 @@
 #include "plugin/device/ascend/hal/device/ascend_event.h"
 #ifndef ENABLE_SECURITY
 #include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
-#include "debug/data_dump/dump_json_parser.h"
-#include "debug/data_dump/e2e_dump.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/e2e_dump.h"
 #include "plugin/device/ascend/hal/device/dump/kernel_dumper.h"
 #endif
 #include "toolchain/adx_datadump_server.h"
 #include "utils/trace_base.h"
-#include "graphengine/inc/external/acl/error_codes/rt_error_codes.h"
+#include "external/acl/error_codes/rt_error_codes.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/comm_manager.h"
 #ifdef MEM_REUSE_DEBUG
-#include "common/mem_reuse/mem_reuse_checker.h"
+#include "backend/common/mem_reuse/mem_reuse_checker.h"
 #include "include/common/debug/env_config_parser.h"
 #endif
 #include "include/common/utils/config_manager.h"
@@ -68,9 +69,9 @@
 #include "include/common/debug/rdr/recorder_manager.h"
 #endif
 
-#include "profiler/device/profiling.h"
+#include "include/backend/debug/profiler/profiling.h"
 #include "kernel/common_utils.h"
-#include "plugin/device/ascend/optimizer/platform.h"
+#include "plugin/device/ascend/hal/common/platform_info_util.h"
 #ifndef ENABLE_SECURITY
 using mindspore::device::ascend::ProfilingManager;
 using mindspore::device::ascend::ProfilingUtils;
@@ -78,7 +79,6 @@ using mindspore::device::ascend::ProfilingUtils;
 using mindspore::device::ascend::tasksink::TaskGenerator;
 using mindspore::ge::model_runner::ModelRunner;
 using mindspore::kernel::tbe::TbeUtils;
-using mindspore::opt::PlatformInfoInitialization;
 using std::vector;
 
 constexpr uint32_t kTupleTaskId = 0;
@@ -319,6 +319,8 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
   AsyncDataDumpUninit();
 #endif
 
+  PlatformInfoUtil::GetInstance().Finalize();
+
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
@@ -394,10 +396,11 @@ bool AscendKernelRuntime::Init() {
     if (rt_ret != RT_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Reg SetTaskFailCallback failed, error: " << rt_ret;
     }
-    if (!PlatformInfoInitialization(soc_version)) {
+    if (!PlatformInfoUtil::GetInstance().Init(soc_version)) {
       MS_LOG(EXCEPTION) << "PlatformInfo Initialization failed.";
     }
-
+    // for tiling rt2 operator to register
+    ::ge::OppSoManager::GetInstance().LoadOppPackage();
     uint32_t op_timeout = ms_context->get_param<uint32_t>(MS_CTX_OP_TIMEOUT);
     auto acl_ret = aclrtSetOpWaitTimeout(op_timeout);
     if (acl_ret != ACL_SUCCESS) {
@@ -657,24 +660,24 @@ void AscendKernelRuntime::LaunchDataDump(GraphId graph_id) {
 #endif
 
 void AscendKernelRuntime::TaskFailCallback(rtExceptionInfo *task_fail_info) {
-  if (task_fail_info == nullptr || current_graph_ == nullptr) {
-    MS_LOG(ERROR) << "Execute TaskFailCallback failed. task_fail_info or current_graph_ is nullptr";
+  if (task_fail_info == nullptr) {
+    MS_LOG(ERROR) << "Execute TaskFailCallback failed. task_fail_info is nullptr";
     return;
   }
-
+  if (task_fail_info->retcode == ACL_ERROR_RT_AICORE_OVER_FLOW && KernelDumper::stream_task_graphs.size() > 0) {
+    MS_LOG(WARNING) << "Graph in kernelByKernel mode task overflow, "
+                    << "Task overflow infos task_id: " << task_fail_info->taskid
+                    << ", stream_id: " << task_fail_info->streamid;
+    return;
+  }
+  if (current_graph_ == nullptr) {
+    MS_LOG(ERROR) << "Execute TaskFailCallback failed. current_graph_ is nullptr";
+    return;
+  }
   static std::mutex exception_mutex;
   constexpr uint32_t kOverflowThreshold = 5;
   std::lock_guard<std::mutex> lock(exception_mutex);
   if (task_fail_info->retcode == ACL_ERROR_RT_AICORE_OVER_FLOW) {
-    std::string stream_task_id = std::to_string(task_fail_info->streamid) + std::to_string(task_fail_info->taskid);
-    if (KernelDumper::stream_task_graphs.size() > 0 &&
-        KernelDumper::stream_task_graphs.find(stream_task_id) != KernelDumper::stream_task_graphs.end()) {
-      std::string kernel_name = KernelDumper::stream_task_graphs.find(stream_task_id)->second;
-      MS_LOG(WARNING) << "Graph in kernelByKernel mode task overflow, node name: " << kernel_name
-                      << "Task overflow infos task_id: " << task_fail_info->taskid
-                      << ", stream_id: " << task_fail_info->streamid;
-      return;
-    }
     auto node = AscendKernelRuntime::GetErrorNodeName(task_fail_info->streamid, task_fail_info->taskid);
     if (!node) {
       MS_LOG(WARNING) << "Node run task overflow, node name is unknown.";
@@ -780,6 +783,9 @@ void AscendKernelRuntime::DumpTaskExceptionInfo(const session::KernelGraph & /* 
                       << "independently verify the performance of data processing without training. "
                       << "Refer to the link for data processing optimization suggestions: "
                       << "https://mindspore.cn/tutorials/experts/zh-CN/master/dataset/optimize.html";
+      MS_LOG(WARNING)
+        << "    4) If it is a dynamic dataset, please set the input to dynamic through `set_inputs`, or set sink_size "
+           "to 1. It is recommended to use the former, because the latter has poor performance.";
     }
 
     E2eDump::DumpInputData(node, false, path, &full_scope_name);
@@ -998,7 +1004,7 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph &grap
     }
 
     if (common::AnfAlgo::IsDynamicShape(kernel)) {
-      opt::dynamic_shape::InferOp(kernel);
+      opt::InferOp(kernel);
       auto args = kernel->user_data<kernel::KernelArgs>();
       MS_EXCEPTION_IF_NULL(args);
       (void)kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map);
@@ -1185,6 +1191,7 @@ void AscendKernelRuntime::SetRtDevice(uint32_t device_id) {
   MS_LOG(INFO) << "Enter SetRtDevice, current initialize device number:" << initialized_device_set_.size();
   if (initialized_device_set_.find(device_id) != initialized_device_set_.end()) {
     MS_LOG(INFO) << "Device " << device_id << " has been set";
+    return;
   }
 
   int device_count = 0;

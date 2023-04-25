@@ -33,7 +33,7 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_mod.h"
 #include "plugin/device/ascend/kernel/tbe/dynamic_tbe_kernel_mod.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_build_client.h"
 #include "common/util/error_manager/error_manager.h"
@@ -295,6 +295,15 @@ void TbeKernelCompileManager::ParseTargetJobStatus(const nlohmann::json &json, T
   }
 }
 
+std::string TbeKernelCompileManager::ParseOpPattern(const std::string &json_str) const {
+  nlohmann::json result;
+  if (!ParseJson(json_str, &result)) {
+    MS_LOG(WARNING) << "Parse op pattern json error. Origin result: " << json_str;
+    return kernel::kPatternOpaque;
+  }
+  return GetJsonValue<std::string>(result, "pattern");
+}
+
 nlohmann::json TbeKernelCompileManager::TurnStrToJson(const std::string &string) const {
   nlohmann::json json;
   if (!ParseJson(string, &json)) {
@@ -363,7 +372,13 @@ void TbeKernelCompileManager::GetAllTbeNodes(const std::shared_ptr<session::Kern
 }
 
 std::string TbeKernelCompileManager::DispatchCompileTask(const nlohmann::json &kernel_json) const {
-  return AscendKernelBuildClient::Instance().DispatchToServer(kernel_json.dump());
+  std::string ret;
+  try {
+    ret = AscendKernelBuildClient::Instance().DispatchToServer(kernel_json.dump());
+  } catch (const std::exception &e) {
+    MS_LOG(EXCEPTION) << e.what();
+  }
+  return ret;
 }
 
 void TbeKernelCompileManager::SavePreBuildResult(const std::string &json_name, const std::string &pre_build_result) {
@@ -372,7 +387,7 @@ void TbeKernelCompileManager::SavePreBuildResult(const std::string &json_name, c
     MS_LOG(WARNING) << "Parse pre-build result error. Origin result: " << pre_build_result;
     return;
   }
-  auto op_pattern = GetJsonValue<std::string>(result, "op_pattern");
+  auto op_pattern = ParseOpPattern(GetJsonValue<std::string>(result, "op_pattern"));
   auto output_data_desc = GetJsonValue<nlohmann::json>(result, "op_params");
   auto core_type = GetJsonValue<nlohmann::json>(result, "core_type");
   // save pre build result
@@ -562,15 +577,17 @@ void TbeKernelCompileManager::Query(const std::string &type) {
 std::pair<std::vector<CNodePtr>, std::vector<CNodePtr>> TbeKernelCompileManager::GenKernelMod(
   const std::vector<CNodePtr> &node_list) {
   MS_LOG(INFO) << "Gen kernel mod start!";
-  std::vector<CNodePtr> success_node;
-  std::vector<CNodePtr> failed_node;
+  std::vector<CNodePtr> success_nodes;
+  std::vector<CNodePtr> failed_nodes;
 
   for (auto &node : node_list) {
     MS_EXCEPTION_IF_NULL(node);
     if (AnfAlgo::GetKernelMod(node) != nullptr) {
-      (void)success_node.emplace_back(node);
+      (void)success_nodes.emplace_back(node);
       continue;  // kernel mod already exist, continue;
     }
+    auto op_name = common::AnfAlgo::GetCNodeName(node);
+
     auto full_name = node->fullname_with_scope();
     if (common::AnfAlgo::HasNodeAttr(kAttrOriFusionName, node)) {
       full_name = common::AnfAlgo::GetNodeAttr<std::string>(node, kAttrOriFusionName);
@@ -583,7 +600,7 @@ std::pair<std::vector<CNodePtr>, std::vector<CNodePtr>> TbeKernelCompileManager:
       kernel_pack = bin_map->SearchInFile(json_name);
       if (kernel_pack == nullptr) {
         MS_LOG(INFO) << "Can not find .json file or the .o file for op:" << json_name << trace::DumpSourceLines(node);
-        (void)failed_node.emplace_back(node);
+        (void)failed_nodes.emplace_back(node);
         continue;
       }
     }
@@ -603,11 +620,17 @@ std::pair<std::vector<CNodePtr>, std::vector<CNodePtr>> TbeKernelCompileManager:
     kernel_mod_ptr->SetInputSizeList(iter->second.input_size_list);
     kernel_mod_ptr->SetOutputSizeList(iter->second.output_size_list);
     kernel_mod_ptr->SetWorkspaceSizeList(kernel_info_json.workspaces);
+    if (op_name == kNPUClearFloatStatusV2OpName || op_name == kNPUGetFloatStatusV2OpName) {
+      constexpr size_t io_byte_size = 32;
+      const std::vector<size_t> size_list = {io_byte_size};
+      kernel_mod_ptr->SetInputSizeList(size_list);
+      kernel_mod_ptr->SetOutputSizeList(size_list);
+    }
     AnfAlgo::SetKernelMod(kernel_mod_ptr, node.get());
-    (void)success_node.emplace_back(node);
+    (void)success_nodes.emplace_back(node);
   }
   MS_LOG(INFO) << "Gen kernel mod end!";
-  return std::make_pair(success_node, failed_node);
+  return std::make_pair(success_nodes, failed_nodes);
 }
 
 void TbeKernelCompileManager::UpdateFusionTypeAndOutputDataDesc(const std::vector<CNodePtr> &nodes) {
@@ -894,10 +917,15 @@ bool TbeKernelCompileManager::TbeOpCheckSupported(const CNodePtr &node, nlohmann
   if (!json_creator->GenInputsJson(node, &compute_json)) {
     MS_LOG(ERROR) << "update inputs json failed, node full name:" << node->fullname_with_scope();
   }
+  auto outputs_json_tmp = compute_json[kJOutputDesc];
+  if (!json_creator->GenOutputsJson(node, &compute_json)) {
+    MS_LOG(ERROR) << "update outputs json failed, node full name:" << node->fullname_with_scope();
+  }
   nlohmann::json check_json;
   JsonAssemble(kCheckSupport, *kernel_json, &check_json);
   auto check_ret = DispatchCompileTask(check_json);
   compute_json[kJInputDesc] = inputs_json_tmp;
+  compute_json[kJOutputDesc] = outputs_json_tmp;
   auto json_ret = TurnStrToJson(check_ret);
   if (json_ret.at(kStatus) == kFailed) {
     MS_LOG(DEBUG) << "Call check supported api failed, result info: " << check_ret;

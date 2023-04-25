@@ -72,6 +72,10 @@ void RegCompositeOpsGroup(const py::module *m) {
                                                                                                "SequenceSliceGetItem_")
     .def(py::init<std::string &, std::string &, std::string &>());
 
+  // Reg ZerosLike
+  (void)py::class_<ZerosLike, MetaFuncGraph, std::shared_ptr<ZerosLike>>(*m, "ZerosLike_")
+    .def(py::init<const std::string &, std::shared_ptr<MultitypeFuncGraph>>());
+
   // Reg Shard
   (void)py::class_<Shard, MetaFuncGraph, std::shared_ptr<Shard>>(*m, "Shard_")
     .def(py::init<const std::string &>(), py::arg("fn"));
@@ -123,7 +127,7 @@ void RegCompositeOpsGroup(const py::module *m) {
 
   // Reg MultitypeFuncGraph
   (void)py::class_<MultitypeFuncGraph, MetaFuncGraph, std::shared_ptr<MultitypeFuncGraph>>(*m, "MultitypeFuncGraph_")
-    .def(py::init<std::string &, std::string &>())
+    .def(py::init<const std::string &, const std::string &>())
     .def("register_fn", &MultitypeFuncGraph::PyRegister);
 
   // Reg UnpackCall

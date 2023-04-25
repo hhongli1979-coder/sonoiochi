@@ -217,13 +217,12 @@ int GetMaxFrequency(int core_id) {
 
 float CoreAffinity::GetServerFrequency() {
   float max_freq = -1.0f;
+#if defined(__APPLE__) || defined(__MACOSX) || defined(_MSC_VER) || defined(_WIN32)
+  return max_freq;  // MHz
+#else
   // The CPU cores in the server of the numa architecture are the same.
   // The main frequency of the first core is obtained.
-#ifdef _MSC_VER
-  FILE *fp = _popen("cat /proc/cpuinfo|grep cpu\\ MHz | sed -e 's/.*:[^0-9]//'", "r");
-#else
   FILE *fp = popen("cat /proc/cpuinfo|grep cpu\\ MHz | sed -e 's/.*:[^0-9]//'", "r");
-#endif
   if (fp == nullptr) {
     THREAD_ERROR("get system cpuinfo frequency failed");
     return max_freq;
@@ -239,12 +238,9 @@ float CoreAffinity::GetServerFrequency() {
       max_freq = freq;
     }
   }
-#ifdef _MSC_VER
-  (void)_pclose(fp);
-#else
   (void)pclose(fp);
-#endif
   return max_freq;  // MHz
+#endif
 }
 
 #ifdef _WIN32

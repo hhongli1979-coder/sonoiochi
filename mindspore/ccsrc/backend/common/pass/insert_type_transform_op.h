@@ -21,7 +21,7 @@
 #include <vector>
 #include <string>
 #include "kernel/kernel_build_info.h"
-#include "backend/common/optimizer/optimizer.h"
+#include "include/backend/optimizer/optimizer.h"
 
 namespace mindspore {
 namespace opt {
@@ -108,8 +108,6 @@ abstract::AbstractBasePtr GenerateAbsByOpInfer(const PrimitivePtr &primitive);
 std::string GenerateOutputFormatForNewCNode(const CNodePtr &cnode);
 void GenerateKernelObjectTypeForNewCNode(const CNodePtr &cnode, std::vector<KernelObjectType> *input_obj_type,
                                          std::vector<KernelObjectType> *output_obj_type);
-
-void UpdateAbsForTupleGetItem(const CNodePtr &tuple_get_item_node);
 
 // After kernel selection phase, one kernel's acquired input type may not be the same as the actual input type(the input
 // node's output type). We need this pass to transform these types to valid types.

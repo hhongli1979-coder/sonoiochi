@@ -163,6 +163,19 @@ TuplePtr MaxPool3DWithArgmaxInferType(const PrimitivePtr &prim, const std::vecto
   return std::make_shared<Tuple>(type_list);
 }
 
+void CheckKsizeAndPads(const std::vector<int64_t> &ksize, const std::vector<int64_t> &pads) {
+  const int64_t kTwo = 2;
+  const size_t kAttrD = 0;
+  const size_t kAttrH = 1;
+  const size_t kAttrW = 2;
+  if (ksize[kAttrD] / kTwo < pads[kAttrD] || ksize[kAttrH] / kTwo < pads[kAttrH] ||
+      ksize[kAttrW] / kTwo < pads[kAttrW]) {
+    MS_EXCEPTION(ValueError)
+      << "For Maxpool3DWithArgmax, pads should be less equal to the half of ksize, but got ksize is[" << ksize
+      << "], pads is[" << pads << "].";
+  }
+}
+
 abstract::TupleShapePtr MaxPool3DWithArgmaxInferShape(const PrimitivePtr &prim,
                                                       const std::vector<AbstractBasePtr> &input_args) {
   const size_t kAttrD = 0;
@@ -190,6 +203,7 @@ abstract::TupleShapePtr MaxPool3DWithArgmaxInferShape(const PrimitivePtr &prim,
                                            prim->name());
   auto pads = GetValue<std::vector<int64_t>>(prim->GetAttr("pads"));
   (void)CheckAndConvertUtils::CheckInteger("pads rank", SizeToLong(pads.size()), kEqual, kAttrsSize, prim->name());
+  CheckKsizeAndPads(ksize, pads);
   auto dilation = GetValue<std::vector<int64_t>>(prim->GetAttr("dilation"));
   (void)CheckAndConvertUtils::CheckInteger("dilation rank", SizeToLong(dilation.size()), kEqual, kAttrsSize,
                                            prim->name());
@@ -209,22 +223,33 @@ abstract::TupleShapePtr MaxPool3DWithArgmaxInferShape(const PrimitivePtr &prim,
   auto H_out = 0;
   auto W_out = 0;
   int64_t factor = 2;
+  // math: out = ((input + 2 * pad - dilation * (ksize - 1) - 1) / stride) + 1;
   if (GetValue<bool>(prim->GetAttr("ceil_mode")) == false) {
-    // math: out = ((input + 2 * pad - dilation * (ksize - 1) - 1) / stride) + 1;
-    D_out = ((D_in + factor * pads[kAttrD] - dilation[kAttrD] * (ksize[kAttrD] - 1) - 1) / strides[kAttrD]) + 1;
-    H_out = ((H_in + factor * pads[kAttrH] - dilation[kAttrH] * (ksize[kAttrH] - 1) - 1) / strides[kAttrH]) + 1;
-    W_out = ((W_in + factor * pads[kAttrW] - dilation[kAttrW] * (ksize[kAttrW] - 1) - 1) / strides[kAttrW]) + 1;
+    D_out = static_cast<int>(
+      std::floor(static_cast<float>(D_in + factor * pads[kAttrD] - dilation[kAttrD] * (ksize[kAttrD] - 1) - 1) /
+                   static_cast<float>(strides[kAttrD]) +
+                 1));
+    H_out = static_cast<int>(
+      std::floor(static_cast<float>(H_in + factor * pads[kAttrH] - dilation[kAttrH] * (ksize[kAttrH] - 1) - 1) /
+                   static_cast<float>(strides[kAttrH]) +
+                 1));
+    W_out = static_cast<int>(
+      std::floor(static_cast<float>(W_in + factor * pads[kAttrW] - dilation[kAttrW] * (ksize[kAttrW] - 1) - 1) /
+                   static_cast<float>(strides[kAttrW]) +
+                 1));
   } else {
-    // math: out = ((input + 2 * pad - dilation * (ksize - 1) - 1 + (stride - 1)) / stride) + 1;
-    D_out = ((D_in + factor * pads[kAttrD] - dilation[kAttrD] * (ksize[kAttrD] - 1) - 1 + (strides[kAttrD] - 1)) /
-             strides[kAttrD]) +
-            1;
-    H_out = ((H_in + factor * pads[kAttrH] - dilation[kAttrH] * (ksize[kAttrH] - 1) - 1 + (strides[kAttrH] - 1)) /
-             strides[kAttrH]) +
-            1;
-    W_out = ((W_in + factor * pads[kAttrW] - dilation[kAttrW] * (ksize[kAttrW] - 1) - 1 + (strides[kAttrW] - 1)) /
-             strides[kAttrW]) +
-            1;
+    D_out = static_cast<int>(
+      std::ceil(static_cast<float>(D_in + factor * pads[kAttrD] - dilation[kAttrD] * (ksize[kAttrD] - 1) - 1) /
+                  static_cast<float>(strides[kAttrD]) +
+                1));
+    H_out = static_cast<int>(
+      std::ceil(static_cast<float>(H_in + factor * pads[kAttrH] - dilation[kAttrH] * (ksize[kAttrH] - 1) - 1) /
+                  static_cast<float>(strides[kAttrH]) +
+                1));
+    W_out = static_cast<int>(
+      std::ceil(static_cast<float>(W_in + factor * pads[kAttrW] - dilation[kAttrW] * (ksize[kAttrW] - 1) - 1) /
+                  static_cast<float>(strides[kAttrW]) +
+                1));
     // The last pooling starts inside the image.
     if ((D_out - 1) * strides[kAttrD] >= D_in + pads[kAttrD]) {
       --D_out;

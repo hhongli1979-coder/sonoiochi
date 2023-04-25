@@ -79,9 +79,7 @@ std::vector<T> TensorValueToVector(const tensor::TensorPtr &tensor) {
 
 COMMON_EXPORT void TensorValueToTensor(const ValuePtr &value, std::vector<tensor::TensorPtr> *tensors);
 
-COMMON_EXPORT ValuePtr ShallowCopyTensorValue(const ValuePtr &value);
-
-COMMON_EXPORT size_t CountValueNum(const ValueTuplePtr &value_tuple);
+COMMON_EXPORT size_t CountValueNum(const ValueSequencePtr &value_sequence);
 
 COMMON_EXPORT bool IsAKGSparseOP(const AnfNodePtr &cnode);
 

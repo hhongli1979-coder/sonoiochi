@@ -20,8 +20,8 @@
 #include <memory>
 #include <vector>
 #include <set>
-#include "backend/common/optimizer/optimizer.h"
-#include "backend/common/optimizer/pass.h"
+#include "include/backend/optimizer/optimizer.h"
+#include "include/backend/optimizer/pass.h"
 #include "schema/inner/model_generated.h"
 #include "tools/common/meta_graph_serializer.h"
 #include "ir/anf.h"
@@ -58,6 +58,7 @@ class AnfTransform {
   static int DoFormatForMindIR(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param);
 
   static bool StoreBuiltinPass(const std::shared_ptr<ConverterPara> &param);
+  static void ClearBuiltinPass();
 
   static int RunFormatTrans(const FuncGraphPtr &old_graph);
 

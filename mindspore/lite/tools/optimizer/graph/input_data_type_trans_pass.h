@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_LITE_TOOLS_OPTIMIZER_GRAPH_INPUT_DATA_TYPE_TRANS_PASS_H_
 #define MINDSPORE_LITE_TOOLS_OPTIMIZER_GRAPH_INPUT_DATA_TYPE_TRANS_PASS_H_
 #include <string>
-#include "backend/common/optimizer/pass.h"
+#include "include/backend/optimizer/pass.h"
 #include "include/api/data_type.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "include/api/types.h"
@@ -34,7 +34,6 @@ class InputDTypeTransPass : public Pass {
 
  private:
   STATUS HandleGraphInput(const FuncGraphPtr &graph);
-  CNodePtr GenCastNode(const FuncGraphPtr &graph, const AnfNodePtr &input_node, const std::string &cnode_name);
   DataType dst_input_data_type_ = DataType::kTypeUnknown;
   DataType src_input_data_type_ = DataType::kTypeUnknown;
 };

@@ -1,3 +1,4 @@
+
 /**
  * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
@@ -247,13 +248,16 @@ void StringToAxisVector5D(const std::string &reshape_type_str, std::vector<Axis5
   }
 }
 
-bool IsNeedPadding(const std::string &format, size_t shape_size) {
-  if (shape_size == 0) {
+bool IsNeedPadding(const std::string &format, const ShapeVector &shape) {
+  if (shape.empty()) {
+    return false;
+  }
+  if (IsDynamicRank(shape) && !IsOneOfDynRankNeedPadShape(format)) {
     return false;
   }
   if (format == kOpFormat_DEFAULT || format == kOpFormat_NCHW || IsOneOfNoPaddingFormat(format)) {
     return false;
-  } else if (shape_size < kDim4) {
+  } else if (shape.size() < kDim4) {
     return true;
   }
   return false;
@@ -271,6 +275,11 @@ ShapeVector GetRuntimePaddingShape(const AnfNodePtr &node, size_t index) {
     if (node_value->isa<Scalar>()) {
       return {};
     }
+    if (node_value->isa<ValueSequence>()) {
+      MS_LOG(INFO) << "GetRuntimePaddingShape does not support the value sequence for value node:"
+                   << node->fullname_with_scope() << ", debug name:" << node->DebugString();
+      return {0};
+    }
     auto tensor = node_value->cast<tensor::TensorPtr>();
     if (tensor == nullptr) {
       MS_LOG(EXCEPTION) << " The node[ " << node->DebugString() << "]'s cannot convert ";
@@ -283,7 +292,7 @@ ShapeVector GetRuntimePaddingShape(const AnfNodePtr &node, size_t index) {
     host_shape = common::AnfAlgo::GetOutputInferShape(node, index);
   }
   auto format = AnfAlgo::GetOutputFormat(node, index);
-  if (IsNeedPadding(format, host_shape.size())) {
+  if (IsNeedPadding(format, host_shape)) {
     host_shape = PaddingShape(host_shape, format, AnfAlgo::GetOutputReshapeType(node, index), node);
   }
   return host_shape;
@@ -456,8 +465,8 @@ std::optional<ShapeVector> DeviceShapeTransfer::GetFixedDeviceShape(const ShapeV
 
 ShapeVector DeviceShapeTransfer::TransCore(const ShapeVector &shape, const std::string &format, const TypeId &type,
                                            int64_t groups, const ShapeVector &input_hidden_size) const {
-  using DeviceShapeTransfer = std::function<ShapeVector(const ShapeVector &, const TypeId &)>;
-  const std::map<std::string, DeviceShapeTransfer> device_shape_map = {
+  using DeviceShapeTransferFunc = std::function<ShapeVector(const ShapeVector &, const TypeId &)>;
+  static const mindspore::HashMap<std::string, DeviceShapeTransferFunc> device_shape_map = {
     {kOpFormat_NCHW, NCHWDeviceShape},
     {kOpFormat_NHWC, NHWCDeviceShape},
     {kOpFormat_HWCN, HWCNDeviceShape},
@@ -487,7 +496,7 @@ ShapeVector DeviceShapeTransfer::TransCore(const ShapeVector &shape, const std::
   auto temp_shape = shape;
   if (!IsOneOfNoPaddingFormat(format) && format != kOpFormat_FRACTAL_ZN_LSTM && shape.size() < kDim4 &&
       !IsOneOf3DFormat(format)) {
-    MS_LOG(WARNING) << "Origin shape size is less than 4, should be Padding shape by Default firstly";
+    MS_LOG(INFO) << "Origin shape size is less than 4, should be Padding shape by Default firstly";
     temp_shape = PaddingShapeTo4dDefault(shape);
   }
   if (shape.size() != kDim5 && IsOneOf3DFormat(format)) {

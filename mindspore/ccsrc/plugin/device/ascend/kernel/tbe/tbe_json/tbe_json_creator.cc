@@ -20,7 +20,7 @@
 #include <utility>
 #include <algorithm>
 #include "common/util/platform_info.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/common_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_adapter.h"
@@ -48,6 +48,7 @@ static std::unordered_map<std::string, ATTR_DTYPE> type_attr_dtype_map = {
   {kVTypeFloat, ATTR_DTYPE::ATTR_FLOAT32},
   {kVTypeListInt, ATTR_DTYPE::ATTR_LIST_INT32},
   {kVTypeListFloat, ATTR_DTYPE::ATTR_LIST_FLOAT32},
+  {kVTypeListInt64, ATTR_DTYPE::ATTR_LIST_INT64},
   {kVTypeListUInt64, ATTR_DTYPE::ATTR_LIST_UINT64},
   {kVTypeListListInt, ATTR_DTYPE::ATTR_LIST_LIST_INT64}};
 
@@ -181,6 +182,7 @@ bool ParseAttrValue(const std::string &type, const mindspore::ValuePtr &value, n
     case ATTR_DTYPE::ATTR_FLOAT32:
       return ParseAttrFloat(value, attr_obj);
     case ATTR_DTYPE::ATTR_LIST_INT32:
+    case ATTR_DTYPE::ATTR_LIST_INT64:
       return ParseAttrListInt(value, attr_obj);
     case ATTR_DTYPE::ATTR_LIST_FLOAT32:
       return ParseAttrListFloat(value, attr_obj);
@@ -232,7 +234,8 @@ bool ParseAttrDefaultValue(const std::string &type, const std::string &value, nl
     case ATTR_DTYPE::ATTR_FLOAT32:
       (*attr_obj)[kJValue] = std::stof(value);
       break;
-    case ATTR_DTYPE::ATTR_LIST_INT32: {
+    case ATTR_DTYPE::ATTR_LIST_INT32:
+    case ATTR_DTYPE::ATTR_LIST_INT64: {
       std::stringstream string_value(value);
       std::string list_elem;
       std::vector<int64_t> attrs_value;
@@ -333,6 +336,11 @@ size_t TbeJsonCreator::GenJsonHash(nlohmann::json tbe_json) const {
       DeleteDescName(&op.at(kJInputDesc));
     }
   }
+  std::string kKernelMetaTmpDir = "kernel_meta_temp_dir";
+  std::string kOpDebugDir = "op_debug_dir";
+  MS_EXCEPTION_IF_CHECK_FAIL(tbe_json.contains(kJSocInfo), "Cannot find " + std::string(kJSocInfo) + " in tbe_json.");
+  (void)tbe_json.at(kJSocInfo).erase(kKernelMetaTmpDir);
+  (void)tbe_json.at(kJSocInfo).erase(kOpDebugDir);
   return std::hash<std::string>()(op_lists.dump() + tbe_json.at(kJSocInfo).dump());
 }
 
@@ -434,7 +442,7 @@ void TbeJsonCreator::GenComputeCommonJson(const AnfNodePtr &anf_node, nlohmann::
   auto op_name = common::AnfAlgo::GetCNodeName(cnode);
   auto op_info_ptr = tbe::TbeDynamicShapeUtil::FindOp(op_name, cnode);
   MS_EXCEPTION_IF_NULL(op_info_ptr);
-  auto func_name = op_info_ptr->kernel();
+  auto func_name = op_info_ptr->op_interface();
   (*compute_json)[kJFuncName] = func_name;
   auto python_module_path = op_info_ptr->impl_path();
   if (python_module_path.empty()) {
@@ -450,7 +458,8 @@ void TbeJsonCreator::GenComputeCommonJson(const AnfNodePtr &anf_node, nlohmann::
   (*compute_json)[kJInt64Mode] = false;
   (*compute_json)[kJName] = cnode->fullname_with_scope();
   (*compute_json)[kJPattern] = AnfAlgo::GetFusionType(cnode);
-  (*compute_json)[kJModuleName] = kJModuleNamePrefix + func_name;
+  auto file_name = op_info_ptr->op_file().empty() ? func_name : op_info_ptr->op_file();
+  (*compute_json)[kJModuleName] = kJModuleNamePrefix + file_name;
 }
 
 // node_out_idx: node output index
@@ -484,6 +493,7 @@ void TbeJsonCreator::GenDescJson(const AnfNodePtr &anf_node, size_t node_out_idx
   (*output_desc)[kJFormat] = format;
   (*output_desc)[kJOriFormat] = def_format;
   (*output_desc)[kJOriShape] = ori_shape;
+  shape = tbe::TbeDynamicShapeUtil::UpdateShape(anf_node, (*output_desc)[kJOriFormat], shape, node_out_idx, false);
   (*output_desc)[kJShape] = shape;
   (*output_desc)[kJName] = output_desc_name;
   // !! Note: output_index, only node's output use it
@@ -571,7 +581,7 @@ size_t RealInputIdxToOpInfoIdx(const AnfNodePtr &anf_node, size_t real_input_ind
   size_t index = 0;
   size_t ret = UINT_MAX;
   for (size_t i = 0; i < dyn_input_sizes.size(); ++i) {
-    index += dyn_input_sizes[i] == -1 ? 1 : dyn_input_sizes[i];
+    index += LongToSize(dyn_input_sizes[i] == -1 ? 1 : dyn_input_sizes[i]);
     if (index > real_input_index) {
       ret = i;
       break;
@@ -631,6 +641,7 @@ void TbeJsonCreator::AttrsJsonPreProcessing(const AnfNodePtr &anf_node, std::vec
                                             nlohmann::json *attrs_json) const {
   tbe::TbeAdapter::CastAttrJsonPrePass(anf_node, attrs_ptr, attrs_json);
 }
+
 void TbeJsonCreator::GenOutputDataDescJson(const AnfNodePtr &anf_node, nlohmann::json *compute_json) const {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(compute_json);

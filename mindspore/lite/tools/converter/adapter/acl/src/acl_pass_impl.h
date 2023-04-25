@@ -21,7 +21,7 @@
 #include <utility>
 #include <vector>
 #include <memory>
-#include "backend/common/optimizer/pass.h"
+#include "include/backend/optimizer/pass.h"
 #include "include/errorcode.h"
 #include "include/api/types.h"
 #include "include/registry/converter_context.h"
@@ -42,19 +42,24 @@ class AclPassImpl {
 
   bool Run(const FuncGraphPtr &func_graph);
 
- private: /* pre or post pass */
+ private:
+  /* pre or post pass */
   bool IsDynamicInput();
   STATUS CommonPass(const FuncGraphPtr &func_graph);
   STATUS PreProcGraph(const FuncGraphPtr &func_graph);
   STATUS PostProcGraph(const FuncGraphPtr &func_graph);
+  STATUS RemoveSingleInputConcatNode(const FuncGraphPtr &func_graph);
 
- private: /* map func graph */
+ private:
+  /* map func graph */
   STATUS DeparseGraph(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager);
   STATUS RunPrimitiveMapper(const FuncGraphPtr &func_graph);
   std::string AdjustCnodeName(const PrimitivePtr &prim);
 
- private: /* build func graph */
+ private:
+  /* build func graph */
   STATUS BuildGraph(const FuncGraphPtr &func_graph);
+  STATUS SetGraphInputShape(const FuncGraphPtr &func_graph);
   STATUS ConvertGraphToOm(const FuncGraphPtr &func_graph, Buffer *om_data);
   ParameterPtr CreateOmParameter(const FuncGraphPtr &func_graph, const Buffer &om);
   STATUS SetAclModelOptions(const FuncGraphPtr &func_graph);
@@ -64,7 +69,8 @@ class AclPassImpl {
 
   STATUS MapperForOrgMindIR(const FuncGraphPtr &func_graph);
 
- private: /* create custom node */
+ private:
+  /* create custom node */
   CNodePtr CreateCustomNode(const FuncGraphPtr &func_graph);
   void SetCustomAttrs(const std::shared_ptr<ops::Custom> &prim);
   STATUS SetCustomOutputs(const FuncGraphPtr &func_graph, const CNodePtr &custom_node);
@@ -72,7 +78,8 @@ class AclPassImpl {
   STATUS GetFuncGraphOutputInfo(const FuncGraphPtr &func_graph);
   STATUS TraceOutput(const AnfNodePtr &node);
 
- private: /* modify graph by custom node */
+ private:
+  /* modify graph by custom node */
   CNodePtr CreateMakeTupleGraphOutput(const FuncGraphPtr &func_graph, const CNodePtr &custom_node);
   STATUS ModifyGraphByCustomNode(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager,
                                  const CNodePtr &custom_node);
@@ -93,6 +100,7 @@ class AclPassImpl {
   AnfNodePtrList graph_outputs_;
   std::vector<size_t> tuple_idx_;
   std::vector<std::vector<int64_t>> graph_output_dims_;
+  bool is_ascend_quant_ = false;
 };
 }  // namespace opt
 }  // namespace mindspore

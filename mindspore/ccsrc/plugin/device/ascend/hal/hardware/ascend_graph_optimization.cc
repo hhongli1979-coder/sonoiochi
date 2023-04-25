@@ -25,11 +25,11 @@
 #include "plugin/device/ascend/optimizer/ascend_backend_optimization.h"
 #include "plugin/device/ascend/optimizer/ascend_comm_op_reuse.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
-#include "common/graph_kernel/adapter/graph_kernel_optimization.h"
-#include "common/graph_kernel/adapter/expander.h"
-#include "common/graph_kernel/value_graph_binder.h"
+#include "backend/common/graph_kernel/adapter/graph_kernel_optimization.h"
+#include "backend/common/graph_kernel/adapter/expander.h"
+#include "backend/common/graph_kernel/value_graph_binder.h"
 #include "plugin/device/ascend/hal/hardware/ascend_auto_monad.h"
-#include "common/graph_kernel/graph_kernel_flags.h"
+#include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
 #include "plugin/device/ascend/hal/device/kernel_adjust.h"
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
@@ -52,6 +52,7 @@ const size_t DEFAULT_MAX_COMM_OP_REUSE_NUM = 1000;
 
 void RemoveUnusedValueNode(const KernelGraphPtr &graph) {
   auto m = graph->manager();
+  MS_EXCEPTION_IF_NULL(m);
   auto node_users = m->node_users();
   mindspore::HashSet<ValueNodePtr> unused_value_nodes;
   for (auto &value_node : graph->graph_value_nodes()) {
@@ -84,7 +85,8 @@ bool SetDefaultFormatForSpecialAclOp(const KernelGraphPtr &graph) {
   auto exec_nodes = graph->execution_order();
   bool need_change_format = false;
   for (auto &node : exec_nodes) {
-    if (kDefaultFormatAclOps.count(common::AnfAlgo::GetCNodeName(node))) {
+    auto op_name = common::AnfAlgo::GetCNodeName(node);
+    if (kDefaultFormatAclOps.find(op_name) != kDefaultFormatAclOps.end()) {
       need_change_format = true;
       auto new_builder =
         std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(AnfAlgo::GetSelectKernelBuildInfo(node));
@@ -228,6 +230,12 @@ void AscendGraphOptimization::OptimizeSingleOpGraph(const KernelGraphPtr &graph)
     opt::RunOpAscendBackendOptimization(graph);
   }
 
+  auto manager = MakeManager({graph});
+  MS_EXCEPTION_IF_NULL(manager);
+  manager->AddFuncGraph(graph);
+  graph->set_manager(manager);
+  RemoveUnusedValueNode(graph);
+
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   // Cannot Hide nop node in PyNative mode.
@@ -256,6 +264,11 @@ void AscendGraphOptimization::AclOpOptimize(const KernelGraphPtr &graph) {
   if (has_non_acl_kernel || need_change_format) {
     // Insert Cast and TransData.
     opt::RunOpAscendBackendOptimization(graph);
+    // Set dynamic attr again for inserted ops, like reshape
+    nodes = graph->execution_order();
+    for (auto &node : nodes) {
+      AnfAlgo::SetDynamicAttrToPrim(common::AnfAlgo::GetCNodePrimitive(node));
+    }
   } else {
     // Only insert Cast.
     opt::AscendMixPrecision(graph);
@@ -546,6 +559,11 @@ void AscendGraphOptimization::UnifyMindIR(const KernelGraphPtr &graph) {
   // must clear memo_ which holds kernelgraph after using AscendGraphOptimization class.
   memo_.clear();
   MS_LOG(INFO) << "Status record: end unify mindir. graph id: " << graph->graph_id();
+}
+
+void AscendGraphOptimization::AddUnifyMindIRPass(const std::shared_ptr<opt::GraphOptimizer> &opt) const {
+  opt->AddPassManager(opt::GetCommonUnifyMindIRPassManager());
+  opt->AddPassManager(opt::GetAscendUnifyMindIRPassManager());
 }
 
 void AscendGraphOptimization::OpAdaptation(const KernelGraphPtr &graph) {

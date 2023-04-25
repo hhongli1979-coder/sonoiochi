@@ -76,9 +76,10 @@
     mindspore.Tensor.bmm
     mindspore.Tensor.bool
     mindspore.Tensor.broadcast_to
+    mindspore.Tensor.cauchy
     mindspore.Tensor.ceil
     mindspore.Tensor.cholesky
-    mindspore.Tensor.cholesky_inverse
+    mindspore.Tensor.cholesky_solve
     mindspore.Tensor.choose
     mindspore.Tensor.chunk
     mindspore.Tensor.clamp
@@ -96,7 +97,6 @@
     mindspore.Tensor.cumprod
     mindspore.Tensor.cumsum
     mindspore.Tensor.deg2rad
-    mindspore.Tensor.det
     mindspore.Tensor.diag
     mindspore.Tensor.diagflat
     mindspore.Tensor.diagonal
@@ -104,6 +104,7 @@
     mindspore.Tensor.digamma
     mindspore.Tensor.div
     mindspore.Tensor.divide
+    mindspore.Tensor.dot
     mindspore.Tensor.dsplit
     mindspore.Tensor.dtype
     mindspore.Tensor.equal
@@ -115,6 +116,7 @@
     mindspore.Tensor.expand_as
     mindspore.Tensor.expand_dims
     mindspore.Tensor.expm1
+    mindspore.Tensor.fill_diagonal
     mindspore.Tensor.flatten
     mindspore.Tensor.flip
     mindspore.Tensor.fliplr
@@ -131,6 +133,7 @@
     mindspore.Tensor.gather_elements
     mindspore.Tensor.gather_nd
     mindspore.Tensor.ge
+    mindspore.Tensor.geqrf
     mindspore.Tensor.ger
     mindspore.Tensor.greater
     mindspore.Tensor.greater_equal
@@ -140,13 +143,16 @@
     mindspore.Tensor.hardshrink
     mindspore.Tensor.has_init
     mindspore.Tensor.heaviside
+    mindspore.Tensor.histc
     mindspore.Tensor.hsplit
     mindspore.Tensor.hypot
     mindspore.Tensor.i0
     mindspore.Tensor.igamma
     mindspore.Tensor.igammac
+    mindspore.Tensor.imag
     mindspore.Tensor.index_add
     mindspore.Tensor.index_fill
+    mindspore.Tensor.index_put
     mindspore.Tensor.index_select
     mindspore.Tensor.init_data
     mindspore.Tensor.inner
@@ -174,7 +180,6 @@
     mindspore.Tensor.lerp
     mindspore.Tensor.less
     mindspore.Tensor.less_equal
-    mindspore.Tensor.lgamma
     mindspore.Tensor.log
     mindspore.Tensor.log10
     mindspore.Tensor.log1p
@@ -188,12 +193,15 @@
     mindspore.Tensor.logical_xor
     mindspore.Tensor.logit
     mindspore.Tensor.logsumexp
+    mindspore.Tensor.log_normal
     mindspore.Tensor.long
     mindspore.Tensor.lt
     mindspore.Tensor.masked_fill
+    mindspore.Tensor.masked_scatter
     mindspore.Tensor.masked_select
-    mindspore.Tensor.matrix_power
+    mindspore.Tensor.matmul
     mindspore.Tensor.max
+    mindspore.Tensor.maximum
     mindspore.Tensor.mean
     mindspore.Tensor.median
     mindspore.Tensor.mH
@@ -205,27 +213,34 @@
     mindspore.Tensor.msort
     mindspore.Tensor.mT
     mindspore.Tensor.mul
+    mindspore.Tensor.multinomial
     mindspore.Tensor.multiply
+    mindspore.Tensor.mvlgamma
     mindspore.Tensor.nan_to_num
     mindspore.Tensor.nansum
     mindspore.Tensor.narrow
     mindspore.Tensor.nbytes
     mindspore.Tensor.ndim
     mindspore.Tensor.ndimension
+    mindspore.Tensor.ne
+    mindspore.Tensor.neg
     mindspore.Tensor.negative
     mindspore.Tensor.nelement
     mindspore.Tensor.new_ones
     mindspore.Tensor.new_zeros
+    mindspore.Tensor.nextafter
     mindspore.Tensor.numel
     mindspore.Tensor.numpy
     mindspore.Tensor.nonzero
     mindspore.Tensor.norm
     mindspore.Tensor.not_equal
+    mindspore.Tensor.ormqr
     mindspore.Tensor.permute
     mindspore.Tensor.positive
     mindspore.Tensor.pow
     mindspore.Tensor.prod
     mindspore.Tensor.ptp
+    mindspore.Tensor.qr
     mindspore.Tensor.rad2deg
     mindspore.Tensor.random_categorical
     mindspore.Tensor.ravel
@@ -241,7 +256,6 @@
     mindspore.Tensor.reverse
     mindspore.Tensor.reverse_sequence
     mindspore.Tensor.round
-    mindspore.Tensor.roll
     mindspore.Tensor.rot90
     mindspore.Tensor.rsqrt
     mindspore.Tensor.scatter
@@ -262,9 +276,10 @@
     mindspore.Tensor.signbit
     mindspore.Tensor.sin
     mindspore.Tensor.sinc
+    mindspore.Tensor.sinh
     mindspore.Tensor.size
     mindspore.Tensor.slogdet
-    mindspore.Tensor.soft_shrink
+    mindspore.Tensor.sort
     mindspore.Tensor.split
     mindspore.Tensor.sqrt
     mindspore.Tensor.square
@@ -288,15 +303,13 @@
     mindspore.Tensor.to
     mindspore.Tensor.to_coo
     mindspore.Tensor.to_csr
-    mindspore.Tensor.to_tensor
     mindspore.Tensor.topk
     mindspore.Tensor.trace
     mindspore.Tensor.transpose
     mindspore.Tensor.tril
-    mindspore.Tensor.triu
     mindspore.Tensor.true_divide
+    mindspore.Tensor.trunc
     mindspore.Tensor.unbind
-    mindspore.Tensor.unfold
     mindspore.Tensor.unique_consecutive
     mindspore.Tensor.unique_with_pad
     mindspore.Tensor.unsorted_segment_max

@@ -25,14 +25,9 @@
 #include "ir/func_graph.h"
 #include "utils/anf_utils.h"
 #include "include/common/utils/utils.h"
-#include "common/graph_kernel/core/graph_kernel_utils.h"
+#include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 
 namespace mindspore::graphkernel {
-// register the callback object
-#ifndef ENABLE_CLOUD_FUSION_INFERENCE
-GRAPH_KERNEL_CALLBACK_REGISTER(CallbackImpl);
-#endif
-
 ShapeVector CallbackImpl::GetInputShape(const AnfNodePtr &node, size_t i) { return GetInputInferShape(node, i); }
 
 ShapeVector CallbackImpl::GetOutputShape(const AnfNodePtr &node, size_t i) { return GetOutputInferShape(node, i); }
@@ -140,9 +135,28 @@ std::string CallbackImpl::GetOutputFormat(const AnfNodePtr &node, size_t i) {
   }
 }
 
-std::string CallbackImpl::GetProcessor(const AnfNodePtr &node) { return "cpu"; }
+std::string CallbackImpl::GetProcessor(const AnfNodePtr &node) {
+  auto target = GetTargetFromContextImpl(false);
+  if (target == "Ascend") {
+    return "aicore";
+  }
+  if (target == "GPU") {
+    return "cuda";
+  }
+  return "cpu";
+}
 
-std::string CallbackImpl::GetTargetFromContext() { return "CPU"; }
+std::string CallbackImpl::GetTargetFromContextImpl(bool detail) {
+  const auto &target = converter_param_->device;
+  if (target.find("Ascend") != std::string::npos) {
+    // target is Ascend/Ascend310/Ascend310P
+    if (!detail) {
+      return "Ascend";
+    }
+    return target == "Ascend" ? "Ascend910" : target;
+  }
+  return !target.empty() ? target : "CPU";
+}
 
 void CallbackImpl::SetGraphKernelNodeKernelInfo(const AnfNodePtr &node) {
   std::vector<std::string> graph_output_format;

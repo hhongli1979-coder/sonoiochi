@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,11 +22,12 @@
 #include <unordered_map>
 #include "include/common/debug/anf_ir_dump.h"
 #include "runtime/device/kernel_runtime_manager.h"
+#include "backend/common/optimizer/common_backend_optimization.h"
 #include "utils/trace_base.h"
 #include "ir/func_graph_cloner.h"
 #ifndef ENABLE_SECURITY
-#include "debug/data_dump/dump_json_parser.h"
-#include "debug/data_dump/e2e_dump.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/e2e_dump.h"
 #endif
 
 namespace mindspore {
@@ -44,7 +45,8 @@ bool RecursiveCheck(const FuncGraphManagerPtr &manager, const std::pair<AnfNodeP
                                     common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimLoad))) {
     return false;
   }
-  if (AnfUtils::IsRealKernel(node) && !common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimPartial)) {
+  if ((AnfUtils::IsRealKernel(node) || AnfAlgo::IsSummaryNode(node)) &&
+      !common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimPartial)) {
     return true;
   }
   (*idx) += 1;
@@ -100,20 +102,6 @@ bool ExistGraphCaller(const AnfNodePtr &partial_node) {
   auto graph_nodes = TopoSort(partial_graph->get_return());
   return std::any_of(graph_nodes.begin(), graph_nodes.end(), IsValueNode<FuncGraph>);
 }
-
-KernelGraphPtr GetValueNodeKernelGraph(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  auto value_node = node->cast<ValueNodePtr>();
-  if (value_node == nullptr) {
-    return nullptr;
-  }
-  auto value = value_node->value();
-  if (value == nullptr) {
-    return nullptr;
-  }
-  auto kernel_graph = value->cast<KernelGraphPtr>();
-  return kernel_graph;
-}
 }  // namespace
 
 ParamInfoPtr GetParamDefaultValue(const AnfNodePtr &node) {
@@ -134,8 +122,7 @@ bool ExistSummaryNode(const KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(ret);
   auto all_nodes = DeepLinkedGraphSearch(ret);
   for (auto &n : all_nodes) {
-    if (IsPrimitiveCNode(n, prim::kPrimScalarSummary) || IsPrimitiveCNode(n, prim::kPrimTensorSummary) ||
-        IsPrimitiveCNode(n, prim::kPrimImageSummary) || IsPrimitiveCNode(n, prim::kPrimHistogramSummary)) {
+    if (AnfAlgo::IsSummaryNode(n)) {
       return true;
     }
   }
@@ -253,6 +240,8 @@ void KernelGraphMgr::InitInternalOutputParameter(const AnfNodePtr &out_node, con
     MS_EXCEPTION_IF_NULL(shape);
     if (shape->isa<abstract::NoShape>()) {
       abstract = std::make_shared<abstract::AbstractScalar>(TypeIdToType(type));
+    } else if (shape->isa<abstract::DynamicSequenceShape>()) {
+      return;
     } else {
       abstract = std::make_shared<abstract::AbstractTensor>(TypeIdToType(type), shape->cast<abstract::BaseShapePtr>());
     }
@@ -499,7 +488,7 @@ CNodePtr KernelGraphMgr::CreateSwitchInput(const CNodePtr &cnode, const AnfNodeP
     MS_EXCEPTION_IF_NULL(backend_node);
     return backend_node->cast<CNodePtr>();
   } else if (node_input->isa<ValueNode>() && IsValueNode<FuncGraph>(node_input)) {
-    partial_inputs.emplace_back(graph->GetBackendAnfByFrontAnf(node_input));
+    (void)(partial_inputs.emplace_back(graph->GetBackendAnfByFrontAnf(node_input)));
   } else {
     KernelGraphPtr kernel_graph = NewKernelGraph();
     MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -512,8 +501,8 @@ CNodePtr KernelGraphMgr::CreateSwitchInput(const CNodePtr &cnode, const AnfNodeP
     MS_EXCEPTION_IF_NULL(return_node);
     return_node->set_abstract(cnode->abstract());
     kernel_graph->set_return(return_node);
-    partial_inputs.emplace_back(std::make_shared<ValueNode>(kernel_graph));
-    partial_inputs.emplace_back(graph->GetBackendAnfByFrontAnf(node_input));
+    (void)(partial_inputs.emplace_back(std::make_shared<ValueNode>(kernel_graph)));
+    (void)(partial_inputs.emplace_back(graph->GetBackendAnfByFrontAnf(node_input)));
   }
   auto partial_node = graph->NewCNode(partial_inputs);
   return partial_node;
@@ -583,7 +572,7 @@ void KernelGraphMgr::ProcessNodeRetFunc(const CNodePtr &cnode, KernelGraph *grap
     auto partial_inputs = return_input_cnode->inputs();
     (void)call_inputs.insert(call_inputs.cend(), partial_inputs.cbegin() + kFirstDataInputIndex, partial_inputs.cend());
   } else if (IsValueNode<KernelGraph>(return_input)) {  // return node is kernel graph
-    call_inputs.emplace_back(return_input);
+    (void)(call_inputs.emplace_back(return_input));
   } else {  // return node is value node
     KernelGraphPtr kernel_graph = NewKernelGraph();
     MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -611,7 +600,7 @@ void KernelGraphMgr::ProcessNodeRetFunc(const CNodePtr &cnode, KernelGraph *grap
   // new call node inputs
   for (auto &input_node : real_inputs) {
     auto parameter_for_input = CreateNewParameterFromCNode(input_node, graph);
-    call_inputs.emplace_back(parameter_for_input);
+    (void)(call_inputs.emplace_back(parameter_for_input));
   }
 
   auto call_node = graph->NewCNode(call_inputs);
@@ -642,7 +631,7 @@ std::vector<AnfNodePtr> KernelGraphMgr::CreateCallSwitchLayerInputs(const CNodeP
   // there are real inputs in call, should put it to make_tuple in switch_layer
   std::vector<AnfNodePtr> real_inputs;
   for (size_t idx = kFirstDataInputIndex; idx < cnode->inputs().size(); ++idx) {
-    real_inputs.emplace_back(graph->GetBackendAnfByFrontAnf(cnode->input(idx)));
+    (void)(real_inputs.emplace_back(graph->GetBackendAnfByFrontAnf(cnode->input(idx))));
   }
   std::vector<AnfNodePtr> new_make_tuple_inputs = {
     graph->NewValueNode(NewValueNode(std::make_shared<Primitive>(prim::kPrimMakeTuple->name())))};
@@ -659,8 +648,8 @@ std::vector<AnfNodePtr> KernelGraphMgr::CreateCallSwitchLayerInputs(const CNodeP
       partial_kernel_graph = GetValueNode<KernelGraphPtr>(partial_input);
       new_partial_inputs = partial_node->inputs();
     } else if (IsValueNode<KernelGraph>(partial_idx)) {  // switch_layer node input is kernel graph value node
-      new_partial_inputs.emplace_back(NewValueNode(std::make_shared<Primitive>(prim::kPrimPartial->name())));
-      new_partial_inputs.emplace_back(partial_idx);
+      (void)(new_partial_inputs.emplace_back(NewValueNode(std::make_shared<Primitive>(prim::kPrimPartial->name()))));
+      (void)(new_partial_inputs.emplace_back(partial_idx));
       partial_kernel_graph = GetValueNode<KernelGraphPtr>(partial_idx);
     }
     // when branch in swich_layer return function
@@ -675,7 +664,7 @@ std::vector<AnfNodePtr> KernelGraphMgr::CreateCallSwitchLayerInputs(const CNodeP
     (void)new_partial_inputs.insert(new_partial_inputs.cend(), real_inputs.cbegin(), real_inputs.cend());
     // create new partial node
     auto new_partial = graph->NewCNode(new_partial_inputs);
-    new_make_tuple_inputs.emplace_back(new_partial);
+    (void)(new_make_tuple_inputs.emplace_back(new_partial));
   }
   auto new_make_tuple = graph->NewCNode(new_make_tuple_inputs);
   auto abstract = make_tuple_node->abstract();
@@ -683,9 +672,9 @@ std::vector<AnfNodePtr> KernelGraphMgr::CreateCallSwitchLayerInputs(const CNodeP
     abstract = std::make_shared<abstract::AbstractTuple>(AbstractBasePtrList());
   }
   new_make_tuple->set_abstract(abstract);
-  switch_layer_inputs.emplace_back(new_make_tuple);
+  (void)(switch_layer_inputs.emplace_back(new_make_tuple));
   auto new_switch_layer = graph->NewCNode(switch_layer_inputs);
-  cnode_inputs.emplace_back(new_switch_layer);
+  (void)(cnode_inputs.emplace_back(new_switch_layer));
   return cnode_inputs;
 }
 
@@ -727,7 +716,7 @@ std::vector<AnfNodePtr> KernelGraphMgr::CreateSwitchOrPartialNode(const CNodePtr
       auto call_node = get_from_node->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(call_node);
       auto call_graph = call_node->input(kFirstIndex);
-      auto sub_kernel_graph = GetValueNodeKernelGraph(call_graph);
+      auto sub_kernel_graph = AnfRuntimeAlgorithm::GetValueNodeKernelGraph(call_graph);
       MS_EXCEPTION_IF_NULL(sub_kernel_graph);
       if (kernel_graph_partial_map_.find(sub_kernel_graph.get()) == kernel_graph_partial_map_.end()) {
         MS_LOG(EXCEPTION) << "Kernel Graph: " << sub_kernel_graph->ToString()
@@ -736,11 +725,11 @@ std::vector<AnfNodePtr> KernelGraphMgr::CreateSwitchOrPartialNode(const CNodePtr
       auto tuple_get_idx = common::AnfAlgo::GetTupleGetItemOutIndex(tuple_get_node);
       auto info = kernel_graph_partial_map_[sub_kernel_graph.get()];
       call_node->set_abstract(info.abstract);
-      cnode_inputs.emplace_back(info.sub_graph);
-      if (common::GetEnv("MS_DEV_GRAPH_REUSE") == "2") {
+      (void)cnode_inputs.emplace_back(info.sub_graph);
+      if (common::GetEnv("MS_DEV_CELL_REUSE") == "2") {
         // call_graph and info.sub_graph need inline when cell reuse.
         sub_kernel_graph->set_need_inline(true);
-        auto partial_sub_graph = GetValueNodeKernelGraph(info.sub_graph);
+        auto partial_sub_graph = AnfRuntimeAlgorithm::GetValueNodeKernelGraph(info.sub_graph);
         MS_EXCEPTION_IF_NULL(partial_sub_graph);
         partial_sub_graph->set_need_inline(true);
         MS_LOG(INFO) << "Inline graph " << sub_kernel_graph->graph_id() << " and graph "
@@ -762,7 +751,7 @@ std::vector<AnfNodePtr> KernelGraphMgr::CreateSwitchOrPartialNode(const CNodePtr
         std::vector<TypeId> types = {common::AnfAlgo::GetOutputInferDataType(call_node, i)};
         auto shapes = {common::AnfAlgo::GetOutputInferShape(call_node, i)};
         common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, getitem.get());
-        cnode_inputs.emplace_back(getitem);
+        (void)cnode_inputs.emplace_back(getitem);
       }
       return cnode_inputs;
     }
@@ -788,11 +777,11 @@ std::vector<AnfNodePtr> KernelGraphMgr::CreateValueNode(const CNodePtr &cnode, K
     cnode_inputs = {graph->NewValueNode(NewValueNode(std::make_shared<Primitive>(prim::kPrimCall->name())))};
     // create a ValueNode<KernelGraph> as input of cnode:call
     if (graph->GetBackendAnfByFrontAnf(attr_input) != nullptr) {
-      cnode_inputs.emplace_back(graph->GetBackendAnfByFrontAnf(attr_input));
+      (void)(cnode_inputs.emplace_back(graph->GetBackendAnfByFrontAnf(attr_input)));
     } else {
       auto new_value_node = CreateValueNodeKernelGraph(attr_input, graph);
       if (new_value_node != nullptr) {
-        cnode_inputs.emplace_back(new_value_node);
+        (void)(cnode_inputs.emplace_back(new_value_node));
       }
     }
   }
@@ -888,11 +877,11 @@ void KernelGraphMgr::FlattenTuple(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimCall)) {
     auto call_graph = node->input(kFirstIndex);
-    auto sub_kernel_graph = GetValueNodeKernelGraph(call_graph);
+    auto sub_kernel_graph = AnfRuntimeAlgorithm::GetValueNodeKernelGraph(call_graph);
     MS_EXCEPTION_IF_NULL(sub_kernel_graph);
     auto iter = kernel_graph_partial_map_.find(sub_kernel_graph.get());
     if (iter != kernel_graph_partial_map_.end() && iter->second.multi_tuple != 0) {
-      need_flatten_.insert(node);
+      (void)need_flatten_.insert(node);
     }
   } else if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimTupleGetItem)) {
     auto input = node->input(kFirstIndex);
@@ -956,88 +945,89 @@ void KernelGraphMgr::AddParameterToGraphInputs(const std::vector<AnfNodePtr> &pa
 void KernelGraphMgr::SetReturnNode(const AnfNodePtr &node, KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
-  if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimReturn)) {
-    constexpr auto kReturnInputIdx = 1;
-    auto return_node = node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(return_node);
-    graph->set_return(return_node);
-    auto graph_output = return_node->input(kReturnInputIdx);
-    MS_EXCEPTION_IF_NULL(graph_output);
+  if (!common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimReturn)) {
+    return;
+  }
+  constexpr auto kReturnInputIdx = 1;
+  auto return_node = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(return_node);
+  graph->set_return(return_node);
+  auto graph_output = return_node->input(kReturnInputIdx);
+  MS_EXCEPTION_IF_NULL(graph_output);
 
-    // If return's input is value node, then the graph has no kernel, and the pass 'trans tuple to make_tuple' cannot
-    // match this pattern because that pass begin with output node but return node. So we add transform value tuple
-    // to make_tuple here.
-    if (common::AnfAlgo::IsTupleOutput(graph_output) && graph_output->isa<ValueNode>()) {
-      return_node->set_input(kReturnInputIdx, graph->TransTupleToMakeTuple(graph_output));
-    }
+  // If return's input is value node, then the graph has no kernel, and the pass 'trans tuple to make_tuple' cannot
+  // match this pattern because that pass begin with output node but return node. So we add transform value tuple
+  // to make_tuple here.
+  if (common::AnfAlgo::IsTupleOutput(graph_output) && graph_output->isa<ValueNode>()) {
+    return_node->set_input(kReturnInputIdx, graph->TransTupleToMakeTuple(graph_output));
+  }
 
-    // inline partial to call graph
-    auto return_tuple = return_node->input(kReturnInputIdx);
-    MS_EXCEPTION_IF_NULL(return_tuple);
-    if (return_tuple->isa<CNode>() && common::AnfAlgo::CheckPrimitiveType(return_tuple, prim::kPrimMakeTuple)) {
-      auto make_tuple = return_tuple->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(make_tuple);
-      size_t tuple_input_num = common::AnfAlgo::GetInputTensorNum(make_tuple);
-      // only support the last return node is a partial func now
-      auto last_input_node = common::AnfAlgo::GetInputNode(make_tuple, tuple_input_num - 1);
-      MS_EXCEPTION_IF_NULL(last_input_node);
-      if (last_input_node->isa<CNode>() && common::AnfAlgo::CheckPrimitiveType(last_input_node, prim::kPrimPartial)) {
-        size_t multi_tuple = 0;
-        auto partial_node = last_input_node->cast<CNodePtr>();
-        MS_EXCEPTION_IF_NULL(partial_node);
-        size_t partial_input_num = common::AnfAlgo::GetInputTensorNum(partial_node);
-        std::vector<AnfNodePtr> make_tuple_inputs;
-        make_tuple_inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
-        // skip last return node (is a partial)
-        size_t param_begin = 0;
-        for (size_t i = 0; i < tuple_input_num - 1; i++) {
-          auto input = common::AnfAlgo::GetInputNode(make_tuple, i);
-          auto node_abs = input->abstract();
-          MS_EXCEPTION_IF_NULL(node_abs);
-          if (node_abs->isa<abstract::AbstractTuple>()) {
-            MS_EXCEPTION_IF_CHECK_FAIL(
-              i == 0, "Input index: " + std::to_string(i) + " is a make tuple, input node: " + input->DebugString());
-            MS_LOG(DEBUG) << "Flatten the make tuple, input node: " << input->DebugString()
-                          << ", output num: " << AnfUtils::GetOutputTensorNum(input);
-            // flatten the make tuple
-            for (size_t j = 0; j < AnfUtils::GetOutputTensorNum(input); j++) {
-              auto idx = NewValueNode(SizeToLong(j));
-              MS_EXCEPTION_IF_NULL(idx);
-              auto imm = std::make_shared<Int64Imm>(j);
-              idx->set_abstract(std::make_shared<abstract::AbstractScalar>(imm));
-              auto getitem = graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), input, idx});
-              std::vector<TypeId> types = {common::AnfAlgo::GetOutputInferDataType(input, j)};
-              auto shapes = {common::AnfAlgo::GetOutputInferShape(input, j)};
-              common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, getitem.get());
-              param_begin++;
-              multi_tuple++;
-              make_tuple_inputs.emplace_back(getitem);
-            }
-          } else {
+  // inline partial to call graph
+  auto return_tuple = return_node->input(kReturnInputIdx);
+  MS_EXCEPTION_IF_NULL(return_tuple);
+  if (return_tuple->isa<CNode>() && common::AnfAlgo::CheckPrimitiveType(return_tuple, prim::kPrimMakeTuple)) {
+    auto make_tuple = return_tuple->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(make_tuple);
+    size_t tuple_input_num = common::AnfAlgo::GetInputTensorNum(make_tuple);
+    // only support the last return node is a partial func now
+    auto last_input_node = common::AnfAlgo::GetInputNode(make_tuple, tuple_input_num - 1);
+    MS_EXCEPTION_IF_NULL(last_input_node);
+    if (last_input_node->isa<CNode>() && common::AnfAlgo::CheckPrimitiveType(last_input_node, prim::kPrimPartial)) {
+      size_t multi_tuple = 0;
+      auto partial_node = last_input_node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(partial_node);
+      size_t partial_input_num = common::AnfAlgo::GetInputTensorNum(partial_node);
+      std::vector<AnfNodePtr> make_tuple_inputs;
+      (void)make_tuple_inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
+      // skip last return node (is a partial)
+      size_t param_begin = 0;
+      for (size_t i = 0; i < tuple_input_num - 1; i++) {
+        auto input = common::AnfAlgo::GetInputNode(make_tuple, i);
+        auto node_abs = input->abstract();
+        MS_EXCEPTION_IF_NULL(node_abs);
+        if (node_abs->isa<abstract::AbstractSequence>()) {
+          MS_EXCEPTION_IF_CHECK_FAIL(
+            i == 0, "Input index: " + std::to_string(i) + " is a make tuple, input node: " + input->DebugString());
+          MS_LOG(DEBUG) << "Flatten the make tuple, input node: " << input->DebugString()
+                        << ", output num: " << AnfUtils::GetOutputTensorNum(input);
+          // flatten the make tuple
+          for (size_t j = 0; j < AnfUtils::GetOutputTensorNum(input); j++) {
+            auto idx = NewValueNode(SizeToLong(j));
+            MS_EXCEPTION_IF_NULL(idx);
+            auto imm = std::make_shared<Int64Imm>(j);
+            idx->set_abstract(std::make_shared<abstract::AbstractScalar>(imm));
+            auto getitem = graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), input, idx});
+            std::vector<TypeId> types = {common::AnfAlgo::GetOutputInferDataType(input, j)};
+            auto shapes = {common::AnfAlgo::GetOutputInferShape(input, j)};
+            common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, getitem.get());
             param_begin++;
-            make_tuple_inputs.emplace_back(input);
+            multi_tuple++;
+            (void)make_tuple_inputs.emplace_back(getitem);
           }
+        } else {
+          param_begin++;
+          (void)make_tuple_inputs.emplace_back(input);
         }
-        // skip partial graph
-        for (size_t i = kFirstIndex; i < partial_input_num; i++) {
-          make_tuple_inputs.emplace_back(common::AnfAlgo::GetInputNode(partial_node, i));
-        }
-        auto g_output = graph->NewCNode(make_tuple_inputs);
-        MS_EXCEPTION_IF_NULL(g_output);
-        std::vector<AbstractBasePtr> abstract_list;
-        for (size_t i = kFirstIndex; i < make_tuple_inputs.size(); ++i) {
-          auto inputs_node = make_tuple_inputs[i];
-          MS_EXCEPTION_IF_NULL(inputs_node);
-          abstract_list.emplace_back(inputs_node->abstract());
-        }
-        auto abstract = std::make_shared<abstract::AbstractTuple>(abstract_list);
-        MS_EXCEPTION_IF_NULL(g_output);
-        g_output->set_abstract(abstract);
-        graph->set_output(g_output);
-
-        kernel_graph_partial_map_[graph] = {abstract, common::AnfAlgo::GetInputNode(partial_node, 0), param_begin,
-                                            common::AnfAlgo::GetInputTensorNum(g_output), multi_tuple};
       }
+      // skip partial graph
+      for (size_t i = kFirstIndex; i < partial_input_num; i++) {
+        (void)make_tuple_inputs.emplace_back(common::AnfAlgo::GetInputNode(partial_node, i));
+      }
+      auto g_output = graph->NewCNode(make_tuple_inputs);
+      MS_EXCEPTION_IF_NULL(g_output);
+      std::vector<AbstractBasePtr> abstract_list;
+      for (size_t i = kFirstIndex; i < make_tuple_inputs.size(); ++i) {
+        auto inputs_node = make_tuple_inputs[i];
+        MS_EXCEPTION_IF_NULL(inputs_node);
+        (void)abstract_list.emplace_back(inputs_node->abstract());
+      }
+      auto abstract = std::make_shared<abstract::AbstractTuple>(abstract_list);
+      MS_EXCEPTION_IF_NULL(g_output);
+      g_output->set_abstract(abstract);
+      graph->set_output(g_output);
+
+      kernel_graph_partial_map_[graph] = {abstract, common::AnfAlgo::GetInputNode(partial_node, 0), param_begin,
+                                          common::AnfAlgo::GetInputTensorNum(g_output), multi_tuple};
     }
   }
 }
@@ -1105,12 +1095,28 @@ KernelGraphPtr KernelGraphMgr::ConstructKernelGraph(const AnfNodePtrList &lst, c
 std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructKernelGraph(const FuncGraphPtr &func_graph,
                                                                   std::vector<KernelGraphPtr> *all_out_graph,
                                                                   DeviceType device_target) {
+  auto graph = NewKernelGraph();
+  front_backend_graph_map_[func_graph.get()] = graph;
+  ConstructKernelGraphInner(func_graph, all_out_graph, device_target, graph);
+  return graph;
+}
+
+std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructPackKernelGraph(const FuncGraphPtr &func_graph,
+                                                                      std::vector<KernelGraphPtr> *all_out_graph,
+                                                                      DeviceType device_target) {
+  auto graph = std::make_shared<KernelGraph>();
+  graph->set_graph_id(graph_sum_++);
+  ConstructKernelGraphInner(func_graph, all_out_graph, device_target, graph);
+  return graph;
+}
+
+void KernelGraphMgr::ConstructKernelGraphInner(const FuncGraphPtr &func_graph,
+                                               std::vector<KernelGraphPtr> *all_out_graph, DeviceType device_target,
+                                               const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(all_out_graph);
   auto node_list = TopoSort(func_graph->get_return());
-  auto graph = NewKernelGraph();
   MS_EXCEPTION_IF_NULL(graph);
-  front_backend_graph_map_[func_graph.get()] = graph;
   if (func_graph->has_flag(FUNC_GRAPH_FLAG_NEED_BACKEND_INLINE)) {
     MS_LOG(INFO) << "Need backend inline: " << graph->graph_id();
     graph->set_need_inline(true);
@@ -1172,7 +1178,6 @@ std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructKernelGraph(const FuncGrap
 
   all_out_graph->push_back(graph);
   graph->set_parameters(graph->inputs());
-  return graph;
 }
 
 void KernelGraphMgr::SetInputNodeUsage(const KernelGraphPtr &graph, const FuncGraphManagerPtr &manager) const {

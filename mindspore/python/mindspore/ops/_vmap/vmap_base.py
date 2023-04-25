@@ -26,9 +26,9 @@ from mindspore.ops.operations import math_ops
 from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops.operations import nn_ops as nps
 from mindspore.ops.function import _VmapGeneralPreprocess
-from mindspore.ops.primitive import Primitive
+from mindspore.ops.primitive import Primitive, _PrimitiveC
 from mindspore.ops.operations.random_ops import UniformCandidateSampler, RandomShuffle
-from mindspore.ops._grad.grad_base import BpropRegistry as VmapRuleRegistry
+from mindspore.ops._grad_experimental.grad_base import BpropRegistry as VmapRuleRegistry
 
 
 vmap_rules_getters = VmapRuleRegistry()
@@ -133,8 +133,15 @@ def _raise_value_error(info, param=None):
 @_primexpr
 def _get_broadcast_shape(x_shape, dst, axis_size):
     """Get the target shape for broadcast array."""
+    def _check(dst, broadcast_ndim):
+        if dst < -broadcast_ndim or dst >= broadcast_ndim:
+            _raise_value_error("Destination axis {} is out of bounds for array of dimension"
+                               " [{}, {}).".format(dst, -broadcast_ndim, broadcast_ndim))
+
     x_ndim = len(x_shape)
     broadcast_ndim = x_ndim + 1
+
+    _check(dst, broadcast_ndim)
 
     if dst < 0:
         dst = broadcast_ndim + dst
@@ -418,6 +425,8 @@ def _vmap_clone_prim(prim):
     """
     Cloning a new primitive object same as `prim`.
     """
+    if isinstance(prim, _PrimitiveC):
+        return _PrimitiveC(prim.name, prim.attrs)
     new_ops = _ops_vmap_clone_prim_dict.get(prim.name, None)
     if new_ops is None:
         raise ValueError("Failed to get the primitive object of {} from `_ops_vmap_clone_prim_dict`. Please register "

@@ -36,7 +36,7 @@ ValuePtr ValueJoin(const ValuePtr &value1, const ValuePtr &value2);
 MS_CORE_API TypePtr TypeJoin(const TypePtr &type1, const TypePtr &type2);
 ShapePtr ShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2);
 
-MS_CORE_API AbstractBasePtr AbstractJoin(const AbstractBasePtrList &args_spec_list);
+MS_CORE_API AbstractBasePtr AbstractJoin(const AbstractBasePtrList &args_abs_list);
 MS_CORE_API AbstractBasePtrList AbstractJoin(const AbstractBasePtrList &spec1, const AbstractBasePtrList &spec2);
 MS_CORE_API AbstractBasePtr AbstractBroaden(const AbstractBasePtr &abs);
 
@@ -56,7 +56,7 @@ T ShapeSize(const std::vector<T> &shape) {
 MS_CORE_API AbstractBasePtr MakeAbstract(const BaseShapePtr &base_shape, const TypePtr &type);
 MS_CORE_API AbstractBasePtr MakeMonadAbstract(const MonadTypePtr &type);
 MS_CORE_API AbstractBasePtr MakeAbstractTensor(const ShapePtr &shape, const TypePtr &type);
-MS_CORE_API std::vector<FuncGraphPtr> GetFuncGraphsFromAbs(const AnfNodePtr &anf_node);
+MS_CORE_API std::vector<FuncGraphPtr> GetFuncGraphsFromCallNode(const CNodePtr &call_node);
 
 class MS_CORE_API EnvSetSparseResultMgr {
  public:

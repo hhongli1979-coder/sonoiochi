@@ -133,6 +133,10 @@ KernelObjectType KernelBuildInfo::GetOutputKernelObjectType(size_t output_index)
   return outputs_kernel_object_type_[output_index];
 }
 
+const std::vector<KernelObjectType> &KernelBuildInfo::GetAllOutputElementsKernelObjectTypes() const {
+  return output_elements_kernel_object_type_;
+}
+
 const std::string &KernelBuildInfo::GetOriginDataFormat() const { return origin_data_format_; }
 
 const std::vector<std::string> &KernelBuildInfo::GetAllInputFormats() const { return inputs_format_; }
@@ -161,6 +165,11 @@ void KernelBuildInfo::SetInputsKernelObjectType(const std::vector<KernelObjectTy
   inputs_kernel_object_type_ = inputs_kernel_object_type;
 }
 
+void KernelBuildInfo::SetOutputElementsKernelObjectType(
+  const std::vector<KernelObjectType> &output_elements_kernel_object_type) {
+  output_elements_kernel_object_type_ = output_elements_kernel_object_type;
+}
+
 void KernelBuildInfo::SetInputsFormat(const std::vector<std::string> &inputs_format) { inputs_format_ = inputs_format; }
 
 void KernelBuildInfo::SetInputsDeviceType(const std::vector<TypeId> &inputs_device_type) {
@@ -169,9 +178,18 @@ void KernelBuildInfo::SetInputsDeviceType(const std::vector<TypeId> &inputs_devi
 
 void KernelBuildInfo::SetOutputFormat(const std::string &format, size_t index) {
   if (index >= outputs_format_.size()) {
-    MS_LOG(EXCEPTION) << "The index [" << index << "] is exceed the number of output";
+    MS_LOG(EXCEPTION) << "The index [" << index
+                      << "] is exceed the length of output formats list, total size:" << outputs_format_.size();
   }
   outputs_format_[index] = format;
+}
+
+void KernelBuildInfo::SetInputFormat(const std::string &format, size_t index) {
+  if (index >= inputs_format_.size()) {
+    MS_LOG(EXCEPTION) << "The index [" << index
+                      << "] is exceed the length of input formats list, total size:" << inputs_format_.size();
+  }
+  inputs_format_[index] = format;
 }
 
 void KernelBuildInfo::SetOutputsFormat(const std::vector<std::string> &outputs_format) {

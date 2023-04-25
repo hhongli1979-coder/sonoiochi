@@ -70,11 +70,11 @@ def test_getattr_tensor_with_wrong_attr():
         abs_func = getattr(x, "abs2")
         return abs_func()
 
-    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '0'
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     with pytest.raises(AttributeError) as err:
         foo(Tensor([-1, -2, -3]))  # Not throw error any more, should move to ST.
     assert "object has no attribute" in str(err.value)
-    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '1'
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_getattr_tensor_with_default():
@@ -223,11 +223,11 @@ def test_getattr_list_with_wrong_attr():
         abs_func = getattr(x, "abs2")
         return abs_func()
 
-    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '0'
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     with pytest.raises(AttributeError) as err:
         foo([1, 2, 3, 4])  # Not throw error any more, should move to ST.
     assert "object has no attribute" in str(err.value)
-    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '1'
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_getattr_tuple():
@@ -344,11 +344,11 @@ def test_getattr_tuple_with_wrong_attr():
         abs_func = getattr(x, "shape")
         return abs_func()
 
-    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '0'
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     with pytest.raises(AttributeError) as err:
         foo((1, 2, 3, 4))  # Not throw error any more, should move to ST.
     assert "object has no attribute" in str(err.value)
-    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '1'
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_getattr_dict():
@@ -431,11 +431,11 @@ def test_getattr_dict_with_wrong_attr():
         abs_func = getattr(x, "abs2")
         return abs_func()
 
-    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '0'
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     with pytest.raises(AttributeError) as err:
         foo({"1": 1, "2": 2})  # Not throw error any more, should move to ST.
     assert "object has no attribute" in str(err.value)
-    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '1'
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_getattr_dict_with_default():
@@ -656,13 +656,10 @@ def test_getattr_numpy_array():
     @jit
     def foo():
         x = np.array([1, 2, 3, 4])
+        # Should work as: return x.shape[0]
         return getattr(x, "shape")[0]
 
-    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '0'
-    with pytest.raises(TypeError) as err:
-        foo()  # Not throw error any more, should move to ST.
-    assert "Do not support to get attribute" in str(err.value)
-    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '1'
+    foo()
 
 
 def test_getattr_numpy_array_2():
@@ -677,9 +674,7 @@ def test_getattr_numpy_array_2():
         x = 1
         return getattr(x, "shape", np.array([0, 1, 2, 3, 4]))
 
-    with pytest.raises(TypeError) as err:
-        foo()
-    assert "For 'getattr', the third input 'default' can not" in str(err.value)
+    foo()
 
 
 def test_getattr_for_fg_object():
@@ -712,3 +707,21 @@ def test_getattr_for_fg_object():
 
     context.set_context(mode=context.GRAPH_MODE)
     net(x)
+
+
+def test_getattr_for_classtype_object():
+    """
+    Feature: Syntax getattr.
+    Description: Graph syntax getattr support class type object.
+    Expectation: No Exception
+    """
+    class User:
+        x = 1
+
+    class UserNet(nn.Cell):
+        def construct(self):
+            return User.x
+
+    context.set_context(mode=context.GRAPH_MODE)
+    net = UserNet()
+    assert net() == 1

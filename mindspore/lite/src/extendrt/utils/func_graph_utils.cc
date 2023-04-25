@@ -23,7 +23,11 @@
 
 #include "src/extendrt/utils/func_graph_utils.h"
 #include "include/common/utils/convert_utils.h"
-#include "mindspore/ccsrc/backend/common/optimizer/helper.h"
+#include "mindspore/ccsrc/include/backend/optimizer/helper.h"
+
+#include "ops/op_name.h"
+#include "tools/optimizer/format/to_nhwc_format.h"
+#include "tools/optimizer/graph/decrease_transpose_algo.h"
 
 namespace mindspore {
 const PrimitivePtr kPrimMakeTupleV2 = std::make_shared<Primitive>("make_tuple");
@@ -92,20 +96,22 @@ bool FuncGraphUtils::GetCNodeOperator(const mindspore::CNodePtr &cnode,
   }
   auto kernel_name = prim->name();
   ops::PrimitiveCPtr primc_ptr = nullptr;
-  static auto primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
-  if (primc_fns.find(kernel_name) != primc_fns.end()) {
-    primc_ptr = primc_fns[kernel_name]();
-    (void)primc_ptr->SetAttrs(prim->attrs());
+  static auto &primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
+  auto primc_it = primc_fns.find(kernel_name);
+  if (primc_it != primc_fns.end() && primc_it->second) {
+    primc_ptr = primc_it->second();
   }
   if (primc_ptr == nullptr) {
     MS_LOG(ERROR) << "OpPrimCRegister can not find " << kernel_name;
     return false;
   }
+  (void)primc_ptr->SetAttrs(prim->attrs());
 
   *base_operator = nullptr;
-  static auto operator_fns = ops::OperatorRegister::GetInstance().GetOperatorMap();
-  if (operator_fns.find(kernel_name) != operator_fns.end()) {
-    *base_operator = operator_fns[kernel_name](primc_ptr);
+  static auto &operator_fns = ops::OperatorRegister::GetInstance().GetOperatorMap();
+  auto op_it = operator_fns.find(kernel_name);
+  if (op_it != operator_fns.end() && op_it->second) {
+    *base_operator = op_it->second(primc_ptr);
   }
   if (*base_operator == nullptr) {
     MS_LOG(ERROR) << "Failed to create operator of type " << kernel_name;
@@ -127,7 +133,7 @@ bool CheckPrimitiveType(const AnfNodePtr &node, const PrimitivePtr &primitive_ty
   return false;
 }
 
-std::vector<common::KernelWithIndex> GetNodeInputs(const AnfNodePtr &anf_node) {
+std::vector<common::KernelWithIndex> FuncGraphUtils::GetNodeInputs(const AnfNodePtr &anf_node) {
   if (!anf_node) {
     return {};
   }
@@ -229,6 +235,25 @@ ShapeVector FuncGraphUtils::GetTensorShape(const AnfWithOutIndex &tensor) {
   return shape;
 }
 
+Status FuncGraphUtils::UnifyGraphToNHWCFormat(const FuncGraphPtr &graph) {
+  auto value = graph->get_attr(ops::kFormat);
+  if (value != nullptr && GetValue<int64_t>(value) != mindspore::NHWC) {
+    auto format_pass = std::make_shared<opt::ToNHWCFormat>();
+    MS_CHECK_TRUE_RET(format_pass != nullptr, kLiteNullptr);
+    if (!format_pass->Run(graph)) {
+      MS_LOG(ERROR) << "DefaultGraphCompiler::Partition Run ToNHWCFormat pass failed";
+      return kLiteNullptr;
+    }
+    auto transpose_pass = std::make_shared<opt::DecreaseTransposeAlgo>();
+    MS_CHECK_TRUE_RET(transpose_pass != nullptr, kLiteNullptr);
+    if (!transpose_pass->Run(graph)) {
+      MS_LOG(ERROR) << "DefaultGraphCompiler::Partition Run DecreaseTransposeAlgo pass failed";
+      return kLiteNullptr;
+    }
+  }
+  return kSuccess;
+}
+
 std::string FuncGraphUtils::GetTensorName(const AnfWithOutIndex &tensor) {
   auto node = tensor.first;
   auto idx = tensor.second;
@@ -257,5 +282,51 @@ std::string FuncGraphUtils::GetTensorName(const AnfWithOutIndex &tensor) {
     output_name = node->fullname_with_scope();
   }
   return output_name;
+}
+
+void FuncGraphUtils::GetFuncGraphInputsInfo(const FuncGraphPtr &func_graph, std::vector<tensor::TensorPtr> *inputs,
+                                            std::vector<std::string> *inputs_name) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(inputs);
+  MS_EXCEPTION_IF_NULL(inputs_name);
+  std::vector<AnfWithOutIndex> input_idxs;
+  if (!GetFuncGraphInputs(func_graph, &input_idxs)) {
+    MS_LOG(ERROR) << "Failed to get input infos from graph";
+    return;
+  }
+  inputs->clear();
+  inputs_name->clear();
+  for (auto &tensor : input_idxs) {
+    auto name = FuncGraphUtils::GetTensorName(tensor);
+    auto data_type = FuncGraphUtils::GetTensorDataType(tensor);
+    auto shape = FuncGraphUtils::GetTensorShape(tensor);
+    auto ms_tensor = std::make_shared<tensor::Tensor>(static_cast<TypeId>(data_type), shape);
+    ms_tensor->set_name(name);
+    inputs->push_back(ms_tensor);
+    inputs_name->push_back(name);
+  }
+}
+
+void FuncGraphUtils::GetFuncGraphOutputsInfo(const FuncGraphPtr &func_graph, std::vector<tensor::TensorPtr> *outputs,
+                                             std::vector<std::string> *output_names) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(outputs);
+  MS_EXCEPTION_IF_NULL(output_names);
+  std::vector<AnfWithOutIndex> output_idxs;
+  if (!GetFuncGraphOutputs(func_graph, &output_idxs)) {
+    MS_LOG(ERROR) << "Failed to get input infos from graph";
+    return;
+  }
+  outputs->clear();
+  output_names->clear();
+  for (auto &tensor : output_idxs) {
+    auto name = FuncGraphUtils::GetTensorName(tensor);
+    auto data_type = FuncGraphUtils::GetTensorDataType(tensor);
+    auto shape = FuncGraphUtils::GetTensorShape(tensor);
+    auto ms_tensor = std::make_shared<tensor::Tensor>(static_cast<TypeId>(data_type), shape);
+    ms_tensor->set_name(name);
+    outputs->push_back(ms_tensor);
+    output_names->push_back(name);
+  }
 }
 }  // namespace mindspore

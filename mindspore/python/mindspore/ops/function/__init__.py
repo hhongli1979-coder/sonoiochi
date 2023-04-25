@@ -64,6 +64,7 @@ from .array_func import (
     tensor_slice,
     strided_slice,
     slice,
+    scalar_to_array,
     scalar_to_tensor,
     tuple_to_array,
     expand_dims,
@@ -78,6 +79,7 @@ from .array_func import (
     scatter_nd_max,
     scatter_nd_min,
     tril,
+    triu,
     gather,
     gather_d,
     gather_elements,
@@ -120,6 +122,7 @@ from .array_func import (
     where,
     meshgrid,
     affine_grid,
+    fills,
     broadcast_to,
     unsorted_segment_sum,
     col2im,
@@ -154,8 +157,9 @@ from .array_func import (
     moveaxis,
     searchsorted,
     aminmax,
-    count_nonzero,
-    sort
+    sort,
+    top_k,
+    deepcopy
 )
 from .parameter_func import (
     assign,
@@ -225,6 +229,9 @@ from .math_func import (
     tensor_exp,
     einsum,
     view_as_real,
+    var,
+    var_mean,
+    std_mean,
     exp,
     tensor_expm1,
     expm1,
@@ -241,7 +248,9 @@ from .math_func import (
     gcd,
     log,
     logdet,
+    log_matrix_determinant,
     slogdet,
+    matrix_determinant,
     det,
     linspace,
     matrix_solve,
@@ -376,6 +385,7 @@ from .math_func import (
     trapz,
     cholesky,
     cholesky_inverse,
+    cholesky_solve,
     conj,
     cross,
     erfinv,
@@ -390,6 +400,7 @@ from .math_func import (
     imag,
     roll,
     orgqr,
+    ormqr,
     sum,
     matrix_power,
     matrix_exp,
@@ -405,6 +416,10 @@ from .math_func import (
     quantile,
     tril_indices,
     triu_indices,
+    nextafter,
+    trace,
+    zeta,
+    histc
 )
 from .nn_func import (
     adaptive_avg_pool1d,
@@ -416,6 +431,7 @@ from .nn_func import (
     avg_pool1d,
     avg_pool2d,
     avg_pool3d,
+    max_pool2d,
     max_pool3d,
     batch_norm,
     celu,
@@ -440,6 +456,7 @@ from .nn_func import (
     is_floating_point,
     intopk,
     interpolate,
+    upsample,
     kl_div,
     log_softmax,
     lrn,
@@ -456,6 +473,7 @@ from .nn_func import (
     selu,
     softmax,
     softmin,
+    softshrink,
     pdist,
     pad,
     prelu,
@@ -471,6 +489,7 @@ from .nn_func import (
     ctc_loss,
     dropout,
     conv3d_transpose,
+    conv1d,
     conv2d,
     sigmoid,
     logsigmoid,
@@ -495,8 +514,11 @@ from .nn_func import (
     hardsigmoid,
 )
 from .linalg_func import (
+    eig,
+    geqrf,
     svd,
-    pinv
+    pinv,
+    qr
 )
 from .sparse_func import (
     coalesce,

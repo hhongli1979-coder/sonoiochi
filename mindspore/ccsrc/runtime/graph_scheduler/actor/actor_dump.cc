@@ -15,6 +15,7 @@
  */
 
 #include "runtime/graph_scheduler/actor/actor_dump.h"
+#include "runtime/graph_scheduler/scheduler_helper.h"
 
 namespace mindspore {
 namespace runtime {
@@ -220,6 +221,7 @@ void DumpKernelActor(const KernelActor *actor, std::ofstream &ofs) {
   MS_EXCEPTION_IF_NULL(kernel_info);
   ofs << "\t\tkernel_name:" << kernel->fullname_with_scope()
       << "\tinputs_num:" << common::AnfAlgo::GetInputTensorNum(kernel)
+      << "\tignored_inputs_num:" << SchedulerHelper::GetIgnoredInputAddressCount(kernel)
       << "\toutputs_num:" << AnfAlgo::GetOutputTensorNum(kernel) << "\tis_dynamic_shape:" << actor->is_dynamic_shape()
       << "\tis_launch_skipped:" << actor->is_launch_skipped() << "\n";
   const auto &somas_outputs = kernel_info->somas_output_result();
@@ -694,6 +696,10 @@ void DumpNoInputKernelActors(const std::vector<AbstractActorPtr> &actors, std::o
       auto super_kernel_actor = dynamic_cast<const SuperKernelActor *>(actor.get());
       MS_EXCEPTION_IF_NULL(super_kernel_actor);
       DumpSuperKernelActor(super_kernel_actor, ofs);
+    } else if (actor->type() == KernelTransformType::kCustomActor) {
+      auto custom_actor = dynamic_cast<const CustomActor *>(actor.get());
+      MS_EXCEPTION_IF_NULL(custom_actor);
+      DumpCustomActor(custom_actor, ofs);
     }
   }
 }

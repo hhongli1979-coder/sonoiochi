@@ -29,6 +29,7 @@ class LiteTensorExtractor {
  public:
   LiteTensorExtractor() = default;
   ~LiteTensorExtractor() = default;
+  static int GetCNodeInputAbstractLists(const CNodePtr &cnode, AbstractBasePtrList *abs_list);
   static int GetCNodeInputTensors(const CNodePtr &cnode, std::vector<TensorPtr> *inputs, converter::FmkType fmk_type,
                                   bool train_flag, bool copy_data);
   static int GetCNodeOutputTensors(const CNodePtr &cnode, std::vector<TensorPtr> *outputs, bool train_flag);
@@ -36,6 +37,8 @@ class LiteTensorExtractor {
                                 converter::FmkType fmk_type, bool train_flag, bool copy_data);
   static int GetCNodeVarInput(const CNodePtr &cnode, std::vector<TensorPtr> *var_ms_inputs,
                               converter::FmkType fmk_type);
+  static int GetCNodeConstInputToAbstract(const CNodePtr &cnode, const AbstractBasePtrList &abs_list,
+                                          converter::FmkType fmk_type, bool train_flag);
 };
 }  // namespace opt
 }  // namespace mindspore

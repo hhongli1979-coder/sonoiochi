@@ -27,7 +27,7 @@
 #include "kernel/kernel_build_info.h"
 #include "kernel/oplib/opinfo.h"
 #include "kernel/oplib/oplib.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/gpu/kernel/custom/custom_aot_gpu_kernel.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
@@ -468,7 +468,7 @@ std::pair<std::string, ExceptionType> PrintUnsupportedTypeWarning(const CNodePtr
   std::string build_type = "input[";
   std::for_each(std::begin(inputs_type), std::end(inputs_type),
                 [&build_type](auto i) { build_type += TypeIdToString(i) + " "; });
-  build_type += "] output[";
+  build_type += "] and output[";
   std::for_each(std::begin(outputs_type), std::end(outputs_type),
                 [&build_type](auto i) { build_type += TypeIdToString(i) + " "; });
   build_type += "]";
@@ -477,11 +477,12 @@ std::pair<std::string, ExceptionType> PrintUnsupportedTypeWarning(const CNodePtr
   ExceptionType etype;
   if (supported_type_lists.empty()) {
     ss << "Unsupported op [" << kernel_name << "] on GPU, Please confirm whether the device target setting is correct, "
-       << "or refer to 'mindspore.ops' at https://www.mindspore.cn to query the operator support list.";
+       << "or refer to 'mindspore.ops' at https://www.mindspore.cn to query the operator support list."
+       << trace::DumpSourceLines(kernel_node);
     etype = NotSupportError;
   } else {
     ss << "Select GPU operator[" << kernel_name << "] fail! Unsupported data type!\nThe supported data types are "
-       << supported_type_lists << ", but get " << build_type;
+       << supported_type_lists << ", but get " << build_type << trace::DumpSourceLines(kernel_node);
     etype = TypeError;
   }
   return {ss.str(), etype};
@@ -593,8 +594,8 @@ bool GetSelectKernelResult(const CNodePtr &kernel_node,
   return result;
 }
 
-#ifdef ENABLE_TUPLE_UNFOLD
-bool GetSelectKernelObjectTypeResult(const CNodePtr &kernel_node, KernelType kernel_type) {
+std::pair<bool, std::pair<std::string, ExceptionType>> GetSelectKernelObjectTypeResult(const CNodePtr &kernel_node,
+                                                                                       KernelType kernel_type) {
   auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
   // Only the kernel nodes that register kernel attr can support the backoff.
   bool backoff_support_condition =
@@ -619,19 +620,26 @@ bool GetSelectKernelObjectTypeResult(const CNodePtr &kernel_node, KernelType ker
       auto kernel_build_info = AnfAlgo::GetSelectKernelBuildInfo(kernel_node);
       kernel_build_info->SetOpType(kernel::OpType::SKIP);
     }
-    return true;
+    return {true, {}};
   }
 
   std::vector<kernel::KernelAttr> object_selected_kernel_attrs;
   if (!kernel::SelectKernelByObjectType(kernel_node, kernel_attrs, &object_selected_kernel_attrs, true) &&
       !kernel::SelectKernelByObjectType(kernel_node, kernel_attrs, &object_selected_kernel_attrs, false)) {
-    return false;
+    return {false, kernel::KernelObjectTypeNotSupportWarning(kernel_node)};
+  }
+
+  if (IsTupleNestedOutputKernelAttr(object_selected_kernel_attrs[0])) {
+    return {false,
+            {kernel::KernelObjectTypeNotSupportWarning(kernel_node).first +
+               " Multiple tuple outputs is not supported for registered kernel attr: " +
+               kernel::FetchPrintInfoByKernelAttr(object_selected_kernel_attrs[0]),
+             TypeError}};
   }
 
   kernel::SetKernelObjectTypeWithSelectedAttr(kernel_node, object_selected_kernel_attrs[0]);
-  return true;
+  return {true, {}};
 }
-#endif
 
 std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kernel_node, KernelType kernel_type) {
   MS_EXCEPTION_IF_NULL(kernel_node);
@@ -643,15 +651,10 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
   }
   auto builder = std::make_shared<KernelBuildInfo::KernelBuildInfoBuilder>();
   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel_node.get());
-#ifdef ENABLE_TUPLE_UNFOLD
-  bool selected = GetSelectKernelObjectTypeResult(kernel_node, kernel_type);
-  if (!selected) {
-    std::stringstream ss;
-    ss << "kernel object types are not supported for " << common::AnfAlgo::GetCNodeName(kernel_node)
-       << " on GPU currently.";
-    return {ss.str(), NotSupportError};
+  auto selected = GetSelectKernelObjectTypeResult(kernel_node, kernel_type);
+  if (!selected.first) {
+    return selected.second;
   }
-#endif
   std::vector<std::string> inputs_format;
   std::vector<TypeId> inputs_type;
   size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
@@ -662,21 +665,17 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
 
   std::vector<std::string> outputs_format;
   std::vector<TypeId> outputs_type;
-#ifdef ENABLE_TUPLE_UNFOLD
   auto output_kernel_object_types = builder->Build()->GetAllOutputKernelObjectTypes();
   if (output_kernel_object_types.size() == 1 && output_kernel_object_types[0] == kernel::KernelObjectType::TUPLE) {
     outputs_type = {common::AnfAlgo::GetOutputInferDataType(kernel_node, 0)};
     outputs_format = {kOpFormat_DEFAULT};
   } else {
-#endif
     size_t output_num = AnfAlgo::GetOutputElementNum(kernel_node);
     for (size_t output_index = 0; output_index < output_num; ++output_index) {
       outputs_format.emplace_back(kOpFormat_DEFAULT);
       outputs_type.push_back(common::AnfAlgo::GetOutputInferDataType(kernel_node, output_index));
     }
-#ifdef ENABLE_TUPLE_UNFOLD
   }
-#endif
   std::string origin_data_format = kOpFormat_DEFAULT;
   if (IsNeedProcessFormatInfo(kernel_node, inputs_type)) {
     UpdateKernelFormatInfo(kernel_node, inputs_type, &inputs_format, &outputs_format, &origin_data_format);
@@ -686,12 +685,10 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
   builder->SetInputsDeviceType(inputs_type);
   builder->SetOutputsFormat(outputs_format);
   builder->SetOutputsDeviceType(outputs_type);
-#ifdef ENABLE_TUPLE_UNFOLD
   kernel::UnfoldKernelBuildInfo(kernel_node);
   if (!common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, kernel_node)) {
     kernel::SetDynamicInputSizeAttr(kernel_node);
   }
-#endif
   MS_LOG(INFO) << kernel_node->fullname_with_scope() << " kernel attr info: "
                << kernel::FetchPrintInfoByKernelAttr(kernel::GetKernelAttrFromBuildInfo(builder->Build()));
 
@@ -726,7 +723,7 @@ void GPUGraphKernelInfo::SetKernelInfo(const CNodePtr &kernel_node, KernelType k
   if (msg.empty()) {
     return;
   }
-  MS_EXCEPTION(etype) << msg;
+  MS_EXCEPTION(etype) << "#umsg#Kernel select failed:#umsg#" << msg;
 }
 }  // namespace gpu
 }  // namespace device

@@ -22,7 +22,6 @@
 #include "ops/array_ops.h"
 #include "ops/selection_ops.h"
 
-namespace mindspore::transform {
 DECLARE_OP_ADAPTER(Shape)
 DECLARE_OP_USE_OUTPUT(Shape)
 
@@ -64,6 +63,7 @@ DECLARE_OP_ADAPTER(Const)
 DECLARE_OP_USE_OUTPUT(Const)
 
 DECLARE_OP_ADAPTER(Data)
+DECLARE_OP_USE_OUTPUT(Data)
 
 DECLARE_OP_ADAPTER(ReverseSequence)
 DECLARE_OP_USE_OUTPUT(ReverseSequence)
@@ -89,10 +89,12 @@ DECLARE_OP_USE_DYN_OUTPUT(IdentityN)
 DECLARE_OP_ADAPTER(SelectV2)
 DECLARE_OP_USE_OUTPUT(SelectV2)
 
+DECLARE_OP_ADAPTER(Where)
+DECLARE_OP_USE_OUTPUT(Where)
+
 DECLARE_OP_ADAPTER(Unique)
 DECLARE_OP_USE_OUTPUT(Unique)
 
 DECLARE_OP_ADAPTER(BroadcastGradientArgs)
 DECLARE_OP_USE_OUTPUT(BroadcastGradientArgs)
-}  // namespace mindspore::transform
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_ARRAY_OPS_DECLARE_H_

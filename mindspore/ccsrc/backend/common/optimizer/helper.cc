@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "backend/common/optimizer/helper.h"
+#include "include/backend/optimizer/helper.h"
 #include <string>
 #include <utility>
 #include <algorithm>
@@ -24,17 +24,18 @@
 #include "utils/hash_set.h"
 #include "include/common/utils/utils.h"
 #include "base/base_ref.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/convert_utils.h"
-#include "runtime/device/kernel_info.h"
+#include "include/backend/kernel_info.h"
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"
-#include "backend/common/optimizer/const_input_to_attr.h"
+#include "backend/common/pass/const_input_to_attr.h"
 #include "backend/operator/ops_backend_infer_function.h"
 #include "frontend/operator/ops_front_infer_function.h"
+#include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 
 namespace mindspore {
 namespace opt {
@@ -804,18 +805,89 @@ AnfNodePtr HandleSexpVector(const BaseRef &sexp, const BaseRef &graph, Primitive
   return CreateCNodeWithGraph(input_nodes, graph);
 }
 
+std::pair<AbstractBasePtr, size_t> RectifyAbstractFromStructuralAttr(const ValuePtr &value,
+                                                                     AbstractBasePtrList::const_iterator begin_iter,
+                                                                     AbstractBasePtrList::const_iterator end_iter) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<ValueSequence>()) {
+    size_t offset = 0;
+    std::vector<AbstractBasePtr> abs_list;
+    auto seq_value = value->cast_ptr<ValueSequence>();
+    for (size_t i = 0; i < seq_value->size(); ++i) {
+      auto [abs, offset_inner] = RectifyAbstractFromStructuralAttr((*seq_value)[i], begin_iter + offset, end_iter);
+      (void)abs_list.emplace_back(abs);
+      offset += offset_inner;
+    }
+    (void)std::for_each(begin_iter, begin_iter + offset, [](AbstractBasePtr abs) -> void {
+      MS_LOG(DEBUG) << "The convert abs is :" << abs->ToString();
+    });
+    return std::make_pair(std::make_shared<abstract::AbstractTuple>(abs_list), offset);
+  }
+
+  const auto num_value = GetValue<int64_t>(value);
+
+  constexpr auto kNotDynamicFlag = -1;
+  if (num_value == kNotDynamicFlag) {
+    return std::make_pair(*begin_iter, 1);
+  } else {
+    MS_LOG(EXCEPTION) << "The attr of structural must all value -1 but got " << num_value;
+  }
+}
+
+AbstractBasePtr RectifyEmptyTupleAbstract(const ValuePtr &structural) {
+  if (!structural->isa<ValueTuple>()) {
+    MS_LOG(EXCEPTION) << "input abstract is out of range.";
+  }
+
+  auto value_tuple = structural->cast_ptr<ValueTuple>();
+  std::vector<AbstractBasePtr> abs_list;
+
+  for (size_t i = 0; i < value_tuple->size(); ++i) {
+    auto item = (*value_tuple)[i];
+    (void)abs_list.emplace_back(RectifyEmptyTupleAbstract(item));
+  }
+
+  return std::make_shared<abstract::AbstractTuple>(abs_list);
+}
+
+AbstractBasePtrList RectifyAbstractFromTupleInputStructural(const ValuePtr &tuple_structural,
+                                                            const AbstractBasePtrList &input_abstract) {
+  if (tuple_structural == nullptr) {
+    return input_abstract;
+  }
+  auto tuple_structural_value = tuple_structural->cast_ptr<ValueSequence>();
+  MS_EXCEPTION_IF_NULL(tuple_structural_value);
+  AbstractBasePtrList rectifyed_abs_list;
+  size_t input_index = 0;
+  for (size_t i = 0; i < tuple_structural_value->size(); ++i) {
+    auto item = (*tuple_structural_value)[i];
+    if (input_abstract.size() <= input_index) {
+      // The Ori  Node : Oper(a, b, ())  ==> Oper(a, b)  with structural --> (-1, -1 , ())
+      // The abstract size will be smaller than the attr of tuple input structural.
+      (void)rectifyed_abs_list.emplace_back(RectifyEmptyTupleAbstract(item));
+    }
+    auto [abs, offset] =
+      RectifyAbstractFromStructuralAttr(item, (input_abstract.begin() + input_index), (input_abstract.cend()));
+    input_index += offset;
+    (void)rectifyed_abs_list.emplace_back(abs);
+    MS_LOG(DEBUG) << "Rectify abs :" << item->ToString() << ", from structural " << abs->ToString();
+  }
+
+  return rectifyed_abs_list;
+}
+
 AbstractBasePtrList RectifyAbstractFromDynamicInput(const PrimitivePtr &prim,
                                                     const AbstractBasePtrList &input_abstract) {
   MS_EXCEPTION_IF_NULL(prim);
-  auto dynamic_inputs_list = prim->GetAttr(kAttrDynInputSizes);
-  if (dynamic_inputs_list == nullptr) {
+  auto dyn_input_list = prim->GetAttr(kAttrDynInputSizes);
+  if (dyn_input_list == nullptr) {
     return input_abstract;
   }
   AbstractBasePtrList rectifyed_abs_list;
   const int kNotDynamicFlag = -1;
-  auto dynamic_inputs_index = GetValue<std::vector<int64_t>>(dynamic_inputs_list);
+  auto dynamic_input_index = GetValue<std::vector<int64_t>>(dyn_input_list);
   size_t input_index = 0;
-  for (auto item : dynamic_inputs_index) {
+  for (auto item : dynamic_input_index) {
     if (item == kNotDynamicFlag) {
       if (input_index >= input_abstract.size()) {
         if ((prim->Hash() == prim::kPrimPyExecute->Hash() && prim->name() == prim::kPrimPyExecute->name())) {
@@ -851,8 +923,12 @@ AbstractBasePtrList RectifyAbstractFromDynamicInput(const PrimitivePtr &prim,
   return rectifyed_abs_list;
 }
 
-AbstractBasePtrList RectifyAbstract(const PrimitivePtr &primitive, const AbstractBasePtrList &input_abstract) {
-  return RectifyAbstractFromDynamicInput(primitive, input_abstract);
+AbstractBasePtrList RectifyAbstract(const PrimitivePtr &prim, const AbstractBasePtrList &input_abstract) {
+  auto input_structural = prim->GetAttr(kAttrTupleInputStructural);
+  if (input_structural != nullptr) {
+    return RectifyAbstractFromTupleInputStructural(input_structural, input_abstract);
+  }
+  return RectifyAbstractFromDynamicInput(prim, input_abstract);
 }
 }  // namespace
 
@@ -1163,13 +1239,8 @@ void GetCustomOpAttrIndex(const PrimitivePtr &primitive, mindspore::HashSet<size
   }
   auto input_names_vec = GetValue<std::vector<std::string>>(input_names);
   auto attr_names_vec = GetValue<std::vector<std::string>>(attr_names);
-  if (input_names_vec.size() >= attr_names_vec.size()) {
-    size_t offset = input_names_vec.size() - attr_names_vec.size();
-    for (size_t i = offset; i < input_names_vec.size(); ++i) {
-      if (input_names_vec[i] != attr_names_vec[i - offset]) {
-        MS_LOG(EXCEPTION) << primitive->name() << " found mismatching attr name " << input_names_vec[i]
-                          << "in input_names and " << attr_names_vec[i - offset] << " in attr_names";
-      }
+  for (size_t i = 0; i < input_names_vec.size(); ++i) {
+    if (std::find(attr_names_vec.begin(), attr_names_vec.end(), input_names_vec[i]) != attr_names_vec.end()) {
       (void)indexes->insert(i);
     }
   }
@@ -1278,6 +1349,12 @@ AnfNodePtr ConvertMakeTupleInputToPlantInputs(const FuncGraphPtr &graph, const C
     return new_cnode;
   }
   return nullptr;
+}
+
+void InferOp(const CNodePtr &node, void *args) { dynamic_shape::InferOp(node, args); }
+
+void SetCppInferPyHanbdler(const InfPyHandler &infer_handler) {
+  dynamic_shape::set_cpp_infer_py_handler(infer_handler);
 }
 }  // namespace opt
 }  // namespace mindspore

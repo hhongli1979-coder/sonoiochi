@@ -23,7 +23,6 @@
 #include <memory>
 #include <set>
 #include <string>
-#include <utility>
 #include <queue>
 
 #include "utils/hash_map.h"
@@ -51,8 +50,8 @@
 #include "mindspore/core/utils/parallel_node_check.h"
 #include "frontend/parallel/parallel_optimizer/opt_param_mgr.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "ps/util.h"
-#include "ps/ps_context.h"
+#include "include/backend/distributed/ps/util.h"
+#include "include/backend/distributed/ps/ps_context.h"
 #endif
 
 using mindspore::tensor::Tensor;
@@ -171,6 +170,7 @@ static std::vector<AnfNodePtr> CreateMirrorInput(const FuncGraphPtr &root, const
   std::vector<AnfNodePtr> new_node_input;
   if (op_name == MIRROR_MINI_STEP_OPERATOR || op_name == MINI_STEP_ALL_GATHER ||
       op_name == MIRROR_MICRO_STEP_OPERATOR || op_name == MICRO_STEP_ALL_GATHER) {
+    MS_EXCEPTION_IF_NULL(grad_accu);
     new_node_input = {NewValueNode(pyop_instance), node, grad_accu};
     MS_LOG(INFO) << "Insert the grad accumulation node as the mirror op's input";
   } else {
@@ -1265,11 +1265,16 @@ static void InsertAllGatherOp(const FuncGraphPtr &root, const std::string &group
     op = CreateAllGatherOp(group);
   }
   CNodePtr cast_node = InsertAllGatherAfterCast(cnode);
-  std::string opt_shard_mirror_group;
   auto param_ptr = node->cast<ParameterPtr>();
   MS_EXCEPTION_IF_NULL(param_ptr);
+  bool is_with_mirror = false;
   if (param_ptr->user_data<TensorLayout>()) {
-    opt_shard_mirror_group = param_ptr->user_data<TensorLayout>()->opt_shard_mirror_group();
+    auto opt_shard_mirror_group = param_ptr->user_data<TensorLayout>()->opt_shard_mirror_group();
+    is_with_mirror = !opt_shard_mirror_group.empty();
+    if (!param_ptr->param_info()->parallel_optimizer()) {
+      auto mirror_group = mirror_group_list(param_ptr->user_data<TensorLayout>());
+      is_with_mirror = mirror_group.size() > 1;
+    }
   }
   if (!is_shared_param && cast_node) {
     allgather = ReplaceNode(op, cast_node, graph, PARALLEL_OPTIMIZER_ALLGATHER_NOT_COMPUTE, param_name, root);
@@ -1294,16 +1299,16 @@ static void InsertAllGatherOp(const FuncGraphPtr &root, const std::string &group
   AddNodeFusionInfo(cnode, allgather, "reduce_scatter", fusion_id);
   // add gradients mean
   AddCommOpMeanFlag(allgather);
+  AddCNodePrimAttr(allgather, "with_mirror_operator", MakeValue<bool>(is_with_mirror));
   if (op_name == MICRO_STEP_ALL_GATHER) {
     // When grad_accumulation_shard is enabled, the ReduceScatter is inserted at each micro step
     // so no need to do backward for the micro_step_allgather
-    AddCommOpMirrorFlag(allgather, !grad_accumulation_shard);
+    AddCNodePrimAttr(allgather, DO_MIRROR, MakeValue<bool>(!grad_accumulation_shard));
   } else if (op_name == MINI_STEP_ALL_GATHER) {
     // We need to manually set the add_accu to be false if it's father node is MirrorMiniStep
     bool add_accu = root->has_flag(kAccumulation);
-    bool is_with_mirror = opt_shard_mirror_group.size() > 1;
-    AddCommOpAddAccuFlag(allgather, !add_accu && !is_with_mirror);
-    AddCommOpMirrorFlag(allgather, grad_accumulation_shard || !add_accu);
+    AddCNodePrimAttr(allgather, ADD_ACCU, MakeValue<bool>(!add_accu && !is_with_mirror));
+    AddCNodePrimAttr(allgather, DO_MIRROR, MakeValue<bool>(!grad_accumulation_shard || !add_accu));
   }
 }
 
@@ -1315,19 +1320,20 @@ static void ApplyParallelOptOnParam(const FuncGraphPtr &root, const AnfNodePtr &
     return;
   }
 
-  if (opt_shard_group.empty() && !ParameterRequireGrad(parameter)) {
+  if (opt_shard_group.empty() && (!ParameterRequireGrad(parameter) || !root->has_flag(kTraining))) {
     return;
   }
+
   // set all gather type
   MS_EXCEPTION_IF_NULL(parameter);
   int64_t grad_accumulation_step = ParallelContext::GetInstance()->grad_accumulation_step();
-  std::string op_name;
-  if (grad_accumulation_step > 1) {
-    op_name = MINI_STEP_ALL_GATHER;
-  } else if (split_stage_num > 1 && ParameterRequireGrad(parameter)) {
-    op_name = MICRO_STEP_ALL_GATHER;
-  } else {
-    op_name = ALL_GATHER;
+  std::string op_name = ALL_GATHER;
+  if (root->has_flag(kTraining)) {
+    if (grad_accumulation_step > 1) {
+      op_name = MINI_STEP_ALL_GATHER;
+    } else if (split_stage_num > 1 && ParameterRequireGrad(parameter)) {
+      op_name = MICRO_STEP_ALL_GATHER;
+    }
   }
 
   // insert all gather
@@ -1339,13 +1345,10 @@ static void ApplyParallelOptOnParam(const FuncGraphPtr &root, const AnfNodePtr &
     auto cnode = param_pair.first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     if (cnode->in_forward_flag() && !IsPrimitiveCNode(cnode, prim::kPrimReceive) &&
-        !IsPrimitiveCNode(cnode, prim::kPrimDepend)) {
+        !(IsPrimitiveCNode(cnode, prim::kPrimDepend) && param_pair.second == INDEX_TWO)) {
       OperatorInfoPtr distribute_operator = cnode->user_data<OperatorInfo>();
       if (distribute_operator == nullptr) {
         MS_LOG(DEBUG) << "Parallel optimizer: " << GetPrimName(cnode) << " 's OperatorInfoPtr is nullptr";
-      } else if (IntToSize(param_pair.second - 1) >= distribute_operator->inputs_tensor_info().size()) {
-        MS_LOG(EXCEPTION) << "The index is out of range, index is  " << (param_pair.second - 1) << ", vector size is  "
-                          << distribute_operator->inputs_tensor_info().size();
       }
 
       if (insert_flag) {
@@ -1558,6 +1561,10 @@ static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &pr
         prim->HasAttr(BATCH_PARALLEL)) {
       MS_LOG(INFO) << "ExtractInformation: the strategy of node " << cnode->ToString() << " prim " << prim->name()
                    << " is empty, using batch parallel";
+      in_strategy = GenerateBatchParallelStrategy(op_info, prim);
+    } else if (ParallelContext::GetInstance()->strategy_search_mode() == kRecursiveProgramming) {
+      MS_LOG(INFO) << "Using SAPP recursive programming, user's predefined strategy of " << cnode->ToString()
+                   << " prim " << prim->name() << "will be ignored. ";
       in_strategy = GenerateBatchParallelStrategy(op_info, prim);
     } else if (cnode->HasPrimalAttr(IN_STRATEGY)) {
       in_strategy = ExtractStrategy(cnode->GetPrimalAttr(IN_STRATEGY));
@@ -2120,7 +2127,7 @@ static void ParallelCommunication(const FuncGraphPtr &root, const std::vector<An
   TensorRedistribution tensor_redistribution;
 
   std::vector<std::pair<CNodePtr, LossNodeInfo>> sens_loss_pairs = GetSensLossPairs(root);
-  bool has_backward = !sens_loss_pairs.empty();
+  auto has_backward = HasBackward(root);
   // split sens must before inserting the operators.
   for (auto &pair : sens_loss_pairs) {
     // If the shape of grad-sens tensor is not [] or [1], use get tensor slice to handle it.
@@ -2468,21 +2475,6 @@ static void ReorderForPipelineSplit(const FuncGraphPtr &root, const FuncGraphMan
   }
 }
 
-static void HandleGroupInfo(const FuncGraphPtr &root) {
-  auto group_info = g_device_manager->group_info();
-  auto group_info_save_path = common::GetEnv("GROUP_INFO_FILE");
-  if (!group_info_save_path.empty()) {
-    ParallelContext::GetInstance()->set_group_ckpt_save_file(group_info_save_path);
-  }
-
-  if (StrategyCheckpoint::GetInstance().group_info_save_on()) {
-    RankList comm_group = FindCommonMirrorGroup(root);
-    if (StrategyCheckpoint::GetInstance().SaveGroupInfo(group_info, comm_group) != SUCCESS) {
-      MS_LOG(EXCEPTION) << "Save group info failed";
-    }
-  }
-}
-
 static void HandleDataParallel() {
   std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
   if (parallel_mode == kDataParallel) {
@@ -2734,12 +2726,12 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   if (pipeline_stages <= 1 && parallel_mode != kAutoParallel && ParallelInit() != SUCCESS) {
     MS_LOG(EXCEPTION) << "Parallel init failed";
   }
+
   PipelinePreProcess(root, manager, all_nodes);
+  // mark the forward cnodes, parallel only care these nodes
+  MarkForwardCNode(root);
   if (parallel_mode != kAutoParallel) {
     TOTAL_OPS = 0;
-    // mark the forward cnodes, parallel only care these nodes
-    MarkForwardCNode(root);
-
     ExceptionIfHasCommunicationOp(all_nodes);
 
     if (IsInsertVirtualOutput(root)) {
@@ -2792,8 +2784,8 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
 
   PipelinePostProcess(root, all_nodes);
 
-  HandleGroupInfo(root);
-
+  auto comm_group = FindCommonMirrorGroup(root);
+  StrategyCheckpoint::GetInstance().set_common_mirror_group(comm_group);
   // handle full split parameters in grad accumulation, do not contain optimizer-sharding's parameter
   HandleFullySplitParameters(root);
 

@@ -40,21 +40,24 @@ MS_CORE_API void ClearThreadLocal();
 // Location class record the location in source code.
 class Location {
  public:
-  Location(const std::string &file_name, int line, int column, int line_end, int column_end, const std::string &expr)
+  Location(const std::string &file_name, int line, int column, int line_end, int column_end, const std::string &expr,
+           std::vector<std::string> &&comments)
       : file_name_(file_name),
         line_(line),
         column_(column),
         line_end_(line_end),
         column_end_(column_end),
-        expr_src_(expr) {}
+        expr_src_(expr),
+        comments_(std::move(comments)) {}
   ~Location() = default;
-  std::string ToString(SourceLineTip tip = kSourceLineTipNextLine) const;
+  MS_CORE_API std::string ToString(SourceLineTip tip = kSourceLineTipNextLine) const;
   std::string file_name() const { return file_name_; }
   int line() const { return line_; }
   int line_end() const { return line_end_; }
   int column() const { return column_; }
   int column_end() const { return column_end_; }
-  std::string expr_src() const { return expr_src_; }
+  const std::string &expr_src() const { return expr_src_; }
+  const std::vector<std::string> &comments() const { return comments_; }
 
   bool operator<(const Location &other) const;
 
@@ -65,6 +68,7 @@ class Location {
   int line_end_;
   int column_end_;
   std::string expr_src_;
+  std::vector<std::string> comments_;
 };
 
 class TraceContext {
@@ -248,6 +252,12 @@ class MS_CORE_API DebugInfo {
   /// \return The python function name that this DebugInfo belongs to.
   virtual std::string get_python_func_belonged() { return ""; }
 
+  virtual DebugInfoPtr Copy() const;
+
+  bool inlined() const { return inlined_; }
+
+  static DebugInfoPtr UpdateInlineCNodeDebugInfo(const DebugInfoPtr &call_debug_info, const DebugInfoPtr &debug_info);
+
  protected:
   static int64_t gen_unique_id() {
     static int64_t cur_unique_id = 0;
@@ -256,9 +266,11 @@ class MS_CORE_API DebugInfo {
 
   mutable int64_t id_ = 0;
   int64_t unique_id_;
+  int64_t through_copy_unique_id_{-1};
   TraceInfoPtr trace_info_;
   LocationPtr location_;
   std::string name_;
+  bool inlined_{false};
 };
 
 /// \brief NodeDebugInfo defines debug information for a node.
@@ -308,6 +320,8 @@ class MS_CORE_API NodeDebugInfo : public DebugInfo {
   void set_py_func_belonged(const std::string &name) { py_func_belonged_ = name; }
 
   std::string get_python_func_belonged() override { return py_func_belonged_; }
+
+  DebugInfoPtr Copy() const override;
 
  private:
   AnfNodeWeakPtr node_;

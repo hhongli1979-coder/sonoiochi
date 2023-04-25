@@ -17,11 +17,11 @@
 #include <set>
 #include <string>
 #include "kernel/kernel_fusion.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "mindspore/core/ops/core_ops.h"
-#include "common/graph_kernel/graph_kernel_flags.h"
-#include "backend/common/optimizer/fusion_id_allocator.h"
+#include "backend/common/graph_kernel/graph_kernel_flags.h"
+#include "plugin/device/ascend/optimizer/fusion_id_allocator.h"
 
 namespace mindspore {
 namespace opt {

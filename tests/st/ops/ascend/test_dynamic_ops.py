@@ -144,7 +144,7 @@ class Conv2dNet(nn.Cell):
 class DropoutNet(nn.Cell):
     def __init__(self):
         super(DropoutNet, self).__init__()
-        self.drop = nn.Dropout(0.5)
+        self.drop = nn.Dropout(p=0.5)
         self.relu = ops.ReLU()
 
     def construct(self, x):
@@ -422,7 +422,7 @@ def test_tensor_shape_value_infer():
     assert res == ((64, 16, -1), (32, 32, -1))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

@@ -16,11 +16,14 @@
 
 #include "runtime/device/loadable_device_address.h"
 #include "include/common/debug/common.h"
+#include "include/common/utils/offload_context.h"
+#include "utils/file_utils.h"
 
 namespace mindspore {
 namespace device {
 namespace {
 constexpr size_t kFileAlignSize = 512;
+constexpr char kSwapFileSuffix[] = ".data";
 }  // namespace
 
 bool LoadableDeviceAddress::Offload(size_t stream_id) {
@@ -73,6 +76,10 @@ bool LoadableDeviceAddress::MoveTo(mindspore::device::StorageType dst, bool asyn
     MS_LOG(WARNING) << "Wait swapping DeviceAddress failed. Status: " << status_;
     return false;
   }
+  if (status_ == DeviceAddressStatus::kInDevice && ptr_ == nullptr) {
+    MS_LOG(INFO) << "Skip move empty device address.";
+    return true;
+  }
   if (dst == StorageType::kDevice) {
     if (!MoveToDevice(async, stream_id)) {
       MS_LOG(WARNING) << "Move data to device failed.";
@@ -97,7 +104,10 @@ bool LoadableDeviceAddress::MoveToHost(bool async, size_t stream_id) const {
   MS_EXCEPTION_IF_NULL(device_context);
   const auto swap_manager = device_context->device_res_manager_->swap_manager();
   MS_EXCEPTION_IF_NULL(swap_manager);
-  storage_info_.host_ptr_ = swap_manager->AllocHostMemory(GetFileAlignSize());
+  std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
+  if (storage_info_.host_ptr_ == nullptr || storage_info_.host_ptr_mutable_) {
+    storage_info_.host_ptr_ = swap_manager->AllocHostMemory(GetFileAlignSize());
+  }
   MS_EXCEPTION_IF_NULL(storage_info_.host_ptr_);
   if (status_ == DeviceAddressStatus::kInFile) {
     if (!CopyFileToHost(storage_info_.host_ptr_, storage_info_.file_name_, GetFileAlignSize(), async)) {
@@ -108,8 +118,10 @@ bool LoadableDeviceAddress::MoveToHost(bool async, size_t stream_id) const {
       swap_manager->AddSwappingTensor(this);
       status_ = DeviceAddressStatus::kInFileToHost;
     } else {
-      swap_manager->DeleteFile(storage_info_.file_name_);
-      storage_info_.file_name_ = "";
+      if (storage_info_.file_name_mutable_) {
+        swap_manager->DeleteFile(storage_info_.file_name_);
+        storage_info_.file_name_ = "";
+      }
       status_ = DeviceAddressStatus::kInHost;
     }
   } else {
@@ -137,10 +149,13 @@ bool LoadableDeviceAddress::MoveToDevice(bool async, size_t stream_id) const {
   MS_EXCEPTION_IF_NULL(device_context);
   const auto swap_manager = device_context->device_res_manager_->swap_manager();
   MS_EXCEPTION_IF_NULL(swap_manager);
+  std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   if (status_ == DeviceAddressStatus::kInFile && !MoveToHost(false, stream_id)) {
     return false;
   }
-  ptr_ = swap_manager->AllocDeviceMemory(size_);
+  if (ptr_ == nullptr) {
+    ptr_ = swap_manager->AllocDeviceMemory(size_);
+  }
   MS_EXCEPTION_IF_NULL(ptr_);
   if (!CopyHostToDevice(ptr_, storage_info_.host_ptr_, size_, async, stream_id)) {
     MS_LOG(WARNING) << "Copy data from host to device failed.";
@@ -150,8 +165,11 @@ bool LoadableDeviceAddress::MoveToDevice(bool async, size_t stream_id) const {
     swap_manager->AddSwappingTensor(this);
     status_ = DeviceAddressStatus::kInHostToDevice;
   } else {
-    swap_manager->FreeHostMemory(storage_info_.host_ptr_);
-    storage_info_.host_ptr_ = nullptr;
+    if (storage_info_.host_ptr_mutable_) {
+      swap_manager->FreeHostMemory(storage_info_.host_ptr_);
+      storage_info_.host_ptr_ = nullptr;
+    }
+
     status_ = DeviceAddressStatus::kInDevice;
   }
   return true;
@@ -165,13 +183,16 @@ bool LoadableDeviceAddress::MoveToFile(bool async, size_t stream_id) const {
   MS_EXCEPTION_IF_NULL(device_context);
   const auto swap_manager = device_context->device_res_manager_->swap_manager();
   MS_EXCEPTION_IF_NULL(swap_manager);
+  std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   if (status_ == DeviceAddressStatus::kInDevice && !MoveToHost(false, stream_id)) {
     return false;
   }
-  storage_info_.file_name_ = GetSwapFileName();
-  if (!swap_manager->CreateFile(storage_info_.file_name_)) {
-    MS_LOG(WARNING) << "Create file for swapping failed.";
-    return false;
+  if (storage_info_.file_name_.empty() || storage_info_.file_name_mutable_) {
+    storage_info_.file_name_ = GetSwapFileName();
+    if (!swap_manager->CreateFile(storage_info_.file_name_, GetFileAlignSize())) {
+      MS_LOG(WARNING) << "Create file for swapping failed.";
+      return false;
+    }
   }
   if (!CopyHostToFile(storage_info_.file_name_, storage_info_.host_ptr_, GetFileAlignSize(), async)) {
     MS_LOG(WARNING) << "Copy data from host to file failed.";
@@ -181,8 +202,10 @@ bool LoadableDeviceAddress::MoveToFile(bool async, size_t stream_id) const {
     swap_manager->AddSwappingTensor(this);
     status_ = DeviceAddressStatus::kInHostToFile;
   } else {
-    swap_manager->FreeHostMemory(storage_info_.host_ptr_);
-    storage_info_.host_ptr_ = nullptr;
+    if (storage_info_.host_ptr_mutable_) {
+      swap_manager->FreeHostMemory(storage_info_.host_ptr_);
+      storage_info_.host_ptr_ = nullptr;
+    }
     status_ = DeviceAddressStatus::kInFile;
   }
   return true;
@@ -201,8 +224,7 @@ bool LoadableDeviceAddress::CopyHostToFile(const std::string &dst, const void *s
     return ret;
   }
   if (async) {
-    MS_EXCEPTION_IF_NULL(swap_event_);
-    swap_event_->aio_token_ = token;
+    swap_event_.aio_token_ = token;
   }
   return ret;
 }
@@ -220,10 +242,27 @@ bool LoadableDeviceAddress::CopyFileToHost(void *dst, const std::string &src, si
     return ret;
   }
   if (async) {
-    MS_EXCEPTION_IF_NULL(swap_event_);
-    swap_event_->aio_token_ = token;
+    swap_event_.aio_token_ = token;
   }
   return true;
+}
+
+void LoadableDeviceAddress::ReleaseResource() {
+  if (status_ == DeviceAddressStatus::kInDevice) {
+    return;
+  }
+
+  auto device_context = GetDeviceContext();
+  if (device_context != nullptr) {
+    const auto swap_manager = device_context->device_res_manager_->swap_manager();
+    MS_EXCEPTION_IF_NULL(swap_manager);
+    if (!storage_info_.file_name_.empty() && storage_info_.file_name_mutable_) {
+      swap_manager->DeleteFile(storage_info_.file_name_);
+    }
+    if (storage_info_.host_ptr_ != nullptr && storage_info_.host_ptr_mutable_) {
+      swap_manager->FreeHostMemory(storage_info_.host_ptr_);
+    }
+  }
 }
 
 size_t LoadableDeviceAddress::GetFileAlignSize() const {
@@ -232,8 +271,18 @@ size_t LoadableDeviceAddress::GetFileAlignSize() const {
 
 std::string LoadableDeviceAddress::GetSwapFileName() const {
   static size_t swap_file_index = 0;
-  return std::to_string(device_id()) + "_" + std::to_string(swap_file_index++) + "_" +
-         std::to_string(Common::GetTimeStamp());
+  std::string file_dir;
+  const auto &offload_context = OffloadContext::GetInstance();
+  if (offload_context != nullptr) {
+    const auto real_dir = FileUtils::GetRealPath(offload_context->offload_path().c_str());
+    if (!real_dir.has_value()) {
+      MS_LOG(EXCEPTION) << "Invalid offload path[" << offload_context->offload_path()
+                        << "]. Please check offload_path configuration.";
+    }
+    file_dir = real_dir.value() + "/";
+  }
+  return file_dir + std::to_string(device_id()) + "_" + std::to_string(swap_file_index++) + "_" +
+         std::to_string(Common::GetTimeStamp()) + kSwapFileSuffix;
 }
 
 void LoadableDeviceAddress::SetStorageInfo(const mindspore::device::StorageInfo &storage_info) {
@@ -241,37 +290,49 @@ void LoadableDeviceAddress::SetStorageInfo(const mindspore::device::StorageInfo 
   storage_info_ = storage_info;
   if (storage_info_.host_ptr_ != nullptr) {
     status_ = DeviceAddressStatus::kInHost;
+    storage_info_.host_ptr_mutable_ = false;
   } else if (!storage_info_.file_name_.empty()) {
     status_ = DeviceAddressStatus::kInFile;
+    storage_info_.file_name_mutable_ = false;
   } else {
     status_ = DeviceAddressStatus::kInDevice;
   }
 }
 
-void LoadableDeviceAddress::HandOver(mindspore::device::DeviceAddress *other) {
-  DeviceAddress::HandOver(other);
+void LoadableDeviceAddress::Swap(mindspore::device::DeviceAddress *other) {
+  DeviceAddress::Swap(other);
+  if (other == this) {
+    return;
+  }
   auto loadable_device_address = reinterpret_cast<LoadableDeviceAddress *>(other);
   if (loadable_device_address != nullptr) {
-    loadable_device_address->SetStorageInfo(storage_info_);
-    loadable_device_address->set_status(status_);
+    loadable_device_address->storage_info_ = storage_info_;
+    loadable_device_address->status_ = status_;
+    loadable_device_address->offload_ptr_ = offload_ptr_;
+    loadable_device_address->mem_offloaded_ = mem_offloaded_;
     storage_info_.host_ptr_ = nullptr;
     storage_info_.file_name_ = "";
+    storage_info_.host_ptr_mutable_ = true;
+    storage_info_.file_name_mutable_ = true;
     status_ = DeviceAddressStatus::kInDevice;
+    offload_ptr_ = nullptr;
+    mem_offloaded_ = false;
   }
 }
 
 bool LoadableDeviceAddress::Wait() const {
-  if (swap_event_ == nullptr || !swap_event_->NeedWait()) {
+  if (!swap_event_.NeedWait()) {
     return true;
   }
+  std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   const auto device_context = GetDeviceContext();
   MS_EXCEPTION_IF_NULL(device_context);
   const auto swap_manager = device_context->device_res_manager_->swap_manager();
   MS_EXCEPTION_IF_NULL(swap_manager);
-  if (swap_event_->device_event_ != nullptr && swap_event_->device_event_->NeedWait()) {
-    swap_event_->device_event_->WaitEvent();
-  } else if (swap_event_->aio_token_ != kInvalidAsyncIOToken) {
-    if (!swap_manager->WaitAsyncIO(swap_event_->aio_token_)) {
+  if (swap_event_.device_event_ != nullptr && swap_event_.device_event_->NeedWait()) {
+    swap_event_.device_event_->WaitEvent();
+  } else if (swap_event_.aio_token_ != kInvalidAsyncIOToken) {
+    if (!swap_manager->WaitAsyncIO(swap_event_.aio_token_)) {
       MS_LOG(WARNING) << "Wait aio failed.";
       return false;
     }
@@ -279,13 +340,19 @@ bool LoadableDeviceAddress::Wait() const {
     MS_LOG(WARNING) << "Device address is in moving, but no valid swap event can be found.";
   }
   if (status_ == DeviceAddressStatus::kInFileToHost) {
-    swap_manager->DeleteFile(storage_info_.file_name_);
+    if (storage_info_.file_name_mutable_) {
+      swap_manager->DeleteFile(storage_info_.file_name_);
+      storage_info_.file_name_ = "";
+    }
     status_ = DeviceAddressStatus::kInHost;
   } else if (status_ == DeviceAddressStatus::kInDeviceToHost) {
     swap_manager->FreeDeviceMemory(ptr_);
     status_ = DeviceAddressStatus::kInHost;
   } else {
-    swap_manager->FreeHostMemory(storage_info_.host_ptr_);
+    if (storage_info_.host_ptr_mutable_) {
+      swap_manager->FreeHostMemory(storage_info_.host_ptr_);
+      storage_info_.host_ptr_ = nullptr;
+    }
     if (status_ == DeviceAddressStatus::kInHostToDevice) {
       status_ = DeviceAddressStatus::kInHost;
     } else {
@@ -309,7 +376,8 @@ void *LoadableDeviceAddress::GetOffloadPtr() const {
 // Return whether DeviceAddress has a valid ptr.
 bool LoadableDeviceAddress::IsPtrValid() const {
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
-  return ptr_ != nullptr || offload_ptr_ != nullptr;
+  return ptr_ != nullptr || offload_ptr_ != nullptr || storage_info_.host_ptr_ != nullptr ||
+         !storage_info_.file_name_.empty();
 }
 
 // Load first if data is offloaded and return the device ptr.
@@ -317,6 +385,10 @@ void *LoadableDeviceAddress::GetValidPtr(size_t stream_id) {
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   if (mem_offloaded() && !Load(stream_id)) {
     MS_LOG(EXCEPTION) << "Load offloaded memory failed";
+  }
+  if (!MoveToDevice(false)) {
+    MS_LOG(ERROR) << "Move data to device failed.";
+    return nullptr;
   }
   return ptr_;
 }

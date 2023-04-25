@@ -9,7 +9,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
 神经网络
 ^^^^^^^^
 
-.. mscnplatformautosummary::
+.. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -19,13 +19,13 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.adaptive_avg_pool3d
     mindspore.ops.adaptive_max_pool1d
     mindspore.ops.adaptive_max_pool2d
-    mindspore.ops.adaptive_max_pool3d
     mindspore.ops.avg_pool1d
     mindspore.ops.avg_pool2d
     mindspore.ops.avg_pool3d
     mindspore.ops.batch_norm
     mindspore.ops.bias_add
     mindspore.ops.ctc_greedy_decoder
+    mindspore.ops.conv1d
     mindspore.ops.conv2d
     mindspore.ops.conv3d
     mindspore.ops.deformable_conv2d
@@ -34,23 +34,23 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.dropout2d
     mindspore.ops.dropout3d
     mindspore.ops.flatten
-    mindspore.ops.unfold
     mindspore.ops.fold
-    mindspore.ops.fractional_max_pool2d
     mindspore.ops.fractional_max_pool3d
     mindspore.ops.lp_pool1d
     mindspore.ops.lp_pool2d
     mindspore.ops.lrn
+    mindspore.ops.max_pool2d
     mindspore.ops.max_pool3d
     mindspore.ops.max_unpool1d
     mindspore.ops.max_unpool2d
     mindspore.ops.max_unpool3d
+    mindspore.ops.unfold
 
 
 损失函数
 ^^^^^^^^^^
 
-.. mscnplatformautosummary::
+.. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -59,6 +59,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.binary_cross_entropy_with_logits
     mindspore.ops.cosine_embedding_loss
     mindspore.ops.cross_entropy
+    mindspore.ops.ctc_loss
     mindspore.ops.gaussian_nll_loss
     mindspore.ops.hinge_embedding_loss
     mindspore.ops.huber_loss
@@ -76,18 +77,18 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
 激活函数
 ^^^^^^^^^^
 
-.. mscnplatformautosummary::
+.. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.ops.celu
     mindspore.ops.elu
     mindspore.ops.fast_gelu
     mindspore.ops.gelu
     mindspore.ops.glu
     mindspore.ops.gumbel_softmax
     mindspore.ops.hardshrink
+    mindspore.ops.hardsigmoid
     mindspore.ops.hardswish
     mindspore.ops.hardtanh
     mindspore.ops.leaky_relu
@@ -101,9 +102,9 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.selu
     mindspore.ops.sigmoid
     mindspore.ops.silu
-    mindspore.ops.soft_shrink
     mindspore.ops.softmax
     mindspore.ops.softmin
+    mindspore.ops.softshrink
     mindspore.ops.softsign
     mindspore.ops.tanh
     mindspore.ops.threshold
@@ -111,7 +112,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
 距离函数
 ^^^^^^^^^^
 
-.. mscnplatformautosummary::
+.. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -123,7 +124,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
 采样函数
 ^^^^^^^^^^
 
-.. mscnplatformautosummary::
+.. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -136,7 +137,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
 图像函数
 ^^^^^^^^^^
 
-.. mscnplatformautosummary::
+.. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -154,6 +155,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.padding
     mindspore.ops.pixel_shuffle
     mindspore.ops.pixel_unshuffle
+    mindspore.ops.upsample
 
 数学运算函数
 ----------------
@@ -161,7 +163,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
 逐元素运算
 ^^^^^^^^^^^^^
 
-.. mscnplatformautosummary::
+.. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -247,7 +249,6 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.lcm
     mindspore.ops.ldexp
     mindspore.ops.lerp
-    mindspore.ops.lgamma
     mindspore.ops.log
     mindspore.ops.log2
     mindspore.ops.log10
@@ -262,19 +263,18 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.mul
     mindspore.ops.multiply
     mindspore.ops.mvlgamma
-    mindspore.ops.nanquantile
     mindspore.ops.neg
     mindspore.ops.negative
+    mindspore.ops.nextafter
+    mindspore.ops.polar
     mindspore.ops.polygamma
     mindspore.ops.positive
     mindspore.ops.pow
-    mindspore.ops.quantile
     mindspore.ops.rad2deg
     mindspore.ops.ravel
     mindspore.ops.real
     mindspore.ops.reciprocal
     mindspore.ops.remainder
-    mindspore.ops.roll
     mindspore.ops.rot90
     mindspore.ops.round
     mindspore.ops.rsqrt
@@ -300,11 +300,12 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.truncate_mod
     mindspore.ops.xdivy
     mindspore.ops.xlogy
+    mindspore.ops.zeta
 
 Reduction函数
 ^^^^^^^^^^^^^
 
-.. mscnplatformautosummary::
+.. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -318,9 +319,10 @@ Reduction函数
     mindspore.ops.argmin
     mindspore.ops.cummax
     mindspore.ops.cummin
+    mindspore.ops.cumprod
     mindspore.ops.cumsum
     mindspore.ops.fmax
-    mindspore.ops.fmin
+    mindspore.ops.histc
     mindspore.ops.logsumexp
     mindspore.ops.max
     mindspore.ops.mean
@@ -329,11 +331,14 @@ Reduction函数
     mindspore.ops.norm
     mindspore.ops.prod
     mindspore.ops.std
+    mindspore.ops.std_mean
+    mindspore.ops.var
+    mindspore.ops.var_mean
 
 比较函数
 ^^^^^^^^^^^^^
 
-.. mscnplatformautosummary::
+.. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -370,7 +375,7 @@ Reduction函数
 线性代数函数
 ^^^^^^^^^^^^^
 
-.. mscnplatformautosummary::
+.. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -382,36 +387,38 @@ Reduction函数
     mindspore.ops.addr
     mindspore.ops.adjoint
     mindspore.ops.cholesky
-    mindspore.ops.cholesky_inverse
+    mindspore.ops.cholesky_solve
     mindspore.ops.batch_dot
-    mindspore.ops.det
     mindspore.ops.dot
+    mindspore.ops.eig
     mindspore.ops.inner
     mindspore.ops.inverse
+    mindspore.ops.geqrf
     mindspore.ops.ger
     mindspore.ops.kron
+    mindspore.ops.lu_unpack
     mindspore.ops.matmul
     mindspore.ops.matrix_solve
-    mindspore.ops.matrix_exp
-    mindspore.ops.matrix_band_part
     mindspore.ops.matrix_diag
     mindspore.ops.matrix_diag_part
-    mindspore.ops.matrix_power
     mindspore.ops.matrix_set_diag
     mindspore.ops.mm
     mindspore.ops.mv
     mindspore.ops.outer
     mindspore.ops.orgqr
+    mindspore.ops.ormqr
     mindspore.ops.pinv
     mindspore.ops.svd
     mindspore.ops.tensor_dot
     mindspore.ops.logdet
     mindspore.ops.slogdet
+    mindspore.ops.qr
+    mindspore.ops.trace
 
 谱函数
 ^^^^^^^^^^^^^
 
-.. mscnplatformautosummary::
+.. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -428,7 +435,7 @@ Tensor操作函数
 Tensor创建
 ^^^^^^^^^^^^^
 
-.. mscnplatformautosummary::
+.. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -451,7 +458,7 @@ Tensor创建
 随机生成函数
 ^^^^^^^^^^^^^^^^
 
-.. mscnplatformautosummary::
+.. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -460,13 +467,16 @@ Tensor创建
     mindspore.ops.gamma
     mindspore.ops.laplace
     mindspore.ops.multinomial
+    mindspore.ops.multinomial_with_replacement
     mindspore.ops.rand
     mindspore.ops.rand_like
     mindspore.ops.randint
     mindspore.ops.randint_like
     mindspore.ops.randn
     mindspore.ops.randn_like
+    mindspore.ops.random_gamma
     mindspore.ops.random_poisson
+    mindspore.ops.randperm
     mindspore.ops.standard_laplace
     mindspore.ops.standard_normal
     mindspore.ops.uniform
@@ -474,7 +484,7 @@ Tensor创建
 Array操作
 ^^^^^^^^^^^^^^^^
 
-.. mscnplatformautosummary::
+.. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -484,13 +494,14 @@ Array操作
     mindspore.ops.bincount
     mindspore.ops.block_diag
     mindspore.ops.broadcast_to
-    mindspore.ops.cartesian_prod
     mindspore.ops.cat
+    mindspore.ops.channel_shuffle
     mindspore.ops.chunk
     mindspore.ops.column_stack
     mindspore.ops.concat
     mindspore.ops.conj
     mindspore.ops.count_nonzero
+    mindspore.ops.deepcopy
     mindspore.ops.diag
     mindspore.ops.diagflat
     mindspore.ops.diagonal
@@ -513,6 +524,7 @@ Array操作
     mindspore.ops.index_fill
     mindspore.ops.index_select
     mindspore.ops.inplace_add
+    mindspore.ops.inplace_index_add
     mindspore.ops.inplace_sub
     mindspore.ops.inplace_update
     mindspore.ops.masked_fill
@@ -578,13 +590,12 @@ Array操作
     mindspore.ops.vstack
     mindspore.ops.where
     mindspore.ops.cross
-    mindspore.ops.cumprod
     mindspore.ops.renorm
 
 类型转换
 ^^^^^^^^^^^^^^^^
 
-.. mscnplatformautosummary::
+.. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -597,7 +608,7 @@ Array操作
 梯度剪裁
 ^^^^^^^^
 
-.. mscnplatformautosummary::
+.. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -608,7 +619,7 @@ Array操作
 Parameter操作函数
 --------------------
 
-.. mscnplatformautosummary::
+.. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -632,7 +643,7 @@ Parameter操作函数
 微分函数
 ----------------
 
-.. mscnplatformautosummary::
+.. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -644,7 +655,7 @@ Parameter操作函数
 调试函数
 ----------------
 
-.. mscnplatformautosummary::
+.. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -654,7 +665,10 @@ Parameter操作函数
 稀疏函数
 ----------------
 
-.. mscnplatformautosummary::
+.. warning::
+    这些是实验性API，后续可能修改或删除。
+
+.. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -666,7 +680,10 @@ Parameter操作函数
 COO函数
 ^^^^^^^^^^^^^^^^
 
-.. mscnplatformautosummary::
+.. warning::
+    这些是实验性API，后续可能修改或删除。
+
+.. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -708,7 +725,10 @@ COO函数
 CSR函数
 ^^^^^^^^^^^^^^^^
 
-.. mscnplatformautosummary::
+.. warning::
+    这些是实验性API，后续可能修改或删除。
+
+.. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -747,14 +767,3 @@ CSR函数
     mindspore.ops.csr_square
     mindspore.ops.csr_tan
     mindspore.ops.csr_tanh
-
-Other函数
-^^^^^^^^^^^^^^^^
-
-.. mscnplatformautosummary::
-    :toctree: ops
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.ops.depend
-    mindspore.ops.partial

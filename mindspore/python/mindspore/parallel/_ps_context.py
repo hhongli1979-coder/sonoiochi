@@ -40,7 +40,7 @@ def _need_reset_device_target_for_ps(target):
     For Ascend backend, the card can't be occupied by multiple processes in distributed traning,
     so we need to reset the device target for some roles.
     '''
-    is_server = (_get_ps_context("ms_role") in ["MS_PSERVER", "MS_SERVER", "MS_SCHED"])
+    is_server = (os.getenv('MS_ROLE') in ["MS_PSERVER", "MS_SERVER", "MS_SCHED"])
     return is_server and target == "Ascend"
 
 
@@ -180,8 +180,8 @@ def _insert_hash_table_size(name, cache_vocab_size, embedding_size, vocab_size, 
     ps_context().insert_hash_table_size(name, cache_vocab_size, embedding_size, vocab_size, param_key)
 
 
-def _reinsert_hash_table_size(new_name, cur_name, cache_vocab_size, embedding_size):
-    ps_context().reinsert_hash_table_size(new_name, cur_name, cache_vocab_size, embedding_size)
+def _reinsert_hash_table_size(new_name, cur_name):
+    ps_context().reinsert_hash_table_size(new_name, cur_name)
 
 
 def _insert_accumu_init_info(name, init_val):

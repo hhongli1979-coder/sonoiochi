@@ -6,9 +6,7 @@ include_directories(${CMAKE_SOURCE_DIR}/mindspore/core/mindrt/include)
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/core/mindrt/src)
 
 # graphengine include directories
-if(ENABLE_D OR ENABLE_ACL OR ENABLE_TESTCASES)
-    include(${CMAKE_SOURCE_DIR}/cmake/graphengine_variables.cmake)
-endif()
+include(${CMAKE_SOURCE_DIR}/cmake/graphengine_variables.cmake)
 
 set(SERVER_FLATBUFFER_OUTPUT "${CMAKE_BINARY_DIR}/schema")
 
@@ -59,18 +57,16 @@ function(set_nvcc_flag CUDA_NVCC_FLAGS)
             list(APPEND cuda_archs_bin ${arch_bin})
         endforeach()
     else()
-        message("Failed to detect gpu arch automatically, build a base arch 5.3.")
-        list(APPEND CUDA_NVCC_FLAGS -arch=sm_53)
+        message("Failed to detect gpu arch automatically, build a base arch 6.0.")
+        list(APPEND CUDA_NVCC_FLAGS -arch=sm_60)
     endif()
     # Get build flag from env to choose common/auto build.
     set(NVCC_ARCH_FLAG_FROM_ENV $ENV{CUDA_ARCH})
     if(NVCC_ARCH_FLAG_FROM_ENV STREQUAL "common")
         message("Build common archs for release.")
-        list(APPEND CUDA_NVCC_FLAGS -gencode=arch=compute_53,code=sm_53
-                                    -gencode=arch=compute_60,code=sm_60
+        list(APPEND CUDA_NVCC_FLAGS -gencode=arch=compute_60,code=sm_60
                                     -gencode=arch=compute_61,code=sm_61
-                                    -gencode=arch=compute_70,code=sm_70
-                                    -gencode=arch=compute_72,code=sm_72)
+                                    -gencode=arch=compute_70,code=sm_70)
         if(${CUDA_VERSION} VERSION_GREATER "9.5")
             list(APPEND CUDA_NVCC_FLAGS -gencode=arch=compute_75,code=sm_75)
             if(${CUDA_VERSION} VERSION_LESS "11.0")
@@ -93,9 +89,9 @@ function(set_nvcc_flag CUDA_NVCC_FLAGS)
         foreach(arch ${cuda_archs_bin})
             list(APPEND CUDA_NVCC_FLAGS -gencode=arch=compute_${arch},code=sm_${arch})
         endforeach()
-        # For auto build, it only generate the code for indeed arch, so add sm_53 as a default arch
+        # For auto build, it only generate the code for indeed arch, so add sm_60 as a default arch
         # to avoid error in different archs. It may increase the compilation time.
-        list(APPEND CUDA_NVCC_FLAGS -arch=sm_53)
+        list(APPEND CUDA_NVCC_FLAGS -arch=sm_60)
     endif()
     list(REMOVE_DUPLICATES CUDA_NVCC_FLAGS)
     message("Final CUDA_NVCC_FLASG " ${CUDA_NVCC_FLAGS})
@@ -230,6 +226,11 @@ if(ENABLE_MPI)
     add_compile_definitions(ENABLE_MPI)
 endif()
 
+if(ENABLE_RDMA)
+    add_compile_definitions(ENABLE_RDMA)
+    include_directories(/usr/include/umdk)
+endif()
+
 ## make protobuf files
 file(GLOB ONNX_PROTO "" ${CMAKE_SOURCE_DIR}/third_party/proto/onnx/onnx.proto)
 message("onnx proto path is :" ${ONNX_PROTO})
@@ -297,9 +298,14 @@ if(MODE_ASCEND_ALL)
             "plugin/device/ascend/hal/device/dump/proto/*.proto")
     ms_protobuf_generate(DUMP_PROTOSRCS PROTOHDRS ${PROTO_DUMP})
 
+    file(GLOB_RECURSE  RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "plugin/device/ascend/kernel/aicpu/proto/*.proto")
+    ms_protobuf_generate(RANDOM_PROTOSRC RANDOM_PROTOHDR
+            "plugin/device/ascend/optimizer/ir_fission/random_status.proto")
+
     list(APPEND MINDSPORE_PROTO_LIST ${PROTOSRCS})
     list(APPEND MINDSPORE_PROTO_LIST ${PREDICT_PROTOSRCS})
     list(APPEND MINDSPORE_PROTO_LIST ${DUMP_PROTOSRCS})
+    list(APPEND MINDSPORE_PROTO_LIST ${RANDOM_PROTOSRC})
 
     add_compile_definitions(ENABLE_D)
 endif()
@@ -328,6 +334,7 @@ set(SUB_COMP
         frontend/optimizer
         frontend/parallel
         frontend/operator
+        frontend/expander
         pipeline/jit
         pipeline/pynative
         pybind_api
@@ -353,6 +360,7 @@ set(COMMON_SUB_COMP
         utils
         common
         common/debug
+        common/expander
         )
 
 foreach(_comp ${COMMON_SUB_COMP})
@@ -382,16 +390,16 @@ endif()
 
 set(BACKEND_SUB_COMP
         debug
-        profiler
+        debug/profiler
         ps
         distributed
         kernel
-        common/mem_reuse
+        backend/common/mem_reuse
         backend/common/optimizer
         backend/common/pass
         backend/common/session
         backend/common/somas
-        common/graph_kernel
+        backend/common/graph_kernel
         backend/graph_compiler
         backend/operator
         runtime/collective

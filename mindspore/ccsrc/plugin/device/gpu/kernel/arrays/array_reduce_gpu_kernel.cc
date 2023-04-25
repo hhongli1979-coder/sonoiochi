@@ -20,6 +20,7 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast_impl.cuh"
 #include "ops/reduce.h"
 #include "plugin/device/gpu/kernel/arrays/cast_gpu_kernel.h"
+#include "plugin/device/gpu/hal/device/gpu_common.h"
 
 namespace mindspore {
 namespace kernel {
@@ -209,6 +210,8 @@ bool ArrayReduceGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const s
 void ArrayReduceGpuKernelMod::InitCudnnResource() {
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnGetTensorSizeInBytes(inputA_descriptor_, &input_size_),
                                       "cudnnGetTensorSizeInBytes failed.");
+  CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnGetTensorSizeInBytes(outputC_descriptor_, &output_size_),
+                                      "cudnnGetTensorSizeInBytes failed.");
 
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
     cudnnGetReductionWorkspaceSize(cudnn_handle_, reduce_tensor_descriptor_, inputA_descriptor_, outputC_descriptor_,
@@ -330,6 +333,8 @@ void ArrayReduceGpuKernelMod::InferInAndOutDesc(const ShapeVector &input_shape, 
 }
 
 void ArrayReduceGpuKernelMod::InferArrayReduceType() {
+  std::stringstream ss;
+  ss << "For '" << kernel_name_ << "', cudnnSetReduceTensorDescriptor failed.";
   auto iter = kReduceTypeMap.find(kernel_name_);
   if (iter == kReduceTypeMap.end()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "Only support these array reduce kernel types: "
@@ -342,7 +347,7 @@ void ArrayReduceGpuKernelMod::InferArrayReduceType() {
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
     cudnnSetReduceTensorDescriptor(reduce_tensor_descriptor_, reduce_tensor_op_, comp_type, nan_prop_, reduce_indices_,
                                    CUDNN_32BIT_INDICES),
-    "cudnnSetReduceTensorDescriptor failed");
+    ss.str());
   return;
 }
 template <typename T, typename S>
@@ -351,23 +356,27 @@ void ArrayReduceGpuKernelMod::LaunchIntKernel(const std::vector<AddressPtr> &inp
                                               const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   S *input_addr = GetDeviceAddress<S>(inputs, 0);
   S *output_addr = GetDeviceAddress<S>(outputs, 0);
-
+  S *workspace_addr = GetPossiblyNullDeviceAddress<S>(workspace, 0);
   T alpha = static_cast<T>(1.0f);
   T beta = static_cast<T>(0.0f);
 
-  S *workspace_addr = GetPossiblyNullDeviceAddress<S>(workspace, 0);
-  T *casted_input = GetDeviceAddress<T>(inputs, 0);
-  T *output_before_cast = GetDeviceAddress<T>(outputs, 0);
+  T *casted_input = reinterpret_cast<T *>(device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(input_size_));
+  T *output_before_cast =
+    reinterpret_cast<T *>(device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(output_size_));
 
   const int input_num = input_size_ / sizeof(T);
-  const int output_num = output_size_list_[kIndex0] / sizeof(S);
+  const int output_num = output_size_ / sizeof(S);
+  std::stringstream ss;
+  ss << "For '" << kernel_name_ << "', cudnnReduceTensor failed.";
 
   Cast(input_num, input_addr, casted_input, reinterpret_cast<cudaStream_t>(stream_ptr), GET_CTX_DEVICE_ID);
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
     cudnnReduceTensor(cudnn_handle_, reduce_tensor_descriptor_, nullptr, 0, workspace_addr, workspace_size_, &alpha,
                       inputA_descriptor_, casted_input, &beta, outputC_descriptor_, output_before_cast),
-    "cudnnReduceTensor failed.");
+    ss.str());
   Cast(output_num, output_before_cast, output_addr, reinterpret_cast<cudaStream_t>(stream_ptr), GET_CTX_DEVICE_ID);
+  device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(casted_input);
+  device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(output_before_cast);
   return;
 }
 
@@ -391,14 +400,16 @@ void ArrayReduceGpuKernelMod::LaunchComplexKernel(const std::vector<AddressPtr> 
   int input_count = input_size_ / sizeof(S);
   Real(input_addr, input_real, input_count, reinterpret_cast<cudaStream_t>(stream_ptr));
   Imag(input_addr, input_imag, input_count, reinterpret_cast<cudaStream_t>(stream_ptr));
+  std::stringstream ss;
+  ss << "For '" << kernel_name_ << "', cudnnReduceTensor failed.";
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
     cudnnReduceTensor(cudnn_handle_, reduce_tensor_descriptor_, nullptr, 0, workspace_addr, workspace_size_, &alpha,
                       inputA_descriptor_, input_real, &beta, outputC_descriptor_, output_real),
-    "cudnnReduceTensor failed.");
+    ss.str());
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
     cudnnReduceTensor(cudnn_handle_, reduce_tensor_descriptor_, nullptr, 0, workspace_addr, workspace_size_, &alpha,
                       inputA_descriptor_, input_imag, &beta, outputC_descriptor_, output_imag),
-    "cudnnReduceTensor failed.");
+    ss.str());
   ElewiseComplexArith(output_count, BinaryOpType::kComplex, output_real, output_imag, output_addr,
                       reinterpret_cast<cudaStream_t>(stream_ptr));
   device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(input_real);
@@ -415,6 +426,8 @@ bool ArrayReduceGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs
   if (is_null_input_) {
     return true;
   }
+  CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnSetStream(cudnn_handle_, reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                      "Failed to set stream for cuDNN handle.");
   T *input_addr = GetDeviceAddress<T>(inputs, 0);
   T *output_addr = GetDeviceAddress<T>(outputs, 0);
   if (all_match_ || need_skip_execute_) {
@@ -445,18 +458,20 @@ bool ArrayReduceGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs
     LaunchIntKernel<float, int16_t>(inputs, workspace, outputs, stream_ptr);
     return true;
   }
+  std::stringstream ss;
+  ss << "For '" << kernel_name_ << "', cudnnReduceTensor failed.";
   if (data_type_ == CUDNN_DATA_DOUBLE) {
     CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
       cudnnReduceTensor(cudnn_handle_, reduce_tensor_descriptor_, nullptr, 0, workspace_addr, workspace_size_, &alpha,
                         inputA_descriptor_, input_addr, &beta, outputC_descriptor_, output_addr),
-      "cudnnReduceTensor failed.");
+      ss.str());
   } else {
     const float alphaf = static_cast<float>(alpha);
     const float betaf = static_cast<float>(beta);
     CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
       cudnnReduceTensor(cudnn_handle_, reduce_tensor_descriptor_, nullptr, 0, workspace_addr, workspace_size_, &alphaf,
                         inputA_descriptor_, input_addr, &betaf, outputC_descriptor_, output_addr),
-      "cudnnReduceTensor failed.");
+      ss.str());
   }
   return true;
 }

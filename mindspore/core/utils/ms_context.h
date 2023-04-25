@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,14 +37,21 @@ enum MsBackendPolicy {
   kMsBackendUnknown = 5,
 };
 
-enum level : int {
+enum DumpLevel : int {
   kIntroductory = 1,
   kAdvanced,
   kFully,
 };
 
+enum JitSyntaxLevel : int {
+  kStrict,      // JIT Fallback disabled.
+  kCompatible,  // JIT Fallback partial enabled for Python basic type only, such as scalar, dict.
+  kLax,         // JIT Fallback fully enabled.
+};
+
 const int kGraphMode = 0;
 const int kPynativeMode = 1;
+
 const char kDeviceUnDefined[] = "DeviceUnDefined";
 const char kCPUDevice[] = "CPU";
 const char kGPUDevice[] = "GPU";
@@ -56,7 +63,7 @@ const char kDavinciDevice[] = "Davinci";
 const char KNpuLog[] = "_npu_log";
 const char kTraining[] = "training";
 const unsigned int MAX_CALL_DEPTH_DEFAULT = 1000;
-const unsigned int kOpTimeout = 600;
+const unsigned int kOpTimeout = 1900;
 const int kOptimizeO0 = 0;
 const int kOptimizeO1 = 1;
 
@@ -96,7 +103,6 @@ enum MsCtxParam : unsigned {
   MS_CTX_ENABLE_RECOVERY,
   MS_CTX_ENABLE_GE_HETEROGENOUS,
   MS_CTX_DISABLE_FORMAT_TRANSFORM,
-  MS_CTX_ENABLE_JIT_COMPILE,
   MS_CTX_TYPE_BOOL_END,
 
   // parameter of type int
@@ -104,6 +110,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_EXECUTION_MODE = MS_CTX_TYPE_INT_BEGIN,
   MS_CTX_MEMORY_OPTIMIZE_LEVEL,
   MS_CTX_SAVE_GRAPHS_FLAG,
+  MS_CTX_JIT_SYNTAX_LEVEL,
   MS_CTX_TYPE_INT_END,
 
   // parameter of type uint32
@@ -141,6 +148,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_INFER_PRECISION_MODE,  // GPU inference precision mode configured by Serving or Unify API.
   MS_CTX_DETERMINISTIC,
   MS_CTX_PRECISION_MODE,
+  MS_CTX_ENABLE_JIT_COMPILE,
   MS_CTX_TYPE_STRING_END,
 
   // parameter numbers of each type
@@ -165,9 +173,10 @@ class MS_CORE_API MsContext {
 
   void Refresh();
 
+  int GetJitSyntaxLevel() const;
   bool enable_dump_ir() const;
-  std::string GetSaveGraphsPath();
-  bool CanDump(const int &level);
+  std::string GetSaveGraphsPath() const;
+  bool CanDump(const DumpLevel &level) const;
   std::string backend_policy() const;
   bool set_backend_policy(const std::string &policy);
   // _comm_helper.py will try to dlopen libhccl.so, and minddata will try to dlopen libdvpp_utils.so. if load ascend
@@ -189,8 +198,14 @@ class MS_CORE_API MsContext {
   static void ResisterLoadPluginErrorFunc(LoadPluginError func);
 
   template <typename T>
-  void set_param(MsCtxParam, const T &) {
+  void set_param_inner(MsCtxParam, const T &) {
     MS_LOG(EXCEPTION) << "Need to implement " << __FUNCTION__ << " for type " << typeid(T).name() << ".";
+  }
+
+  template <typename T>
+  void set_param(MsCtxParam param, const T &value) {
+    CheckReadStatus<T>(param, value);
+    set_param_inner<T>(param, value);
   }
 
   template <typename T>
@@ -239,8 +254,7 @@ class MS_CORE_API MsContext {
 
 // set method implementation for type bool/int/uint32_t/float/std::string
 template <>
-inline void MsContext::set_param<bool>(MsCtxParam param, const bool &value) {
-  CheckReadStatus<bool>(param, value);
+inline void MsContext::set_param_inner<bool>(MsCtxParam param, const bool &value) {
 #ifdef ENABLE_SECURITY
   if (param == MS_CTX_SAVE_GRAPHS_FLAG) {
     MS_EXCEPTION(ValueError) << "The save_graphs is not supported, please without '-s on' and recompile source.";
@@ -250,26 +264,22 @@ inline void MsContext::set_param<bool>(MsCtxParam param, const bool &value) {
 }
 
 template <>
-inline void MsContext::set_param<int>(MsCtxParam param, const int &value) {
-  CheckReadStatus<int>(param, value);
+inline void MsContext::set_param_inner<int>(MsCtxParam param, const int &value) {
   int_params_[param - MS_CTX_TYPE_INT_BEGIN] = value;
 }
 
 template <>
-inline void MsContext::set_param<uint32_t>(MsCtxParam param, const uint32_t &value) {
-  CheckReadStatus<uint32_t>(param, value);
+inline void MsContext::set_param_inner<uint32_t>(MsCtxParam param, const uint32_t &value) {
   uint32_params_[param - MS_CTX_TYPE_UINT32_BEGIN] = value;
 }
 
 template <>
-inline void MsContext::set_param<float>(MsCtxParam param, const float &value) {
-  CheckReadStatus<float>(param, value);
+inline void MsContext::set_param_inner<float>(MsCtxParam param, const float &value) {
   float_params_[param - MS_CTX_TYPE_FLOAT_BEGIN] = value;
 }
 
 template <>
-inline void MsContext::set_param<std::string>(MsCtxParam param, const std::string &value) {
-  CheckReadStatus<std::string>(param, value);
+inline void MsContext::set_param_inner<std::string>(MsCtxParam param, const std::string &value) {
 #ifdef ENABLE_SECURITY
   if (param == MS_CTX_SAVE_GRAPHS_PATH) {
     MS_EXCEPTION(ValueError) << "The save_graphs is not supported, please without '-s on' and recompile source.";

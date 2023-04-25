@@ -41,7 +41,7 @@ INPUT_ATTR_MAP(CumprodD) = {{2, ATTR_DESC(axis, AnyTraits<int64_t>())}};
 ATTR_MAP(CumprodD) = {{"exclusive", ATTR_DESC(exclusive, AnyTraits<bool>())},
                       {"reverse", ATTR_DESC(reverse, AnyTraits<bool>())}};
 OUTPUT_MAP(CumprodD) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(Cumprod, kNameCumProd, ADPT_DESC(CumprodD))
+REG_ADPT_DESC(Cumprod, kNameCumprod, ADPT_DESC(CumprodD))
 
 // Cumprod
 INPUT_MAP(Cumprod) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(axis)}};
@@ -49,7 +49,7 @@ ATTR_INPUT_MAP(Cumprod) = {{"axis", "axis"}};
 ATTR_MAP(Cumprod) = {{"exclusive", ATTR_DESC(exclusive, AnyTraits<bool>())},
                      {"reverse", ATTR_DESC(reverse, AnyTraits<bool>())}};
 OUTPUT_MAP(Cumprod) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(CumprodD, kNameCumProdD, ADPT_DESC(Cumprod))
+REG_ADPT_DESC(CumprodD, kNameCumprodD, ADPT_DESC(Cumprod))
 
 INPUT_MAP(Tile) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(multiples)}};
 ATTR_INPUT_MAP(Tile) = {{"multiples", "multiples"}};
@@ -197,6 +197,12 @@ ATTR_MAP(StridedSliceV2) = {{"begin_mask", ATTR_DESC(begin_mask, AnyTraits<int64
                             {"shrink_axis_mask", ATTR_DESC(shrink_axis_mask, AnyTraits<int64_t>())}};
 OUTPUT_MAP(StridedSliceV2) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(StridedSliceV2, kNameStridedSliceV2, ADPT_DESC(StridedSliceV2))
+
+// SegmentSum
+INPUT_MAP(SegmentSum) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(segment_ids)}};
+ATTR_MAP(SegmentSum) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(SegmentSum) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(SegmentSum, kSegmentSumOpName, ADPT_DESC(SegmentSum))
 
 // UnsortedSegmentSum
 INPUT_MAP(UnsortedSegmentSum) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(segment_ids)}, {3, INPUT_DESC(num_segments)}};

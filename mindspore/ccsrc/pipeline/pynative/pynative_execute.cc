@@ -19,6 +19,7 @@
 #include "pipeline/pynative/predict_out_type_map.h"
 #include "pipeline/jit/debug/trace.h"
 #include "pybind_api/pybind_patch.h"
+#include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/config_manager.h"
 #include "include/common/pybind_api/api_register.h"
 #include "frontend/optimizer/ad/grad.h"
@@ -29,6 +30,10 @@
 #include "ir/cell.h"
 #include "abstract/utils.h"
 #include "include/common/utils/stub_tensor.h"
+#include "include/common/utils/python_utils.h"
+#include "frontend/operator/ops_front_infer_function.h"
+#include "backend/operator/ops_backend_infer_function.h"
+#include "include/common/utils/python_fallback_running.h"
 
 namespace mindspore::pynative {
 std::shared_ptr<PyNativeExecutor> PyNativeExecutor::executor_ = nullptr;
@@ -43,93 +48,89 @@ T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Arg
   const auto &inst = PyNativeExecutor::GetInstance();
   MS_EXCEPTION_IF_NULL(inst);
   MS_EXCEPTION_IF_NULL(method);
-  try {
-    return method(args...);
-  } catch (const py::error_already_set &ex) {
-    // print function call stack info before release
+  auto already_set_error_handler = [&inst]() {
+    // Print function call stack info before release.
     std::ostringstream oss;
     trace::TraceGraphEval();
     trace::GetEvalStackInfo(oss);
-    // call py::print to output function call stack to STDOUT, in case of output the log to file, the user can see
-    // these info from screen, no need to open log file to find these info
+    // Call py::print to output function call stack to STDOUT, in case of output the log to file, the user can see
+    // these info from screen, no need to open log file to find these info.
     py::print(oss.str());
     MS_LOG(ERROR) << oss.str();
     inst->ClearRes();
-    // re-throw this exception to Python interpreter to handle it
-    throw(py::error_already_set(ex));
-  } catch (const py::index_error &ex) {
-    inst->ClearRes();
-    throw py::index_error(ex);
-  } catch (const py::value_error &ex) {
-    inst->ClearRes();
-    throw py::value_error(ex);
-  } catch (const py::type_error &ex) {
-    inst->ClearRes();
-    throw py::type_error(ex);
-  } catch (const py::name_error &ex) {
-    inst->ClearRes();
-    throw py::name_error(ex);
-  } catch (const std::exception &ex) {
-    inst->ClearRes();
-    // re-throw this exception to Python interpreter to handle it
-    throw(std::runtime_error(ex.what()));
-  } catch (...) {
-    inst->ClearRes();
-#ifndef _MSC_VER
-    auto exception_type = abi::__cxa_current_exception_type();
-    MS_EXCEPTION_IF_NULL(exception_type);
-    std::string ex_name(exception_type->name());
-    MS_LOG(EXCEPTION) << "Error occurred when compile graph. Exception name: " << ex_name;
-#else
-    MS_LOG(EXCEPTION) << "Error occurred when compile graph.";
-#endif
+  };
+
+  if constexpr (std::is_same_v<T, void>) {
+    HandleExceptionRethrow([&method, &args...]() { method(args...); }, already_set_error_handler,
+                           [&inst]() { inst->ClearRes(); }, [&inst]() { inst->ClearRes(); });
+  } else {
+    T res;
+    HandleExceptionRethrow([&res, &method, &args...]() { res = method(args...); }, already_set_error_handler,
+                           [&inst]() { inst->ClearRes(); }, [&inst]() { inst->ClearRes(); });
+    return res;
   }
 }
 
-TypePtr PredictOutTypeByName(const std::string &op_name) {
-  static PredictOutTypeMap ops_map;
-  const auto iter = ops_map.find(op_name);
-  if (iter != ops_map.end()) {
-    return iter->second;
+// Tensor may be used before the execution of the asynchronous task.
+void SetCallbackForInputTensor(const FrontendOpRunInfoPtr &op_run_info) {
+  for (auto &input : op_run_info->input_value) {
+    MS_EXCEPTION_IF_NULL(input);
+    if (input->isa<tensor::Tensor>()) {
+      auto tensor = input->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(tensor);
+      tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
+    }
   }
-  static auto operator_fns = ops::OperatorRegister::GetInstance().GetOperatorMap();
-  if (operator_fns.find(op_name) == operator_fns.end()) {
-    return ops_map[op_name] = kAnyType;
-  }
-  const auto pre_iter = out_type_prediction.find(op_name);
-  auto type = pre_iter == out_type_prediction.end() ? kTensorType : pre_iter->second;
-  return ops_map[op_name] = type;
 }
 }  // namespace
 
+bool PyNativeExecutor::DisablePyTraceAsync(const FrontendOpRunInfoPtr &op_run_info) const {
+#if defined(ENABLE_TEST) || defined(__APPLE__)
+  return true;
+#else
+  const auto &op_prim = op_run_info->op_prim;
+  return forward_executor()->IsVmOp(op_run_info->base_op_run_info.op_name) || op_prim->name() == "Custom" ||
+         ScopedFallbackRunning::on() || !forward_executor()->enable_async();
+#endif
+}
+
+void PyNativeExecutor::StoreAsyncStatus(const FrontendOpRunInfoPtr &op_run_info) const {
+  op_run_info->async_status.disable_mix_precision =
+    (forward_executor()->IsFirstCell() || forward_executor()->CellNotSetMixedPrecision(op_run_info));
+  op_run_info->async_status.is_ms_function_compiling = forward_executor()->is_ms_function_compiling();
+  op_run_info->async_status.custom_bprop_cell_count = grad_executor()->custom_bprop_cell_count();
+}
+
 py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
-  if (args.size() != static_cast<size_t>(AsyncRunOpArgsEnum::PY_ARGS_NUM)) {
-    MS_LOG(EXCEPTION) << "Two args are needed by RunOp";
-  }
-  auto prim = args[static_cast<size_t>(AsyncRunOpArgsEnum::PY_PRIM)];
-  auto input_args = args[static_cast<size_t>(AsyncRunOpArgsEnum::PY_INPUTS)];
-  const auto &adapter = prim.cast<PrimitivePyAdapterPtr>();
-  auto run_args = py::make_tuple(prim, adapter->name(), input_args);
-  FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(run_args);
-  PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
+  FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(args, true);
+  SetCallbackForInputTensor(op_run_info);
+
+  StoreAsyncStatus(op_run_info);
   // 1. get top_type from Primitive::PredictOutputType
-  auto top_type = PredictOutTypeByName(adapter->name());
-  // 2. if predict failed(kAnyType), return after infer(half-asynchronous) or run(synchronous mode)
-  if (top_type == kAnyType) {
+  auto top_type = PredictOutTypeByName(op_run_info->base_op_run_info.op_name);
+  // 2. if disable PyTraceAsync, return after infer(half-asynchronous) or run(synchronous mode)
+  if (DisablePyTraceAsync(op_run_info)) {
+    // Wait for async task finish
+    forward_executor()->WaitForwardTask();
+    PyNativeAlgo::Common::StubNodeToValue(op_run_info);
+    // RunOp sync
+    PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
     return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->out_value);
   }
   // 3. create top stub node
   auto node = stub::MakeTopNode(top_type);
+  // The task in the AsyncQueue may need to acquire gil.
+  GilReleaseWithCheck release_gil;
   // 4. set abstract and value in asynchronous thread after infer and run
-  stub::StubNodePtr stub = node.second;
-  stub->SetAbstract(op_run_info->base_op_run_info.abstract);
-  stub->SetValue(op_run_info->out_value);
+  op_run_info->stub_output = node.second;
+  PyNativeExecutorTry(forward_executor()->RunOpSAsync, op_run_info);
   // 5. return stub node
   return node.first;
 }
 
 py::object PyNativeExecutor::RealRunOp(const py::args &args) const {
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(args);
+  StoreAsyncStatus(op_run_info);
   PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
   if (PyGILState_Check() == 0) {
     py::gil_scoped_acquire acquire;
@@ -162,7 +163,9 @@ void PyNativeExecutor::set_kernel_build_server_dir(const py::object &kernel_buil
 }
 
 void PyNativeExecutor::ClearRes() const {
+  forward_executor()->ClearForwardTask();
   runtime::OpExecutor::GetInstance().Reset();
+  // Clear forward tasks before clear op graphs cache.
   pynative::OpCompiler::GetInstance().ClearAllCache();
   pynative::autograd::ClearPyNativeAutoGradStaticRes();
 
@@ -206,19 +209,20 @@ bool PyNativeExecutor::grad_flag() const { return grad_executor()->grad_flag(); 
 void PyNativeExecutor::set_grad_flag(bool flag) const { grad_executor()->set_grad_flag(flag); }
 
 py::object PyNativeExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &obj,
-                                             const py::object &grad_hash_id, const py::args &args) const {
-  return grad_executor()->CheckAlreadyRun(grad, obj, grad_hash_id, args);
+                                             const py::object &weights, const py::object &grad_hash_id,
+                                             const py::args &args) const {
+  return grad_executor()->CheckAlreadyRun(grad, obj, weights, grad_hash_id, args);
 }
 
 void PyNativeExecutor::NewGraph(const py::object &obj, const py::args &args) const {
-  forward_executor()->ProcessBeforeNewGraph(obj, args);
+  forward_executor()->ProcessBeforeNewGraph(obj);
 
   if (!grad_flag()) {
     MS_LOG(DEBUG) << "Grad flag is false";
     return;
   }
   PyNativeExecutorTry(grad_executor()->InitGraph, obj, args);
-  forward_executor()->ProcessBeforeNewGraph(obj);
+  forward_executor()->ProcessAfterNewGraph(obj);
 }
 
 void PyNativeExecutor::EndGraph(const py::object &obj, const py::object &out, const py::args &args) const {
@@ -252,14 +256,20 @@ void PyNativeExecutor::SetLazyBuild(bool enable) const { forward_executor()->set
 
 bool PyNativeExecutor::IsFirstCell() const { return forward_executor()->IsFirstCell(); }
 
+void PyNativeExecutor::WorkerJoin() {
+  GilReleaseWithCheck release_gil;
+  forward_executor_->WorkerJoin();
+  grad_executor_->WorkerJoin();
+}
+
 void PyNativeExecutor::SetMsFunctionCompileStatus(bool is_compiling, const std::string &phase) const {
   forward_executor()->set_is_ms_function_compiling(is_compiling);
   grad_executor()->ms_function()->set_graph_phase(phase);
 }
 
-void PyNativeExecutor::SetDynamicInput(const py::object &cell, const py::args &args) const {
+void PyNativeExecutor::SetDynamicInput(const py::object &cell) const {
   grad_executor()->SaveDynamicInputsCells(cell);
-  MS_LOG(DEBUG) << "Set dynamic shape by set inputs";
+  MS_LOG(INFO) << "Set dynamic shape by set inputs";
 }
 
 void RegPyNativeExecutor(const py::module *m) {

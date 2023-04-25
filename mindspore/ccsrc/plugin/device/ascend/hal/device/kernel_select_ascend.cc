@@ -32,7 +32,7 @@
 #include "plugin/device/ascend/kernel/aicpu/aicpu_attr_to_input_registry.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_input_to_attr_registry.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
-#include "backend/common/optimizer/helper.h"
+#include "include/backend/optimizer/helper.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "frontend/operator/ops.h"
 #include "utils/trace_base.h"
@@ -45,10 +45,12 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 namespace {
+using KernelBuildInfoBuilderPtr = std::shared_ptr<kernel::KernelBuildInfo::KernelBuildInfoBuilder>;
 constexpr int kWeightUnInitScore = 1;
 constexpr int kWeightInitScore = 2;
 constexpr int kFeatureMapBaseScore = 10;
 constexpr auto kPriChoosenFormat = "pri_format";
+constexpr auto kOriSelectFormat = "ori_select_format";
 enum MatchCountPriority : size_t {
   MATCH_COUNT_PRIORITY_BEGIN = 0,
   MATCH_DTYPE_COUNT = MATCH_COUNT_PRIORITY_BEGIN,
@@ -102,20 +104,49 @@ void FallbackOps(const CNodePtr &kernel_node) {
   kernel_node->set_inputs(new_inputs);
 }
 
+namespace {
+bool ProcessKernelInputIdx(const kernel::KernelBuildInfoPtr &kernel_build_info, const std::vector<TypeId> &inputs_type,
+                           size_t i, size_t kernel_input_index) {
+  if (kernel_input_index >= kernel_build_info->GetInputNum()) {
+    return false;
+  }
+  if (kernel_build_info->GetInputDeviceType(kernel_input_index) != inputs_type[i]) {
+    return false;
+  }
+  return true;
+}
+
+// Judge if the tuple input of the node should be unfold to match the kernel_build_info
+bool IsNodeTupleInputNeedUnfold(const CNodePtr &cnode, const kernel::KernelBuildInfoPtr &kernel_build_info) {
+  if (common::AnfAlgo::HasDynamicTupleInput(cnode)) {
+    return false;
+  }
+  size_t fold_input_tensor_num = common::AnfAlgo::GetInputTensorNum(cnode);
+  size_t unfold_input_tensor_num = AnfAlgo::GetInputElementNum(cnode);
+  return !(fold_input_tensor_num != unfold_input_tensor_num &&
+           fold_input_tensor_num == kernel_build_info->GetInputNum());
+}
+}  // namespace
+
 bool MatchUnfoldInferOutputDataType(const CNodePtr &cnode, const kernel::KernelBuildInfoPtr &kernel_build_info) {
   MS_EXCEPTION_IF_NULL(cnode);
   // Check input data type
   size_t kernel_input_index = 0;
   size_t fold_input_tensor_num = common::AnfAlgo::GetInputTensorNum(cnode);
+
+  bool is_input_need_unfold = IsNodeTupleInputNeedUnfold(cnode, kernel_build_info);
+
   for (size_t input_index = 0; input_index < fold_input_tensor_num; ++input_index) {
     std::vector<TypeId> inputs_type = common::AnfAlgo::GetRealPrevNodesOutputInferDataType(cnode, input_index);
     for (size_t i = 0; i < inputs_type.size(); ++i) {
-      if (kernel_input_index >= kernel_build_info->GetInputNum()) {
+      if (!ProcessKernelInputIdx(kernel_build_info, inputs_type, i, kernel_input_index)) {
         return false;
       }
-      if (kernel_build_info->GetInputDeviceType(kernel_input_index) != inputs_type[i]) {
-        return false;
+      if (is_input_need_unfold) {
+        ++kernel_input_index;
       }
+    }
+    if (!is_input_need_unfold) {
       ++kernel_input_index;
     }
   }
@@ -146,10 +177,7 @@ bool MatchFoldInferOutputDataType(const CNodePtr &cnode, const kernel::KernelBui
     } else {
       std::vector<TypeId> inputs_type = common::AnfAlgo::GetRealPrevNodesOutputInferDataType(cnode, input_index);
       for (size_t i = 0; i < inputs_type.size(); ++i) {
-        if (kernel_index >= kernel_build_info->GetInputNum()) {
-          return false;
-        }
-        if (kernel_build_info->GetInputDeviceType(kernel_index) != inputs_type[i]) {
+        if (!ProcessKernelInputIdx(kernel_build_info, inputs_type, i, kernel_index)) {
           return false;
         }
         ++kernel_index;
@@ -183,6 +211,7 @@ string GetPriorityMatchFormat(const CNodePtr &cnode) {
   bool is_init = false;
   bool need_change_nd = false;
   bool is_5d_input = false;
+  bool is_dyn_rank = common::AnfAlgo::IsDynamicRankNode(cnode);
   size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   for (size_t index = 0; index < input_num; ++index) {
     auto pre_output_format = AnfAlgo::GetPrevNodeOutputFormat(cnode, index);
@@ -194,7 +223,11 @@ string GetPriorityMatchFormat(const CNodePtr &cnode) {
     if (priority_matched_format != pre_output_format && pre_output_format != kOpFormat_DEFAULT) {
       priority_matched_format = kOpFormat_DEFAULT;
     }
-    auto input_shape_size = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, index).size();
+    const auto &prev_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, index);
+    if (IsDynamicRank(prev_shape)) {
+      is_dyn_rank = true;
+    }
+    auto input_shape_size = prev_shape.size();
     if (input_shape_size == k5dSize) {
       is_5d_input = true;
     }
@@ -205,6 +238,9 @@ string GetPriorityMatchFormat(const CNodePtr &cnode) {
   }
   if (is_5d_input && priority_matched_format != kOpFormat_FRAC_NZ) {
     priority_matched_format = kOpFormat_NDC1HWC0;
+  }
+  if (is_dyn_rank) {
+    priority_matched_format = kOpFormat_ND;
   }
   common::AnfAlgo::SetNodeAttr(kPriChoosenFormat, MakeValue(priority_matched_format), cnode);
   return priority_matched_format;
@@ -358,6 +394,10 @@ bool MatchObjectType(const kernel::KernelObjectType &node_object, const kernel::
     return true;
   }
 
+  if (node_object == kernel::TUPLE && kernel_object == kernel::TENSOR) {
+    return true;
+  }
+
   MS_LOG(INFO) << "Object mismatch. node object type : " << node_object << ", kernel object type: " << kernel_object;
   return false;
 }
@@ -365,56 +405,75 @@ bool MatchObjectType(const kernel::KernelObjectType &node_object, const kernel::
 // kernel:tuple, node:tensor -> compare objecttype
 // kernel:tensor, node:tensor -> compare objecttype
 // kernel:tensor, node:tuple -> unfold node, then compare object type
-bool MatchObjectType(const CNodePtr &cnode, const std::shared_ptr<kernel::KernelBuildInfo> &kernel_build_info) {
+namespace {
+bool ProcessInputObjectType(const CNodePtr &cnode, const std::shared_ptr<kernel::KernelBuildInfo> &kernel_build_info,
+                            std::vector<kernel::KernelObjectType> *new_input_object_types, size_t *kernel_input_index) {
   MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(new_input_object_types);
+  MS_EXCEPTION_IF_NULL(kernel_input_index);
   // Check input object type
   auto kernel_inputs_object_type = kernel_build_info->GetAllInputKernelObjectTypes();
   auto node_inputs_object_type = kernel::TypeIdToKernelObjectType(AnfAlgo::GetAllInputObjectType(cnode));
 
-  size_t kernel_input_index = 0;
-  std::vector<kernel::KernelObjectType> new_input_object_types = {};
+  bool is_node_input_need_unfold = IsNodeTupleInputNeedUnfold(cnode, kernel_build_info);
   for (size_t input_index = 0; input_index < node_inputs_object_type.size(); ++input_index) {
-    if (kernel_inputs_object_type[kernel_input_index] != kernel::KernelObjectType::TUPLE &&
-        node_inputs_object_type[input_index] == kernel::KernelObjectType::TUPLE) {
+    if (kernel_inputs_object_type[(*kernel_input_index)] != kernel::KernelObjectType::TUPLE &&
+        node_inputs_object_type[input_index] == kernel::KernelObjectType::TUPLE && is_node_input_need_unfold) {
       // tuple_unfold condition
       std::vector<KernelWithIndex> index_inputs = common::AnfAlgo::GetRealPrevNodesOutput(cnode, input_index);
-      for (size_t i = 0; i < index_inputs.size(); ++i) {
-        auto real_input_node = index_inputs[i].first;
+      for (auto &index_input : index_inputs) {
+        auto real_input_node = index_input.first;
         MS_EXCEPTION_IF_NULL(real_input_node);
-        if (kernel_input_index >= kernel_inputs_object_type.size()) {
-          MS_LOG(DEBUG) << "index is large equal than list size: " << kernel_input_index << " vs "
+        if ((*kernel_input_index) >= kernel_inputs_object_type.size()) {
+          MS_LOG(DEBUG) << "index is large equal than list size: " << (*kernel_input_index) << " vs "
                         << kernel_inputs_object_type.size();
           return false;
         }
         if (!MatchObjectType(
               kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(real_input_node->abstract())),
-              kernel_inputs_object_type[kernel_input_index])) {
+              kernel_inputs_object_type[(*kernel_input_index)])) {
           return false;
         }
-        ++kernel_input_index;
+        ++(*kernel_input_index);
       }
-
-      new_input_object_types.push_back(kernel::KernelObjectType::TUPLE_UNFOLD);
+      // For one element tuple, set the objecttype according to prevnode's output object type
+      if (index_inputs.size() == 1) {
+        auto prevnode_with_index = common::AnfAlgo::GetPrevNodeOutput(cnode, input_index);
+        auto prevnode_kernel_build_info = AnfAlgo::GetSelectKernelBuildInfo(prevnode_with_index.first);
+        if (prevnode_kernel_build_info != nullptr) {
+          auto prevnode_object_type = prevnode_kernel_build_info->GetOutputKernelObjectType(prevnode_with_index.second);
+          if (prevnode_object_type != kernel::KernelObjectType::UNKNOWN_TYPE) {
+            (*new_input_object_types).push_back(prevnode_object_type);
+            continue;
+          }
+        }
+      }
+      (*new_input_object_types).push_back(kernel::KernelObjectType::TUPLE_UNFOLD);
     } else {
       auto node_object = node_inputs_object_type[input_index];
-      auto kernel_object = kernel_inputs_object_type[kernel_input_index];
+      auto kernel_object = kernel_inputs_object_type[(*kernel_input_index)];
       if (!MatchObjectType(node_object, kernel_object)) {
         return false;
       }
       if (node_object == kernel::KernelObjectType::SCALAR && kernel_object == kernel::KernelObjectType::TENSOR) {
-        new_input_object_types.push_back(kernel::KernelObjectType::SCALAR);
+        (*new_input_object_types).push_back(kernel::KernelObjectType::SCALAR);
       } else {
-        new_input_object_types.push_back(kernel_inputs_object_type[kernel_input_index]);
+        (*new_input_object_types).push_back(kernel_inputs_object_type[(*kernel_input_index)]);
       }
-      ++kernel_input_index;
+      ++(*kernel_input_index);
     }
   }
-  if (kernel_input_index != kernel_inputs_object_type.size()) {
-    MS_LOG(DEBUG) << "index is not equal to list size: " << kernel_input_index << " vs "
-                  << kernel_inputs_object_type.size();
+  return true;
+}
+}  // namespace
+
+bool MatchObjectType(const CNodePtr &cnode, const std::shared_ptr<kernel::KernelBuildInfo> &kernel_build_info) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  size_t kernel_input_index = 0;
+  std::vector<kernel::KernelObjectType> new_input_object_types = {};
+  if (!ProcessInputObjectType(cnode, kernel_build_info, &new_input_object_types, &kernel_input_index)) {
     return false;
   }
-
   // Check output object type
   auto kernel_outputs_object_type = kernel_build_info->GetAllOutputKernelObjectTypes();
   auto node_output_object_type = AnfAlgo::GetAbstractObjectType(cnode->abstract());
@@ -490,6 +549,7 @@ void SetCastAndWeightFormat(const CNodePtr &kernel_node) {
     MS_LOG(INFO) << "Only supported to change the node Cast's build info!!!";
     return;
   }
+  common::AnfAlgo::SetNodeAttr(kOriSelectFormat, MakeValue(AnfAlgo::GetInputFormat(kernel_node, 0)), kernel_node);
   auto format = iter->second[next_index];
   auto info_builder =
     std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(AnfAlgo::GetSelectKernelBuildInfo(kernel_node));
@@ -540,15 +600,12 @@ void SetWeightFormat(const AnfNodePtr &real_input_node, std::vector<string> outp
       std::vector<string> format = {host_tensor_ptr->device_info().host_format_};
       output_format = format[0] == kOpFormat_DEFAULT ? output_format : format;
       builder->SetOutputsFormat(output_format);
-      std::vector<TypeId> output_type = {selected_kernel_info->GetInputDeviceType(input_index)};
-      builder->SetOutputsDeviceType(output_type);
-      AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), real_input_node.get());
     } else {
       builder->SetOutputsFormat(output_format);
-      std::vector<TypeId> output_type = {common::AnfAlgo::GetOutputInferDataType(real_input_node, 0)};
-      builder->SetOutputsDeviceType(output_type);
-      AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), real_input_node.get());
     }
+    std::vector<TypeId> output_type = {common::AnfAlgo::GetOutputInferDataType(real_input_node, 0)};
+    builder->SetOutputsDeviceType(output_type);
+    AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), real_input_node.get());
   }
 }
 
@@ -882,7 +939,7 @@ KernelSelectStatus SetMatchedKernelInfo(const CNodePtr &kernel_node,
   }
 
   selected_kernel_info = ChooseMatchedKernelInfo(kernel_node, filtered_kernel_info_list);
-  if (select_status == kStatusReducePrecision || kStatusReducePrecision == kStatusRaisePrecision) {
+  if (select_status == kStatusReducePrecision || select_status == kStatusRaisePrecision) {
     MS_LOG(INFO) << PrintRaiseOrReducePrecisionSelectedInfo(kernel_node, selected_kernel_info, select_status);
   }
 
@@ -1066,8 +1123,11 @@ void SetRaiseOrReduceFlag(const CNodePtr &kernel_node, KernelSelectStatus status
   }
 }
 
-void UpdateInputForHighPrecisionOp(const CNodePtr &kernel_node,
-                                   const std::shared_ptr<kernel::KernelBuildInfo::KernelBuildInfoBuilder> &builder) {
+void UpdateInputForHighPrecisionOp(const CNodePtr &kernel_node, const KernelBuildInfoBuilderPtr &builder) {
+  auto op_name = common::AnfAlgo::GetCNodeName(kernel_node);
+  if (kHighPrecisionOp.count(op_name) == 0) {
+    return;
+  }
   auto input_dtypes = AnfAlgo::GetAllInputDeviceTypes(kernel_node);
   auto output_dtypes = AnfAlgo::GetAllOutputDeviceTypes(kernel_node);
   auto has_fp32 = std::any_of(output_dtypes.begin(), output_dtypes.end(),
@@ -1088,10 +1148,31 @@ void UpdateInputForHighPrecisionOp(const CNodePtr &kernel_node,
   }
 }
 
+void RestoreCastOpFormat(const CNodePtr &kernel_node, const KernelBuildInfoBuilderPtr &builder) {
+  if (common::AnfAlgo::GetCNodeName(kernel_node) != prim::kPrimCast->name() ||
+      !common::AnfAlgo::HasNodeAttr(kOriSelectFormat, kernel_node)) {
+    return;
+  }
+  auto ori_format = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, kOriSelectFormat);
+  builder->SetInputsFormat({ori_format});
+  builder->SetOutputsFormat({ori_format});
+  MS_LOG(INFO) << "Restore the format of Cast op: " << kernel_node->fullname_with_scope() << " to " << ori_format;
+  common::AnfAlgo::EraseNodeAttr(kOriSelectFormat, kernel_node);
+}
+
+void UpdateOutputForBNTrainingUpdateOp(const CNodePtr &kernel_node, const KernelBuildInfoBuilderPtr &builder) {
+  if (common::AnfAlgo::GetCNodeName(kernel_node) != prim::kPrimBNTrainingUpdate->name()) {
+    return;
+  }
+  builder->SetOutputFormat(kOpFormat_NCHW, 0);
+  MS_LOG(INFO) << "set the first output's format of BNTrainingUpdate op: " << kernel_node->fullname_with_scope()
+               << " to " << kOpFormat_NCHW;
+}
+
 void SetAclKernelInfo(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   if (!common::AnfAlgo::HasNodeAttr(kAttrMutableKernel, kernel_node)) {
-    MS_LOG(INFO) << "No kAttrMutableKernel found, cannot set ACL_KERNEL for " << kernel_node->DebugString();
+    MS_LOG(DEBUG) << "No kAttrMutableKernel found, cannot set ACL_KERNEL for " << kernel_node->DebugString();
     return;
   }
 
@@ -1123,10 +1204,12 @@ void SetAclKernelInfo(const CNodePtr &kernel_node) {
   MS_LOG(INFO) << "SUCCESS SET ACL KERNEL FOR" << kernel_node->DebugString();
 
   // For high precision op
-  auto op_name = common::AnfAlgo::GetCNodeName(kernel_node);
-  if (kHighPrecisionOp.count(op_name) != 0) {
-    UpdateInputForHighPrecisionOp(kernel_node, new_builder);
-  }
+  UpdateInputForHighPrecisionOp(kernel_node, new_builder);
+  // Restore the device format of cast op to original value if it has been modified according to conv2d
+  RestoreCastOpFormat(kernel_node, new_builder);
+  // The reshape type of first output of BNTrainingUpdate is NCH
+  // Set the first output's format of BNTrainingUpdate to NCHW to avoid discontinuity between device shapes
+  UpdateOutputForBNTrainingUpdateOp(kernel_node, new_builder);
 
   AnfAlgo::SetSelectKernelBuildInfo(new_builder->Build(), kernel_node.get());
 }
@@ -1144,7 +1227,7 @@ void SetDynamicInputSizeAttrBeforeKernelSelect(const CNodePtr &cnode) {
   size_t input_num = cnode->inputs().size() - 1;
   for (size_t i = 0; i < input_num; ++i) {
     auto input_node = common::AnfAlgo::GetInputNode(cnode, i);
-    dyn_input_sizes.push_back(kernel::CalOutputTupleSize(input_node));
+    (void)dyn_input_sizes.emplace_back(kernel::CalOutputTupleSize(input_node));
   }
   if (std::any_of(dyn_input_sizes.begin(), dyn_input_sizes.end(), [](int64_t s) { return s >= 0; })) {
     common::AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_sizes), cnode);
@@ -1154,17 +1237,28 @@ void SetDynamicInputSizeAttrBeforeKernelSelect(const CNodePtr &cnode) {
 void RefreshDynamicInputSizeAttr(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   if (!common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode)) {
-    MS_LOG(INFO) << "Node has not set kAttrDynInputSizes yet, node: " << cnode->fullname_with_scope();
+    MS_LOG(DEBUG) << "Node has not set kAttrDynInputSizes yet, node: " << cnode->fullname_with_scope();
     return;
   }
   std::vector<int64_t> dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrDynInputSizes);
   auto input_obj_types = AnfAlgo::GetInputKernelObjectTypes(cnode);
-  size_t input_num = cnode->inputs().size() - 1;
-  for (size_t i = 0; i < input_num; ++i) {
+  auto node_inputs_object_type = kernel::TypeIdToKernelObjectType(AnfAlgo::GetAllInputObjectType(cnode));
+  // For the condition node is tuple & kernel is tensor
+  if (node_inputs_object_type.size() == input_obj_types.size()) {
+    for (size_t i = 0; i < input_obj_types.size(); ++i) {
+      if (input_obj_types[i] == kernel::KernelObjectType::TENSOR &&
+          node_inputs_object_type[i] == kernel::KernelObjectType::TUPLE) {
+        dyn_input_sizes[i] = -1;
+      }
+    }
+  }
+  // For the condition kernel is tuple
+  for (size_t i = 0; i < input_obj_types.size(); ++i) {
     if (input_obj_types[i] == kernel::KernelObjectType::TUPLE) {
       dyn_input_sizes[i] = -1;
     }
   }
+
   if (std::any_of(dyn_input_sizes.begin(), dyn_input_sizes.end(), [](int64_t s) { return s >= 0; })) {
     common::AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_sizes), cnode);
   } else {
@@ -1249,7 +1343,7 @@ std::tuple<KernelSelectStatus, std::string, ExceptionType> SelectKernelInfoWithM
     std::map<size_t, std::string> input_to_attr_info;
     if (kernel::GetAicpuOpInputToAttrInfo(kernel_node, &input_to_attr_info) &&
         !common::AnfAlgo::IsDynamicShape(kernel_node)) {
-      ConvertConstInputToAttr(kernel_node, input_to_attr_info);
+      (void)ConvertConstInputToAttr(kernel_node, input_to_attr_info);
     }
 
     FallbackOps(kernel_node);
@@ -1363,10 +1457,21 @@ void SelectKernelInfoAfterKernelSelect(const std::vector<CNodePtr> &nodes) {
 void HandleKernelSelectFailure(const KernelGraphPtr &graph, const CNodePtr &node,
                                const std::pair<std::string, ExceptionType> &failure_info) {
   // The Pynative_mode and task_sink does not support the backoff ability.
-  if (!AnfAlgo::IsEnableKernelSelectBackoff() || (graph == nullptr) || graph->is_from_single_op() ||
-      graph->is_graph_run_mode()) {
+  if (!AnfAlgo::IsEnableKernelSelectBackoff(graph)) {
     MS_EXCEPTION(failure_info.second) << failure_info.first;
   }
+  // Ref op does not support the backoff ability.
+  auto op_info = kernel::tbe::TbeDynamicShapeUtil::FindOp(common::AnfAlgo::GetCNodeName(node), node);
+  if (op_info != nullptr && op_info->is_ref()) {
+    MS_EXCEPTION(failure_info.second) << failure_info.first;
+  }
+
+  if (graph->is_graph_run_mode()) {
+    MS_EXCEPTION(failure_info.second) << failure_info.first
+                                      << "\nThe operator is not supported in task sink mode. You can try to export "
+                                         "environment variable GRAPH_OP_RUN to 1 to execute this operator.";
+  }
+
   MS_LOG(INFO) << "Try to use backoff CPU kernel, node:" << node->fullname_with_scope();
   // Erease  kAttrDynInputSizes before cpu kernel select, since cpu may expand it according to kAttrDynInputSizes
   // and make wrong choose, for example, the TupleToTensor op

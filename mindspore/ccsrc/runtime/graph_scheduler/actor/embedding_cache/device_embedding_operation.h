@@ -22,7 +22,7 @@
 #include <utility>
 #include <set>
 #include "runtime/hardware/device_context.h"
-#include "distributed/embedding_cache/embedding_cache_utils.h"
+#include "include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 #include "runtime/graph_scheduler/actor/embedding_cache/embedding_cache_prefetch_actor.h"
 
 namespace mindspore {
@@ -43,9 +43,9 @@ using distributed::HashTableInfo;
 using mindspore::session::KernelGraph;
 
 // Maximum number of threads for concurrent accelerated cache processing.
-constexpr size_t kMaxThreadNum = 16;
+using distributed::kMaxThreadNum;
 // Maximum number of feature ids processed per thread.
-constexpr size_t kMaxIdsPerThread = 10000;
+using distributed::kMaxIdsPerThread;
 
 class DeviceEmbeddingOperation {
  public:
@@ -62,7 +62,7 @@ class DeviceEmbeddingOperation {
 
   virtual ~DeviceEmbeddingOperation() = default;
 
-  bool Initialize();
+  virtual bool Initialize();
 
   // Analyze the hit/miss info of the local host cache and device cache, and calculate the swapping and
   // mapping information of the missing feature id that needs to be inserted into the cache.
@@ -71,39 +71,14 @@ class DeviceEmbeddingOperation {
                                  bool *host_cache_need_wait_graph) = 0;
 
   // Pull missing embeddings on the device cache from the local host.
-  bool PullCacheFromLocalHostToDevice(const HashTableInfo &hash_info);
+  virtual bool PullCacheFromLocalHostToDevice(const HashTableInfo &hash_info) = 0;
 
   // Push non-hotspot embeddings on the device cache to the local host cache.
-  bool PushCacheFromDeviceToLocalHost(const HashTableInfo &hash_info);
+  virtual bool PushCacheFromDeviceToLocalHost(const HashTableInfo &hash_info) = 0;
 
- protected:
-  // Look up feature weights on Device Embedding Cache:
-  // 1. Update the shape of parameter node.
-  // 2. Infer shape for embedding cache look up kernel(operator name: 'Gather').
-  // 3. Launch embedding cache look up kernel.
-  virtual bool LookupDeviceCache(void *indices, void *embedding_cache, size_t indices_num, size_t cache_size,
-                                 size_t embedding_size, void *outputs) = 0;
-
-  // Update feature weights on Device Embedding Cache:
-  // 1. Update the shape of parameter node.
-  // 2. Infer shape for embedding cache update kernel(operator name: 'ScatterUpdate').
-  // 3. Launch embedding cache update kernel.
-  bool UpdateDeviceCache(void *indices, void *update_value, size_t indices_num, size_t cache_size,
-                         size_t embedding_size, void *embedding_cache);
-
-  // Parse the hit and swap out to device cache information of the currently preprocessed id of the local host cache.
-  bool ParseHostDataHostToDevice(int id, size_t data_step, size_t graph_running_step, bool *host_cache_need_wait_graph);
-
-  // Parse the swap in information from device cache of the currently preprocessed id of the local host cache.
-  bool ParseHostDataDeviceToHost(size_t data_step, size_t graph_running_step, bool *host_cache_need_wait_graph);
-
-  // Build a CNode of embedding cache look up kernel(operator name: 'Gather'), which is used to look up local device
-  // embedding cache.
-  virtual void BuildEmbeddingCacheLookupKernel() = 0;
-
-  // Build a CNode of embedding cache update kernel(operator name: 'ScatterUpdate'), which is used to update local
-  // device embedding cache.
-  virtual void BuildEmbeddingCacheUpdateKernel() = 0;
+  // Get the id range of each server's embedding table slice.
+  virtual void GetRemoteEmbeddingSliceBound(size_t vocab_size, size_t server_num,
+                                            std::vector<std::pair<size_t, size_t>> *remote_embedding_slice_bounds) = 0;
 
   // Async copy host memory to device.
   static bool MemcpyHostToDeviceAsync(void *dst, const void *src, size_t size, const DeviceContext *device_context,
@@ -112,6 +87,21 @@ class DeviceEmbeddingOperation {
   // Async copy device memory to host.
   static bool MemcpyDeviceToHostAsync(void *dst, const void *src, size_t size, const DeviceContext *device_context,
                                       size_t stream_id);
+
+ protected:
+  // Parse the hit and swap out to device cache information of the currently preprocessed id of the local host cache.
+  bool ParseHostDataHostToDevice(int id, size_t data_step, size_t graph_running_step, bool *host_cache_need_wait_graph);
+
+  // Parse the swap in information from device cache of the currently preprocessed id of the local host cache.
+  bool ParseHostDataDeviceToHost(size_t data_step, size_t graph_running_step, bool *host_cache_need_wait_graph);
+
+  // Build a CNode of embedding cache look up kernel, which is used to look up local device
+  // embedding cache.
+  virtual void BuildEmbeddingCacheLookupKernel() = 0;
+
+  // Build a CNode of embedding cache update kernel, which is used to update local
+  // device embedding cache.
+  virtual void BuildEmbeddingCacheUpdateKernel() = 0;
 
   static ParameterPtr NewParameter(const KernelGraphPtr &graph, TypePtr type, const ShapeVector &shape);
 
@@ -133,10 +123,11 @@ class DeviceEmbeddingOperation {
   // range corresponding to the embedding table slice of the process.
   std::pair<int, int> local_device_cache_bounds_;
 
-  // The embedding cache look up kernel node(operator name: 'Gather').
+  // The embedding cache look up kernel node(operator name: 'Gather' for dense mode and 'MapTensorGet' for sparse mode).
   CNodePtr embedding_cache_lookup_node_{nullptr};
 
-  // The embedding cache update kernel node(operator name: 'ScatterUpdate').
+  // The embedding cache update kernel node(operator name: 'ScatterUpdate' for dense mode and 'MapTensorPut' for sparse
+  // mode).
   CNodePtr embedding_cache_update_node_{nullptr};
 
   // The feature ids that have been initialized already.
@@ -145,7 +136,7 @@ class DeviceEmbeddingOperation {
   // Statistics on the cache hit rate of the host and device and the information used to update cache.
   EmbeddingCacheStatisticsInfo *statistics_info_;
 
-  // Cache embeding cache ops kernel graphs.
+  // Cache embedding cache ops kernel graphs.
   std::vector<KernelGraphPtr> embedding_cache_graphs_;
 
   // The device stream used to async memcpy operators and launch device kernels, such as embedding cache look up and

@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -39,6 +39,26 @@ py::object CallPythonPushGlobalParams(const py::object &dict) {
   constexpr auto python_merge_dict = "merge_global_params";
   return python_adapter::CallPyModFn(mod, python_merge_dict, dict);
 }
+
+void FuncGraphToPyData(const ValueDictionaryPtr &value_dict, py::object *global_params_dict) {
+  MS_EXCEPTION_IF_NULL(value_dict);
+  MS_EXCEPTION_IF_NULL(global_params_dict);
+  for (const auto &element : value_dict->value()) {
+    const auto &element_name = element.first;
+    const auto &element_abs = element.second;
+    if (element_abs->IsFromTypeId(FuncGraph::kTypeId)) {
+      auto fg = element_abs->cast<FuncGraphPtr>();
+      MS_EXCEPTION_IF_NULL(fg);
+      auto wrapper_obj = fg->python_obj();
+      if (wrapper_obj != nullptr && wrapper_obj->isa<parse::PyObjectWrapper>()) {
+        auto fn_py_obj = wrapper_obj->cast_ptr<parse::PyObjectWrapper>()->obj();
+        (*global_params_dict)[ValueToPyData(element_name)] = fn_py_obj;
+        MS_LOG(DEBUG) << "Found python function object for " << element_name << ", add it to global dict.";
+      }
+    }
+  }
+  return;
+}
 }  // namespace
 
 // Convert PyInterpret into PyExecute:
@@ -62,6 +82,7 @@ bool PyInterpretToExecute(const pipeline::ResourcePtr &resource) {
     const auto &cnode = node->cast<CNodePtr>();
     MS_LOG(DEBUG) << "cnode: " << cnode->DebugString();
     auto new_cnode = std::make_shared<CNode>(*cnode);
+    new_cnode->CloneUserData(cnode);
     new_cnode->set_input(0, NewValueNode(prim::kPrimPyExecute));
 
     if (!IsValueNode<parse::Script>(cnode->input(input_index_one))) {
@@ -78,9 +99,11 @@ bool PyInterpretToExecute(const pipeline::ResourcePtr &resource) {
                         << cnode->input(input_index_two)->DebugString();
     }
     const auto &global_dict = GetValueNode<ValueDictionaryPtr>(cnode->input(input_index_two));
+    auto value_dict = global_dict->cast<ValueDictionaryPtr>();
     py::object py_global_dict = ValueToPyData(global_dict);
+    (void)FuncGraphToPyData(value_dict, &py_global_dict);
     MS_LOG(DEBUG) << "py_global_dict: " << py::str(py_global_dict);
-    CallPythonPushGlobalParams(py_global_dict);
+    (void)CallPythonPushGlobalParams(py_global_dict);
 
     if (!IsPrimitiveCNode(cnode->input(input_index_three), prim::kPrimMakeDict)) {
       MS_LOG(EXCEPTION) << "The 3rd input should be a dictionary, but got "
@@ -90,7 +113,8 @@ bool PyInterpretToExecute(const pipeline::ResourcePtr &resource) {
     MS_EXCEPTION_IF_NULL(local_dict_cnode);
     const auto &local_dict_keys = local_dict_cnode->input(input_index_one);
     const auto &local_dict_values = local_dict_cnode->input(input_index_two);
-    if (!IsValueNode<ValueTuple>(local_dict_keys) || !IsPrimitiveCNode(local_dict_values, prim::kPrimMakeTuple)) {
+    if ((!IsValueNode<ValueTuple>(local_dict_keys) && !IsPrimitiveCNode(local_dict_keys, prim::kPrimMakeTuple)) ||
+        (!IsValueNode<ValueTuple>(local_dict_values) && !IsPrimitiveCNode(local_dict_values, prim::kPrimMakeTuple))) {
       MS_LOG(EXCEPTION) << "The dictionary's keys and values should be a tuple, but got "
                         << local_dict_cnode->DebugString();
     }

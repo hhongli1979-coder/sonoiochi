@@ -34,8 +34,12 @@ constexpr auto kMixedBitWeightQuantParam = "mixed_bit_weight_quant_param";
 constexpr auto kDataPreprocessParam = "data_preprocess_param";
 constexpr auto kRegistry = "registry";
 constexpr auto kAclOptionParam = "acl_option_cfg_param";
+constexpr auto kAclInitOptionParam = "acl_init_options";
+constexpr auto kAclBuildOptionParam = "acl_build_options";
 constexpr auto kMicroParam = "micro_param";
 constexpr auto kCpuOptionParam = "cpu_option_cfg_param";
+constexpr auto kCustomOppPath = "custom_opp_path";
+constexpr auto kTransformQuantParam = "transform_quant_param";
 }  // namespace
 using ShapeVector = std::vector<int64_t>;
 const int kBatchDim = 0;
@@ -59,25 +63,40 @@ const size_t kIndex1 = 1;
 const size_t kIndex2 = 2;
 const size_t kIndex3 = 3;
 const int64_t kdynDim = -1;
-int DynBatchOrDynImage(const ShapeVector &shape) {
-  if (shape.size() != 4) {
-    MS_LOG(ERROR) << "Do not support input shape which is not equal to 4 (N C H W)";
-    return -1;
+int DynBatchOrDynImage(const mindspore::ProfileConfigs &profile, size_t dynamic_input_index) {
+  int dynamic_type = -1;
+  for (auto &info : profile.input_infos) {
+    if (!info.is_dynamic_shape) {
+      continue;
+    }
+    const auto &shape = info.input_shape;
+    if (shape.size() != kNCHWDimNumber) {
+      MS_LOG(ERROR) << "Dynamic input whose shape is not 4-dimensional is not supported, input shape: " << shape;
+      return -1;
+    }
+    size_t dynamic_dims_count = std::count_if(shape.begin(), shape.end(), [](int64_t dim) { return dim == kdynDim; });
+    if (shape[kIndex0] != kdynDim && dynamic_dims_count == kHWDimNumber) {
+      if (dynamic_type != -1 && dynamic_type != kDynImgSize) {
+        MS_LOG(ERROR) << "Only dynamic batch or dynamic image size is supported, hybrid scenarios are not supported";
+        return -1;
+      }
+      dynamic_type = kDynImgSize;
+    } else if (shape[kIndex0] == kdynDim && dynamic_dims_count == 1) {
+      if (dynamic_type != -1 && dynamic_type != kDynBatchSize) {
+        MS_LOG(ERROR) << "Only dynamic batch or dynamic image size is supported, hybrid scenarios are not supported";
+        return -1;
+      }
+      dynamic_type = kDynBatchSize;
+    } else {
+      MS_LOG(ERROR) << "Only dynamic batch or dynamic image size is supported, input shape: " << shape;
+      return -1;
+    }
   }
-  if (shape[kIndex0] != -1 && ((shape[kIndex1] == kdynDim && shape[kIndex2] == kdynDim && shape[kIndex3] != kdynDim) ||
-                               (shape[kIndex1] == kdynDim && shape[kIndex2] != kdynDim && shape[kIndex3] == kdynDim) ||
-                               (shape[kIndex1] != kdynDim && shape[kIndex2] == kdynDim && shape[kIndex3] == kdynDim))) {
-    return kDynImgSize;
-  }
-  if (shape[kIndex0] == kdynDim && shape[kIndex1] != kdynDim && shape[kIndex2] != kdynDim &&
-      shape[kIndex3] != kdynDim) {
-    return kDynBatchSize;
-  }
-  return -1;
+  return dynamic_type;
 }
 
-std::string CombineDynImgString(const struct mindspore::ProfileConfigs &profile) {
-  ShapeVector shape = profile.input_infos[kIndex0].input_shape;
+std::string CombineDynamicImageString(const struct mindspore::ProfileConfigs &profile, size_t dynamic_input) {
+  ShapeVector shape = profile.input_infos[dynamic_input].input_shape;
   std::string ret = "";
   size_t first_dim = kIndex0, second_dim = kIndex0;
   if (shape[kIndex1] == kdynDim && shape[kIndex2] == kdynDim) {
@@ -91,10 +110,11 @@ std::string CombineDynImgString(const struct mindspore::ProfileConfigs &profile)
     second_dim = kIndex3;
   }
   for (size_t dim_idx = 0; dim_idx < profile.profiles.size(); ++dim_idx) {
-    int64_t min_first = profile.profiles[dim_idx].inputs[kIndex0].min_dims[first_dim];
-    int64_t max_first = profile.profiles[dim_idx].inputs[kIndex0].max_dims[first_dim];
-    int64_t min_second = profile.profiles[dim_idx].inputs[kIndex0].min_dims[second_dim];
-    int64_t max_second = profile.profiles[dim_idx].inputs[kIndex0].max_dims[second_dim];
+    auto &dynamic_item = profile.profiles[dim_idx].inputs[dynamic_input];
+    int64_t min_first = dynamic_item.min_dims[first_dim];
+    int64_t max_first = dynamic_item.max_dims[first_dim];
+    int64_t min_second = dynamic_item.min_dims[second_dim];
+    int64_t max_second = dynamic_item.max_dims[second_dim];
     for (int64_t i = min_first; i <= max_first; ++i) {
       for (int64_t j = min_second; j <= max_second; ++j) {
         ret += std::to_string(i) + "," + std::to_string(j) + ";";
@@ -102,6 +122,20 @@ std::string CombineDynImgString(const struct mindspore::ProfileConfigs &profile)
     }
   }
   ret = ret.substr(0, ret.size() - 1);  // discard the final ";"
+  return ret;
+}
+
+std::vector<size_t> CombineDynamicBatchList(const struct mindspore::ProfileConfigs &profile, size_t dynamic_input) {
+  std::vector<size_t> ret;
+  size_t batch_dim = 0;
+  for (size_t dim_idx = 0; dim_idx < profile.profiles.size(); ++dim_idx) {
+    auto &dynamic_item = profile.profiles[dim_idx].inputs[dynamic_input];
+    int64_t min = dynamic_item.min_dims[batch_dim];
+    int64_t max = dynamic_item.max_dims[batch_dim];
+    for (int64_t i = min; i <= max; ++i) {
+      ret.push_back(LongToSize(i));
+    }
+  }
   return ret;
 }
 
@@ -126,26 +160,50 @@ std::string FindInAscendMap(const std::string &key, const std::map<std::string, 
 
 void SetDynParams(const std::shared_ptr<mindspore::ConverterPara> &param,
                   const std::map<std::string, std::string> &ascend_map) {
-  struct mindspore::ProfileConfigs tmp_profile;
-  if (!mindspore::ProfileParser::Parse(ascend_map, false, &tmp_profile)) {
-    MS_LOG(ERROR) << "Parse dynamic_dims failed";
+  struct mindspore::ProfileConfigs profile_configs;
+  if (!mindspore::ProfileParser::Parse(ascend_map, false, &profile_configs)) {
+    MS_LOG(ERROR) << "Parse input_shape and dynamic_dims failed";
+    return;
   }
-  ShapeVector input_shape_vec = tmp_profile.input_infos[0].input_shape;
-  switch (DynBatchOrDynImage(input_shape_vec)) {
+  const auto &input_infos = profile_configs.input_infos;
+  auto it = ascend_map.find("dynamic_dims");
+  if (it == ascend_map.end()) {
+    MS_LOG(INFO) << "Inputs are not dynamic";
+    return;
+  }
+  std::vector<std::string> dynamic_dims_strs = mindspore::lite::SplitStringToVector(it->second, ';');
+  if (dynamic_dims_strs.size() != input_infos.size()) {
+    MS_LOG(ERROR) << "Invalid dynamic_dims, size " << dynamic_dims_strs.size() << " != input size "
+                  << input_infos.size();
+    return;
+  }
+  std::string one_dym_dims;
+  size_t dynamic_input_index = 0;
+  for (size_t i = 0; i < input_infos.size(); i++) {
+    auto &info = input_infos[i];
+    if (!info.is_dynamic_shape) {
+      continue;
+    }
+    if (one_dym_dims.empty()) {
+      one_dym_dims = dynamic_dims_strs[i];
+      dynamic_input_index = i;
+    } else if (one_dym_dims != dynamic_dims_strs[i]) {
+      MS_LOG(ERROR) << "Do not support different dynamic_dims, one " << one_dym_dims << ", other "
+                    << dynamic_dims_strs[i];
+      return;
+    }
+  }
+  int dynamic_type = DynBatchOrDynImage(profile_configs, dynamic_input_index);
+  switch (dynamic_type) {
     case kDynImgSize:
-      param->aclModelOptionCfgParam.dynamic_image_size = CombineDynImgString(tmp_profile);
+      param->aclModelOptionCfgParam.dynamic_image_size =
+        CombineDynamicImageString(profile_configs, dynamic_input_index);
       break;
     case kDynBatchSize:
-      for (size_t i = 0; i < tmp_profile.profiles.size(); ++i) {  // dynamic batch size
-        int64_t min_batch = tmp_profile.profiles[i].inputs[0].min_dims[kBatchDim];
-        int64_t max_batch = tmp_profile.profiles[i].inputs[0].max_dims[kBatchDim];
-        for (int64_t batch = min_batch; batch <= max_batch; ++batch) {
-          param->aclModelOptionCfgParam.dynamic_batch_size.push_back(batch);
-        }
-      }
+      param->aclModelOptionCfgParam.dynamic_batch_size = CombineDynamicBatchList(profile_configs, dynamic_input_index);
       break;
     default:
-      MS_LOG(ERROR) << "Do not support input shape which is not equal to 4 (N C H W)";
+      MS_LOG(ERROR) << "Do not support input shape";
   }
 }
 
@@ -197,28 +255,24 @@ void ConfigFileParser::SetParamByConfigfile(const std::shared_ptr<mindspore::Con
 
   it = ascend_map.find("output_type");
   if (it != ascend_map.end()) {
-    int32_t val;
-    if (mindspore::lite::ConvertIntNum(it->second, &val)) {
-      param->aclModelOptionCfgParam.output_type = static_cast<mindspore::DataType>(val);
+    auto dtype_str = it->second;
+    if (dtype_str == "FP16") {
+      param->aclModelOptionCfgParam.output_type = DataType::kNumberTypeFloat16;
+    } else if (dtype_str == "FP32") {
+      param->aclModelOptionCfgParam.output_type = DataType::kNumberTypeFloat32;
+    } else if (dtype_str == "UINT8") {
+      param->aclModelOptionCfgParam.output_type = DataType::kNumberTypeUInt8;
     } else {
-      MS_LOG(ERROR) << "Convert output_type failed";
+      MS_LOG(WARNING) << "Unsupported or invalid output_type, using default type";
     }
   }
-
-  it = ascend_map.find("dynamic_dims");
-  if (it != ascend_map.end()) {
-    std::vector<std::string> batch_size_string = mindspore::lite::SplitStringToVector(it->second, ';');
-    if (!CheckBatchStringSupport(batch_size_string)) {
-      MS_LOG(ERROR) << "Do not support different dynamic_dims!";
-      return;
-    }
-    SetDynParams(param, ascend_map);
-  }
+  SetDynParams(param, ascend_map);
 }
 
-int ConfigFileParser::ParseConfigFile(const std::string &config_file_path) {
+int ConfigFileParser::ParseConfigFile(const std::string &config_file_path,
+                                      std::map<int, std::map<std::string, std::string>> *model_param_infos) {
   std::map<std::string, std::map<std::string, std::string>> maps;
-  auto ret = mindspore::lite::ParseConfigFile(config_file_path, &maps);
+  auto ret = mindspore::lite::ParseConfigFile(config_file_path, &maps, model_param_infos);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Parse config file failed.";
     return ret;
@@ -291,6 +345,12 @@ int ConfigFileParser::ParseConfigParam(std::map<std::string, std::map<std::strin
   (void)maps->erase(kCpuOptionParam);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ParseCpuOptionCfgString failed.";
+    return ret;
+  }
+  ret = ParseTransformQuantString(*maps);
+  (void)maps->erase(kTransformQuantParam);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "ParseTransformQuantString failed.";
     return ret;
   }
   return RET_OK;
@@ -404,8 +464,25 @@ int ConfigFileParser::ParseAclOptionCfgString(const std::map<std::string, std::m
       {"buffer_optimize", acl_option_cfg_string_.buffer_optimize},
       {"insert_op_config_file_path", acl_option_cfg_string_.insert_op_config_file_path},
       {"dynamic_image_size", acl_option_cfg_string_.dynamic_image_size},
-      {"aoe_mode", acl_option_cfg_string_.aoe_mode}};
-    return SetMapData(map, parse_map, kAclOptionParam);
+      {"aoe_mode", acl_option_cfg_string_.aoe_mode},
+      {"custom_opp_path", acl_option_cfg_string_.custom_opp_path}};
+    auto ret = SetMapData(map, parse_map, kAclOptionParam);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "set map data failed.";
+      return ret;
+    }
+  }
+  if (maps.find(kAclInitOptionParam) != maps.end()) {
+    const auto &map = maps.at(kAclInitOptionParam);
+    for (const auto &item : map) {
+      acl_option_cfg_string_.init_options_map.emplace(item.first, item.second);
+    }
+  }
+  if (maps.find(kAclBuildOptionParam) != maps.end()) {
+    const auto &map = maps.at(kAclBuildOptionParam);
+    for (const auto &item : map) {
+      acl_option_cfg_string_.build_options_map.emplace(item.first, item.second);
+    }
   }
   return RET_OK;
 }
@@ -413,11 +490,16 @@ int ConfigFileParser::ParseAclOptionCfgString(const std::map<std::string, std::m
 int ConfigFileParser::ParseMicroParamString(const std::map<std::string, std::map<std::string, std::string>> &maps) {
   if (maps.find(kMicroParam) != maps.end()) {
     const auto &map = maps.at(kMicroParam);
-    std::map<std::string, std::string &> parse_map{{"target", micro_param_string_.target},
-                                                   {"codegen_mode", micro_param_string_.codegen_mode},
-                                                   {"debug_mode", micro_param_string_.debug_mode},
-                                                   {"support_parallel", micro_param_string_.support_parallel},
-                                                   {"enable_micro", micro_param_string_.enable_micro}};
+    std::map<std::string, std::string &> parse_map{
+      {"target", micro_param_string_.target},
+      {"codegen_mode", micro_param_string_.codegen_mode},
+      {"debug_mode", micro_param_string_.debug_mode},
+      {"support_parallel", micro_param_string_.support_parallel},
+      {"enable_micro", micro_param_string_.enable_micro},
+      {"save_path", micro_param_string_.save_path},
+      {"project_name", micro_param_string_.project_name},
+      {"keep_original_weight", micro_param_string_.keep_original_weight},
+      {"changeable_weights_name", micro_param_string_.changeable_weights_name}};
     return SetMapData(map, parse_map, kMicroParam);
   }
   return RET_OK;
@@ -427,7 +509,8 @@ int ConfigFileParser::ParseWeightQuantString(const std::map<std::string, std::ma
   if (maps.find(kWeightQuantParam) != maps.end()) {
     const auto &map = maps.at(kWeightQuantParam);
     std::map<std::string, std::string &> parse_map{{"dequant_strategy", weight_quant_string_.dequant_strategy},
-                                                   {"update_mindir", weight_quant_string_.update_mindir}};
+                                                   {"update_mindir", weight_quant_string_.update_mindir},
+                                                   {"max_segments", weight_quant_string_.max_segments}};
     return SetMapData(map, parse_map, kWeightQuantParam);
   }
   return RET_OK;
@@ -438,7 +521,23 @@ int ConfigFileParser::ParseCpuOptionCfgString(const std::map<std::string, std::m
     const auto &map = maps.at(kCpuOptionParam);
     std::map<std::string, std::string &> parse_map{{"architecture", cpu_option_cfg_string_.architecture},
                                                    {"instruction", cpu_option_cfg_string_.instruction}};
-    return SetMapData(map, parse_map, kCpuOptionParam);
+    auto ret = SetMapData(map, parse_map, kCpuOptionParam);
+    if (cpu_option_cfg_string_.architecture.empty() || cpu_option_cfg_string_.instruction.empty()) {
+      MS_LOG(WARNING) << "[cpu_option_cfg_param] set incompletely, the model won't do optimize for cpu, please "
+                         "check the parameter architecture and instruction are correct.";
+    }
+    return ret;
+  }
+  return RET_OK;
+}
+
+int ConfigFileParser::ParseTransformQuantString(const std::map<std::string, std::map<std::string, std::string>> &maps) {
+  if (maps.find(kTransformQuantParam) != maps.end()) {
+    const auto &map = maps.at(kTransformQuantParam);
+    std::map<std::string, std::string &> parse_map{
+      {"export_precision_mode", transform_quant_string_.export_precision_mode},
+    };
+    return SetMapData(map, parse_map, kTransformQuantParam);
   }
   return RET_OK;
 }

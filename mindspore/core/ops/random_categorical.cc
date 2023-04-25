@@ -82,7 +82,7 @@ void AddNumSample(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   if (nun_sample_arg->isa<abstract::AbstractScalar>()) {
     auto num_sample_input_type = nun_sample_arg->BuildType();
     auto value = nun_sample_arg->BuildValue();
-    if (value->isa<AnyValue>()) {
+    if (value->isa<ValueAny>()) {
       return;
     }
     if (num_sample_input_type->type_id() == kNumberTypeInt64) {
@@ -128,7 +128,7 @@ void AddSeed(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input
   if (seed_arg->isa<abstract::AbstractScalar>()) {
     auto seed_input_type = seed_arg->BuildType();
     auto value = seed_arg->BuildValue();
-    if (value->isa<AnyValue>()) {
+    if (value->isa<ValueAny>()) {
       return;
     }
     if (seed_input_type->type_id() == kNumberTypeInt64) {
@@ -179,6 +179,7 @@ TypePtr RandomCategoricalInferType(const PrimitivePtr &prim, const std::vector<A
   (void)CheckAndConvertUtils::CheckTypeValid("seed", input_args[kInputIndex2]->BuildType(), valid_seed_types,
                                              prim_name);
   auto dtype_value = prim->GetAttr("dtype");
+  MS_EXCEPTION_IF_NULL(dtype_value);
   if (!dtype_value->isa<Type>()) {
     MS_EXCEPTION(TypeError) << "For RandomPoisson, the dtype of " + prim_name + " is invalid!";
   }

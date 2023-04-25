@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,12 +25,12 @@
 #include <utility>
 #include <string>
 
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/primitive.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/contract.h"
-#include "backend/common/optimizer/helper.h"
+#include "include/backend/optimizer/helper.h"
 #include "plugin/device/gpu/hal/device/kernel_info_setter.h"
 
 namespace mindspore {
@@ -125,7 +125,7 @@ std::pair<size_t, bool> GetCoverIndex(const std::vector<AnfNodeIndex> &inplace_n
   auto second_node = inplace_node[1].node;
   if (common::AnfAlgo::GetCNodeName(first_node) != kConv2DBackpropInputOpName ||
       common::AnfAlgo::GetCNodeName(second_node) != kConv2DBackpropInputOpName) {
-    return {0, false};
+    return {0, true};
   }
 
   auto first_node_prim = common::AnfAlgo::GetCNodePrimitive(first_node);

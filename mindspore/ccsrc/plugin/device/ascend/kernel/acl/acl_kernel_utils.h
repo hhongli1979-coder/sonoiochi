@@ -27,6 +27,7 @@
 #include "transform/graph_ir/convert.h"
 #include "kernel/oplib/oplib.h"
 #include "kernel/oplib/super_bar.h"
+#include "runtime/pynative/op_runtime_info.h"
 
 namespace mindspore {
 namespace kernel {
@@ -52,7 +53,9 @@ class AclOpDesc {
 
   void AddTensorDesc(const std::vector<GeTensorDescPtr> &inputs, const std::vector<GeTensorDescPtr> &outputs);
   void AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vector<size_t> &input_size_list,
-                  const std::vector<AddressPtr> &outputs, const std::vector<size_t> &output_size_list);
+                  const std::vector<AddressPtr> &outputs, const std::vector<size_t> &output_size_list,
+                  const std::vector<std::string> &input_names, const std::vector<std::string> &output_names,
+                  const std::map<int, tensor::TensorPtr> &const_input_list);
   void ProcessAclAttrs(const std::string &attr_name, const ValuePtr &value, const ProcessAttrMode &mode);
   void ClearNullTensor();
 
@@ -111,7 +114,7 @@ class AclUtils {
 
   static std::vector<GeTensorDescPtr> GetInputTensorDesc(const AnfNodePtr &anf_node);
 
-  static ShapeVector UpdateShape(const ShapeVector &shape, const std::string &format, const AnfNodePtr &node);
+  static void UpdateShape(const AnfNodePtr &node, ShapeVector *shape, std::string *format);
 
   static int GetOutputKernelIdxByGraphIdx(const AnfNodePtr &node, size_t ori_idx);
 

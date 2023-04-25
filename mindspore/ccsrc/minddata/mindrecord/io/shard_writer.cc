@@ -596,7 +596,7 @@ Status ShardWriter::MergeBlobData(const std::vector<string> &blob_fields,
     auto &blob = row_bin_data.at(blob_fields[0]);
     auto blob_size = blob->size();
     *output = std::make_shared<std::vector<uint8_t>>(blob_size);
-    std::copy(blob->begin(), blob->end(), (*output)->begin());
+    (void)std::copy(blob->begin(), blob->end(), (*output)->begin());
   } else {
     size_t output_size = 0;
     for (auto &field : blob_fields) {
@@ -614,9 +614,9 @@ Status ShardWriter::MergeBlobData(const std::vector<string> &blob_fields,
         buf[buf.size() - 1 - i] = (std::numeric_limits<uint8_t>::max()) & blob_size;
         blob_size >>= 8u;
       }
-      std::copy(buf.begin(), buf.end(), (*output)->begin() + idx);
+      (void)std::copy(buf.begin(), buf.end(), (*output)->begin() + idx);
       idx += buf.size();
-      std::copy(b->begin(), b->end(), (*output)->begin() + idx);
+      (void)std::copy(b->begin(), b->end(), (*output)->begin() + idx);
       idx += b->size();
     }
   }
@@ -1104,7 +1104,7 @@ Status ShardWriter::SerializeRawData(std::map<uint64_t, std::vector<json>> &raw_
     thread_num = kThreadNumber;
   }
   // Set the number of samples processed by each thread
-  int group_num = ceil(row_count * 1.0 / thread_num);
+  int group_num = static_cast<int>(ceil(row_count * 1.0 / thread_num));
   std::vector<std::thread> thread_set(thread_num);
   int work_thread_num = 0;
   for (uint32_t x = 0; x < thread_num; ++x) {

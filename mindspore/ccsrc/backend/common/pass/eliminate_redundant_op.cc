@@ -17,10 +17,10 @@
 #include <memory>
 #include <utility>
 #include "utils/hash_map.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
-#include "backend/common/optimizer/helper.h"
+#include "include/backend/optimizer/helper.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "kernel/common_utils.h"
 
@@ -125,6 +125,9 @@ const AnfNodePtr EliminateRedundantOp::ProcessMatchedNodes(const FuncGraphPtr &f
                             (*pass_vector)[idx + 1].first->input((*pass_vector)[idx + 1].second));
       } else {
         new_node->set_input((*pass_vector)[idx].second, (*pass_vector)[idx + 1].first);
+      }
+      if (IsPrimitiveCNode(new_node, prim::kPrimDepend)) {
+        new_node->set_abstract(new_node->input(1)->abstract());
       }
       (*pass_vector)[idx].first = new_node;
     }

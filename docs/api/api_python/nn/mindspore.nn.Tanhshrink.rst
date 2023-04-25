@@ -10,7 +10,8 @@ mindspore.nn.Tanhshrink
     Tanhshrink函数定义为：
 
     .. math::
-        tanhshrink(x_i) =x_i- \frac{\exp(x_i) - \exp(-x_i)}{\exp(x_i) + \exp(-x_i)} = x_i-\frac{\exp(2x_i) - 1}{\exp(2x_i) + 1},
+        tanhshrink(x_i) =x_i- \frac{\exp(x_i) - \exp(-x_i)}{\exp(x_i) + \exp(-x_i)}
+        = x_i-\frac{\exp(2x_i) - 1}{\exp(2x_i) + 1},
 
     其中 :math:`x_i` 是输入Tensor的元素。
 
@@ -18,7 +19,7 @@ mindspore.nn.Tanhshrink
         - **x** (Tensor) - 任意维度的Tensor。
 
     输出：
-        Tensor，数据类型和shape与 `x` 的相同。
+        Tensor，其shape与 `x` 的相同。
 
     异常：
         - **TypeError** - `x` 不是一个Tensor。

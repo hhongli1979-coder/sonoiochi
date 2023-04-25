@@ -19,6 +19,7 @@
 #include <memory>
 #include <vector>
 #include <algorithm>
+#include <unordered_set>
 #include "src/common/primitive_t_utils.h"
 #include "tools/common/node_util.h"
 #include "tools/common/tensor_util.h"
@@ -31,9 +32,15 @@
 #include "tools/optimizer/graph/lite_tensor_extractor.h"
 #include "nnacl/op_base.h"
 #include "ops/op_utils.h"
+#include "tools/optimizer/format/to_nchw_format.h"
+#include "tools/optimizer/format/to_nhwc_format.h"
+#include "tools/common/graph_util.h"
+#include "src/common/common.h"
 
 namespace mindspore {
 namespace opt {
+static const std::unordered_set<schema::PrimitiveType> kNNACLToOpsInfer = {schema::PrimitiveType_Abs,
+                                                                           schema::PrimitiveType_Resize};
 namespace {
 constexpr int kInputChannal = 3;
 constexpr size_t INITIAL_SIZE = 1024;
@@ -60,6 +67,22 @@ tensor::TensorPtr NewTensorInfo(const lite::Tensor *tensor) {
   }
   return tensor_info;
 }
+
+STATUS ConvertAbstract(const AbstractBasePtr &src_abs, AbstractBasePtr *dst_abs, bool change,
+                       FormatTransNodeType perm) {
+  if (SetAbstractTensorInfo(src_abs) != RET_OK) {
+    MS_LOG(ERROR) << "SetAbstractTensorInfo failed";
+    return lite::RET_ERROR;
+  }
+  *dst_abs = src_abs;
+  if (change) {
+    if (ConvertAbstractFormatShape(*dst_abs, perm) != RET_OK) {
+      MS_LOG(ERROR) << "ConvertAbstract failed";
+      return lite::RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
 }  // namespace
 
 bool NodeInferShape::JudgeOpSupportInfer(const CNodePtr &cnode) {
@@ -71,6 +94,10 @@ bool NodeInferShape::JudgeOpSupportInfer(const CNodePtr &cnode) {
   if (prim_t == nullptr) {
     return false;
   }
+
+  if (kNNACLToOpsInfer.find(prim_t->value.type) != kNNACLToOpsInfer.end()) {
+    return false;
+  }
   auto parameter_gen =
     lite::PopulateRegistry::GetInstance()->GetParameterCreator(static_cast<int>(prim_t->value.type), lite::SCHEMA_CUR);
   if (parameter_gen == nullptr) {
@@ -80,7 +107,7 @@ bool NodeInferShape::JudgeOpSupportInfer(const CNodePtr &cnode) {
   return true;
 }
 
-STATUS NodeInferShape::InferShape(const CNodePtr &cnode) {
+STATUS NodeInferShape::InferShapeByNNACL(const CNodePtr &cnode) {
   MS_ASSERT(cnode != nullptr);
   auto anf_prim = GetValueNode<std::shared_ptr<Primitive>>(cnode->input(0));
   if (anf_prim == nullptr) {
@@ -158,6 +185,216 @@ STATUS NodeInferShape::InferShape(const CNodePtr &cnode) {
                        [](const lite::Tensor *output) { return output->format(); });
   (void)anf_prim->AddAttr(kOutputsFormat, MakeValue(outputs_format));
   return ret;
+}
+
+STATUS NodeInferShape::InferShape(const CNodePtr &cnode) {
+  MS_ASSERT(cnode != nullptr);
+  auto cur_op_can_infer = JudgeOpSupportInfer(cnode);
+  STATUS status;
+  if (cur_op_can_infer) {
+    status = InferShapeByNNACL(cnode);
+  } else {
+    status = InferShapeByOps(cnode, true);
+  }
+  return status;
+}
+
+STATUS NodeInferShape::OpsInferShape(const PrimitivePtr &anf_prim, const AbstractBasePtrList &abs_list,
+                                     AbstractBasePtr *result, bool invalid) {
+  auto found = abstract::GetPrimitiveInferImpl(anf_prim);
+  if (!found.has_value()) {
+    MS_LOG(ERROR) << "Can't find the infer impl for ops: " << anf_prim->name();
+    return lite::RET_ERROR;
+  }
+  auto infer = found.value();
+  if (!infer.IsImplInferShapeAndType()) {
+    MS_LOG(ERROR) << "For ops: " << anf_prim->name() << ", the InferShapeAndType is not implemented.";
+    return lite::RET_ERROR;
+  }
+
+  *result = found->InferShapeAndType(nullptr, anf_prim, abs_list);
+  if (*result == nullptr) {
+    MS_LOG(ERROR) << "For ops: " << anf_prim->name() << ", call InferShapeAndType failed.";
+    return lite::RET_ERROR;
+  }
+  return RET_OK;
+}
+
+STATUS NodeInferShape::ConvertAbstractListToNCOrNH(const CNodePtr &cnode, AbstractBasePtrList abs_list,
+                                                   FormatTransNodeType perm, bool *changed) {
+  MS_ERROR_IF_NULL_W_RET_VAL(cnode, lite::RET_ERROR);
+  MS_ERROR_IF_NULL_W_RET_VAL(changed, lite::RET_ERROR);
+  std::vector<size_t> insert_index;
+  *changed = false;
+  if (GetFormatSensitiveOpInsertIndex(cnode, &insert_index) != RET_OK) {
+    MS_LOG(ERROR) << "GetFormatSensitiveOpInsertIndex failed.";
+    return RET_ERROR;
+  }
+  if (insert_index.size() == 0) {
+    MS_LOG(DEBUG) << "op don't meet condition.";
+    return lite::RET_OK;
+  }
+  *changed = true;
+  for (auto &index : insert_index) {
+    if ((index < 1) || index > abs_list.size()) {
+      MS_LOG(ERROR) << "index is invalid.";
+      return lite::RET_ERROR;
+    }
+    if (ConvertAbstractFormatShape(abs_list[index - 1], perm) != lite::RET_OK) {
+      MS_LOG(ERROR) << "ConvertAbstract failed.";
+      return lite::RET_ERROR;
+    }
+  }
+  return lite::RET_OK;
+}
+
+STATUS NodeInferShape::SetCNodeAbstractByConvert(const CNodePtr &cnode, const AbstractBasePtr &result, STATUS infer_ret,
+                                                 bool change, FormatTransNodeType perm) {
+  AbstractBasePtr abs = result;
+  if (abs == nullptr) {
+    abs = cnode->abstract();
+    if (abs == nullptr) {
+      MS_LOG(ERROR) << "abstract is nullptr.";
+      return lite::RET_ERROR;
+    }
+  }
+  size_t output_size;
+  if (utils::isa<abstract::AbstractTuple>(abs)) {
+    auto abs_tuple = abs->cast_ptr<abstract::AbstractTuple>();
+    AbstractBasePtrList abstract_list;
+    output_size = abs_tuple->size();
+    if (output_size == 0 || (*abs_tuple)[0]->isa<abstract::AbstractScalar>()) {
+      ShapeVector ori_shape = {static_cast<int64_t>(output_size)};
+      BaseShapePtr new_shape = std::make_shared<abstract::Shape>(ori_shape);
+      TypeId type_id = static_cast<TypeId>(kNumberTypeFloat32);
+
+      if (output_size != 0) {
+        auto scalar_type_ptr = (*abs_tuple)[0]->cast<abstract::AbstractScalarPtr>()->GetTypeTrack();
+        MS_CHECK_TRUE_MSG(scalar_type_ptr != nullptr, RET_ERROR, "type_ptr is nullptr");
+        type_id = scalar_type_ptr->type_id();
+      }
+      auto type_ptr = TypeIdToType(type_id);
+      auto out_abs = std::make_shared<abstract::AbstractTensor>(type_ptr, new_shape);
+      AbstractBasePtr new_result;
+      if (ConvertAbstract(out_abs, &new_result, change, perm) != RET_OK) {
+        MS_LOG(ERROR) << "ConvertAbstract failed.";
+        return lite::RET_ERROR;
+      }
+      cnode->set_abstract(new_result);
+      output_size = 1;
+    } else {
+      for (size_t it = 0; it < output_size; ++it) {
+        auto abs_temp = (*abs_tuple)[it];
+        AbstractBasePtr new_result;
+        if (ConvertAbstract(abs_temp, &new_result, change, perm) != RET_OK) {
+          MS_LOG(ERROR) << "ConvertAbstract failed.";
+          return lite::RET_ERROR;
+        }
+        abstract_list.emplace_back(new_result);
+      }
+      auto new_abstract_list = std::make_shared<abstract::AbstractTuple>(abstract_list);
+      CHECK_NULL_RETURN(new_abstract_list);
+      cnode->set_abstract(new_abstract_list);
+    }
+  } else if (utils::isa<abstract::AbstractTensor>(abs)) {
+    AbstractBasePtr new_result;
+    if (ConvertAbstract(abs, &new_result, change, perm) != RET_OK) {
+      MS_LOG(ERROR) << "ConvertAbstract failed.";
+      return lite::RET_ERROR;
+    }
+    cnode->set_abstract(new_result);
+    output_size = 1;
+  } else if (utils::isa<abstract::AbstractScalar>(abs)) {
+    ShapeVector ori_shape = {1};
+    BaseShapePtr new_shape = std::make_shared<abstract::Shape>(ori_shape);
+    auto scalar_type_ptr = abs->cast<abstract::AbstractScalarPtr>()->GetTypeTrack();
+    MS_CHECK_TRUE_MSG(scalar_type_ptr != nullptr, RET_ERROR, "type_ptr is nullptr");
+    auto out_abs = std::make_shared<abstract::AbstractTensor>(scalar_type_ptr, new_shape);
+    AbstractBasePtr new_result;
+    if (ConvertAbstract(out_abs, &new_result, change, perm) != RET_OK) {
+      MS_LOG(ERROR) << "ConvertAbstract failed.";
+      return lite::RET_ERROR;
+    }
+    cnode->set_abstract(new_result);
+    output_size = 1;
+  } else {
+    MS_LOG(ERROR) << "Unknown abstract type :" << abs;
+    return lite::RET_ERROR;
+  }
+
+  std::vector<int64_t> outputs_format(output_size, NHWC);
+  auto anf_prim = GetValueNode<std::shared_ptr<Primitive>>(cnode->input(0));
+  if (anf_prim == nullptr) {
+    MS_LOG(ERROR) << "primitive is nullptr";
+    return lite::RET_ERROR;
+  }
+  (void)anf_prim->AddAttr(kOutputsFormat, MakeValue(outputs_format));
+  return lite::RET_OK;
+}
+
+STATUS NodeInferShape::InferShapeByOps(const CNodePtr &cnode, bool invalid) {
+  CHECK_NULL_RETURN(cnode);
+  STATUS infer_ret = RET_OK;
+  AbstractBasePtrList abs_list;
+  if (LiteTensorExtractor::GetCNodeInputAbstractLists(cnode, &abs_list) != RET_OK) {
+    MS_LOG(ERROR) << "GetCNodeInputAbstractLists failed.";
+    return lite::RET_ERROR;
+  }
+
+  auto anf_prim = GetValueNode<std::shared_ptr<Primitive>>(cnode->input(0));
+  if (anf_prim == nullptr) {
+    MS_LOG(ERROR) << "primitive is nullptr";
+    return lite::RET_ERROR;
+  }
+  (void)anf_prim->AddAttr(kInferDone, MakeValue<bool>(false));
+
+  if (LiteTensorExtractor::GetCNodeConstInputToAbstract(cnode, abs_list, fmk_type_, train_flag_) != RET_OK) {
+    MS_LOG(ERROR) << "GetCNodeConstInputToAbstract failed.";
+    return RET_ERROR;
+  }
+  Format ori_format = Format::NHWC;
+  if (anf_prim->GetAttr(mindspore::ops::kFormat) != nullptr) {
+    ori_format = static_cast<Format>(GetValue<int64_t>(anf_prim->GetAttr(mindspore::ops::kFormat)));
+  }
+  bool changed = false;
+  if (ori_format == Format::NHWC) {
+    if (ConvertAbstractListToNCOrNH(cnode, abs_list, kNHWC2NCHW, &changed) != RET_OK) {
+      MS_LOG(ERROR) << "ConvertAbstractToNCOrNH failed.";
+      return RET_ERROR;
+    }
+  }
+  (void)anf_prim->AddAttr(ops::kFormat, MakeValue<int64_t>(static_cast<int>(Format::NCHW)));
+  AbstractBasePtr result;
+  try {
+    infer_ret = OpsInferShape(anf_prim, abs_list, &result, invalid);
+  } catch (const std::exception &e) {
+    std::cout << e.what() << std::endl;
+    if (invalid) {
+      infer_ret = lite::RET_INFER_INVALID;
+    } else {
+      infer_ret = RET_ERROR;
+    }
+  }
+  if (invalid) {
+    if (infer_ret != RET_OK) {
+      infer_ret = lite::RET_INFER_INVALID;
+    }
+  }
+  (void)anf_prim->AddAttr(ops::kFormat, MakeValue<int64_t>(static_cast<int64_t>(ori_format)));
+  if (infer_ret == lite::RET_OK) {
+    (void)anf_prim->AddAttr(kInferDone, MakeValue<bool>(true));
+  }
+  if (infer_ret == lite::RET_OK || infer_ret == lite::RET_INFER_INVALID) {
+    auto set_status = SetCNodeAbstractByConvert(cnode, result, infer_ret, changed, kNCHW2NHWC);
+    if (set_status != lite::RET_OK) {
+      MS_LOG(ERROR) << "SetCNodeAbstractByConvert failed: " << cnode->fullname_with_scope();
+      return set_status;
+    }
+  } else {
+    MS_LOG(WARNING) << "OpsInferShape failed.";
+  }
+
+  return infer_ret;
 }
 
 std::vector<int> NodeInferShape::GetInputShape(const CNodePtr &cnode, size_t index) {

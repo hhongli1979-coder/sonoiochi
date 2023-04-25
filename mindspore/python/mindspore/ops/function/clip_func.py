@@ -23,7 +23,7 @@ from mindspore.nn.cell import Cell
 from mindspore.common.tensor import Tensor
 from mindspore.common import dtype as mstype
 from mindspore.ops.primitive import constexpr
-from mindspore._checkparam import Rel, Validator
+from mindspore import _checkparam as Validator
 from mindspore.ops._primitive_cache import _get_cache_prim
 
 __all__ = [
@@ -73,8 +73,7 @@ def clip_by_value(x, clip_value_min=None, clip_value_max=None):
 
     Args:
           x (Union(Tensor, list[Tensor], tuple[Tensor])): Input data, which type is Tensor or a list or tuple of Tensor.
-                                                         The shape of Tensor is :math:`(N,*)` where :math:`*` means,
-                                                         any number of additional dimensions.
+            Tensors of arbitrary dimensions are supported.
           clip_value_min (Union(Tensor, float, int)): The minimum value. Default: None.
           clip_value_max (Union(Tensor, float, int)): The maximum value. Default: None.
 
@@ -109,11 +108,12 @@ def clip_by_value(x, clip_value_min=None, clip_value_max=None):
         >>> x = Tensor(np.array([[1., 25., 5., 7.], [4., 11., 6., 21.]]), mindspore.float32)
         >>> y = Tensor(np.array([[1., 25., 5., 7.], [4., 11., 6., 21.]]), mindspore.float32)
         >>> output = ops.clip_by_value([x,y], min_value, max_value)
-        >>> print(output)
-        [[[ 5. 20.  5.  7.]
-          [ 5. 11.  6. 20.]],
-         [[ 5. 20.  5.  7.]
-          [ 5. 11.  6. 20.]]]
+        >>> for out in output:
+        ...     print(out)
+        [[ 5. 20.  5.  7.]
+         [ 5. 11.  6. 20.]]
+        [[ 5. 20.  5.  7.]
+         [ 5. 11.  6. 20.]]
     """
     def _clip_by_value(clip_min, clip_max, x):
         if not isinstance(x, Tensor):
@@ -151,17 +151,17 @@ def clip_by_value(x, clip_value_min=None, clip_value_max=None):
     return results
 
 
-def clamp(x, min=None, max=None):
+def clamp(input, min=None, max=None):
     r"""
     Clamps tensor values between the specified minimum value and maximum value.
 
-    Limits the value of :math:`x` to a range, whose lower limit is `min` and upper limit is `max` .
+    Limits the value of :math:`input` to a range, whose lower limit is `min` and upper limit is `max` .
 
     .. math::
 
         out_i= \left\{
         \begin{array}{align}
-            max & \text{ if } x_i\ge  max \\
+            max & \text{ if } x_i\ge max \\
             x_i & \text{ if } min \lt x_i \lt max \\
             min & \text{ if } x_i \le min \\
         \end{array}\right.
@@ -171,22 +171,21 @@ def clamp(x, min=None, max=None):
         - When `min` is None and `max` is not None, the elements in Tensor larger than `max` will become `max`;
         - When `min` is not None and `max` is None, the elements in Tensor smaller than `min` will become `min`;
         - If `min` is greater than `max`, the value of all elements in Tensor will be set to `max`;
-        - The data type of `x`, `min` and `max` should support implicit type conversion and cannot be bool type.
+        - The data type of `input`, `min` and `max` should support implicit type conversion and cannot be bool type.
 
     Args:
-          x (Union(Tensor, list[Tensor], tuple[Tensor])): Input data, which type is Tensor or a list or tuple of Tensor.
-                                                         The shape of Tensor is :math:`(N,*)` where :math:`*` means,
-                                                         any number of additional dimensions.
-          min (Union(Tensor, float, int)): The minimum value. Default: None.
-          max (Union(Tensor, float, int)): The maximum value. Default: None.
+          input (Union(Tensor, list[Tensor], tuple[Tensor])): Input data, which type is Tensor or a list or tuple of
+            Tensor. Tensors of arbitrary dimensions are supported.
+          min (Union(Tensor, float, int), optional): The minimum value. Default: None.
+          max (Union(Tensor, float, int), optional): The maximum value. Default: None.
 
     Returns:
           Union(Tensor, tuple[Tensor], list[Tensor]), a clipped Tensor or a tuple or a list of clipped Tensor.
-          The data type and shape are the same as x.
+          The data type and shape are the same as input.
 
     Raises:
           ValueError: If both `min` and `max` are None.
-          TypeError: If the type of `x` is not in Tensor or list[Tensor] or tuple[Tensor].
+          TypeError: If the type of `input` is not in Tensor or list[Tensor] or tuple[Tensor].
           TypeError: If the type of `min` is not in None, Tensor, float or int.
           TypeError: If the type of `max` is not in None, Tensor, float or int.
 
@@ -211,13 +210,14 @@ def clamp(x, min=None, max=None):
         >>> x = Tensor(np.array([[1., 25., 5., 7.], [4., 11., 6., 21.]]), mindspore.float32)
         >>> y = Tensor(np.array([[1., 25., 5., 7.], [4., 11., 6., 21.]]), mindspore.float32)
         >>> output = ops.clamp([x,y], min_value, max_value)
-        >>> print(output)
-        [[[ 5. 20.  5.  7.]
-          [ 5. 11.  6. 20.]],
-         [[ 5. 20.  5.  7.]
-          [ 5. 11.  6. 20.]]]
+        >>> for out in output:
+        ...     print(out)
+        [[ 5. 20.  5.  7.]
+         [ 5. 11.  6. 20.]]
+        [[ 5. 20.  5.  7.]
+         [ 5. 11.  6. 20.]]
     """
-    return clip_by_value(x, min, max)
+    return clip_by_value(input, min, max)
 
 
 def clip(x, min=None, max=None):
@@ -267,7 +267,7 @@ class _ClipByGlobalNorm(Cell):
         if use_norm is not None:
             raise ValueError(f"For '{self.cls_name}', input 'use_norm' only supports None currently, "
                              f"but got 'use_norm': {use_norm}")
-        Validator.check_number("clip_norm", clip_norm, 0.0, Rel.GT, self.cls_name)
+        Validator.check_number("clip_norm", clip_norm, 0.0, Validator.GT, self.cls_name)
         self.clip_norm = Tensor([clip_norm], mstype.float32)
         self.hyper_map = C.HyperMap()
         self.greater_equal = P.GreaterEqual()
@@ -283,7 +283,7 @@ class _ClipByGlobalNorm(Cell):
 
 @constexpr
 def _check_value(clip_norm):
-    Validator.check_number("clip_norm", clip_norm, 0.0, Rel.GT, "clip_by_global_norm")
+    Validator.check_number("clip_norm", clip_norm, 0.0, Validator.GT, "clip_by_global_norm")
     return clip_norm
 
 
@@ -299,8 +299,6 @@ def clip_by_global_norm(x, clip_norm=1.0, use_norm=None):
 
     Args:
         x (Union(tuple[Tensor], list[Tensor])): Input data to clip.
-          The shape of each Tensor in tuple is :math:`(N,*)` where :math:`*` means,
-          any number of additional dimensions.
         clip_norm (Union(float, int)): The clipping ratio, it should be greater than 0. Default: 1.0
         use_norm (None): The global norm. Default: None. Currently only none is supported.
 

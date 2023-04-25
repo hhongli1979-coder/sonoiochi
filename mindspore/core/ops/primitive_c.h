@@ -62,7 +62,7 @@ class MS_CORE_API OpPrimCRegister {
   /// \brief Get PrimCMap of the OpPrimCRegister singleton.
   ///
   /// \return The PrimCMap of the OpPrimCRegister singleton.
-  const HashMap<std::string, OpPrimCDefineFunc> &GetPrimCMap();
+  const HashMap<std::string, OpPrimCDefineFunc> &GetPrimCMap() const;
 
   /// \brief Add an element into the PrimCMap of the OpPrimCRegister singleton.
   ///
@@ -84,6 +84,7 @@ class MS_CORE_API OpPrimCRegisterHelper {
   /// param[in] fn The input end side operator.
   OpPrimCRegisterHelper(const std::string &kname, const OpPrimCDefineFunc &fn) {
     OpPrimCRegister::GetInstance().SetPrimCMap(kname, fn);
+    (void)id_;  // make compiler happy on macos
   }
 
   /// Destructor of OpPrimCRegisterHelper.

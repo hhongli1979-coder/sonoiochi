@@ -20,7 +20,7 @@ from mindspore import context
 context.set_context(mode=context.GRAPH_MODE)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
@@ -37,7 +37,7 @@ def test_repeat_interleave():
             self.func = ops.repeat_interleave
 
         def construct(self, x):
-            return self.func(x, repeats=2, dim=0)
+            return self.func(x, repeats=2, axis=0)
 
     x = Tensor(np.array([[0, 1, 2], [3, 4, 5]]), ms.int32)
     expect = Tensor(
@@ -888,7 +888,7 @@ def test_generate_inverse_index():
     Description: Verify the result of ms_len_with_iterable_check
     Expectation: success
     """
-    from mindspore.ops._grad.grad_array_ops import _generate_inverse_index
+    from mindspore.ops._grad_experimental.grad_array_ops import _generate_inverse_index
 
     class Net(nn.Cell):
         def __init__(self):
@@ -901,64 +901,6 @@ def test_generate_inverse_index():
     axis = 2
     net = Net()
     assert net(x_shape, axis) == (1, 2, 0)
-
-
-@pytest.mark.level1
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_split_shape_index():
-    """
-    Feature: ms_len_with_iterable_check func
-    Description: Verify the result of ms_len_with_iterable_check
-    Expectation: success
-    """
-    from mindspore.ops._grad.grad_math_ops import _split_shape_index
-
-    class Net(nn.Cell):
-        def __init__(self):
-            super(Net, self).__init__()
-            self.func = _split_shape_index
-
-        def construct(self, input_shape, axis):
-            return self.func(input_shape, axis)
-    input_shape = (2, 3, 4, 4)
-    axis = 3
-    net = Net()
-    out1, out2 = net(input_shape, axis)
-    assert  out1 == (4, 24)
-    assert  out2 == (3, 0, 1, 2)
-
-
-@pytest.mark.level1
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_bias_add_gradgrad_helper():
-    """
-    Feature: ms_len_with_iterable_check func
-    Description: Verify the result of ms_len_with_iterable_check
-    Expectation: success
-    """
-    from mindspore.ops._grad.grad_nn_ops import bias_add_gradgrad_helper
-
-    class Net(nn.Cell):
-        def __init__(self, data_format):
-            super(Net, self).__init__()
-            self.func = bias_add_gradgrad_helper
-            self.data_format = data_format
-
-        def construct(self, shape, bias_shape):
-            return self.func(shape, bias_shape, self.data_format)
-    shape = (2, 3, 4, 4)
-    bias_shape = (1, 3)
-    data_format = "NCHW"
-    net = Net(data_format)
-    out1, out2 = net(shape, bias_shape)
-    assert out1 == (1, 1, 3, 1, 1)
-    assert out2 == (2, 1, 4, 4)
 
 
 @pytest.mark.level1

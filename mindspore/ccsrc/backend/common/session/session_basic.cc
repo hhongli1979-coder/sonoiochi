@@ -1,6 +1,6 @@
 
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,13 +32,14 @@
 #include "base/base_ref_utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "include/common/utils/config_manager.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/executor_manager.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
-#include "backend/common/optimizer/helper.h"
-#include "backend/common/optimizer/op_adaptation_info_factory.h"
+#include "include/backend/optimizer/helper.h"
+#include "include/backend/optimizer/op_adaptation_info_factory.h"
 #include "runtime/device/kernel_runtime_manager.h"
+#include "runtime/pynative/op_compiler.h"
 #include "utils/ms_utils.h"
 #include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
@@ -50,10 +51,10 @@
 #include "include/common/utils/parallel_context.h"
 #include "kernel/oplib/oplib.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "ps/ps_cache/ps_data/ps_data_prefetch.h"
-#include "ps/constants.h"
-#include "ps/util.h"
-#include "ps/ps_context.h"
+#include "include/backend/distributed/ps/ps_cache/ps_data_prefetch.h"
+#include "include/backend/distributed/ps/constants.h"
+#include "include/backend/distributed/ps/util.h"
+#include "include/backend/distributed/ps/ps_context.h"
 #include "abstract/abstract_value.h"
 #endif
 #include "backend/common/session/session_factory.h"
@@ -61,9 +62,8 @@
 #ifdef ENABLE_DEBUGGER
 #include "debug/tensor_load.h"
 #include "debug/debugger/proto_exporter.h"
-#else
-#include "debug/debugger/proto_exporter_stub.h"
 #endif
+#include "include/backend/debug/debugger/proto_exporter.h"
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/graph_exec_order_recorder.h"
 #include "include/common/debug/rdr/recorder_manager.h"
@@ -71,8 +71,8 @@
 #include "runtime/hardware/device_context_manager.h"
 #endif
 #ifndef ENABLE_SECURITY
-#include "debug/data_dump/dump_json_parser.h"
-#include "debug/data_dump/e2e_dump.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/e2e_dump.h"
 #endif
 
 namespace mindspore {
@@ -391,6 +391,16 @@ std::vector<ValuePtr> TransformVectorRefToMultiValue(const VectorRef &base_ref) 
   }
   return msTensors;
 }
+
+bool is_param_scalar(const size_t &param_shape_size, const size_t &input_shape_size) {
+  if (param_shape_size == 1 && input_shape_size == 0) {
+    return true;
+  }
+  if (param_shape_size == 0 && input_shape_size == 1) {
+    return true;
+  }
+  return false;
+}
 }  // namespace
 
 BaseRef SessionBasic::CreateNodeOutputTensors(const AnfNodePtr &anf, const KernelGraphPtr &graph,
@@ -438,61 +448,6 @@ void SessionBasic::InitExecutor(const std::string &device_name, uint32_t device_
   executor_ = ExecutorManager::Instance().GetExecutor(device_name, device_id);
 }
 
-void SessionBasic::GetSingleOpGraphInfo(const CNodePtr &kernel, const InputTensorInfo &tensor_info,
-                                        GraphInfo *graph_info, const BackendOpRunInfoPtr &op_run_info) const {
-  MS_EXCEPTION_IF_NULL(kernel);
-  MS_EXCEPTION_IF_NULL(graph_info);
-  // Get input tensor info
-  const auto &input_tensors = tensor_info.input_tensors;
-  const auto &input_tensors_mask = tensor_info.input_tensors_mask;
-  if (input_tensors.size() != input_tensors_mask.size()) {
-    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
-                      << input_tensors_mask.size();
-  }
-
-  std::ostringstream buf;
-  auto prim = common::AnfAlgo::GetCNodePrimitive(kernel);
-  MS_EXCEPTION_IF_NULL(prim);
-  buf << GetOpRunDeviceTarget(prim) << "_dynamic" << op_run_info->base_op_run_info.use_dynamic_shape_process << "_";
-  buf << prim->name() << "_";
-  for (size_t i = 0; i < input_tensors.size(); ++i) {
-    auto &tensor = input_tensors[i];
-    MS_EXCEPTION_IF_NULL(tensor);
-    bool use_dynamic_shape_process = op_run_info->base_op_run_info.use_dynamic_shape_process;
-    if (use_dynamic_shape_process) {
-      buf << tensor->shape().size() << "_";
-    } else {
-      if (tensor->base_shape_ptr() != nullptr) {
-        buf << tensor->base_shape_ptr()->ToString();
-      } else {
-        buf << tensor->shape();
-      }
-    }
-
-    buf << tensor->data_type();
-    buf << tensor->padding_type();
-    // In the case of the same shape, but dtype and format are inconsistent
-    if (tensor->device_address() != nullptr) {
-      auto p_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-      MS_EXCEPTION_IF_NULL(p_address);
-      buf << p_address->type_id();
-      buf << p_address->format();
-    }
-    // For constant input
-    if (input_tensors_mask[i] == kValueNodeTensorMask) {
-      buf << common::AnfAlgo::GetTensorValueString(tensor);
-    }
-    buf << "_";
-  }
-
-  // Get attr info
-  const auto &attr_map = prim->attrs();
-  (void)std::for_each(attr_map.begin(), attr_map.end(),
-                      [&buf](const auto &element) { buf << element.second->ToString(); });
-
-  *graph_info = buf.str();
-}
-
 BackendOpRunInfoPtr SessionBasic::GetSingleOpRunInfo(const CNodePtr &cnode, const GraphInfo &graph_info,
                                                      const InputTensorInfo &tensor_info,
                                                      const GraphOutputInfo *const graph_output_info) const {
@@ -505,12 +460,11 @@ BackendOpRunInfoPtr SessionBasic::GetSingleOpRunInfo(const CNodePtr &cnode, cons
   const auto &shape = abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(shape);
 
-  bool is_gradient_out =
-    graph_output_info != nullptr &&
-    std::any_of(graph_output_info->output_indexes.cbegin(), graph_output_info->output_indexes.cend(),
-                [cnode](const std::pair<KernelWithIndex, std::vector<std::vector<size_t>>> &output_index) {
-                  return output_index.first.first == cnode;
-                });
+  bool is_gradient_out = false;
+  if (graph_output_info != nullptr) {
+    auto lb_iter = graph_output_info->output_indexes.lower_bound({cnode, 0});
+    is_gradient_out = lb_iter != graph_output_info->output_indexes.end() && lb_iter->first.first == cnode;
+  }
   pynative::BaseOpRunInfo base_op_run_info;
   base_op_run_info.is_mixed_precision_cast = false;
   base_op_run_info.lazy_build = !shape->IsDynamic();
@@ -559,7 +513,7 @@ void SessionBasic::GetParameterIndex(const KernelGraph *graph, const std::vector
             continue;
           }
           // Input is scalar. param shape will be [1], input shape will be []
-          if (param_shape.size() == 1 && input_shape.empty()) {
+          if (is_param_scalar(param_shape.size(), input_shape.size())) {
             parameter_index->emplace(param, index++);
             continue;
           }
@@ -836,8 +790,8 @@ void SessionBasic::GetConstValueDepend(const CNodePtr &cnode, std::vector<size_t
     return;
   }
   auto input_to_attr_map = op_adaptation_info->input_attr_map();
-  std::transform(input_to_attr_map.begin(), input_to_attr_map.end(), std::back_inserter(*const_input_attr_index),
-                 [](auto iter) { return iter.first; });
+  (void)std::transform(input_to_attr_map.begin(), input_to_attr_map.end(), std::back_inserter(*const_input_attr_index),
+                       [](auto iter) { return iter.first; });
 }
 
 void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
@@ -878,10 +832,10 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
       }
 
       if (common::AnfAlgo::HasNodeAttr(kAttrMutableKernel, cnode)) {
-        input_tensor_info->input_tensors_mask.emplace_back(
+        (void)input_tensor_info->input_tensors_mask.emplace_back(
           (is_value_node && !is_forward_output) ? kValueNodeTensorMask : kParameterDataTensorMask);
       } else {
-        input_tensor_info->input_tensors_mask.emplace_back(
+        (void)input_tensor_info->input_tensors_mask.emplace_back(
           (is_value_node || !is_forward_output) ? kValueNodeTensorMask : kParameterDataTensorMask);
       }
     } else if (real_input->isa<Parameter>()) {
@@ -1157,8 +1111,7 @@ void SessionBasic::SetSummaryNodes(KernelGraph *graph) {
   auto apply_list = TopoSort(graph->get_return());
   for (auto &n : apply_list) {
     MS_EXCEPTION_IF_NULL(n);
-    if (IsPrimitiveCNode(n, prim::kPrimScalarSummary) || IsPrimitiveCNode(n, prim::kPrimTensorSummary) ||
-        IsPrimitiveCNode(n, prim::kPrimImageSummary) || IsPrimitiveCNode(n, prim::kPrimHistogramSummary)) {
+    if (AnfAlgo::IsSummaryNode(n)) {
       auto cnode = n->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(cnode);
       if (cnode->inputs().size() <= kSummaryGetItem) {
@@ -1441,7 +1394,8 @@ void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<
     // Get OpRunInfo and GraphInfo
     BackendOpRunInfoPtr run_info = GetSingleOpRunInfo(kernel, graph_info, input_tensor_info, &graph_output_info);
     MS_EXCEPTION_IF_NULL(run_info);
-    GetSingleOpGraphInfo(kernel, input_tensor_info, &graph_info, run_info);
+    graph_info =
+      pynative::OpCompiler::GetInstance().GetSingleOpGraphInfo(run_info->base_op_run_info, run_info->op_prim);
     run_info->base_op_run_info.graph_info = graph_info;
 
     // Build and run current single op
@@ -1615,7 +1569,8 @@ void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) const {
       }
     }
     std::string final_graph = "trace_code_graph_" + std::to_string(graph->graph_id());
-    if (json_parser.e2e_dump_enabled() || json_parser.async_dump_enabled()) {
+    if ((json_parser.e2e_dump_enabled() || json_parser.async_dump_enabled()) &&
+        context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
       std::string root_dir = json_parser.path() + "/rank_" + std::to_string(rank_id);
       MS_LOG(INFO) << "Dump graph and exeorder for graph: " << graph->graph_id()
                    << "root_graph_id: " << graph->root_graph_id();
@@ -1678,8 +1633,11 @@ uint32_t GetRankId() {
     MS_LOG(ERROR) << "Invalid backend: " << backend;
     return rank_id;
   }
-  if (!CommManager::GetInstance().GetRankID(world_group, &rank_id)) {
-    MS_LOG(INFO) << "Failed to get rank id.";
+  auto env_rank_id = common::GetEnv("RANK_ID");
+  if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL) && !env_rank_id.empty()) {
+    if (!CommManager::GetInstance().GetRankID(world_group, &rank_id)) {
+      MS_LOG(INFO) << "Failed to get rank id.";
+    }
   }
   return rank_id;
 }

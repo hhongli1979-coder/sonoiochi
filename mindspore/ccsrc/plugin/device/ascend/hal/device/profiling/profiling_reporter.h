@@ -24,12 +24,12 @@
 #include <tuple>
 
 #include "utils/log_adapter.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "toolchain/prof_common.h"
 #include "toolchain/prof_reporter.h"
-#include "backend/common/session/kernel_graph.h"
+#include "include/backend/kernel_graph.h"
 #include "kernel/kernel.h"
 
 namespace mindspore {
@@ -80,6 +80,7 @@ class ProfilingReporter {
   vector<uint32_t> task_ids_;
   std::map<string, int> node_name_index_map_;
   const uint32_t MSPROF_DIFFERENCE = 200;
+  const uint32_t DEFAULT_CONTEXT_ID = 4294967295;
 
   bool CheckStreamTaskValid() const;
   static uint32_t GetBlockDim(const CNodePtr &node);

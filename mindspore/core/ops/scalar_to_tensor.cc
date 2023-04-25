@@ -53,14 +53,6 @@ tensor::TensorPtr ScalarToTensorByType(const ScalarPtr &scalar, const TypePtr &s
   switch (type_id) {
     case kNumberTypeBool:
       return std::make_shared<tensor::Tensor>(GetValue<bool>(scalar), data_type);
-    case kNumberTypeInt8:
-      return std::make_shared<tensor::Tensor>(static_cast<int64_t>(GetValue<int8_t>(scalar)), data_type);
-    case kNumberTypeInt16:
-      return std::make_shared<tensor::Tensor>(static_cast<int64_t>(GetValue<int16_t>(scalar)), data_type);
-    case kNumberTypeInt32:
-      return std::make_shared<tensor::Tensor>(static_cast<int64_t>(GetValue<int32_t>(scalar)), data_type);
-    case kNumberTypeInt64:
-      return std::make_shared<tensor::Tensor>(GetValue<int64_t>(scalar), data_type);
     case kNumberTypeUInt8:
       return std::make_shared<tensor::Tensor>(static_cast<uint64_t>(GetValue<uint8_t>(scalar)), data_type);
     case kNumberTypeUInt16:
@@ -69,6 +61,14 @@ tensor::TensorPtr ScalarToTensorByType(const ScalarPtr &scalar, const TypePtr &s
       return std::make_shared<tensor::Tensor>(static_cast<uint64_t>(GetValue<uint32_t>(scalar)), data_type);
     case kNumberTypeUInt64:
       return std::make_shared<tensor::Tensor>(GetValue<uint64_t>(scalar), data_type);
+    case kNumberTypeInt8:
+      return std::make_shared<tensor::Tensor>(static_cast<int64_t>(GetValue<int8_t>(scalar)), data_type);
+    case kNumberTypeInt16:
+      return std::make_shared<tensor::Tensor>(static_cast<int64_t>(GetValue<int16_t>(scalar)), data_type);
+    case kNumberTypeInt32:
+      return std::make_shared<tensor::Tensor>(static_cast<int64_t>(GetValue<int32_t>(scalar)), data_type);
+    case kNumberTypeInt64:
+      return std::make_shared<tensor::Tensor>(GetValue<int64_t>(scalar), data_type);
     case kNumberTypeFloat32:
       return std::make_shared<tensor::Tensor>(GetValue<float>(scalar), data_type);
     case kNumberTypeFloat64:
@@ -80,8 +80,7 @@ tensor::TensorPtr ScalarToTensorByType(const ScalarPtr &scalar, const TypePtr &s
 
 class ScalarToTensorInfer : public abstract::OpInferBase {
  public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) const override {
+  BaseShapePtr InferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &) const override {
     ShapeVector out_shape;
     return std::make_shared<abstract::Shape>(out_shape);
   }
@@ -89,7 +88,7 @@ class ScalarToTensorInfer : public abstract::OpInferBase {
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
     MS_EXCEPTION_IF_NULL(primitive);
     auto prim_name = primitive->name();
-    constexpr size_t input_len = 1;
+    const int64_t input_len = 1;
     (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, input_len,
                                              prim_name);
     auto elem = input_args[0];
@@ -111,13 +110,14 @@ class ScalarToTensorInfer : public abstract::OpInferBase {
 
     const std::set<TypePtr> valid_types = {kBool,   kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,
                                            kUInt32, kUInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
-    return CheckAndConvertUtils::CheckSubClass("dtype", output_dtype, valid_types, prim_name);
+    return std::make_shared<TensorType>(
+      CheckAndConvertUtils::CheckSubClass("dtype", output_dtype, valid_types, prim_name));
   }
 
   ValuePtr InferValue(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
     MS_EXCEPTION_IF_NULL(primitive);
     auto op_name = primitive->name();
-    constexpr size_t input_len = 1;
+    const int64_t input_len = 1;
     (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, input_len,
                                              op_name);
     auto elem = input_args[0];
@@ -125,7 +125,7 @@ class ScalarToTensorInfer : public abstract::OpInferBase {
       MS_EXCEPTION(TypeError) << "For '" << op_name << "', the input should be scalar but got: " << elem->ToString();
     }
     auto elem_value = elem->BuildValue();
-    if (elem_value == kAnyValue) {
+    if (elem_value == kValueAny) {
       return nullptr;
     }
     if (!elem_value->isa<Scalar>()) {
@@ -134,11 +134,12 @@ class ScalarToTensorInfer : public abstract::OpInferBase {
     }
     TypePtr res_dtype;
     if (input_args.size() == 1) {
-      res_dtype = kFloat32;
+      res_dtype = std::make_shared<TensorType>(kFloat32);
     } else {
       res_dtype = InferType(primitive, input_args);
     }
-    return ScalarToTensorByType(elem_value->cast<ScalarPtr>(), elem->BuildType(), res_dtype);
+    return ScalarToTensorByType(elem_value->cast<ScalarPtr>(), elem->BuildType(),
+                                res_dtype->cast<TensorTypePtr>()->element());
   }
 };
 MIND_API_OPERATOR_IMPL(ScalarToTensor, BaseOperator);

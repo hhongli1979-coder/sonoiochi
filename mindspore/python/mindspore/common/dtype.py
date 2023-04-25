@@ -20,7 +20,6 @@ from __future__ import absolute_import
 import enum
 from inspect import isfunction
 import numpy as np
-from mindspore import log as logger
 from mindspore._c_expression import typing
 from mindspore._c_expression.typing import Type
 
@@ -122,7 +121,7 @@ none_type = typing.TypeNone
 env_type_type = typing.EnvType
 tensor_type = typing.TensorType
 csr_tensor_type = typing.CSRTensorType
-anything_type = typing.TypeAnything
+anything_type = typing.TypeAny
 ref_type = typing.RefType
 _null_type = typing.TypeNull
 
@@ -321,6 +320,13 @@ def type_size_in_bytes(dtype):
 class QuantDtype(enum.Enum):
     """
     An enum for quant datatype, contains `INT1` ~ `INT16`, `UINT1` ~ `UINT16`.
+
+    `QuantDtype` is defined in `mindspore/common/dtype.py`, use command below to import:
+
+    .. code-block::
+
+        from mindspore import QuantDtype
+
     """
     INT1 = 0
     INT2 = 1

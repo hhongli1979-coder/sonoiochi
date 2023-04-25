@@ -51,7 +51,7 @@ AnfNodePtrList ExpandMultiJ(const FuncGraphVector &func_graphs, const OptimizerP
 }
 }  // namespace internal
 
-void ExpandJPrim::CloneUsedPrimalGraph(const FuncGraphManagerPtr &manager, FuncGraphVector *func_graphs) {
+void ExpandJPrim::CloneUsedPrimalGraph(const FuncGraphManagerPtr &manager, FuncGraphVector *func_graphs) const {
   MS_EXCEPTION_IF_NULL(func_graphs);
   size_t func_graphs_size = func_graphs->size();
   for (size_t i = 0; i < func_graphs_size; ++i) {
@@ -67,7 +67,7 @@ void ExpandJPrim::CloneUsedPrimalGraph(const FuncGraphManagerPtr &manager, FuncG
         if (j_node_fg == nullptr || j_node_fg != fg_j) {
           continue;
         }
-        manager->Replace(j_node->input(1), NewValueNode(new_fg));
+        (void)manager->Replace(j_node->input(1), NewValueNode(new_fg));
       }
       (*func_graphs)[j] = new_fg;
     }

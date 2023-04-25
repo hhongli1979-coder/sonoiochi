@@ -105,6 +105,7 @@ class DictGetitemConstEliminator : public AnfVisitor {
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     Reset();
     AnfVisitor::Match(prim::kPrimDictGetItem, {IsVNode, IsVNode})(node);
+    AnfVisitor::Match(prim::kPrimDictGetItem, {IsCNode, IsVNode})(node);
 
     if (real_value_ != nullptr) {
       auto out = NewValueNode(real_value_);
@@ -130,13 +131,23 @@ class DictGetitemConstEliminator : public AnfVisitor {
     }
   }
 
+  void Visit(const CNodePtr &cnode) override {
+    if (!IsPrimitiveCNode(cnode, prim::kPrimMutable)) {
+      return;
+    }
+    auto dict_input = GetValueNode<ValueDictionaryPtr>(cnode->input(1));
+    if (dict_input != nullptr) {
+      dict_ = dict_input;
+    }
+  }
+
   void Reset() {
     real_value_ = nullptr;
     dict_ = nullptr;
   }
 
  private:
-  ValuePtr real_value_;
+  ValuePtr real_value_{nullptr};
   ValueDictionaryPtr dict_{nullptr};
 };
 
@@ -239,6 +250,7 @@ class DictSetitemEliminator : public AnfVisitor {
         for (size_t i = 1; i < keys_make_tuple->inputs().size(); ++i) {
           (void)key_tuple_inputs->emplace_back(keys_make_tuple->input(i));
           auto key_input_i_vnode = dyn_cast_ptr<ValueNode>(keys_make_tuple->input(i));
+          MS_EXCEPTION_IF_NULL(key_input_i_vnode);
           if (*(key_input_i_vnode->value()) == *(key_->value())) {
             (void)value_tuple_inputs->emplace_back(z_);
             found = true;

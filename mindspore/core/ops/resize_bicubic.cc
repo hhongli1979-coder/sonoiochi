@@ -81,13 +81,13 @@ abstract::ShapePtr ResizeBicubicInferShape(const PrimitivePtr &primitive,
     MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the size shape must be 2. But got " << shape1[0];
   }
 
-  if (!input_args[1]->BuildValue()->isa<AnyValue>() && !input_args[1]->BuildValue()->isa<None>()) {
+  if (!input_args[1]->BuildValue()->isa<ValueAny>() && !input_args[1]->BuildValue()->isa<None>()) {
     auto value_ptr = input_args[kInputIndex1]->BuildValue();
     MS_EXCEPTION_IF_NULL(value_ptr);
     auto size_value = CheckAndConvertUtils::CheckTensorIntValue("size", value_ptr, prim_name);
     const int64_t kNumZero = 0;
     for (size_t i = 0; i < size_value.size(); ++i) {
-      CheckAndConvertUtils::CheckInteger("size", size_value[i], kGreaterThan, kNumZero, prim_name);
+      (void)CheckAndConvertUtils::CheckInteger("size", size_value[i], kGreaterThan, kNumZero, prim_name);
     }
     output_shape[kInputIndex2] = size_value[kInputIndex0];
     output_shape[kInputIndex3] = size_value[kInputIndex1];
@@ -101,11 +101,13 @@ TypePtr ResizeBicubicInferType(const PrimitivePtr &primitive, const std::vector<
     MS_LOG(EXCEPTION) << "nullptr";
   }
   auto prim_name = primitive->name();
-  const std::set<TypePtr> valid0_types = {kInt8, kUInt8, kInt16, kUInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64};
+  auto x_type = input_args[0]->BuildType();
+  auto size_type = input_args[1]->BuildType();
+  const std::set<TypePtr> valid0_types = {kFloat16, kFloat32, kFloat64};
   const std::set<TypePtr> valid1_types = {kInt32};
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("images", input_args[0]->BuildType(), valid0_types, prim_name);
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("size", input_args[1]->BuildType(), valid1_types, prim_name);
-  return kFloat32;
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("images", x_type, valid0_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("size", size_type, valid1_types, prim_name);
+  return x_type;
 }
 }  // namespace
 
@@ -155,10 +157,13 @@ class MIND_API AGResizeBicubicInfer : public abstract::OpInferBase {
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
     return ResizeBicubicInferType(primitive, input_args);
   }
+
   AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) const override {
     return ResizeBicubicInfer(engine, primitive, input_args);
   }
+
+  std::set<int64_t> GetValueDependArgIndices() const override { return {1}; }
 };
 
 REGISTER_PRIMITIVE_OP_INFER_IMPL(ResizeBicubic, prim::kPrimResizeBicubic, AGResizeBicubicInfer, false);

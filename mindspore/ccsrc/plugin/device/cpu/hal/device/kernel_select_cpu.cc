@@ -82,13 +82,11 @@ void GetOutputDtypes(const CNodePtr &kernel_node, std::vector<TypeId> *output_ty
   }
 }
 
-#ifdef ENABLE_TUPLE_UNFOLD
 // Real tuple isn't expanded.
 void GetOutputDtypesForRealTuple(const CNodePtr &kernel_node, std::vector<TypeId> *output_types) {
   TypeId dtype = common::AnfAlgo::GetOutputInferDataType(kernel_node, 0);
   (void)output_types->emplace_back(dtype);
 }
-#endif
 
 void GetOutputFormat(const CNodePtr &kernel_node, std::vector<std::string> *output_formats) {
   size_t output_num = AnfAlgo::GetOutputElementNum(kernel_node);
@@ -114,7 +112,7 @@ void GetInputFormat(const CNodePtr &kernel_node, std::vector<std::string> *input
 }
 
 bool InputDtypeMatch(TypeId InputAttr, TypeId input_type, bool strict) {
-  if (InputAttr == input_type) {
+  if (InputAttr == input_type || kTypeUnknown == input_type) {
     return true;
   }
   if (!strict && InputAttr == kNumberTypeInt32 && (input_type == kNumberTypeInt16 || input_type == kNumberTypeInt64)) {
@@ -135,6 +133,9 @@ bool OutputDtypeMatched(const kernel::KernelAttr &kernel_attr, const std::vector
   }
   auto output_num = output_types.size();
   for (size_t i = 0; i < output_num; ++i) {
+    if (output_types[i] == kTypeUnknown) {
+      continue;
+    }
     if (kernel_attr.GetOutputAttr(i).dtype != output_types[i]) {
       MS_LOG(DEBUG) << "required dtype:" << kernel_attr.GetOutputAttr(i).dtype
                     << ", actual output dtype:" << output_types[i];
@@ -144,8 +145,8 @@ bool OutputDtypeMatched(const kernel::KernelAttr &kernel_attr, const std::vector
   return true;
 }
 
-bool InputDtypeFormatMatched(const kernel::KernelAttr &kernel_attr, const std::vector<TypeId> &input_types, bool strict,
-                             bool has_tuple_input) {
+bool InputDtypeFormatMatched(const kernel::KernelAttr &kernel_attr, const std::vector<TypeId> &input_types,
+                             bool strict) {
   if (kernel_attr.GetInputSize() != input_types.size()) {
     MS_LOG(DEBUG) << "required input num:" << kernel_attr.GetInputSize() << ", actual input num:" << input_types.size();
     return false;
@@ -270,17 +271,18 @@ void SetKernelBuildInfo(const std::vector<std::string> &input_formats, const std
 }
 
 void SetKernelBuildInfoWithSelectedAttr(const CNodePtr &kernel_node, const kernel::KernelAttr &selected_kernel_attr) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
   std::vector<std::string> output_formats;
   std::vector<TypeId> output_types;
   for (size_t index = 0; index < selected_kernel_attr.GetOutputSize(); ++index) {
-    output_formats.emplace_back(selected_kernel_attr.GetOutputAttr(index).format);
-    output_types.emplace_back(selected_kernel_attr.GetOutputAttr(index).dtype);
+    (void)output_formats.emplace_back(selected_kernel_attr.GetOutputAttr(index).format);
+    (void)output_types.emplace_back(selected_kernel_attr.GetOutputAttr(index).dtype);
   }
   std::vector<std::string> input_formats;
   std::vector<TypeId> input_types;
   for (size_t index = 0; index < selected_kernel_attr.GetInputSize(); index++) {
-    input_types.emplace_back(selected_kernel_attr.GetInputAttr(index).dtype);
-    input_formats.emplace_back(selected_kernel_attr.GetInputAttr(index).format);
+    (void)input_types.emplace_back(selected_kernel_attr.GetInputAttr(index).dtype);
+    (void)input_formats.emplace_back(selected_kernel_attr.GetInputAttr(index).format);
   }
   SetKernelBuildInfo(input_formats, input_types, output_formats, output_types, kernel_node.get());
   if (selected_kernel_attr.GetSkipCheck()) {
@@ -294,13 +296,32 @@ void SetKernelBuildInfoWithSelectedAttr(const CNodePtr &kernel_node, const kerne
   }
 }
 
+std::string GetSupportedTypesStr(const CNodePtr &kernel_node) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  std::string supported_type_lists;
+  const auto &kernel_attrs =
+    kernel::NativeCpuKernelMod::GetCpuSupportedList(common::AnfAlgo::GetCNodeName(kernel_node));
+  if (!kernel_attrs.empty()) {
+    for (size_t attr_index = 0; attr_index < kernel_attrs.size(); ++attr_index) {
+      std::string type_list = "input[";
+      auto kernel_attr = kernel_attrs[attr_index];
+      for (size_t input_index = 0; input_index < kernel_attr.GetInputSize(); ++input_index) {
+        type_list = type_list + TypeIdToString(kernel_attr.GetInputAttr(input_index).dtype) +
+                    ((input_index == (kernel_attr.GetInputSize() - 1)) ? "" : " ");
+      }
+      type_list = type_list + "], output[";
+      for (size_t input_index = 0; input_index < kernel_attr.GetOutputSize(); ++input_index) {
+        type_list = type_list + TypeIdToString(kernel_attr.GetOutputAttr(input_index).dtype) +
+                    ((input_index == (kernel_attr.GetOutputSize() - 1)) ? "" : " ");
+      }
+      supported_type_lists = supported_type_lists + type_list + "]; ";
+    }
+  }
+  return supported_type_lists;
+}
+
 std::pair<std::string, ExceptionType> KernelNotSupportWarning(const CNodePtr &kernel_node, bool is_kernel_exist) {
-  std::vector<TypeId> input_types;
-  std::vector<TypeId> infer_output_types;
-  GetInputDtypes(kernel_node, &input_types);
-  GetOutputDtypes(kernel_node, &infer_output_types);
-  auto input_object_types = AnfAlgo::GetAllInputObjectType(kernel_node);
-  auto output_object_types = AnfAlgo::GetAllOutputObjectType(kernel_node);
+  MS_EXCEPTION_IF_NULL(kernel_node);
   std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
   if (!is_kernel_exist) {
     std::stringstream ss;
@@ -310,37 +331,49 @@ std::pair<std::string, ExceptionType> KernelNotSupportWarning(const CNodePtr &ke
     return {ss.str(), NotSupportError};
   }
 
+  std::vector<TypeId> input_types;
+  std::vector<TypeId> infer_output_types;
+  GetInputDtypes(kernel_node, &input_types);
+  GetOutputDtypes(kernel_node, &infer_output_types);
+  auto input_object_types = AnfAlgo::GetAllInputObjectType(kernel_node);
+  auto output_object_types = AnfAlgo::GetAllOutputObjectType(kernel_node);
+  // Show the detail info.
   std::stringstream operator_info;
-  operator_info << "Operator[" << kernel_name << "] ";
   size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-  if (input_num > 0) {
-    operator_info << "input(";
-    for (size_t i = 0; i < input_num; ++i) {
-      operator_info << TypeIdLabel(input_object_types[i]);
-      operator_info << "(" << TypeIdLabel(input_types[i]) << ")";
-      if (i != input_num - 1) {
-        operator_info << ",";
-      }
+  operator_info << "input(";
+  for (size_t i = 0; i < input_num; ++i) {
+    operator_info << TypeIdLabel(input_object_types[i]);
+    operator_info << "(" << TypeIdLabel(input_types[i]) << ")";
+    if (i != input_num - 1) {
+      operator_info << ",";
     }
-    operator_info << ") ";
   }
+  operator_info << ") ";
   size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
-  if (output_num > 0) {
-    operator_info << "output(";
-    for (size_t i = 0; i < output_num; ++i) {
-      operator_info << TypeIdLabel(output_object_types[i]);
-      operator_info << "(" << TypeIdLabel(infer_output_types[i]) << ")";
-      if (i != output_num - 1) {
-        operator_info << ",";
-      }
+  operator_info << "output(";
+  for (size_t i = 0; i < output_num; ++i) {
+    operator_info << TypeIdLabel(output_object_types[i]);
+    operator_info << "(" << TypeIdLabel(infer_output_types[i]) << ")";
+    if (i != output_num - 1) {
+      operator_info << ",";
     }
-    operator_info << ") ";
   }
-  operator_info
-    << "is not supported. This error means the current input type is not supported, please refer to the MindSpore "
-       "doc for supported types.";
-  operator_info << trace::DumpSourceLines(kernel_node);
-  return {operator_info.str(), TypeError};
+  operator_info << ") ";
+  MS_LOG(INFO) << "Select CPU operator[" << kernel_name << "] fail. The detail info: " << operator_info.str();
+
+  // Show the user info.
+  std::string build_type = "input[";
+  (void)std::for_each(std::begin(input_types), std::end(input_types),
+                      [&build_type](auto i) { build_type += TypeIdToString(i) + " "; });
+  build_type += "] and output[";
+  (void)std::for_each(std::begin(infer_output_types), std::end(infer_output_types),
+                      [&build_type](auto i) { build_type += TypeIdToString(i) + " "; });
+  build_type += "]";
+  auto supported_type_lists = GetSupportedTypesStr(kernel_node);
+  std::stringstream ss;
+  ss << "Select CPU operator[" << kernel_name << "] fail! Unsupported data type!\nThe supported data types are "
+     << supported_type_lists << ", but get " << build_type << trace::DumpSourceLines(kernel_node);
+  return {ss.str(), TypeError};
 }
 
 void UpdateDynamicKernelBuildInfo(const CNodePtr &kernel_node) {
@@ -541,17 +574,13 @@ bool SelectKernel(const CNodePtr &kernel_node, kernel::KernelAttr *selected_kern
   bool input_matched = false;
   for (auto kernel_attr : kernel_attrs) {
     output_types.clear();
-#ifdef ENABLE_TUPLE_UNFOLD
     // The real tuple and allsame don't fold the tuple.
     if (kernel_attr.GetAllSame() ||
-        (kernel_attr.GetOutputSize() != 0 && kernel_attr.GetOutputAttr(0).object_type == kObjectTypeTuple)) {
+        (kernel_attr.GetOutputSize() == 1 && kernel_attr.GetOutputAttr(0).object_type == kObjectTypeTuple)) {
       GetOutputDtypesForRealTuple(kernel_node, &output_types);
     } else {
       GetOutputDtypes(kernel_node, &output_types);
     }
-#else
-    GetOutputDtypes(kernel_node, &output_types);
-#endif
     MS_LOG(DEBUG) << "Select kernel for op: " << kernel_node->fullname_with_scope() << ", input types:" << input_types
                   << ", output types:" << output_types;
 
@@ -565,7 +594,7 @@ bool SelectKernel(const CNodePtr &kernel_node, kernel::KernelAttr *selected_kern
     ExpandKernelAttrByDynamicSize(kernel_node, &kernel_attr, kernel_attrs[0].GetSkipCheck(), has_tuple_input);
 
     auto new_kernel_attr = FillNoneInKernelAttr(kernel_node, input_types, output_types, kernel_attr);
-    bool input_dtype_matched = InputDtypeFormatMatched(new_kernel_attr, input_types, strict, has_tuple_input);
+    bool input_dtype_matched = InputDtypeFormatMatched(new_kernel_attr, input_types, strict);
     bool output_dtype_matched = OutputDtypeMatched(new_kernel_attr, output_types);
     if (input_dtype_matched) {
       input_matched = true;
@@ -600,7 +629,7 @@ void SetCustomOpKernelInfo(const std::string &custom_op_type, const std::string 
 bool IsVmapNotSupported(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   return (common::AnfAlgo::HasNodeAttr(ops::kBatchRank, node) &&
-          !kVmapCPUWhiteList.count(common::AnfAlgo::GetCNodeName(node)));
+          (kVmapCPUWhiteList.count(common::AnfAlgo::GetCNodeName(node)) == 0));
 }
 
 std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kernel_node) {
@@ -644,16 +673,14 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
   // First select the kernel object types.
   std::vector<kernel::KernelAttr> object_selected_kernel_attrs;
   const auto &kernel_attrs = kernel::NativeCpuKernelMod::GetCpuSupportedList(op_name);
-#ifdef ENABLE_TUPLE_UNFOLD
-  if (!kernel_attrs.empty() && kernel_attrs[0].GetSkipCheck()) {
+  if (kernel_attrs.empty()) {
+    return KernelNotSupportWarning(kernel_node, false);
+  } else if (kernel_attrs[0].GetSkipCheck()) {
     object_selected_kernel_attrs = kernel_attrs;
   } else if (!kernel::SelectKernelByObjectType(kernel_node, kernel_attrs, &object_selected_kernel_attrs, true) &&
              !kernel::SelectKernelByObjectType(kernel_node, kernel_attrs, &object_selected_kernel_attrs, false)) {
-    return KernelNotSupportWarning(kernel_node, !kernel_attrs.empty());
+    return kernel::KernelObjectTypeNotSupportWarning(kernel_node);
   }
-#else
-  object_selected_kernel_attrs = kernel_attrs;
-#endif
 
   // Second select the matched kernel attr.
   kernel::KernelAttr selected_kernel_attr;
@@ -662,6 +689,14 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
       return KernelNotSupportWarning(kernel_node, !kernel_attrs.empty());
     }
   }
+
+  if (IsTupleNestedOutputKernelAttr(selected_kernel_attr)) {
+    return {kernel::KernelObjectTypeNotSupportWarning(kernel_node).first +
+              " Multiple tuple outputs is not supported for registered kernel attr: " +
+              kernel::FetchPrintInfoByKernelAttr(selected_kernel_attr),
+            TypeError};
+  }
+
   // Print the selected attr info.
   const auto attr_info = kernel::FetchPrintInfoByKernelAttr(selected_kernel_attr);
   MS_LOG(INFO) << kernel_node->fullname_with_scope() << " kernel attr info: " << attr_info;
@@ -676,7 +711,7 @@ void CPUGraphKernelInfo::SetKernelInfo(const CNodePtr &kernel_node, KernelType) 
   if (msg.empty()) {
     return;
   }
-  MS_EXCEPTION(etype) << msg;
+  MS_EXCEPTION(etype) << "#umsg#Kernel select failed:#umsg#" << msg;
 }
 }  // namespace cpu
 }  // namespace device

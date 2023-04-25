@@ -23,7 +23,6 @@ inplace_index_add_op_info = TBERegOp("InplaceIndexAdd") \
     .compute_cost(10) \
     .kernel_name("inplace_index_add") \
     .partial_flag(True) \
-    .need_check_supported(True) \
     .dynamic_compile_static(True) \
     .dynamic_shape(True) \
     .attr("axis", "required", "int", "all") \
@@ -33,9 +32,6 @@ inplace_index_add_op_info = TBERegOp("InplaceIndexAdd") \
     .output(0, "input_x", False, "required", "all") \
     .dtype_format(DataType.F16_Default, DataType.I32_Default, DataType.F16_Default, DataType.F16_Default) \
     .dtype_format(DataType.F32_Default, DataType.I32_Default, DataType.F32_Default, DataType.F32_Default) \
-    .dtype_format(DataType.U8_Default, DataType.I32_Default, DataType.U8_Default, DataType.U8_Default) \
-    .dtype_format(DataType.I8_Default, DataType.I32_Default, DataType.I8_Default, DataType.I8_Default) \
-    .dtype_format(DataType.I16_Default, DataType.I32_Default, DataType.I16_Default, DataType.I16_Default) \
     .dtype_format(DataType.I32_Default, DataType.I32_Default, DataType.I32_Default, DataType.I32_Default) \
     .get_op_info()
 

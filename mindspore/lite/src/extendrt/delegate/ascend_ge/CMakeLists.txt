@@ -1,14 +1,18 @@
-include_directories(${TOP_DIR}/graphengine/metadef/inc/external)
-include_directories(${TOP_DIR}/graphengine/metadef/inc)
-include_directories(${TOP_DIR}/graphengine/inc)
-include_directories(${TOP_DIR}/graphengine/inc/external)
-include_directories(${TOP_DIR}/graphengine/third_party/fwkacllib/inc)
+include_directories(${TOP_DIR}/graphengine/910/metadef/inc/external)
+include_directories(${TOP_DIR}/graphengine/910/metadef/inc)
+include_directories(${TOP_DIR}/graphengine/910/inc)
+include_directories(${TOP_DIR}/graphengine/910/inc/external)
+include_directories(${TOP_DIR}/graphengine/910/third_party/fwkacllib/inc)
 include_directories(${CCSRC_DIR})
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugin/device/ascend)
 
 file(STRINGS "${TOP_DIR}/version.txt" MSVERSION)
 add_definitions(-DMSVERSION=\"${MSVERSION}\")
 add_compile_definitions(ENABLE_SECURITY)
+
+if(MSLITE_ENABLE_CONVERTER AND MSLITE_ENABLE_GRAPH_KERNEL)
+    add_compile_definitions(MSLITE_ENABLE_GRAPH_KERNEL)
+endif()
 
 #link_directories(${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
 
@@ -42,3 +46,4 @@ target_link_libraries(ascend_ge_plugin ${ge_graph} ${ge_compiler} ${acl_retr} ${
                       ${acl_runtime} ${libplatform} ${libcompress} ${libopskernel} ${libaicore_utils}
                       ${libaicpu_engine_common} ${acl} ${ge_runner} mindspore_converter mindspore_core)
 
+target_link_libraries(ascend_ge_plugin mindspore-extendrt)

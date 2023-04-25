@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -68,6 +68,10 @@ class OneHotInfer : public abstract::OpInferBase {
     auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
     auto in_shape = shape_map[kShape];
 
+    if (std::any_of(in_shape.begin(), in_shape.end(), [](int64_t s) { return s == 0; })) {
+      MS_LOG(EXCEPTION) << "Shape of input should not contain 0, bug got shape: " << in_shape;
+    }
+
     if (IsDynamicRank(in_shape)) {
       return input_args[0]->BuildShape();
     }
@@ -87,7 +91,7 @@ class OneHotInfer : public abstract::OpInferBase {
     } else if (depth->isa<Int64Imm>()) {
       depth_value = GetValue<int64_t>(depth);
       (void)CheckAndConvertUtils::CheckInteger("depth value", depth_value, kGreaterEqual, 0, op_name);
-    } else if (depth->isa<AnyValue>()) {
+    } else if (depth->isa<ValueAny>()) {
       depth_value = abstract::Shape::kShapeDimAny;
     } else {
       MS_EXCEPTION(TypeError) << "For '" << op_name

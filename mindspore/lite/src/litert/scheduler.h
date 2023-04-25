@@ -25,7 +25,7 @@
 #include <unordered_map>
 #include <set>
 #include <string>
-#include "src/litert/sub_graph_kernel.h"
+#include "src/executor/sub_graph_kernel.h"
 #include "src/litert/inner_context.h"
 #include "include/model.h"
 #include "src/litert/scheduler_cb.h"
@@ -64,7 +64,6 @@ class Scheduler {
   std::vector<kernel::KernelExec *> NonTailCallNodes();
 
  private:
-  bool CheckRunNCXPass();
   int SchedulePreProcess();
   int CheckInputParam(const std::vector<kernel::KernelExec *> *dst_kernels) const;
   void FindNodeInoutTensors(const LiteGraph::Node &node, std::vector<Tensor *> *inputs, std::vector<Tensor *> *outputs);

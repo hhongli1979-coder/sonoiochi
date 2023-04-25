@@ -152,7 +152,7 @@ class DfGraphConvertor {
   DfGraphConvertor &InitParam(const TensorOrderMap &tensors);
   DfGraphConvertor &GenerateCheckpointGraph();
   DfGraphConvertor &GenerateBroadcastGraph(const TensorOrderMap &tensors);
-  void InitParamWithConst(const TensorOrderMap &tensors);
+  void InitParamWithData(const TensorOrderMap &tensors);
   OutHandler GetNormalOpInput(const AnfNodePtr &node, const AnfNodePtr &pred);
   void DrawOpInput(const AnfNodePtr &node, const AnfNodePtr &pred, size_t i);
   void SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node);
@@ -164,6 +164,7 @@ class DfGraphConvertor {
 
   DfGraphPtr GetComputeGraph();
   DfGraphPtr GetInitGraph();
+  std::vector<std::string> GetInitDataNames() const { return init_data_names_; }
   DfGraphPtr GetSaveCheckpointGraph();
   DfGraphPtr GetBroadcastGraph();
   int ErrCode() const { return static_cast<int>(error_); }
@@ -204,8 +205,8 @@ class DfGraphConvertor {
   void ConvertDynamicStitch(const CNodePtr &node);
   std::vector<int64_t> CastToInt(const ValuePtr &value) const;
   void TransDataType(const FuncGraphPtr &anf_graph) const;
-  void TransInputDataType(const CNodePtr &node, std::string node_name) const;
-  void TransAttrDataType(const CNodePtr &node, std::string node_name) const;
+  void TransInputDataType(const CNodePtr &node, const std::string &node_name) const;
+  void TransAttrDataType(const CNodePtr &node, const std::string &node_name) const;
   bool CheckCNode(const std::string &name, const CNodePtr node);
   void SetNodeInput(AnfNodePtr node);
   void UpdateOpDesc(AnfNodePtr node);
@@ -250,7 +251,7 @@ class DfGraphConvertor {
   void SetDynamicInputHandleByMultiInput(const OpAdapterPtr &adpt, const CNodePtr &node,
                                          const CNodePtr &from_node_input);
   void SetNodeControlInput(const AnfNodePtr &node, const AnfNodePtr &input);
-  void SetGraphOutputs();
+  void SetGraphOutputs(bool is_main_graph = false);
   std::vector<OutHandler> GetInputHandles(const AnfNodePtr &node, const AnfNodePtr &input);
 
   // Identity Optimization
@@ -283,6 +284,7 @@ class DfGraphConvertor {
   std::vector<AnfNodePtr> graph_anf_outputs_;
   std::vector<OperatorPtr> graph_const_inputs_;
   std::vector<OperatorPtr> init_ops_;
+  std::vector<std::string> init_data_names_;
   std::vector<OperatorPtr> broadcast_ops_;
   std::vector<AnfNodePtr> inputs_;
   ShapeArray input_shapes_;

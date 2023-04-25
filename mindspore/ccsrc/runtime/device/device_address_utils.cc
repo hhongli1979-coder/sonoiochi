@@ -21,7 +21,8 @@
 #include <vector>
 #include <memory>
 #include "ir/tensor.h"
-#include "runtime/device/device_address.h"
+#include "include/backend/device_address.h"
+#include "include/backend/kernel_info.h"
 #include "runtime/device/hash_table.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/hardware/device_context_manager.h"
@@ -186,7 +187,7 @@ void DeviceAddressUtils::CreateDeviceAddressForTensorValue(const DeviceContext *
     std::string output_format = AnfAlgo::GetOutputFormat(value_node, output_idx);
 
     device::DeviceAddressPtr address = device_context->device_res_manager_->CreateDeviceAddress(
-      nullptr, tensor_size, output_format, output_type_id, trans::GetRuntimePaddingShape(value_node, output_idx));
+      nullptr, tensor_size, output_format, output_type_id, tensor->shape());
     MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(value_node) << " addr:" << address;
     MS_EXCEPTION_IF_NULL(address);
     address->set_from_persistent_mem(true);
@@ -238,6 +239,9 @@ void DeviceAddressUtils::CreateValueNodeDeviceAddress(const DeviceContext *devic
                     << " addr:" << address;
       address->set_from_persistent_mem(true);
       AnfAlgo::SetOutputAddr(address, 0, value_node.get());
+    } else {
+      MS_LOG(INFO) << "No device address for value node:" << value_node->fullname_with_scope()
+                   << ", debug name:" << common::AnfAlgo::GetNodeDebugString(value_node);
     }
   }
 }
@@ -365,6 +369,15 @@ void DeviceAddressUtils::UpdateDeviceAddress(const session::AnfWithOutIndex &cur
                                              const session::AnfWithOutIndex &origin_pair) {
   MS_EXCEPTION_IF_NULL(cur_pair.first);
   MS_EXCEPTION_IF_NULL(origin_pair.first);
+  MS_LOG(INFO) << "Ref node pair: origin kernel is " << origin_pair.first->fullname_with_scope() << ", index is "
+               << origin_pair.second << "; cur kernel is " << cur_pair.first->fullname_with_scope() << ", index is "
+               << cur_pair.second;
+  // If the output of ref node is parameter, need add the monad attr(for example Transdata/Cast node to ref parameter).
+  if (!common::AnfAlgo::HasMonadInput(cur_pair.first) && origin_pair.first->isa<Parameter>()) {
+    MS_LOG(INFO) << cur_pair.first->fullname_with_scope() << "with index " << cur_pair.second
+                 << " ref node to parameter " << origin_pair.first->fullname_with_scope() << " and add the monad attr.";
+    common::AnfAlgo::SetNodeAttr(kAttrRefNodeMonadOutputIdx, MakeValue(cur_pair.second), cur_pair.first);
+  }
 
   auto origin_node_output_addr = AnfAlgo::GetMutableOutputAddr(origin_pair.first, origin_pair.second, false);
   MS_EXCEPTION_IF_NULL(origin_node_output_addr);
@@ -387,12 +400,12 @@ void DeviceAddressUtils::UpdateDeviceAddress(const session::AnfWithOutIndex &cur
       MS_LOG(ERROR) << error_info;
       if (AnfAlgo::IsKernelSelectBackoffOp(origin_pair.first)) {
         const auto &backoff_info = AnfAlgo::GetKernelSelectBackoffInfo(origin_pair.first);
-        MS_EXCEPTION(backoff_info.second) << backoff_info.second;
+        MS_EXCEPTION(backoff_info.second) << "#umsg#Kernel select failed:#umsg#" << backoff_info.second;
       } else if (AnfAlgo::IsKernelSelectBackoffOp(cur_pair.first)) {
         const auto &backoff_info = AnfAlgo::GetKernelSelectBackoffInfo(cur_pair.first);
-        MS_EXCEPTION(backoff_info.second) << backoff_info.second;
+        MS_EXCEPTION(backoff_info.second) << "#umsg#Kernel select failed:#umsg#" << backoff_info.second;
       } else {
-        MS_LOG(EXCEPTION) << error_info;
+        MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#" << error_info;
       }
     }
     MS_LOG(INFO) << "Update device address: ref origin kernel is " << origin_pair.first->fullname_with_scope()
@@ -413,19 +426,20 @@ void DeviceAddressUtils::UpdateDeviceAddress(const session::AnfWithOutIndex &cur
 
 void DeviceAddressUtils::UpdateDeviceAddressForRefNode(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  auto &kernels = graph->execution_order();
-  for (auto &kernel : kernels) {
-    MS_EXCEPTION_IF_NULL(kernel);
-    auto output_num = AnfAlgo::GetOutputTensorNum(kernel);
-    if (output_num == 0) {
-      MS_LOG(DEBUG) << "This kernel has no output size.";
-      continue;
-    }
-    for (size_t i = 0; i < output_num; ++i) {
-      session::AnfWithOutIndex out_pair(kernel, i);
-      if (graph->IsInRefOutputMap(out_pair)) {
-        auto origin_pair = graph->GetRefCorrespondOutput(out_pair);
-        UpdateDeviceAddress(out_pair, origin_pair);
+  AnfAlgo::UpdateGraphValidRefPair(graph);
+  for (const auto &ref_pair : graph->GetRefMap()) {
+    const auto &out_pair = ref_pair.first;
+    const auto &origin_pair = ref_pair.second;
+    const auto &recursive_origin_pair = graph->GetRefNodeRecursive(out_pair);
+    UpdateDeviceAddress(out_pair, recursive_origin_pair);
+    // Update ref map in kernel info which will be used in kernel actor on swap scenario.
+    for (size_t input_index = 0; input_index < common::AnfAlgo::GetInputTensorNum(out_pair.first); ++input_index) {
+      const auto &prev_node_output = common::AnfAlgo::GetPrevNodeOutput(out_pair.first, input_index, false);
+      if (prev_node_output == origin_pair) {
+        auto kernel_info = dynamic_cast<device::KernelInfo *>(out_pair.first->kernel_info());
+        MS_EXCEPTION_IF_NULL(kernel_info);
+        kernel_info->AddRefMap(out_pair.second, input_index);
+        break;
       }
     }
   }

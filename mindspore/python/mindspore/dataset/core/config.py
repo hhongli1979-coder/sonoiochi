@@ -31,6 +31,7 @@ import numpy
 import mindspore._c_dataengine as cde
 from mindspore import log as logger
 from mindspore.dataset.core.validator_helpers import replace_none, type_check
+from mindspore.dataset.debug import DebugHook, PrintMetaDataHook
 
 __all__ = ['set_sending_batches', 'load', '_init_device_info',
            'set_seed', 'get_seed',
@@ -54,6 +55,7 @@ INT32_MAX = 2147483647
 UINT32_MAX = 4294967295
 
 _config = cde.GlobalContext.config_manager()
+_debug_context = {}
 
 
 def _init_device_info():
@@ -811,7 +813,7 @@ def get_dynamic_shape():
 def set_fast_recovery(fast_recovery):
     """
     Set whether dataset pipeline should recover in fast mode during failover
-    (yet with slightly different random augmentations).
+    (In fast mode, random augmentations may not get same results as before the failure occurred).
 
     Args:
         fast_recovery (bool): Whether the dataset pipeline recovers in fast mode. System default: True.
@@ -840,7 +842,7 @@ def get_fast_recovery():
     return _config.get_fast_recovery()
 
 
-def set_debug_mode(debug_mode_flag):
+def set_debug_mode(debug_mode_flag: bool, debug_hook_list: list = None):
     """
     Set the debug_mode flag of the dataset pipeline. When enabled, the dataset pipeline is run synchronously and
     sequentially with a single thread.
@@ -856,24 +858,70 @@ def set_debug_mode(debug_mode_flag):
             - num_parallel_workers (Value 1 is used.)
         - If both debug_mode is enabled and a dataset pipeline has Map operation with offload set, then offloading is
           ignored.
+        - If both debug_mode is enabled and a dataset pipeline has Map operation or Batch operation with
+          python_multiprocessing=True, then Python multiprocessing is ignored.
+        - If both debug_mode is enabled and a dataset pipeline has GeneratorDataset with
+          python_multiprocessing=True (the default value), then Python multiprocessing is ignored.
         - If both debug_mode is enabled and a dataset operation has cache set, then the cache is dropped.
         - If both debug_mode and profiling are enabled, then dataset profiling is ignored.
 
     Args:
         debug_mode_flag (bool): Whether dataset pipeline debug mode is enabled, which forces the pipeline
             to run synchronously and sequentially.
+        debug_hook_list (list[DebugHook]): a list of debug hook objects to be inserted before and after each
+            transform operation in map operation. Default: None, which means to use `[PrintMetaDataHook]`,
+            which prints shape/size/type of each input/output data of each transformation.
 
     Raises:
         TypeError: If `debug_mode_flag` is not a boolean data type.
+        TypeError: If `debug_hook_list` is not a list type.
+        TypeError: If any item in `debug_hook_list` is not DebugHook type.
 
     Examples:
+        1. Enable dataset pipeline debug mode and use default debug hook.
+        >>> # Print shape and type of input/output data of each transform op in map operator.
         >>> ds.config.set_debug_mode(True)
+
+        2. Enable dataset pipeline debug mode and use pre-defined debug hook provided by MindData.
+        >>> import mindspore.dataset.debug as debug
+        >>>
+        >>> ds.config.set_debug_mode(True, debug_hook_list=[debug.PrintDataHook()])
+
+        3. Enable dataset pipeline debug mode and use user-defined debug hook. It must define a
+        class inherited from DebugHook.
+        >>> import mindspore.dataset.debug as debug
+        >>>
+        >>> class CustomizedHook(debug.DebugHook):
+        ...     def __init__(self):
+        ...         super().__init__()
+        ...
+        ...     def compute(self, *args):
+        ...         # Add your debugging code here.
+        ...         return args
+        >>>
+        >>> ds.config.set_debug_mode(True, debug_hook_list=[CustomizedHook()])
+
+        4. Enable dataset pipeline debug mode and use user-defined debug hook and insert by users manually.
+        >>> ds.config.set_debug_mode(True)
+        >>> dataset = ds.ImageFolderDataset(dataset_dir="/path/to/image_folder_dataset_directory")
+        >>> # the debug hook is added after `Decode` operation.
+        >>> dataset = dataset.map([vision.Decode(), CustomizedHook(), vision.CenterCrop(100)])
     """
     if not isinstance(debug_mode_flag, bool):
         raise TypeError("debug_mode_flag isn't of type boolean.")
+    if not debug_hook_list:
+        debug_hook_list = [PrintMetaDataHook()]
+    if not isinstance(debug_hook_list, list):
+        raise TypeError("debug_hook_list is not a list.")
+    for debug_func in debug_hook_list:
+        if not isinstance(debug_func, DebugHook):
+            raise TypeError("All items in debug_hook_list must be of type DebugHook.")
     if debug_mode_flag:
         logger.warning("Dataset pipeline debug mode is enabled. Performance will be impacted because the pipeline"
                        " will be running in a single thread.")
+    if debug_hook_list:
+        _debug_context["debug_hook_list"] = debug_hook_list
+
     _config.set_debug_mode(debug_mode_flag)
 
 
@@ -890,6 +938,17 @@ def get_debug_mode():
     return _config.get_debug_mode()
 
 
+def _get_debug_hook_list():
+    """
+    INTERNAL USE ONLY!
+    Get value of debug_hook_list.
+
+    Returns:
+        list, the debug hook objects to be inserted in map operation to debug inputs/outputs of each transform.
+    """
+    return _debug_context.get("debug_hook_list")
+
+
 class ErrorSamplesMode(IntEnum):
     """
     An enumeration for `error_samples_mode` .
@@ -897,7 +956,7 @@ class ErrorSamplesMode(IntEnum):
     Possible enumeration values are: ErrorSamplesMode.RETURN, ErrorSamplesMode.REPLACE, ErrorSamplesMode.SKIP.
 
     - ErrorSamplesMode.RETURN: means erroneous sample results in error raised and returned.
-    - rrorSamplesMode.REPLACE: means erroneous sample is replaced with an internally determined sample.
+    - ErrorSamplesMode.REPLACE: means erroneous sample is replaced with an internally determined sample.
     - ErrorSamplesMode.SKIP: means erroneous sample is skipped.
     """
 
@@ -927,8 +986,8 @@ def set_error_samples_mode(error_samples_mode):
 
     Note:
         - This error samples feature is only applicable to the Map operation in a dataset pipeline.
-        - For replacement mode, a cache of internally determined samples will be used.
-        - If skip mode is used in a distributed setting, beware to manually ensure the
+        - For 'ErrorSamplesMode.REPLACE' mode, a cache of other samples will be used.
+        - If 'ErrorSamplesMode.SKIP' mode is used in a distributed setting, beware to manually ensure the
           number of valid samples are the same for each shard (otherwise one may encounter hangs).
           One technique is to manually concat a dataset of all valid samples plus a
           take operation for the number of skipped erroneous samples.
@@ -940,7 +999,7 @@ def set_error_samples_mode(error_samples_mode):
 
             - ErrorSamplesMode.RETURN: means erroneous sample results in error raised and returned.
 
-            - ErrorSamplesMode.REPLACE: means erroneous sample is replaced with an internally determined sample.
+            - ErrorSamplesMode.REPLACE: means erroneous sample is replaced with a correct sample.
 
             - ErrorSamplesMode.SKIP: means erroneous sample is skipped.
 
@@ -956,7 +1015,7 @@ def set_error_samples_mode(error_samples_mode):
 
 def get_error_samples_mode():
     """
-    Get the current configuration for method for processing erroneous samples in a dataset pipeline.
+    Get the current configuration for strategy for processing erroneous samples in a dataset pipeline.
 
     Returns:
         ErrorSamplesMode, The method in which erroneous samples should be processed in a dataset pipeline.

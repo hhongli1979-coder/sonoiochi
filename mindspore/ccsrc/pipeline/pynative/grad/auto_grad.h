@@ -45,8 +45,13 @@ struct GradAttr {
 
 struct GradParam {
   GradParam(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out, FuncGraphPtr fprop_fg,
-            bool grad_by_value)
-      : cnode(cnode), op_args(op_args), out(out), fg(std::move(fprop_fg)), grad_by_value(grad_by_value) {}
+            bool grad_by_value, bool use_dynamic_shape_process)
+      : cnode(cnode),
+        op_args(op_args),
+        out(out),
+        fg(std::move(fprop_fg)),
+        grad_by_value(grad_by_value),
+        use_dynamic_shape_process(use_dynamic_shape_process) {}
 
   // Primal CNode create by op forward process
   const CNodePtr cnode;
@@ -62,10 +67,10 @@ struct GradParam {
   bool use_dynamic_shape_process{false};
   // Op forward output used in bprop graph
   bool out_used_in_bporp_graph{false};
-  // ms function
-  bool is_ms_function_graph{false};
   // control flow or auto parallel
   bool is_not_support_by_expander{false};
+  // ms function
+  bool is_ms_function_graph{false};
   // For pass graph cache key
   std::string graph_cache_key;
 };
@@ -177,9 +182,10 @@ class AutoGradCellImpl {
                                 AnfNodePtr *const tape_dout);
   CNodePtr GetBPropFromFProp(const GradParamPtr &grad_param, const AnfNodePtrList &args, AnfNodePtr *const tape_dout);
   void GradGraphByExpander(const GradParamPtr &grad_param);
-  ValuePtrList GetInputArgs(const GradParamPtr &grad_param, const CNodePtr &cnode,
-                            std::vector<AnfNodePtr> *cnode_inputs);
-  void CreateParameterAdjoint(const GradParamPtr &grad_param);
+  ValuePtrList GetInputArgs(const CNodePtr &cnode, std::vector<AnfNodePtr> *cnode_inputs) const;
+  void CreateParameterAdjoint(const GradParamPtr &grad_param) const;
+  void ProcessMetaFuncGraphOp(const GradParamPtr &grad_param, const PrimitivePtr &prim, const CNodePtr &cnode,
+                              const ValuePtrList &op_args, const ValuePtr &out);
 
   // Construct input as cnode for expander
   CNodePtr ConstructBpropGraphInput(const GradParamPtr &grad_param, const AnfNodePtr &dout,
@@ -197,7 +203,7 @@ class AutoGradCellImpl {
                         const AnfNodePtr &din);
   void BuildBPropCutCNode(const CNodePtr &cnode, const PrimitivePtr &prim, std::vector<CNodePtr> *outputs);
   void BuildCustomBpropCNode(const CNodePtr &cnode, const PrimitivePtr &prim, std::vector<CNodePtr> *outputs);
-  void BuildFakeBpropCNode(const CNodePtr &cnode, std::vector<CNodePtr> *outputs);
+  void BuildFakeBpropCNode(const CNodePtr &cnode, std::vector<CNodePtr> *outputs) const;
   // Replace input or weights parameter from primal funcgraph to parameters of tape_;
   void ReplacePrimalParameter(const AnfNodePtrList &weights, bool has_sens_arg);
   void DoParameterReplaceByManager(const AnfNodePtrList &weights, bool has_sens_arg);
@@ -205,12 +211,12 @@ class AutoGradCellImpl {
   // Set sens and weights parameter nodes by user input info
   void SetSensAndWeights(const AnfNodePtrList &weights, bool has_sens_arg);
   // get last reverse iterator
-  OrderedMap<AnfNodePtr, VariableAdjointPtr>::reverse_iterator GetLastNodeReverseIter();
+  OrderedMap<AnfNodePtr, VariableAdjointPtr>::reverse_iterator GetLastNodeReverseIter() const;
 
   void BackPropagate();
   // Set return node according to grad flag
   void SetOutput(const AnfNodePtrList &weights, const std::vector<size_t> &grad_position, const GradAttr &grad_attr);
-  AnfNodePtr GetGradNodeByIndex(const AnfNodePtr &grad_node);
+  AnfNodePtr GetGradNodeByIndex(const AnfNodePtr &grad_node) const;
   AnfNodePtr GetInputGrad(bool grad_all_inputs, bool get_by_position, const std::vector<size_t> &grad_position);
   AnfNodePtr GetWeightGrad(bool grad_weights, const AnfNodePtrList &weights, bool weight_param_is_tuple);
   // Input node is user cnode one of input, index is user input index
@@ -221,8 +227,7 @@ class AutoGradCellImpl {
 
   // Fbprop
   AnfNodePtr BuildKNode(const GradParamPtr &grad_param, bool from_single_op);
-  void BuildKNodeListFromPrimalCNode(const CNodePtr &cnode, const ValuePtrList &op_args,
-                                     std::vector<AnfNodePtr> *const node_list);
+  void BuildKNodeListFromPrimalCNode(const CNodePtr &cnode, std::vector<AnfNodePtr> *const node_list) const;
   AnfNodePtr BuildKNodeForCNodeInput(const AnfNodePtr &input_node);
   AnfNodePtr BuildKNodeForMakeTuple(const AnfNodePtr &input_node);
   AnfNodePtr BuildKNodeForTupleGetItem(const AnfNodePtr &input_node);

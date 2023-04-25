@@ -18,6 +18,7 @@
 #include <set>
 #include <vector>
 #include <utility>
+#include <fstream>
 #include "src/litert/pack_weight_manager.h"
 #include "src/litert/runtime_pass.h"
 #include "include/errorcode.h"
@@ -30,6 +31,7 @@
 #include "src/common/graph_util.h"
 #include "src/common/tensor_util.h"
 #include "src/common/file_utils.h"
+#include "src/common/mmap_utils.h"
 #include "src/litert/lite_model.h"
 #include "src/litert/weight_decoder.h"
 #include "src/litert/runtime_allocator.h"
@@ -602,7 +604,7 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
-  infer_along_running_ = infer_along_running_ && !is_control_flow_ && !is_train_session_;
+  infer_along_running_ = infer_along_running_ && !is_control_flow_ && !is_train_session_ && (is_infershape_ != RET_OK);
   InitGraphInOutTensorsMap(model);
 
   non_tail_call_kernels_ = scheduler.NonTailCallNodes();
@@ -635,7 +637,7 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
-  infer_along_running_ = infer_along_running_ && !is_control_flow_ && !is_train_session_;
+  infer_along_running_ = infer_along_running_ && (runtime_allocator_ == nullptr);
   if (infer_along_running_) {
     this->context_->set_infer_checker(InferCheckerAll);
   }
@@ -674,6 +676,84 @@ int LiteSession::SetAllocatorForDelegateKernels(const kernel::KernelExec *kernel
   return RET_OK;
 }
 
+int LiteSession::DrawGraph(kernel::SubGraphKernel *graph) {
+  if (graph == nullptr) {
+    return RET_NULL_PTR;
+  }
+  // create and open .dot file
+  std::ofstream dotfile;
+  dotfile.open("./graph.dot", std::ios::out | std::ios::trunc);
+  if (!dotfile.is_open()) {
+    MS_LOG(ERROR) << "create or open dotfile failed.";
+    return RET_ERROR;
+  }
+  // write data to .dot file
+  dotfile << "digraph " << graph->name() << " {\n";
+  for (auto node : graph->nodes()) {
+    std::replace(node->name().begin(), node->name().end(), '/', '-');
+    // first node
+    if (node->in_kernels().empty()) {
+      dotfile << "\tinput->" << node->name();
+      dotfile << "[label=\"";
+      std::vector<int> input_shapes = node->in_tensors().front()->shape();
+      for (auto iter = input_shapes.begin(); iter != input_shapes.end(); iter++) {
+        if (iter == input_shapes.end() - 1) {
+          dotfile << *iter;
+        } else {
+          dotfile << *iter << "*";
+        }
+      }
+      dotfile << "\"]\n";
+      continue;
+    }
+
+    for (size_t i = 0; i < node->in_kernels().size(); ++i) {
+      dotfile << "\t" << node->in_kernels()[i]->name() << "->" << node->name() << "[label=\"";
+      std::vector<int32_t> in_kernel_shapes = node->in_tensors()[i]->shape();
+
+      for (auto iter = in_kernel_shapes.begin(); iter != in_kernel_shapes.end(); iter++) {
+        if (iter == in_kernel_shapes.end() - 1) {
+          dotfile << *iter;
+        } else {
+          dotfile << *iter << "*";
+        }
+      }
+      dotfile << "\"]\n";
+    }
+    // last node
+    if (node->out_kernels().empty()) {
+      dotfile << "\t" << node->name() << "->output";
+      dotfile << "[label=\"";
+      std::vector<int32_t> out_shapes = node->out_tensors().front()->shape();
+      for (auto iter = out_shapes.begin(); iter != out_shapes.end(); iter++) {
+        if (iter == out_shapes.end() - 1) {
+          dotfile << *iter;
+        } else {
+          dotfile << *iter << "*";
+        }
+      }
+      dotfile << "\"]\n";
+    }
+  }
+  dotfile.close();
+  return RET_OK;
+}
+
+void LiteSession::SetInitRefCountOfPartialSubgraphInputs(const Model *model) {
+  if (model == nullptr) {
+    return;
+  }
+  constexpr size_t kFirstPartialSubgraphIndex = 1U;
+  const auto &sub_graphs = model->graph_.sub_graphs_;
+  // Find out partial subgraph's inputs and set their 'init_ref_count' to INT_MAX to avoid trigger 'FreeData()'.
+  // Here start with index:1 to skip main subgraph.
+  for (size_t i = kFirstPartialSubgraphIndex; i < sub_graphs.size(); i++) {
+    for (auto index : sub_graphs[i]->input_indices_) {
+      tensors_[index]->set_init_ref_count(INT_MAX);
+    }
+  }
+}
+
 int LiteSession::PrepareKernels(const Model *model) {
   // find kernel's in_kernels and out_kernels in every subgraph
   kernel::KernelExecUtil::FindAllInoutKernelsInSubgraphKernel(this->kernels_);
@@ -686,6 +766,11 @@ int LiteSession::PrepareKernels(const Model *model) {
     MS_LOG(ERROR) << "SetTensorInitRefCount failed.";
     return ret;
   }
+  // When running control flow model, if partial subgraph's input is also it's output,
+  // 'init_ref_count' is not correctly initialized in 'SetTensorInitRefCount()', which would cause an error
+  // of referencing on input tensor's data_ptr after it's reset to NULL when ref_count down to 0.
+  // Here we set partial input tensor's 'init_ref_count' to INT_MAX to avoid null-filling in above case.
+  SetInitRefCountOfPartialSubgraphInputs(model);
 
   for (auto kernel : this->kernels_) {
     if (kernel->desc().arch == kernel::kDelegate) {
@@ -715,6 +800,15 @@ int LiteSession::PrepareKernels(const Model *model) {
         }
       }
     }
+
+#if (defined DEBUG) && (defined MSLITE_EXPORT_COMPUTE_IR)
+    auto subgraph_kernel = static_cast<kernel::SubGraphKernel *>(kernel);
+    ret = DrawGraph(subgraph_kernel);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "graph: " << kernel->name() << " draw failed.";
+    }
+#endif
+
     ret = kernel->Prepare();
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Prepare kernel " << kernel->name() << " failed: " << ret;
@@ -1772,9 +1866,15 @@ mindspore::ModelType lite::LiteSession::LoadModelByBuff(const char *model_buf, c
   return mindspore::ModelType::kMindIR;
 }
 
-const char *lite::LiteSession::LoadModelByPath(const std::string &file, mindspore::ModelType model_type, size_t *size) {
+const char *lite::LiteSession::LoadModelByPath(const std::string &file, mindspore::ModelType model_type, size_t *size,
+                                               bool use_mmap) {
   size_t buf_size;
-  auto model_buf = lite::ReadFile(file.c_str(), &buf_size);
+  char *model_buf;
+  if (use_mmap) {
+    model_buf = reinterpret_cast<char *>(lite::ReadFileByMmap(file.c_str(), &buf_size));
+  } else {
+    model_buf = lite::ReadFile(file.c_str(), &buf_size);
+  }
   if (model_buf == nullptr) {
     MS_LOG(ERROR) << "The model path is invalid";
     return model_buf;
@@ -1783,7 +1883,11 @@ const char *lite::LiteSession::LoadModelByPath(const std::string &file, mindspor
   char *lite_buf = nullptr;
   auto buf_model_type = LoadModelByBuff(model_buf, buf_size, &lite_buf, size, model_type);
   if (buf_model_type == mindspore::ModelType::kUnknownType || lite_buf == nullptr) {
-    delete[] model_buf;
+    if (use_mmap) {
+      lite::UnmapMmapBuffer(const_cast<void *>(static_cast<const void *>(model_buf)), buf_size);
+    } else {
+      delete[] model_buf;
+    }
     model_buf = nullptr;
     return nullptr;
   }
@@ -1856,7 +1960,8 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore
 
 int lite::LiteSession::LoadModelAndCompileByPath(const std::string &model_path, mindspore::ModelType model_type) {
   size_t model_size;
-  auto model_buf = LoadModelByPath(model_path, model_type, &model_size);
+  bool use_mmap = IsMmapEnable();
+  auto model_buf = LoadModelByPath(model_path, model_type, &model_size, use_mmap);
   if (model_buf == nullptr) {
     MS_LOG(ERROR) << "Read model file failed";
     return RET_ERROR;
@@ -1874,13 +1979,20 @@ int lite::LiteSession::LoadModelAndCompileByPath(const std::string &model_path, 
     return RET_ERROR;
   }
   if (is_shared_weight_) {
-    delete[] model_buf;
+    if (use_mmap) {
+      lite::UnmapMmapBuffer(const_cast<void *>(static_cast<const void *>(model_buf)), model_size);
+    } else {
+      delete[] model_buf;
+    }
     model_buf = nullptr;
   }
   auto *model = lite::ImportFromBuffer(new_model_buf, model_size, true, model_type, model_path);
   if (model == nullptr) {
     MS_LOG(ERROR) << "Import model failed";
     return RET_ERROR;
+  }
+  if (use_mmap && new_model_buf == model_buf) {
+    reinterpret_cast<lite::LiteModel *>(model)->model_buf_by_mmap_ = true;
   }
   (reinterpret_cast<lite::LiteModel *>(model))->set_keep_model_buf(true);
   auto ret = CompileGraph(model);
@@ -1892,5 +2004,16 @@ int lite::LiteSession::LoadModelAndCompileByPath(const std::string &model_path, 
   }
   set_model(model);
   return RET_OK;
+}
+
+bool lite::LiteSession::IsMmapEnable() {
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(MS_COMPILE_IOS)
+  if (delegate_device_type_ == DT_NPU) {
+    return false;
+  }
+  return true;
+#else
+  return false;
+#endif
 }
 }  // namespace mindspore

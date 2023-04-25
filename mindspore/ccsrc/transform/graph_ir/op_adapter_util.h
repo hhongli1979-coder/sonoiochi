@@ -35,7 +35,7 @@ inline ValuePtr GetRealValue<GeDataType>(const GeDataType &value) {
 }
 
 template <>
-inline ValuePtr GetRealValue<GeTensor>(const GeTensor &value) {
+inline ValuePtr GetRealValue<GeTensor>(const GeTensor &) {
   return nullptr;
 }
 
@@ -75,7 +75,7 @@ std::vector<Q> ConvertAnyUtil(const ValuePtr &value, AnyTraits<P>, const AnyTrai
   return data;
 }
 
-GeTensor ConvertAnyUtil(const ValuePtr &value, const AnyTraits<AnyValue>);
+GeTensor ConvertAnyUtil(const ValuePtr &value, const AnyTraits<ValueAny>);
 
 bool IsCustomPrim(const PrimitivePtr &prim);
 bool IsCustomCNode(const AnfNodePtr &node);

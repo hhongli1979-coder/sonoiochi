@@ -21,7 +21,6 @@
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
 #include "ops/selection_ops.h"
 
-namespace mindspore::transform {
 DECLARE_OP_ADAPTER(Slice)
 DECLARE_OP_USE_OUTPUT(Slice)
 
@@ -58,6 +57,9 @@ DECLARE_OP_USE_OUTPUT(StridedSlice)
 DECLARE_OP_ADAPTER(StridedSliceV2)
 DECLARE_OP_USE_OUTPUT(StridedSliceV2)
 
+DECLARE_OP_ADAPTER(SegmentSum)
+DECLARE_OP_USE_OUTPUT(SegmentSum)
+
 DECLARE_OP_ADAPTER(UnsortedSegmentSum)
 DECLARE_OP_USE_OUTPUT(UnsortedSegmentSum)
 
@@ -86,9 +88,6 @@ DECLARE_OP_USE_OUTPUT(TileD)
 
 DECLARE_OP_ADAPTER(OneHot)
 DECLARE_OP_USE_OUTPUT(OneHot)
-
-DECLARE_OP_ADAPTER(GatherV2)
-DECLARE_OP_USE_OUTPUT(GatherV2)
 
 DECLARE_OP_ADAPTER(RangeD)
 DECLARE_OP_USE_OUTPUT(RangeD)
@@ -147,5 +146,4 @@ DECLARE_OP_USE_OUTPUT(StridedWrite)
 
 DECLARE_OP_ADAPTER(InplaceIndexAdd)
 DECLARE_OP_USE_OUTPUT(InplaceIndexAdd)
-}  // namespace mindspore::transform
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_SELECTION_OPS_DECLARE_H_

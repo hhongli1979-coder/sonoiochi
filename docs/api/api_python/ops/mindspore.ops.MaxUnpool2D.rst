@@ -3,11 +3,9 @@ mindspore.ops.MaxUnpool2D
 
 .. py:class:: mindspore.ops.MaxUnpool2D(ksize, strides=0, pads=0, output_shape=(), data_format="NCHW")
 
-    计算MaxPool2D的部分逆。
+    MaxPool2D的逆过程。
 
-    MaxPool2D不是完全可逆的，因为一些非最大值丢失了。
-
-    MaxUnpool2D将MaxPool2D的输出作为输入(包括最大值的索引)，并计算一个部分逆，其中的所有非最大值被设置为0。
+    由于MaxPool2D会丢失非最大值，因此它不是完全可逆的。MaxUnpool2D将MaxPool2D的输出作为输入，包括最大值的索引，并计算部分逆，其中所有非最大值都被设置为零。
     例如，输入的shape为 :math:`(N, C, H_{in}, W_{in})` ，输出的shape为 :math:`(N, C, H_{out}, W_{out})` ，
     则该操作如下式所示：
 
@@ -16,6 +14,9 @@ mindspore.ops.MaxUnpool2D
         H_{out} = (H{in} - 1) \times strides[0] - 2 \times pads[0] + ksize[0] \\
         W_{out} = (W{in} - 1) \times strides[1] - 2 \times pads[1] + ksize[1] \\
         \end{array}
+
+    .. warning::
+        这是一个实验性API，后续可能修改或删除。
 
     参数：
         - **ksize** (Union[int, tuple[int]]) - 用于取最大值的内核大小，
@@ -33,9 +34,10 @@ mindspore.ops.MaxUnpool2D
         
         - **output_shape** (tuple[int]，可选) - 一个可选的输入，指定目标输出的尺寸。默认值：()。
          
-          - 如果 `output_shape == ()` ，则输出的shape由 `kszie` 、 `strides` 和 `pads` 计算得到。
+          - 如果 :math:`output\_shape == ()` ，则输出的shape由 `kszie` 、 `strides` 和 `pads` 计算得到。
           - 如果 :math:`output\_shape != ()` ，则 `output_shape` 必须为 :math:`(N, C, H, W)` 或 :math:`(N, H, W, C)` ，
-            同时 `output_shape` 必须属于 :math:`[(N, C, H_{out} - strides[0], W_{out} - strides[1]), (N, C, H_{out} + strides[0], W_{out} + strides[1])]` 。
+            同时 `output_shape` 必须属于 :math:`[(N, C, H_{out} - strides[0], W_{out} - strides[1]),
+            (N, C, H_{out} + strides[0], W_{out} + strides[1])]` 。
         
         - **data_format** (str，可选) - 可选的数据格式。当前支持 `NCHW` 和 `NHWC` 。默认值： `NCHW` 。
 

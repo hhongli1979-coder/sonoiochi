@@ -78,6 +78,7 @@ void ParallelContext::Reset() {
   reducescatter_fusion_threshold_mb_ = kFusionThreshold;
   fusion_threshold_is_set_ = true;
   fusion_mode_ = kFusionAuto;
+  stra_file_only_trainable_params_ = true;
 }
 
 void ParallelContext::set_device_num(int64_t device_num) {
@@ -282,6 +283,10 @@ void ParallelContext::set_pipeline_micro_size(const size_t pipeline_micro_size) 
 }
 
 void ParallelContext::set_do_transform(const bool do_transform) { do_transform_ = do_transform; }
+
+void ParallelContext::set_stra_file_only_trainable_params(const bool stra_file_only_trainable_params) {
+  stra_file_only_trainable_params_ = stra_file_only_trainable_params;
+}
 
 void ParallelContext::set_sharding_propagation(const bool stra_pto) { sharding_propagation_ = stra_pto; }
 }  // namespace mindspore::parallel

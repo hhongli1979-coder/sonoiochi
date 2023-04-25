@@ -52,6 +52,10 @@ void SyncData(const py::object &arg) {
     auto tensor = py::cast<tensor::TensorPtr>(arg);
     tensor->data_sync();
   }
+  if (IsStubTensor(arg)) {
+    auto tensor = ConvertStubTensor(arg);
+    tensor->data_sync();
+  }
 }
 
 void ConvertCTensorToPyTensor(const py::tuple &input_args, py::tuple *convert_args) {
@@ -158,6 +162,7 @@ PrimitivePy::PrimitivePy(const py::object &python_obj, const PrimitivePyAdapterP
     AddBackwardHookFn(elem.first, elem.second);
   }
   set_instance_name(adapter->instance_name_);
+  CloneUserData(adapter->user_data_);
 }
 PrimitivePy::~PrimitivePy() {}
 
@@ -215,8 +220,8 @@ py::tuple check_bprop_out(const py::object &grads_obj, const py::tuple &py_args,
                             << (py_args.size() - filter_args_size) << ", but got:" << grads.size() << ".";
   }
   for (size_t i = 0; i < grads.size(); i++) {
-    if (py::isinstance<tensor::Tensor>(py_args[i])) {
-      if (!py::isinstance<tensor::Tensor>(grads[i])) {
+    if (py::isinstance<tensor::Tensor>(py_args[i]) || IsStubTensor(py_args[i])) {
+      if (!py::isinstance<tensor::Tensor>(grads[i]) && !IsStubTensor(grads[i])) {
         MS_EXCEPTION(ValueError) << "For user defined method 'bprop' of net '" << bprop_cls_name << "', the " << i
                                  << "th return value(gradient of the " << i << "th argument) should be Tensor, but got "
                                  << py::cast<std::string>(grads[i].attr("__class__").attr("__name__"))
@@ -307,14 +312,17 @@ void PrimitivePy::CheckHookConsistency(const py::object &grad_out, const py::obj
     }
   }
 
-  if (py::isinstance<tensor::Tensor>(expected_grad_out)) {
-    if (!py::isinstance<tensor::Tensor>(grad_out)) {
+  if (py::isinstance<tensor::Tensor>(expected_grad_out) || IsStubTensor(expected_grad_out)) {
+    if (!py::isinstance<tensor::Tensor>(grad_out) && !IsStubTensor(grad_out)) {
       hook_grad_.clear();
       MS_EXCEPTION(TypeError) << "The output type of:" << py::str(co_name) << " should be a tensor but got "
                               << py::cast<std::string>(grad_out.attr("__class__").attr("__name__")) << ".";
     }
-    auto actual_out_tensor = PyTensorCast(grad_out);
-    auto expected_out_tensor = PyTensorCast(expected_grad_out);
+    tensor::TensorPtr actual_out_tensor =
+      IsStubTensor(grad_out) ? ConvertStubTensor(grad_out) : py::cast<tensor::TensorPtr>(grad_out);
+    tensor::TensorPtr expected_out_tensor = IsStubTensor(expected_grad_out)
+                                              ? ConvertStubTensor(expected_grad_out)
+                                              : py::cast<tensor::TensorPtr>(expected_grad_out);
     MS_EXCEPTION_IF_NULL(actual_out_tensor);
     MS_EXCEPTION_IF_NULL(expected_out_tensor);
     if (actual_out_tensor->GetShapeAndDataTypeInfo() != expected_out_tensor->GetShapeAndDataTypeInfo()) {
@@ -567,6 +575,33 @@ void PrimitivePy::ClearHookRes() { hook_grad_.clear(); }
 
 PrimitivePyAdapter::PrimitivePyAdapter(const py::str &name) : name_(name) {}
 
+PrimitivePyAdapter::PrimitivePyAdapter(const PrimitivePyAdapter &adapter)
+    : is_const_prim_(adapter.is_const_prim_),
+      backward_hook_fn_key_(adapter.backward_hook_fn_key_),
+      name_(adapter.name_),
+      instance_name_(adapter.instance_name_),
+      prim_type_(adapter.prim_type_),
+      attrs_(adapter.attrs_),
+      const_input_indexes_(adapter.const_input_indexes_),
+      signatures_(adapter.signatures_),
+      backward_hook_fn_(adapter.backward_hook_fn_) {}
+
+PrimitivePyAdapter &PrimitivePyAdapter::operator=(const PrimitivePyAdapter &other) {
+  if (this == &other) {
+    return *this;
+  }
+  is_const_prim_ = other.is_const_prim_;
+  backward_hook_fn_key_ = other.backward_hook_fn_key_;
+  name_ = other.name_;
+  instance_name_ = other.instance_name_;
+  prim_type_ = other.prim_type_;
+  attrs_ = other.attrs_;
+  const_input_indexes_ = other.const_input_indexes_;
+  signatures_ = other.signatures_;
+  backward_hook_fn_ = other.backward_hook_fn_;
+  return *this;
+}
+
 void PrimitivePyAdapter::AddPyAttr(const py::str &name, const py::object &obj) {
   std::string attr_name = name;
   ValuePtr converted_ret = nullptr;
@@ -697,6 +732,32 @@ void PrimitivePyAdapter::set_attached_primitive(const PrimitivePyPtr &prim) {
   attached_primitive_ = prim;
 }
 
+void PrimitivePyAdapter::SetUserData(const py::str &key, const py::object &value) {
+  const std::string name = std::string("__primitive_user_data_") + key.cast<std::string>();
+  const auto &primitive_data = std::make_shared<PrimitiveUserData>();
+  primitive_data->obj = value;
+  // Set into primitive adapter.
+  set_user_data<PrimitiveUserData>(name, primitive_data);
+  // Set in primitive.
+  auto prim = attached_primitive_.lock();
+  if (prim != nullptr) {
+    prim->set_user_data<PrimitiveUserData>(name, primitive_data);
+  }
+}
+
+py::object PrimitivePyAdapter::GetUserData(const py::str &key) const {
+  const std::string name = std::string("__primitive_user_data_") + key.cast<std::string>();
+  // Get from primitive.
+  auto prim = attached_primitive_.lock();
+  if (prim != nullptr) {
+    const auto primitive_data = prim->user_data<PrimitiveUserData>(name);
+    return primitive_data->obj;
+  }
+  // Get from primtive adapter.
+  const auto primitive_data = user_data<PrimitiveUserData>(name);
+  return primitive_data->obj;
+}
+
 void RegPrimitive(const py::module *m) {
   (void)py::enum_<PrimType>(*m, "prim_type", py::arithmetic())
     .value("unknown", PrimType::kPrimTypeUnknown)
@@ -717,6 +778,8 @@ void RegPrimitive(const py::module *m) {
     .def("add_backward_hook_fn", &PrimitivePyAdapter::AddBackwardHookFn, "Add primitive backward hook function.")
     .def("remove_backward_hook_fn", &PrimitivePyAdapter::RemoveBackwardHookFn,
          "Remove primitive backward hook function.")
-    .def("set_instance_name", &PrimitivePyAdapter::set_instance_name, "Set primitive instance name.");
+    .def("set_instance_name", &PrimitivePyAdapter::set_instance_name, "Set primitive instance name.")
+    .def("set_user_data", &PrimitivePyAdapter::SetUserData, "Set primitive user data.")
+    .def("get_user_data", &PrimitivePyAdapter::GetUserData, "Get primitive user data.");
 }
 }  // namespace mindspore

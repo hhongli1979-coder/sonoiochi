@@ -22,7 +22,7 @@
 #include <memory>
 #include <string>
 #include "include/common/utils/anfalgo.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 
 namespace mindspore {
 namespace opt {
@@ -141,7 +141,7 @@ void ExpandFlattenConcatTupleInput(const FuncGraphPtr &graph, const CNodePtr &cn
 
 std::vector<std::string> FlattenConcatFission::MustExistPrimitiveName() const {
   std::vector<std::string> ret;
-  ret.emplace_back(prim::kPrimFlattenConcat->name());
+  (void)ret.emplace_back(prim::kPrimFlattenConcat->name());
   return ret;
 }
 

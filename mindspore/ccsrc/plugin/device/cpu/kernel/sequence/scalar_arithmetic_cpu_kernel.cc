@@ -36,6 +36,7 @@ constexpr auto kScalarMul = "ScalarMul";
 constexpr auto kScalarDiv = "ScalarDiv";
 constexpr auto kScalarFloordiv = "ScalarFloordiv";
 constexpr auto kScalarMod = "ScalarMod";
+constexpr auto kScalarPow = "ScalarPow";
 constexpr auto kScalarGt = "scalar_gt";
 constexpr auto kScalarGe = "scalar_ge";
 constexpr auto kScalarLt = "scalar_lt";
@@ -98,6 +99,15 @@ void MulImpl(const T *in_x, const S *in_y, N *out) {
 }
 
 template <typename T, typename S, typename N>
+void PowImpl(const T *in_x, const S *in_y, N *out) {
+  N x = static_cast<N>(*in_x);
+  N y = static_cast<N>(*in_y);
+
+  auto res = static_cast<N>(std::pow(x, y));
+  *out = res;
+}
+
+template <typename T, typename S, typename N>
 void DivImpl(const T *in_x, const S *in_y, N *out) {
   N x = static_cast<N>(*in_x);
   N y = static_cast<N>(*in_y);
@@ -120,15 +130,17 @@ void FloorDivImpl(const T *in_x, const S *in_y, N *out) {
   N y = static_cast<N>(*in_y);
   N zero = 0;
   if (y == zero) {
-    MS_EXCEPTION(ValueError) << "The divisor could not be zero. But the divisor is zero now.";
+    MS_EXCEPTION(ValueError) << "The floor divisor could not be zero. But the divisor is zero now.";
   }
   if constexpr (std::is_integral<N>::value && std::is_signed<N>::value) {
     if (x == std::numeric_limits<N>::min() && static_cast<int64_t>(y) == -1) {
-      MS_EXCEPTION(ValueError) << "For prim ScalarDiv Overflow of the div of two signed number x: " << std::to_string(x)
+      MS_EXCEPTION(ValueError) << "For prim FloorDiv Overflow of the div of two signed number x: " << std::to_string(x)
                                << ", y: " << std::to_string(y) << ".";
     }
   }
-  *out = std::floor(x / y);
+  T n = std::floor(static_cast<float>(x) / static_cast<float>(y));
+  auto mod = x - n * y;
+  *out = (x - mod) / y;
 }
 
 template <typename T, typename S, typename N>
@@ -225,24 +237,17 @@ int ScalarArithmeticCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
 }
 
 template <typename T, typename S, typename N>
-bool ScalarArithmeticCpuKernelMod::LaunchKernel(const std::vector<KernelTensorPtr> &inputs,
-                                                const std::vector<KernelTensorPtr> &outputs,
-                                                const std::vector<AddressPtr> &) {
+bool ScalarArithmeticCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+                                                const std::vector<AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputNum, kernel_name_);
 
   using MathImplFunc = std::function<void(const T *x, const S *y, N *out)>;
-  std::unordered_map<std::string, MathImplFunc> func_map = {{kScalarAdd, AddImpl<T, S, N>},
-                                                            {kScalarSub, SubImpl<T, S, N>},
-                                                            {kScalarMul, MulImpl<T, S, N>},
-                                                            {kScalarDiv, DivImpl<T, S, N>},
-                                                            {kScalarMod, ModImpl<T, S, N>},
-                                                            {kScalarEq, EqImpl<T, S, N>},
-                                                            {kScalarGt, GtImpl<T, S, N>},
-                                                            {kScalarLt, LtImpl<T, S, N>},
-                                                            {kScalarGe, GeImpl<T, S, N>},
-                                                            {kScalarLe, LeImpl<T, S, N>},
-                                                            {kScalarFloordiv, FloorDivImpl<T, S, N>}};
+  std::unordered_map<std::string, MathImplFunc> func_map = {
+    {kScalarAdd, AddImpl<T, S, N>}, {kScalarSub, SubImpl<T, S, N>}, {kScalarMul, MulImpl<T, S, N>},
+    {kScalarDiv, DivImpl<T, S, N>}, {kScalarMod, ModImpl<T, S, N>}, {kScalarEq, EqImpl<T, S, N>},
+    {kScalarGt, GtImpl<T, S, N>},   {kScalarLt, LtImpl<T, S, N>},   {kScalarGe, GeImpl<T, S, N>},
+    {kScalarLe, LeImpl<T, S, N>},   {kScalarPow, PowImpl<T, S, N>}, {kScalarFloordiv, FloorDivImpl<T, S, N>}};
   auto iter = func_map.find(kernel_name_);
   if (iter == func_map.end()) {
     MS_EXCEPTION(TypeError) << "For '" << kernel_name_
@@ -250,9 +255,9 @@ bool ScalarArithmeticCpuKernelMod::LaunchKernel(const std::vector<KernelTensorPt
   }
   MathImplFunc compute_func = iter->second;
 
-  auto input_x = reinterpret_cast<T *>(inputs[kInputx]->GetData()->addr);
-  auto input_y = reinterpret_cast<S *>(inputs[kInputy]->GetData()->addr);
-  auto output = reinterpret_cast<N *>(outputs[0]->GetData()->addr);
+  T *input_x = GetDeviceAddress<T>(inputs, kInputx);
+  S *input_y = GetDeviceAddress<S>(inputs, kInputy);
+  N *output = GetDeviceAddress<N>(outputs, 0);
   compute_func(input_x, input_y, output);
   return true;
 }
@@ -282,7 +287,7 @@ std::vector<std::pair<KernelAttr, ScalarArithmeticCpuKernelMod::ScalarArithmetic
     ADD_KERNEL(Int32, Float64, Float64, int32_t, double, double),
     ADD_KERNEL(Int32, Int32, Int32, int32_t, int32_t, int32_t),
     ADD_KERNEL(Int32, Int64, Int64, int32_t, int64_t, int64_t),
-    ADD_KERNEL(Int32, Bool, Int64, int32_t, bool, int32_t),
+    ADD_KERNEL(Int32, Bool, Int32, int32_t, bool, int32_t),
     ADD_KERNEL(Int64, Float64, Float64, int64_t, double, double),
     ADD_KERNEL(Int64, Float32, Float32, int64_t, float, float),
     ADD_KERNEL(Int64, Int64, Int64, int64_t, int64_t, int64_t),
@@ -290,8 +295,8 @@ std::vector<std::pair<KernelAttr, ScalarArithmeticCpuKernelMod::ScalarArithmetic
     ADD_KERNEL(Int64, Bool, Int64, int64_t, bool, int64_t),
     ADD_KERNEL(Bool, Float32, Float32, bool, float, float),
     ADD_KERNEL(Bool, Float64, Float64, bool, double, double),
-    ADD_KERNEL(Bool, Int32, Float32, bool, int32_t, int32_t),
-    ADD_KERNEL(Bool, Int64, Float32, bool, int64_t, int32_t),
+    ADD_KERNEL(Bool, Int32, Int32, bool, int32_t, int32_t),
+    ADD_KERNEL(Bool, Int64, Int64, bool, int64_t, int64_t),
     ADD_KERNEL(Bool, Bool, Int32, bool, bool, int32_t),
 };
 
@@ -371,6 +376,8 @@ std::vector<KernelAttr> ScalarArithmeticCpuKernelMod::GetOpSupport() {
 
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ScalarAdd,
                                  []() { return std::make_shared<ScalarArithmeticCpuKernelMod>(kScalarAdd); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ScalarPow,
+                                 []() { return std::make_shared<ScalarArithmeticCpuKernelMod>(kScalarPow); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ScalarSub,
                                  []() { return std::make_shared<ScalarArithmeticCpuKernelMod>(kScalarSub); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ScalarMul,

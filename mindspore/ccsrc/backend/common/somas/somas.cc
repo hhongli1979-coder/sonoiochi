@@ -27,7 +27,7 @@
 #include "backend/common/somas/somas_solver_pre.h"
 #include "backend/common/somas/somas_stream.h"
 #include "backend/common/somas/somas_tensor.h"
-#include "backend/common/optimizer/helper.h"
+#include "include/backend/optimizer/helper.h"
 #include "include/common/debug/common.h"
 #include "include/common/debug/anf_ir_dump.h"
 #ifdef ENABLE_DUMP_IR
@@ -104,7 +104,7 @@ void MergeBlocks(std::vector<Block> *block_list, std::stack<Block> *merged_block
   }
 }
 
-bool Somas::IsSupportSomas(const session::KernelGraph &graph) {
+bool Somas::IsSupportSomas(const session::KernelGraph &graph) const {
   if (graph.is_dynamic_shape()) {
     MS_LOG(WARNING) << "Somas can't allocate graph with dynamic shape now.";
     return false;

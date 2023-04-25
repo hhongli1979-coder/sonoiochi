@@ -261,6 +261,13 @@ class ResetDeferInline : public AnfVisitor {
     if (IsValueNode<FuncGraph>(node)) {
       auto fg = GetValueNode<FuncGraphPtr>(node);
       fg->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, false);
+      static const auto cell_reuse_env = common::GetEnv("MS_DEV_CELL_REUSE");
+      static const auto cell_reuse_enable = cell_reuse_env == "1" || cell_reuse_env == "2";
+      if (cell_reuse_enable) {
+        fg->erase_flag(FUNC_GRAPH_RECOMPUTE_K_GRAPH);
+        fg->erase_flag(FUNC_GRAPH_NOT_RECOMPUTE_K_GRAPH);
+        fg->erase_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE);
+      }
     }
     return nullptr;
   }
@@ -620,7 +627,8 @@ class FloatDependGCall : public AnfVisitor {
     // as IsCNodeDup had checked the size of inputs must be greater or equal than 1, so no check here.
     if (IsPrimitiveCNode(inputs[0], prim::kPrimDepend)) {
       auto &depend_inputs = inputs[0]->cast<CNodePtr>()->inputs();
-      if (depend_inputs.size() != 3) {
+      constexpr auto number_three = 3;
+      if (depend_inputs.size() != number_three) {
         return nullptr;
       }
       // put {Y, Xs} to new_inputs;

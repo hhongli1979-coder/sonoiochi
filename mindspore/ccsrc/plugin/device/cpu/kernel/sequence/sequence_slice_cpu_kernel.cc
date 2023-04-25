@@ -16,7 +16,6 @@
 
 #include "plugin/device/cpu/kernel/sequence/sequence_slice_cpu_kernel.h"
 #include <algorithm>
-#include <utility>
 #include <complex>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "utils/ms_utils.h"
@@ -53,16 +52,15 @@ int SequenceSliceCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
   return KRET_OK;
 }
 
-template <typename T>
-bool SequenceSliceCpuKernelMod::LaunchKernel(const std::vector<KernelTensorPtr> &inputs,
-                                             const std::vector<KernelTensorPtr> &outputs,
-                                             const std::vector<AddressPtr> &workspace) {
-  const auto seq_addr = reinterpret_cast<T *>(inputs[0]->GetData()->addr);
-  const auto start_addr = reinterpret_cast<int64_t *>(inputs[1]->GetData()->addr);
-  const auto stop_addr = reinterpret_cast<int64_t *>(inputs[2]->GetData()->addr);
-  const auto step_addr = reinterpret_cast<int64_t *>(inputs[3]->GetData()->addr);
-  auto output_addr = reinterpret_cast<T *>(outputs[0]->GetData()->addr);
-  int64_t len = inputs[0]->GetData()->size;
+template <typename T, typename D0, typename D1, typename D2>
+bool SequenceSliceCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+                                             const std::vector<AddressPtr> &outputs) {
+  const auto seq_addr = GetDeviceAddress<T>(inputs, 0);
+  const auto start_addr = GetDeviceAddress<D0>(inputs, 1);
+  const auto stop_addr = GetDeviceAddress<D1>(inputs, 2);
+  const auto step_addr = GetDeviceAddress<D2>(inputs, 3);
+  auto output_addr = GetDeviceAddress<T>(outputs, 0);
+  int64_t len = static_cast<int64_t>(inputs[0]->size / sizeof(T));
   int64_t start = start_addr[0];
   int64_t stop = stop_addr[0];
   int64_t step = step_addr[0];
@@ -105,7 +103,7 @@ bool SequenceSliceCpuKernelMod::LaunchKernel(const std::vector<KernelTensorPtr> 
 
     int64_t idx = 0;
     for (int64_t i = start; i > stop; i += step) {
-      output_addr[idx] = seq_addr[i];
+      output_addr[idx] = seq_addr[i + len];
       idx++;
     }
     return true;
@@ -114,12 +112,11 @@ bool SequenceSliceCpuKernelMod::LaunchKernel(const std::vector<KernelTensorPtr> 
   return false;
 }
 
-bool SequenceSliceCpuKernelMod::Launch(const std::vector<KernelTensorPtr> &inputs,
-                                       const std::vector<KernelTensorPtr> &outputs,
-                                       const std::vector<AddressPtr> &workspace) {
+bool SequenceSliceCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                                       const std::vector<AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSequenceSliceInputNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSequenceSliceOutputNum, kernel_name_);
-  return kernel_func_(this, inputs, outputs, workspace);
+  return kernel_func_(this, inputs, workspace, outputs);
 }
 
 std::vector<std::pair<KernelAttr, SequenceSliceCpuKernelMod::SequenceSliceFunc>> SequenceSliceCpuKernelMod::func_list_ =
@@ -129,224 +126,224 @@ std::vector<std::pair<KernelAttr, SequenceSliceCpuKernelMod::SequenceSliceFunc>>
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeFloat32),
-    &SequenceSliceCpuKernelMod::LaunchKernel<float>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<float, int, int, int>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeFloat32),
-    &SequenceSliceCpuKernelMod::LaunchKernel<float>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<float, int, int, int64_t>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeFloat32),
-    &SequenceSliceCpuKernelMod::LaunchKernel<float>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<float, int, int64_t, int>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeFloat32),
-    &SequenceSliceCpuKernelMod::LaunchKernel<float>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<float, int, int64_t, int64_t>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeFloat32),
-    &SequenceSliceCpuKernelMod::LaunchKernel<float>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<float, int64_t, int, int>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeFloat32),
-    &SequenceSliceCpuKernelMod::LaunchKernel<float>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<float, int64_t, int, int64_t>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeFloat32),
-    &SequenceSliceCpuKernelMod::LaunchKernel<float>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<float, int64_t, int64_t, int>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeFloat32),
-    &SequenceSliceCpuKernelMod::LaunchKernel<float>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<float, int64_t, int64_t, int64_t>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeDouble)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeDouble),
-    &SequenceSliceCpuKernelMod::LaunchKernel<double>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<double, int, int, int>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeDouble)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeDouble),
-    &SequenceSliceCpuKernelMod::LaunchKernel<double>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<double, int, int, int64_t>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeDouble)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeDouble),
-    &SequenceSliceCpuKernelMod::LaunchKernel<double>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<double, int, int64_t, int>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeDouble)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeDouble),
-    &SequenceSliceCpuKernelMod::LaunchKernel<double>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<double, int, int64_t, int64_t>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeDouble)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeDouble),
-    &SequenceSliceCpuKernelMod::LaunchKernel<double>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<double, int64_t, int, int>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeDouble)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeDouble),
-    &SequenceSliceCpuKernelMod::LaunchKernel<double>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<double, int64_t, int, int64_t>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeDouble)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeDouble),
-    &SequenceSliceCpuKernelMod::LaunchKernel<double>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<double, int64_t, int64_t, int>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeDouble)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeDouble),
-    &SequenceSliceCpuKernelMod::LaunchKernel<double>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<double, int64_t, int64_t, int64_t>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt32),
-    &SequenceSliceCpuKernelMod::LaunchKernel<int>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<int, int, int, int>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt32),
-    &SequenceSliceCpuKernelMod::LaunchKernel<int>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<int, int, int, int64_t>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt32),
-    &SequenceSliceCpuKernelMod::LaunchKernel<int>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<int, int, int64_t, int>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt32),
-    &SequenceSliceCpuKernelMod::LaunchKernel<int>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<int, int, int64_t, int64_t>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt32),
-    &SequenceSliceCpuKernelMod::LaunchKernel<int>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<int, int64_t, int, int>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt32),
-    &SequenceSliceCpuKernelMod::LaunchKernel<int>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<int, int64_t, int, int64_t>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt32),
-    &SequenceSliceCpuKernelMod::LaunchKernel<int>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<int, int64_t, int64_t, int>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt32),
-    &SequenceSliceCpuKernelMod::LaunchKernel<int>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<int, int64_t, int64_t, int64_t>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
-    &SequenceSliceCpuKernelMod::LaunchKernel<int64_t>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<int64_t, int, int, int>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
-    &SequenceSliceCpuKernelMod::LaunchKernel<int64_t>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<int64_t, int, int, int64_t>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
-    &SequenceSliceCpuKernelMod::LaunchKernel<int64_t>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<int64_t, int, int64_t, int>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
-    &SequenceSliceCpuKernelMod::LaunchKernel<int64_t>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<int64_t, int, int64_t, int64_t>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
-    &SequenceSliceCpuKernelMod::LaunchKernel<int64_t>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<int64_t, int64_t, int, int>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
-    &SequenceSliceCpuKernelMod::LaunchKernel<int64_t>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<int64_t, int64_t, int, int64_t>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
-    &SequenceSliceCpuKernelMod::LaunchKernel<int64_t>},
+    &SequenceSliceCpuKernelMod::LaunchKernel<int64_t, int64_t, int64_t, int>},
    {KernelAttr()
       .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
       .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
-    &SequenceSliceCpuKernelMod::LaunchKernel<int64_t>}};
+    &SequenceSliceCpuKernelMod::LaunchKernel<int64_t, int64_t, int64_t, int64_t>}};
 
 std::vector<KernelAttr> SequenceSliceCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;

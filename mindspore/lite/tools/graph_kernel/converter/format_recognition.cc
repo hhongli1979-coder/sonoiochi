@@ -21,7 +21,7 @@
 #include <string>
 #include "utils/anf_utils.h"
 #include "include/common/utils/utils.h"
-#include "common/graph_kernel/core/graph_kernel_utils.h"
+#include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 
 namespace mindspore::graphkernel {
 namespace {
@@ -30,7 +30,7 @@ using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
 std::pair<std::string, bool> GetLiteFormat(const CNodePtr &cnode) {
   auto prim = GetCNodePrimitive(cnode);
   if (prim == nullptr || !prim->HasAttr("format")) {
-    return std::make_pair("unknown", false);
+    return std::make_pair(kOpFormat_NCHW, false);
   }
   auto format_attr = prim->GetAttr("format");
   MS_EXCEPTION_IF_NULL(format_attr);
@@ -101,14 +101,15 @@ void SetOutputsFormat(const CNodePtr &cnode) {
 }
 
 void FixFormatsBeforeTranspose(const CNodePtr &cnode) {
+  auto outputs_format = GetValue<std::vector<std::string>>(cnode->GetAttr(kOutputsFormat));
+  if (outputs_format.empty()) {
+    MS_LOG(INFO) << "The outputs_format of node " << cnode->fullname_with_scope() << " is empty.";
+    return;
+  }
   for (size_t i = 1; i < cnode->size(); i++) {
     auto prev_node = cnode->input(i);
     if (IsPrimitiveCNode(prev_node, prim::kPrimTranspose)) {
       continue;
-    }
-    auto outputs_format = GetValue<std::vector<std::string>>(cnode->GetAttr(kOutputsFormat));
-    if (outputs_format.empty()) {
-      MS_LOG(EXCEPTION) << "The outputs_format of node " << cnode->fullname_with_scope() << " is empty.";
     }
     if (prev_node->isa<CNode>()) {
       auto prev_cnode = prev_node->cast<CNodePtr>();

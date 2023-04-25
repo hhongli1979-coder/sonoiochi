@@ -29,7 +29,7 @@
 #include "kernel/kernel.h"
 #include "plugin/factory/ms_factory.h"
 #include "plugin/device/cpu/kernel/cpu_kernel_mod.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/common_utils.h"
 #include "ir/anf.h"
@@ -54,8 +54,10 @@ constexpr char PAD_LIST[] = "pad_list";
 constexpr char PAD_MODE[] = "pad_mode";
 constexpr char PAD_MODE_LOWER_SAME[] = "same";
 constexpr char PAD_MODE_LOWER_VALID[] = "valid";
+constexpr char PAD_MODE_LOWER_PAD[] = "pad";
 constexpr char PAD_MODE_UPPER_SAME[] = "SAME";
 constexpr char PAD_MODE_UPPER_VALID[] = "VALID";
+constexpr char PAD_MODE_UPPER_PAD[] = "PAD";
 constexpr char COUNT_INCLUDE_PAD[] = "count_include_pad";
 constexpr char CEIL_MODE[] = "ceil_mode";
 constexpr char DIVISOR_OVERRIDE[] = "divisor_override";
@@ -162,7 +164,7 @@ class BACKEND_EXPORT NativeCpuKernelMod : public CpuKernelMod {
     return temp_mod->GetAllSupportedList(kernel_name);
   }
 
-  std::vector<KernelAttr> GetOpSupport() { return {}; }
+  std::vector<KernelAttr> GetOpSupport() override { return {}; }
 
   enum KernelModType GetKernelModType() const override { return KernelModType::NativeCpuKernelMod; }
 

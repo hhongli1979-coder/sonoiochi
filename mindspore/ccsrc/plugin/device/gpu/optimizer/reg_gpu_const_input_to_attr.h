@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_GPU_OPTIMIZER_REG_GPU_CONST_INPUT_TO_ATTR_H_
 #define MINDSPORE_CCSRC_PLUGIN_GPU_OPTIMIZER_REG_GPU_CONST_INPUT_TO_ATTR_H_
 
-#include "backend/common/optimizer/op_adaptation_info_factory.h"
+#include "include/backend/optimizer/op_adaptation_info_factory.h"
 
 // Do not add operators here, input to attribute function has been abandoned
 namespace mindspore::opt {
@@ -28,6 +28,7 @@ RER_GPU_DYNAMIC_CONST_TO_ATTR(kFillOpName, 0);
 RER_GPU_DYNAMIC_CONST_TO_ATTR(kScalarToTensorOpName, 1);
 RER_GPU_DYNAMIC_CONST_TO_ATTR(kTupleToTensorOpName, 1);
 RER_GPU_DYNAMIC_CONST_TO_ATTR(kListToTensorOpName, 1);
+RER_GPU_DYNAMIC_CONST_TO_ATTR(kScalarCastOpName, 1);
 
 RER_GPU_STATIC_CONST_TO_ATTR(kCastOpName, 1);
 RER_GPU_STATIC_CONST_TO_ATTR(kCOO2CSROpName, 1);
@@ -42,6 +43,7 @@ RER_GPU_STATIC_CONST_TO_ATTR(kFillOpName, 0);
 RER_GPU_STATIC_CONST_TO_ATTR(kScalarToTensorOpName, 1);
 RER_GPU_STATIC_CONST_TO_ATTR(kTupleToTensorOpName, 1);
 RER_GPU_STATIC_CONST_TO_ATTR(kListToTensorOpName, 1);
+RER_GPU_STATIC_CONST_TO_ATTR(kScalarCastOpName, 1);
 }  // namespace mindspore::opt
 
 #endif  // MINDSPORE_CCSRC_PLUGIN_GPU_OPTIMIZER_REG_GPU_CONST_INPUT_TO_ATTR_H_

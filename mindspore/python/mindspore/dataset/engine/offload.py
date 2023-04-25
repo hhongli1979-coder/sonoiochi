@@ -23,6 +23,7 @@ import mindspore.ops as ops
 import mindspore.nn as nn
 import mindspore.ops.composite as C
 from mindspore.ops import operations as P
+from mindspore.ops.primitive import _primexpr
 from mindspore import log as logger
 
 
@@ -95,6 +96,17 @@ def apply_offload_iterators(data, offload_model):
     return data
 
 
+@_primexpr
+def check_input_dims(x_shape, required_dim, offload_op_name):
+    """
+    Check if input has the required number of dimensions for the operation.
+    """
+    input_dim = len(x_shape)
+    if input_dim is not required_dim:
+        raise ValueError("For %s offload operation, the dimension of input should be %d, but got %d." %
+                         (offload_op_name, required_dim, input_dim))
+
+
 def assign_min_max_params(in_params, center=1):
     """
     Adjust input parameters for ops.
@@ -163,6 +175,7 @@ class RandomHorizontalFlip(nn.Cell):
 
         x = self.cast(x, mstype.float32)
         x_shape = self.shape(x)
+        check_input_dims(x_shape, 4, 'RandomHorizontalFlip')
         bs, h, w, c = x_shape
 
         flip_rand_factor = Tensor(np.random.uniform(size=(bs, 1)), dtype=mstype.float32)
@@ -170,9 +183,10 @@ class RandomHorizontalFlip(nn.Cell):
         flip_rand_factor = self.reshape(C.repeat_elements(flip_rand_factor, rep=(h*w*c)), (bs, h, w, c))
 
         x_flip = self.h_flip(x)
-        x = self.mul(x_flip, flip_rand_factor) + self.mul((1 - flip_rand_factor), x)
-
-        return x
+        operation = self.mul(x_flip, flip_rand_factor) + self.mul((1 - flip_rand_factor), x)
+        # ops.depend is added to find the RandomHorizontalFlip operator in IR files.
+        depend = ops.depend(operation, "RandomHorizontalFlip")
+        return depend
 
 
 class RandomVerticalFlip(nn.Cell):
@@ -195,6 +209,7 @@ class RandomVerticalFlip(nn.Cell):
 
         x = self.cast(x, mstype.float32)
         x_shape = self.shape(x)
+        check_input_dims(x_shape, 4, 'RandomVerticalFlip')
         bs, h, w, c = x_shape
 
         flip_rand_factor = Tensor(np.random.uniform(size=(bs, 1)), dtype=mstype.float32)
@@ -202,9 +217,10 @@ class RandomVerticalFlip(nn.Cell):
         flip_rand_factor = self.reshape(C.repeat_elements(flip_rand_factor, rep=(h*w*c)), (bs, h, w, c))
 
         x_flip = self.h_flip(x)
-        x = self.mul(x_flip, flip_rand_factor) + self.mul((1 - flip_rand_factor), x)
-
-        return x
+        operation = self.mul(x_flip, flip_rand_factor) + self.mul((1 - flip_rand_factor), x)
+        # ops.depend is added to find the RandomVerticalFlip operator in IR files.
+        depend = ops.depend(operation, "RandomVerticalFlip")
+        return depend
 
 
 class GenerateRandBatch(nn.Cell):
@@ -279,6 +295,7 @@ class RandomColorAdjust(nn.Cell):
 
         x = self.cast(x, mstype.float32)
         x_shape = self.shape(x)
+        check_input_dims(x_shape, 4, 'RandomColorAdjust')
         bs, h, w, c = x_shape
 
         br_rand_factor = self.generate_rand_batch(self.br_min, self.br_max, self.check_rand_br, x_shape)
@@ -347,9 +364,10 @@ class RandomColorAdjust(nn.Cell):
         x_rgb = x_rgb + C.repeat_elements(self.expand_dims((v - c), 1), 3, 1)
 
         x_rgb = self.transpose(x, (0, 2, 3, 1)) * 255.0
-        x_rgb = ops.clip_by_value(x, 0.0, 255.0)
-
-        return x_rgb
+        operation = ops.clip_by_value(x, 0.0, 255.0)
+        # ops.depend is added to find the RandomColorAdjust operator in IR files.
+        depend = ops.depend(operation, "RandomColorAdjust")
+        return depend
 
 
 class RandomSharpness(nn.Cell):
@@ -387,6 +405,7 @@ class RandomSharpness(nn.Cell):
     def construct(self, x):
         x = self.cast(x, mstype.float32)
         x_shape = self.shape(x)
+        check_input_dims(x_shape, 4, 'RandomSharpness')
         bs, h, w, c = x_shape
 
         degree_rand_factor = Tensor(np.random.uniform(size=(bs, 1)), dtype=mstype.float32)
@@ -399,8 +418,10 @@ class RandomSharpness(nn.Cell):
         x_sharp = self.transpose(x_sharp, (0, 2, 3, 1))
 
         x = self.mul(x, degree_rand_factor) + self.mul((1 - degree_rand_factor), x_sharp)
-        x = ops.clip_by_value(x, 0.0, 255.0)
-        return x
+        operation = ops.clip_by_value(x, 0.0, 255.0)
+        # ops.depend is added to find the RandomSharpness operator in IR files.
+        depend = ops.depend(operation, "RandomSharpness")
+        return depend
 
 
 class Rescale(nn.Cell):
@@ -420,9 +441,10 @@ class Rescale(nn.Cell):
     def construct(self, x):
 
         x = self.cast(x, mstype.float32)
-        x = x * self.rescale + self.shift
-
-        return x
+        operation = x * self.rescale + self.shift
+        # ops.depend is added to find the Rescale operator in IR files.
+        depend = ops.depend(operation, "Rescale")
+        return depend
 
 
 class HwcToChw(nn.Cell):
@@ -433,9 +455,15 @@ class HwcToChw(nn.Cell):
     def __init__(self):
         super(HwcToChw, self).__init__()
         self.trans = P.Transpose()
+        self.shape = P.Shape()
 
     def construct(self, x):
-        return self.trans(x, (0, 3, 1, 2))
+        x_shape = self.shape(x)
+        check_input_dims(x_shape, 4, 'HwcToChw')
+        operation = self.trans(x, (0, 3, 1, 2))
+        # ops.depend is added to find the HwcToChw operator in IR files.
+        depend = ops.depend(operation, "HwcToChw")
+        return depend
 
 
 class Normalize(nn.Cell):
@@ -457,8 +485,10 @@ class Normalize(nn.Cell):
     def construct(self, x):
         x = self.cast(x, mstype.float32)
         x = self.sub(x, self.mean)
-        x = self.div(x, self.std)
-        return x
+        operation = self.div(x, self.std)
+        # ops.depend is added to find the Normalize operator in IR files.
+        depend = ops.depend(operation, "Normalize")
+        return depend
 
 
 class TypeCast(nn.Cell):
@@ -473,8 +503,10 @@ class TypeCast(nn.Cell):
         self.data_type = mstype.typing.str_to_type(data_type_str)
 
     def construct(self, x):
-
-        return self.cast(x, self.data_type)
+        operation = self.cast(x, self.data_type)
+        # ops.depend is added to find the TypeCast operator in IR files.
+        depend = ops.depend(operation, "TypeCast")
+        return depend
 
 
 class OffloadModel():

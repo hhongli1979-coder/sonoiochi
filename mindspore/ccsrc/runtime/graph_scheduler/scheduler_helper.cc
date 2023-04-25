@@ -16,7 +16,7 @@
 
 #include "runtime/graph_scheduler/scheduler_helper.h"
 #include "runtime/graph_scheduler/actor/actor_dump.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/anf_utils.h"
 #include "utils/log_adapter.h"
@@ -135,6 +135,88 @@ void SchedulerHelper::AddDeviceTensorStore(const AnfNode *anf_node, const Device
   UpdateRefCount(device_tensor.get(), true);
 }
 
+void SchedulerHelper::AddMonadDeviceTensorStore(AbstractActor *const to_actor, const CNodePtr &kernel,
+                                                const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(to_actor);
+  MS_EXCEPTION_IF_NULL(kernel);
+  MS_EXCEPTION_IF_NULL(graph);
+  // Ref node monad device tensor store.
+  if (common::AnfAlgo::HasNodeAttr(kAttrRefNodeMonadOutputIdx, kernel)) {
+    auto output_idx = common::AnfAlgo::GetNodeAttr<size_t>(kernel, kAttrRefNodeMonadOutputIdx);
+    const auto &origin_pair = graph->GetRefNodeRecursive({kernel, output_idx});
+    auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(origin_pair.first, *graph);
+    MS_EXCEPTION_IF_NULL(front_node);
+    if (IsPersistentDeviceTensor(front_node)) {
+      MS_LOG(INFO) << to_actor->GetAID().Name() << ", kernel:" << kernel->fullname_with_scope()
+                   << " add ref node monad device tensor store:" << front_node->fullname_with_scope();
+      (void)to_actor->auto_monad_device_tensor_stores_.insert(front_node);
+    }
+  }
+
+  // Input node monad device tensor store.
+  if (!common::AnfAlgo::HasMonadInput(kernel)) {
+    return;
+  }
+
+  // Super kernel actor need fetch by the input device tensor store.
+  if (to_actor->type_ == KernelTransformType::kSuperKernelActor) {
+    for (size_t i = 0; i < common::AnfAlgo::GetInputTensorNum(kernel); ++i) {
+      KernelWithIndex from_kernel_with_output_idx = common::AnfAlgo::GetPrevNodeOutput(kernel, i, false);
+      auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(from_kernel_with_output_idx.first, *graph);
+      MS_EXCEPTION_IF_NULL(front_node);
+      if (IsPersistentDeviceTensor(front_node)) {
+        MS_LOG(INFO) << to_actor->GetAID().Name() << ", kernel:" << kernel->fullname_with_scope()
+                     << " add input node monad device tensor store:" << front_node->fullname_with_scope();
+        (void)to_actor->auto_monad_device_tensor_stores_.insert(front_node);
+      }
+    }
+  } else {
+    // Kernel actor can fetch by the device tensor store key directly.
+    const auto &device_tensor_store_keys = to_actor->device_tensor_store_keys_;
+    (void)std::for_each(device_tensor_store_keys.begin(), device_tensor_store_keys.end(), [&](const auto &store_key) {
+      MS_EXCEPTION_IF_NULL(store_key.second);
+      MS_LOG(INFO) << to_actor->GetAID().Name() << ", kernel:" << kernel->fullname_with_scope()
+                   << " add input node monad device tensor store:" << store_key.second->fullname_with_scope();
+      (void)to_actor->auto_monad_device_tensor_stores_.insert(store_key.second);
+    });
+  }
+}
+
+bool SchedulerHelper::IsIgnoredInputAddress(AbstractActor *const to_actor, size_t to_input_index) {
+  MS_EXCEPTION_IF_NULL(to_actor);
+  if (to_actor->type() != KernelTransformType::kKernelActor) {
+    return false;
+  }
+
+  auto kernel_actor = dynamic_cast<KernelActor *>(to_actor);
+  auto &to_kernel = kernel_actor->kernel();
+  MS_EXCEPTION_IF_NULL(to_kernel);
+  auto kernel_mod = AnfAlgo::GetKernelMod(to_kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  if (kernel_mod->IsLaunchIgnoredInputAddress(to_input_index)) {
+    MS_LOG(INFO) << "Ignore the input address for kernel: " << to_kernel->fullname_with_scope()
+                 << " with input index: " << to_input_index;
+    return true;
+  }
+
+  return false;
+}
+
+size_t SchedulerHelper::GetIgnoredInputAddressCount(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
+  auto kernel_mod = AnfAlgo::GetKernelMod(node);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  const auto &ignored_input_addresses = kernel_mod->GetLaunchIgnoredInputAddressIdx();
+  if (ignored_input_addresses.empty()) {
+    return 0;
+  }
+
+  auto count = std::count_if(ignored_input_addresses.begin(), ignored_input_addresses.end(),
+                             [input_num](size_t index) { return index < input_num; });
+  return static_cast<size_t>(count);
+}
+
 void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActor *const to_actor,
                                    size_t from_output_index, size_t to_input_index, const AnfNodePtr &from_kernel) {
   MS_EXCEPTION_IF_NULL(from_actor);
@@ -150,11 +232,18 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
   if (to_actor->type() == KernelTransformType::kKernelActor) {
     auto to_kernel_actor = dynamic_cast<KernelActor *>(to_actor);
     if (to_kernel_actor->inputs_continuous_memory() && (from_actor->type() != KernelTransformType::kKernelActor)) {
-      MS_LOG(EXCEPTION) << "The continuous memory input is not from the inside subgraph, to actor: "
-                        << to_actor->GetAID().Name() << ", to input index: " << to_input_index
-                        << ", from actor: " << from_actor->GetAID().Name()
-                        << ", from output index: " << from_output_index;
+      MS_LOG(EXCEPTION)
+        << "#dmsg#Runtime error info:#dmsg#The continuous memory input is not from the inside subgraph, to actor: "
+        << to_actor->GetAID().Name() << ", to input index: " << to_input_index
+        << ", from actor: " << from_actor->GetAID().Name() << ", from output index: " << from_output_index;
     }
+  }
+
+  AddMemorySign(from_actor, to_actor);
+
+  // Ignore the input address that is not used in the kernel launch.
+  if (IsIgnoredInputAddress(to_actor, to_input_index)) {
+    return;
   }
 
   auto data_arrow = std::make_shared<DataArrow>(from_output_index, to_actor->GetAID(), to_input_index);
@@ -163,15 +252,16 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
   to_actor->input_datas_num_++;
   (void)to_actor->input_data_arrow_aids_.emplace_back(std::make_pair(from_actor->GetAID(), data_arrow.get()));
 
-  AddMemorySign(from_actor, to_actor);
-
   if (from_kernel == nullptr) {
     return;
   }
   // Update the reference count of from_kernel.
   auto device_tensor = AnfAlgo::GetMutableOutputAddr(from_kernel, from_output_index, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
-  device_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
+  // The superkernel actor is linked by input parameter, maybe the not used parameter.
+  if (to_actor->type() != KernelTransformType::kSuperKernelActor) {
+    device_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
+  }
   // The device address of super kernel actor can't be changed, so set the max reference count.
   if (IsControlFlowActor(to_actor->type()) || (from_actor->type_ == KernelTransformType::kSuperKernelActor) ||
       (to_actor->type_ == KernelTransformType::kSuperKernelActor)) {
@@ -201,7 +291,7 @@ void SchedulerHelper::AddResultArrow(AbstractActor *const from_actor, OutputActo
   }
 
   if (!AnfAlgo::OutputAddrExist(from_kernel, from_output_index, false)) {
-    MS_LOG(EXCEPTION) << from_kernel->DebugString() << " device address not exit";
+    MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#" << from_kernel->DebugString() << " device address not exit";
   }
   auto device_tensor = AnfAlgo::GetMutableOutputAddr(from_kernel, from_output_index, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
@@ -213,7 +303,7 @@ void SchedulerHelper::AddResultArrow(AbstractActor *const from_actor, OutputActo
 
   // Set the device contexts of to_actor.
   if (output_position >= to_actor->device_contexts_.size()) {
-    MS_LOG(EXCEPTION) << "The output position is out of range.";
+    MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#The output position is out of range.";
   }
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {device_tensor->device_name(), device_tensor->device_id()});
@@ -232,8 +322,8 @@ void SchedulerHelper::AddControlArrow(AbstractActor *const from_actor, AbstractA
   if (iter != from_actor->output_control_arrows_.end()) {
     // The stack actor can only link the single control arrow.
     if (to_actor->type_ == KernelTransformType::kStackActor) {
-      MS_LOG(EXCEPTION) << "The control arrow between " << from_actor->GetAID().Name() << " and "
-                        << to_actor->GetAID().Name() << " is repeat.";
+      MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#The control arrow between " << from_actor->GetAID().Name()
+                        << " and " << to_actor->GetAID().Name() << " is repeat.";
     }
     return;
   }
@@ -330,7 +420,8 @@ void SchedulerHelper::AddFormalParameterDeviceTensor(ControlActor *const from_ac
       ((base_shape->isa<abstract::Shape>() && base_shape->IsDynamic()) ||
        base_shape->isa<abstract::DynamicSequenceShape>())) {
     if (from_index >= from_actor->backend_parameters_.size()) {
-      MS_LOG(EXCEPTION) << "Invalid from index:" << from_index << " for actor:" << from_actor->GetAID()
+      MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid from index:" << from_index
+                        << " for actor:" << from_actor->GetAID()
                         << " vector size:" << from_actor->backend_parameters_.size();
     }
     MS_LOG(INFO) << "Add dynamic shape backend parameter:" << input_node->DebugString() << " index:" << from_index
@@ -389,8 +480,9 @@ void SchedulerHelper::ConvertDataArrowToControlArrow(AbstractActor *const from_a
     }
   }
   if (to_actor_erase == false) {
-    MS_LOG(EXCEPTION) << "Erase no input data arrow, from actor:" << from_actor->GetAID().Name()
-                      << ", to actor:" << to_actor->GetAID().Name() << ", data arrow index:" << data_arrow_index;
+    MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Erase no input data arrow, from actor:"
+                      << from_actor->GetAID().Name() << ", to actor:" << to_actor->GetAID().Name()
+                      << ", data arrow index:" << data_arrow_index;
   }
 
   // Recalculate the ref count of converted node.
@@ -471,7 +563,7 @@ bool SchedulerHelper::CheckDependency(const std::vector<AbstractActorPtr> &outpu
 
 FusionActorPtr SchedulerHelper::BuildFusionActor(const std::vector<AbstractActorPtr> &actors) {
   if (actors.size() <= 1) {
-    MS_LOG(EXCEPTION) << "The fusion actor size must be greater than 1.";
+    MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#The fusion actor size must be greater than 1.";
   }
 
   std::string fusion_actor_name = std::to_string(++fusion_actor_index_) + kFusionActorNameSuffix;
@@ -606,7 +698,8 @@ KernelGraphPtr SchedulerHelper::FecthKernelGraphByActor(AbstractActor *const act
   }
   auto graph = AnfAlgo::FetchKernelGraph(from_kernel);
   if (graph == nullptr) {
-    MS_LOG(EXCEPTION) << "No association graph for node: " << from_kernel->fullname_with_scope();
+    MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#No association graph for node: "
+                      << from_kernel->fullname_with_scope();
   }
 
   return graph;
@@ -655,7 +748,8 @@ void SchedulerHelper::AddSomasInfo(AbstractActor *const actor) {
   MS_EXCEPTION_IF_NULL(kernel_actor->kernel());
   auto graph = AnfAlgo::FetchKernelGraph(kernel_actor->kernel().get());
   if (graph == nullptr) {
-    MS_LOG(EXCEPTION) << "No association graph for node: " << kernel_actor->kernel()->fullname_with_scope();
+    MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#No association graph for node: "
+                      << kernel_actor->kernel()->fullname_with_scope();
   }
   // Somas is not work for this graph.
   if (graph->somas_whole_block_size() == 0) {
@@ -685,8 +779,8 @@ void CheckKernelActorValid(const std::vector<KernelActorPtr> &kernel_actors) {
         continue;
       }
       if (exit_actor_name != arrow->to_op_id_.Name()) {
-        MS_LOG(EXCEPTION) << "Kernel actor:" << kernel_actor->GetAID() << " link to two exit actor:" << exit_actor_name
-                          << " and:" << arrow->to_op_id_.Name();
+        MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Kernel actor:" << kernel_actor->GetAID()
+                          << " link to two exit actor:" << exit_actor_name << " and:" << arrow->to_op_id_.Name();
       }
     }
   }
@@ -746,7 +840,7 @@ void CheckControlActorValid(const ActorSet *actor_set) {
         if (((*device_tensors.begin())->format() != (*iter)->format()) ||
             ((*device_tensors.begin())->GetDeviceType() != (*iter)->GetDeviceType()) ||
             ((*device_tensors.begin())->type_id() != (*iter)->type_id())) {
-          MS_LOG(EXCEPTION) << control_actor->GetAID().Name()
+          MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#" << control_actor->GetAID().Name()
                             << " does not support the ref node formal parameters that are different format.";
         }
       }
@@ -756,7 +850,7 @@ void CheckControlActorValid(const ActorSet *actor_set) {
       auto &device_tensors = ref_formal_parameter_device_tensor.second;
       for (auto iter = device_tensors.begin(); iter != device_tensors.end(); ++iter) {
         if ((*device_tensors.begin())->type_id() != (*iter)->type_id()) {
-          MS_LOG(EXCEPTION) << control_actor->GetAID().Name()
+          MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#" << control_actor->GetAID().Name()
                             << " does not support the ref formal parameters that are different type.";
         }
       }
@@ -766,7 +860,7 @@ void CheckControlActorValid(const ActorSet *actor_set) {
   for (const auto &exit_actor : actor_set->control_actors_->exit_actors_) {
     MS_EXCEPTION_IF_NULL(exit_actor);
     if (CheckExitActorInvalid(exit_actor)) {
-      MS_LOG(EXCEPTION) << "Invalid exit actor:" << exit_actor->GetAID();
+      MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid exit actor:" << exit_actor->GetAID();
     }
   }
 
@@ -797,7 +891,7 @@ void SchedulerHelper::CheckActorValid(const ActorSet *actor_set) {
 
     if ((actor->input_datas_num_ != actor->input_data_arrow_aids_.size()) ||
         (actor->input_controls_num_ != actor->input_control_arrow_aids_.size())) {
-      MS_LOG(EXCEPTION) << "The input num of " << actor->GetAID().Name()
+      MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#The input num of " << actor->GetAID().Name()
                         << " is wrong, expect data num: " << actor->input_datas_num_
                         << ", actual data num: " << actor->input_data_arrow_aids_.size()
                         << ", expect control num: " << actor->input_controls_num_
@@ -806,29 +900,32 @@ void SchedulerHelper::CheckActorValid(const ActorSet *actor_set) {
 
     if ((actor->type_ != KernelTransformType::kOutputActor) && (actor->type_ != KernelTransformType::kCustomActor) &&
         (actor->output_data_arrows_.size() == 0) && (actor->output_control_arrows_.size() == 0)) {
-      MS_LOG(EXCEPTION) << actor->GetAID().Name() << " has no user.";
+      MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#" << actor->GetAID().Name() << " has no user.";
     }
     if ((actor->type_ != KernelTransformType::kDataPrepareActor) &&
         (actor->type_ != KernelTransformType::kCustomActor) && (actor->input_datas_num_ == 0) &&
         (actor->input_controls_num_ == 0)) {
-      MS_LOG(EXCEPTION) << actor->GetAID().Name() << " has no source.";
+      MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#" << actor->GetAID().Name() << " has no source.";
     }
 
     // Check the input of kernel actors and copy actors.
     if ((actor->type_ == KernelTransformType::kKernelActor) || (actor->type_ == KernelTransformType::kCopyActor)) {
-      size_t expect_toal_input_num = 1;
+      size_t expect_input_num = 1;
       if (actor->type_ == KernelTransformType::kKernelActor) {
         auto kernel_actor = dynamic_cast<KernelActor *>(actor.get());
         MS_EXCEPTION_IF_NULL(kernel_actor);
-        expect_toal_input_num = common::AnfAlgo::GetInputTensorNum(kernel_actor->kernel());
+        auto &kernel = kernel_actor->kernel();
+        MS_EXCEPTION_IF_NULL(kernel);
+        size_t total_input_num = common::AnfAlgo::GetInputTensorNum(kernel);
+        expect_input_num = total_input_num - GetIgnoredInputAddressCount(kernel);
       }
       auto input_data_num = actor->input_datas_num_;
       auto device_tensor_store_num = actor->device_tensor_store_keys_.size();
-      if (input_data_num + device_tensor_store_num != expect_toal_input_num) {
-        MS_LOG(EXCEPTION) << "The input building of " << actor->GetAID().Name()
+      if (input_data_num + device_tensor_store_num != expect_input_num) {
+        MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#The input building of " << actor->GetAID().Name()
                           << " is wrong, input data num: " << input_data_num
                           << ", device tensor store num: " << device_tensor_store_num
-                          << ", total input num: " << expect_toal_input_num;
+                          << ", total input num: " << expect_input_num;
       }
     }
   }
@@ -837,10 +934,10 @@ void SchedulerHelper::CheckActorValid(const ActorSet *actor_set) {
   auto output_actor = actor_set->output_actor_;
   MS_EXCEPTION_IF_NULL(output_actor);
   if (output_actor->input_datas_num_ + output_actor->device_tensor_store_keys_.size() != output_actor->outputs_num()) {
-    MS_LOG(EXCEPTION) << "The outputs num of output actor is wrong, the total outputs num: "
-                      << output_actor->outputs_num()
-                      << ", the input data arrows num: " << output_actor->input_datas_num_
-                      << ", the device tensor store num: " << output_actor->device_tensor_store_keys_.size();
+    MS_LOG(EXCEPTION)
+      << "#dmsg#Runtime error info:#dmsg#The outputs num of output actor is wrong, the total outputs num: "
+      << output_actor->outputs_num() << ", the input data arrows num: " << output_actor->input_datas_num_
+      << ", the device tensor store num: " << output_actor->device_tensor_store_keys_.size();
   }
 
   CheckControlActorValid(actor_set);

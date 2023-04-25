@@ -15,9 +15,11 @@
  */
 
 #include <unordered_map>
+#include <functional>
 #include <map>
 #include "runtime/graph_scheduler/control_node_parser.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
+#include "runtime/device/device_address_utils.h"
 #include "include/common/utils/convert_utils.h"
 #include "abstract/utils.h"
 #include "utils/ms_context.h"
@@ -93,10 +95,10 @@ std::set<size_t> FetchRealIndexByAbstract(const AbstractBasePtr &abstract, std::
   indexes->pop_back();
 
   // Fetch the dest abstract by index, and the abstracts num before the dest abstract.
-  if (abstract->isa<abstract::AbstractTuple>()) {
-    auto tuple_abstract = abstract->cast<abstract::AbstractTuplePtr>();
-    MS_EXCEPTION_IF_NULL(tuple_abstract);
-    const auto &sub_abstracts = tuple_abstract->elements();
+  if (abstract->isa<abstract::AbstractSequence>()) {
+    auto sequence_abstract = abstract->cast<abstract::AbstractSequencePtr>();
+    MS_EXCEPTION_IF_NULL(sequence_abstract);
+    const auto &sub_abstracts = sequence_abstract->elements();
     if (sub_abstracts.size() <= index) {
       MS_LOG(EXCEPTION) << "Invalid index:" << index << " for abstract:" << abstract->ToString();
     }
@@ -237,6 +239,95 @@ std::vector<FuncGraphPtr> TopoSortForFuncGraph(const FuncGraphPtr &root, FuncGra
   return result;
 }
 
+TypeId FetchTypeIdByNode(const AnfNodePtr &node, size_t index) {
+  MS_EXCEPTION_IF_NULL(node);
+  TypeId type_id = kTypeUnknown;
+  if (node->isa<ValueNode>() && node->abstract() != nullptr) {
+    // For valuenode, fetch type from abstract.
+    const auto &abs = common::AnfAlgo::FetchAbstractByIndex(node->abstract(), index);
+    MS_EXCEPTION_IF_NULL(abs);
+    const auto &type = abs->BuildType();
+    MS_EXCEPTION_IF_NULL(type);
+    if (type->isa<TensorType>()) {
+      const auto &tensor_type = type->cast<TensorTypePtr>();
+      MS_EXCEPTION_IF_NULL(tensor_type);
+      const auto &element = tensor_type->element();
+      type_id = element->type_id();
+    } else if (common::AnfAlgo::IsDynamicSequence(node)) {
+      const auto &sequence_abs = abs->cast<abstract::AbstractSequencePtr>();
+      MS_EXCEPTION_IF_NULL(sequence_abs);
+      if (sequence_abs->dynamic_len_element_abs() == nullptr) {
+        type_id = type->type_id();
+      } else {
+        const auto &element_type = sequence_abs->dynamic_len_element_abs()->BuildType();
+        MS_EXCEPTION_IF_NULL(element_type);
+        type_id = element_type->type_id();
+      }
+    } else {
+      type_id = type->type_id();
+    }
+  } else {
+    type_id = common::AnfAlgo::GetOutputInferDataType(node, index);
+  }
+  return type_id;
+}
+
+size_t FetchOutputSizeByValue(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<Scalar>()) {
+    return GetTypeByte(value->type());
+  } else if (value->isa<tensor::Tensor>()) {
+    const auto &tensor = value->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    return tensor->Size();
+  } else if (value->isa<ValueSequence>()) {
+    const auto &value_sequence = value->cast<ValueSequencePtr>();
+    MS_EXCEPTION_IF_NULL(value_sequence);
+    if (value_sequence->size() == 0) {
+      return 0;
+    }
+    size_t size = 0;
+    for (const auto &sub_value : value_sequence->value()) {
+      MS_EXCEPTION_IF_NULL(sub_value);
+      size += FetchOutputSizeByValue(sub_value);
+    }
+    return size;
+  } else {
+    MS_LOG(EXCEPTION) << "Invalid value:" << value->ToString();
+  }
+}
+
+size_t FetchOutputSizeByNode(const AnfNodePtr &node, size_t index, TypeId type_id) {
+  MS_EXCEPTION_IF_NULL(node);
+  size_t size = GetTypeByte(TypeIdToType(type_id));
+  if (node->isa<ValueNode>() && node->abstract() != nullptr) {
+    const auto &abs = common::AnfAlgo::FetchAbstractByIndex(node->abstract(), index);
+    MS_EXCEPTION_IF_NULL(abs);
+    const auto &shape_ptr = abs->BuildShape();
+    MS_EXCEPTION_IF_NULL(shape_ptr);
+    if (shape_ptr->isa<abstract::Shape>()) {
+      const auto &shapes = shape_ptr->cast<abstract::ShapePtr>()->shape();
+      size = std::accumulate(shapes.begin(), shapes.end(), size, std::multiplies<int64_t>());
+    } else if (shape_ptr->isa<abstract::DynamicSequenceShape>()) {
+      const auto &value_node = node->cast<ValueNodePtr>();
+      MS_EXCEPTION_IF_NULL(value_node);
+      const auto &value = value_node->value();
+      MS_EXCEPTION_IF_NULL(value);
+      size = FetchOutputSizeByValue(value);
+      MS_LOG(INFO) << "Abstract;" << abs->ToString() << " for node:" << node->DebugString() << " index:" << index
+                   << " shape:" << shape_ptr->ToString() << " size:" << size;
+    } else if (abs->isa<abstract::AbstractMonad>() || abs->isa<abstract::AbstractScalar>()) {
+      MS_LOG(DEBUG) << "For scalar, the output shape is 1.";
+    } else {
+      MS_LOG(EXCEPTION) << "Invalid abstract;" << abs->ToString() << " for node:" << node->DebugString()
+                        << " index:" << index << " shape:" << shape_ptr->ToString();
+    }
+  } else {
+    size = AnfAlgo::GetOutputTensorMemSize(node, index);
+  }
+  return size;
+}
+
 // Create a device tensor for the front node.
 // Get the output format and select kernel build info from the backend node corresponding to the front node to
 // create the device address.
@@ -258,43 +349,11 @@ void CreateDeviceTensorForValueNode(const KernelWithIndex &front_node_with_index
   if (output_type_id == kTypeUnknown) {
     output_type_id = common::AnfAlgo::GetOutputInferDataType(backend_node, 0);
   }
-
-  if (front_node->kernel_info() == nullptr) {
-    auto kernel_info = std::make_shared<device::KernelInfo>();
-    MS_EXCEPTION_IF_NULL(kernel_info);
-    front_node->set_kernel_info(kernel_info);
-    std::shared_ptr<KernelBuildInfoBuilder> builder = std::make_shared<KernelBuildInfoBuilder>();
-    MS_EXCEPTION_IF_NULL(builder);
-    kernel_info->set_select_kernel_build_info(builder->Build());
-    kernel_info->GetMutableSelectKernelBuildInfo()->SetOutputsKernelObjectType(
-      {kernel::KernelObjectType::TUPLE_UNFOLD});
+  if (front_node->abstract() != nullptr && front_node->abstract()->isa<abstract::AbstractSequence>() &&
+      front_node->abstract()->cast<abstract::AbstractSequencePtr>()->dynamic_len()) {
+    tensor_size = FetchOutputSizeByNode(front_node, front_node_with_index.second, output_type_id);
   }
-
-  // Set build info to front node.
-  auto backend_kernel_info = static_cast<device::KernelInfo *>(backend_node->kernel_info());
-  MS_EXCEPTION_IF_NULL(backend_kernel_info);
-  auto backend_build_info = backend_kernel_info->GetMutableSelectKernelBuildInfo();
-  MS_EXCEPTION_IF_NULL(backend_build_info);
-
-  auto front_kernel_info = static_cast<device::KernelInfo *>(front_node->kernel_info());
-  MS_EXCEPTION_IF_NULL(front_kernel_info);
-  auto front_build_info = front_kernel_info->GetMutableSelectKernelBuildInfo();
-  MS_EXCEPTION_IF_NULL(front_build_info);
-  // Set output format and device data type.
-  if (front_build_info->GetAllOutputFormats().size() > front_node_with_index.second) {
-    front_build_info->SetOutputFormat(backend_build_info->GetOutputFormat(0), front_node_with_index.second);
-    front_build_info->SetOutputDeviceType(backend_build_info->GetOutputDeviceType(0), front_node_with_index.second);
-  } else {
-    auto formats = front_build_info->GetAllOutputFormats();
-    auto types = front_build_info->GetAllOutputDeviceTypes();
-    for (size_t i = 0; i <= front_node_with_index.second - front_build_info->GetAllOutputFormats().size(); ++i) {
-      (void)formats.emplace_back(backend_build_info->GetOutputFormat(0));
-      (void)types.emplace_back(backend_build_info->GetOutputDeviceType(0));
-    }
-    front_build_info->SetOutputsFormat(formats);
-    front_build_info->SetOutputsDeviceType(types);
-  }
-
+  CreateBuildInfoForFrontNode(front_node_with_index, backend_node);
   device::DeviceAddressPtr address = nullptr;
   if (node_value->isa<tensor::Tensor>() && node_value->cast<TensorPtr>()->is_forward_output()) {
     // If is_forward_output, get address from tensor
@@ -352,8 +411,7 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
   }
 
   // Set type.
-  TypeId type_id = kTypeUnknown;
-  type_id = common::AnfAlgo::GetOutputInferDataType(node, front_node_with_index.second);
+  TypeId type_id = FetchTypeIdByNode(node, front_node_with_index.second);
   if (builder->GetAllOutputDeviceTypes().size() > front_node_with_index.second) {
     builder->SetOutputDeviceType(type_id, front_node_with_index.second);
   } else {
@@ -364,8 +422,20 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
     builder->SetOutputsDeviceType(types);
   }
 
-  size_t size = 0;
-  size = AnfAlgo::GetOutputTensorMemSize(node, front_node_with_index.second);
+  const auto &abstract =
+    common::AnfAlgo::GetNodeAbstractByIndex(front_node_with_index.first, front_node_with_index.second);
+  bool is_map_parameter = abstract != nullptr && abstract->isa<abstract::AbstractMapTensor>();
+  if (is_map_parameter) {
+    DeviceAddressUtils::CreateDeviceAddressByMapTensorNode(device_context, front_node_with_index.first,
+                                                           front_node_with_index.second);
+    UpdateRefCount(AnfAlgo::GetMutableOutputAddr(front_node_with_index.first, front_node_with_index.second).get(),
+                   true);
+    return;
+  }
+
+  // Fetch mem size by shape, the shape is first obtained from the abstract to deal with the scenario where
+  // the value node is a multi-level tuple.
+  size_t size = FetchOutputSizeByNode(node, front_node_with_index.second, type_id);
   device::DeviceAddressPtr address = nullptr;
   if (node->isa<ValueNode>()) {
     const auto &node_value = node->cast<ValueNodePtr>()->value();
@@ -463,6 +533,15 @@ std::vector<KernelWithIndex> FetchInputNodeByNode(const AnfNodePtr &node) {
 
   // 4 Other.
   if (common::AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimTupleGetItem)) {
+    if (real_node->cast<CNodePtr>()->HasAttr(kAttrReplaceRealKernelInBackend) && real_node->abstract() != nullptr) {
+      size_t output_num = common::AnfAlgo::GetOutputNumByAbstract(real_node->abstract());
+      MS_LOG(INFO) << "Fetch an tuple get item with repalce flag:" << real_node->DebugString()
+                   << " output num:" << output_num;
+      for (size_t i = 0; i < output_num; ++i) {
+        (void)results.emplace_back(real_node, i);
+      }
+      return results;
+    }
     std::vector<size_t> index_stack;
     auto get_item_src_node = common::AnfAlgo::GetTupleIndexes(real_node, &index_stack);
     MS_EXCEPTION_IF_NULL(get_item_src_node);
@@ -564,6 +643,46 @@ bool IsTopoDependNode(const AnfNodePtr &src_node, const AnfNodePtr &dst_node, st
   return false;
 }
 }  // namespace
+void CreateBuildInfoForFrontNode(const KernelWithIndex &front_node_with_index, const AnfNodePtr &backend_node) {
+  MS_EXCEPTION_IF_NULL(front_node_with_index.first);
+  MS_EXCEPTION_IF_NULL(backend_node);
+  const auto &front_node = front_node_with_index.first;
+  if (front_node->kernel_info() == nullptr) {
+    auto kernel_info = std::make_shared<device::KernelInfo>();
+    MS_EXCEPTION_IF_NULL(kernel_info);
+    front_node->set_kernel_info(kernel_info);
+    std::shared_ptr<KernelBuildInfoBuilder> builder = std::make_shared<KernelBuildInfoBuilder>();
+    MS_EXCEPTION_IF_NULL(builder);
+    kernel_info->set_select_kernel_build_info(builder->Build());
+    kernel_info->GetMutableSelectKernelBuildInfo()->SetOutputsKernelObjectType(
+      {kernel::KernelObjectType::TUPLE_UNFOLD});
+  }
+
+  // Set build info to front node.
+  auto backend_kernel_info = static_cast<device::KernelInfo *>(backend_node->kernel_info());
+  MS_EXCEPTION_IF_NULL(backend_kernel_info);
+  auto backend_build_info = backend_kernel_info->GetMutableSelectKernelBuildInfo();
+  MS_EXCEPTION_IF_NULL(backend_build_info);
+
+  auto front_kernel_info = static_cast<device::KernelInfo *>(front_node->kernel_info());
+  MS_EXCEPTION_IF_NULL(front_kernel_info);
+  auto front_build_info = front_kernel_info->GetMutableSelectKernelBuildInfo();
+  MS_EXCEPTION_IF_NULL(front_build_info);
+  // Set output format and device data type.
+  if (front_build_info->GetAllOutputFormats().size() > front_node_with_index.second) {
+    front_build_info->SetOutputFormat(backend_build_info->GetOutputFormat(0), front_node_with_index.second);
+    front_build_info->SetOutputDeviceType(backend_build_info->GetOutputDeviceType(0), front_node_with_index.second);
+  } else {
+    auto formats = front_build_info->GetAllOutputFormats();
+    auto types = front_build_info->GetAllOutputDeviceTypes();
+    for (size_t i = 0; i <= front_node_with_index.second - front_build_info->GetAllOutputFormats().size(); ++i) {
+      (void)formats.emplace_back(backend_build_info->GetOutputFormat(0));
+      (void)types.emplace_back(backend_build_info->GetOutputDeviceType(0));
+    }
+    front_build_info->SetOutputsFormat(formats);
+    front_build_info->SetOutputsDeviceType(types);
+  }
+}
 
 bool IsInvalidPartial(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
@@ -690,30 +809,6 @@ std::vector<KernelWithIndex> FetchInputNodeByCNode(const AnfNodePtr &node) {
     (void)results.insert(results.end(), sub_results.begin(), sub_results.end());
   }
   return results;
-}
-
-abstract::AbstractBasePtr FetchAbstractByIndex(const AbstractBasePtr &abstract, size_t index) {
-  MS_EXCEPTION_IF_NULL(abstract);
-  if (!abstract->isa<abstract::AbstractSequence>() || abstract->cast<abstract::AbstractSequencePtr>()->dynamic_len()) {
-    if (index != 0) {
-      MS_LOG(EXCEPTION) << "Invalid abstract index:" << index << " for abstract:" << abstract->ToString();
-    }
-    return abstract;
-  }
-
-  auto tuple_abstract = abstract->cast<abstract::AbstractSequencePtr>();
-  MS_EXCEPTION_IF_NULL(tuple_abstract);
-  const auto &sub_abstracts = tuple_abstract->elements();
-  size_t real_index = index;
-  for (const auto &sub_abstract : sub_abstracts) {
-    size_t tmp_index = common::AnfAlgo::GetOutputNumByAbstract(sub_abstract);
-    if (real_index >= tmp_index) {
-      real_index -= tmp_index;
-      continue;
-    }
-    return FetchAbstractByIndex(sub_abstract, real_index);
-  }
-  MS_LOG(EXCEPTION) << "Invalid abstract index:" << index << " for abstract:" << abstract->ToString();
 }
 
 bool IsPartialInput(const AnfNodePtr &node) {
@@ -1558,7 +1653,10 @@ NodeWithIndexToContext ControlNodeParser::FetchBackendParameterWithContextByFron
   for (const auto &node_with_index_to_context : iter->second) {
     const auto &node = node_with_index_to_context.first.first;
     MS_EXCEPTION_IF_NULL(node);
-    if (AnfAlgo::GetOutputTensorMemSize(node, node_with_index_to_context.first.second) != 0) {
+    const auto &abstract =
+      common::AnfAlgo::GetNodeAbstractByIndex(front_parameter_with_index.first, front_parameter_with_index.second);
+    bool is_map_parameter = abstract != nullptr && abstract->isa<abstract::AbstractMapTensor>();
+    if (AnfAlgo::GetOutputTensorMemSize(node, node_with_index_to_context.first.second) != 0 || is_map_parameter) {
       return node_with_index_to_context;
     }
     MS_LOG(DEBUG) << "Backend node:" << node->DebugString()
@@ -1762,11 +1860,12 @@ void ControlNodeParser::ParseAllRealParameterByFormalParameter(const KernelWithI
     if (func_graph == root_func_graph_) {
       return;
     }
-    MS_LOG(EXCEPTION) << "Invalid formal parameter:" << formal_parameter.first->DebugString()
-                      << ", maybe there is no call node for funcgraph:"
-                      << (formal_parameter.first->func_graph() == nullptr
-                            ? "null"
-                            : formal_parameter.first->func_graph()->ToString());
+    MS_LOG(WARNING) << "Invalid formal parameter:" << formal_parameter.first->DebugString()
+                    << ", maybe there is no call node for funcgraph:"
+                    << (formal_parameter.first->func_graph() == nullptr
+                          ? "null"
+                          : formal_parameter.first->func_graph()->ToString());
+    return;
   }
   const auto &real_parameters = src_iter->second;
   for (const auto &real_parameter : real_parameters) {
@@ -1908,7 +2007,7 @@ void ControlNodeParser::ParseCallNodeToFuncGraph(const std::vector<AnfNodePtr> &
 
     const auto &cnode = control_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
-    const auto &func_graphs = abstract::GetFuncGraphsFromAbs(cnode->input(0));
+    const auto &func_graphs = abstract::GetFuncGraphsFromCallNode(cnode);
     if (func_graphs.empty()) {
       MS_LOG(EXCEPTION) << "Get func graphs from abstract failed.";
     }
@@ -2216,7 +2315,7 @@ void CollectEffectiveOutputByGraph(const KernelGraphPtr &graph, DeviceContext *c
     // Skip the function input.
     const auto &abstract = backend_to_front.second.first->abstract();
     MS_EXCEPTION_IF_NULL(abstract);
-    const auto &real_abstract = FetchAbstractByIndex(abstract, backend_to_front.second.second);
+    const auto &real_abstract = common::AnfAlgo::FetchAbstractByIndex(abstract, backend_to_front.second.second);
     MS_EXCEPTION_IF_NULL(real_abstract);
     if (real_abstract->isa<abstract::AbstractFunction>()) {
       continue;

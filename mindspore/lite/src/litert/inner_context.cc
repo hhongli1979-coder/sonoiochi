@@ -21,7 +21,9 @@
 #include "src/common/log_util.h"
 #ifdef ENABLE_MINDRT
 #include "thread/actor_threadpool.h"
+#ifndef MS_COMPILE_IOS
 #include "thread/parallel_threadpool.h"
+#endif
 #endif
 #ifdef SUPPORT_NPU
 #include "include/HiAiModelManagerType.h"
@@ -29,9 +31,8 @@
 #ifdef GPU_OPENCL
 #include "src/litert/kernel/gpu/opencl/opencl_runtime.h"
 #endif
-#include "nnacl/kernel.h"
 #include "src/litert/inner_allocator.h"
-#include "experimental/src/exec_env_utils.h"
+#include "nnacl/cxx_utils.h"
 #include "src/litert/thread_pool_reuse_manager.h"
 
 namespace mindspore::lite {
@@ -48,14 +49,12 @@ InnerContext::InnerContext() {
 #endif
 }
 
-void InnerContext::InitExperimentalExecEnv() {
-#ifdef MSLITE_ENABLE_EXPERIMENTAL_KERNEL
-  GetExecEnv()->allocator = this->allocator.get();
-  GetExecEnv()->threadPool = this->thread_pool_;
-  GetExecEnv()->alloc = experimental::DefaultAllocatorMalloc;
-  GetExecEnv()->free = experimental::DefaultAllocatorFree;
-  GetExecEnv()->parallelLaunch = experimental::DefaultThreadPoolParallelLunch;
-#endif
+void InnerContext::InitExecEnv() {
+  exec_env_.allocator_ = this->allocator.get();
+  exec_env_.thread_pool_ = this->thread_pool_;
+  exec_env_.alloc = nnacl::DefaultAllocatorMalloc;
+  exec_env_.free = nnacl::DefaultAllocatorFree;
+  exec_env_.parallel_launch = nnacl::DefaultThreadPoolParallelLunch;
 }
 
 int InnerContext::CreateThreadPool() {
@@ -71,13 +70,17 @@ int InnerContext::CreateThreadPool() {
       actor_thread_num_, inter_op_parallel_num_, thread_num_, bind_mode_, affinity_core_list_, runner_id_);
     if (thread_pool_ == nullptr) {
 #ifdef ENABLE_MINDRT
+#ifndef MS_COMPILE_IOS
       if (inter_op_parallel_num_ > 1) {
         thread_pool_ = ParallelThreadPool::CreateThreadPool(this->inter_op_parallel_num_, this->thread_num_,
                                                             this->affinity_core_list_, bind_mode_, runner_id_);
       } else {
+#endif
         thread_pool_ = ActorThreadPool::CreateThreadPool(actor_thread_num_, this->thread_num_,
                                                          this->affinity_core_list_, bind_mode_);
+#ifndef MS_COMPILE_IOS
       }
+#endif
 #else
       thread_pool_ = ThreadPool::CreateThreadPool(thread_num_ - 1);
       thread_pool_->SetCpuAffinity(static_cast<mindspore::BindMode>(bind_mode_));
@@ -118,7 +121,7 @@ int InnerContext::Init() {
     }
 #endif
   }
-  InitExperimentalExecEnv();
+  InitExecEnv();
   return RET_OK;
 }
 

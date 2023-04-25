@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include <fstream>
 #include <algorithm>
 #include "utils/log_adapter.h"
@@ -21,7 +21,7 @@
 #include "debug/utils.h"
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "debug/data_dump/npy_header.h"
 #include "include/common/debug/anf_dump_utils.h"
@@ -88,10 +88,32 @@ bool DumpJsonParser::IsDumpEnabled() {
 
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    MS_LOG(EXCEPTION) << "Dump is disabled in PyNative mode. Please set mode to GRAPH_MODE in context.";
+  if (context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode &&
+      context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
+    MS_LOG(EXCEPTION) << "In GPU or CPU, Dump is disabled in PyNative mode. Please set mode to GRAPH_MODE in context.";
+  }
+  if (context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode &&
+      context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice && e2e_dump_enabled_) {
+    MS_LOG(EXCEPTION) << "Dump is only support asynchronous for Ascend in PyNative mode.";
   }
   return true;
+}
+
+void DumpJsonParser::PyNativeModeCheck() {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  if (context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode &&
+      op_debug_mode_ == static_cast<uint32_t>(DUMP_ALL)) {
+    MS_LOG(EXCEPTION) << "Dump is not supported in PyNative mode, it only support overflow check. Please set "
+                         "op_debug_mode to 1 or 2 or 3 in PyNative mode.";
+  }
+  if (context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode &&
+      dump_mode_ == static_cast<uint32_t>(DUMP_KERNELS_WITH_FLAG)) {
+    MS_LOG(EXCEPTION) << "Cell dump is only supported in GRAPH mode. Please set dump_mode to 0 or 1 in PyNative mode.";
+  }
+  if (context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode && iteration_ != "all") {
+    MS_LOG(EXCEPTION) << "Iteration is only supported 'all' in PyNative mode, Please set iteration value to 'all'.";
+  }
 }
 
 /*
@@ -139,6 +161,7 @@ void DumpJsonParser::Parse() {
 
   ParseE2eDumpSetting(j);
   ParseCommonDumpSetting(j);
+  PyNativeModeCheck();
   JudgeDumpEnabled();
 }
 
@@ -838,7 +861,8 @@ void DumpJsonParser::UpdateNeedDumpKernels(const session::KernelGraph &kernel_gr
   for (const auto &kernel : kernel_graph.execution_order()) {
     MS_EXCEPTION_IF_NULL(kernel);
     if (AnfAlgo::GetKernelType(kernel) == HCCL_KERNEL &&
-        DumpJsonParser::GetInstance().NeedDump(GetKernelNodeName(kernel))) {
+        DumpJsonParser::GetInstance().NeedDump(GetKernelNodeName(kernel)) &&
+        DumpJsonParser::GetInstance().InputNeedDump()) {
       auto input_size = common::AnfAlgo::GetInputTensorNum(kernel);
       for (size_t i = 0; i < input_size; ++i) {
         auto input_with_index = common::AnfAlgo::GetPrevNodeOutput(kernel, i);
@@ -849,10 +873,22 @@ void DumpJsonParser::UpdateNeedDumpKernels(const session::KernelGraph &kernel_gr
                        << " Input:" << GetKernelNodeName(input);
           update_kernels.try_emplace(GetKernelNodeName(input), 0);
           cell_dump_kernels_.push_back(GetKernelNodeName(input));
+          hccl_input_kernels_.insert(GetKernelNodeName(input));
         }
       }
     }
   }
   kernels_.insert(update_kernels.begin(), update_kernels.end());
+}
+
+bool DumpJsonParser::IsHCCLKernelInput(const std::string &kernel_name) const {
+  if (hccl_input_kernels_.empty()) {
+    return false;
+  }
+  auto iter = std::find(hccl_input_kernels_.begin(), hccl_input_kernels_.end(), kernel_name);
+  if (iter != hccl_input_kernels_.end()) {
+    return true;
+  }
+  return false;
 }
 }  // namespace mindspore

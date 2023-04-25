@@ -27,19 +27,20 @@
 #include "include/common/debug/draw.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/scoped_long_running.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "abstract/abstract_value.h"
-#include "backend/common/session/kernel_graph.h"
+#include "include/backend/kernel_graph.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
-#include "profiler/device/profiling.h"
+#include "include/backend/debug/profiler/profiling.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "plugin/device/ascend/optimizer/ge_optimization.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "runtime/config.h"
 #include "runtime/dev.h"
-#include "distributed/init.h"
+#include "include/backend/distributed/init.h"
 
 namespace mindspore {
 namespace device {
@@ -101,6 +102,13 @@ transform::TensorOrderMap GetParams(const FuncGraphPtr &anf_graph) {
       auto value = para->default_param();
       MS_EXCEPTION_IF_NULL(value);
       auto tensor = value->cast<std::shared_ptr<tensor::Tensor>>();
+      MS_EXCEPTION_IF_NULL(tensor);
+      // need ref shape when auto parallel
+      auto build_shape = para->abstract()->BuildShape();
+      if (build_shape != nullptr) {
+        (void)tensor->set_shape(build_shape->cast<abstract::ShapePtr>()->shape());
+        MS_LOG(INFO) << "ref abstract Parameter: " << para->name() << ", tensor: " << tensor->ToString();
+      }
       res.emplace(para->name(), tensor);
       MS_LOG(INFO) << "Parameter " << para->name() << " has default value.";
     }
@@ -158,6 +166,10 @@ bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &
   }
 
   std::string graph_name = anf_graph->ToString();
+  KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(anf_graph);
+  if (kg != nullptr) {
+    graph_name = kg->GetFuncGraph()->ToString();
+  }
   std::string init_graph = "init_subgraph." + graph_name;
   std::string checkpoint_name = "save." + GetGraphName(anf_graph);
   const auto options = GetComputeGraphOptions(converter->input_shapes(), converter->dynamic_shape_inputs());
@@ -172,66 +184,6 @@ bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &
   }
 
   return true;
-}
-
-std::vector<transform::GeTensorPtr> GetInputTensors(const FuncGraphPtr &anf_graph) {
-  MS_EXCEPTION_IF_NULL(anf_graph);
-  transform::TensorOrderMap init_input_map;
-  std::vector<tensor::TensorPtr> init_input;
-  for (auto &anf_node : anf_graph->parameters()) {
-    MS_EXCEPTION_IF_NULL(anf_node);
-    auto para = anf_node->cast<ParameterPtr>();
-    MS_EXCEPTION_IF_NULL(para);
-    if (para->has_default()) {
-      auto value = para->default_param();
-      MS_EXCEPTION_IF_NULL(value);
-      init_input_map.emplace(para->name(), value->cast<std::shared_ptr<tensor::Tensor>>());
-    }
-  }
-  (void)std::transform(init_input_map.begin(), init_input_map.end(), std::back_inserter(init_input),
-                       [](const std::pair<std::string, tensor::TensorPtr> &item) { return item.second; });
-  return transform::ConvertInputTensors(init_input, kOpFormat_NCHW);
-}
-
-void RunGEInitGraph(const FuncGraphPtr &anf_graph) {
-  MS_LOG(DEBUG) << "ExecInitGraph start.";
-
-  std::vector<transform::GeTensorPtr> ge_outputs;
-  transform::RunOptions run_options;
-
-  run_options.name = "init_subgraph." + anf_graph->ToString();
-  if (transform::GetGraphByName(run_options.name) == nullptr) {
-    MS_LOG(WARNING) << "Can not find " << run_options.name
-                    << " sub graph, don't need data init subgraph in INFER mode.";
-    return;
-  }
-  auto graph_runner = transform::GetGraphRunner();
-  if (graph_runner == nullptr) {
-    MS_LOG(EXCEPTION) << "Can not found GraphRunner.";
-  }
-
-  std::vector<transform::GeTensorPtr> ge_tensors;
-  {
-    // Release GIL before calling into (potentially long-running) C++ code
-    mindspore::ScopedLongRunning long_running;
-    transform::Status ret = transform::RunGraph(graph_runner, run_options, ge_tensors, &ge_outputs);
-    if (ret != transform::Status::SUCCESS) {
-      MS_LOG(EXCEPTION) << "Exec " << run_options.name << " graph failed.";
-    }
-
-    MS_LOG(INFO) << "Exec " << run_options.name << " graph success.";
-
-    if ((ConfigManager::GetInstance().parallel_strategy() == ParallelStrategy::DISTRIBUTION) &&
-        (transform::GetGraphByName(BROADCAST_GRAPH_NAME) != nullptr)) {
-      run_options.name = BROADCAST_GRAPH_NAME;
-      ge_tensors = GetInputTensors(anf_graph);
-      ret = transform::RunGraph(graph_runner, run_options, ge_tensors, &ge_outputs);
-      if (ret != transform::Status::SUCCESS) {
-        MS_LOG(EXCEPTION) << "Exec BROADCAST_GRAPH_NAME failed.";
-      }
-      MS_LOG(INFO) << "Exec broadcast graph success.";
-    }
-  }
 }
 
 void UpdateOutputNodeShape(const AnfNodePtr &node, size_t index, TypeId output_type, const ShapeVector &output_shape) {
@@ -249,8 +201,6 @@ void UpdateOutputNodeShape(const AnfNodePtr &node, size_t index, TypeId output_t
   std::vector<ShapeVector> shapes = {};
   for (size_t i = 0; i < total_output_num; ++i) {
     if (i == index && kIgnoreGEShapeOps.count(name) == 0) {
-      // Using GE infer result to update shape
-      // TODO(hbhu_bin): when kIgnoreGEShapeOps's size > 5, you should refactor this code
       types.push_back(output_type);
       shapes.push_back(output_shape);
     } else {
@@ -358,8 +308,6 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
   if (ConfigManager::GetInstance().dataset_mode() == DatasetMode::DS_SINK_MODE) {
     kg->set_is_loop_count_sink(true);
   }
-  // copy init weight to device
-  RunGEInitGraph(kg);
   return true;
 }
 
@@ -386,6 +334,10 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
   auto ge_inputs = transform::ConvertInputTensors(input_tensors, kOpFormat_NCHW);
 
   // call ge rungraph
+  KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
+  if (kg != nullptr) {
+    graph_name = kg->GetFuncGraph()->ToString();
+  }
   transform::RunOptions run_options;
   run_options.name = graph_name;
   auto graph_runner = transform::GetGraphRunner();
@@ -426,9 +378,11 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
     const auto &tensor = ge_outputs[i];
     auto output_addr = AnfAlgo::GetMutableOutputAddr(output_node, idx);
     ::ge::Placement dp = tensor->GetTensorDesc().GetPlacement();
-    auto ge_data = tensor->ResetData().release();
+    auto &&ge_data_uni = tensor->ResetData();
+    auto deleter = ge_data_uni.get_deleter();
+    auto ge_data = ge_data_uni.release();
     MS_EXCEPTION_IF_NULL(ge_data);
-    if (dp != ::ge::kPlacementDevice) {
+    if (dp == ::ge::kPlacementHost) {
       constexpr int64_t kTensorAlignBytes = 64;
       if (reinterpret_cast<uintptr_t>(ge_data) % kTensorAlignBytes != 0) {
         MS_LOG(EXCEPTION) << "Skip zero-copy ge tensor " << reinterpret_cast<uintptr_t>(ge_data)
@@ -440,9 +394,14 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
       }
       MS_LOG(INFO) << "Zero-copy ge tensor " << reinterpret_cast<uintptr_t>(ge_data) << " as aligned with "
                    << kTensorAlignBytes << " types.";
+      output_addr->set_is_ptr_persisted(false);
+      output_addr->set_from_mem_pool(false);
+      output_addr->set_deleter(deleter);
       output_addr->set_ptr(ge_data);
       output_addr->SetSize(tensor->GetSize());
-      output_addr->set_is_ptr_persisted(false);
+    } else {
+      MS_LOG(EXCEPTION) << "It is not supported that Output node " << output_node->DebugString()
+                        << "'s output data's placement is device now.";
     }
 
     auto actual_shapes = tensor->GetTensorDesc().GetShape().GetDims();
@@ -580,7 +539,7 @@ void UseOpDebugConfig(std::map<std::string, std::string> *ge_options) {
   }
 }
 void GeDeviceContext::SetAscendConfig(const std::shared_ptr<MsContext> &ms_context_ptr,
-                                      std::map<std::string, std::string> *ge_options) {
+                                      std::map<std::string, std::string> *ge_options) const {
   MS_EXCEPTION_IF_NULL(ms_context_ptr);
   MS_EXCEPTION_IF_NULL(ge_options);
   if (ms_context_ptr->get_param<std::string>(MS_CTX_PRECISION_MODE) != "") {
@@ -589,8 +548,7 @@ void GeDeviceContext::SetAscendConfig(const std::shared_ptr<MsContext> &ms_conte
   } else if (IsGeTrain()) {
     auto soc_version = device::ascend::GetSocVersion();
     if (kAscend910BVersions.count(soc_version) != 0) {
-      (*ge_options)["ge.exec.precision_mode"] = "must_keep_origin_dtype";
-      MS_LOG(INFO) << "Set precision_mode must_keep_origin_dtype. soc_version is " << soc_version;
+      MS_LOG(INFO) << "The default value of precision_mode is set by CANN. soc_version is " << soc_version;
     } else {
       (*ge_options)["ge.exec.precision_mode"] = "allow_fp32_to_fp16";
       MS_LOG(INFO) << "Set precision_mode allow_fp32_to_fp16. soc_version is " << soc_version;
@@ -599,10 +557,11 @@ void GeDeviceContext::SetAscendConfig(const std::shared_ptr<MsContext> &ms_conte
     (*ge_options)["ge.exec.precision_mode"] = "force_fp16";
   }
 
-  if (ms_context_ptr->get_param<bool>(MS_CTX_ENABLE_JIT_COMPILE)) {
-    (*ge_options)["ge.jit_compile"] = "1";
+  if (ms_context_ptr->get_param<std::string>(MS_CTX_ENABLE_JIT_COMPILE) != "") {
+    (*ge_options)["ge.jit_compile"] = ms_context_ptr->get_param<std::string>(MS_CTX_ENABLE_JIT_COMPILE);
+    MS_LOG(INFO) << "Set jit_compile " << ms_context_ptr->get_param<std::string>(MS_CTX_ENABLE_JIT_COMPILE) << ".";
   } else {
-    (*ge_options)["ge.jit_compile"] = "0";
+    MS_LOG(INFO) << "The default value of jit_compile is set by CANN.";
   }
 }
 
@@ -612,6 +571,10 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   MS_EXCEPTION_IF_NULL(ge_options);
 
   (*ge_options)["device_id"] = "0";
+  auto env_atomic_clean_policy = common::GetEnv("MS_GE_ATOMIC_CLEAN_POLICY");
+  if (!env_atomic_clean_policy.empty()) {
+    (*ge_options)["ge.exec.atomicCleanPolicy"] = env_atomic_clean_policy;
+  }
   // set up dump options
   auto dump_env = common::GetEnv(kMindsporeDumpConfig);
   if (!dump_env.empty()) {
@@ -649,17 +612,11 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   }
   (*ge_options)["graphType"] = "1";
 
-  if (ms_context_ptr->get_param<std::string>(MS_CTX_GRAPH_MEMORY_MAX_SIZE) != "0") {
-    (*ge_options)["ge.graphMemoryMaxSize"] = ms_context_ptr->get_param<std::string>(MS_CTX_GRAPH_MEMORY_MAX_SIZE);
-  }
-
-  if (ms_context_ptr->get_param<std::string>(MS_CTX_VARIABLE_MEMORY_MAX_SIZE) != "0") {
-    (*ge_options)["ge.variableMemoryMaxSize"] = ms_context_ptr->get_param<std::string>(MS_CTX_VARIABLE_MEMORY_MAX_SIZE);
-  }
-
   bool training = IsGeTrain();
   if (training) {
     (*ge_options)["ge.graphRunMode"] = "1";
+  } else {
+    (*ge_options)["ge.graphRunMode"] = "0";
   }
 
   SetDisableReuseMemoryFlag(ge_options);
@@ -712,6 +669,9 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
     (*ge_options)["ge.socVersion"] = "Ascend310P3";
   }
 
+  // enable overflow detection
+  (*ge_options)["ge.exec.overflow"] = "1";
+
   UseOpDebugConfig(ge_options);
 }
 
@@ -748,7 +708,6 @@ void GeDeviceContext::SetHcclOptions(const std::shared_ptr<MsContext> &inst_cont
     (*ge_options)["ge.exec.deviceId"] = env_device_id;
     (*ge_options)["ge.exec.rankId"] = env_rank_id;
     (*ge_options)["ge.exec.podName"] = env_rank_id;
-    (*ge_options)["ge.graphRunMode"] = "1";
   } else {
     // device id is still needed for non-distribute case
     (*ge_options)["ge.exec.deviceId"] = env_device_id;
@@ -792,6 +751,18 @@ bool GeDeviceContext::FinalizeGe(const std::shared_ptr<MsContext> &inst_context)
   return true;
 }
 
+void GeDeviceResManager::GeSetContextOptions(const std::shared_ptr<MsContext> &ms_context_ptr,
+                                             transform::SessionOptions *options) {
+  MS_EXCEPTION_IF_NULL(options);
+  if (ms_context_ptr->get_param<std::string>(MS_CTX_GRAPH_MEMORY_MAX_SIZE) != "0") {
+    (*options)["ge.graphMemoryMaxSize"] = ms_context_ptr->get_param<std::string>(MS_CTX_GRAPH_MEMORY_MAX_SIZE);
+  }
+
+  if (ms_context_ptr->get_param<std::string>(MS_CTX_VARIABLE_MEMORY_MAX_SIZE) != "0") {
+    (*options)["ge.variableMemoryMaxSize"] = ms_context_ptr->get_param<std::string>(MS_CTX_VARIABLE_MEMORY_MAX_SIZE);
+  }
+}
+
 void GeDeviceResManager::CreateSessionAndGraphRunner(bool is_training) {
   std::shared_ptr<::ge::Session> sess = transform::GetGeSession();
   if (sess == nullptr) {
@@ -806,6 +777,10 @@ void GeDeviceResManager::CreateSessionAndGraphRunner(bool is_training) {
     }
 
     options["ge.enablePrintOpPass"] = "0";
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    GeSetContextOptions(ms_context, &options);
+
     sess = transform::NewSession(options);
     transform::SetGeSession(sess);
   }

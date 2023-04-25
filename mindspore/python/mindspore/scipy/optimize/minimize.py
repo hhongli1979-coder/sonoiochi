@@ -52,13 +52,13 @@ def lagrange_para_check(func, constraints, options, tol):
     """check the parameter of lagrange method."""
 
     if not callable(func):
-        raise TypeError(" 'func' must be of type function, but got {}".format(type(func)))
+        raise TypeError("'func' must be of type function, but got {}".format(type(func)))
     if 'coincide_func' in options:
         if not callable(options['coincide_fun']):
-            raise TypeError(" 'coincide_fun' must be of type function, but got {}".format(type(coincide_fun)))
+            raise TypeError("'coincide_fun' must be of type function, but got {}".format(type(options['coincide_fun'])))
     for constraint in constraints:
         if not callable(constraint):
-            raise TypeError(" 'constraint' must be of type function, but got {}".format(type(constraint)))
+            raise TypeError("'constraint' must be of type function, but got {}".format(type(constraint)))
     if tol is not None:
         if len(tol) != len(constraints):
             raise ValueError("The len of tol must be same as the len of constraints")
@@ -98,7 +98,7 @@ def minimize(func, x0, args=(), method=None, jac=None, hess=None, hessp=None, bo
             if it is None, the gradient will be estimated with gradient of ``func``.
             if it is a callable, it should be a function that returns the gradient vector:
             :math:`jac(x, *args) -> array\_like, shape (n,)`
-            where x is an array with shape (n,) and args is a tuple with the fixed parameters.
+            where x is an array with shape :math:`(n,)` and args is a tuple with the fixed parameters.
         tol (float, optional): tolerance for termination. For detailed control, use solver-specific
             options. Default: None.
         constraints(Callable, optional): representing the inequality constrains, each function in constrains indicates

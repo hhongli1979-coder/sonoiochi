@@ -29,9 +29,9 @@
 #include "ir/scalar.h"
 #include "mindapi/base/macros.h"
 #include "utils/shape_utils.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
-using HashTableExportData = std::vector<std::shared_ptr<std::vector<char>>>;
 namespace tensor {
 class MapTensor;
 // Smart pointer for MapTensor.
@@ -128,7 +128,7 @@ class MS_CORE_API MapTensor final : public Tensor {
 
   TypeId value_dtype() const { return data_type_; }
 
-  size_t size() const { return size_; }
+  int64_t size() const { return size_; }
 
   const ShapeVector &value_shape() const { return value_shape_; }
 
@@ -155,18 +155,18 @@ class MS_CORE_API MapTensor final : public Tensor {
   ///
   /// \param[in] incremental [bool] False for incremental export, true for full export.
   /// \return The exported data.
-  ExportData Export(bool incremental = false);
+  ExportData Export(bool incremental = false) const;
 
   /// \brief Exported MapTensor data from device.
   ///
   /// \param[in] incremental [bool] True for incremental export, false for full export.
   /// \return The exported data.
-  ExportData ExportDataFromDevice(const DeviceSyncPtr &device_sync, bool incremental);
+  ExportData ExportDataFromDevice(const DeviceSyncPtr &device_sync, bool incremental) const;
 
   /// \brief Get three tensor length from device data with tensor shape and type.
   ///
   /// \param[in] export_data [HashTableExportData] The export data buffer from device side.
-  void TransExportDataToTensor(const HashTableExportData &export_data);
+  void TransExportDataToTensor(const HashTableExportData &export_data) const;
 
   /// \brief Get the key tensor of MapTensor data.
   ///
@@ -212,7 +212,7 @@ class MS_CORE_API MapTensor final : public Tensor {
   ShapeVector value_shape_;
 
   // The size of keys, shape_ is (size_, value_shape_).
-  size_t size_;
+  int64_t size_;
 
   // Key tensor of data.
   TensorPtr key_tensor_;

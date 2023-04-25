@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License"){}
  * you may not use this file except in compliance with the License.
@@ -26,7 +26,7 @@
 #include "plugin/device/gpu/hal/device/gpu_memory_manager.h"
 #include "plugin/device/gpu/hal/device/gpu_memory_allocator.h"
 #include "plugin/device/gpu/hal/device/gpu_stream_assign.h"
-#include "distributed/init.h"
+#include "include/backend/distributed/init.h"
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 #include "plugin/device/gpu/hal/hardware/gpu_somas.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
@@ -35,11 +35,11 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 #include "plugin/device/gpu/hal/hardware/optimizer.h"
 #include "runtime/device/ms_device_shape_transfer.h"
-#include "common/graph_kernel/graph_kernel_flags.h"
+#include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "plugin/device/gpu/hal/profiler/gpu_profiling.h"
 #include "plugin/device/gpu/hal/profiler/gpu_profiling_utils.h"
 #include "plugin/device/gpu/optimizer/clip_by_norm_fission.h"
-#include "backend/common/session/kernel_graph.h"
+#include "include/backend/kernel_graph.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/hal/device/gpu_hash_table_util.h"
@@ -53,16 +53,17 @@
 #endif
 #include "include/common/utils/comm_manager.h"
 #ifdef ENABLE_DEBUGGER
-#include "debug/debugger/debugger.h"
+#include "include/backend/debug/debugger/debugger.h"
 #endif
 #ifndef ENABLE_SECURITY
-#include "debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
 #endif
 #include "backend/common/pass/optimize_updatestate.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "common/graph_kernel/adapter/expander.h"
-#include "common/graph_kernel/value_graph_binder.h"
+#include "backend/common/graph_kernel/adapter/expander.h"
+#include "backend/common/graph_kernel/value_graph_binder.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
+#include "plugin/device/gpu/hal/device/gpu_pin_mem_pool.h"
 
 namespace mindspore {
 namespace device {
@@ -126,7 +127,7 @@ void GPUDeviceResManager::Initialize() {
 
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
-    ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_context_->device_context_key().device_id_);
+    ms_context->set_param_inner<uint32_t>(MS_CTX_DEVICE_ID, device_context_->device_context_key().device_id_);
   }
 
   MS_LOG(INFO) << "Set GPU device id index " << device_context_->device_context_key().device_id_;
@@ -143,8 +144,8 @@ void GPUDeviceResManager::Initialize() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
-    auto_mem_offload_ = std::make_shared<MindRTAutoOffloadAdapter>(&GPUMemoryAllocator::GetInstance(),
-                                                                   GPUDeviceManager::GetInstance().default_stream_id());
+    swap_manager_ = std::make_shared<SwapManager>(GPUDeviceManager::GetInstance().default_stream_id(),
+                                                  &GPUMemoryAllocator::GetInstance(), &GPUPinMemPool::GetInstance());
   }
 
   // Initialize NCCL.
@@ -223,6 +224,9 @@ void *GPUDeviceResManager::AllocateMemory(size_t size) const {
   if (!BindDeviceToCurrentThread(false)) {
     return nullptr;
   }
+  if (swap_manager_ != nullptr) {
+    return swap_manager_->AllocDeviceMemory(size);
+  }
   return mem_manager_->MallocMemFromMemPool(size, false);
 }
 
@@ -248,10 +252,12 @@ bool GPUDeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
   if (!BindDeviceToCurrentThread(false)) {
     return false;
   }
-  if (auto_mem_offload_ != nullptr) {
-    return auto_mem_offload_->Malloc(address);
+  void *device_ptr;
+  if (swap_manager_ != nullptr) {
+    device_ptr = swap_manager_->AllocDeviceMemory(address->GetSize());
+  } else {
+    device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem());
   }
-  auto device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem());
   if (!device_ptr) {
     return false;
   }
@@ -273,8 +279,8 @@ std::vector<void *> GPUDeviceResManager::AllocateContinuousMemory(const std::vec
     auto align_size = GPUMemoryAllocator::GetInstance().AlignMemorySize(size);
     (void)align_size_list.emplace_back(align_size);
   }
-  if (auto_mem_offload_ != nullptr) {
-    return auto_mem_offload_->MallocContinuousMem(align_size_list);
+  if (swap_manager_ != nullptr) {
+    return swap_manager_->AllocDeviceContinuousMem(align_size_list);
   }
   return mem_manager_->MallocContinuousMemFromMemPool(align_size_list);
 }
@@ -356,29 +362,33 @@ void GPUKernelExecutor::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph)
   // Graph optimization relevant to device data format
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
-#ifdef ENABLE_TUPLE_UNFOLD
   pm->AddPass(std::make_shared<opt::InsertTypeTransformOp>("insert_type_transform_op"));
-#endif
   // ReplaceAddNFusion depends on the input expansion of AddN, so must be after the operator select.
   pm->AddPass(std::make_shared<opt::ReplaceAddNFusion>());
   // PrintReduceFusion depends on the input expansion of Print, so must be after the operator select.
   pm->AddPass(std::make_shared<opt::PrintReduceFusion>("print_reduce"));
-  pm->AddPass(std::make_shared<opt::BatchNormReluFusion>());
-  pm->AddPass(std::make_shared<opt::BatchNormReluGradFusion>());
-  pm->AddPass(std::make_shared<opt::BatchNormAddReluFusion>());
-  pm->AddPass(std::make_shared<opt::PostBatchNormAddReluFusion>());
-  pm->AddPass(std::make_shared<opt::BatchNormAddReluGradFusion>());
-  pm->AddPass(std::make_shared<opt::InsertFormatTransformOp>());
-  pm->AddPass(std::make_shared<opt::RemoveFormatTransformPair>());
-  pm->AddPass(std::make_shared<opt::RemoveRedundantFormatTransform>());
-  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
-    // Remove node only used by UpdateState, in order to ensure the correct execution sequence in CudnnInplaceAggregate.
-    pm->AddPass(std::make_shared<opt::OptimizeUpdateState>());
-    pm->AddPass(std::make_shared<opt::CudnnInplaceAggregate>());
+
+  // The fusion operator generates a new primitive and can't be supported in dynamic shape scene.
+  if (!graph->is_dynamic_shape()) {
+    pm->AddPass(std::make_shared<opt::BatchNormReluFusion>());
+    pm->AddPass(std::make_shared<opt::BatchNormReluGradFusion>());
+    pm->AddPass(std::make_shared<opt::BatchNormAddReluFusion>());
+    pm->AddPass(std::make_shared<opt::PostBatchNormAddReluFusion>());
+    pm->AddPass(std::make_shared<opt::BatchNormAddReluGradFusion>());
+    pm->AddPass(std::make_shared<opt::InsertFormatTransformOp>());
+    pm->AddPass(std::make_shared<opt::RemoveFormatTransformPair>());
+    pm->AddPass(std::make_shared<opt::RemoveRedundantFormatTransform>());
+    if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
+      // Remove node only used by UpdateState, in order to ensure the correct execution sequence in
+      // CudnnInplaceAggregate.
+      pm->AddPass(std::make_shared<opt::OptimizeUpdateState>());
+      pm->AddPass(std::make_shared<opt::CudnnInplaceAggregate>());
+    }
+    pm->AddPass(std::make_shared<opt::ReluV2Pass>());
+    pm->AddPass(std::make_shared<opt::AddReluV2Fusion>());
+    pm->AddPass(std::make_shared<opt::AddReluGradV2Fusion>());
   }
-  pm->AddPass(std::make_shared<opt::ReluV2Pass>());
-  pm->AddPass(std::make_shared<opt::AddReluV2Fusion>());
-  pm->AddPass(std::make_shared<opt::AddReluGradV2Fusion>());
+
   pm->AddPass(std::make_shared<opt::AllReduceFusion>());
   pm->AddPass(std::make_shared<opt::AdjustDependForParallelOptimizerRecomputeAllGather>());
   pm->AddPass(std::make_shared<opt::AllGatherFusion>());
@@ -402,6 +412,7 @@ void GPUKernelExecutor::FuseOperators(const KernelGraphPtr &graph) const {
   if (graph->is_dynamic_shape()) {
     MS_LOG(INFO) << "Dynamic shape skip some fusion pass";
     pm->AddPass(std::make_shared<opt::InsertCastGPU>("insert_cast_gpu"));
+    pm->AddPass(std::make_shared<opt::BCEWithLogitsLossFusion>());
   } else {
     pm->AddPass(std::make_shared<opt::ClipByNormFission>());
     pm->AddPass(std::make_shared<opt::MatMulBiasAddFusion>());
@@ -471,15 +482,15 @@ void HandleKernelSelectFailure(const KernelGraphPtr &graph, const CNodePtr &node
                                const std::pair<std::string, ExceptionType> &failure_info) {
   MS_EXCEPTION_IF_NULL(node);
   // The single op does not support the backoff ability.
-  if (!AnfAlgo::IsEnableKernelSelectBackoff() || (graph == nullptr) || graph->is_from_single_op()) {
-    MS_EXCEPTION(failure_info.second) << failure_info.first;
+  if (!AnfAlgo::IsEnableKernelSelectBackoff(graph)) {
+    MS_EXCEPTION(failure_info.second) << "#umsg#Kernel select failed:#umsg#" << failure_info.first;
   }
 
   const auto &kernel_name = common::AnfAlgo::GetCNodeName(node);
   const auto &kernel_attrs = kernel::NativeCpuKernelMod::GetCpuSupportedList(kernel_name);
   // CPU also doesn't support the kernel.
-  if (kernel_attrs.empty()) {
-    MS_EXCEPTION(failure_info.second) << failure_info.first;
+  if (kernel_attrs.empty() || kernel::IsKernelObjectTypeNotSupportedError(failure_info.first)) {
+    MS_EXCEPTION(failure_info.second) << "#umsg#Kernel select failed:#umsg#" << failure_info.first;
   }
 
   MS_LOG(INFO) << "GPU doesn't support the kernel " << kernel_name << " and will try to backoff on CPU.";
@@ -801,6 +812,10 @@ bool GPUDeviceResManager::SyncStream(size_t stream_id) const {
 }
 
 bool GPUDeviceResManager::SyncAllStreams() const {
+  if (!BindDeviceToCurrentThread(false)) {
+    MS_LOG(ERROR) << "Fail to bind device to current thread";
+    return false;
+  }
   bool result = GPUDeviceManager::GetInstance().SyncAllStreams();
 #ifdef ENABLE_DUMP_IR
   if (!result) {

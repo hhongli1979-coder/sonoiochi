@@ -30,8 +30,6 @@ from mindspore._c_expression import security
 from tests.security_utils import security_off_wrap
 from ..ut_filter import non_graph_engine
 from ....mindspore_test_framework.mindspore_test import mindspore_test
-from ....mindspore_test_framework.pipeline.forward.compile_forward \
-    import pipeline_for_compile_forward_ge_graph_for_case_by_case_config
 from ....mindspore_test_framework.pipeline.forward.verify_exception \
     import pipeline_for_verify_exception_for_case_by_case_config
 context.set_context(mode=context.GRAPH_MODE)
@@ -214,6 +212,15 @@ class L2NormalizeNet(nn.Cell):
     def construct(self, x):
         out = self.l2_normalize(x)
         return out
+
+
+class TripletMarginWithDistanceLossNet(nn.Cell):
+    def __init__(self):
+        super(TripletMarginWithDistanceLossNet, self).__init__()
+        self.triplet_margin_with_distance_loss = nn.TripletMarginWithDistanceLoss()
+
+    def construct(self, x, positive, negative):
+        return self.triplet_margin_with_distance_loss(x, positive, negative)
 
 
 class CosineSimilarityNet(nn.Cell):
@@ -570,13 +577,19 @@ test_cases = [
         'desc_bprop': [[128, 32, 32, 64]],
     }),
     ('DropoutGrad', {
-        'block': DropoutGrad(VirtualNetWithLoss(nn.Dropout())),
+        'block': DropoutGrad(VirtualNetWithLoss(nn.Dropout(p=0.5))),
         'desc_inputs': [[128, 32, 32, 64]],
         'desc_bprop': [[128, 32, 32, 64]],
     }),
     ('L2Normalize', {
         'block': L2NormalizeNet(),
         'desc_inputs': [Tensor(np.array([[1.0, 2, 3], [4.0, 5, 6], [7.0, 8, 9]]), mindspore.float32)],
+    }),
+    ('TripletMarginWithDistanceLoss', {
+        'block': TripletMarginWithDistanceLossNet(),
+        'desc_inputs': [Tensor(np.array([[0.3, 0.7], [0.5, 0.5]]), mindspore.float32),
+                        Tensor(np.array([[0.4, 0.6], [0.4, 0.6]]), mindspore.float32),
+                        Tensor(np.array([[0.2, 0.9], [0.3, 0.7]]), mindspore.float32)]
     }),
     ('CosineSimilarity', {
         'block': CosineSimilarityNet(),
@@ -864,13 +877,6 @@ def test_summary_nn_ops_security_on():
         with pytest.raises(ValueError) as exc:
             ScalarSummaryNet()
         assert str(exc.value) == 'The Summary is not supported, please without `-s on` and recompile source.'
-
-
-@non_graph_engine
-@mindspore_test(pipeline_for_compile_forward_ge_graph_for_case_by_case_config)
-def test_compile():
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    return test_cases
 
 
 @mindspore_test(pipeline_for_verify_exception_for_case_by_case_config)

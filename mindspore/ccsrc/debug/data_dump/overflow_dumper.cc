@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#include "debug/data_dump/overflow_dumper.h"
+#include "include/backend/debug/data_dump/overflow_dumper.h"
 
 #ifndef ENABLE_SECURITY
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #endif
 

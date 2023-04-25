@@ -20,13 +20,12 @@
 #ifdef ENABLE_DEBUGGER
 #include "debug/tensor_load.h"
 #include "debug/debugger/proto_exporter.h"
-#else
-#include "debug/debugger/proto_exporter_stub.h"
 #endif
+#include "include/backend/debug/debugger/proto_exporter.h"
 #ifndef ENABLE_SECURITY
 #include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
-#include "distributed/collective/collective_manager.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 
 using mindspore::profiler::ascend::AscendProfiler;
 #endif
@@ -54,13 +53,6 @@ void AscendDeviceContext::Initialize() {
 #ifndef ENABLE_SECURITY
   runtime_instance_->PreInit();
 #endif
-  // OpenTsd when enable hccl, keep consistent with before
-  if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL)) {
-    MS_EXCEPTION_IF_NULL(GetDeprecatedInterface());
-    GetDeprecatedInterface()->OpenTsd(MsContext::GetInstance());
-  }
-  runtime_instance_->SetRtDevice(device_id);
-
   // enable hccl and init hccl not done, skip the rest step.
   if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL) &&
       !distributed::collective::CollectiveManager::instance()->initialized()) {
@@ -153,11 +145,11 @@ MSCONTEXT_REGISTER_INIT_FUNC(kAscendDevice, [](MsContext *ctx) -> void {
   auto enable_ge = mindspore::common::GetEnv("MS_ENABLE_GE");
   if (enable_ge == "1") {
     if (ctx->backend_policy() != "ge") {
-      ctx->set_backend_policy("ge");
+      (void)ctx->set_backend_policy("ge");
     }
   } else {
     if (ctx->backend_policy() != "ms") {
-      ctx->set_backend_policy("ms");
+      (void)ctx->set_backend_policy("ms");
     }
   }
 });

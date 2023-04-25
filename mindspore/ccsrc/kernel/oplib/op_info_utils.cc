@@ -289,7 +289,7 @@ bool ParseCommonCompute(const nlohmann::json &item, const OpInfoPtr &op_info_ptr
   std::string value = item.at(kCost);
   int compute = 0;
   try {
-    compute = atoi(value.c_str());
+    compute = std::stoi(value);
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "Parse compute failed, value: " << value << ", msg: " << e.what();
   }
@@ -637,11 +637,11 @@ void OpInfoUtils::UpdateRefInfo(const OpInfoPtr &op_info_ptr) {
 }
 
 void OpInfoUtils::SetKernelName(const OpInfoPtr &op_info_ptr) {
-  std::string kernel_name = op_info_ptr->op_file();
+  std::string kernel_name = op_info_ptr->op_interface();
   if (kernel_name.empty() || kernel_name == kNull) {
     kernel_name = NormalizeKernelName(op_info_ptr->op_name());
   }
-  op_info_ptr->set_kernel(kernel_name);
+  op_info_ptr->set_op_interface(kernel_name);
 }
 
 std::string OpInfoUtils::NormalizeKernelName(const std::string &op_name) {

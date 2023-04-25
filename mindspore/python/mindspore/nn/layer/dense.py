@@ -23,11 +23,19 @@ import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
 from mindspore.common.initializer import initializer, Uniform
 from mindspore.common.parameter import Parameter
-from mindspore.ops.primitive import constexpr
-from mindspore._checkparam import Validator
+from mindspore.ops.primitive import constexpr, _primexpr
+from mindspore import _checkparam as Validator
 from mindspore.nn.cell import Cell
 
 __all__ = ['BiDense']
+
+
+@_primexpr
+def check_dense_inputs_same_shape(input1, input2, prim_name=None):
+    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
+    if input1[:-1] != input2[:-1]:
+        raise ValueError(f"{msg_prefix} dimensions except the last of 'input1' must be same as 'input2', but got "
+                         f"{input1} of 'input1' and {input2} of 'input2'")
 
 
 @constexpr(check=False)
@@ -36,6 +44,14 @@ def _check_is_tensor(param_name, input_data, cls_name):
     if input_data is not None and not isinstance(P.typeof(input_data), mstype.tensor_type):
         raise TypeError(f"For '{cls_name}', the '{param_name}' must be '{mstype.tensor_type}', "
                         f"but got '{P.typeof(input_data)}'")
+
+
+@_primexpr
+def check_last_dimension(input_dim, input_channels, input_name, input_channels_name, prim_name=None):
+    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
+    if input_dim != input_channels:
+        raise ValueError(f"{msg_prefix} last dimension of '{input_name}' must be same as '{input_channels_name}',"
+                         f" but got {input_dim} of '{input_name}' and {input_channels} of '{input_channels_name}'")
 
 
 class BiDense(Cell):
@@ -47,20 +63,20 @@ class BiDense(Cell):
     .. math::
         y = x_1^T A x_2 + b,
 
-    where :math:`x_1` is the first input tensor, :math:`x_2` is the second input tensor
+    where :math:`x_{1}` is the first input tensor, :math:`x_{2}` is the second input tensor
     , :math:`A` is a weight matrix with the same data type as the :math:`x_{*}` created by the layer
     , and :math:`b` is a bias vector with the same data type as the :math:`x_{*}` created by the layer
-    (only if has_bias is True).
+    (only if has_bias is ``True`` ).
 
     Args:
         in1_channels (int): The number of channels in the input1 space.
         in2_channels (int): The number of channels in the input2 space.
         out_channels (int): The number of channels in the output space.
         weight_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable weight_init parameter.
-            The values of str refer to the function `initializer`. Default: None.
+            The values of str refer to the function `initializer`. Default: ``None`` .
         bias_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable bias_init parameter.
-            The values of str refer to the function `initializer`. Default: None.
-        has_bias (bool): Specifies whether the layer uses a bias vector. Default: True.
+            The values of str refer to the function `initializer`. Default: ``None`` .
+        has_bias (bool): Specifies whether the layer uses :math:`\text{bias}` vector. Default: ``True`` .
 
     Shape:
         - **input1** - :math:`(*, H_{in1})` where :math:`H_{in1}=\text{in1_channels}` and
@@ -69,8 +85,9 @@ class BiDense(Cell):
         - **input2** - :math:`(*, H_{in2})` where :math:`H_{in2}=\text{in2_channels}` and
           :math:`*` means any number of additional dimensions including none. All but the last dimension
           of the inputs should be the same.
-        - **output** - :math:`(*, H_{out})` where :math:`H_{out}=\text{out_channels}`
-          and all but the last dimension are the same shape as the inputs.
+        - **output** - :math:`(*, H_{out})` where :math:`H_{out}=\text{out_channels}` and
+          :math:`*` means any number of additional dimensions including none. All but the last dimension
+          are the same shape as the inputs.
 
     Dtype:
         - **input1** (Tensor) - The dtype must be float16 or float32 and be same as **input2**.
@@ -80,10 +97,10 @@ class BiDense(Cell):
     Weights:
         - **weight** (Parameter) - The learnable weights with shape
           :math:`(\text{out_channels}, \text{in1_channels}, \text{in2_channels})`.
-          When `weight_init` is `None`, the values are initialized from
+          When `weight_init` is ``None`` , the values are initialized from
           :math:`\mathcal{U}(-\sqrt{k}, \sqrt{k})`, where :math:`k = \frac{1}{\text{in1_channels}}`.
         - **bias** (Parameter) - The learnable bias of shape :math:`(\text{out_channels})`.
-          If `has_bias` is `True` and `bias_init` is `None`, the values are initialized from
+          If `has_bias` is ``True`` and `bias_init` is ``None`` , the values are initialized from
           :math:`\mathcal{U}(-\sqrt{k}, \sqrt{k})`, where :math:`k = \frac{1}{\text{in1_channels}}`.
 
     Raises:
@@ -155,6 +172,9 @@ class BiDense(Cell):
         _check_is_tensor("input2", input2, self.cls_name)
         input1_shape = input1.shape
         input2_shape = input2.shape
+        check_last_dimension(input1_shape[-1], self.in1_channels, "input1", "in1_channels", self.cls_name)
+        check_last_dimension(input2_shape[-1], self.in2_channels, "input2", "in2_channels", self.cls_name)
+        check_dense_inputs_same_shape(input1_shape, input2_shape, self.cls_name)
         if len(input1_shape) != 2:
             input1 = input1.reshape((-1, input1_shape[-1]))
             input2 = input2.reshape((-1, input2_shape[-1]))

@@ -17,7 +17,7 @@
 #include <iostream>
 #include "pipeline/pynative/pynative_utils.h"
 #include "ir/tensor.h"
-#include "runtime/device/device_address.h"
+#include "include/backend/device_address.h"
 
 namespace mindspore {
 namespace pynative {
@@ -33,32 +33,32 @@ void SplitString(const std::string &str, std::vector<std::string> *id_vec) {
   size_t str_size = str.size();
   const auto &sub_str = str.substr(paren_pos + 1, str_size - paren_pos - 2);
   MS_LOG(DEBUG) << "Ori str " << str << ", get sub str " << sub_str;
-  auto begin = sub_str.find_first_not_of(colon_delim, 0);
-  auto end = sub_str.find_first_of(colon_delim, begin);
-  MS_EXCEPTION_IF_NULL(id_vec);
-  while (end != std::string::npos || begin != std::string::npos) {
-    const auto &sub = sub_str.substr(begin, end - begin);
-    if (sub.find(angle_bracket_left_delim) != std::string::npos &&
-        sub.find(angle_bracket_right_delim) == std::string::npos) {
-      end = sub_str.find_first_of(angle_bracket_right_delim, begin) + 1;
-      (void)id_vec->emplace_back(sub_str.substr(begin, end - begin));
-    } else {
-      (void)id_vec->emplace_back(sub);
-    }
-    begin = sub_str.find_first_not_of(colon_delim, end);
-    end = sub_str.find_first_of(colon_delim, begin);
-    paren_pos = sub_str.find_first_of(angle_bracket_left_delim, begin);
-    if (paren_pos < end) {
-      const auto &s = sub_str.substr(begin, end - begin);
-      auto num = std::count(s.begin(), s.end(), angle_bracket_left_delim);
-      end = begin;
-      while (num--) {
-        end = sub_str.find_first_of(angle_bracket_right_delim, end) + 1;
-      }
-      if (end >= sub_str.size()) {
-        end = std::string::npos;
+  size_t begin = 0;
+  size_t angle_bracket_left = 0;
+  size_t angle_bracket_right = 0;
+  size_t sub_str_size = sub_str.size();
+  for (size_t i = 0; i < sub_str_size; ++i) {
+    switch (sub_str[i]) {
+      case colon_delim:
+        if (i != 0 && angle_bracket_left == angle_bracket_right) {
+          id_vec->emplace_back(sub_str.substr(begin, i - begin));
+          begin = i + 1;
+          angle_bracket_left = 0;
+          angle_bracket_right = 0;
+        }
+        break;
+      case angle_bracket_left_delim:
+        ++angle_bracket_left;
+        break;
+      case angle_bracket_right_delim:
+        ++angle_bracket_right;
+        break;
+      default: {
       }
     }
+  }
+  if (angle_bracket_left == angle_bracket_right) {
+    id_vec->emplace_back(sub_str.substr(begin, sub_str_size - begin));
   }
 }
 }  // namespace
@@ -72,37 +72,10 @@ void TopCellInfo::RecordCellBackwardHookOp(const std::string &cell_order, const 
   }
 }
 
-void TopCellInfo::GetOpInfo(const FrontendOpRunInfoPtr &op_run_info) {
+void TopCellInfo::GetOpInfo(const FrontendOpRunInfoPtr &op_run_info) const {
   MS_EXCEPTION_IF_NULL(op_run_info);
-  std::string input_args_info;
-  // Record input args info (weight or data)
-  // self.p = Parameter();
-  // def construct(x, y)
-  //   if y:
-  //        x = x + x
-  //   else:
-  //        x = x + self.p
-  //   return x
-  for (auto &t : op_run_info->base_op_run_info.input_tensor) {
-    MS_EXCEPTION_IF_NULL(t);
-    if (t->is_parameter() && t->param_info() != nullptr && t->param_info()->requires_grad()) {
-      input_args_info += "w";
-    } else {
-      input_args_info += "d";
-    }
-  }
-  // Record op name and index
   op_run_info->op_info.clear();
-  op_run_info->op_info +=
-    op_run_info->base_op_run_info.op_name + "-" + std::to_string(op_index_) + "-" + input_args_info;
-  const auto &out_abs = op_run_info->base_op_run_info.abstract;
-  MS_EXCEPTION_IF_NULL(out_abs);
-  auto shape = out_abs->BuildShape();
-  MS_EXCEPTION_IF_NULL(shape);
-  if (!shape->isa<abstract::NoShape>() && !shape->IsDimZero()) {
-    op_run_info->op_info += "-" + shape->ToString();
-  }
-  op_run_info->op_index = op_index_;
+  op_run_info->op_info += op_run_info->base_op_run_info.op_name + "-" + std::to_string(op_index_);
 }
 
 void TopCellInfo::UpdateTopCellInfo(bool forward_already_run, bool need_compile_graph, bool vm_compile) {
@@ -143,7 +116,9 @@ void TopCellInfo::ClearDeviceMemory() const {
     if (device_address == nullptr) {
       continue;
     }
-    if (!device_address->from_persistent_mem()) {
+    if (!device_address->from_persistent_mem() && !tensor->is_parameter()) {
+      // Parameters can not be cleaned up. In the case of Parameter(Tensor(xxx).view(xxx), requires_grad=False),
+      // the param will be converted to value node into bprop graph. Tensor will be zero after cleaning.
       tensor->set_device_address(nullptr);
     }
   }
@@ -160,13 +135,12 @@ void TopCellInfo::Clear() {
   resource_ = nullptr;
   fg_ = nullptr;
   graph_info_map_.clear();
-  op_info_with_tensor_id_.clear();
-  tensor_id_with_tensor_object_.clear();
-  op_info_with_ms_func_forward_tensors_.clear();
+  id_with_op_info_.clear();
+  op_info_with_tensor_object_.clear();
   cnode_hash_with_op_index_.clear();
 }
 
-void TopCellInfo::DeleteParamNodeInfo(const FuncGraphPtr &g, const std::string &id) {
+void TopCellInfo::DeleteParamNodeInfo(const FuncGraphPtr &g, const std::string &id) const {
   auto &graph_info = graph_info_map().at(g);
   MS_EXCEPTION_IF_NULL(graph_info);
   graph_info->input_params.erase(id);
@@ -243,15 +217,18 @@ void TopCellInfo::SetUnpackOutputToGraphInfoMap(const std::string &id, const Anf
   graph_info->node_map[id] = std::make_pair(node, index);
 }
 
-void TopCellInfo::set_opinfo_with_tensor_id(const std::string &op_info,
-                                            const std::vector<tensor::TensorPtr> &op_out_tensors) {
-  if (op_info_with_tensor_id_.find(op_info) != op_info_with_tensor_id_.end()) {
-    MS_LOG(EXCEPTION) << "Top cell: " << cell_id_ << " records op info with tensor id, but get op info " << op_info
-                      << " in op_info_with_tensor_id map";
-  }
-  // Record the relationship between the forward op and its output tensor id
-  for (const auto &tensor : op_out_tensors) {
-    (void)op_info_with_tensor_id_[op_info].emplace_back(tensor->id());
+void TopCellInfo::SetIdWithOpInfo(const ValuePtr &v, const std::string &op_info, size_t out_index) {
+  MS_EXCEPTION_IF_NULL(v);
+  if (v->isa<tensor::Tensor>()) {
+    // Only one output, index will be 0
+    const auto t = v->cast<tensor::TensorPtr>();
+    id_with_op_info_[t->id()] = std::make_pair(op_info, out_index);
+  } else if (v->isa<ValueSequence>()) {
+    const auto &v_seq = v->cast<ValueSequencePtr>();
+    // Multi output, index will increase from 1
+    for (const auto &item : v_seq->value()) {
+      SetIdWithOpInfo(item, op_info, ++out_index);
+    }
   }
 }
 }  // namespace pynative

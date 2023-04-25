@@ -21,7 +21,6 @@
 #include <functional>
 #include <complex>
 
-#include "nnacl/errorcode.h"
 #include "nnacl/fp32/rmsprop_fp32.h"
 #include "utils/ms_utils.h"
 #include "ops/apply_rms_prop.h"
@@ -274,24 +273,24 @@ bool RMSPropCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &in
     float *moment = reinterpret_cast<float *>(inputs[kNumberTwo]->addr);
     float *learning_rate = reinterpret_cast<float *>(inputs[kNumberThree]->addr);
     float *gradients = reinterpret_cast<float *>(inputs[kNumberFour]->addr);
-    float *decay = reinterpret_cast<float *>(inputs[kNumberFive]->addr);
-    float *momentum = reinterpret_cast<float *>(inputs[kNumberSix]->addr);
-    float *epsilon = reinterpret_cast<float *>(inputs[kNumberSeven]->addr);
+    float *decay = GetDeviceAddress<float>(inputs, kNumberFive);
+    float *momentum = GetDeviceAddress<float>(inputs, kNumberSix);
+    float *epsilon = GetDeviceAddress<float>(inputs, kNumberSeven);
 
     size_t lens = inputs[0]->size > 0 ? static_cast<size_t>(inputs[0]->size / sizeof(float)) : 1;
     MS_LOG(INFO) << "RMSPropCpuKernelMod lens:" << lens << " size_:" << size_;
     LaunchRMSPropUnuseCenter<float>(variable, mean_square, moment, gradients, learning_rate, decay, momentum, epsilon);
   } else {
     CHECK_KERNEL_INPUTS_NUM(inputs.size(), kCenteredRMSPropInputsNum, kernel_name_);
-    T *variable = reinterpret_cast<T *>(inputs[kNumberZero]->addr);
-    T *mean_gradients = reinterpret_cast<T *>(inputs[kNumberOne]->addr);
-    T *mean_square = reinterpret_cast<T *>(inputs[kNumberTwo]->addr);
-    T *moment = reinterpret_cast<T *>(inputs[kNumberThree]->addr);
-    T *gradients = reinterpret_cast<T *>(inputs[kNumberFour]->addr);
-    T *learning_rate = reinterpret_cast<T *>(inputs[kNumberFive]->addr);
-    T *decay = reinterpret_cast<T *>(inputs[kNumberSix]->addr);
-    T *momentum = reinterpret_cast<T *>(inputs[kNumberSeven]->addr);
-    T *epsilon = reinterpret_cast<T *>(inputs[kNumberEight]->addr);
+    T *variable = static_cast<T *>(inputs[kNumberZero]->addr);
+    T *mean_gradients = static_cast<T *>(inputs[kNumberOne]->addr);
+    T *mean_square = static_cast<T *>(inputs[kNumberTwo]->addr);
+    T *moment = static_cast<T *>(inputs[kNumberThree]->addr);
+    T *gradients = static_cast<T *>(inputs[kNumberFour]->addr);
+    T *learning_rate = static_cast<T *>(inputs[kNumberFive]->addr);
+    T *decay = static_cast<T *>(inputs[kNumberSix]->addr);
+    T *momentum = static_cast<T *>(inputs[kNumberSeven]->addr);
+    T *epsilon = static_cast<T *>(inputs[kNumberEight]->addr);
 
     size_t lens = inputs[0]->size > 0 ? static_cast<size_t>(inputs[0]->size / sizeof(T)) : 1;
     MS_LOG(INFO) << "RMSPropCpuKernelMod lens:" << lens << " size_:" << size_;

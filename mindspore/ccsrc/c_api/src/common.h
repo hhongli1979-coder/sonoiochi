@@ -21,6 +21,8 @@
 #include <memory>
 #include "ir/func_graph.h"
 #include "ops/primitive_c.h"
+#include "frontend/optimizer/opt.h"
+#include "frontend/optimizer/irpass.h"
 
 using FuncGraphImpl = mindspore::FuncGraph;
 using FuncGraphManagerImpl = mindspore::FuncGraphManager;
@@ -32,6 +34,7 @@ using PrimitiveImpl = mindspore::Primitive;
 using TensorImpl = mindspore::tensor::Tensor;
 using ScalarImpl = mindspore::Scalar;
 using TypeImpl = mindspore::Type;
+using TensorTypeImpl = mindspore::TensorType;
 using AbstractBaseImpl = mindspore::abstract::AbstractBase;
 using AbstractTensorImpl = mindspore::abstract::AbstractTensor;
 using AbstractScalarImpl = mindspore::abstract::AbstractScalar;
@@ -51,6 +54,7 @@ using Float32ImmImpl = mindspore::FP32Imm;
 using BasePtr = mindspore::BasePtr;
 using ValuePtr = mindspore::ValuePtr;
 using TypePtr = mindspore::TypePtr;
+using TensorTypePtr = mindspore::TensorTypePtr;
 using ScalarPtr = mindspore::ScalarPtr;
 using Int32ImmPtr = mindspore::Int32ImmPtr;
 using Int64ImmPtr = mindspore::Int64ImmPtr;
@@ -67,7 +71,14 @@ using ParameterPtr = mindspore::ParameterPtr;
 using AbstractBasePtr = mindspore::abstract::AbstractBasePtr;
 using FuncGraphPtr = mindspore::FuncGraphPtr;
 using FuncGraphManagerPtr = std::shared_ptr<mindspore::FuncGraphManager>;
+using BaseShapePtr = mindspore::abstract::BaseShapePtr;
+using ShapePtr = mindspore::abstract::ShapePtr;
+using Shape = mindspore::abstract::Shape;
+using TupleShape = mindspore::abstract::TupleShape;
+
+using OptPassConfig = mindspore::opt::OptPassConfig;
+using SubstitutionPtr = mindspore::opt::SubstitutionPtr;
+using OptPassGroupMap = mindspore::opt::OptPassGroupMap;
 
 using AttrMap = mindspore::HashMap<std::string, ValuePtr>;
-
 #endif  // MINDSPORE_CCSRC_C_API_SRC_COMMON_H_

@@ -16,7 +16,7 @@
 #include "backend/common/pass/dynamic_sequence_ops_adaptation.h"
 #include <set>
 #include "include/common/utils/anfalgo.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 
 namespace mindspore {
 namespace opt {
@@ -38,7 +38,7 @@ const AnfNodePtr DynamicSequenceOpsAdaptation::Process(const FuncGraphPtr &, con
   if (common::AnfAlgo::HasDynamicTupleInput(cnode) || common::AnfAlgo::IsDynamicSequence(cnode)) {
     auto primitive = GetCNodePrimitive(cnode);
     MS_EXCEPTION_IF_NULL(primitive);
-    constexpr auto kDynamicTupleInputOpNamePrefix = "Tuple";
+    constexpr auto kDynamicTupleInputOpNamePrefix = "Sequence";
     auto new_op_name = kDynamicTupleInputOpNamePrefix + op_name;
     primitive->set_name(new_op_name);
     // reset full scope name

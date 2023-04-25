@@ -23,7 +23,7 @@
 #include <vector>
 #include <map>
 #include <utility>
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
@@ -123,6 +123,9 @@ tensor::TensorPtr CreateTensorMem(const std::pair<AnfNodePtr, size_t> &input_nod
       type = common::AnfAlgo::GetOutputInferDataType(real_input, real_input_index);
     } else {
       type = AnfAlgo::GetOutputDeviceDataType(real_input, real_input_index);
+      if (type == TypeId::kTypeUnknown) {
+        type = common::AnfAlgo::GetOutputInferDataType(real_input, real_input_index);
+      }
     }
   } else {
     MS_LOG(EXCEPTION) << "For node:" << real_input->fullname_with_scope() << ", abstract(" << abs->ToString()
@@ -145,9 +148,11 @@ tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
       depended_value->data_sync_directly(input_device_address->at(i));
       return depended_value;
     }
+    MS_LOG(WARNING) << "There is no valid data for " << i << " input of " << node->DebugString() << ", "
+                    << node->fullname_with_scope();
   }
 
-  // Second use the device address of node.
+  // Second use the device address of node as fault-tolerant.
   auto output_addr =
     AnfAlgo::GetMutableOutputAddr(input_node_with_index.first, input_node_with_index.second, skip_nop_node);
   if (output_addr != nullptr && output_addr->IsPtrValid()) {
@@ -158,11 +163,6 @@ tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
     return depended_value;
   }
 
-  if (IsPrimitiveCNode(node, prim::kPrimPyExecute)) {
-    MS_LOG(INFO) << "There is no valid address for " << i << " input of " << node->DebugString() << ", "
-                 << node->fullname_with_scope();
-    return depended_value;
-  }
   MS_LOG(EXCEPTION) << "There is no valid data for " << i << " input of " << node->DebugString() << ", "
                     << node->fullname_with_scope();
 }
@@ -172,13 +172,14 @@ abstract::AbstractBasePtr MakeNewAbstract(const AnfNodePtr &input, const tensor:
   auto abs = input->abstract();
   abstract::AbstractBasePtr new_abs;
   if (abs->isa<abstract::AbstractTensor>()) {
-    new_abs = abs->Clone();
-    new_abs->set_value(depended_value);
-
     // Set user data for PyExecute infer.
     if (input->has_user_data<kernel::PyExecuteOutputUserData>()) {
+      new_abs = abs->Clone();
+      new_abs->set_value(depended_value);
       const auto &output_data = input->user_data<kernel::PyExecuteOutputUserData>();
       new_abs->set_user_data<kernel::PyExecuteOutputUserData>(output_data);
+    } else {
+      return depended_value->ToAbstract();
     }
   } else if (abs->isa<abstract::AbstractScalar>()) {
     auto type = depended_value->Dtype()->type_id();
@@ -221,6 +222,7 @@ abstract::AbstractBasePtr MakeNewAbstract(const AnfNodePtr &input, const tensor:
     } else {
       MS_LOG(EXCEPTION) << "Unsupported abstract type:" << abs->ToString();
     }
+    new_abs->set_value(depended_value);
   } else if (abs->isa<abstract::AbstractSequence>()) {
     auto abstract_seq = abs->cast<abstract::AbstractSequencePtr>();
     MS_EXCEPTION_IF_NULL(abstract_seq);
@@ -232,6 +234,74 @@ abstract::AbstractBasePtr MakeNewAbstract(const AnfNodePtr &input, const tensor:
   }
 
   return new_abs;
+}
+
+void InferShapeForGraph(const CNodePtr &cnode, const FuncGraphPtr &func_graph,
+                        const AbstractBasePtrList &args_spec_list) {
+  std::map<AnfNodePtr, AbstractBasePtr> node_abs_spec_map;
+  if (args_spec_list.size() != func_graph->parameters().size()) {
+    MS_LOG(EXCEPTION)
+      << "The args_spec_list size should be the same as that of func_graph parameters, but get args_spec_list: "
+      << args_spec_list.size() << " vs func_graph parameters: " << func_graph->parameters().size();
+  }
+  for (size_t i = 0; i < args_spec_list.size(); i++) {
+    node_abs_spec_map.emplace(func_graph->parameters()[i], args_spec_list[i]);
+  }
+  std::vector<AnfNodePtr> nodes = TopoSort(func_graph->get_return());
+  for (auto &node : nodes) {
+    if (!node->isa<CNode>() || !IsValueNode<Primitive>(node->cast<CNodePtr>()->input(0))) {
+      continue;
+    }
+    if (!IsPrimitiveCNode(node, prim::kPrimReturn)) {
+      auto cnode_primitive = GetCNodePrimitive(node);
+      MS_EXCEPTION_IF_NULL(cnode_primitive);
+      auto prim_cnode = node->cast<CNodePtr>();
+
+      AbstractBasePtrList cnode_args_spec_list;
+
+      for (size_t i = 1; i < prim_cnode->size(); i++) {
+        auto input_node = prim_cnode->input(i);
+        auto para_spec = node_abs_spec_map.find(input_node);
+        if (para_spec != node_abs_spec_map.end()) {
+          cnode_args_spec_list.emplace_back(para_spec->second);
+        } else {
+          cnode_args_spec_list.emplace_back(input_node->abstract());
+        }
+      }
+      opt::CppInferShape(cnode_primitive, cnode_args_spec_list, cnode);
+      node_abs_spec_map.emplace(node, cnode->abstract());
+    } else {
+      auto return_cnode = node->cast<CNodePtr>();
+      auto return_spec = node_abs_spec_map.find(return_cnode->input(1));
+      if (return_spec == node_abs_spec_map.end()) {
+        MS_LOG(EXCEPTION) << "There is no inferred result for the return value of the node: "
+                          << return_cnode->DebugString();
+      }
+      cnode->set_abstract(return_spec->second);
+    }
+  }
+  return;
+}
+
+void InferShapeForPrimitive(const CNodePtr &cnode, const PrimitivePtr &primitive,
+                            const AbstractBasePtrList &args_spec_list, bool has_py_execute_data) {
+  if (!has_py_execute_data && !IsPrimitiveCNode(cnode, prim::kPrimPyExecute)) {
+    // Pynative mode is rely on the origin abstract of cnode, so cannot modify the abstract inplace, clone from old
+    // abstract instead.
+    opt::CppInferShape(primitive, args_spec_list, cnode);
+  } else {
+    if (cpp_infer_py_handler_ == nullptr) {
+      // If run without Python.
+      MS_LOG(WARNING) << "\'cpp_infer_py_handler_\' should not be null.";
+      const auto &abs = opt::CppInferShapeAndType(primitive, args_spec_list);
+      MS_LOG(DEBUG) << "The abstract of " << cnode->fullname_with_scope() << " changes from " << cnode->abstract()
+                    << " to " << abs;
+      cnode->set_abstract(abs);
+      return;
+    }
+    const auto &abs = cpp_infer_py_handler_(cnode, primitive, args_spec_list);
+    cnode->set_abstract(abs);
+  }
 }
 
 void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *depend_tensor_map, void *args) {
@@ -248,7 +318,6 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   AbstractBasePtrList args_spec_list;
-  auto primitive = GetValueNode<PrimitivePtr>(inputs[0]);
   auto input_size = common::AnfAlgo::GetInputTensorNum(cnode);
   bool skip_nop_node = !context->get_param<bool>(MS_CTX_ENABLE_MINDRT);
   bool has_py_execute_data = false;
@@ -276,6 +345,9 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
       (void)args_spec_list.emplace_back(updated_abs);
     } else {
       auto abs = real_input->abstract();
+      MS_EXCEPTION_IF_NULL(abs);
+      MS_LOG(DEBUG) << "Real input node:" << real_input->DebugString() << " abs:" << abs->ToString()
+                    << " index:" << real_input_index;
       if (abs->isa<abstract::AbstractSequence>() && !AnfAlgo::IsRealSquenceOutput(real_input)) {
         auto abs_seq = abs->cast<abstract::AbstractSequencePtr>();
         MS_EXCEPTION_IF_NULL(abs_seq);
@@ -288,35 +360,28 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
     }
   }
 
-  if (!has_py_execute_data && !IsPrimitiveCNode(cnode, prim::kPrimPyExecute)) {
-    // Pynative mode is rely on the origin abstract of cnode, so cannot modify the abstract inplace, clone from old
-    // abstract instead.
-    opt::CppInferShape(primitive, args_spec_list, cnode);
+  if (auto primitive = GetValueNode<PrimitivePtr>(inputs[0])) {
+    InferShapeForPrimitive(cnode, primitive, args_spec_list, has_py_execute_data);
+  } else if (auto func_graph = GetValueNode<FuncGraphPtr>(inputs[0])) {
+    InferShapeForGraph(cnode, func_graph, args_spec_list);
   } else {
-    if (cpp_infer_py_handler_ == nullptr) {
-      // If run without Python.
-      MS_LOG(WARNING) << "\'cpp_infer_py_handler_\' should not be null.";
-      const auto &abs = opt::CppInferShapeAndType(primitive, args_spec_list);
-      MS_LOG(DEBUG) << "The abstract of " << cnode->fullname_with_scope() << " changes from " << cnode->abstract()
-                    << " to " << abs;
-      cnode->set_abstract(abs);
-      return;
-    }
-    const auto &abs = cpp_infer_py_handler_(cnode, primitive, args_spec_list);
-    cnode->set_abstract(abs);
+    MS_LOG(EXCEPTION) << "The first input of the cnode should be either a primitive or a function graph, but get: "
+                      << inputs[0]->fullname_with_scope();
   }
 }
 
-inline bool IsDeprecatedCpuOrGpuKernelMod(kernel::KernelModType kernel_mod_type) {
+inline bool IsKernelModWithoutOperator(kernel::KernelModType kernel_mod_type) {
   return kernel_mod_type == kernel::KernelModType::DeprecatedNativeGpuKernelMod ||
-         kernel_mod_type == kernel::KernelModType::DeprecatedNativeCpuKernelMod;
+         kernel_mod_type == kernel::KernelModType::DeprecatedNativeCpuKernelMod ||
+         kernel_mod_type == kernel::KernelModType::BiShengCpuKernelMod;
 }
 
 inline bool IsCpuGpuKernelMod(kernel::KernelModType kernel_mod_type) {
   return kernel_mod_type == kernel::KernelModType::NativeGpuKernelMod ||
          kernel_mod_type == kernel::KernelModType::NativeCpuKernelMod ||
          kernel_mod_type == kernel::KernelModType::DeprecatedNativeGpuKernelMod ||
-         kernel_mod_type == kernel::KernelModType::DeprecatedNativeCpuKernelMod;
+         kernel_mod_type == kernel::KernelModType::DeprecatedNativeCpuKernelMod ||
+         kernel_mod_type == kernel::KernelModType::BiShengCpuKernelMod;
 }
 
 inline bool IsCpuKernelMod(kernel::KernelModType kernel_mod_type) {
@@ -373,7 +438,7 @@ void InferOp(const CNodePtr &cnode, void *args) {
   InferShape(cnode, &kernel_args.depend_tensor_map, args);
 
   if (auto kernel_mod_type = kernel_mod->GetKernelModType(); IsCpuGpuKernelMod(kernel_mod_type)) {
-    auto update = kernel::AbstractArgsFromCNode(cnode, IsDeprecatedCpuOrGpuKernelMod(kernel_mod_type));
+    auto update = kernel::AbstractArgsFromCNode(cnode, IsKernelModWithoutOperator(kernel_mod_type));
     update.depend_tensor_map = std::move(kernel_args.depend_tensor_map);
     kernel::SetInputsByDependMap(update.depend_tensor_map, &update.inputs, IsCpuKernelMod(kernel_mod_type));
     kernel::SetArgsToCNode(cnode, update);

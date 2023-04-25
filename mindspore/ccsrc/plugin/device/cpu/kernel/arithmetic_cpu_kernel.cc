@@ -30,6 +30,7 @@
 #include "plugin/device/cpu/kernel/nnacl/fp32/power_fp32.h"
 #include "plugin/device/cpu/kernel/nnacl/fp32/sub_fp32.h"
 #include "plugin/device/cpu/kernel/nnacl/fp32/add_fp32.h"
+#include "Eigen/Eigen"
 
 namespace mindspore {
 namespace kernel {
@@ -50,7 +51,6 @@ constexpr auto kFloorDiv = "FloorDiv";
 constexpr auto kMod = "Mod";
 constexpr auto kFloorMod = "FloorMod";
 constexpr auto kSquaredDifference = "SquaredDifference";
-constexpr auto kXlogy = "Xlogy";
 constexpr auto kAtan2 = "Atan2";
 
 template <typename T>
@@ -218,8 +218,7 @@ class ArithmeticCpuTypeFunc : public CpuKernelFunc {
                                {kFloorDiv, &ArithmeticCpuTypeFunc<T>::FloorDiv},
                                {kAtan2, &ArithmeticCpuTypeFunc<T>::Atan2},
                                {kRealDiv, &ArithmeticCpuTypeFunc<T>::RealDiv},
-                               {kSquaredDifference, &ArithmeticCpuTypeFunc<T>::SquaredDifference},
-                               {kXlogy, &ArithmeticCpuTypeFunc<T>::Xlogy}};
+                               {kSquaredDifference, &ArithmeticCpuTypeFunc<T>::SquaredDifference}};
     } else {
       dtype_desc = "complex data";
       arithmeticMathFuncMap = {{kSquaredDifference, &ArithmeticCpuTypeFunc<T>::SquaredDifferenceComplex},
@@ -230,8 +229,8 @@ class ArithmeticCpuTypeFunc : public CpuKernelFunc {
                                {kMul, &ArithmeticCpuTypeFunc<T>::Mul},
                                {kDivNoNan, &ArithmeticCpuTypeFunc<T>::DivNoNan},
                                {kAddV2, &ArithmeticCpuTypeFunc<T>::AddV2},
-                               {kPow, &ArithmeticCpuTypeFunc<T>::PowComplex},
-                               {kXlogy, &ArithmeticCpuTypeFunc<T>::Xlogy}};
+                               {kAdd, &ArithmeticCpuTypeFunc<T>::Add},
+                               {kPow, &ArithmeticCpuTypeFunc<T>::PowComplex}};
     }
     if (arithmeticMathFuncMap.find(kernel_name_) == arithmeticMathFuncMap.end()) {
       MS_LOG(EXCEPTION) << "For 'Arithmetic', it only supports operators in "
@@ -677,38 +676,65 @@ void ArithmeticCpuTypeFunc<T>::FloorMod(const T *input1, const T *input2, T *out
 }
 
 template <typename T>
+void PowEigenTask(T *x_addr, T *y_addr, T *output_addr, size_t start, size_t end, bool same_shape) {
+  Eigen::Map<Eigen::Array<T, -1, 1>> x_v(x_addr + start, end - start);
+  Eigen::Map<Eigen::Array<T, -1, 1>> o_v(output_addr + start, end - start);
+  if (same_shape) {
+    Eigen::Map<Eigen::Array<T, -1, 1>> y_v(y_addr + start, end - start);
+    o_v = x_v.pow(y_v);
+  } else {
+    o_v = x_v.pow(*y_addr);
+  }
+}
+
+template <>
+void PowEigenTask(float16 *x_addr, float16 *y_addr, float16 *output_addr, size_t start, size_t end, bool same_shape) {
+  Eigen::half *ex_addr = reinterpret_cast<Eigen::half *>(x_addr);
+  Eigen::half *ey_addr = reinterpret_cast<Eigen::half *>(y_addr);
+  Eigen::half *eo_addr = reinterpret_cast<Eigen::half *>(output_addr);
+  Eigen::Map<Eigen::Array<Eigen::half, -1, 1>> x_v(ex_addr + start, end - start);
+  Eigen::Map<Eigen::Array<Eigen::half, -1, 1>> o_v(eo_addr + start, end - start);
+  if (same_shape) {
+    Eigen::Map<Eigen::Array<Eigen::half, -1, 1>> y_v(ey_addr + start, end - start);
+    o_v = x_v.pow(y_v);
+  } else {
+    o_v = x_v.pow(*ey_addr);
+  }
+}
+
+template <typename T>
 void ArithmeticCpuTypeFunc<T>::Pow(const T *input1, const T *input2, T *out) {
-  if constexpr (std::is_same_v<T, float>) {
-    auto is_power_single = [this]() {
-      bool is_power_single_inner = false;
+  if constexpr (std::is_same_v<T, float16> || std::is_same_v<T, float> || std::is_same_v<T, double>) {
+    auto is_same_shape = [this]() {
+      bool is_same_shape_inner = false;
       if (input_shape1_.size() == input_shape2_.size()) {
-        is_power_single_inner = true;
+        is_same_shape_inner = true;
         for (size_t i = 0; i < input_shape1_.size(); ++i) {
           if (input_shape1_[i] != input_shape2_[i]) {
-            is_power_single_inner = false;
+            is_same_shape_inner = false;
             break;
           }
         }
       }
-      return is_power_single_inner;
+      return is_same_shape_inner;
     };
-
+    auto x_addr = const_cast<T *>(input1);
+    auto y_addr = const_cast<T *>(input2);
     if (op_para_.in_elements_num1_ == 1) {
-      auto task = [&](size_t start, size_t end) {
-        (void)Power(input1 + start, input2, out + start, SizeToInt(end - start), 1.0, 0.0, true);
+      auto task = [&x_addr, &y_addr, &out](size_t start, size_t end) {
+        PowEigenTask(x_addr, y_addr, out, start, end, false);
       };
       ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
       return;
     }
-    if (is_power_single()) {
-      auto task = [&](size_t start, size_t end) {
-        (void)Power(input1 + start, input2 + start, out + start, SizeToInt(end - start), 1.0, 0.0, false);
+    if (is_same_shape()) {
+      auto task = [&x_addr, &y_addr, &out](size_t start, size_t end) {
+        PowEigenTask(x_addr, y_addr, out, start, end, true);
       };
       ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
       return;
     }
   }
-
   if (!is_init_broadcast_) {
     InitBroadCast();
   }
@@ -723,11 +749,12 @@ void ArithmeticCpuTypeFunc<T>::Pow(const T *input1, const T *input2, T *out) {
     ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
   } else {
     for (size_t i = 0; i < output_size_; i++) {
-      auto sx = static_cast<double>(input1[input_index1_[i]]);
-      auto sy = static_cast<double>(input2[input_index2_[i]]);
-      out[i] = static_cast<T>(std::pow(sx, sy));
+      auto x = static_cast<double>(input1[input_index1_[i]]);
+      auto y = static_cast<double>(input2[input_index2_[i]]);
+      out[i] = static_cast<T>(std::pow(x, y));
     }
   }
+  return;
 }
 
 template <typename T>
@@ -1221,23 +1248,6 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithmeticCpuFunc
        .AddInputAttr(kNumberTypeComplex128)
        .AddOutputAttr(kNumberTypeComplex128),
      SpecializeArithFunc<complex128>}}},
-  {kXlogy,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-     SpecializeArithFunc<float>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-     SpecializeArithFunc<double>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-     SpecializeArithFunc<float16>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeComplex64)
-       .AddInputAttr(kNumberTypeComplex64)
-       .AddOutputAttr(kNumberTypeComplex64),
-     SpecializeArithFunc<complex64>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeComplex128)
-       .AddInputAttr(kNumberTypeComplex128)
-       .AddOutputAttr(kNumberTypeComplex128),
-     SpecializeArithFunc<complex128>}}},
   {kAtan2,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
      SpecializeArithFunc<float16>},
@@ -1344,8 +1354,6 @@ MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, AssignSub,
 
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, SquaredDifference,
                                  []() { return std::make_shared<ArithmeticCpuKernelMod>(kSquaredDifference); });
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Xlogy,
-                                 []() { return std::make_shared<ArithmeticCpuKernelMod>(kXlogy); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Atan2,
                                  []() { return std::make_shared<ArithmeticCpuKernelMod>(kAtan2); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, AddV2,

@@ -28,6 +28,7 @@
 #include "plugin/device/ascend/hal/device/ascend_data_queue.h"
 #include "utils/ms_context.h"
 #include "runtime/device/kernel_runtime.h"
+#include "runtime/pynative/op_runtime_info.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
@@ -288,6 +289,22 @@ bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
   MS_EXCEPTION_IF_NULL(cnode);
   MS_LOG(DEBUG) << "Start launch of node: " << cnode->fullname_with_scope();
 
+  // need skip, for reducesum empty input axis
+  if (need_skip_execute_) {
+    // Skip reduce if axis is a empty Tensor (shape = 0)
+    MS_LOG(INFO) << "For AICPU ,The node " << cnode->fullname_with_scope() << " Need Skip.";
+    // cppcheck-suppress unreadVariable
+    auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
+    rtError_t status = aclrtMemcpyAsync(outputs[0]->addr, inputs[0]->size, inputs[0]->addr, inputs[0]->size,
+                                        ACL_MEMCPY_DEVICE_TO_DEVICE, stream_ptr);
+    if (status != RT_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "AclrtMemcpyAsync failed for " << cnode->fullname_with_scope();
+    }
+
+    MS_LOG(INFO) << "AICPU Execute node:" << cnode->fullname_with_scope() << " success.";
+    return true;
+  }
+
   // create asyncflag_op's event
   CreateAsyncWaitEventAndUpdateEventInfo(cnode);
 
@@ -296,6 +313,8 @@ bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
 
   // copy extinfo to device
   if (ext_info_handler_ != nullptr) {
+    // cppcheck-suppress unreadVariable
+    auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
     auto ret = aclrtMemcpyAsync(ext_info_addr_dev_, ext_info_size_, ext_info_handler_->GetExtInfo(),
                                 ext_info_handler_->GetExtInfoLen(), ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
     if (ret != RT_ERROR_NONE) {
@@ -354,6 +373,9 @@ bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
     }
   }
 
+  if (unknow_type_ != ::ge::UnknowShapeOpType::DEPEND_COMPUTE) {
+    FreeExtInfoDeviceAddr();
+  }
   return true;
 }
 
@@ -378,6 +400,11 @@ int AicpuOpKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
     AscendKernelMod::UpdateOutputSizeList();
   }
 
+  need_skip_execute_ = AnfAlgo::IsDynamicShapeSkipExecute(cnode);
+  if (need_skip_execute_) {
+    return 0;
+  }
+
   MS_LOG(DEBUG) << "UpdateExtInfo of " << cnode->fullname_with_scope() << " start";
   auto input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   auto output_num = AnfAlgo::GetOutputTensorNum(cnode);
@@ -397,12 +424,9 @@ int AicpuOpKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
     }
   }
 
-  if (unknow_type_ != ::ge::UnknowShapeOpType::DEPEND_COMPUTE ||
-      common::AnfAlgo::GetCNodeName(cnode) == kGetNextOpName) {
-    for (uint32_t i = 0; i < output_num; ++i) {
-      if (!ext_info_handler_->UpdateOutputShapeAndType(i, NOT_NULL(cnode))) {
-        MS_LOG(EXCEPTION) << "Update output shape failed, cnode:" << cnode->fullname_with_scope() << " output:" << i;
-      }
+  for (uint32_t i = 0; i < output_num; ++i) {
+    if (!ext_info_handler_->UpdateOutputShapeAndType(i, NOT_NULL(cnode))) {
+      MS_LOG(EXCEPTION) << "Update output shape failed, cnode:" << cnode->fullname_with_scope() << " output:" << i;
     }
   }
 
@@ -439,6 +463,12 @@ void AicpuOpKernelMod::SyncData() {
 
   MS_LOG(INFO) << "Update aicpu kernel output shape from ext_info. Op name: " << cnode->fullname_with_scope();
   UpdateOutputShapeFromExtInfo(cnode);
+  // update runtime cache
+  auto op_runtime_info = node->user_data<runtime::OpRuntimeInfo>();
+  if (op_runtime_info != nullptr) {
+    op_runtime_info->Resize(node);
+  }
+  FreeExtInfoDeviceAddr();
 }
 
 void AicpuOpKernelMod::UpdateOutputShapeFromExtInfo(const CNodePtr &cnode) {
@@ -453,6 +483,10 @@ void AicpuOpKernelMod::UpdateOutputShapeFromExtInfo(const CNodePtr &cnode) {
     std::vector<int64_t> shape;
     TypeId type_id;
     (void)ext_info_handler_->GetOutputShapeAndType(SizeToUint(i), NOT_NULL(&shape), NOT_NULL(&type_id));
+    if (std::any_of(shape.begin(), shape.end(), [](int64_t x) { return x < 0; })) {
+      MS_LOG(EXCEPTION) << cnode->fullname_with_scope() << ": output[" << i << "] shape = " << ShapeVectorToStr(shape)
+                        << " contains negative value.";
+    }
     (void)type_ids.emplace_back(type_id);
     (void)shapes.emplace_back(shape);
   }
