@@ -51,7 +51,8 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_mindspore_config_MSContext_createDef
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_config_MSContext_addDeviceInfo(
-  JNIEnv *env, jobject thiz, jlong context_ptr, jint device_type, jboolean enable_fp16, jint npu_freq) {
+  JNIEnv *env, jobject thiz, jlong context_ptr, jint device_type, jboolean enable_fp16, jint npu_freq,
+  jboolean isGeProvider) {
   auto *pointer = reinterpret_cast<void *>(context_ptr);
   if (pointer == nullptr) {
     MS_LOG(ERROR) << "Context pointer from java is nullptr";
@@ -98,6 +99,9 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_config_MSContext_addDev
       if (ascend_device_info == nullptr) {
         MS_LOG(ERROR) << "ascend device info is nullptr";
         return (jboolean) false;
+      }
+      if (isGeProvider) {
+        ascend_device_info->SetProvider("ge");
       }
       ascend_device_info->SetDeviceID(0);
       device_list.push_back(ascend_device_info);
