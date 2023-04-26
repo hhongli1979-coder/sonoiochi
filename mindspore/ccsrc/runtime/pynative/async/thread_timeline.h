@@ -17,7 +17,7 @@ namespace mindspore {
 namespace pynative {
 enum kTimelinePh { kTimelineBegin = 0, kTimelineEnd };
 enum kTimelineType {
-  kTypePyTask = 0, kTypeFpTask, kTypeBpTask, kTypeBackendTask, kTypeWaitValueTask, kTypeWaitAbsTask,
+  kTypePyTask = 0, kTypeFpTask, kTypeFpTask2, kTypeBpTask, kTypeBackendTask, kTypeWaitValueTask, kTypeWaitAbsTask,
   kTypeGraphTask, kTypeDoCastTask, kTypeInferTask, kTypeGetOutputTask, kTypeOpGradTask,
 };
 struct BACKEND_EXPORT TimelineObj{

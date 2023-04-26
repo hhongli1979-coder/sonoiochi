@@ -24,6 +24,7 @@ std::string GetPhString(kTimelinePh ph) {
 std::string GetTypeString(kTimelineType type) {
   static const std::map<kTimelineType, std::string> kTidMap = {{kTimelineType::kTypePyTask, "py_"},
                                                               {kTimelineType::kTypeFpTask, "fp_"},
+                                                               {kTimelineType::kTypeFpTask2, "fp2_"},
                                                               {kTimelineType::kTypeBpTask, "bp_"},
                                                               {kTimelineType::kTypeBackendTask, "backend_"},
                                                               {kTimelineType::kTypeWaitValueTask, "WaitValue"},

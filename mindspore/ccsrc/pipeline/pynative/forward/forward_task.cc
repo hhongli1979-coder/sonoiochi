@@ -39,7 +39,13 @@ ForwardTask2::~ForwardTask2() {
   op_run_info_ = nullptr;
 }
 
-void ForwardTask2::Run() { run_func_(op_run_info_); }
+void ForwardTask2::Run() {
+  auto &profile = ThreadTimeline::GetInstance();
+  auto start = ThreadTimeline::GetTime();
+  run_func_(op_run_info_);
+  auto end = ThreadTimeline::GetTime();
+  profile.Record(TimelineObj(name(), std::this_thread::get_id(), kTimelineType::kTypeFpTask2, start, end));
+}
 
 void ForwardTask2::SetException(const std::exception_ptr &e) { op_run_info_->stub_output->SetException(e); }
 }  // namespace pynative
