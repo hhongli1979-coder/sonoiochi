@@ -462,7 +462,6 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
         self.is_distributed = (self.parallel_mode != ParallelMode.STAND_ALONE)
         self.gpu_target = (context.get_context("device_target") == "GPU")
         self.loss_scaling_manager = None
-        self.abs = P.Abs()
         self.base0 = Tensor(0, mstype.int32)
         self.reduce_all = P.ReduceAll(keep_dims=False)
         self.equal = P.Equal()
@@ -644,7 +643,6 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
             get_status = NPUGetFloatStatusV2()(status)
             # sum overflow buffer elements, 0:not overflow , !=0:overflow
             flag_sum = self.reduce_sum(get_status, (0,))
-            flag_sum = self.abs(flag_sum)
 
             if self.is_distributed:
                 # sum overflow flag over devices
