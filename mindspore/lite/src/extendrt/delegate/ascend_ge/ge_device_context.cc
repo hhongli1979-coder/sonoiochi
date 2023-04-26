@@ -107,7 +107,7 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   }
 
   SetDisableReuseMemoryFlag(ge_options);
-  SetHcclOptions(ge_options);
+  SetHcclOptions(ms_context_ptr, ge_options);
 
   auto env_job_id = common::GetEnv("JOB_ID");
   if (!env_job_id.empty()) {
@@ -161,30 +161,35 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   }
 }
 
-void GeDeviceContext::SetHcclOptions(std::map<std::string, std::string> *ge_options) {
-  auto env_table_file = common::GetEnv("RANK_TABLE_FILE");
-  auto env_rank_id = common::GetEnv("RANK_ID");
-  auto env_device_id = common::GetEnv("ASCEND_DEVICE_ID");
+void GeDeviceContext::SetHcclOptions(const std::shared_ptr<MsContext> &ms_context_ptr,
+                                     std::map<std::string, std::string> *ge_options) {
+  // todo if have no param
+  auto rank_table_file = ms_context_ptr->get_param<std::string>(MS_CTX_RANK_TABLE_FILE);
+  auto device_id = ms_context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto rank_id = ms_context_ptr->get_param<uint32_t>(MS_CTX_RANK_ID);
   auto env_cluster_info = common::GetEnv("HELP_CLUSTER");
-  if (!(env_table_file.empty() || env_rank_id.empty()) || !(env_cluster_info.empty() || env_rank_id.empty())) {
+  MS_LOG(INFO) << "Set ge_options for rank table file " << rank_table_file << " device id " << device_id << " rank id "
+               << rank_id;
+  if (!(rank_table_file.empty() || !(env_cluster_info.empty()))) {
     MS_LOG(INFO) << "Initialize Ge for distribute parameter";
-    if (!env_table_file.empty()) {
+    if (!rank_table_file.empty()) {
       MS_LOG(INFO) << "Use hccl, make sure hccl lib is set in OPTION_EXEC_EXTERN_PLUGIN_PATH.";
-      (*ge_options)["ge.exec.rankTableFile"] = env_table_file;
+      (*ge_options)["ge.exec.rankTableFile"] = rank_table_file;
     }
     auto env_hccl_flag = common::GetEnv("HCCL_FLAG");
     if (!env_hccl_flag.empty()) {
       (*ge_options)["ge.exec.hcclFlag"] = env_hccl_flag;
     }
     (*ge_options)["ge.exec.isUseHcom"] = "1";
-    (*ge_options)["ge.exec.deviceId"] = env_device_id;
-    (*ge_options)["ge.exec.rankId"] = env_rank_id;
-    (*ge_options)["ge.exec.podName"] = env_rank_id;
+    (*ge_options)["ge.exec.deviceId"] = std::to_string(device_id);
+    (*ge_options)["ge.exec.rankId"] = std::to_string(rank_id);
+    (*ge_options)["ge.exec.podName"] = std::to_string(rank_id);
   } else {
     // device id is still needed for non-distribute case
-    (*ge_options)["ge.exec.deviceId"] = env_device_id;
+    (*ge_options)["ge.exec.deviceId"] = std::to_string(device_id);
     MS_LOG(INFO) << "No hccl mode. "
-                 << "If use hccl, make sure [RANK_TABLE_FILE,RANK_ID,DEVICE_ID,DEPLOY_MODE] all be set in ENV.";
+                 << "If use hccl, make sure that the rank table file path is set in config file, "
+                 << "rank id and device id are set in AscendDeviceInfo.";
   }
 
   auto env_deploy_mode = common::GetEnv("DEPLOY_MODE");

@@ -122,6 +122,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_MAX_CALL_DEPTH,
   MS_CTX_TSD_REF,
   MS_CTX_OP_TIMEOUT,
+  MS_CTX_RANK_ID,
   MS_CTX_TYPE_UINT32_END,
 
   // parameter of type float
@@ -149,6 +150,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_DETERMINISTIC,
   MS_CTX_PRECISION_MODE,
   MS_CTX_ENABLE_JIT_COMPILE,
+  MS_CTX_RANK_TABLE_FILE,
   MS_CTX_TYPE_STRING_END,
 
   // parameter numbers of each type

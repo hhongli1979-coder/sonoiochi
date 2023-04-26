@@ -660,6 +660,28 @@ class _Ascend(_Target):
         self._device_info.set_device_id(ascend_device_id)
 
     @property
+    def rank_id(self):
+        """Get the rank id."""
+        return self._device_info.get_rank_id()
+
+    @rank_id.setter
+    def rank_id(self, ascend_rank_id):
+        """
+        Set the device id.
+
+        Args:
+            ascend_rank_id(int): The device id.
+
+        Raises:
+            TypeError: `ascend_rank_id` is not an int.
+            ValueError: `ascend_rank_id` is less than 0.
+        """
+        check_isinstance("ascend_rank_id", ascend_rank_id, int)
+        if ascend_rank_id < 0:
+            raise ValueError(f"ascend_rank_id must be a non-negative int.")
+        self._device_info.set_rank_id(ascend_rank_id)
+
+    @property
     def provider(self):
         """Get the provider that supports the inference capability of target device."""
         return self._device_info.get_provider()
