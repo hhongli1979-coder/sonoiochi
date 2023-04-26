@@ -502,6 +502,11 @@ int ConverterImpl::InitConfigParam(const std::shared_ptr<ConverterPara> &param,
     MS_LOG(ERROR) << "Parse transform quant param failed.";
     return ret;
   }
+  ret = lite::QuantParamParser::ParseDynamicQuant(config_parser.GetDynamicQuantString(), &param->dynamicQuantParam);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Parse dynamic quant param failed.";
+    return ret;
+  }
   return RET_OK;
 }
 

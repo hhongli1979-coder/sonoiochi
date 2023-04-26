@@ -40,6 +40,7 @@ constexpr auto kMicroParam = "micro_param";
 constexpr auto kCpuOptionParam = "cpu_option_cfg_param";
 constexpr auto kCustomOppPath = "custom_opp_path";
 constexpr auto kTransformQuantParam = "transform_quant_param";
+constexpr auto kDynamicQuantParam = "dynamic_quant_param";
 }  // namespace
 using ShapeVector = std::vector<int64_t>;
 const int kBatchDim = 0;
@@ -353,6 +354,12 @@ int ConfigFileParser::ParseConfigParam(std::map<std::string, std::map<std::strin
     MS_LOG(ERROR) << "ParseTransformQuantString failed.";
     return ret;
   }
+  ret = ParseDynamicQuantString(*maps);
+  (void)maps->erase(kDynamicQuantParam);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "ParseDynamicQuantString failed.";
+    return ret;
+  }
   return RET_OK;
 }
 
@@ -535,6 +542,17 @@ int ConfigFileParser::ParseTransformQuantString(const std::map<std::string, std:
       {"export_precision_mode", transform_quant_string_.export_precision_mode},
     };
     return SetMapData(map, parse_map, kTransformQuantParam);
+  }
+  return RET_OK;
+}
+
+int ConfigFileParser::ParseDynamicQuantString(const std::map<std::string, std::map<std::string, std::string>> &maps) {
+  if (maps.find(kDynamicQuantParam) != maps.end()) {
+    const auto &map = maps.at(kDynamicQuantParam);
+    std::map<std::string, std::string &> parse_map{
+      {"quant_strategy", dynamic_quant_string_.quant_strategy},
+    };
+    return SetMapData(map, parse_map, kDynamicQuantParam);
   }
   return RET_OK;
 }

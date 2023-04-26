@@ -111,6 +111,11 @@ enum PrecisionMode {
   FLOAT32,
 };
 
+enum DynamicQuantStrategy {
+  ACTIVATION_LAYER_WEIGHT_CHANNEL,
+  ACTIVATION_CHANNEL_WEIGHT_LAYER,
+};
+
 struct CommonQuantParam {
   QuantType quant_type = QUANT_NONE;
   int bit_num = 8;
@@ -147,6 +152,10 @@ struct FullQuantParam {
 
 struct TransformQuantParam {
   PrecisionMode precision_mode = QUANT;
+};
+
+struct DynamicQuantParam {
+  DynamicQuantStrategy quant_strategy = quant::ACTIVATION_LAYER_WEIGHT_CHANNEL;
 };
 }  // namespace mindspore::lite::quant
 
