@@ -108,6 +108,7 @@ class ForwardExecutor {
   ValuePtr RunOpInMs(const FrontendOpRunInfoPtr &op_run_info);
   ValuePtr RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info);
   ValuePtr RunOpInMsInnerAsync(const FrontendOpRunInfoPtr &op_run_info);
+  void RunOpInMsPre(const FrontendOpRunInfoPtr &op_run_info);
   ValuePtr RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_run_info);
   void GetOutput(const FrontendOpRunInfoPtr &op_run_info);
   // Mix precision and Implicit transform
@@ -132,6 +133,7 @@ class ForwardExecutor {
   mutable std::vector<PrimitivePtr> op_run_prim_py_list_;
   AsyncQueuePtr forward_queue_;
   AsyncQueuePtr forward_queue_2_;
+  std::string cur_target_;
 };
 }  // namespace pynative
 }  // namespace mindspore

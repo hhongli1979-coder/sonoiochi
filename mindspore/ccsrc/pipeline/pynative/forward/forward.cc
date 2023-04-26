@@ -617,6 +617,7 @@ ValuePtr ForwardExecutor::RunOpInMsInnerAsync(const FrontendOpRunInfoPtr &op_run
   MS_EXCEPTION_IF_NULL(output_abstract);
   auto output_shape = output_abstract->BuildShape();
   if (output_shape->IsDynamic()) {
+    RunOpInMsPre(op_run_info);
     return RunOpInMsInner(op_run_info);
   }
 
@@ -631,6 +632,8 @@ ValuePtr ForwardExecutor::RunOpInMsInnerAsync(const FrontendOpRunInfoPtr &op_run
   const static std::unordered_map<std::string, std::vector<std::pair<int, int>>> ref_map = {
     // TODO
   };
+
+  RunOpInMsPre(op_run_info);
 
   // Distribute async backend task
   auto task = std::make_shared<ForwardTask2>(
@@ -648,19 +651,22 @@ ValuePtr ForwardExecutor::RunOpInMsInnerAsync(const FrontendOpRunInfoPtr &op_run
   return result_v;
 }
 
-ValuePtr ForwardExecutor::RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info) {
-  MS_LOG(DEBUG) << "RunOpInMs start";
+void ForwardExecutor::RunOpInMsPre(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   device_id_ = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, true);
-  const auto &cur_target = GetCurrentDeviceTarget(op_run_info->op_prim);
-  op_run_info->base_op_run_info.device_target = cur_target;
-  CheckIfNeedSyncForHeterogeneous(cur_target);
-  PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, cur_target);
+  cur_target_ = GetCurrentDeviceTarget(op_run_info->op_prim);
+  op_run_info->base_op_run_info.device_target = cur_target_;
+  CheckIfNeedSyncForHeterogeneous(cur_target_);
+  PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, cur_target_);
   // get graph info for checking it whether existing in the cache
-  GetSingleOpGraphInfo(op_run_info, cur_target);
+  GetSingleOpGraphInfo(op_run_info, cur_target_);
+}
+
+ValuePtr ForwardExecutor::RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info) {
+  MS_LOG(DEBUG) << "RunOpInMs start";
   auto backend_op_run_info = std::make_shared<BackendOpRunInfo>(
     op_run_info->base_op_run_info, std::make_shared<Primitive>(*op_run_info->op_prim), true, false);
 
@@ -669,7 +675,7 @@ ValuePtr ForwardExecutor::RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info
 #endif
 
   VectorRef outputs;
-  const auto &cur_mind_rt_backend = GetMindRtBackend(cur_target);
+  const auto &cur_mind_rt_backend = GetMindRtBackend(cur_target_);
   MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
   bool use_dynamic_shape_process = op_run_info->base_op_run_info.use_dynamic_shape_process;
   if (use_dynamic_shape_process) {
@@ -683,6 +689,8 @@ ValuePtr ForwardExecutor::RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info
     op_run_info->base_op_run_info.abstract = backend_op_run_info->base_op_run_info.abstract;
   }
   const auto &result_v = PyNativeAlgo::DataConvert::VectorRefToValue(outputs);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
   MS_LOG(DEBUG) << "RunOpInMs end";
   return result_v;
