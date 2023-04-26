@@ -31,7 +31,6 @@ INPUT_MAP(CumulativeLogsumexp) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(axis)}};
 ATTR_MAP(CumulativeLogsumexp) = {{"exclusive", ATTR_DESC(exclusive, AnyTraits<bool>())},
                                  {"reverse", ATTR_DESC(reverse, AnyTraits<bool>())}};
 OUTPUT_MAP(CumulativeLogsumexp) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(CumulativeLogsumexp, prim::kPrimCumulativeLogsumexp->name(), ADPT_DESC(CumulativeLogsumexp))
 
 // Cumsum
 INPUT_MAP(Cumsum) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(axis)}};
@@ -150,7 +149,7 @@ REG_ADPT_DESC(RangeV2, kNameRangeV2, ADPT_DESC(Range))
 
 // InplaceAddD
 INPUT_MAP(InplaceAddD) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(v)}};
-ATTR_MAP(InplaceAddD) = {{"indices", ATTR_DESC(indices, AnyTraits<std::vector<int64_t>>())}};
+ATTR_MAP(InplaceAddD) = {{"indices", ATTR_DESC(indices, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())}};
 OUTPUT_MAP(InplaceAddD) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(InplaceAddD, kNameInplaceAddD, ADPT_DESC(InplaceAddD))
 
