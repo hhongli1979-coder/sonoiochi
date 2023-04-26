@@ -633,9 +633,11 @@ ValuePtr ForwardExecutor::RunOpInMsInnerAsync(const FrontendOpRunInfoPtr &op_run
   };
 
   // Distribute async backend task
-  forward_queue_2_->Push(std::make_shared<ForwardTask2>(
+  auto task = std::make_shared<ForwardTask2>(
     [this](const FrontendOpRunInfoPtr &op_run_info) { RunOpInMsInner(op_run_info); }, op_run_info
-  ));
+  );
+  task->set_name(op_run_info->base_op_run_info.op_name);
+  forward_queue_2_->Push(task);
 
   // tensor to value
   VectorRef out_ref;
