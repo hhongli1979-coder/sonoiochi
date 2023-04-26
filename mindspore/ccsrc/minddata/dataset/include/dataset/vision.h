@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -1686,6 +1686,19 @@ Status DATASET_API ReadFile(const std::string &filename, mindspore::MSTensor *ou
 Status DATASET_API ReadImage(const std::string &filename, mindspore::MSTensor *output,
                              ImageReadMode mode = ImageReadMode::kUNCHANGED);
 
+/// \brief Read the video, audio, metadata from a video file. It supports AVI, H264, H265, MOV, MP4, WMV files.
+/// \param[in] filename The path to the videoe file to be read.
+/// \param[out] video_output The video frames of the video file.
+/// \param[out] audio_output The audio frames of the video file.
+/// \param[out] metadata_output The metadata contains video_fps, audio_fps.
+/// \param[in] start_pts The start presentation timestamp of the video.
+/// \param[in] end_pts The end presentation timestamp of the video.
+/// \param[in] pts_unit The unit for the timestamps, can be one of ["pts", "sec"]. Default: "pts".
+/// \return The status code.
+Status DATASET_API ReadVideo(const std::string &filename, mindspore::MSTensor *video_output,
+                             mindspore::MSTensor *audio_output, std::map<std::string, std::string> *metadata_output,
+                             float start_pts, float end_pts, const std::string &pts_unit = "pts");
+
 /// \brief Crop the given image and zoom to the specified size.
 class DATASET_API ResizedCrop final : public TensorTransform {
  public:
@@ -2067,6 +2080,20 @@ Status DATASET_API WriteJpeg(const std::string &filename, const mindspore::MSTen
 /// \param[in] compression_level The compression level for PNG file, in range of [0, 9]. Default: 6.
 /// \return The status code.
 Status DATASET_API WritePng(const std::string &filename, const mindspore::MSTensor &image, int compression_level = 6);
+
+/// \brief Write the visual_data and audio_data into a video file. It supports AVI, H264, H265, MOV, MP4, WMV files.
+/// \param[in] filename The path to the file to be written.
+/// \param[in] visual_tensor The visual data to be written.
+/// \param[in] visual_fps The visual frames per second.
+/// \param[in] visual_codec The name of the visual codec.
+/// \param[in] audio_tensor The audio data to be written.
+/// \param[in] audio_fps The audio sample rate, typically 44100 or 48000.
+/// \param[in] audio_codec The name of the audio codec.
+/// \param[in] video_options The dictionary containing options.
+/// \return The status code.
+Status WriteVideo(const std::string &filename, const mindspore::MSTensor &visual_tensor, float visual_fps,
+                  const std::string visual_codec, const mindspore::MSTensor &audio_tensor, int audio_fps,
+                  const std::string audio_codec, const std::map<std::string, std::string> &video_options);
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore
