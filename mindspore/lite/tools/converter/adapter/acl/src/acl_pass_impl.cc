@@ -55,6 +55,7 @@
 #include "tools/converter/adapter/acl/src/acl_custom_opp_installer.h"
 #include "tools/graph_kernel/converter/graph_kernel_optimization.h"
 #include "tools/lite_exporter/fetch_content.h"
+#include "tools/converter/quantizer/quant_helper/golden_stick_transform.h"
 
 namespace mindspore {
 namespace opt {
@@ -195,9 +196,11 @@ STATUS AclPassImpl::CommonPass(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "Remove single input concat node failed.";
     return lite::RET_ERROR;
   }
-  if (!lite::RunOptimizerPass(func_graph, {kRemoveRedundantOpPass})) {
-    MS_LOG(ERROR) << "Remove redundant op pass failed.";
-    return lite::RET_ERROR;
+  if (!param_->transformQuantParam.enable_golden_stick) {
+    if (!lite::RunOptimizerPass(func_graph, {kRemoveRedundantOpPass})) {
+      MS_LOG(ERROR) << "Remove redundant op pass failed.";
+      return lite::RET_ERROR;
+    }
   }
   if (fmk_type_ == converter::kFmkTypeMs) {
     MS_LOG(INFO) << "Ms model no need to run const fold pass.";
@@ -343,7 +346,7 @@ STATUS AclPassImpl::MapperForOrgMindIR(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::DeparseGraph(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager) {
-  if (!is_ascend_quant_ && fmk_type_ == converter::kFmkTypeMs) {
+  if (!param_->transformQuantParam.enable_golden_stick && !is_ascend_quant_ && fmk_type_ == converter::kFmkTypeMs) {
     MapperForOrgMindIR(func_graph);
     return lite::RET_OK;
   }
@@ -901,6 +904,33 @@ STATUS AclPassImpl::PostQuantization(const FuncGraphPtr &func_graph) {
   return RET_OK;
 }
 
+STATUS AclPassImpl::GoldenStickQuantNodeDeparse(const FuncGraphPtr &func_graph) {
+  for (auto &cnode : func_graph->GetOrderedCnodes()) {
+    if (!opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
+      continue;
+    }
+    MS_LOG(INFO) << cnode->fullname_with_scope() << " will mapper to ascend quant or dequant";
+    auto prim = GetCNodePrimitive(cnode);
+    if (prim == nullptr) {
+      MS_LOG(ERROR) << "prim is nullptr.";
+      return false;
+    }
+    std::string name = prim->name();
+    auto mapper = lite::PrimitiveMapperRegister::GetInstance().GetPrimitiveMapper(name);
+    if (mapper == nullptr) {
+      MS_LOG(DEBUG) << "Name: " << name << " not need to mapper.";
+      return false;
+    }
+    MS_LOG(INFO) << "Deparser cnode: " << name;
+    auto status = mapper->Mapper(cnode);
+    if (status != lite::RET_OK) {
+      MS_LOG(ERROR) << "Deparser primitive failed.";
+      return false;
+    }
+  }
+  return true;
+}
+
 STATUS AclPassImpl::Quantization(const FuncGraphPtr &func_graph) {
   auto ret = PreQuantization(func_graph);
   if (ret != lite::RET_OK) {
@@ -938,6 +968,24 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
   if (PreProcGraph(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Pre proc graph failed.";
     return false;
+  }
+
+  if (param_->transformQuantParam.enable_golden_stick) {
+    auto golden_stick_transform = lite::quant::GoldenStickTransform(func_graph);
+    auto status = golden_stick_transform.Transform();
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Do GoldenStickTransform failed.";
+      return false;
+    }
+  }
+
+  if (param_->transformQuantParam.enable_golden_stick_ge) {
+    auto status = GoldenStickQuantNodeDeparse(func_graph);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "GE Quantization Offline: Do GoldenStickQuantNodeDeparse failed.";
+      return false;
+    }
+    return true;
   }
 
   if (is_ascend_quant_ && Quantization(func_graph) != lite::RET_OK) {

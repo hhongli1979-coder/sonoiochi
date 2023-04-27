@@ -58,9 +58,9 @@ constexpr auto kMeanCorrList = "mean_corr_list";
 constexpr auto kNumBitList = "num_bit_list";
 constexpr auto kNarrowRangeList = "narrow_range_list";
 
-const std::set<PrimitivePtr> kHasBiasOperator = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion,
-                                                 prim::kPrimMatMulFusion, prim::kPrimFullConnection,
-                                                 prim::kPrimLayerNormFusion};
+const std::set<PrimitivePtr> kHasBiasOperator = {prim::kPrimConv2DFusion,    prim::kPrimConv2dTransposeFusion,
+                                                 prim::kPrimMatMulFusion,    prim::kPrimFullConnection,
+                                                 prim::kPrimLayerNormFusion, prim::kPrimMatMul};
 const std::set<PrimitivePtr> kUint8toFP32Operator = {prim::kPrimDetectionPostProcess};
 const std::set<TypeId> kFullQuantDType = {kNumberTypeInt8, kNumberTypeUInt8, kNumberTypeFloat32};
 
@@ -147,6 +147,8 @@ struct FullQuantParam {
 
 struct TransformQuantParam {
   PrecisionMode precision_mode = QUANT;
+  bool enable_golden_stick = false;
+  bool enable_golden_stick_ge = false;
 };
 }  // namespace mindspore::lite::quant
 
