@@ -607,9 +607,9 @@ class SeLU(Cell):
 
 class SiLU(Cell):
     r"""
-    Sigmoid Linear Unit activation function.
+    SiLU Linear Unit activation function.
 
-    Applies the sigmoid linear unit function element-wise.
+    Applies the silu linear unit function element-wise.
 
     .. math::
 
@@ -647,9 +647,10 @@ class SiLU(Cell):
     def __init__(self):
         """Initialize SiLU."""
         super(SiLU, self).__init__()
+        self.silu = P.SiLU()
 
     def construct(self, x):
-        return ops.function.silu(x)
+        return self.silu(x)
 
 
 class Tanh(Cell):
