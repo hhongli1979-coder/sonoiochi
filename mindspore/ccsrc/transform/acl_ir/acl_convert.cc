@@ -56,74 +56,34 @@ static const std::map<std::string, aclFormat> kMsFormatToAclFormat = {{kOpFormat
                                                                       {kOpFormat_FRAC_NZ, ACL_FORMAT_FRACTAL_NZ},
                                                                       {kOpFormat_NCDHW, ACL_FORMAT_NCDHW}};
 
+static const std::map<aclDataType, std::string> kAclDatatypeToStr = {
+  {ACL_FLOAT, "float"},   {ACL_FLOAT16, "float16"},     {ACL_INT8, "int8"},
+  {ACL_INT32, "int32"},   {ACL_UINT8, "uint8"},         {ACL_INT16, "int16"},
+  {ACL_UINT16, "uint16"}, {ACL_UINT32, "uint32"},       {ACL_INT64, "int64"},
+  {ACL_UINT64, "uint64"}, {ACL_DOUBLE, "double"},       {ACL_BOOL, "bool"},
+  {ACL_STRING, "string"}, {ACL_COMPLEX64, "complex64"}, {ACL_COMPLEX128, "complex128"},
+  {ACL_BF16, "bf16"}};
+
+static const std::map<aclFormat, std::string> kAclFormatToStr = {
+  {ACL_FORMAT_NCHW, "NCHW"},       {ACL_FORMAT_NHWC, "NHWC"},           {ACL_FORMAT_ND, "ND"},
+  {ACL_FORMAT_NC1HWC0, "NC1HWC0"}, {ACL_FORMAT_FRACTAL_Z, "FRACTAL_Z"}, {ACL_FORMAT_NC1HWC0_C04, "NC1HWC0_C04"},
+  {ACL_FORMAT_HWCN, "HWCN"},       {ACL_FORMAT_NDHWC, "NDHWC"},         {ACL_FORMAT_FRACTAL_NZ, "FRACTAL_NZ"},
+  {ACL_FORMAT_NCDHW, "NCDHW"},     {ACL_FORMAT_NDC1HWC0, "NDC1HWC0"},   {ACL_FRACTAL_Z_3D, "FRACTAL_Z_3D"}};
+
 std::string aclDatatypeToStr(aclDataType type) {
-  switch (type) {
-    case ACL_FLOAT:
-      return "float";
-    case ACL_FLOAT16:
-      return "float16";
-    case ACL_INT8:
-      return "int8";
-    case ACL_INT32:
-      return "int32";
-    case ACL_UINT8:
-      return "uint8";
-    case ACL_INT16:
-      return "int16";
-    case ACL_UINT16:
-      return "uint16";
-    case ACL_UINT32:
-      return "uint32";
-    case ACL_INT64:
-      return "int64";
-    case ACL_UINT64:
-      return "uint64";
-    case ACL_DOUBLE:
-      return "double";
-    case ACL_BOOL:
-      return "bool";
-    case ACL_STRING:
-      return "string";
-    case ACL_COMPLEX64:
-      return "complex64";
-    case ACL_COMPLEX128:
-      return "complex128";
-    case ACL_BF16:
-      return "bf16";
-    default:
-      return "undefined";
+  auto iter = kAclDatatypeToStr.find(type);
+  if (iter != kAclDatatypeToStr.end()) {
+    return iter->second;
   }
+  return "undefined";
 }
 
 std::string aclFormatToStr(aclFormat fmt) {
-  switch (fmt) {
-    case ACL_FORMAT_NCHW:
-      return "NCHW";
-    case ACL_FORMAT_NHWC:
-      return "NHWC";
-    case ACL_FORMAT_ND:
-      return "ND";
-    case ACL_FORMAT_NC1HWC0:
-      return "NC1HWC0";
-    case ACL_FORMAT_FRACTAL_Z:
-      return "FRACTAL_Z";
-    case ACL_FORMAT_NC1HWC0_C04:
-      return "NC1HWC0_C04";
-    case ACL_FORMAT_HWCN:
-      return "HWCN";
-    case ACL_FORMAT_NDHWC:
-      return "NDHWC";
-    case ACL_FORMAT_FRACTAL_NZ:
-      return "FRACTAL_NZ";
-    case ACL_FORMAT_NCDHW:
-      return "NCDHW";
-    case ACL_FORMAT_NDC1HWC0:
-      return "NDC1HWC0";
-    case ACL_FRACTAL_Z_3D:
-      return "FRACTAL_Z_3D";
-    default:
-      return "UNDEFINED";
+  auto iter = kAclFormatToStr.find(fmt);
+  if (iter != kAclFormatToStr.end()) {
+    return iter->second;
   }
+  return "undefined";
 }
 
 template <typename T>
@@ -141,23 +101,36 @@ inline std::string VectorToString(const std::vector<T> &values) {
 std::string AclTensorDescString(const AclDumpString &desc) {
   std::stringstream ss;
   ss << "[TensorDesc] ";
-  ss << "DataType = " << desc.data_type;
+  ss << "Name = " << desc.tensor_name;
+  ss << ", DataType = " << desc.data_type;
   ss << ", Origin Format = " << desc.ori_format;
   ss << ", Origin Shape = " << desc.ori_shape;
   ss << ", Device Format = " << desc.dev_format;
   ss << ", Device Shape = " << desc.dev_shape;
+  ss << ", Tensor Type = ";
+  if (desc.tensor_type == 0) {
+    ss << "Device Tensor";
+  } else if (desc.tensor_type == 1) {
+    ss << "Null Tensor";
+  } else {
+    ss << "Host Tensor";
+  }
   return ss.str();
 }
 
-AclDumpString DumpAclString(const aclDataType data_type, const ShapeVector &ori_shape, const ShapeVector &dev_shape,
-                            const aclFormat ori_format, const aclFormat dev_format) {
-  AclDumpString dump;
-  dump.data_type = aclDatatypeToStr(data_type);
-  dump.ori_format = aclFormatToStr(ori_format);
-  dump.dev_format = aclFormatToStr(dev_format);
-  dump.ori_shape = VectorToString(ori_shape);
-  dump.dev_shape = VectorToString(dev_shape);
-  return dump;
+void DumpAclString(const aclDataType data_type, const ShapeVector &ori_shape, const ShapeVector &dev_shape,
+                   const aclFormat ori_format, const aclFormat dev_format, AclDumpString *dump) {
+  dump->data_type = aclDatatypeToStr(data_type);
+  dump->ori_format = aclFormatToStr(ori_format);
+  dump->dev_format = aclFormatToStr(dev_format);
+  dump->ori_shape = VectorToString(ori_shape);
+  dump->dev_shape = VectorToString(dev_shape);
+  dump->tensor_type = 0;
+  if (ori_format == ACL_FORMAT_UNDEFINED && dev_format == ACL_FORMAT_UNDEFINED) {
+    dump->tensor_type = 1;
+  } else if (dev_format == ACL_FORMAT_UNDEFINED) {
+    dump->tensor_type = 2;
+  }
 }
 }  // namespace
 
@@ -309,6 +282,7 @@ void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, std::map<uint32_t
     auto &ge_input_info = opt_ge_input_info.value();
     size_t count = (ge_input_info.type == ::ge::kIrInputDynamic ? num_folded_inputs_ : 1);
     size_t ge_start_idx = (ge_input_info.is_after_dynamic ? ge_input_info.index + count - 1 : ge_input_info.index);
+    AclDumpString dump_str;
 
     for (size_t i = 0; i < count; i++) {
       auto [dev_address, host_tensor] = get_input_param(ms_idx, ms_real_idx);
@@ -319,7 +293,11 @@ void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, std::map<uint32_t
       MS_LOG(INFO) << "wyc debug, ConvertToAclInput, fill acl real input " << acl_real_input_idx
                    << " use ms real input " << ms_real_idx;
       auto [acl_desc, acl_data] =
-        ConvertTensorToAclDesc(dev_address, input_params[ms_real_idx], arg_name, true, host_tensor);
+        (host_tensor != nullptr)
+          ? ConvertTensorToAclDesc(host_tensor, input_params[ms_real_idx], arg_name, true, &dump_str)
+          : ConvertTensorToAclDesc(dev_address, input_params[ms_real_idx], arg_name, true, &dump_str);
+
+      input_str_[acl_real_input_idx] = dump_str;
       runner_.SetInput(acl_real_input_idx, acl_desc, acl_data);
       ms_real_idx += 1;
     }
@@ -334,6 +312,8 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
 
   // pre-allocate output bufer
   size_t num_max_outputs = ((flags & GeTensorInfo::kDynamicOutput) ? outputs.size() : info->GetNumOutputsOfMsOpProto());
+  output_str_.clear();
+  output_str_.resize(num_max_outputs);
   runner_.ResizeOpOutputs(num_max_outputs);
 
   if ((flags & GeTensorInfo::kEmptyOutput) != 0) {
@@ -364,6 +344,7 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
     auto &ge_output_info = opt_ge_output_info.value();
     size_t count = (ge_output_info.type == ::ge::kIrOutputDynamic ? num_folded_outputs : 1);
     size_t ge_start_idx = (ge_output_info.is_after_dynamic ? ge_output_info.index + count - 1 : ge_output_info.index);
+    AclDumpString dump_str;
 
     for (size_t i = 0; i < count; i++) {
       std::string arg_name = (ge_output_info.type == ::ge::kIrOutputDynamic ? output_names[ms_idx] + std::to_string(i)
@@ -374,7 +355,9 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
       MS_LOG(INFO) << "wyc debug, ConvertToAclInput, fill acl real output " << acl_real_output_idx
                    << " use ms real output " << ms_real_idx;
       auto [acl_desc, acl_data] =
-        ConvertTensorToAclDesc(outputs[ms_real_idx], output_params[ms_real_idx], arg_name, false);
+        ConvertTensorToAclDesc(outputs[ms_real_idx], output_params[ms_real_idx], arg_name, false, &dump_str);
+
+      output_str_[acl_real_output_idx] = dump_str;
       runner_.SetOutput(acl_real_output_idx, acl_desc, acl_data);
 
       ms_real_idx += 1;
@@ -413,10 +396,13 @@ void AclConverter::ConvertAttrToAclInput(const mindspore::HashMap<std::string, V
 
     AttrToInputConverter attr_coverter;
     TensorParams new_params;
+    AclDumpString dump_str;
     attr_coverter.ConvertValueToRealType(iter->second, ms_attr_name, *this, &new_params);
     auto input_tensor = attr_coverter.GetTensor();
     inputs_on_host.emplace(std::pair{input_idx, input_tensor});
-    auto [acl_desc, acl_data] = ConvertTensorToAclDesc(nullptr, new_params, input_names[input_idx], true, input_tensor);
+    auto [acl_desc, acl_data] =
+      ConvertTensorToAclDesc(input_tensor, new_params, input_names[input_idx], true, &dump_str);
+    input_str_[acl_real_input_idx] = dump_str;
     runner_.SetInput(acl_real_input_idx, acl_desc, acl_data);
     MS_LOG(INFO) << "Fill acl real input " << acl_real_input_idx << " with attribute " << ms_attr_name
                  << " of primitive " << kernel_name;
@@ -495,6 +481,8 @@ void AclConverter::ResizeAclOpInputs(const PrimitivePtr &prim) {
     num_max_inputs = info->GetNumInputsOfMsOpProto() + num_folded_inputs_ - 1;
   }
 
+  input_str_.clear();
+  input_str_.resize(num_max_inputs);
   runner_.ResizeOpInputs(num_max_inputs);
 }
 
@@ -530,9 +518,9 @@ std::pair<aclTensorDesc *, aclDataBuffer *> AclConverter::ConvertTensorToAclDesc
                                                                                  const TensorParams &params,
                                                                                  const std::string &desc_name,
                                                                                  bool is_input,
-                                                                                 tensor::TensorPtr host_tensor) {
+                                                                                 AclDumpString *dump_str) {
   AclTensorDescMaker tensor;
-  AclDumpString dump_str;
+  dump_str->tensor_name = desc_name;
 
   // Create desc.
   aclTensorDesc *acl_desc = nullptr;
@@ -541,38 +529,61 @@ std::pair<aclTensorDesc *, aclDataBuffer *> AclConverter::ConvertTensorToAclDesc
                  .SetTensorPlaceMent(ACL_MEMTYPE_HOST_COMPILE_INDEPENDENT)
                  .SetName(desc_name)
                  .Get();
+    DumpAclString(ACL_DT_UNDEFINED, params.ori_shape, params.dev_shape, ACL_FORMAT_UNDEFINED, ACL_FORMAT_UNDEFINED,
+                  dump_str);
   } else {
     auto acl_data_type = ConvertType(params.data_type);
     auto acl_ori_format = ConvertFormat(params.ori_format);
     auto acl_dev_format = ConvertFormat(params.dev_format);
-    if (host_tensor == nullptr) {
-      acl_desc = tensor.Create(acl_data_type, params.ori_shape, acl_ori_format)
-                   .SetShape(params.dev_shape)
-                   .SetFormat(acl_dev_format)
-                   .SetName(desc_name)
-                   .Get();
-    } else {
-      acl_desc = tensor.Create(acl_data_type, params.ori_shape, acl_ori_format)
-                   .SetTensorPlaceMent(ACL_MEMTYPE_HOST)
-                   .SetName(desc_name)
-                   .Get();
-    }
-    dump_str = DumpAclString(acl_data_type, params.ori_shape, params.dev_shape, acl_ori_format, acl_dev_format);
+    acl_desc = tensor.Create(acl_data_type, params.ori_shape, acl_ori_format)
+                 .SetShape(params.dev_shape)
+                 .SetFormat(acl_dev_format)
+                 .SetName(desc_name)
+                 .Get();
+    DumpAclString(acl_data_type, params.ori_shape, params.dev_shape, acl_ori_format, acl_dev_format, dump_str);
   }
   MS_EXCEPTION_IF_NULL(acl_desc);
 
   // Create buf.
-  auto buffer_maker = host_tensor != nullptr ? std::make_shared<AclTensorBufferMaker>(host_tensor)
-                                             : std::make_shared<AclTensorBufferMaker>(address->addr, address->size);
+  auto buffer_maker = std::make_shared<AclTensorBufferMaker>(address->addr, address->size);
   auto acl_data = buffer_maker->Get();
   MS_EXCEPTION_IF_NULL(acl_data);
 
-  // Dump info
-  if (is_input) {
-    (void)input_str_.emplace_back(std::move(dump_str));
+  return std::make_pair(acl_desc, acl_data);
+}
+
+std::pair<aclTensorDesc *, aclDataBuffer *> AclConverter::ConvertTensorToAclDesc(const tensor::TensorPtr &host_tensor,
+                                                                                 const TensorParams &params,
+                                                                                 const std::string &desc_name,
+                                                                                 bool is_input,
+                                                                                 AclDumpString *dump_str) {
+  AclTensorDescMaker tensor;
+  dump_str->tensor_name = desc_name;
+
+  // Create desc.
+  aclTensorDesc *acl_desc = nullptr;
+  if (params.data_type == kMetaTypeNone) {
+    acl_desc = tensor.Create(ACL_DT_UNDEFINED, ACL_FORMAT_UNDEFINED)
+                 .SetTensorPlaceMent(ACL_MEMTYPE_HOST_COMPILE_INDEPENDENT)
+                 .SetName(desc_name)
+                 .Get();
+    DumpAclString(ACL_DT_UNDEFINED, params.ori_shape, params.dev_shape, ACL_FORMAT_UNDEFINED, ACL_FORMAT_UNDEFINED,
+                  dump_str);
   } else {
-    (void)output_str_.emplace_back(std::move(dump_str));
+    auto acl_data_type = ConvertType(params.data_type);
+    auto acl_ori_format = ConvertFormat(params.ori_format);
+    acl_desc = tensor.Create(acl_data_type, params.ori_shape, acl_ori_format)
+                 .SetTensorPlaceMent(ACL_MEMTYPE_HOST)
+                 .SetName(desc_name)
+                 .Get();
+    DumpAclString(acl_data_type, params.ori_shape, params.dev_shape, acl_ori_format, ACL_FORMAT_UNDEFINED, dump_str);
   }
+  MS_EXCEPTION_IF_NULL(acl_desc);
+
+  // Create buf.
+  auto buffer_maker = std::make_shared<AclTensorBufferMaker>(host_tensor);
+  auto acl_data = buffer_maker->Get();
+  MS_EXCEPTION_IF_NULL(acl_data);
 
   return std::make_pair(acl_desc, acl_data);
 }

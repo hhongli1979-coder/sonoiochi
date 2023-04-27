@@ -41,11 +41,13 @@ struct TensorParams {
 };
 
 struct AclDumpString {
+  std::string tensor_name;
   std::string data_type;
   std::string ori_shape;
   std::string dev_shape;
   std::string ori_format;
   std::string dev_format;
+  int tensor_type;
 };
 
 class AclConverter {
@@ -80,8 +82,12 @@ class AclConverter {
   friend class AttrConverter;
   std::pair<aclTensorDesc *, aclDataBuffer *> ConvertTensorToAclDesc(const AddressPtr &address,
                                                                      const TensorParams &params,
-                                                                     const std::string &desc_name, bool is_input = true,
-                                                                     tensor::TensorPtr host_tensor = nullptr);
+                                                                     const std::string &desc_name, bool is_input,
+                                                                     AclDumpString *dump_str);
+  std::pair<aclTensorDesc *, aclDataBuffer *> ConvertTensorToAclDesc(const tensor::TensorPtr &host_tensor,
+                                                                     const TensorParams &params,
+                                                                     const std::string &desc_name, bool is_input,
+                                                                     AclDumpString *dump_str);
 
   static aclFormat ConvertFormat(const std::string &format);
   // void SetAclAttr(const std::string &attr_name, const ValuePtr &value);
