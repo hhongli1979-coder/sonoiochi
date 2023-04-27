@@ -1382,3 +1382,29 @@ def test_multiple_return_nested_dict3():
     assert out == {'a': None, 'b': (1, 2, None)}
     out = dict_net2()
     assert out == {'a': None, 'b': (1, 2, {'a': 1})}
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_nn_tensorarray_write_value_not_tensor():
+    """
+    Feature: Fallback.
+    Description: The local value node do not convert to PyExecute.
+    Expectation: No exception.
+    """
+    class Net(nn.Cell):
+        def __init__(self, dtype, element_shape, input_np):
+            super(Net, self).__init__()
+            self.ta = nn.TensorArray(dtype=dtype, element_shape=element_shape)
+            self.index = 1
+            self.input_np = input_np
+
+        def construct(self):
+            return self.ta.write(self.index, self.input_np)
+
+    input_np = np.random.randn(2, 3, 4, 5, 6).astype(np.float32)
+    net = Net(dtype=ms.float32, element_shape=(2, 3, 4, 5, 6), input_np=input_np)
+    net()
+    with pytest.raises(TypeError):
+        _ = net()

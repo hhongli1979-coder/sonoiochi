@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -119,6 +119,7 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
   // Call this method to update or add a variable.
   void UpdateLocalPyParam(const std::string &name, const AnfNodePtr &node) {
     MS_EXCEPTION_IF_NULL(node);
+    node->set_user_data("__py_interpret_local_value_flag__", std::make_shared<bool>(true));
     const auto key_iter = local_py_params_keys_.find(name);
     if (key_iter == local_py_params_keys_.end()) {
       MS_LOG(DEBUG) << "Add '" << name << "', " << node->DebugString();
@@ -141,6 +142,7 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
       const std::string &cur_key_name = iter->first;
       const auto key_iter = local_py_params_keys_.find(cur_key_name);
       if (key_iter == local_py_params_keys_.end()) {
+        values[cur_key_name]->set_user_data("__py_interpret_local_value_flag__", std::make_shared<bool>(true));
         (void)local_py_params_keys_.emplace(std::pair<std::string, AnfNodePtr>(cur_key_name, iter->second));
         (void)local_py_params_values_.emplace(std::pair<std::string, AnfNodePtr>(cur_key_name, values[cur_key_name]));
         MS_LOG(DEBUG) << "Add '" << iter->second->DebugString() << "', " << values[cur_key_name]->DebugString();

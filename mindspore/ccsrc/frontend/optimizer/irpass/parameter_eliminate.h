@@ -64,7 +64,7 @@ static inline std::vector<CNodePtr> GetCallers(const FuncGraphPtr &fg) {
             auto call_switch_cnode = call_switch_iter.first->cast<CNodePtr>();
             if (call_switch_cnode->inputs().size() > 1) {
               // means call switch(arg1, ...) has args.
-              MS_LOG(EXCEPTION) << "After switch_call_monad_eliminater pass, the call switch node should not has args."
+              MS_LOG(EXCEPTION) << "After switch_call_monad_eliminater pass, the call switch node should not has args. "
                                    "The call_switch_cnode is:"
                                 << call_switch_cnode->DebugString();
             }
