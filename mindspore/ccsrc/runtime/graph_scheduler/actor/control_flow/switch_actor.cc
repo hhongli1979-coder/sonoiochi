@@ -19,6 +19,7 @@
 #include "abstract/utils.h"
 #include "runtime/graph_scheduler/actor/output_actor.h"
 #include "utils/log_adapter.h"
+#include "plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
 
 namespace mindspore {
 namespace runtime {
@@ -58,6 +59,24 @@ void SwitchActor::FetchInput(OpContext<DeviceTensor> *const context) {
   }
 }
 
+std::pair<bool, bool> GetConditionValueFromPyExecuteNode(const AnfNodePtr &node) {
+  // The PyExecute node judges the boolean value based on PyExecuteOutputUserData.
+  static const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
+  if (allow_fallback_runtime && IsPrimitiveCNode(node, prim::kPrimSwitch)) {
+    constexpr size_t cond_index = 1;
+    auto cond_node = node->cast<CNodePtr>()->input(cond_index);
+    if (cond_node->has_user_data<kernel::PyExecuteOutputUserData>()) {
+      const auto &data = cond_node->user_data<kernel::PyExecuteOutputUserData>();
+      MS_EXCEPTION_IF_NULL(data);
+      auto obj = data->obj;
+      if (py::isinstance<py::bool_>(obj)) {
+        return {true, obj.cast<bool>()};
+      }
+    }
+  }
+  return {false, false};
+}
+
 size_t SwitchActor::GetIndex(const OpContext<DeviceTensor> *const context) const {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(input_device_tensors_[0]);
@@ -68,6 +87,11 @@ size_t SwitchActor::GetIndex(const OpContext<DeviceTensor> *const context) const
   if (size > sizeof(int64_t)) {
     MS_LOG(ERROR) << "Index must be Int type.";
     return 0;
+  }
+
+  auto [has_user_data, condition] = GetConditionValueFromPyExecuteNode(node());
+  if (has_user_data) {
+    return static_cast<int64_t>(condition ? 1 : 0);
   }
 
   int64_t index = 0;
