@@ -317,9 +317,28 @@ bool FindReshape(const CNodePtr &cnode, mindspore::HashSet<std::string> *op_cach
   return false;
 }
 
+bool FindReshapePreNodeCrossParam(const AnfNodePtr &node, OperatorInfoPtr *pre_operator_info, bool *is_prev_param,
+                                  int64_t *out_index, size_t curr_depth) {
+  auto fg_map = node->func_graph()->func_graph_cnodes_index();
+  auto parameters = node->func_graph()->parameters();
+  int64_t param_index = -1;
+  for (size_t j = 0; j < parameters.size(); ++j) {
+    if (parameters[j] == node) {
+      param_index = SizeToLong(j);
+    }
+  }
+  if (fg_map.size() == 0 || param_index == -1) {
+    *is_prev_param = true;
+    return true;
+  }
+  auto temp_node = fg_map.begin()->first->first->cast<CNodePtr>();
+  auto prev_node = temp_node->input(param_index + 1);
+  return FindReshapePreNodeStraCosts(prev_node, pre_operator_info, is_prev_param, out_index, ++curr_depth);
+}
+
 // Find previous node of Reshape, then obtain its strategy_cost_ vector to get its layout vector.
-bool FindReshapePreNodeStraCosts(const AnfNodePtr &node, OperatorInfoPtr *pre_operator_info, int64_t *out_index,
-                                 size_t curr_depth) {
+bool FindReshapePreNodeStraCosts(const AnfNodePtr &node, OperatorInfoPtr *pre_operator_info, bool *is_prev_param,
+                                 int64_t *out_index, size_t curr_depth) {
   if (curr_depth > MAX_RECURSIVE_DEPTH) {
     MS_LOG(WARNING) << "When finding Reshape's previous node, exceeded the max recursive depth: "
                     << MAX_RECURSIVE_DEPTH;
@@ -327,12 +346,13 @@ bool FindReshapePreNodeStraCosts(const AnfNodePtr &node, OperatorInfoPtr *pre_op
   }
   // if previous node is a parameter, handle it in the outsize.
   if (node->isa<Parameter>()) {
-    return false;
+    return FindReshapePreNodeCrossParam(node, pre_operator_info, is_prev_param, out_index, curr_depth);
   }
   if (!node->isa<CNode>()) {
     return false;
   }
   CNodePtr cnode = node->cast<CNodePtr>();
+  FindPreNodeCrossFuncGraph(&cnode, out_index);
   if (!IsValueNode<Primitive>(cnode->input(0))) {
     return false;
   }
@@ -352,6 +372,7 @@ bool FindReshapePreNodeStraCosts(const AnfNodePtr &node, OperatorInfoPtr *pre_op
       MS_LOG(EXCEPTION) << "tuple get item's second input is not a cnode";
     }
     CNodePtr pre_cnode = pre_node->cast<CNodePtr>();
+    FindPreNodeCrossFuncGraph(&pre_cnode, out_index);
     auto pre_op_info = pre_cnode->user_data<OperatorInfo>();
     if (IsParallelCareNode(pre_cnode) && (pre_op_info != nullptr)) {
       *pre_operator_info = pre_op_info;
@@ -363,7 +384,8 @@ bool FindReshapePreNodeStraCosts(const AnfNodePtr &node, OperatorInfoPtr *pre_op
     if (prim->name() == DEPEND && index != 1) {
       continue;
     }
-    if (!FindReshapePreNodeStraCosts(cnode->inputs()[index], pre_operator_info, out_index, ++curr_depth)) {
+    if (!FindReshapePreNodeStraCosts(cnode->inputs()[index], pre_operator_info, is_prev_param, out_index,
+                                     ++curr_depth)) {
       continue;
     }
     return true;
@@ -389,8 +411,21 @@ void FindReshapeNextNodeStraCosts(const CNodePtr &cnode,
   AnfNodeIndexSet node_set = manager->node_users()[cnode];
   for (auto &node_pair : node_set) {
     CNodePtr use_apply = node_pair.first->cast<CNodePtr>();
-    if (use_apply == nullptr || !IsValueNode<Primitive>(use_apply->input(0))) {
+    if (use_apply == nullptr ||
+        !(IsValueNode<Primitive>(use_apply->input(0)) || IsValueNode<FuncGraph>(use_apply->input(0)))) {
       continue;
+    }
+    auto pair = node_pair;
+    if (IsValueNode<FuncGraph>(use_apply->input(0))) {
+      auto sub_graph = GetValueNode<FuncGraphPtr>(use_apply->input(0));
+      auto params = sub_graph->parameters();
+      auto sub_manager = sub_graph->manager();
+      auto sub_node_set = sub_manager->node_users()[params[node_pair.second - 1]];
+      for (auto &sub_node_pair : sub_node_set) {
+        use_apply = sub_node_pair.first->cast<CNodePtr>();
+        pair = sub_node_pair;
+        break;
+      }
     }
     if (IsPrimitiveCNode(use_apply, prim::kPrimReshape)) {
       *is_next_reshape = true;
@@ -401,14 +436,14 @@ void FindReshapeNextNodeStraCosts(const CNodePtr &cnode,
     PrimitivePtr node_prim = prim_anf_node->value()->cast<PrimitivePtr>();
     MS_EXCEPTION_IF_NULL(node_prim);
     MS_LOG(INFO) << "FindNextLayout prim " << node_prim->name();
-    if (node_prim->name() == DEPEND && node_pair.second != 1) {
+    if (node_prim->name() == DEPEND && pair.second != 1) {
       continue;
     }
     auto op_info = use_apply->user_data<OperatorInfo>();
     if (IsParallelCareNode(use_apply) && (op_info != nullptr)) {
       MS_LOG(INFO) << "FindReshapeNextNodeStraCosts success prim " << node_prim->name();
       *is_next_reshape = false;
-      next_ops_index->push_back(std::make_pair(op_info, node_pair.second - 1));
+      next_ops_index->push_back(std::make_pair(op_info, pair.second - 1));
       continue;
     }
     MS_LOG(DEBUG) << "FindReshapeNextNodeStraCosts failed prim " << node_prim->name() << "  "

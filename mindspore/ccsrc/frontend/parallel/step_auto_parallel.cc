@@ -71,28 +71,52 @@ void SearchParallelStrategy(const std::string &strategy_search_mode, const FuncG
   }
 }
 
+bool IsSkipAutoParallel(const FuncGraphPtr &root, const std::string &strategy_search_mode, const bool is_pre_action) {
+  std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
+  if (root->has_flag(kSkipAutoParallelCompile) || parallel_mode != kAutoParallel ||
+      root->has_flag(AUTO_PARALLEL_RUN_ONCE_ONLY) || HasNestedMetaFg(root)) {
+    return true;
+  }
+
+  if (IsPynativeParallel() && !root->has_flag(kPynativeShard)) {
+    return true;
+  }
+
+  // For pynative parallel, run auto parallel after it.
+  if (IsPynativeParallel() && root->has_flag(kPynativeShard)) {
+    return false;
+  }
+
+  if ((is_pre_action && strategy_search_mode == kDynamicProgramming) ||
+      (!is_pre_action && strategy_search_mode != kDynamicProgramming)) {
+    return true;
+  }
+  return false;
+}
+
 bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
+  // Mode 'dynamic programming' will run after pipeline_split, others don't.
+  bool is_pre_action = !root->has_flag(AUTO_PARALLEL_FINISH_PRE_ACTION);
+  bool changes;
+  if (is_pre_action) {
+    root->set_flag(AUTO_PARALLEL_FINISH_PRE_ACTION, true);
+    changes = true;
+  } else {
+    changes = false;
+  }
 #if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::Util::IsRoleOfPServer() || ps::Util::IsRoleOfScheduler()) {
-    return false;
+    return changes;
   }
 #endif
   MS_EXCEPTION_IF_NULL(root);
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
-  // assume no change to graph
-  bool changes = false;
   // control whether use model_parallel mode
-  std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
-  if (root->has_flag(kSkipAutoParallelCompile) || parallel_mode != kAutoParallel ||
-      root->has_flag(AUTO_PARALLEL_RUN_ONCE_ONLY) || HasNestedMetaFg(root)) {
-    return changes;
-  }
-
-  if (IsPynativeParallel() && !root->has_flag(kPynativeShard)) {
-    return changes;
-  }
-
   std::string strategy_search_mode = ParallelContext::GetInstance()->strategy_search_mode();
+  bool is_skip = IsSkipAutoParallel(root, strategy_search_mode, is_pre_action);
+  if (is_skip) {
+    return changes;
+  }
   MS_LOG(INFO) << "search_mode: " << strategy_search_mode;
 
   MSLogTime msTime;
@@ -383,6 +407,15 @@ void AddUsersUniqueIdWhenSharingParameter(
   }
 }
 
+void AddParamUsersForRec(const std::vector<AnfNodePtr> &all_nodes) {
+  for (auto &node : all_nodes) {
+    if (node->isa<Parameter>()) {
+      ParameterUsersInfo parameter_users_info = FindParameterUsers(node, IsParallelCareNode, all_nodes);
+      AddUsersUniqueIdWhenSharingParameter(parameter_users_info);
+    }
+  }
+}
+
 // Using CNode's UniqueIds to construct nodes
 Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &) {
   MS_LOG(INFO) << "Constructing nodes for cost graph begins.";
@@ -447,10 +480,12 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
       if (operator_info == nullptr) {
         return FAILED;
       }
-      // Needed by rec_parser
-      operator_info->set_type(prim->name());
-      operator_info->set_last_node_flag(is_last_nodes);
-      std::vector<std::string> inputs_tensor_name = ExtractInputsTensorName(cnode);
+      if (ParallelContext::GetInstance()->strategy_search_mode() == kRecursiveProgramming) {
+        operator_info->set_type(prim->name());
+        operator_info->set_last_node_flag(is_last_nodes);
+        std::vector<std::string> inputs_tensor_name = ExtractInputsTensorName(cnode, all_nodes);
+        entire_costgraph->add_inputs_tensor_name(inputs_tensor_name);
+      }
 
       entire_costgraph->AddOperator(operator_info);
       cnode->set_user_data<OperatorInfo>(operator_info);
@@ -464,8 +499,6 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
         (void)ops_in_a_loop_.insert(operator_info->name());
         loop_to_ops[loop_index]++;
       }
-      // Needed by rec_parser
-      entire_costgraph->add_inputs_tensor_name(inputs_tensor_name);
     } else {
       // Two CNODEs' UniqueIds should not be equal
       MS_LOG(EXCEPTION) << "The CNode with UniqueId: " << cnode->UniqueId()
@@ -476,12 +509,7 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
 
   MS_LOG(INFO) << "Constructing nodes for cost graph ends.";
   // Needed by rec_parser 2
-  for (auto &node : all_nodes) {
-    if (node->isa<Parameter>()) {
-      ParameterUsersInfo parameter_users_info = FindParameterUsers(node, IsParallelCareNode);
-      AddUsersUniqueIdWhenSharingParameter(parameter_users_info);
-    }
-  }
+  AddParamUsersForRec(all_nodes);
 
   return SUCCESS;
 }
@@ -570,10 +598,12 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
       auto operator_info = CreateTheOperatorInfo(prim, cnode, is_last_nodes, &stra_map);
       MS_EXCEPTION_IF_NULL(operator_info);
 
-      // Needed by rec_parser
-      operator_info->set_type(prim->name());
-      operator_info->set_last_node_flag(is_last_nodes);
-      std::vector<std::string> inputs_tensor_name = ExtractInputsTensorName(cnode);
+      if (ParallelContext::GetInstance()->strategy_search_mode() == kRecursiveProgramming) {
+        operator_info->set_type(prim->name());
+        operator_info->set_last_node_flag(is_last_nodes);
+        std::vector<std::string> inputs_tensor_name = ExtractInputsTensorName(cnode, all_nodes);
+        entire_costgraph->add_inputs_tensor_name(inputs_tensor_name);
+      }
 
       entire_costgraph->AddOperator(operator_info);
       cnode->set_user_data<OperatorInfo>(operator_info);
@@ -587,8 +617,6 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
         (void)ops_in_a_loop_.insert(operator_info->name());
         loop_to_ops[loop_index]++;
       }
-      // Needed by rec_parser
-      entire_costgraph->add_inputs_tensor_name(inputs_tensor_name);
     } else {
       SetOperatorToCNode(search_cnode->second, prim, cnode);
     }
@@ -596,12 +624,7 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
 
   MS_LOG(INFO) << "Constructing nodes for cost graph ends.";
   // Needed by rec_parser 2
-  for (auto &node : all_nodes) {
-    if (node->isa<Parameter>()) {
-      ParameterUsersInfo parameter_users_info = FindParameterUsers(node, IsParallelCareNode);
-      AddUsersUniqueIdWhenSharingParameter(parameter_users_info);
-    }
-  }
+  AddParamUsersForRec(all_nodes);
 
   return SUCCESS;
 }
@@ -634,19 +657,21 @@ void CreateEdgeBetweenTwoOps(const OperatorInfoPtr &prev_op_info, const Operator
   } else {
     edge_ptr = std::make_shared<Edge>(edge_name, prev_op_info, node_op_info, output_index, input_index - 1, false);
   }
-
+  bool use_sp = (ParallelContext::GetInstance()->strategy_search_mode() == kShardingPropagation) ||
+                (ParallelContext::GetInstance()->sharding_propagation());
   // Init costs for this edge
-  if (edge_ptr->InitEdgeCost() != SUCCESS) {
+  if (!use_sp && edge_ptr->InitEdgeCost() != SUCCESS) {
     MS_LOG(EXCEPTION) << "Edge cost initialization failed";
   }
   node_op_info->AddPrevEdge(edge_ptr);
   prev_op_info->AddSuccEdge(edge_ptr);
   entire_costgraph->AddEdge(prev_op_info, node_op_info, edge_ptr);
-  bool use_sp = (ParallelContext::GetInstance()->strategy_search_mode() == kShardingPropagation) ||
-                (ParallelContext::GetInstance()->sharding_propagation());
   if (use_sp && (prev_prim->name() == CAST) &&
       (configured_stra_ops_.find(node_op_info) != configured_stra_ops_.end())) {
     const auto next_op_stra = configured_stra_ops_[node_op_info];
+    if (edge_ptr->InitEdgeCost() != SUCCESS) {
+      MS_LOG(EXCEPTION) << "Edge cost initialization failed";
+    }
     const auto cast_stra = edge_ptr->GetPrevOpStrategyByNextOpStrategyWithMiniComm(next_op_stra);
     if (cast_stra == nullptr) {
       MS_LOG(EXCEPTION) << "No available strategy for: " << prev_op_info->name();
@@ -676,6 +701,7 @@ void ApplyApproximationForGraphs() {
 static void CreateEdgeAccrossMakeList(CNodePtr *prev_cnode, ValueNodePtr *prev_prim_anf_node, PrimitivePtr *prev_prim,
                                       size_t *edge_count, const CNodePtr &cnode, const PrimitivePtr &prim,
                                       const OperatorInfoPtr &node_op_info) {
+  MS_LOG(INFO) << "Creating edges across the 'make_list' operator.";
   const auto &sub_inputs = (*prev_cnode)->inputs();
   for (size_t j = 1; j < sub_inputs.size(); ++j) {
     *prev_cnode = sub_inputs[j]->cast<CNodePtr>();
@@ -691,70 +717,81 @@ static void CreateEdgeAccrossMakeList(CNodePtr *prev_cnode, ValueNodePtr *prev_p
   }
 }
 
-static void ConstructCNodeCostGraphEdges(const mindspore::CNodePtr &cnode) {
+static void ConstructCNodeCostGraphEdges(const mindspore::CNodePtr &cnode, const std::vector<AnfNodePtr> &all_nodes) {
   auto &inputs = cnode->inputs();
-  auto prim_anf_node = inputs[0]->cast<ValueNodePtr>();
-  auto prim = GetValueNode<PrimitivePtr>(prim_anf_node);
+  ValueNodePtr prim_anf_node = inputs[0]->cast<ValueNodePtr>();
+  PrimitivePtr prim = GetValueNode<PrimitivePtr>(prim_anf_node);
   size_t edge_count = 0;
   auto node_op_info = cnode->user_data<OperatorInfo>();
 
   for (size_t i = 1; i < inputs.size(); ++i) {
-    auto prev_cnode = inputs[i]->cast<CNodePtr>();
-    bool bool_result_prev_cnode = (prev_cnode == nullptr) || (!IsValueNode<Primitive>(prev_cnode->input(0)));
-    if (bool_result_prev_cnode) {
+    AnfNodePtr prev_node = inputs[i];
+    if (inputs[i]->isa<Parameter>()) {
+      prev_node = FindRealInputByFormalParameter(cnode, inputs[i], all_nodes);
+      if (prev_node->UniqueId() == inputs[i]->UniqueId()) {
+        continue;
+      }
+    }
+    auto prev_cnode = prev_node->cast<CNodePtr>();
+    PrimitivePtr prev_prim;
+    ValueNodePtr prev_prim_anf_node;
+    bool is_cross = CrossInterNode(&prev_cnode, &prev_prim_anf_node, &prev_prim);
+    if (is_cross) {
       continue;
     }
-    auto prev_prim_anf_node = prev_cnode->input(0)->cast<ValueNodePtr>();
-    auto prev_prim = prev_prim_anf_node->value()->cast<PrimitivePtr>();
     size_t output_index = 0;
+    bool is_before_tuple_get_item = false;
 
-    auto IsCarePrevCNode = [](const CNodePtr &prev_cnode, const PrimitivePtr &prev_prim) {
-      return IsAutoParallelCareNode(prev_cnode) || (prev_prim->name() == prim::kTupleGetItem) ||
-             (prev_prim->name() == DEPEND) || (prev_prim->name() == MAKE_LIST);
-    };
     while (IsCarePrevCNode(prev_cnode, prev_prim)) {
-      if (IsAutoParallelCareNode(prev_cnode)) {
+      if (IsValueNode<FuncGraph>(prev_cnode->input(0))) {
+        auto graph = GetValueNode<FuncGraphPtr>(prev_cnode->input(0));
+        auto output = graph->output();
+        MS_EXCEPTION_IF_NULL(output);
+        prev_cnode = output->cast<CNodePtr>();
+        (void)CrossInterNode(&prev_cnode, &prev_prim_anf_node, &prev_prim);
+      } else if (IsAutoParallelCareNode(prev_cnode)) {
         auto prev_op_info = prev_cnode->user_data<OperatorInfo>();
         CreateEdgeBetweenTwoOps(prev_op_info, node_op_info, cnode, prev_cnode, prim, prev_prim, output_index, i,
                                 &edge_count);
         break;
-      } else if (prev_prim->name() == MAKE_LIST) {
-        MS_LOG(INFO) << "Creating edges across the 'make_list' operator.";
-        CreateEdgeAccrossMakeList(&prev_cnode, &prev_prim_anf_node, &prev_prim, &edge_count, cnode, prim, node_op_info);
-        MS_LOG(INFO) << "Successfully created edges across the 'make_list' operator.";
-        break;
       } else if (prev_prim->name() == prim::kTupleGetItem) {
         // In this case, 'prev_anf_node' is 'tuple_getitem', the actual precursor node is node before
         // this 'tuple_getitem'
-        MS_LOG(INFO) << "Jumping the 'tuple_getitem' operator.";
         output_index = LongToSize(GetValue<int64_t>(GetValueNode(prev_cnode->input(2))));
         prev_cnode = prev_cnode->input(1)->cast<CNodePtr>();
-        bool bool_result_tuple = (prev_cnode == nullptr) || (!IsValueNode<Primitive>(prev_cnode->input(0)));
-        if (bool_result_tuple) {
+        is_cross = CrossInterNode(&prev_cnode, &prev_prim_anf_node, &prev_prim);
+        if (is_cross) {
           break;
         }
-        prev_prim_anf_node = prev_cnode->input(0)->cast<ValueNodePtr>();
-        prev_prim = prev_prim_anf_node->value()->cast<PrimitivePtr>();
-        if (!IsAutoParallelCareNode(prev_cnode)) {
+        if (!IsAutoParallelCareNode(prev_cnode) && !IsValueNode<FuncGraph>(prev_cnode->input(0))) {
           MS_LOG(EXCEPTION) << "Did not create OperatorInfo for : " << prev_prim->name();
         }
-        MS_LOG(INFO) << "Jumped the 'tuple_getitem' operator, "
-                     << "and creating an edge between the Operator before "
-                     << "'tuple_getitem' and the Operator after 'tuple_getitem'.";
-      } else if (prev_prim->name() == DEPEND) {
-        // In this case, 'prev_anf_node' is 'depend', the actual precursor node is node before
-        // this 'depend'
-        MS_LOG(INFO) << "Jumping the 'depend' operator.";
-        prev_cnode = prev_cnode->input(1)->cast<CNodePtr>();
-        bool bool_result_depend = (prev_cnode == nullptr) || (!IsValueNode<Primitive>(prev_cnode->input(0)));
-        if (bool_result_depend) {
+        is_before_tuple_get_item = true;
+      } else if (prev_prim->name() == prim::kMakeTuple) {
+        if (!is_before_tuple_get_item) {
+          CreateEdgeAccrossMakeList(&prev_cnode, &prev_prim_anf_node, &prev_prim, &edge_count, cnode, prim,
+                                    node_op_info);
           break;
         }
-        prev_prim_anf_node = prev_cnode->input(0)->cast<ValueNodePtr>();
-        prev_prim = prev_prim_anf_node->value()->cast<PrimitivePtr>();
-        MS_LOG(INFO) << "Jumped the 'depend' operator, "
-                     << "and creating an edge between the Operator before "
-                     << "'depend' and the Operator after 'depend'.";
+        prev_cnode = prev_cnode->input(output_index + 1)->cast<CNodePtr>();
+        output_index = 0;
+        is_cross = CrossInterNode(&prev_cnode, &prev_prim_anf_node, &prev_prim);
+        if (is_cross) {
+          break;
+        }
+        is_before_tuple_get_item = false;
+      } else if (prev_prim->name() == prim::kMakeList) {
+        CreateEdgeAccrossMakeList(&prev_cnode, &prev_prim_anf_node, &prev_prim, &edge_count, cnode, prim, node_op_info);
+        break;
+      } else if (prev_prim->name() == prim::kDepend || prev_prim->name() == prim::kLoad) {
+        // In this case, 'prev_anf_node' is 'depend', the actual precursor node is node before
+        // this 'depend'
+        prev_cnode = prev_cnode->input(1)->cast<CNodePtr>();
+        is_cross = CrossInterNode(&prev_cnode, &prev_prim_anf_node, &prev_prim);
+        if (is_cross) {
+          break;
+        }
+        is_before_tuple_get_item = true;
       }
     }
   }
@@ -772,7 +809,7 @@ void ConstructCostGraphEdges(const std::vector<AnfNodePtr> &all_nodes) {
     if (!IsAutoParallelCareNode(cnode)) {
       continue;
     }
-    ConstructCNodeCostGraphEdges(cnode);
+    ConstructCNodeCostGraphEdges(cnode, all_nodes);
   }
   ApplyApproximationForGraphs();
 
@@ -787,10 +824,71 @@ void ApplyApproximationForParaNode(const OperatorInfoPtr &target_op_info) {
   }
 }
 
+std::pair<OperatorInfoPtr, bool> CreateIdentityOp(const std::string &parameter_name,
+                                                  const AnfNodePtr &target_parameter) {
+  // Here, it is sure that this Parameter (RefKey) is being used by multiple Operators.
+  OperatorInfoPtr tmp_identity_ptr;
+  bool new_identity = false;
+  auto returned_identity = entire_costgraph->FindTmpIdentityByParameterName(parameter_name);
+  if (returned_identity != nullptr) {
+    // In this case, the TmpIdentityInfo instance has already been created
+    new_identity = false;
+    tmp_identity_ptr = returned_identity;
+  } else {
+    // In the case, the TmpIdentityInfo instance has NOT been created. Thus, a new one is created.
+    new_identity = true;
+    // 1) extract input shape from this Parameter
+    MS_EXCEPTION_IF_NULL(target_parameter);
+    AbstractBasePtr abstract = target_parameter->abstract();
+    if (abstract == nullptr) {
+      MS_LOG(EXCEPTION) << "Failure: abstract is nullptr";
+    }
+    auto input_shape = dyn_cast<abstract::Shape>(abstract->GetShapeTrack());
+    if (input_shape == nullptr) {
+      MS_LOG(EXCEPTION) << "Failure: input_shape is nullptr";
+    }
+    Shape shape = input_shape->shape();
+    Shapes inputs_shape = {shape};
+    Shapes outputs_shape = {shape};
+    // 2) init the attr
+    mindspore::HashMap<std::string, ValuePtr> attr = {};
+
+    // Create the TmpIdentity instance
+    tmp_identity_ptr = std::make_shared<TmpIdentityInfo>(inputs_shape, outputs_shape, attr);
+    tmp_identity_ptr->set_name(tmp_identity_ptr->name() + std::to_string(TOTAL_OPS));
+    TOTAL_OPS++;
+    tmp_identity_ptr->set_refkey_parameter_name(parameter_name);
+    // Set the parameter and type lengths for inputs and outputs
+    std::vector<bool> is_parameter;
+    auto casted_target_parameter = target_parameter->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(casted_target_parameter);
+    is_parameter.push_back(ParameterRequireGrad(casted_target_parameter));
+    if (tmp_identity_ptr->set_is_parameter(is_parameter) != SUCCESS) {
+      MS_LOG(EXCEPTION) << "Setting parameter for TmpIdentityInfo failed";
+    }
+    auto node_type = target_parameter->Type();
+    if (node_type->isa<mindspore::TensorType>()) {
+      auto input_element_type = node_type->cast<mindspore::TensorTypePtr>()->element();
+      std::vector<size_t> type_length = {GetLengthOfDataType(input_element_type)};
+      if (tmp_identity_ptr->SetInputAndOutputTypeLength(type_length, type_length) != SUCCESS) {
+        MS_LOG(EXCEPTION) << "Setting input and output type length for TmpIdentityInfo failed";
+      }
+    } else {
+      MS_LOG(EXCEPTION) << "Unknown type: " << node_type->type_name();
+    }
+
+    // Generate strategies for this TmpIdentityInfo instance;
+    if (tmp_identity_ptr->GenerateStrategies(0) != SUCCESS) {
+      MS_LOG(EXCEPTION) << "Strategy search for Operator failed : " << tmp_identity_ptr->name();
+    }
+  }
+  return std::make_pair(tmp_identity_ptr, new_identity);
+}
+
 void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
   // Step 3
   for (auto &node : all_nodes) {
-    ParameterUsersInfo parameter_users_info = FindParameterUsers(node, IsAutoParallelCareNode);
+    ParameterUsersInfo parameter_users_info = FindParameterUsers(node, IsAutoParallelCareNode, all_nodes);
     auto parameter_name = parameter_users_info.first;
     auto target_parameter = parameter_users_info.second.first;
     auto target_set = parameter_users_info.second.second;
@@ -810,66 +908,13 @@ void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
       (void)target_without_duplicate.insert(std::to_string(input_index) +
                                             target_cnode->user_data<OperatorInfo>()->name());
     }
-    if (target_without_duplicate.size() <= 1) {
+    if (target_without_duplicate.size() <= 1 || parameter_name.empty()) {
       continue;
     }
 
-    // Here, it is sure that this Parameter (RefKey) is being used by multiple Operators.
-    OperatorInfoPtr tmp_identity_ptr;
-    bool new_identity = false;
-    auto returned_identity = entire_costgraph->FindTmpIdentityByParameterName(parameter_name);
-    if (returned_identity != nullptr) {
-      // In this case, the TmpIdentityInfo instance has already been created
-      new_identity = false;
-      tmp_identity_ptr = returned_identity;
-    } else {
-      // In the case, the TmpIdentityInfo instance has NOT been created. Thus, a new one is created.
-      new_identity = true;
-      // 1) extract input shape from this Parameter
-      MS_EXCEPTION_IF_NULL(target_parameter);
-      AbstractBasePtr abstract = target_parameter->abstract();
-      if (abstract == nullptr) {
-        MS_LOG(EXCEPTION) << "Failure: abstract is nullptr";
-      }
-      auto input_shape = dyn_cast<abstract::Shape>(abstract->GetShapeTrack());
-      if (input_shape == nullptr) {
-        MS_LOG(EXCEPTION) << "Failure: input_shape is nullptr";
-      }
-      Shape shape = input_shape->shape();
-      Shapes inputs_shape = {shape};
-      Shapes outputs_shape = {shape};
-      // 2) init the attr
-      mindspore::HashMap<std::string, ValuePtr> attr = {};
-
-      // Create the TmpIdentity instance
-      tmp_identity_ptr = std::make_shared<TmpIdentityInfo>(inputs_shape, outputs_shape, attr);
-      tmp_identity_ptr->set_name(tmp_identity_ptr->name() + std::to_string(TOTAL_OPS));
-      TOTAL_OPS++;
-      tmp_identity_ptr->set_refkey_parameter_name(parameter_name);
-      // Set the parameter and type lengths for inputs and outputs
-      std::vector<bool> is_parameter;
-      auto casted_target_parameter = target_parameter->cast<ParameterPtr>();
-      MS_EXCEPTION_IF_NULL(casted_target_parameter);
-      is_parameter.push_back(ParameterRequireGrad(casted_target_parameter));
-      if (tmp_identity_ptr->set_is_parameter(is_parameter) != SUCCESS) {
-        MS_LOG(EXCEPTION) << "Setting parameter for TmpIdentityInfo failed";
-      }
-      auto node_type = target_parameter->Type();
-      if (node_type->isa<mindspore::TensorType>()) {
-        auto input_element_type = node_type->cast<mindspore::TensorTypePtr>()->element();
-        std::vector<size_t> type_length = {GetLengthOfDataType(input_element_type)};
-        if (tmp_identity_ptr->SetInputAndOutputTypeLength(type_length, type_length) != SUCCESS) {
-          MS_LOG(EXCEPTION) << "Setting input and output type length for TmpIdentityInfo failed";
-        }
-      } else {
-        MS_LOG(EXCEPTION) << "Unknown type: " << node_type->type_name();
-      }
-
-      // Generate strategies for this TmpIdentityInfo instance;
-      if (tmp_identity_ptr->GenerateStrategies(0) != SUCCESS) {
-        MS_LOG(EXCEPTION) << "Strategy search for Operator failed : " << tmp_identity_ptr->name();
-      }
-    }
+    auto pair = CreateIdentityOp(parameter_name, target_parameter);
+    OperatorInfoPtr tmp_identity_ptr = pair.first;
+    bool new_identity = pair.second;
     // A flag recording whether new edges have been created or not
     bool add_identity_edge = false;
 
@@ -888,7 +933,9 @@ void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
         std::make_shared<Edge>(edge_name, tmp_identity_ptr, target_op_info, 0, input_index - 1, false, true);
       ApplyApproximationForParaNode(target_op_info);
 
-      if (edge_ptr->InitEdgeCost() != SUCCESS) {
+      bool use_sp = (ParallelContext::GetInstance()->strategy_search_mode() == kShardingPropagation) ||
+                    (ParallelContext::GetInstance()->sharding_propagation());
+      if (!use_sp && edge_ptr->InitEdgeCost() != SUCCESS) {
         MS_LOG(EXCEPTION) << "Edge cost initialization failed";
       }
       target_op_info->AddPrevEdge(edge_ptr);
@@ -922,15 +969,16 @@ void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
     OperatorInfoPtr pre_operator_info;
     std::vector<std::shared_ptr<StrategyWithCost>> pre_stra_costs;
     auto operator_info = cnode->user_data<OperatorInfo>();
-    if (pre_node->isa<Parameter>()) {
+    bool is_prev_param = false;
+    if (!FindReshapePreNodeStraCosts(pre_node, &pre_operator_info, &is_prev_param, &out_index, 0)) {
+      MS_LOG(EXCEPTION) << "FindReshapePreNodeStraCosts for reshape failed";
+    }
+    if (is_prev_param) {
       auto reshape_info1 = std::dynamic_pointer_cast<ReshapeInfo>(operator_info);
       reshape_info1->SetCostForReshapeWithParameter();
       pre_operator_info = reshape_info1;
       pre_stra_costs = reshape_info1->strategy_cost();
     } else {
-      if (!FindReshapePreNodeStraCosts(pre_node, &pre_operator_info, &out_index, 0)) {
-        MS_LOG(EXCEPTION) << "FindReshapePreNodeStraCosts for reshape failed";
-      }
       pre_stra_costs = pre_operator_info->strategy_cost();
     }
     // get next node's strategy_cost_
@@ -954,7 +1002,6 @@ void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
       reshape_info->set_next_operator_name(next_ops_index[0].first->name());
       reshape_info->set_next_operator_index(next_ops_index[0].second);
     }
-    bool is_prev_param = pre_node->isa<Parameter>();
     if (reshape_info->GenerateStrategyCosts(pre_stra_costs, next_costs_index, out_index, is_prev_param,
                                             is_next_reshape) != SUCCESS) {
       MS_LOG(EXCEPTION) << "reshape generate strategy_costs failed!";
@@ -999,8 +1046,10 @@ Status ParallelStrategySearch(const std::vector<AnfNodePtr> &all_nodes, const Fu
   // OUTPUT: the determined strategy for each operator.
 
   InitCostGraph();
+  bool use_sp = (ParallelContext::GetInstance()->strategy_search_mode() == kShardingPropagation) ||
+                (ParallelContext::GetInstance()->sharding_propagation());
   // Step 1
-  if (CostModelContext::GetInstance()->is_multi_subgraphs()) {
+  if (CostModelContext::GetInstance()->is_multi_subgraphs() || use_sp) {
     if (ConstructCostGraphNodesByUniqueIdTC(all_nodes, root) == SUCCESS) {
       MS_LOG(INFO) << "Constructing nodes for cost graph succeeded. There are "
                    << entire_costgraph->GetOperators().size() << " operators.";
@@ -1031,13 +1080,11 @@ Status ParallelStrategySearch(const std::vector<AnfNodePtr> &all_nodes, const Fu
                << " edges.";
 
   // Step 3.1: Calculate the memory usage
-  if (entire_costgraph->CalculateMemoryCost() != SUCCESS) {
+  if (!use_sp && entire_costgraph->CalculateMemoryCost() != SUCCESS) {
     MS_LOG(EXCEPTION) << "Calculating memory cost failed.";
   }
 
   // Step 4: run the strategy searching algorithm
-  bool use_sp = (ParallelContext::GetInstance()->strategy_search_mode() == kShardingPropagation) ||
-                (ParallelContext::GetInstance()->sharding_propagation());
   if (use_sp) {
     entire_costgraph->StrategyPropagate(configured_stra_ops_);
   } else if (GetStrategy(entire_costgraph) != SUCCESS) {
@@ -1087,6 +1134,24 @@ CNodePtr GetInternalOperatorInfo(const CNodePtr &cnode, const ValueNodePtr &prim
     if (prev_cnode == nullptr || !IsValueNode<Primitive>(prev_cnode->input(0))) {
       return nullptr;
     }
+    if (IsValueNode<FuncGraph>(prev_cnode->input(0))) {
+      size_t out_index = 0;
+      out_index = LongToSize(GetValue<int64_t>(GetValueNode(prev_cnode->input(INDEX_TWO))));
+      auto graph = GetValueNode<FuncGraphPtr>(prev_cnode->input(0));
+      auto output = graph->output();
+      MS_EXCEPTION_IF_NULL(output);
+      while (IsPrimitiveCNode(output, prim::kPrimDepend)) {
+        auto output_cnode = output->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(output_cnode);
+        output = output_cnode->input(1);
+      }
+      while (IsPrimitiveCNode(output, prim::kPrimMakeTuple)) {
+        auto make_tuple_cnode = output->cast<CNodePtr>();
+        output = make_tuple_cnode->input(out_index + 1);
+      }
+      prev_cnode = output->cast<CNodePtr>();
+    }
+
     auto prev_prim = prev_cnode->input(0)->cast<ValueNodePtr>()->value()->cast<PrimitivePtr>();
     while (prev_prim->name() == prim::kTupleGetItem || prev_prim->name() == DEPEND) {
       prev_cnode = prev_cnode->input(1)->cast<CNodePtr>();
@@ -1213,6 +1278,9 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
   }
 
   (void)IgnoreOperatorsInCostGraph();
+  ops_in_a_loop_.clear();
+  configured_stra_ops_.clear();
+  ignore_candidate_.clear();
 
   return SUCCESS;
 }
