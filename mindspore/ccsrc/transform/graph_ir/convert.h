@@ -210,7 +210,7 @@ class DfGraphConvertor {
   void SetNodeInput(AnfNodePtr node);
   void UpdateOpDesc(AnfNodePtr node);
   void SetSubgraph(const AnfNodePtr &node);
-  void ProcessSubgraph(const AnfNodePtr &node, const AnfNodePtr &branch_node, ParamIndexMap &branch_to_parent_node_map);
+  void ProcessSubgraph(const AnfNodePtr &node, const AnfNodePtr &branch_node);
   void BuildSaveCheckpointGraph();
   void DrawCNode(const CNodePtr node, const OpAdapterPtr adpt);
   void UpdateDataOpDesc(const AnfNodePtr &it, const OperatorPtr &op) const;
