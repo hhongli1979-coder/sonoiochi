@@ -93,23 +93,74 @@ bool DeviceSparseEmbeddingOperation::PushCacheFromDeviceToLocalHost(const HashTa
   auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
 
   // Copy origin id to temp buffer of indices.
-  int *tmp_swap_ids = embedding_cache_table_manager.embedding_device_cache_->hash_swap_index_addr_;
+  int *tmp_swap_ids = embedding_cache_table_manager.hash_swap_index_addr_;
   RETURN_IF_FALSE_WITH_LOG(MemcpyHostToDeviceAsync(tmp_swap_ids, device_cache_device_to_host_ids,
                                                    swap_indices_size * sizeof(int), device_context_, stream_id_),
                            "Memcpy host to device asynchronously failed.");
 
-  RETURN_IF_FALSE_WITH_LOG(
-    LookupDeviceCache(hash_info.device_address, tmp_swap_ids, hash_table_addr, swap_indices_size, embedding_size,
-                      embedding_cache_table_manager.embedding_device_cache_->hash_swap_value_addr_),
-    "Lookup device cache failed.");
+  RETURN_IF_FALSE_WITH_LOG(LookupDeviceCache(hash_info.device_address, tmp_swap_ids, hash_table_addr, swap_indices_size,
+                                             embedding_size, embedding_cache_table_manager.hash_swap_value_addr_),
+                           "Lookup device cache failed.");
 
   // Erase swap out id from device hash table.
   RETURN_IF_FALSE_WITH_LOG(EraseDeviceCache(tmp_swap_ids, swap_indices_size, hash_table_addr, hash_info.device_address),
                            "Erase device cache failed");
 
   RETURN_IF_FALSE_WITH_LOG(
-    MemcpyDeviceToHostAsync(swap_out_data.get(),
-                            embedding_cache_table_manager.embedding_device_cache_->hash_swap_value_addr_,
+    MemcpyDeviceToHostAsync(swap_out_data.get(), embedding_cache_table_manager.hash_swap_value_addr_,
+                            swap_indices_size * embedding_size * sizeof(float), device_context_, stream_id_),
+    "Memcpy device to host asynchronously failed.");
+
+  MS_ERROR_IF_NULL(device_context_);
+  MS_ERROR_IF_NULL(device_context_->device_res_manager_);
+  RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(stream_id_), "Synchronize stream failed.");
+  RETURN_IF_FALSE_WITH_LOG(
+    actor_->InsertLocalHostCache(embedding_size, IntToSize(swap_indices_size), host_cache_device_to_host_index,
+                                 swap_out_data.get(), host_hash_table_addr),
+    "Insert local host cache failed.");
+  return true;
+}
+
+bool DeviceSparseEmbeddingOperation::PushCacheFromDeviceToLocalHost(const HashTableInfo &hash_info,
+                                                                    const CacheAnalysis *cache_analysis) {
+  MS_ERROR_IF_NULL(cache_analysis);
+  auto statistics_info = cache_analysis->statistics_info_;
+  auto embedding_device_cache = cache_analysis->embedding_device_cache_;
+  auto embedding_host_cache = cache_analysis->embedding_host_cache_;
+  MS_ERROR_IF_NULL(statistics_info);
+  MS_ERROR_IF_NULL(embedding_device_cache);
+  MS_ERROR_IF_NULL(embedding_host_cache);
+
+  auto swap_indices_size = statistics_info->device_to_host_size_;
+  if (swap_indices_size == 0) {
+    return true;
+  }
+
+  auto device_cache_device_to_host_ids = embedding_device_cache->device_to_host_ids.get();
+  auto host_cache_device_to_host_index = embedding_host_cache->device_to_host_index.get();
+  MS_ERROR_IF_NULL(device_cache_device_to_host_ids);
+  MS_ERROR_IF_NULL(host_cache_device_to_host_index);
+  auto hash_table_addr = reinterpret_cast<float *>(hash_info.address.addr);
+  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
+  auto embedding_size = hash_info.embedding_size;
+  auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
+
+  // Copy origin id to temp buffer of indices.
+  int *tmp_swap_ids = embedding_cache_table_manager.hash_swap_index_addr_;
+  RETURN_IF_FALSE_WITH_LOG(MemcpyHostToDeviceAsync(tmp_swap_ids, device_cache_device_to_host_ids,
+                                                   swap_indices_size * sizeof(int), device_context_, stream_id_),
+                           "Memcpy host to device asynchronously failed.");
+
+  RETURN_IF_FALSE_WITH_LOG(LookupDeviceCache(hash_info.device_address, tmp_swap_ids, hash_table_addr, swap_indices_size,
+                                             embedding_size, embedding_cache_table_manager.hash_swap_value_addr_),
+                           "Lookup device cache failed.");
+
+  // Erase swap out id from device hash table.
+  RETURN_IF_FALSE_WITH_LOG(EraseDeviceCache(tmp_swap_ids, swap_indices_size, hash_table_addr, hash_info.device_address),
+                           "Erase device cache failed");
+
+  RETURN_IF_FALSE_WITH_LOG(
+    MemcpyDeviceToHostAsync(swap_out_data.get(), embedding_cache_table_manager.hash_swap_value_addr_,
                             swap_indices_size * embedding_size * sizeof(float), device_context_, stream_id_),
     "Memcpy device to host asynchronously failed.");
 
@@ -150,22 +201,69 @@ bool DeviceSparseEmbeddingOperation::PullCacheFromLocalHostToDevice(const HashTa
                            "Lookup local host cache failed.");
 
   RETURN_IF_FALSE_WITH_LOG(
-    MemcpyHostToDeviceAsync(embedding_cache_table_manager.embedding_device_cache_->hash_swap_value_addr_,
-                            swap_out_data.get(), swap_indices_size * embedding_size * sizeof(float), device_context_,
-                            stream_id_),
+    MemcpyHostToDeviceAsync(embedding_cache_table_manager.hash_swap_value_addr_, swap_out_data.get(),
+                            swap_indices_size * embedding_size * sizeof(float), device_context_, stream_id_),
     "Memcpy host to device asynchronously failed.");
   // Copy origin id to temp buffer of indices.
   RETURN_IF_FALSE_WITH_LOG(
-    MemcpyHostToDeviceAsync(embedding_cache_table_manager.embedding_device_cache_->hash_swap_index_addr_,
-                            device_cache_host_to_device_ids, swap_indices_size * sizeof(int), device_context_,
-                            stream_id_),
+    MemcpyHostToDeviceAsync(embedding_cache_table_manager.hash_swap_index_addr_, device_cache_host_to_device_ids,
+                            swap_indices_size * sizeof(int), device_context_, stream_id_),
     "Memcpy host to device asynchronously failed.");
 
+  RETURN_IF_FALSE_WITH_LOG(UpdateDeviceCache(embedding_cache_table_manager.hash_swap_index_addr_,
+                                             embedding_cache_table_manager.hash_swap_value_addr_, swap_indices_size,
+                                             embedding_size, hash_table_addr, hash_info.device_address),
+                           "Update device embedding cache failed.");
+  MS_ERROR_IF_NULL(device_context_);
+  MS_ERROR_IF_NULL(device_context_->device_res_manager_);
+  RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(stream_id_), "Synchronize stream failed.");
+  return true;
+}
+
+bool DeviceSparseEmbeddingOperation::PullCacheFromLocalHostToDevice(const HashTableInfo &hash_info,
+                                                                    const CacheAnalysis *cache_analysis) {
+  MS_ERROR_IF_NULL(cache_analysis);
+  auto statistics_info = cache_analysis->statistics_info_;
+  auto embedding_device_cache = cache_analysis->embedding_device_cache_;
+  auto embedding_host_cache = cache_analysis->embedding_host_cache_;
+  MS_ERROR_IF_NULL(statistics_info);
+  MS_ERROR_IF_NULL(embedding_device_cache);
+  MS_ERROR_IF_NULL(embedding_host_cache);
+
+  auto swap_indices_size = statistics_info->host_to_device_size_;
+  if (swap_indices_size == 0) {
+    return true;
+  }
+
+  auto host_cache_host_to_device_index = embedding_host_cache->host_to_device_index.get();
+  auto device_cache_host_to_device_ids = embedding_device_cache->host_to_device_ids.get();
+  MS_ERROR_IF_NULL(host_cache_host_to_device_index);
+  MS_ERROR_IF_NULL(device_cache_host_to_device_ids);
+
+  auto embedding_size = hash_info.embedding_size;
+  MS_ERROR_IF_NULL(hash_info.address.addr);
+  auto hash_table_addr = reinterpret_cast<float *>(hash_info.address.addr);
+  MS_ERROR_IF_NULL(hash_info.host_address);
+  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
+  auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
+  RETURN_IF_FALSE_WITH_LOG(actor_->LookupLocalHostCache(embedding_size, swap_indices_size, host_hash_table_addr,
+                                                        host_cache_host_to_device_index, swap_out_data.get()),
+                           "Lookup local host cache failed.");
+
   RETURN_IF_FALSE_WITH_LOG(
-    UpdateDeviceCache(embedding_cache_table_manager.embedding_device_cache_->hash_swap_index_addr_,
-                      embedding_cache_table_manager.embedding_device_cache_->hash_swap_value_addr_, swap_indices_size,
-                      embedding_size, hash_table_addr, hash_info.device_address),
-    "Update device embedding cache failed.");
+    MemcpyHostToDeviceAsync(embedding_cache_table_manager.hash_swap_value_addr_, swap_out_data.get(),
+                            swap_indices_size * embedding_size * sizeof(float), device_context_, stream_id_),
+    "Memcpy host to device asynchronously failed.");
+  // Copy origin id to temp buffer of indices.
+  RETURN_IF_FALSE_WITH_LOG(
+    MemcpyHostToDeviceAsync(embedding_cache_table_manager.hash_swap_index_addr_, device_cache_host_to_device_ids,
+                            swap_indices_size * sizeof(int), device_context_, stream_id_),
+    "Memcpy host to device asynchronously failed.");
+
+  RETURN_IF_FALSE_WITH_LOG(UpdateDeviceCache(embedding_cache_table_manager.hash_swap_index_addr_,
+                                             embedding_cache_table_manager.hash_swap_value_addr_, swap_indices_size,
+                                             embedding_size, hash_table_addr, hash_info.device_address),
+                           "Update device embedding cache failed.");
   MS_ERROR_IF_NULL(device_context_);
   MS_ERROR_IF_NULL(device_context_->device_res_manager_);
   RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(stream_id_), "Synchronize stream failed.");
@@ -430,8 +528,7 @@ bool DeviceSparseEmbeddingOperation::CheckCacheHitFunc(const int *batch_ids, con
   MS_ERROR_IF_NULL(batch_ids);
   MS_ERROR_IF_NULL(in_device);
   MS_ERROR_IF_NULL(hash_hit_count);
-  MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_device_cache_);
-  auto &device_hash_map = embedding_cache_table_manager.embedding_device_cache_->device_hash_map_;
+  auto &device_hash_map = embedding_cache_table_manager.device_hash_map_;
   MS_ERROR_IF_NULL(device_hash_map);
   const auto &hash_id_to_index = device_hash_map->hash_id_to_index();
 
@@ -455,7 +552,7 @@ bool DeviceSparseEmbeddingOperation::ParseDeviceData(int id, bool *need_swap_dev
   MS_ERROR_IF_NULL(need_swap_device_to_host);
   MS_ERROR_IF_NULL(need_swap_host_to_device);
   MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_device_cache_);
-  auto &device_hash_map = embedding_cache_table_manager.embedding_device_cache_->device_hash_map_;
+  auto &device_hash_map = embedding_cache_table_manager.device_hash_map_;
   MS_ERROR_IF_NULL(device_hash_map);
 
   int index;

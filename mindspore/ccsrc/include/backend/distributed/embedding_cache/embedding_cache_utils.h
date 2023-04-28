@@ -26,6 +26,8 @@
 #include "include/backend/visible.h"
 #include "include/backend/distributed/embedding_cache/embedding_storage/abstract_embedding_storage.h"
 #include "include/backend/distributed/embedding_cache/embedding_hash_map.h"
+#include "include/backend/distributed/embedding_cache/blocking_queue.h"
+#include "include/backend/data_queue/data_queue.h"
 
 namespace mindspore {
 namespace runtime {
@@ -78,15 +80,15 @@ struct HashTableInfo {
 // all embedding cache tables on the device side is same: hash mapping, and feature ids of feature vectors that need
 // to be swapped with the local host cache.
 struct EmbeddingDeviceCache {
-  EmbeddingDeviceCache(size_t batch_ids_num, size_t cache_vocab_size);
+  EmbeddingDeviceCache(size_t batch_ids_num);
 
   std::unique_ptr<int[]> device_to_host_index;
   std::unique_ptr<int[]> device_to_host_ids;
   std::unique_ptr<int[]> host_to_device_index;
   std::unique_ptr<int[]> host_to_device_ids;
-  int *hash_swap_index_addr_;
-  float *hash_swap_value_addr_;
-  std::shared_ptr<EmbeddingHashMap> device_hash_map_;
+  // int *hash_swap_index_addr_;
+  // float *hash_swap_value_addr_;
+  // std::shared_ptr<EmbeddingHashMap> device_hash_map_;
 };
 
 // Record the hash mapping relationship of all embedding tables with cache enabled on the local host side, and the
@@ -94,7 +96,7 @@ struct EmbeddingDeviceCache {
 // all embedding cache tables on the local host side is same: hash mapping, and feature ids of feature vectors that need
 // to be swapped with the remote cache and device cache.
 struct EmbeddingHostCache {
-  EmbeddingHostCache(size_t batch_ids_num, size_t host_cache_vocab_size);
+  EmbeddingHostCache(size_t batch_ids_num);
 
   std::unique_ptr<int[]> host_to_server_index;
   std::unique_ptr<int[]> host_to_server_ids;
@@ -103,7 +105,7 @@ struct EmbeddingHostCache {
   std::unique_ptr<int[]> new_id_index;
   std::unique_ptr<int[]> host_to_device_index;
   std::unique_ptr<int[]> device_to_host_index;
-  std::shared_ptr<EmbeddingHashMap> host_hash_map_;
+  // std::shared_ptr<EmbeddingHashMap> host_hash_map_;
 };
 
 struct EmbeddingCacheStatisticsInfo {
@@ -120,6 +122,83 @@ struct EmbeddingCacheStatisticsInfo {
   size_t mem_cache_hit_count_{0};
 };
 
+struct IdDataInfo {
+  IdDataInfo() = default;
+  IdDataInfo(void *data, size_t size, std::vector<device::DataQueueItem> *items, bool end_of_epoch, bool end_of_file)
+      : data_(data), size_(size), items_(items), end_of_epoch_(end_of_epoch), end_of_file_(end_of_file) {}
+
+  void *data_{nullptr};
+  size_t size_{0};
+  std::vector<device::DataQueueItem> *items_{nullptr};
+  bool end_of_epoch_{false};
+  bool end_of_file_{false};
+};
+
+struct IndexDataInfo {
+  IndexDataInfo() = default;
+  IndexDataInfo(void *data, std::vector<device::DataQueueItem> *items, bool end_of_epoch, bool end_of_file)
+      : data_(data), items_(items), end_of_epoch_(end_of_epoch), end_of_file_(end_of_file) {}
+
+  void *data_{nullptr};
+  std::vector<device::DataQueueItem> *items_{nullptr};
+  bool end_of_epoch_{false};
+  bool end_of_file_{false};
+};
+
+// struct DataInfoWithStep {
+//   IdDataInfo() = default;
+//   IdDataInfo(void *data, size_t size, step) : data_(data), size_(size) {}
+
+//   void *data_{nullptr};
+//   size_t size_{0};
+//   size_t data_step_{0};
+// };
+
+struct CacheAnalysis {
+  CacheAnalysis() = default;
+  CacheAnalysis(int *ids, size_t ids_num, int *indices, EmbeddingDeviceCache *embedding_device_cache,
+                EmbeddingHostCache *embedding_host_cache, EmbeddingCacheStatisticsInfo *statistics_info,
+                std::vector<device::DataQueueItem> *items, bool end_of_epoch, bool end_of_file)
+      : ids_(ids),
+        ids_num_(ids_num),
+        indices_(indices),
+        embedding_device_cache_(embedding_device_cache),
+        embedding_host_cache_(embedding_host_cache),
+        statistics_info_(statistics_info),
+        items_(items),
+        end_of_epoch_(end_of_epoch),
+        end_of_file_(end_of_file) {}
+
+  int *ids_{nullptr};
+  size_t ids_num_{0};
+  int *indices_{nullptr};
+  EmbeddingDeviceCache *embedding_device_cache_{nullptr};
+  EmbeddingHostCache *embedding_host_cache_{nullptr};
+  EmbeddingCacheStatisticsInfo *statistics_info_{nullptr};
+  std::vector<device::DataQueueItem> *items_{nullptr};
+  bool end_of_epoch_{false};
+  bool end_of_file_{false};
+};
+
+struct IdsAndIndices {
+  IdsAndIndices() = default;
+  IdsAndIndices(int *ids, size_t ids_num, int *indices, std::vector<device::DataQueueItem> *items, bool end_of_epoch,
+                bool end_of_file)
+      : ids_(ids),
+        ids_num_(ids_num),
+        indices_(indices),
+        items_(items),
+        end_of_epoch_(end_of_epoch),
+        end_of_file_(end_of_file) {}
+
+  int *ids_{nullptr};
+  size_t ids_num_{0};
+  int *indices_{nullptr};
+  std::vector<device::DataQueueItem> *items_{nullptr};
+  bool end_of_epoch_{false};
+  bool end_of_file_{false};
+};
+
 // The EmbeddingCacheTableManager class is used to save all Parameter information for enabling cache, such as device
 // cache size, host cache size, etc., and can allocate memory for the embedding cache table.
 class BACKEND_EXPORT EmbeddingCacheTableManager {
@@ -129,7 +208,7 @@ class BACKEND_EXPORT EmbeddingCacheTableManager {
   // Initialize the EmbeddingCacheTableManager.
   void Initialize();
   // Finalize the EmbeddingCacheTableManager and release all resource.
-  void Finalize();
+  void Finalize(const device::DeviceContext *device_context);
 
   // Insert and save dimension information of the embedding cache table.
   void InsertHashTableSize(const std::string &param_name, size_t cache_vocab_size, size_t embedding_size,
@@ -179,6 +258,18 @@ class BACKEND_EXPORT EmbeddingCacheTableManager {
 
   bool is_sparse_format() { return sparse_format_; }
 
+  void set_enable_pipeline(bool enable_pipeline) { enable_pipeline_ = enable_pipeline; }
+  bool enable_pipeline() const {
+    auto env_str = "LzyEnablePipeline";
+    auto env = std::getenv(env_str);
+    if (env == nullptr) {
+      // MS_LOG(EXCEPTION) << "lzy_log not export :" << env_str;
+      return true;
+    }
+    return std::stoi(env) > 0;
+    // return enable_pipeline_;
+  }
+
   void DumpHashTables() const;
 
  private:
@@ -201,6 +292,13 @@ class BACKEND_EXPORT EmbeddingCacheTableManager {
   // information that needs to be exchanged with the remote cache and device cache.
   std::shared_ptr<EmbeddingHostCache> embedding_host_cache_;
 
+  std::shared_ptr<EmbeddingHashMap> device_hash_map_;
+
+  std::shared_ptr<EmbeddingHashMap> host_hash_map_;
+
+  int *hash_swap_index_addr_;
+  float *hash_swap_value_addr_;
+
   // Model parallelism is used between multiple workers, and local_embedding_slice_bounds_ records the feature range
   // corresponding to the embedding table slice of the process.
   std::pair<int, int> local_embedding_slice_bounds_;
@@ -220,6 +318,8 @@ class BACKEND_EXPORT EmbeddingCacheTableManager {
 
   // If the storage format is sparse or dense, the default format is dense.
   bool sparse_format_{false};
+
+  bool enable_pipeline_{false};
 
   friend class mindspore::runtime::EmbeddingCachePrefetchActor;
   friend class mindspore::runtime::DeviceEmbeddingOperation;

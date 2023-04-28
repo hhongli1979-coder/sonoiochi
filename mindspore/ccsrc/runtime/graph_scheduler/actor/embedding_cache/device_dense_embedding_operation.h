@@ -38,11 +38,18 @@ class DeviceDenseEmbeddingOperation : public DeviceEmbeddingOperation {
   bool CountCacheMissIds(int *batch_ids, const size_t batch_ids_num, size_t data_step, size_t graph_running_step,
                          bool *device_cache_need_wait_graph, bool *host_cache_need_wait_graph) override;
 
+  bool AnalyseCache(int *batch_ids, const size_t batch_ids_num, size_t data_step, size_t graph_running_step,
+                    bool *device_cache_need_wait_graph, bool *host_cache_need_wait_graph, int *indices,
+                    EmbeddingDeviceCache *embedding_device_cache, EmbeddingHostCache *embedding_host_cache,
+                    EmbeddingCacheStatisticsInfo *statistics_info) override;
+
   // Push non-hotspot embeddings on the device cache to the local host cache.
   bool PushCacheFromDeviceToLocalHost(const HashTableInfo &hash_info) override;
+  bool PushCacheFromDeviceToLocalHost(const HashTableInfo &hash_info, const CacheAnalysis *cache_analysis) override;
 
   // Pull missing embeddings on the device cache from the local host.
   bool PullCacheFromLocalHostToDevice(const HashTableInfo &hash_info) override;
+  bool PullCacheFromLocalHostToDevice(const HashTableInfo &hash_info, const CacheAnalysis *cache_analysis) override;
 
   // Get the id range of each server's embedding table slice.
   void GetRemoteEmbeddingSliceBound(size_t vocab_size, size_t server_num,
@@ -83,6 +90,10 @@ class DeviceDenseEmbeddingOperation : public DeviceEmbeddingOperation {
   // Parse the hit and swap information of the currently preprocessed id in the device cache.
   bool ParseDeviceData(int id, bool *need_swap_device_to_host, bool *need_swap_host_to_device, int *hash_index,
                        size_t data_step, size_t graph_running_step, bool *device_cache_need_wait_graph);
+
+  bool ParseDeviceData(int id, bool *need_swap_device_to_host, bool *need_swap_host_to_device, int *hash_index,
+                       size_t data_step, size_t graph_running_step, bool *device_cache_need_wait_graph,
+                       EmbeddingDeviceCache *embedding_device_cache, EmbeddingCacheStatisticsInfo *statistics_info);
 
   DISABLE_COPY_AND_ASSIGN(DeviceDenseEmbeddingOperation);
 };

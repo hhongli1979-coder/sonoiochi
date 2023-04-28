@@ -32,11 +32,17 @@
 #ifndef _WIN32
 #include "mindspore/ccsrc/include/backend/distributed/ps/ps_cache/ps_data_prefetch.h"
 #endif
+#include "include/backend/distributed/embedding_cache/embedding_cache_utils.h"
+#include "include/backend/distributed/embedding_cache/data_queue_manager.h"
 #ifdef WITH_BACKEND
 #include "utils/ms_context.h"
 #endif
 namespace mindspore {
 namespace dataset {
+using distributed::DataQueueManager;
+using distributed::IdDataInfo;
+using distributed::IndexDataInfo;
+
 namespace {
 std::vector<DataQueueItem> ConvertTensorRowToDataQueueItem(const TensorRow &row) {
   std::vector<device::DataQueueItem> items;
@@ -46,6 +52,26 @@ std::vector<DataQueueItem> ConvertTensorRowToDataQueueItem(const TensorRow &row)
     data_item.shapes = i->shape().AsVector();
     data_item.data_ptr = const_cast<void *>(static_cast<const void *>(i->GetBuffer()));
     data_item.data_type = i->type().ToString();
+    items.emplace_back(std::move(data_item));
+  }
+  return items;
+}
+
+std::vector<DataQueueItem> DeepCopyConvertTensorRowToDataQueueItem(const TensorRow &row) {
+  std::vector<device::DataQueueItem> items;
+  for (auto &i : row) {
+    device::DataQueueItem data_item;
+    data_item.data_len = static_cast<size_t>(i->SizeInBytes());
+    data_item.shapes = i->shape().AsVector();
+    // data_item.data_ptr = const_cast<void *>(static_cast<const void *>(i->GetBuffer()));
+    data_item.data_ptr = malloc(data_item.data_len);
+    MS_EXCEPTION_IF_NULL(data_item.data_ptr);
+    auto ret = memcpy_s(data_item.data_ptr, data_item.data_len, i->GetBuffer(), data_item.data_len);
+    if (ret != EOK) {
+      MS_LOG(EXCEPTION) << "Memcpy for data queue item failed, errno[" << ret << "]";
+    }
+    data_item.data_type = i->type().ToString();
+
     items.emplace_back(std::move(data_item));
   }
   return items;
@@ -191,7 +217,11 @@ Status DataQueueOp::operator()() {
         }
       }
     }
-    RETURN_IF_NOT_OK(SendDataToAscend());
+    if (!distributed::EmbeddingCacheTableManager::GetInstance().enable_pipeline()) {
+      RETURN_IF_NOT_OK(SendDataToAscend());
+    } else {
+      RETURN_IF_NOT_OK(SendDataToAscendPipeline());
+    }
 
 #endif
   } else if (device_type_ == DeviceType::GPU) {
@@ -212,6 +242,370 @@ Status DataQueueOp::operator()() {
   } else if (device_type_ == DeviceType::CPU) {
     RETURN_IF_NOT_OK(SendDataToCPU());
   }
+
+  return Status::OK();
+}
+
+Status DataQueueOp::PushDataToAscend() {
+  TaskManager::FindMe()->Post();
+  thread_local size_t lzylog_cnt = 0;
+  const auto &index_data_queue = DataQueueManager::GetInstance().GetDataQueue(channel_name_).second;
+  MS_EXCEPTION_IF_NULL(index_data_queue);
+  MS_EXCEPTION_IF_NULL(ascend_data_queue_);
+  bool eoe_flag = false;
+  bool eof_flag = false;
+  int64_t send_batch = 0;
+  while (!eof_flag && !DataQueueManager::GetInstance().IsClosed() && ascend_data_queue_->IsOpen()) {
+    MS_LOG(WARNING) << "lzylog begin push data to ascend for batch: " << ++lzylog_cnt;
+    IndexDataInfo *data = index_data_queue->Pop();
+    if (DataQueueManager::GetInstance().IsClosed() || !ascend_data_queue_->IsOpen()) {
+      // Terminate abnormally.
+      break;
+    }
+    // if (data == nullptr && DataQueueManager::GetInstance().IsClosed()) {
+    //   break;
+    // }
+    MS_LOG(WARNING) << "lzylog end index data queue pop for batch: " << lzylog_cnt;
+    MS_EXCEPTION_IF_NULL(data);
+    device::DataQueueStatus status;
+
+    eoe_flag = data->end_of_epoch_;
+    eof_flag = data->end_of_file_;
+    if (data->data_ != nullptr) {
+      MS_EXCEPTION_IF_NULL(data->items_);
+
+      if (ascend_data_queue_->QueueType() == "Ascend_MBUF") {
+        // Queue control logic for mbuf in host, to prevent from hang/exit abnormally
+        // case 1: If mbuf queue memory + next row memory < 2G then continue send, else suspend;
+        // case 2: Based on case 1, if element nums in mbuf < max_queue_size then continue send, else suspend;
+        // case 3: If row memory >= 1G, can only send 1 row each time, queue_size will always in [0, 1];
+        // note:
+        // why need queue control: acltdtSendTensor will hang when queue is full, need to break this thread by ourselves
+        // how about dynamic shape: yes, memory_per_batch_ collect memory of rows in different shapes.
+        // how about row too large(>2G): we can promise the first row will be sent and hang in this while, but we dont
+        //     know if the device will out of memory. If not oom, send next row, otherwise device returns error.
+
+        // Calculate the memory of next row before sending
+        size_t queue_size = ascend_data_queue_->QueryQueueSize();
+        // double row_memory = curr_row.SizeInBytes() / 1024. / 1024. / 1024.;
+
+        double row_memory_in_bytes =
+          std::accumulate(data->items_->begin(), data->items_->end(), 0.,
+                          [](double acc, const DataQueueItem &item) { return acc + item.data_len; });
+        double row_memory_in_gigabytes = row_memory_in_bytes / 1024. / 1024. / 1024.;
+
+        const double max_queue_memory = 2.;
+        const size_t max_queue_size = 100;
+        const int64_t send_interval = 1000;
+        while ((row_memory_in_gigabytes + CalMbufQueueMemory(queue_size) >= max_queue_memory ||
+                queue_size >= max_queue_size) &&
+               queue_size != 0) {
+          RETURN_IF_INTERRUPTED();
+          MS_LOG(DEBUG) << "Mbuf queue size: " << queue_size << ", max queue limit: " << max_queue_size << ". "
+                        << "Next row memory: " << row_memory_in_gigabytes
+                        << ", Mbuf memory: " << CalMbufQueueMemory(queue_size);
+
+          queue_size = ascend_data_queue_->QueryQueueSize();
+          std::this_thread::sleep_for(std::chrono::microseconds(send_interval));
+        }
+
+        memory_per_batch_.push_back(row_memory_in_gigabytes);
+      }
+
+      MS_LOG(WARNING) << "lzylog begin really push data to ascend for batch: " << lzylog_cnt
+                      << ", data->data_(id_): " << data->data_
+                      << ", item 0 data ptr [0]: " << data->items_->at(0).data_ptr;
+      status = ascend_data_queue_->Push(*(data->items_));
+      // TODO free
+      MS_LOG(WARNING) << "lzylog delete data->items_";
+      for (auto &item : *(data->items_)) {
+        MS_EXCEPTION_IF_NULL(item.data_ptr);
+        free(item.data_ptr);
+      }
+      delete data->items_;
+      delete data;
+      if (status != device::DataQueueStatus::SUCCESS) {
+        if (stop_send_) {
+          MS_LOG(INFO) << "stop_send received";
+          return Status::OK();
+        }
+        RETURN_STATUS_ERROR(
+          StatusCode::kMDTDTPushFailure,
+          "TDT Push data into device Failed, check the first error or TraceBack first, more checking advises are: "
+          "1) if training is not ready, error might raised by network computing operator or environment configuration. "
+          "2) other cases, checking info level log or search this error in mindspore's FAQ for detail solution.");
+      }
+      ++send_batch;
+      if (total_batch_ > 0 && send_batch >= total_batch_) {
+        MS_LOG(WARNING) << "lzylog break in step: " << lzylog_cnt << ", send_batch: " << send_batch
+                        << ", tatal batch: " << total_batch_;
+        // break_loop = true;
+        break;
+      }
+    } else {
+      delete data;
+      if (send_epoch_end_ && eoe_flag) {
+        // empty data
+        status = ascend_data_queue_->Push({});
+        MS_LOG(WARNING) << "lzylog delete data.";
+        bool break_loop = false;
+        RETURN_IF_NOT_OK(CheckPushStatus(status, stop_send_, &send_finished_, &break_loop));
+        if (break_loop) {
+          break;
+        }
+      }
+    }
+  }
+  return Status::OK();
+}
+
+Status DataQueueOp::PushDataToCacheQueue(const TensorRow &curr_row) {
+  thread_local size_t cnt = 0;
+  MS_LOG(WARNING) << "lzylog begin PushDataToCacheQueue for step: " << ++cnt;
+  MS_LOG(WARNING) << "lzylog new std::vector<device::DataQueueItem>";
+  std::vector<device::DataQueueItem> *items =
+    new std::vector<device::DataQueueItem>(DeepCopyConvertTensorRowToDataQueueItem(curr_row));
+  MS_EXCEPTION_IF_NULL(items);
+  if (items->empty()) {
+    MS_LOG(EXCEPTION) << "The data queue item is empty.";
+  }
+  // auto status = ascend_data_queue_->Push(items);
+  const auto &id_data_queue = DataQueueManager::GetInstance().GetDataQueue(channel_name_).first;
+  MS_EXCEPTION_IF_NULL(id_data_queue);
+  MS_LOG(WARNING) << "lzylog new data";
+  MS_LOG(WARNING) << "lzylog items size: " << items->size();
+  MS_LOG(WARNING) << "lzylog id ptr: " << items->at(0).data_ptr << ", item[o] ptr: " << items->at(0).data_ptr
+                  << ", for step: " << cnt;
+  IdDataInfo *data =
+    new IdDataInfo(items->at(0).data_ptr, items->at(0).data_len, items, curr_row.eoe(), curr_row.eof());
+  MS_LOG(WARNING) << "lzylog end new data";
+  MS_EXCEPTION_IF_NULL(data);
+  id_data_queue->Push(data);
+  MS_LOG(WARNING) << "lzylog end push data";
+
+  if (create_data_info_queue_) {
+    DATA_INFO data_info;
+    (void)std::transform(curr_row.begin(), curr_row.end(), std::back_inserter(data_info),
+                         [](const std::shared_ptr<Tensor> &ts) { return std::make_pair(ts->type(), ts->shape()); });
+    RETURN_IF_NOT_OK(data_info_queue_ptr_->Add(data_info));
+  }
+  MS_LOG(WARNING) << "lzylog end PushDataToCacheQueue for step: " << cnt;
+  return Status::OK();
+}
+
+Status DataQueueOp::SendEpochEndToAscendPipeline(const TensorRow &curr_row, const bool &is_profiling_enable,
+                                                 int32_t *tdt_cost, bool *is_break_loop) {
+  RETURN_UNEXPECTED_IF_NULL(tdt_cost);
+  RETURN_UNEXPECTED_IF_NULL(is_break_loop);
+  if (curr_row.eoe() && send_epoch_end_ && ascend_data_queue_->IsOpen()) {
+    // if (curr_row.eoe()) {
+    TensorRow dummy_row;
+#ifndef ENABLE_SECURITY
+    double start_time = 0;
+    if (is_profiling_enable) {
+      start_time = ProfilingTime::GetCurMilliSecond();
+    }
+#endif
+    const auto &id_data_queue = DataQueueManager::GetInstance().GetDataQueue(channel_name_).first;
+    MS_EXCEPTION_IF_NULL(id_data_queue);
+    // Empty data info
+    MS_LOG(WARNING) << "lzylog new data";
+    IdDataInfo *data = new IdDataInfo();
+    MS_EXCEPTION_IF_NULL(data);
+    data->end_of_epoch_ = true;
+    id_data_queue->Push(data);
+
+#ifndef ENABLE_SECURITY
+    if (is_profiling_enable) {
+      double end_time = ProfilingTime::GetCurMilliSecond();
+      RETURN_UNEXPECTED_IF_NULL(tdt_cost);
+      *tdt_cost = static_cast<int32_t>(end_time - start_time);
+    }
+#endif
+
+    // RETURN_IF_NOT_OK(CheckPushStatus(status, stop_send_, &send_finished_, is_break_loop));
+    MS_LOG(INFO) << "an epoch has already sent, now stop send data.";
+    stop_send_ = true;
+  }
+  return Status::OK();
+}
+
+Status DataQueueOp::SendDataToAscendPipeline() {
+  MS_LOG(INFO) << "Device queue, sending data to Ascend.";
+  MS_LOG(WARNING) << "lzylog Device queue, sending data to Ascend, for channel : " << channel_name_
+                  << ", total batch: " << total_batch_ << ", this: " << this;
+  RETURN_IF_NOT_OK(tree_->AllTasks()->CreateAsyncTask("Push data to ascend queue",
+                                                      std::bind(&DataQueueOp::PushDataToAscend, this), nullptr, id()));
+
+  MS_LOG(WARNING) << "lzylog SendDataToAscendPipeline1.";
+#ifndef ENABLE_SECURITY
+  uint64_t batch_start_time = 0;
+  uint64_t end_time = 0;
+  uint64_t batch_record_start = 0;
+  uint64_t batch_record_end = 0;
+#endif
+  int64_t send_batch = 0;
+  int32_t tdt_cost = 0;
+#ifndef ENABLE_SECURITY
+  int32_t connector_size = 0;
+  int32_t connector_capacity = 0;
+#endif
+  bool is_break_loop = false;
+
+  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
+  int64_t sending_num = cfg->sending_batches();  // Get the current sending_num
+
+#ifndef ENABLE_SECURITY
+  std::shared_ptr<DeviceQueueTracing> profiling_node;
+  bool is_profiling_enable = GlobalContext::profiling_manager()->IsProfilingEnable(tree_);
+  if (is_profiling_enable) {
+    std::shared_ptr<Tracing> node;
+    RETURN_IF_NOT_OK(GlobalContext::profiling_manager()->GetTracingNode(kDeviceQueueTracingName, &node));
+    profiling_node = std::dynamic_pointer_cast<DeviceQueueTracing>(node);
+    batch_start_time = ProfilingTime::GetCurMilliSecond();
+    connector_capacity = ChildOpConnectorCapacity();
+  }
+#else
+  bool is_profiling_enable = false;
+#endif
+#ifdef ENABLE_DUMP_IR
+  MS_LOG(WARNING) << "lzylog SendDataToAscendPipeline2.";
+  RETURN_IF_NOT_OK(md_channel_info_->RecordBatchQueue(ChildOpConnectorSize()));
+  MS_LOG(WARNING) << "lzylog SendDataToAscendPipeline3.";
+  RETURN_IF_NOT_OK(md_channel_info_->RecordPreprocessBatch(0));
+  MS_LOG(WARNING) << "lzylog SendDataToAscendPipeline4.";
+#endif
+#ifndef ENABLE_SECURITY
+  batch_record_start = ProfilingTime::GetCurMilliSecond();
+#endif
+  thread_local size_t cnt = 0;
+  TensorRow curr_row;
+  RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
+  MS_LOG(WARNING) << "lzylog FetchNextTensorRow for step: " << ++cnt << ", eoe: " << curr_row.eoe();
+  first_fetch_flag_ = true;
+
+  MS_LOG(INFO) << "Begin to send data to device, channel name: " << channel_name_;
+
+  while (!curr_row.eof() && !is_break_loop) {
+    while (!curr_row.eoe() && !is_break_loop) {
+      RETURN_IF_NOT_OK(FilterMetadata(&curr_row));
+      RETURN_IF_NOT_OK(CheckExceptions(curr_row));
+      WaitContinueSignal();
+#ifdef ENABLE_DUMP_IR
+      RETURN_IF_NOT_OK(md_channel_info_->RecordBatchQueue(ChildOpConnectorSize()));
+      RETURN_IF_NOT_OK(md_channel_info_->RecordPreprocessBatch(send_batch));
+      RETURN_IF_NOT_OK(md_channel_info_->RecordPushStartTime());
+#endif
+#ifndef ENABLE_SECURITY
+      DetectPerBatchTime(&batch_record_start, &batch_record_end);
+#endif
+      PrintBeginInfoWhenFirstBatch(first_push_flag_);
+      // when training stopped, handle might have been destroyed immediately
+      if (ascend_data_queue_ != nullptr && !ascend_data_queue_->IsOpen()) {
+        MS_LOG(WARNING) << "Thread has already been terminated.";
+        is_break_loop = true;
+        continue;
+      }
+      // RETURN_IF_NOT_OK(SendRowToTdt(curr_row, is_profiling_enable, &tdt_cost));
+      RETURN_IF_NOT_OK(PushDataToCacheQueue(curr_row));
+      PrintEndInfoWhenFirstBatch(&first_push_flag_);
+#ifndef ENABLE_SECURITY
+      ProfilingRecorder(is_profiling_enable, profiling_node, send_batch, tdt_cost, &batch_start_time, &end_time,
+                        connector_capacity, connector_size);
+      batch_record_start = ProfilingTime::GetCurMilliSecond();
+#endif
+      send_batch++;
+      MS_LOG(INFO) << "Have sent " << send_batch << " batch(es) to device, channel name: " << channel_name_;
+#ifdef ENABLE_DUMP_IR
+      RETURN_IF_NOT_OK(md_channel_info_->RecordBatchQueue(ChildOpConnectorSize()));
+      RETURN_IF_NOT_OK(md_channel_info_->RecordPreprocessBatch(send_batch));
+      RETURN_IF_NOT_OK(md_channel_info_->RecordPushEndTime());
+#endif
+
+      if (total_batch_ > 0 && send_batch >= total_batch_) {
+        MS_LOG(WARNING) << "lzylog break in step: " << cnt << ", send_batch: " << send_batch
+                        << ", tatal batch: " << total_batch_;
+        is_break_loop = true;
+        break;
+      }
+
+      // wait when sending num is not 0, and sending num no larger than already sending batch
+      LimitSendingBatches(send_batch, &sending_num, cfg);
+
+#ifndef ENABLE_SECURITY
+      RecordProfilingData(is_profiling_enable, false, &connector_size, &connector_capacity, &send_batch);
+#endif
+      RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
+      MS_LOG(WARNING) << "lzylog in epoch FetchNextTensorRow for step: " << ++cnt << ", eoe: " << curr_row.eoe()
+                      << ", eof: " << curr_row.eof();
+#ifndef ENABLE_SECURITY
+      uint64_t batch_fetch_end = ProfilingTime::GetCurMilliSecond();
+#endif
+      // if (ascend_data_queue_->QueueType() == "Ascend_MBUF") {
+      //   // Queue control logic for mbuf in host, to prevent from hang/exit abnormally
+      //   // case 1: If mbuf queue memory + next row memory < 2G then continue send, else suspend;
+      //   // case 2: Based on case 1, if element nums in mbuf < max_queue_size then continue send, else suspend;
+      //   // case 3: If row memory >= 1G, can only send 1 row each time, queue_size will always in [0, 1];
+      //   // note:
+      //   // why need queue control: acltdtSendTensor will hang when queue is full, need to break this thread by
+      //   ourselves
+      //   // how about dynamic shape: yes, memory_per_batch_ collect memory of rows in different shapes.
+      //   // how about row too large(>2G): we can promise the first row will be sent and hang in this while, but we
+      //   dont
+      //   //     know if the device will out of memory. If not oom, send next row, otherwise device returns error.
+
+      //   // Calculate the memory of next row before sending
+      //   size_t queue_size = ascend_data_queue_->QueryQueueSize();
+      //   double row_memory = curr_row.SizeInBytes() / 1024. / 1024. / 1024.;
+      //   memory_per_batch_.push_back(row_memory);
+
+      //   const double max_queue_memory = 2.;
+      //   const size_t max_queue_size = 100;
+      //   const int64_t send_interval = 1000;
+      //   while ((row_memory + CalMbufQueueMemory(queue_size) >= max_queue_memory || queue_size >= max_queue_size) &&
+      //          queue_size != 0) {
+      //     RETURN_IF_INTERRUPTED();
+      //     MS_LOG(DEBUG) << "Mbuf queue size: " << queue_size << ", max queue limit: " << max_queue_size << ". "
+      //                   << "Next row memory: " << row_memory << ", Mbuf memory: " << CalMbufQueueMemory(queue_size);
+
+      //     queue_size = ascend_data_queue_->QueryQueueSize();
+      //     std::this_thread::sleep_for(std::chrono::microseconds(send_interval));
+      //   }
+      // }
+#ifndef ENABLE_SECURITY
+      uint64_t queue_wait_end = ProfilingTime::GetCurMilliSecond();
+      // Skip the time looping in the mbuf queue control, FetchNextTensorRow time is what we need
+      batch_record_start = batch_record_start + (queue_wait_end - batch_fetch_end);
+#endif
+    }
+
+    // send epoch end flag: ACL_TENSOR_DATA_END_OF_SEQUENCE to tdt
+    // RETURN_IF_NOT_OK(SendEpochEndToAscend(curr_row, is_profiling_enable, &tdt_cost, &is_break_loop));
+    RETURN_IF_NOT_OK(SendEpochEndToAscendPipeline(curr_row, is_profiling_enable, &tdt_cost, &is_break_loop));
+
+#ifndef ENABLE_SECURITY
+    RecordProfilingData(is_profiling_enable, true, &connector_size, &connector_capacity, &send_batch);
+#endif
+    RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
+    MS_LOG(WARNING) << "lzylog out epoch FetchNextTensorRow for step: " << ++cnt << ", eoe: " << curr_row.eoe()
+                    << ", eof: " << curr_row.eof();
+  }
+
+  const auto &id_data_queue = DataQueueManager::GetInstance().GetDataQueue(channel_name_).first;
+  MS_EXCEPTION_IF_NULL(id_data_queue);
+  // Empty data info
+  MS_LOG(WARNING) << "lzylog real end send data for channel: " << channel_name_;
+  IdDataInfo *data = new IdDataInfo();
+  MS_EXCEPTION_IF_NULL(data);
+  data->end_of_file_ = true;
+  id_data_queue->Push(data);
+
+  // now we use this flag to judge whether exception raised.
+  if (stop_send_ || !TaskManager::FindMe()->Interrupted()) {
+    send_finished_ = true;
+  }
+  tree_->SetFinished();
+  MS_LOG(INFO) << "ExecutionTree finished. Device queue sent number of batches: " << send_batch;
 
   return Status::OK();
 }

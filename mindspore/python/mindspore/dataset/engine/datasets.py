@@ -1689,6 +1689,7 @@ class Dataset:
         del api_tree
         # Need to terminate the runtime context to avoid the occasional hang problem for
         # Python (with multiprocessing enabled) in sink mode.
+        logger.warning("lzylog run output shapes, call Terminate")
         self.runtime_context.Terminate()
         del self.runtime_context
 
@@ -1728,6 +1729,7 @@ class Dataset:
             del api_tree
             # Need to terminate the runtime context to avoid the occasional hang problem for
             # Python (with multiprocessing enabled) in sink mode.
+            logger.warning("lzylog run output types, call Terminate")
             self.runtime_context.Terminate()
             del self.runtime_context
         return self.saved_output_types
@@ -4025,6 +4027,7 @@ class _ToDevice:
         """
         if hasattr(self, '_runtime_context') and self._runtime_context:
             if hasattr(self, '_to_device') and self._to_device:
+                logger.warning("lzylog run datasets.py::release , call Terminate")
                 self._runtime_context.Terminate()
                 del self._to_device
             del self._runtime_context

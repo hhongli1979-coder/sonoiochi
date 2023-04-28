@@ -491,8 +491,10 @@ PYBIND11_MODULE(_c_expression, m) {
 #endif
 
 #if defined(__linux__) && defined(WITH_BACKEND)
+    MS_LOG(INFO) << "Begin finalize embedding cache scheduler";
     mindspore::runtime::EmbeddingCacheScheduler::GetInstance().Finalize(
       !mindspore::distributed::cluster_exit_with_exception());
+    MS_LOG(INFO) << "End finalize embedding cache scheduler";
 #endif
 
 #ifdef ENABLE_MINDDATA

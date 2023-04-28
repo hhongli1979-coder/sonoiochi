@@ -24,6 +24,7 @@
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_kernel_runtime.h"
 #include "include/backend/distributed/ps/ps_cache/ps_data_prefetch.h"
+#include "include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 
 namespace mindspore {
 namespace device {
@@ -274,30 +275,47 @@ bool AscendTdtQueue::IsOpen() const { return !tdt_handle::IsClosed(); }
 
 DataQueueStatus AscendTdtQueue::Push(std::vector<DataQueueItem> data) {
   MS_LOG(DEBUG) << "TDT channel name is " << channel_name_ << ".";
+  static size_t cnt = 0;
+  MS_LOG(WARNING) << "lzylog begin ascend tdt queue push for step: " << ++cnt;
   acltdtDataset *acl_dataset = nullptr;
   auto ret = Translate(data, &acl_dataset);
+  // MS_LOG(WARNING) << "lzylog ascend tdt queue push 1";
   if (!ret) {
+    // MS_LOG(WARNING) << "lzylog ascend tdt queue push 1";
     DestroyAclDataset(acl_dataset);
+    // MS_LOG(WARNING) << "lzylog ascend tdt queue push 1";
     MS_LOG(ERROR) << "Converting into TDT tensor failed!";
+    // MS_LOG(WARNING) << "lzylog ascend tdt queue push 1";
     return DataQueueStatus::INTERNAL_ERROR;
   }
+  // MS_LOG(WARNING) << "lzylog ascend tdt queue push 1";
 
   // Data prefetch only when PS mode enables cache.
   if (acltdtGetDatasetSize(acl_dataset) > 0) {
+    // MS_LOG(WARNING) << "lzylog ascend tdt queue push 1";
     acltdtDataItem *item0 = acltdtGetDataItem(acl_dataset, 0);
+    // MS_LOG(WARNING) << "lzylog ascend tdt queue push 1";
     std::string item_type;
     ParseType(acltdtGetDataTypeFromItem(item0), &item_type);
-    if (!ps::PsDataPrefetch::GetInstance().PrefetchData(channel_name_, acltdtGetDataAddrFromItem(item0),
+    // MS_LOG(WARNING) << "lzylog ascend tdt queue push 1";
+    if (!embedding_cache_table_manager.enable_pipeline() &&
+        !ps::PsDataPrefetch::GetInstance().PrefetchData(channel_name_, acltdtGetDataAddrFromItem(item0),
                                                         acltdtGetDataSizeFromItem(item0), item_type)) {
       MS_LOG(ERROR) << "PrefetchData failed in when pre-processing sending data.";
+      // MS_LOG(WARNING) << "lzylog ascend tdt queue push 1";
       return DataQueueStatus::INTERNAL_ERROR;
     }
   }
+  // MS_LOG(WARNING) << "lzylog ascend tdt queue push 1";
   auto status = acltdtSendTensor(acl_handle_, acl_dataset, -1);
+  // MS_LOG(WARNING) << "lzylog ascend tdt queue push 1";
   DestroyAclDataset(acl_dataset);
+  // MS_LOG(WARNING) << "lzylog ascend tdt queue push 1";
   if (status != ACL_SUCCESS) {
     // if the device_queue thread had been interrupted by master, just print warning and return success
+    // MS_LOG(WARNING) << "lzylog ascend tdt queue push 1";
     if (tdt_handle::IsClosed()) {
+      MS_LOG(WARNING) << "lzylog ascend tdt queue push 1";
       MS_LOG(WARNING) << "Device queue thread had been interrupted by TdtHandle::DestroyHandle, you can ignore "
                       << "the above error: 'failed to send...'. In this scenario, the training ends first without "
                       << "using all epoch(s) data, and the data preprocessing is blocked by the data "
@@ -308,8 +326,12 @@ DataQueueStatus AscendTdtQueue::Push(std::vector<DataQueueItem> data) {
   }
   auto wingman = DataQueueMgr::GetInstance().GetDataQueue(channel_name_);
   if (wingman != nullptr && wingman->IsOpen() && !data.empty()) {
+    // MS_LOG(WARNING) << "lzylog ascend tdt queue push 1";
     (void)wingman->Push(data);
+    // MS_LOG(WARNING) << "lzylog ascend tdt queue push 1";
   }
+  // MS_LOG(WARNING) << "lzylog ascend tdt queue push 1";
+  MS_LOG(WARNING) << "lzylog end ascend tdt queue push for step: " << cnt;
   return DataQueueStatus::SUCCESS;
 }
 

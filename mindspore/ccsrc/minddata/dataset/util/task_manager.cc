@@ -30,36 +30,49 @@ Status TaskManager::CreateAsyncTask(const std::string &my_name, const std::funct
   // stateLock in shared allowing CreateAsyncTask to run concurrently.
   SharedLock stateLck(&state_lock_);
   // Now double check the state
+  MS_LOG(WARNING) << "lzylog CreateAsyncTask 1.1";
   if (ServiceState() == STATE::kStopInProg || ServiceState() == STATE::kStopped) {
     RETURN_STATUS_ERROR(StatusCode::kMDInterrupted, "TaskManager is shutting down");
   }
+  MS_LOG(WARNING) << "lzylog CreateAsyncTask 1.2";
   RETURN_IF_NOT_OK(GetFreeTask(my_name, f, task, operator_id));
+  MS_LOG(WARNING) << "lzylog CreateAsyncTask 1.3";
   if (vg == nullptr) {
     RETURN_STATUS_UNEXPECTED("TaskGroup is null");
   }
+  MS_LOG(WARNING) << "lzylog CreateAsyncTask 1.4";
   // Previously there is a timing hole where the thread is spawn but hit error immediately before we can set
   // the TaskGroup pointer. We will do the set here before we call run(). The run() will do the registration.
   (*task)->set_task_group(vg);
   // Link to the master lru list.
+  MS_LOG(WARNING) << "lzylog CreateAsyncTask 1.5";
   {
     UniqueLock lck(&lru_lock_);
     lru_.Append(*task);
   }
+  MS_LOG(WARNING) << "lzylog CreateAsyncTask 1.6";
   // Link to the group list as well before we spawn.
   {
     UniqueLock lck(&vg->rw_lock_);
     vg->grp_list_.Append(*task);
+    MS_LOG(WARNING) << "lzylog CreateAsyncTask 1.7";
   }
   // Track all the TaskGroup. Used for control-c
   {
     LockGuard lck(&tg_lock_);
+    MS_LOG(WARNING) << "lzylog CreateAsyncTask 1.8";
     (void)this->grp_list_.insert(vg);
   }
+  MS_LOG(WARNING) << "lzylog CreateAsyncTask 1.9";
   RETURN_IF_NOT_OK((*task)->wp_.Register(vg));
+  MS_LOG(WARNING) << "lzylog CreateAsyncTask 1.10";
   RETURN_IF_NOT_OK((*task)->Run());
+  MS_LOG(WARNING) << "lzylog CreateAsyncTask 1.11";
   // Wait for the thread to initialize successfully.
   RETURN_IF_NOT_OK((*task)->Wait());
+  MS_LOG(WARNING) << "lzylog CreateAsyncTask 1.12";
   (*task)->Clear();
+  MS_LOG(WARNING) << "lzylog CreateAsyncTask 1.13";
   return Status::OK();
 }
 
@@ -293,8 +306,10 @@ Status TaskGroup::CreateAsyncTask(const std::string &my_name, const std::functio
                                   int32_t operator_id) {
   auto pMytask = TaskManager::FindMe();
   // We need to block ~TaskGroup coming otherwise we will deadlock. We will grab the
+  MS_LOG(WARNING) << "lzylog CreateAsyncTask 0.";
   // stateLock in shared allowing CreateAsyncTask to run concurrently.
   SharedLock state_lck(&state_lock_);
+  MS_LOG(WARNING) << "lzylog CreateAsyncTask 0.";
   // Now double check the state
   if (ServiceState() != STATE::kRunning) {
     RETURN_STATUS_ERROR(StatusCode::kMDInterrupted, "Taskgroup is shutting down");
@@ -310,7 +325,9 @@ Status TaskGroup::CreateAsyncTask(const std::string &my_name, const std::functio
       return pMytask->IsMasterThread() ? rc_ : Status(StatusCode::kMDInterrupted);
     }
   }
+  MS_LOG(WARNING) << "lzylog CreateAsyncTask 1.";
   RETURN_IF_NOT_OK(dm.CreateAsyncTask(my_name, f, this, &pTask, operator_id));
+  MS_LOG(WARNING) << "lzylog CreateAsyncTask 2.";
   if (ppTask) {
     *ppTask = pTask;
   }
