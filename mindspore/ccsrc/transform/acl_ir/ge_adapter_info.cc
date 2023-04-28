@@ -29,74 +29,65 @@ void GeAdapterInfo::GetOpType() { info_.op_type = std::move(adapter_->getOpType(
 
 bool GeAdapterInfo::IsDynamicInput(size_t idx) { return adapter_->IsDynInputOp(idx); }
 
-void GeAdapterInfo::GetAclInputsAndOutputs() {
-  auto op_type = adapter_->getOpType();
-  auto op = ge::OperatorFactory::CreateOperator("temp", op_type.c_str());
-  auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
-  if (op_desc == nullptr) {
-    MS_LOG(EXCEPTION) << "Failed to construct operator from type " << info_.op_type;
-  }
-  GetAclInputIndicesMap(op_desc);
-  GetAclOutputIndicesMap(op_desc);
+void GeAdapterInfo::InitAclInputsAndOutputs() {
+  InitParametersMap(adapter_->getInputMap(), adapter_->getDynInputMap(), true);
+  InitParametersMap(adapter_->getOutputMap(), adapter_->getDynOutputMap(), false);
 }
 
-void GeAdapterInfo::GetAclInputIndicesMap(::ge::OpDesc::OpDescPtr op_desc) {
-  GenAclInputIndicesMap(op_desc, adapter_->getInputMap());
-  GenAclInputIndicesMap(op_desc, adapter_->getDynInputMap());
-  if (adapter_->getInputMap().empty() && adapter_->getDynInputMap().empty()) {
-    info_.input_mapping_flags |= GeTensorInfo::kEmptyInput;
-  }
-#ifdef DEBUG_ACL
-  // TODO(fanrui): TO BE DELETED
-  std::ostringstream oss;
-  oss << "GE " << info_.op_type << "'s input map(MindSpore -> GE):";
-  for (const auto &[k, v] : info_.input_idx_ms2ge) {
-    oss << " [" << k << " -> " << v.index << "{" << v.type << "," << std::boolalpha << v.is_after_dynamic << "}]";
-  }
-  MS_LOG(WARNING) << oss.str();
-#endif
-}
+template <typename ParamMap, typename DynParamMap>
+void GeAdapterInfo::InitParametersMap(const ParamMap &params, const DynParamMap &dyn_params, bool is_input) {
+  auto &mapping_flags = is_input ? info_.input_mapping_flags : info_.output_mapping_flags;
+  auto &idx_ms2ge = is_input ? info_.input_idx_ms2ge : info_.output_idx_ms2ge;
+  auto &idx_ge2ms = is_input ? info_.input_idx_ge2ms : info_.output_idx_ge2ms;
 
-void GeAdapterInfo::GetAclOutputIndicesMap(::ge::OpDesc::OpDescPtr op_desc) {
-  GenAclOutputIndicesMap(op_desc, adapter_->getOutputMap());
-  GenAclOutputIndicesMap(op_desc, adapter_->getDynOutputMap());
-  if (adapter_->getOutputMap().empty() && adapter_->getDynOutputMap().empty()) {
-    info_.output_mapping_flags |= GeTensorInfo::kEmptyOutput;
-  }
-#ifdef DEBUG_ACL
-  // TODO(fanrui): TO BE DELETED
-  std::ostringstream oss;
-  oss << "GE " << info_.op_type << "'s output map(MindSpore -> GE):";
-  for (const auto &[k, v] : info_.output_idx_ms2ge) {
-    oss << " [" << k << " -> " << v.index << "{" << v.type << "," << std::boolalpha << v.is_after_dynamic << "}]";
-  }
-  MS_LOG(WARNING) << oss.str();
-#endif
-}
-
-void GeAdapterInfo::GetAclInputNames() {
-  std::map<int, std::string> input_names;
-  for (const auto &[k, v] : adapter_->getInputMap()) {
-    input_names.emplace(k - 1, v.name);
-  }
-  // dynamic input
-  for (const auto &[k, v] : adapter_->getDynInputMap()) {
-    input_names.emplace(k - 1, v.name);
-  }
-  info_.input_names = std::move(input_names);
-}
-
-void GeAdapterInfo::GetAclOutputNames() {
-  std::map<int, std::string> output_names;
-  for (const auto &[k, v] : adapter_->getOutputMap()) {
-    output_names.emplace(k, v.name);
+  if (params.empty() && dyn_params.empty()) {
+    mapping_flags |= GeTensorInfo::kEmptyParam;
+    return;
   }
 
-  // dynamic output
-  for (const auto &[k, v] : adapter_->getDynOutputMap()) {
-    output_names.emplace(k, v.name);
+  // calculate index of dynamic input/output
+  size_t ge_dynmaic_idx = std::numeric_limits<size_t>::max();
+  if (!dyn_params.empty()) {
+    // NOTE: Now only support one dynamic input or output
+    if (dyn_params.size() > 1) {
+      MS_LOG(EXCEPTION) << "Now only suport op with one dynamic input/output, but op " << adapter_->getOpType()
+                        << " has " << dyn_params.size() << " dynamic " << (is_input ? "inputs" : "outputs");
+    }
+    mapping_flags |= GeTensorInfo::kDynamicParam;
+    ge_dynmaic_idx = dyn_params.cbegin()->second.index;
   }
-  info_.output_names = std::move(output_names);
+
+  auto get_ms_idx = [is_input](int index) {
+    // for anf cnode, the 1st input is primitive name, so for input the real input index is `index - 1`
+    return is_input ? index - 1 : index;
+  };
+
+  // process required/optional inputs or required outputs
+  for (const auto &[k, v] : params) {
+    int ms_idx = get_ms_idx(k);
+    uint32_t ge_idx = static_cast<uint32_t>(v.index);
+    // MindSpore Index --> GE Info
+    if constexpr (std::is_same<std::remove_cv_t<decltype(v)>, InputDesc>::value) {
+      idx_ms2ge[ms_idx] = Ms2GeParamInfo{
+        ge_idx, v.name, v.type == InputDesc::OPTIONAL ? Ms2GeParamInfo::OPTIONAL : Ms2GeParamInfo::REQUIRED,
+        ge_idx > ge_dynmaic_idx};
+    } else {
+      idx_ms2ge[ms_idx] = Ms2GeParamInfo{ge_idx, v.name, Ms2GeParamInfo::REQUIRED, ge_idx > ge_dynmaic_idx};
+    }
+
+    // input/output: GE(GraphEngine) Index --> MindSpore Index
+    idx_ge2ms[ge_idx] = ms_idx;
+  }
+
+  // process dynamic inputs/outputs
+  for (const auto &[k, v] : dyn_params) {
+    int ms_idx = get_ms_idx(k);
+    uint32_t ge_idx = static_cast<uint32_t>(v.index);
+    // MindSpore Index --> GE Info
+    idx_ms2ge[ms_idx] = Ms2GeParamInfo{ge_idx, v.name, Ms2GeParamInfo::DYNAMIC, ge_idx > ge_dynmaic_idx};
+    // input/output: GE(GraphEngine) Index --> MindSpore Index
+    idx_ge2ms[ge_idx] = ms_idx;
+  }
 }
 
 void GeAdapterInfo::GetInputSupportedDataType() {
@@ -202,9 +193,7 @@ void GeAdapterInfo::InitInfo() {
   GetInputToAttrMap();
   GetAttrToInputMap();
 
-  GetAclInputsAndOutputs();
-  GetAclInputNames();
-  GetAclOutputNames();
+  InitAclInputsAndOutputs();
   MS_LOG(INFO) << "INIT INFO:" << info_.op_type << " -- " << info_.input_supported_dtypes[0] << " --- "
                << info_.output_supported_dtypes[0];
 }

@@ -34,8 +34,11 @@ using ShapeVector = std::vector<int64_t>;
 using TensorPtr = mindspore::tensor::TensorPtr;
 
 struct Ms2GeParamInfo {
+  enum ParamType : uint8_t { REQUIRED, OPTIONAL, DYNAMIC };
+
   uint32_t index;
-  uint8_t type;
+  std::string name;
+  enum ParamType type;
   bool is_after_dynamic = false;
 };
 
@@ -48,19 +51,11 @@ struct GeTensorInfo {
   mindspore::HashMap<size_t, std::string> attr_input_map;
 
   // Input/Output
-  enum InputMappingFlag {
-    kDynamicInput = 1 << 0,   // has dynamic input
-    kOptionalInput = 1 << 1,  // has optional input
-    kPermutedInput = 1 << 2,  // input sequence changed
-    kEmptyInput = 1 << 3      // empty input
+  enum ParamMappingFlag {
+    kDynamicParam = 1 << 0,  // has dynamic input/output
+    kEmptyParam = 1 << 1     // empty input/output
   };
-  enum OutputMappingFlag {
-    kDynamicOutput = 1 << 0,   // has dynamic output
-    kPermutedOutput = 1 << 1,  // output sequence changed
-    kEmptyOutput = 1 << 2      // empty output
-  };
-  std::map<int, std::string> input_names;
-  std::map<int, std::string> output_names;
+
   // map input/output indices of operator from MindSpore frontend to GraphEngine backend
   // K: MindSpore operator input index, V: GE operator input index and type info
   std::map<int, Ms2GeParamInfo> input_idx_ms2ge;
@@ -89,8 +84,6 @@ class GeAdapterInfo {
   const std::map<std::string, std::string> &attr_map() const { return info_.attr_map; }
   const std::map<uint32_t, std::string> &input_attr_map() const { return info_.input_attr_map; }
   const mindspore::HashMap<size_t, std::string> &attr_input_map() const { return info_.attr_input_map; }
-  const std::map<int, std::string> &input_names() const { return info_.input_names; }
-  const std::map<int, std::string> &output_names() const { return info_.output_names; }
 
   // Get number of inputs in mindspore operator prototype, not the real number of inputs
   size_t GetNumInputsOfMsOpProto() const {
@@ -174,91 +167,11 @@ class GeAdapterInfo {
  private:
   void GetOpType();
 
-  // TODO(fanrui): New input/output
-  void GetAclInputsAndOutputs();
-
-  template <typename MapType>
-  void GenAclInputIndicesMap(::ge::OpDesc::OpDescPtr op_desc, const MapType &input_map) {
-    auto &inputs = op_desc->GetIrInputs();
-    // ge input index of first dynamic input
-    size_t ge_dynmaic_idx = inputs.size();
-    for (size_t i = 0; i < inputs.size(); ++i) {
-      if (inputs[i].second == ::ge::kIrInputDynamic) {
-        ge_dynmaic_idx = i;
-        break;
-      }
-    }
-    for (const auto &[k, v] : input_map) {
-      bool found = false;
-      for (uint32_t ge_idx = 0; ge_idx < inputs.size(); ge_idx++) {
-        if (inputs[ge_idx].first == v.name) {
-          if (inputs[ge_idx].second == ::ge::kIrInputDynamic) {
-            info_.input_mapping_flags |= GeTensorInfo::kDynamicInput;
-          } else if (inputs[ge_idx].second == ::ge::kIrInputOptional) {
-            info_.input_mapping_flags |= GeTensorInfo::kOptionalInput;
-          }
-          // for anf cnode, the 1st input is primitive name, so the real input index is `k - 1`
-          int ms_idx = k - 1;
-          // input: MindSpore Index --> GE(GraphEngine) Index Info
-          info_.input_idx_ms2ge[ms_idx] = Ms2GeParamInfo{ge_idx, inputs[ge_idx].second, ge_idx > ge_dynmaic_idx};
-          if (ms_idx != static_cast<int>(ge_idx)) {
-            info_.input_mapping_flags |= GeTensorInfo::kPermutedInput;
-          }
-          // input: GE(GraphEngine) Index --> MindSpore Index
-          info_.input_idx_ge2ms[ge_idx] = ms_idx;
-          found = true;
-          break;
-        }
-      }
-      if (!found) {
-        MS_LOG(EXCEPTION) << " Can not find input param '" << v.name << "' in GE operator " << info_.op_type;
-      }
-    }
-  }
-
-  void GetAclInputIndicesMap(::ge::OpDesc::OpDescPtr op_desc);
-
-  template <typename MapType>
-  void GenAclOutputIndicesMap(::ge::OpDesc::OpDescPtr op_desc, const MapType &output_map) {
-    auto &outputs = op_desc->GetIrOutputs();
-    // ge output index of first dynamic output
-    size_t ge_dynmaic_idx = outputs.size();
-    for (size_t i = 0; i < outputs.size(); ++i) {
-      if (outputs[i].second == ::ge::kIrOutputDynamic) {
-        ge_dynmaic_idx = i;
-        break;
-      }
-    }
-    for (const auto &[k, v] : output_map) {
-      bool found = false;
-      for (uint32_t ge_idx = 0; ge_idx < outputs.size(); ge_idx++) {
-        if (outputs[ge_idx].first == v.name) {
-          if (outputs[ge_idx].second == ::ge::kIrOutputDynamic) {
-            info_.output_mapping_flags |= GeTensorInfo::kDynamicOutput;
-          }
-          int ms_idx = k;
-          // output: MindSpore Index --> GE(GraphEngine) Index Info
-          info_.output_idx_ms2ge[ms_idx] = Ms2GeParamInfo{ge_idx, outputs[ge_idx].second, ge_idx > ge_dynmaic_idx};
-          if (ms_idx != static_cast<int>(ge_idx)) {
-            info_.output_mapping_flags |= GeTensorInfo::kPermutedOutput;
-          }
-          // output: GE(GraphEngine) Index --> MindSpore Index
-          info_.output_idx_ge2ms[ge_idx] = ms_idx;
-          found = true;
-          break;
-        }
-      }
-      if (!found) {
-        MS_LOG(EXCEPTION) << " Can not find output param '" << v.name << "' in backend operator " << info_.op_type;
-      }
-    }
-  }
-
-  void GetAclOutputIndicesMap(::ge::OpDesc::OpDescPtr op_desc);
+  void InitAclInputsAndOutputs();
+  template <typename ParamMap, typename DynParamMap>
+  void InitParametersMap(const ParamMap &params, const DynParamMap &dyn_params, bool is_input);
 
   bool IsDynamicInput(size_t idx);
-  void GetAclInputNames();
-  void GetAclOutputNames();
 
   // attr
   void GetAttrMap();

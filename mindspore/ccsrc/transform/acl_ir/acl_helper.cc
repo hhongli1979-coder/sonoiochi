@@ -55,7 +55,7 @@ TypeId ConvertGeType(GeDataType type) {
 bool AclHelper::CheckDefaultSupportFormat(const string &format) {
   static std::set<std::string> default_support = {kOpFormat_DEFAULT, kOpFormat_ND,    kOpFormat_NCHW,
                                                   kOpFormat_NHWC,    kOpFormat_NDHWC, kOpFormat_NCDHW};
-  return default_support.find(format) !=  default_support.end();
+  return default_support.find(format) != default_support.end();
 }
 
 KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
@@ -106,7 +106,7 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
     if (!std::any_of(
           input_supported_dtypes[ms_proto_idx].begin(), input_supported_dtypes[ms_proto_idx].end(),
           [base_type, ge_input_info](const ::ge::DataType ge_type) { return ConvertGeType(ge_type) == base_type; })) {
-      if (base_type == kMetaTypeNone && ge_input_info.type == ::ge::kIrInputOptional) {
+      if (base_type == kMetaTypeNone && ge_input_info.type == Ms2GeParamInfo::OPTIONAL) {
         MS_LOG(WARNING) << "Input is a placeholder, continue!";
         continue;
       }
@@ -115,7 +115,7 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
       return UNKNOWN_KERNEL_TYPE;
     }
 
-    if (ge_input_info.type == ::ge::kIrInputDynamic) {
+    if (ge_input_info.type == Ms2GeParamInfo::DYNAMIC) {
       std::vector<int64_t> dyn_input_sizes = {};
       if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode)) {
         dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrDynInputSizes);
@@ -133,8 +133,8 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
   // check whether all outputs are matched
   auto output_supported_dtypes = info->output_supported_dtypes();
   auto output_flags = info->GetOutputMappingFlags();
-  size_t output_num = ((output_flags & GeTensorInfo::kDynamicOutput) == 0) ? info->GetNumOutputsOfMsOpProto()
-                                                                           : AnfAlgo::GetOutputTensorNum(node);
+  size_t output_num = ((output_flags & GeTensorInfo::kDynamicParam) == 0) ? info->GetNumOutputsOfMsOpProto()
+                                                                          : AnfAlgo::GetOutputTensorNum(node);
 
   auto is_support = [&node, &output_supported_dtypes](size_t i) {
     auto base_type = common::AnfAlgo::GetOutputInferDataType(node, i);
@@ -150,7 +150,7 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
   };
 
   // operator has dynamic output
-  if ((info->GetOutputMappingFlags() & GeTensorInfo::kDynamicOutput) != 0) {
+  if ((info->GetOutputMappingFlags() & GeTensorInfo::kDynamicParam) != 0) {
     if (info->GetNumOutputsOfMsOpProto() == 1) {
       return is_support(0) ? ACL_KERNEL : UNKNOWN_KERNEL_TYPE;
     } else {

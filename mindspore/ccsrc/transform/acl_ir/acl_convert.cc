@@ -235,10 +235,9 @@ void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, std::map<uint32_t
                                      const std::vector<TensorParams> &input_params) {
   auto &prim_name = prim->name();
   auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
-  auto input_names = info->input_names();
   auto flags = info->GetInputMappingFlags();
 
-  if ((flags & GeTensorInfo::kEmptyInput) != 0) {
+  if ((flags & GeTensorInfo::kEmptyParam) != 0) {
     return;
   }
 
@@ -280,18 +279,16 @@ void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, std::map<uint32_t
     }
 
     auto &ge_input_info = opt_ge_input_info.value();
-    size_t count = (ge_input_info.type == ::ge::kIrInputDynamic ? num_folded_inputs_ : 1);
+    size_t count = (ge_input_info.type == Ms2GeParamInfo::DYNAMIC ? num_folded_inputs_ : 1);
     size_t ge_start_idx = (ge_input_info.is_after_dynamic ? ge_input_info.index + count - 1 : ge_input_info.index);
     AclDumpString dump_str;
 
     for (size_t i = 0; i < count; i++) {
       auto [dev_address, host_tensor] = get_input_param(ms_idx, ms_real_idx);
       std::string arg_name =
-        (ge_input_info.type == ::ge::kIrInputDynamic ? input_names[ms_idx] + std::to_string(i) : input_names[ms_idx]);
+        (ge_input_info.type == Ms2GeParamInfo::DYNAMIC ? ge_input_info.name + std::to_string(i) : ge_input_info.name);
       size_t acl_real_input_idx = ge_start_idx + i;
-      // TODO(REMOVE)
-      MS_LOG(INFO) << "wyc debug, ConvertToAclInput, fill acl real input " << acl_real_input_idx
-                   << " use ms real input " << ms_real_idx;
+      MS_LOG(INFO) << "Fill acl real input " << acl_real_input_idx << " use ms real input " << ms_real_idx;
       auto [acl_desc, acl_data] =
         (host_tensor != nullptr)
           ? ConvertTensorToAclDesc(host_tensor, input_params[ms_real_idx], arg_name, true, &dump_str)
@@ -311,19 +308,18 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
   auto flags = info->GetOutputMappingFlags();
 
   // pre-allocate output bufer
-  size_t num_max_outputs = ((flags & GeTensorInfo::kDynamicOutput) ? outputs.size() : info->GetNumOutputsOfMsOpProto());
+  size_t num_max_outputs = ((flags & GeTensorInfo::kDynamicParam) ? outputs.size() : info->GetNumOutputsOfMsOpProto());
   output_str_.clear();
   output_str_.resize(num_max_outputs);
   runner_.ResizeOpOutputs(num_max_outputs);
 
-  if ((flags & GeTensorInfo::kEmptyOutput) != 0) {
+  if ((flags & GeTensorInfo::kEmptyParam) != 0) {
     return;
   }
 
-  auto output_names = info->output_names();
   // NOTE: suppose there is only one dynamic output
   size_t num_folded_outputs =
-    ((flags & GeTensorInfo::kDynamicOutput) ? outputs.size() - info->GetNumOutputsOfMsOpProto() + 1 : 0);
+    ((flags & GeTensorInfo::kDynamicParam) ? outputs.size() - info->GetNumOutputsOfMsOpProto() + 1 : 0);
   // NOTE: num of real outputs params may larger than `info->GetNumOutputsOfMsOpProto()`, e.g. ApplyAdagradV2, ApplyAdam
   size_t num_real_outputs = outputs.size();
   size_t ms_real_idx = 0;
@@ -342,18 +338,16 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
     }
 
     auto &ge_output_info = opt_ge_output_info.value();
-    size_t count = (ge_output_info.type == ::ge::kIrOutputDynamic ? num_folded_outputs : 1);
+    size_t count = (ge_output_info.type == Ms2GeParamInfo::DYNAMIC ? num_folded_outputs : 1);
     size_t ge_start_idx = (ge_output_info.is_after_dynamic ? ge_output_info.index + count - 1 : ge_output_info.index);
     AclDumpString dump_str;
 
     for (size_t i = 0; i < count; i++) {
-      std::string arg_name = (ge_output_info.type == ::ge::kIrOutputDynamic ? output_names[ms_idx] + std::to_string(i)
-                                                                            : output_names[ms_idx]);
+      std::string arg_name = (ge_output_info.type == Ms2GeParamInfo::DYNAMIC ? ge_output_info.name + std::to_string(i)
+                                                                             : ge_output_info.name);
 
       size_t acl_real_output_idx = ge_start_idx + i;
-      // TODO(REMOVE)
-      MS_LOG(INFO) << "wyc debug, ConvertToAclInput, fill acl real output " << acl_real_output_idx
-                   << " use ms real output " << ms_real_idx;
+      MS_LOG(INFO) << "Fill acl real output " << acl_real_output_idx << " use ms real output " << ms_real_idx;
       auto [acl_desc, acl_data] =
         ConvertTensorToAclDesc(outputs[ms_real_idx], output_params[ms_real_idx], arg_name, false, &dump_str);
 
@@ -371,7 +365,6 @@ void AclConverter::ConvertAttrToAclInput(const mindspore::HashMap<std::string, V
                                          std::vector<TensorParams> &params) {
   MS_LOG(DEBUG) << "Start convert attr to acl input";
   auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
-  auto input_names = info->input_names();
   for (const auto &[input_idx, ms_attr_name] : info->attr_input_map()) {
     auto iter = attrs.find(ms_attr_name);
     if (iter == attrs.end()) {
@@ -388,7 +381,7 @@ void AclConverter::ConvertAttrToAclInput(const mindspore::HashMap<std::string, V
     }
 
     auto &ge_input_info = opt_ge_input_info.value();
-    if (ge_input_info.type == ::ge::kIrInputDynamic) {
+    if (ge_input_info.type == Ms2GeParamInfo::DYNAMIC) {
       MS_LOG(EXCEPTION) << "Mindspore attribute " << ms_attr_name << " mapped to a dynamic GE input";
     }
     size_t acl_real_input_idx =
@@ -400,8 +393,7 @@ void AclConverter::ConvertAttrToAclInput(const mindspore::HashMap<std::string, V
     attr_coverter.ConvertValueToRealType(iter->second, ms_attr_name, *this, &new_params);
     auto input_tensor = attr_coverter.GetTensor();
     inputs_on_host.emplace(std::pair{input_idx, input_tensor});
-    auto [acl_desc, acl_data] =
-      ConvertTensorToAclDesc(input_tensor, new_params, input_names[input_idx], true, &dump_str);
+    auto [acl_desc, acl_data] = ConvertTensorToAclDesc(input_tensor, new_params, ge_input_info.name, true, &dump_str);
     input_str_[acl_real_input_idx] = dump_str;
     runner_.SetInput(acl_real_input_idx, acl_desc, acl_data);
     MS_LOG(INFO) << "Fill acl real input " << acl_real_input_idx << " with attribute " << ms_attr_name
@@ -468,7 +460,7 @@ void AclConverter::ResizeAclOpInputs(const PrimitivePtr &prim) {
   auto flags = info->GetInputMappingFlags();
   size_t num_max_inputs = info->GetNumInputsOfMsOpProto();
 
-  if (flags & GeTensorInfo::kDynamicInput) {
+  if (flags & GeTensorInfo::kDynamicParam) {
     std::vector<int64_t> dyn_input_sizes = {};
     if (prim->HasAttr(kAttrDynInputSizes)) {
       dyn_input_sizes = GetValue<std::vector<int64_t>>(prim->GetAttr(kAttrDynInputSizes));
