@@ -316,25 +316,9 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
     session_->ConstructKernelGraph(nodes, outputs, device_terget, true, IsEnableZeroCopy(run_in_pynative));
   MS_EXCEPTION_IF_NULL(graph);
   SetRunGraphBySingleOpFlag(graph);
-  //  opt::EliminateIllegalDataTypePass(graph);
-  //  SetGraphDependency(graph, segment);
-  //
-  //  // Unify the MindIR, must be before of the graph optimization.
-  //  auto deprecated_kernel_executor =
-  //    dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->GetKernelExecutor(false).get());
-  //  if (deprecated_kernel_executor != nullptr) {
-  //    deprecated_kernel_executor->UnifyMindIR(graph);
-  //  } else {
-  //    opt::CommonUnifyMindIR(graph);
-  //  }
-  //
-  //  // The graph common optimization.
-  //  graph->UpdateGraphAquireGilAttr();
-  //  opt::BackendCommonOptimization(graph);
-  //  opt::EliminateIllegalDataTypePass(graph);
   SetGraphDependency(graph, segment);
   graph->UpdateGraphAquireGilAttr();
-  opt::OptimizationWithoutBackendXXX(graph);
+  opt::OptimizationWithoutBackend(graph);
   // Unify the MindIR, must be before of the graph optimization.
   auto kernel_executor = device_context->GetKernelExecutor(false);
   if (kernel_executor != nullptr) {
@@ -436,7 +420,7 @@ GraphId GraphCompiler::CompileDynamicGraph(const GraphSegmentPtr &segment, const
   graph->set_flag(kFlagEnableRunGraphBySingleOp, true);
 
   //  OptimizeDynamicGraph(graph, device_context);
-  opt::OptimizationWithoutBackendXXX(graph);
+  opt::OptimizationWithoutBackend(graph);
   // Unify the MindIR, must be before of the graph optimization.
   auto kernel_executor = device_context->GetKernelExecutor(true);
   if (kernel_executor != nullptr) {
@@ -489,7 +473,7 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
     graph->set_attrs(func_graph->attrs());
     // Convert the illegal data type.
     //    opt::EliminateIllegalDataTypePass(graph);
-    opt::OptimizationWithoutBackendXXX(graph);
+    opt::OptimizationWithoutBackend(graph);
   }
 
   // Unify the MindIR, must be before of the graph optimization.
