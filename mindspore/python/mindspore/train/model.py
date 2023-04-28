@@ -1493,9 +1493,35 @@ class Model:
             Tensor, array(s) of predictions.
         """
         def _get_lite_context(lite_context_input):
-            lite_context_input.target = [context.get_context("device_target")]
-            lite_context_input.cpu.thread_num = 1
-            lite_context_input.cpu.thread_affinity_mode = 2
+            """If new Lite Context properties are added, pls refresh 'lite_context_properties'."""
+            lite_context_dict: dict = context.get_context('lite_context')
+
+            lite_context_input.target = [lite_context_dict.get('target')]
+            lite_context_properties = {
+                "cpu": ["inter_op_parallel_num", "precision_mode", "thread_num",
+                        "thread_affinity_mode", "thread_affinity_core_list"],
+                "gpu": ["device_id", "precision_mode"],
+                "ascend": ["device_id", "precision_mode", "provider", "rank_id"]
+            }
+            if lite_context_dict.get('target') == 'cpu':
+                for single_property in lite_context_properties.get('cpu'):
+                    context_value = lite_context_dict.get(single_property)
+                    if context_value:
+                        setattr(lite_context_input.cpu, single_property, context_value)
+            elif lite_context_dict.get('target') == 'gpu':
+                for single_property in lite_context_properties.get('gpu'):
+                    context_value = lite_context_dict.get(single_property)
+                    if context_value:
+                        setattr(lite_context_input.gpu, single_property, context_value)
+            elif lite_context_dict.get('target') == 'ascend':
+                for single_property in lite_context_properties.get('ascend'):
+                    context_value = lite_context_dict.get(single_property)
+                    if context_value:
+                        setattr(lite_context_input.ascend, single_property, context_value)
+            else:
+                raise RuntimeError(f"For set Lite Context, target should be in ['cpu', 'gpu', 'ascend'], "
+                                   f"but got {lite_context_dict.get('target')}")
+
             return lite_context_input
 
         if not self._mindspore_lite:
