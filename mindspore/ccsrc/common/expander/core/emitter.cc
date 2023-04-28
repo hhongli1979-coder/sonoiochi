@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,6 +20,8 @@
 #include <functional>
 #include <unordered_set>
 #include <utility>
+#include "include/common/utils/convert_utils.h"
+#include "ir/functor.h"
 #include "ops/primitive_c.h"
 #include "utils/anf_utils.h"
 #include "utils/check_convert_utils.h"
@@ -55,6 +57,11 @@ std::pair<bool, std::vector<int64_t>> GetIntList(const NodePtr &node) {
   }
   return std::make_pair(false, std::vector<int64_t>{});
 }
+
+ValuePtr CreateZeroScalar(const TypePtr &type) {
+  auto tensor = std::make_shared<tensor::Tensor>(0, type);
+  return CreateValueFromTensor(tensor);
+}
 }  // namespace
 
 NodePtr Emitter::Emit(const std::string &op_name, const NodePtrList &inputs, const DAttr &attrs) const {
@@ -63,7 +70,7 @@ NodePtr Emitter::Emit(const std::string &op_name, const NodePtrList &inputs, con
   PrimitivePtr primc = nullptr;
   if (iter == op_primc_fns.end()) {
     primc = std::make_shared<ops::PrimitiveC>(op_name);
-    primc->SetAttrs(attrs);
+    (void)primc->SetAttrs(attrs);
   } else {
     primc = iter->second();
     if (!attrs.empty()) {
@@ -72,10 +79,10 @@ NodePtr Emitter::Emit(const std::string &op_name, const NodePtrList &inputs, con
       }
     }
   }
-  return EmitOp(primc, inputs, attrs);
+  return EmitOp(primc, inputs);
 }
 
-NodePtr Emitter::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs, const DAttr &attrs) const {
+NodePtr Emitter::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs) const {
   AnfNodePtrList cnode_inputs = {NewValueNode(prim)};
   cnode_inputs.reserve(inputs.size() + 1);
   (void)std::transform(inputs.cbegin(), inputs.cend(), std::back_inserter(cnode_inputs), [](const NodePtr &no) {
@@ -184,7 +191,7 @@ NodePtr Emitter::Tile(const NodePtr &node, const NodePtr &multiples) const {
 NodePtr Emitter::ZerosLike(const NodePtr &node) const {
   if (node->isa<ValueNode>()) {
     if (node->dtype()->type_id() == kMetaTypeNone) {
-      return Emit(prim::kZerosLike, {Tensor(0)});
+      return Tensor(0);
     }
     auto value_node = node->get<ValueNodePtr>();
     MS_EXCEPTION_IF_NULL(value_node);
@@ -192,11 +199,13 @@ NodePtr Emitter::ZerosLike(const NodePtr &node) const {
     MS_EXCEPTION_IF_NULL(v);
     if (v->isa<ValueSequence>()) {
       auto sh = GetValue<std::vector<int64_t>>(v);
-      return Emit(prim::kZerosLike, {Tensor(sh)});
-    } else if (v->isa<Scalar>() || v->isa<Type>()) {
-      return Emit(prim::kZerosLike, {Tensor(0, v->type())});
+      return Tensor(sh);
+    } else if (v->isa<Scalar>()) {
+      return EmitValue(CreateZeroScalar(v->type()));
+    } else if (v->isa<Type>()) {
+      return Tensor(0, v->type());
     } else if (v->isa<Monad>()) {
-      return Emit(prim::kZerosLike, {Tensor(0)});
+      return Tensor(0);
     }
   }
 
@@ -207,7 +216,6 @@ NodePtr Emitter::ZerosLike(const NodePtr &node) const {
     return Emit(prim::kZerosLike, {node});
   } else if (abs->isa<abstract::AbstractMonad>() || abs->isa<abstract::AbstractType>() ||
              abs->isa<abstract::AbstractNone>()) {
-    // To prevent return input directly, and return a operator for latter cnode link.
     return node;
   } else if (abs->isa<abstract::AbstractSequence>()) {
     auto sequence_abs = abs->cast<abstract::AbstractSequencePtr>();
@@ -216,7 +224,8 @@ NodePtr Emitter::ZerosLike(const NodePtr &node) const {
     }
     return Emit(prim::kSequenceZerosLike, {node});
   } else if (abs->isa<abstract::AbstractScalar>()) {
-    return Emit(prim::kZerosLike, {Tensor(0, abs->BuildType())});
+    auto value = CreateZeroScalar(abs->BuildType());
+    return EmitValue(value);
   }
 
   MS_LOG(EXCEPTION) << "Cannot emit ZerosLike for " << node->get()->ToString() << " with abstract " << abs;
@@ -235,11 +244,11 @@ NodePtr Emitter::Fill(int64_t value, const ShapeVector &shape, TypeId data_type)
 }
 
 std::pair<bool, ShapeVector> Emitter::NeedReduce(const ShapeVector &shape, const std::vector<int64_t> &axis,
-                                                 bool keep_dim) const {
+                                                 bool keep_dim, bool skip_mode) const {
   if (IsDynamic(shape)) {
     return std::make_pair(true, shape);
   }
-  if (shape.empty()) {
+  if (shape.empty() || (skip_mode && axis.empty())) {
     return std::make_pair(false, shape);
   }
   auto rank = SizeToLong(shape.size());
@@ -279,11 +288,12 @@ std::pair<bool, ShapeVector> Emitter::NeedReduce(const ShapeVector &shape, const
   return std::make_pair(need_reduce, out_shape);
 }
 
-std::pair<bool, ShapeVector> Emitter::NeedReduce(const NodePtr &shape, const NodePtr &axis, bool keep_dim) const {
+std::pair<bool, ShapeVector> Emitter::NeedReduce(const NodePtr &shape, const NodePtr &axis, bool keep_dim,
+                                                 bool skip_mode) const {
   auto [shape_success, shape_value] = GetIntList(shape);
   auto [axis_success, axis_value] = GetIntList(axis);
   if (shape_success && axis_success) {
-    return NeedReduce(shape_value, axis_value, keep_dim);
+    return NeedReduce(shape_value, axis_value, keep_dim, skip_mode);
   }
   ShapeVector v;
   return std::make_pair(true, v);
@@ -291,7 +301,7 @@ std::pair<bool, ShapeVector> Emitter::NeedReduce(const NodePtr &shape, const Nod
 
 NodePtr Emitter::ReduceSum(const NodePtr &x, const NodePtr &axis, bool keep_dims, bool skip_mode) const {
   MS_EXCEPTION_IF_NULL(x);
-  auto need_reduce = NeedReduce(Shape(x), axis, keep_dims);
+  auto need_reduce = NeedReduce(Shape(x), axis, keep_dims, skip_mode);
   if (!need_reduce.first) {
     return Reshape(x, need_reduce.second);
   }
@@ -309,7 +319,7 @@ NodePtr Emitter::ReduceSum(const NodePtr &x, const ShapeVector &axis, bool keep_
       MS_LOG(DEBUG) << "For ReduceSum, it may wrong with a empty axis for dynamic rank case.";
     } else {
       for (int64_t i = 0; i < SizeToLong(shape.size()); i++) {
-        (void)real_axis.emplace_back(i);
+        real_axis.push_back(i);
       }
     }
   }
@@ -327,40 +337,68 @@ NodePtr Emitter::Gather(const NodePtr &params, const NodePtr &indices, int64_t a
   return Gather(params, indices, Tensor(axis, kInt64), batch_dims);
 }
 
-NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &shape_func,
-                               const ops::InferFunc &infer_func,
+namespace deprecated {
+class DeprecatedShapeCalcFunctor : public ShapeCalcFunctor {
+ public:
+  // cppcheck-suppress unknownMacro
+  DECLARE_SHAPE_CALC(DeprecatedShapeCalcFunctor)
+  DeprecatedShapeCalcFunctor(const ShapeFunc &shape_func, const InferFunc &infer_func)
+      : ShapeCalcFunctor("DeprecatedShapeCalcFunctor"), shape_func_(shape_func), infer_func_(infer_func) {}
+
+  ShapeArray Calc(const ShapeArray &shape_array) const override {
+    MS_EXCEPTION_IF_NULL(shape_func_);
+    return shape_func_(shape_array);
+  }
+
+  std::vector<int64_t> Infer(const ShapeArray &shape_array, const HashSet<size_t> &unknown_inputs) const override {
+    MS_EXCEPTION_IF_NULL(infer_func_);
+    return infer_func_(shape_array, std::unordered_set<size_t>(unknown_inputs.begin(), unknown_inputs.end()));
+  }
+
+ protected:
+  ShapeFunc shape_func_{nullptr};
+  InferFunc infer_func_{nullptr};
+};
+}  // namespace deprecated
+
+NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const deprecated::ShapeFunc &shape_func,
+                               const deprecated::InferFunc &infer_func,
                                const std::vector<int64_t> &value_depend_indices) const {
-  MS_EXCEPTION_IF_NULL(shape_func);
-  MS_EXCEPTION_IF_NULL(infer_func);
+  auto functor = std::make_shared<deprecated::DeprecatedShapeCalcFunctor>(shape_func, infer_func);
+  return ShapeCalc(functor, inputs, value_depend_indices);
+}
+
+NodePtrList Emitter::ShapeCalc(const ShapeCalcFunctorPtr &functor, const NodePtrList &inputs,
+                               const std::vector<int64_t> &value_depend) const {
   if (inputs.empty()) {
     MS_LOG(EXCEPTION) << "ShapeCalc got empty inputs";
   }
-  std::unordered_set<int64_t> indices(value_depend_indices.begin(), value_depend_indices.end());
-  std::unordered_set<int64_t> const_args_indices;
+  std::unordered_set<size_t> const_args_indices;
   ShapeArray const_args(inputs.size());
   for (size_t i = 0; i < inputs.size(); ++i) {
     MS_EXCEPTION_IF_NULL(inputs[i]);
-    if (indices.find(static_cast<int64_t>(i)) == indices.end()) {
+    if (std::find(value_depend.begin(), value_depend.end(), static_cast<int64_t>(i)) == value_depend.end()) {
       // input[i]'s shape is used
       auto input_shape = inputs[i]->shape();
       if (!IsDynamic(input_shape)) {
-        const_args_indices.insert(i);
+        (void)const_args_indices.insert(i);
         const_args[i] = input_shape;
       }
     } else {
       // input[i]'s value is used
       auto [success, vec] = GetIntList(inputs[i]);
       if (success) {
-        const_args_indices.insert(i);
-        const_args[i] = vec;
+        (void)const_args_indices.insert(i);
+        const_args[i] = std::move(vec);
       }
     }
   }
 
   NodePtrList res;
+  // all inputs are static-shape tensors,
   if (const_args_indices.size() == inputs.size()) {
-    // Directly execute the lambda function only when all inputs are static
-    auto out = shape_func(const_args);
+    auto out = functor->Calc(const_args);
+    res.reserve(out.size());
     (void)std::transform(out.begin(), out.end(), std::back_inserter(res),
                          [this](const ShapeVector &sh) { return Value(sh); });
     return res;
@@ -368,24 +406,22 @@ NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &
 
   NodePtrList args(inputs.size());
   for (size_t i = 0; i < inputs.size(); ++i) {
-    if (const_args_indices.find(static_cast<int64_t>(i)) != const_args_indices.end()) {
+    if (const_args_indices.count(i) != 0) {
       args[i] = Value(const_args[i]);
-    } else if (indices.find(static_cast<int64_t>(i)) == indices.end()) {
+    } else if (std::find(value_depend.begin(), value_depend.end(), static_cast<int64_t>(i)) == value_depend.end()) {
       args[i] = Emit("TensorShape", {inputs[i]});
     } else {
       args[i] = inputs[i];
     }
   }
-  auto out = Emit(ops::kNameShapeCalc, args,
-                  {{ops::kAttrShapeFunc, std::make_shared<ops::ShapeFunction>(shape_func)},
-                   {ops::kAttrInferFunc, std::make_shared<ops::InferFunction>(infer_func)},
-                   {ops::kAttrValueDependIndices, MakeValue(value_depend_indices)}});
+  auto out = Emit(kShapeCalc, args, {{kAttrFunctor, functor}, {ops::kAttrValueDepend, MakeValue(value_depend)}});
   MS_EXCEPTION_IF_NULL(out);
   auto abs = out->abstract();
   MS_EXCEPTION_IF_NULL(abs);
   if (abs->isa<abstract::AbstractTuple>()) {
     auto abstract_tuple = abs->cast<abstract::AbstractTuplePtr>();
     MS_EXCEPTION_IF_NULL(abstract_tuple);
+    res.reserve(abstract_tuple->size());
     for (size_t i = 0; i < abstract_tuple->size(); ++i) {
       res.push_back(TupleGetItem(out, i));
     }
@@ -393,7 +429,7 @@ NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &
     res.push_back(out);
   }
   return res;
-}  // namespace expander
+}
 
 std::tuple<NodePtr, NodePtr> Emitter::UnifyDtype2(const NodePtr &lhs, const NodePtr &rhs) const {
   auto it1 = type_map_.find(lhs->dtype()->type_id());
@@ -440,7 +476,7 @@ class Emitter::CtrlFlowBlock {
       return param;
     };
 
-    auto empty_body_func = [&init_list](const Emitter *e) { return init_list; };
+    auto empty_body_func = [&init_list](const Emitter *) { return init_list; };
     auto empty_body_fg_with_inputs = BuildSubgraphOfPartial(empty_body_func);
     for (size_t i = 1; i < empty_body_fg_with_inputs.size(); i++) {
       auto inp = empty_body_fg_with_inputs[i]->get();
@@ -478,7 +514,7 @@ class Emitter::CtrlFlowBlock {
                                  [&inp](const NodePtr &no) { return no->get() == inp; });
         if (iter != body_with_inputs.end()) {
           auto param_idx = iter - body_with_inputs.begin() - 1;
-          body_while_fg_inputs.push_back(body_fg->parameters()[param_idx]);
+          body_while_fg_inputs.push_back(body_fg->parameters()[LongToSize(param_idx)]);
         } else {
           body_with_inputs.push_back(while_fg_emitter->NewNode(inp));
           auto p = body_fg->add_parameter();
@@ -603,11 +639,13 @@ class Emitter::CtrlFlowBlock {
 };
 
 NodePtr Emitter::Conditional(const NodePtr &cond, const BlockFunc &true_case, const BlockFunc &false_case) const {
-  return CtrlFlowBlock(this).IfThenElse(cond, true_case, false_case);
+  CtrlFlowBlock cfb(this);
+  return cfb.IfThenElse(cond, true_case, false_case);
 }
 
 NodePtr Emitter::While(const NodePtr &cond, const BlockFunc &body, const NodePtrList &init_list) const {
-  return CtrlFlowBlock(this).While(cond, body, init_list);
+  CtrlFlowBlock cfb(this);
+  return cfb.While(cond, body, init_list);
 }
 
 NodePtr operator+(const NodePtr &lhs, const NodePtr &rhs) { return lhs->emitter()->Add(lhs, rhs); }

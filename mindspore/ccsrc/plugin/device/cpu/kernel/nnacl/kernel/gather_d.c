@@ -29,10 +29,9 @@ int gather_d_prepare(struct KernelBase *self) {
   NNACL_CHECK_NULL_RETURN_ERR(gather_d);
   GatherParameter *param = (GatherParameter *)gather_d->base.param_;
   NNACL_CHECK_NULL_RETURN_ERR(param);
-  if (self->in_size_ < kInputSize2 || self->out_size_ < 1) {
-    return NNACL_ERR;
-  }
-  param->axis_ = ((int *)(gather_d->base.in_[1].data_))[0];
+  NNACL_CHECK_FALSE(self->in_size_ < kInputSize2 || self->out_size_ < 1, NNACL_TENSOR_SIZE_INVALID);
+
+  param->axis_ = ((int *)(gather_d->base.in_[1]->data_))[0];
   return NNACL_OK;
 }
 
@@ -41,10 +40,9 @@ int gather_d_resize(struct KernelBase *self) {
   NNACL_CHECK_NULL_RETURN_ERR(gather_d);
   GatherParameter *param = (GatherParameter *)gather_d->base.param_;
   NNACL_CHECK_NULL_RETURN_ERR(param);
-  int input_rank = gather_d->base.in_[0].shape_size_;
-  if (param->axis_ >= input_rank || param->axis_ < -input_rank) {
-    return NNACL_PARAM_INVALID;
-  }
+  int input_rank = gather_d->base.in_[0]->shape_size_;
+  NNACL_CHECK_FALSE(param->axis_ >= input_rank || param->axis_ < -input_rank, NNACL_GATHER_D_AXIS_INVALID);
+
   if (param->axis_ < 0) {
     param->axis_ = param->axis_ + input_rank;
   }
@@ -59,13 +57,13 @@ int gather_d_compute(struct KernelBase *self) {
   GatherParameter *param = (GatherParameter *)gather_d_stru->base.param_;
   NNACL_CHECK_NULL_RETURN_ERR(param);
 
-  TensorC *input = &(gather_d_stru->base.in_[0]);
+  TensorC *input = gather_d_stru->base.in_[0];
   NNACL_CHECK_NULL_RETURN_ERR(input);
-  TensorC *output = &(gather_d_stru->base.out_[0]);
+  TensorC *output = gather_d_stru->base.out_[0];
   NNACL_CHECK_NULL_RETURN_ERR(output);
   const void *input_data = input->data_;
   NNACL_CHECK_NULL_RETURN_ERR(input_data);
-  const void *index_data = gather_d_stru->base.in_[2].data_;
+  const void *index_data = gather_d_stru->base.in_[2]->data_;
   NNACL_CHECK_NULL_RETURN_ERR(index_data);
   void *output_data = output->data_;
   NNACL_CHECK_NULL_RETURN_ERR(output_data);
@@ -80,7 +78,7 @@ int gather_d_compute(struct KernelBase *self) {
   }
 
   TypeIdC input_dtype = input->data_type_;
-  TypeIdC index_dtype = gather_d_stru->base.in_[2].data_type_;
+  TypeIdC index_dtype = gather_d_stru->base.in_[2]->data_type_;
   int status = NNACL_ERR;
   if (index_dtype == kNumberTypeInt32) {
     if (input_dtype == kNumberTypeFloat32) {
@@ -114,7 +112,7 @@ int gather_d_compute(struct KernelBase *self) {
 
 KernelBase *CreateGatherD(OpParameter *param, int data_type) {
   GatherDStru *gather_d = (GatherDStru *)malloc(sizeof(GatherDStru));
-  NNACL_CHECK_NULL_RETURN_NULL(gather_d);
+  NNACL_MALLOC_CHECK_NULL_RETURN_NULL(gather_d);
   gather_d->base.prepare = gather_d_prepare;
   gather_d->base.resize = gather_d_resize;
   gather_d->base.release = gather_d_release;

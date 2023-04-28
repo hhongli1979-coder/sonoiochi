@@ -18,18 +18,16 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_CORE_CONVERT_OP_INPUT_ATTR_H_
 
 #include <string>
-#include <tuple>
-#include <vector>
 #include <map>
-#include <memory>
 #include "mindspore/core/ops/core_ops.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
-#include "utils/hash_map.h"
+#include "utils/hash_set.h"
 
 namespace mindspore::graphkernel {
 class ConvertOpUtils {
  public:
+  static bool CanConvertInputToAttr(const AnfNodePtr &node);
   static bool ConstInputToAttr(const CNodePtr &cnode, const HashSet<size_t> &input_idx);
   static void ConvertAttrToInput(const AnfNodePtr &node);
   static std::map<std::string, HashSet<size_t>> &GetOpIndexInfo() { return op_idx_info_; }

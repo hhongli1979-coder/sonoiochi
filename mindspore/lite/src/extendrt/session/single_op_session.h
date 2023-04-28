@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,19 +29,22 @@ class SingleOpInferSession : public InferSession {
  public:
   SingleOpInferSession() = default;
   ~SingleOpInferSession() override = default;
-  Status Init(const std::shared_ptr<Context> &context) override;
+  Status Init(const std::shared_ptr<Context> &context, const ConfigInfos &config_info = {}) override;
   Status AscendInit(const std::shared_ptr<Context> &context);
-  Status CompileGraph(FuncGraphPtr graph, const void *data = nullptr, size_t size = 0) override;
-  Status RunGraph(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs,
+  Status CompileGraph(FuncGraphPtr graph, const void *data = nullptr, size_t size = 0,
+                      uint32_t *graph_id = nullptr) override;
+  Status RunGraph(uint32_t graph_id, const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs,
                   const MSKernelCallBack &before, const MSKernelCallBack &after) override;
-  Status RunGraph(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs) override;
-  Status Resize(const std::vector<tensor::Tensor> &inputs, const std::vector<std::vector<int64_t>> &dims) override;
-  std::vector<MutableTensorImplPtr> GetOutputs() override;
-  std::vector<MutableTensorImplPtr> GetInputs() override;
-  std::vector<std::string> GetOutputNames() override;
-  std::vector<std::string> GetInputNames() override;
-  MutableTensorImplPtr GetOutputByTensorName(const std::string &tensorName) override;
-  MutableTensorImplPtr GetInputByTensorName(const std::string &name) override;
+  Status RunGraph(uint32_t graph_id, const std::vector<tensor::Tensor> &inputs,
+                  std::vector<tensor::Tensor> *outputs) override;
+  Status Resize(uint32_t graph_id, const std::vector<tensor::Tensor> &inputs,
+                const std::vector<std::vector<int64_t>> &dims) override;
+  std::vector<MutableTensorImplPtr> GetOutputs(uint32_t graph_id) override;
+  std::vector<MutableTensorImplPtr> GetInputs(uint32_t graph_id) override;
+  std::vector<std::string> GetOutputNames(uint32_t graph_id) override;
+  std::vector<std::string> GetInputNames(uint32_t graph_id) override;
+  MutableTensorImplPtr GetOutputByTensorName(uint32_t graph_id, const std::string &tensorName) override;
+  MutableTensorImplPtr GetInputByTensorName(uint32_t graph_id, const std::string &name) override;
   void SetConfigInfo(const ConfigInfos &config_infos) { config_infos_ = config_infos; }
   void SetCustomAscendOpAttrs(const kernel::BaseOperatorPtr &op);
 
@@ -49,12 +52,15 @@ class SingleOpInferSession : public InferSession {
   Status OnNewInputShapes(const std::vector<ShapeVector> &new_shapes);
   Status BuildCustomAscendKernel(const CNodePtr &node);
   Status InitInputOutputInfos(const FuncGraphPtr &graph);
+  void SetBackOutputIfDynamic(std::vector<tensor::Tensor> *outputs);
+  Status InitInputOutputData(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs);
 
   std::vector<MutableTensorImplPtr> inputs_;
   std::vector<std::string> input_names_;
   std::vector<MutableTensorImplPtr> outputs_;
   std::vector<std::string> output_names_;
   uint32_t device_id_ = 0;
+  bool dyn_outshape_ = false;
 
   kernel::KernelModPtr kernel_mod_ = nullptr;
   kernel::KernelArgs kernel_args_;

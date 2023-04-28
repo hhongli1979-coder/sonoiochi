@@ -122,6 +122,7 @@ from .array_func import (
     where,
     meshgrid,
     affine_grid,
+    fills,
     broadcast_to,
     unsorted_segment_sum,
     col2im,
@@ -156,7 +157,9 @@ from .array_func import (
     moveaxis,
     searchsorted,
     aminmax,
-    sort
+    sort,
+    top_k,
+    deepcopy
 )
 from .parameter_func import (
     assign,
@@ -172,6 +175,7 @@ from .math_func import (
     argmin,
     angle,
     bincount,
+    bucketize,
     tensor_add,
     cosine_similarity,
     cov,
@@ -250,6 +254,7 @@ from .math_func import (
     matrix_determinant,
     det,
     linspace,
+    lu_solve,
     matrix_solve,
     maximum,
     median,
@@ -382,6 +387,7 @@ from .math_func import (
     trapz,
     cholesky,
     cholesky_inverse,
+    cholesky_solve,
     conj,
     cross,
     erfinv,
@@ -396,6 +402,7 @@ from .math_func import (
     imag,
     roll,
     orgqr,
+    ormqr,
     sum,
     matrix_power,
     matrix_exp,
@@ -413,6 +420,7 @@ from .math_func import (
     triu_indices,
     nextafter,
     trace,
+    zeta,
     histc
 )
 from .nn_func import (

@@ -33,6 +33,7 @@ def test_ge_resnet50_boost_imagenet2012_ascend():
     Description: test_ge_resnet50_imagenet2012_ascend
     Expectation: Success
     """
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     os.environ['MS_ENABLE_GE'] = '1'
     os.environ['MS_GE_TRAIN'] = '1'
     current_path = os.path.dirname(os.path.abspath(__file__))
@@ -44,6 +45,9 @@ def test_ge_resnet50_boost_imagenet2012_ascend():
                 "\\\"total_steps\\\""]
     list_new = ["1", "=1", "=True", r"\\\"param_groups\\\"\: 2, \\\"total_steps\\\""]
     utils.exec_sed_command(list_old, list_new, os.path.join(cur_model_path, "train.py"))
+    old_list = ["from mindspore._checkparam import Validator"]
+    new_list = ["from mindspore import _checkparam as Validator"]
+    utils.exec_sed_command(old_list, new_list, os.path.join(cur_model_path, "src/momentum.py"))
     dataset = os.path.join(utils.data_root, "imagenet/imagenet_original/train")
     # Do not execute ckpt graph
     config = os.path.join(cur_model_path, "config", "resnet50_imagenet2012_Boost_config.yaml")
@@ -55,6 +59,7 @@ def test_ge_resnet50_boost_imagenet2012_ascend():
     os.system(exec_network_shell)
     cmd = "ps -ef | grep python | grep train.py | grep -v grep"
     result = utils.process_check(120, cmd)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
     assert result
     log_file = os.path.join(cur_model_path, "scripts/train/log")
     loss_list = utils.get_loss_data_list(log_file)

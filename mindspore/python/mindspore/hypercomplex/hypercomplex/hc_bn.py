@@ -22,7 +22,7 @@ import mindspore
 import mindspore.context as context
 import mindspore.nn as nn
 import mindspore.ops as P
-from mindspore._checkparam import Validator as validator
+from mindspore import _checkparam as validator
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer, Initializer
 from mindspore.common.tensor import Tensor
@@ -183,8 +183,6 @@ class _BatchNorm(nn.Cell):
 
         if self.training or not self.use_batch_statistics:
             ndim = u.ndim
-            hc_axis = hc_axis
-            feature_axis = feature_axis
             sh = np.arange(ndim)
             sh = sh[sh != hc_axis]
             sh = sh[sh != feature_axis]
@@ -386,7 +384,6 @@ class BatchNorm1d(_BatchNorm):
                 raise ValueError(f"For '{self.cls_name}', the in_shape must have 2-3 dims, but got {dim}.")
         else:
             raise TypeError(f"Only float16, float32 and complex64 data types are supported, but got {dtype}.")
-        return None
 
 
 class BatchNorm2d(_BatchNorm):
@@ -481,7 +478,6 @@ class BatchNorm2d(_BatchNorm):
                 raise ValueError(f"For '{self.cls_name}', the in_shape must have 4 dims, but got {dim}.")
         else:
             raise TypeError(f"Only float16, float32 and complex64 data types are supported, but got {dtype}.")
-        return None
 
 
 class BatchNorm3d(nn.Cell):
@@ -603,7 +599,7 @@ class BatchNorm3d(nn.Cell):
         out = P.reshape(out, u_shape)
         return out
 
-    def _check_3d_shape(self, input_shape, dtype: Any) -> None:
+    def _check_3d_shape(self, input_shape, dtype: Any):
         """check 3d shapes"""
         dim = len(input_shape)
         if dtype in [mindspore.float16, mindspore.float32]:
@@ -618,4 +614,3 @@ class BatchNorm3d(nn.Cell):
                                  f"{len(dim)}.")
         else:
             raise TypeError(f"Only float16, float32 and complex64 data types are supported, but got {dtype}.")
-        return None

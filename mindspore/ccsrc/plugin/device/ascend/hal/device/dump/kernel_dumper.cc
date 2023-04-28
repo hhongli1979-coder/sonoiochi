@@ -54,11 +54,11 @@ std::map<std::string, std::string> KernelDumper::stream_task_graphs;
 
 OpDebugTask::~OpDebugTask() {
   if (op_debug_addr != nullptr) {
-    rtFree(op_debug_addr);
+    (void)rtFree(op_debug_addr);
     op_debug_addr = nullptr;
   }
   if (new_op_debug_addr != nullptr) {
-    rtFree(new_op_debug_addr);
+    (void)rtFree(new_op_debug_addr);
     new_op_debug_addr = nullptr;
   }
 }
@@ -102,6 +102,8 @@ void KernelDumper::OpLoadDumpInfo(const CNodePtr &kernel) {
     MS_LOG(WARNING) << "[KernelDumper] kernel [" << kernel->UniqueName() << "] is a non-task node, skip dump.";
     return;
   }
+
+  std::lock_guard<std::mutex> lock(dump_mutex_);
   aicpu::dump::OpMappingInfo dump_info;
   SetOpMappingInfo(NOT_NULL(&dump_info), kernel);
 
@@ -168,8 +170,12 @@ void KernelDumper::SetOpMappingInfo(NotNull<aicpu::dump::OpMappingInfo *> dump_i
 }
 
 void KernelDumper::Init() {
+  if (already_print_) {
+    return;
+  }
   if (initialed_) {
     MS_LOG(INFO) << "[KernelDumper] already initialized, no need to do it again.";
+    already_print_ = true;
     return;
   }
   initialed_ = true;
@@ -202,7 +208,7 @@ void KernelDumper::Init() {
   }
 }
 
-void KernelDumper::DumpHcclOutput(const std::shared_ptr<HcclTaskInfo> &task_info, const rtStream_t stream) {
+void KernelDumper::DumpHcclOutput(const std::shared_ptr<HcclTaskInfo> &task_info, const rtStream_t &stream) {
   if (!DumpJsonParser::GetInstance().async_dump_enabled()) {
     MS_LOG(INFO) << "Async dump is not enabled, no need to insert dump op for hccl task.";
     return;
@@ -233,7 +239,7 @@ void KernelDumper::DumpHcclOutput(const std::shared_ptr<HcclTaskInfo> &task_info
   dump_task->set_end_graph(false);
   uint32_t task_id_rt = 0;
   uint32_t stream_id_rt = 0;
-  rtGetTaskIdAndStreamID(&task_id_rt, &stream_id_rt);
+  (void)rtGetTaskIdAndStreamID(&task_id_rt, &stream_id_rt);
   MS_LOG(INFO) << "[KernelDumper] Get from rtGetTaskIdAndStreamID, task_id:" << task_id_rt
                << " stream_id:" << stream_id_rt;
   dump_task->set_task_id(task_id_rt);
@@ -249,7 +255,7 @@ void KernelDumper::DumpHcclOutput(const std::shared_ptr<HcclTaskInfo> &task_info
   ExecutorDumpOp(dump_info, stream);
 }
 
-void KernelDumper::ExecutorDumpOp(const aicpu::dump::OpMappingInfo &op_mapping_info, const rtStream_t stream_) {
+void KernelDumper::ExecutorDumpOp(const aicpu::dump::OpMappingInfo &op_mapping_info, const rtStream_t &stream_) {
   std::string proto_msg;
   const size_t proto_size = op_mapping_info.ByteSizeLong();
   const bool ret = op_mapping_info.SerializeToString(&proto_msg);
@@ -481,8 +487,8 @@ void KernelDumper::MallocP2PDebugMem(const void *const op_debug_addr) {
     MS_LOG(EXCEPTION) << "[KernelDumper] Call rt api rtGetRtCapability failed, ret = " << rt_ret;
   }
   auto memory_type = (value == static_cast<int64_t>(RT_CAPABILITY_SUPPORT)) ? RT_MEMORY_TS : RT_MEMORY_HBM;
-  rtMalloc(&p2p_debug_addr_, kDebugP2pSize, memory_type, 0);
-  rtMemcpy(p2p_debug_addr_, sizeof(uint64_t), &debug_addrs_tmp, sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE);
+  (void)rtMalloc(&p2p_debug_addr_, kDebugP2pSize, memory_type, 0);
+  (void)rtMemcpy(p2p_debug_addr_, sizeof(uint64_t), &debug_addrs_tmp, sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE);
 }
 
 void KernelDumper::OpDebugRegisterForStream(const CNodePtr &kernel) {

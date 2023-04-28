@@ -88,6 +88,7 @@ constexpr auto kDropout3D = "Dropout3D";
 constexpr auto kNonMaxSuppressionV3 = "NonMaxSuppressionV3";
 constexpr auto kMaskedSelect = "MaskedSelect";
 constexpr auto kMaskedSelectGrad = "MaskedSelectGrad";
+constexpr auto kMaskedScatter = "MaskedScatter";
 constexpr auto kDynamicStitch = "DynamicStitch";
 constexpr auto kSort = "Sort";
 constexpr auto kSearchSorted = "SearchSorted";
@@ -128,6 +129,7 @@ constexpr auto kReLUV3 = "ReLUV3";
 constexpr auto kNonZero = "NonZero";
 constexpr auto kMaxPoolV1 = "MaxPoolV1";
 constexpr auto kMaxPoolGradV1 = "MaxPoolGradV1";
+constexpr auto kAdaptiveMaxPool2D = "AdaptiveMaxPool2D";
 constexpr auto kAdaptiveMaxPool2DGrad = "AdaptiveMaxPool2DGrad";
 constexpr auto kAvgPoolV1 = "AvgPoolV1";
 constexpr auto kAvgPoolGradV1 = "AvgPoolGradV1";
@@ -178,11 +180,13 @@ constexpr auto kAddcdiv = "Addcdiv";
 constexpr auto kAddcmul = "Addcmul";
 constexpr auto kAdd = "Add";
 constexpr auto kTriu = "Triu";
+constexpr auto kUniformCandidateSampler = "UniformCandidateSampler";
 constexpr auto kExpand = "Expand";
 constexpr auto kExpandDims = "ExpandDims";
 constexpr auto kReshape = "Reshape";
 constexpr auto kFlatten = "Flatten";
 constexpr auto kSqueeze = "Squeeze";
+constexpr auto kMatrixBandPart = "MatrixBandPart";
 constexpr auto kMatrixDiagPartV3 = "MatrixDiagPartV3";
 constexpr auto kMatrixDiagV3 = "MatrixDiagV3";
 constexpr auto kBetainc = "Betainc";
@@ -192,12 +196,14 @@ constexpr auto kSquaredDifference = "SquaredDifference";
 constexpr auto kZerosLike = "ZerosLike";
 constexpr auto kEqual = "Equal";
 constexpr auto kGreaterEqual = "GreaterEqual";
+constexpr auto kGreater = "Greater";
 constexpr auto kOnesLike = "OnesLike";
 constexpr auto kSign = "Sign";
 constexpr auto kFmax = "Fmax";
 constexpr auto kGLU = "GLU";
 constexpr auto kFmin = "Fmin";
 constexpr auto kFillV2 = "FillV2";
+constexpr auto kFillDiagonal = "FillDiagonal";
 constexpr auto kArgmax = "Argmax";
 constexpr auto kArgmin = "Argmin";
 constexpr auto kResizeV2 = "ResizeV2";
@@ -220,28 +226,32 @@ constexpr auto kRealDiv = "RealDiv";
 constexpr auto kMaskedFill = "MaskedFill";
 constexpr auto kDeformableOffsets = "DeformableOffsets";
 constexpr auto kDeformableOffsetsGrad = "DeformableOffsetsGrad";
+constexpr auto kAffineGrid = "AffineGrid";
 
 const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kMaskedFill,
+                                          kMaskedScatter,
                                           kGather,
+                                          kGreater,
                                           kDynamicStitch,
                                           kSort,
                                           kCTCLossV2,
                                           kCTCLossV2Grad,
                                           kSearchSorted,
                                           kSparseSegmentSum,
+                                          kAdaptiveMaxPool2D,
                                           kResizeBilinear,
+                                          kRandpermV2,
                                           kResizeBilinearGrad,
                                           kTensorScatterElements,
                                           kAdd,
-                                          kAbs,
                                           kLess,
-                                          kUniqueConsecutive,
                                           kLinSpace,
                                           kIsInf,
                                           kIsNan,
                                           kLogMatrixDeterminant,
                                           kCross,
+                                          kFillDiagonal,
                                           kGridSampler2D,
                                           kGridSampler2DGrad,
                                           kGridSampler3D,
@@ -275,6 +285,7 @@ const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kAddcmul,
                                           kTriu,
                                           kExpand,
+                                          kMatrixBandPart,
                                           kMatrixDiagPartV3,
                                           kMatrixDiagV3,
                                           kBetainc,
@@ -288,7 +299,8 @@ const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kTopK,
                                           kSign,
                                           kRealDiv,
-                                          kGreaterEqual};
+                                          kGreaterEqual,
+                                          kAffineGrid};
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable,      kSubAndFilter, kPadAndShift, kDropout3D,
                                             kDropout2D,   kNonMaxSuppressionV3, kGetNext,      kInitData,    kPrint};
 const std::set<std::string> kCpuKernelBaseOps{kDropoutGenMaskOpName,
@@ -320,6 +332,7 @@ const std::set<std::string> kCpuKernelBaseOps{kDropoutGenMaskOpName,
                                               kReshape,
                                               kFlatten,
                                               kSqueeze,
+                                              kUniformCandidateSampler,
                                               kExpandDims};
 const std::set<std::string> kDynamicInputOps{kRaggedTensorToTensor,
                                              kSparseCross,
@@ -369,6 +382,7 @@ const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
   {kAvgPoolV1, "AvgPool"},
   {kNonZero, "Where"},
   {kAvgPoolGradV1, "AvgPoolGrad"},
+  {kAdaptiveMaxPool2D, "AdaptiveMaxPool2d"},
   {kAdaptiveMaxPool2DGrad, "AdaptiveMaxPool2dGrad"},
   {kConcatOffsetV1, "ConcatOffset"},
   {kAdaptiveAvgPool3D, "AdaptiveAvgPool3d"},

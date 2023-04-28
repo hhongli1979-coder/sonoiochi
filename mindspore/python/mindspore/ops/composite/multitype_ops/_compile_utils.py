@@ -53,27 +53,28 @@ def strided_slice(data, begin_strides, end_strides, step_strides, begin_mask=0, 
 
 class ValueTransferType(IntEnum):
     """Transfer op types of handling tensor getitem/setitem"""
-    kTensorScatterUpdate = 0
-    kNumberToTensor = 1
-    kHandleSequenceValue = 2
-    kExpandDims = 3
-    kBroadCast = 4
-    kCast = 5
-    kSelect = 6
-    kByPass = 7
-    kReSetItemByIndex = 8
-    kGather = 9
-    kStrideSlice = 10
-    kStrideSliceWithMask = 11
-    kGatherND = 12
-    kCopySlice = 13
-    kSetItemByBool = 14
-    kEmptyTensor = 15
-    kSetItemByEllipsis = 16
-    kScatterNdUpdate = 17
-    kReshape = 18
-    kScatterND = 19
-    kRaiseIndexError = 20
+    kUnknown = 0
+    kTensorScatterUpdate = 1
+    kExpandDims = 2
+    kBroadCast = 3
+    kCast = 4
+    kSelect = 5
+    kGather = 6
+    kStrideSlice = 7
+    kStrideSliceWithMask = 8
+    kGatherND = 9
+    kScatterNdUpdate = 10
+    kReshape = 11
+    kScatterND = 12
+    kNumberToTensor = 13
+    kHandleSequenceValue = 14
+    kByPass = 15
+    kReSetItemByIndex = 16
+    kCopySlice = 17
+    kSetItemByBool = 18
+    kEmptyTensor = 19
+    kSetItemByEllipsis = 20
+    kRaiseIndexError = 21
 
 
 def data_update(transfer_types, args, data, new_index, value=None):
@@ -82,45 +83,58 @@ def data_update(transfer_types, args, data, new_index, value=None):
     by transfer data and value with index.
     """
     for transfer_type, arg in zip(transfer_types, args):
-        if transfer_type == ValueTransferType.kByPass:
-            return data
-        if transfer_type == ValueTransferType.kStrideSliceWithMask:
-            stride_info, mask_index = arg[0], arg[1]
-            return strided_slice(data, stride_info[0], stride_info[1], stride_info[2],
-                                 mask_index[0], mask_index[1], 0, 0, mask_index[2])
-        if transfer_type == ValueTransferType.kGatherND:
-            return F.gather_nd(data, Tensor(new_index))
-        if transfer_type == ValueTransferType.kTensorScatterUpdate:
-            return F.tensor_scatter_update(data, new_index, value)
-        if transfer_type == ValueTransferType.kScatterNdUpdate:
-            F.scatter_nd_update(data, new_index, value)
-            return data
-        if transfer_type == ValueTransferType.kSelect:
-            return F.select(Tensor(new_index), value, data)
+        if transfer_type == ValueTransferType.kUnknown:
+            raise IndexError(f"Inlvaid transfer type {transfer_type}.")
+        if transfer_type <= ValueTransferType.kScatterND:
+            data = data_update_by_ops(transfer_type, arg, data, new_index, value)
         if transfer_type == ValueTransferType.kSetItemByBool:
             return tensor_setitem_by_bool(data, new_index, value)
-        if transfer_type == ValueTransferType.kReshape:
-            data = F.reshape(data, arg)
-        elif transfer_type == ValueTransferType.kGather:
-            data = F.gather(data, new_index, 0)
-        elif transfer_type == ValueTransferType.kExpandDims:
-            data = F.expand_dims(data, 0)
-        elif transfer_type == ValueTransferType.kCopySlice:
+        if transfer_type == ValueTransferType.kCopySlice:
             return copy_slice(data, value.astype(data.dtype), arg[0], arg[1], arg[2])
-        elif transfer_type == ValueTransferType.kSetItemByEllipsis:
+        if transfer_type == ValueTransferType.kSetItemByEllipsis:
             return tensor_setitem_by_ellipsis(data, new_index, value)
-        elif transfer_type == ValueTransferType.kReSetItemByIndex:
+        if transfer_type == ValueTransferType.kReSetItemByIndex:
             data[new_index] = value
             return data
-        elif transfer_type == ValueTransferType.kEmptyTensor:
+        if transfer_type == ValueTransferType.kEmptyTensor:
             return handle_empty_tensor(arg, data)
-        elif transfer_type == ValueTransferType.kStrideSlice:
-            return F.strided_slice(data, arg[0], arg[1], arg[2])
-        elif transfer_type == ValueTransferType.kRaiseIndexError:
+        if transfer_type == ValueTransferType.kRaiseIndexError:
             raise IndexError(
                 f'index {arg[0]} is out of bounds for dimension with size {arg[1]}')
-        else:
-            raise IndexError(f"Inlvaid transfer type {transfer_type}.")
+    return data
+
+
+def data_update_by_ops(transfer_type, arg, data, new_index, value=None):
+    """
+    Generate a new tensor when handling tensor getitem/setitem
+    by ops.
+    """
+    if transfer_type == ValueTransferType.kStrideSliceWithMask:
+        stride_info, mask_index = arg[0], arg[1]
+        data = strided_slice(data, stride_info[0], stride_info[1], stride_info[2],
+                             mask_index[0], mask_index[1], 0, 0, mask_index[2])
+    elif transfer_type == ValueTransferType.kGatherND:
+        if isinstance(new_index, list):
+            new_index = handle_multi_dim_index_tensor(new_index, arg)
+        data = F.gather_nd(data, Tensor(new_index))
+    elif transfer_type == ValueTransferType.kTensorScatterUpdate:
+        if isinstance(new_index, list):
+            new_index = handle_multi_dim_index_tensor(new_index, arg)
+        data = F.tensor_scatter_update(data, new_index, value)
+    elif transfer_type == ValueTransferType.kScatterNdUpdate:
+        F.scatter_nd_update(data, new_index, value)
+    elif transfer_type == ValueTransferType.kSelect:
+        data = F.select(Tensor(new_index), value, data)
+    elif transfer_type == ValueTransferType.kReshape:
+        data = F.reshape(data, arg)
+    elif transfer_type == ValueTransferType.kGather:
+        data = F.gather(data, new_index, 0)
+    elif transfer_type == ValueTransferType.kExpandDims:
+        data = F.expand_dims(data, 0)
+    elif transfer_type == ValueTransferType.kStrideSlice:
+        data = F.strided_slice(data, arg[0], arg[1], arg[2])
+    else:
+        raise IndexError(f"Inlvaid transfer type {transfer_type}.")
     return data
 
 
@@ -129,7 +143,7 @@ def value_update(transfer_types, args, data, value):
     for transfer_type, arg in zip(transfer_types, args):
         if transfer_type == ValueTransferType.kByPass:
             continue
-        elif transfer_type == ValueTransferType.kNumberToTensor:
+        if transfer_type == ValueTransferType.kNumberToTensor:
             value = F.fill(F.dtype(data), (), value)
         elif transfer_type == ValueTransferType.kHandleSequenceValue:
             op_type, index = arg
@@ -377,13 +391,42 @@ def _transform_ellipsis_to_slice(data, tuple_index, op_name):
 
 def handle_empty_tensor(arg, data):
     """handle data update with empty tensor"""
-    if arg is None:
-        return Tensor([])
     if 0 in arg:
         init_func = Zero()
         init_func.__enable_zero_dim__ = True
-        return Tensor(shape=(0), dtype=data.dtype, init=init_func)
+        return Tensor(shape=arg, dtype=data.dtype, init=init_func)
     return const_utils.make_tensor([], data.dtype, arg)
+
+
+def handle_multi_dim_index_tensor(new_index, arg):
+    """handle data update with multi dim index tensor"""
+    slice_cnt = 0
+    new_indies_tensor = []
+    if len(arg) == 1:
+        broadcast_shape = arg[0]
+        new_index = hyper_map(F.partial(Tensor), new_index)
+        broadcast_tensors = hyper_map(
+            F.partial(_broadcast, broadcast_shape), new_index)
+        new_broadcast_tensors = ()
+        for tensor in broadcast_tensors:
+            new_broadcast_tensors += (F.cast(tensor, mstype.int64),)
+        new_index = stack(new_broadcast_tensors)
+        return new_index
+    broadcast_shape, final_shape, index_tensor_new_shape, slice_shapes, tensor_positions, fancy_position = arg
+    for i, index in enumerate(new_index):
+        if i in tensor_positions:
+            transform_tensor = _transform_indexing_tensor(broadcast_shape, final_shape, index_tensor_new_shape,
+                                                          Tensor(index))
+            new_indies_tensor.append(F.cast(transform_tensor, mstype.int64))
+        else:
+            shape = const_utils.compute_slice_shape(
+                slice_shapes, len(broadcast_shape), slice_cnt, fancy_position)
+            array = Tensor(index).reshape(shape)
+            slice_index_tensor = _broadcast(final_shape, array)
+            new_indies_tensor.append(F.cast(slice_index_tensor, mstype.int64))
+            slice_cnt += 1
+    new_index = stack(new_indies_tensor)
+    return new_index
 
 
 def _expand_data_dims(data, tuple_index):
@@ -428,29 +471,31 @@ def convert_variable_to_tensor_slice(slice_index):
     return slice_index
 
 
+class _TensorIndexGetitem(base.TensorIndexGetitem_):
+    """
+    Getting item of Tensor.
+
+    Args:
+        data (Tensor): A tuple to be sliced.
+        index: Index of tensor.
+
+    Returns:
+        Type is the same as the element type of data.
+    """
+
+    def __init__(self, name):
+        """Initialize _TensorIndexGetitem."""
+        base.TensorIndexGetitem_.__init__(self, name)
+
+    def __call__(self, *args):
+        pass
+
+_tensor_index_getitem = _TensorIndexGetitem('tensor_index_getitem')
+
+
 def tensor_index_by_slice(data, slice_index):
     """Tensor getitem by a slice."""
-    min_data_dim, max_data_dim = 1, 8
-    const_utils.judge_data_dim(data.ndim, min_data_dim, max_data_dim)
-    data_shape = F.shape(data)
-    slice_index = convert_variable_to_tensor_slice(slice_index)
-
-    is_dynamic = (F.is_sequence_value_unknown(data_shape)
-                  or isinstance(slice_get_item(slice_index, "start"), Tensor)
-                  or isinstance(slice_get_item(slice_index, "stop"), Tensor)
-                  or isinstance(slice_get_item(slice_index, "step"), Tensor))
-    if is_dynamic:
-        begin_strides, end_strides, step_strides = get_stride_info_from_slice(data, slice_index)
-    else:
-        begin_strides, end_strides, step_strides = const_utils.get_stride_info_from_slice(data_shape, slice_index)
-    begin_mask = 1 if slice_get_item(slice_index, "start") is None else 0
-    end_mask = 1 if slice_get_item(slice_index, "stop") is None else 0
-    for i in range(1, len(data_shape)):
-        begin_mask += 2 ** i
-        end_mask += 2 ** i
-    if begin_mask or end_mask:
-        return strided_slice(data, begin_strides, end_strides, step_strides, begin_mask, end_mask, 0, 0, 0)
-    return F.strided_slice(data, begin_strides, end_strides, step_strides)
+    return _tensor_index_getitem(data, slice_index)
 
 
 def get_stride_info_from_slice(data, slice_index):
@@ -594,6 +639,20 @@ def convert_tupleslice_to_tensor(tuple_index):
     return tuple(new_tuple_index)
 
 
+def judeg_tuple_index_dim(data, tuple_index):
+    """Judge whether tuple_index's dim is valid"""
+    data_dim = data.ndim
+    index_dim = 0
+    for index in tuple_index:
+        if isinstance(toptypeof(index), mstype.tensor_type) and index.dtype == mstype.bool_:
+            index_dim += index.ndim
+        else:
+            index_dim += 1
+    if index_dim > data_dim:
+        raise IndexError(f"The dim of index cannot be greater than indexed data, but got "
+                         f"dim of index:{index_dim}, dim of data:{data_dim}")
+
+
 def tensor_index_by_tuple(data, tuple_index):
     """Tensor getitem by tuple of various types with None"""
     if not tuple_index:
@@ -606,6 +665,7 @@ def tensor_index_by_tuple(data, tuple_index):
 
     min_data_dim, max_data_dim = 1, 8
     const_utils.judge_data_dim(data.ndim, min_data_dim, max_data_dim)
+    judeg_tuple_index_dim(data, tuple_index)
     indexes_types = hyper_map(toptypeof, tuple_index)
     contain_type = const_utils.tuple_index_type_cnt(indexes_types, op_name)
     if contain_type == const_utils.ALL_BASIC:
@@ -1431,6 +1491,12 @@ def format_index(idx, data_shape, cur_dim):
     return idx
 
 
+@_primexpr
+def _check_shape_mul(shape):
+    if F.shape_mul(shape) == 0:
+        raise ValueError('zero-size tensors are not supported.')
+
+
 def reduce_(a, reduce_fn, cmp_fn=None, axis=None, keepdims=False, initial=None, where=True, dtype=None):
     """
     Applies comparison based on cmp_fn and reduction based on reduce_fn.
@@ -1447,8 +1513,7 @@ def reduce_(a, reduce_fn, cmp_fn=None, axis=None, keepdims=False, initial=None, 
                 not isinstance(initial, (int, float, bool, Tensor))):
             const_utils.raise_type_error('initial must be scalar')
 
-    if F.shape_mul(shape) == 0:
-        const_utils.raise_value_error('zero-size tensors are not supported.')
+    _check_shape_mul(shape)
 
     if initial is not None:
         if isinstance(initial, Tensor):
@@ -1457,7 +1522,10 @@ def reduce_(a, reduce_fn, cmp_fn=None, axis=None, keepdims=False, initial=None, 
             initial = F.fill(dtype, shape, initial)
         a = cmp_fn(a, initial)
 
-    if isinstance(where, Tensor):
+    if where is not None and not isinstance(where, Tensor):
+        where = Tensor(where, dtype=mstype.bool_)
+
+    if where is not None and (where.shape or not where):
         if initial is None:
             const_utils.raise_value_error('initial value must be provided for where masks')
         ndim_orig = F.rank(a)

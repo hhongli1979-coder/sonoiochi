@@ -150,12 +150,14 @@ std::shared_ptr<device::SwapContext> GetSwapContext() {
   swap_context->hbm_mem_size_ = FloatToSize(max_hbm_size * kGBToByte);
   swap_context->ddr_mem_size_ = offload_context->offload_ddr_size();
   swap_context->disk_mem_size_ = offload_context->offload_disk_size();
-  const auto &offload_param = offload_context->offload_param();
-  swap_context->offload_param_to_ddr_ = (offload_param == kOffloadTargetDDR);
-  swap_context->offload_param_to_disk_ = (offload_param == kOffloadTargetDisk);
-  const auto &offload_checkpoint = offload_context->offload_checkpoint();
-  swap_context->offload_checkpoint_to_ddr_ = (offload_checkpoint == kOffloadTargetDDR);
-  swap_context->offload_checkpoint_to_disk_ = (offload_checkpoint == kOffloadTargetDisk);
+  if (!offload_context->auto_offload()) {
+    const auto &offload_param = offload_context->offload_param();
+    swap_context->offload_param_to_ddr_ = (offload_param == kOffloadTargetDDR);
+    swap_context->offload_param_to_disk_ = (offload_param == kOffloadTargetDisk);
+    const auto &offload_checkpoint = offload_context->offload_checkpoint();
+    swap_context->offload_checkpoint_to_ddr_ = (offload_checkpoint == kOffloadTargetDDR);
+    swap_context->offload_checkpoint_to_disk_ = (offload_checkpoint == kOffloadTargetDisk);
+  }
   return swap_context;
 }
 }  // namespace
@@ -254,6 +256,7 @@ void MemSwapScheduler::BuildSwapActorForGraph(const KernelGraphPtr &graph, const
   const auto &swap_context = GetSwapContext();
   auto swap_strategy = builder.Build(graph, swap_context);
   MS_EXCEPTION_IF_NULL(swap_strategy);
+  MS_LOG(INFO) << "Graph " << graph->graph_id() << ": " << swap_strategy->GetStatisticInfo();
   graph_strategy_map_[graph->graph_id()] = swap_strategy;
   AddSwappableTensors(device_context, swap_strategy, graph);
 

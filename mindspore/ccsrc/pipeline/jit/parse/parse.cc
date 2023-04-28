@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <stack>
 #include "utils/hash_map.h"
+#include "pipeline/jit/fallback.h"
 #include "pipeline/jit/parse/resolve.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "frontend/operator/ops.h"
@@ -34,6 +35,7 @@
 #include "utils/interpret_node_recorder.h"
 #include "pipeline/jit/debug/trace.h"
 #include "mindspore/core/ir/cell.h"
+#include "include/common/fallback.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/python_adapter.h"
 
@@ -143,9 +145,9 @@ void Parser::CheckFuncReturn(const FuncGraphPtr &fn) {
     const auto &location = GetLocation(node);
     py::str desc = python_adapter::CallPyModFn(ast_->module(), PYTHON_MOD_GET_OBJECT_DESCRIPTION, ast_->function(),
                                                location->file_name(), location->line());
-    MS_LOG(WARNING) << "Function must has 'return' statement, but missing in " << desc.cast<std::string>()
-                    << ". FuncGraph: " << func_graph->ToString()
-                    << ". We will add a 'return None' statement automatically.";
+    MS_LOG(INFO) << "Function must has 'return' statement, but missing in " << desc.cast<std::string>()
+                 << ". FuncGraph: " << func_graph->ToString()
+                 << ". We will add a 'return None' statement automatically.";
     // If the def function has no return statement, mean that return none.
     auto none_node = NewValueNode(kNone);
     auto return_node = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimReturn), none_node});
@@ -661,13 +663,13 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
   (void)ParseStatements(func_block, func_obj);
   if (current_fg->get_return() == nullptr) {
     // If the def function has no return statement, mean that return none.
-    py::object node = ast_->GetAstNode();
-    const auto &location = GetLocation(node);
+    py::object location_node = ast_->GetAstNode();
+    const auto &location = GetLocation(location_node);
     py::str desc = python_adapter::CallPyModFn(ast_->module(), PYTHON_MOD_GET_OBJECT_DESCRIPTION, ast_->function(),
                                                location->file_name(), location->line());
-    MS_LOG(WARNING) << "Function must has 'return' statement, but missing in " << desc.cast<std::string>()
-                    << ". FuncGraph: " << current_fg->ToString()
-                    << ". We will add a 'return None' statement automatically.";
+    MS_LOG(INFO) << "Function must has 'return' statement, but missing in " << desc.cast<std::string>()
+                 << ". FuncGraph: " << current_fg->ToString()
+                 << ". We will add a 'return None' statement automatically.";
     auto none_node = NewValueNode(kNone);
     auto return_node = current_fg->NewCNodeInOrder({NewValueNode(prim::kPrimReturn), none_node});
     current_fg->set_return(return_node);
@@ -807,6 +809,15 @@ AnfNodePtr Parser::ParseExprNode(const FunctionBlockPtr &block, const py::object
   }
 }
 
+std::string Parser::GetExprStr(const AnfNodePtr &node, const py::object &ast_node) {
+  auto node_type = ast_->GetNodeType(ast_node);
+  const std::string &node_name = node_type->node_name();
+  if (node_name == "Name") {
+    return py::cast<std::string>(python_adapter::GetPyObjAttr(ast_node, "id"));
+  }
+  return GetNodeExprSrc(node);
+}
+
 // Process the expr statement and expand it
 FunctionBlockPtr Parser::ParseExpr(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Expr";
@@ -893,11 +904,19 @@ LocationPtr Parser::GetLocation(const py::object &node) const {
   constexpr size_t line_end_index = 3;
   constexpr size_t column_end_index = 4;
   constexpr size_t expr_src_index = 5;
+  constexpr size_t comments_index = 6;
+  // Deal with the comments.
+  std::vector<std::string> comments_str_list;
+  const auto comments_list = res[comments_index].cast<py::list>();
+  for (size_t i = 0; i < comments_list.size(); ++i) {
+    (void)comments_str_list.emplace_back(comments_list[i].cast<std::string>());
+  }
+  MS_LOG(DEBUG) << "@jit comments: " << comments_str_list;
   // Refer to Location::Location() for each member of res: line, column, line_end, column_end, expr_src.
-  auto location =
-    std::make_shared<Location>(res[file_name_index].cast<std::string>(), res[line_index].cast<int64_t>(),
-                               res[column_index].cast<int64_t>(), res[line_end_index].cast<int64_t>(),
-                               res[column_end_index].cast<int64_t>(), res[expr_src_index].cast<std::string>());
+  auto location = std::make_shared<Location>(res[file_name_index].cast<std::string>(), res[line_index].cast<int64_t>(),
+                                             res[column_index].cast<int64_t>(), res[line_end_index].cast<int64_t>(),
+                                             res[column_end_index].cast<int64_t>(),
+                                             res[expr_src_index].cast<std::string>(), std::move(comments_str_list));
   return location;
 }
 
@@ -989,7 +1008,9 @@ AnfNodePtr Parser::ParseBinOp(const FunctionBlockPtr &block, const py::object &n
   }
   right_node = HandleInterpret(block, right_node, right);
   // Resolve the op
-  AnfNodePtr op_node = block->MakeResolveAstOp(op);
+  auto op_node_pair = block->MakeResolveAstOp(op);
+  auto op_node = op_node_pair.first;
+
   // Create apply node
   MS_EXCEPTION_IF_NULL(block->func_graph());
   AnfNodePtr new_node = block->func_graph()->NewCNodeInOrder({op_node, left_node, right_node});
@@ -1030,6 +1051,12 @@ AnfNodePtr Parser::ParseBinOp(const FunctionBlockPtr &block, const py::object &n
       }
     }
   }
+
+  // Generate expression script for binary operation node.
+  std::string left_str = GetExprStr(left_node, left);
+  std::string right_str = GetExprStr(right_node, right);
+  auto new_expr_src = GeneratePyExecuteScriptForBinOrComp(left_str, right_str, op_node_pair.second);
+  SetNodeExprSrc(new_node, new_expr_src);
 
   return new_node;
 }
@@ -1100,7 +1127,14 @@ AnfNodePtr Parser::ParseConstant(const FunctionBlockPtr &, const py::object &nod
     return NewValueNode(py::cast<int64_t>(obj));
   } else if (py::isinstance<py::float_>(obj)) {
     MS_LOG(INFO) << "The Constant is float:" << (std::string)py::str(obj);
-    return NewValueNode(py::cast<float>(obj));
+    auto data = py::cast<float>(obj);
+    auto ret = NewValueNode(data);
+    auto fp32_val = ret->value()->cast<FP32ImmPtr>();
+    if (fp32_val != nullptr) {
+      MS_LOG(DEBUG) << "Set float64 value to FP32Imm.";
+      fp32_val->set_prim_value(py::cast<double>(obj));
+    }
+    return ret;
   } else if (py::isinstance<py::str>(obj)) {
     MS_LOG(INFO) << "The Constant is string:" << (std::string)py::str(obj);
     return NewValueNode(py::cast<std::string>(obj));
@@ -1189,9 +1223,15 @@ std::vector<AnfNodePtr> Parser::ParseRaiseCall(const FunctionBlockPtr &block, co
   py::object function_ast_node = python_adapter::GetPyObjAttr(node, "func");
   // Process raise ValueError
   if (py::isinstance<py::none>(function_ast_node)) {
-    auto name_id = py::cast<std::string>(python_adapter::GetPyObjAttr(node, "id"));
-    if (exception_types_map.find(name_id) != exception_types_map.end()) {
-      return {NewValueNode(name_id)};
+    auto name = python_adapter::GetPyObjAttr(node, "id");
+    auto name_id = py::cast<std::string>(name);
+    if (support_fallback() != "0" && block->IsLocalVariable(name_id)) {
+      auto error_node = block->ReadVariable(name_id);
+      error_node = HandleInterpret(block, error_node, name);
+      return {NewValueNode(name_id), error_node};
+    } else if (exception_types_map.find(name_id) != exception_types_map.end()) {
+      auto str_value = std::make_shared<StringImm>("None");
+      return {NewValueNode(name_id), NewValueNode(str_value)};
     } else {
       MS_LOG(EXCEPTION) << "Unsupported exception type: " << name_id
                         << ". Raise only support some Python standard exception types: "
@@ -1204,10 +1244,19 @@ std::vector<AnfNodePtr> Parser::ParseRaiseCall(const FunctionBlockPtr &block, co
   auto arg_type =
     AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, function_ast_node)));
   if (arg_type == AST_SUB_TYPE_NAME) {
-    auto name_id = py::cast<std::string>(python_adapter::GetPyObjAttr(function_ast_node, "id"));
+    auto name = python_adapter::GetPyObjAttr(function_ast_node, "id");
+    auto name_id = py::cast<std::string>(name);
     MS_LOG(DEBUG) << "The name of call node is: " << name_id;
-    if (exception_types_map.find(name_id) != exception_types_map.end()) {
-      return ParseException(block, args, name_id);
+    auto node_list = ParseException(block, args, name_id);
+    if (support_fallback() != "0" && block->IsLocalVariable(name_id)) {
+      auto error_node = block->ReadVariable(name_id);
+      error_node = HandleInterpret(block, error_node, name);
+      (void)node_list.emplace_back(error_node);
+      return node_list;
+    } else if (exception_types_map.find(name_id) != exception_types_map.end()) {
+      auto str_value = std::make_shared<StringImm>("None");
+      (void)node_list.emplace_back(NewValueNode(str_value));
+      return node_list;
     } else {
       MS_LOG(EXCEPTION) << "Unsupported exception type: " << name_id
                         << ". Raise only support some Python standard exception types: "
@@ -1383,6 +1432,14 @@ void Parser::ParseKeywordsInCall(const FunctionBlockPtr &block, const py::object
 AnfNodePtr Parser::ProcessAttributeWithClassMember(const FunctionBlockPtr &block, const py::object &node) const {
   std::string var_name = "self.";
   std::string attr_name = node.attr("attr").cast<std::string>();
+  auto changed_non_param_attr = block->GetChangedNonParamAttr(attr_name);
+  auto attr_node = changed_non_param_attr.first;
+  if (attr_node != nullptr) {
+    if (!changed_non_param_attr.second) {
+      block->SetChangedNonParamAttrs(attr_name, attr_node, true);
+    }
+    return attr_node;
+  }
   (void)var_name.append(attr_name);
   auto attr_obj = ast()->obj().attr(attr_name.c_str());
   MS_EXCEPTION_IF_NULL(block);
@@ -1525,11 +1582,18 @@ AnfNodePtr Parser::ParseCompare(const FunctionBlockPtr &block, const py::object 
   right_node = HandleInterpret(block, right_node, comparators[0]);
 
   MS_EXCEPTION_IF_NULL(block);
-  AnfNodePtr op_node = block->MakeResolveAstOp(ops[0]);
+  auto op_node_pair = block->MakeResolveAstOp(ops[0]);
+  auto op_node = op_node_pair.first;
   MS_EXCEPTION_IF_NULL(block->func_graph());
   AnfNodePtr new_node = block->func_graph()->NewCNodeInOrder({op_node, left_node, right_node});
   UpdateInterpretForUserNode(new_node, {left_node, right_node});
   new_node = HandleInterpret(block, new_node, node);
+
+  // Generate expression script for binary operation node.
+  std::string left_str = GetExprStr(left_node, left);
+  std::string right_str = GetExprStr(right_node, comparators[0]);
+  auto new_expr_src = GeneratePyExecuteScriptForBinOrComp(left_str, right_str, op_node_pair.second);
+  SetNodeExprSrc(new_node, new_expr_src);
   return new_node;
 }
 
@@ -1581,7 +1645,7 @@ AnfNodePtr Parser::ProcessBoolOpValueList(const FunctionBlockPtr &block, const p
     b1->func_graph()->set_output(rest_node);
     b2->func_graph()->set_output(test_node);
 
-    AnfNodePtr cond_node = block->ForceToBoolNode(test_node);
+    AnfNodePtr cond_node = block->ForceToCondNode(test_node);
     UpdateInterpretForUserNode(cond_node, test_node);
     cond_node = HandleInterpret(block, cond_node, first);
 
@@ -1694,6 +1758,15 @@ AnfNodePtr Parser::ParseSubscript(const FunctionBlockPtr &block, const py::objec
   AnfNodePtr new_node = block->func_graph()->NewCNodeInOrder({op_getitem, value, slice});
   UpdateInterpretForUserNode(new_node, {value, slice});
   new_node = HandleInterpret(block, new_node, node);
+
+  // Generate expression script for binary operation node.
+  std::string value_str = GetExprStr(value, value_node);
+  std::string slice_str = GetExprStr(slice, slice_node);
+  auto slice_type = ast_->GetNodeType(slice_node);
+  std::string slice_type_name = slice_type->node_name();
+  bool is_slice = slice_type_name == "Slice";
+  auto new_expr_src = GeneratePyExecuteScriptForSubscript(value_str, slice_str, is_slice);
+  SetNodeExprSrc(new_node, new_expr_src);
   return new_node;
 }
 
@@ -1750,7 +1823,8 @@ AnfNodePtr Parser::ParseUnaryOp(const FunctionBlockPtr &block, const py::object 
 
   MS_EXCEPTION_IF_NULL(block);
   // Resolve the op
-  AnfNodePtr op_node = block->MakeResolveAstOp(op);
+  auto op_node_pair = block->MakeResolveAstOp(op);
+  auto op_node = op_node_pair.first;
 
   py::object operand = python_adapter::GetPyObjAttr(node, "operand");
   AnfNodePtr operand_node = ParseExprNode(block, operand);
@@ -1758,6 +1832,11 @@ AnfNodePtr Parser::ParseUnaryOp(const FunctionBlockPtr &block, const py::object 
   MS_EXCEPTION_IF_NULL(block->func_graph());
   auto new_node = block->func_graph()->NewCNodeInOrder({op_node, operand_node});
   UpdateInterpretForUserNode(new_node, operand_node);
+
+  // Generate expression script for binary operation node.
+  std::string operand_str = GetExprStr(operand_node, operand);
+  auto new_expr_src = GeneratePyExecuteScriptForUnary(operand_str, op_node_pair.second);
+  SetNodeExprSrc(new_node, new_expr_src);
   return new_node;
 }
 
@@ -1823,7 +1902,8 @@ FunctionBlockPtr Parser::ParseAugAssign(const FunctionBlockPtr &block, const py:
   py::object op_object = python_adapter::GetPyObjAttr(node, "op");
   py::object value_object = python_adapter::GetPyObjAttr(node, "value");
   AnfNodePtr target_node = nullptr;
-  AnfNodePtr op_node = block->MakeResolveAstOp(op_object);
+  auto op_node_pair = block->MakeResolveAstOp(op_object);
+  auto op_node = op_node_pair.first;
   AnfNodePtr value_node = ParseExprNode(block, value_object);
   value_node = HandleInterpret(block, value_node, value_object);
   auto ast_type = AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, target_object)));
@@ -1909,7 +1989,7 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
   AnfNodePtr condition_node = ParseExprNode(block, test_node);
   condition_node = HandleInterpret(block, condition_node, test_node);
 
-  AnfNodePtr bool_node = block->ForceToBoolNode(condition_node);
+  AnfNodePtr bool_node = block->ForceToCondNode(condition_node);
   UpdateInterpretForUserNode(bool_node, condition_node);
   bool_node = HandleInterpret(block, bool_node, test_node);
 
@@ -2044,7 +2124,11 @@ FunctionBlockPtr Parser::ParseWhile(const FunctionBlockPtr &block, const py::obj
   }
   AnfNodePtr condition_node = ParseExprNode(header_block, test_node);
   condition_node = HandleInterpret(header_block, condition_node, test_node);
-  AnfNodePtr while_condition_node = header_block->ForceToWhileCond(condition_node);
+  AnfNodePtr while_condition_node = nullptr;
+  {
+    TraceGuard trace_guard(std::make_shared<TraceForceWhileCond>(condition_node->debug_info()));
+    while_condition_node = header_block->ForceToCondNode(condition_node, true);
+  }
   UpdateInterpretForUserNode(while_condition_node, condition_node);
   while_condition_node = HandleInterpret(header_block, while_condition_node, test_node);
   (void)header_block->ConditionalJump(while_condition_node, body_block, after_block);
@@ -2389,7 +2473,7 @@ AnfNodePtr Parser::ParseIfExp(const FunctionBlockPtr &block, const py::object &n
   py::object test_node = python_adapter::GetPyObjAttr(node, "test");
   AnfNodePtr condition_node = ParseExprNode(block, test_node);
 
-  AnfNodePtr bool_node = block->ForceToBoolNode(condition_node);
+  AnfNodePtr bool_node = block->ForceToCondNode(condition_node);
   UpdateInterpretForUserNode(bool_node, condition_node);
   bool_node = HandleInterpret(block, bool_node, test_node);
 
@@ -2606,14 +2690,19 @@ AnfNodePtr Parser::ParseJoinedStr(const FunctionBlockPtr &block, const py::objec
   const auto script_text = py::cast<std::string>(ast()->GetAstNodeText(node));
   py::list py_values = python_adapter::GetPyObjAttr(node, "values");
   std::vector<AnfNodePtr> value_nodes{NewValueNode(prim::kPrimJoinedStr)};
+  bool has_interpret_node = false;
   for (size_t i = 0; i < py_values.size(); ++i) {
     AnfNodePtr str_value = ParseExprNode(block, py_values[i]);
     str_value = HandleInterpret(block, str_value, py_values[i]);
     // If exist interpret node in JoinedStr, all object in py_values will convert to interpret node.
-    if (IsPrimitiveCNode(str_value, prim::kPrimPyInterpret)) {
-      return MakeInterpretNode(block, str_value, script_text);
+    // Need to parse all elements in py_values in order to put them in local param dict.
+    if (!has_interpret_node && IsPrimitiveCNode(str_value, prim::kPrimPyInterpret)) {
+      has_interpret_node = true;
     }
     (void)value_nodes.emplace_back(str_value);
+  }
+  if (has_interpret_node) {
+    return MakeInterpretNode(block, value_nodes[1], script_text);
   }
   auto func_graph = block->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -2685,16 +2774,38 @@ void Parser::HandleAssignClassMember(const FunctionBlockPtr &block, const py::ob
   auto obj = ast()->obj().attr(common::SafeCStr(attr_name));
   auto obj_type = obj.attr("__class__").attr("__name__");
   if (!py::hasattr(obj, "__parameter__")) {
-    MS_EXCEPTION(TypeError) << "'" << var_name
-                            << "' should be initialized as a 'Parameter' type in the '__init__' function, but got '"
-                            << py::str(obj).cast<std::string>() << "' with type '"
-                            << py::str(obj_type).cast<std::string>() << ".\n\n"
-                            << trace::GetDebugInfo(target_node->debug_info());
+    const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
+    if (!allow_fallback_runtime) {
+      MS_EXCEPTION(TypeError) << "'" << var_name
+                              << "' should be initialized as a 'Parameter' type in the '__init__' function, but got '"
+                              << py::str(obj).cast<std::string>() << "' with type '"
+                              << py::str(obj_type).cast<std::string>() << ".\n\n"
+                              << trace::GetDebugInfo(target_node->debug_info());
+    }
+    HandleAssignClassNonParamMember(block, assigned_node, attr_name);
+    return;
   }
 
   MS_EXCEPTION_IF_NULL(block);
   MS_LOG(DEBUG) << "SetState write " << var_name << " : " << target_node->ToString();
   block->SetStateAssign(target_node, assigned_node);
+}
+
+void Parser::HandleAssignClassNonParamMember(const FunctionBlockPtr &block, const AnfNodePtr &assigned_node,
+                                             const std::string &attr_name) {
+  auto fg = block->func_graph();
+  std::vector<AnfNodePtr> setattr_node_inputs{NewValueNode(prim::kPrimSetAttr)};
+  auto class_node = NewValueNode(std::make_shared<StringImm>("class_obj"));
+  auto class_obj = ast()->obj();
+  auto py_class_object = std::make_shared<PyExecObject>();
+  py_class_object->obj = class_obj;
+  class_node->set_user_data<PyExecObject>(kPyObject, py_class_object);
+  (void)setattr_node_inputs.emplace_back(class_node);
+  (void)setattr_node_inputs.emplace_back(NewValueNode(attr_name));
+  (void)setattr_node_inputs.emplace_back(assigned_node);
+  auto setattr_node = fg->NewCNodeInOrder(setattr_node_inputs);
+  MS_LOG(DEBUG) << "Create setattr node: " << setattr_node->DebugString();
+  block->SetChangedNonParamAttrs(attr_name, setattr_node, false);
 }
 
 void Parser::HandleAssignSubscript(const FunctionBlockPtr &block, const py::object &targ,
@@ -2859,7 +2970,7 @@ AnfNodePtr Parser::MakeInterpretNode(const FunctionBlockPtr &block, const AnfNod
   auto [keys, values] = block->local_py_params();
   std::vector<AnfNodePtr> filter_keys;
   std::vector<AnfNodePtr> filter_values;
-  const py::set &ids = data_converter::GetPythonScriptIds(py::str(script_text));
+  const py::set &ids = data_converter::GetPythonScriptIdAttrs(py::str(script_text));
   for (const auto &id : ids) {
     const auto &id_str = py::str(id);
     const auto &iter = values.find(id_str);
@@ -3038,6 +3149,8 @@ FunctionBlockPtr Parser::MakeAssertErrorBlock(const FunctionBlockPtr &block, con
     msg = HandleInterpret(block, msg, msg_node);
     (void)inputs.emplace_back(msg);
   }
+  auto str_none = std::make_shared<StringImm>("None");
+  (void)inputs.emplace_back(NewValueNode(str_none));
 
   auto func_graph = block->func_graph();
   CNodePtr raise_node = func_graph->NewCNodeInOrder(inputs);
@@ -3056,7 +3169,7 @@ FunctionBlockPtr Parser::ParseAssert(const FunctionBlockPtr &block, const py::ob
   py::object test_node = python_adapter::GetPyObjAttr(node, "test");
   AnfNodePtr condition_node = ParseExprNode(block, test_node);
 
-  AnfNodePtr bool_node = block->ForceToBoolNode(condition_node);
+  AnfNodePtr bool_node = block->ForceToCondNode(condition_node);
   UpdateInterpretForUserNode(bool_node, condition_node);
   bool_node = HandleInterpret(block, bool_node, test_node);
 

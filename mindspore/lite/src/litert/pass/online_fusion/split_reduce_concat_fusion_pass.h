@@ -23,7 +23,7 @@
 #include <set>
 #include <unordered_map>
 #include "include/model.h"
-#include "src/litert/kernel_exec.h"
+#include "src/executor/kernel_exec.h"
 #include "src/litert/lite_model.h"
 #include "src/litert/inner_context.h"
 #include "src/litert/sub_graph_split.h"
@@ -37,7 +37,7 @@ class SplitReduceConcatOnlineFusionPass : public OnlineFusionPass {
   explicit SplitReduceConcatOnlineFusionPass(SearchSubGraph *search_subgrap) : OnlineFusionPass(search_subgrap) {}
   ~SplitReduceConcatOnlineFusionPass() = default;
 
- private: /* split by output */
+ private:
   void InitSearchTensor();
   void DoOnlineFusion() override;
   void DoSplitReduceConcatFusion(uint32_t node_id);

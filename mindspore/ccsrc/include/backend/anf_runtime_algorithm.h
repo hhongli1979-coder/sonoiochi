@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -166,6 +166,7 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   // get input index in kernel for some tbe ops which input order is different between graph and tbe kernel
   static size_t GetInputKernelIdxByGraphIdx(const AnfNodePtr &anf_node, size_t input_index_in_graph);
   static std::vector<KernelGraphPtr> GetCallSwitchKernelGraph(const CNodePtr &cnode);
+  static KernelGraphPtr GetValueNodeKernelGraph(const AnfNodePtr &node);
   static bool IsIndependentNode(const CNodePtr &node);
   static void InferShape(const CNodePtr &node, std::map<uint32_t, tensor::TensorPtr> *depend_tensors = nullptr);
   static ShapeVector GetInputDeviceShapeAdaptively(const AnfNodePtr &anf_node, size_t index);
@@ -198,7 +199,7 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static bool NodeValueIsFuncGraph(const AnfNodePtr &node);
 
   // Whether the kernel is not supported by other device and need be backed off on the CPU device.
-  static bool IsEnableKernelSelectBackoff();
+  static bool IsEnableKernelSelectBackoff(const KernelGraphPtr &graph);
   static bool IsKernelSelectBackoffOp(const AnfNodePtr &node);
   static void SetKernelSelectBackoffInfo(const CNodePtr &node,
                                          const std::pair<std::string, ExceptionType> &failure_info);
@@ -232,8 +233,15 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
 
   // Check whether the input scalar need converted to tensor.
   static bool IsScalarConvertToTensor(const AnfNodePtr &input_node, const CNodePtr &node);
+  static tensor::TensorPtr CreateMapTensor(const AnfNodePtr &output_node, size_t output_index);
+
+  // Used to check whether an AnfNode is a Summary Node.
+  static bool IsSummaryNode(const AnfNodePtr &node);
+  static tensor::TensorPtr SequenceToTensor(const ValuePtr &value);
+  static void UpdateValueNodeShape(const AnfNodePtr &node);
 };
 }  // namespace session
+
 using AnfAlgo = session::AnfRuntimeAlgorithm;
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_SESSION_ANF_RUNTIME_ALGORITHM_H

@@ -21,8 +21,8 @@
 #include <vector>
 #include <utility>
 #include <exception>
-#include <string>
 
+#include "pybind11/pytypes.h"
 #include "pybind11/pybind11.h"
 #include "base/base.h"
 #include "ir/value.h"
@@ -34,6 +34,7 @@ namespace mindspore {
 namespace stub {
 constexpr auto PY_ATTR_STUB = "stub";
 constexpr auto PY_ATTR_TENSOR = "tensor";
+constexpr auto PY_ATTR_SYNC = "stub_sync";
 
 namespace py = pybind11;
 class StubNode;
@@ -42,7 +43,7 @@ using abstract::AbstractBasePtr;
 
 class COMMON_EXPORT StubNode : public Value {
  public:
-  StubNode();
+  StubNode() = default;
   virtual ~StubNode() = default;
   MS_DECLARE_PARENT(StubNode, Value);
 
@@ -53,7 +54,6 @@ class COMMON_EXPORT StubNode : public Value {
   AbstractBasePtr WaitAbstract();
   ValuePtr WaitValue();
 
-  std::string id() const { return id_; }
   AbstractBasePtr ToAbstract() override { return WaitAbstract(); }
   bool operator==(const Value &other) const override { return other.isa<StubNode>() && &other == this; }
 
@@ -62,7 +62,6 @@ class COMMON_EXPORT StubNode : public Value {
   ValuePtr value_;
   std::atomic<bool> wait_flag_{false};
   std::exception_ptr e_ptr_{};
-  std::string id_;
 };
 
 class TensorNode : public StubNode {
@@ -70,7 +69,6 @@ class TensorNode : public StubNode {
   TensorNode() = default;
   MS_DECLARE_PARENT(TensorNode, StubNode);
   bool SetAbstract(const AbstractBasePtr &abs) override;
-  void SetValue(const ValuePtr &val) override;
 
   py::object GetValue();
   py::object GetShape();
@@ -88,8 +86,8 @@ class SequenceNode : public StubNode {
   void SetValue(const ValuePtr &val) override;
   void SetException(const std::exception_ptr &e_ptr) override;
 
-  void SetElement(int i, StubNodePtr node) { elements_[i] = node; }
-  std::vector<StubNodePtr> &Elements() { return elements_; }
+  void SetElement(size_t i, const StubNodePtr &node) { elements_[i] = node; }
+  const std::vector<StubNodePtr> &Elements() const { return elements_; }
 
  private:
   std::vector<StubNodePtr> elements_;

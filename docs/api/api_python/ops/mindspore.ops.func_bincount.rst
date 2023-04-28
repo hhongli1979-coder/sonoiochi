@@ -12,8 +12,8 @@ mindspore.ops.bincount
 
     参数：
         - **input** (Tensor) - 一维的Tensor。
-        - **weights** (Tensor, 可选) - 权重，与 `input` shape相同。默认值：None。
-        - **minlength** (int, 可选) - 输出Tensor的最小长度。默认值：0。
+        - **weights** (Tensor, 可选) - 权重，与 `input` shape相同。默认值： ``None`` 。
+        - **minlength** (int, 可选) - 输出Tensor的最小长度。默认值： ``0`` 。
 
     返回：
         Tensor，如果输入为非空，输出shape为[max(input)+1]的Tensor，否则shape为[0]。
@@ -21,4 +21,5 @@ mindspore.ops.bincount
     异常：
         - **TypeError** - 如果 `input` 或 `weights` 不是Tensor。
         - **ValueError** - 如果 `input` 不是一维的，或者 `input` 和 `weights` 不具有相同的shape。
+        - **ValueError** - 如果 `input` 含有负数元素。
         - **ValueError** - 如果 `minlength` 是负整数。

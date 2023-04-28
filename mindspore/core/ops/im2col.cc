@@ -20,6 +20,7 @@
 #include <set>
 #include <string>
 #include <vector>
+#include "utils/ms_context.h"
 #include "abstract/abstract_value.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
@@ -72,7 +73,7 @@ abstract::ShapePtr Im2ColInferShape(const PrimitivePtr &primitive, const std::ve
   constexpr size_t size_4 = 4;
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   if (IsDynamic(in_shape)) {
-    return std::make_shared<abstract::Shape>(std::vector<int64_t>{size_4, abstract::Shape::kShapeDimAny});
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>(size_4, abstract::Shape::kShapeDimAny));
   }
 
   (void)CheckAndConvertUtils::CheckInteger("dimension of input x", SizeToLong(in_shape.size()), kEqual,
@@ -152,8 +153,16 @@ abstract::ShapePtr Im2ColInferShape(const PrimitivePtr &primitive, const std::ve
     MS_EXCEPTION(ValueError) << "For Im2Col, given input with spatial size (" << in_n << ", " << in_c << ", " << in_h
                              << ", " << in_w << "), ksizes=(" << filter_h << ", " << filter_w << "), dilation=("
                              << dilation_h << ", " << dilation_w << ", pads=(" << pads
-                             << "), calculated shape of output as (" << in_h << ", " << in_c << ", " << kernel_product
-                             << ", " << total_block << "), which is too small (non-positive).";
+                             << "), calculated shape of the array of sliding blocks as (" << out_h << ", " << out_w
+                             << "), but its components must be at least one.";
+  }
+
+  // padding pads to 4 for tbe
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+    std::vector<int64_t> padding_pads{pads.front(), pads.front(), pads.back(), pads.back()};
+    (void)primitive->AddAttr(kPads, MakeValue(padding_pads));
   }
 
   // current only support NCHW
@@ -162,8 +171,12 @@ abstract::ShapePtr Im2ColInferShape(const PrimitivePtr &primitive, const std::ve
 }
 
 TypePtr Im2ColInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  return CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[kInputIndex0]->BuildType(),
-                                                    common_valid_types_with_complex, primitive->name());
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  auto x_type = input_args[kInputIndex0]->BuildType();
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, prim_name);
+  return x_type;
 }
 }  // namespace
 

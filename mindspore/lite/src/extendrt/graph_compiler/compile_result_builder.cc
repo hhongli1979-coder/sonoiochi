@@ -36,7 +36,7 @@ StatusCode CompileResultBuilder::BuildInputs(const AnfNodePtrList &inputs) {
     MS_LOG(ERROR) << "Please don't call BuildOutputs twice.";
     return kLiteError;
   }
-  std::vector<Tensor *> results;
+  std::vector<std::unique_ptr<Tensor>> results;
   for (auto &input : inputs) {
     results.clear();
     auto ret = CreateTensorsFromAbstract(input->abstract(), &results);
@@ -45,17 +45,23 @@ StatusCode CompileResultBuilder::BuildInputs(const AnfNodePtrList &inputs) {
                     << input->fullname_with_scope();
       return ret;
     }
-    auto arg_node = new CompileNode(input->fullname_with_scope());
+    auto arg_node = new (std::nothrow) CompileNode(input->fullname_with_scope(), kernel::PrimitiveType());
+    if (arg_node == nullptr) {
+      MS_LOG(ERROR) << "New argument node failed, input : " << input->fullname_with_scope();
+      return kLiteMemoryFailed;
+    }
     ret = graph_->AppendArgNode(arg_node);
     if (ret != kSuccess) {
       MS_LOG(ERROR) << "Append input lite-node to graph failed, input : " << input->fullname_with_scope();
       return ret;
     }
     for (auto &result : results) {
-      arg_node->AppendOutputTensor(result);
-      ret = graph_->AppendInputTensor(result);
+      auto tensor = result.release();
+      arg_node->AppendOutputTensor(tensor);
+      ret = graph_->AppendInputTensor(tensor);
       if (ret != kSuccess) {
         MS_LOG(ERROR) << "Append output tensor to argument node failed, node: " << input->fullname_with_scope();
+        delete (tensor);
         return ret;
       }
     }
@@ -94,20 +100,15 @@ StatusCode CompileResultBuilder::BuildOutputs(const AnfNodePtrList &outputs) {
       MS_LOG(ERROR) << "Outputs should be a CNode vector, but got " << output->Type() << " type element.";
       return kLiteError;
     }
-    for (auto &input : out_cnode->inputs()) {
-      if (!utils::isa<CNodePtr>(input)) {
-        continue;
-      }
-      auto compile_node = graph_->GetNode(input->fullname_with_scope());
-      if (compile_node == nullptr) {
-        continue;
-      }
-      for (auto &tensor : compile_node->GetOutputs()) {
-        auto ret = graph_->AppendOutputTensor(tensor, true);
-        if (ret != kSuccess) {
-          MS_LOG(ERROR) << "Append output tensor to graph failed, output: " << out_cnode->fullname_with_scope();
-          return ret;
-        }
+    auto compile_node = graph_->GetNode(out_cnode->fullname_with_scope());
+    if (compile_node == nullptr) {
+      continue;
+    }
+    for (auto &tensor : compile_node->GetOutputs()) {
+      auto ret = graph_->AppendOutputTensor(tensor, true);
+      if (ret != kSuccess) {
+        MS_LOG(ERROR) << "Append output tensor to graph failed, output: " << out_cnode->fullname_with_scope();
+        return ret;
       }
     }
   }
@@ -190,11 +191,6 @@ StatusCode CompileResultBuilder::RemoveSeqGetItemNode() {
       continue;
     }
     MS_LOG(INFO) << "Handling GetItem node: " << node->GetName();
-    constexpr int kSize2 = 2;
-    if (node->InputSize() != kSize2) {
-      MS_LOG(ERROR) << "GetItem node should has 2 inputs, but got " << node->InputSize();
-      return kLiteError;
-    }
     if (node->OutputSize() != 1) {
       MS_LOG(ERROR) << "GetItem node should has 1 outputs, but got " << node->OutputSize();
       return kLiteError;
@@ -311,18 +307,18 @@ StatusCode CompileResultBuilder::AppendInputParameterToInputs(const ParameterPtr
     }
     return kSuccess;
   }
-  auto tensor = TensorAdapter::Convert2Tensor(param_node);
-  if (tensor == nullptr) {
+  auto tensor_from_param = TensorAdapter::Convert2Tensor(param_node);
+  if (tensor_from_param == nullptr) {
     MS_LOG(ERROR) << "Create tensor from Parameter failed.";
     return kLiteError;
   }
   auto format_value = compile_node->GetBaseOperator()->GetAttr(mindspore::ops::kFormat);
   if (format_value != nullptr) {
-    tensor->set_format(static_cast<Format>(GetValue<int64_t>(format_value)));
+    tensor_from_param->set_format(static_cast<Format>(GetValue<int64_t>(format_value)));
   } else {
-    tensor->set_format(graph_format_);
+    tensor_from_param->set_format(graph_format_);
   }
-  auto ret = graph_->AppendNodeInputTensor(compile_node, tensor);
+  auto ret = graph_->AppendNodeInputTensor(compile_node, tensor_from_param);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "Append input tensor for node failed, node: " << compile_node->GetName();
     return ret;
@@ -340,18 +336,18 @@ StatusCode CompileResultBuilder::AppendInputValueNodeToInputs(const ValueNodePtr
     MS_LOG(ERROR) << "Input compile_node is nullptr.";
     return kLiteInputParamInvalid;
   }
-  auto tensor = TensorAdapter::Convert2Tensor(value_node);
-  if (tensor == nullptr) {
+  auto tensor_from_value = TensorAdapter::Convert2Tensor(value_node);
+  if (tensor_from_value == nullptr) {
     MS_LOG(ERROR) << "Create tensor from ValueNode failed.";
     return kLiteError;
   }
   auto format_value = compile_node->GetBaseOperator()->GetAttr(mindspore::ops::kFormat);
   if (format_value != nullptr) {
-    tensor->set_format(static_cast<Format>(GetValue<int64_t>(format_value)));
+    tensor_from_value->set_format(static_cast<Format>(GetValue<int64_t>(format_value)));
   } else {
-    tensor->set_format(graph_format_);
+    tensor_from_value->set_format(graph_format_);
   }
-  auto ret = graph_->AppendNodeInputTensor(compile_node, tensor);
+  auto ret = graph_->AppendNodeInputTensor(compile_node, tensor_from_value);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "Append input tensor for node failed, node: " << compile_node->GetName();
     return ret;
@@ -399,7 +395,7 @@ StatusCode CompileResultBuilder::CreateAndAppendNode(const CNodePtr &cnode) {
 }
 
 StatusCode CompileResultBuilder::CreateTensorsFromAbstract(const AbstractBasePtr &abstract,
-                                                           std::vector<Tensor *> *results) {
+                                                           std::vector<std::unique_ptr<Tensor>> *results) {
   if (results == nullptr) {
     MS_LOG(ERROR) << "Result is nullptr.";
     return kLiteInputParamInvalid;
@@ -414,7 +410,7 @@ StatusCode CompileResultBuilder::CreateTensorsFromAbstract(const AbstractBasePtr
         MS_LOG(ERROR) << "Create tensor from abstract failed, abstract : " << element;
         return kLiteError;
       }
-      results->emplace_back(tensor);
+      results->emplace_back(std::unique_ptr<Tensor>(tensor));
     }
     return kSuccess;
   }
@@ -425,7 +421,7 @@ StatusCode CompileResultBuilder::CreateTensorsFromAbstract(const AbstractBasePtr
       MS_LOG(ERROR) << "Create tensor from abstract failed, abstract : " << abstract;
       return kLiteError;
     }
-    results->emplace_back(tensor);
+    results->emplace_back(std::unique_ptr<Tensor>(tensor));
     return kSuccess;
   }
   MS_LOG(ERROR) << "Unsupported abstract: " << abstract;
@@ -441,7 +437,7 @@ StatusCode CompileResultBuilder::BuildNodeOutputTensor(const CNodePtr &cnode, co
     MS_LOG(ERROR) << "Input compile_node is nullptr.";
     return kLiteInputParamInvalid;
   }
-  std::vector<Tensor *> results;
+  std::vector<std::unique_ptr<Tensor>> results;
   auto ret = CreateTensorsFromAbstract(cnode->abstract(), &results);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "Create tensors from output abstract of cnode failed, cnode : " << cnode->fullname_with_scope();
@@ -452,9 +448,11 @@ StatusCode CompileResultBuilder::BuildNodeOutputTensor(const CNodePtr &cnode, co
     return kLiteError;
   }
   for (auto &result : results) {
-    ret = graph_->AppendNodeOutputTensor(compile_node, result);
+    auto tensor = result.release();
+    ret = graph_->AppendNodeOutputTensor(compile_node, tensor);
     if (ret != kSuccess) {
       MS_LOG(ERROR) << "Append output tensor to node failed, node: " << compile_node->GetName();
+      delete (tensor);
       return ret;
     }
   }

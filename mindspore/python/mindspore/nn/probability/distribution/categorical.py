@@ -15,11 +15,12 @@
 """Categorical Distribution"""
 import numpy as np
 from mindspore import context
+from mindspore.common import Tensor
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops.functional import stop_gradient
 from mindspore.ops.operations import _inner_ops as inner
-from mindspore._checkparam import Validator
+from mindspore import _checkparam as Validator
 import mindspore.ops as ops
 import mindspore.nn as nn
 from mindspore.common import dtype as mstype
@@ -36,10 +37,10 @@ class Categorical(Distribution):
     and the probability mass function as :math:`P(X = i) = p_i, i = 1, ..., k`.
 
     Args:
-        probs (Tensor, list, numpy.ndarray): Event probabilities. Default: None.
-        seed (int): The global seed is used in sampling. Global seed is used if it is None. Default: None.
-        dtype (mindspore.dtype): The type of the event samples. Default: mstype.int32.
-        name (str): The name of the distribution. Default: Categorical.
+        probs (Tensor, list, numpy.ndarray): Event probabilities. Default: ``None`` .
+        seed (int): The global seed is used in sampling. Global seed is used if it is None. Default: ``None`` .
+        dtype (mindspore.dtype): The type of the event samples. Default: ``mstype.int32`` .
+        name (str): The name of the distribution. Default: ``Categorical`` .
 
     Note:
         `probs` must have rank at least 1, values are proper probabilities and sum to 1.
@@ -323,7 +324,10 @@ class Categorical(Distribution):
         value_clipped = self.clip_by_value(value, 0.0, num_classes - 1)
         value_clipped = self.cast(value_clipped, self.index_type)
         # create index from 0 ... NumOfLabels
-        index = self.reshape(nn.Range(0, self.shape(value)[0], 1)(), (-1, 1))
+        start = Tensor(0, self.index_type)
+        end = self.cast(self.shape(value)[0], self.index_type)
+        delta = Tensor(1, self.index_type)
+        index = self.reshape(ops.range(start, end, delta), (-1, 1))
         index = self.concat((index, value_clipped))
 
         # index into logit_pmf, fill in out_of_bound places with -inf

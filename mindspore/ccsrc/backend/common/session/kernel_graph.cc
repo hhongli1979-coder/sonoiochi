@@ -387,7 +387,7 @@ void KernelGraph::SetKernelInfoForNode(const AnfNodePtr &node) const {
   auto kernel_object_type = kernel::TypeIdToKernelObjectTypeForTupleUnfold(abs_type);
   if (common::AnfAlgo::IsDynamicSequence(node)) {
     kernel_object_type = kernel::KernelObjectType::TUPLE;
-  } else if (abs_type == kObjectTypeTuple) {
+  } else if (abs_type == kObjectTypeTuple || abs_type == kObjectTypeList) {
     auto tuple_len = AnfAlgo::GetOutputElementNum(node);
     formats = std::vector<std::string>(tuple_len, formats[0]);
     types = std::vector<TypeId>(tuple_len, types[0]);
@@ -404,6 +404,7 @@ void KernelGraph::SetKernelInfoForNode(const AnfNodePtr &node) const {
 CNodePtr KernelGraph::NewCNode(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto new_cnode = std::make_shared<CNode>(*cnode);
+  new_cnode->CloneUserData(cnode);
   // if a cnode is created not from front,this cnode won't be in map,so when replace it,we shouldn't update map
   if (BackendNodeExistInFrontBackendMap(cnode)) {
     FrontBackendlMapUpdate(cnode, new_cnode);
@@ -693,6 +694,14 @@ bool KernelGraph::IsRefOutputMapValue(const AnfWithOutIndex &pair) const {
 
 AnfWithOutIndex KernelGraph::GetRefCorrespondOutput(const AnfWithOutIndex &out_pair) const {
   return ref_out_in_map_.at(out_pair);
+}
+
+AnfWithOutIndex KernelGraph::GetRefNodeRecursive(const AnfWithOutIndex &out_pair) const {
+  if (IsInRefOutputMap(out_pair)) {
+    const auto &origin_pair = GetRefCorrespondOutput(out_pair);
+    return GetRefNodeRecursive(origin_pair);
+  }
+  return out_pair;
 }
 
 void KernelGraph::AddRefCorrespondPairs(const AnfWithOutIndex &final_pair, const AnfWithOutIndex &origin_pair) {
@@ -997,30 +1006,36 @@ void KernelGraph::ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr
   internal_outputs_to_front_map_[new_node][dst_output_idx] = std::move(front_node_pair);
   SetInternalOutputAttr(new_node);
 }
+void KernelGraph::UpdateInternalParameter() {
+  for (const auto &internal_parameter_to_front_node : internal_parameter_to_front_node_map_) {
+    const auto &parameter = internal_parameter_to_front_node.first;
+    const auto &front_node_with_index = internal_parameter_to_front_node.second;
+    auto front_outputs = common::AnfAlgo::GetAllOutputWithIndex(front_node_with_index.first);
+    AnfWithOutIndex new_front_node_with_index;
+    if (front_node_with_index.second < front_outputs.size()) {
+      new_front_node_with_index = front_outputs[front_node_with_index.second];
+    } else {
+      new_front_node_with_index = front_node_with_index;
+    }
+
+    if (new_front_node_with_index.first == nullptr) {
+      return;
+    }
+    MS_LOG(INFO) << "Cache internal parameter: " << parameter->DebugString()
+                 << " to front node: " << new_front_node_with_index.first->DebugString()
+                 << " with index: " << new_front_node_with_index.second
+                 << ", from front node: " << front_node_with_index.first->DebugString()
+                 << " with index: " << front_node_with_index.second;
+    internal_parameter_to_front_node_map_[parameter] = new_front_node_with_index;
+  }
+}
 
 void KernelGraph::CacheInternalParameterToFrontNode(const AnfNodePtr &parameter,
                                                     const AnfWithOutIndex &front_node_with_index) {
   if ((parameter == nullptr) || (front_node_with_index.first == nullptr)) {
     return;
   }
-
-  auto front_outputs = common::AnfAlgo::GetAllOutputWithIndex(front_node_with_index.first);
-  AnfWithOutIndex new_front_node_with_index;
-  if (front_node_with_index.second < front_outputs.size()) {
-    new_front_node_with_index = front_outputs[front_node_with_index.second];
-  } else {
-    new_front_node_with_index = front_node_with_index;
-  }
-
-  if (new_front_node_with_index.first == nullptr) {
-    return;
-  }
-  MS_LOG(INFO) << "Cache internal parameter: " << parameter->DebugString()
-               << " to front node: " << new_front_node_with_index.first->DebugString()
-               << " with index: " << new_front_node_with_index.second
-               << ", from front node: " << front_node_with_index.first->DebugString()
-               << " with index: " << front_node_with_index.second;
-  internal_parameter_to_front_node_map_[parameter] = new_front_node_with_index;
+  internal_parameter_to_front_node_map_[parameter] = front_node_with_index;
 }
 
 AnfWithOutIndex KernelGraph::GetFrontNodeByInternalParameter(const AnfNodePtr &parameter) const {
@@ -1108,10 +1123,17 @@ kernel::KernelObjectType GetTupleGetItemOutputKernelObjectType(const AnfNodePtr 
       return output_elements_kernel_obj_types[output_idx];
     }
   }
+  if (node->abstract() != nullptr && node->abstract()->isa<abstract::AbstractSequence>()) {
+    const auto &sequence_abs = node->abstract()->cast<abstract::AbstractSequencePtr>();
+    MS_EXCEPTION_IF_NULL(sequence_abs);
+    if (sequence_abs->dynamic_len()) {
+      return kernel::KernelObjectType::TUPLE;
+    }
+  }
   return kernel::TypeIdToKernelObjectTypeForTupleUnfold(AnfAlgo::GetAbstractObjectType(node->abstract()));
 }
 
-void KernelGraph::SetKernelObjectTypesForUnrealNodes() {
+void KernelGraph::SetKernelObjectTypesForUnrealNodes() const {
   auto SetKernelObjectTypesForUnrealNode = [](const AnfNodePtr &node) {
     MS_EXCEPTION_IF_NULL(node);
     std::vector<kernel::KernelObjectType> output_kernel_object_types;
@@ -1338,13 +1360,6 @@ bool KernelGraph::IsChildGraphResult(const AnfNodePtr &node) {
 
 KernelGraph::~KernelGraph() {
   try {
-    // Release the kernel resource.
-    for (const auto &kernel : execution_order_) {
-      auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-      if (kernel_mod != nullptr) {
-        kernel_mod->ReleaseResource();
-      }
-    }
     device::KernelRuntimeManager::Instance().ClearGraphResource(graph_id_);
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "KernelGraph call destructor failed: " << e.what();

@@ -129,7 +129,7 @@ bool AdaptiveAvgPool2DGradCpuKernelMod::Launch(const std::vector<kernel::Address
 template <typename SCALAR_T>
 bool AdaptiveAvgPool2DGradCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                                      const std::vector<kernel::AddressPtr> &outputs) {
-  auto orig_input_shape_ptr = reinterpret_cast<int64_t *>(inputs[1]->addr);
+  auto orig_input_shape_ptr = static_cast<int64_t *>(inputs[1]->addr);
   orig_input_shape_dim_sizes = std::vector<int64_t>(orig_input_shape_ptr, orig_input_shape_ptr + orig_input_shape_dims);
   if (orig_input_shape_dims != k3D && orig_input_shape_dims != k4D) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
@@ -185,7 +185,7 @@ bool AdaptiveAvgPool2DGradCpuKernelMod::LaunchKernel(const std::vector<kernel::A
         ParallelLaunchAutoSearch(shard_frame, sub_args.size_d, this, &parallel_search_info_);
       }
     };
-    ParallelLaunchAutoSearch(shard_template, orig_input_shape_dim_sizes[0], this, &parallel_search_info_);
+    shard_template(0, orig_input_shape_dim_sizes[0]);
   }
   for (int64_t i = 0; i < output_num; i++) {
     input_data_ptr_ret[i] = static_cast<SCALAR_T>(input_data_ptr[i]);

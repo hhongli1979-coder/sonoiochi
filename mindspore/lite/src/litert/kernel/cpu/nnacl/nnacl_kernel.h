@@ -19,31 +19,31 @@
 
 #include <vector>
 #include "nnacl/kernel.h"
-#include "src/litert/kernel_exec.h"
+#include "src/executor/kernel_exec.h"
 #include "src/litert/lite_kernel.h"
 
 namespace mindspore::nnacl {
-class NnaclKernel : public kernel::LiteKernel {
+class NNACLKernel : public kernel::LiteKernel {
  public:
-  explicit NnaclKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+  explicit NNACLKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                        const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
       : LiteKernel(parameter, inputs, outputs, ctx) {}
-  ~NnaclKernel() override;
+  ~NNACLKernel() override;
 
   int Prepare() override;
   int ReSize() override;
   int Run() override;
   int InferShape();
-  virtual int InitKernel(const kernel::KernelKey &key, const lite::InnerContext *ctx);
+  virtual int InitKernel(const TypeId &data_type, const lite::InnerContext *ctx);
+  const KernelBase *Kernel() const { return kernel_; }
 
  protected:
   void UpdateTensorC();
-  void UpdateTensorData();
 
  protected:
   KernelBase *kernel_ = nullptr;
-  TensorC *in_ = nullptr;
-  TensorC *out_ = nullptr;
+  TensorC **in_ = nullptr;
+  TensorC **out_ = nullptr;
   size_t in_size_ = 0;
   size_t out_size_ = 0;
 };

@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -51,18 +51,26 @@ bool IsDataTakenOverByMemOffload(const DeviceContext *device_context) {
   return ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD);
 }
 
-void *GetOffloadPtr(const TensorPtr &host_tensor, const DeviceTensorPtr &device_tensor,
-                    const DeviceContext *device_context) {
+device::StorageInfo GetStorageInfo(const TensorPtr &host_tensor, const DeviceTensorPtr &device_tensor,
+                                   const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(host_tensor);
   MS_EXCEPTION_IF_NULL(device_tensor);
   if (host_tensor->data_type() == device_tensor->type_id()) {
-    return host_tensor->data_c();
+    const auto &offload_file = host_tensor->GetOffloadFilePath();
+    if (!offload_file.empty()) {
+      return {nullptr, offload_file};
+    } else {
+      return {host_tensor->data_c(), ""};
+    }
   }
   const auto shape_size = abstract::ShapeSize(host_tensor->shape());
   const auto data_size = host_tensor->Size();
   const trans::TypeIdArgs type_args{host_tensor->data_c(), shape_size, host_tensor->data_type(),
                                     device_tensor->type_id(), data_size};
-  auto offload_ptr = device_context->device_res_manager_->AllocateOffloadMemory(device_tensor->GetSize());
+  MS_EXCEPTION_IF_NULL(device_context);
+  auto swap_manager = device_context->device_res_manager_->swap_manager();
+  MS_EXCEPTION_IF_NULL(swap_manager);
+  auto offload_ptr = swap_manager->AllocHostMemory(device_tensor->GetSize());
   MS_EXCEPTION_IF_NULL(offload_ptr);
   bool trans_ret = trans::TransDataType(type_args, offload_ptr);
   if (!trans_ret) {
@@ -70,7 +78,7 @@ void *GetOffloadPtr(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
                       << TypeIdToString(host_tensor->data_type())
                       << ", dst type: " << TypeIdToString(device_tensor->type_id());
   }
-  return offload_ptr;
+  return {offload_ptr, ""};
 }
 
 void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_tensor, const AnfNodePtr &node,
@@ -81,13 +89,10 @@ void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(context);
-  if (IsDataTakenOverByMemOffload(device_context)) {
-    device_tensor->SetOffloadPtr(GetOffloadPtr(host_tensor, device_tensor, device_context));
-    return;
-  }
+  const bool taken_over_by_swap_manager = IsDataTakenOverByMemOffload(device_context);
   auto allocator_type = node->isa<ValueNode>() ? device::AllocatorType::kConstantValue : device::AllocatorType::kWeight;
   device::DynamicMemAllocatorDebugInfo::SetDebugInfo(node->fullname_with_scope(), allocator_type, 0);
-  if ((device_tensor->GetPtr() == nullptr) &&
+  if (!taken_over_by_swap_manager && (device_tensor->GetPtr() == nullptr) &&
       (!device_context->device_res_manager_->AllocateMemory(device_tensor.get()))) {
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy, *context, *device_context, node->fullname_with_scope(),
                                                 device_tensor->GetSize());
@@ -126,8 +131,11 @@ void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
     if (node->isa<ValueNode>()) {
       host_shape = real_host_tensor->shape();
     }
-    if (!device_tensor->SyncHostToDevice(host_shape, host_tensor_size, host_tensor_type, real_host_tensor->data_c(),
-                                         real_host_tensor->device_info().host_format_)) {
+    if (taken_over_by_swap_manager) {
+      device_tensor->SetStorageInfo(GetStorageInfo(real_host_tensor, device_tensor, device_context));
+    } else if (!device_tensor->SyncHostToDevice(host_shape, host_tensor_size, host_tensor_type,
+                                                real_host_tensor->data_c(),
+                                                real_host_tensor->device_info().host_format_)) {
       std::string error_info = "SyncHostToDevice failed, node name: " + node->fullname_with_scope() +
                                ", host tensor size: " + std::to_string(host_tensor_size) +
                                ", host tensor type: " + std::to_string(static_cast<int>(host_tensor_type)) +
@@ -174,8 +182,8 @@ void FetchContinuousMemoryInfo(const CNodePtr &node, std::vector<DeviceTensorPtr
 void ValueTupleToValue(const ValuePtr &value, std::vector<ValuePtr> *const values) {
   MS_EXCEPTION_IF_NULL(value);
   MS_EXCEPTION_IF_NULL(values);
-  if (value->isa<ValueTuple>()) {
-    auto value_tuple = value->cast<ValueTuplePtr>();
+  if (value->isa<ValueSequence>()) {
+    auto value_tuple = value->cast<ValueSequencePtr>();
     MS_EXCEPTION_IF_NULL(value_tuple);
     if (value_tuple->size() == 0) {
       (void)values->emplace_back(std::make_shared<tensor::Tensor>());
@@ -185,7 +193,7 @@ void ValueTupleToValue(const ValuePtr &value, std::vector<ValuePtr> *const value
       ValuePtr element = value_tuple->value()[i];
       MS_EXCEPTION_IF_NULL(element);
 
-      if (element->isa<ValueTuple>()) {
+      if (element->isa<ValueSequence>()) {
         ValueTupleToValue(element, values);
       } else {
         (void)values->emplace_back(element);
@@ -706,7 +714,11 @@ void DataPrepareActor::PrepareDataForControlValueNode(const KernelWithIndex &nod
   const auto &node = node_with_index.first->cast<ValueNodePtr>();
   MS_EXCEPTION_IF_NULL(node);
   size_t index = node_with_index.second;
-  const auto &node_value = node->value();
+  auto node_value = node->value();
+  if (common::AnfAlgo::IsDynamicSequence(node)) {
+    node_value = AnfAlgo::SequenceToTensor(node_value);
+    AnfAlgo::UpdateValueNodeShape(node);
+  }
   MS_EXCEPTION_IF_NULL(node_value);
   std::vector<ValuePtr> values;
   ValueTupleToValue(node_value, &values);
@@ -768,7 +780,7 @@ void DataPrepareActor::PrepareDataForValueNode(const ValueNodePtr &node, const A
   auto &node_value = node->value();
   MS_EXCEPTION_IF_NULL(node_value);
 
-  if (node_value->isa<tensor::Tensor>() || node_value->isa<ValueTuple>() || node_value->isa<Scalar>()) {
+  if (node_value->isa<tensor::Tensor>() || node_value->isa<ValueSequence>() || node_value->isa<Scalar>()) {
     PrepareDataForValueNodeTensor(node, node_value, front_node, device_context, context);
   } else if (node_value->isa<StringImm>()) {
     const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(node, 0, false);

@@ -17,8 +17,7 @@
 
 from __future__ import absolute_import
 from mindspore import context
-from mindspore._checkparam import Validator as validator
-from mindspore._checkparam import Rel
+from mindspore import _checkparam as validator
 from mindspore.ops.primitive import prim_attr_register, Primitive
 from mindspore.common import dtype as mstype
 
@@ -191,34 +190,35 @@ class ExtractGlimpse(Primitive):
     Args:
         centered (bool, optional): An optional `bool`. Indicates if the offset coordinates
             are centered relative to the image, in which case the (0, 0) offset is relative to the center of
-            the center of the input images. If false, the (0, 0) offset corresponds to the upper left corner
-            of the input images. Defaults to `True`.
+            the center of the input images. If ``False`` , the (0, 0) offset corresponds to the upper left corner
+            of the input images. Defaults to ``True`` .
         normalized (bool, optional): An optional `bool`. indicates if the offset
-            coordinates are normalized. Defaults to `True`.
+            coordinates are normalized. Defaults to ``True`` .
         uniform_noise (bool, optional): An optional `bool`. indicates if the noise should be
-            generated using a uniform distribution(aka. Gaussian distribution). Defaults to `True`.
+            generated using a uniform distribution(aka. Gaussian distribution). Defaults to ``True`` .
         noise (str, optional): An optional string specifies the type of noise to fill.
             The window is determined by size and offsets.
             When the window and input image tensor don't not overlap, random noise is filled.
-            The value can be 'uniform', 'gaussian' and 'zero'. Default: `uniform`.
+            The value can be ``'uniform'`` , ``'gaussian'`` and ``'zero'`` . Default: ``uniform`` .
 
-            - When `noise` is 'uniform' and 'gaussian', the result is variable.
-            - When `noise` is 'zero', the value of `uniform_noise` must be 'False' and the
+            - When `noise` is ``'uniform'`` and ``'gaussian'`` , the result is variable.
+            - When `noise` is ``'zero'`` , the value of `uniform_noise` must be ``'False'`` and the
               filling noise will be zero so that the result is fixed.
-            - When `uniform_noise` is 'True', the value of `noise` only can be 'uniform'.
-              When `uniform_noise` is 'False', the value of `noise` can be 'uniform', 'gaussian' and 'zero'.
+            - When `uniform_noise` is ``'True'`` , the value of `noise` only can be ``'uniform'`` .
+              When `uniform_noise` is ``'False'`` , the value of `noise` can be ``'uniform'`` , ``'gaussian'`` and
+              ``'zero'`` .
 
     Inputs:
-        - **x** (Tensor) - A 4-D float tensor of shape [batch_size, height, width, channels].
+        - **x** (Tensor) - A 4-D float tensor of shape :math:`(batch_size, height, width, channels)`.
           Types allowed: float32.
         - **size** (Tensor) - A 1-D tensor of 2 elements containing the size of the glimpses to extract.
           The glimpse height must be specified first, following by the glimpse width. Types allowed: int32.
           The value of size must be greater than zero.
-        - **offsets** (Tensor) - A 2-D integer tensor of shape [batch_size, 2] containing the y, x locations
+        - **offsets** (Tensor) - A 2-D integer tensor of shape :math:`(batch_size, 2)` containing the y, x locations
           of the center of each window. Types allowed: float32.
 
     Outputs:
-        A 4-D tensor of shape [batch_size, glimpse_height, glimpse_width, channels] with type: float32.
+        A 4-D tensor of shape :math:`(batch_size, glimpse_height, glimpse_width, channels)` with type: float32.
 
     Raises:
         TypeError: If `centered` is not a bool.
@@ -277,9 +277,11 @@ class CropAndResize(Primitive):
 
     Args:
         method (str, optional): An optional string that specifies the sampling method for resizing.
-            It can be "bilinear", "nearest" or "bilinear_v2". The option "bilinear" stands for standard bilinear
-            interpolation algorithm, while "bilinear_v2" may result in better result in some cases. Default: "bilinear"
-        extrapolation_value (float, optional): An optional float value used extrapolation, if applicable. Default: 0.0.
+            It can be ``"bilinear"`` , ``"nearest"`` or ``"bilinear_v2"`` . The option "bilinear" stands for standard
+            ``"bilinear"`` interpolation algorithm, while ``"bilinear_v2"`` may result in better result in some cases.
+            Default: ``"bilinear"`` .
+        extrapolation_value (float, optional): An optional float value used extrapolation, if applicable.
+            Default: ``0.0`` .
 
     Inputs:
         - **x** (Tensor) - The input image must be a 4-D tensor of shape
@@ -512,11 +514,11 @@ class HSVToRGB(Primitive):
 
     Inputs:
         - **x** (Tensor) - The input image must be a 4-D tensor of shape
-          :math:`[batch, image\_height, image\_width, channel]`.
+          :math:`(batch, image\_height, image\_width, channel)`.
           Number of channel must be 3. Types allowed: float16, float32, float64.
 
     Outputs:
-        A 4-D tensor of shape :math:`[batch, image\_height, image\_width, channel]`
+        A 4-D tensor of shape :math:`(batch, image\_height, image\_width, channel)`
         with same type of input.
 
     Raises:
@@ -548,8 +550,8 @@ class CropAndResizeGradBoxes(Primitive):
         Input images and grads must be a 4-D tensor.
 
     Args:
-        method (str): A string specifying the interpolation method. Only "bilinear" is supported for now.
-            Default: "bilinear".
+        method (str): A string specifying the interpolation method. Only ``"bilinear"`` is supported for now.
+            Default: ``"bilinear"`` .
 
     Inputs:
         - **grads** (Tensor) - A 4-D tensor of shape [num_boxes, crop_height, crop_width, depth].
@@ -661,8 +663,8 @@ class ResizeLinear1D(Primitive):
         - Currently, the Ascend platform only supports scenarios where the input `size` is Tuple or List.
 
     Args:
-        coordinate_transformation_mode (str): Default is 'align_corners'. Describes how to transform the coordinate
-            in the resized tensor to the coordinate in the original tensor. Other optional: 'half_pixel'.
+        coordinate_transformation_mode (str): Default is ``'align_corners'`` . Describes how to transform the
+            coordinate in the resized tensor to the coordinate in the original tensor. Other optional: 'half_pixel'.
 
     Inputs:
         - **x** (Tensor) - A 3-D tensor which to resize, with shape [batch, channel, width]. Must be one of the
@@ -708,12 +710,15 @@ class ResizeBilinearV2(Primitive):
 
     The resizing only affects the lower two dimensions which represent the height and width.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
-        align_corners (bool, optional): If true, rescale input by :math:`(new\_height - 1) / (height - 1)`,
-                       which exactly aligns the 4 corners of images and resized images. If false,
-                       rescale by :math:`new\_height / height`. Default: False.
-        half_pixel_centers (bool, optional): Whether half pixel center. If set to True, `align_corners` should be False.
-                           Default: False.
+        align_corners (bool, optional): If ``True`` , rescale input by :math:`(new\_height - 1) / (height - 1)`,
+                       which exactly aligns the 4 corners of images and resized images. If ``False`` ,
+                       rescale by :math:`new\_height / height`. Default: ``False`` .
+        half_pixel_centers (bool, optional): Whether half pixel center. If set to ``True`` , `align_corners` should be
+                           ``False`` . Default: ``False`` .
 
     Inputs:
         - **x** (Tensor): Image to be resized. Input images must be a 4-D tensor with shape
@@ -728,8 +733,8 @@ class ResizeBilinearV2(Primitive):
     Raises:
         TypeError: If `align_corners` is not a bool.
         TypeError: If `half_pixel_centers` is not a bool.
-        TypeError: If `align_corners` and `half_pixel_centers` are all True.
-        ValueError: If `half_pixel_centers` is True and device_target is CPU.
+        TypeError: If `align_corners` and `half_pixel_centers` are all ``True`` .
+        ValueError: If `half_pixel_centers` is ``True`` and device_target is CPU.
         ValueError: If dim of `x` is not 4.
         ValueError: If `size` is Tensor and its dim is not 1.
         ValueError: If `size` contains other than 2 elements.
@@ -765,31 +770,31 @@ class ResizeBicubic(Primitive):
     Resize images to size using bicubic interpolation.
 
     Args:
-        align_corners (bool, optional):If true, the centers of the 4 corner pixels of the input
-            and output tensors are aligned, preserving the values at the corner pixels.Default: False.
-        half_pixel_centers (bool, optional): Whether to use half-pixel center alignment. If set to True,
-            `align_corners` should be False. Default: False.
+        align_corners (bool, optional):If ``True`` , the centers of the 4 corner pixels of the input
+            and output tensors are aligned, preserving the values at the corner pixels.Default: ``False`` .
+        half_pixel_centers (bool, optional): Whether to use half-pixel center alignment. If set to ``True`` ,
+            `align_corners` should be False. Default: ``False`` .
 
     Inputs:
         - **images** (Tensor) - The input image must be a 4-D tensor of shape :math:`(batch, channels, height, width)`.
           The format must be NCHW.
-          Types allowed: int8, int16, int32, int64, float16, float32, float64, uint8, uint16.
-        - **size** (Tensor) - A 1-D tensor of shape [2], with 2 elements: new_height, new_width.
+          Types allowed: float16, float32, float64.
+        - **size** (Tensor) - A 1-D tensor with 2 elements: new_height, new_width.
           Types allowed: int32.
 
     Outputs:
-        A 4-D tensor of shape :math:`(batch, channels, new\_height, new\_width)` with type float32.
+        A 4-D tensor with shape :math:`(batch, channels, new\_height, new\_width)` whose dtype is the same as `images` .
 
     Raises:
-        TypeError: If `images` type is not allowed.
-        TypeError: If `size` type is not int32.
-        TypeError: If `align_corners` type is not bool.
-        TypeError: If `half_pixel_centers` type is not bool.
-        ValueError: If `images` dim is not 4.
-        ValueError: If `size` dim is not 1.
-        ValueError: If `size` size is not 2.
-        ValueError: If any `size` value is not positive.
-        ValueError: If `align_corners` and `half_pixel_centers` value are both True.
+        TypeError: If the type of `images` is not allowed.
+        TypeError: If the type of `size` is not int32.
+        TypeError: If the type of `align_corners` is not bool.
+        TypeError: If the type of `half_pixel_centers` is not bool.
+        ValueError: If the dim of `images` is not 4.
+        ValueError: If the dim of `size` is not 1.
+        ValueError: If the number of elements in `size` is not 2.
+        ValueError: If any value of `size` is not positive.
+        ValueError: If the values of `align_corners` and `half_pixel_centers` are both True .
 
 
     Supported Platforms:
@@ -806,15 +811,12 @@ class ResizeBicubic(Primitive):
         ...     def construct(self, images, size):
         ...         return self.resize(images, size)
         ...
-        >>> images = Tensor(np.array([1, 2, 3, 4]).reshape(1, 2, 2, 1).astype(np.float32))
+        >>> images = Tensor(np.array([1, 2, 3, 4]).reshape(1, 1, 2, 2).astype(np.float32))
         >>> size = Tensor([1, 4], mindspore.int32)
         >>> resizebicubic = NetResizeBicubic()
         >>> output = resizebicubic(images, size)
         >>> print(output)
-            [[[[1.     ]
-            [1.5    ]
-            [2.     ]
-            [2.09375]]]]
+            [[[[1. 1.5 2. 2.09375]]]]
     """
 
     @prim_attr_register
@@ -843,12 +845,12 @@ class ResizeBicubic(Primitive):
                                             mstype.float32, mstype.uint8, mstype.uint16, mstype.double], self.name)
         validator.check_tensor_dtype_valid("size", size_dtype, [mstype.int32], self.name)
         # check input shape rank
-        validator.check("images rank", len(images_shape), "expected", 4, Rel.EQ, self.name)
-        validator.check("size rank", len(size_shape), "expected", 1, Rel.EQ, self.name)
-        validator.check("size dim_0", size_shape[0], "expected", 2, Rel.EQ, self.name)
+        validator.check("images rank", len(images_shape), "expected", 4, validator.EQ, self.name)
+        validator.check("size rank", len(size_shape), "expected", 1, validator.EQ, self.name)
+        validator.check("size dim_0", size_shape[0], "expected", 2, validator.EQ, self.name)
         # check size_value
-        validator.check("size[0]", size_value[0], "minimum", 0, Rel.GT, self.name)
-        validator.check("size[1]", size_value[1], "minimum", 0, Rel.GT, self.name)
+        validator.check("size[0]", size_value[0], "minimum", 0, validator.GT, self.name)
+        validator.check("size[1]", size_value[1], "minimum", 0, validator.GT, self.name)
 
         batch_size = images_shape[0]
         channel = images_shape[1]
@@ -871,9 +873,9 @@ class ResizeArea(Primitive):
     Args:
         align_corners (bool, optional): A boolean flag that specifies whether
             to align the centers of the four corner pixels of the input and output tensors.
-            When this flag is set to True, the corner pixels of the output tensor are aligned
+            When this flag is set to ``True`` , the corner pixels of the output tensor are aligned
             with the corner pixels of the input tensor, which preserves the values at the corner pixels.
-            Defaults: False.
+            Defaults: ``False`` .
 
     Inputs:
         - **images** (Tensor) -  Input images must be a 4-D tensor with shape
@@ -925,8 +927,8 @@ class CropAndResizeGradImage(Primitive):
         Input grads must be a 4-D tensor.
 
     Args:
-        method (str): A string specifying the interpolation method. "bilinear", "nearest" and "bilinear_v2" are
-            supported for now. "bilinear_v2" only supports GPU. Default: "bilinear".
+        method (str): A string specifying the interpolation method. ``"bilinear"`` , ``"nearest"`` and
+            ``"bilinear_v2"`` are supported for now. ``"bilinear_v2"`` only supports GPU. Default: ``"bilinear"`` .
         T (mindspore.dtype): T is a required attribute. The value range of T is {mindspore.float16, mindspore.float32,
             mindspore.float64}.
 
@@ -1004,13 +1006,14 @@ class CropAndResizeGradImage(Primitive):
         validator.check_value_type("method", method, [str], self.name)
         is_ascend_cpu = context.get_context('device_target') in ("Ascend", "CPU")
         if is_ascend_cpu:
-            validator.check("method", method, "expected", ("bilinear", "nearest"), Rel.IN, self.name)
+            validator.check("method", method, "expected", ("bilinear", "nearest"), validator.IN, self.name)
         else:
-            validator.check("method", method, "expected", ("bilinear", "nearest", "bilinear_v2"), Rel.IN, self.name)
+            validator.check("method", method, "expected", ("bilinear", "nearest", "bilinear_v2"),
+                            validator.IN, self.name)
         self.method = method
         valid_values = (mstype.float16, mstype.float32, mstype.float64)
         if T in mstype.number_type:
-            validator.check("T", T, "expected", valid_values, Rel.IN, self.name)
+            validator.check("T", T, "expected", valid_values, validator.IN, self.name)
         else:
             validator.check_type_name("T", T, valid_values, self.name)
         self.add_prim_attr("max_Byte", int(2e9))  # Maximum bytes of image gradient
@@ -1026,9 +1029,9 @@ class ScaleAndTranslate(Primitive):
 
     Args:
         kernel_type (str, optional): Deciding which image filtering algorithm to choose. Valid options:
-            ["lanczos1", "lanczos3", "lanczos5", "gaussian", "box", "triangle", "keyscubic", "mitchellcubic"]
-            Default: "lanczos3".
-        antialias (bool, optional): Deciding whether to use the antialias. Default: True.
+            [ ``"lanczos1"`` , ``"lanczos3"`` , ``"lanczos5"`` , ``"gaussian"`` , ``"box"`` , ``"triangle"`` ,
+            ``"keyscubic"`` , ``"mitchellcubic"`` ]. Default: ``"lanczos3"`` .
+        antialias (bool, optional): Deciding whether to use the antialias. Default: ``True`` .
 
     Inputs:
         - **images** (Tensor) - A 4-D tensor of shape :math:`(batch, image\_height, image\_width, channel)`.
@@ -1090,16 +1093,16 @@ class CombinedNonMaxSuppression(Primitive):
 
     Args:
         clip_boxes (bool, optional): Determines whether to apply bounding box normalization to ensure the
-            coordinates are within [0, 1] range. Default: True.
+            coordinates are within [0, 1] range. Default: ``True`` .
 
-            - If True, clip the boxes that fall outside this range.
-            - If False, return the box coordinates as they are without any modifications.
+            - If ``True`` , clip the boxes that fall outside this range.
+            - If ``False`` , return the box coordinates as they are without any modifications.
 
         pad_per_class (bool, optional): Determines whether the output of the non-maximum suppression (NMS)
-            algorithm should be padded or clipped to meet the maximum size constraints. Default: False.
+            algorithm should be padded or clipped to meet the maximum size constraints. Default: ``False`` .
 
-            - If False, the output is clipped to the maximum size of `max_total_size`.
-            - If True, the output is padded up to `max_size_per_class` * `num_classes` and clipped if
+            - If ``False`` , the output is clipped to the maximum size of `max_total_size`.
+            - If ``True`` , the output is padded up to `max_size_per_class` * `num_classes` and clipped if
               it exceeds `max_total_size`.
 
     Inputs:
@@ -1184,10 +1187,10 @@ class ResizeV2(Primitive):
         Input x must be a 4-D tensor.
 
     Args:
-        coordinate_transformation_mode (str): Default is 'half_pixel'. Describes how to transform the
-            coordinate in the resized tensor to the coordinate in the original tensor. Other optional: 'align_corners'.
-            In 'nearest' mode, coordinate_transformation_mode must be 'half_pixel'.
-        mode (str): Defaults to 'nearest'. Other optional: 'linear' and 'cubic'.
+        coordinate_transformation_mode (str): Default is ``'half_pixel'`` . Describes how to transform the
+            coordinate in the resized tensor to the coordinate in the original tensor. Other optional:
+            ``'align_corners'`` . In ``'nearest'`` mode, coordinate_transformation_mode must be ``'half_pixel'`` .
+        mode (str): Defaults to ``'nearest'`` . Other optional: ``'linear'`` and ``'cubic'`` .
 
     Inputs:
         - **x** (Tensor) - A 4-D tensor which to resize, with shape [batch, channel, width, height]. Must be one of the

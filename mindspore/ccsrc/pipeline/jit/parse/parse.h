@@ -276,6 +276,8 @@ class Parser {
   // Parse an ast expression node
   AnfNodePtr ParseExprNode(const FunctionBlockPtr &block, const py::object &node);
 
+  std::string GetExprStr(const AnfNodePtr &node, const py::object &ast_node);
+
   void MakeConditionBlocks(const FunctionBlockPtr &pre_block, const FunctionBlockPtr &true_block,
                            const FunctionBlockPtr &false_block) const;
   std::shared_ptr<std::map<ParameterPtr, AnfNodePtr>> CalRemovablePhis();
@@ -299,6 +301,10 @@ class Parser {
 
   // Assign value to class member
   void HandleAssignClassMember(const FunctionBlockPtr &block, const py::object &targ, const AnfNodePtr &assigned_node);
+
+  // Assign value to class non-param member
+  void HandleAssignClassNonParamMember(const FunctionBlockPtr &block, const AnfNodePtr &assigned_node,
+                                       const std::string &attr_name);
 
   // Assign value to subscript
   void HandleAssignSubscript(const FunctionBlockPtr &block, const py::object &targ, const AnfNodePtr &assigned_node);

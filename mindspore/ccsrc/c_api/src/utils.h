@@ -24,7 +24,6 @@
 #include <nlohmann/json.hpp>
 #include "base/base.h"
 #include "base/base_ref.h"
-#include "ir/dtype/type_id.h"
 #include "c_api/src/resource_manager.h"
 #include "c_api/include/context.h"
 #include "c_api/include/node.h"
@@ -221,7 +220,7 @@ std::vector<TensorPtr> ConvertOutputToTensor(const mindspore::BaseRef &output);
 
 AbstractBasePtr GetAbstract(const TypePtr &type, const int64_t shape[], size_t shape_size, bool is_param = false);
 
-AbstractBasePtr OpInferShapeAndType(const PrimitivePtr &prim, const mindspore::AbstractBasePtrList &args_spec_list);
+AbstractBasePtr OpInferShapeAndType(const PrimitivePtr &prim, const mindspore::AbstractBasePtrList &args_abs_list);
 
 STATUS CheckCustomOpInfo(const CustomOpInfo &info);
 

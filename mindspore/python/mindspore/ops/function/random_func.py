@@ -29,6 +29,12 @@ from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore.common.api import _function_forbid_reuse
 
 
+@constexpr
+def _set_prim_op_user_data(prim, key, value):
+    prim.set_user_data(key, value)
+    return prim
+
+
 @_function_forbid_reuse
 def random_gamma(shape, alpha, seed=None):
     r"""
@@ -38,7 +44,7 @@ def random_gamma(shape, alpha, seed=None):
     Args:
         shape (Tensor): The shape of random tensor to be generated.
             Must be one of the following types: int32, int64. 1-D integer tensor.
-        alpha (Tensor): The alpha α distribution parameter.
+        alpha (Tensor): The :math:`\alpha` distribution parameter.
             A Tensor. Must be one of the following types: half, float32, float64.
         seed (int, optional): Seed is used as entropy source for Random number engines generating pseudo-random numbers.
             Default: None, which will be treated as 0.
@@ -69,7 +75,8 @@ def random_gamma(shape, alpha, seed=None):
         (7, 5, 2)
     """
     seed1, seed2 = _get_seed(seed, "random_gamma")
-    random_gamma_op = _get_cache_prim(P.RandomGamma)(seed1, seed2)
+    random_gamma_op = P.RandomGamma(seed1, seed2)
+    random_gamma_op = _set_prim_op_user_data(random_gamma_op, "random_cache", False)
     output = random_gamma_op(shape, alpha)
     return output
 
@@ -87,7 +94,7 @@ def standard_laplace(shape, seed=None):
     It is defined as:
 
     .. math::
-        \text{f}(x) = \frac{1}{2}\exp(-|x|),
+        \text{f}(x) = \frac{1}{2}\exp(-|x|)
 
     Args:
         shape (Union[tuple, Tensor]): The shape of random tensor to be generated. Only constant value is allowed
@@ -115,7 +122,8 @@ def standard_laplace(shape, seed=None):
         (4, 4)
     """
     seed1, seed2 = _get_seed(seed, "standard_laplace")
-    standard_laplace_op = _get_cache_prim(P.StandardLaplace)(seed=seed1, seed2=seed2)
+    standard_laplace_op = P.StandardLaplace(seed=seed1, seed2=seed2)
+    standard_laplace_op = _set_prim_op_user_data(standard_laplace_op, "random_cache", False)
     return standard_laplace_op(shape)
 
 
@@ -154,13 +162,16 @@ def random_categorical(logits, num_sample, seed=0, dtype=mstype.int64):
         (10, 8)
     """
     random_categorical_ = P.RandomCategorical(dtype)
+    random_categorical_ = _set_prim_op_user_data(random_categorical_, "random_cache", False)
     return random_categorical_(logits, num_sample, seed)
 
 
 @_function_forbid_reuse
 def multinomial_with_replacement(x, seed, offset, numsamples, replacement=False):
     r"""
-    Returns a tensor where each row contains `numsamples` elements sampled from the multinomial distribution.
+    Returns a tensor where each row contains numsamples indices sampled from the
+    multinomial distribution with replacement. It is different from `multinomial` in that it allows
+    the same outcome to be chosen multiple times.
 
     Note:
         The rows of input do not need to sum to one (in which case we use the values as weights),
@@ -171,29 +182,29 @@ def multinomial_with_replacement(x, seed, offset, numsamples, replacement=False)
           dimensions. Must be one of the following types: float16, float32, float64.
         seed (int): If seed is set to be -1, and offset is set to be 0, the random number
           generator is seeded by a random seed. Otherwise, it is seeded by the given seed.
-        offset (int): To avoid seed collision.
+        offset (int): Offset used to avoid seed collision.
         numsamples (int): the number of samples to draw.
-        replacement (bool): Whether to draw with replacement or not. Defaults to false.
+        replacement (bool, optional): Whether to draw with replacement or not. Default: False.
 
     Returns:
-        Tensor with the same rows as `x`, each row has numsamples sampled indices.
+        Tensor with the same rows as `x`, each row has `numsamples` sampled indices.
 
     Raises:
-        TypeError: If `x` is not a Tensor whose dtype is float16, float32, float64.
+        TypeError: If `x`  is not a 1D or 2D Tensor.
+        TypeError: If dtype of `x` is not float16, float32 or float64.
         TypeError: If `numsamples` is not an int.
         TypeError: If `replacement` is not a bool.
-        ValueError: If `x` rank is not 1 or 2.
-        ValueError: If the value of `numsamples` must larger than x_shape[-1], when `replacement` is false.
+        ValueError: If the value of `numsamples` is not greater than x_shape[-1] when `replacement` is False.
         ValueError: If the sum of one row of `x` less than 0.
         ValueError: If one of the element of each row of `x` less than 0.
         ValueError: If `numsamples` equal or less than 0.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``CPU``
 
     Examples:
         >>> x = Tensor([[0., 9., 4., 0.]], mstype.float32)
-        >>> output = multinomial_with_replacement(x, 2, 5, 2, True)
+        >>> output = ops.multinomial_with_replacement(x, 2, 5, 2, True)
         >>> print(output)
         [[1 1]]
     """
@@ -207,8 +218,9 @@ def multinomial_with_replacement(x, seed, offset, numsamples, replacement=False)
             raise TypeError("For multinomial_with_replacement,",
                             "the input[offset] must be int, but got {}.".format(type(offset)))
         offset = Tensor(offset, dtype=mstype.int64)
-    multinomial_with_replacement_ = _get_cache_prim(P.MultinomialWithReplacement) \
-        (numsamples=numsamples, replacement=replacement)
+    multinomial_with_replacement_ = P.MultinomialWithReplacement(numsamples=numsamples,
+                                                                 replacement=replacement)
+    multinomial_with_replacement_ = _set_prim_op_user_data(multinomial_with_replacement_, "random_cache", False)
     return multinomial_with_replacement_(x, seed, offset)
 
 
@@ -222,8 +234,6 @@ def uniform(shape, minval, maxval, seed=None, dtype=mstype.float32):
 
     Args:
         shape (Union[tuple, Tensor]): The shape of random tensor to be generated.
-          The format is :math:`(N,*)` where :math:`*` means, any number of additional dimensions
-          and the length of :math:`(N,*)` should be less than 8 in broadcast operation.
         minval (Tensor): The distribution parameter `a`.
           It defines the minimum possible generated value, with int32 or float32 data type.
           If dtype is int32, only one number is allowed.
@@ -249,7 +259,7 @@ def uniform(shape, minval, maxval, seed=None, dtype=mstype.float32):
         TypeError: If 'dtype' is neither int32 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> from mindspore import Tensor, ops
@@ -281,11 +291,13 @@ def uniform(shape, minval, maxval, seed=None, dtype=mstype.float32):
     seed1, seed2 = _get_seed(seed, "uniform")
     if const_utils.is_same_type(dtype, mstype.int32):
         random_uniform = P.UniformInt(seed1, seed2)
+        random_uniform = _set_prim_op_user_data(random_uniform, "random_cache", False)
         value = random_uniform(shape, minval, maxval)
     else:
         uniform_real = P.UniformReal(seed1, seed2)
-        random_uniform = uniform_real(shape)
-        value = random_uniform * (maxval - minval) + minval
+        uniform_real = _set_prim_op_user_data(uniform_real, "random_cache", False)
+        uniform_real = uniform_real(shape)
+        value = uniform_real * (maxval - minval) + minval
     return value
 
 
@@ -325,7 +337,8 @@ def standard_normal(shape, seed=None):
         (4, 4)
     """
     seed1, seed2 = _get_seed(seed, "standard_normal")
-    standard_normal_op = _get_cache_prim(P.StandardNormal)(seed=seed1, seed2=seed2)
+    standard_normal_op = P.StandardNormal(seed=seed1, seed2=seed2)
+    standard_normal_op = _set_prim_op_user_data(standard_normal_op, "random_cache", False)
     return standard_normal_op(shape)
 
 
@@ -344,7 +357,7 @@ def uniform_candidate_sampler(true_classes,
     If unique=True, candidates are drawn without replacement, else unique=False with replacement.
 
     Args:
-        true_classes (Tensor): A Tensor. The target classes with a Tensor shape of (batch_size, num_true).
+        true_classes (Tensor): A Tensor. The target classes with a Tensor shape of :math:`(batch_size, num_true)` .
         num_true (int): The number of target classes in each training example.
         num_sampled (int): The number of classes to randomly sample. The sampled_candidates will have a shape
             of num_sampled. If unique=True, num_sampled must be less than or equal to range_max.
@@ -356,11 +369,11 @@ def uniform_candidate_sampler(true_classes,
 
     Returns:
         - **sampled_candidates** (Tensor) - The sampled_candidates is independent of the true classes.
-          Shape: (num_sampled, ).
+          Shape: :math:`(num_sampled, )` .
         - **true_expected_count** (Tensor) - The expected counts under the sampling distribution of each
-          of true_classes. Shape: (batch_size, num_true).
+          of true_classes. Shape: :math:`(batch_size, num_true)` .
         - **sampled_expected_count** (Tensor) - The expected counts under the sampling distribution of
-          each of sampled_candidates. Shape: (num_sampled, ).
+          each of sampled_candidates. Shape: :math:`(num_sampled, )` .
 
     Raises:
         TypeError: If neither `num_true` nor `num_sampled` is an int.
@@ -381,12 +394,13 @@ def uniform_candidate_sampler(true_classes,
         >>> print(output3.shape)
         (3,)
     """
-    sampler_op = _get_cache_prim(P.UniformCandidateSampler)(num_true,
-                                                            num_sampled,
-                                                            unique,
-                                                            range_max,
-                                                            seed=seed,
-                                                            remove_accidental_hits=remove_accidental_hits)
+    sampler_op = P.UniformCandidateSampler(num_true,
+                                           num_sampled,
+                                           unique,
+                                           range_max,
+                                           seed=seed,
+                                           remove_accidental_hits=remove_accidental_hits)
+    sampler_op = _set_prim_op_user_data(sampler_op, "random_cache", False)
     sampled_candidates, true_expected_count, sampled_expected_count = sampler_op(true_classes)
     return sampled_candidates, true_expected_count, sampled_expected_count
 
@@ -404,7 +418,8 @@ def random_poisson(shape, rate, seed=None, dtype=mstype.float32):
     Args:
         shape (Tensor): The shape of random tensor to be sampled from each poisson distribution, 1-D `Tensor` whose
           dtype is mindspore.dtype.int32 or mindspore.dtype.int64.
-        rate (Tensor): The μ parameter the distribution is constructed with. It represents the mean of the distribution
+        rate (Tensor): The :math:`μ` parameter the distribution is constructed with.
+          It represents the mean of the distribution
           and also the variance of the distribution. It should be a `Tensor` whose dtype is mindspore.dtype.int64,
           mindspore.dtype.int32, mindspore.dtype.float64, mindspore.dtype.float32 or mindspore.dtype.float16.
         seed (int, optional): Seed is used as entropy source for the random number engines to generate pseudo-random
@@ -429,7 +444,7 @@ def random_poisson(shape, rate, seed=None, dtype=mstype.float32):
         ValueError: If any element of input `shape` tensor is not positive.
 
     Supported Platforms:
-        ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -440,7 +455,7 @@ def random_poisson(shape, rate, seed=None, dtype=mstype.float32):
         >>> rate = Tensor(np.array([[5.0, 10.0], [5.0, 1.0]]), mindspore.float32)
         >>> output = ops.random_poisson(shape, rate, seed=5, dtype=mindspore.float64)
         >>> print(output.shape, output.dtype)
-        (2, 2, 2, 2) float64
+        (2, 2, 2, 2) Float64
         >>> # case 2: 1-D shape, scalar rate, int64 output
         >>> shape = Tensor(np.array([2, 2]), mindspore.int64)
         >>> rate = Tensor(5.0, mindspore.float64)
@@ -449,7 +464,8 @@ def random_poisson(shape, rate, seed=None, dtype=mstype.float32):
         (2, 2) Int64
     """
     seed1, seed2 = _get_seed(seed, "random_poisson")
-    prim_random_poisson = P.random_ops.RandomPoisson(seed1, seed2, dtype)
+    prim_random_poisson = P.RandomPoisson(seed1, seed2, dtype)
+    prim_random_poisson = _set_prim_op_user_data(prim_random_poisson, "random_cache", False)
     value = prim_random_poisson(shape, rate)
     return value
 
@@ -476,11 +492,12 @@ def shuffle(x, seed=None):
     Examples:
         >>> x = Tensor(np.array([1, 2, 3, 4]), mstype.float32)
         >>> output = ops.shuffle(x, seed=1)
-        >>> print(output.shape)
-        (4,)
+        >>> print(output)
+        (3. 4. 2. 1.)
     """
     seed, seed2 = _get_seed(seed, "shuffle")
-    random_shuffle_ = _get_cache_prim(RandomShuffle)(seed=seed, seed2=seed2)
+    random_shuffle_ = RandomShuffle(seed=seed, seed2=seed2)
+    random_shuffle_ = _set_prim_op_user_data(random_shuffle_, "random_cache", False)
     output = random_shuffle_(x)
     return output
 
@@ -534,7 +551,8 @@ def log_uniform_candidate_sampler(true_classes, num_true=1, num_sampled=5, uniqu
 
     """
 
-    sampler = _get_cache_prim(P.LogUniformCandidateSampler)(num_true, num_sampled, unique, range_max, seed)
+    sampler = P.LogUniformCandidateSampler(num_true, num_sampled, unique, range_max, seed)
+    sampler = _set_prim_op_user_data(sampler, "random_cache", False)
     return sampler(true_classes)
 
 
@@ -580,13 +598,15 @@ def choice_with_mask(input_x, count=256, seed=None):
         (256,)
     """
     seed1, seed2 = _get_seed(seed, "choice_with_mask")
-    choice_with_mask_ = _get_cache_prim(RandomChoiceWithMask)(count=count, seed=seed1, seed2=seed2)
+    choice_with_mask_ = RandomChoiceWithMask(count=count, seed=seed1, seed2=seed2)
+    choice_with_mask_ = _set_prim_op_user_data(choice_with_mask_, "random_cache", False)
     output = choice_with_mask_(input_x)
     return output
 
 
 @constexpr
 def is_cpu_backend():
+    """Check if the CPU is used"""
     return context.get_context('device_target') == 'CPU'
 
 
@@ -620,7 +640,7 @@ def randperm(n, seed=0, offset=0, dtype=mstype.int64):
         ValueError: If `n` is larger than the maximal data of the set dtype.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``CPU``
 
     Examples:
         >>> n = 4
@@ -630,7 +650,10 @@ def randperm(n, seed=0, offset=0, dtype=mstype.int64):
         >>> print(output)
         [1 0 2 3]
     """
-    randperm_ = _get_cache_prim(RandpermV2)(dtype=dtype)
+    if not isinstance(n, Tensor):
+        n = Tensor(n)
+    randperm_ = RandpermV2(dtype=dtype)
+    randperm_ = _set_prim_op_user_data(randperm_, "random_cache", False)
     return randperm_(n, seed, offset)
 
 
@@ -695,6 +718,7 @@ def normal(shape, mean, stddev, seed=None):
     const_utils.check_type_valid(stddev_dtype, mstype.int_type + (mstype.float16, mstype.float32), 'normal')
     seed1, seed2 = _get_seed(seed, "normal")
     stdnormal = P.StandardNormal(seed1, seed2)
+    stdnormal = _set_prim_op_user_data(stdnormal, "random_cache", False)
     _check_shape(shape)
     random_normal = stdnormal(shape)
     value = random_normal * stddev + mean
@@ -744,6 +768,7 @@ def laplace(shape, mean, lambda_param, seed=None):
     const_utils.check_tensors_dtype_same(lambda_param_dtype, mstype.float32, "laplace")
     seed1, seed2 = _get_seed(seed, "laplace")
     stdlaplace = P.StandardLaplace(seed1, seed2)
+    stdlaplace = _set_prim_op_user_data(stdlaplace, "random_cache", False)
     _check_shape(shape)
     rnd = stdlaplace(shape)
     value = rnd * lambda_param + mean
@@ -752,7 +777,7 @@ def laplace(shape, mean, lambda_param, seed=None):
 
 @_function_forbid_reuse
 def gamma(shape, alpha, beta, seed=None):
-    """
+    r"""
     Generates random numbers according to the Gamma random number distribution.
 
     Args:
@@ -825,6 +850,7 @@ def gamma(shape, alpha, beta, seed=None):
     """
     seed1, seed2 = _get_seed(seed, "gamma")
     gamma_v = P.Gamma(seed1, seed2)
+    gamma_v = _set_prim_op_user_data(gamma_v, "random_cache", False)
     value = gamma_v(shape, alpha, beta)
     return value
 
@@ -892,6 +918,7 @@ def rand(*size, dtype=None, seed=None):
     cast_ = P.Cast()
     seed1, seed2 = _get_seed(seed, 'rand')
     rand_op = P.UniformReal(seed1, seed2)
+    rand_op = _set_prim_op_user_data(rand_op, "random_cache", False)
     output = rand_op(shape)
     return cast_(output, dtype)
 
@@ -929,15 +956,17 @@ def rand_like(input, seed=None, *, dtype=None):
         [[4.1702199e-01 9.9718481e-01 7.2032452e-01]
          [9.3255734e-01 1.1438108e-04 1.2812445e-01]]
     """
-
+    if not isinstance(input, Tensor):
+        raise TypeError(f"For 'rand_like', the 'input' must be a Tensor, but got {type(input)}")
     if dtype is None:
         dtype = input.dtype
-    elif dtype not in mstype.float_type:
+    if dtype not in mstype.float_type:
         raise ValueError(f"For 'rand_like', the 'dtype' must be a float type, but got {dtype}.")
     shape = input.shape
     cast_ = P.Cast()
     seed1, seed2 = _get_seed(seed, 'rand_like')
     rand_op = P.UniformReal(seed1, seed2)
+    rand_op = _set_prim_op_user_data(rand_op, "random_cache", False)
     output = rand_op(shape)
     return cast_(output, dtype)
 
@@ -982,6 +1011,7 @@ def randn(*size, dtype=None, seed=None):
     cast_ = P.Cast()
     seed1, seed2 = _get_seed(seed, 'randn')
     rand_op = P.StandardNormal(seed1, seed2)
+    rand_op = _set_prim_op_user_data(rand_op, "random_cache", False)
     output = rand_op(shape)
     return cast_(output, dtype)
 
@@ -1019,14 +1049,17 @@ def randn_like(input, seed=None, *, dtype=None):
         [[ 0.30639967 -0.42438635 -0.20454668]
          [-0.4287376   1.3054721   0.64747655]]
     """
+    if not isinstance(input, Tensor):
+        raise TypeError(f"For 'randn_like', the 'input' must be a Tensor, but got {type(input)}")
     if dtype is None:
         dtype = input.dtype
-    elif dtype not in mstype.float_type:
+    if dtype not in mstype.float_type:
         raise ValueError(f"For 'randn_like', the 'dtype' must be a float type, but got {dtype}.")
     shape = input.shape
     cast_ = P.Cast()
     seed1, seed2 = _get_seed(seed, 'randn_like')
     rand_op = P.StandardNormal(seed1, seed2)
+    rand_op = _set_prim_op_user_data(rand_op, "random_cache", False)
     output = rand_op(shape)
     return cast_(output, dtype)
 
@@ -1072,11 +1105,14 @@ def randint(low, high, size, seed=None, *, dtype=None):
         raise ValueError(f"For 'randint', the 'dtype' must be an int type, but got {dtype}.")
     if not isinstance(size, tuple):
         raise ValueError(f"For 'randint', the input 'size' must be a tuple, but got {size}.")
-    if not isinstance(low, int) or not isinstance(high, int):
-        raise TypeError(f"For 'randint', 'low' and 'high' must be an int, but got {type(low)} and {type(high)}.")
+    if not isinstance(low, int) or isinstance(low, bool):
+        raise TypeError(f"For 'randint_like', 'low' must be an int, but got {type(low)}.")
+    if not isinstance(high, int) or isinstance(high, bool):
+        raise TypeError(f"For 'randint_like', 'high' must be an int, but got {type(high)}.")
     seed1, seed2 = _get_seed(seed, 'randint')
     cast_ = P.Cast()
     rand_op = P.UniformInt(seed1, seed2)
+    rand_op = _set_prim_op_user_data(rand_op, "random_cache", False)
     low_ = Tensor(low, mstype.int32)
     high_ = Tensor(high, mstype.int32)
     output = rand_op(size, low_, high_)
@@ -1118,15 +1154,20 @@ def randint_like(input, low, high, seed=None, *, dtype=None):
        [[4 9 7]
         [9 1 2]]
     """
+    if not isinstance(input, Tensor):
+        raise TypeError(f"For 'randint_like', the 'input' must be a Tensor, but got {type(input)}")
     if dtype is None:
         dtype = input.dtype
-    elif dtype not in mstype.int_type:
+    if dtype not in mstype.int_type:
         raise ValueError(f"For 'randint_like', the 'dtype' must be an int type, but got {dtype}.")
-    if not isinstance(low, int) or not isinstance(high, int):
-        raise TypeError(f"For 'randint_like', 'low' and 'high' must be an int, but got {type(low)} and {type(high)}.")
+    if not isinstance(low, int) or isinstance(low, bool):
+        raise TypeError(f"For 'randint_like', 'low' must be an int, but got {type(low)}.")
+    if not isinstance(high, int) or isinstance(high, bool):
+        raise TypeError(f"For 'randint_like', 'high' must be an int, but got {type(high)}.")
     size = input.shape
     seed1, seed2 = _get_seed(seed, 'randint_like')
     rand_op = P.UniformInt(seed1, seed2)
+    rand_op = _set_prim_op_user_data(rand_op, "random_cache", False)
     cast_ = P.Cast()
     low_ = Tensor(low, mstype.int32)
     high_ = Tensor(high, mstype.int32)
@@ -1183,6 +1224,7 @@ def poisson(shape, mean, seed=None):
     """
     seed1, seed2 = _get_seed(seed, "poisson")
     random_poisson_op = P.Poisson(seed1, seed2)
+    random_poisson_op = _set_prim_op_user_data(random_poisson_op, "random_cache", False)
     value = random_poisson_op(shape, mean)
     return value
 
@@ -1212,7 +1254,7 @@ def multinomial(input, num_samples, replacement=True, seed=None):
     Raises:
         TypeError: If `input` is not a Tensor whose dtype is not float32.
         TypeError: If `num_samples` is not an int.
-        TypeError: If `seed` is neither an int nor an optional.
+        TypeError: If `seed` is neither an int nor None.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1244,8 +1286,8 @@ def multinomial(input, num_samples, replacement=True, seed=None):
         >>> print(output)
         [1 1 2 2]
     """
-    shape = P.Shape()
-    reshape = P.Reshape()
+    shape = _get_cache_prim(P.Shape)()
+    reshape = _get_cache_prim(P.Reshape)()
     const_utils.check_valid_dim(len(shape(input)), "multinomial")
     seed1, seed2 = _get_seed(seed, "multinomial")
     if not replacement:
@@ -1257,13 +1299,19 @@ def multinomial(input, num_samples, replacement=True, seed=None):
         n_dist = 1
         if len(shape(input)) > 1:
             n_dist = shape(input)[-2]
-        random_uniform = P.UniformReal(seed1, seed2)((n_dist * shape(input)[-1],))
+        random_uniform = _get_cache_prim(P.UniformReal)(seed1, seed2)((n_dist * shape(input)[-1],))
         if n_dist != 1:
             random_uniform = reshape(random_uniform, (n_dist, shape(input)[-1]))
-        vals = P.RealDiv()(P.Log()(random_uniform), input + 1e-6)
-        _, indices = P.TopK()(vals, num_samples)
+        real_div = _get_cache_prim(P.RealDiv)()
+        log = _get_cache_prim(P.Log)()
+        top_k = _get_cache_prim(P.TopK)()
+
+        vals = real_div(log(random_uniform), input + 1e-6)
+        _, indices = top_k(vals, num_samples)
         return indices
-    return P.Multinomial(seed1, seed2)(input, num_samples)
+    random_nomial = P.Multinomial(seed1, seed2)
+    random_nomial = _set_prim_op_user_data(random_nomial, "random_cache", False)
+    return random_nomial(input, num_samples)
 
 
 def _check_shape(input_shape):

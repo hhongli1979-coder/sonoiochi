@@ -53,7 +53,7 @@ int64_t SequenceSliceGetValue(const std::string &prim_name, const std::string &a
 AbstractBasePtr SliceInferValue(const abstract::AbstractSequencePtr &seq_abs, int64_t start_v, int64_t end,
                                 int64_t step) {
   auto elems = seq_abs->elements();
-  int64_t len = elems.size();
+  int64_t len = static_cast<int64_t>(elems.size());
   int64_t start = start_v;
   abstract::AbstractBasePtrList abs{};
   if (step == 0) {
@@ -73,7 +73,8 @@ AbstractBasePtr SliceInferValue(const abstract::AbstractSequencePtr &seq_abs, in
       return std::make_shared<abstract::AbstractTuple>(abs);
     }
     for (int64_t i = start; i < end; i += step) {
-      abs.push_back(std::make_shared<abstract::AbstractScalar>(elems[i]->BuildValue(), elems[i]->BuildType()));
+      abs.push_back(std::make_shared<abstract::AbstractScalar>(elems[static_cast<size_t>(i)]->BuildValue(),
+                                                               elems[static_cast<size_t>(i)]->BuildType()));
     }
     return std::make_shared<abstract::AbstractTuple>(abs);
   } else {
@@ -92,8 +93,8 @@ AbstractBasePtr SliceInferValue(const abstract::AbstractSequencePtr &seq_abs, in
       return std::make_shared<abstract::AbstractTuple>(abs);
     }
     for (int64_t i = start; i > end; i += step) {
-      abs.push_back(
-        std::make_shared<abstract::AbstractScalar>(elems[i + len]->BuildValue(), elems[i + len]->BuildType()));
+      abs.push_back(std::make_shared<abstract::AbstractScalar>(elems[static_cast<size_t>(i + len)]->BuildValue(),
+                                                               elems[static_cast<size_t>(i + len)]->BuildType()));
     }
     return std::make_shared<abstract::AbstractTuple>(abs);
   }
@@ -128,9 +129,12 @@ AbstractBasePtr SliceInferInner(const PrimitivePtr &primitive, const std::vector
 
   // whether element is tensor with a scalar or a scalar
   for (auto elem : seq_abs->elements()) {
-    if (!elem->isa<abstract::AbstractScalar>() &&
-        (elem->isa<abstract::AbstractTensor>() &&
-         elem->cast<abstract::AbstractTensorPtr>()->shape()->shape().size() > 1)) {
+    if (!(elem->isa<abstract::AbstractScalar>() ||
+          (elem->isa<abstract::AbstractTensor>() &&
+           elem->cast<abstract::AbstractTensorPtr>()->shape()->shape().size() == 0) ||
+          (elem->isa<abstract::AbstractTensor>() &&
+           elem->cast<abstract::AbstractTensorPtr>()->shape()->shape().size() == 1 &&
+           elem->cast<abstract::AbstractTensorPtr>()->shape()->shape()[0] == 1))) {
       MS_EXCEPTION(TypeError) << "For '" << prim_name
                               << "', the element in the input should be a scalar or a tensor with one scalar, but got "
                               << elem->ToString();

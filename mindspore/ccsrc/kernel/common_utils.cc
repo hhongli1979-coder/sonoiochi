@@ -170,6 +170,11 @@ inline InOutKernelTensors AbstractInOutFromCNode(const CNodePtr &cnode) {
     bool prev_node_has_getitem = common::AnfAlgo::IsPrevNodeHasTupleGetItem(cnode, input_idx);
     auto prev_abstract = prev_node->abstract();
     auto real_input_type = real_input_types[input_idx];
+    if (IsPrimitiveCNode(prev_node, prim::kPrimPyExecute)) {
+      real_input_type = common::AnfAlgo::GetOutputInferDataType(prev_node, 0);
+      MS_LOG(DEBUG) << "need changed type node:" << cnode->DebugString()
+                    << "Real input type :" << TypeIdToType(real_input_type)->ToString();
+    }
     auto device_shape_adaptively = AnfAlgo::GetInputDeviceShapeAdaptively(cnode, input_idx);
     auto format_str = AnfAlgo::GetInputFormat(cnode, input_idx);
     auto input_tensor = CreateKernelTensor(prev_abstract, real_input_type, output_idx, device_shape_adaptively,
@@ -188,6 +193,11 @@ inline InOutKernelTensors AbstractInOutFromCNode(const CNodePtr &cnode) {
   for (size_t output_idx = 0; output_idx < output_num; ++output_idx) {
     bool is_real_tuple_output = CheckRealTupleFromCNode(output_obj_types, output_idx);
     auto real_output_type = real_output_types[output_idx];
+    if (IsPrimitiveCNode(cnode, prim::kPrimPyExecute)) {
+      real_output_type = common::AnfAlgo::GetOutputInferDataType(cnode, 0);
+      MS_LOG(DEBUG) << "need changed type node:" << cnode->DebugString()
+                    << "Real output type :" << TypeIdToType(real_output_type)->ToString();
+    }
     auto device_shape_adaptively = AnfAlgo::GetOutputDeviceShapeAdaptively(cnode, output_idx);
     auto format_str = AnfAlgo::GetOutputFormat(cnode, output_idx);
     auto output_tensor = CreateKernelTensor(cur_abstract, real_output_type, output_idx, device_shape_adaptively,
@@ -228,7 +238,7 @@ std::string GetCompilerCachePath() { return Common::GetUserDefineCachePath(); }
 void KernelMeta::Initialize() {
   auto config_path = GetCompilerCachePath();
   kernel_meta_path_ = config_path + std::string(kAkgKernelMeta);
-  FileUtils::CreateNotExistDirs(kernel_meta_path_, true);
+  (void)(FileUtils::CreateNotExistDirs(kernel_meta_path_, true));
   initialized_ = true;
 }
 
@@ -1216,7 +1226,7 @@ bool SelectKernelByObjectType(const CNodePtr &kernel_node, const std::vector<Ker
 std::pair<std::string, ExceptionType> KernelObjectTypeNotSupportWarning(const CNodePtr &kernel_node) {
   auto GetObjectTypeStr = [](const std::vector<TypeId> &object_types) {
     std::vector<std::string> object_type_strs;
-    std::transform(object_types.begin(), object_types.end(), std::back_inserter(object_type_strs), TypeIdLabel);
+    (void)std::transform(object_types.begin(), object_types.end(), std::back_inserter(object_type_strs), TypeIdLabel);
     return std::accumulate(object_type_strs.begin(), object_type_strs.end(), std::string(),
                            [](const std::string &x, const std::string &y) { return x.empty() ? y : x + ", " + y; });
   };
@@ -1229,6 +1239,17 @@ std::pair<std::string, ExceptionType> KernelObjectTypeNotSupportWarning(const CN
 
 bool IsKernelObjectTypeNotSupportedError(const std::string &error_str) {
   return error_str.find(kKernelObjectTypeNotSupportedStr) != std::string::npos;
+}
+
+bool IsTupleNestedOutputKernelAttr(const kernel::KernelAttr &kernel_attr) {
+  if (kernel_attr.GetOutputSize() > 1) {
+    for (size_t i = 0; i < kernel_attr.GetOutputSize(); i++) {
+      if (kernel_attr.GetOutputAttr(i).object_type == kObjectTypeTuple) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 KernelObjectType TypeIdToKernelObjectType(const TypeId &type_id) {
@@ -1245,8 +1266,8 @@ KernelObjectType TypeIdToKernelObjectType(const TypeId &type_id) {
 
 std::vector<KernelObjectType> TypeIdToKernelObjectType(const std::vector<TypeId> &type_ids) {
   std::vector<KernelObjectType> ret;
-  std::transform(type_ids.begin(), type_ids.end(), std::back_inserter(ret),
-                 [](const TypeId &type_id) { return kernel::TypeIdToKernelObjectType(type_id); });
+  (void)std::transform(type_ids.begin(), type_ids.end(), std::back_inserter(ret),
+                       [](const TypeId &type_id) { return kernel::TypeIdToKernelObjectType(type_id); });
   return ret;
 }
 
@@ -1264,8 +1285,8 @@ KernelObjectType TypeIdToKernelObjectTypeForTupleUnfold(const TypeId &type_id) {
 
 std::vector<KernelObjectType> TypeIdToKernelObjectTypeForTupleUnfold(const std::vector<TypeId> &type_ids) {
   std::vector<KernelObjectType> ret;
-  std::transform(type_ids.begin(), type_ids.end(), std::back_inserter(ret),
-                 [](const TypeId &type_id) { return kernel::TypeIdToKernelObjectTypeForTupleUnfold(type_id); });
+  (void)std::transform(type_ids.begin(), type_ids.end(), std::back_inserter(ret),
+                       [](const TypeId &type_id) { return kernel::TypeIdToKernelObjectTypeForTupleUnfold(type_id); });
   return ret;
 }
 
@@ -1354,17 +1375,17 @@ std::vector<KernelObjectType> CalOutputElementObjectTypes(const AnfNodePtr &kern
 
 std::string FetchPrintInfoByKernelAttr(KernelAttr selected_kernel_attr) {
   std::string attr_info = "input[";
-  std::for_each(std::begin(selected_kernel_attr.input_type()), std::end(selected_kernel_attr.input_type()),
-                [&attr_info](auto &input_type) {
-                  attr_info += TypeIdToString(input_type.object_type) + " " + TypeIdToString(input_type.dtype) + " " +
-                               input_type.format + ",";
-                });
+  (void)std::for_each(std::begin(selected_kernel_attr.input_type()), std::end(selected_kernel_attr.input_type()),
+                      [&attr_info](auto &input_type) {
+                        attr_info += TypeIdToString(input_type.object_type) + " " + TypeIdToString(input_type.dtype) +
+                                     " " + input_type.format + ",";
+                      });
   attr_info += "] output[";
-  std::for_each(std::begin(selected_kernel_attr.output_type()), std::end(selected_kernel_attr.output_type()),
-                [&attr_info](auto &output_type) {
-                  attr_info += TypeIdToString(output_type.object_type) + " " + TypeIdToString(output_type.dtype) + " " +
-                               output_type.format + ",";
-                });
+  (void)std::for_each(std::begin(selected_kernel_attr.output_type()), std::end(selected_kernel_attr.output_type()),
+                      [&attr_info](auto &output_type) {
+                        attr_info += TypeIdToString(output_type.object_type) + " " + TypeIdToString(output_type.dtype) +
+                                     " " + output_type.format + ",";
+                      });
   attr_info += "]";
   return attr_info;
 }
@@ -1900,12 +1921,15 @@ KernelAttr GetKernelAttrFromTensors(const std::vector<KernelTensorPtr> &inputs,
 }
 
 void SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel, const std::vector<KernelAttr> &apply_kernel_attrs) {
+  MS_EXCEPTION_IF_NULL(apply_kernel);
   auto kernel_attrs = apply_kernel_attrs;
   if (kernel_attrs.empty()) {
     return;
   }
 
-  auto kernel_attr = GetKernelAttrFromNode(apply_kernel);
+  auto build_info = AnfAlgo::GetSelectKernelBuildInfo(apply_kernel);
+  MS_EXCEPTION_IF_NULL(build_info);
+  auto kernel_attr = GetKernelAttrFromBuildInfo(build_info);
   std::vector<int64_t> dyn_input_sizes = {};
   if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, apply_kernel)) {
     dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(apply_kernel, kAttrDynInputSizes);
@@ -1926,12 +1950,11 @@ void SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel, const std::vector<Ke
   auto [is_match, index] = match_result;
   if (!is_match) {
     constexpr auto recursive_level = 2;
-    MS_LOG(EXCEPTION) << common::AnfAlgo::GetCNodeName(apply_kernel)
-                      << " does not support this kernel data type: " << kernel_attr
-                      << "\nnode: " << apply_kernel->DebugString(recursive_level);
+    MS_LOG(EXCEPTION) << apply_kernel->fullname_with_scope()
+                      << " does not support this kernel data type: " << build_info->ToString()
+                      << ", node debug name: " << apply_kernel->DebugString(recursive_level);
   }
 
-  MS_EXCEPTION_IF_NULL(apply_kernel);
   auto kernel_info = dynamic_cast<device::KernelInfo *>(apply_kernel->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
   const auto &matched_kernel_attr = kernel_attrs[index];

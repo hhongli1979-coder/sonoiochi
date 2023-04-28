@@ -26,22 +26,25 @@ from mindspore.common.sparse_tensor import RowTensorInner
 from mindspore.ops.composite.base import _append, _insert, _pop, _list_clear, _reverse, \
     _extend, _dict_clear, _haskey, _update, _fromkeys
 
-from ..._checkparam import Validator as validator
+from ... import _checkparam as validator
 from ..._checkparam import check_is_number, check_reshape_shp, prepare_shape_for_squeeze, \
     check_axis_in_range, check_axis_valid, check_and_canonicalize_axes
 from ...ops import functional as F
 from ...ops import operations as P
+from ...ops import composite
+from ...ops.operations import array_ops
 from ...ops.composite import tail, MultitypeFuncGraph, env_get, hyper_add, \
     zeros_like, ones_like, repeat_elements
 from ...ops.composite.multitype_ops import _constexpr_utils as const_utils
 from ...ops.composite.multitype_ops import _compile_utils as compile_utils
 from ...ops.operations.math_ops import Median
-from ...ops.operations._inner_ops import Format, issubclass_
+from ...ops.operations._inner_ops import Format
 from ...ops.operations import _csr_ops
 from ...ops.operations import _map_tensor_ops
 from ...ops.primitive import constexpr, _primexpr
 from ...common import dtype as mstype
-from ...ops.operations._sequence_ops import ListAppend, ListInsert, SequenceMax, SequenceMin
+from ...ops.operations._sequence_ops import ListAppend, ListInsert, SequenceMax, SequenceMin, \
+    SequenceIndex
 
 __all__ = ['MultitypeFuncGraph', 'env_get',
            'hyper_add', 'zeros_like', 'ones_like']
@@ -310,6 +313,52 @@ def slogdet(x):
     For details, please refer to :func:`mindspore.ops.slogdet`.
     """
     return F.slogdet(x)
+
+
+def cauchy(x, median=0.0, sigma=1.0):
+    r"""
+    Fills the tensor with numbers drawn from the Cauchy distribution. It is
+    defined as follows:
+
+    .. math::
+        f(x)= \frac{1}{\pi} \frac{\sigma}{(x-median)^2 +\sigma^2}
+
+    Args:
+        x (Tensor): Input tensor.
+        median (float, optional): the location parameter, specifying the location
+            of the peak of the distribution. Default: 0.0.
+        sigma (float, optional): the scale parameter which specifies the half-width
+            at half-maximum. Default: 1.0.
+
+    Returns:
+        Tensor. A Tensor with the same type and shape of input.
+    """
+    out = P.Cauchy(list(x.shape), median, sigma)()
+    return F.cast(out, x.dtype)
+
+
+def log_normal(x, mean=1.0, std=2.0):
+    r"""
+    Fills the elements of the input tensor with log normal values initialized by
+    given mean and std:
+
+    .. math::
+        \text{f}(x;1.0,2.0)=\frac{1}{x\delta \sqrt[]{2\pi} }e^{-\frac{(\ln x-\mu )^2}{2\delta ^2} }
+
+    where \mu, \delta is mean and standard deviation of log normal distribution respectively.
+
+    Args:
+        x (Tensor): Input tensor.
+        mean (float, optional): the mean of normal distribution. With float data type.
+            Default: 1.0.
+        std (float, optional): the std of normal distribution. With float data type.
+            Default: 2.0.
+
+    Returns:
+        Tensor. A Tensor with the same type and shape of input.
+    """
+    log_normal = P.LogNormalReverse(mean, std)
+    return log_normal(x)
 
 
 def chunk(x, chunks, axis=0):
@@ -798,6 +847,8 @@ def argmax(x, axis=None, keepdims=False):
         x = ravel(x)
         axis = 0
         is_axis_none = True
+    if x.dtype == mstype.bool_:
+        x = x.astype(mstype.int32)
     out = P.Argmax(axis, mstype.int64)(x)
     if keepdims and not is_axis_none:
         out = expand_dims(out, axis)
@@ -1211,6 +1262,13 @@ def deg2rad(x):
     return F.deg2rad(x)
 
 
+def dot(input, other):
+    r"""
+    For details, please refer to :func:`mindspore.ops.dot`.
+    """
+    return composite.dot(input, other)
+
+
 def copysign(x, other):
     """
     Create a new floating-point tensor with the magnitude of `x` and the sign of `other`, element-wise.
@@ -1375,7 +1433,7 @@ def diagonal(x, offset=0, axis1=0, axis2=1):
             e_upper = F.fill(dtype, (-offset, m), 0)
             e_lower = e[0:n + offset:1, ...]
             e = P.Concat(0)((e_upper, e_lower)).astype(dtype)
-    e = P.BroadcastTo(shape)(e)
+    e = F.broadcast_to(e, shape)
 
     prod_val = F.tensor_mul(x, e)
     res = F.reduce_sum(prod_val.astype(mstype.float32), -1)
@@ -1470,6 +1528,20 @@ def float_power(x, exponent):
     For details, please refer to :func:`mindspore.ops.float_power`.
     """
     return F.float_power(x, exponent)
+
+
+def fmax(input, other):
+    """
+    For details, please refer to :func:`mindspore.ops.fmax`.
+    """
+    return F.fmax(input, other)
+
+
+def fmin(input, other):
+    """
+    For details, please refer to :func:`mindspore.ops.fmin`.
+    """
+    return F.fmin(input, other)
 
 
 def fmod(x, other):
@@ -1624,7 +1696,7 @@ def take(x, indices, axis=None, mode='clip'):
     shape_indices = expanded_shape(ndim, size_indices, axis)
     indices = indices.reshape(shape_indices)
     shape_indices = shape_ni + (indices.size,) + shape_nk
-    indices = P.BroadcastTo(shape_indices)(indices)
+    indices = F.broadcast_to(indices, shape_indices)
 
     res = F.gather_d(a, axis, indices)
     return res.reshape(shape_out)
@@ -1682,7 +1754,7 @@ def choose(x, choices, mode='clip'):
     """
     if check_is_tensor(F.typeof(choices)):
         shape_choice = _infer_out_shape(x.shape, choices.shape[1:])
-        choices = P.BroadcastTo((choices.shape[0],) + shape_choice)(choices)
+        choices = F.broadcast_to(choices, (choices.shape[0],) + shape_choice)
     else:
         # broadcasts choices to the same shape if choices is a sequence
         choicelist = []
@@ -1695,12 +1767,12 @@ def choose(x, choices, mode='clip'):
         shape_choice = _infer_out_shape(x.shape, *shapes)
         tmp = []
         for choice in choicelist:
-            tmp.append(P.BroadcastTo(shape_choice)(choice))
+            tmp.append(F.broadcast_to(choice, shape_choice))
         choices = F.stack(tmp)
 
     if x.ndim == 0 or choices.ndim == 0:
         const_utils.raise_value_error('input cannot be scalars')
-    a = P.BroadcastTo(shape_choice)(x)
+    a = F.broadcast_to(x, shape_choice)
     dtype = choices.dtype
     # adjusts dtype for F.tensor_mul and F.gather_nd
     a = a.astype(mstype.int32)
@@ -1714,19 +1786,11 @@ def choose(x, choices, mode='clip'):
         dim_grid = const_utils.make_tensor(
             F.make_range(a.shape[i]), mstype.int32)
         dim_shape = expanded_shape(ndim, a.shape[i], i)
-        dim_grid = P.BroadcastTo(a.shape)(dim_grid.reshape(dim_shape))
+        dim_grid = F.broadcast_to(dim_grid.reshape(dim_shape), a.shape)
         grids.append(dim_grid)
     grid = P.Stack(-1)(grids)
     indices = P.Concat(-1)((a.reshape(a.shape + (1,)), grid))
     return F.gather_nd(choices, indices).astype(dtype)
-
-
-def _get_log2_size(size):
-    """Get log2 size"""
-    log2_res = F.log2(F.cast(Tensor(size), mstype.float32))
-    ceil_res = F.ceil(log2_res)
-    cast_res = F.cast(ceil_res, mstype.int64)
-    return cast_res
 
 
 def searchsorted(x, v, side='left', sorter=None):
@@ -1757,6 +1821,12 @@ def searchsorted(x, v, side='left', sorter=None):
         >>> print(x.searchsorted(3))
         2
     """
+    def get_log2_size(size):
+        """Get log2 size"""
+        log2_res = F.log2(F.cast(Tensor(size), mstype.float32))
+        ceil_res = F.ceil(log2_res)
+        cast_res = F.cast(ceil_res, mstype.int64)
+        return cast_res
     if side not in ('left', 'right'):
         const_utils.raise_value_error('invalid value for keyword "side"')
     a = x.astype(mstype.float32)
@@ -1774,7 +1844,7 @@ def searchsorted(x, v, side='left', sorter=None):
     i = F.fill(mstype.int32, shape, 0)
     j = F.fill(mstype.int32, shape, a.size)
 
-    loop_num = _get_log2_size(F.shape_mul(a.shape) + 1)
+    loop_num = get_log2_size(F.shape_mul(a.shape) + 1)
     index = Tensor([0])
     while index < loop_num:
         mid = (i - F.neg_tensor(j)) // 2
@@ -1783,6 +1853,36 @@ def searchsorted(x, v, side='left', sorter=None):
         j = F.select(mask, mid, j)
         index += 1
     return j
+
+
+def fill(x, value):
+    """
+    `Tensor.fill` is deprecated, please use `ops.fill` instead.
+    """
+    if value is None:
+        if x.dtype not in (mstype.float16, mstype.float32, mstype.float64):
+            const_utils.raise_type_error("If None is used as value, the original Tensor's dtype must be float.")
+        value = nan_tensor
+        return F.tile(value, x.shape).astype(x.dtype)
+    if not isinstance(value, (int, float, bool)):
+        const_utils.raise_type_error("input value must be a scalar.")
+    return F.fill(x.dtype, x.shape, value)
+
+
+def fills(x, value):
+    """
+    `Tensor.fills` is deprecated, please use `ops.fill` instead.
+    """
+    return F.fills(x, value)
+
+
+def fill_diagonal(x, fill_value, wrap=False):
+    """
+    Fills the main diagonal of a Tensor with a specified value and returns the result. The input has at least
+    2 dimensions, and all dimensions of input must be equal in length when the dimension of input is greater than 2.
+    """
+
+    return P.FillDiagonal(fill_value, wrap)(x)
 
 
 def ptp(x, axis=None, keepdims=False):
@@ -1820,6 +1920,7 @@ def ptp(x, axis=None, keepdims=False):
     if axis is None:
         axis = ()
     else:
+        validator.check_axis_type(axis, True, True, False)
         axis = check_axis_valid(axis, x.ndim)
 
     return x.max(axis, keepdims) - x.min(axis, keepdims)
@@ -2021,7 +2122,7 @@ def sum_to_size(input, *size):
     if len(size) > input.ndim:
         raise ValueError(f"For sum_to_size, size {size} is not expandable to the tensor size {shape_input}.")
     if len(size) < input.ndim:
-        pre_axis = tuple([axis for axis in range(input.ndim - len(size))])
+        pre_axis = tuple(axis for axis in range(input.ndim - len(size)))
         input = input.sum(pre_axis)
     axes = []
     for i, element in enumerate(size):
@@ -2220,6 +2321,8 @@ def hasnext(it):
 @constexpr
 def constant_abs(x):
     """Returns the absolute value of the constant."""
+    if x is None:
+        raise ValueError("For abs(), the input should be a constant or Tensor type.")
     return abs(x)
 
 
@@ -2291,22 +2394,20 @@ def bool_func(*data):
     if data_len == 0:
         return False
     data = data[0]
-    if isinstance(data, (CSRTensor, COOTensor, RowTensorInner)):
-        const_utils.raise_type_error(
-            "bool() does not support sparse tensor input.")
     if isinstance(data, (Tensor, Tensor_)):
         tensor_shape = F.shape(data)
         tensor_shape_len = len(tensor_shape)
         if tensor_shape_len == 0 or (tensor_shape_len == 1 and tensor_shape[0] == 1):
-            return data != 0
-        const_utils.raise_value_error(
-            "The truth value of an array with more than one element is ambiguous.")
+            return F.scalar_cast(data, mstype.bool_)
+        const_utils.raise_value_error("The truth value of an array with more than one element is ambiguous.")
     if not F.isconstant(data):
         if hasattr(data, "__bool__"):
             return data.__bool__()
         if hasattr(data, "__len__"):
             return len(data) != 0
-        return True
+        return F.scalar_cast(data, mstype.bool_)
+    if isinstance(data, (CSRTensor, COOTensor, RowTensorInner)):
+        const_utils.raise_type_error("bool() does not support sparse tensor input.")
     return cast_to_bool(data)
 
 
@@ -2331,11 +2432,10 @@ def int_func(*data):
     base = 10
     if data_len == 2:
         base = data[1]
-    if isinstance(target, (Tensor, Tensor_, int, float, bool)) and base == 10 and not F.isconstant(target):
-        return F.scalar_cast(target, mstype.int64)
     if not F.isconstant(target):
-        const_utils.raise_type_error(
-            "int() does not support non-constant input.")
+        if base != 10:
+            const_utils.raise_type_error("int() does not support non-constant input when 'base' is specified.")
+        return F.scalar_cast(target, mstype.int64)
     if isinstance(target, (CSRTensor, COOTensor, RowTensorInner)):
         const_utils.raise_type_error(
             "int() does not support sparse tensor input.")
@@ -2357,11 +2457,8 @@ def float_func(*data):
     if data_len == 0:
         return 0.0
     data = data[0]
-    if isinstance(data, (Tensor, Tensor_, int, float, bool)) and not F.isconstant(data):
-        return F.scalar_cast(data, mstype.float32)
     if not F.isconstant(data):
-        const_utils.raise_type_error(
-            "float() does not support non-constant input.")
+        return F.scalar_cast(data, mstype.float32)
     if isinstance(data, (CSRTensor, COOTensor, RowTensorInner)):
         const_utils.raise_type_error(
             "float() does not support sparse tensor input.")
@@ -2744,6 +2841,20 @@ def bool_(x):
     return x.__bool__()
 
 
+def check_len_(x):
+    """Check length is not 0"""
+    return x.__len__() != 0
+
+
+def real_bool_(x):
+    """bool function to get truth value"""
+    if hasattr(x, "__bool__"):
+        return x.__bool__()
+    if hasattr(x, "__len__"):
+        return x.__len__() != 0
+    return True
+
+
 def enumerate_(x, start=0):
     """Enumerate list or tuple or tensor."""
     x_type = F.typeof(x)
@@ -2764,18 +2875,19 @@ def enumerate_(x, start=0):
 
 def expand_tensor_as(x, y):
     """Expand tensor"""
-    return P.BroadcastTo(shape_(y))(x)
+    return F.broadcast_to(x, shape_(y))
 
 
 def broadcast_to(x, shape):
     """Broadcasts tensor to a given shape."""
-    return P.BroadcastTo(shape)(x)
+    return F.broadcast_to(x, shape)
 
 
 def expand_dims(x, axis):
     """
     Insert a dimension of shape 1 at the specified axis of Tensor.
     """
+    validator.check_is_int(axis, 'axis')
     return P.ExpandDims()(x, axis)
 
 
@@ -2983,15 +3095,6 @@ def ge(x, y):
     return F.ge(x, y)
 
 
-def while_cond(x):
-    """For while condition, if the condition is a tensor, the loop will not be unrolled"""
-    if issubclass_(F.typeof(x), F.typeof(mstype.tensor)):
-        is_cond = check_is_tensor_bool_cond(F.shape(x))
-        if is_cond:
-            return F.cast(x, mstype.bool_)
-    return x
-
-
 def tensor_scatter_add(x, indices, updates):
     """
     Creates a new tensor by adding the values from the positions in `x` indicated by
@@ -3164,6 +3267,8 @@ def random_categorical(x, num_sample, seed=0, dtype=mstype.int64):
     Generates random samples from a given categorical distribution tensor.
     Refer to :func:`mindspore.ops.random_categorical` for more detail.
     """
+    validator.check_is_int(num_sample, 'num_sample')
+    validator.check_is_int(seed, 'seed')
     return F.random_categorical(x, num_sample, seed, dtype)
 
 
@@ -3208,17 +3313,6 @@ def check_is_const_int(x, op_name, arg_name):
     return True
 
 
-@_primexpr
-def check_is_tensor_bool_cond(shp):
-    """check if tensor is a bool condition"""
-    if not shp or (len(shp) == 1 and shp[0] == 1):
-        return True
-    if None in shp:
-        raise ValueError(f"Only tensor which shape is () or (1,) can be converted to bool, but got tensor shape is "
-                         f"None")
-    raise ValueError(f"Only tensor which shape is () or (1,) can be converted to bool, but got tensor shape is {shp}")
-
-
 @constexpr
 def const_tensor_to_bool(x):
     """convert bool tensor to bool condition
@@ -3257,16 +3351,24 @@ max_ = constexpr(validator.max_)
 min_ = constexpr(validator.min_)
 expanded_shape = validator.expanded_shape
 tuple_slice = validator.tuple_slice
-empty_compile = validator.empty_compile
 check_type_support = constexpr(validator.check_type_support)
 check_type_name = constexpr(validator.check_type_name)
 check_value_type = constexpr(validator.check_value_type)
+check_is_int = constexpr(validator.check_is_int)
 check_bool_type = constexpr(validator.check_bool)
+check_is_int = constexpr(validator.check_is_int)
+check_bool = constexpr(validator.check_bool)
+
+
+@constexpr
+def empty_compile(dtype, shape):
+    """Returns an empty Tensor."""
+    return Tensor_(dtype, shape)
 
 
 def tensor_bool(x):
     """tensor as condition, if is constant, return immediate bool value"""
-    is_cond = check_is_tensor_bool_cond(F.shape(x))
+    is_cond = F.is_tensor_bool_cond(x)
     if is_cond and F.isconstant(x):
         return const_tensor_to_bool(x)
     return F.cast(x, mstype.bool_)
@@ -3382,19 +3484,13 @@ def renorm(input_x, p, dim, maxnorm):
     return F.renorm(input_x, p, dim, maxnorm)
 
 
-def list_bool(x):
-    """Implementation of `tuple_bool`."""
-    return len(x) != 0
-
-
-def tuple_bool(x):
-    """Implementation of `tuple_bool`."""
-    return len(x) != 0
-
-
-def dict_bool(x):
-    """Implementation of `dict_bool`."""
-    return len(x) != 0
+def sequence_index(sequence, target, start=None, end=None):
+    """Implementation of `tuple_index`."""
+    if start is None:
+        start = 0
+    if end is None:
+        end = len(sequence)
+    return SequenceIndex()(sequence, target, start, end)
 
 
 def none_bool(x):
@@ -3419,10 +3515,21 @@ def ceil(x):
     return F.ceil(x)
 
 
+def top_k(input_x, k, sorted=True):
+    """
+    `Tensor.top_k` is deprecated, please use `Tensor.topk` instead.
+    """
+    check_is_int(k, 'k')
+    check_bool(sorted, 'sorted')
+    return F.top_k(input_x, k, sorted)
+
+
 def topk(input_x, k, dim=None, largest=True, sorted=True):
     r"""
     For details, please refer to :func:`mindspore.ops.topk`.
     """
+    check_is_int(k, 'k')
+    check_bool_type(sorted, 'sorted')
     return F.topk(input_x, k, dim, largest=largest, sorted=sorted)
 
 
@@ -3509,7 +3616,7 @@ def list_append(self_, list_item):
 
 def list_insert(self_, index, obj):
     """Insert into list"""
-    if F.is_sequence_shape_unknown(self_) or not F.isconstant(index) or not F.isconstant(obj):
+    if F.is_sequence_shape_unknown(self_) or not F.isconstant(index):
         return ListInsert()(self_, index, obj)
     return _insert(self_, index, obj)
 
@@ -3844,7 +3951,7 @@ def addmv(x, mat, vec, beta=1, alpha=1):
     r"""
     Multiplies matrix `mat` and vector `vec`. The vector `x` is added to the final result.
     """
-    return F.addmv(x, mat, vec, beta, alpha)
+    return F.addmv(x, mat, vec, beta=beta, alpha=beta)
 
 
 def adjoint(x):
@@ -3950,6 +4057,14 @@ def cholesky_inverse(input_x, upper=False):
     Computes the inverse of the positive definite matrix using cholesky matrix factorization.
     """
     return F.cholesky_inverse(input_x, upper=upper)
+
+
+def cholesky_solve(input, input2, upper=False):
+    r"""
+    Computes the solution of a set of linear equations with a positive definite matrix,
+    according to its Cholesky decomposition factor `input2` .
+    """
+    return F.cholesky_solve(input, input2, upper=upper)
 
 
 def map_tensor_get(map_tensor, key_tensor, insert_default_value=True):
@@ -4350,6 +4465,13 @@ def qr(input, some=True):
     return F.qr(input, 'reduced' if some else 'complete')
 
 
+def ormqr(input, input2, input3, left=True, transpose=False):
+    r"""
+    For details, please refer to :func:`mindspore.ops.ormqr`.
+    """
+    return F.ormqr(input, input2, input3, left, transpose)
+
+
 def amax(input, axis=None, keep_dims=False):
     r"""
     For details, please refer to :func:`mindspore.ops.amax`.
@@ -4362,3 +4484,61 @@ def amin(input, axis=None, keep_dims=False):
     For details, please refer to :func:`mindspore.ops.amin`.
     """
     return F.amin(input, axis, keep_dims)
+
+
+def lu_solve(b, LU_data, LU_pivots):
+    r"""
+    For details, please refer to :func:`mindspore.Tensor.lu_solve`
+    """
+    return F.lu_solve(b, LU_data, LU_pivots)
+
+
+def masked_scatter(input, mask, tensor):
+    r"""
+    For details, please refer to :func:`mindspore.Tensor.masked_scatter`
+    """
+    return array_ops.MaskedScatter()(input, mask, tensor)
+
+
+def index_put(input, indices, values, accumulate=False):
+    r"""
+    For details, please refer to :func:`mindspore.Tensor.index_put`
+    """
+    check_bool_type(accumulate, 'accumulate', 'Tensor.index_put')
+    _index_put = array_ops.IndexPut(0 if accumulate is False else 1)
+    return _index_put(input, values, indices)
+
+
+def aminmax(input, *, axis=0, keepdims=False):
+    r"""
+    For details, please refer to :func:`mindspore.ops.aminmax`.
+    """
+    return F.aminmax(input, axis=axis, keepdims=keepdims)
+
+
+def quantile(input, q, axis=None, keepdims=False):
+    r"""
+    For details, please refer to :func:`mindspore.ops.quantile`.
+    """
+    return F.quantile(input, q, axis, keepdims)
+
+
+def nanquantile(input, q, axis=None, keepdims=False):
+    r"""
+    For details, please refer to :func:`mindspore.ops.nanquantile`.
+    """
+    return F.nanquantile(input, q, axis, keepdims)
+
+
+def orgqr(input, input2):
+    r"""
+    For details, please refer to :func:`mindspore.ops.orgqr`.
+    """
+    return F.orgqr(input, input2)
+
+
+def outer(input, vec2):
+    r"""
+    For details, please refer to :func:`mindspore.ops.vec2`.
+    """
+    return F.outer(input, vec2)

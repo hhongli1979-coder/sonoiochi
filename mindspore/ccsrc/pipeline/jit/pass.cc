@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -92,8 +92,8 @@ void UpdateArgsSpec(const FuncGraphPtr &func_graph, const ResourcePtr &resource)
 }  // namespace
 
 bool PyInterpretToExecutePass(const ResourcePtr &resource) {
-  static const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
-  if (!support_fallback_runtime) {
+  static const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() == kLax);
+  if (!allow_fallback_runtime) {
     return true;
   }
   MS_EXCEPTION_IF_NULL(resource);
@@ -151,10 +151,15 @@ bool OrderPyExecuteAfterRewriterPass(const ResourcePtr &resource) {
 }
 
 bool ConvertListToTupleForExportPass(const ResourcePtr &resource) {
-  if (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0") {
+  if (MsContext::GetInstance()->GetJitSyntaxLevel() == kStrict) {
+    return true;
+  } else if (MsContext::GetInstance()->GetJitSyntaxLevel() == kLax) {
+    // Throw exception later.
+    MS_LOG(ERROR) << "Not allow to export when set JIT syntax level to Lax.";
     return true;
   }
-  // When phase is export, MS_DEV_ENABLE_FALLBACK_RUNTIME will be false.
+
+  // When phase is export, and set level kCompatible, do rewriter firstly.
   MS_EXCEPTION_IF_NULL(resource);
   FuncGraphPtr func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -259,7 +264,6 @@ FuncGraphPtr MsFunctionBpropGraphPass(const ResourcePtr &resource, bool need_ren
   auto graph_opt = opt::Optimizer::MakeOptimizer("ms_function_bprop_graph_opt", resource, map);
   func_graph = graph_opt->step(func_graph, false);
   func_graph = LiftingClone(func_graph);
-  //  Validate(func_graph);
   return func_graph;
 }
 
@@ -278,7 +282,6 @@ FuncGraphPtr FinalBpropGraphPass(const ResourcePtr &resource) {
   auto func_graph = resource->func_graph();
   auto graph_opt = opt::Optimizer::MakeOptimizer("final_bprop_graph_opt", resource, map);
   return graph_opt->step(func_graph, false);
-  //  Validate(func_graph);
 }
 
 namespace {
@@ -390,7 +393,6 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
 
   opt::OptPassConfig a_3 = opt::OptPassConfig(
     {
-      irpass.arithmetic_simplify2_,
       irpass.same_eliminate_,
       irpass.check_bprop_eliminate_,
       irpass.switch_layer_defer_inline_,
@@ -410,6 +412,14 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig recompute_prepare = opt::OptPassConfig({irpass.set_cell_output_no_recompute_});
   opt::OptPassConfig get_grad = opt::OptPassConfig({irpass.get_grad_eliminate_});
 
+  opt::OptPassConfig cell_reuse_recompute_pass = opt::OptPassConfig(
+    {
+      irpass.add_recompute_primal_,
+      irpass.remove_not_recompute_node_,
+      irpass.add_recompute_depend_,
+    },
+    false, true);
+
   // Before adjusting map_a, check GetA1A2() and GetOptPynativeGradEpiloguePhases().
   OptPassGroupMap map_a({{"expand_dump_flag", opt::OptPassConfig(opt::irpass::ExpandDumpFlag())},
                          {"switch_simplify", opt::OptPassConfig({irpass.switch_simplify_})},
@@ -428,6 +438,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"virtual_dataset", virtual_dataset},
                          {"get_grad_eliminate_", get_grad},
                          {"virtual_output", opt::OptPassConfig({irpass.virtual_output_eliminate_})},
+                         {"cell_reuse_recompute_pass", cell_reuse_recompute_pass},
                          {"meta_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
                          {"after_resolve", after_resolve_pass},
                          {"a_after_grad", a_after_grad},
@@ -464,6 +475,7 @@ OptPassGroupMap GetOptPassesAfterCconv(const opt::irpass::OptimizeIRPassLib &irp
   opt::OptPassConfig updatestate_loads_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateLoadsEliminater());
 
   OptPassGroupMap map_a({{"c_1", c_1},
+                         {"parameter_eliminate", opt::OptPassConfig(opt::irpass::ParameterEliminator())},
                          {"updatestate_depend_eliminate", updatestate_depend_eliminate},
                          {"updatestate_assign_eliminate", updatestate_assign_eliminate},
                          {"updatestate_loads_eliminate", updatestate_loads_eliminate},
@@ -638,6 +650,11 @@ bool OptPassRNGroup(const ResourcePtr &resource) { return OptPassGroup(resource,
 bool OptPassGradEpilogueGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "opt_grad_epilogue"); }
 
 bool AddRecomputationPass(const ResourcePtr &resource) {
+  static const auto cell_reuse_env = common::GetEnv("MS_DEV_CELL_REUSE");
+  static const auto cell_reuse = (cell_reuse_env == "1" || cell_reuse_env == "2");
+  if (cell_reuse) {
+    return true;
+  }
   MS_EXCEPTION_IF_NULL(resource);
   opt::InsertRecomputedNodes(resource->func_graph());
   return true;
@@ -710,10 +727,10 @@ bool AddCacheEmbeddingPass(const ResourcePtr &resource) {
   parallel::AddCacheEmbedding(func_graph);
   if (func_graph->has_flag(GRAPH_FLAG_CACHE_ENABLE)) {
     auto params = func_graph->parameters();
-    AbstractBasePtrList args_spec_list;
+    AbstractBasePtrList args_abs_list;
     std::for_each(params.begin(), params.end(),
-                  [&args_spec_list](const AnfNodePtr &node) { args_spec_list.push_back(node->abstract()); });
-    func_graph = pipeline::Renormalize(resource, func_graph, args_spec_list);
+                  [&args_abs_list](const AnfNodePtr &node) { args_abs_list.push_back(node->abstract()); });
+    func_graph = pipeline::Renormalize(resource, func_graph, args_abs_list);
   }
   return true;
 }
@@ -767,6 +784,12 @@ bool CconvPass(const ResourcePtr &resource) {
 }
 
 bool PipelineSplitPass(const ResourcePtr &resource) { return PipelineSplit(resource); }
+
+bool AutoParallelPass(const ResourcePtr &resource) {
+  auto func_graph = resource->func_graph();
+  auto opt = opt::Optimizer::MakeEmptyOptimizer(resource);
+  return parallel::StepAutoParallel(func_graph, opt);
+}
 
 bool ValidatePass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);

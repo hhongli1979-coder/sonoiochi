@@ -39,6 +39,7 @@
 #include "plugin/device/ascend/optimizer/ir_fission/reduce_sum_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/cdist_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/seed_adapter.h"
+#include "plugin/device/ascend/optimizer/ir_fission/add_status_input_for_random_operator.h"
 #include "plugin/device/ascend/optimizer/ir_fission/renorm_split.h"
 #include "plugin/device/ascend/optimizer/ir_fission/tensor_scatter_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/ascend_clip_by_norm_fission.h"
@@ -260,7 +261,6 @@ void AddAscendIRFusionPass(PassManager *ir_fusion_pm) {
   ir_fusion_pm->AddPass(std::make_shared<SplitFission>());
   ir_fusion_pm->AddPass(std::make_shared<SplitVFission>());
   ir_fusion_pm->AddPass(std::make_shared<SpaceToDepthSplit>());
-  ir_fusion_pm->AddPass(std::make_shared<TensorScatterUpdateFission>());
   ir_fusion_pm->AddPass(std::make_shared<TensorScatterAddFission>());
   ir_fusion_pm->AddPass(std::make_shared<TensorScatterSubFission>());
   ir_fusion_pm->AddPass(std::make_shared<TensorScatterMaxFission>());
@@ -371,6 +371,7 @@ void AscendBackendIRFusionOptimization(const std::shared_ptr<session::KernelGrap
   auto ir_fusion_pm = std::make_shared<PassManager>("ir_fusion_pm");
   ir_fusion_pm->AddPass(std::make_shared<DropoutGenMaskFusion>());
   ir_fusion_pm->AddPass(std::make_shared<SeedAdapter>());
+  ir_fusion_pm->AddPass(std::make_shared<AddStatusInputForRandomOperator>());
   ir_fusion_pm->AddPass(std::make_shared<EraseVisitAttr>());
   ir_fusion_pm->AddPass(std::make_shared<BnSplit>());
   ir_fusion_pm->AddPass(std::make_shared<BnGradSplit>());
@@ -447,6 +448,7 @@ void RunOpAscendBackendIRFusionOptimization(const std::shared_ptr<session::Kerne
   ir_fusion_pm->AddPass(std::make_shared<SplitVFission>());
   ir_fusion_pm->AddPass(std::make_shared<ConcatFission>());
   ir_fusion_pm->AddPass(std::make_shared<SeedAdapter>());
+  ir_fusion_pm->AddPass(std::make_shared<AddStatusInputForRandomOperator>());
   ir_fusion_pm->AddPass(std::make_shared<EraseVisitAttr>());
   ir_fusion_pm->AddPass(std::make_shared<BnSplit>());
   ir_fusion_pm->AddPass(std::make_shared<BnGradSplit>());
@@ -468,7 +470,6 @@ void RunOpAscendBackendIRFusionOptimization(const std::shared_ptr<session::Kerne
   ir_fusion_pm->AddPass(std::make_shared<AvgPool3DGradFusion>());
   ir_fusion_pm->AddPass(std::make_shared<AddnFission>());
   ir_fusion_pm->AddPass(std::make_shared<InsertPadForNMSWithMask>());
-  ir_fusion_pm->AddPass(std::make_shared<TensorScatterUpdateFission>());
   ir_fusion_pm->AddPass(std::make_shared<TensorScatterAddFission>());
   ir_fusion_pm->AddPass(std::make_shared<TensorScatterSubFission>());
   ir_fusion_pm->AddPass(std::make_shared<TensorScatterMaxFission>());
@@ -526,6 +527,7 @@ void RunOpAscendBackendOptimization(const std::shared_ptr<session::KernelGraph> 
 void AscendAfterInlineOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   auto optimizer = std::make_shared<GraphOptimizer>();
   auto after_inline_pm = std::make_shared<PassManager>("after_inline_pm");
+  after_inline_pm->AddPass(std::make_shared<DropoutGenMaskFusion>());
   after_inline_pm->AddPass(std::make_shared<CommonSubexpressionElimination>());
   after_inline_pm->AddPass(std::make_shared<EliminateRedundantOp>());
   optimizer->AddPassManager(after_inline_pm);

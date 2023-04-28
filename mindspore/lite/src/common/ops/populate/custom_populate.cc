@@ -18,6 +18,7 @@
 #include "src/tensor.h"
 #include "nnacl/custom_parameter.h"
 #include "nnacl/split_parameter.h"
+#include "nnacl/custom_gru_parameter.h"
 using mindspore::schema::PrimitiveType_Custom;
 
 namespace mindspore {
@@ -34,6 +35,28 @@ bool GetDataFromPrim(void *dst, size_t len, const schema::Custom *custom_prim, s
   }
   (void)memcpy(dst, buf.data(), data_size);
   return true;
+}
+
+OpParameter *CreateParam(PrimType param_type) {
+  auto *param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
+  if (param == nullptr) {
+    MS_LOG(ERROR) << "malloc DecoderLayer failed.";
+    return nullptr;
+  }
+  memset(param, 0, sizeof(OpParameter));
+  param->type_ = param_type;
+  return reinterpret_cast<OpParameter *>(param);
+}
+
+OpParameter *CreateCustomGruParameter() {
+  auto *param = static_cast<CustomGruParameter *>(malloc(sizeof(CustomGruParameter)));
+  if (param == nullptr) {
+    MS_LOG(ERROR) << "malloc CustomGruParameter failed.";
+    return nullptr;
+  }
+  memset(param, 0, sizeof(CustomGruParameter));
+  param->op_parameter_.type_ = PrimType_Inner_CustomGru;
+  return reinterpret_cast<OpParameter *>(param);
 }
 
 OpParameter *PopulateCustomParameter(const void *prim) {
@@ -98,25 +121,11 @@ OpParameter *PopulateCustomParameter(const void *prim) {
     param->op_parameter_.type_ = PrimType_Inner_SplitReduceConcatFusion;
     return reinterpret_cast<OpParameter *>(param);
   } else if (type == "EncoderLayer") {
-    std::cout << "EncoderLayer populate" << std::endl;
-    auto *param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
-    if (param == nullptr) {
-      MS_LOG(ERROR) << "malloc EncoderLayer failed.";
-      return nullptr;
-    }
-    memset(param, 0, sizeof(OpParameter));
-    param->type_ = PrimType_Inner_EncoderLayer;
-    return reinterpret_cast<OpParameter *>(param);
+    return CreateParam(PrimType_Inner_EncoderLayer);
   } else if (type == "DecoderLayer") {
-    std::cout << "DecoderLayer populate" << std::endl;
-    auto *param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
-    if (param == nullptr) {
-      MS_LOG(ERROR) << "malloc DecoderLayer failed.";
-      return nullptr;
-    }
-    memset(param, 0, sizeof(OpParameter));
-    param->type_ = PrimType_Inner_DecoderLayer;
-    return reinterpret_cast<OpParameter *>(param);
+    return CreateParam(PrimType_Inner_DecoderLayer);
+  } else if (type == "UsePastEmbedding") {
+    return CreateParam(PrimType_Inner_UsePastEmbedding);
   } else if (type == "FSEDecode") {
     auto *param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
     if (param == nullptr) {
@@ -126,6 +135,8 @@ OpParameter *PopulateCustomParameter(const void *prim) {
     memset(param, 0, sizeof(OpParameter));
     param->type_ = PrimType_Inner_FseDecode;
     return reinterpret_cast<OpParameter *>(param);
+  } else if (type == "CustomGRU") {
+    return CreateCustomGruParameter();
   } else {
     MS_LOG(ERROR) << "Unsupported custom type: " << type;
   }

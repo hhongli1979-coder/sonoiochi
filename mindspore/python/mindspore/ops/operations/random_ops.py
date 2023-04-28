@@ -16,7 +16,7 @@
 from __future__ import absolute_import
 
 from mindspore.common._decorator import deprecated
-from mindspore._checkparam import Validator, Rel
+from mindspore import _checkparam as Validator
 from mindspore.common import dtype as mstype
 from mindspore.ops.primitive import PrimitiveWithInfer, prim_attr_register, Primitive
 from mindspore.ops._utils import get_broadcast_shape
@@ -238,9 +238,9 @@ class RandomGamma(Primitive):
 
     Args:
         seed (int, optional): The operator-level random seed, used to generate random numbers,
-            must be non-negative. Default: 0.
+            must be non-negative. Default: ``0`` .
         seed2 (int, optional): The global random seed, which combines with the operator-level
-            random seed to determine the final generated random number, must be non-negative. Default: 0.
+            random seed to determine the final generated random number, must be non-negative. Default: ``0`` .
 
     Inputs:
         - **shape** (Tensor) - The shape of random tensor to be generated. It must be constant value.
@@ -291,9 +291,9 @@ class LogNormalReverse(Primitive):
 
     Args:
         mean (float, optional): the mean of normal distribution. With float data type.
-            Default: 1.0.
+            Default: ``1.0`` .
         std (float, optional): the std of normal distribution. With float data type.
-            Default: 2.0.
+            Default: ``2.0`` .
 
     Inputs:
         - **input** (Tensor) - The tensor to be generated with log-normal distribution.
@@ -348,9 +348,10 @@ class Gamma(PrimitiveWithInfer):
           operator-level random seed.
 
     Args:
-        seed (int): The operator-level random seed, used to generate random numbers, must be non-negative. Default: 0.
+        seed (int): The operator-level random seed, used to generate random numbers, must be non-negative.
+            Default: ``0`` .
         seed2 (int): The global random seed and it will combile with the operator-level random seed to determine the
-            final generated random number, must be non-negative. Default: 0.
+            final generated random number, must be non-negative. Default: ``0`` .
 
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
@@ -424,8 +425,8 @@ class ParameterizedTruncatedNormal(Primitive):
           Otherwise, a random seed will be used instead.
 
     Args:
-        seed (int, optional): Random number seed. Default: 0.
-        seed2 (int, optional): The second seed to avoid seed collision. Default: 0.
+        seed (int, optional): Random number seed. Default: ``0`` .
+        seed2 (int, optional): The second seed to avoid seed collision. Default: ``0`` .
 
     Inputs:
         - **shape** (Tensor) - The shape of random tensor to be generated.
@@ -493,8 +494,8 @@ class Poisson(PrimitiveWithInfer):
         \text{P}(i|μ) = \frac{\exp(-μ)μ^{i}}{i!}
 
     Args:
-        seed (int): Random seed, must be non-negative. Default: 0.
-        seed2 (int): Random seed2, must be non-negative. Default: 0.
+        seed (int): Random seed, must be non-negative. Default: ``0`` .
+        seed2 (int): Random seed2, must be non-negative. Default: ``0`` .
 
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
@@ -559,10 +560,10 @@ class RandomPoisson(Primitive):
 
     Args:
         seed (int, optional): Random number seed. If either `seed` or `seed2` are set to be non-zero,
-            the seed is set by the given seed. Otherwise, it is seeded by a random seed. Default: 0.
-        seed2 (int, optional): A second seed to avoid seed collision. Default: 0.
+            the seed is set by the given seed. Otherwise, it is seeded by a random seed. Default: ``0`` .
+        seed2 (int, optional): A second seed to avoid seed collision. Default: ``0`` .
 
-        dtype (mindspore.dtype, optional): The type of output. Default: mstype.int64.
+        dtype (mindspore.dtype, optional): The type of output. Default: ``mstype.int64`` .
 
     Inputs:
         - **shape** (Tensor) - The shape of random tensor to be generated, 1-D Tensor, whose dtype must be in
@@ -621,8 +622,8 @@ class UniformInt(Primitive):
         - If neither `seed` nor `seed2` is assigned a non-zero value, a randomly generated seed is used instead.
 
     Args:
-        seed (int): Random seed, must be non-negative. Default: 0.
-        seed2 (int): Random seed2, must be non-negative. A second seed to avoid seed collision. Default: 0.
+        seed (int): Random seed, must be non-negative. Default: ``0`` .
+        seed2 (int): Random seed2, must be non-negative. A second seed to avoid seed collision. Default: ``0`` .
 
     Inputs:
         - **shape** (Union[tuple, Tensor]) - The shape of random tensor to be generated. Only constant value is allowed.
@@ -669,9 +670,10 @@ class UniformReal(Primitive):
     Produces random floating-point values, uniformly distributed to the interval [0, 1).
 
     Args:
-        seed (int): The operator-level random seed, used to generate random numbers, must be non-negative. Default: 0.
+        seed (int): The operator-level random seed, used to generate random numbers, must be non-negative.
+            Default: ``0`` .
         seed2 (int): The global random seed and it will combile with the operator-level random seed to determine the
-            final generated random number, must be non-negative. Default: 0.
+            final generated random number, must be non-negative. Default: ``0`` .
 
     .. note::
         - Global random seed and operator-level random seed are not set: Use a randomly generated seed.
@@ -720,10 +722,10 @@ class RandomChoiceWithMask(Primitive):
     Refer to :func:`mindspore.ops.choice_with_mask` for more details.
 
     Args:
-        count (int, optional): Number of items expected to get and the number must be greater than 0. Default: 256.
+        count (int, optional): Number of items expected to get and the number must be greater than 0. Default: ``256`` .
         seed (int, optional): Seed is used as entropy source for Random number engines generating
-            pseudo-random numbers. Default: 0.
-        seed2 (int, optional): Second seed to avoid collision. Default: 0.
+            pseudo-random numbers. Default: ``0`` .
+        seed2 (int, optional): Second seed to avoid collision. Default: ``0`` .
 
     Inputs:
         - **input_x** (Tensor[bool]) - The input tensor.
@@ -766,15 +768,15 @@ class RandomCategorical(PrimitiveWithInfer):
 
     Args:
         dtype (mindspore.dtype): The type of output. Its value must be one of mindspore.int16,
-            mindspore.int32 and mindspore.int64. Default: mindspore.int64.
+            mindspore.int32 and mindspore.int64. Default: ``mindspore.int64`` .
 
     Inputs:
         - **logits** (Tensor) - The input tensor. 2-D Tensor with shape :math:`(batch\_size, num\_classes)`.
         - **num_sample** (int) - Number of sample to be drawn. Only constant values is allowed.
-        - **seed** (int) - Random seed. Default: 0. Only constant values is allowed.
+        - **seed** (int) - Random seed. Default: ``0`` . Only constant values is allowed.
 
     Outputs:
-        - **output** (Tensor) - The output Tensor with shape [batch_size, num_samples].
+        - **output** (Tensor) - The output Tensor with shape :math:`(batch_size, num_samples)`.
 
     Raises:
         TypeError: If `dtype` is not one of the following: mindspore.int16, mindspore.int32, mindspore.int64.
@@ -823,8 +825,8 @@ class Multinomial(Primitive):
         but must be non-negative, finite and have a non-zero sum.
 
     Args:
-        seed (int): Random seed, must be non-negative. Default: 0.
-        seed2 (int): Random seed2, must be non-negative. Default: 0.
+        seed (int): Random seed, must be non-negative. Default: ``0`` .
+        seed2 (int): Random seed2, must be non-negative. Default: ``0`` .
         dtype(dtype): The type of output, must be int32 or int64. Default: int32.
 
     Inputs:
@@ -867,7 +869,11 @@ class Multinomial(Primitive):
 
 class MultinomialWithReplacement(Primitive):
     r"""
-    Returns a tensor where each row contains numsamples indices sampled from the multinomial distribution.
+    Returns a tensor where each row contains `numsamples` indices sampled from the multinomial distribution
+    with replacement. It diffs from `Multinomial` in that it allows the same outcome to be chosen multiple times.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Refer to :func:`mindspore.ops.multinomial_with_replacement` for more details.
 
@@ -876,22 +882,22 @@ class MultinomialWithReplacement(Primitive):
         but must be non-negative, finite and have a non-zero sum.
 
     Args:
-        - **num_samples** (int) - number of samples to draw, must be a nonnegative number.
-        - **replacement** (bool) - Whether to draw with replacement or not. Defaults to false.
+        numsamples (int): number of samples to draw, must be a nonnegative number.
+        replacement (bool, optional): Whether to draw with replacement or not. Default: ``False`` .
 
     Inputs:
         - **x** (Tensor) - the input tensor containing the cumsum of probabilities, must be 1 or 2
-          dimensions. CPU and GPU supports x 1 or 2 dimensions and Ascend only supports 2 dimensions.
-        - **seed** (Tensor) - If seed is set to be -1, and offset is set to be 0, the random number
+          dimensions.
+        - **seed** (Tensor) - If `seed` is set to -1, and `offset` is set to 0, the random number
           generator is seeded by a random seed. Otherwise, it is seeded by the given seed.
           Supported dtype: int64.
-        - **offset** (Tensor) -To avoid seed collision. Supported dtype: int64.
+        - **offset** (Tensor) - Offset used to avoid seed collision. Supported dtype: int64.
 
     Outputs:
-        Tensor with the same rows as `x`, each row has num_samples sampled indices.
+        Tensor with the same rows as `x`, each row has `numsamples` sampled indices.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``CPU``
 
     Examples:
         >>> x = Tensor([[0., 9., 4., 0.]], mstype.float32)
@@ -920,6 +926,28 @@ class UniformCandidateSampler(Primitive):
 
     Refer to :func:`mindspore.ops.uniform_candidate_sampler` for more details.
 
+    Args:
+        num_true (int): The number of target classes in each training example.
+        num_sampled (int): The number of classes to randomly sample. The sampled_candidates will have a shape
+            of num_sampled. If unique=True, num_sampled must be less than or equal to range_max.
+        unique (bool): Whether all sampled classes in a batch are unique.
+        range_max (int): The number of possible classes, must be non-negative.
+        seed (int, optional): Used for random number generation, must be non-negative. If seed has a value of 0,
+            the seed will be replaced with a randomly generated value. Default: ``0`` .
+        remove_accidental_hits (bool, optional): Whether accidental hit is removed. Default: ``False`` .
+
+    Inputs:
+        - **true_classes** (Tensor) - A Tensor. The target classes with a Tensor shape of
+          :math:`(batch_size, num_true)`.
+
+    Outputs:
+        - **sampled_candidates** (Tensor) - The sampled_candidates is independent of the true classes.
+          Shape: :math:`(num_sampled, )`.
+        - **true_expected_count** (Tensor) - The expected counts under the sampling distribution of each
+          of true_classes. Shape: :math:`(batch_size, num_true)`.
+        - **sampled_expected_count** (Tensor) - The expected counts under the sampling distribution of
+          each of sampled_candidates. Shape: :math:`(num_sampled, )`.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -946,16 +974,16 @@ class UniformCandidateSampler(Primitive):
         Validator.check_value_type(
             "remove_accidental_hits", remove_accidental_hits, [bool], self.name)
         Validator.check("value of num_true", num_true,
-                        '', 0, Rel.GT, self.name)
+                        '', 0, Validator.GT, self.name)
         Validator.check("value of num_sampled", num_sampled,
-                        '', 0, Rel.GT, self.name)
+                        '', 0, Validator.GT, self.name)
         Validator.check("value of range_max", range_max,
-                        '', 0, Rel.GT, self.name)
+                        '', 0, Validator.GT, self.name)
         self.num_true = num_true
         if unique:
             Validator.check('value of num_sampled', num_sampled,
-                            "value of range_max", range_max, Rel.LE, self.name)
-        Validator.check("value of seed", seed, '', 0, Rel.GE, self.name)
+                            "value of range_max", range_max, Validator.LE, self.name)
+        Validator.check("value of seed", seed, '', 0, Validator.GE, self.name)
         self.num_sampled = num_sampled
         self.add_prim_attr("side_effect_hidden", True)
 
@@ -968,6 +996,27 @@ class LogUniformCandidateSampler(Primitive):
     Randomly samples a tensor of sampled classes from the range of integers [0, range_max).
 
     Refer to :func:`mindspore.ops.log_uniform_candidate_sampler` for more details.
+
+    Args:
+        num_true (int, optional): The number of target classes per training example. Default: ``1`` .
+        num_sampled (int, optional): The number of classes to randomly sample. Default: ``5`` .
+        unique (bool, optional): Determines whether sample with rejection. If `unique` is ``True`` ,
+          all sampled classes in a batch are unique. Default: ``True`` .
+        range_max (int, optional): The number of possible classes. When `unique` is ``True`` ,
+          `range_max` must be greater than or equal to `num_sampled`. Default: ``5`` .
+        seed (int, optional): Random seed, must be non-negative. Default: ``0`` .
+
+    Inputs:
+        - **true_classes** (Tensor) - The target classes. With data type of int64 and
+          shape :math:`(batch\_size, num\_true)` .
+
+    Outputs:
+        Tuple of 3 Tensors.
+
+        - **sampled_candidates** (Tensor) - A Tensor with shape :math:`(num\_sampled,)`
+          and the same type as `true_classes`.
+        - **true_expected_count** (Tensor) - A Tensor with the same shape as `true_classes and` type float32.
+        - **sampled_expected_count** (Tensor) - A Tensor with the same shape as `sampled_candidates` and type float32.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -996,16 +1045,16 @@ class LogUniformCandidateSampler(Primitive):
         Validator.check_value_type("range_max", range_max, [int], self.name)
         Validator.check_value_type("seed", seed, [int], self.name)
         self.num_true = Validator.check_number(
-            "num_true", num_true, 1, Rel.GE, self.name)
+            "num_true", num_true, 1, Validator.GE, self.name)
         self.num_sampled = Validator.check_number(
-            "num_sampled", num_sampled, 1, Rel.GE, self.name)
-        Validator.check_number("range_max", range_max, 1, Rel.GE, self.name)
+            "num_sampled", num_sampled, 1, Validator.GE, self.name)
+        Validator.check_number("range_max", range_max, 1, Validator.GE, self.name)
         if unique:
             Validator.check("range_max", range_max, "num_sampled",
-                            num_sampled, Rel.GE, self.name)
+                            num_sampled, Validator.GE, self.name)
         self.range_max = range_max
         self.unique = unique
-        self.seed = Validator.check_number("seed", seed, 0, Rel.GE, self.name)
+        self.seed = Validator.check_number("seed", seed, 0, Validator.GE, self.name)
         self.add_prim_attr("side_effect_hidden", True)
 
 
@@ -1014,10 +1063,11 @@ class RandomShuffle(Primitive):
     Randomly shuffles a Tensor along its first dimension.
 
     Args:
-        seed (int): Random seed. If `seed` or `seed2` is set to non-zero, the random number generator will be seeded
-            by the given seed. Otherwise, it will be seeded randomly. The seed must be non-negative. Default: 0.
-        seed2 (int): Random seed2, a second seed to avoid seed collision. If `seed` is 0, the `seed2` will be used as
-            the seed of the random generator. It must be non-negative. Default: 0.
+        seed (int, optional): Random seed. If `seed` or `seed2` is set to non-zero, the random number generator
+            will be seeded by the given seed. Otherwise, it will be seeded randomly.
+            The `seed` must be non-negative. Default: ``0`` .
+        seed2 (int, optional): A second seed to avoid seed collision. If `seed` is 0, the `seed2` will be used as
+            the seed of the random generator. It must be non-negative. Default: ``0`` .
 
     Inputs:
         - **x** (Tensor) - The Tensor need be shuffled.
@@ -1053,8 +1103,8 @@ class Uniform(Primitive):
     Generates random numbers according to the Uniform random number distribution.
 
     Args:
-        minval(float):must be non-negative. Default: 0.0.
-        maxval(float):must be non-negative. Default: 1.0.
+        minval(float):must be non-negative. Default: ``0.0`` .
+        maxval(float):must be non-negative. Default: ``1.0`` .
 
     Inputs:
         - **x** (Tensor) - The x of random tensor to be generated.
@@ -1087,7 +1137,7 @@ class Uniform(Primitive):
         self.add_prim_attr("to", maxval)
         Validator.check_value_type('seed', seed, [int], self.name)
         Validator.check_value_type('offset', offset, [int], self.name)
-        Validator.check('minval', minval, 'maxval', maxval, Rel.LE, self.name)
+        Validator.check('minval', minval, 'maxval', maxval, Validator.LE, self.name)
         Validator.check_non_negative_float(minval, "minval", self.name)
         Validator.check_non_negative_float(maxval, "maxval", self.name)
         self.add_prim_attr("side_effect_hidden", True)

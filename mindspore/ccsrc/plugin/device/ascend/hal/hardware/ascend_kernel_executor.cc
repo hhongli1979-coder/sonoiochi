@@ -197,11 +197,15 @@ void AscendKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const 
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
+#ifdef ENABLE_DEBUGGER
+  device::KernelAdjust::GetInstance().InsertDeviceLoopCtrl(kernel_graph);
+  if (DumpJsonParser::GetInstance().async_dump_enabled()) {
+    device::KernelAdjust::GetInstance().AssignLoopCtrlMemory(*kernel_graph);
+  }
+#endif
   if (kernel_graph->is_from_single_op()) {
     PreprocessBeforeRunSingleOpGraph(kernel_graph);
   } else {
-    device::KernelAdjust::GetInstance().InsertDeviceLoopCtrl(kernel_graph);
-    device::KernelAdjust::GetInstance().AssignLoopCtrlMemory(*kernel_graph);
     PreprocessBeforeRunGraph(kernel_graph);
   }
 }
@@ -276,10 +280,10 @@ void AscendKernelExecutor::PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr
       MS_EXCEPTION_IF_NULL(kernel_mod);
       is_host_reshape_op = kernel_mod->GetKernelModType() == kernel::KernelModType::HostKernelMod;
     }
-    bool nop_op_is_not_dynamic_shape = !graph->is_dynamic_shape() && nop_nodes.find(op_name) != nop_nodes.end();
+    bool is_nop_op = nop_nodes.find(op_name) != nop_nodes.end();
     bool is_transpose_nop = (op_name == prim::kPrimTranspose->name() || op_name == prim::kPrimTransposeD->name()) &&
                             common::AnfAlgo::HasNodeAttr(kAttrNopOp, node);
-    if (is_transpose_nop || (nop_op_is_not_dynamic_shape && !is_host_reshape_op)) {
+    if (is_transpose_nop || (is_nop_op && !is_host_reshape_op)) {
       nop_op_to_memcpy_.insert(node);
     }
   }
@@ -415,17 +419,17 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
       return false;
     }
   }
-#ifdef ENABLE_DEBUGGER
-  if (DumpJsonParser::GetInstance().async_dump_enabled()) {
-    auto kernel_dumper = debug::OverflowDumper::GetInstance(kAscendDevice);
-    kernel_dumper->OpLoadDumpInfo(kernel);
-  }
-#endif
 #ifndef ENABLE_SECURITY
   auto ascend_instance = profiler::ascend::AscendProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(ascend_instance);
   if (ProfilingManager::GetInstance().IsProfilingInitialized()) {
     ascend_instance->GetNodeTaskIdStreamId(kernel, graph_id, UintToInt(device_id), kernel_type, kernel_mod->task_id());
+  }
+#endif
+#ifdef ENABLE_DEBUGGER
+  if (DumpJsonParser::GetInstance().async_dump_enabled()) {
+    auto kernel_dumper = debug::OverflowDumper::GetInstance(kAscendDevice);
+    kernel_dumper->OpLoadDumpInfo(kernel);
   }
 #endif
   return PySyncRuning();

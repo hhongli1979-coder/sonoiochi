@@ -17,7 +17,7 @@ from __future__ import absolute_import
 
 import math
 
-from mindspore._checkparam import Validator
+from mindspore import _checkparam as Validator
 from mindspore.common.dtype import pytype_to_dtype
 from mindspore.common.api import _cell_graph_executor
 from mindspore.common._utils import is_shape_unknown
@@ -45,7 +45,7 @@ def _send_data_no_flag(dataset, epoch_num):
     exec_dataset.send(epoch_num)
 
 
-def _dynamic_sink_data(dataset, dataset_iter):
+def _dynamic_sink_data(dataset, dataset_iter, network):
     """Special scenario for dataset with sink_size=1."""
     _, dataset_shapes = dataset_iter.types_shapes()
     if hasattr(dataset_iter, "sink_size") and \
@@ -54,7 +54,7 @@ def _dynamic_sink_data(dataset, dataset_iter):
        hasattr(dataset_iter, "sink_count") and \
        dataset_iter.sink_count == 1 and \
        not _has_dynamic_shape(dataset_shapes) and \
-       not ds.config.get_dynamic_shape():
+       not network.get_inputs():
         return True
     return False
 
@@ -68,10 +68,10 @@ def _dynamic_sink_exception_scenario(dataset_iter):
     return False
 
 
-def _dynamic_sink_scenario(dataset, dataset_iter):
+def _dynamic_sink_scenario(dataset, dataset_iter, network):
     """Special scenario with dynamic shape and sink_size=1."""
     flag = False
-    if _dynamic_sink_data(dataset, dataset_iter) and not _dynamic_sink_exception_scenario(dataset_iter):
+    if _dynamic_sink_data(dataset, dataset_iter, network) and not _dynamic_sink_exception_scenario(dataset_iter):
         flag = True
 
     return flag
@@ -133,6 +133,8 @@ def _check_inputs(network_shapes, dataset_shapes, dataset_types):
     Check if set inputs are correct.
     """
     for tensor_index, ele_dataset_shape in enumerate(dataset_shapes):
+        if network_shapes[tensor_index] is None:
+            continue
         set_inputs_shape = list(network_shapes[tensor_index].shape)
         inputs_shape = list(ele_dataset_shape)
         if dataset_types[tensor_index] != network_shapes[tensor_index].dtype:
@@ -145,8 +147,6 @@ def _check_inputs(network_shapes, dataset_shapes, dataset_types):
             raise ValueError(
                 f"The {tensor_index + 1}th input dims of 'set_inputs' must be the same as network's input, "
                 f"but got 'set_inputs': {len(set_inputs_shape)} and network's input: {len(inputs_shape)}.")
-        if network_shapes[tensor_index] is None:
-            break
         for index, ele_shape in enumerate(ele_dataset_shape):
             if network_shapes[tensor_index].shape[index] != -1:
                 if set_inputs_shape[index] != ele_shape:
@@ -229,7 +229,7 @@ def connect_network_with_dataset(network, dataset_helper):
             "The dataset has been connected to other network, please check the code.")
 
     queue_name = dataset.__transfer_dataset__.queue_name
-    if _dynamic_sink_scenario(dataset, dataset_iter) and not context.get_context("enable_ge"):
+    if _dynamic_sink_scenario(dataset, dataset_iter, network) and not context.get_context("enable_ge"):
         dataset_types, dataset_shapes = dataset_helper.get_data_info()
         dataset_types = [pytype_to_dtype(x) for x in dataset_types]
 
@@ -260,7 +260,7 @@ def connect_network_with_dataset(network, dataset_helper):
                 network, dataset_helper, queue_name)
             aux.__sink_network__ = network
 
-    if _dynamic_sink_data(dataset, dataset_iter) and _dynamic_sink_exception_scenario(dataset_iter):
+    if _dynamic_sink_data(dataset, dataset_iter, network) and _dynamic_sink_exception_scenario(dataset_iter):
         dataset_helper.get_data_info()
 
     return network
@@ -416,8 +416,6 @@ class _DatasetIter:
         self.dataset_types, self.dataset_shapes = _get_types_and_shapes(
             dataset)
         self.dynamic_shape = _has_dynamic_shape(self.dataset_shapes) or ds.config.get_dynamic_shape()
-        if self.dynamic_shape:
-            ds.config.set_dynamic_shape(True)
         if not hasattr(dataset, '__transfer_dataset__'):
             if hasattr(dataset, '__loop_size__'):
                 self.sink_size = dataset.__loop_size__

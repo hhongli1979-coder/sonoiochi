@@ -20,13 +20,10 @@
 
 #include "src/extendrt/tensor.h"
 #include "src/litert/kernel_exec_util.h"
-#include "src/litert/sub_graph_kernel.h"
+#include "src/executor/sub_graph_kernel.h"
 
 namespace mindspore::infer {
 ExecutionFlow::~ExecutionFlow() {
-  for (auto tensor : tensors_) {
-    delete tensor;
-  }
   for (auto kernel : kernels_) {
     delete kernel;
   }

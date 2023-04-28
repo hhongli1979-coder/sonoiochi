@@ -26,6 +26,7 @@
 #include <vector>
 #include <set>
 #include <map>
+#include <memory>
 #include <algorithm>
 
 #include "utils/log_adapter.h"
@@ -153,9 +154,11 @@ constexpr auto kBatchToSpaceOpName = "BatchToSpace";
 constexpr auto kBatchToSpaceDOpName = "BatchToSpaceD";
 constexpr auto kBernoulliOpName = "Bernoulli";
 constexpr auto kBetaincOpName = "Betainc";
+constexpr auto kBesselI0OpName = "BesselI0";
 constexpr auto kBiasAddOpName = "BiasAdd";
 constexpr auto kBiasAddGradOpName = "BiasAddGrad";
 constexpr auto kIndexAddOpName = "IndexAdd";
+constexpr auto kIndexPutOpName = "IndexPut";
 constexpr auto kBitwiseOrOpName = "BitwiseOr";
 constexpr auto kBincountOpName = "Bincount";
 constexpr auto kBCEWithLogitsLossOpName = "BCEWithLogitsLoss";
@@ -290,6 +293,7 @@ constexpr auto kDiagPartDOpName = "DiagPartD";
 constexpr auto kDiagOpName = "Diag";
 constexpr auto kDiagDOpName = "DiagD";
 constexpr auto kDiagonalOpName = "Diagonal";
+constexpr auto kDigammaOpName = "Digamma";
 constexpr auto kDivOpName = "Div";
 constexpr auto kDivNoNanOpName = "DivNoNan";
 constexpr auto kDropoutDoMaskOpName = "DropoutDoMask";
@@ -481,6 +485,7 @@ constexpr auto kLayerNormXBackpropV2OpName = "LayerNormXBackpropV2";
 constexpr auto kLcmOpName = "Lcm";
 constexpr auto kLessEqualOpName = "LessEqual";
 constexpr auto kLessOpName = "Less";
+constexpr auto kLeftShiftOpName = "LeftShift";
 constexpr auto kLinSpaceOpName = "LinSpace";
 constexpr auto kLinSpaceDOpName = "LinSpaceD";
 constexpr auto kListDiffOpName = "ListDiff";
@@ -496,11 +501,13 @@ constexpr auto kLogSoftmaxOpName = "LogSoftmax";
 constexpr auto kLogSoftmaxV2OpName = "LogSoftmaxV2";
 constexpr auto kLogSoftmaxGradOpName = "LogSoftmaxGrad";
 constexpr auto kLowerBoundOpName = "LowerBound";
+constexpr auto kLgammaOpName = "Lgamma";
 constexpr auto kLpNormOpName = "LpNorm";
 constexpr auto kLSTMGradOpName = "LSTMGrad";
 constexpr auto kLSTMInputGradOpName = "LSTMInputGrad";
 constexpr auto kLSTMOpName = "LSTM";
 constexpr auto kLstsqOpName = "Lstsq";
+constexpr auto kLuOpName = "Lu";
 constexpr auto kLuSolveOpName = "LuSolve";
 constexpr auto kLuUnpackOpName = "LuUnpack";
 constexpr auto kLuUnpackGradOpName = "LuUnpackGrad";
@@ -594,12 +601,15 @@ constexpr auto kParallelResizeBilinearOpName = "ParallelResizeBilinear";
 constexpr auto kSyncResizeBilinearV2OpName = "SyncResizeBilinearV2";
 constexpr auto kParallelResizeBilinearGradOpName = "ParallelResizeBilinearGrad";
 constexpr auto kSyncResizeBilinearV2GradOpName = "SyncResizeBilinearV2Grad";
+constexpr auto kShapeCalc = "ShapeCalc";
 constexpr auto kParameterizedTruncatedNormalOpName = "ParameterizedTruncatedNormal";
 constexpr auto kPartialOpName = "partial";
 constexpr auto kPdistGradOpName = "PdistGrad";
 constexpr auto kPoissonOpName = "Poisson";
 constexpr auto kPolarOpName = "Polar";
 constexpr auto kPoolingOpName = "Pooling";
+constexpr auto kPolygammaOpName = "Polygamma";
+constexpr auto kPrintOpName = "Print";
 constexpr auto kPSROIPoolingOpName = "PSROIPooling";
 constexpr auto kPSROIPoolingV2OpName = "PSROIPoolingV2";
 constexpr auto kPSROIPoolingGradOpName = "PSROIPoolingGrad";
@@ -860,8 +870,14 @@ constexpr auto kUnsortedSegmentSumDOpName = "UnsortedSegmentSumD";
 constexpr auto kUnravelIndexOpName = "UnravelIndex";
 constexpr auto kUpdateCacheOpName = "UpdateCache";
 constexpr auto kUpdateStateOpName = "UpdateState";
+constexpr auto kVmapStackAssignOpName = "VmapStackAssign";
+constexpr auto kVmapUnstackAssignOpName = "VmapUnstackAssign";
 constexpr auto kLoadOPName = "Load";
 constexpr auto kUpperBoundOpName = "UpperBound";
+constexpr auto kUpsampleNearest3DOpName = "UpsampleNearest3D";
+constexpr auto kUpsampleNearest3DGradOpName = "UpsampleNearest3DGrad";
+constexpr auto kUpsampleTrilinear3DOpName = "UpsampleTrilinear3D";
+constexpr auto kUpsampleTrilinear3DGradOpName = "UpsampleTrilinear3DGrad";
 constexpr auto kXlogyOpName = "Xlogy";
 constexpr auto kXdivyOpName = "Xdivy";
 constexpr auto kDynamicBroadcastToOpName = "DynamicBroadcastTo";
@@ -877,6 +893,8 @@ constexpr auto kStopGradientOpName = "StopGradient";
 // Sequence ops
 constexpr auto kScalarToTensorOpName = "ScalarToTensor";
 constexpr auto kMakeTupleOpName = "MakeTuple";
+constexpr auto kMakeDictOpName = "make_dict";
+constexpr auto kMakeListOpName = "MakeList";
 constexpr auto kTupleGetItemOpName = "TupleGetItem";
 constexpr auto kTupleToTensorOpName = "TupleToTensor";
 constexpr auto kListToTensorOpName = "ListToTensor";
@@ -908,9 +926,11 @@ constexpr auto kAttrAlignCorners = "align_corners";
 constexpr auto kAttrHalfPixelCenters = "half_pixel_centers";
 constexpr auto kAttrInputNames = "input_names";
 constexpr auto kAttrAttrNames = "attr_names";
+constexpr auto kAttrAnyTypeCast = "any_type";
 constexpr auto kAttrBins = "bins";
 constexpr auto kAttrMin = "min";
 constexpr auto kAttrMax = "max";
+constexpr auto kAttrNeedCast = "need_cast";
 constexpr auto kAttrIsAiCpuKernel = "is_AICPU_kernel";
 constexpr auto kIsBackendCast = "is_backend_cast";
 constexpr auto kAttrOutputNames = "output_names";
@@ -1054,6 +1074,7 @@ constexpr auto kAttrInputIsDynamicShape = "input_is_dynamic_shape";
 constexpr auto kAttrOutputIsDynamicShape = "output_is_dynamic_shape";
 constexpr auto kAttrPynativeNextOpName = "next_op";
 constexpr auto kAttrPynativeNextIndex = "next_index";
+constexpr auto kAttrMutableOpName = "mutable";
 constexpr auto kAttrMutableKernel = "mutable_kernel";
 constexpr auto kAttrAclHighPrecision = "acl_high_precision";
 constexpr auto kAttrCompileInfo = "compile_info";
@@ -1104,6 +1125,7 @@ constexpr auto kAttrFixedInputDeviceShape = "fixed_input_device_shape";
 constexpr auto kAttrFixedOutputDeviceShape = "fixed_output_device_shape";
 constexpr auto kAttrFuncType = "func_type";
 constexpr auto kAttrFuncName = "func_name";
+constexpr auto kAttrFunctor = "functor";
 constexpr auto kNonMaxSuppressionWithOverlapsOpName = "NonMaxSuppressionWithOverlaps";
 constexpr auto kAttrCustAicpu = "cust_aicpu";
 constexpr auto kAttrIsInternalOutputNopNode = "is_internal_output_nop_node";
@@ -1169,6 +1191,9 @@ constexpr auto kAttrNeedInline = "need_inline";
 constexpr auto kAttrOriFusionName = "ori_fusion_name";
 constexpr auto kAttrDynamicLenName = "is_dynamic_len";
 constexpr auto kAttrForFormatChange = "for_format_change";
+constexpr auto kAttrReplaceRealKernelInBackend = "replace_real_kernel_in_backend";
+constexpr auto kAttrRefNodeMonadOutputIdx = "ref_node_monad_output_idx";
+constexpr auto kAttrRandomOpSnapShot = "random_op_snapshot";
 
 // FuncGraph Flags
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
@@ -1179,8 +1204,8 @@ constexpr auto kPrimCPrimPyMixed = "primc_primpy_mixed";
 constexpr auto kFlagEnableRunGraphBySingleOp = "enable_run_graph_by_single_op";
 constexpr auto kFlagHasControlFlow = "has_control_flow";
 constexpr auto kFlagGraphGradByExpander = "graph_grad_by_expander";
-// TODO(dsj): for ms_function running in graph_mode. should be delete later
 constexpr auto kAttrMSFunction = "ms_function_graph";
+constexpr auto kAttrPackFunction = "pack_func";
 
 // custom operator func type
 constexpr auto kCustomTypeAOT = "aot";
@@ -1351,6 +1376,8 @@ COMMON_EXPORT size_t GetSystemMemorySize(const std::string &key);
 // The map between kernel's output and input ref relationship.
 // Key is the output index while the value is input index which will be used as the reference of output.
 using OutputInputRefMap = std::map<size_t, size_t>;
+
+using HashTableExportData = std::vector<std::shared_ptr<std::vector<char>>>;
 
 static inline uint64_t GetCurrentUSec() {
   auto time_now = std::chrono::system_clock::now();

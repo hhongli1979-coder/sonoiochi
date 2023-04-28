@@ -85,6 +85,9 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
                    abstract::AbstractBasePtrList *args_abs, std::vector<ValuePtr> *arguments);
   void ProcessVmArg(const py::tuple &args, const std::string &phase, VectorRef *const arg_list);
   std::pair<py::object, bool> GetPyExecuteOutputFromAddress(const py::object &res, const BaseRef &value) const;
+  template <typename T>
+  std::pair<py::object, bool> GetPyExecuteData(const py::object &res, const BaseRef &value) const;
+  std::pair<py::object, bool> GetPyExecuteSequenceOutputFromAddress(const py::object &obj, const BaseRef &value) const;
   ResourcePtr GetResource(const std::string &phase);
   FuncGraphPtr GetFuncGraph(const std::string &phase);
   void SetPrimalFuncGraph(const FuncGraphPtr &primal_func_graph, const std::string &phase);
@@ -104,8 +107,9 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   FuncGraphPtr BuildGraph(const py::dict &init_params, const std::string &phase) const;
   void ExportGraph(const std::string &file_name, const std::string &phase, const py::object encrypt = py::none(),
                    char *key = nullptr);
-
+  void InitParams(const py::dict &init_params, const std::string &phase) const;
   py::dict GetParams(const std::string &phase);
+  py::bytes GetRandomStatus(const std::string &phase) const;
   void UpdataParamNodeDefaultInput(const std::string &phase,
                                    const std::unordered_map<std::string, tensor::TensorPtr> &params_value);
   void PyExePath(const py::object &py_exe_path) const;

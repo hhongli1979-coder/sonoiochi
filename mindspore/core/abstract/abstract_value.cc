@@ -1246,6 +1246,15 @@ AbstractBasePtr AbstractTensor::Join(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(other_type);
   MS_EXCEPTION_IF_NULL(element_);
 
+  // AbstractTensor(raise) join with AbstractNone.
+  bool is_none = other->isa<AbstractNone>();
+  bool is_raise = other->isa<AbstractTensor>() && other->has_user_data("__raise_flag__");
+  if (this->has_user_data("__raise_flag__") && (is_none || is_raise)) {
+    auto join_res = std::make_shared<AbstractAny>();
+    join_res->set_user_data("__raise_flag__", MakeValue(true));
+    return join_res;
+  }
+
   // AbstractTensor join with AbstractUndetermined
   if (other_type->type_id() == kObjectTypeUndeterminedType) {
     auto other_undetermined_tensor = dyn_cast_ptr<AbstractUndetermined>(other);
@@ -1339,6 +1348,9 @@ AbstractBasePtr AbstractTensor::Clone() const {
   clone->set_value_range(get_min_value(), get_max_value());
   clone->set_shape_value(get_shape_value());
   clone->set_is_adapter(is_adapter());
+  if (has_user_data("__raise_flag__")) {
+    clone->set_user_data("__raise_flag__", MakeValue(true));
+  }
   return clone;
 }
 
@@ -1350,6 +1362,9 @@ AbstractBasePtr AbstractTensor::Broaden() const {
   broaden->set_shape(shp->Clone());
   broaden->set_value(kValueAny);
   broaden->set_is_adapter(is_adapter());
+  if (has_user_data("__raise_flag__")) {
+    broaden->set_user_data("__raise_flag__", MakeValue(true));
+  }
   return broaden;
 }
 
@@ -1380,6 +1395,12 @@ std::string AbstractTensor::ToString() const {
   return buffer.str();
 }
 
+TypePtr AbstractAny::BuildType() const {
+  MS_EXCEPTION_IF_NULL(element_);
+  TypePtr element_type = element_->BuildType();
+  return std::make_shared<AnyType>(element_type);
+}
+
 TypePtr AbstractDictionary::BuildType() const {
   std::vector<std::pair<ValuePtr, TypePtr>> key_values;
   for (const auto &item : key_values_) {
@@ -1387,7 +1408,7 @@ TypePtr AbstractDictionary::BuildType() const {
     MS_EXCEPTION_IF_NULL(item.second);
     ValuePtr key_type = item.first->BuildValue();
     TypePtr value_type = item.second->BuildType();
-    key_values.emplace_back(key_type, value_type);
+    (void)key_values.emplace_back(key_type, value_type);
   }
   return std::make_shared<Dictionary>(key_values);
 }
@@ -1470,7 +1491,7 @@ ValuePtr AbstractDictionary::RealBuildValue() const {
     if (value_element_value->isa<ValueAny>()) {
       return kValueAny;
     }
-    key_values.emplace_back(key_element_value, value_element_value);
+    (void)key_values.emplace_back(key_element_value, value_element_value);
   }
   return std::make_shared<ValueDictionary>(key_values);
 }
@@ -1603,10 +1624,15 @@ std::string AbstractNone::ToString() const {
 
 AbstractBasePtr AbstractNone::Join(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(other);
-  if (!other->isa<AbstractNone>()) {
+  bool is_raise = other->isa<AbstractTensor>() && other->has_user_data("__raise_flag__");
+  if (!other->isa<AbstractNone>() && !is_raise) {
     AbstractTypeJoinLogging(shared_from_base<AbstractBase>(), other);
   }
-  return shared_from_base<AbstractNone>();
+  auto join_res = std::make_shared<AbstractAny>();
+  if (is_raise) {
+    join_res->set_user_data("__raise_flag__", MakeValue(true));
+  }
+  return join_res;
 }
 
 ValuePtr AbstractNone::RealBuildValue() const { return kNone; }
@@ -1694,9 +1720,9 @@ ValuePtr AbstractKeywordArg::RealBuildValue() const {
   return std::make_shared<KeywordArg>(arg_name_, value);
 }
 
-std::size_t AbstractBasePtrListHash(const AbstractBasePtrList &args_spec_list) {
+std::size_t AbstractBasePtrListHash(const AbstractBasePtrList &args_abs_list) {
   // Hash for empty list is zero.
-  if (args_spec_list.empty()) {
+  if (args_abs_list.empty()) {
     return 0;
   }
   // Hashing all elements is costly, we only calculate hash from
@@ -1705,13 +1731,13 @@ std::size_t AbstractBasePtrListHash(const AbstractBasePtrList &args_spec_list) {
   // we should use this hash function in hash tables that can tolerate
   // high hash conflicts, such as std::unordered_map.
   constexpr size_t kMaxLastElements = 4;
-  const size_t n_args = args_spec_list.size();
+  const size_t n_args = args_abs_list.size();
   // Hash from list size and the first element.
-  std::size_t hash_value = hash_combine(n_args, args_spec_list[0]->hash());
+  std::size_t hash_value = hash_combine(n_args, args_abs_list[0]->hash());
   // Hash from last few elements.
   const size_t start = ((n_args > kMaxLastElements) ? (n_args - kMaxLastElements) : 1);
   for (size_t i = start; i < n_args; ++i) {
-    hash_value = hash_combine(hash_value, args_spec_list[i]->hash());
+    hash_value = hash_combine(hash_value, args_abs_list[i]->hash());
   }
   return hash_value;
 }
@@ -1998,7 +2024,7 @@ AbstractMapTensor::AbstractMapTensor(const MapTensorPtr &map_tensor, const Value
       value_shape_(std::make_shared<Shape>(map_tensor->value_shape())) {}
 
 AbstractMapTensor::AbstractMapTensor(const AbstractMapTensor &other)
-    : AbstractBase(other.GetValueTrack(), other.GetTypeTrack(), other.GetShapeTrack()),
+    : AbstractBase(other),
       ref_key_value_(other.ref_key_value_),
       default_value_(other.default_value_),
       permit_filter_value_(other.permit_filter_value()),
@@ -2022,6 +2048,9 @@ AbstractMapTensor::AbstractMapTensor(const TypePtr &type, const ShapePtr &value_
 }
 
 AbstractMapTensor &AbstractMapTensor::operator=(const AbstractMapTensor &other) {
+  if (this == &other) {
+    return *this;
+  }
   this->ref_key_value_ = other.ref_key_value();
   this->default_value_ = other.default_value();
   this->permit_filter_value_ = other.permit_filter_value();

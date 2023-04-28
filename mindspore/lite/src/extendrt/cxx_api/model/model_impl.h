@@ -60,9 +60,9 @@ class ModelImpl {
   ///
   /// \param[in] model_data Define the buffer read from a model file.
   /// \param[in] data_size Define bytes number of model buffer.
-  /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kOM. Only
-  /// ModelType::kMindIR is valid for Lite.
-  /// \param[in] model_context Define the context used to store options during execution.
+  /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kMindIR_Lite,
+  /// ModelType::kDataFlow. Only ModelType::kMindIR is valid for Lite. \param[in] model_context Define the context used
+  /// to store options during execution.
   ///
   /// \return Status.
   Status Build(const void *model_data, size_t data_size, ModelType model_type,
@@ -71,12 +71,24 @@ class ModelImpl {
   /// \brief Build a model from model file path so that it can run on a device.
   ///
   /// \param[in] model_path Define the path of a model file.
-  /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kOM. Only
-  /// ModelType::kMindIR is valid for Lite.
-  /// \param[in] model_context Define the context used to store options during execution.
+  /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kMindIR_Lite,
+  /// ModelType::kDataFlow. Only ModelType::kMindIR is valid for Lite. \param[in] model_context Define the context used
+  /// to store options during execution.
   ///
   /// \return Status.
   Status Build(const std::string &model_path, ModelType model_type, const std::shared_ptr<Context> &model_context);
+
+  static Status Build(const std::vector<std::shared_ptr<ModelImpl>> &model_impls,
+                      const std::vector<std::string> &model_paths, ModelType model_type,
+                      const std::shared_ptr<Context> &model_context);
+
+  /// \brief Build a model from func graph so that it can run on a device.
+  ///
+  /// \param[in] func_graph FuncGraph compiled from frontend.
+  /// \param[in] model_context Define the context used to store options during execution.
+  ///
+  /// \return Status.
+  Status Build(const FuncGraphPtr &func_graph, const std::shared_ptr<Context> &model_context);
 
   /// \brief Resize model inputs shape and memory from specified dims.
   ///
@@ -179,21 +191,24 @@ class ModelImpl {
   /// \return value of config as string type.
   std::string GetConfig(const std::string &section, const std::string &key);
 
-  static bool CheckModelSupport(enum DeviceType device_type, ModelType model_type);
+  static bool CheckModelSupport(DeviceType device_type, ModelType model_type);
 
  private:
   /// \brief Model build by buffer implementation, unified model build flow.
   ///
   /// \param[in] model_data Define the buffer read from a model file.
   /// \param[in] data_size Define bytes number of model buffer.
-  /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kOM. Only
-  /// ModelType::kMindIR is valid for Lite.
-  /// \param[in] model_context Define the context used to store options during execution.
-  /// \param[in] model_path Define the model_path, this param is used for net and weight divided case.
+  /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kMindIR_Lite,
+  /// ModelType::kDataFlow. Only ModelType::kMindIR is valid for Lite. \param[in] model_context Define the context used
+  /// to store options during execution. \param[in] model_path Define the model_path, this param is used for net and
+  /// weight divided case.
   ///
   /// \return value of config as string type.
   Status BuildByBufferImpl(const void *model_data, size_t data_size, ModelType model_type,
                            const std::shared_ptr<Context> &model_context, const std::string &model_path = "");
+
+  FuncGraphPtr LoadGraphByBufferImpl(const void *model_data, size_t data_size, ModelType model_type,
+                                     const std::shared_ptr<Context> &model_context, const std::string &model_path);
 
   /// \brief Compare and optimize model online.
   ///
@@ -202,6 +217,8 @@ class ModelImpl {
   ///
   /// \return value of config as string type.
   Status ConvertGraphOnline(const FuncGraphPtr &func_graph, const std::shared_ptr<Context> &model_context);
+
+  Status Warmup();
 
   /// \brief Set Mindspore Context.
   /// This is used for load mindir file for model, turn off the infer shape flow
@@ -221,6 +238,7 @@ class ModelImpl {
   ConfigInfos config_info_;
   std::map<std::string, TypeId> execution_plan_;
   std::recursive_mutex mutex_;
+  uint32_t graph_id_ = 0;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_CXX_API_MODEL_MODEL_IMPL_H_

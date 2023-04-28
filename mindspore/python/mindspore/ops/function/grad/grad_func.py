@@ -17,7 +17,7 @@
 from __future__ import absolute_import
 from functools import partial
 import numpy as np
-from mindspore.common import jit
+from mindspore.common import jit, mutable
 from mindspore.common import Tensor
 from mindspore.common import dtype as mstype
 from mindspore.nn.cell import Cell
@@ -108,24 +108,24 @@ def grad(fn, grad_position=0, weights=None, has_aux=False, return_ids=False):
             If int, get the gradient with respect to single input.
             If tuple, get the gradients with respect to selected inputs. `grad_position` begins with 0.
             If None, none derivative of any input will be figured out, and in this case, `weights` is required.
-            Default: 0.
+            Default: ``0`` .
         weights (Union[ParameterTuple, Parameter, list[Parameter]]): The parameters of the training network that need to
             calculate the gradient. `weights` can be got through `weights = net.trainable_params()` .
-            Default: None.
-        has_aux (bool): If True, only the first output of `fn` contributes the gradient of `fn`, while the other outputs
-            will be returned straightly. It means the `fn` must return more than one outputs in this case.
-            Default: False.
+            Default: ``None`` .
+        has_aux (bool): If ``True`` , only the first output of `fn` contributes the gradient of `fn`, while the other
+            outputs will be returned straightly. It means the `fn` must return more than one outputs in this case.
+            Default: ``False`` .
         return_ids(bool): Whether return the tuple made by gradients and the index to specify which inputs
             to be differentiated or the name of parameters of the training network that need to calculate the gradient.
-            If True, the output gradients will be replaced by the tuples made by gradients and the index to specify
+            If ``True`` , the output gradients will be replaced by the tuples made by gradients and the index to specify
             which inputs to be differentiated or the name of parameters of the training network.
-            Default: False.
+            Default: ``False`` .
 
     Returns:
         Function, the gradient function to calculate gradient for the input function or cell.
-        For example, as for `out1, out2 = fn(*args)`, when `has_aux` is set True, gradient function will return outputs
-        like `(gradient, out2)` and `out2` does not contribute to the differentiation, otherwise `gradient`.
-        When return_ids is set to True, The format of the output will be the same with the output of grad when
+        For example, as for `out1, out2 = fn(*args)`, when `has_aux` is set ``True`` , gradient function will return
+        outputs like `(gradient, out2)` and `out2` does not contribute to the differentiation, otherwise `gradient`.
+        When return_ids is set to ``True`` , The format of the output will be the same with the output of grad when
         return_ids is set to false, but every gradient in the output will be replaced by a tuple of position id or
         parameter name and its gradient.
 
@@ -250,13 +250,13 @@ def value_and_grad(fn, grad_position=0, weights=None, has_aux=False):
             If int, get the gradient with respect to single input.
             If tuple, get the gradients with respect to selected inputs. `grad_position` begins with 0.
             If None, none derivative of any input will be solved, and in this case, `weights` is required.
-            Default: 0.
+            Default: ``0`` .
         weights (Union[ParameterTuple, Parameter, list[Parameter]]): The parameters of the training network that need to
             calculate the gradient. `weights` can be got through `weights = net.trainable_params()` .
-            Default: None.
-        has_aux (bool): If True, only the first output of `fn` contributes the gradient of `fn`, while the other outputs
-            will be returned straightly. It means the `fn` must return more than one outputs in this case.
-            Default: False.
+            Default: ``None`` .
+        has_aux (bool): If ``True`` , only the first output of `fn` contributes the gradient of `fn`, while the other
+            outputs will be returned straightly. It means the `fn` must return more than one outputs in this case.
+            Default: ``False`` .
 
     Returns:
         Function, returns the gradient function to calculate forward output and gradient for the input function or cell.
@@ -661,16 +661,17 @@ def jvp(fn, inputs, v, has_aux=False):
         inputs (Union[Tensor, tuple[Tensor], list[Tensor]]): The inputs to `fn` .
         v (Union[Tensor, tuple[Tensor], list[Tensor]]): The vector in jacobian-vector-product. The shape and type of `v`
             should be the same as `inputs` .
-        has_aux (bool): If True, only the first output of `fn` contributes the gradient of `fn`, while the other outputs
-            will be returned straightly. It means the `fn` must return more than one outputs in this case.
-            Default: False.
+        has_aux (bool): If ``True`` , only the first output of `fn` contributes the gradient of `fn`, while the other
+            outputs will be returned straightly. It means the `fn` must return more than one outputs in this case.
+            Default: ``False`` .
 
     Returns:
         - **net_output** (Union[Tensor, tuple[Tensor]]) - The output of `fn(inputs)` . Specially, when `has_aux` is set
-          True, `netout` is the first output of `fn(inputs)` .
+          ``True`` , `netout` is the first output of `fn(inputs)` .
         - **jvp** (Union[Tensor, tuple[Tensor]]) - The result of jacobian-vector-product.
-        - **aux_value** (Union[Tensor, tuple[Tensor]], optional) - When `has_aux` is True, `aux_value` will be returned.
-          It means the second to last outputs of `fn(inputs)` . Specially, `aux_value` does not contribute to gradient.
+        - **aux_value** (Union[Tensor, tuple[Tensor]], optional) - When `has_aux` is ``True`` , `aux_value` will be
+          returned. It means the second to last outputs of `fn(inputs)` . Specially, `aux_value` does not contribute to
+          gradient.
 
     Raises:
         TypeError: `inputs` or `v` does not belong to required types.
@@ -739,9 +740,9 @@ def jvp(fn, inputs, v, has_aux=False):
         if isinstance(outputs, tuple):
             u = ()
             for item in outputs:
-                u = u + (oneslike(item),)
+                u = u + (mutable(oneslike(item)),)
         else:
-            u = oneslike(outputs)
+            u = mutable(oneslike(outputs))
         if len(jvp_inputs) == 1:
             second_grad_net = _grad_single(grad_single)
             gradient_outputs = second_grad_net(u, jvp_inputs, vectors)
@@ -965,15 +966,23 @@ def _jacfwd_trans_item(item, inputs_shape, grad_position):
     return output_wrt_input_all
 
 
-def _jacfwd_postprocess(x, inputs_shape, grad_position):
+def _jac_postprocess(x, shape, grad_position, mode):
     """reformat jacobian."""
+
+    if mode == 'forward':
+        func = _jacfwd_trans_item
+        args = (shape, grad_position)
+    else:
+        func = _jacrev_trans_item
+        args = (shape,)
+
     if isinstance(x, tuple):
         jacobian = ()
         for item in x:
-            jacobian += _jacfwd_trans_item(item, inputs_shape, grad_position)
+            jacobian += func(item, *args)
         res = jacobian
     else:
-        res = _jacfwd_trans_item(x, inputs_shape, grad_position)
+        res = func(x, *args)
     if len(res) == 1:
         return res[0]
     input_num = len(grad_position)
@@ -986,9 +995,14 @@ def _jacfwd_postprocess(x, inputs_shape, grad_position):
     for i in range(output_num):
         input_grad = ()
         for j in range(input_num):
-            input_grad += (res[i * input_num + j],)
+            input_grad += (res[i * input_num + j],) if mode == 'forward' else (res[j * output_num + i],)
         jac += (input_grad,)
     return jac
+
+
+def _jacfwd_postprocess(x, inputs_shape, grad_position):
+    """reformat forward-computed Jacobian."""
+    return _jac_postprocess(x, inputs_shape, grad_position, 'forward')
 
 
 def _jacfwd_construct_v(inputs, grad_position):
@@ -1003,10 +1017,9 @@ def _jacfwd_construct_v(inputs, grad_position):
     items_num = ()
     cum_num = (0,)
     for item in inputs:
-        item_num = size(item)
-        num += item_num
+        num += size(item)
         inputs_shape += ((item.shape, num),)
-        items_num += (item_num,)
+        items_num += (size(item),)
         cum_num += (num,)
     for i, element in enumerate(inputs):
         item_size = items_num[i]
@@ -1036,15 +1049,15 @@ def jacfwd(fn, grad_position=0, has_aux=False):
     Args:
         fn (Union[Cell, Function]): Function to do GradOperation.
         grad_position (Union[int, tuple[int]], optional): If int, get the gradient with respect to single input.
-            If tuple, get the gradients with respect to selected inputs. 'grad_position' begins with 0. Default: 0.
-        has_aux (bool, optional): If True, only the first output of `fn` contributes the gradient of `fn`,
+            If tuple, get the gradients with respect to selected inputs. 'grad_position' begins with 0. Default: ``0`` .
+        has_aux (bool, optional): If ``True`` , only the first output of `fn` contributes the gradient of `fn`,
             while the other outputs will be returned straightly. It means the `fn` must return more than one
-            outputs in this case. Default: False.
+            outputs in this case. Default: ``False`` .
 
     Returns:
         Function, returns the Jacobian function for the input function or cell.
-        For example, as for `out1, out2 = fn(*args)`, when `has_aux` is set True, gradient function will return outputs
-        like `(Jacobian, out2)` and `out2` does not contribute to the differentiation, otherwise `Jacobian` .
+        For example, as for `out1, out2 = fn(*args)`, when `has_aux` is set ``True`` , gradient function will return
+        outputs like `(Jacobian, out2)` and `out2` does not contribute to the differentiation, otherwise `Jacobian` .
 
     Raises:
         TypeError: `grad_position` or `has_aux` does not belong to required types.
@@ -1107,9 +1120,9 @@ def jacfwd(fn, grad_position=0, has_aux=False):
             if isinstance(outputs, tuple):
                 u = ()
                 for item in outputs:
-                    u = u + (oneslike(item),)
+                    u = u + (mutable(oneslike(item)),)
             else:
-                u = oneslike(outputs)
+                u = mutable(oneslike(outputs))
             if len(jvp_inputs) == 1:
                 second_grad_net = _grad_single(grad_single)
             else:
@@ -1119,7 +1132,7 @@ def jacfwd(fn, grad_position=0, has_aux=False):
 
         def inner_aux_fn(jvp_inputs, vectors):
             outputs = aux_fn(*jvp_inputs)
-            u = oneslike(outputs)
+            u = mutable(oneslike(outputs))
             if len(jvp_inputs) == 1:
                 second_grad_net = _grad_single(grad_single)
             else:
@@ -1155,29 +1168,8 @@ def _jacrev_trans_item(item, outputs_shape):
 
 
 def _jacrev_postprocess(x, outputs_shape, grad_position):
-    """reformat jacobian."""
-    if isinstance(x, tuple):
-        jacobian = ()
-        for item in x:
-            jacobian += _jacrev_trans_item(item, outputs_shape)
-        res = jacobian
-    else:
-        res = _jacrev_trans_item(x, outputs_shape)
-    if len(res) == 1:
-        return res[0]
-    input_num = len(grad_position)
-    if len(res) % input_num != 0:
-        raise ValueError("The numbers of inputs and outputs do not match.")
-    output_num = len(res) // input_num
-    if input_num == 1 or output_num == 1:
-        return res
-    jac = ()
-    for i in range(output_num):
-        input_grad = ()
-        for j in range(input_num):
-            input_grad += (res[j * output_num + i],)
-        jac += (input_grad,)
-    return jac
+    """reformat reverse-computed jacobian."""
+    return _jac_postprocess(x, outputs_shape, grad_position, 'reverse')
 
 
 def _jacrev_construct_v(inputs, outputs, has_aux=False):
@@ -1201,7 +1193,7 @@ def _jacrev_construct_v(inputs, outputs, has_aux=False):
         outputs_shape += ((item.shape, num),)
         items_num += (item_num,)
         cum_num += (num,)
-    for i, element in enumerate(inputs):
+    for element in inputs:
         primal = broadcast_to(element, (num,) + element.shape)
         primals += (primal,)
     for i, element in enumerate(outputs):
@@ -1227,15 +1219,15 @@ def jacrev(fn, grad_position=0, has_aux=False):
     Args:
         fn (Union[Cell, Function]): Function to do GradOperation.
         grad_position (Union[int, tuple[int]], optional): If int, get the gradient with respect to single input.
-            If tuple, get the gradients with respect to selected inputs. 'grad_position' begins with 0. Default: 0.
-        has_aux (bool, optional): If True, only the first output of `fn` contributes the gradient of `fn`,
+            If tuple, get the gradients with respect to selected inputs. 'grad_position' begins with 0. Default: ``0`` .
+        has_aux (bool, optional): If ``True`` , only the first output of `fn` contributes the gradient of `fn`,
             while the other outputs will be returned straightly. It means the `fn` must return more than
-            one outputs in this case. Default: False.
+            one outputs in this case. Default: ``False`` .
 
     Returns:
         Function, returns the Jacobian function for the input function or cell.
-        For example, as for `out1, out2 = fn(*args)`, when `has_aux` is set True, gradient function will return outputs
-        like `(Jacobian, out2)` and `out2` does not contribute to the differentiation, otherwise `Jacobian` .
+        For example, as for `out1, out2 = fn(*args)`, when `has_aux` is set ``True`` , gradient function will return
+        outputs like `(Jacobian, out2)` and `out2` does not contribute to the differentiation, otherwise `Jacobian` .
 
     Raises:
         TypeError: `grad_position` or `has_aux` does not belong to required types.

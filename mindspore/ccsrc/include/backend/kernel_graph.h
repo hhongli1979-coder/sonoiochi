@@ -199,6 +199,8 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   bool IsRefOutputMapValue(const AnfWithOutIndex &pair) const;
   // get ref correspond pairs
   AnfWithOutIndex GetRefCorrespondOutput(const AnfWithOutIndex &out_pair) const;
+  // Support the cascade ref node and get the first ref output recursive.
+  AnfWithOutIndex GetRefNodeRecursive(const AnfWithOutIndex &out_pair) const;
   // add ref correspond pairs
   void AddRefCorrespondPairs(const AnfWithOutIndex &final_pair, const AnfWithOutIndex &origin_pair);
   // Replace ref pair
@@ -285,6 +287,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
 
   // Cache the internal parameter and corresponding to front node into internal_parameter_to_front_node_map_.
   void CacheInternalParameterToFrontNode(const AnfNodePtr &parameter, const AnfWithOutIndex &front_node_with_index);
+  void UpdateInternalParameter();
   // This function gets the real node that skip the monad control node.
   AnfWithOutIndex GetFrontNodeByInternalParameter(const AnfNodePtr &parameter) const;
   // This function gets the origin node used to connect monad controls between subgraphs.
@@ -298,7 +301,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
                                             const std::vector<AnfNodePtr> &front_outputs);
   AnfWithOutIndex GetFrontNodeWithIndexByGraphOutput(const AnfWithOutIndex &backend_graph_output_with_index) const;
 
-  void SetKernelObjectTypesForUnrealNodes();
+  void SetKernelObjectTypesForUnrealNodes() const;
 
   uint32_t current_epoch() const { return current_epoch_; }
   void set_current_epoch(uint32_t epoch) { current_epoch_ = epoch; }
@@ -506,7 +509,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   DeviceType device_target_;
   uint32_t root_graph_id_{0};
 
-  // record map bettween front anf and backend anf,use two map implement bidirectional map
+  // record map between front anf and backend anf,use two map implement bidirectional map
   mindspore::HashMap<AnfNodePtr, AnfNodePtr> front_backend_anf_map_;
   mindspore::HashMap<AnfNodePtr, AnfNodePtr> backend_front_anf_map_;
   mindspore::HashMap<AnfNodePtr, AnfWithOutIndex> tuple_backend_front_anf_index_map_;

@@ -41,16 +41,13 @@ int64_t kBatchNum = 0;
 template <typename InternalType>
 class ColumnInterface {
  public:
-  // Returns the number of features in the specified batch.
   virtual int64_t FeatureCount(int64_t batch) const = 0;
 
-  // Returns the fingerprint of nth feature from the specified batch.
   virtual InternalType Feature(int64_t batch, int64_t n) const = 0;
 
   virtual ~ColumnInterface() {}
 };
 
-// A column that is backed by a sparse tensor.
 template <typename InternalType>
 class SparseTensorColumn : public ColumnInterface<InternalType> {
  public:
@@ -75,7 +72,6 @@ class SparseTensorColumn : public ColumnInterface<InternalType> {
   std::vector<int64_t> feature_start_indices_;
 };
 
-// InternalType is int64 only when using HashCrosser.
 template <>
 int64_t SparseTensorColumn<int64_t>::Feature(int64_t batch, int64_t n) const {
   const int64_t start = feature_start_indices_[batch];
@@ -86,7 +82,7 @@ template <typename T>
 class DenseTensorColumn : public ColumnInterface<T> {
  public:
   explicit DenseTensorColumn(const std::vector<T> &tensor) : tensor_(tensor) {}
-  int64_t FeatureCount(int64_t batch) const override { return tensor_.size() / kBatchNum; }
+  int64_t FeatureCount(int64_t batch) const override { return static_cast<int64_t>(tensor_.size()) / kBatchNum; }
   T Feature(int64_t batch, int64_t n) const override;
   ~DenseTensorColumn() override {}
 
@@ -94,14 +90,12 @@ class DenseTensorColumn : public ColumnInterface<T> {
   std::vector<T> tensor_;
 };
 
-// InternalType is int64 only when using HashCrosser.
 template <>
 int64_t DenseTensorColumn<int64_t>::Feature(int64_t batch, int64_t n) const {
-  int64_t idx = tensor_.size() / kBatchNum;
+  int64_t idx = static_cast<int64_t>(tensor_.size()) / kBatchNum;
   return tensor_[batch * idx + n];
 }
 
-// Updates Output tensors with sparse crosses.
 template <typename OutType>
 class OutputUpdater {
  public:
@@ -123,7 +117,6 @@ class OutputUpdater {
   std::vector<int64_t> *values_out_;
 };
 
-// Generates the sparse crosses as nested hash to avoid string manipulations.
 class HashCrosser {
  public:
   explicit HashCrosser(const std::vector<std::unique_ptr<ColumnInterface<int64_t>>> &columns, const int64_t num_buckets,
@@ -142,17 +135,15 @@ class HashCrosser {
   }
 
   int64_t Generate(const int64_t batch_index, const std::vector<int64_t> &permutation) const {
-    // Do the fingerprint concatenation on uint64.
     uint64_t hashed_output = hash_key_;
     for (size_t i = 0; i < permutation.size(); ++i) {
-      uint64_t hash_i = columns_[i]->Feature(batch_index, permutation[i]);
+      uint64_t hash_i = static_cast<uint64_t>(columns_[i]->Feature(batch_index, permutation[i]));
       hashed_output = FingerprintCat64(hashed_output, hash_i);
     }
     if (num_buckets_ > 0) {
       return hashed_output % num_buckets_;
     } else {
-      // To prevent negative output we take modulo to max int64.
-      return hashed_output % std::numeric_limits<int64_t>::max();
+      return hashed_output % static_cast<uint64_t>(std::numeric_limits<int64_t>::max());
     }
   }
 
@@ -162,7 +153,6 @@ class HashCrosser {
   const uint64_t hash_key_;
 };
 
-// ProductIterator generates cartesian products based on indices.
 template <typename InternalType>
 class ProductIterator {
  public:
@@ -170,7 +160,6 @@ class ProductIterator {
                            int64_t batch_index)
       : columns_(columns), batch_index_(batch_index) {
     next_permutation_.resize(columns_.size(), 0);
-    // Sets has_next_ to false if any feature column has 0 features.
     has_next_ = true;
     for (uint32_t i = 0; i < columns_.size(); i++) {
       if (columns_[i]->FeatureCount(batch_index_) == 0) {
@@ -183,9 +172,8 @@ class ProductIterator {
   std::vector<int64_t> Next() {
     std::vector<int64_t> permutation(next_permutation_);
 
-    // Generates next permutation, if available.
     bool carry = true;
-    for (int64_t i = next_permutation_.size() - 1; i >= 0; i--) {
+    for (int64_t i = static_cast<int64_t>(next_permutation_.size() - 1); i >= 0; i--) {
       if (carry) {
         next_permutation_[i] = next_permutation_[i] + 1;
       }
@@ -200,7 +188,7 @@ class ProductIterator {
     return permutation;
   }
 
-  bool HasNext() { return has_next_; }
+  bool HasNext() const { return has_next_; }
 
  private:
   bool has_next_;
@@ -223,7 +211,7 @@ bool SparseCrossCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const s
   kernel_name_ = base_operator->name();
   auto prim = base_operator->GetPrim();
   MS_EXCEPTION_IF_NULL(prim);
-  hash_key_ = GetValue<int64_t>(prim->GetAttr("hash_key"));
+  hash_key_ = static_cast<uint64_t>(GetValue<int64_t>(prim->GetAttr("hash_key")));
   hash_out_ = GetValue<bool>(prim->GetAttr("hashed_output"));
   num_buckets_ = GetValue<int64_t>(prim->GetAttr("num_buckets"));
   is_need_retrieve_output_shape_ = true;
@@ -257,8 +245,8 @@ void SparseCrossCpuKernelMod::SyncData() {
 }
 
 void ExtractFeatureData(const std::vector<std::vector<int64_t>> &indices_list_in, int64_t batch_size,
-                        std::vector<std::vector<int64_t>> *feature_counts,
-                        std::vector<std::vector<int64_t>> *feature_start_indices) {
+                        std::vector<std::vector<int64_t>> *const feature_counts,
+                        std::vector<std::vector<int64_t>> *const feature_start_indices) {
   std::vector<int64_t> current_row(indices_list_in.size(), 0);
   uint32_t value = 2;
   for (int64_t b = 0; b < batch_size; b++) {
@@ -305,7 +293,7 @@ std::vector<std::unique_ptr<ColumnInterface<T>>> GenerateColumnsFromInput(
   } else if (dense_list_in.size() > 0) {
     batch_size = dense_list_in[0].size();
   }
-  const int64_t number_of_columns = shapes_list_in.size();
+  const int64_t number_of_columns = static_cast<int64_t>(shapes_list_in.size());
   std::vector<std::vector<int64_t>> feature_counts(number_of_columns, std::vector<int64_t>());
   std::vector<std::vector<int64_t>> feature_start_indices(number_of_columns, std::vector<int64_t>());
   ExtractFeatureData(indices_list_in, batch_size, &feature_counts, &feature_start_indices);
@@ -342,10 +330,10 @@ bool SparseCrossCpuKernelMod::SparseCrossCann(const std::vector<std::vector<int6
                                               const std::vector<std::vector<T>> &values_list_in,
                                               const std::vector<std::vector<int64_t>> &shapes_list_in,
                                               const std::vector<std::vector<S>> &dense_list_in,
-                                              const std::vector<kernel::AddressPtr> &outputs) {
-  auto indices_out = reinterpret_cast<int64_t *>(outputs[kOutputindecs]->addr);
-  auto values_out = reinterpret_cast<int64_t *>(outputs[kOutputValue]->addr);
-  auto out_shape = reinterpret_cast<int64_t *>(outputs[kOutputShape]->addr);
+                                              const std::vector<kernel::AddressPtr> &outputs) const {
+  auto indices_out = static_cast<int64_t *>(outputs[kOutputindecs]->addr);
+  auto values_out = static_cast<int64_t *>(outputs[kOutputValue]->addr);
+  auto out_shape = static_cast<int64_t *>(outputs[kOutputShape]->addr);
   uint32_t batch_size = 0;
   if (shapes_list_in.size() > 0) {
     batch_size = shapes_list_in[0][0];
@@ -386,8 +374,7 @@ bool SparseCrossCpuKernelMod::SparseCrossCann(const std::vector<std::vector<int6
   return true;
 }
 
-int64_t fill(const std::vector<std::vector<int64_t>> &indices_list_in,
-             const std::vector<std::vector<int64_t>> &values_list_in,
+int64_t fill(const std::vector<std::vector<int64_t>> &indices_list_in, const std::vector<std::vector<int64_t>> &,
              const std::vector<std::vector<int64_t>> &shapes_list_in,
              const std::vector<std::vector<int64_t>> &denses_list_in, const std::vector<kernel::AddressPtr> &inputs,
              uint32_t sizen) {
@@ -422,10 +409,10 @@ int64_t fill(const std::vector<std::vector<int64_t>> &indices_list_in,
 
 template <typename T, typename S>
 bool SparseCrossCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                           const std::vector<kernel::AddressPtr> &workspace,
+                                           const std::vector<kernel::AddressPtr> &,
                                            const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputsNum, kernel_name_);
-  uint32_t sizen = N_;
+  uint32_t sizen = static_cast<uint32_t>(N_);
   size_t shape_size = inputs[kInputShape * sizen]->size / sizeof(int64_t);
   for (unsigned int i = 0; i < sizen; i++) {
     if (shape_size != inputs[kInputShape * sizen + i]->size / sizeof(int64_t)) {
@@ -436,7 +423,7 @@ bool SparseCrossCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
   }
   std::vector<std::vector<int64_t>> indices_list_in(sizen);
   for (uint32_t i = 0; i < sizen; ++i) {
-    auto input1_ptr = reinterpret_cast<int64_t *>(inputs[kInputIndices + i]->addr);
+    auto input1_ptr = static_cast<int64_t *>(inputs[kInputIndices + i]->addr);
     uint32_t inputs_1 = inputs[kInputIndices + i]->size / sizeof(int64_t);
     for (uint32_t j = 0; j < inputs_1; j++) {
       indices_list_in[i].push_back(*(input1_ptr + j));
@@ -444,7 +431,7 @@ bool SparseCrossCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
   }
   std::vector<std::vector<int64_t>> values_list_in(sizen);
   for (uint32_t i = 0; i < sizen; ++i) {
-    auto input1_ptr = reinterpret_cast<int64_t *>(inputs[kInputValue * sizen + i]->addr);
+    auto input1_ptr = static_cast<int64_t *>(inputs[kInputValue * sizen + i]->addr);
     uint32_t inputs_1 = inputs[kInputValue * sizen + i]->size / sizeof(int64_t);
     for (uint32_t j = 0; j < inputs_1; j++) {
       values_list_in[i].push_back(*(input1_ptr + j));
@@ -452,7 +439,7 @@ bool SparseCrossCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
   }
   std::vector<std::vector<int64_t>> shapes_list_in(sizen);
   for (uint32_t i = 0; i < sizen; ++i) {
-    auto input1_ptr = reinterpret_cast<int64_t *>(inputs[kInputShape * sizen + i]->addr);
+    auto input1_ptr = static_cast<int64_t *>(inputs[kInputShape * sizen + i]->addr);
     uint32_t inputs_1 = inputs[kInputShape * sizen + i]->size / sizeof(int64_t);
     for (uint32_t j = 0; j < inputs_1; j++) {
       shapes_list_in[i].push_back(*(input1_ptr + j));
@@ -461,7 +448,7 @@ bool SparseCrossCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
   uint32_t d_n = inputs.size() - sizen * 3;
   std::vector<std::vector<int64_t>> denses_list_in(d_n);
   for (uint32_t i = 0; i < d_n; ++i) {
-    auto input2_ptr = reinterpret_cast<int64_t *>(inputs[kInputdense * sizen + i]->addr);
+    auto input2_ptr = static_cast<int64_t *>(inputs[kInputdense * sizen + i]->addr);
     uint32_t inputs_2 = inputs[kInputdense * sizen + i]->size / sizeof(int64_t);
     for (uint32_t j = 0; j < inputs_2; j++) {
       denses_list_in[i].push_back(input2_ptr[j]);

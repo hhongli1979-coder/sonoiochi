@@ -14,14 +14,14 @@ mindspore.ops.multilabel_soft_margin_loss
         \right)\log\frac{e^{-input_{ij}}}{1 + e^{-input_{ij}}} \right)
 
     其中 :math:`input_{ij}` 表示样本 :math:`i` 在 :math:`j` 类别的概率得分。 :math:`output_{ij}` 表示样本 :math:`i` 是否属于类别 :math:`j` ，
-    :math:`output_{ij}=1` 时属于，为0时不属于。对于多标签分类任务，每个样本可以属于多个类别，即标签中含有多个1。
+    :math:`output_{ij}=1` 时属于，为0时不属于。对于多标签分类任务，每个样本可以属于多个类别，即标签 :math:`output` 中含有多个1。
     如果 `weight` 不为None，将会和每个分类的loss相乘。
 
     参数：
         - **input** (Tensor) - shape为(N, C)的Tensor，N为batch size，C为类别个数。
         - **target** (Tensor) - 目标值，数据类型和shape与 `input` 的相同。
-        - **weight** (Union[Tensor, int, float]) - 每个类别的缩放权重。默认值：None。
-        - **reduction** (str) - 指定应用于输出结果的计算方式。取值为"mean"，"sum"，或"none"。默认值："mean"。
+        - **weight** (Union[Tensor, int, float]) - 每个类别的缩放权重。默认值： ``None`` 。
+        - **reduction** (str) - 指定应用于输出结果的计算方式。取值为 ``"mean"`` ， ``"sum"`` ，或 ``"none"`` 。默认值： ``"mean"`` 。
 
     返回：
         Tensor，数据类型和 `input` 相同。如果 `reduction` 为"none"，其shape为(N)。否则，其shape为0。

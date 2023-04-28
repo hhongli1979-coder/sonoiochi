@@ -17,15 +17,9 @@
 #include "nnacl/kernel.h"
 #include "nnacl/tensor_c.h"
 #include "nnacl/op_base.h"
-#ifdef _MSC_VER
-#include "nnacl/kernel/exp.h"
-#include "nnacl/kernel/gather_d.h"
-#include "nnacl/kernel/group_norm.h"
-#include "nnacl/kernel/reshape.h"
-#endif
+#include "nnacl/kernel/init_exec_env.h"
 
 static KernelCreator g_kernelCreatorRegistry[PrimType_MAX][16];
-#define REGIST_DT(DataType) (DataType - kNumberTypeBegin - 1)
 
 void RegKernelCreator(int opType, int dataType, KernelCreator creator) {
   g_kernelCreatorRegistry[opType][REGIST_DT(dataType)] = creator;
@@ -37,35 +31,7 @@ void Init_MSC_VER_kernels(void) {
    * register here first time */
   static bool inited = false;
   if (inited == false) {
-    g_kernelCreatorRegistry[PrimType_ExpFusion][REGIST_DT(kNumberTypeFloat32)] = CreateExp;
-    g_kernelCreatorRegistry[PrimType_ExpFusion][REGIST_DT(kNumberTypeFloat16)] = CreateExp;
-    g_kernelCreatorRegistry[PrimType_GatherD][REGIST_DT(kNumberTypeFloat32)] = CreateGatherD;
-    g_kernelCreatorRegistry[PrimType_GatherD][REGIST_DT(kNumberTypeInt32)] = CreateGatherD;
-    g_kernelCreatorRegistry[PrimType_GatherD][REGIST_DT(kNumberTypeFloat16)] = CreateGatherD;
-    g_kernelCreatorRegistry[PrimType_GroupNormFusion][REGIST_DT(kNumberTypeFloat32)] = CreateGroupNorm;
-    g_kernelCreatorRegistry[PrimType_Reshape][REGIST_DT(kNumberTypeInt32)] = CreateReshape;
-    g_kernelCreatorRegistry[PrimType_Reshape][REGIST_DT(kNumberTypeFloat32)] = CreateReshape;
-    g_kernelCreatorRegistry[PrimType_Reshape][REGIST_DT(kNumberTypeFloat16)] = CreateReshape;
-    g_kernelCreatorRegistry[PrimType_Reshape][REGIST_DT(kNumberTypeBool)] = CreateReshape;
-    g_kernelCreatorRegistry[PrimType_Flatten][REGIST_DT(kNumberTypeInt32)] = CreateReshape;
-    g_kernelCreatorRegistry[PrimType_Flatten][REGIST_DT(kNumberTypeFloat16)] = CreateReshape;
-    g_kernelCreatorRegistry[PrimType_Flatten][REGIST_DT(kNumberTypeFloat32)] = CreateReshape;
-    g_kernelCreatorRegistry[PrimType_FlattenGrad][REGIST_DT(kNumberTypeFloat16)] = CreateReshape;
-    g_kernelCreatorRegistry[PrimType_FlattenGrad][REGIST_DT(kNumberTypeFloat32)] = CreateReshape;
-    g_kernelCreatorRegistry[PrimType_ExpandDims][REGIST_DT(kNumberTypeInt32)] = CreateReshape;
-    g_kernelCreatorRegistry[PrimType_ExpandDims][REGIST_DT(kNumberTypeFloat16)] = CreateReshape;
-    g_kernelCreatorRegistry[PrimType_ExpandDims][REGIST_DT(kNumberTypeFloat32)] = CreateReshape;
-    g_kernelCreatorRegistry[PrimType_ExpandDims][REGIST_DT(kNumberTypeBool)] = CreateReshape;
-    g_kernelCreatorRegistry[PrimType_ExpandDims][REGIST_DT(kNumberTypeInt8)] = CreateReshape;
-    g_kernelCreatorRegistry[PrimType_Squeeze][REGIST_DT(kNumberTypeFloat32)] = CreateReshape;
-    g_kernelCreatorRegistry[PrimType_Squeeze][REGIST_DT(kNumberTypeFloat16)] = CreateReshape;
-    g_kernelCreatorRegistry[PrimType_Squeeze][REGIST_DT(kNumberTypeInt32)] = CreateReshape;
-    g_kernelCreatorRegistry[PrimType_Squeeze][REGIST_DT(kNumberTypeBool)] = CreateReshape;
-    g_kernelCreatorRegistry[PrimType_Unsqueeze][REGIST_DT(kNumberTypeFloat16)] = CreateReshape;
-    g_kernelCreatorRegistry[PrimType_Unsqueeze][REGIST_DT(kNumberTypeFloat32)] = CreateReshape;
-    g_kernelCreatorRegistry[PrimType_Unsqueeze][REGIST_DT(kNumberTypeInt32)] = CreateReshape;
-    g_kernelCreatorRegistry[PrimType_Unsqueeze][REGIST_DT(kNumberTypeInt64)] = CreateReshape;
-    g_kernelCreatorRegistry[PrimType_Unsqueeze][REGIST_DT(kNumberTypeBool)] = CreateReshape;
+    init_vs_kernels(g_kernelCreatorRegistry);
     inited = true;
   }
 #endif
@@ -82,10 +48,17 @@ bool SupportKernelC(int opType, int dataType) {
   return creator != NULL;
 }
 
+int DefaultThreadUpdate(int32_t type, int64_t load, int64_t store, int64_t unit, int thread) {
+  return thread > 0 ? thread : 1;
+}
+
 int NnaclKernelInferShape(struct KernelBase *self) { return NNACL_OK; }
 
-KernelBase *CreateKernel(OpParameter *param, TensorC *ins, size_t in_size, TensorC *outs, size_t out_size,
+KernelBase *CreateKernel(OpParameter *param, TensorC **ins, size_t in_size, TensorC **outs, size_t out_size,
                          int data_type, ExecEnv *env) {
+  if (env == NULL) {
+    return NULL;
+  }
   Init_MSC_VER_kernels();
   KernelCreator creator = g_kernelCreatorRegistry[param->type_][REGIST_DT(data_type)];
   if (creator == NULL) {
@@ -94,11 +67,14 @@ KernelBase *CreateKernel(OpParameter *param, TensorC *ins, size_t in_size, Tenso
   KernelBase *kernel_base = creator(param, data_type);
   kernel_base->infershape = NnaclKernelInferShape;
   kernel_base->env_ = env;
+  CheckExecEnv(kernel_base);
   kernel_base->param_ = param;
   kernel_base->thread_nr_ = param->thread_num_;
+  kernel_base->train_session_ = param->is_train_session_;
   kernel_base->in_ = ins;
   kernel_base->in_size_ = in_size;
   kernel_base->out_ = outs;
   kernel_base->out_size_ = out_size;
+  kernel_base->update_thread_ = DefaultThreadUpdate;
   return kernel_base;
 }

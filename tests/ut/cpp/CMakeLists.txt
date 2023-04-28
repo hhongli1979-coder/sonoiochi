@@ -191,7 +191,6 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/plugin/device/cpu/hal/hardware/cpu_memory_pool.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/hal/device/cpu_device_address.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/hal/device/cpu_hash_table.cc"
-        "../../../mindspore/ccsrc/plugin/device/cpu/optimizer/softmax_grad_fusion.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/cpu_kernel.cc"
         "../../../mindspore/ccsrc/plugin/factory/ms_factory.h"
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/sparse_apply_adam_cpu_kernel.cc"
@@ -202,6 +201,7 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/unique_with_pad_cpu_kernel.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/adam_delta_cpu_kernel.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/fused_ada_factor_cpu_kernel.cc"
+        "../../../mindspore/ccsrc/plugin/device/cpu/optimizer/*.cc"
         "../../../mindspore/ccsrc/kernel/akg/*.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/kernel/akg/*.cc"
         "../../../mindspore/ccsrc/plugin/device/gpu/kernel/akg/*.cc"
@@ -255,8 +255,8 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         )
 if(${ENABLE_RDMA} STREQUAL "OFF")
     list(REMOVE_ITEM MINDSPORE_SRC_LIST
-    "../../../mindspore/ccsrc/distributed/rpc/rdma/rdma_client.cc"
-    "../../../mindspore/ccsrc/distributed/rpc/rdma/rdma_server.cc")
+            "../../../mindspore/ccsrc/distributed/rpc/rdma/rdma_client.cc"
+            "../../../mindspore/ccsrc/distributed/rpc/rdma/rdma_server.cc")
 endif()
 
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/ps/util.cc")
@@ -276,7 +276,7 @@ list(REMOVE_ITEM MINDSPORE_SRC_LIST
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/plugin/device/ascend/kernel/tbe/tbe_kernel_compile.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/plugin/device/ascend/kernel/tbe/tbe_version.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST
-  "../../../mindspore/ccsrc/plugin/device/ascend/kernel/tbe/tiling/op_tiling_adapter.cc")
+        "../../../mindspore/ccsrc/plugin/device/ascend/kernel/tbe/tiling/op_tiling_adapter.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/plugin/device/cpu/kernel/akg/akg_cpu_kernel_mod.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/plugin/device/cpu/kernel/akg/akg_cpu_kernel_build.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/runtime/graph_scheduler/rpc_node_scheduler.cc")
@@ -292,9 +292,9 @@ list(REMOVE_ITEM MINDSPORE_SRC_LIST
 if(ENABLE_SECURITY)
     list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/debug/profiler/profiling.cc")
     list(REMOVE_ITEM MINDSPORE_SRC_LIST
-        "../../../mindspore/ccsrc/plugin/device/ascend/hal/profiler/memory_profiling.cc")
+            "../../../mindspore/ccsrc/plugin/device/ascend/hal/profiler/memory_profiling.cc")
     list(REMOVE_ITEM MINDSPORE_SRC_LIST
-        "../../../mindspore/ccsrc/plugin/device/ascend/hal/profiler/ascend_profiling.cc")
+            "../../../mindspore/ccsrc/plugin/device/ascend/hal/profiler/ascend_profiling.cc")
     list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/plugin/device/ascend/hal/profiler/options.cc")
     list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/debug/data_dump/dump_json_parser.cc")
 endif()
@@ -305,6 +305,7 @@ list(REMOVE_ITEM MINDSPORE_SRC_LIST
 add_library(_ut_mindspore_obj STATIC ${MINDSPORE_SRC_LIST})
 add_library(_ut_ut_obj OBJECT ${UT_SRCS} ${EXTEND_SRC_LIST})
 add_dependencies(_ut_ut_obj engine-cache-server)
+add_dependencies(_ut_mindspore_obj proto_input_ut)
 
 foreach(number RANGE 1 ${CORE_OBJECT_COUNT})
     list(APPEND CORE_OBJECT_LIST $<TARGET_OBJECTS:core_obj_${number}>)
@@ -317,17 +318,18 @@ set(ut_objects ${CORE_OBJECT_LIST} $<TARGET_OBJECTS:_ut_ut_obj>
 
 if(ENABLE_MINDDATA)
     set(ut_objects ${ut_objects} ${dataengine_submodules} $<TARGET_OBJECTS:mindrecord_obj>
-        $<TARGET_OBJECTS:md_log_adapter_obj>)
+            $<TARGET_OBJECTS:md_log_adapter_obj>)
 endif()
 add_executable(ut_tests ${ut_objects})
 
 include_directories("${CMAKE_BINARY_DIR}/plugin/device/ascend/kernel/aicpu")
 file(GLOB_RECURSE PROTO_IN RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-    "../../../mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/proto/*.proto")
-ms_protobuf_generate(PROTOSRCS PROTOHDRS ${PROTO_IN})
+        "../../../mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/proto/*.proto")
+ms_protobuf_generate(PROTOSRCS PROTOHDRS ${PROTO_IN}
+        ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/plugin/device/ascend/optimizer/ir_fission/random_status.proto)
 
 file(GLOB_RECURSE PROTO_DUMP RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-    "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/dump/proto/*.proto")
+        "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/dump/proto/*.proto")
 ms_protobuf_generate(DUMP_PROTOSRCS PROTOHDRS ${PROTO_DUMP})
 
 list(APPEND MINDSPORE_PROTO_LIST ${PROTOSRCS})
@@ -359,11 +361,11 @@ add_library(backend_static STATIC
         $<TARGET_OBJECTS:_mindspore_runtime_pynative_obj>
         $<TARGET_OBJECTS:_mindspore_runtime_data_queue_obj>)
 target_link_libraries(ut_tests PRIVATE -Wl,--start-group mindspore backend_static proto_input _ut_mindspore_obj
-        -Wl,--end-group)
+        -Wl,--end-group proto_input_ut)
 
 if(CMAKE_SYSTEM_NAME MATCHES "Linux")
     target_link_libraries(ut_tests PRIVATE mindspore::gtest mindspore::event mindspore::event_pthreads
-                          mindspore::event_openssl mindspore::ssl mindspore::crypto ${PYTHON_LIBRARIES} pthread util dl)
+            mindspore::event_openssl mindspore::ssl mindspore::crypto ${PYTHON_LIBRARIES} pthread util dl)
     if(ENABLE_MINDDATA)
         target_link_libraries(ut_tests PRIVATE mindspore::sqlite mindspore::jpeg_turbo mindspore::turbojpeg
                 mindspore::opencv_core mindspore::opencv_imgcodecs mindspore::opencv_imgproc mindspore::tinyxml2

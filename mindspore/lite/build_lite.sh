@@ -164,6 +164,7 @@ build_lite_jni_and_jar() {
       cp ./libmindspore-lite-train-jni.so ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/${RESOURCE_PATH_ARCH}/
     fi
 
+    chmod -R 750 ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite
     cd ${LITE_JAVA_PATH}/java
     rm -rf gradle .gradle gradlew gradlew.bat
     local gradle_version=""
@@ -200,7 +201,7 @@ build_lite_jni_and_jar() {
 }
 
 build_python_wheel_package() {
-  local python_version=`python -V 2>&1 | awk '{print $2}' | awk -F '.' '{print $1}'` || true
+  local python_version=`python3 -V 2>&1 | awk '{print $2}' | awk -F '.' '{print $1}'` || true
   if [[ "${python_version}" == "3" ]]; then
     cd ${BASEPATH}/mindspore/lite/build/
     local lite_wrapper_so=`ls python/_c_lite_wrapper*.so` || true
@@ -231,6 +232,9 @@ build_python_wheel_package() {
       fi
       if [ -f "${INSTALL_PREFIX}/${pkg_name}/runtime/lib/libtensorrt_plugin.so" ]; then
         cp ${INSTALL_PREFIX}/${pkg_name}/runtime/lib/libtensorrt_plugin.so package/mindspore_lite/lib/
+      fi
+      if [ -f "${INSTALL_PREFIX}/${pkg_name}/runtime/lib/libascend_ge_plugin.so" ]; then
+        cp ${INSTALL_PREFIX}/${pkg_name}/runtime/lib/libascend_ge_plugin.so package/mindspore_lite/lib/
       fi
     else
       if [[ "${MSLITE_ENABLE_ACL}" ]]; then
@@ -267,8 +271,8 @@ build_python_wheel_package() {
     export TOP_DIR=${BASEPATH}
     cd package
     rm -rf dist/mindspore_lite-*.whl
-    python setup.py bdist_wheel
-    local minor_version=`python -V 2>&1 | awk '{print $2}' | awk -F '.' '{print $2}'` || true
+    python3 setup.py bdist_wheel
+    local minor_version=`python3 -V 2>&1 | awk '{print $2}' | awk -F '.' '{print $2}'` || true
     local py_tags="cp${python_version}${minor_version}-cp${python_version}${minor_version}"
     if [[ "${minor_version}" == "7" ]]; then
       py_tags="cp37-cp37m"
@@ -400,6 +404,13 @@ build_lite() {
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DCMAKE_OHOS_NDK=${OHOS_NDK} -DOHOS_ARCH=arm64-v8a -DOHOS_STL=c++_static -DTOOLCHAIN_NAME=${TOOLCHAIN_NAME}"
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=on -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off"
+      elif [[ "${AOS_SDK}" ]]; then
+        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=full"
+        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTARGET_AOS_ARM=on"
+        if [[ "${TOOLCHAIN_NAME}" == "gcc" ]]; then
+          LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTOOLCHAIN_NAME=gcc"
+          LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=off"
+        fi
       else
         if [[ "${machine}" == "aarch64" ]]; then
           # CPU : Linux-aarch64
@@ -821,7 +832,7 @@ fi
 
 INSTALL_PREFIX=${BASEPATH}/output/tmp
 LITE_JAVA_PATH=${BASEPATH}/mindspore/lite/java
-if [[ "${MSLITE_ENABLE_ACL}" == "on" ]]; then
+if [[ "${MSLITE_ENABLE_ACL}" == "on" ]] || [[ "${AOS_SDK}" ]]; then
     update_submodule
 fi
 

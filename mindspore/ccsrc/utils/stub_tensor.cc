@@ -26,12 +26,6 @@ namespace {
 std::condition_variable stub_cond_var_;
 std::mutex stub_mutex_;
 
-static std::string MakeId() {
-  // Use atomic to make id generator thread safe.
-  static std::atomic<uint64_t> last_id{1};
-  return "ST" + std::to_string(last_id.fetch_add(1, std::memory_order_relaxed));
-}
-
 StubNodePtr MakeStubNode(const TypePtr &type) {
   if (type->isa<Tuple>() || type->isa<List>()) {
     TypePtrList elements;
@@ -58,10 +52,9 @@ StubNodePtr MakeStubNode(const TypePtr &type) {
     }
     return std::make_shared<TensorNode>();
   }
-  return nullptr;
 }
 
-py::object MakeOutput(StubNodePtr node) {
+py::object MakeOutput(const StubNodePtr &node) {
   if (node->isa<TensorNode>()) {
     auto tensor = node->cast<std::shared_ptr<TensorNode>>();
     return py::cast(tensor);
@@ -87,8 +80,6 @@ py::object MakeOutput(StubNodePtr node) {
 }
 }  // namespace
 
-StubNode::StubNode() : id_(MakeId()) {}
-
 bool StubNode::SetAbstract(const AbstractBasePtr &abs) {
   abstract_ = abs;
   if (wait_flag_.load()) {
@@ -109,12 +100,14 @@ void StubNode::SetValue(const ValuePtr &val) {
 void StubNode::SetException(const std::exception_ptr &e_ptr) {
   e_ptr_ = e_ptr;
   if (wait_flag_.load()) {
+    // cppcheck-suppress unreadVariable
     std::unique_lock<std::mutex> lock(stub_mutex_);
     stub_cond_var_.notify_all();
   }
 }
 
 AbstractBasePtr StubNode::WaitAbstract() {
+  // cppcheck-suppress unreadVariable
   GilReleaseWithCheck gil_release;
   if (abstract_.get() == nullptr) {
     wait_flag_.store(true);
@@ -131,6 +124,7 @@ AbstractBasePtr StubNode::WaitAbstract() {
 }
 
 ValuePtr StubNode::WaitValue() {
+  // cppcheck-suppress unreadVariable
   GilReleaseWithCheck gil_release;
   if (value_.get() == nullptr) {
     wait_flag_.store(true);
@@ -189,18 +183,6 @@ bool TensorNode::SetAbstract(const AbstractBasePtr &abs) {
   return StubNode::SetAbstract(abs);
 }
 
-void TensorNode::SetValue(const ValuePtr &val) {
-  MS_EXCEPTION_IF_NULL(val);
-  if (!val->isa<tensor::Tensor>()) {
-    MS_LOG(EXCEPTION) << "SetValue failed, val=" << val->ToString() << " is not a tensor";
-  }
-  auto t = val->cast<tensor::TensorPtr>();
-  MS_LOG(DEBUG) << "Update tensor id from " << t->id() << " to " << id_;
-  t->set_id(id_);
-
-  StubNode::SetValue(val);
-}
-
 py::object SequenceNode::GetElements() {
   if (!is_elements_build_.load()) {
     (void)WaitAbstract();
@@ -220,7 +202,7 @@ bool SequenceNode::SetAbstract(const AbstractBasePtr &abs) {
   auto children = seq_abs->elements();
   if (!is_elements_build_.load()) {
     for (auto child : children) {
-      elements_.emplace_back(MakeStubNode(child->BuildType()));
+      (void)elements_.emplace_back(MakeStubNode(child->BuildType()));
     }
   }
   is_elements_build_ = true;
@@ -264,7 +246,7 @@ void AnyTypeNode::SetValue(const ValuePtr &val) {
 }
 
 py::object AnyTypeNode::GetRealNode() {
-  WaitAbstract();
+  (void)WaitAbstract();
   return py::cast(real_node_);
 }
 

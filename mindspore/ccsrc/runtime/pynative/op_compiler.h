@@ -69,6 +69,8 @@ class BACKEND_EXPORT OpCompiler {
   // and then compile the operators in parallel to improve compilation efficiency.
   static void BatchBuild(const std::vector<KernelGraphPtr> &graphs, const DeviceContext *device_context);
 
+  std::string GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_info, const PrimitivePtr &op_prim);
+
   // Clear anf resources before process exit.
   void ClearAllCache();
 
@@ -76,6 +78,9 @@ class BACKEND_EXPORT OpCompiler {
   OpCompiler();
   ~OpCompiler() = default;
   DISABLE_COPY_AND_ASSIGN(OpCompiler);
+
+  KernelGraphPtr GenerateKernelGraph(const session::BackendOpRunInfoPtr &op_run_info,
+                                     device::DeviceContext *device_context) const;
 
   // All operators shared the same session.
   session::SessionPtr session_;

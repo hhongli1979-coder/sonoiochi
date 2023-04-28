@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -212,8 +212,16 @@ bool IsAdapterTensor(const py::object &obj) {
 ValuePtr ConvertAdapterTensor(const py::object &obj) {
   // Use class AdapterTensor instead of Tensor to avoid circular dependencies.
   MS_LOG(DEBUG) << "Converting adapter tensor";
-  auto tensor = obj.cast<TensorPtr>();
-  return std::make_shared<AdapterTensor>(tensor);
+  // AdapterParameter inherits from ms.Parameter.
+  if (py::hasattr(obj, "__parameter__")) {
+    return std::make_shared<AdapterTensor>(obj.cast<TensorPtr>());
+  }
+  // AdapterTensor inherits from StubTensor.
+  if (IsStubTensor(obj)) {
+    auto stub_tensor = ConvertStubTensor(obj);
+    return std::make_shared<AdapterTensor>(stub_tensor);
+  }
+  MS_LOG(EXCEPTION) << "AdapterTensor should inherit from StubTensor.";
 }
 
 ValuePtr ConvertTuple(const py::object &obj, bool use_signature) {
@@ -231,6 +239,21 @@ ValuePtr ConvertTuple(const py::object &obj, bool use_signature) {
   return std::make_shared<ValueTuple>(value_list);
 }
 
+ValuePtr ConvertStubTuple(const py::object &obj, bool use_signature) {
+  MS_LOG(DEBUG) << "Converting python tuple";
+  auto tuple = obj.cast<py::tuple>();
+  std::vector<ValuePtr> value_list;
+  for (size_t it = 0; it < tuple.size(); ++it) {
+    ValuePtr out = nullptr;
+    bool success = ConvertStubData(tuple[it], &out, use_signature);
+    if (!success) {
+      return nullptr;
+    }
+    value_list.push_back(out);
+  }
+  return std::make_shared<ValueTuple>(value_list);
+}
+
 ValuePtr ConvertList(const py::object &obj, bool use_signature) {
   MS_LOG(DEBUG) << "Converting python list";
 
@@ -239,6 +262,22 @@ ValuePtr ConvertList(const py::object &obj, bool use_signature) {
   for (size_t it = 0; it < list.size(); ++it) {
     ValuePtr out = nullptr;
     bool success = ConvertData(list[it], &out, use_signature);
+    if (!success) {
+      return nullptr;
+    }
+    value_list.push_back(out);
+  }
+  return std::make_shared<ValueList>(value_list);
+}
+
+ValuePtr ConvertStubList(const py::object &obj, bool use_signature) {
+  MS_LOG(DEBUG) << "Converting python list";
+
+  auto list = obj.cast<py::list>();
+  std::vector<ValuePtr> value_list;
+  for (size_t it = 0; it < list.size(); ++it) {
+    ValuePtr out = nullptr;
+    bool success = ConvertStubData(list[it], &out, use_signature);
     if (!success) {
       return nullptr;
     }
@@ -275,7 +314,7 @@ ValuePtr ConvertDict(const py::object &obj, bool use_signature) {
     if (!success) {
       return nullptr;
     }
-    key_values.emplace_back(key, value);
+    (void)key_values.emplace_back(key, value);
   }
   return std::make_shared<ValueDictionary>(key_values);
 }
@@ -412,6 +451,12 @@ ValuePtr ConvertCellObjToFuncGraph(const py::object &obj) {
   if (py::hasattr(obj, STAGE_NAME)) {
     auto stage = py::cast<int>(py::getattr(obj, STAGE_NAME));
     func_graph->set_stage(stage);
+  }
+  auto cell = py::cast<CellPtr>(obj);
+  if (cell != nullptr && cell->HasAttr(kAttrRandomOpSnapShot)) {
+    auto value = cell->GetAttr(kAttrRandomOpSnapShot);
+    MS_EXCEPTION_IF_NULL(value);
+    func_graph->set_attr(kAttrRandomOpSnapShot, value);
   }
   return func_graph;
 }
@@ -600,18 +645,27 @@ ValuePtr ObjCast(const py::object &obj) {
   return obj.cast<T>();
 }
 
+ValuePtr ConvertTensor(const py::object &obj) {
+  if (IsAdapterTensor(obj)) {
+    return ConvertAdapterTensor(obj);
+  }
+  return ObjCast<TensorPtr>(obj);
+}
+
+ValuePtr ConvertStub(const py::object &obj) {
+  auto stub_tensor = ConvertStubTensor(obj);
+  if (IsAdapterTensor(obj)) {
+    return std::make_shared<AdapterTensor>(stub_tensor);
+  }
+  return stub_tensor;
+}
+
 static const std::vector<DataConverterPtr> &GetDataConverters() {
   // Convert data by python object type.
   static const std::vector<DataConverterPtr> data_converters{
     // AdapterTensor needs to be processed before Tensor because it inherits from Tensor.
-    std::make_shared<ByFuncDataConverter>(IsAdapterTensor, ConvertAdapterTensor),
-    std::make_shared<ByFuncDataConverter>([](const py::object &obj) -> bool { return IsStubTensor(obj); },
-                                          [](const py::object &obj) -> ValuePtr { return ConvertStubTensor(obj); }),
-    std::make_shared<ByTypeDataConverter<Tensor>>(ObjCast<TensorPtr>),
-    std::make_shared<ByTypeDataConverter<MetaTensor>>(ObjCast<MetaTensorPtr>),
-    std::make_shared<ByTypeDataConverter<CSRTensor>>(ObjCast<CSRTensorPtr>),
-    std::make_shared<ByTypeDataConverter<COOTensor>>(ObjCast<COOTensorPtr>),
-    std::make_shared<ByTypeDataConverter<MapTensor>>(ObjCast<MapTensorPtr>),
+    std::make_shared<ByFuncDataConverter>(IsStubTensor, ConvertStub),
+    std::make_shared<ByTypeDataConverter<Tensor>>(ConvertTensor),
     std::make_shared<ByTypeDataConverter<py::tuple>>(ConvertTuple),
     std::make_shared<ByTypeDataConverter<py::list>>(ConvertList),
     std::make_shared<ByTypeDataConverter<py::bool_>>(PyCast<BoolImm, bool>),
@@ -619,6 +673,10 @@ static const std::vector<DataConverterPtr> &GetDataConverters() {
     std::make_shared<ByTypeDataConverter<py::float_>>(ConvertFloatWithType),
     std::make_shared<ByTypeDataConverter<py::str>>(PyCast<StringImm, string>),
     std::make_shared<ByTypeDataConverter<py::none>>(kNone),
+    std::make_shared<ByTypeDataConverter<MetaTensor>>(ObjCast<MetaTensorPtr>),
+    std::make_shared<ByTypeDataConverter<CSRTensor>>(ObjCast<CSRTensorPtr>),
+    std::make_shared<ByTypeDataConverter<COOTensor>>(ObjCast<COOTensorPtr>),
+    std::make_shared<ByTypeDataConverter<MapTensor>>(ObjCast<MapTensorPtr>),
     std::make_shared<ByTypeDataConverter<py::ellipsis>>(kEllipsis),
     std::make_shared<ByTypeDataConverter<py::module>>(ConvertModuleNameSpace),
     std::make_shared<ByAttrDataConverter>(PYTHON_MS_CLASS, ConvertMsClass),
@@ -648,6 +706,8 @@ static const std::vector<DataConverterPtr> &GetStubDataConverters() {
   static const std::vector<DataConverterPtr> data_converters{
     std::make_shared<ByFuncDataConverter>([](const py::object &obj) -> bool { return IsStubTensor(obj); },
                                           PyStubNodeCast),
+    std::make_shared<ByTypeDataConverter<py::tuple>>(ConvertStubTuple),
+    std::make_shared<ByTypeDataConverter<py::list>>(ConvertStubList),
   };
   return data_converters;
 }
@@ -723,7 +783,7 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python
 
   data_converter::MakeProperNameToFuncGraph(func_graph, obj_id);
   data_converter::CacheObjectValue(obj_id, func_graph);
-  if (!obj_key.empty()) {
+  if (!obj_key.empty() && python_mod_get_parse_method == PYTHON_MOD_GET_PARSE_METHOD) {
     MS_LOG(DEBUG) << "Add graph: " << obj_key << ", func_graph: " << func_graph->ToString();
     data_converter::SetObjGraphValue(obj_key, func_graph);
   }
@@ -832,9 +892,9 @@ py::object CallPythonScript(const py::object &script, const py::tuple &args_kwar
 }
 
 // Get the ids of python script string.
-py::set GetPythonScriptIds(const py::object &script) {
+py::set GetPythonScriptIdAttrs(const py::object &script) {
   py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
-  return python_adapter::CallPyModFn(mod, PYTHON_MOD_GET_SCRIPT_IDS, script);
+  return python_adapter::CallPyModFn(mod, PYTHON_MOD_GET_SCRIPT_ID_ATTRS, script);
 }
 
 // Generate an appropriate name and set to graph debuginfo,

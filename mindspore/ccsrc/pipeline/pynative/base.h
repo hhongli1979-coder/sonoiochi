@@ -57,6 +57,7 @@ struct BaseOpRunInfo {
 struct AsyncStatus {
   bool disable_mix_precision{false};
   bool is_ms_function_compiling{false};
+  size_t custom_bprop_cell_count{0};
 };
 
 struct FrontendOpRunInfo {
@@ -66,12 +67,12 @@ struct FrontendOpRunInfo {
   bool output_get_by_infer_value = false;
   bool should_be_cache = false;
   int mix_type{0};
-  size_t op_index = 0;
   size_t input_size = 0;
   PrimitivePtr op_prim{nullptr};
   ValuePtr out_value{nullptr};
   std::string op_info;
   std::string out_value_id;
+  std::string cell_obj_id;
   std::vector<AbstractBasePtr> input_abs;
   std::vector<ValuePtr> input_value;
   std::vector<std::string> input_value_id;

@@ -232,7 +232,7 @@ MIND_API_OPERATOR_IMPL(ReservoirReplayBufferSample, BaseOperator);
 MIND_API_OPERATOR_IMPL(ReservoirReplayBufferDestroy, BaseOperator);
 
 namespace {
-BaseShapePtr CommonInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+BaseShapePtr CommonInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   const ShapeVector &shape = {1};
   BaseShapePtr out_shape = std::make_shared<abstract::Shape>(shape);
   return out_shape;
@@ -288,7 +288,7 @@ class MIND_API CommonInfer : public abstract::OpInferBase {
     return CommonInferShape(primitive, input_args);
   }
 
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &) const override {
     MS_EXCEPTION_IF_NULL(primitive);
     return kInt64;
   }

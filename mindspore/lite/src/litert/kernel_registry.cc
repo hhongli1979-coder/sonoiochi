@@ -33,7 +33,6 @@
 #endif
 #include "src/common/tensor_util.h"
 #include "src/litert/kernel/cpu/nnacl/nnacl_manager.h"
-#include "nnacl/kernel.h"
 
 using mindspore::kernel::kBuiltin;
 using mindspore::kernel::kCPU;
@@ -164,7 +163,7 @@ bool KernelRegistry::SupportKernel(const KernelKey &key) {
   if (kernel_creator != nullptr) {
     return true;
   }
-  return SupportKernelC(key.type, key.data_type);
+  return nnacl::NNACLSupportKernel(key.type, key.data_type);
 }
 
 int KernelRegistry::GetCustomKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
@@ -219,9 +218,9 @@ kernel::LiteKernel *KernelRegistry::GetLiteKernel(const std::vector<Tensor *> &i
     return nullptr;
   }
 
-  auto *lite_kernel = nnacl::NnaclKernelRegistry(parameter, in_tensors, out_tensors, ctx, key);
+  auto *lite_kernel = nnacl::NNACLKernelRegistry(parameter, in_tensors, out_tensors, ctx, key);
   if (lite_kernel == nullptr) {
-    MS_LOG(ERROR) << "Registry cpu kernel failed:  " << parameter->name_;
+    MS_LOG(WARNING) << "Registry cpu kernel failed:  " << parameter->name_;
     return nullptr;
   }
   lite_kernel->set_registry_data_type(key.data_type);
@@ -256,7 +255,7 @@ int KernelRegistry::GetKernelExec(const std::vector<Tensor *> &in_tensors, const
       return RET_OK;
     }
   }
-  MS_LOG(ERROR) << "common cpu kernel registry failed";
+  MS_LOG(WARNING) << "common cpu kernel registry failed";
   return RET_ERROR;
 }
 

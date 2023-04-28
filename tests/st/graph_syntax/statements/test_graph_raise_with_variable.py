@@ -1,4 +1,4 @@
-# Copyright 2022 Huawei Technologies Co., Ltd
+# Copyright 2022-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -878,3 +878,166 @@ def test_isolated_raise():
     with pytest.raises(ValueError) as err:
         net(data)
     assert "Check failed. Wrong shape, " in str(err.value)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_list_in_control_flow():
+    """
+    Feature: graph raise by JIT Fallback.
+    Description: Test raise.
+    Expectation: No exception.
+    """
+    class RaiseNet(nn.Cell):
+        def construct(self, y, z):
+            if z >= 1:
+                raise ValueError(f"The input maybe {y}")
+
+    with pytest.raises(ValueError) as raise_info_list:
+        y = [Tensor(1), Tensor(2), Tensor(3)]
+        net = RaiseNet()
+        z = Tensor(1)
+        net(y, z)
+    assert "The input maybe [" in str(raise_info_list.value)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_raise_with_none_join():
+    """
+    Feature: graph raise by JIT Fallback.
+    Description: Test raise.
+    Expectation: No exception.
+    """
+    class RaiseNet(nn.Cell):
+        def construct(self, x, y):  # pylint: disable=R1711
+            if x != y:
+                return None
+            raise RuntimeError(f"The input should not be {x}.")
+
+    with pytest.raises(RuntimeError) as raise_info_joinedstr_tensor:
+        net = RaiseNet()
+        x = Tensor(1)
+        y = Tensor(1)
+        res = net(x, y)
+        print("res:", res)
+    assert "The input should not be 1" in str(
+        raise_info_joinedstr_tensor.value)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_raise_with_raise_join():
+    """
+    Feature: graph raise by JIT Fallback.
+    Description: Test raise.
+    Expectation: No exception.
+    """
+    class RaiseNet(nn.Cell):
+        def construct(self, x, y):  # pylint: disable=R1711
+            if x > y:
+                raise RuntimeError(f"The input {x} should not greater {y}.")
+            if x == y:
+                raise RuntimeError(f"The input {x} should not equal {y}.")
+            return None
+
+    with pytest.raises(RuntimeError) as raise_info_joinedstr_tensor:
+        net = RaiseNet()
+        x = Tensor(1)
+        y = Tensor(1)
+        res = net(x, y)
+        print("res:", res)
+    assert "The input 1 should not equal 1" in str(
+        raise_info_joinedstr_tensor.value)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_raise_parse_with_interpret():
+    """
+    Feature: graph raise by JIT Fallback.
+    Description: Test raise.
+    Expectation: No exception.
+    """
+    class RaiseNet(nn.Cell):
+        def construct(self, x, y, z):  # pylint: disable=R1711
+            if z >= 1:
+                raise TypeError(f"x: {type(x)}, y: {y}, z: {z}")
+            return None
+
+    input_x = [Tensor([1, 2, 3]), Tensor([4, 5, 6])]
+    input_y = [Tensor([1]), Tensor([2]), Tensor([3])]
+    input_z = Tensor(3)
+    net = RaiseNet()
+    with pytest.raises(TypeError) as raise_info_joinedstr_tensor:
+        net(input_x, input_y, input_z)
+    assert "x:" in str(raise_info_joinedstr_tensor.value)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_raise_parse_with_interpret_2():
+    """
+    Feature: graph raise by JIT Fallback.
+    Description: Test raise.
+    Expectation: No exception.
+    """
+    class RaiseNet(nn.Cell):
+        def construct(self, x, y, z):  # pylint: disable=R1711
+            if z >= 1:
+                raise TypeError(f"x: {type(x)}, y: {y}, z: {z}")
+            return None
+
+    input_x = [Tensor([1, 2, 3]), Tensor([4, 5, 6])]
+    input_y = [Tensor([1]), Tensor([2]), Tensor([3])]
+    input_z = Tensor(0)
+    net = RaiseNet()
+    assert net(input_x, input_y, input_z) is None
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_raise_with_input_error_type_1():
+    """
+    Feature: graph raise.
+    Description: Test raise.
+    Expectation: No exception.
+    """
+    class RaiseNet(nn.Cell):
+        def construct(self, x, y=ValueError):
+            raise y(f"The input can not be {x}.")
+
+    with pytest.raises(ValueError) as raise_info:
+        net = RaiseNet()
+        x = Tensor(11)
+        res = net(x)
+        print("res:", res)
+    assert "The input can not be 11." in str(raise_info.value)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_raise_with_input_error_type_2():
+    """
+    Feature: graph raise.
+    Description: Test raise.
+    Expectation: No exception.
+    """
+    class RaiseNet(nn.Cell):
+        def construct(self, x):
+            y = ValueError
+            raise y(f"The input can not be {x}.")
+
+    with pytest.raises(ValueError) as raise_info:
+        net = RaiseNet()
+        x = Tensor(11)
+        res = net(x)
+        print("res:", res)
+    assert "The input can not be 11." in str(raise_info.value)

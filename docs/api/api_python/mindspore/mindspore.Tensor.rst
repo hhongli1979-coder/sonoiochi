@@ -6,18 +6,18 @@ mindspore.Tensor
     张量，即存储多维数组（n-dimensional array）的数据结构。
 
     参数：
-        - **input_data** (Union[Tensor, float, int, bool, tuple, list, numpy.ndarray]) - 被存储的数据，可以是其它Tensor，也可以是Python基本数据（如int，float，bool等），或是一个NumPy对象。默认值：None。
-        - **dtype** (:class:`mindspore.dtype`) - 用于定义该Tensor的数据类型，必须是 *mindspore.dtype* 中定义的类型。如果该参数为None，则数据类型与 `input_data` 一致，默认值：None。
-        - **shape** (Union[tuple, list, int]) - 用于定义该Tensor的形状。如果指定了 `input_data` ，则无需设置该参数。默认值：None。
-        - **init** (Initializer) - 用于在并行模式中延迟Tensor的数据的初始化，如果指定该参数，则 `dtype` 和 `shape` 也必须被指定。不推荐在非自动并行之外的场景下使用该接口。只有当调用 `Tensor.init_data` 时，才会使用指定的 `init` 来初始化Tensor数据。默认值：None。
-        - **internal** (bool) - Tensor是否由框架创建。如果为True，表示Tensor是由框架创建的，如果为False，表示Tensor是由用户创建的。默认值：False。
-        - **const_arg** (bool) - 指定该Tensor作为网络输入时是否为常量。默认值：False。
+        - **input_data** (Union[Tensor, float, int, bool, tuple, list, numpy.ndarray]) - 被存储的数据，可以是其它Tensor，也可以是Python基本数据（如int，float，bool等），或是一个NumPy对象。默认值： ``None`` 。
+        - **dtype** (:class:`mindspore.dtype`) - 用于定义该Tensor的数据类型，必须是 *mindspore.dtype* 中定义的类型。如果该参数为 ``None`` ，则数据类型与 `input_data` 一致，默认值： ``None`` 。
+        - **shape** (Union[tuple, list, int]) - 用于定义该Tensor的形状。如果指定了 `input_data` ，则无需设置该参数。默认值： ``None`` 。
+        - **init** (Initializer) - 用于在并行模式中延迟Tensor的数据的初始化，如果指定该参数，则 `dtype` 和 `shape` 也必须被指定。不推荐在非自动并行之外的场景下使用该接口。只有当调用 `Tensor.init_data` 时，才会使用指定的 `init` 来初始化Tensor数据。默认值： ``None`` 。
+        - **internal** (bool) - Tensor是否由框架创建。如果为 ``True`` ，表示Tensor是由框架创建的，如果为 ``False`` ，表示Tensor是由用户创建的。默认值： ``False`` 。
+        - **const_arg** (bool) - 指定该Tensor作为网络输入时是否为常量。默认值： ``False`` 。
 
     输出：
         Tensor。
 
     .. note::
-        `input_data` 的默认值None只作为一个占位符，并不意味着可以创建一个NoneType的Tensor。
+        `input_data` 的默认值 ``None`` 只作为一个占位符，并不意味着可以创建一个NoneType的Tensor。
 
 .. mscnautosummary::
     :toctree: Tensor
@@ -38,6 +38,7 @@ mindspore.Tensor
     mindspore.Tensor.all
     mindspore.Tensor.amax
     mindspore.Tensor.amin
+    mindspore.Tensor.aminmax
     mindspore.Tensor.any
     mindspore.Tensor.angle
     mindspore.Tensor.approximate_equal
@@ -73,9 +74,10 @@ mindspore.Tensor
     mindspore.Tensor.bmm
     mindspore.Tensor.bool
     mindspore.Tensor.broadcast_to
+    mindspore.Tensor.cauchy
     mindspore.Tensor.ceil
     mindspore.Tensor.cholesky
-    mindspore.Tensor.cholesky_inverse
+    mindspore.Tensor.cholesky_solve
     mindspore.Tensor.choose
     mindspore.Tensor.chunk
     mindspore.Tensor.clamp
@@ -93,7 +95,6 @@ mindspore.Tensor
     mindspore.Tensor.cumprod
     mindspore.Tensor.cumsum
     mindspore.Tensor.deg2rad
-    mindspore.Tensor.det
     mindspore.Tensor.diag
     mindspore.Tensor.diagflat
     mindspore.Tensor.diagonal
@@ -113,6 +114,7 @@ mindspore.Tensor
     mindspore.Tensor.expand_as
     mindspore.Tensor.expand_dims
     mindspore.Tensor.expm1
+    mindspore.Tensor.fill_diagonal
     mindspore.Tensor.flatten
     mindspore.Tensor.flip
     mindspore.Tensor.fliplr
@@ -121,6 +123,7 @@ mindspore.Tensor
     mindspore.Tensor.float_power
     mindspore.Tensor.floor
     mindspore.Tensor.flush_from_cache
+    mindspore.Tensor.fmax
     mindspore.Tensor.fmod
     mindspore.Tensor.fold
     mindspore.Tensor.frac
@@ -148,6 +151,7 @@ mindspore.Tensor
     mindspore.Tensor.imag
     mindspore.Tensor.index_add
     mindspore.Tensor.index_fill
+    mindspore.Tensor.index_put
     mindspore.Tensor.index_select
     mindspore.Tensor.init_data
     mindspore.Tensor.inner
@@ -175,7 +179,6 @@ mindspore.Tensor
     mindspore.Tensor.lerp
     mindspore.Tensor.less
     mindspore.Tensor.less_equal
-    mindspore.Tensor.lgamma
     mindspore.Tensor.log
     mindspore.Tensor.log10
     mindspore.Tensor.log1p
@@ -189,10 +192,12 @@ mindspore.Tensor
     mindspore.Tensor.logical_xor
     mindspore.Tensor.logit
     mindspore.Tensor.logsumexp
+    mindspore.Tensor.log_normal
     mindspore.Tensor.long
-    mindspore.Tensor.lstsq
     mindspore.Tensor.lt
+    mindspore.Tensor.lu_solve
     mindspore.Tensor.masked_fill
+    mindspore.Tensor.masked_scatter
     mindspore.Tensor.masked_select
     mindspore.Tensor.matmul
     mindspore.Tensor.max
@@ -229,6 +234,9 @@ mindspore.Tensor
     mindspore.Tensor.nonzero
     mindspore.Tensor.norm
     mindspore.Tensor.not_equal
+    mindspore.Tensor.outer
+    mindspore.Tensor.orgqr
+    mindspore.Tensor.ormqr
     mindspore.Tensor.permute
     mindspore.Tensor.positive
     mindspore.Tensor.pow
@@ -250,7 +258,6 @@ mindspore.Tensor
     mindspore.Tensor.reverse
     mindspore.Tensor.reverse_sequence
     mindspore.Tensor.round
-    mindspore.Tensor.roll
     mindspore.Tensor.rot90
     mindspore.Tensor.rsqrt
     mindspore.Tensor.scatter
@@ -302,11 +309,9 @@ mindspore.Tensor
     mindspore.Tensor.trace
     mindspore.Tensor.transpose
     mindspore.Tensor.tril
-    mindspore.Tensor.triu
     mindspore.Tensor.true_divide
     mindspore.Tensor.trunc
     mindspore.Tensor.unbind
-    mindspore.Tensor.unfold
     mindspore.Tensor.unique_consecutive
     mindspore.Tensor.unique_with_pad
     mindspore.Tensor.unsorted_segment_max

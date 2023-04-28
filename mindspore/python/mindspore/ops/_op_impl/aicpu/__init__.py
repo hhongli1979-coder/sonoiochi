@@ -14,14 +14,17 @@
 
 """aicpu ops"""
 from .adaptive_max_pool_3d_grad import _adaptive_max_pool_3d_grad_aicpu
+from .adaptive_max_pool_2d import _adaptive_max_pool_2d_aicpu
 from .adaptive_max_pool_2d_grad import _adaptive_max_pool_2d_grad_aicpu
 from .adaptive_avg_pool_3d_grad import _adaptiveavgpool3d_grad_aicpu
 from .adaptive_avg_pool_3d import _adaptiveavgpool3d_aicpu
+from .adaptive_max_pool_3d import _adaptive_max_pool_3d_aicpu
 from .tile import _tile_aicpu
 from .tanh import _tanh_aicpu
 from .less import _less_aicpu
+from .lstsq import _lstsq_aicpu
+from .left_shift import _left_shift_aicpu
 from .add import _add_aicpu
-from .abs import _abs_aicpu
 from .sparse_matrix_transpose import _sparse_matrix_transpose_aicpu
 from .sparse_matrix_nnz import _sparse_matrix_nnz_aicpu
 from .sparse_dense_cwise_mul import _sparse_dense_cwise_mul_aicpu
@@ -47,6 +50,7 @@ from .arg_min import _arg_min_aicpu
 from .argmin_with_value import _argmin_with_value_aicpu
 from .avgpool_v1 import _avgpool_v1_aicpu
 from .avgpool_grad_v1 import _avgpool_grad_v1_aicpu
+from .matrix_logarithm import _matrix_logarithm_aicpu
 from .matrix_solve import _matrix_solve_aicpu
 from .betainc import _betainc_aicpu
 from .bartlett_window import _bartlett_window_aicpu
@@ -92,6 +96,8 @@ from .acos_grad import _acos_grad_aicpu
 from .expand import _expand_aicpu
 from .expand_dims import _expand_dims_aicpu
 from .randperm import _randperm_aicpu
+from .randperm_v2 import _randperm_v2_aicpu
+from .random_poisson import _random_poisson_aicpu
 from .random_choice_with_mask import _random_choice_with_mask_aicpu
 from .rsqrt import _rsqrt_aicpu
 from .sqrt import _sqrt_aicpu
@@ -120,9 +126,9 @@ from .tanh_grad import _tanh_grad_aicpu
 from .cast import _cast_aicpu
 from .mirror_pad import _mirror_pad_aicpu
 from .mirror_pad_grad import _mirror_pad_grad_aicpu
+from .masked_scatter import _masked_scatter_aicpu
 from .masked_select import _masked_select_aicpu
 from .masked_select_grad import _masked_select_grad_aicpu
-from .matmul import _matmul_aicpu
 from .mul import _mul_aicpu
 from .standard_normal import _standard_normal_aicpu
 from .gamma import _gamma_aicpu
@@ -131,6 +137,10 @@ from .sub import _sub_aicpu
 from .not_equal import _not_equal_aicpu
 from .poisson import _poisson_aicpu
 from .update_cache import _update_cache_aicpu
+from .upsample_nearest_3d import _upsample_nearest_3d_aicpu
+from .upsample_nearest_3d_grad import _upsample_nearest_3d_grad_aicpu
+from .upsample_trilinear_3d import _upsample_trilinear_3d_aicpu
+from .upsample_trilinear_3d_grad import _upsample_trilinear_3d_grad_aicpu
 from .upper_bound import _upper_bound_aicpu
 from .cache_swap_table import _cache_swap_table_aicpu
 from .uniform_int import _uniform_int_aicpu
@@ -166,6 +176,8 @@ from .stack_push_pop import _stack_push_aicpu
 from .stack_push_pop import _stack_pop_aicpu
 from .asinh import _asinh_aicpu
 from .stack_push_pop import _stack_destroy_aicpu
+from .matrix_band_part import _matrix_band_part_aicpu
+from .matrix_exp import _matrix_exp_aicpu
 from .matrix_diag_v3 import _matrix_diag_v3_aicpu
 from .matrix_diag_part_v3 import _matrix_diag_part_v3_aicpu
 from .tan import _tan_aicpu
@@ -226,7 +238,6 @@ from .reservoir_replay_buffer import _rrb_create_op_cpu
 from .reservoir_replay_buffer import _rrb_push_op_cpu
 from .reservoir_replay_buffer import _rrb_sample_op_cpu
 from .reservoir_replay_buffer import _rrb_destroy_op_cpu
-from .parallel_concat import _parallel_concat_aicpu
 from .concat_offset import _concat_offset_aicpu
 from .range import _range_aicpu
 from .slice_grad import _slice_grad_aicpu
@@ -236,6 +247,7 @@ from .reduce_sum import _reduce_sum_aicpu
 from .adaptive_avg_pool_2d import _adaptive_avg_pool_2d_aicpu
 from .adaptive_avg_pool_2d_grad import _adaptive_avg_pool_2d_grad_aicpu
 from .fill_v2 import _fill_v2_aicpu
+from .fill_diagonal import _fill_diagonal_aicpu
 from .data_format_vec_permute import _data_format_vec_permute_aicpu
 from .multinomial import _multinomial_aicpu
 from .fft_with_size import _fft_with_size_aicpu
@@ -257,7 +269,6 @@ from .complex import _complex_aicpu
 from .complex_abs import _complex_abs_aicpu
 from .concat import _concat_aicpu
 from .cos import _cos_aicpu
-from .count_nonzero import _count_nonzero_aicpu
 from .csr_sparse_matrix_to_dense import _csr_sparse_matrix_to_dense_aicpu
 from .cumprod import _cumprod_aicpu
 from .exp import _exp_aicpu
@@ -273,6 +284,7 @@ from .one_hot import _one_hot_aicpu
 from .orgqr import _orgqr_aicpu
 from .parameterized_truncated_normal import _parameterized_truncated_normal_aicpu
 from .polar import _polar_aicpu
+from .polygamma import _polygamma_aicpu
 from .pdist_grad import _pdist_grad_aicpu
 from .ragged_range import _raggedrange_aicpu
 from .ragged_tensor_to_sparse import _ragged_tensor_to_sparse_aicpu
@@ -298,13 +310,16 @@ from .cumulative_logsumexp import _cumulative_logsumexp_aicpu
 from .sparse_segment_sqrt_n import _sparse_segment_sqrt_n_aicpu
 from .scale_and_translate import _scale_and_translate_aicpu
 from .quant_dtype_cast import _quant_dtype_cast_aicpu
+from .quantile import _quantile_aicpu
 from .fse_decode import _fse_decode_aicpu
-from .unsorted_segment_prod import _unsorted_segment_prod_aicpu
 from .dense_to_csr_sparse_matrix import _dense_to_csr_sparse_matrix_aicpu
 from .dense_to_sparse_set_operation import _dense_to_sparse_set_operation_aicpu
 from .diag import _diag_aicpu
 from .diagonal import _diagonal_aicpu
 from .diag_part import _diag_part_aicpu
+from .digamma import _digamma_aicpu
+from .bias_add import _bias_add_aicpu
+from .bias_add_grad import _bias_add_grad_aicpu
 from .eig import _eig_aicpu
 from .eye import _eye_aicpu
 from .fmin import _fmin_aicpu
@@ -321,6 +336,7 @@ from .heaviside import _heaviside_aicpu
 from .hypot import _hypot_aicpu
 from .identity_n import _identity_n_aicpu
 from .index_fill import _index_fill_aicpu
+from .index_put import _index_put_aicpu
 from .kldivloss import _kldiv_loss_aicpu
 from .kldivlossgrad import _kldiv_loss_grad_aicpu
 from .lcm import _lcm_aicpu
@@ -330,20 +346,20 @@ from .logit import _logit_aicpu
 from .logit_grad import _logit_grad_aicpu
 from .log_normal_reverse import _log_normal_reverse_aicpu
 from .lower_bound import _lower_bound_aicpu
-from .lstsq import _lstsq_aicpu
 from .lu_unpack_grad import _lu_unpack_grad_aicpu
 from .pad_v3_grad import _pad_v3_grad_aicpu
 from .pad_v3 import _pad_v3_aicpu
 from .cholesky import _cholesky_aicpu
 from .hsv_to_rgb import _hsv_to_rgb_aicpu
 from .im2col import _im2col_aicpu
+from .bessel_i0 import _bessel_i0_aicpu
 from .lu_solve import _lu_solve_aicpu
+from .lu import _lu_aicpu
 from .relu_grad_v3 import _relu_grad_v3_aicpu
 from .resize_bicubic import _resize_bicubic_aicpu
 from .extract_glimpse import _extract_glimpse_aicpu
 from .real_div import _real_div_aicpu
 from .multinomial_with_replacement import _multinomial_with_replacement_aicpu
-from .batch_matmul import _batch_matmul_aicpu
 from .coalesce import _coalesce_aicpu
 from .crop_and_resize_grad_boxes import _crop_and_resize_grad_boxes_aicpu
 from .crop_and_resize_grad_image import _crop_and_resize_grad_image_aicpu
@@ -364,6 +380,7 @@ from .layer_norm_grad_grad import _layernorm_grad_grad_aicpu
 from .list_diff import _list_diff_aicpu
 from .log import _log_aicpu
 from .logspace import _logspace_aicpu
+from .lgamma import _lgamma_aicpu
 from .matrix_inverse import _matrix_inverse_aicpu
 from .matrix_power import _matrix_power_aicpu
 from .max_pool3d_grad_with_argmax import _max_pool3d_grad_with_argmax_aicpu
@@ -403,3 +420,4 @@ from .glu_grad import _glu_grad_aicpu
 from .sspaddmm import _sspaddmm_aicpu
 from .sequence_addn import _sequence_addn_aicpu
 from .sequence_concat import _sequence_concat_aicpu
+from .affine_grid import _affine_grid_aicpu

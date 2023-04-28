@@ -158,7 +158,7 @@ bool MaxPool3DWithArgmaxCpuKernelMod::CheckIfLessZero(const std::vector<DATA_T> 
 
 void MaxPool3DWithArgmaxCpuKernelMod::CheckPadsValue(size_t k_width, size_t p_width, size_t k_height, size_t p_height,
                                                      size_t k_depth, size_t p_depth) const {
-  if (k_width / kTwo < p_width && k_height / kTwo < p_height && k_depth / kTwo < p_depth) {
+  if (k_width / kTwo < p_width || k_height / kTwo < p_height || k_depth / kTwo < p_depth) {
     MS_EXCEPTION(ValueError) << "for " << kernel_name_
                              << ", pads should be smaller than or equal to half of kernel size, but the pads is ["
                              << p_depth << ", " << p_height << ", " << p_width << "], the kernel size is [" << k_depth
@@ -254,10 +254,10 @@ bool MaxPool3DWithArgmaxCpuKernelMod::LaunchKernel(const std::vector<AddressPtr>
   const int64_t d_width = dilation_temp_list[kTwo];
   const int64_t d_height = dilation_temp_list[kOne];
   const int64_t d_depth = dilation_temp_list[kZero];
-  CheckIfLessOne(strides_temp_list);
-  CheckIfLessOne(dilation_temp_list);
-  CheckIfLessOne(ksize_temp_list);
-  CheckIfLessZero(pads_temp_list);
+  (void)CheckIfLessOne(strides_temp_list);
+  (void)CheckIfLessOne(dilation_temp_list);
+  (void)CheckIfLessOne(ksize_temp_list);
+  (void)CheckIfLessZero(pads_temp_list);
   CheckPadsValue(k_width, p_width, k_height, p_height, k_depth, p_depth);
   CheckDilationValue(d_width, in_width, d_height, in_height, d_depth, in_depth);
   // attributes limitations

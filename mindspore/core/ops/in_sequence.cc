@@ -42,11 +42,22 @@ namespace {
 AbstractBasePtr InSequenceInferInner(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  constexpr size_t input_len = 2;
+  const int64_t input_len = 2;
   constexpr size_t seq_index = 1;
   constexpr size_t element_index = 0;
   (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_len, prim_name);
   auto second_abs = input_args[seq_index];
+  if (second_abs->isa<abstract::AbstractTensor>()) {
+    auto shape = second_abs->BuildShape()->cast<abstract::ShapePtr>();
+    MS_EXCEPTION_IF_NULL(shape);
+    if (shape->shape().size() > 1) {
+      MS_EXCEPTION(ValueError) << "For '" << prim_name
+                               << "', the rank must be less than 1 when the second input is a Tensor, "
+                               << "but got: " << second_abs->ToString();
+    }
+
+    return std::make_shared<abstract::AbstractScalar>(kValueAny, kBool);
+  }
   if (!second_abs->isa<abstract::AbstractSequence>()) {
     MS_EXCEPTION(TypeError) << "For '" << prim_name
                             << "', the second input should be tuple or list but got: " << second_abs->ToString();
@@ -82,7 +93,7 @@ class InSequenceInfer : public abstract::OpInferBase {
     return InSequenceInferInner(prim, input_args)->BuildType();
   }
 
-  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
+  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) const override {
     return InSequenceInferInner(primitive, input_args);
   }

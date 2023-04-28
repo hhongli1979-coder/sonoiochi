@@ -182,7 +182,9 @@ py::object ScalarPtrToPyData(const ScalarPtr &value) {
       MS_LOG(DEBUG) << "float";
       float_value = value->cast<FP32ImmPtr>()->value();
       doubel_value = value->cast<FP32ImmPtr>()->prim_value();
-      if (std::abs(float_value - doubel_value) < eps) {
+      // If double value is default value 0, don't use double value.
+      if (std::abs(doubel_value) > std::numeric_limits<double>::epsilon() &&
+          std::abs(float_value - doubel_value) < eps) {
         float_v = doubel_value;
       } else {
         float_v = float_value;
@@ -552,13 +554,13 @@ py::object AbstractSequenceToPyData(const VectorRef &value_list, const AbstractB
     }
     return ret;
   }
-  static const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
+  static const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
   // If FALLBACK_RUNTIME is not enable
   // The size of seq_abs may be larger than the size of value_list, because the backend will eliminate None.
   size_t ref_idx = 0;
   for (size_t i = 0; i < seq_abs->size(); i++) {
     auto elem_abs = seq_abs->elements()[i];
-    if (elem_abs->isa<abstract::AbstractNone>() && !support_fallback_runtime) {
+    if (elem_abs->isa<abstract::AbstractNone>() && !allow_fallback_runtime) {
       continue;
     }
     ret[ref_idx] = BaseRefToPyData(value_list[ref_idx], elem_abs);
@@ -780,8 +782,9 @@ tensor::TensorPtr ConvertStubTensor(const py::handle &obj) {
   if (stub == nullptr) {
     return py::getattr(obj, stub::PY_ATTR_TENSOR).cast<tensor::TensorPtr>();
   }
-  auto res = stub->WaitValue()->cast<tensor::TensorPtr>();
-  return res;
+  auto func_sync = obj.attr(stub::PY_ATTR_SYNC);
+  auto res = func_sync();
+  return res.cast<tensor::TensorPtr>();
 }
 
 ValuePtr PyStubNodeCast(const py::handle &obj) {
@@ -791,6 +794,21 @@ ValuePtr PyStubNodeCast(const py::handle &obj) {
     return py::getattr(obj, stub::PY_ATTR_TENSOR).cast<tensor::TensorPtr>();
   }
   return stub;
+}
+
+std::pair<ShapeVector, TypeId> GetStubTensorInfo(const py::handle &obj) {
+  auto py_stub = py::getattr(obj, stub::PY_ATTR_STUB);
+  auto stub = py_stub.cast<stub::StubNodePtr>();
+  AbstractBasePtr stub_abs;
+  if (stub == nullptr) {
+    auto tensor_ptr = py::getattr(obj, stub::PY_ATTR_TENSOR).cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor_ptr);
+    stub_abs = tensor_ptr->ToAbstract();
+  } else {
+    stub_abs = stub->ToAbstract();
+  }
+  MS_EXCEPTION_IF_NULL(stub_abs);
+  return {dyn_cast<abstract::Shape>(stub_abs->BuildShape())->shape(), stub_abs->BuildType()->type_id()};
 }
 
 ValuePtr ShallowCopyTensorValue(const ValuePtr &value) {

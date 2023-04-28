@@ -28,13 +28,13 @@
 #include "utils/system/sha256.h"
 #include "mindspore/core/load_mindir/load_model.h"
 #include "pipeline/jit/parse/resolve.h"
-#include "pipeline/pynative/grad/bprop_expander/bprop.h"
-#include "pipeline/pynative/grad/bprop_expander/bprop_irbuilder.h"
-#include "frontend/optimizer/expander.h"
+#include "frontend/expander/bprop/bprop.h"
+#include "frontend/expander/bprop/bprop_irbuilder.h"
+#include "frontend/expander/utils.h"
 #include "include/common/debug/dump_proto.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/irpass.h"
-#include "frontend/operator/graph_bprop/bprop_meta_func_graph.h"
+#include "frontend/expander/bprop/bprop_meta_func_graph.h"
 
 namespace mindspore {
 namespace ad {
@@ -45,7 +45,7 @@ constexpr char kBpropMindIRSuffix[] = "_bprop.mindir";
 std::string GetBpropDir() {
   static std::string bprop_dir;
   if (bprop_dir.empty()) {
-    py::module mod = py::module::import("mindspore.ops._grad");
+    py::module mod = py::module::import("mindspore.ops._grad_experimental");
     auto grad_file_path = mod.attr("__file__").cast<std::string>();
     bprop_dir = grad_file_path.substr(0, grad_file_path.find_last_of('/'));
   }
@@ -131,10 +131,7 @@ bool ExportBpropToMindIR(const std::string &prim_name, const FuncGraphPtr &func_
   return DumpBinaryProto(func_graph, bprop_mindir_path);
 }
 
-bool CheckBpropHash(const std::string &prim_name, const std::string &hash_in_mindir,
-                    const std::string &bprop_filepath) {
-  auto real_path = GetBpropDir() + bprop_filepath;
-  auto bprop_hash = system::sha256::GetHashFromString(GetBpropString(real_path, prim_name));
+bool CheckBpropHash(const std::string &prim_name, const std::string &hash_in_mindir, const std::string &bprop_hash) {
   if (hash_in_mindir == bprop_hash) {
     return true;
   }
@@ -146,6 +143,11 @@ bool CheckBpropHash(const std::string &prim_name, const std::string &hash_in_min
                 << "the hash in mindir: " << hash_in_mindir;
 
   return false;
+}
+
+std::string GetPythonBpropHash(const std::string &prim_name, const std::string &bprop_filepath) {
+  auto real_path = GetBpropDir() + bprop_filepath;
+  return system::sha256::GetHashFromString(GetBpropString(real_path, prim_name));
 }
 
 FuncGraphPtr ImportBpropFromMindIR(const PrimitivePtr &prim) {
@@ -163,7 +165,14 @@ FuncGraphPtr ImportBpropFromMindIR(const PrimitivePtr &prim) {
     MS_LOG(WARNING) << "Failed to load the bprop mindir " << bprop_mindir_realpath.value();
     return nullptr;
   }
-  if (!CheckBpropHash(prim->name(), bprop_fg->bprop_hash(), bprop_fg->bprop_filepath())) {
+  auto bprop_hash = GetPythonBpropHash(prim->name(), bprop_fg->bprop_filepath());
+  if (bprop_hash.empty()) {
+    MS_LOG(INFO) << "The bprop defined in python for " << prim->name()
+                 << " is not found. It should have been defined in c++.";
+    return nullptr;
+  }
+
+  if (!CheckBpropHash(prim->name(), bprop_fg->bprop_hash(), bprop_hash)) {
     MS_LOG(EXCEPTION) << "The bprop mindir files are not up to date. The name of prim is: " << prim->name() << ".";
   }
   return bprop_fg;
@@ -301,7 +310,13 @@ bool CheckMindir(const py::object &obj) {
     MS_LOG(ERROR) << "Failed to load the bprop mindir " << bprop_mindir_realpath.value();
     return false;
   }
-  if (!CheckBpropHash(prim_name, bprop_fg->bprop_hash(), bprop_fg->bprop_filepath())) {
+  auto bprop_hash = GetPythonBpropHash(prim_name, bprop_fg->bprop_filepath());
+  if (bprop_hash.empty()) {
+    MS_LOG(INFO) << "The bprop defined in python for " << prim_name
+                 << " is not found. It should have been defined in c++.";
+    return true;
+  }
+  if (!CheckBpropHash(prim_name, bprop_fg->bprop_hash(), bprop_hash)) {
     MS_LOG(ERROR) << "The bprop mindir files are not up to date.";
     return false;
   }
@@ -315,35 +330,18 @@ FuncGraphPtr GetBprop(const PrimitivePtr &prim, const pipeline::ResourceBasePtr 
   static const std::string gradients_scope = "Gradients/";
   static const std::string grad_op_child_scope_prefix = "/grad";
   MS_EXCEPTION_IF_NULL(prim);
+  const auto &prim_name = prim->name();
   auto scope = std::make_shared<Scope>(gradients_scope + ScopeManager::GetInstance().GetCurrentScope()->name() +
-                                       grad_op_child_scope_prefix + prim->name());
+                                       grad_op_child_scope_prefix + prim_name);
   ScopeGuard scope_guard(scope);
 
-  // Firstly we get bprop from mindir. If failed, parse the python function registered.
-  FuncGraphPtr func_graph = nullptr;
-  if (common::GetEnv("MS_DEV_GET_PYTHON_BPROP") != "1") {
-    const auto &bprop_impl_map = graph_bprop::GetPrimitiveBpropImplMap();
-    auto iter = bprop_impl_map.find(prim->name());
-    if (iter != bprop_impl_map.end()) {
-      std::vector<AnfNodePtr> node_lists = cnode->inputs();
-      auto forward_inputs_size = cnode->inputs().size() - 1;
-      for (size_t i = 1; i < node_lists.size(); i++) {
-        auto input_i = node_lists[i];
-        if (HasAbstractMonad(input_i)) {
-          --forward_inputs_size;
-        }
-      }
-      func_graph = iter->second(prim, forward_inputs_size);
-      MS_EXCEPTION_IF_NULL(func_graph);
-      func_graph->set_flag(mindspore::kFuncGraphFlagMetaFuncGraphBprop, true);
-      if (GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_BACKPROP)) {
-        func_graph->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
-      }
-      return func_graph;
-    }
+  // Firstly we get bprop from expander. If failed, try mindir. If still failed, try the python bprop function.
+  FuncGraphPtr func_graph = expander::bprop::GetBpropMetaFuncGraph(prim, cnode);
+  if (func_graph != nullptr) {
+    return func_graph;
   }
 #ifndef _WIN32
-  if (IsSerializableBprop(prim->name())) {
+  if (IsSerializableBprop(prim_name)) {
     func_graph = ImportBpropFromMindIR(prim);
     if (func_graph != nullptr) {
       OptimizeBpropFromMindIR(func_graph, resources, prim);
@@ -356,20 +354,20 @@ FuncGraphPtr GetBprop(const PrimitivePtr &prim, const pipeline::ResourceBasePtr 
 #endif
   py::function fn;
   if (prim->is_base()) {
-    fn = GetBpropFunction(prim->name());
+    fn = GetBpropFunction(prim_name);
   } else {
     fn = prim->cast_ptr<PrimitivePy>()->GetBpropFunction();
     if (py::isinstance<py::none>(fn)) {
-      fn = GetBpropFunction(prim->name());
+      fn = GetBpropFunction(prim_name);
     }
   }
   if (!fn || py::isinstance<py::none>(fn)) {
-    MS_LOG(INFO) << "Fail to find bprop function for " << prim->name() << ". fn: " << py::str(fn);
+    MS_LOG(INFO) << "Fail to find bprop function for " << prim_name << ". fn: " << py::str(fn);
     return nullptr;
   }
   func_graph = parse::ParsePythonCode(fn);
   if (func_graph == nullptr) {
-    MS_LOG(ERROR) << "Fail to parse bprop function for " << prim->name() << ".";
+    MS_LOG(ERROR) << "Fail to parse bprop function for " << prim_name << ".";
     return nullptr;
   }
   auto bprop_flag = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_BACKPROP);

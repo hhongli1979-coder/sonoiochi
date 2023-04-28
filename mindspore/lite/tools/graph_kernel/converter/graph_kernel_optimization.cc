@@ -24,6 +24,7 @@
 
 #include "backend/common/graph_kernel/core/arithmetic_simplify.h"
 #include "backend/common/graph_kernel/core/eliminate_redundant_output.h"
+#include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/common/graph_kernel/core/shape_ops_splitter.h"
 #include "backend/common/graph_kernel/core/update_state_formatter.h"
 #include "backend/common/graph_kernel/core/transform_op_optimizer.h"
@@ -37,6 +38,7 @@
 #include "tools/graph_kernel/converter/parameter_to_tensor.h"
 #include "tools/graph_kernel/converter/eliminate_maketuple_getitem.h"
 #include "tools/graph_kernel/converter/callback_impl.h"
+#include "tools/graph_kernel/converter/split_umonad.h"
 
 namespace mindspore {
 namespace graphkernel {
@@ -59,6 +61,9 @@ GkPassManagerPtr GraphKernelOptimizer::PreProcess() const {
 
   // put an empty pass here to dump the ir before GraphKernel
   pm->Add(std::make_shared<EmptyPass>(), OptLevel_1);
+
+  // Assign(p, a, U) --> Depend(Assign(p, a), U)
+  pm->Add(std::make_shared<SplitAssign>(), OptLevel_1, is_ascend);
 
   // Recognize the formats for all CNodes
   pm->Add(std::make_shared<FormatRecognition>(), OptLevel_1);
@@ -121,8 +126,11 @@ GkPassManagerPtr GraphKernelOptimizer::BuildKernel() const {
 
 void GraphKernelOptimizer::Run(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
-  MS_EXCEPTION_IF_NULL(converter_param_);
-  const CallbackImplRegister callback(
+  if (converter_param_ == nullptr) {
+    converter_param_ = std::make_shared<ConverterPara>();
+    converter_param_->device = "Ascend";
+  }
+  const CallbackImplRegister callback_reg(
     [this]() { return std::static_pointer_cast<Callback>(std::make_shared<CallbackImpl>(converter_param_)); });
 
   auto device = Callback::Instance()->GetTargetFromContext();
@@ -141,6 +149,7 @@ void GraphKernelOptimizer::Run(const FuncGraphPtr &func_graph) {
     mng = Manage(func_graph, true);
     func_graph->set_manager(mng);
   }
+  GkUtils::UpdateFuncGraphManager(mng, func_graph);
   (void)optimizer->Optimize(func_graph);
 }
 }  // namespace graphkernel
@@ -151,7 +160,12 @@ lite::STATUS GraphKernelOptimize(const FuncGraphPtr &func_graph, const std::shar
 #endif
     if (graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
       MS_LOG(INFO) << "Run graphkernel optimization begin.";
-      graphkernel::GraphKernelOptimizer(param).Run(func_graph);
+      auto p = param;
+      if (p == nullptr) {
+        p = std::make_shared<ConverterPara>();
+        p->device = "Ascend";
+      }
+      graphkernel::GraphKernelOptimizer(p).Run(func_graph);
       MS_LOG(INFO) << "Run graphkernel optimization end.";
     }
     return lite::RET_OK;

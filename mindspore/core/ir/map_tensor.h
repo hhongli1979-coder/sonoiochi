@@ -29,9 +29,9 @@
 #include "ir/scalar.h"
 #include "mindapi/base/macros.h"
 #include "utils/shape_utils.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
-using HashTableExportData = std::vector<std::shared_ptr<std::vector<char>>>;
 namespace tensor {
 class MapTensor;
 // Smart pointer for MapTensor.
@@ -155,13 +155,13 @@ class MS_CORE_API MapTensor final : public Tensor {
   ///
   /// \param[in] incremental [bool] False for incremental export, true for full export.
   /// \return The exported data.
-  ExportData Export(bool incremental = false);
+  ExportData Export(bool incremental = false) const;
 
   /// \brief Exported MapTensor data from device.
   ///
   /// \param[in] incremental [bool] True for incremental export, false for full export.
   /// \return The exported data.
-  ExportData ExportDataFromDevice(const DeviceSyncPtr &device_sync, bool incremental);
+  ExportData ExportDataFromDevice(const DeviceSyncPtr &device_sync, bool incremental) const;
 
   /// \brief Get three tensor length from device data with tensor shape and type.
   ///

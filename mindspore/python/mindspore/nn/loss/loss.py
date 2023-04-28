@@ -28,11 +28,10 @@ from mindspore.ops.operations.nn_ops import MultiMarginLoss as MultiMarginLossOp
 from mindspore.ops.operations.nn_ops import MultilabelMarginLoss as MultilabelMarginLossOp
 from mindspore.ops import functional as F
 from mindspore import nn
-from mindspore.ops.primitive import constexpr
+from mindspore.ops.primitive import constexpr, _primexpr
 from mindspore.nn.cell import Cell
 from mindspore.nn.layer.activation import get_activation
-from mindspore._checkparam import Validator as validator
-from mindspore._checkparam import Rel
+from mindspore import _checkparam as validator
 from mindspore import context
 
 
@@ -44,8 +43,8 @@ class LossBase(Cell):
     to apply reduction to loss values.
 
     Args:
-        reduction (str): Type of reduction to be applied to loss. The optional values are "mean", "sum", and "none".
-            Default: "mean".
+        reduction (str): Type of reduction to be applied to loss. The optional values are ``"mean"`` , ``"sum"`` , and
+            ``"none"`` . Default: ``"mean"`` .
 
     Raises:
         ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
@@ -119,7 +118,7 @@ class LossBase(Cell):
                 additional dimensions.
             weights (Union[float, Tensor]): Optional `Tensor` whose rank is either 0, or the same rank as inputs,
                 and must be broadcastable to inputs (i.e., all dimensions must be either `1`,
-                or the same as the corresponding inputs dimension). Default: 1.0.
+                or the same as the corresponding inputs dimension). Default: ``1.0`` .
 
         Returns:
             Return the weighted loss.
@@ -206,9 +205,9 @@ class L1Loss(LossBase):
         \end{cases}
 
     Args:
-        reduction (str): Type of reduction to be applied to loss. The optional values are "mean", "sum", and "none".
-            Default: "mean". If `reduction` is "mean" or "sum", then output a scalar Tensor, if `reduction` is "none",
-            the shape of the output Tensor is the broadcasted shape.
+        reduction (str): Type of reduction to be applied to loss. The optional values are ``"mean"`` , ``"sum"`` , and
+            ``"none"`` . Default: ``"mean"`` . If `reduction` is ``"mean"`` or ``"sum"`` , then output a scalar Tensor,
+            if `reduction` is ``"none"`` , the shape of the output Tensor is the broadcasted shape.
 
     Inputs:
         - **logits** (Tensor) - Predicted value, Tensor of any dimension.
@@ -273,8 +272,8 @@ class MSELoss(LossBase):
         \end{cases}
 
     Args:
-        reduction (str): Type of reduction to be applied to loss. The optional values are "mean", "sum", and "none".
-            Default: "mean".
+        reduction (str): Type of reduction to be applied to loss. The optional values are ``"mean"`` , ``"sum"`` , and
+            ``"none"`` . Default: ``"mean"`` .
 
     Inputs:
         - **logits** (Tensor) - The predicted value of the input. Tensor of any dimension.
@@ -406,8 +405,8 @@ class MAELoss(LossBase):
         \end{cases}
 
     Args:
-        reduction (str): Type of reduction to be applied to loss. The optional values are "mean", "sum", and "none".
-                         Default: "mean".
+        reduction (str): Type of reduction to be applied to loss. The optional values are ``"mean"`` , ``"sum"`` , and
+                         ``"none"`` . Default: ``"mean"`` .
 
     Inputs:
         - **logits** (Tensor) - Tensor of shape :math:`(M, *)` where :math:`*` means, any number of
@@ -468,8 +467,9 @@ class MarginRankingLoss(LossBase):
 
     Args:
         margin (float, optional): Specify the adjustment factor of the operation. Default 0.0.
-        reduction (str, optional): Specifies which reduction to be applied to the output. It must be one of "none",
-            "mean", and "sum", meaning no reduction, reduce mean and sum on output, respectively. Default: "mean".
+        reduction (str, optional): Specifies which reduction to be applied to the output. It must be one of
+            ``"none"`` , ``"mean"`` , and ``"sum"`` , meaning no reduction, reduce mean and sum on output,
+            respectively. Default: ``"mean"`` .
 
     Inputs:
         - **input1** (Tensor) - Tensor of shape :math:`(N, *)` where :math:`*` means, any number
@@ -555,17 +555,17 @@ class SmoothL1Loss(LossBase):
         \end{cases}
 
     .. note::
-        For Ascend platform, the float64 data type of `logits` is not support now.
-        SmoothL1Loss can be regarded as modified version of L1Loss or a combination of L1Loss and L2Loss.
-        L1Loss computes the element-wise absolute difference between two input tensors while L2Loss computes the
-        squared difference between two input tensors. L2Loss often leads to faster convergence but it is less
-        robust to outliers, and the loss function has better robustness.
+        - On the Ascend platform, float64 data type will result in low operator performance.
+        - SmoothL1Loss can be regarded as modified version of L1Loss or a combination of L1Loss and L2Loss.
+        - L1Loss computes the element-wise absolute difference between two input tensors while L2Loss computes the
+        - squared difference between two input tensors. L2Loss often leads to faster convergence but it is less
+        - robust to outliers, and the loss function has better robustness.
 
     Args:
         beta (float): The loss function calculates the threshold of the transformation between L1Loss and L2Loss.
-            Default: 1.0.
-        reduction (str): Type of reduction to be applied to loss. The optional values are "mean", "sum", and "none".
-                         Default: "none".
+            Default: ``1.0`` .
+        reduction (str): Type of reduction to be applied to loss. The optional values are ``"mean"`` , ``"sum"`` , and
+                         ``"none"`` . Default: ``"none"`` .
 
     Inputs:
         - **logits** (Tensor) - Predictive value. Tensor of any dimension. Data type must be one of float16,
@@ -584,7 +584,6 @@ class SmoothL1Loss(LossBase):
         TypeError: If dtype of `logits` is not the same as `labels`.
         ValueError: If `beta` is less than or equal to 0.
         ValueError: If shape of `logits` is not the same as `labels`.
-        TypeError: The float64 data type of `logits` is support on Ascend platform.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -623,7 +622,8 @@ class SoftMarginLoss(LossBase):
     :math:`x.nelement()` represents the number of element of `x` .
 
     Args:
-        reduction (str): Apply specific reduction method to the output: 'none', 'mean', 'sum'. Default: "mean".
+        reduction (str): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` , ``'sum'`` .
+            Default: ``"mean"`` .
 
     Inputs:
         - **logits** (Tensor) - Predict data. Data type must be float16 or float32.
@@ -666,11 +666,11 @@ class SoftmaxCrossEntropyWithLogits(LossBase):
     Measures the distribution error between the probabilities of the input (computed with softmax function) and the
     labels where the classes are mutually exclusive (only one class is positive) using cross entropy loss.
 
-    Typical input into this function is unnormalized scores denoted as x whose shape is (N, C),
+    Typical input into this function is unnormalized scores denoted as x whose shape is :math:`(N, C)` ,
     and the corresponding targets.
 
     Typically, the input to this function is the fractional value of each category and the corresponding target value,
-    and the input format is (N, C).
+    and the input format is :math:`(N, C)` .
 
     For each instance :math:`x_i`, i ranges from 0 to N-1, the loss is given as:
 
@@ -686,13 +686,13 @@ class SoftmaxCrossEntropyWithLogits(LossBase):
         of entry is a valid one.
 
     Args:
-        sparse (bool): Specifies whether labels use sparse format or not. Default: False.
-        reduction (str): Type of reduction to be applied to loss. The optional values are "mean", "sum", and "none".
-            If "none", do not perform reduction. Default: "none".
+        sparse (bool): Specifies whether labels use sparse format or not. Default: ``False`` .
+        reduction (str): Type of reduction to be applied to loss. The optional values are ``"mean"`` , ``"sum"`` , and
+            ``"none"`` . If ``"none"`` , do not perform reduction. Default: ``"none"`` .
 
     Inputs:
-        - **logits** (Tensor) - Tensor of shape (N, C). Data type must be float16 or float32.
-        - **labels** (Tensor) - Tensor of shape (N, ). If `sparse` is True, The type of
+        - **logits** (Tensor) - Tensor of shape :math:`(N, C)` . Data type must be float16 or float32.
+        - **labels** (Tensor) - Tensor of shape :math:`(N, )` . If `sparse` is True, The type of
           `labels` is int32 or int64. Otherwise, the type of `labels` is the same as the type of `logits`.
 
     Outputs:
@@ -772,12 +772,11 @@ class DiceLoss(LossBase):
 
     Args:
         smooth (float): A term added to the denominator to improve numerical stability. Should be greater than 0.
-                        Default: 1e-5.
+                        Default: ``1e-5`` .
 
     Inputs:
-        - **logits** (Tensor) - Tensor of shape :math:`(N, *)` where :math:`*` means, any number of
-          additional dimensions. The data type must be float16 or float32.
-        - **labels** (Tensor) - Tensor of shape :math:`(N, *)`, same shape as the `logits`.
+        - **logits** (Tensor) - Input predicted value. The data type must be float16 or float32.
+        - **labels** (Tensor) - Input target value. Same shape as the `logits`.
           The data type must be float16 or float32.
 
     Outputs:
@@ -808,6 +807,7 @@ class DiceLoss(LossBase):
     def construct(self, logits, label):
         _check_is_tensor('logits', logits, self.cls_name)
         _check_is_tensor('labels', label, self.cls_name)
+        _check_shape(logits.shape, label.shape, self.cls_name)
         if logits.dtype == mstype.uint8:
             raise TypeError(f"For '{self.cls_name}', the dtype of 'logits' can not be uint8.")
         if label.dtype == mstype.uint8:
@@ -822,6 +822,31 @@ class DiceLoss(LossBase):
         return dice_loss
 
 
+@_primexpr
+def _check_shape(logits_shape, label_shape, prim_name=None):
+    """Internal function, used to check whether the shape of logits and labels meets the requirements."""
+    validator.check('logits_shape', logits_shape, 'label_shape', label_shape, prim_name=prim_name)
+
+
+@_primexpr
+def _check_ndim_multi(logits_dim, label_dim, prim_name=None):
+    """Internal function, used to check whether the dimension of logits and label meets the requirements."""
+    msg_prefix = f'For \'{prim_name}\', the' if prim_name else "The"
+    if logits_dim < 2:
+        raise ValueError(f"{msg_prefix} 'logits' dimension must be greater than 1, but got {logits_dim}.")
+    if label_dim < 2:
+        raise ValueError(f"{msg_prefix} 'labels' dimension must be greater than 1, but got {label_dim}.")
+
+
+@_primexpr
+def _check_weights(weight_shape, label_shape, prim_name=None):
+    """Internal function, used to check whether the reduced shape meets the requirements."""
+    msg_prefix = f'For \'{prim_name}\', the' if prim_name else "The"
+    if weight_shape != label_shape:
+        raise ValueError(f"{msg_prefix} weight_shape[0] must be equal to label_shape[1], "
+                         f"but got weight_shape[0]: {weight_shape} and label_shape[1]: {label_shape}.")
+
+
 class MultiClassDiceLoss(LossBase):
     r"""
     When there are multiple classifications, label is transformed into multiple binary classifications by one hot.
@@ -832,11 +857,12 @@ class MultiClassDiceLoss(LossBase):
     Args:
         weights (Union[Tensor, None]): Tensor of shape :math:`(num\_classes, dim)`. The weight shape[0] should be
             equal to labels shape[1].
-            Default: None.
+            Default: ``None`` .
         ignore_indiex (Union[int, None]): Class index to ignore.
-            Default: None.
+            Default: ``None`` .
         activation (Union[str, Cell]): Activate function applied to the output of the fully connected layer, eg. 'ReLU'.
-            Default: 'softmax'. Choose from: ['softmax', 'logsoftmax', 'relu', 'relu6', 'tanh','Sigmoid']
+            Default: ``'softmax'`` . Choose from: [ ``'softmax'`` , ``'logsoftmax'`` , ``'relu'`` , ``'relu6'`` ,
+            ``'tanh'`` , ``'Sigmoid'`` ]
 
     Inputs:
         - **logits** (Tensor) - Tensor of shape :math:`(N, C, *)` where :math:`*` means, any number of additional
@@ -892,6 +918,8 @@ class MultiClassDiceLoss(LossBase):
     def construct(self, logits, label):
         _check_is_tensor('logits', logits, self.cls_name)
         _check_is_tensor('labels', label, self.cls_name)
+        _check_shape(logits.shape, label.shape, self.cls_name)
+        _check_ndim_multi(logits.ndim, label.ndim, self.cls_name)
         total_loss = 0
 
         if self.activation is not None:
@@ -901,6 +929,7 @@ class MultiClassDiceLoss(LossBase):
             if i != self.ignore_indiex:
                 dice_loss = self.binarydiceloss(logits[:, i], label[:, i])
                 if self.weights is not None:
+                    _check_weights(self.weights.shape[0], label.shape[1], self.cls_name)
                     dice_loss *= self.weights[i]
                 total_loss += dice_loss
 
@@ -915,15 +944,15 @@ class SampledSoftmaxLoss(LossBase):
     Args:
         num_sampled (int): The number of classes to randomly sample per batch.
         num_classes (int): The number of possible classes.
-        num_true (int): The number of labels classes per training example. Default: 1.
+        num_true (int): The number of labels classes per training example. Default: ``1`` .
         sampled_values (Union[list, tuple]):  List or tuple of (`sampled_candidates`, `true_expected_count`,
             `sampled_expected_count`) returned by a `*CandidateSampler` function.
             Default to None, `UniformCandidateSampler` is applied.
         remove_accidental_hits (bool): Whether to remove "accidental hits"
-            where a sampled class equals to one of the labels classes. Default: True.
+            where a sampled class equals to one of the labels classes. Default: ``True`` .
         seed (int): Random seed for candidate sampling. Default: 0
-        reduction (str): Type of reduction to be applied to loss. The optional values are "mean", "sum", and "none".
-            If "none", do not perform reduction. Default: "none".
+        reduction (str): Type of reduction to be applied to loss. The optional values are ``"mean"`` , ``"sum"`` , and
+            ``"none"`` . If ``"none"`` , do not perform reduction. Default: ``"none"`` .
 
     Inputs:
         - **weights** (Tensor) - Tensor of shape :math:`(C, dim)`.
@@ -1064,7 +1093,7 @@ class SampledSoftmaxLoss(LossBase):
             sampled_values: A tuple of (`sampled_candidates`, `true_expected_count`,
                 `sampled_expected_count`) returned by a `UniformCandidateSampler` function.
             subtract_log_q: A `bool`. whether to subtract the log expected count of
-                the labels in the sample to get the logits of the true labels. Default: True.
+                the labels in the sample to get the logits of the true labels. Default: ``True`` .
         Returns:
             out_logits: `Tensor` object with shape
                 `[batch_size, num_true + num_sampled]`
@@ -1159,13 +1188,13 @@ class TripletMarginWithDistanceLoss(LossBase):
 
     Args:
         distance_function (callable): The distance function needed to calculate the margin loss of a triplet.
-            if no distance metric is specified, the pairwise distance will be used. Default: None.
+            if no distance metric is specified, the pairwise distance will be used. Default: ``None`` .
         swap (bool): The distance swap is described in detail in the paper
             `Learning shallow convolutional feature descriptors with triplet losses` by
-            V. Balntas, E. Riba et al. Default: False.
+            V. Balntas, E. Riba et al. Default: ``False`` .
         reduction (str): Apply specific reduction method to the output:
-            'none', 'mean', 'sum'. Default: 'mean'.
-        margin (float): Make a margin between the positive pair and the negative pair. Default: 1.0.
+            ``'none'`` , ``'mean'`` , ``'sum'`` . Default: ``'mean'`` .
+        margin (float): Make a margin between the positive pair and the negative pair. Default: ``1.0`` .
 
     Inputs:
         - **x** (Tensor) - A sample randomly selected from the training set. Data type must be BasicType.
@@ -1262,11 +1291,12 @@ class PoissonNLLLoss(LossBase):
         will have a different range of return values and results different from those under GPU and CPU.
 
     Args:
-        log_input (bool, optional): Whether use log input. Default: True.
-        full (bool, optional): Whether include the Stirling approximation term in the loss calculation. Default: False.
-        eps (float, optional): Lower bound of `input` when calculating logarithms. Default: 1e-08.
+        log_input (bool, optional): Whether use log input. Default: ``True`` .
+        full (bool, optional): Whether include the Stirling approximation term in the loss calculation.
+            Default: ``False`` .
+        eps (float, optional): Lower bound of `input` when calculating logarithms. Default: ``1e-08`` .
         reduction (str, optional): Apply specific reduction method to the output:
-            'none', 'mean', 'sum'. Default: 'mean'.
+            ``'none'`` , ``'mean'`` , ``'sum'`` . Default: ``'mean'`` .
 
     Inputs:
         - **input** (Tensor) - The input Tensor. The shape can be any number of dimensions.
@@ -1348,10 +1378,10 @@ class MultiLabelSoftMarginLoss(LossBase):
     label :math:`y`. `weight` will multiply to the loss of each class if given.
 
     Args:
-        weight (Union[Tensor, int, float]): The manual rescaling weight given to each class. Default: None.
+        weight (Union[Tensor, int, float]): The manual rescaling weight given to each class. Default: ``None`` .
         reduction (str): Specifies which reduction to be applied to the output. It must be one of
-            'none', 'mean', and 'sum', meaning no reduction, reduce mean and sum on output, respectively.
-            Default: 'mean'.
+            ``'none'`` , ``'mean'`` , and ``'sum'`` , meaning no reduction, reduce mean and sum on output,
+            respectively. Default: ``'mean'`` .
 
     Inputs:
         - **x** (Tensor) - A tensor of shape (N, C), where N is batch size and C is number
@@ -1402,22 +1432,24 @@ class MultiMarginLoss(LossBase):
     where :math:`x \in \left\{0, \; \cdots , \; \text{x.size}(0) - 1\right\}`
     and :math:`i \neq y`.
 
-    Optionally, you can give non-equal weighting on the classes by passing
-    a 1D input `weight` tensor w into the constructor.
-
     Args:
-        p (int): Optional. The norm degree for pairwise distance. Should be 1 or 2. Default: 1.
-        margin (float): Optional. A parameter to change pairwise distance. Default: 1.0.
-        reduction (str): Apply specific reduction method to the output: 'none', 'mean', 'sum'. Default: "mean".
+        p (int, optional): The norm degree for pairwise distance. Should be 1 or 2. Default: ``1`` .
+        margin (float, optional): A parameter to change pairwise distance. Default: 1.0.
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: the sum of the output will be divided by the number of elements in the output.
+            - ``'sum'``: the output will be summed.
+
         weight (Tensor, optional): The rescaling weight to each class with shape :math:`(C,)`. Data type only
-            support float32, float16 or float64. Default: None.
+            support float32, float16 or float64. Default: ``None`` , all classes are weighted equally.
 
     Inputs:
         - **x** (Tensor) - Input x, with shape :math:`(N, C)`. Data type only support float32, float16 or float64.
+          x is :math:`x` in the above formula.
         - **target** (Tensor) - Ground truth labels, with shape :math:`(N,)`. Data type only support int64. The
-          value of target should be non-negative, less than C.
-        - **weight** (Tensor, optional) - The rescaling weight to each class with shape :math:`(C,)`. Data type only
-          support float32, float16 or float64. Default: None.
+          value of target should be non-negative, less than C. `target` is :math:`y` in the above formula.
 
     Outputs:
         Tensor, When `reduction` is 'none', the shape is :math:`(N,)`.
@@ -1464,7 +1496,7 @@ class MultiMarginLoss(LossBase):
         if not weight_one:
             _check_is_tensor('weight', weight, self.cls_name)
         else:
-            weight = self.generate_ones(x.dtype, x[0].shape, 1)
+            weight = self.generate_ones(x.dtype, x.astype('float32')[0].shape, 1)
         loss = self.multi_margin_loss(x, target, weight)
         return loss
 
@@ -1497,9 +1529,9 @@ class BCELoss(LossBase):
 
     Args:
         weight (Tensor, optional): A rescaling weight applied to the loss of each batch element.
-            And it must have the same shape and data type as `inputs`. Default: None
+            And it must have the same shape and data type as `inputs`. Default: ``None`` .
         reduction (str): Specifies the reduction to be applied to the output.
-            Its value must be one of 'none', 'mean', 'sum'. Default: 'mean'.
+            Its value must be one of ``'none'`` , ``'mean'`` , ``'sum'`` . Default: ``'mean'`` .
 
     Inputs:
         - **logits** (Tensor) - The input tensor with shape :math:`(N, *)` where :math:`*` means, any number
@@ -1548,6 +1580,12 @@ class BCELoss(LossBase):
             weight = self.weight
         loss = self.binary_cross_entropy(logits, labels, weight)
         return loss
+
+
+@_primexpr
+def _check_reduced_shape_valid(ori_shape, reduced_shape, axis, cls_name, arg_name1, arg_name2):
+    """Internal function, used to check whether the reduced shape meets the requirements."""
+    validator.check_reduce_shape(ori_shape, reduced_shape, axis, cls_name, arg_name1, arg_name2)
 
 
 class CosineEmbeddingLoss(LossBase):
@@ -1602,13 +1640,14 @@ class CosineEmbeddingLoss(LossBase):
         self.reduce_sum = P.ReduceSum()
         self.maximum = P.Maximum()
         validator.check_value_type("margin", margin, [float], self.cls_name)
-        self.margin = validator.check_float_range(margin, -1.0, 1.0, Rel.INC_BOTH, "margin", self.cls_name)
+        self.margin = validator.check_float_range(margin, -1.0, 1.0, validator.INC_BOTH, "margin", self.cls_name)
 
     def construct(self, logits_x1, logits_x2, labels):
         _check_is_tensor('logits_x1', logits_x1, self.cls_name)
         _check_is_tensor('logits_x2', logits_x2, self.cls_name)
         _check_is_tensor('labels', labels, self.cls_name)
         inner.same_type_shape_(logits_x1, logits_x2)
+        _check_reduced_shape_valid(F.shape(logits_x1), F.shape(labels), (1,), self.cls_name, "logits_x1", "labels")
         # if labels > 0, 1-cosine(logits_x1, logits_x2)
         # else, max(0, cosine(logits_x1, logits_x2)-margin)
         prod_sum = self.reduce_sum(logits_x1 * logits_x2, (1,))
@@ -1652,8 +1691,8 @@ class MultilabelMarginLoss(LossBase):
         number of target classes.
 
     Args:
-        reduction (str, optional): Apply specific reduction method to the output: 'none', 'mean', 'sum'.
-            Default: "mean".
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``"mean"`` .
 
     Inputs:
         - **x** (Tensor) - Predict data. Tensor of shape :math:`(C)` or :math:`(N, C)`, where :math:`N`
@@ -1717,14 +1756,14 @@ class BCEWithLogitsLoss(LossBase):
         \end{cases}
 
     Args:
-        reduction (str): Type of reduction to be applied to loss. The optional values are 'mean', 'sum', and 'none'.
-            If 'none', do not perform reduction. Default: 'mean'.
+        reduction (str): Type of reduction to be applied to loss. The optional values are ``'mean'`` , ``'sum'`` , and
+            ``'none'`` . If ``'none'`` , do not perform reduction. Default: ``'mean'`` .
         weight (Tensor, optional): A rescaling weight applied to the loss of each batch element.
             If not None, it can be broadcast to a tensor with shape of `logits`,
-            data type must be float16 or float32. Default: None.
+            data type must be float16 or float32. Default: ``None`` .
         pos_weight (Tensor, optional): A weight of positive examples. Must be a vector with length equal to the
             number of classes. If not None, it must be broadcast to a tensor with shape of `logits`, data type
-            must be float16 or float32. Default: None.
+            must be float16 or float32. Default: ``None`` .
 
     Inputs:
         - **logits** (Tensor) - Input logits with shape :math:`(N, *)` where :math:`*` means, any number
@@ -1786,6 +1825,32 @@ class BCEWithLogitsLoss(LossBase):
         return loss
 
 
+@_primexpr
+def _check_ndim(logits_nidm, labels_ndim, prime_name=None):
+    '''Internal function, used to check whether the dimension of logits and labels meets the requirements.'''
+    msg_prefix = f'For \'{prime_name}\', the' if prime_name else "The"
+    if logits_nidm < 2 or logits_nidm > 4:
+        raise ValueError(f"{msg_prefix} dimensions of 'logits' must be in [2, 4], but got "
+                         f"dimension of 'logits' {logits_nidm}.")
+    if labels_ndim < 2 or labels_ndim > 4:
+        raise ValueError(f"{msg_prefix} dimensions of 'labels' must be in [2, 4], but got "
+                         f"dimension of 'labels' {labels_ndim}.")
+    if logits_nidm != labels_ndim:
+        raise ValueError(f"{msg_prefix} dimensions of 'logits' and 'labels' must be equal, but got "
+                         f"dimension of 'logits' {logits_nidm} and dimension of 'labels' {labels_ndim}.")
+
+
+@_primexpr
+def _check_channel_and_shape(logits, labels, prime_name=None):
+    '''Internal function, used to check whether the channels or shape of logits and labels meets the requirements.'''
+    msg_prefix = f'For \'{prime_name}\', the' if prime_name else "The"
+    if logits == 1:
+        raise ValueError(f"{msg_prefix} 'logits'.shape[1] cannot be one, but got {logits}.")
+    if labels not in (1, logits):
+        raise ValueError(f"{msg_prefix} 'labels'.shape[1] must be one or equal to 'logits'.shape[1]: {logits}, "
+                         f"but got {labels}.")
+
+
 @constexpr
 def _check_input_dtype(labels_dtype, cls_name):
     """Internal function, used to check whether the data type of labels meets the requirements."""
@@ -1806,11 +1871,11 @@ class FocalLoss(LossBase):
         FL(p_t) = -(1-p_t)^\gamma log(p_t)
 
     Args:
-        gamma (float): Gamma is used to adjust the steepness of weight curve in focal loss. Default: 2.0.
+        gamma (float): Gamma is used to adjust the steepness of weight curve in focal loss. Default: ``2.0`` .
         weight (Union[Tensor, None]): A rescaling weight applied to the loss of each batch element. The dimension of
-                                      weight should be 1. If None, no weight is applied. Default: None.
+                                      weight should be 1. If None, no weight is applied. Default: ``None`` .
         reduction (str): Type of reduction to be applied to loss. The optional values are "mean", "sum", and "none".
-                         If "none", do not perform reduction. Default: "mean".
+                         If "none", do not perform reduction. Default: ``"mean"`` .
 
     Inputs:
         - **logits** (Tensor) - Tensor of shape should be :math:`(N, C)` or :math:`(N, C, H)` or :math:`(N, C, H, W)`.
@@ -1869,6 +1934,8 @@ class FocalLoss(LossBase):
         _check_is_tensor('logits', logits, self.cls_name)
         _check_is_tensor('labels', labels, self.cls_name)
         labelss = labels
+        _check_ndim(logits.ndim, labelss.ndim, self.cls_name)
+        _check_channel_and_shape(logits.shape[1], labelss.shape[1], self.cls_name)
         _check_input_dtype(self.dtype(labelss), self.cls_name)
 
         if logits.ndim > 2:
@@ -1932,11 +1999,11 @@ class HuberLoss(LossBase):
         \end{cases}
 
     Args:
-        reduction (str): Type of reduction to be applied to loss. The optional values are "mean", "sum", and "none".
-            Default: "mean". If `reduction` is "mean" or "sum", then output a scalar Tensor, if `reduction` is "none",
-            the shape of the output Tensor is the broadcasted shape.
+        reduction (str): Type of reduction to be applied to loss. The optional values are ``"mean"`` , ``"sum"`` , and
+            ``"none"`` . Default: ``"mean"``. If `reduction` is ``"mean"`` or ``"sum"`` , then output a scalar Tensor,
+            if `reduction` is ``"none"`` , the shape of the output Tensor is the broadcasted shape.
         delta (Union[int, float]): The threshold to change between two type of loss.
-            The value must be positive. Default: 1.0.
+            The value must be positive. Default: ``1.0`` .
 
     Inputs:
         - **logits** (Tensor) - Predicted value, Tensor of any dimension. The data type must be float16 or float32.
@@ -2017,13 +2084,14 @@ class TripletMarginLoss(LossBase):
         d(x_i, y_i) = \left\lVert {\bf x}_i - {\bf y}_i \right\rVert_p
 
     Args:
-        p (int, optional): The degree of norm for pairwise distance. Default: 2.
-        eps (float, optional): Add small value to avoid division by zero. Default: 1e-06.
+        p (int, optional): The degree of norm for pairwise distance. Default: ``2`` .
+        eps (float, optional): Add small value to avoid division by zero. Default: ``1e-06`` .
         swap (bool, optional): The distance swap change the negative distance to the distance between positive
-            sample and negative sample. Default: "False".
-        reduction (str, optional): Apply specific reduction method to the output: 'none', 'mean', 'sum'.
-            Default: "mean".
-        margin (Union[Tensor, float]) - Make a margin between the positive pair and the negative pair. Default: 1.0.
+            sample and negative sample. Default: ``"False"`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``"mean"`` .
+        margin (Union[Tensor, float]) - Make a margin between the positive pair and the negative pair.
+            Default: ``1.0`` .
 
     Inputs:
         - **x** (Tensor) - A sample randomly selected from the training set. Data type must be BasicType.
@@ -2033,7 +2101,7 @@ class TripletMarginLoss(LossBase):
         - **negative** (Tensor) - A sample belonging to the different class from `x`, with the same type and shape
           as `x`. :math:`n` in the above formula.
         - **margin** (Union[Tensor, float]) - Make a margin between the positive pair and the negative pair.
-          Default: 1.0.
+          Default: ``1.0`` .
 
     Outputs:
         Tensor. If `reduction` is "none", its shape is :math:`(N)`. Otherwise, a scalar value will be returned.
@@ -2118,11 +2186,11 @@ class NLLLoss(LossBase):
 
     Args:
         weight (Tensor): The rescaling weight to each class. If the value is not None, the shape is :math:`(C,)`.
-            The data type only supports float32 or float16. Default: None.
+            The data type only supports float32 or float16. Default: ``None`` .
         ignore_index (int): Specifies a target value that is ignored (typically for padding value)
-            and does not contribute to the gradient. Default: -100.
-        reduction (str):  Apply specific reduction method to the output: 'none', 'mean', or 'sum'.
-            Default: 'mean'.
+            and does not contribute to the gradient. Default: ``-100`` .
+        reduction (str):  Apply specific reduction method to the output: ``'none'`` , ``'mean'`` , or ``'sum'`` .
+            Default: ``'mean'`` .
 
     Inputs:
         - **logits** (Tensor) - Tensor of shape :math:`(N, C)`
@@ -2260,13 +2328,13 @@ class CrossEntropyLoss(LossBase):
 
     Args:
         weight (Tensor): The rescaling weight to each class. If the value is not None, the shape is (C,).
-            The data type only supports float32 or float16. Default: None.
+            The data type only supports float32 or float16. Default: ``None`` .
         ignore_index (int): Specifies a target value that is ignored (typically for padding value)
-            and does not contribute to the gradient. Default: -100.
-        reduction (str):  Apply specific reduction method to the output: 'none', 'mean', or 'sum'.
-            Default: 'mean'.
+            and does not contribute to the gradient. Default: ``-100`` .
+        reduction (str):  Apply specific reduction method to the output: ``'none'`` , ``'mean'`` , or ``'sum'`` .
+            Default: ``'mean'`` .
         label_smoothing (float): Label smoothing values, a regularization tool used to prevent the model
-            from overfitting when calculating Loss. The value range is [0.0, 1.0]. Default value: 0.0.
+            from overfitting when calculating Loss. The value range is [0.0, 1.0]. Default value: ``0.0`` .
 
     Inputs:
         - **logits** (Tensor) - Tensor of shape :math:`(C,)` :math:`(N, C)` or :math:`(N, C, d_1, d_2, ..., d_K)`,
@@ -2310,7 +2378,7 @@ class CrossEntropyLoss(LossBase):
         super().__init__(reduction)
         validator.check_value_type('ignore_index', ignore_index, int, self.cls_name)
         validator.check_value_type('label_smoothing', label_smoothing, float, self.cls_name)
-        validator.check_float_range(label_smoothing, 0.0, 1.0, Rel.INC_BOTH, 'label_smoothing', self.cls_name)
+        validator.check_float_range(label_smoothing, 0.0, 1.0, validator.INC_BOTH, 'label_smoothing', self.cls_name)
 
         if weight is not None:
             validator.check_value_type("weight", weight, [Tensor], self.cls_name)
@@ -2364,11 +2432,11 @@ class KLDivLoss(LossBase):
 
     Args:
         reduction (str): Specifies the reduction to be applied to the output.
-            Default: 'mean'.
+            Default: ``'mean'`` .
 
-            - On Ascend, the value of `reduction` must be one of 'batchmean', 'none' or 'sum'.
-            - On GPU, the value of `reduction` must be one of 'mean', 'none' or 'sum'.
-            - On CPU, the value of `reduction` must be one of 'mean', 'batchmean', 'none' or 'sum'.
+            - On Ascend, the value of `reduction` must be one of ``'batchmean'`` , ``'none'`` or ``'sum'`` .
+            - On GPU, the value of `reduction` must be one of ``'mean'`` , ``'none'`` or ``'sum'`` .
+            - On CPU, the value of `reduction` must be one of ``'mean'`` , ``'batchmean'`` , ``'none'`` or ``'sum'`` .
 
     Inputs:
         - **logits** (Tensor) - The input Tensor. The data type must be float16, float32 or float64.
@@ -2416,11 +2484,11 @@ class CTCLoss(LossBase):
     Recurrent Neural Networks <http://www.cs.toronto.edu/~graves/icml_2006.pdf>`_ .
 
     Args:
-        blank (int, optional): The blank label. Default: 0.
+        blank (int, optional): The blank label. Default: ``0`` .
         reduction (str, optional): Implements the reduction method to the output with
-            'none', 'mean', or 'sum'. Default: 'mean'.
+            ``'none'`` , ``'mean'`` , or ``'sum'`` . Default: ``'mean'`` .
         zero_infinity (bool, optional): If loss is infinite, this parameter determines whether to set that loss
-            and its correlated gradient to zero. Default: False.
+            and its correlated gradient to zero. Default: ``False`` .
 
     Inputs:
         - **log_probs** (Tensor) - A tensor of shape :math:`(T, N, C)` or :math:`(T, C)`, where T is length of input,
@@ -2439,9 +2507,9 @@ class CTCLoss(LossBase):
         TypeError: If the dtype of `log_probs` is not float or double.
         TypeError: If the dtype of `targets`, `input_lengths` or `target_lengths` is not int32 or int64.
         ValueError: If `reduction` is not "none", "mean" or "sum".
-        ValueError: If the types of `targets`, `input_lengths` or `target_lengths` are different.
         ValueError: If the value of `blank` is not in range [0, C). C is number of classes of `log_probs` .
-        ValueError: If the dimension of `targets` is not one when the shape of `log_prob` is :math:`(T, C)`.
+        ValueError: If the shape of `log_probs` is :math:`(T, C)`, the dimension of `targets` is not 1 or 2.
+        ValueError: If the shape of `log_probs` is :math:`(T, C)`, the first dimension of 2-D `target` is not 1.
         RuntimeError: If any value of `input_lengths` is larger than T. T is length of `log_probs` .
         RuntimeError: If any target_lengths[i] is not in range [0, input_length[i]].
 
@@ -2492,14 +2560,18 @@ class CTCLoss(LossBase):
         _check_is_tensor('log_probs', log_probs, self.cls_name)
         _check_is_tensor('targets', targets, self.cls_name)
         if log_probs.ndim == 2:
-            if targets.ndim > 1:
-                raise ValueError("For CTCLoss, when the shape of log_probs is (T, C), the dimension of targets should"
-                                 "be equal to one.")
+            if targets.ndim > 2:
+                raise ValueError(f"For CTCLoss, when the shape of log_probs is (T, C), the dimension of targets should"
+                                 f"be 1 or 2, but got {targets.ndim}.")
+            if targets.ndim == 2 and targets.shape[0] != 1:
+                raise ValueError(f"For CTCLoss, the first dimension of 2-D targets should be 1,"
+                                 f"but got {targets.shape[0]}.")
+            if targets.ndim == 1:
+                targets = targets.expand_dims(0)
             log_probs = log_probs.expand_dims(-2)
-            targets = targets.expand_dims(0)
             neg_log_hood, _ = F.ctc_loss(log_probs, targets, input_lengths, target_lengths, self.blank, self.reduction,
                                          self.zero_infinity)
-            return neg_log_hood.squeeze()
+            return neg_log_hood.squeeze(axis=0)
         neg_log_hood, _ = F.ctc_loss(log_probs, targets, input_lengths, target_lengths, self.blank, self.reduction,
                                      self.zero_infinity)
         return neg_log_hood
@@ -2523,10 +2595,11 @@ class GaussianNLLLoss(LossBase):
     their shapes must allow correct broadcasting.
 
     Keyword Args:
-        full (bool): Whether include the constant term in the loss calculation. When :math:`full=True`,
-            the constant term `const.` will be :math:`0.5 * log(2\pi)`. Default: False.
-        eps (float): Used to improve the stability of log function. Default: 1e-6.
-        reduction (str): Apply specific reduction method to the output: 'none', 'mean', or 'sum'. Default: 'mean'.
+        full (bool, optional): Whether include the constant term in the loss calculation. When :math:`full=True`,
+            the constant term `const.` will be :math:`0.5 * log(2\pi)`. Default: ``False`` .
+        eps (float, optional): Used to improve the stability of log function. Default: ``1e-6`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` , or
+            ``'sum'`` . Default: ``'mean'`` .
 
     Inputs:
         - **logits** (Tensor) - Tensor of shape :math:`(N, *)` or :math:`(*)` where :math:`*` means any number of
@@ -2575,7 +2648,7 @@ class GaussianNLLLoss(LossBase):
 
     def __init__(self, *, full=False, eps=1e-6, reduction='mean'):
         super(GaussianNLLLoss, self).__init__()
-        validator.check_float_range(eps, 0, float('inf'), Rel.INC_NEITHER, "eps", self.cls_name)
+        validator.check_float_range(eps, 0, float('inf'), validator.INC_NEITHER, "eps", self.cls_name)
         validator.check_value_type('full', full, [bool], self.cls_name)
         validator.check_string(reduction, ['none', 'mean', 'sum'], 'reduction', 'gaussian_nll_loss')
         self.full = full
@@ -2614,13 +2687,15 @@ class HingeEmbeddingLoss(LossBase):
 
     Args:
         margin (float, int): Threshold defined by Hinge Embedding Loss :math:`margin`.
-            Represented as :math:`\Delta` in the formula. Default: 1.0.
-        reduction (str): Specify the computing method to be applied to the outputs: 'none', 'mean', or 'sum'.
-            Default: 'mean'.
+            Represented as :math:`\Delta` in the formula. Default: ``1.0`` .
+        reduction (str): Specify the computing method to be applied to the outputs: ``'none'`` , ``'mean'`` , or
+            ``'sum'`` . Default: ``'mean'`` .
 
     Inputs:
-        - **logits** (Tensor) - Tensor of shape :math:`(*)` where :math:`*` means any number of dimensions.
-        - **labels** (Tensor) - Same shape as the logits, contains -1 or 1.
+        - **logits** (Tensor) - The predicted value, expressed as :math:`x` in the equation.
+          Tensor of shape :math:`(*)` where :math:`*` means any number of dimensions.
+        - **labels** (Tensor) - Label value, represented as :math:`y` in the equation.
+          Same shape as the logits, contains -1 or 1.
 
     Returns:
         Tensor or Tensor scalar, the computed loss depending on :math:`reduction`.
@@ -2635,7 +2710,7 @@ class HingeEmbeddingLoss(LossBase):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
-    Examplse:
+    Examples:
         >>> import numpy as np
         >>> from mindspore import Tensor
         >>> import mindspore.nn as nn

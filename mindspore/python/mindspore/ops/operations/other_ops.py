@@ -17,10 +17,12 @@
 import functools
 from mindspore import log as logger
 from mindspore.ops import signature as sig
-from mindspore._checkparam import Validator as validator, Rel
+from mindspore import _checkparam as validator
 from mindspore.common import dtype as mstype
+from mindspore.common._decorator import deprecated
 from mindspore.ops.primitive import Primitive, PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
 from mindspore.ops.operations._pyfunc_registry import add_pyfunc
+from mindspore._c_expression import typing
 
 
 class Assign(Primitive):
@@ -28,6 +30,14 @@ class Assign(Primitive):
     Assigns `Parameter` with a value.
 
     Refer to :func:`mindspore.ops.assign` for more details.
+
+    Inputs:
+        - **variable** (Parameter) - The `Parameter`. :math:`(N,*)` where :math:`*` means,
+          any number of additional dimensions, its rank should be less than 8.
+        - **value** (Tensor) - The value to be assigned, has the same shape with `variable`.
+
+    Outputs:
+        Tensor, has the same data type and shape as original `variable`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -114,8 +124,8 @@ class BoundingBoxEncode(PrimitiveWithInfer):
     and this offset will be used as a variable for the loss.
 
     Args:
-        means (tuple): Means for encoding bounding boxes calculation. Default: (0.0, 0.0, 0.0, 0.0).
-        stds (tuple): The standard deviations of deltas calculation. Default: (1.0, 1.0, 1.0, 1.0).
+        means (tuple): Means for encoding bounding boxes calculation. Default: ``(0.0, 0.0, 0.0, 0.0)`` .
+        stds (tuple): The standard deviations of deltas calculation. Default: ``(1.0, 1.0, 1.0, 1.0)`` .
 
     Inputs:
         - **anchor_box** (Tensor) - Anchor boxes. The shape of anchor_box must be :math:`(n, 4)`.
@@ -163,9 +173,9 @@ class BoundingBoxDecode(Primitive):
 
     Args:
         max_shape (tuple): The max size limit for decoding box calculation.
-        means (tuple): The means of deltas calculation. Default: (0.0, 0.0, 0.0, 0.0).
-        stds (tuple): The standard deviations of deltas calculation. Default: (1.0, 1.0, 1.0, 1.0).
-        wh_ratio_clip (float): The limit of width and height ratio for decoding box calculation. Default: 0.016.
+        means (tuple): The means of deltas calculation. Default: ``(0.0, 0.0, 0.0, 0.0)`` .
+        stds (tuple): The standard deviations of deltas calculation. Default: ``(1.0, 1.0, 1.0, 1.0)`` .
+        wh_ratio_clip (float): The limit of width and height ratio for decoding box calculation. Default: ``0.016`` .
 
     Inputs:
         - **anchor_box** (Tensor) - Anchor boxes. The shape of `anchor_box` must be :math:`(n, 4)`.
@@ -233,22 +243,22 @@ class SampleDistortedBoundingBoxV2(Primitive):
 
     Args:
         seed (int, optional): Random number seed. If either `seed` or `seed2` is set to a non-zero value,
-            the seed is to the given value. Otherwise, a random seed is uesed. Default: 0.
-        seed2 (int, optional): The second seed to avoid seed collision. Default: 0.
+            the seed is to the given value. Otherwise, a random seed is uesed. Default: ``0`` .
+        seed2 (int, optional): The second seed to avoid seed collision. Default: ``0`` .
         aspect_ratio_range (Union[list(float), tuple(float)], optional): Specifying the valild range of aspect
             ratio of cropped area. Aspect ratio of area = area_width / area_height. The value of this
-            attribute should be positive. Default: (0.75, 1.33).
+            attribute should be positive. Default: ``(0.75, 1.33)`` .
         area_range (Union[list(float), tuple(float)], optional): The cropped area of the image must contain a
             fraction of the supplied image within this range. The value of this attribute should
-            be in range (0.0, 1.0]. Default: (0.05, 1.0).
+            be in range (0.0, 1.0]. Default: ``(0.05, 1.0)`` .
         max_attempts (int, optional): A poditive integer specifies the number of attempts that will be made to
             generate a cropped region of the image based on the given constraints. If the maximum number of
             attempts is exceeded without success, the function will return the entire original image.
-            Default: 100.
+            Default: ``100`` .
         use_image_if_no_bounding_boxes (bool, optional): Controls behavior if no bounding boxes supplied.
             If no bounding boxes supplied (`bounding_boxes` in shape :math:`(0, N, 4)` or :math:`(batch, 0, 4)`), and
             this attribute is set True, then assume an implicit bounding box covering the
-            whole input, else if this attribute is set False, then raise an error. Default: False.
+            whole input, else if this attribute is set False, then raise an error. Default: ``False`` .
 
     Inputs:
         - **image_size** (Tensor) - 1-D Tensor, containing [height, width, channels]. The value of this input
@@ -345,8 +355,8 @@ class CheckValid(Primitive):
     Inputs:
         - **bboxes** (Tensor) - Bounding boxes tensor with shape :math:`(N, 4)`. :math:`N` indicates the number of
           bounding boxes, the value "4" indicates "x0", "x1", "y0", and "y1". Data type must be float16 or float32.
-        - **img_metas** (Tensor) - Raw image size information with the format of (height, width, ratio), specifying
-          the valid boundary(height * ratio, width * ratio). Data type must be float16 or float32.
+        - **img_metas** (Tensor) - Raw image size information with the format of :math:`(height, width, ratio)`,
+          specifying the valid boundary :math:`(height * ratio, width * ratio)`. Data type must be float16 or float32.
 
     Outputs:
         Tensor, with shape of :math:`(N,)` and dtype of bool, specifying whether the bounding boxes is in the image.
@@ -394,6 +404,20 @@ class IOU(Primitive):
     predicted regions.
 
     Refer to :func:`mindspore.ops.iou` for more details.
+
+    Args:
+        mode (string): The mode is used to specify the calculation method,
+                       now supporting ``'iou'`` (intersection over union) or ``'iof'``
+                       (intersection over foreground) mode. Default: ``'iou'`` .
+
+    Inputs:
+        - **anchor_boxes** (Tensor) - Anchor boxes, tensor of shape (N, 4). "N" indicates the number of anchor boxes,
+          and the value "4" refers to "x0", "y0", "x1", and "y1". Data type must be float16 or float32.
+        - **gt_boxes** (Tensor) - Ground truth boxes, tensor of shape (M, 4). "M" indicates the number of ground
+          truth boxes, and the value "4" refers to "x0", "y0", "x1", and "y1". Data type must be float16 or float32.
+
+    Outputs:
+        Tensor, the 'iou' values, tensor of shape (M, N), with the same data type as `anchor_boxes`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -552,6 +576,12 @@ class StopGradient(Primitive):
 
     Refer to :func:`mindspore.ops.stop_gradient` for more details.
 
+    Inputs:
+        - **value** (Any) - The value whose effect on the gradient to be eliminated.
+
+    Outputs:
+        The same as `value`.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -620,10 +650,10 @@ class ConfusionMatrix(PrimitiveWithInfer):
         validator.check_value_type("dtype", dtype, [str], self.name)
 
     def infer_shape(self, labels, predictions, weights=None):
-        validator.check('labels dimension', len(labels), '', 1, Rel.EQ, self.name)
-        validator.check('labels shape', labels, 'predictions shape', predictions, Rel.EQ, self.name)
+        validator.check('labels dimension', len(labels), '', 1, validator.EQ, self.name)
+        validator.check('labels shape', labels, 'predictions shape', predictions, validator.EQ, self.name)
         if weights is not None:
-            validator.check('labels shape', labels, 'weights shape', weights, Rel.EQ, self.name)
+            validator.check('labels shape', labels, 'weights shape', weights, validator.EQ, self.name)
         ret = (self.num_classes, self.num_classes)
         return ret
 
@@ -642,9 +672,9 @@ class Push(PrimitiveWithInfer):
     Pushes the inputs of the corresponding optimizer to parameter server.
 
     Args:
-        optim_type (string): The optimizer type. Default: 'ApplyMomentum'.
+        optim_type (string): The optimizer type. Default: ``'ApplyMomentum'`` .
         only_shape_indices (list): The indices of input of which only shape
-                                   will be pushed to parameter server. Default: None.
+                                   will be pushed to parameter server. Default: ``None`` .
 
     Inputs:
         - **optim_inputs** (tuple) - The inputs for this kind of optimizer.
@@ -695,13 +725,10 @@ class Pull(PrimitiveWithInfer):
 
 class identity(Primitive):
     """
-    Makes a identify primitive, used for pynative mode.
+    The `mindspore.ops.identity` interface is deprecated, please use the :class:`mindspore.nn.Identity` instead.
 
-    Inputs:
-        - **x** (Any) - identity input value.
-
-    Outputs:
-        The same as input.
+    Supported Platforms:
+        Deprecated
     """
 
     # Side effect will propagated from the first argument to return value.
@@ -712,6 +739,7 @@ class identity(Primitive):
         """Initialize identity."""
         self.add_prim_attr('side_effect_propagate', 1)
 
+    @deprecated('2.0', 'nn.Identity', False)
     def __call__(self, x):
         return x
 
@@ -808,10 +836,11 @@ class PyFunc(PrimitiveWithInfer):
         self.add_prim_attr('out_shapes', out_shapes)
         validator.check_value_type("in_types", in_types, [list, tuple], self.name)
         validator.check_value_type("in_shapes", in_shapes, [list, tuple], self.name)
-        validator.check("in_types length", len(in_types), "in_shapes length", len(in_shapes), Rel.EQ, self.name)
+        validator.check("in_types length", len(in_types), "in_shapes length", len(in_shapes), validator.EQ, self.name)
         validator.check_value_type("out_types", out_types, [list, tuple], self.name)
         validator.check_value_type("out_shapes", out_shapes, [list, tuple], self.name)
-        validator.check("out_types length", len(out_types), "out_shapes length", len(out_shapes), Rel.EQ, self.name)
+        validator.check("out_types length", len(out_types), "out_shapes length",
+                        len(out_shapes), validator.EQ, self.name)
         self.add_prim_attr("side_effect_io", stateful)
         self.add_prim_attr("primitive_target", "CPU")
         fake_output = False
@@ -833,8 +862,9 @@ class PyFunc(PrimitiveWithInfer):
 
     def infer_dtype(self, *args):
         if self.out_shapes:
-            return tuple(self.out_types)
+            dtype_list = tuple([typing.TensorType(dtype) for dtype in self.out_types])
+            return dtype_list
 
         logger.warning("The function output are empty tuple. Add a placeholder instead. "
                        "Do not use it as it could be any uninitialized data.")
-        return (mstype.int32,)
+        return (typing.TensorType(mstype.int32),)

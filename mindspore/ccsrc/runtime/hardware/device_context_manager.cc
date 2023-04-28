@@ -223,7 +223,7 @@ bool TestLoadDynamicLib(const std::string &plugin_file, std::string *err_msg) {
     }
     auto read_size = read(pipe_fd[0], buffer.data(), buffer.size());
     if (read_size <= 0) {
-      MS_LOG(WARNING) << "Read from pipe failed, ret = " << errno << ", reason = " << strerror(errno);
+      MS_LOG(INFO) << "Read from pipe failed, ret = " << errno << ", reason = " << strerror(errno);
       return false;
     } else {
       buffer.resize(read_size);
@@ -467,7 +467,9 @@ void DeviceContextManager::BindDeviceCtx() const {
   for (auto &iter : device_contexts_) {
     MS_EXCEPTION_IF_NULL(iter.second);
     MS_EXCEPTION_IF_NULL(iter.second->device_res_manager_);
-    iter.second->device_res_manager_->BindDeviceToCurrentThread(true);
+    if (!iter.second->device_res_manager_->BindDeviceToCurrentThread(true)) {
+      MS_LOG(EXCEPTION) << "Bind device failed";
+    }
   }
 }
 

@@ -6,6 +6,7 @@
 "mindspore/model_zoo/"                                                                                  "import-self"
 "mindspore/tests/"                                                                                      "missing-docstring"
 "mindspore/tests/"                                                                                      "import-self"
+"mindspore/"                                                                                            "consider-using-in"
 
 # Mindspore
 "mindspore/mindspore/python/mindspore/_check_deps_version.py"                                                            "broad-except"
@@ -22,6 +23,7 @@
 "mindspore/mindspore/python/mindspore/ops/operations"                                                                    "super-init-not-called"
 "mindspore/mindspore/python/mindspore/ops/operations/_quant_ops.py"                                                      "unused-import"
 "mindspore/mindspore/python/mindspore/ops/operations/nn_ops.py"                                                          "redefined-builtin"
+"mindspore/mindspore/python/mindspore/ops/operations/nn_ops.py"                                                          "pointless-string-statement"
 "mindspore/mindspore/python/mindspore/ops/operations/array_ops.py"                                                       "missing-docstring"
 "mindspore/mindspore/python/mindspore/ops/operations/_inner_ops.py"                                                      "dangerous-default-value"
 "mindspore/mindspore/python/mindspore/ops/operations/_thor_ops.py"                                                       "dangerous-default-value"
@@ -57,7 +59,7 @@
 "mindspore/model_zoo/official/nlp/bert_thor/src/bert_model.py"                                          "redefined-outer-name"
 "mindspore/mindspore/python/mindspore/_extends/parallel_compile/akg_compiler/akg_process.py"                             "Catching too general exception BaseException"
 "mindspore/mindspore/python/mindspore/_extends/graph_kernel/model/model.py"                                              "super-on-old-class"
-"mindspore/mindspore/python/mindspore/ops/_grad/grad_math_ops.py"                                                        "invalid-unary-operand-type"
+"mindspore/mindspore/python/mindspore/ops/_grad_experimental/grad_math_ops.py"                                           "invalid-unary-operand-type"
 "mindspore/mindspore/python/mindspore/ops/__init__.py"                                                                   "redefined-builtin"
 "mindspore/mindspore/python/mindspore/ops/function/__init__.py"                                                          "redefined-builtin"
 "mindspore/mindspore/python/mindspore/ops/function/array_func.py"                                                        "redefined-builtin"
@@ -190,6 +192,8 @@
 "mindspore/tests/st/ms_adapter/test_ms_adapter_base.py"                                                 "unidiomatic-typecheck"
 "mindspore/tests/st/ms_adapter/test_operator.py"                                                        "unidiomatic-typecheck"
 "mindspore/tests/st/ms_adapter/test_python_builtins.py"                                                 "unidiomatic-typecheck"
+"mindspore/tests/"                                                                                      "wrong-import-position"
+"mindspore/tests/"                                                                                      "wrong-import-order"
 
 #MindSpore Lite
 "mindspore/mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/experimental/HPC-generator/generator.py"                                         "redefined-builtin"
@@ -201,6 +205,7 @@
 "mindspore/mindspore/lite/python/api/tensor.py"                                                          "protected-access"
 "mindspore/mindspore/lite/test"                                                                          "missing-docstring"
 "mindspore/mindspore/lite/test"                                                                          "unused-variable"
+"mindspore/mindspore/lite/test/st/python/import_ms_and_mslite/"                                          "unused-import"
 # ascend samples
 "mindspore/mindspore/lite/tools/kernel_builder/ascend/tbe_dsl/sample/"                              "wrong-import-order"
 "mindspore/mindspore/lite/tools/kernel_builder/ascend/tbe_tik/sample/"                              "wrong-import-order"

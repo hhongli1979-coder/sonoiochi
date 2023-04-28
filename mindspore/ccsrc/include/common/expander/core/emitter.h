@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,17 +20,23 @@
 #include <vector>
 #include <string>
 #include <utility>
+#include <unordered_set>
 #include <map>
 #include <tuple>
 #include "ir/func_graph.h"
 #include "ops/core_ops.h"
 #include "ops/shape_calc.h"
+#include "ir/functor.h"
 #include "include/common/utils/utils.h"
 #include "include/common/expander/core/node.h"
 #include "include/common/expander/core/infer.h"
 
 namespace mindspore {
 namespace expander {
+namespace deprecated {
+using ShapeFunc = std::function<ShapeArray(const ShapeArray &)>;
+using InferFunc = std::function<ShapeVector(const ShapeArray &, const std::unordered_set<size_t> &)>;
+}  // namespace deprecated
 class COMMON_EXPORT Emitter {
  public:
   Emitter(const FuncGraphPtr &func_graph, const ExpanderInferPtr &infer, const ScopePtr &scope = nullptr)
@@ -38,6 +44,7 @@ class COMMON_EXPORT Emitter {
     MS_EXCEPTION_IF_NULL(func_graph);
     MS_EXCEPTION_IF_NULL(infer);
   }
+  virtual ~Emitter() = default;
 
   /// \brief Emit a primitive CNode
   NodePtr Emit(const std::string &op_name, const NodePtrList &inputs, const DAttr &attrs = {}) const;
@@ -45,7 +52,7 @@ class COMMON_EXPORT Emitter {
   /// \brief Emit a ValueNode
   NodePtr EmitValue(const ValuePtr &value) const;
 
-  NodePtr MakeTuple(const NodePtrList &inputs) const { return EmitOp(prim::kPrimMakeTuple, inputs, {}); }
+  NodePtr MakeTuple(const NodePtrList &inputs) const { return EmitOp(prim::kPrimMakeTuple, inputs); }
   NodePtr MakeList(const NodePtrList &inputs) const { return Emit("make_list", inputs); }
   NodePtr TupleGetItem(const NodePtr &input, size_t i) const {
     return Emit(prim::kTupleGetItem, {input, Value(static_cast<int64_t>(i))});
@@ -114,9 +121,69 @@ class COMMON_EXPORT Emitter {
   }
   NodePtr LogicalAnd(const NodePtr &lhs, const NodePtr &rhs) const { return Emit("LogicalAnd", {lhs, rhs}); }
   NodePtr LogicalOr(const NodePtr &lhs, const NodePtr &rhs) const { return Emit("LogicalOr", {lhs, rhs}); }
-  std::pair<bool, ShapeVector> NeedReduce(const ShapeVector &shape, const std::vector<int64_t> &axis,
-                                          bool keep_dim) const;
-  std::pair<bool, ShapeVector> NeedReduce(const NodePtr &shape, const NodePtr &axis, bool keep_dim) const;
+
+  NodePtr OnesLike(const NodePtr &x) const { return Emit("OnesLike", {x}); }
+  NodePtr UnsortedSegmentSum(const NodePtr &x, const NodePtr &segment_ids, const NodePtr &num_segments) const {
+    return Emit("UnsortedSegmentSum", {x, segment_ids, num_segments});
+  }
+  NodePtr GatherNd(const NodePtr &input_x, const NodePtr &indices) const {
+    return Emit("GatherNd", {input_x, indices});
+  }
+  NodePtr ScatterNd(const NodePtr &indices, const NodePtr &update, const NodePtr &shape) const {
+    return Emit("ScatterNd", {indices, update, shape});
+  }
+  NodePtr Stack(const NodePtr &x, const ValuePtr &axis) const { return Emit("Stack", {x}, {{"axis", axis}}); }
+  NodePtr Stack(const NodePtrList &x, int64_t axis) const { return Stack(MakeTuple(x), MakeValue(axis)); }
+  NodePtr TensorScatterUpdate(const NodePtr &input_x, const NodePtr &indices, const NodePtr &updates) const {
+    return Emit("TensorScatterUpdate", {input_x, indices, updates});
+  }
+  NodePtr Slice(const NodePtr &x, const NodePtr &begin, const NodePtr &size) const {
+    return Emit("Slice", {x, begin, size});
+  }
+  NodePtr Squeeze(const NodePtr &x, const ValuePtr &axis) const { return Emit("Squeeze", {x}, {{"axis", axis}}); }
+  NodePtr Sqrt(const NodePtr &x) const { return Emit("Sqrt", {x}); }
+  NodePtr MatrixSetDiagV3(const NodePtr &x, const NodePtr &diagonal, const NodePtr &k, const ValuePtr &align) const {
+    const auto diag_max_length = 200000000;
+    return Emit("MatrixSetDiagV3", {x, diagonal, k},
+                {{"max_length", MakeValue<int64_t>(diag_max_length)}, {"align", align}});
+  }
+  NodePtr MatrixDiagPartV3(const NodePtr &x, const NodePtr &diagonal, const NodePtr &k, const ValuePtr &align) const {
+    const auto diag_max_length = 200000000;
+    return Emit("MatrixDiagPartV3", {x, diagonal, k},
+                {{"max_length", MakeValue<int64_t>(diag_max_length)}, {"align", align}});
+  }
+  NodePtr LinSpace(const NodePtr &start, const NodePtr &stop, const NodePtr &num) const {
+    return Emit("LinSpace", {start, stop, num});
+  }
+
+  // complex
+  NodePtr Conj(const NodePtr &input) const {
+    TypeId type_id = input->dtype()->type_id();
+    if (type_id == kNumberTypeComplex64 || type_id == kNumberTypeComplex128) {
+      return Emit("Conj", {input});
+    }
+    return input;
+  }
+  NodePtr Complex(const NodePtr &real, const NodePtr &imag) const { return Emit("Complex", {real, imag}); }
+
+  NodePtr CumProd(const NodePtr &x, const NodePtr &axis, const ValuePtr &exclusive, const ValuePtr &reverse) const {
+    return Emit("CumProd", {x, axis}, {{"exclusive", exclusive}, {"reverse", reverse}});
+  }
+  NodePtr CumProd(const NodePtr &x, const NodePtr &axis, const bool &exclusive, const bool &reverse) const {
+    return CumProd(x, axis, MakeValue(exclusive), MakeValue(reverse));
+  }
+  NodePtr CumSum(const NodePtr &x, const NodePtr &axis, const ValuePtr &exclusive, const ValuePtr &reverse) const {
+    return Emit("CumSum", {x, axis}, {{"exclusive", exclusive}, {"reverse", reverse}});
+  }
+  NodePtr CumSum(const NodePtr &x, const NodePtr &axis, const bool &exclusive, const bool &reverse) const {
+    return CumSum(x, axis, MakeValue(exclusive), MakeValue(reverse));
+  }
+  NodePtr CSR2COO(const NodePtr &indptr, const NodePtr &nnz) const { return Emit("CSR2COO", {indptr, nnz}); }
+
+  std::pair<bool, ShapeVector> NeedReduce(const ShapeVector &shape, const std::vector<int64_t> &axis, bool keep_dim,
+                                          bool skip_mode = false) const;
+  std::pair<bool, ShapeVector> NeedReduce(const NodePtr &shape, const NodePtr &axis, bool keep_dim,
+                                          bool skip_mode = false) const;
   NodePtr ReduceSum(const NodePtr &x, const NodePtr &axis, bool keep_dims = false, bool skip_mode = false) const;
   NodePtr ReduceSum(const NodePtr &x, const ShapeVector &axis = {}, bool keep_dims = false) const;
 
@@ -151,6 +218,9 @@ class COMMON_EXPORT Emitter {
 
   NodePtr Gather(const NodePtr &params, const NodePtr &indices, int64_t axis, int64_t batch_dims = 0) const;
   NodePtr Gather(const NodePtr &params, const NodePtr &indices, const NodePtr &axis, int64_t batch_dims = 0) const;
+  NodePtr GatherD(const NodePtr &x, const NodePtr &dim, const NodePtr &index) const {
+    return Emit("GatherD", {x, dim, index});
+  }
 
   /// \brief Emit a value node
   template <typename T>
@@ -174,7 +244,7 @@ class COMMON_EXPORT Emitter {
   /// \brief get the ExpanderInferPtr
   ExpanderInferPtr infer() const { return infer_; }
 
-  /// \brief Shape calculation.
+  /// \brief Deprecated, Shape calculation.
   ///
   /// \param[in] inputs The input tensors.
   /// \param[in] shape_func The lambda function that encapsulated the shape calculation logic. Apply 'func' on input
@@ -183,10 +253,22 @@ class COMMON_EXPORT Emitter {
   ///     used in infer_shape of 'ShapeCalc' op.
   /// \param[in] value_depend_indices If index i exists in 'value_depend', then the value of i'th input tensor instead
   ///     of its shape will be passed to 'func'.
-  /// \param[in] size The size of outputs.
   /// \return NodePtrList, the outputs shape list.
-  NodePtrList ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &shape_func, const ops::InferFunc &infer_func,
+  NodePtrList ShapeCalc(const NodePtrList &inputs, const deprecated::ShapeFunc &shape_func,
+                        const deprecated::InferFunc &infer_func,
                         const std::vector<int64_t> &value_depend_indices = {}) const;
+
+  /// \brief Shape calculation. This interface is used to unify the code between static-shape and dynamic-shape
+  /// situation, the output type is depend on types of inputs.
+  ///
+  /// \param[in] functor The ShapeCalcFunctor object.
+  /// \param[in] inputs The input tensors.
+  /// \param[in] value_depend If index i exists in 'value_depend', the value of inputs[i] is sent to 'functor'.
+  ///                         otherwise the shape of inputs[i] is sent.
+  /// \return NodePtrList, the outputs shape list. When inputs are all static-shape tensors, shape vectors are returned.
+  /// otherwise CNode tensors are returned.
+  NodePtrList ShapeCalc(const ShapeCalcFunctorPtr &functor, const NodePtrList &inputs,
+                        const std::vector<int64_t> &value_depend = {}) const;
 
   using BlockFunc = std::function<NodePtrList(const Emitter *)>;
   /// \brief Generate a conditional block.
@@ -212,7 +294,7 @@ class COMMON_EXPORT Emitter {
   NodePtr While(const NodePtr &cond, const BlockFunc &body, const NodePtrList &init_list) const;
 
  protected:
-  virtual NodePtr EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs, const DAttr &attrs) const;
+  virtual NodePtr EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs) const;
   NodePtr NewNode(const AnfNodePtr &anfnode) const { return std::make_shared<Node>(anfnode, this); }
   NodePtr CmpOpWithCast(const std::string &op, const NodePtr &lhs, const NodePtr &rhs, const TypePtr &dst_type) const {
     auto node = UnifyDtypeAndEmit(op, lhs, rhs);

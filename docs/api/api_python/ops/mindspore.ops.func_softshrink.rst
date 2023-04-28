@@ -3,7 +3,7 @@ mindspore.ops.softshrink
 
 .. py:function:: mindspore.ops.softshrink(x, lambd=0.5)
 
-    Soft Shrink激活函数，按输入元素计算输出。公式定义如下：
+    逐元素计算Soft Shrink激活函数。
 
     .. math::
         \text{SoftShrink}(x) =
@@ -15,7 +15,7 @@ mindspore.ops.softshrink
 
     参数：
         - **x** (Tensor) - Soft Shrink的输入，数据类型为float16或float32。
-        - **lambd** (float) - :math:`\lambda` ，应大于等于0。默认值：0.5。
+        - **lambd** (float) - :math:`\lambda` ，应大于等于0。默认值： ``0.5`` 。
 
     返回：
         Tensor，shape和数据类型与输入相同。

@@ -175,7 +175,7 @@ def csr_exp(x: CSRTensor) -> CSRTensor:
         out_i = e^{x_i}
 
     Args:
-        x (CSRTensor): The input CSRTensor, its rank must be in [0, 7] inclusive.
+        x (CSRTensor): The input CSRTensor.
 
     Returns:
         CSRTensor, has the same shape and dtype as the `x`.
@@ -210,7 +210,7 @@ def coo_exp(x: COOTensor) -> COOTensor:
         out_i = e^{x_i}
 
     Args:
-        x (COOTensor): The input COOTensor, its rank must be in [0, 7] inclusive.
+        x (COOTensor): The input COOTensor.
 
     Returns:
         COOTensor, has the same shape and dtype as the `x`.
@@ -323,7 +323,7 @@ def csr_relu(x: CSRTensor) -> CSRTensor:
         x (CSRTensor): Input CSRTensor.
 
     Returns:
-        CSRTensor of shape :math:`(N, *)`, with the same dtype and shape as the `x`.
+        CSRTensor, with the same dtype and shape as the `x`.
 
     Raises:
         TypeError: If dtype of `x` is not a number.
@@ -363,10 +363,12 @@ def coo_relu(x: COOTensor) -> COOTensor:
         output one more Mask.
 
     Args:
-        x (COOTensor): Input COOTensor.
+        x (COOTensor): Input COOTensor with shape :math:`(N, *)`, where :math:`*`
+            means any number of additional dimensions. Its dtype is
+            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
 
     Returns:
-        COOTensor of shape :math:`(N, *)`, with the same dtype and shape as the `x`.
+        COOTensor, has the same shape and dtype as the `x`.
 
     Raises:
         TypeError: If dtype of `x` is not a number.
@@ -398,7 +400,7 @@ def csr_expm1(x: CSRTensor) -> CSRTensor:
         out_i = e^{x_i} - 1
 
     Args:
-        x (CSRTensor): The input CSRTensor with a dtype of float16 or float32, its rank must be in [0, 7] inclusive.
+        x (CSRTensor): The input CSRTensor with a dtype of float16 or float32.
 
     Returns:
         CSRTensor, has the same shape as the `x`.
@@ -434,7 +436,7 @@ def coo_expm1(x: COOTensor) -> COOTensor:
         out_i = e^{x_i} - 1
 
     Args:
-        x (COOTensor): The input COOTensor with a dtype of float16 or float32, its rank must be in [0, 7] inclusive.
+        x (COOTensor): The input COOTensor with a dtype of float16 or float32.
 
     Returns:
         COOTensor, has the same shape as the `x`.
@@ -467,7 +469,7 @@ def csr_isfinite(x: CSRTensor) -> CSRTensor:
     .. math::
 
         out_i = \begin{cases}
-          & \text{ if } x_{i} = \text{Finite},\ \ True\  \\
+          & \text{ if } x_{i} = \text{Finite},\ \ True \\
           & \text{ if } x_{i} \ne \text{Finite},\ \ False
         \end{cases}
 
@@ -544,14 +546,15 @@ def csr_asin(x: CSRTensor) -> CSRTensor:
         out_i = sin^{-1}(x_i)
 
     Args:
-        x (CSRTensor): Input CSRTensor.
+        x (CSRTensor): Input CSRTensor. The data types should be one of the following types:
+            float16, float32, float64.
 
     Returns:
         CSRTensor, has the same shape and dtype as `x`.
 
     Raises:
         TypeError: If `x` is not a CSRTensor.
-        TypeError: If dtype of `x` is not float16, float32, float64, complex64, complex128.
+        TypeError: If dtype of `x` is not float16, float32, float64.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -617,7 +620,7 @@ def csr_sqrt(x: CSRTensor) -> CSRTensor:
         out_{i} = \sqrt{x_{i}}
 
     Args:
-        x (CSRTensor): The input CSRTensor with a dtype of Number, its rank must be in [0, 7] inclusive.
+        x (CSRTensor): The input CSRTensor with a dtype of Number.
 
     Returns:
         CSRTensor, has the same shape and dtype as the `x`.
@@ -652,7 +655,7 @@ def coo_sqrt(x: COOTensor) -> COOTensor:
         out_{i} = \sqrt{x_{i}}
 
     Args:
-        x (COOTensor): The input COOTensor with a dtype of Number, its rank must be in [0, 7] inclusive.
+        x (COOTensor): The input COOTensor with a dtype of Number.
 
     Returns:
         COOTensor, has the same shape and dtype as the `x`.
@@ -916,8 +919,7 @@ def csr_floor(x: CSRTensor) -> CSRTensor:
         out_i = \lfloor x_i \rfloor
 
     Args:
-        x (CSRTensor): The input CSRTensor, its rank must be in [0, 7] inclusive
-            and data type must be float16, float32 or float64.
+        x (CSRTensor): The input CSRTensor, its data type must be float16, float32 or float64.
 
     Returns:
         CSRTensor, has the same shape as `x`.
@@ -953,8 +955,7 @@ def coo_floor(x: COOTensor) -> COOTensor:
         out_i = \lfloor x_i \rfloor
 
     Args:
-        x (COOTensor): The input COOTensor, its rank must be in [0, 7] inclusive
-            and data type must be float16, float32 or float64.
+        x (COOTensor): The input COOTensor, its data type must be float16, float32 or float64.
 
     Returns:
         COOTensor, has the same shape as `x`.
@@ -1060,7 +1061,7 @@ def csr_square(x: CSRTensor) -> CSRTensor:
         out_{i} = (x_{i})^2
 
     Args:
-        x (CSRTensor): The input CSRTensor with a dtype of Number, its rank must be in [0, 7] inclusive.
+        x (CSRTensor): The input CSRTensor with a dtype of Number.
 
     Returns:
         CSRTensor, has the same shape and dtype as the `x`.
@@ -1095,7 +1096,7 @@ def coo_square(x: COOTensor) -> COOTensor:
         out_{i} = (x_{i})^2
 
     Args:
-        x (COOTensor): The input COOTensor with a dtype of Number, its rank must be in [0, 7] inclusive.
+        x (COOTensor): The input COOTensor with a dtype of Number.
 
     Returns:
         COOTensor, has the same shape and dtype as the `x`.
@@ -1204,7 +1205,7 @@ def csr_sinh(x: CSRTensor) -> CSRTensor:
         out_i = \sinh(x_i)
 
     Args:
-        x (CSRTensor): The input CSRTensor of hyperbolic sine function, its rank must be in [0, 7] inclusive.
+        x (CSRTensor): The input CSRTensor of hyperbolic sine function.
 
     Returns:
         CSRTensor, has the same shape as `x`.
@@ -1239,7 +1240,7 @@ def coo_sinh(x: COOTensor) -> COOTensor:
         out_i = \sinh(x_i)
 
     Args:
-        x (COOTensor): The input COOTensor of hyperbolic sine function, its rank must be in [0, 7] inclusive.
+        x (COOTensor): The input COOTensor of hyperbolic sine function.
 
     Returns:
         COOTensor, has the same shape as `x`.
@@ -1273,7 +1274,7 @@ def csr_ceil(x: CSRTensor) -> CSRTensor:
         out_i = \lceil x_i \rceil = \lfloor x_i \rfloor + 1
 
     Args:
-        x (CSRTensor): The input CSRTensor with a dtype of float16 or float32, its rank must be in [0, 7] inclusive.
+        x (CSRTensor): The input CSRTensor with a dtype of float16 or float32.
 
     Returns:
         CSRTensor, has the same shape as the `x`.
@@ -1344,8 +1345,8 @@ def csr_cosh(x: CSRTensor) -> CSRTensor:
         out_i = \cosh(x_i)
 
     Args:
-        x (CSRTensor): The input CSRTensor of hyperbolic cosine function, its rank must be in [0, 7] inclusive
-            and data type must be float16, float32, float64, complex64 or complex128.
+        x (CSRTensor): The input CSRTensor of hyperbolic cosine function, its data type
+            must be float16, float32, float64, complex64 or complex128.
 
     Returns:
         CSRTensor, has the same shape as `x`.
@@ -1382,8 +1383,8 @@ def coo_cosh(x: COOTensor) -> COOTensor:
         out_i = \cosh(x_i)
 
     Args:
-        x (COOTensor): The input COOTensor of hyperbolic cosine function, its rank must be in [0, 7] inclusive
-            and data type must be float16, float32, float64, complex64 or complex128.
+        x (COOTensor): The input COOTensor of hyperbolic cosine function, its data type
+            must be float16, float32, float64, complex64 or complex128.
 
     Returns:
         COOTensor, has the same shape as `x`.
@@ -1555,7 +1556,7 @@ def coo_log1p(x: COOTensor) -> COOTensor:
 
 
 def csr_round(x: CSRTensor) -> CSRTensor:
-    r"""
+    """
     Returns half to even of a CSRTensor element-wise.
 
     .. math::
@@ -1707,7 +1708,7 @@ def csr_asinh(x: CSRTensor) -> CSRTensor:
         out_i = \sinh^{-1}(input_i)
 
     Args:
-        x (CSRTensor): The input CSRTensor of inverse hyperbolic sine function, its rank must be in [0, 7] inclusive.
+        x (CSRTensor): The input CSRTensor of inverse hyperbolic sine function.
 
     Returns:
         CSRTensor, has the same shape and type as `x`.
@@ -1742,7 +1743,7 @@ def coo_asinh(x: COOTensor) -> COOTensor:
         out_i = \sinh^{-1}(input_i)
 
     Args:
-        x (COOTensor): The input COOTensor of inverse hyperbolic sine function, its rank must be in [0, 7] inclusive.
+        x (COOTensor): The input COOTensor of inverse hyperbolic sine function.
 
     Returns:
         COOTensor, has the same shape and type as `x`.
@@ -1776,7 +1777,7 @@ def csr_neg(x: CSRTensor) -> CSRTensor:
         out_{i} = - x_{i}
 
     Args:
-        x (CSRTensor): The input CSRTensor with a dtype of Number, its rank must be in [0, 7] inclusive.
+        x (CSRTensor): The input CSRTensor with a dtype of Number.
 
     Returns:
         CSRTensor, has the same shape and dtype as input.
@@ -1845,8 +1846,7 @@ def csr_acosh(x: CSRTensor) -> CSRTensor:
         out_i = \cosh^{-1}(input_i)
 
     Args:
-        x (CSRTensor): The input CSRTensor of inverse hyperbolic cosine function, its element must be in range [1, inf],
-        its rank must be in [0, 7] inclusive.
+        x (CSRTensor): The input CSRTensor of inverse hyperbolic cosine function, its element must be in range [1, inf].
 
     Returns:
         CSRTensor, has the same shape and type as `x`.
@@ -1885,7 +1885,7 @@ def coo_acosh(x: COOTensor) -> COOTensor:
         Input range is [1, inf].
 
     Args:
-        x (COOTensor): The input COOTensor of inverse hyperbolic cosine function, its rank must be in [0, 7] inclusive.
+        x (COOTensor): The input COOTensor of inverse hyperbolic cosine function.
 
     Returns:
         COOTensor, has the same shape and type as `x`.
@@ -1990,7 +1990,7 @@ def coo_isinf(x: COOTensor) -> COOTensor:
 
 
 def csr_atanh(x: CSRTensor) -> CSRTensor:
-    """
+    r"""
     Computes inverse hyperbolic tangent of the input element-wise.
 
     .. math::
@@ -2001,7 +2001,8 @@ def csr_atanh(x: CSRTensor) -> CSRTensor:
         This is an experimental API that is subject to change or deletion.
 
     Args:
-        x (CSRTensor): Input CSRTensor.
+        x (CSRTensor): Input CSRTensor. The shape is :math:`(N, *)` where :math:`*` means,
+            any number of additional dimensions.
             The data type should be one of the following types: float16, float32.
 
     Returns:
@@ -2030,12 +2031,12 @@ def csr_atanh(x: CSRTensor) -> CSRTensor:
 
 
 def coo_atanh(x: COOTensor) -> COOTensor:
-    """
+    r"""
     Computes inverse hyperbolic tangent of the input element-wise.
 
     .. math::
 
-        out_i = tanh^{-1}(x_{i})
+        out_i = \tanh^{-1}(x_{i})
 
     .. warning::
         This is an experimental API that is subject to change or deletion.

@@ -74,7 +74,7 @@ class GraphBuilder : public LiteGraph::GraphBuilderBase {
   }
   NodePtr Custom(const NodePtrList &inputs, const NodeBase &baseinfo, const std::string &func_name,
                  const std::string &func_type, const std::string &func_source_str, const size_t &inplace_assign_output,
-                 const std::string &func_compile_attrs) {
+                 const std::string &func_compile_attrs) const {
     std::string write_from_output_to_input = "0 " + std::to_string(inplace_assign_output);
     return Op("Custom", baseinfo, inputs,
               {{"func_name", MakeValue(func_name)},
@@ -89,7 +89,7 @@ class GraphBuilder : public LiteGraph::GraphBuilderBase {
   NodePtr Shape(const NodePtr &input) const { return Emit("Shape", {input}); }
   NodePtr Reshape(const NodePtr &input, const ShapeVector &shape) const;
   NodePtr BroadcastTo(const NodePtr &input, const ShapeVector &shape) const;
-  NodePtr Gather(const NodePtr &param, const NodePtr &indice, const int64_t &axis) const;
+  NodePtr Gather(const NodePtr &param, const NodePtr &indice, int64_t axis, int64_t batch_dims = 0) const;
   NodePtr Concat(const NodePtrList &inputs, const int64_t &axis) const;
   NodePtr Transpose(const NodePtr &input, const ShapeVector &perm) const;
 

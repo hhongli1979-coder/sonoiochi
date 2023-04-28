@@ -34,17 +34,17 @@ Neural Network
     mindspore.ops.dropout2d
     mindspore.ops.dropout3d
     mindspore.ops.flatten
-    mindspore.ops.unfold
     mindspore.ops.fold
-    mindspore.ops.fractional_max_pool2d
     mindspore.ops.fractional_max_pool3d
     mindspore.ops.lp_pool1d
     mindspore.ops.lp_pool2d
     mindspore.ops.lrn
+    mindspore.ops.max_pool2d
     mindspore.ops.max_pool3d
     mindspore.ops.max_unpool1d
     mindspore.ops.max_unpool2d
     mindspore.ops.max_unpool3d
+    mindspore.ops.unfold
 
 
 Loss Functions
@@ -82,7 +82,6 @@ Activation Functions
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.ops.celu
     mindspore.ops.elu
     mindspore.ops.fast_gelu
     mindspore.ops.gelu
@@ -250,7 +249,6 @@ Element-wise Operations
     mindspore.ops.lcm
     mindspore.ops.ldexp
     mindspore.ops.lerp
-    mindspore.ops.lgamma
     mindspore.ops.log
     mindspore.ops.log2
     mindspore.ops.log10
@@ -277,7 +275,6 @@ Element-wise Operations
     mindspore.ops.real
     mindspore.ops.reciprocal
     mindspore.ops.remainder
-    mindspore.ops.roll
     mindspore.ops.rot90
     mindspore.ops.round
     mindspore.ops.rsqrt
@@ -303,6 +300,7 @@ Element-wise Operations
     mindspore.ops.truncate_mod
     mindspore.ops.xdivy
     mindspore.ops.xlogy
+    mindspore.ops.zeta
 
 Reduction Functions
 ^^^^^^^^^^^^^^^^^^^
@@ -324,7 +322,6 @@ Reduction Functions
     mindspore.ops.cumprod
     mindspore.ops.cumsum
     mindspore.ops.fmax
-    mindspore.ops.fmin
     mindspore.ops.histc
     mindspore.ops.logsumexp
     mindspore.ops.max
@@ -348,6 +345,7 @@ Comparison Functions
 
     mindspore.ops.argsort
     mindspore.ops.approximate_equal
+    mindspore.ops.bucketize
     mindspore.ops.equal
     mindspore.ops.ge
     mindspore.ops.greater
@@ -390,9 +388,8 @@ Linear Algebraic Functions
     mindspore.ops.addr
     mindspore.ops.adjoint
     mindspore.ops.cholesky
-    mindspore.ops.cholesky_inverse
+    mindspore.ops.cholesky_solve
     mindspore.ops.batch_dot
-    mindspore.ops.det
     mindspore.ops.dot
     mindspore.ops.eig
     mindspore.ops.inner
@@ -400,7 +397,7 @@ Linear Algebraic Functions
     mindspore.ops.geqrf
     mindspore.ops.ger
     mindspore.ops.kron
-    mindspore.ops.lstsq
+    mindspore.ops.lu_solve
     mindspore.ops.lu_unpack
     mindspore.ops.matmul
     mindspore.ops.matrix_solve
@@ -411,6 +408,7 @@ Linear Algebraic Functions
     mindspore.ops.mv
     mindspore.ops.outer
     mindspore.ops.orgqr
+    mindspore.ops.ormqr
     mindspore.ops.pinv
     mindspore.ops.svd
     mindspore.ops.tensor_dot
@@ -471,6 +469,7 @@ Randomly Generating Functions
     mindspore.ops.gamma
     mindspore.ops.laplace
     mindspore.ops.multinomial
+    mindspore.ops.multinomial_with_replacement
     mindspore.ops.rand
     mindspore.ops.rand_like
     mindspore.ops.randint
@@ -498,11 +497,13 @@ Array Operation
     mindspore.ops.block_diag
     mindspore.ops.broadcast_to
     mindspore.ops.cat
+    mindspore.ops.channel_shuffle
     mindspore.ops.chunk
     mindspore.ops.column_stack
     mindspore.ops.concat
     mindspore.ops.conj
     mindspore.ops.count_nonzero
+    mindspore.ops.deepcopy
     mindspore.ops.diag
     mindspore.ops.diagflat
     mindspore.ops.diagonal
@@ -525,6 +526,7 @@ Array Operation
     mindspore.ops.index_fill
     mindspore.ops.index_select
     mindspore.ops.inplace_add
+    mindspore.ops.inplace_index_add
     mindspore.ops.inplace_sub
     mindspore.ops.inplace_update
     mindspore.ops.masked_fill
@@ -574,7 +576,6 @@ Array Operation
     mindspore.ops.tensor_split
     mindspore.ops.tile
     mindspore.ops.tril
-    mindspore.ops.triu
     mindspore.ops.transpose
     mindspore.ops.unbind
     mindspore.ops.unique
@@ -768,14 +769,3 @@ CSR Functions
     mindspore.ops.csr_square
     mindspore.ops.csr_tan
     mindspore.ops.csr_tanh
-
-Other Functions
-^^^^^^^^^^^^^^^
-
-.. msplatwarnautosummary::
-    :toctree: ops
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.ops.depend
-    mindspore.ops.partial

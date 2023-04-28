@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_NNACL_KERNEL_H_
-#define MINDSPORE_NNACL_KERNEL_H_
+#ifndef NNACL_KERNEL_H_
+#define NNACL_KERNEL_H_
 
 #include "nnacl/op_base.h"
 #include "nnacl/infer/common_infer.h"
@@ -36,13 +36,14 @@ typedef struct KernelBase {
   OpParameter *param_;
   int thread_nr_;
   ExecEnv *env_;
-  TensorC *in_;
+  TensorC **in_;
   size_t in_size_;
-  TensorC *out_;
+  TensorC **out_;
   size_t out_size_;
   bool train_session_;
   void *workspace_; /* only used in train */
   int work_size_;   /* only used in train */
+  int (*update_thread_)(int32_t type, int64_t load, int64_t store, int64_t unit, int thread);
 } KernelBase;
 
 #ifdef _MSC_VER
@@ -52,13 +53,14 @@ typedef struct KernelBase {
   __attribute__((constructor(102))) void Reg##op##data_type##Creator() { RegKernelCreator(op, data_type, func); }
 #endif
 
+#define REGIST_DT(DataType) (DataType - kNumberTypeBegin - 1)
 typedef KernelBase *(*KernelCreator)(OpParameter *param, int data_type);
 void RegKernelCreator(int opType, int dataType, KernelCreator func);
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-KernelBase *CreateKernel(OpParameter *param, TensorC *ins, size_t in_size, TensorC *outs, size_t out_size,
+KernelBase *CreateKernel(OpParameter *param, TensorC **ins, size_t in_size, TensorC **outs, size_t out_size,
                          int data_type, ExecEnv *env);
 bool SupportKernelC(int opType, int dataType);
 #ifdef __cplusplus

@@ -306,7 +306,7 @@ void UpdateOutputAddrSize(const AnfNodePtr &node, const std::shared_ptr<OpRuntim
     if (output_addr_size != output_address->GetSize()) {
       output_address->SetSize(output_addr_size);
     }
-    output_address->set_host_shape(trans::GetRuntimePaddingShape(node, 0));
+    output_address->set_host_shape(trans::GetRuntimePaddingShape(node, i));
   }
 }
 
@@ -478,7 +478,7 @@ kernel::AddressPtrList CreateKernelWorkspaceAddressDynamic(const std::shared_ptr
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_address->GetPtr() == nullptr &&
         !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
-      MS_LOG(EXCEPTION) << "Allocate workspace memory failed";
+      MS_LOG(EXCEPTION) << "Allocate dynamic workspace memory failed";
     }
     (void)workspaces.emplace_back(
       std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize()));
@@ -563,7 +563,7 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
   const auto &execution_order = graph->execution_order();
   for (auto const &node : execution_order) {
     MS_EXCEPTION_IF_NULL(node);
-    MS_LOG(DEBUG) << "Start launch kernel " << node->fullname_with_scope() << " kernel type "
+    MS_LOG(DEBUG) << "Start launch dynamic kernel " << node->fullname_with_scope() << " kernel type "
                   << AnfAlgo::GetKernelType(node);
     auto is_dynamic_shape = common::AnfAlgo::IsDynamicShape(node);
     auto runtime_info = node->user_data<runtime::OpRuntimeInfo>();
@@ -664,20 +664,6 @@ void WaitCommunicationFinish(const std::vector<tensor::TensorPtr> &input_tensors
     }
   }
 }
-
-void ReleaseKernelResource(const KernelGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  const auto &kernels = graph->execution_order();
-  for (const auto &kernel : kernels) {
-    MS_EXCEPTION_IF_NULL(kernel);
-    if (IsOneOfCacheBlackList(common::AnfAlgo::GetCNodeName(kernel))) {
-      auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-      if (kernel_mod) {
-        kernel_mod->ReleaseResource();
-      }
-    }
-  }
-}
 }  // namespace
 
 // Determine the address of the graph and do not change the address in subsequent executions
@@ -697,7 +683,6 @@ void RunSingleOpGraph(const KernelGraphPtr &graph, const std::vector<tensor::Ten
   WaitCommunicationFinish(input_tensors);
   CopyDataToDevice(graph, input_tensors, device_context);
   LaunchKernels(graph, device_context);
-  ReleaseKernelResource(graph);
 }
 
 void RunSingleOpGraphDynamic(const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &input_tensors,
@@ -705,6 +690,5 @@ void RunSingleOpGraphDynamic(const KernelGraphPtr &graph, const std::vector<tens
   WaitCommunicationFinish(input_tensors);
   CopyDataToDevice(graph, input_tensors, device_context);
   LaunchKernelsDynamic(graph, device_context, is_gradient_out);
-  ReleaseKernelResource(graph);
 }
 }  // namespace mindspore::runtime

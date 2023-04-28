@@ -74,6 +74,7 @@ constexpr auto kScalarDiv = "ScalarDiv";
 constexpr auto kScalarFloordiv = "ScalarFloordiv";
 constexpr auto kScalarMod = "ScalarMod";
 constexpr auto kScalarPow = "ScalarPow";
+constexpr auto kScalarLog = "ScalarLog";
 constexpr auto kScalarTrunc = "ScalarTrunc";
 constexpr auto kScalarFloor = "ScalarFloor";
 constexpr auto kScalarUadd = "ScalarUadd";
@@ -199,6 +200,8 @@ constexpr auto kMakeList = "MakeList";
 constexpr auto kMakeListNew = "make_list";
 constexpr auto kListGetItem = "list_getitem";
 constexpr auto kListSetItem = "list_setitem";
+// Attribute
+constexpr auto kSetAttr = "setattr";
 
 constexpr auto kSliceGetItem = "SliceGetItem";
 constexpr auto kGeLU = "GeLU";
@@ -504,6 +507,9 @@ constexpr auto kTupleGreaterEqual = "tuple_greater_equal";
 constexpr auto kListGreaterThan = "list_greater_than";
 constexpr auto kListGreaterEqual = "list_greater_equal";
 
+constexpr auto kCond = "Cond";
+constexpr auto kPackFunc = "PackFunc";
+
 GVAR_DEF(PrimitivePtr, kPrimExtractGlimpse, std::make_shared<Primitive>(kExtractGlimpse));
 //
 // Here list all primitives used in backend or some special primitives used by core.
@@ -524,7 +530,7 @@ GVAR_DEF(PrimitivePtr, kPrimScalarUadd, std::make_shared<Primitive>(kScalarUadd)
 GVAR_DEF(PrimitivePtr, kPrimScalarUsub, std::make_shared<Primitive>(kScalarUsub));
 GVAR_DEF(PrimitivePtr, kPrimScalarCast, std::make_shared<Primitive>(kScalarCast));
 GVAR_DEF(PrimitivePtr, kPrimScalarExp, std::make_shared<Primitive>("scalar_exp"));
-GVAR_DEF(PrimitivePtr, kPrimScalarLog, std::make_shared<Primitive>("scalar_log"));
+GVAR_DEF(PrimitivePtr, kPrimScalarLog, std::make_shared<Primitive>(kScalarLog));
 GVAR_DEF(PrimitivePtr, kPrimScalarSin, std::make_shared<Primitive>("scalar_sin"));
 GVAR_DEF(PrimitivePtr, kPrimScalarCos, std::make_shared<Primitive>("scalar_cos"));
 GVAR_DEF(PrimitivePtr, kPrimScalarTan, std::make_shared<Primitive>("scalar_tan"));
@@ -1561,6 +1567,8 @@ GVAR_DEF(PrimitivePtr, kPrimTensorToTuple, std::make_shared<Primitive>(kTensorTo
 GVAR_DEF(PrimitivePtr, kPrimTensorToList, std::make_shared<Primitive>(kTensorToList));
 GVAR_DEF(PrimitivePtr, kPrimTensorToScalar, std::make_shared<Primitive>(kTensorToScalar));
 
+GVAR_DEF(PrimitivePtr, kPrimCond, std::make_shared<Primitive>(kCond));
+
 // Debug ops
 GVAR_DEF(PrimitivePtr, kPrimAssert, std::make_shared<Primitive>("Assert"));
 #ifndef ENABLE_SECURITY
@@ -1581,6 +1589,7 @@ GVAR_DEF(PrimitivePtr, kPrimErrorOnDynamicShapeInput, std::make_shared<Primitive
 GVAR_DEF(PrimitivePtr, kPrimIsDimUnknown, std::make_shared<Primitive>("IsDimUnKnown"));
 GVAR_DEF(PrimitivePtr, kPrimIsShapeUnknown, std::make_shared<Primitive>("IsShapeUnKnown"));
 GVAR_DEF(PrimitivePtr, kPrimIsElementUnknown, std::make_shared<Primitive>("IsElementUnknown"));
+GVAR_DEF(PrimitivePtr, kPrimIsTensorBoolCond, std::make_shared<Primitive>("IsTensorBoolCond"));
 
 // Other miscellaneous
 GVAR_DEF(PrimitivePtr, kPrimCheckValid, std::make_shared<Primitive>("CheckValid"));
@@ -1675,6 +1684,9 @@ GVAR_DEF(PrimitivePtr, kPrimPyExecute,
          std::make_shared<Primitive>("PyExecute", mindspore::HashMap<std::string, ValuePtr>(
                                                     {{std::string(GRAPH_FLAG_SIDE_EFFECT_IO), MakeValue(true)},
                                                      {std::string("primitive_target"), MakeValue("CPU")}})));
+GVAR_DEF(PrimitivePtr, kPrimSetAttr,
+         std::make_shared<Primitive>(kSetAttr, mindspore::HashMap<std::string, ValuePtr>(
+                                                 {{std::string(GRAPH_FLAG_SIDE_EFFECT_IO), MakeValue(true)}})));
 
 // Other primitive not used by backend but used in core;
 GVAR_DEF(PrimitivePtr, kPrimStateSetItem, std::make_shared<Primitive>("state_setitem"));
@@ -1850,6 +1862,10 @@ GVAR_DEF(PrimitivePtr, kPrimAngleAtomEnergy, std::make_shared<Primitive>("AngleA
 
 // Framework ops
 GVAR_DEF(PrimitivePtr, kPrimTileSize, std::make_shared<Primitive>("TileSize"));
+GVAR_DEF(PrimitivePtr, kPrimNormalizeSlice, std::make_shared<Primitive>("NormalizeSlice"));
+
+// Pack
+GVAR_DEF(PrimitivePtr, kPrimPackFunc, std::make_shared<Primitive>(kPackFunc));
 
 class DoSignaturePrimitive : public Primitive {
  public:

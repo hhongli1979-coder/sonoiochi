@@ -17,7 +17,7 @@ from __future__ import absolute_import, annotations
 
 __all__ = ['RowTensorInner', 'RowTensor', 'SparseTensor', 'COOTensor', 'CSRTensor']
 
-from typing import Tuple
+from typing import Tuple, Union
 
 from mindspore import log as logger
 from mindspore.common import dtype as mstype
@@ -27,7 +27,7 @@ from mindspore._c_expression import COOTensor as COOTensor_
 from mindspore._c_expression import CSRTensor as CSRTensor_
 from mindspore._c_expression import RowTensor as RowTensor_
 from mindspore._c_expression import Tensor as Tensor_
-from mindspore._checkparam import Validator as validator
+from mindspore import _checkparam as validator
 from mindspore._checkparam import is_stub_tensor
 
 
@@ -80,7 +80,7 @@ class RowTensor(RowTensorInner):
     A sparse representation of a set of tensor slices at given indices.
 
     An RowTensor is typically used to represent a subset of a larger
-    tensor dense of shape [L0, D1, .. , DN] where L0 >> D0.
+    tensor dense of shape :math:`(L0, D1, .., DN)` where L0 >> D0.
 
     The values in indices are the indices in the first dimension of the slices
     that have been extracted from the larger tensor.
@@ -89,7 +89,7 @@ class RowTensor(RowTensorInner):
     `dense[slices.indices[i], :, :, :, ...] = slices.values[i, :, :, :, ...]`.
 
     For example, if indices is [0], values is [[1, 2]], shape is
-    (3, 2), then the dense representation of the row tensor will be:
+     :math:`(3, 2)` , then the dense representation of the row tensor will be:
 
     .. code-block::
 
@@ -101,8 +101,8 @@ class RowTensor(RowTensorInner):
         This is an experimental API that is subjected to change or deletion.
 
     Args:
-        indices (Tensor): A 1-D integer Tensor of shape [D0]. Default: None.
-        values (Tensor): A Tensor of any dtype of shape [D0, D1, ..., Dn]. Default: None.
+        indices (Tensor): A 1-D integer Tensor of shape :math:`(D0)` . Default: None.
+        values (Tensor): A Tensor of any dtype of shape :math:`(D0, D1, ..., Dn)` . Default: None.
         shape (tuple(int)): An integer tuple which contains the shape
             of the corresponding dense tensor. Default: None.
         row_tensor (RowTensor): A RowTensor object. Default: None.
@@ -154,10 +154,10 @@ class SparseTensor(COOTensor_):
         Please use 'COOTensor' instead.
 
     Args:
-        indices (Tensor): A 2-D integer Tensor of shape `[N, ndims]`,
+        indices (Tensor): A 2-D integer Tensor of shape :math:`(N, ndims)`,
             where N and ndims are the number of `values` and number of dimensions in
             the SparseTensor, respectively.
-        values (Tensor): A 1-D tensor of any type and shape `[N]`, which
+        values (Tensor): A 1-D tensor of any type and shape :math:`(N)`, which
             supplies the values for each element in `indices`.
         shape (tuple(int)): An integer tuple of size `ndims`,
             which specifies the shape of the sparse tensor.
@@ -542,7 +542,7 @@ class COOTensor(COOTensor_):
             [[0 0]
              [0 1]
              [1 1]
-             [1 2]]), values=Tensor(shape[4], dtype=Int32, value=[3 1 4 2]))
+             [1 2]]), values=Tensor(shape=[4], dtype=Int32, value=[3 1 4 2]))
         """
         return tensor_operator_registry.get('coo_add')(self, other, thresh)
 
@@ -811,7 +811,7 @@ class CSRTensor(CSRTensor_):
 
     def mm(self, matrix: Union[Tensor, CSRTensor]) -> Union[Tensor, CSRTensor]:
         """
-        Return the matrix multiplication result of the right-multiply matrix（dense or CSRTensor） of the CSRTensor.
+        Return the matrix multiplication result of the right-multiply matrix(dense or CSRTensor) of the CSRTensor.
         The CSRTensor with shape `[M, N]` needs to adapt the right matrix with shape `[N, K]`
         to get the dense matrix or CSRTensor with result `[M, K]`.
 

@@ -19,7 +19,7 @@ from abc import ABC, abstractmethod
 from mindspore.common import mutable
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore.ops.operations.math_ops import NPUGetFloatStatusV2, NPUClearFloatStatusV2
-from ._checkparam import Validator as validator
+from mindspore import _checkparam as validator
 from .common import dtype as mstype
 from . import context
 from . import ops
@@ -72,6 +72,23 @@ def _overflow(inputs):
 
 
 @jit
+def _all_finite(inputs):
+    """all finite check"""
+    if _ascend_target():
+        status = Tensor([0] * 8, mstype.int32)
+        status = ops.depend(status, inputs)
+        get_status = _get_cache_prim(NPUGetFloatStatusV2)()(status)
+        status = ops.depend(status, get_status)
+        clear_status = _get_cache_prim(NPUClearFloatStatusV2)()(status)
+        get_status = ops.depend(get_status, clear_status)
+        status_finite = get_status.equal(Tensor(0, mstype.int32)).all()
+        return status_finite
+    outputs = _hypermap(_partial(_overflow), inputs)
+    flag_sum = ops.addn(outputs).reshape(())
+    status_finite = ops.less(flag_sum, 1)
+    return status_finite
+
+
 def all_finite(inputs):
     r"""
     Returns a scalar Tensor indicating whether the inputs are finite.
@@ -95,20 +112,13 @@ def all_finite(inputs):
     Examples:
         >>> x = (Tensor(np.array([np.log(-1), 1, np.log(0)])), Tensor(np.array([1.0]))
         >>> output = amp.all_finite(x)
+
+    Tutorial Examples:
+        - `Automatic Mix Precision - Loss Scaling
+          <https://mindspore.cn/tutorials/en/master/advanced/mixed_precision.html#loss-scaling>`_
     """
-    if _ascend_target():
-        status = Tensor([0] * 8, mstype.int32)
-        status = ops.depend(status, inputs)
-        get_status = _get_cache_prim(NPUGetFloatStatusV2)()(status)
-        status = ops.depend(status, get_status)
-        clear_status = _get_cache_prim(NPUClearFloatStatusV2)()(status)
-        get_status = ops.depend(get_status, clear_status)
-        status_finite = get_status.equal(Tensor(0, mstype.int32)).all()
-        return status_finite
-    outputs = _hypermap(_partial(_overflow), inputs)
-    flag_sum = ops.addn(outputs).reshape(())
-    _all_finite = ops.less(flag_sum, 1)
-    return _all_finite
+    inputs = mutable(inputs)
+    return _all_finite(inputs)
 
 
 @jit_class
@@ -120,8 +130,8 @@ class LossScaler(ABC):
     to scale and unscale the loss value and gradients to avoid overflow, `adjust` is used to update the
     loss scale value.
 
-    For more information, refer to the `tutorials  <https://mindspore.cn/tutorials/zh-CN/master/advanced/
-    mixed_precision.html#%E6%8D%9F%E5%A4%B1%E7%BC%A9%E6%94%BE>`_。
+    For more information, refer to the `tutorials  <https://mindspore.cn/tutorials/en/master/advanced/
+    mixed_precision.html#loss-scaling>`_.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
@@ -277,6 +287,10 @@ class DynamicLossScaler(LossScaler):
 
         Returns:
             Union(Tensor, tuple(Tensor)), the scaled value.
+
+        Tutorial Examples:
+            - `Automatic Mix Precision - Loss Scaling
+              <https://mindspore.cn/tutorials/en/master/advanced/mixed_precision.html#loss-scaling>`_
         """
         inputs = mutable(inputs)
         return _grad_scale_map(self.scale_value, inputs)
@@ -290,6 +304,10 @@ class DynamicLossScaler(LossScaler):
 
         Returns:
             Union(Tensor, tuple(Tensor)), the unscaled value.
+
+        Tutorial Examples:
+            - `Automatic Mix Precision - Loss Scaling
+              <https://mindspore.cn/tutorials/en/master/advanced/mixed_precision.html#loss-scaling>`_
         """
         inputs = mutable(inputs)
         return _grad_unscale_map(self.scale_value, inputs)
@@ -300,6 +318,10 @@ class DynamicLossScaler(LossScaler):
 
         Args:
             grads_finite (Tensor): a scalar bool Tensor indicating whether the grads are finite.
+
+        Tutorial Examples:
+            - `Automatic Mix Precision - Loss Scaling
+              <https://mindspore.cn/tutorials/en/master/advanced/mixed_precision.html#loss-scaling>`_
         """
         one = ops.ones((), self.scale_value.dtype)
         scale_mul_factor = self.scale_value * self.scale_factor

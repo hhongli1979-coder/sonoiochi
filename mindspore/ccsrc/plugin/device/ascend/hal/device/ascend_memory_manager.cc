@@ -51,7 +51,7 @@ void *AscendMemoryManager::MallocMemFromMemPool(size_t size, bool from_persisten
   return device_addr;
 }
 
-void *AscendMemoryManager::MallocOverflowMemFromMemFromMemPool(size_t size, bool from_persistent_mem) {
+void *AscendMemoryManager::MallocOverflowMemFromMemFromMemPool(size_t size, bool from_persistent_mem) const {
   const auto device_addr = AscendMemoryPool::GetInstance().AllocOverflowTensorMem(size, from_persistent_mem);
   return device_addr;
 }
@@ -87,7 +87,7 @@ uint8_t *AscendMemoryManager::MallocStaticMem(size_t size, bool communication_me
     return communication_mem ? alloc_address + kMemAlignSize : alloc_address;
   }
   MS_LOG(EXCEPTION) << "#umsg#Framework Error Message:#umsg#Fail to alloc memory, size: " << align_size
-                    << ", memory statistics:" << AscendMemAdapter::GetInstance().DevMemStatistics();
+                    << "B, memory statistics:" << AscendMemAdapter::GetInstance().DevMemStatistics();
 }
 
 uint8_t *AscendMemoryManager::MallocDynamicMem(size_t size, bool communication_mem) {
@@ -114,7 +114,7 @@ uint8_t *AscendMemoryManager::MallocCommunicationMemFromMemPool(size_t size) {
     return base_ptr + kMemAlignSize;
   }
   MS_LOG(EXCEPTION) << "#umsg#Framework Error Message:#umsg#Fail to alloc memory, size: " << align_size
-                    << ", memory statistics:" << AscendMemAdapter::GetInstance().DevMemStatistics();
+                    << "B, memory statistics:" << AscendMemAdapter::GetInstance().DevMemStatistics();
 }
 
 bool AscendMemoryManager::MallocContinuousMemFromMemPool(const DeviceAddressPtrList &addr_list, size_t /* total_size */,

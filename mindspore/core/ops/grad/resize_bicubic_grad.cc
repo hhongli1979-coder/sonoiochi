@@ -41,7 +41,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-constexpr size_t num4 = 4;
+constexpr int64_t num4 = 4;
 abstract::ShapePtr ResizeBicubicGradInferShape(const PrimitivePtr &primitive,
                                                const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -55,9 +55,9 @@ abstract::ShapePtr ResizeBicubicGradInferShape(const PrimitivePtr &primitive,
   auto is_dynamic = std::any_of(all_shapes.begin(), all_shapes.end(), IsDynamic);
 
   if (!is_dynamic_rank) {
-    (void)CheckAndConvertUtils::CheckInteger("grads rank", grads_shape.size(), kEqual, num4, prim_name);
-    (void)CheckAndConvertUtils::CheckInteger("original image rank", original_image_shape.size(), kEqual, num4,
-                                             prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("grads rank", SizeToLong(grads_shape.size()), kEqual, num4, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("original image rank", SizeToLong(original_image_shape.size()), kEqual,
+                                             num4, prim_name);
   }
   if (!is_dynamic) {
     if (grads_shape[kInputIndex0] != original_image_shape[kInputIndex0]) {
@@ -83,13 +83,13 @@ TypePtr ResizeBicubicGradInferType(const PrimitivePtr &primitive, const std::vec
   if (std::any_of(input_args.begin(), input_args.end(), [](const AbstractBasePtr &arg) { return arg == nullptr; })) {
     MS_LOG(EXCEPTION) << "nullptr";
   }
-  const std::set<TypePtr> valid0_types = {kFloat32, kFloat64};
-  const std::set<TypePtr> valid1_types = {kFloat32, kFloat64};
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("grads_type", input_args[0]->BuildType(), valid0_types,
-                                                   primitive->name());
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("original_image_type", input_args[1]->BuildType(), valid1_types,
-                                                   primitive->name());
-  return input_args[1]->BuildType();
+  auto grads_type = input_args[0]->BuildType();
+  auto original_image_type = input_args[1]->BuildType();
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
+  const std::map<std::string, TypePtr> types = {{"grads_type", grads_type},
+                                                {"original_image_type", original_image_type}};
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, primitive->name());
+  return grads_type;
 }
 }  // namespace
 MIND_API_OPERATOR_IMPL(ResizeBicubicGrad, BaseOperator);

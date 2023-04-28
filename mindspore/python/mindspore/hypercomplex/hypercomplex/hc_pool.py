@@ -17,7 +17,7 @@ from typing import Tuple
 from abc import abstractmethod
 import mindspore.context as context
 import mindspore.nn as nn
-from mindspore._checkparam import Rel, Validator as validator
+from mindspore import _checkparam as validator
 from mindspore.common import dtype as mstype
 from mindspore.common.tensor import Tensor
 from mindspore.ops import functional as F
@@ -302,8 +302,8 @@ class MaxPool1d(_PoolNd):
                                                ['VALID', 'SAME'],
                                                'pad_mode',
                                                self.cls_name)
-        validator.check_int(kernel_size, 1, Rel.GE, "kernel_size", self.cls_name)
-        validator.check_int(stride, 1, Rel.GE, "stride", self.cls_name)
+        validator.check_int(kernel_size, 1, validator.GE, "kernel_size", self.cls_name)
+        validator.check_int(stride, 1, validator.GE, "stride", self.cls_name)
         self.kernel_size = (1, kernel_size)
         self.stride = (1, stride)
         self.max_pool = P.MaxPool(kernel_size=self.kernel_size,
@@ -314,7 +314,6 @@ class MaxPool1d(_PoolNd):
         msg_prefix = f"For '{self.cls_name}', the" if self.cls_name else "The"
         if len(in_shape) != 3:
             raise ValueError(f"{msg_prefix} input must has 3 dim, but got {len(in_shape)}")
-        return None
 
     def _construct(self,
                    x: Tensor,
@@ -500,8 +499,8 @@ class AvgPool1d(_PoolNd):
                                                ['VALID', 'SAME'],
                                                'pad_mode',
                                                self.cls_name)
-        validator.check_int(kernel_size, 1, Rel.GE, "kernel_size", self.cls_name)
-        validator.check_int(stride, 1, Rel.GE, "stride", self.cls_name)
+        validator.check_int(kernel_size, 1, validator.GE, "kernel_size", self.cls_name)
+        validator.check_int(stride, 1, validator.GE, "stride", self.cls_name)
         super(AvgPool1d, self).__init__(kernel_size, stride, pad_mode)
         self.kernel_size = (1, kernel_size)
         self.stride = (1, stride)
@@ -514,7 +513,6 @@ class AvgPool1d(_PoolNd):
         msg_prefix = f"For '{self.cls_name}', the" if self.cls_name else "The"
         if len(in_shape) != 3:
             raise ValueError(f"{msg_prefix} input must has 3 dim, but got {len(in_shape)}")
-        return None
 
     def _construct(self,
                    x: Tensor,
@@ -601,14 +599,12 @@ class _AdaptivePoolNd(nn.Cell):
         if in_shape[2] % self.output_size != 0:
             raise ValueError("{} input's last dimension must be divisible by "
                              "output size {}, but got {}.".format(msg_prefix, self.output_size, in_shape[2]))
-        return None
 
     def _adaptive_dtype_check(self, x_dtype):
         """Check dtype."""
         if x_dtype not in [mstype.float16, mstype.float32]:
             raise TypeError("For {}, the x_dtype must be float16 or float32, "
                             "but got {}.".format(self.cls_name, x_dtype))
-        return None
 
 
 class AdaptiveAvgPool1d(_AdaptivePoolNd):
@@ -663,8 +659,7 @@ class AdaptiveAvgPool1d(_AdaptivePoolNd):
     def __init__(self, output_size: int) -> None:
         """Initialize AdaptiveAvgPool1d."""
         super(AdaptiveAvgPool1d, self).__init__(output_size)
-        validator.check_value_type('output_size', output_size, [int], self.cls_name)
-        validator.check_int(output_size, 1, Rel.GE, "output_size", self.cls_name)
+        validator.check_int(output_size, 1, validator.GE, "output_size", self.cls_name)
 
     def _construct(self,
                    x: Tensor,
@@ -890,7 +885,7 @@ class AdaptiveMaxPool1d(_AdaptivePoolNd):
         """Initialize AdaptiveMaxPool1d."""
         super(AdaptiveMaxPool1d, self).__init__(output_size)
         validator.check_value_type('output_size', output_size, [int], self.cls_name)
-        validator.check_int(output_size, 1, Rel.GE, "output_size", self.cls_name)
+        validator.check_int(output_size, 1, validator.GE, "output_size", self.cls_name)
 
     def _construct(self,
                    x: Tensor,

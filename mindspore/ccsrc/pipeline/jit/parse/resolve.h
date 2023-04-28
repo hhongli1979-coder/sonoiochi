@@ -106,14 +106,16 @@ using ScriptPtr = std::shared_ptr<Script>;
 // PyObjectWrapper class wrappers resolved python object for further processing.
 class PyObjectWrapper : public Named {
  public:
-  explicit PyObjectWrapper(const py::object &obj, const std::string &name = "Python object") : Named(name), obj_(obj) {}
-  ~PyObjectWrapper() override = default;
+  explicit PyObjectWrapper(const py::object &obj, const std::string &name = "Python object")
+      : Named(name), obj_(std::make_unique<py::object>(obj)) {}
+  ~PyObjectWrapper() override;
+
   MS_DECLARE_PARENT(PyObjectWrapper, Named);
-  py::object obj() { return obj_; }
+  py::object obj() const { return *obj_; }
 
  private:
   // the object that needs to be resolved
-  py::object obj_;
+  std::unique_ptr<py::object> obj_;
 };
 using PyObjectWrapperPtr = std::shared_ptr<PyObjectWrapper>;
 
@@ -159,8 +161,7 @@ AnfNodePtr ResolveSymbolWithAttr(const FuncGraphManagerPtr &manager, const AnfNo
                                  const AnfNodePtr &attr_node, const AnfNodePtr &node);
 AnfNodePtr ResolveGetItemWithAttr(const FuncGraphManagerPtr &manager, const AnfNodePtr &getitem_node,
                                   const AnfNodePtr &attr_node, const AnfNodePtr &node);
-AnfNodePtr ResolveMsClassWithAttr(const FuncGraphManagerPtr &manager, const py::object &cls_obj,
-                                  const std::string &attr, const AnfNodePtr &node);
+AnfNodePtr ResolveMsClassWithAttr(const py::object &cls_obj, const AnfNodePtr &attr, const AnfNodePtr &node);
 
 // Check if node is cnode with getitem.
 bool IsGetItemCNode(const AnfNodePtr &node);

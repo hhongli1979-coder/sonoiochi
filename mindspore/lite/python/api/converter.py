@@ -72,7 +72,12 @@ class Converter:
 
     1. Convert the third-party model into MindSpore model or MindSpore Lite model.
 
-    2. Convert MindSpore model into MindSpore Lite model.
+    2. Convert MindSpore model into MindSpore model or MindSpore Lite model.
+
+    Convert to MindSpore model is recommended. Currently, Convert to MindSpore Lite model is supported,
+    but it will be deprecated in the future. If you want to convert to MindSpore Lite model, please use
+    `converter_tool <https://www.mindspore.cn/lite/docs/en/master/use/cloud_infer/converter_tool.html>`_  instead of
+    The Python interface. The Model api and ModelParallelRunner api only support MindSpore model.
 
     Note:
         Please construct the `Converter` class first, and then generate the model by executing the Converter.convert()
@@ -87,7 +92,7 @@ class Converter:
         of MindSpore Lite's encryption exported models in version 1.6 and earlier.
 
     Examples:
-        >>> # testcase 1 based on cloud inference package without train_model.
+        >>> # testcase based on cloud inference package.
         >>> import mindspore_lite as mslite
         >>> converter = mslite.Converter()
         >>> # The ms model may be generated only after converter.convert() is executed after the class is constructed.
@@ -96,7 +101,7 @@ class Converter:
         >>> converter.input_format = mslite.Format.NHWC
         >>> converter.input_data_type = mslite.DataType.FLOAT32
         >>> converter.output_data_type = mslite.DataType.FLOAT32
-        >>> converter.save_type = mslite.ModelType.MINDIR_LITE
+        >>> converter.save_type = mslite.ModelType.MINDIR
         >>> converter.decrypt_key = "30313233343637383939414243444546"
         >>> converter.decrypt_mode = "AES-GCM"
         >>> converter.enable_encryption = True
@@ -116,7 +121,7 @@ class Converter:
         input_format: Format.NHWC,
         input_data_type: DataType.FLOAT32,
         output_data_type: DataType.FLOAT32,
-        save_type: ModelType.MINDIR_LITE,
+        save_type: ModelType.MINDIR,
         decrypt_key: 30313233343637383939414243444546,
         decrypt_mode: AES-GCM,
         enable_encryption: True,
@@ -124,13 +129,6 @@ class Converter:
         infer: True,
         optimize: general,
         device: Ascend.
-        >>> # testcase 2 based on lite inference package with train_model.
-        >>> import mindspore_lite as mslite
-        >>> converter = mslite.Converter()
-        >>> # The ms model may be generated only after converter.convert() is executed after the class is constructed.
-        >>> converter.train_model = True
-        >>> print(converter.train_model)
-        True
     """
 
     def __init__(self):
@@ -138,37 +136,20 @@ class Converter:
         self.optimize_user_defined = "general"
 
     def __str__(self):
-        if not hasattr(_c_lite_wrapper.ConverterBind, "get_train_model"):
-            res = f"config_info: {self.get_config_info()},\n" \
-                  f"weight_fp16: {self.weight_fp16},\n" \
-                  f"input_shape: {self.input_shape},\n" \
-                  f"input_format: {self.input_format},\n" \
-                  f"input_data_type: {self.input_data_type},\n" \
-                  f"output_data_type: {self.output_data_type},\n" \
-                  f"save_type: {self.save_type},\n" \
-                  f"decrypt_key: {self.decrypt_key},\n" \
-                  f"decrypt_mode: {self.decrypt_mode},\n" \
-                  f"enable_encryption: {self.enable_encryption},\n" \
-                  f"encrypt_key: {self.encrypt_key},\n" \
-                  f"infer: {self.infer},\n" \
-                  f"optimize: {self.optimize},\n" \
-                  f"device: {self.device}."
-        else:
-            res = f"config_info: {self.get_config_info()},\n" \
-                  f"weight_fp16: {self.weight_fp16},\n" \
-                  f"input_shape: {self.input_shape},\n" \
-                  f"input_format: {self.input_format},\n" \
-                  f"input_data_type: {self.input_data_type},\n" \
-                  f"output_data_type: {self.output_data_type},\n" \
-                  f"save_type: {self.save_type},\n" \
-                  f"decrypt_key: {self.decrypt_key},\n" \
-                  f"decrypt_mode: {self.decrypt_mode},\n" \
-                  f"enable_encryption: {self.enable_encryption},\n" \
-                  f"encrypt_key: {self.encrypt_key},\n" \
-                  f"infer: {self.infer},\n" \
-                  f"train_model: {self.train_model},\n" \
-                  f"optimize: {self.optimize},\n" \
-                  f"device: {self.device}."
+        res = f"config_info: {self.get_config_info()},\n" \
+              f"weight_fp16: {self.weight_fp16},\n" \
+              f"input_shape: {self.input_shape},\n" \
+              f"input_format: {self.input_format},\n" \
+              f"input_data_type: {self.input_data_type},\n" \
+              f"output_data_type: {self.output_data_type},\n" \
+              f"save_type: {self.save_type},\n" \
+              f"decrypt_key: {self.decrypt_key},\n" \
+              f"decrypt_mode: {self.decrypt_mode},\n" \
+              f"enable_encryption: {self.enable_encryption},\n" \
+              f"encrypt_key: {self.encrypt_key},\n" \
+              f"infer: {self.infer},\n" \
+              f"optimize: {self.optimize},\n" \
+              f"device: {self.device}."
         return res
 
     @property
@@ -493,20 +474,22 @@ class Converter:
         the initialization time of the model increases during inference execution. If this parameter is set to
         "general", general optimization will be performed, such as constant folding and operator fusion (the
         converted model only supports CPU/GPU hardware backend, not Ascend backend). If this parameter is set to
-        "ascend_oriented", the optimization for Ascend hardware will be performed (the converted model only supports
-        Ascend hardware backend).
+        "gpu_oriented", the optimization for GPU hardware will be performed (the converted model only supports GPU
+        hardware backend). If this parameter is set to "ascend_oriented", the optimization for Ascend hardware will be
+        performed (the converted model only supports Ascend hardware backend).
 
         For the MindSpore model, since it is already a `mindir` model, two approaches are suggested:
 
         1. Inference is performed directly without offline conversion.
 
-        2. Setting `optimize` to "general" in CPU/GPU hardware backend and setting `optimize` to "ascend_oriented" in
-        Ascend hardware when using offline conversion. The relevant optimization is done in the offline phase to reduce
-        the initialization time of inference execution.
+        2. Setting `optimize` to "general" in CPU/GPU hardware backend, setting `optimize` to "gpu_oriented" in GPU
+        hardware and setting `optimize` to "ascend_oriented" in Ascend hardware when using offline conversion.
+        The relevant optimization is done in the offline phase to reduce the initialization time of inference execution.
 
         Returns:
-            str, whether avoid fusion optimization. Options are "none" | "general" | "ascend_oriented". "none" means
-            fusion optimization is not allowed. "general" and "ascend_oriented" means fusion optimization is allowed.
+            str, whether avoid fusion optimization. Options are "none" | "general" | "gpu_oriented" | "ascend_oriented".
+            "none" means fusion optimization is not allowed. "general", "gpu_oriented" and "ascend_oriented" means
+            fusion optimization is allowed.
         """
         return self.optimize_user_defined
 
@@ -516,13 +499,13 @@ class Converter:
         Set whether avoid fusion optimization.
 
         Args:
-            optimize(str): Whether avoid fusion optimization. Options are "none" | "general" | "ascend_oriented".
-                "none" means fusion optimization is not allowed. "general" and "ascend_oriented" means fusion
-                optimization is allowed.
+            optimize(str): Whether avoid fusion optimization. Options are "none" | "general" | "gpu_oriented"
+                | "ascend_oriented". "none" means fusion optimization is not allowed. "general", "gpu_oriented" and
+                "ascend_oriented" means fusion optimization is allowed.
 
         Raises:
             TypeError: `optimize` is not a str.
-            ValueError: `optimize` is not in ["none", "general", "ascend_oriented"] when it is a str.
+            ValueError: `optimize` is not in ["none", "general", "gpu_oriented", "ascend_oriented"] when it is a str.
         """
         check_isinstance("optimize", optimize, str)
         if optimize == "none":
@@ -531,12 +514,16 @@ class Converter:
         elif optimize == "general":
             self._converter.set_no_fusion(False)
             self.optimize_user_defined = "general"
+        elif optimize == "gpu_oriented":
+            self._converter.set_no_fusion(False)
+            self.device = "GPU"
+            self.optimize_user_defined = "gpu_oriented"
         elif optimize == "ascend_oriented":
             self._converter.set_no_fusion(False)
             self.device = "Ascend"
             self.optimize_user_defined = "ascend_oriented"
         else:
-            raise ValueError(f"optimize must be 'none', 'general' or 'ascend_oriented'.")
+            raise ValueError(f"optimize must be 'none', 'general', 'gpu_oriented' or 'ascend_oriented'.")
 
     @property
     def output_data_type(self):
@@ -593,7 +580,8 @@ class Converter:
 
         Returns:
             ModelType, the model type needs to be export. Options are ModelType.MINDIR |  ModelType.MINDIR_LITE.
-            For details, see
+            Convert to MindSpore model is recommended. Currently, Convert to MindSpore Lite model is supported,
+            but it will be deprecated in the future. For details, see
             `ModelType <https://mindspore.cn/lite/api/en/master/mindspore_lite/mindspore_lite.ModelType.html>`_ .
         """
         return model_type_cxx_py_map.get(self._converter.get_save_type())
@@ -605,7 +593,8 @@ class Converter:
 
         Args:
             save_type (ModelType): Set the model type needs to be export. Options are ModelType.MINDIR |
-                ModelType.MINDIR_LITE. For details, see
+                ModelType.MINDIR_LITE. Convert to MindSpore model is recommended. Currently, Convert to MindSpore Lite
+                model is supported, but it will be deprecated in the future. For details, see
                 `ModelType <https://mindspore.cn/lite/api/en/master/mindspore_lite/mindspore_lite.ModelType.html>`_ .
 
         Raises:
@@ -613,40 +602,6 @@ class Converter:
         """
         check_isinstance("save_type", save_type, ModelType)
         self._converter.set_save_type(model_type_py_cxx_map.get(save_type))
-
-    @property
-    def train_model(self):
-        """
-        Get the status whether the model is going to be trained on device.
-
-        Note:
-            `train_model` is not supported to use on MindSpore Lite cloud inference package.
-
-        Returns:
-            bool, whether the model is going to be trained on device.
-        """
-        if not hasattr(_c_lite_wrapper.ConverterBind, "get_train_model"):
-            raise RuntimeError(f"train_model is not supported to use on MindSpore Lite cloud inference package")
-        return self._converter.get_train_model()
-
-    @train_model.setter
-    def train_model(self, train_model):
-        """
-        Set whether the model is going to be trained on device.
-
-        Note:
-            `train_model` is not supported to use on MindSpore Lite cloud inference package.
-
-        Args:
-            train_model (bool):   Whether the model is going to be trained on device.
-
-        Raises:
-            TypeError: `train_model` is not a bool.
-        """
-        if not hasattr(_c_lite_wrapper.ConverterBind, "set_train_model"):
-            raise RuntimeError(f"train_model is not supported to use on MindSpore Lite cloud inference package")
-        check_isinstance("train_model", train_model, bool)
-        self._converter.set_train_model(train_model)
 
     @property
     def weight_fp16(self):
@@ -684,7 +639,7 @@ class Converter:
 
     def convert(self, fmk_type, model_file, output_file, weight_file="", config_file=""):
         """
-        Perform conversion, and convert the third-party model to the MindSpore model.
+        Perform conversion, and convert the third-party model to the MindSpore model or MindSpore Lite model.
 
         Args:
             fmk_type (FmkType): Input model framework type. Options are FmkType.TF | FmkType.CAFFE |
@@ -696,8 +651,8 @@ class Converter:
             output_file (str): Set the path of the output model. The suffix .ms or .mindir can be automatically
                 generated. If set `save_type` to ModelType.MINDIR, then MindSpore's model will be generated, which uses
                 .mindir as suffix. If set `save_type` to ModelType.MINDIR_LITE, then MindSpore Lite's model will be
-                generated, which uses .ms as suffix. For example, the input model is "/home/user/model.prototxt", it
-                will generate the model named model.prototxt.ms in /home/user/.
+                generated, which uses .ms as suffix. For example, the input model is "/home/user/model.prototxt", set
+                `save_type` to ModelType.MINDIR, it will generate the model named model.prototxt.mindir in /home/user/.
             weight_file (str, optional): Set the path of input model weight file. Required only when fmk_type is
                 FmkType.CAFFE. The Caffe model is generally divided into two files: 'model.prototxt' is model structure,
                 corresponding to `model_file` parameter; 'model.Caffemodel' is model weight value file, corresponding to
@@ -726,10 +681,11 @@ class Converter:
         Examples:
             >>> import mindspore_lite as mslite
             >>> converter = mslite.Converter()
+            >>> converter.save_type = mslite.ModelType.MINDIR
             >>> converter.convert(mslite.FmkType.TFLITE, "./mobilenetv2/mobilenet_v2_1.0_224.tflite",
             ...                     "mobilenet_v2_1.0_224.tflite")
             CONVERT RESULT SUCCESS:0
-            >>> # mobilenet_v2_1.0_224.tflite.ms model will be generated.
+            >>> # mobilenet_v2_1.0_224.tflite.mindir model will be generated.
         """
         check_isinstance("fmk_type", fmk_type, FmkType)
         check_isinstance("model_file", model_file, str)

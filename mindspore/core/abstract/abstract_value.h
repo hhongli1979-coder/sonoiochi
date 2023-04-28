@@ -30,7 +30,6 @@
 #include "utils/any.h"
 #include "utils/hash_map.h"
 #include "base/base.h"
-#include "base/user_data.h"
 #include "ir/dtype.h"
 #include "ir/value.h"
 #include "ir/tensor.h"
@@ -59,6 +58,34 @@ class MS_CORE_API AbstractBase : public Base {
   explicit AbstractBase(const ValuePtr &value = nullptr, const TypePtr &type = kTypeAny,
                         const BaseShapePtr &shape = kNoShape)
       : value_(value), type_(type), shape_(shape) {}
+
+  /// \brief Copy constructor
+  /// \param[in] abstract_base an abstract
+  AbstractBase(const AbstractBase &other)
+      : Base(other),
+        name_(other.name_),
+        value_(other.value_),
+        type_(other.type_),
+        shape_(other.shape_),
+        value_desc_(other.value_desc_) {
+    user_data_ = other.user_data_;
+  }
+
+  /// \brief Overloads operator '=' for Named.
+  ///
+  /// \param[in] other An an abstract.
+  /// \return An abstract set with the same type, value and shape as abstract_base.
+  AbstractBase &operator=(const AbstractBase &other) {
+    if (&other != this) {
+      this->value_ = other.value_;
+      this->type_ = other.type_;
+      this->shape_ = other.shape_;
+      this->name_ = other.name_;
+      this->user_data_ = other.user_data_;
+      this->value_desc_ = other.value_desc_;
+    }
+    return *this;
+  }
 
   /// \brief Destructor of AbstractBase.
   ~AbstractBase() override = default;
@@ -200,59 +227,6 @@ class MS_CORE_API AbstractBase : public Base {
   /// \return A pointer to the broadened abstract.
   virtual AbstractBasePtr PartialBroaden() const;
 
-  /// \brief Set user data.
-  ///
-  /// \param[in] key The key of user data.
-  /// \param[in] value The value of user data.
-  template <typename T>
-  void set_user_data(const std::string &key, const std::shared_ptr<T> &value) {
-    user_data_.set<T>(key, value);
-  }
-
-  /// \brief Set user data.
-  ///
-  /// \param[in] value The value of user data.
-  template <typename T>
-  void set_user_data(const std::shared_ptr<T> &value) {
-    user_data_.set<T>(T::key, value);
-  }
-
-  /// \brief Get user data.
-  ///
-  /// \param[in] key The key of user data.
-  /// \return Pointer to user data.
-  template <typename T>
-  std::shared_ptr<T> user_data(const std::string &key) const {
-    return user_data_.get<T>(key);
-  }
-
-  /// \brief Set user data.
-  ///
-  /// \return Pointer to user data.
-  template <typename T>
-  std::shared_ptr<T> user_data() const {
-    return user_data_.get<T>(T::key);
-  }
-
-  /// \brief Check whether there is corresponding user data by the given key.
-  ///
-  /// \param[in] key The key of user data.
-  /// \return True if it exists, otherwise false.
-  bool has_user_data(const std::string &key) const { return user_data_.has(key); }
-
-  /// \brief Check if there is user data.
-  ///
-  /// \return True if it exists, otherwise false.
-  template <typename T>
-  bool has_user_data() const {
-    return user_data_.has(T::key);
-  }
-
-  /// \brief Clone user data.
-  ///
-  /// \param[in] abstract Abstract used to copy user data.
-  void CloneUserData(const AbstractBasePtr &abstract) { user_data_ = abstract->user_data_; }
-
   /// \brief Process the abstract with InterpretedObject.
   using InterpretBoolChecker = std::pair<bool, bool> (*)(const AbstractBasePtr &cond);
   static inline InterpretBoolChecker interpret_bool_checker_ = nullptr;
@@ -283,7 +257,6 @@ class MS_CORE_API AbstractBase : public Base {
   TypePtr type_;
   BaseShapePtr shape_;
   std::string value_desc_;  // store initial value description for error report
-  UserData user_data_;
 };
 
 /// \brief Class AbstractScalar describes a scalar's type and value.
@@ -820,9 +793,62 @@ class MS_CORE_API AbstractAny : public AbstractTensor {
   /// \brief Destructor of AbstractAny.
   ~AbstractAny() override = default;
   MS_DECLARE_PARENT(AbstractAny, AbstractTensor)
+
+  AbstractBasePtr Join(const AbstractBasePtr &other) override {
+    MS_EXCEPTION_IF_NULL(other);
+    return Clone();
+  }
+
+  AbstractBasePtr Broaden() const override { return Clone(); }
+
+  AbstractBasePtr Clone() const override { return std::make_shared<AbstractAny>(); }
+
+  TypePtr BuildType() const override;
+
+  std::string ToString() const override { return type_name(); }
 };
 using AbstractAnyPtr = std::shared_ptr<AbstractAny>;
 using AbstractAnyPtrList = std::vector<AbstractAnyPtr>;
+
+/// \brief Class AbstractJoinedAny describes a type, whose shape and value is unknown.
+///
+/// AbstractJoinedAny is even not a Tensor type, but any type.
+class MS_CORE_API AbstractJoinedAny : public AbstractAny {
+ public:
+  /// \brief Constructor of AbstractJoinedAny.
+  AbstractJoinedAny() : AbstractAny() {}
+
+  /// \brief Destructor of AbstractJoinedAny.
+  ~AbstractJoinedAny() override = default;
+  MS_DECLARE_PARENT(AbstractJoinedAny, AbstractAny)
+
+  enum ExceptionType {
+    kDefault,
+    kTypeError,
+    kValueError,
+  };
+
+  const std::string &message() const { return message_; }
+  void set_message(const std::string &message) { message_ = message; }
+  ExceptionType exception() const { return exception_; }
+  void set_exception(ExceptionType exception) { exception_ = exception; }
+
+  void ThrowException() const {
+    if (exception_ == kTypeError) {
+      MS_EXCEPTION(TypeError) << message_;
+    } else if (exception_ == kValueError) {
+      MS_EXCEPTION(ValueError) << message_;
+    } else {
+      MS_LOG(EXCEPTION) << message_;
+    }
+  }
+
+ private:
+  std::string message_;
+  ExceptionType exception_{kDefault};
+};
+using AbstractJoinedAnyPtr = std::shared_ptr<AbstractJoinedAny>;
+using AbstractJoinedAnyPtrList = std::vector<AbstractJoinedAnyPtr>;
 
 /// \brief Class AbstractSequence describes the abstract value of a tuple or list.
 class MS_CORE_API AbstractSequence : public AbstractBase {
@@ -1406,9 +1432,9 @@ using AbstractRefPtr = std::shared_ptr<AbstractRefTensor>;
 
 /// \brief Compute the hash of a list of abstracts.
 ///
-/// \param[in] args_spec_list A list of abstracts.
+/// \param[in] args_abs_list A list of abstracts.
 /// \return A hash number.
-MS_CORE_API std::size_t AbstractBasePtrListHash(const AbstractBasePtrList &args_spec_list);
+MS_CORE_API std::size_t AbstractBasePtrListHash(const AbstractBasePtrList &args_abs_list);
 
 /// \brief Determine whether a list of abstracts is equal to another.
 ///
@@ -1419,8 +1445,8 @@ MS_CORE_API bool AbstractBasePtrListDeepEqual(const AbstractBasePtrList &lhs, co
 
 /// \brief Struct AbstractBasePtrListHasher provides a function to compute the hash of a list of abstracts.
 struct AbstractBasePtrListHasher {
-  std::size_t operator()(const AbstractBasePtrList &args_spec_list) const {
-    return AbstractBasePtrListHash(args_spec_list);
+  std::size_t operator()(const AbstractBasePtrList &args_abs_list) const {
+    return AbstractBasePtrListHash(args_abs_list);
   }
 };
 

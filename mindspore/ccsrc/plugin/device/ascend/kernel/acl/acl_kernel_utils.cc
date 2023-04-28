@@ -82,7 +82,7 @@ static const std::map<std::string, std::vector<int>> kInputOrders = {
   {prim::kPrimOneHotD->name(), {0, 2, 3}},     {prim::kPrimAvgPool->name(), {0, -1, -1}},
   {prim::kPrimMaximumGrad->name(), {1, 2, 0}}, {prim::kPrimMinimumGrad->name(), {1, 2, 0}},
   {prim::kPrimInplaceUpdateD->name(), {0, 2}}, {prim::kPrimDeformableOffsets->name(), {0, 1, -1}},
-  {prim::kPrimInplaceAddD->name(), {0, 2}}};
+  {prim::kPrimInplaceAddD->name(), {0, 2}},    {prim::kPrimSplitD->name(), {1}}};
 
 static const std::map<std::string, std::vector<int>> kOutputOrders = {
   // op_name: {graph_id to kernel_id} . -1 means the the graph id is useless in acl kernel
@@ -106,7 +106,7 @@ AclOpDesc::AclOpDesc(const std::string &op_type, const AnfNodePtr &anf_node_ptr)
 AclOpDesc::~AclOpDesc() {
   aclopDestroyAttr(acl_attr_);
   if (attr_to_input_ != nullptr) {
-    aclrtFreeHost(attr_to_input_);
+    (void)aclrtFreeHost(attr_to_input_);
     attr_to_input_ = nullptr;
   }
   for (auto *input_desc : input_tensor_desc_) {

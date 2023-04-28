@@ -336,6 +336,11 @@ size_t TbeJsonCreator::GenJsonHash(nlohmann::json tbe_json) const {
       DeleteDescName(&op.at(kJInputDesc));
     }
   }
+  std::string kKernelMetaTmpDir = "kernel_meta_temp_dir";
+  std::string kOpDebugDir = "op_debug_dir";
+  MS_EXCEPTION_IF_CHECK_FAIL(tbe_json.contains(kJSocInfo), "Cannot find " + std::string(kJSocInfo) + " in tbe_json.");
+  (void)tbe_json.at(kJSocInfo).erase(kKernelMetaTmpDir);
+  (void)tbe_json.at(kJSocInfo).erase(kOpDebugDir);
   return std::hash<std::string>()(op_lists.dump() + tbe_json.at(kJSocInfo).dump());
 }
 
@@ -576,7 +581,7 @@ size_t RealInputIdxToOpInfoIdx(const AnfNodePtr &anf_node, size_t real_input_ind
   size_t index = 0;
   size_t ret = UINT_MAX;
   for (size_t i = 0; i < dyn_input_sizes.size(); ++i) {
-    index += dyn_input_sizes[i] == -1 ? 1 : dyn_input_sizes[i];
+    index += LongToSize(dyn_input_sizes[i] == -1 ? 1 : dyn_input_sizes[i]);
     if (index > real_input_index) {
       ret = i;
       break;
@@ -636,6 +641,7 @@ void TbeJsonCreator::AttrsJsonPreProcessing(const AnfNodePtr &anf_node, std::vec
                                             nlohmann::json *attrs_json) const {
   tbe::TbeAdapter::CastAttrJsonPrePass(anf_node, attrs_ptr, attrs_json);
 }
+
 void TbeJsonCreator::GenOutputDataDescJson(const AnfNodePtr &anf_node, nlohmann::json *compute_json) const {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(compute_json);

@@ -25,6 +25,7 @@
 #include "backend/common/graph_kernel/core/tuning_splitter.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "tools/graph_kernel/converter/akg/akg_kernel_builder.h"
+#include "tools/graph_kernel/converter/akg/utils.h"
 
 namespace mindspore::graphkernel {
 SplitSchemerPtr GraphKernelSplitterWithTuning::GetSplitSchema(const std::string &processor) {
@@ -86,7 +87,7 @@ void SignTunedGraphs(const FuncGraphPtr &func_graph) {
     if (fs->FileExist(kernel_obj)) {
       // sign the funcgraph with its current kernel name, the tuned result can be used if
       // its kernel name is the same as the signature when building kernels.
-      AkgKernelJsonGenerator json_generator(option);
+      GraphKernelJsonGenerator json_generator(option);
       std::vector<AnfNodePtr> node_list, input_list, output_list;
       GkUtils::GetValidKernelNodes(fg, &node_list, &input_list, &output_list);
       (void)json_generator.CollectFusedJson(node_list, input_list, output_list);

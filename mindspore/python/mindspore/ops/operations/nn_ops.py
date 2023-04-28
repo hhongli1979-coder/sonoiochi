@@ -23,8 +23,7 @@ from mindspore import log as logger
 from mindspore._checkparam import _check_3d_int_or_tuple
 from mindspore import context
 from mindspore.ops import signature as sig
-from mindspore._checkparam import Validator as validator
-from mindspore._checkparam import Rel
+from mindspore import _checkparam as validator
 from mindspore.common import dtype as mstype
 from mindspore.common._decorator import deprecated
 from mindspore.ops.primitive import Primitive
@@ -102,6 +101,15 @@ class CeLU(Primitive):
 
     Refer to :func:`mindspore.ops.celu` for more details.
 
+    Args:
+        alpha (float, optional): The :math:`\alpha` value for the Celu formulation. Default: ``1.0`` .
+
+    Inputs:
+        - **input_x** (Tensor) - Input Tensor.
+
+    Outputs:
+        Tensor, with the same type and shape as the `input_x`.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -117,7 +125,7 @@ class CeLU(Primitive):
     def __init__(self, alpha=1.0):
         """Initialize CeLU"""
         validator.check_value_type("alpha", alpha, [float], self.name)
-        validator.check_float(alpha, 0.0, Rel.NE, "alpha", self.name)
+        validator.check_float(alpha, 0.0, validator.NE, "alpha", self.name)
         self.alpha = alpha
         self.add_prim_attr('alpha', self.alpha)
 
@@ -127,6 +135,13 @@ class Flatten(Primitive):
     Flattens a tensor without changing its batch size on the 0-th axis.
 
     Refer to :func:`mindspore.ops.flatten` for more details.
+
+    Inputs:
+        - **input_x** (Tensor) - Tensor of shape :math:`(N, \ldots)` to be flattened, where :math:`N` is batch size.
+
+    Outputs:
+        Tensor, the shape of the output tensor is :math:`(N, X)`, where :math:`X` is
+        the product of the remaining dimension.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -148,7 +163,20 @@ class AdaptiveAvgPool3D(Primitive):
     r"""
     AdaptiveAvgPool3D operation.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Refer to :func:`mindspore.ops.adaptive_avg_pool3d` for more details.
+
+    Args:
+        output_size (Union[int, tuple]): Specify the size of output tensor. It
+            can be a single int or a tuple of three ints.
+
+    Inputs:
+        - **x** (Tensor) - The input of AdaptiveAvgPool3D, which is a 5D or 4D tensor.
+
+    Outputs:
+        Tensor, with the same type as the `x`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -183,7 +211,7 @@ class AdaptiveAvgPool3D(Primitive):
         for i, size in enumerate(self.output_size):
             validator.check_value_type(f"output_size[{i}]", size, [int, type(None)], self.name)
             if size is not None:
-                validator.check_number(f"output_size[{i}]", size, 0, Rel.GE, self.name)
+                validator.check_number(f"output_size[{i}]", size, 0, validator.GE, self.name)
 
         self.output_size = tuple(-1 if val is None else val for val in self.output_size)
 
@@ -196,6 +224,18 @@ class AdaptiveAvgPool2D(Primitive):
     AdaptiveAvgPool2D operation.
 
     Refer to :func:`mindspore.ops.adaptive_avg_pool2d` for more details.
+
+    Args:
+        output_size (Union[int, tuple]): The target output size. `ouput_size` can be a tuple :math:`(H, W)`,
+            or an int H for :math:`(H, H)`. :math:`H` and :math:`W` can be int or None.
+            If it is None, it means the output size is the same as the input size.
+
+    Inputs:
+        - **input_x** (Tensor) - The input of AdaptiveAvgPool2D, which is a 3D or 4D tensor,
+          with float16 ,float32 or float64 data type.
+
+    Outputs:
+        Tensor, with the same type as the `input_x`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -242,12 +282,12 @@ class AdaptiveAvgPool2D(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
         validator.check_value_type("output_size", output_size, [int, tuple], self.name)
         if isinstance(output_size, tuple):
-            validator.check_int(len(output_size), 2, Rel.EQ, 'length of output_size', self.name)
+            validator.check_int(len(output_size), 2, validator.EQ, 'length of output_size', self.name)
         self.output_size = (output_size, output_size) if isinstance(self.output_size, int) else output_size
         for i, size in enumerate(self.output_size):
             validator.check_value_type(f"output_size[{i}]", size, [int, type(None)], self.name)
             if size is not None:
-                validator.check_number(f"output_size[{i}]", size, 0, Rel.GE, self.name)
+                validator.check_number(f"output_size[{i}]", size, 0, validator.GE, self.name)
 
         self.output_size = tuple(-1 if val is None else val for val in self.output_size)
         self.add_prim_attr('output_size', self.output_size)
@@ -315,13 +355,13 @@ class AdaptiveMaxPool2D(Primitive):
         """Initialize AdaptiveMaxPool2D."""
         validator.check_value_type("output_size", output_size, [int, tuple], self.name)
         if isinstance(output_size, tuple):
-            validator.check_int(len(output_size), 2, Rel.EQ,
+            validator.check_int(len(output_size), 2, validator.EQ,
                                 'length of output_size', self.name)
         self.output_size = (output_size, output_size) if isinstance(self.output_size, int) else output_size
         self.output_size = (-1 if self.output_size[0] is None else self.output_size[0],
                             -1 if self.output_size[1] is None else self.output_size[1])
         for size in self.output_size:
-            validator.check_number("output_size", size, -1, Rel.GE, None)
+            validator.check_number("output_size", size, -1, validator.GE, None)
         self.add_prim_attr('output_size', self.output_size)
 
 
@@ -374,6 +414,16 @@ class Softmax(Primitive):
 
     Refer to :func:`mindspore.ops.softmax` for more details.
 
+    Args:
+        axis (Union[int, tuple]): The axis to perform the Softmax operation. Default: ``-1`` .
+
+    Inputs:
+        - **logits** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
+          additional dimensions, with float16 or float32 data type.
+
+    Outputs:
+        Tensor, with the same type and shape as the logits.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -401,6 +451,16 @@ class LogSoftmax(Primitive):
     Log Softmax activation function.
 
     Refer to :func:`mindspore.ops.log_softmax` for more details.
+
+    Args:
+        axis (int, optional): The axis to perform the Log softmax operation. Default: ``-1`` .
+
+    Inputs:
+        - **logits** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
+          additional dimensions, with float16 or float32 data type.
+
+    Outputs:
+        Tensor, with the same type and shape as the `logits`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -465,6 +525,13 @@ class Softsign(Primitive):
 
     Refer to :func:`mindspore.ops.softsign` for more details.
 
+    Inputs:
+        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
+          additional dimensions, with float16 or float32 data type.
+
+    Outputs:
+        Tensor, with the same type and shape as the `input_x`.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -487,6 +554,14 @@ class ReLU(Primitive):
     Computes ReLU (Rectified Linear Unit activation function) of input tensors element-wise.
 
     Refer to :func:`mindspore.ops.relu` for more details.
+
+    Inputs:
+        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
+          additional dimensions, data type is
+          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+
+    Outputs:
+        Tensor of shape :math:`(N, *)`, with the same dtype and shape as the `input_x`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -639,6 +714,12 @@ class ReLU6(PrimitiveWithCheck):
 
     Refer to :func:`mindspore.ops.relu6` for more details.
 
+    Inputs:
+        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, with float16 or float32 data type.
+
+    Outputs:
+        Tensor, with the same type and shape as the `input_x`.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -726,7 +807,7 @@ class Elu(Primitive):
     Activation_function#/media/File:Activation_elu.svg>`_ .
 
     Args:
-        alpha (float): The alpha value of ELU, the data type is float. Only support '1.0' currently. Default: 1.0.
+        alpha (float): The alpha value of ELU, the data type is float. Only support '1.0' currently. Default: ``1.0`` .
 
     Inputs:
         - **input_x** (Tensor) - The input of ELU is a Tensor of any dimension with data type of
@@ -756,7 +837,7 @@ class Elu(Primitive):
     def __init__(self, alpha=1.0):
         """Initialize Elu"""
         validator.check_value_type("alpha", alpha, [float], self.name)
-        validator.check_number("alpha", alpha, 1.0, Rel.EQ, self.name)
+        validator.check_number("alpha", alpha, 1.0, validator.EQ, self.name)
         self.init_prim_io_names(inputs=['x'], outputs=['output', 'mask'])
 
 
@@ -765,6 +846,13 @@ class HSwish(Primitive):
     Hard swish activation function.
 
     Refer to :func:`mindspore.ops.hardswish` for more details.
+
+    Inputs:
+        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
+          additional dimensions.
+
+    Outputs:
+        Tensor, with the same type and shape as the `input_x`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -787,6 +875,12 @@ class Sigmoid(Primitive):
     r"""
     Sigmoid activation function.
     Refer to :func:`mindspore.ops.sigmoid` for more details.
+
+    Inputs:
+        - **input_x** (Tensor) - Tensor of any dimension, the data type is float16 or float32.
+
+    Outputs:
+        Tensor, with the same type and shape as the input_x.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -811,6 +905,13 @@ class HSigmoid(Primitive):
 
     Refer to :func:`mindspore.ops.hardsigmoid` for more details.
 
+    Inputs:
+        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
+          additional dimensions.
+
+    Outputs:
+        Tensor, with the same type and shape as the `input_x`.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -833,6 +934,12 @@ class Tanh(Primitive):
     Computes hyperbolic tangent of input element-wise.
 
     Refer to :func:`mindspore.ops.tanh` for more details.
+
+    Inputs:
+        - **input_x** (Tensor) - Input Tensor of any dimension, with float16 or float32 data type.
+
+    Outputs:
+        Tensor, with the same type and shape as the `input_x`.
 
     Supported Platforms:
         ``Ascend`` ``GPU``  ``CPU``
@@ -885,10 +992,10 @@ class InstanceNorm(PrimitiveWithInfer):
     where :math:`\gamma` is scale, :math:`\beta` is bias, :math:`\epsilon` is epsilon.
 
     Args:
-        epsilon (float): A small value added for numerical stability. Default: 1e-5.
+        epsilon (float): A small value added for numerical stability. Default: ``1e-5`` .
         momentum (float): The hyper parameter to compute moving average for running_mean and running_var
             (e.g. :math:`new\_running\_mean = momentum * running\_mean + (1 - momentum) * current\_mean`).
-            Momentum value must be [0, 1]. Default: 0.1.
+            Momentum value must be [0, 1]. Default: ``0.1`` .
 
     Inputs:
         - **input_x** (Tensor) - The input of InstanceNorm, Tensor of shape :math:`(N, C)`,
@@ -952,8 +1059,8 @@ class InstanceNorm(PrimitiveWithInfer):
         """Initialize InstanceNorm."""
         self.init_prim_io_names(inputs=['x', 'gamma', 'beta', 'mean', 'variance'],
                                 outputs=['y', 'save_mean', 'save_variance'])
-        self.epsilon = validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
-        self.momentum = validator.check_float_range(momentum, 0, 1, Rel.INC_BOTH, 'momentum', self.name)
+        self.epsilon = validator.check_float_range(epsilon, 0, 1, validator.INC_RIGHT, 'epsilon', self.name)
+        self.momentum = validator.check_float_range(momentum, 0, 1, validator.INC_BOTH, 'momentum', self.name)
         self._update_parameter = True
         self.add_prim_attr('side_effect_mem', True)
 
@@ -985,9 +1092,9 @@ class InstanceNormV2(Primitive):
             statistics in both training and eval modes.
         momentum (float): The hyper parameter to compute moving average for running_mean and running_var
             (e.g. :math:`new\_running\_mean = momentum * running\_mean + (1 - momentum) * current\_mean`).
-            Momentum value must be [0, 1]. Default: 0.1.
+            Momentum value must be [0, 1]. Default: ``0.1`` .
         epsilon (float): A small value added to the denominator for numerical stability.
-            Epsilon value must be [0, 1). Default: 1e-5.
+            Epsilon value must be [0, 1). Default: ``1e-5`` .
 
     Inputs:
         - **x** (Tensor) - The input of InstanceNormV2, Tensor of shape :math:`(N, C, H, W)`
@@ -1057,8 +1164,8 @@ class InstanceNormV2(Primitive):
                                 outputs=['y', 'batch_mean', 'batch_variance'])
         validator.check_is_float(epsilon, 'epsilon', self.name)
         validator.check_is_float(momentum, 'momentum', self.name)
-        validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
-        validator.check_float_range(momentum, 0, 1, Rel.INC_BOTH, 'momentum', self.name)
+        validator.check_float_range(epsilon, 0, 1, validator.INC_RIGHT, 'epsilon', self.name)
+        validator.check_float_range(momentum, 0, 1, validator.INC_BOTH, 'momentum', self.name)
         validator.check_bool(is_training, "is_training", self.name)
 
 
@@ -1100,8 +1207,8 @@ class BNTrainingUpdate(Primitive):
         validator.check_value_type("isRef", isRef, [bool], self.name)
         validator.check_value_type("epsilon", epsilon, [float], self.name)
         validator.check_value_type("factor", factor, [float], self.name)
-        self.epsilon = validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', 'BNTrainingUpdate')
-        self.factor = validator.check_float_range(factor, 0, 1, Rel.INC_BOTH, 'factor', 'BNTrainingUpdate')
+        self.epsilon = validator.check_float_range(epsilon, 0, 1, validator.INC_RIGHT, 'epsilon', 'BNTrainingUpdate')
+        self.factor = validator.check_float_range(factor, 0, 1, validator.INC_BOTH, 'factor', 'BNTrainingUpdate')
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
@@ -1135,17 +1242,17 @@ class BatchNorm(PrimitiveWithInfer):
         - For Ascend 310, the result accuracy fails to reach 1‰ due to the square root instruction.
 
     Args:
-        is_training (bool): If `is_training` is True, `mean` and `variance` are computed during training.
-            If `is_training` is False, they're loaded from checkpoint during inference. Default: False.
-        epsilon (float): A small value added for numerical stability. Default: 1e-5.
+        is_training (bool): If `is_training` is ``True`` , `mean` and `variance` are computed during training.
+            If `is_training` is ``False`` , they're loaded from checkpoint during inference. Default: ``False`` .
+        epsilon (float): A small value added for numerical stability. Default: ``1e-5`` .
         momentum (float): The hyper parameter to compute moving average for running_mean and running_var
             (e.g. :math:`new\_running\_mean = (1 - momentum) * running\_mean + momentum * current\_mean`).
-            Momentum value must be [0, 1]. Default: 0.1.
-        data_format (str): The optional value for data format, is 'NHWC' or 'NCHW', and the 'NHWC' format
-            is only supported in GPU target. Default: "NCHW".
+            Momentum value must be [0, 1]. Default: ``0.1`` .
+        data_format (str): The optional value for data format, is ``'NHWC'`` or ``'NCHW'``, and the ``'NHWC'`` format
+            is only supported in GPU target. Default: ``"NCHW"`` .
 
     Inputs:
-        If `is_training` is False, inputs are Tensors.
+        If `is_training` is ``False`` , inputs are Tensors.
 
         - **input_x** (Tensor) - Tensor of shape :math:`(N, C)`, with float16 or float32 data type.
         - **scale** (Tensor) - Tensor of shape :math:`(C,)`, with float16 or float32 data type.
@@ -1153,7 +1260,7 @@ class BatchNorm(PrimitiveWithInfer):
         - **mean** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
         - **variance** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
 
-        If `is_training` is True, `scale`, `bias`, `mean` and `variance` are Parameters.
+        If `is_training` is ``True`` , `scale`, `bias`, `mean` and `variance` are Parameters.
 
         - **input_x** (Tensor) - Tensor of shape :math:`(N, C)`, with float16 or float32 data type.
         - **scale** (Parameter) - Parameter of shape :math:`(C,)`, with float16 or float32 data type.
@@ -1209,8 +1316,8 @@ class BatchNorm(PrimitiveWithInfer):
         else:
             self.add_prim_attr('side_effect_mem', True)
         validator.check_value_type('is_training', is_training, (bool,), self.name)
-        validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
-        validator.check_float_range(momentum, 0, 1, Rel.INC_BOTH, 'momentum', self.name)
+        validator.check_float_range(epsilon, 0, 1, validator.INC_RIGHT, 'epsilon', self.name)
+        validator.check_float_range(momentum, 0, 1, validator.INC_BOTH, 'momentum', self.name)
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
@@ -1223,12 +1330,12 @@ class BatchNorm(PrimitiveWithInfer):
     def infer_shape(self, input_x, scale, bias, mean, variance):
         input_x_channel = input_x[-1] if self.format == "NHWC" else input_x[1]
         validator.check_equal_int(len(scale), 1, "scale rank", self.name)
-        validator.check("scale shape", scale, "bias shape", bias, Rel.EQ, self.name)
-        validator.check("scale shape[0]", scale[0], "input_x channel", input_x_channel, Rel.EQ, self.name)
+        validator.check("scale shape", scale, "bias shape", bias, validator.EQ, self.name)
+        validator.check("scale shape[0]", scale[0], "input_x channel", input_x_channel, validator.EQ, self.name)
         if not self.is_training:
             validator.check_equal_int(len(mean), 1, "mean rank", self.name)
-            validator.check("mean shape", mean, "variance shape", variance, Rel.EQ, self.name)
-            validator.check("mean shape", mean, "scale shape", scale, Rel.EQ, self.name)
+            validator.check("mean shape", mean, "variance shape", variance, validator.EQ, self.name)
+            validator.check("mean shape", mean, "scale shape", scale, validator.EQ, self.name)
         return input_x, scale, scale, scale, scale
 
     def infer_dtype(self, input_x, scale, bias, mean, variance):
@@ -1243,7 +1350,7 @@ class Conv2D(Primitive):
     2D convolution layer.
 
     Applies a 2D convolution over an input tensor which is typically of shape :math:`(N, C_{in}, H_{in}, W_{in})`,
-    where :math:`N` is batch size, :math:`C_{in}` is channel number, :math:`H` is height, :math:`W` is width,
+    where :math:`N` is batch size, :math:`C` is channel number, :math:`H` is height, :math:`W` is width,
     :math:`X_i` is
     the :math:`i^{th}` input value and :math:`b_i` indicates the deviation value of the :math:`i^{th}` input value.
     For each batch of shape :math:`(C_{in}, H_{in}, W_{in})`, the formula is defined as:
@@ -1282,35 +1389,35 @@ class Conv2D(Primitive):
             and width of the 2D convolution window. Single int means the value is for both the height and the width of
             the kernel. A tuple of 2 ints means the first value is for the height and the other is for the
             width of the kernel.
-        mode (int): Modes for different convolutions. The value is currently not used. Default: 1.
+        mode (int): Modes for different convolutions. The value is currently not used. Default: ``1`` .
         pad_mode (str): Specifies padding mode. The optional values are
-            "same", "valid" and "pad". Default: "valid".
+            ``"same"`` , ``"valid"`` and ``"pad"`` . Default: ``"valid"`` .
 
-            - same: Adopts the way of completion. The height and width of the output will be equal to
+            - ``"same"``: Adopts the way of completion. The height and width of the output will be equal to
               the input `x` divided by stride. The padding will be evenly calculated in top and bottom,
               left and right possiblily.
               Otherwise, the last extra padding will be calculated from the bottom and the right side.
               If this mode is set, `pad` must be 0.
 
-            - valid: Adopts the way of discarding. The possible largest height and width of output will be returned
-              without padding. Extra pixels will be discarded. If this mode is set, `pad` must be 0.
+            - ``"valid"``: Adopts the way of discarding. The possible largest height and width of output will be
+              returned without padding. Extra pixels will be discarded. If this mode is set, `pad` must be 0.
 
-            - pad: Implicit paddings on both sides of the input `x`. The number of `pad` will be padded to the input
-              Tensor borders. `pad` must be greater than or equal to 0.
+            - ``"pad"``: Implicit paddings on both sides of the input `x`. The number of `pad` will be padded to the
+              input Tensor borders. `pad` must be greater than or equal to 0.
         pad (Union(int, tuple[int])): Implicit paddings on both sides of the input `x`. If `pad` is one integer,
                     the paddings of top, bottom, left and right are the same, equal to pad. If `pad` is a tuple
                     with four integers, the paddings of top, bottom, left and right will be equal to pad[0],
-                    pad[1], pad[2], and pad[3] accordingly. Default: 0.
+                    pad[1], pad[2], and pad[3] accordingly. Default: ``0`` .
         stride (Union(int, tuple[int])): The distance of kernel moving, an int number that represents
             the height and width of movement are both strides, or a tuple of two int numbers that
-            represent height and width of movement respectively. Default: 1.
+            represent height and width of movement respectively. Default: ``1`` .
         dilation (Union(int, tuple[int])): The data type is int or a tuple of 2 integers. Specifies the dilation rate
                                       to use for dilated convolution. If set to be :math:`k > 1`, there will
                                       be :math:`k - 1` pixels skipped for each sampling location. Its value must
                                       be greater than or equal to 1 and bounded by the height and width of the
-                                      input `x`. Default: 1.
-        group (int): Splits input into groups. Default: 1.
-        data_format (str): The optional value for data format, is 'NHWC' or 'NCHW'. Default: "NCHW".
+                                      input `x`. Default: ``1`` .
+        group (int): Splits input into groups. Default: ``1`` .
+        data_format (str): The optional value for data format, is ``'NHWC'`` or ``'NCHW'`` . Default: ``"NCHW"`` .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
@@ -1393,8 +1500,10 @@ class DataFormatVecPermute(Primitive):
     Converts the input tensor from the `src_format` to the `dst_format` by permuting its dimensions.
 
     Args:
-        src_format (str, optional): the source data format, which can be 'NHWC' and 'NCHW'. Default: 'NHWC'.
-        dst_format (str, optional): the target data format, which can be 'NHWC' and 'NCHW'. Default: 'NCHW'.
+        src_format (str, optional): the source data format, which can be ``'NHWC'`` and ``'NCHW'`` .
+          Default: ``'NHWC'`` .
+        dst_format (str, optional): the target data format, which can be ``'NHWC'`` and ``'NCHW'`` .
+          Default: ``'NCHW'`` .
 
     Inputs:
         - **input_x** (Tensor) - A Tensor of shape :math:`(4, )` or :math:`(4, 2)` in source data format.
@@ -1494,8 +1603,8 @@ class DepthwiseConv2dNative(PrimitiveWithInfer):
     def infer_shape(self, x_shape, w_shape, b_shape=None):
         validator.check_equal_int(len(w_shape), 4, "weight rank", self.name)
         validator.check_equal_int(len(x_shape), 4, "x rank", self.name)
-        validator.check("x_shape[1]", x_shape[1], "w_shape[1]", w_shape[1], Rel.EQ, self.name)
-        validator.check('kernel_size', self.kernel_size, 'w_shape[2:4]', tuple(w_shape[2:4]), Rel.EQ, self.name)
+        validator.check("x_shape[1]", x_shape[1], "w_shape[1]", w_shape[1], validator.EQ, self.name)
+        validator.check('kernel_size', self.kernel_size, 'w_shape[2:4]', tuple(w_shape[2:4]), validator.EQ, self.name)
 
         kernel_size_n, _, kernel_size_h, kernel_size_w = w_shape
         _, _, stride_h, stride_w = self.stride
@@ -1548,13 +1657,13 @@ class _Pool(PrimitiveWithInfer):
 
     Args:
         kernel_size (Union[int, tuple[int]]): The size of the kernel, that must be a tuple
-           of two `int` for height and width. Default: 1.
+           of two `int` for height and width. Default: ``1`` .
         strides (Union[int, tuple[int]]): The stride of the window, that must be
-            a tuple of two `int` for height and width. Default: 1.
-        pad_mode (str): The optional value for pad mode, is "same" or "valid".
-            Default: "valid".
-        data_format (str): The optional value for data format, is 'NHWC' or 'NCHW'.
-            Default: "NCHW".
+            a tuple of two `int` for height and width. Default: ``1`` .
+        pad_mode (str): The optional value for pad mode, is ``"same"`` or ``"valid"`` .
+            Default: ``"valid"`` .
+        data_format (str): The optional value for data format, is ``'NHWC'`` or ``'NCHW'`` .
+            Default: ``"NCHW"`` .
     """
 
     @prim_attr_register
@@ -1648,22 +1757,22 @@ class MaxPool(_Pool):
     Args:
         kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value,
             is an int number that represents height and width of the kernel, or a tuple
-            of two int numbers that represent height and width respectively. Default: 1.
+            of two int numbers that represent height and width respectively. Default: ``1`` .
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             not only the height of movement but also the width of movement, or a tuple of two int numbers that
-            represent height and width of movement respectively. Default: 1.
-        pad_mode (str): The optional value of pad mode is "same" or "valid".
-            Default: "valid".
+            represent height and width of movement respectively. Default: ``1`` .
+        pad_mode (str): The optional value of pad mode is ``"same"`` or ``"valid"`` .
+            Default: ``"valid"`` .
 
-            - same: Adopts the way of completion. The height and width of the output will be the same as
-              the input. The total number of padding will be calculated in horizontal and vertical
+            - ``"same"``: Adopts the way of completion. The height and width of the output will be the same
+              as the input. The total number of padding will be calculated in horizontal and vertical
               directions and evenly distributed to top, bottom, left and right if possible.
               Otherwise, the last extra padding will be done from the bottom and the right side.
 
-            - valid: Adopts the way of discarding. The possible largest height and width of output
+            - ``"valid"``: Adopts the way of discarding. The possible largest height and width of output
               will be returned without padding. Extra pixels will be discarded.
-        data_format (str) : The optional value for data format, is 'NHWC' or 'NCHW'.
-            Default: 'NCHW'.
+        data_format (str) : The optional value for data format, is ``'NHWC'`` or ``'NCHW'`` .
+            Default: ``'NCHW'`` .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
@@ -1717,22 +1826,22 @@ class MaxPoolV1(Primitive):
     Args:
         kernel_size (Union[int, tuple[int]]): The size of kernel used to take the max value,
             is an integer that represents height and width of the kernel, or a tuple
-            of two integers that represent height and width respectively. Default: 1.
+            of two integers that represent height and width respectively. Default: ``1`` .
         strides (Union[int, tuple[int]]): The distance of kernel moving, an integer that represents
             the height and width of movement are both strides, or a tuple of two integers that
-            represent height and width of movement, respectively. Default: 1.
-        pad_mode (str): The optional value for pad mode, is "same" or "valid".
-            Default: "valid".
+            represent height and width of movement, respectively. Default: ``1`` .
+        pad_mode (str): The optional value for pad mode, is ``"same"`` or ``"valid"`` .
+            Default: ``"valid"`` .
 
-            - same: Adopts the way of completion. The height and width of the output will be the same as
-              the input. The number of padding will be calculated in horizontal and vertical
+            - ``"same"``: Adopts the way of completion. The height and width of the output will be the same
+              as the input. The number of padding will be calculated in horizontal and vertical
               directions, and evenly distributed to top and bottom, left and right if possible.
               Otherwise, the extra padding will be done from the bottom and the right side.
 
-            - valid: Adopts the way of discarding. The possible largest height and width of the
+            - ``"valid"``: Adopts the way of discarding. The possible largest height and width of the
               output will be returned without padding. Extra pixels will be discarded.
-        data_format (str) : The optional value for data format, is 'NCHW' or 'NHWC'.
-            Default: 'NCHW'.
+        data_format (str) : The optional value for data format, is ``'NCHW'`` or ``'NHWC'`` .
+            Default: ``'NCHW'`` .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
@@ -1793,55 +1902,11 @@ class MaxPoolV1(Primitive):
 
 class MaxPoolWithArgmax(Primitive):
     r"""
-    Performs max pooling on the input Tensor and returns both max values and indices.
-
-    Typically the input is of shape :math:`(N_{in}, C_{in}, H_{in}, W_{in})`, MaxPool outputs
-    regional maximum in the :math:`(H_{in}, W_{in})`-dimension. Given kernel size
-    :math:`ks = (h_{ker}, w_{ker})` and stride :math:`s = (s_0, s_1)`, the operation is as follows:
-
-    .. math::
-        \text{output}(N_i, C_j, h, w) = \max_{m=0, \ldots, h_{ker}-1} \max_{n=0, \ldots, w_{ker}-1}
-        \text{input}(N_i, C_j, s_0 \times h + m, s_1 \times w + n)
-
-    Args:
-        kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value and argmax
-            value, is an int number that represents height and width of the kernel, or a tuple of
-            two int numbers that represent height and width respectively. Default: 1.
-        strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
-            not only the height of movement but also the width of movement, or a tuple of two int numbers that
-            represent height and width of movement respectively. Default: 1.
-        pad_mode (str): The optional value for pad mode, is "same" or "valid".
-            Default: "valid".
-
-            - same: Adopts the way of completion. The height and width of the output will be the same as
-              the input. The total number of padding will be calculated in horizontal and vertical
-              directions and evenly distributed to top, bottom, left and right if possible.
-              Otherwise, the last extra padding will be done from the bottom and the right side.
-
-            - valid: Adopts the way of discarding. The possible largest height and width of output
-              will be returned without padding. Extra pixels will be discarded.
-
-        data_format (str) : The optional value for data format, is 'NHWC' or 'NCHW'.
-            Default: 'NCHW'.
-
-    Inputs:
-        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
-          Data type must be float16 or float32.
-
-    Outputs:
-        Tuple of 2 Tensors, representing the maxpool result and where the max values are generated.
-
-        - **output** (Tensor) -  Maxpooling result, with shape :math:`(N, C_{out}, H_{out}, W_{out})`.
-          It has the same data type as `x`.
-        - **mask** (Tensor) -  Max values' index represented by the mask. Data type is int32.
-
-    Raises:
-        TypeError: If the data type of `x` is neither float16 nor float32.
-        TypeError: If `kernel_size` or `strides` is neither an int nor a tuple.
-        TypeError: If `x` is not a Tensor.
+    `ops.MaxPoolWithArgmax` is deprecated from version 2.0 and will be removed in a future version,
+    use `ops.MaxPoolWithArgmaxV2` instead.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        Deprecated
 
     Examples:
         >>> x = Tensor(np.arange(1 * 3 * 3 * 4).reshape((1, 3, 3, 4)), mindspore.float32)
@@ -1856,6 +1921,7 @@ class MaxPoolWithArgmax(Primitive):
            [33. 34. 35.]]]]
     """
 
+    @deprecated("2.0", "ops.MaxPoolWithArgmaxV2", False)
     @prim_attr_register
     def __init__(self, kernel_size=1, strides=1, pad_mode="valid", data_format="NCHW"):
         """Initialize MaxPoolWithArgmax."""
@@ -1896,32 +1962,34 @@ class MaxPool3D(Primitive):
     Args:
         kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value,
             is an int number that represents depth, height and width of the kernel, or a tuple
-            of three int numbers that represent depth, height and width respectively. Default: 1.
+            of three int numbers that represent depth, height and width respectively. Default: ``1`` .
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             not only the depth, height of movement but also the width of movement,, or a tuple of three int numbers that
-            represent depth, height and width of movement respectively. Default: 1.
-        pad_mode (str): The optional value of pad mode is "same", "valid" or "pad".
-            Default: "valid".
+            represent depth, height and width of movement respectively. Default: ``1`` .
+        pad_mode (str): The optional value of pad mode is ``"same"`` , ``"valid"`` or ``"pad"`` .
+            Default: ``"valid"`` .
 
-            - same: Adopts the way of completion. The height and width of the output will be the same as
-              the input. The total number of padding will be calculated in horizontal and vertical
+            - ``"same"``: Adopts the way of completion. The height and width of the output will be the same
+              as the input. The total number of padding will be calculated in horizontal and vertical
               directions and evenly distributed to top, bottom, left and right if possible.
               Otherwise, the last extra padding will be done from the bottom and the right side.
 
-            - valid: Adopts the way of discarding. The possible largest height and width of output
+            - ``"valid"``: Adopts the way of discarding. The possible largest height and width of output
               will be returned without padding. Extra pixels will be discarded.
 
-            - pad: Implicit paddings on both sides of the input in depth, height and width. The number of "pad" will
-              be padded to the input Tensor borders. "pad_list" must be greater than or equal to 0.
+            - ``"pad"``: Implicit paddings on both sides of the input in depth, height and width. The number of
+              ``"pad"`` will be padded to the input Tensor borders. "pad_list" must be greater than or equal to 0.
 
-        pad_list (Union(int, tuple[int])): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings
-            of head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of six
+        pad_list (Union(int, tuple[int])): The pad value to be filled. Default: ``0`` . If `pad` is an integer, the
+            paddings of head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of six
             integers, the padding of head, tail, top, bottom, left and right equals to pad[0], pad[1], pad[2],
             pad[3], pad[4] and pad[5] correspondingly.
         ceil_mode (Union[bool, None]): Whether to use ceil instead of floor to calculate output shape.
             Only effective in "pad" mode.
-            When "pad_mode" is "pad" and "ceil_mode" is "None", "ceil_mode" will be set as "False". Default: None.
-        data_format (str) : The optional value for data format. Currently only support 'NCDHW'. Default: 'NCDHW'.
+            When "pad_mode" is ``"pad"`` and "ceil_mode" is ``"None"`` , "ceil_mode" will be set as ``"False"``.
+            Default: ``None`` .
+        data_format (str) : The optional value for data format. Currently only support ``'NCDHW'`` .
+            Default: ``'NCDHW'`` .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`.
@@ -2009,23 +2077,26 @@ class MaxUnpool2D(Primitive):
         W_{out} = (W{in} - 1) \times strides[1] - 2 \times pads[1] + ksize[1] \\
         \end{array}
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         ksize (Union[int, tuple[int]]): The size of kernel used to take the maximum value,
             is an int number that represents height and width of the kernel, or a tuple
             of two int numbers that represent height and width respectively.
         strides (Union[int, tuple[int]], optional): The strides of kernel moving.
-            If `strides` is 0 or (0, 0), then `strides` equal to `ksize` . Default: 0.
+            If `strides` is 0 or (0, 0), then `strides` equal to `ksize` . Default: ``0`` .
 
             - An int number that represents the height and width of movement are both `strides` .
             - A tuple of two int numbers that represent height and width of movement respectively.
 
-        pads (Union[int, tuple[int]], optional): The pad value to be filled. Default: 0.
+        pads (Union[int, tuple[int]], optional): The pad value to be filled. Default: ``0`` .
 
             - If `pads` is an integer, the paddings of height and width are the same, equal to pads.
             - If `pads` is a tuple of two integers, the padding of height and width equal to pads[0]
               and pads[1] correspondingly.
 
-        output_shape (tuple[int], optional): The target output size is an optional input. Default: ().
+        output_shape (tuple[int], optional): The target output size is an optional input. Default: ``()`` .
 
             - If :math:`output\_shape == ()` , then the shape of output computed by `kszie`, `strides` and `pads` .
             - If :math:`output\_shape != ()` , then `output_shape` must be :math:`(N, C, H, W)` or :math:`(N, H, W, C)`
@@ -2033,7 +2104,7 @@ class MaxUnpool2D(Primitive):
               (N, C, H_{out} + strides[0], W_{out} + strides[1])]`.
 
         data_format (str, optional): The optional value for data format.
-            Currently support 'NCHW' and 'NHWC'. Default: 'NCHW'.
+            Currently support ``'NCHW'`` and ``'NHWC'`` . Default: ``'NCHW'`` .
 
     Inputs:
         - **x** (Tensor) - The input Tensor to invert.
@@ -2059,7 +2130,7 @@ class MaxUnpool2D(Primitive):
                     computed by attr `ksize`, `strides` and `pads`.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[[[0, 1], [8, 9]]]]).astype(np.float32))
@@ -2110,55 +2181,63 @@ class MaxUnpool3D(Primitive):
         W_{out} = (W{in} - 1) \times strides[2] - 2 \times pads[2] + ksize[2] \\
         \end{array}
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         ksize (Union[int, tuple[int]]): The size of kernel used to take the maximum value,
             is an int number that represents depth, height and width of the kernel, or a tuple
             of three int numbers that represent depth, height and width respectively.
-        strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
-            the depth, height and width of movement are both strides, or a tuple of three int numbers that
-            represent depth, height and width of movement respectively.
-            If strides is 0 or (0, 0, 0), then strides equal to ksize. Default: 0.
-        pads (Union[int, tuple[int]]): The pad value to be filled. Default: 0. If `pads` is an integer,
-            the paddings of depth, height and width are the same, equal to pads. If `pads` is a tuple of three integers,
-            the padding of depth, height and width equal to pads[0], pads[1] and pads[2] correspondingly.
-        output_shape (tuple[int]) : The target output size is an optional input. Default: ().
-            If output_shape == (), then the shape of output computed by kszie, strides and pads.
-            If output_shape != (), then output_shape must be :math:`(N, C, D, H, W)` or
-            :math:`(N, D, H, W, C)` and output_shape must belong to
+        strides (Union[int, tuple[int]], optional): The distance of kernel moving. Default: ``0`` .
+
+            - If it is an int number, the depth, height and width of movement are all equal to `strides`.
+            - If it is a tuple of three int numbers, they represent depth, height and width of movement respectively.
+            - If strides is 0 or (0, 0, 0), then `strides` equal to `ksize`.
+
+        pads (Union[int, tuple[int]], optional): The pad value to be filled. Default: ``0`` .
+
+            - If `pads` is an integer, the paddings of depth, height and width are the same, equal to pads.
+            - If `pads` is a tuple of three integers, the padding of depth, height and width equal to pads[0],
+              pads[1] and pads[2] correspondingly.
+
+        output_shape (tuple[int], optional) : The target output size. Default: ``()`` .
+            If :math:`output\_shape == ()`, then the shape of output computed by kszie, strides and pads shown above.
+            If :math:`output\_shape != ()`, then output_shape format must be :math:`(N, C, D, H, W)` or
+            :math:`(N, D, H, W, C)` and output_shape must be in range
             :math:`[(N, C, D_{out} - strides[0], H_{out} - strides[1], W_{out} - strides[2]),
             (N, C, D_{out} + strides[0], H_{out} + strides[1], W_{out} + strides[2])]`.
-        data_format (str) : The optional value for data format. Currently support 'NCDHW' and 'NDHWC'. Default: 'NCDHW'.
+        data_format (str, optional) : The optional value for data format. Currently
+            support ``'NCDHW'`` and ``'NDHWC'`` . Default: ``'NCDHW'`` .
 
     Inputs:
         - **x** (Tensor) - The input Tensor to invert.
           Tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})` or :math:`(N, D_{in}, H_{in}, W_{in}, C)`.
-        - **argmax** (Tensor) - Max values' index represented by the argmax.
-          Tensor of shape must be same with input 'x'.
-          Values of argmax must belong to :math:`[0, D_{in} \times H_{in} \times W_{in} - 1]`.
-          Data type must be in int32 or int64.
+        - **argmax** (Tensor) - Max values' index. Tensor that has the same shape as `x`.
+          Values of `argmax` must be in range :math:`[0, D_{in} \times H_{in} \times W_{in} - 1]`.
+          Data type must be int32 or int64.
 
     Outputs:
         Tensor, with shape :math:`(N, C, D_{out}, H_{out}, W_{out})` or :math:`(N, D_{out}, H_{out}, W_{out}, C)`.
         Has the same data type with `x`.
 
     Raises:
-        TypeError: If data type of `x` or `argmax` is not supported.
+        TypeError: If data type of `x` or `argmax` is Number.
         TypeError: If `ksize`, `strides` or `pads` is neither int nor tuple.
-        ValueError: If numbers in `strides` (also support 0 and (0, 0, 0)) or `ksize` is not positive.
+        ValueError: If numbers in `strides` or `ksize` is negative.
         ValueError: If numbers in `pads` is negative.
         ValueError: If `ksize`, `strides` or `pads` is a tuple whose length is not equal to 3.
         ValueError: If `data_format` is not a str or is neither `NCDHW` nor `NDHWC`.
         ValueError: If `output_shape` whose length is neither 0 or 5.
-        ValueError: If `output_shape` is not close to output size
+        ValueError: If `output_shape` is not close to output size range
                     computed by attr `ksize, strides, pads`.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[[[[0, 1], [8, 9]]]]]).astype(np.float32))
         >>> argmax = Tensor(np.array([[[[[0, 1], [2, 3]]]]]).astype(np.int64))
-        >>> maxunpool3d = P.MaxUnpool3D(ksize=1, strides=1, pads=0)
+        >>> maxunpool3d = ops.MaxUnpool3D(ksize=1, strides=1, pads=0)
         >>> output = maxunpool3d(x, argmax)
         >>> print(output.asnumpy())
         [[[[[0. 1.]
@@ -2188,7 +2267,7 @@ class MaxUnpool3D(Primitive):
         self.output_shape = output_shape
 
 
-class AvgPool(_Pool):
+class AvgPool(Primitive):
     r"""
     Average pooling operation.
 
@@ -2197,20 +2276,20 @@ class AvgPool(_Pool):
     Args:
         kernel_size (Union[int, tuple[int]]): The size of kernel used to take the average value,
             is an int number that represents height and width of the kernel, or a tuple
-            of two int numbers that represent height and width respectively. Default: 1.
+            of two int numbers that represent height and width respectively. Default: ``1`` .
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the height and width of movement are both strides, or a tuple of two int numbers that
-            represent height and width of movement respectively. Default: 1.
-        pad_mode (str): The optional value for pad mode, is 'same' or 'valid'.
-            Default: 'valid'.
+            represent height and width of movement respectively. Default: ``1`` .
+        pad_mode (str): The optional value for pad mode, is ``'same'`` or ``'valid'`` .
+            Default: ``'valid'`` .
 
-            - same: The height and width of the output are the same as the input divided by 'strides'
+            - ``'same'``: The height and width of the output are the same as the input divided by 'strides'
               and rounded up.
 
-            - valid: Returns the output of the valid calculation without filling. Redundant pixels that
+            - ``'valid'``: Returns the output of the valid calculation without filling. Redundant pixels that
               do not satisfy the calculation will be discarded.
-        data_format (str): The format of input and output data. It should be 'NHWC' or 'NCHW'.
-            Default: 'NCHW'.
+        data_format (str): The format of input and output data. It should be ``'NHWC'`` or ``'NCHW'`` .
+            Default: ``'NCHW'`` .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
@@ -2253,7 +2332,23 @@ class AvgPool(_Pool):
     @prim_attr_register
     def __init__(self, kernel_size=1, strides=1, pad_mode="valid", data_format="NCHW"):
         """Initialize AvgPool."""
-        super(AvgPool, self).__init__(kernel_size, strides, pad_mode, data_format)
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
+        validator.check_value_type('kernel_size', kernel_size, [int, tuple], self.name)
+        validator.check_value_type('strides', strides, [int, tuple], self.name)
+        validator.check_value_type('pad_mode', pad_mode, [str], self.name)
+        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.name)
+        self.add_prim_attr("pad_mode", self.pad_mode)
+        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
+            raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
+                             f"but got the 'data_format' is {self.format} and "
+                             f"the platform is {context.get_context('device_target')}.")
+        self.add_prim_attr('data_format', self.format)
+        self.kernel_size = _check_positive_int_or_tuple(
+            "kernel_size", kernel_size, self.name, allow_four=False, ret_four=True)
+        self.add_prim_attr("kernel_size", self.kernel_size)
+        self.strides = _check_positive_int_or_tuple("strides", strides, self.name, allow_four=False, ret_four=True)
+        self.add_prim_attr("strides", self.strides)
 
 
 class AvgPoolV1(Primitive):
@@ -2280,22 +2375,22 @@ class AvgPoolV1(Primitive):
     Args:
         kernel_size (Union[int, tuple[int]]): The size of the kernel used to take the average value,
             is an integer that represents height and width of the kernel, or a tuple
-            of two integers that represent height and width respectively. Default: 1.
+            of two integers that represent height and width respectively. Default: ``1`` .
         strides (Union[int, tuple[int]]): The distance of kernel moving, an integer that represents
             the height and width of movement are both strides, or a tuple of two integers that
-            represent height and width of movement, respectively. Default: 1.
-        pad_mode (str): The optional value for pad mode, should be one of "same" or "valid".
-            Default: "valid".
+            represent height and width of movement, respectively. Default: ``1`` .
+        pad_mode (str): The optional value for pad mode, should be one of ``"same"`` or ``"valid"`` .
+            Default: ``"valid"`` .
 
-            - same: Adopts the way of completion. The height and width of output will be the same as
+            - ``"same"``: Adopts the way of completion. The height and width of output will be the same as
               the input. The total number of padding will be calculated horizontally and vertically,
               and evenly distributed to top and bottom, left and right if possible.
               Otherwise, the last extra padding will be done from bottom and right.
 
-            - valid: Adopts the way of discarding. The largest possible height and width of output
+            - ``"valid"``: Adopts the way of discarding. The largest possible height and width of output
               will be returned without padding. Extra pixels will be discarded.
-        data_format (str): The format of input and output data. Should be 'NHWC' or 'NCHW'.
-            Default: 'NCHW'.
+        data_format (str): The format of input and output data. Should be ``'NHWC'`` or ``'NCHW'`` .
+            Default: ``'NCHW'`` .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
@@ -2435,6 +2530,22 @@ class MaxPool3DWithArgmax(Primitive):
         \max_{l=0, \ldots, d_{ker}-1} \max_{m=0, \ldots, h_{ker}-1} \max_{n=0, \ldots, w_{ker}-1}
         \text{input}(N_i, C_j, s_0 \times d + l, s_1 \times h + m, s_2 \times w + n)
 
+    The output is a Tensor with shape :math:`(N_{out}, C_{out}, D_{out}, H_{out}, W_{out})` and its depth, height and
+    width are:
+
+    .. math::
+        \begin{array}{ll} \\
+            D_{out} = \frac{D_{in} + 2 \times \text{pads}[0] - \text{dilation}[0] \times (\text{ksize}[0] - 1) - 1}
+                {\text{stride}[0]} + 1 \\
+            H_{out} = \frac{H_{in} + 2 \times \text{pads}[1] - \text{dilation}[1] \times (\text{ksize}[1] - 1) - 1}
+                {\text{stride}[1]} + 1 \\
+            W_{out} = \frac{W_{in} + 2 \times \text{pads}[2] - \text{dilation}[2] \times (\text{ksize}[2] - 1) - 1}
+                {\text{stride}[2]} + 1 \\
+        \end{array}
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         ksize (Union[int, tuple[int]]): The size of kernel used to take the maximum value and arg
             value, is an int number that represents depth, height and width of the kernel, or a tuple of
@@ -2444,10 +2555,11 @@ class MaxPool3DWithArgmax(Primitive):
             represent depth, height and width of movement respectively.
         pads (Union[int, tuple[int]]): An int number that represents the depth, height and width of movement are both
             strides, or a tuple of three int numbers that represent depth, height and width of movement respectively.
-        dilation (Union[int, tuple[int]]): Default: '(1, 1, 1)'.
-        ceil_mode (bool): Whether to use ceil instead of floor to calculate output shape. Default: False.
-        data_format (str) : The optional value for data format. Currently only support 'NCDHW'. Default: 'NCDHW'.
-        argmax_type (mindspore.dtype) : The dtype for argmax. Default: mstype.int64.
+        dilation (Union[int, tuple[int]]): Default: ``'(1, 1, 1)'`` .
+        ceil_mode (bool): Whether to use ceil instead of floor to calculate output shape. Default: ``False`` .
+        data_format (str) : The optional value for data format. Currently only support ``'NCDHW'`` .
+            Default: ``'NCDHW'`` .
+        argmax_type (mindspore.dtype) : The dtype for argmax. Default: ``mstype.int64`` .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N_{in}, C_{in}, D_{in}, H_{in}, W_{in})` with data type of int8,
@@ -2521,19 +2633,21 @@ class Conv2DTranspose(Conv2DBackpropInput):
     Args:
         out_channel (int): The dimensionality of the output space.
         kernel_size (Union[int, tuple[int]]): The size of the convolution window.
-        pad_mode (str): Modes to fill padding. It could be "valid", "same", or "pad". Default: "valid".
+        pad_mode (str): Modes to fill padding. It could be ``"valid"`` , ``"same"`` , or ``"pad"`` .
+            Default: ``"valid"`` .
             Please refer to :class:`mindspore.nn.Conv2dTranspose` for more specifications about `pad_mode`.
-        pad (Union[int, tuple[int]]): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings of
-                    top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of four integers, the
-                    padding of top, bottom, left and right equal to pad[0], pad[1], pad[2], and pad[3] correspondingly.
-        pad_list (Union[str, None]): The pad list like (top, bottom, left, right). Default: None.
-        mode (int): Modes for different convolutions. The value is currently not used. Default: 1.
-        stride (Union[int, tuple[int]]): The stride to be applied to the convolution filter. Default: 1.
+        pad (Union[int, tuple[int]]): The pad value to be filled. Default: ``0`` . If `pad` is an integer, the paddings
+                    of top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of four integers,
+                    the padding of top, bottom, left and right equal to pad[0], pad[1], pad[2], and pad[3]
+                    correspondingly.
+        pad_list (Union[str, None]): The pad list like (top, bottom, left, right). Default: ``None`` .
+        mode (int): Modes for different convolutions. The value is currently not used. Default: ``1`` .
+        stride (Union[int, tuple[int]]): The stride to be applied to the convolution filter. Default: ``1`` .
         dilation (Union[int, tuple[int]]): Specifies the dilation rate to be used for the dilated convolution.
-            Default: 1.
-        group (int): Splits input into groups. Default: 1.
-        data_format (str): The format of input and output data. It should be 'NHWC' or 'NCHW'.
-            Default is 'NCHW'.
+            Default: ``1`` .
+        group (int): Splits input into groups. Default: ``1`` .
+        data_format (str): The format of input and output data. It should be ``'NHWC'`` or ``'NCHW'`` .
+            Default is ``'NCHW'`` .
 
     Inputs:
         - **dout** (Tensor) - the gradients with respect to the output of the convolution.
@@ -2582,8 +2696,8 @@ class BiasAdd(Primitive):
     consistent with the shape of the input Tensor.
 
     Args:
-        data_format (str): The format of input and output data. It should be 'NHWC', 'NCHW' or 'NCDHW'.
-            Default is 'NCHW'.
+        data_format (str): The format of input and output data. It should be ``'NHWC'`` , ``'NCHW'`` or ``'NCDHW'`` .
+            Default is ``'NCHW'`` .
 
     Inputs:
         - **input_x** (Tensor) - The input tensor. The shape can be 2-5 dimensions.
@@ -2636,7 +2750,7 @@ class NLLLoss(Primitive):
     where :math:`x` is the logits, :math:`t` is the labels, :math:`w` is the weight,
     N is the batch size, :math:`c` belonging to [0, C-1] is class index, where :math:`C` is the number of classes.
 
-    If reduction is not 'none' (default 'mean'), then
+    If reduction is not ``'none'`` (default ``'mean'`` ), then
 
     .. math::
 
@@ -2646,7 +2760,8 @@ class NLLLoss(Primitive):
         \end{array}\right.
 
     Args:
-        reduction (str): Apply specific reduction method to the output: 'none', 'mean', or 'sum'. Default: 'mean'.
+        reduction (str): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` , or ``'sum'`` .
+          Default: ``'mean'`` .
 
     Inputs:
         - **logits** (Tensor) - Input logits, with shape :math:`(N, C)`. Data type only supports float32 or float16.
@@ -2760,7 +2875,7 @@ class SparseSoftmaxCrossEntropyWithLogits(Primitive):
         \end{array}
 
     Args:
-        is_grad (bool): If true, this operation returns the computed gradient. Default: False.
+        is_grad (bool): If ``True`` , this operation returns the computed gradient. Default: ``False`` .
 
     Inputs:
         - **logits** (Tensor) - Input logits, with shape :math:`(N, C)`. Data type must be float16 or float32.
@@ -2769,7 +2884,7 @@ class SparseSoftmaxCrossEntropyWithLogits(Primitive):
 
     Outputs:
         Tensor, if `is_grad` is False, the output tensor is the value of loss which is a scalar tensor;
-        if `is_grad` is True, the output tensor is the gradient of input with the same shape as `logits`.
+        if `is_grad` is ``True`` , the output tensor is the gradient of input with the same shape as `logits`.
 
     Raises:
         TypeError: If `is_grad` is not a bool.
@@ -2866,9 +2981,9 @@ class ApplyMomentum(Primitive):
 
     Args:
         use_locking (bool): Whether to enable a lock to protect the variable and accumulation tensors
-                            from being updated. Default: False.
-        use_nesterov (bool): Enable Nesterov momentum. Default: False.
-        gradient_scale (float): The scale of the gradient. Default: 1.0.
+                            from being updated. Default: ``False`` .
+        use_nesterov (bool): Enable Nesterov momentum. Default: ``False`` .
+        gradient_scale (float): The scale of the gradient. Default: ``1.0`` .
 
     Inputs:
         - **variable** (Parameter) - Weights to be updated. Data type must be float64, int64, float, float16,
@@ -2941,6 +3056,21 @@ class SmoothL1Loss(Primitive):
 
     Refer to :func:`mindspore.ops.smooth_l1_loss` for more details.
 
+    Args:
+        beta (float, optional): A parameter used to control the point where the function will change between
+            L1 to L2 loss. The value should be greater than zero. Default: ``1.0`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+    Inputs:
+        - **logits** (Tensor) - Tensor of shape :math:`(N, *)` where :math:`*` means, any number of
+          additional dimensions. Data type must be float16 or float32.
+        - **labels** (Tensor) - Ground truth data, tensor of shape :math:`(N, *)`,
+          same shape and dtype as the `logits`.
+
+    Outputs:
+        Tensor, loss float tensor, same shape and dtype as the `logits`.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -2957,7 +3087,7 @@ class SmoothL1Loss(Primitive):
     def __init__(self, beta=1.0, reduction='none'):
         """Initialize SmoothL1Loss."""
         validator.check_value_type('beta', beta, [float], self.name)
-        validator.check('beta', beta, '', 0, Rel.GT, self.name)
+        validator.check('beta', beta, '', 0, validator.GT, self.name)
         validator.check_string(
             reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
         self.add_prim_attr('sigma', self.beta)
@@ -2970,17 +3100,20 @@ class MultiMarginLoss(Primitive):
     for multi-class classification tasks.
     The loss is calculated by comparing the input and output of the function.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Refer to :func:`mindspore.ops.multi_margin_loss` for more details.
 
     Args:
-        p (int, optional): The norm degree for pairwise distance. Should be 1 or 2. Default: 1.
-        margin (int, optional): A parameter to change pairwise distance. Default: 1.0.
-        reduction (str, optional): Apply specific reduction method to the output: 'none', 'mean',
-            'sum'. Default: 'mean'.
+        p (int, optional): The norm degree for pairwise distance. Should be 1 or 2. Default: ``1`` .
+        margin (int, optional): A parameter to change pairwise distance. Default: ``1.0`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` ,
+            ``'mean'`` , ``'sum'`` . Default: ``'mean'`` .
 
-            - 'none': no reduction will be applied.
-            - 'mean': the sum of the output will be divided by the number of elements in the output.
-            - 'sum': the output will be summed.
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: the sum of the output will be divided by the number of elements in the output.
+            - ``'sum'``: the output will be summed.
 
     Inputs:
         - **inputs** (Tensor) - Input , with shape :math:`(N, C)`. Data type only support float32, float16
@@ -3011,7 +3144,7 @@ class MultiMarginLoss(Primitive):
     def __init__(self, p=1, margin=1.0, reduction="mean"):
         """Initialize MultiMarginLoss"""
         self.p = validator.check_value_type('p', p, [int], self.name)
-        validator.check_int(p, {1, 2}, Rel.IN, 'p', self.name)
+        validator.check_int(p, {1, 2}, validator.IN, 'p', self.name)
         self.margin = validator.check_value_type('margin', margin, [float], self.name)
         self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
         self.init_prim_io_names(inputs=['x', 'target', 'weight'], outputs=['y'])
@@ -3031,7 +3164,8 @@ class SoftMarginLoss(Primitive):
     where :math:`x.nelement()` is the number of elements of x.
 
     Args:
-        reduction (str): Apply specific reduction method to the output: 'none', 'mean' or 'sum'. Default: "mean".
+        reduction (str): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` or ``'sum'`` .
+          Default: ``"mean"`` .
 
     Inputs:
         - **logits** (Tensor) - Predict data. Data type must be float16 or float32.
@@ -3106,10 +3240,10 @@ class DataFormatDimMap(Primitive):
     Returns the dimension index in the destination data format given in the source data format.
 
     Args:
-        src_format (str): An optional value for source data format. The format can be 'NHWC' and 'NCHW'.
-            Default: 'NHWC'.
-        dst_format (str): An optional value for destination data format. The format can be 'NHWC' and 'NCHW'.
-            Default: 'NCHW'.
+        src_format (str): An optional value for source data format. The format can be ``'NHWC'`` and ``'NCHW'`` .
+            Default: ``'NHWC'`` .
+        dst_format (str): An optional value for destination data format. The format can be ``'NHWC'`` and ``'NCHW'`` .
+            Default: ``'NCHW'`` .
 
     Inputs:
         - **input_x** (Tensor) - A Tensor, each element is used as a dimension index of the source data format.
@@ -3148,7 +3282,7 @@ class RNNTLoss(PrimitiveWithInfer):
     Computes the RNNTLoss and its gradient with respect to the softmax outputs.
 
     Args:
-        blank_label (int): blank label. Default: 0.
+        blank_label (int): blank label. Default: ``0`` .
 
     Inputs:
         - **acts** (Tensor) - Tensor of shape :math:`(B, T, U, V)`. Data type must be float16 or float32.
@@ -3195,10 +3329,13 @@ class RNNTLoss(PrimitiveWithInfer):
         validator.check_equal_int(len(labels_shape), 2, 'labels_rank', self.name)
         validator.check_equal_int(len(input_length_shape), 1, 'input_length_rank', self.name)
         validator.check_equal_int(len(label_length_shape), 1, 'label_length_rank', self.name)
-        validator.check('labels shape[0]', labels_shape[0], 'acts shape[0]', acts_shape[0], Rel.EQ, self.name)
-        validator.check('labels shape[1]', labels_shape[1], 'acts shape[2]-1', acts_shape[2] - 1, Rel.EQ, self.name)
-        validator.check('input_length size', input_length_shape[0], 'acts shape[0]', acts_shape[0], Rel.EQ, self.name)
-        validator.check('label_length size', label_length_shape[0], 'acts shape[0]', acts_shape[0], Rel.EQ, self.name)
+        validator.check('labels shape[0]', labels_shape[0], 'acts shape[0]', acts_shape[0], validator.EQ, self.name)
+        validator.check('labels shape[1]', labels_shape[1], 'acts shape[2]-1',
+                        acts_shape[2] - 1, validator.EQ, self.name)
+        validator.check('input_length size', input_length_shape[0], 'acts shape[0]',
+                        acts_shape[0], validator.EQ, self.name)
+        validator.check('label_length size', label_length_shape[0], 'acts shape[0]',
+                        acts_shape[0], validator.EQ, self.name)
         costs_shape = (acts_shape[0],)
         return costs_shape, acts_shape
 
@@ -3226,9 +3363,9 @@ class SGD(PrimitiveWithCheck):
         For more details, please refer to :class:`mindspore.nn.SGD`.
 
     Args:
-        dampening (float): The dampening for momentum. Default: 0.0.
-        weight_decay (float): Weight decay (L2 penalty). Default: 0.0.
-        nesterov (bool): Enable Nesterov momentum. Default: False.
+        dampening (float): The dampening for momentum. Default: ``0.0`` .
+        weight_decay (float): Weight decay (L2 penalty). Default: ``0.0`` .
+        nesterov (bool): Enable Nesterov momentum. Default: ``False`` .
 
     Inputs:
         - **parameters** (Tensor) - Parameters to be updated. With float16 or float32 data type.
@@ -3279,10 +3416,10 @@ class SGD(PrimitiveWithCheck):
 
     def check_shape(self, parameters_shape, gradient_shape, learning_rate_shape,
                     accum_shape, momentum_shape, stat_shape):
-        validator.check_int(len(gradient_shape), 0, Rel.GE, f'gradient rank', self.name)
-        validator.check_int(len(learning_rate_shape), 0, Rel.GE, f'learning rate rank', self.name)
-        validator.check_int(len(momentum_shape), 0, Rel.GE, f'momentum rank', self.name)
-        validator.check_int(len(stat_shape), 0, Rel.GE, f'stat rank', self.name)
+        validator.check_int(len(gradient_shape), 0, validator.GE, f'gradient rank', self.name)
+        validator.check_int(len(learning_rate_shape), 0, validator.GE, f'learning rate rank', self.name)
+        validator.check_int(len(momentum_shape), 0, validator.GE, f'momentum rank', self.name)
+        validator.check_int(len(stat_shape), 0, validator.GE, f'stat rank', self.name)
 
     def check_dtype(self, parameters_dtype, gradient_dtype, learning_rate_dtype,
                     accum_dtype, momentum_dtype, stat_dtype):
@@ -3320,7 +3457,7 @@ class ApplyRMSProp(PrimitiveWithInfer):
 
     Args:
         use_locking (bool): Whether to enable a lock to protect the variable and accumulation tensors
-                            from being updated. Default: False.
+                            from being updated. Default: ``False`` .
 
     Inputs:
         - **var** (Parameter) - Weights to be updated.
@@ -3414,7 +3551,7 @@ class ApplyCenteredRMSProp(Primitive):
 
     Args:
         use_locking (bool): Whether to enable a lock to protect the variable and accumulation tensors
-                            from being updated. Default: False.
+                            from being updated. Default: ``False`` .
 
     Inputs:
         - **var** (Parameter) - Weights to be updated.
@@ -3485,10 +3622,10 @@ class LayerNorm(Primitive):
 
     Args:
         begin_norm_axis (int): The begin axis of the `input_x` to apply LayerNorm,
-            the value must be in [-1, rank(input)). Default: 1.
+            the value must be in [-1, rank(input)). Default: ``1`` .
         begin_params_axis (int): The begin axis of the parameter input (`gamma`, `beta`) to
-            apply LayerNorm, the value must be in [-1, rank(input)). Default: 1.
-        epsilon (float): A value added to the denominator for numerical stability. Default: 1e-7.
+            apply LayerNorm, the value must be in [-1, rank(input)). Default: ``1`` .
+        epsilon (float): A value added to the denominator for numerical stability. Default: ``1e-7`` .
 
     Inputs:
         - **input_x** (Tensor) - Tensor of shape :math:`(N, \ldots)`.
@@ -3555,11 +3692,12 @@ class L2Normalize(Primitive):
         On Ascend, input data type of float64 is currently not supported.
 
     Args:
-        axis (Union[list(int), tuple(int), int]): Specify the axis for calculating the L2 norm. Default: 0.
-        epsilon (float): A small value added for numerical stability. Default: 1e-4.
+        axis (Union[list(int), tuple(int), int]): Specify the axis for calculating the L2 norm. Default: ``0`` .
+        epsilon (float): A small value added for numerical stability. Default: ``1e-4`` .
 
     Inputs:
-        - **x** (Tensor) - Input to compute the normalization. Tensor of shape :math:`(N, *)`.
+        - **x** (Tensor) - Input to compute the normalization. Tensor of shape :math:`(N, *)`,
+          where :math:`*` means any number of additional dimensions.
           Data type must be float16, float32 or float64.
 
     Outputs:
@@ -3634,13 +3772,13 @@ class ResizeBilinear(PrimitiveWithInfer):
     This API is deprecated, please use the :class:`mindspore.ops.ResizeBilinearV2` instead.
     For general resizing with other interpolation methods, refer to :func:`mindspore.ops.interpolate` for more details.
 
-    note:
+    Note:
         Dynamic shape feature is not supported for now.
 
     Supported Platforms:
         Deprecated
     """
-    @deprecated("2.0", "ResizeBilinearV2", False)
+
     @prim_attr_register
     def __init__(self, size, align_corners=False, half_pixel_centers=False):
         """Initialize ResizeBilinear."""
@@ -3658,7 +3796,7 @@ class ResizeBilinear(PrimitiveWithInfer):
             validator.check_positive_int(value, f'{i}th value of size', self.name)
 
     def infer_shape(self, input_shape):
-        validator.check("dimension of input", len(input_shape), "", 4, Rel.EQ, self.name)
+        validator.check("dimension of input", len(input_shape), "", 4, validator.EQ, self.name)
         input_shape = list(input_shape)
         batch, channel, _, _ = input_shape
         out_shape = [batch, channel]
@@ -3685,13 +3823,13 @@ class UpsampleTrilinear3D(Primitive):
     Args:
         output_size (Union[tuple[int], list[int]], optional):  A tuple or list of 3 int
             elements :math:`(output\_depth, output\_height, output\_width)`.
-            Defaults to None. Only one of `scales` and `output_size` can be specified.
+            Defaults to ``None`` . Only one of `scales` and `output_size` can be specified.
         scales (Union[tuple[float], list[float]], optional): A tuple or list of 3 float
-           elements :math:`(scale\_depth, scale\_height, scale\_width)`. Defaults to None.
-        align_corners (bool, optional): An optional bool. Defaults to false.
-            If True, the input and output tensors are aligned by the center points of their corner pixels,
+           elements :math:`(scale\_depth, scale\_height, scale\_width)`. Defaults to ``None`` .
+        align_corners (bool, optional): An optional bool. Defaults to ``False``.
+            If ``True`` , the input and output tensors are aligned by the center points of their corner pixels,
             preserving the values at the corner pixels.
-            If False, the input and output tensors are aligned by the corner points of their corner pixels,
+            If ``False`` , the input and output tensors are aligned by the corner points of their corner pixels,
             and the interpolation use edge value padding for out of boundary values.
 
     Inputs:
@@ -3718,19 +3856,21 @@ class UpsampleTrilinear3D(Primitive):
 
 
     Examples:
-        >>> ops = ops.UpsampleTrilinear3D(output_size=[4, 64, 48])
-        >>> out = ops(Tensor(input_data=np.random.randn(2, 3, 4, 512, 256)))
+        >>> net = ops.UpsampleTrilinear3D(output_size=[4, 64, 48])
+        >>> in_x = Tensor(input_data=np.random.randn(2, 3, 4, 512, 256))
+        >>> out = net(in_x)
         >>> print(out.shape)
         (2, 3, 4, 64, 48)
-        ...
-        >>> ops = ops.UpsampleTrilinear3D(output_size=[2, 4, 4])
+        >>>
+        >>> net = ops.UpsampleTrilinear3D(output_size=[2, 4, 4])
         >>> in_x = Tensor(np.arange(1, 5, dtype=np.float32).reshape((1, 1, 1, 2, 2)))
-        >>> out = ops(in_x)
+        >>> out = net(in_x)
         >>> print(out)
         [[[[[1.   1.25 1.75 2.  ]
             [1.5  1.75 2.25 2.5 ]
             [2.5  2.75 3.25 3.5 ]
             [3.   3.25 3.75 4.  ]]
+
            [[1.   1.25 1.75 2.  ]
             [1.5  1.75 2.25 2.5 ]
             [2.5  2.75 3.25 3.5 ]
@@ -3771,7 +3911,7 @@ class OneHot(Primitive):
     Args:
         axis (int): Position to insert the value. e.g. If shape of `indices` is :math:`(N, C)`, and `axis` is -1,
             the output shape will be :math:`(N, C, D)`, If `axis` is 0, the output shape will be :math:`(D, N, C)`.
-            Default: -1.
+            Default: ``-1`` .
 
     Inputs:
         - **indices** (Tensor) - A tensor of indices. Tensor of shape :math:`(X_0, \ldots, X_n)`.
@@ -3903,6 +4043,12 @@ class FastGeLU(Primitive):
 
     Refer to :func:`mindspore.ops.fast_gelu` for more details.
 
+    Inputs:
+        - **x** (Tensor) - Input to compute the FastGeLU with data type of float16 or float32.
+
+    Outputs:
+        Tensor, with the same type and shape as `x`.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -3971,7 +4117,7 @@ class GetNext(Primitive):
         """Initialize GetNext."""
         validator.check_value_type("types", types, [list, tuple], self.name)
         validator.check_value_type("shapes", shapes, [list, tuple], self.name)
-        validator.check("types length", len(types), "shapes length", len(shapes), Rel.EQ, self.name)
+        validator.check("types length", len(types), "shapes length", len(shapes), validator.EQ, self.name)
         validator.check_value_type("output_num", output_num, [int], self.name)
 
 
@@ -3980,6 +4126,16 @@ class PReLU(PrimitiveWithInfer):
     Parametric Rectified Linear Unit activation function.
 
     Refer to :func:`mindspore.ops.prelu` for more details.
+
+    Inputs:
+        - **x** (Tensor) - The input Tensor of the activation function. The data type is float16 or float32.
+          The shape is :math:`(N, C, *)` where :math:`*` means, any number of additional dimensions.
+        - **weight** (Tensor) -  Weight Tensor. The data type is float16 or float32.
+          The weight can only be a vector, and the length is the same as the number of channels C of the `input_x`.
+          On GPU devices, when the input is a scalar, the shape is 1.
+
+    Outputs:
+        Tensor, with the same type as `x`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4015,7 +4171,7 @@ class LSTM(Primitive):
     r"""
     Performs the Long Short-Term Memory (LSTM) on the input.
 
-    For detailsed information, please refer to :class:`mindspore.nn.LSTM`.
+    For more information, please refer to :class:`mindspore.nn.LSTM`.
 
     Args:
         input_size (int): Number of features of input.
@@ -4086,7 +4242,7 @@ class LSTM(Primitive):
         self.has_bias = validator.check_value_type("has_bias", has_bias, (bool,), self.name)
         self.bidirectional = validator.check_value_type("bidirectional", bidirectional, (bool,), self.name)
         self.dropout = validator.check_value_type("dropout", dropout, [float], self.name)
-        self.dropout = validator.check_float_range(dropout, 0, 1, Rel.INC_BOTH, 'dropout', self.name)
+        self.dropout = validator.check_float_range(dropout, 0, 1, validator.INC_BOTH, 'dropout', self.name)
 
         if bidirectional:
             self.num_directions = 2
@@ -4111,7 +4267,7 @@ class SigmoidCrossEntropyWithLogits(Primitive):
         \end{array}
 
     Inputs:
-        - **logits** (Tensor) - Input logits. Tensor of shape :math:`(N, *)` where :math:`*` means, any number
+        - **logits** (Tensor) - Input logits. Tensor of shape :math:`(N, *)` where :math:`*` means any number
           of additional dimensions.
         - **label** (Tensor) - Ground truth label. With the same shape and type as `logits`.
 
@@ -4186,8 +4342,8 @@ class BCEWithLogitsLoss(PrimitiveWithInfer):
     :math:`P_c>1` increases the recall, :math:`P_c<1` increases the precision.
 
     Args:
-        reduction (str): Type of reduction to be applied to loss. The optional values are 'mean', 'sum', and 'none',
-            not case sensitive. If 'none', do not perform reduction. Default: 'mean'.
+        reduction (str): Type of reduction to be applied to loss. The optional values are ``'mean'`` , ``'sum'`` , and
+            ``'none'`` , not case sensitive. If ``'none'`` , do not perform reduction. Default: ``'mean'`` .
 
     Inputs:
         - **logits** (Tensor) - Input logits. Data type must be float16 or float32.
@@ -4246,8 +4402,8 @@ class Pad(Primitive):
             be extended behind the input tensor in the `D` th dimension.
 
     Inputs:
-        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions.
+        - **input_x** (Tensor) - Tensor to be padded. It has shape :math:`(N, *)`, where :math:`*` means
+          any number of additional dimensions.
 
     Outputs:
         Tensor, the tensor after padding.
@@ -4287,22 +4443,22 @@ class PadV3(Primitive):
 
     Args:
         mode (str, optional): An optional string indicates padding mode,
-            support "constant", "reflect", "edge", "circular". Default: "constant".
+            support ``"constant"`` , ``"reflect"`` , ``"edge"`` , ``"circular"`` . Default: ``"constant"`` .
             The effects of various padding modes are as follows:
 
-            - "constant": Pads the input Tensor with value specified by `constant_value`.
-            - "reflect": Pads the input Tensor by reflecting the values of the pixels at the
+            - ``"constant"``: Pads the input Tensor with value specified by `constant_value`.
+            - ``"reflect"``: Pads the input Tensor by reflecting the values of the pixels at the
               boundary of the Tensor.
-            - "edge": Pads the input Tensor with the values of the pixels on the border of the Tensor.
-            - "circular": Circular padding mode. In this mode, the pixels from one edge of the image
+            - ``"edge"``: Pads the input Tensor with the values of the pixels on the border of the Tensor.
+            - ``"circular"``: Circular padding mode. In this mode, the pixels from one edge of the image
               are wrapped around to the opposite edge, such that the pixel on the right edge of the
               image is replaced with the pixel on the left edge, and the pixel on the bottom edge
               is replaced with the pixel on the top edge.
 
         paddings_contiguous (bool, optional): An optional bool value indicates if the padding is paddings_contiguous.
-            If true, paddings is arranged as [begin0, end0, begin1, end1, ...]
-            If false, paddings is arranged as [begin0, begin1, ..., end1, end2, ...]
-            Default:True.
+            If ``True`` , paddings is arranged as [begin0, end0, begin1, end1, ...]
+            If ``False`` , paddings is arranged as [begin0, begin1, ..., end1, end2, ...]
+            Default: ``True`` .
 
     Inputs:
         - **x** (Tensor) - Tensor to be padded. It has shape :math:`(N, *)`, where :math:`*` means
@@ -4383,8 +4539,8 @@ class MirrorPad(Primitive):
     Pads the input tensor according to the paddings and mode.
 
     Args:
-        mode (str): Specifies the padding mode. The optional values are "REFLECT" and "SYMMETRIC".
-            Default: "REFLECT".
+        mode (str): Specifies the padding mode. The optional values are ``"REFLECT"`` and ``"SYMMETRIC"`` .
+            Default: ``"REFLECT"`` .
 
     Inputs:
         - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
@@ -4468,7 +4624,7 @@ class ComputeAccidentalHits(PrimitiveWithCheck):
     the weight is FLOAT_MAX. FLOAT_MAX indicates the max value in the type of Float
 
     Args:
-        num_true (int): The number of target classes per training example. Default: 1.
+        num_true (int): The number of target classes per training example. Default: ``1`` .
 
     Inputs:
         - **true_classes** (Tensor) - The target classes. With data type of int32 or int64
@@ -4511,13 +4667,14 @@ class ComputeAccidentalHits(PrimitiveWithCheck):
         self.init_prim_io_names(inputs=['true_classes', 'sampled_candidates'],
                                 outputs=['indices', 'ids', 'weights'])
         validator.check_value_type("num_true", num_true, [int], self.name)
-        validator.check_number("num_true", num_true, 1, Rel.GE, self.name)
+        validator.check_number("num_true", num_true, 1, validator.GE, self.name)
         self.num_true = num_true
 
     def check_shape(self, true_classes_shape, sampled_candidates_shape):
-        validator.check_int(len(true_classes_shape), 2, Rel.EQ, 'dim of true_classes', self.name)
-        validator.check_int(len(sampled_candidates_shape), 1, Rel.EQ, 'dim of sampled_candidates', self.name)
-        validator.check("true_classes shape[1]", true_classes_shape[1], "num_true", self.num_true, Rel.EQ, self.name)
+        validator.check_int(len(true_classes_shape), 2, validator.EQ, 'dim of true_classes', self.name)
+        validator.check_int(len(sampled_candidates_shape), 1, validator.EQ, 'dim of sampled_candidates', self.name)
+        validator.check("true_classes shape[1]", true_classes_shape[1], "num_true",
+                        self.num_true, validator.EQ, self.name)
 
         indices_len = -1
         return (indices_len,), (indices_len,), (indices_len,)
@@ -4546,9 +4703,9 @@ class ROIAlign(Primitive):
         spatial_scale (float): A scaling factor that maps the raw image coordinates to the input
             feature map coordinates. Suppose the height of a RoI is `ori_h` in the raw image and `fea_h` in the
             input feature map, the `spatial_scale` must be `fea_h / ori_h`.
-        sample_num (int): Number of sampling points. Default: 2.
+        sample_num (int): Number of sampling points. Default: ``2`` .
         roi_end_mode (int): Number must be 0 or 1. If roi_end_mode=0, use the legacy implementation.
-            If roi_end_mode=1, end pixel of the roi_box will be shifted by +1*spatial_scale. Default: 1.
+            If roi_end_mode=1, end pixel of the roi_box will be shifted by +1*spatial_scale. Default: ``1`` .
 
 
     Inputs:
@@ -4589,7 +4746,7 @@ class ROIAlign(Primitive):
         validator.check_value_type("spatial_scale", spatial_scale, [float], self.name)
         validator.check_value_type("sample_num", sample_num, [int], self.name)
         validator.check_value_type("roi_end_mode", roi_end_mode, [int], self.name)
-        validator.check_int_range(roi_end_mode, 0, 1, Rel.INC_BOTH, "roi_end_mode", self.name)
+        validator.check_int_range(roi_end_mode, 0, 1, validator.INC_BOTH, "roi_end_mode", self.name)
         self.pooled_height = pooled_height
         self.pooled_width = pooled_width
         self.spatial_scale = spatial_scale
@@ -4624,11 +4781,11 @@ class Adam(Primitive):
 
     Args:
         use_locking (bool): Whether to enable a lock to protect variable tensors from being updated.
-            If true, updates of the var, m, and v tensors will be protected by a lock.
-            If false, the result is unpredictable. Default: False.
+            If ``True`` , updates of the var, m, and v tensors will be protected by a lock.
+            If ``False`` , the result is unpredictable. Default: ``False`` .
         use_nesterov (bool): Whether to use Nesterov Accelerated Gradient (NAG) algorithm to update the gradients.
-            If true, update the gradients using NAG.
-            If false, update the gradients without using NAG. Default: False.
+            If ``True`` , update the gradients using NAG.
+            If ``False`` , update the gradients without using NAG. Default: ``False`` .
 
     Inputs:
         - **var** (Parameter) - Weights to be updated. The shape is :math:`(N, *)` where :math:`*` means,
@@ -4735,8 +4892,8 @@ class AdamWeightDecay(Primitive):
 
     Args:
         use_locking (bool): Whether to enable a lock to protect variable tensors from being updated.
-            If true, updates of the var, m, and v tensors will be protected by a lock.
-            If false, the result is unpredictable. Default: False.
+            If ``True`` , updates of the var, m, and v tensors will be protected by a lock.
+            If ``False`` , the result is unpredictable. Default: ``False`` .
 
     Inputs:
         - **var** (Parameter) - Weights to be updated. The shape is :math:`(N, *)` where :math:`*` means,
@@ -4754,7 +4911,7 @@ class AdamWeightDecay(Primitive):
         - **epsilon** (float) - Term added to the denominator to improve numerical stability,
           the data type should be float32.
         - **decay** (float) - The weight decay value, must be a scalar tensor with float32 data type.
-          Default: 0.0.
+          Default: ``0.0`` .
         - **gradient** (Tensor) - Gradient, has the same shape and data type as `var`.
 
     Outputs:
@@ -4842,11 +4999,11 @@ class AdamNoUpdateParam(Primitive):
 
     Args:
         use_locking (bool): Whether to enable a lock to protect variable tensors from being updated.
-            If true, updates of the var, m, and v tensors will be protected by a lock.
-            If false, the result is unpredictable. Default: False.
+            If ``True`` , updates of the var, m, and v tensors will be protected by a lock.
+            If ``False`` , the result is unpredictable. Default: ``False`` .
         use_nesterov (bool): Whether to use Nesterov Accelerated Gradient (NAG) algorithm to update the gradients.
-            If true, update the gradients using NAG.
-            If false, update the gradients without using NAG. Default: False.
+            If ``True`` , update the gradients using NAG.
+            If ``False`` , update the gradients without using NAG. Default: ``False`` .
 
     Inputs:
         - **m** (Tensor) - The 1st moment vector in the updating formula. The shape is :math:`(N, *)`
@@ -4942,11 +5099,11 @@ class FusedSparseAdam(Primitive):
 
     Args:
         use_locking (bool): Whether to enable a lock to protect variable tensors from being updated.
-            If true, updates of the var, m, and v tensors will be protected by a lock.
-            If false, the result is unpredictable. Default: False.
+            If ``True`` , updates of the var, m, and v tensors will be protected by a lock.
+            If ``False`` , the result is unpredictable. Default: ``False`` .
         use_nesterov (bool): Whether to use Nesterov Accelerated Gradient (NAG) algorithm to update the gradients.
-            If true, update the gradients using NAG.
-            If false, update the gradients without using NAG. Default: False.
+            If ``True`` , update the gradients using NAG.
+            If ``False`` , update the gradients without using NAG. Default: ``False`` .
 
     Inputs:
         - **var** (Parameter) - Parameters to be updated with float32 data type. The shape is :math:`(N, *)`
@@ -5069,11 +5226,11 @@ class FusedSparseLazyAdam(Primitive):
 
     Args:
         use_locking (bool): Whether to enable a lock to protect variable tensors from being updated.
-            If true, updates of the var, m, and v tensors will be protected by a lock.
-            If false, the result is unpredictable. Default: False.
+            If ``True`` , updates of the var, m, and v tensors will be protected by a lock.
+            If ``False`` , the result is unpredictable. Default: ``False`` .
         use_nesterov (bool): Whether to use Nesterov Accelerated Gradient (NAG) algorithm to update the gradients.
-            If true, update the gradients using NAG.
-            If false, update the gradients without using NAG. Default: False.
+            If ``True`` , update the gradients using NAG.
+            If ``False`` , update the gradients without using NAG. Default: ``False`` .
 
     Inputs:
         - **var** (Parameter) - Parameters to be updated with float32 data type. The shape is :math:`(N, *)`
@@ -5181,7 +5338,7 @@ class FusedSparseFtrl(Primitive):
         l2 (float): l2 regularization strength, must be greater than or equal to zero.
         lr_power (float): Learning rate power controls how the learning rate decreases during training,
             must be less than or equal to zero. Use fixed learning rate if `lr_power` is zero.
-        use_locking (bool): Use locks for updating operation if true . Default: False.
+        use_locking (bool): Use locks for updating operation if True . Default: ``False`` .
 
     Inputs:
         - **var** (Parameter) - The variable to be updated. The data type must be float32. The shape is :math:`(N, *)`
@@ -5256,7 +5413,7 @@ class FusedSparseFtrl(Primitive):
         self.lr = validator.check_positive_float(lr, "lr", self.name)
         self.l1 = validator.check_non_negative_float(l1, "l1", self.name)
         self.l2 = validator.check_non_negative_float(l2, "l2", self.name)
-        self.lr_power = validator.check_number("lr_power", lr_power, 0, Rel.LE, self.name)
+        self.lr_power = validator.check_number("lr_power", lr_power, 0, validator.LE, self.name)
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
 
 
@@ -5277,8 +5434,8 @@ class FusedSparseProximalAdagrad(Primitive):
     the relatively highest priority data type.
 
     Args:
-        use_locking (bool): If true, the variable and accumulation tensors will be protected from being updated.
-            Default: False.
+        use_locking (bool): If ``True`` , the variable and accumulation tensors will be protected from being updated.
+            Default: ``False`` .
 
     Inputs:
         - **var** (Parameter) - Variable tensor to be updated. The data type must be float32.
@@ -5381,7 +5538,7 @@ class KLDivLoss(Primitive):
 
     Args:
         reduction (str): Specifies the reduction to be applied to the output.
-            Default: 'mean'.
+            Default: ``'mean'`` .
 
             - On Ascend, the value of `reduction` must be one of 'batchmean', 'none' or 'sum'.
             - On GPU, the value of `reduction` must be one of 'mean', 'none' or 'sum'.
@@ -5461,18 +5618,18 @@ class BinaryCrossEntropy(Primitive):
         \end{cases}
 
     .. warning::
-        - The value of "x" must range from 0 to 1.
+        - The value of :math:`x` must range from 0 to 1.
 
     Args:
         reduction (str): Specifies the reduction to be applied to the output.
-            Its value must be one of 'none', 'mean' or 'sum'. Default: 'mean'.
+            Its value must be one of ``'none'`` , ``'mean'`` or ``'sum'`` . Default: ``'mean'`` .
 
     Inputs:
         - **logits** (Tensor) - The predictive value whose data type must be float16 or float32,
           The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
         - **labels** (Tensor) - The target value which has the same shape and data type as `logits`.
         - **weight** (Tensor, optional) - A rescaling weight applied to the loss of each batch element.
-          And it must have the same shape and data type as `logits`. Default: None.
+          And it must have the same shape and data type as `logits`. Default: ``None`` .
 
     Outputs:
         Tensor or Scalar. Returns Tensor that has the same dtype and shape as `logits` if `reduction` is 'none'.
@@ -5747,7 +5904,7 @@ class ApplyAdagrad(Primitive):
     the relatively highest priority data type.
 
     Args:
-        update_slots (bool): If `True`, `accum` will be updated. Default: True.
+        update_slots (bool): If ``True`` , `accum` will be updated. Default: ``True`` .
 
     Inputs:
         - **var** (Parameter) - Variable to be updated. With float or complex data type.
@@ -5831,7 +5988,7 @@ class ApplyAdagradV2(Primitive):
 
     Args:
         epsilon (float): A small value added for numerical stability.
-        update_slots (bool): If `True`, `accum` will be updated. Default: True.
+        update_slots (bool): If ``True`` , `accum` will be updated. Default: ``True`` .
 
     Inputs:
         - **var** (Parameter) - Variable to be updated. With float16 or float32 data type.
@@ -5937,9 +6094,9 @@ class SparseApplyAdagradV2(Primitive):
     Args:
         lr (float): Learning rate.
         epsilon (float): A small value added for numerical stability.
-        use_locking (bool): If `True`, the `var` and `accum` tensors will be protected from being updated.
-            Default: False.
-        update_slots (bool): If `True`, the computation logic will be different to `False`. Default: True.
+        use_locking (bool): If ``True`` , the `var` and `accum` tensors will be protected from being updated.
+            Default: ``False`` .
+        update_slots (bool): If ``True`` , the computation logic will be different to `False`. Default: ``True`` .
 
     Inputs:
         - **var** (Parameter) - Variable to be updated. The data type must be float16 or float32.
@@ -6024,8 +6181,8 @@ class ApplyProximalAdagrad(Primitive):
     the relatively highest priority data type.
 
     Args:
-        use_locking (bool): If true, the var and accumulation tensors will be protected from being updated.
-            Default: False.
+        use_locking (bool): If ``True`` , the var and accumulation tensors will be protected from being updated.
+            Default: ``False`` .
 
     Inputs:
         - **var** (Parameter) - Variable to be updated. The data type must be float16 or float32.
@@ -6119,8 +6276,8 @@ class SparseApplyProximalAdagrad(Primitive):
     the relatively highest priority data type.
 
     Args:
-        use_locking (bool): If true, the `var` and `accum` tensors will be protected from being updated.
-            Default: False.
+        use_locking (bool): If ``True`` , the `var` and `accum` tensors will be protected from being updated.
+            Default: ``False`` .
 
     Inputs:
         - **var** (Parameter) - Variable tensor to be updated. The data type must be float16 or float32.
@@ -6133,7 +6290,7 @@ class SparseApplyProximalAdagrad(Primitive):
         - **l2** (Union[Number, Tensor]) - l2 regularization strength, must be a float number or
           a scalar tensor with float16 or float32 data type. It must be non-negative.
         - **grad** (Tensor) - A tensor of the same type as `var` and
-          grad.shape[1:] = var.shape[1:] if var.shape > 1.
+          :math:`grad.shape[1:] = var.shape[1:]` if var.shape > 1.
         - **indices** (Tensor) - A tensor of indices in the first dimension of `var` and `accum`.
           If there are duplicates in `indices`, the behavior is undefined. Must be one of the
           following types: int32, int64 and :math:`indices.shape[0] = grad.shape[0]`.
@@ -6539,9 +6696,9 @@ class LARSUpdate(PrimitiveWithInfer):
     For more details, please refer to :class:`mindspore.nn.LARS`.
 
     Args:
-        epsilon (float): Term added to the denominator to improve numerical stability. Default: 1e-05.
-        hyperpara (float): Trust coefficient for calculating the local learning rate. Default: 0.001.
-        use_clip (bool): Whether to use clip operation for calculating the local learning rate. Default: False.
+        epsilon (float): Term added to the denominator to improve numerical stability. Default: ``1e-05`` .
+        hyperpara (float): Trust coefficient for calculating the local learning rate. Default: ``0.001`` .
+        use_clip (bool): Whether to use clip operation for calculating the local learning rate. Default: ``False`` .
 
     Inputs:
         - **weight** (Tensor) - A tensor, representing the weight.
@@ -6606,7 +6763,7 @@ class ApplyFtrl(Primitive):
         and the calculation results for other scenarios are not defined.
 
     Args:
-        use_locking (bool): Use locks for updating operation if true . Default: False.
+        use_locking (bool): Use locks for updating operation if ``True`` . Default: ``False`` .
 
     Inputs:
         - **var** (Parameter) - The variable to be updated. The data type must be float16 or float32.
@@ -6614,15 +6771,15 @@ class ApplyFtrl(Primitive):
         - **accum** (Parameter) - The accumulation to be updated, must be same shape and data type as `var`.
         - **linear** (Parameter) - The linear coefficient to be updated, must be same shape and data type as `var`.
         - **grad** (Tensor) - Gradient. The data type must be float16 or float32.
-        - **lr** (Union[Number, Tensor]) - The learning rate value, must be positive. Default: 0.001.
+        - **lr** (Union[Number, Tensor]) - The learning rate value, must be positive. Default: ``0.001`` .
           It must be a float number or a scalar tensor with float16 or float32 data type.
         - **l1** (Union[Number, Tensor]) - l1 regularization strength, must be greater than or equal to zero.
-          Default: 0.0. It must be a float number or a scalar tensor with float16 or float32 data type.
+          Default: ``0.0`` . It must be a float number or a scalar tensor with float16 or float32 data type.
         - **l2** (Union[Number, Tensor]) - l2 regularization strength, must be greater than or equal to zero.
-          Default: 0.0. It must be a float number or a scalar tensor with float16 or float32 data type.
+          Default: ``0.0`` . It must be a float number or a scalar tensor with float16 or float32 data type.
         - **lr_power** (Union[Number, Tensor]) - Learning rate power controls how the learning rate decreases
           during training, must be less than or equal to zero. Use fixed learning rate if lr_power is zero.
-          Default: -0.5. It must be a float number or a scalar tensor with float16 or float32 data type.
+          Default: ``-0.5`` . It must be a float number or a scalar tensor with float16 or float32 data type.
 
     Outputs:
         - **var** (Tensor) - Represents the updated `var`. As the input parameters has been updated in-place, this
@@ -6704,7 +6861,7 @@ class SparseApplyFtrl(Primitive):
         l2 (float): l2 regularization strength, must be greater than or equal to zero.
         lr_power (float): Learning rate power controls how the learning rate decreases during training,
             must be less than or equal to zero. Use fixed learning rate if `lr_power` is zero.
-        use_locking (bool, optional): Use locks for updating operation if true . Default: False.
+        use_locking (bool, optional): Use locks for updating operation if ``True`` . Default: ``False`` .
 
     Inputs:
         - **var** (Parameter) - The variable to be updated. The data type must be float16 or float32.
@@ -6774,7 +6931,7 @@ class SparseApplyFtrl(Primitive):
         self.lr = validator.check_positive_float(lr, "lr", self.name)
         self.l1 = validator.check_non_negative_float(l1, "l1", self.name)
         self.l2 = validator.check_non_negative_float(l2, "l2", self.name)
-        self.lr_power = validator.check_number("lr_power", lr_power, 0, Rel.LE, self.name)
+        self.lr_power = validator.check_number("lr_power", lr_power, 0, validator.LE, self.name)
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
         self.init_prim_io_names(inputs=['var', 'accum', 'linear', 'grad', 'indices'],
                                 outputs=['var', 'accum', 'linear'])
@@ -6783,74 +6940,10 @@ class SparseApplyFtrl(Primitive):
 
 class SparseApplyFtrlV2(PrimitiveWithInfer):
     """
-    Updates relevant entries according to the FTRL-proximal scheme. This class has one more attribute, named
-    l2_shrinkage, than class SparseApplyFtrl.
-
-    All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, the lower priority data type will be converted to
-    the relatively highest priority data type.
-
-
-    Args:
-        lr (float): The learning rate value, must be positive.
-        l1 (float): l1 regularization strength, must be greater than or equal to zero.
-        l2 (float): l2 regularization strength, must be greater than or equal to zero.
-        l2_shrinkage (float): L2 shrinkage regularization.
-        lr_power (float): Learning rate power controls how the learning rate decreases during training,
-            must be less than or equal to zero. Use fixed learning rate if `lr_power` is zero.
-        use_locking (bool, optional): If `True`, the var and accumulation tensors will be protected from being updated.
-            Default: False.
-
-    Inputs:
-        - **var** (Parameter) - The variable to be updated. The data type must be float16 or float32.
-          The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
-        - **accum** (Parameter) - The accumulation to be updated, must be same data type and shape as `var`.
-        - **linear** (Parameter) - the linear coefficient to be updated, must be same data type and shape as `var`.
-        - **grad** (Tensor) - A tensor of the same type as `var` and
-          :math:`grad.shape[1:] = var.shape[1:]` if var.shape > 1.
-        - **indices** (Tensor) - A vector of indices in the first dimension of `var` and `accum`.
-          The type must be int32 and :math:`indices.shape[0] = grad.shape[0]`.
-
-    Outputs:
-        Tuple of 3 Tensor, the updated parameters.
-
-        - **var** (Tensor) - Tensor, has the same shape and data type as `var`.
-        - **accum** (Tensor) - Tensor, has the same shape and data type as `accum`.
-        - **linear** (Tensor) - Tensor, has the same shape and data type as `linear`.
-
-    Raises:
-        TypeError: If `lr`, `l1`, `l2`, `lr_power` or `use_locking` is not a float.
-        TypeError: If `use_locking` is not a bool.
-        TypeError: If dtype of `var`, `accum`, `linear` or `grad` is neither float16 nor float32.
-        TypeError: If dtype of `indices` is not int32.
-        RuntimeError: If the data type of all of inputs except `indices` conversion of Parameter is not supported.
+    The SparseApplyFtrlV2 interface is deprecated, please use the :class:`mindspore.ops.SparseApplyFtrl` instead.
 
     Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> class SparseApplyFtrlV2Net(nn.Cell):
-        ...     def __init__(self):
-        ...         super(SparseApplyFtrlV2Net, self).__init__()
-        ...         self.sparse_apply_ftrl_v2 = ops.SparseApplyFtrlV2(lr=0.01, l1=0.0, l2=0.0,
-        ...                                                         l2_shrinkage=0.0, lr_power=-0.5)
-        ...         self.var = Parameter(Tensor(np.array([[0.2, 0.3]]).astype(np.float32)), name="var")
-        ...         self.accum = Parameter(Tensor(np.array([[0.5, 0.9]]).astype(np.float32)), name="accum")
-        ...         self.linear = Parameter(Tensor(np.array([[0.7, 0.5]]).astype(np.float32)), name="linear")
-        ...
-        ...     def construct(self, grad, indices):
-        ...         out = self.sparse_apply_ftrl_v2(self.var, self.accum, self.linear, grad, indices)
-        ...         return out
-        ...
-        >>> net = SparseApplyFtrlV2Net()
-        >>> grad = Tensor(np.array([[0.8, 0.5]]).astype(np.float32))
-        >>> indices = Tensor(np.ones([1]), mindspore.int32)
-        >>> output = net(grad, indices)
-        >>> print(output)
-        (Tensor(shape=[1, 2], dtype=Float32, value=
-        [[ 2.00000003e-01,  3.00000012e-01]]), Tensor(shape=[1, 2], dtype=Float32, value=
-        [[ 5.00000000e-01,  8.99999976e-01]]), Tensor(shape=[1, 2], dtype=Float32, value=
-        [[ 6.99999988e-01,  5.00000000e-01]]))
+        Deprecated
     """
 
     __mindspore_signature__ = (
@@ -6861,6 +6954,7 @@ class SparseApplyFtrlV2(PrimitiveWithInfer):
         sig.make_sig('indices', dtype=sig.sig_dtype.T1)
     )
 
+    @deprecated("2.1", "ops.SparseApplyFtrl", False)
     @prim_attr_register
     def __init__(self, lr, l1, l2, l2_shrinkage, lr_power, use_locking=False):
         """Initialize SparseApplyFtrlV2."""
@@ -6871,18 +6965,18 @@ class SparseApplyFtrlV2(PrimitiveWithInfer):
         self.lr = validator.check_positive_float(lr, "lr", self.name)
         self.l1 = validator.check_non_negative_float(l1, "l1", self.name)
         self.l2 = validator.check_non_negative_float(l2, "l2", self.name)
-        self.lr_power = validator.check_number("lr_power", lr_power, 0, Rel.LE, self.name)
+        self.lr_power = validator.check_number("lr_power", lr_power, 0, validator.LE, self.name)
         self.l2_shrinkage = validator.check_value_type("l2_shrinkage", l2_shrinkage, [float], self.name)
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
         self.add_prim_attr('side_effect_mem', True)
 
     def infer_shape(self, var_shape, accum_shape, linear_shape, grad_shape, indices_shape):
-        validator.check('var shape', var_shape, 'accum shape', accum_shape, Rel.EQ, self.name)
-        validator.check('var shape', var_shape, 'linear shape', linear_shape, Rel.EQ, self.name)
+        validator.check('var shape', var_shape, 'accum shape', accum_shape, validator.EQ, self.name)
+        validator.check('var shape', var_shape, 'linear shape', linear_shape, validator.EQ, self.name)
         if len(var_shape) > 1:
-            validator.check('var_shape[1:]', var_shape[1:], 'grad_shape[1:]', grad_shape[1:], Rel.EQ, self.name)
-        validator.check_int(len(indices_shape), 1, Rel.EQ, "indices rank", self.name)
-        validator.check('grad_shape[0]', grad_shape[0], 'indices_shape[0]', indices_shape[0], Rel.EQ, self.name)
+            validator.check('var_shape[1:]', var_shape[1:], 'grad_shape[1:]', grad_shape[1:], validator.EQ, self.name)
+        validator.check_int(len(indices_shape), 1, validator.EQ, "indices rank", self.name)
+        validator.check('grad_shape[0]', grad_shape[0], 'indices_shape[0]', indices_shape[0], validator.EQ, self.name)
         return var_shape, accum_shape, linear_shape
 
     def infer_dtype(self, var_dtype, accum_dtype, linear_dtype, grad_dtype, indices_dtype):
@@ -6901,6 +6995,19 @@ class Dropout(PrimitiveWithCheck):
 
     Refer to :func:`mindspore.ops.dropout` for more details.
 
+    Args:
+        keep_prob (float, optional): The keep rate, between 0 and 1, e.g. keep_prob = 0.9,
+            means dropping out 10% of input units. Default: ``0.5`` .
+        Seed0 (int, optional): Seed0 value for random generating. Default: ``0`` .
+        Seed1 (int, optional): Seed1 value for random generating. Default: ``0`` .
+
+    Inputs:
+        - **x** (Tensor) - The input of Dropout, a Tensor of any shape with data type of float16 or float32.
+
+    Outputs:
+        - **output** (Tensor) - With the same shape and data type as `x`.
+        - **mask** (Tensor) - With the same shape as `x`.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -6917,10 +7024,10 @@ class Dropout(PrimitiveWithCheck):
         """Initialize Dropout."""
         self.seed0 = validator.check_value_type("Seed0", Seed0, [int], self.name)
         self.seed1 = validator.check_value_type("Seed1", Seed1, [int], self.name)
-        self.keep_prob = validator.check_float_range(keep_prob, 0, 1, Rel.INC_RIGHT, "keep_prob", self.name)
+        self.keep_prob = validator.check_float_range(keep_prob, 0, 1, validator.INC_RIGHT, "keep_prob", self.name)
 
     def check_shape(self, x_shape):
-        validator.check_int(len(x_shape), 1, Rel.GE, "x_shape", self.name)
+        validator.check_int(len(x_shape), 1, validator.GE, "x_shape", self.name)
 
     def check_dtype(self, x_dtype):
         valid_dtypes = (mstype.float16, mstype.float32, mstype.float64)
@@ -6941,7 +7048,7 @@ class Dropout2D(PrimitiveWithInfer):
 
     Args:
         keep_prob (float, optional): The keep probability of a channel, between 0 and 1, e.g. `keep_prob` = 0.8,
-            means dropping out 20% of channels. Default: 0.5.
+            means dropping out 20% of channels. Default: ``0.5`` .
 
     Inputs:
         - **x** (Tensor) - A 4-D tensor with shape :math:`(N, C, H, W)`, where N is the batch size, C is the number
@@ -6975,7 +7082,7 @@ class Dropout2D(PrimitiveWithInfer):
         """Initialize Dropout2D."""
         super().__init__("Dropout2D")
         self.keep_prob = validator.check_value_type("keep_prob", keep_prob, [float], self.name)
-        self.keep_prob = validator.check_float_range(keep_prob, 0.0, 1.0, Rel.INC_BOTH, "keep_prob", self.name)
+        self.keep_prob = validator.check_float_range(keep_prob, 0.0, 1.0, validator.INC_BOTH, "keep_prob", self.name)
 
 
 class Dropout3D(PrimitiveWithInfer):
@@ -6992,7 +7099,7 @@ class Dropout3D(PrimitiveWithInfer):
 
     Args:
         keep_prob (float): The keep probability of a channel, between 0 and 1, e.g. `keep_prob` = 0.8,
-            means dropping out 20% of channels. Default: 0.5.
+            means dropping out 20% of channels. Default: ``0.5`` .
 
     Inputs:
         - **x** (Tensor) - A 5-D tensor with shape :math:`(N, C, D, H, W)`, where N is the batch size, C is the number
@@ -7024,7 +7131,7 @@ class Dropout3D(PrimitiveWithInfer):
         """Initialize Dropout3D."""
         super().__init__("Dropout3D")
         self.keep_prob = validator.check_value_type("keep_prob", keep_prob, [float], self.name)
-        self.keep_prob = validator.check_float_range(keep_prob, 0.0, 1.0, Rel.INC_BOTH, "keep_prob", self.name)
+        self.keep_prob = validator.check_float_range(keep_prob, 0.0, 1.0, validator.INC_BOTH, "keep_prob", self.name)
 
 
 class CTCLoss(Primitive):
@@ -7041,13 +7148,13 @@ class CTCLoss(Primitive):
     such that the length of target series must be less than or equal to the length of input.
 
     Args:
-        preprocess_collapse_repeated (bool): If true, repeated labels will be collapsed prior to the CTC calculation.
-                                             Default: False.
-        ctc_merge_repeated (bool): If false, during CTC calculation, repeated non-blank labels will not be merged
+        preprocess_collapse_repeated (bool): If ``True`` , repeated labels will be collapsed prior to the CTC
+                                             calculation. Default: ``False`` .
+        ctc_merge_repeated (bool): If ``False`` , during CTC calculation, repeated non-blank labels will not be merged
                                    and these labels will be interpreted as individual ones. This is a simplified
-                                   version of CTC. Default: True.
-        ignore_longer_outputs_than_inputs (bool): If true, sequences with longer outputs than inputs will be ignored.
-                                                  Default: False.
+                                   version of CTC. Default: ``True`` .
+        ignore_longer_outputs_than_inputs (bool): If ``True`` , sequences with longer outputs than inputs will be
+                                                  ignored. Default: ``False`` .
 
     Inputs:
         - **x** (Tensor) - The input Tensor must be a `3-D` tensor whose shape is
@@ -7119,6 +7226,27 @@ class CTCGreedyDecoder(Primitive):
 
     Refer to :func:`mindspore.ops.ctc_greedy_decoder` for more details.
 
+    Args:
+        merge_repeated (bool, optional): If ``True`` , merge repeated classes in output. Default: ``True`` .
+
+    Inputs:
+        - **inputs** (Tensor) - The input Tensor must be a 3-D tensor whose shape is
+          :math:`(max\_time, batch\_size, num\_classes)`. `num_classes` must be `num_labels + 1` classes,
+          `num_labels` indicates the number of actual labels. Blank labels are reserved.
+          Default blank label is `num_classes - 1`. Data type must be float32 or float64.
+        - **sequence_length** (Tensor) - A tensor containing sequence lengths with the shape of :math:`(batch\_size, )`.
+          The type must be int32. Each value in the tensor must be equal to or less than `max_time`.
+
+    Outputs:
+        - **decoded_indices** (Tensor) - A tensor with shape of :math:`(total\_decoded\_outputs, 2)`.
+          Data type is int64.
+        - **decoded_values** (Tensor) - A tensor with shape of :math:`(total\_decoded\_outputs, )`,
+          it stores the decoded classes. Data type is int64.
+        - **decoded_shape** (Tensor) - A tensor with shape of :math:`(batch\_size, max\_decoded\_length)`.
+          Data type is int64.
+        - **log_probability** (Tensor) - A tensor with shape of :math:`(batch\_size, 1)`,
+          containing sequence log-probability, has the same type as `inputs`.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -7160,23 +7288,24 @@ class BasicLSTMCell(PrimitiveWithInfer):
     def __init__(self, keep_prob=1.0, forget_bias=1.0, state_is_tuple=True, activation='tanh'):
         """Initialize BasicLSTMCell."""
         self.keep_prob = validator.check_value_type("keep_prob", keep_prob, [float], self.name)
-        self.keep_prob = validator.check_float_range(keep_prob, 0.0, 1.0, Rel.INC_BOTH, "keep_prob", self.name)
+        self.keep_prob = validator.check_float_range(keep_prob, 0.0, 1.0, validator.INC_BOTH, "keep_prob", self.name)
         self.forget_bias = validator.check_value_type("forget_bias", forget_bias, [float], self.name)
         self.state_is_tuple = validator.check_value_type("state_is_tuple", state_is_tuple, [bool], self.name)
         self.activation = validator.check_string(activation, ['tanh'], "activation", self.name)
 
     def infer_shape(self, x_shape, h_shape, c_shape, w_shape, b_shape):
-        validator.check_int(len(x_shape), 2, Rel.EQ, "x rank", self.name)
-        validator.check_int(len(h_shape), 2, Rel.EQ, "h rank", self.name)
-        validator.check_int(len(c_shape), 2, Rel.EQ, "c rank", self.name)
-        validator.check_int(len(w_shape), 2, Rel.EQ, "w rank", self.name)
-        validator.check_int(len(b_shape), 1, Rel.EQ, "b rank", self.name)
-        validator.check("x_shape[0]", x_shape[0], "h_shape[0]", h_shape[0], Rel.EQ, self.name)
-        validator.check("c_shape[0]", c_shape[0], "h_shape[0]", h_shape[0], Rel.EQ, self.name)
-        validator.check("c_shape[1]", c_shape[1], "h_shape[1]", h_shape[1], Rel.EQ, self.name)
-        validator.check("w_shape[1]", w_shape[1], "4*h_shape[1]", 4 * h_shape[1], Rel.EQ, self.name)
-        validator.check("w_shape[0]", w_shape[0], "x_shape[1]+h_shape[1]", x_shape[1] + h_shape[1], Rel.EQ, self.name)
-        validator.check("b_shape[0]", b_shape[0], "4*h_shape[1]", 4 * h_shape[1], Rel.EQ, self.name)
+        validator.check_int(len(x_shape), 2, validator.EQ, "x rank", self.name)
+        validator.check_int(len(h_shape), 2, validator.EQ, "h rank", self.name)
+        validator.check_int(len(c_shape), 2, validator.EQ, "c rank", self.name)
+        validator.check_int(len(w_shape), 2, validator.EQ, "w rank", self.name)
+        validator.check_int(len(b_shape), 1, validator.EQ, "b rank", self.name)
+        validator.check("x_shape[0]", x_shape[0], "h_shape[0]", h_shape[0], validator.EQ, self.name)
+        validator.check("c_shape[0]", c_shape[0], "h_shape[0]", h_shape[0], validator.EQ, self.name)
+        validator.check("c_shape[1]", c_shape[1], "h_shape[1]", h_shape[1], validator.EQ, self.name)
+        validator.check("w_shape[1]", w_shape[1], "4*h_shape[1]", 4 * h_shape[1], validator.EQ, self.name)
+        validator.check("w_shape[0]", w_shape[0], "x_shape[1]+h_shape[1]", x_shape[1] + h_shape[1],
+                        validator.EQ, self.name)
+        validator.check("b_shape[0]", b_shape[0], "4*h_shape[1]", 4 * h_shape[1], validator.EQ, self.name)
         ct_shape = c_shape
         ht_shape = c_shape
         it_shape = c_shape
@@ -7220,21 +7349,23 @@ class DynamicRNN(Primitive):
     :math:`W_{ix}, b_{ix}` are the weight and bias used to transform from input :math:`x` to :math:`i`.
 
     Args:
-        cell_type (str): A string identifying the cell type in the operator. Default: 'LSTM'.
+        cell_type (str): A string identifying the cell type in the operator. Default: ``'LSTM'`` .
             Only 'LSTM' is currently supported.
-        direction (str): A string identifying the direction in the operator. Default: 'UNIDIRECTIONAL'.
+        direction (str): A string identifying the direction in the operator. Default: ``'UNIDIRECTIONAL'`` .
             Only 'UNIDIRECTIONAL' is currently supported.
-        cell_depth (int): An integer identifying the cell depth in the operator. Default: 1.
-        use_peephole (bool): A bool identifying if use peephole in the operator. Default: False.
-        keep_prob (float): A float identifying the keep prob in the operator. Default: 1.0.
-        cell_clip (float): A float identifying the cell clip in the operator. Default: -1.0.
-        num_proj (int): An integer identifying the number projection in the operator. Default: 0.
-        time_major (bool): A bool identifying the time major in the operator. Default: True.
-            Only `True` is currently supported.
-        activation (str): A string identifying the type of activation function in the operator. Default: 'tanh'.
-            Only 'tanh' is currently supported.
-        forget_bias (float): A float identifying the forget bias in the operator. Default: 0.0.
-        is_training (bool): A bool identifying is training in the operator. Default: True.
+        cell_depth (int): An integer identifying the cell depth in the operator. Default: ``1`` .
+        use_peephole (bool): A bool identifying if use peephole in the operator. Default: ``False`` .
+        keep_prob (float): A float identifying the keep prob in the operator. Default: ``1.0`` .
+        cell_clip (float): A float identifying the cell clip in the operator. Default: ``-1.0`` .
+        num_proj (int): An integer identifying the number projection in the operator. Default: ``0`` .
+        time_major (bool): A bool specify the data format of `x`. If it is set to ``True`` , the format is
+            :math:`(num\_step, batch\_size, input\_size)`, if it is set to False, the format is
+            :math:`(batch\_size, num\_step, input\_size)`.
+            Default: ``True`` . Only supports ``True`` at present.
+        activation (str): A string identifying the type of activation function in the operator.
+            Default: ``'tanh'`` . Only 'tanh' is currently supported.
+        forget_bias (float): A float identifying the forget bias in the operator. Default: ``0.0`` .
+        is_training (bool): A bool identifying is training in the operator. Default: ``True`` .
 
     Inputs:
         - **x** (Tensor) - Current words. Tensor of shape :math:`(num\_step, batch\_size, input\_size)`.
@@ -7344,20 +7475,21 @@ class DynamicGRUV2(Primitive):
     :math:`\sigma` is the sigmoid function, and :math:`*` is the Hadamard product.
 
     Args:
-        direction (str): A string identifying the direction in the operator. Default: 'UNIDIRECTIONAL'.
-            Only 'UNIDIRECTIONAL' is currently supported.
-        cell_depth (int): An integer identifying the cell depth in the operator. Default: 1.
-        keep_prob (float): A float identifying the keep prob in the operator. Default: 1.0.
-        cell_clip (float): A float identifying the cell clip in the operator. Default: -1.0.
-        num_proj (int): An integer identifying the number projection in the operator. Default: 0.
-        time_major (bool): A bool identifying the time major in the operator. Default: True.
-        activation (str) : A string identifying the type of activation function in the operator. Default: 'tanh'.
-            Only 'tanh' is currently supported.
-        gate_order (str): A string identifying the gate order in weight and bias. Default: 'rzh'.
-            'zrh' is another option. Here, 'rzh' means the gate order is: reset gate, update gate, hidden gate.
-            'zrh' means the gate order is: update gate, reset gate, hidden gate.
-        reset_after (bool): A bool identifying whether to apply reset gate after matrix multiplication. Default: True.
-        is_training (bool): A bool identifying is training in the operator. Default: True.
+        direction (str): A string identifying the direction in the operator. Default: ``'UNIDIRECTIONAL'`` .
+            Only ``'UNIDIRECTIONAL'`` is currently supported.
+        cell_depth (int): An integer identifying the cell depth in the operator. Default: ``1`` .
+        keep_prob (float): A float identifying the keep prob in the operator. Default: ``1.0`` .
+        cell_clip (float): A float identifying the cell clip in the operator. Default: ``-1.0`` .
+        num_proj (int): An integer identifying the number projection in the operator. Default: ``0`` .
+        time_major (bool): A bool identifying the time major in the operator. Default: ``True`` .
+        activation (str) : A string identifying the type of activation function in the operator.
+            Default: ``'tanh'`` . Only ``'tanh'`` is currently supported.
+        gate_order (str): A string identifying the gate order in weight and bias. Default: ``'rzh'`` .
+            ``'zrh'`` is another option. Here, ``'rzh'`` means the gate order is: reset gate, update gate, hidden gate.
+            ``'zrh'`` means the gate order is: update gate, reset gate, hidden gate.
+        reset_after (bool): A bool identifying whether to apply reset gate after matrix multiplication.
+            Default: ``True`` .
+        is_training (bool): A bool identifying is training in the operator. Default: ``True`` .
 
     Inputs:
         - **x** (Tensor) - Current words.
@@ -7468,6 +7600,21 @@ class InTopK(Primitive):
 
     Refer to :func:`mindspore.ops.intopk` for more details.
 
+    Args:
+        k (int): Specifies the number of top elements to be used for computing precision along the last dimension.
+
+    Inputs:
+        - **x1** (Tensor) - A 2D Tensor defines the predictions of a batch of samples with float16 or float32
+          data type.
+        - **x2** (Tensor) - A 1D Tensor defines the labels of a batch of samples with int32 data type. The size of `x2`
+          must be equal to the first dimension of `x1`. The values of `x2` can not be negative and
+          must be equal to or less than index of x1's second dimension.
+
+    Outputs:
+        Tensor has 1 dimension of type bool and the same shape with `x2`. For labeling sample `i` in `x2`,
+        if the label in the first `k` predictions for sample `i` is in `x1`, then the value is ``True`` ,
+        otherwise ``False`` .
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -7501,11 +7648,12 @@ class LRN(Primitive):
     where the :math:`\alpha` indicates the `alpha`; where the :math:`\beta` indicates the `beta`.
 
     Args:
-        depth_radius (int): Half-width of the 1-D normalization window with the shape of 0-D. Default: 5.
-        bias (float): An offset (usually positive to avoid dividing by 0). Default: 1.0.
-        alpha (float): A scale factor, usually positive. Default: 1.0.
-        beta (float): An exponent. Default: 0.5.
-        norm_region (str): Specifies normalization region. Options: "ACROSS_CHANNELS". Default: "ACROSS_CHANNELS".
+        depth_radius (int): Half-width of the 1-D normalization window with the shape of 0-D. Default: ``5`` .
+        bias (float): An offset (usually positive to avoid dividing by 0). Default: ``1.0`` .
+        alpha (float): A scale factor, usually positive. Default: ``1.0`` .
+        beta (float): An exponent. Default: ``0.5`` .
+        norm_region (str): Specifies normalization region. Options: ``"ACROSS_CHANNELS"`` .
+            Default: ``"ACROSS_CHANNELS"`` .
 
     Inputs:
         - **x** (Tensor) - A 4-D Tensor with float16 or float32 data type.
@@ -7567,34 +7715,36 @@ class AvgPool3D(Primitive):
     Args:
         kernel_size (Union[int, tuple[int]]): The size of kernel used to take the average value,
             is an int number that represents depth, height and width are both kernel_size, or a tuple
-            of three int numbers that represent depth, height and width respectively. Default: 1.
+            of three int numbers that represent depth, height and width respectively. Default: ``1`` .
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the depth, height and width of movement are both strides, or a tuple of three int numbers that
-            represent depth, height and width of movement respectively. Default: 1.
-        pad_mode (str): The optional value for pad mode, is "same", "valid", "pad".
-            Default: "valid".
+            represent depth, height and width of movement respectively. Default: ``1`` .
+        pad_mode (str): The optional value for pad mode, is ``"same"`` , ``"valid"`` , ``"pad"`` .
+            Default: ``"valid"`` .
 
-            - same: Adopts the way of completion. The depth, height and width of the output will be the same as
-              the input. The total number of padding will be calculated in depth, horizontal and vertical
+            - ``"same"``: Adopts the way of completion. The depth, height and width of the output will be the same
+              as the input. The total number of padding will be calculated in depth, horizontal and vertical
               directions and evenly distributed to head and tail, top and bottom, left and right if possible.
               Otherwise, the last extra padding will be done from the tail, bottom and the right side.
               If this mode is set, `pad` must be 0.
 
-            - valid: Adopts the way of discarding. The possible largest depth, height and width of output
+            - ``"valid"``: Adopts the way of discarding. The possible largest depth, height and width of output
               will be returned without padding. Extra pixels will be discarded. If this mode is set, `pad`
               must be 0.
 
             - pad: Implicit paddings on both sides of the input in depth, height, width. The number of `pad` will
               be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
-        pad (Union(int, tuple[int], list[int])): The pad value to be filled. Default: 0. If `pad` is an integer,
+        pad (Union(int, tuple[int], list[int])): The pad value to be filled. Default: ``0`` . If `pad` is an integer,
             the paddings of head, tail, top, bottom, left and right are the same, equal to pad.
             If `pad` is a tuple of six integers, the padding of head, tail, top, bottom, left and right equal to
             pad[0], pad[1], pad[2], pad[3], pad[4] and pad[5] correspondingly.
-        ceil_mode (bool): If True, ceil instead of floor to compute the output shape. Default: False.
-        count_include_pad (bool): If True, averaging calculation will include the zero-padding. Default: True.
+        ceil_mode (bool): If ``True`` , ceil instead of floor to compute the output shape. Default: ``False`` .
+        count_include_pad (bool): If ``True`` , averaging calculation will include the zero-padding.
+            Default: ``True`` .
         divisor_override (int): If specified, it will be used as divisor in the averaging calculation,
-            otherwise kernel_size will be used. Default: 0.
-        data_format (str) : The optional value for data format. Currently only support 'NCDHW'. Default: 'NCDHW'.
+            otherwise kernel_size will be used. Default: ``0`` .
+        data_format (str) : The optional value for data format. Currently only support ``'NCDHW'`` .
+            Default: ``'NCDHW'`` .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`.
@@ -7665,9 +7815,9 @@ class Conv3D(Primitive):
     r"""
     Applies a 3D convolution over an input tensor. The input tensor is typically of shape
     :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})` and output shape
-    :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`. Where :math:`N` is batch size, :math:`C` is channel number,
-    :math:`D` is depth, :math:`H` is height, :math:`W` is width.
-    the formula is defined as:
+    :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`, where :math:`N` is batch size, :math:`C` is channel number,
+    :math:`D` is depth, :math:`H, W` is feature height and width respectively.
+    the output value of a layer is calculated as:
 
     .. math::
         \operatorname{out}\left(N_{i}, C_{\text {out}_j}\right)=\operatorname{bias}\left(C_{\text {out}_j}\right)+
@@ -7676,62 +7826,62 @@ class Conv3D(Primitive):
 
     where :math:`k` is kernel,
     :math:`ccor` is the `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_ ,
-    :math:`C_{in}` is the channel number of the input, :math:`out_{j}` corresponds to the jth channel of
-    the output and :math:`j` is in the range of :math:`[0，C_{out}-1]`. :math:`\text{weight}(C_{\text{out}_j}, k)`
+    :math:`C_{in}` is the channel number of the input, :math:`out_{j}` corresponds to the :math:`j`-th channel of
+    the output and :math:`j` is in the range of :math:`[0, C_{out} - 1]`. :math:`\text{weight}(C_{\text{out}_j}, k)`
     is a convolution kernel slice with shape
     :math:`(\text{kernel_size[0]}, \text{kernel_size[1]}, \text{kernel_size[2]})`,
     where :math:`\text{kernel_size[0]}`, :math:`\text{kernel_size[1]}` and :math:`\text{kernel_size[2]}` are
     the depth, height and width of the convolution kernel respectively. :math:`\text{bias}` is the bias parameter
     and :math:`\text{X}` is the input tensor.
     The shape of full convolution kernel is
-    :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]}, \text{kernel_size[2]})`,
-    where `group` is the number of groups to split the input `x` in the channel dimension.
+    :math:`(C_{out}, C_{in} / \text{groups}, \text{kernel_size[0]}, \text{kernel_size[1]}, \text{kernel_size[2]})`,
+    where `groups` is the number of groups to split `input` in the channel dimension.
 
     For more details, please refer to the paper `Gradient Based Learning Applied to Document
     Recognition <http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf>`_ .
 
     Note:
-        On Ascend platform, only group convolution in depthwise convolution scenarios is supported.
-        That is, when `group>1`, condition `C_{in}` = `C_{out}` = `group` must be satisfied.
+        On Ascend platform, `group = 1` must be satisfied.
 
     Args:
         out_channel (int): The number of output channel :math:`C_{out}`.
-        kernel_size (Union[int, tuple[int]]): The data type is int or a tuple of 3 integers. Specifies the depth, height
-            and width of the 3D convolution window. Single int means the value is for the depth, height and width
-            of the kernel. A tuple of 3 ints means the first value is for the depth, height and the other is for the
-            width of the kernel.
-        mode (int): Modes for different convolutions. It is currently not used. Default: 1.
-        stride (Union[int, tuple[int]], optional): The distance of kernel moving, an int number that represents
-            the height and width of movement are both strides, or a tuple of two int numbers that
-            represent height and width of movement respectively. Default: 1.
+        kernel_size (Union[int, tuple[int]]): Specifies the depth, height
+            and width of the 3D convolution window. It can be a single int or a tuple of 3 integers.
+            Single int means the value is for the depth, height and width
+            of the kernel. A tuple of 3 ints corresponds to the depth, height and width of the kernel respectively.
+        mode (int): Modes for different convolutions. It is currently not used. Default: ``1`` .
+        stride (Union[int, tuple[int]], optional): The distance of kernel moving, it can be an int number
+            that represents the depth, height and width of movement or a tuple of three int numbers that
+            represent depth, height and width movement respectively. Default: ``1`` .
         pad_mode (str, optional): Specifies padding mode. The optional values are
-            "same", "valid" and "pad". Default: "valid".
+            ``"same"`` , ``"valid"`` and ``"pad"`` . Default: ``"valid"`` .
 
-            - same: Adopts the way of completion. The depth, height and width of the output will be equal to
+            - ``"same"``: Adopts the way of completion. The depth, height and width of the output will be equal to
               the input `x` divided by stride. The padding will be evenly calculated in head and tail, top and bottom,
               left and right directions possiblily.
               Otherwise, the last extra padding will be calculated from the tail, bottom and the right side.
               If this mode is set, `pad` must be 0.
 
-            - valid: Adopts the way of discarding. The possible largest depth, height and width of output
+            - ``"valid"``: Adopts the way of discarding. The possible largest depth, height and width of output
               will be returned without padding. Extra pixels will be discarded. If this mode is set, `pad`
               must be 0.
 
-            - pad: Implicit paddings on both sides of the input in depth, height and width. The number of `pad` will
-              be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
+            - ``"pad"``: Implicit paddings on both sides of the input in depth, height and width. The number of `pad`
+              will be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
 
-        pad (Union(int, tuple[int])): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings of
-                    head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of six
+        pad (Union(int, tuple[int])): The pad value to be filled. Default: ``0`` . If `pad` is an integer, the paddings
+                    of head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of six
                     integers, the padding of head, tail, top, bottom, left and right equal to pad[0], pad[1], pad[2],
                     pad[3], pad[4] and pad[5] correspondingly.
         dilation (Union[int, tuple[int]], optional): The data type is int or a tuple of 3 integers
             :math:`(dilation_d, dilation_h, dilation_w)`. Currently, dilation on depth only supports the case of 1
             on Ascend backend. Specifies the dilation rate to use for dilated convolution. If set :math:`k > 1`,
             there will be :math:`k - 1` pixels skipped for each sampling location.
-            Its value must be greater than or equal to 1 and bounded by the height and width of the input. Default: 1.
-        group (int, optional):Splits filter into groups, `in_channels` and `out_channels` must be
-            divisible by `group`. Default: 1.
-        data_format (str): The optional value for data format. Currently only support "NCDHW".
+            The value ranges for the depth, height, and width dimensions are [1, D], [1, H], and [1, W],
+            respectively. Default: ``1`` .
+        group (int, optional):The number of groups into which the filter is divided. `in_channels`
+            and `out_channels` must be divisible by `group`. Default: ``1`` .
+        data_format (str): The optional value for data format. Currently only support ``"NCDHW"`` .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.
@@ -7748,20 +7898,20 @@ class Conv3D(Primitive):
 
         .. math::
             \begin{array}{ll} \\
-                D_{out} ＝ \left \lceil{\frac{D_{in}}{\text{stride[0]}}} \right \rceil \\
-                H_{out} ＝ \left \lceil{\frac{H_{in}}{\text{stride[1]}}} \right \rceil \\
-                W_{out} ＝ \left \lceil{\frac{W_{in}}{\text{stride[2]}}} \right \rceil \\
+                D_{out} = \left \lceil{\frac{D_{in}}{\text{stride[0]}}} \right \rceil \\
+                H_{out} = \left \lceil{\frac{H_{in}}{\text{stride[1]}}} \right \rceil \\
+                W_{out} = \left \lceil{\frac{W_{in}}{\text{stride[2]}}} \right \rceil \\
             \end{array}
 
         `pad_mode` is 'valid':
 
         .. math::
             \begin{array}{ll} \\
-                D_{out} ＝ \left \lfloor{\frac{D_{in} - \text{dilation[0]} \times (\text{kernel_size[0]} - 1) }
+                D_{out} = \left \lfloor{\frac{D_{in} - \text{dilation[0]} \times (\text{kernel_size[0]} - 1) }
                 {\text{stride[0]}} + 1} \right \rfloor \\
-                H_{out} ＝ \left \lfloor{\frac{H_{in} - \text{dilation[1]} \times (\text{kernel_size[1]} - 1) }
+                H_{out} = \left \lfloor{\frac{H_{in} - \text{dilation[1]} \times (\text{kernel_size[1]} - 1) }
                 {\text{stride[1]}} + 1} \right \rfloor \\
-                W_{out} ＝ \left \lfloor{\frac{W_{in} - \text{dilation[2]} \times (\text{kernel_size[2]} - 1) }
+                W_{out} = \left \lfloor{\frac{W_{in} - \text{dilation[2]} \times (\text{kernel_size[2]} - 1) }
                 {\text{stride[2]}} + 1} \right \rfloor \\
             \end{array}
 
@@ -7769,11 +7919,11 @@ class Conv3D(Primitive):
 
         .. math::
             \begin{array}{ll} \\
-                D_{out} ＝ \left \lfloor{\frac{D_{in} + padding[0] + padding[1] - (\text{dilation[0]} - 1) \times
+                D_{out} = \left \lfloor{\frac{D_{in} + padding[0] + padding[1] - (\text{dilation[0]} - 1) \times
                 \text{kernel_size[0]} - 1 }{\text{stride[0]}} + 1} \right \rfloor \\
-                H_{out} ＝ \left \lfloor{\frac{H_{in} + padding[2] + padding[3] - (\text{dilation[1]} - 1) \times
+                H_{out} = \left \lfloor{\frac{H_{in} + padding[2] + padding[3] - (\text{dilation[1]} - 1) \times
                 \text{kernel_size[1]} - 1 }{\text{stride[1]}} + 1} \right \rfloor \\
-                W_{out} ＝ \left \lfloor{\frac{W_{in} + padding[4] + padding[5] - (\text{dilation[2]} - 1) \times
+                W_{out} = \left \lfloor{\frac{W_{in} + padding[4] + padding[5] - (\text{dilation[2]} - 1) \times
                 \text{kernel_size[2]} - 1 }{\text{stride[2]}} + 1} \right \rfloor \\
             \end{array}
 
@@ -7848,7 +7998,11 @@ class Conv3D(Primitive):
         self.add_prim_attr('data_format', self.format)
         self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
         validator.check_value_type("group", group, (int,), self.name)
-        validator.check_int_range(group, 1, out_channel, Rel.INC_BOTH, "group", self.name)
+        validator.check_int_range(group, 1, out_channel, validator.INC_BOTH, "group", self.name)
+        device_target = context.get_context("device_target")
+        if device_target == "Ascend" and group != 1:
+            raise ValueError("On Ascend platform, group = 1 must be satisfied.")
+
         self.group = group
         self.add_prim_attr('groups', self.group)
         self.add_prim_attr('offset_x', 0)
@@ -7862,15 +8016,16 @@ class Conv3DBackpropInput(Primitive):
         out_channel (int): The dimension of the output.
         kernel_size (Union[int, tuple[int]]): The kernel size of the 3D convolution.
         mode (int): Modes for different convolutions. Not currently used.
-        pad_mode (str): Modes to fill padding. It could be "valid", "same", or "pad". Default: "valid".
-        pad (Union(int, tuple[int])): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings of
-                    head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of four
-                    integers, the padding of head, tail, top, bottom, left and right equal to pad[0], pad[1], pad[2],
-                    pad[3], pad[4] and pad[5] correspondingly.
-        stride (Union(int, tuple[int])): The stride to be applied to the convolution filter. Default: 1.
-        dilation (Union(int, tuple[int])): Specifies the space to use between kernel elements. Default: 1.
-        group (int): Splits input into groups. Default: 1.
-        data_format (str): The optional value for data format. Currently only support 'NCDHW'.
+        pad_mode (str): Modes to fill padding. It could be ``"valid"`` , ``"same"`` , or ``"pad"`` .
+                    Default: ``"valid"`` .
+        pad (Union(int, tuple[int])): The pad value to be filled. Default: ``0`` . If `pad` is an integer, the
+                    paddings of head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a
+                    tuple of four integers, the padding of head, tail, top, bottom, left and right equal to pad[0],
+                    pad[1], pad[2], pad[3], pad[4] and pad[5] correspondingly.
+        stride (Union(int, tuple[int])): The stride to be applied to the convolution filter. Default: ``1`` .
+        dilation (Union(int, tuple[int])): Specifies the space to use between kernel elements. Default: ``1`` .
+        group (int): Splits input into groups. Default: ``1`` .
+        data_format (str): The optional value for data format. Currently only support ``'NCDHW'`` .
 
     Inputs:
         - **weight** (Tensor) - Set size of kernel is :math:`(D_{in}, K_h, K_w)`, then the shape is
@@ -7989,8 +8144,8 @@ class SparseApplyAdadelta(Primitive):
 
     Args:
         epsilon (float): A small value added for numerical stability. Its value must be greater or equal to 0.
-        use_locking (bool): If `True`, the `var` and `accum` tensors will be protected from being updated.
-            Default: False.
+        use_locking (bool): If ``True`` , the `var` and `accum` tensors will be protected from being updated.
+            Default: ``False`` .
 
     Inputs:
         - **var** (Parameter) - Weights to be updated. With float32 or float16 data type.
@@ -8070,7 +8225,7 @@ class SparseApplyAdadelta(Primitive):
     def __init__(self, epsilon, use_locking=False):
         """Initialize SparseApplyAdadelta"""
         validator.check_value_type("epsilon", epsilon, [float], self.name)
-        validator.check_number("epsilon", epsilon, 0.0, Rel.GE, self.name)
+        validator.check_number("epsilon", epsilon, 0.0, validator.GE, self.name)
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
 
 
@@ -8081,12 +8236,15 @@ class CTCLossV2(Primitive):
     The CTC algorithm is proposed in `Connectionist Temporal Classification: Labeling Unsegmented Sequence Data with
     Recurrent Neural Networks <http://www.cs.toronto.edu/~graves/icml_2006.pdf>`_.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
-        blank (int, optional): The blank label. Default: 0.
-        reduction (str, optional): Apply specific reduction method to the output. Currently only support 'none',
-            not case sensitive. Default: "none".
+        blank (int, optional): The blank label. Default: ``0`` .
+        reduction (str, optional): Apply specific reduction method to the output. Currently only support ``'none'`` ,
+            not case sensitive. Default: ``"none"`` .
         zero_infinity (bool, optional): If loss is infinite, this parameter determines whether to set that loss
-            and its correlated gradient to zero. Default: False.
+            and its correlated gradient to zero. Default: ``False`` .
 
     Inputs:
         - **log_probs** (Tensor) - A tensor of shape :math:`(T, C, N)`, where :math:`T` is input length, :math:`N` is
@@ -8112,7 +8270,7 @@ class CTCLossV2(Primitive):
         ValueError: If the shape of `input_lengths` does not match batch_size :math:`N`.
         ValueError: If the shape of `target_lengths` does not match batch_size :math:`N`.
         TypeError: If the types of `targets`, `input_lengths` or `target_lengths` are different.
-        ValueError: If the value of `blank` is not in range [0, num_labels|C).
+        ValueError: If the value of `blank` is not in range [0, C).
         RuntimeError: If any value of `input_lengths` is larger than (num_labels|C).
         RuntimeError: If any `target_lengths[i]` is not in range [0, `input_length[i]`].
 
@@ -8158,10 +8316,10 @@ class CTCLossV2Grad(Primitive):
     Recurrent Neural Networks <http://www.cs.toronto.edu/~graves/icml_2006.pdf>`_.
 
     Args:
-        blank (int): The blank label. Default: 0.
+        blank (int): The blank label. Default: ``0`` .
         reduction (string): Apply specific reduction method to the output. Currently only support 'none'.
-            Default: "none".
-        zero_infinity (bool): Whether to set infinite loss and correlation gradient to zero. Default: False.
+            Default: ``"none"`` .
+        zero_infinity (bool): Whether to set infinite loss and correlation gradient to zero. Default: ``False`` .
 
     Inputs:
         - **grad_out** (Tenosr) - Gradient renewal codfficient, A tensor for shape (N), where N is batch size.
@@ -8235,33 +8393,33 @@ class Conv3DTranspose(Primitive):
             Single int means the value is for the depth, height and width of the kernel.
             A tuple of 3 ints means the first value is for the depth, the second value is for the height and the
             other is for the width of the kernel.
-        mode (int): Modes for different convolutions. Default is 1. It is currently not used.
+        mode (int): Modes for different convolutions. Default is ``1`` . It is currently not used.
         pad_mode (str): Specifies padding mode. The optional values are
-            "same", "valid", "pad". Default: "valid".
+            ``"same"`` , ``"valid"`` , ``"pad"`` . Default: ``"valid"`` .
 
-            - same: Adopts the way of completion. The depth, height and width of the output will be equal to
+            - ``"same"``: Adopts the way of completion. The depth, height and width of the output will be equal to
               the input `x` divided by stride. The padding will be evenly calculated in head and tail, top and bottom,
               left and right directions possiblily.
               Otherwise, the last extra padding will be calculated from the tail, bottom and the right side.
               If this mode is set, `pad` must be 0.
 
-            - valid: Adopts the way of discarding. The possible largest depth, height and width of output
+            - ``"valid"``: Adopts the way of discarding. The possible largest depth, height and width of output
               will be returned without padding. Extra pixels will be discarded. If this mode is set, `pad`
               and `output_padding` must be 0.
 
-            - pad: Implicit paddings on both sides of the input in depth, height and width. The number of `pad` will
-              be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
+            - ``"pad"``: Implicit paddings on both sides of the input in depth, height and width. The number of `pad`
+              will be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
 
-        pad (Union(int, tuple[int])): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings of
-             head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of six integers,
+        pad (Union(int, tuple[int])): The pad value to be filled. Default: ``0`` . If `pad` is an integer, the paddings
+             of head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of six integers,
              the padding of head, tail, top, bottom, left and right equal to pad[0], pad[1], pad[2], pad[3], pad[4]
              and pad[5] correspondingly.
         stride (Union(int, tuple[int])): The distance of kernel moving, an int number that represents
             the depth, height and width of movement are both strides, or a tuple of three int numbers that
-            represent depth, height and width of movement respectively. Default: 1.
-        dilation (Union(int, tuple[int])): Specifies the space to use between kernel elements. Default: 1.
-        group (int): Splits input into groups. Default: 1. Only 1 is currently supported.
-        output_padding (Union(int, tuple[int])): Add extra size to each dimension of the output. Default: 0.
+            represent depth, height and width of movement respectively. Default: ``1`` .
+        dilation (Union(int, tuple[int])): Specifies the space to use between kernel elements. Default: ``1`` .
+        group (int): Splits input into groups. Default: ``1`` . Only 1 is currently supported.
+        output_padding (Union(int, tuple[int])): Add extra size to each dimension of the output. Default: ``0`` .
         data_format (str): The optional value for data format. Currently only 'NCDHW' is supported.
 
     Inputs:
@@ -8273,7 +8431,7 @@ class Conv3DTranspose(Primitive):
           :math:`(C_{in}, C_{out}//group, K_d, K_h, K_w)`. Where :math:`group` is the Args parameter,
           :math:`//` is the symbol for integer division.
           Currently weight data type only supports float16 and float32.
-        - **bias** (Tensor) - Tensor of shape :math:`C_{out}`. Currently, only support none. Default: None.
+        - **bias** (Tensor) - Tensor of shape :math:`C_{out}`. Currently, only support none. Default: ``None`` .
 
     Outputs:
         Tensor, the gradients with respect to the input of convolution 3D.
@@ -8366,17 +8524,19 @@ class Conv3DTranspose(Primitive):
                              f"when 'pad_mode' is not \"pad\", but got 'output_padding' is "
                              f"{output_padding} and 'pad_mode' is {pad_mode}.")
         self.add_prim_attr('output_padding', self.output_padding)
-        validator.check_int_range(self.kernel_size[0] * self.kernel_size[1] * self.kernel_size[2], 1, 343, Rel.INC_BOTH,
-                                  'The product of height, width and depth of kernel_size belonging [1, 343]', self.name)
-        validator.check_int_range(self.stride[0] * self.stride[1] * self.stride[2], 1, 343, Rel.INC_BOTH,
+        validator.check_int_range(self.kernel_size[0] * self.kernel_size[1] * self.kernel_size[2],
+                                  1, 343, validator.INC_BOTH,
+                                  'The product of height, width and depth of kernel_size belonging [1, 343]',
+                                  self.name)
+        validator.check_int_range(self.stride[0] * self.stride[1] * self.stride[2], 1, 343, validator.INC_BOTH,
                                   'The product of height, width and depth of stride belonging [1, 343]', self.name)
-        validator.check_int_range(self.stride[1] * self.stride[2], 1, 256, Rel.INC_BOTH,
+        validator.check_int_range(self.stride[1] * self.stride[2], 1, 256, validator.INC_BOTH,
                                   'The product of height, width and depth of stride belonging [1, 256]', self.name)
-        validator.check_int_range(self.output_padding[2], 0, max(self.dilation[2], self.stride[2]), Rel.INC_LEFT,
+        validator.check_int_range(self.output_padding[2], 0, max(self.dilation[2], self.stride[2]), validator.INC_LEFT,
                                   'output_padding_d belonging [0, max(stride_d, dilation_d))', self.name)
-        validator.check_int_range(self.output_padding[3], 0, max(self.dilation[3], self.stride[3]), Rel.INC_LEFT,
+        validator.check_int_range(self.output_padding[3], 0, max(self.dilation[3], self.stride[3]), validator.INC_LEFT,
                                   'output_padding_h belonging [0, max(stride_h,dilation_h))', self.name)
-        validator.check_int_range(self.output_padding[4], 0, max(self.dilation[4], self.stride[4]), Rel.INC_LEFT,
+        validator.check_int_range(self.output_padding[4], 0, max(self.dilation[4], self.stride[4]), validator.INC_LEFT,
                                   'output_padding_w belonging [0, max(stride_w,dilation_w))', self.name)
 
 
@@ -8412,14 +8572,15 @@ class Dilation2D(Primitive):
                                       the height and width of the input `x`.
 
         pad_mode (str, optional): Specifies padding mode. The optional values are
-            "same", "valid". Default: "same". Both upper and lower case are supported.
+            ``"same"`` , ``"valid"`` . Default: ``"same"`` . Both upper and lower case are supported.
 
-            - same: Adopts the way of completion. The height and width of the output will be the same as
+            - ``"same"``: Adopts the way of completion. The height and width of the output will be the same as
               the input `x`.
 
-            - valid: Adopts the way of discarding. The possible largest height and width of output will be returned
-              without padding. Extra pixels will be discarded.
-        data_format (str, optional): The value for data format, only 'NCHW' is supported at present. Default: "NCHW".
+            - ``"valid"``: Adopts the way of discarding. The possible largest height and width of output will be
+              returned without padding. Extra pixels will be discarded.
+        data_format (str, optional): The value for data format, only ``'NCHW'`` is supported at present.
+            Default: ``"NCHW"`` .
 
     Inputs:
         - **x** (Tensor) - Input data. A 4-D Tensor, its shape must be
@@ -8510,6 +8671,15 @@ class SoftShrink(Primitive):
 
     Refer to :func:`mindspore.ops.softshrink` for more details.
 
+    Args:
+        lambd(float, optional): The :math:`\lambda` must be no less than zero. Default: ``0.5`` .
+
+    Inputs:
+        - **input_x** (Tensor) - The input of soft shrink with data type of float16 or float32.
+
+    Outputs:
+        Tensor, has the same shape and data type as `input_x`.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -8529,7 +8699,7 @@ class SoftShrink(Primitive):
     def __init__(self, lambd=0.5):
         """Initialize SoftShrink"""
         validator.check_value_type("lambd", lambd, [float], self.name)
-        validator.check_number("lambd", lambd, 0, Rel.GE, self.name)
+        validator.check_number("lambd", lambd, 0, validator.GE, self.name)
 
 
 class HShrink(Primitive):
@@ -8537,6 +8707,15 @@ class HShrink(Primitive):
     Hard Shrink activation function.
 
     Refer to :func:`mindspore.ops.hardshrink` for more details.
+
+    Args:
+        lambd (float, optional): The threshold :math:`\lambda` defined by the Hard Shrink formula. Default: ``0.5`` .
+
+    Inputs:
+        - **input_x** (Tensor) - The input of HardShrink.
+
+    Outputs:
+        Tensor, the same shape and data type as the input.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -8590,8 +8769,8 @@ class ApplyAdagradDA(Primitive):
     the relatively highest priority data type.
 
     Args:
-        use_locking (bool): If `True`, updating of the `var` and `accum` tensors will be protected by a lock.
-                            Otherwise the behavior is undefined, but may exhibit less contention. Default: False.
+        use_locking (bool): If ``True`` , updating of the `var` and `accum` tensors will be protected by a lock.
+                            Otherwise the behavior is undefined, but may exhibit less contention. Default: ``False`` .
 
     Inputs:
         - **var** (Parameter) - Variable to be updated. The data type must be float16 or float32.
@@ -8705,8 +8884,8 @@ class SparseApplyRMSProp(Primitive):
         momentum (float): Momentum. The value should be greater or equal to 0, otherwise the behavior is undefined.
         epsilon (float): A small value added for numerical stability. The value should be greater than 0,
                          otherwise the behavior is undefined.
-        use_locking (bool): If `True`, updating of the var, ms, and mom tensors are protected by a lock;
-                            otherwise the behavior is undefined, but may exhibit less contention. Default: False.
+        use_locking (bool): If ``True`` , updating of the var, ms, and mom tensors are protected by a lock;
+                            otherwise the behavior is undefined, but may exhibit less contention. Default: ``False`` .
 
     Inputs:
         - **var** (Parameter) - Variable to be updated. The data type must be float16 or float32.
@@ -8792,9 +8971,9 @@ class SparseApplyRMSProp(Primitive):
         validator.check_value_type("momentum", momentum, [float], self.name)
         validator.check_value_type("epsilon", epsilon, [float], self.name)
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
-        self.epsilon = validator.check_number("epsilon", epsilon, 0.0, Rel.GT, self.name)
-        self.momentum = validator.check_number("momentum", momentum, 0.0, Rel.GE, self.name)
-        self.rho = validator.check_float_range(rho, 0.0, 1.0, Rel.INC_BOTH, "rho", self.name)
+        self.epsilon = validator.check_number("epsilon", epsilon, 0.0, validator.GT, self.name)
+        self.momentum = validator.check_number("momentum", momentum, 0.0, validator.GE, self.name)
+        self.rho = validator.check_float_range(rho, 0.0, 1.0, validator.INC_BOTH, "rho", self.name)
 
 
 class SparseApplyCenteredRMSProp(Primitive):
@@ -8821,8 +9000,9 @@ class SparseApplyCenteredRMSProp(Primitive):
         will not update in iterations during which the `grad` is zero.
 
     Args:
-        use_locking (bool): If `True`, updating of the `var`, `mg`, `ms`, and `mom` tensors will be protected by a lock.
-                            Otherwise the behavior is undefined, but may exhibit less contention. Default: False.
+        use_locking (bool): If ``True`` , updating of the `var`, `mg`, `ms`, and `mom` tensors will be protected by a
+                            lock. Otherwise the behavior is undefined, but may exhibit less contention.
+                            Default: ``False`` .
 
     Inputs:
         - **var** (Parameter) - Variable tensor to be updated. The data type must be int8, int16, int32, int64,
@@ -8927,10 +9107,10 @@ class ApplyKerasMomentum(Primitive):
     RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Args:
-        use_locking (bool): If `True`, updating of the `var` and `accum` tensors will be protected by a lock;
-                            Otherwise the behavior is undefined, but may exhibit less contention. Default: False.
-        use_nesterov (bool): If `True`, the tensor passed to compute grad will be var + momentum * accum,
-                            so in the end, the var you get is actually var + momentum * accum. Default: False.
+        use_locking (bool): If ``True`` , updating of the `var` and `accum` tensors will be protected by a lock;
+                            Otherwise the behavior is undefined, but may exhibit less contention. Default: ``False`` .
+        use_nesterov (bool): If ``True`` , the tensor passed to compute grad will be var + momentum * accum,
+                            so in the end, the var you get is actually var + momentum * accum. Default: ``False`` .
 
     Inputs:
         - **var** (Parameter) - Variable to be updated. With float16 or float32 data type.
@@ -9007,6 +9187,26 @@ class MultilabelMarginLoss(Primitive):
 
     Refer to :func:`mindspore.ops.multilabel_margin_loss` for more details.
 
+    Args:
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: the sum of the output will be divided by the number of elements in the output.
+            - ``'sum'``: the output will be summed.
+
+    Inputs:
+        - **x** (Tensor) - Predict data. Tensor of shape :math:`(C)` or :math:`(N, C)`, where :math:`N`
+          is the batch size and :math:`C` is the number of classes. Data type must be float16 or float32.
+        - **target** (Tensor) - Ground truth data, with the same shape as `input`, data type must be int32 and
+          label targets padded by -1.
+
+    Outputs:
+        - **y** (Union[Tensor, Scalar]) - The loss of MultilabelMarginLoss. If `reduction` is "none", its shape
+          is :math:`(N)`. Otherwise, a scalar value will be returned.
+        - **is_target** (Tensor) - Output tensor for backward input, with the same shape as `target`,
+          data type must be int32.
+
     Supported Platforms:
         ``Ascend`` ``GPU``
 
@@ -9044,9 +9244,9 @@ class ApplyAdamWithAmsgrad(Primitive):
         beta1 (float): A Tensor. Must have the same type as beta1_power. Momentum factor. Must be a scalar.
         beta2 (float): A Tensor. Must have the same type as beta1_power. Momentum factor. Must be a scalar.
         epsilon (float): A Tensor. Must have the same type as beta1_power. Ridge term. Must be a scalar.
-        use_locking (bool): use_locking: If True , updating of the `var`, `m`, and `v` tensors will
+        use_locking (bool): use_locking: If ``True`` , updating of the `var`, `m`, and `v` tensors will
           be protected by a lock; Otherwise the behavior is undefined, but may exhibit less contention.
-          Default: False.
+          Default: ``False`` .
 
     Inputs:
         - **var** (Parameter) - Variable to be updated. The data type can be float16 or float32.
@@ -9130,7 +9330,30 @@ class GridSampler3D(Primitive):
     Given an input and a grid, the output is calculated using the input values
     and pixel positions in the grid. Only volume (5-D) input is supported.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Refer to :func:`mindspore.ops.grid_sample` for more details.
+
+    Args:
+        interpolation_mode (str, optional): An optional string specifying the interpolation method.
+            The optional values are ``"bilinear"`` or ``"nearest"`` . Default: ``"bilinear"`` .
+        padding_mode (str, optional): An optional string specifying the pad method.
+            The optional values are ``"zeros"`` , ``"border"`` or ``"reflection"`` . Default: ``"zeros"`` .
+        align_corners (bool, optional): An optional bool specifying alignment method. If set to ``True`` ,
+            the extrema (-1 and 1) are considered as referring to
+            the center points of the input’s corner pixels. If set to ``False`` , they are instead considered as
+            referring to the corner points of the input’s corner pixels, making the sampling more resolution agnostic.
+            Default: ``False`` .
+
+    Inputs:
+        - **input_x** (Tensor) - A 5-D tensor with dtype of float32 or float64 and shape of :math:`(N, C, D_{in},
+          H_{in}, W_{in})`.
+        - **grid** (Tensor) - A 5-D tensor whose dtype is the same as `input_x` and whose shape is :math:`(N, D_{out},
+          H_{out}, W_{out}, 3)`.
+
+    Outputs:
+        A 5-D Tensor whose dtype is the same as `input_x` and whose shape is :math:`(N, C, D_{out}, H_{out}, W_{out})`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -9183,24 +9406,24 @@ class FractionalMaxPool(Primitive):
             Pooling ratio for each dimension of value should not be less than 0, currently only support
             for row and col dimension.
         pseudo_random(bool, optional): Generate the pooling sequence either randomly or pseudo-randomly.
-            If the pseudo_random parameter is set to True, the sequence will be generated in a
+            If the pseudo_random parameter is set to ``True`` , the sequence will be generated in a
             pseudo-random fashion, otherwise it will be generated randomly.
             Refer to `Fractional Max-Pooling  <https://arxiv.org/pdf/1412.6071>`_
             by Benjamin Graham to understand the distinction between the two.
-            Default: False.
-        overlapping(bool, optional): When set to True, the values at the boundary of adjacent pooling cells
-            will be shared by both cells during pooling process. When set to False, the values are not reused.
-            Default: False.
-        deterministic(bool, optional): If deterministic is set to True, a fixed pooling region will be used
+            Default: ``False`` .
+        overlapping(bool, optional): When set to ``True`` , the values at the boundary of adjacent pooling cells
+            will be shared by both cells during pooling process. When set to ``False`` , the values are not reused.
+            Default: ``False`` .
+        deterministic(bool, optional): If deterministic is set to ``True`` , a fixed pooling region will be used
             in the computation graph, ensuring that the FractionalMaxPool is deterministic.
-            This is often used in unit tests. When set to False, fixed pool regions will not be used.
-            Default: False.
+            This is often used in unit tests. When set to ``False`` , fixed pool regions will not be used.
+            Default: ``False`` .
         seed(int, optional): If either seed or seed2 are set to a non-zero value, the random number
             generator will be seeded using the specified seed. If neither seed nor seed2 are set,
             the generator will be seeded by a random seed.
-            Default: 0.
+            Default: ``0`` .
         seed2(int, optional): The second seed to avoid seed collision.
-            Default: 0.
+            Default: ``0`` .
 
     Inputs:
         - **x** (Tensor) -The data type must be one of the following types: float32, float64, int32, int64.
@@ -9270,7 +9493,7 @@ class FractionalMaxPool3DWithFixedKsize(Primitive):
         output_shape (Union[int, tuple]): The target output shape. `output_shape` can be a tuple of three values
             specify a shape :math:`(D_{out}, H_{out}, W_{out})`, or a single float `S` for :math:`(S, S, S)`.
         data_format (str, optional): The optional value for data format.
-            Currently support 'NCDHW' and 'NHDWC'. Default: 'NCDHW'.
+            Currently support ``'NCDHW'`` and ``'NHDWC'`` . Default: ``'NCDHW'`` .
 
     Inputs:
         - **x** (Tensor) - The input of FractionalMaxPool3DWithFixedKsize, which is a 4D or 5D tensor.
@@ -9358,24 +9581,24 @@ class FractionalAvgPool(Primitive):
             dimension. The first and last elements must be 1.0 because we don't allow pooling on batch and
             channels dimensions.
         pseudo_random(bool, optional): Generate the pooling sequence either randomly or pseudo-randomly.
-            If the pseudo_random parameter is set to True, the sequence will be generated in a
+            If the pseudo_random parameter is set to ``True`` , the sequence will be generated in a
             pseudo-random fashion, otherwise it will be generated randomly.
             Refer to `Fractional Max-Pooling  <https://arxiv.org/pdf/1412.6071>`_
             by Benjamin Graham to understand the distinction between the two.
-            Default: False.
-        overlapping(bool, optional): When set to True, the values at the boundary of adjacent pooling cells
-            will be shared by both cells during pooling process. When set to False, the values are not reused.
-            Default: False.
-        deterministic(bool, optional): If deterministic is set to True, a fixed pooling region will be used
+            Default: ``False`` .
+        overlapping(bool, optional): When set to ``True`` , the values at the boundary of adjacent pooling cells
+            will be shared by both cells during pooling process. When set to ``False`` , the values are not reused.
+            Default: ``False`` .
+        deterministic(bool, optional): If deterministic is set to ``True`` , a fixed pooling region will be used
             in the computation graph, ensuring that the FractionalAvgPool is deterministic.
-            This is often used in unit tests. When set to False, fixed pool regions will not be used.
-            Default: False.
+            This is often used in unit tests. When set to ``False`` , fixed pool regions will not be used.
+            Default: ``False`` .
         seed(int, optional): If either seed or seed2 are set to a non-zero value, the random number
             generator will be seeded using the specified seed. If neither seed nor seed2 are set,
             the generator will be seeded by a random seed.
-            Default: 0.
+            Default: ``0`` .
         seed2(int, optional): The second seed to avoid seed collision.
-            Default: 0.
+            Default: ``0`` .
 
     Inputs:
         - **x** (Tensor) -The data type must be one of the following types: float32, float64, int32, int64.
@@ -9437,8 +9660,8 @@ class NthElement(Primitive):
       these values in a Tensor with shape of `values.shape = input.shape[:-1]`.
 
     Args:
-        reverse (bool, optional): An optional bool. If set to True, it find the :math:`n`-th largest value
-          in the vector instead of the nth-smallest. Default: False.
+        reverse (bool, optional): An optional bool. If set to ``True`` , it find the :math:`n`-th largest value
+          in the vector instead of the nth-smallest. Default: ``False`` .
 
     Inputs:
         - **input** (Tensor) - Input Tensor with 1-D or higher dimension.
@@ -9591,11 +9814,11 @@ class TripletMarginLoss(Primitive):
         d(x_i, y_i) = \left\lVert {\bf x}_i - {\bf y}_i \right\rVert_p
 
     Args:
-        p (int, optional): The norm degree for pairwise distance. Default: 2.
-        eps (float, optional): Default: 1e-06.
-        swap (bool, optional): The distance swap. Default: False.
+        p (int, optional): The norm degree for pairwise distance. Default: ``2`` .
+        eps (float, optional): Default: ``1e-06`` .
+        swap (bool, optional): The distance swap. Default: ``False`` .
         reduction (str, optional): Apply specific reduction method to the
-            output: "none", "mean", "sum". Default: "mean".
+            output: ``"none"`` , ``"mean"`` , ``"sum"`` . Default: ``"mean"`` .
 
     Inputs:
         - **x** (Tensor) - A sample randomly selected from the training set. Data type must be BasicType.
@@ -9707,22 +9930,25 @@ class GridSampler2D(Primitive):
     This operation samples 2d `input_x` by using interpolation based on flow field grid,
     which is usually gennerated by :func:`mindspore.ops.affine_grid`.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         interpolation_mode (str, optional): An optional string specifying the interpolation method.
             The optional values are
-            "bilinear" or "nearest". Default: "bilinear".
+            ``"bilinear"`` or ``"nearest"`` . Default: ``"bilinear"`` .
         padding_mode (str, optional): An optional string specifying the pad method.
-            The optional values are "zeros", "border" or "reflection". Default: "zeros".
+            The optional values are ``"zeros"`` , ``"border"`` or ``"reflection"`` . Default: ``"zeros"`` .
             When the sampling grid is outside input's bounds, effects of various padding modes are as follows:
 
-            - "zeros": Pads the input tensor with zeros.
-            - "border": Pads the input tensor with the values of the pixels on the border of the tensor.
-            - "reflection": Pads the input tensor by reflecting the values of the pixels at the
+            - ``"zeros"``: Pads the input tensor with zeros.
+            - ``"border"``: Pads the input tensor with the values of the pixels on the border of the tensor.
+            - ``"reflection"``: Pads the input tensor by reflecting the values of the pixels at the
               boundary of the tensor.
 
-        align_corners (bool, optional): An optional bool. When set to True,
+        align_corners (bool, optional): An optional bool. When set to ``True`` ,
             the centers of the corner pixels of the input
-            and output tensors are aligned. When set to False, it is not aligned. Defaults to False.
+            and output tensors are aligned. When set to ``False`` , it is not aligned. Defaults to ``False`` .
 
     Inputs:
         - **input_x** (Tensor) - A 4-D tensor with dtype of float16 or float32 and shape of
@@ -9785,37 +10011,26 @@ class Pdist(Primitive):
     r"""
     Computes the p-norm distance between each pair of row vectors in the input.
 
-    .. math::
-
-        y[n] = \sqrt[p]{{\mid x_{i} - x_{j} \mid}^p},
-
-    where :math:`x_{i}, x_{j}` are two different row vectors in the input.
+    Refer to :func:`mindspore.ops.pdist` for more details.
 
     Args:
-        p (float): p value for the p norm distance to calculate between each vector pair ∈[0,∞]. Default: 2.0.
+        p (float, optional): The order of norm distance, :math:`p∈[0, ∞)`. Default: ``2.0`` .
 
     Inputs:
-        - **x** (Tensor) - Input tensor with dtype of float16 or float32 and shape of :math:`(N, M)`.
+        - **x** (Tensor) - Input tensor of shape :math:`(*B, N, M)`. :math:`*B` is batch size,
+          one-dim or multi-dim. Supported dtypes: float16, float32 or float64.
 
     Outputs:
-        Tensor, has the same dtype as `x`, whose shape is :math:`(N * (N - 1) / 2)`.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is not float16, float32 or float64.
-        TypeError: If `p` is not a float.
-        ValueError: If `p` is a negative float.
-        ValueError: If dimension of `x` is not 2.
+        Tensor, has the same dtype as `x`.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore import Tensor
-        >>> from mindspore.ops.operations.nn_ops import Pdist
+        >>> from mindspore import Tensor, ops
         >>> import numpy as np
         >>> x = Tensor(np.array([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]).astype(np.float32))
-        >>> op = Pdist(p=2.0)
+        >>> op = ops.Pdist(p=2.0)
         >>> y = op(x)
         >>> print(y)
         [1.4142135 2.828427  1.4142135]
@@ -9842,10 +10057,10 @@ class UpsampleNearest3D(Primitive):
     Args:
         output_size (Union[tuple[int], list[int]], optional): A tuple or list of int
             specifying the output volumetric size.
-            Default: None.
+            Default: ``None`` .
         scales (Union[tuple[float], list[float]], optional): A tuple or list of float
             specifying the upsampling factors.
-            Default: None.
+            Default: ``None`` .
 
     Inputs:
         - **x** (Tensor) - 5D tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`. Must be one of the
@@ -9900,10 +10115,10 @@ class UpsampleNearest3D(Primitive):
             scales = []
         validator.check_value_type('output_size', output_size, [tuple, list], self.name)
         for item in output_size:
-            validator.check_int(item, 0, Rel.GT, 'output_size_item', self.name)
+            validator.check_int(item, 0, validator.GT, 'output_size_item', self.name)
         validator.check_value_type('scales', scales, [tuple, list], self.name)
         for item in scales:
-            validator.check_float(item, 0, Rel.GT, 'scales_item', self.name)
+            validator.check_float(item, 0, validator.GT, 'scales_item', self.name)
         self.add_prim_attr('output_size', output_size)
         self.add_prim_attr('scales', scales)
 
@@ -9929,8 +10144,8 @@ class SparseApplyAdagradDA(Primitive):
     relatively highest priority data type.
 
     Args:
-        use_locking (bool): If `True`, updating of the `var` and `accum` tensors will be protected by a lock.
-                            Otherwise the behavior is undefined, but may exhibit less contention. Default: False.
+        use_locking (bool): If ``True`` , updating of the `var` and `accum` tensors will be protected by a lock.
+                            Otherwise the behavior is undefined, but may exhibit less contention. Default: ``False`` .
 
     Inputs:
         - **var** (Parameter) - Variable to be updated.
@@ -10025,10 +10240,10 @@ class SparseApplyMomentum(Primitive):
     the relatively highest priority data type.
 
     Args:
-        use_locking (bool): If `True`, the `var` and `accum` tensors will be protected from being updated.
-            Default: False.
+        use_locking (bool): If ``True`` , the `var` and `accum` tensors will be protected from being updated.
+            Default: ``False`` .
         use_nesterov (bool): If `True`, the tensor passed to compute grad will be var + momentum * accum,
-            so in the end, the var you get is actually var + momentum * accum. Default: False.
+            so in the end, the var you get is actually var + momentum * accum. Default: ``False`` .
 
     Inputs:
         - **var** (Parameter) - Variable tensor to be updated. The data type must be int8, int16, int32, int64,
@@ -10111,8 +10326,8 @@ class SparseApplyProximalGradientDescent(Primitive):
     the relatively highest priority data type.
 
     Args:
-        use_locking (bool): If `True`, the `var` tensors will be protected from being updated.
-            Default: False.
+        use_locking (bool): If ``True`` , the `var` tensors will be protected from being updated.
+            Default: ``False`` .
 
     Inputs:
         - **var** (Parameter) - Variable tensor to be updated. The data type must be int8, int16, int32, int64,
@@ -10200,8 +10415,8 @@ class NuclearNorm(Primitive):
             dimensions of `x` to calculate the matrix nuclear norm
             across. If `dim` is None, the nuclear norm will be calculated across all dimensions of `x`. The length of
             `dim` should be 2. The value in `dim` should be in this range:[-x_rank, x_rank). x_rank is the dimension of
-            Tensor `x`. The value of `dim[0]` or `dim[1]` can not point to the same dimension. Default: None.
-        keepdim (bool, optional): Whether the output Tensor have `dim` retained or not. Default: False.
+            Tensor `x`. The value of `dim[0]` or `dim[1]` can not point to the same dimension. Default: ``None`` .
+        keepdim (bool, optional): Whether the output Tensor have `dim` retained or not. Default: ``False`` .
 
     Inputs:
         - **x** (Tensor) - Input to compute the matrix nuclear norm. The dimension of `x` should be greater than or
@@ -10259,7 +10474,7 @@ class NuclearNorm(Primitive):
         """Initialize NuclearNorm."""
         validator.check_value_type("dim", dim, [list, tuple, type(None)], self.name)
         if dim is not None:
-            validator.check_int(len(dim), 2, Rel.EQ, 'length of dim_size', self.name)
+            validator.check_int(len(dim), 2, validator.EQ, 'length of dim_size', self.name)
             validator.check_is_int(dim[0], "dim[0]", self.name)
             validator.check_is_int(dim[1], "dim[1]", self.name)
         else:
@@ -10268,44 +10483,38 @@ class NuclearNorm(Primitive):
 
 
 class GLU(Primitive):
-    r"""The gated linear unit.
+    r"""
+    Computes GLU (Gated Linear Unit activation function) of input tensors.
 
-    .. math ::
-        \begin{array}{ll} \\
-            \text{GLU}(a, b) = a \otimes \sigma(b)
-        \end{array}
-    where `input` is split in half along `dim` to form `a` and `b`,
-    σ is the sigmoid function and ⊗ is the element-wise product between matrices.
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Refer to :func:`mindspore.ops.glu` for more details.
 
     Args:
-        axis (int): Dimension on which to split the input.
-            The value of `axis` must be in the range [-rank(`x`), rank(`x`)). Default: -1.
+        axis (int, optional): Axis on which to split the input.
+            The value of `axis` must be an int within range [-rank(`x`), rank(`x`)).
+            Default: ``-1`` , specifying the last dimension.
 
     Inputs:
         - **x** (Tensor) - Input tensor. `x.shape[axis]` must be even.
 
     Outputs:
-        - **y** (Tensor) - The output of Glu, has the same data type with `x`.
-        With the same shape as `x`, except for the dimension of `axis`, y.shape[axis] = x.shape[axis] / 2.
-
-    Raises:
-        TypeError: If data type of `x` is not one of the following: float16, float32, float64.
-        TypeError: If data type of `axis` is not int.
-        ValueError: If `axis` is not in the range [-rank(`x`), rank(`x`)).
-        ValueError: If the dimension of the `x` is not equal or greater than 1.
-        ValueError: If `x.shape[axis]` is not even.
+        Tensor, has the same data type with `x`.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops.operations import nn_ops
+        >>> from mindspore import ops, Tensor
+        >>> from mindspore import dtype as mstype
+        >>> import numpy as np
         >>> axis = 0
         >>> x = Tensor(np.array([0.3220, 0.9545, 0.7879, 0.0975, 0.3698,
         ...                            0.5135, 0.5740, 0.3435, 0.1895, 0.8764,
         ...                            0.4980, 0.9673, 0.9879, 0.6988, 0.9022,
         ...                            0.9304, 0.1558, 0.0153, 0.1559, 0.9852]).reshape([2, 2, 5]), mstype.float32)
-        >>> glu = nn_ops.GLU(axis=axis)
+        >>> glu = ops.GLU(axis=axis)
         >>> y = glu(x)
         >>> print(y)
         [[[0.20028052 0.6916126  0.57412136 0.06512236 0.26307625]
@@ -10333,8 +10542,8 @@ class FractionalMaxPoolWithFixedKsize(Primitive):
           specify a shape :math:`(k_H, k_W)`, or a single int `K` for :math:`(K, K)`.
         output_shape (Union[int, tuple[int]]): The target output shape. `output_shape` can be a
           tuple of two values specify a shape :math:`(H_{out}, W_{out})`, or a single float `S` for :math:`(S, S)`.
-        data_format (str, optional): The optional value for data format, is 'NCHW'.
-            Default: "NCHW".
+        data_format (str, optional): The optional value for data format, is ``'NCHW'`` .
+            Default: ``"NCHW"`` .
 
     Inputs:
         - **input_x** (Tensor) - Tensor of shape :math:`(N, C, H_{in}, W_{in})`,
@@ -10400,18 +10609,31 @@ class FractionalMaxPoolWithFixedKsize(Primitive):
 
 class ChannelShuffle(Primitive):
     r"""
-    Divide the channels in a tensor of shape (*, C, H, W) into g groups and
-    rearrange them as (*, C/g, g, H*W), while keeping the original tensor shapes.
+    Divide the channels in a tensor of shape :math:`(*, C, H, W)` into :math:`g` group and
+    rearrange them as :math:`(*, \frac C g, g, H*W)`, while keeping the original tensor shapes.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Refer to :func:`mindspore.ops.channel_shuffle` for more detail.
 
+    Args:
+        group (int): Number of group to divide channels in.
+
+    Inputs:
+        - **x** (Tensor) - Tensor to be divided, it has shape :math:`(*, C, H, W)`,
+          with float16, float32, int8, int16, int32, int64, uint8, uint16, uint32, uint64 data type.
+
+    Outputs:
+        A Tensor, has the same type as the `x`, and has the shape :math:`(*, C, H, W)`.
+
     Supported Platforms:
-        ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> group = 2
         >>> x = Tensor(np.arange(1 * 4 * 2 * 2).reshape(1, 4, 2, 2).astype(np.int16))
-        >>> channel_shuffle_func = mindspore.ops.operations.ChannelShuffle(group)
+        >>> channel_shuffle_func = ops.ChannelShuffle(group)
         >>> y = channel_shuffle_func(x)
         >>> print(y)
         [[[[ 0  1]
@@ -10438,7 +10660,7 @@ class MaxPoolWithArgmaxV2(Primitive):
 
     Typically the input is of shape :math:`(N_{in}, C_{in}, H_{in}, W_{in})`, MaxPool outputs
     regional maximum in the :math:`(H_{in}, W_{in})`-dimension. Given kernel size
-    :math:`ks = (h_{ker}, w_{ker})` and stride :math:`s = (s_0, s_1)`, the operation is as follows:
+    :math:`(h_{ker}, w_{ker})` and stride :math:`(s_0, s_1)`, the operation is as follows:
 
     .. math::
         \text{output}(N_i, C_j, h, w) = \max_{m=0, \ldots, h_{ker}-1} \max_{n=0, \ldots, w_{ker}-1}
@@ -10450,23 +10672,35 @@ class MaxPoolWithArgmaxV2(Primitive):
             two int numbers that represent height and width respectively.
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             not only the height of movement but also the width of movement, or a tuple of two int numbers that
-            represent height and width of movement respectively. Default: None, meaning that `strides = kernel_size`.
+            represent height and width of movement respectively. Default: ``None`` , meaning that
+            `strides = kernel_size`.
         pads (Union[int, tuple[int]]): An int number that represents the depth, height and width of movement are both
-            strides, or a tuple of three int numbers that represent depth, height and width of movement respectively.
-        dilation (Union[int, tuple[int]]): Default: '(1, 1)'.
-        ceil_mode (bool): Whether to use ceil instead of floor to calculate output shape. Default: False.
-        argmax_type (mindspore.dtype) : The dtype for argmax. Default: mstype.int64.
+            strides, or a tuple of two int numbers that represent depth, height and width of movement respectively.
+        dilation (Union[int, tuple[int]]): Control the stride of elements in the kernel. Default: ``'(1, 1)'`` .
+        ceil_mode (bool): Whether to use ceil instead of floor to calculate output shape. Default: ``False`` .
+        argmax_type (mindspore.dtype) : The dtype for argmax. Default: ``mstype.int64`` . [Disabled in Ascend.]
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N_{in}, C_{in}, H_{in}, W_{in})` with data type of int8,
-          int16, int32, int64, uint8, uint16, uint32, uint64, float16, float32 or float64.
+          int16, int32, int64, uint8, uint16, uint32, uint64, float16, float32 or float64 in CPU and GPU,
+          with that of float16 in Ascend.
 
     Outputs:
         Tuple of 2 Tensors, representing the maxpool result and where the max values are generated.
 
         - **output** (Tensor) - Maxpooling result, with shape :math:`(N_{out}, C_{out}, H_{out}, W_{out})`.
           It has the same data type as `x`.
-        - **argmax** (Tensor) - Index corresponding to the maximum value. Data type is int32 or int64.
+
+          .. math::
+              H_{out} = \left\lfloor\frac{H_{in} + 2 * \text{pads[0]} - \text{dilation[0]}
+               \times (\text{kernel_size[0]} - 1) - 1}{\text{strides[0]}} + 1\right\rfloor
+
+          .. math::
+              W_{out} = \left\lfloor\frac{W_{in} + 2 * \text{pads[1]} - \text{dilation[1]}
+               \times (\text{kernel_size[1]} - 1) - 1}{\text{strides[1]}} + 1\right\rfloor
+
+        - **argmax** (Tensor) - Index corresponding to the maximum value.
+          Data type is int32 or int64 in GPU and CPU, is uint16 in Ascend.
 
     Raises:
         TypeError: If `x` is not a Tensor.
@@ -10474,13 +10708,14 @@ class MaxPoolWithArgmaxV2(Primitive):
         TypeError: If `kernel_size` , `strides` , `pads` or `dilation` is not int or tuple.
         ValueError: If `kernel_size`, `strides` or `dilation` is less than 1.
         ValueError: If `pads` is less than 0.
+        ValueError: If `pads` is more than half of `kernel_size`.
         ValueError: If `argmax_type` is not mindspore.int64 or mindspore.int32.
         TypeError: If `ceil_mode` is not bool.
 
     Supported Platforms:
-        ``CPU`` ``GPU`` ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
-    Example:
+    Examples:
         >>> x = Tensor(np.arange(20 * 16 * 50 * 32).reshape((20, 16, 50, 32)), mindspore.float32)
         >>> maxpool_arg_v2_op = ops.MaxPoolWithArgmaxV2(kernel_size=(3, 2), strides=(2, 1))
         >>> output_tensor, argmax = maxpool_arg_v2_op(x)
@@ -10491,7 +10726,7 @@ class MaxPoolWithArgmaxV2(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, kernel_size, strides=None, pads=0, dilation=(1, 1,), ceil_mode=False, argmax_type=mstype.int64):
+    def __init__(self, kernel_size, strides=None, pads=0, dilation=(1, 1), ceil_mode=False, argmax_type=mstype.int64):
         """Initialize MaxPoolWithArgmaxV2."""
         self.init_prim_io_names(inputs=["x"], outputs=["output", "argmax"])
         validator.check_value_type("ceil_mode", ceil_mode, bool, self.name)
@@ -10506,14 +10741,12 @@ class MaxPoolWithArgmaxV2(Primitive):
         else:
             raise ValueError(
                 f"For '{self.name}', the 'argmax_type' must be mstype.int32 or mstype.int64, but got {argmax_type}.")
-        self.kernel_size = _check_positive_int_or_tuple("kernel_size", kernel_size, self.name, ret_four=True,
-                                                        allow_four=True)
+        self.kernel_size = _check_positive_int_or_tuple("kernel_size", kernel_size, self.name, ret_four=True)
         if strides is None:
             strides = kernel_size
-        self.strides = _check_positive_int_or_tuple("strides", strides, self.name, ret_four=True, allow_four=True)
-        self.pads = _check_positive_int_or_tuple("pads", pads, self.name, ret_four=True, allow_four=True,
-                                                 strict_positive=False)
-        self.dilation = _check_positive_int_or_tuple("dilation", dilation, self.name, ret_four=True, allow_four=True)
+        self.strides = _check_positive_int_or_tuple("strides", strides, self.name, ret_four=True)
+        self.pads = _check_positive_int_or_tuple("pads", pads, self.name, ret_four=True, strict_positive=False)
+        self.dilation = _check_positive_int_or_tuple("dilation", dilation, self.name, ret_four=True)
         self.add_prim_attr("kernel_size", self.kernel_size)
         self.add_prim_attr("strides", self.strides)
         self.add_prim_attr("pads", self.pads)

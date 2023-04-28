@@ -34,6 +34,8 @@ constexpr auto kMixedBitWeightQuantParam = "mixed_bit_weight_quant_param";
 constexpr auto kDataPreprocessParam = "data_preprocess_param";
 constexpr auto kRegistry = "registry";
 constexpr auto kAclOptionParam = "acl_option_cfg_param";
+constexpr auto kAclInitOptionParam = "acl_init_options";
+constexpr auto kAclBuildOptionParam = "acl_build_options";
 constexpr auto kMicroParam = "micro_param";
 constexpr auto kCpuOptionParam = "cpu_option_cfg_param";
 constexpr auto kCustomOppPath = "custom_opp_path";
@@ -464,7 +466,23 @@ int ConfigFileParser::ParseAclOptionCfgString(const std::map<std::string, std::m
       {"dynamic_image_size", acl_option_cfg_string_.dynamic_image_size},
       {"aoe_mode", acl_option_cfg_string_.aoe_mode},
       {"custom_opp_path", acl_option_cfg_string_.custom_opp_path}};
-    return SetMapData(map, parse_map, kAclOptionParam);
+    auto ret = SetMapData(map, parse_map, kAclOptionParam);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "set map data failed.";
+      return ret;
+    }
+  }
+  if (maps.find(kAclInitOptionParam) != maps.end()) {
+    const auto &map = maps.at(kAclInitOptionParam);
+    for (const auto &item : map) {
+      acl_option_cfg_string_.init_options_map.emplace(item.first, item.second);
+    }
+  }
+  if (maps.find(kAclBuildOptionParam) != maps.end()) {
+    const auto &map = maps.at(kAclBuildOptionParam);
+    for (const auto &item : map) {
+      acl_option_cfg_string_.build_options_map.emplace(item.first, item.second);
+    }
   }
   return RET_OK;
 }
@@ -472,13 +490,16 @@ int ConfigFileParser::ParseAclOptionCfgString(const std::map<std::string, std::m
 int ConfigFileParser::ParseMicroParamString(const std::map<std::string, std::map<std::string, std::string>> &maps) {
   if (maps.find(kMicroParam) != maps.end()) {
     const auto &map = maps.at(kMicroParam);
-    std::map<std::string, std::string &> parse_map{{"target", micro_param_string_.target},
-                                                   {"codegen_mode", micro_param_string_.codegen_mode},
-                                                   {"debug_mode", micro_param_string_.debug_mode},
-                                                   {"support_parallel", micro_param_string_.support_parallel},
-                                                   {"enable_micro", micro_param_string_.enable_micro},
-                                                   {"save_path", micro_param_string_.save_path},
-                                                   {"project_name", micro_param_string_.project_name}};
+    std::map<std::string, std::string &> parse_map{
+      {"target", micro_param_string_.target},
+      {"codegen_mode", micro_param_string_.codegen_mode},
+      {"debug_mode", micro_param_string_.debug_mode},
+      {"support_parallel", micro_param_string_.support_parallel},
+      {"enable_micro", micro_param_string_.enable_micro},
+      {"save_path", micro_param_string_.save_path},
+      {"project_name", micro_param_string_.project_name},
+      {"keep_original_weight", micro_param_string_.keep_original_weight},
+      {"changeable_weights_name", micro_param_string_.changeable_weights_name}};
     return SetMapData(map, parse_map, kMicroParam);
   }
   return RET_OK;

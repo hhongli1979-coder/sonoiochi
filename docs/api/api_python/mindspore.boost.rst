@@ -113,8 +113,8 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
 
             其中：
 
-            - pca_mat (array)：维度(k*n)，k是 *n_components* 的大小，n是权重的大小。
-            - bk (array)：维度(k*k)，bk是拟牛顿法中的对称正定矩阵。
+            - pca_mat (array)：维度 :math:`(k*n)`，k是 *n_components* 的大小，n是权重的大小。
+            - bk (array)：维度 :math:`(k*k)`，bk是拟牛顿法中的对称正定矩阵。
 
             我们需要找到满足以下条件的m：
 
@@ -226,10 +226,10 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
         - **sens** (numbers.Number) - 作为反向传播输入要填充的缩放数，默认值为1.0。
 
     输入：
-        - **\*inputs** (Tuple(Tensor)) - 网络的所有输入组成的元组。
+        - **\*inputs** (Tuple(Tensor)) - 网络的所有输入组成的元组，其shape为 :math:`(N, \ldots)`。
 
     输出：
-        Tuple，包含三个Tensor，分别为损失函数值、溢出状态和当前损失缩放系数。
+        Tuple，包含三个Tensor，分别为损失函数值、溢出状态和当前损失缩放系数。shape为 :math:`()`。
 
         - loss(Tensor)，标量Tensor。
         - overflow(Tensor)，标量Tensor，类型为bool。
@@ -243,11 +243,11 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
         使用Adasum算法训练。
 
         参数：
-            - **loss** (Tensor) - 网络训练的loss值。
+            - **loss** (Tensor) - 网络训练的loss值。shape为 :math:`()`。
             - **grads** (tuple(Tensor)) - 网络训练过程中的梯度。
 
         返回：
-            Tensor，网络训练过程中得到的loss值。
+            Tensor，网络训练过程中得到的loss值。shape为 :math:`()`。
 
     .. py:method:: check_adasum_enable()
 
@@ -268,23 +268,23 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
         使用梯度累积算法训练。
 
         参数：
-            - **loss** (Tensor) - 网络训练的loss值。
+            - **loss** (Tensor) - 网络训练的loss值。shape为 :math:`()`。
             - **grads** (tuple(Tensor)) - 网络训练过程中的梯度。
-            - **sens** (Tensor) - 作为反向传播输入要填充的缩放数。
-            - **inputs** (tuple(Tensor)) - 网络训练的输入。
+            - **sens** (Tensor) - 作为反向传播输入要填充的缩放数。shape为 :math:`()`。
+            - **inputs** (tuple(Tensor)) - 网络训练的输入。shape为 :math:`(N, \ldots)`。
 
         返回：
-            Tensor，网络训练过程中得到的loss值。
+            Tensor，网络训练过程中得到的loss值，其shape为 :math:`()`。
 
     .. py:method:: gradient_freeze_process(*inputs)
 
         使用梯度冻结算法训练。
 
         参数：
-            - **inputs** (tuple(Tensor)) - 网络训练的输入。
+            - **inputs** (tuple(Tensor)) - 网络训练的输入，其shape为 :math:`(N, \ldots)`。
 
         返回：
-            Tensor，网络训练过程中得到的loss值。
+            Tensor，网络训练过程中得到的loss值，其shape为 :math:`()`。
 
 .. py:class:: mindspore.boost.BoostTrainOneStepWithLossScaleCell(network, optimizer, scale_sense)
 
@@ -299,18 +299,18 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
         - **scale_sense** (Union[Tensor, Cell]) - 如果此值为Cell类型，`BoostTrainOneStepWithLossScaleCell` 会调用它来更新损失缩放系数。如果此值为Tensor类型，可调用 `set_sense_scale` 来更新损失缩放系数，shape为 :math:`()` 或 :math:`(1,)` 。
 
     输入：
-        - **\*inputs** (Tuple(Tensor)) - 网络的所有输入组成的元组。
+        - **\*inputs** (Tuple(Tensor)) - 网络的所有输入组成的元组。shape为 :math:`(N, \ldots)`。
 
     输出：
         Tuple，包含三个Tensor，分别为损失函数值、溢出状态和当前损失缩放系数。
 
-        - **loss** (Tensor) - 标量Tensor。
-        - **overflow** (Tensor) - 标量Tensor，类型为bool。
-        - **loss scaling value** (Tensor) - 标量Tensor。
+        - **loss** (Tensor) - 标量Tensor。shape为 :math:`()`。
+        - **overflow** (Tensor) - 标量Tensor，类型为bool。shape为 :math:`()`。
+        - **loss scaling value** (Tensor) - 标量Tensor。shape为 :math:`()`。
 
     异常：
         - **TypeError** - `scale_sense` 既不是Cell，也不是Tensor。
-        - **ValueError** - `scale_sense` 的shape既不是(1,)也不是()。
+        - **ValueError** - `scale_sense` 的shape既不是 :math:`(1,)` 也不是 :math:`()`。
 
 .. py:class:: mindspore.boost.LessBN(network, fn_flag=False)
 
@@ -422,17 +422,17 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
         delta\_loss &= sigma \cdot grad\_k.T \cdot sk
         \end{align}
 
-    其中:
+    其中：
 
-    - pca_mat (array): PCA矩阵，维度(k*n)，k是 `n_components` 的大小，n是权重的大小。
-    - bk (array): 维度(k*k)，bk是拟牛顿法中的对称正定矩阵。
+    - pca_mat (array): PCA矩阵，维度 :math:`(k*n)`，k是 `n_components` 的大小，n是权重的大小。
+    - bk (array): 维度 :math:`(k*k)`，bk是拟牛顿法中的对称正定矩阵。
 
-    我们需要找到满足以下条件的m:
+    我们需要找到满足以下条件的m：
 
     .. math::
         new\_loss < old\_loss + delta\_loss
 
-    然后使用delta_grad去更新模型的权重:
+    然后使用delta_grad去更新模型的权重：
 
     .. math::
 
@@ -456,14 +456,14 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
         - **rank_size** (int) - Rank总数。
 
     输入：
-        - **loss** (Tensor) - 网络loss，标量Tensor。
+        - **loss** (Tensor) - 网络loss，shape为 :math:`()` 的标量Tensor。
         - **old_grad** (Tuple(Tensor)) - 网络权重提取组成的元组。
         - **weight** (Tuple(Tensor)) - 网络权重组成的元组。
         - **weight_clone** (Tuple(Tensor)) - 网络权重的副本。
-        - **\*inputs** (Tuple(Tensor)) - 网络的所有输入组成的元组。
+        - **\*inputs** (Tuple(Tensor)) - 网络的所有输入组成的元组，shape为 :math:`(N, \ldots)`。
 
     输出：
-        - **loss** (Tensor) - 网络loss，标量Tensor。
+        - **loss** (Tensor) - 网络loss，shape为 :math:`()` 的标量Tensor。
 
 .. py:class:: mindspore.boost.GroupLossScaleManager(init_loss_scale, loss_scale_groups)
 

@@ -17,23 +17,31 @@
 #include "nnacl/nnacl_manager.h"
 
 namespace mindspore::nnacl {
-NnaclKernel *NnaclKernelRegistry(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+bool NNACLSupportKernel(int op_type, TypeId data_type) {
+  auto creator = KernelRegistry::GetInstance()->Creator({op_type, data_type});
+  if (creator != nullptr) {
+    return true;
+  }
+  return SupportKernelC(op_type, data_type);
+}
+
+NNACLKernel *NNACLKernelRegistry(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                                  const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
                                  const kernel::KernelKey &key) {
   auto creator = KernelRegistry::GetInstance()->Creator({key.type, key.data_type});
-  NnaclKernel *kernel = nullptr;
+  NNACLKernel *kernel = nullptr;
   if (creator != nullptr) {
     kernel = creator(parameter, inputs, outputs, ctx);
   }
   if (kernel == nullptr) {
-    kernel = new (std::nothrow) NnaclKernel(parameter, inputs, outputs, ctx);
+    kernel = new (std::nothrow) NNACLKernel(parameter, inputs, outputs, ctx);
   }
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "Create nnacl kernel failed:  " << parameter->name_;
     return nullptr;
   }
 
-  auto ret = kernel->InitKernel(key, ctx);
+  auto ret = kernel->InitKernel(key.data_type, ctx);
   if (ret != RET_OK) {
     MS_LOG(WARNING) << "Init nnacl kernel failed:  " << parameter->name_;
     kernel->set_parameter(nullptr);  // Do not free parameter here, free where it was malloced.

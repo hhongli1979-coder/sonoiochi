@@ -18,7 +18,8 @@ from typing import Type, TypeVar, Tuple, Union
 from abc import abstractmethod
 
 import numpy as np
-from mindspore._checkparam import Validator, Rel, twice, _check_3d_int_or_tuple
+from mindspore import _checkparam as Validator
+from mindspore._checkparam import twice, _check_3d_int_or_tuple
 from mindspore import context
 from mindspore import log as logger
 from mindspore.common.initializer import initializer, Initializer
@@ -167,6 +168,58 @@ class _ConvNd(Cell):
         """Initialize _ConvNd."""
         super(_ConvNd, self).__init__()
 
+        # Check and set parameters
+        self._check_set_param(in_channels,
+                              out_channels,
+                              kernel_size,
+                              stride,
+                              pad_mode,
+                              padding,
+                              dilation,
+                              group,
+                              has_bias,
+                              weight_init,
+                              bias_init,
+                              data_format,
+                              transposed)
+
+        # Weight initialization
+        self.conv_impl = conv_impl(self.weight_init, self.shape, data_format=data_format)
+
+        # Bias initialization
+        if Validator.check_bool(has_bias, "has_bias", self.cls_name):
+            if isinstance(bias_init, Tensor):
+                if self.dtype is None:
+                    self.dtype = bias_init.dtype
+                elif self.dtype != bias_init.dtype:
+                    raise TypeError("Data type of the weight_init tensor and the bias init tensor must be equal, "
+                                    f"but got weight_init.dtype={self.dtype} and bias_init.dtype={bias_init.dtype}")
+                bias_init_x, bias_init_y = get_x_and_y(bias_init)
+            else:
+                bias_init_x = bias_init_y = bias_init
+            self.bias_x = Parameter(initializer(bias_init_x, [out_channels]), name='bias_x')
+            self.bias_y = Parameter(initializer(bias_init_y, [out_channels]), name='bias_y')
+        else:
+            if self.bias_init != 'zeros':
+                logger.warning("Value of 'has_bias' is False, value of 'bias_init' will be ignored.")
+            self.bias_x = None
+            self.bias_y = None
+
+    def _check_set_param(self,
+                         in_channels: int,
+                         out_channels: int,
+                         kernel_size: Tuple[int, ...],
+                         stride: Tuple[int, ...],
+                         pad_mode: str,
+                         padding: Tuple[int, ...],
+                         dilation: Tuple[int, ...],
+                         group: int,
+                         has_bias: bool,
+                         weight_init: Union[Tensor, str, Initializer, numbers.Number],
+                         bias_init: Union[Tensor, str, Initializer, numbers.Number],
+                         data_format: str = 'NCHW',
+                         transposed: bool = False):
+        """Checn and set parameters for Conv"""
         self.in_channels = Validator.check_positive_int(in_channels, 'in_channels', self.cls_name)
         self.out_channels = Validator.check_positive_int(out_channels, 'out_channels', self.cls_name)
         self.kernel_size = kernel_size
@@ -206,33 +259,11 @@ class _ConvNd(Cell):
             raise ValueError(f"Attr 'out_channels' {self.cls_name} Op must be divisible by "
                              f"attr 'group' of {self.cls_name} Op.")
         if transposed:
-            shape = [in_channels, out_channels // group, *kernel_size]
+            self.shape = [in_channels, out_channels // group, *kernel_size]
         else:
-            shape = [out_channels, *kernel_size, in_channels // group] if self.data_format == "NHWC" else \
+            self.shape = [out_channels, *kernel_size, in_channels // group] if self.data_format == "NHWC" else \
                 [out_channels, in_channels // group, *kernel_size]
         self.dtype = self.weight_init.dtype if isinstance(self.weight_init, Tensor) else None
-
-        # Weight initialization
-        self.conv_impl = conv_impl(self.weight_init, shape, data_format=data_format)
-
-        # Bias initialization
-        if Validator.check_bool(has_bias, "has_bias", self.cls_name):
-            if isinstance(bias_init, Tensor):
-                if self.dtype is None:
-                    self.dtype = bias_init.dtype
-                elif self.dtype != bias_init.dtype:
-                    raise TypeError("Data type of the weight_init tensor and the bias init tensor must be equal, "
-                                    f"but got weight_init.dtype={self.dtype} and bias_init.dtype={bias_init.dtype}")
-                bias_init_x, bias_init_y = get_x_and_y(bias_init)
-            else:
-                bias_init_x = bias_init_y = bias_init
-            self.bias_x = Parameter(initializer(bias_init_x, [out_channels]), name='bias_x')
-            self.bias_y = Parameter(initializer(bias_init_y, [out_channels]), name='bias_y')
-        else:
-            if self.bias_init != 'zeros':
-                logger.warning("Value of 'has_bias' is False, value of 'bias_init' will be ignored.")
-            self.bias_x = None
-            self.bias_y = None
 
     def construct(self, u: Tensor) -> Tensor:
         if self.dtype is not None and self.dtype != u.dtype:
@@ -272,7 +303,6 @@ class _ConvNd(Cell):
     def _check_input_5dims(self, input_shape: tuple):
         if len(input_shape) != 5:
             raise ValueError(f"For {self.cls_name}, input should be 5 dims, but got shape {input_shape}.")
-        return None
 
 
 class Conv2d(_ConvNd):
@@ -578,10 +608,10 @@ class Conv1d(_ConvNd):
         Validator.check_value_type("stride", stride, [int], self.cls_name)
         Validator.check_value_type("padding", padding, [int], self.cls_name)
         Validator.check_value_type("dilation", dilation, [int], self.cls_name)
-        Validator.check_int(kernel_size, 1, Rel.GE, 'kernel_size', self.cls_name)
-        Validator.check_int(stride, 1, Rel.GE, 'stride', self.cls_name)
+        Validator.check_int(kernel_size, 1, Validator.GE, 'kernel_size', self.cls_name)
+        Validator.check_int(stride, 1, Validator.GE, 'stride', self.cls_name)
         Validator.check_non_negative_int(padding, 'padding', self.cls_name)
-        Validator.check_int(dilation, 1, Rel.GE, 'dilation', self.cls_name)
+        Validator.check_int(dilation, 1, Validator.GE, 'dilation', self.cls_name)
         kernel_size = (1, kernel_size)
         stride = (1, stride)
         dilation = (1, dilation)
@@ -614,7 +644,6 @@ class Conv1d(_ConvNd):
     def _check_input_3d(self, input_shape: tuple):
         if len(input_shape) != 3:
             raise ValueError(f"For '{self.cls_name}', the dimension of input must be 3d, but got {len(input_shape)}.")
-        return None
 
     def _construct(self,
                    x: Tensor,

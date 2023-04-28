@@ -186,7 +186,7 @@ nvinfer1::DataType ConvertDataType(DataType type_id) {
     data_type = iter->second;
   } else {
     data_type = nvinfer1::DataType::kFLOAT;
-    MS_LOG(WARNING) << "invalid data_type for TensorRT, need check: " << static_cast<int>(type_id);
+    MS_LOG(INFO) << "invalid data_type for TensorRT, need check: " << static_cast<int>(type_id);
   }
   return data_type;
 }
@@ -337,7 +337,7 @@ void BackComfortableAlign(std::vector<int64_t> *in_shape_ptr, const std::vector<
     out_index--;
   }
   if (is_comfortable == false) {
-    MS_LOG(WARNING) << "failed to align constant tensor";
+    MS_LOG(INFO) << "failed to align constant tensor";
     return;
   }
   while (static_cast<int>(in_shape_ptr->size()) - 1 < out_index) {

@@ -61,8 +61,8 @@ abstract::TupleShapePtr AdaptiveMaxPool3DInferShape(const PrimitivePtr &primitiv
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape_ptr)[kShape];
   auto output_size_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   if (IsDynamic(output_size_shape)) {
-    std::vector<int64_t> out_shape = x_shape;
-    for (int64_t i = out_shape.size() - kOutputSizeNumElem; i < SizeToLong(out_shape.size()); ++i) {
+    auto out_shape = x_shape;
+    for (size_t i = LongToSize(SizeToLong(out_shape.size()) - kOutputSizeNumElem); i < out_shape.size(); ++i) {
       out_shape[i] = abstract::Shape::kShapeDimAny;
     }
     out_shape_ptr = std::make_shared<abstract::Shape>(out_shape);
@@ -83,19 +83,19 @@ abstract::TupleShapePtr AdaptiveMaxPool3DInferShape(const PrimitivePtr &primitiv
 
     ShapeVector out_shape = x_shape;
     for (int64_t i = 1; i <= kOutputSizeNumElem; ++i) {
-      if (output_size[kOutputSizeNumElem - i] <= 0) {
+      if (output_size[LongToSize(kOutputSizeNumElem - i)] <= 0) {
         MS_EXCEPTION(ValueError) << "For '" << prim_name
                                  << "', 'output_size' should be a vector with all positive item, but got "
                                  << ShapeVectorToStr(output_size) << ".";
       }
-      out_shape[input_num_dims - i] = output_size[kOutputSizeNumElem - i];
+      out_shape[LongToSize(input_num_dims - i)] = output_size[LongToSize(kOutputSizeNumElem - i)];
     }
     out_shape_ptr = std::make_shared<abstract::Shape>(out_shape);
   } else {
     const size_t kDHWDims = 3;
     std::vector<int64_t> out_shape = x_shape;
     for (int64_t i = out_shape.size() - kDHWDims; i < SizeToLong(out_shape.size()); ++i) {
-      out_shape[i] = abstract::Shape::kShapeDimAny;
+      out_shape[LongToSize(i)] = abstract::Shape::kShapeDimAny;
     }
     out_shape_ptr = std::make_shared<abstract::Shape>(out_shape);
   }

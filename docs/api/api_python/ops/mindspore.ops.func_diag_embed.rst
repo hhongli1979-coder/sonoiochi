@@ -13,10 +13,10 @@ mindspore.ops.diag_embed
           - 如果 :math:`offset>0` ，填充主对角线上方第 `offset` 条对角线。
           - 如果 :math:`offset<0` ，填充主对角线下方第 `|offset|` 条对角线。
 
-          默认值：0。
+          默认值： ``0`` 。
 
-        - **dim1** (int，可选) - 填充对角线的第一个维度。默认值：-2。
-        - **dim2** (int，可选) - 填充对角线的第二个维度。默认值：-1。
+        - **dim1** (int，可选) - 填充对角线的第一个维度。默认值： ``-2`` 。
+        - **dim2** (int，可选) - 填充对角线的第二个维度。默认值： ``-1`` 。
 
     返回：
         Tensor，数据类型与 `input` 一致，但输出shape维度比 `input` 高一维。
@@ -27,6 +27,6 @@ mindspore.ops.diag_embed
         - **TypeError** - `offset` 不是int类型。
         - **TypeError** - `dim1` 或 `dim2` 不是int类型。
         - **ValueError** - `input` 的维度不是1D-6D。
-        - **ValueError** - `dim1` 不在[-len(input.shape), len(input.shape))范围内。
-        - **ValueError** - `dim2` 不在[-len(input.shape), len(input.shape))范围内。
+        - **ValueError** - `dim1` 不在[-len(input.shape) - 1, len(input.shape)]范围内。
+        - **ValueError** - `dim2` 不在[-len(input.shape) - 1 , len(input.shape)]范围内。
         - **ValueError** - `dim1` 和 `dim2` 相等。

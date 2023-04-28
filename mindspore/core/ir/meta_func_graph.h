@@ -48,14 +48,14 @@ class MS_CORE_API MetaFuncGraph : public FuncGraphBase {
   MS_DECLARE_PARENT(MetaFuncGraph, FuncGraphBase);
   // Return normalized versions of the arguments.
   // By default, this returns args unchanged.
-  virtual abstract::AbstractBasePtrList NormalizeArgs(const abstract::AbstractBasePtrList &args_spec_list) const {
-    return args_spec_list;
+  virtual abstract::AbstractBasePtrList NormalizeArgs(const abstract::AbstractBasePtrList &args_abs_list) const {
+    return args_abs_list;
   }
   abstract::AbstractBasePtr ToAbstract() override;
   const std::vector<Signature> &signatures() const { return signatures_; }
   void set_signatures(const std::vector<Signature> &signatures) { signatures_ = signatures; }
   // Generate a Graph for the given abstract arguments.
-  virtual FuncGraphPtr GenerateFuncGraph(const abstract::AbstractBasePtrList &args_spec_list);
+  virtual FuncGraphPtr GenerateFuncGraph(const abstract::AbstractBasePtrList &args_abs_list);
 
   // Generate a Graph for this type signature.
   virtual FuncGraphPtr GenerateFromTypes(const TypePtrList &) {
@@ -83,6 +83,8 @@ class MS_CORE_API MetaFuncGraph : public FuncGraphBase {
 
   void DoBreakLoop() override { cache_.clear(); }
 
+  void set_node_expr_src(const std::string &node_expr_src) { node_expr_src_ = node_expr_src; }
+
  protected:
   template <typename Derived>
   std::shared_ptr<Derived> shared_from_base() {
@@ -92,6 +94,7 @@ class MS_CORE_API MetaFuncGraph : public FuncGraphBase {
   std::string name_;
   std::vector<Signature> signatures_;
   TypeListMap<FuncGraphPtr> cache_;
+  std::string node_expr_src_ = "";
 
  private:
   DebugInfoPtr debug_info_{nullptr};

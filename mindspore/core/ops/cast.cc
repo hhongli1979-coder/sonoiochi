@@ -50,33 +50,35 @@ class CastInfer : public abstract::OpInferBase {
     CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, 1, prim_name);
     MS_EXCEPTION_IF_NULL(input_args[0]);
     auto x_type = input_args[0]->BuildType();
-    CheckAndConvertUtils::CheckTypeValid("x", x_type, common_valid_types_with_complex_and_bool, prim_name);
+    (void)CheckAndConvertUtils::CheckTypeValid("x", x_type, common_valid_types_with_complex_and_bool, prim_name);
 
-    ValuePtr dst_type = primitive->GetAttr(kDstType);
-    if (dst_type == nullptr) {
-      const int64_t kCastInputNumWithDtype = 2;
-      CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kCastInputNumWithDtype, prim_name);
+    constexpr int64_t kCastInputNumWithDtype = 2;
+    ValuePtr dst_type;
+    if (input_args.size() == kCastInputNumWithDtype) {
       dst_type = input_args[1]->BuildValue();
+    } else {
+      dst_type = primitive->GetAttr(kDstType);
     }
+
     if ((dst_type == nullptr) || (!dst_type->isa<Type>())) {
       MS_EXCEPTION(TypeError) << "Invalid dtype";
     }
 
     if (dst_type->isa<TensorType>()) {
-      primitive->AddAttr("DstT", dst_type->cast_ptr<TensorType>()->element());
+      (void)primitive->AddAttr("DstT", dst_type->cast_ptr<TensorType>()->element());
     } else {
-      primitive->AddAttr("DstT", dst_type);
+      (void)primitive->AddAttr("DstT", dst_type);
     }
 
     if (x_type->isa<TensorType>()) {
-      primitive->AddAttr("DstT", x_type->cast_ptr<TensorType>()->element());
+      (void)primitive->AddAttr("SrcT", x_type->cast_ptr<TensorType>()->element());
     } else {
-      primitive->AddAttr("SrcT", x_type);
+      (void)primitive->AddAttr("SrcT", x_type);
     }
     return dst_type->cast<TypePtr>();
   }
 
-  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
+  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) const override {
     auto type = InferType(primitive, input_args);
     auto shape = InferShape(primitive, input_args);

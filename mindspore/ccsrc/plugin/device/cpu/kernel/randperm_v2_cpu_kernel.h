@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_RANDPERM_V2_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_RANDPERM_V2_CPU_KERNEL_H_
 
-#include <utility>
 #include <vector>
 #include <map>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
@@ -46,7 +45,6 @@ class RandpermV2CPUKernelMod : public NativeCpuKernelMod {
   int64_t n_data_;
   int64_t seed_;
   int64_t offset_;
-  int layout_{0};
   template <typename T1>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
   bool LaunchKernelFp16(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);

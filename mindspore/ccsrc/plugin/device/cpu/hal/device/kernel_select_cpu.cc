@@ -271,17 +271,18 @@ void SetKernelBuildInfo(const std::vector<std::string> &input_formats, const std
 }
 
 void SetKernelBuildInfoWithSelectedAttr(const CNodePtr &kernel_node, const kernel::KernelAttr &selected_kernel_attr) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
   std::vector<std::string> output_formats;
   std::vector<TypeId> output_types;
   for (size_t index = 0; index < selected_kernel_attr.GetOutputSize(); ++index) {
-    output_formats.emplace_back(selected_kernel_attr.GetOutputAttr(index).format);
-    output_types.emplace_back(selected_kernel_attr.GetOutputAttr(index).dtype);
+    (void)output_formats.emplace_back(selected_kernel_attr.GetOutputAttr(index).format);
+    (void)output_types.emplace_back(selected_kernel_attr.GetOutputAttr(index).dtype);
   }
   std::vector<std::string> input_formats;
   std::vector<TypeId> input_types;
   for (size_t index = 0; index < selected_kernel_attr.GetInputSize(); index++) {
-    input_types.emplace_back(selected_kernel_attr.GetInputAttr(index).dtype);
-    input_formats.emplace_back(selected_kernel_attr.GetInputAttr(index).format);
+    (void)input_types.emplace_back(selected_kernel_attr.GetInputAttr(index).dtype);
+    (void)input_formats.emplace_back(selected_kernel_attr.GetInputAttr(index).format);
   }
   SetKernelBuildInfo(input_formats, input_types, output_formats, output_types, kernel_node.get());
   if (selected_kernel_attr.GetSkipCheck()) {
@@ -362,11 +363,11 @@ std::pair<std::string, ExceptionType> KernelNotSupportWarning(const CNodePtr &ke
 
   // Show the user info.
   std::string build_type = "input[";
-  std::for_each(std::begin(input_types), std::end(input_types),
-                [&build_type](auto i) { build_type += TypeIdToString(i) + " "; });
+  (void)std::for_each(std::begin(input_types), std::end(input_types),
+                      [&build_type](auto i) { build_type += TypeIdToString(i) + " "; });
   build_type += "] and output[";
-  std::for_each(std::begin(infer_output_types), std::end(infer_output_types),
-                [&build_type](auto i) { build_type += TypeIdToString(i) + " "; });
+  (void)std::for_each(std::begin(infer_output_types), std::end(infer_output_types),
+                      [&build_type](auto i) { build_type += TypeIdToString(i) + " "; });
   build_type += "]";
   auto supported_type_lists = GetSupportedTypesStr(kernel_node);
   std::stringstream ss;
@@ -575,7 +576,7 @@ bool SelectKernel(const CNodePtr &kernel_node, kernel::KernelAttr *selected_kern
     output_types.clear();
     // The real tuple and allsame don't fold the tuple.
     if (kernel_attr.GetAllSame() ||
-        (kernel_attr.GetOutputSize() != 0 && kernel_attr.GetOutputAttr(0).object_type == kObjectTypeTuple)) {
+        (kernel_attr.GetOutputSize() == 1 && kernel_attr.GetOutputAttr(0).object_type == kObjectTypeTuple)) {
       GetOutputDtypesForRealTuple(kernel_node, &output_types);
     } else {
       GetOutputDtypes(kernel_node, &output_types);
@@ -688,6 +689,14 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
       return KernelNotSupportWarning(kernel_node, !kernel_attrs.empty());
     }
   }
+
+  if (IsTupleNestedOutputKernelAttr(selected_kernel_attr)) {
+    return {kernel::KernelObjectTypeNotSupportWarning(kernel_node).first +
+              " Multiple tuple outputs is not supported for registered kernel attr: " +
+              kernel::FetchPrintInfoByKernelAttr(selected_kernel_attr),
+            TypeError};
+  }
+
   // Print the selected attr info.
   const auto attr_info = kernel::FetchPrintInfoByKernelAttr(selected_kernel_attr);
   MS_LOG(INFO) << kernel_node->fullname_with_scope() << " kernel attr info: " << attr_info;

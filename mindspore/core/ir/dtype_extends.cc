@@ -267,7 +267,6 @@ TypePtr CSRTensorStrToType(const std::string &type_name) {
 }
 
 TypePtr MapTensorStrToType(const std::string &type_name) {
-  TypePtr type = nullptr;
   if (type_name == "MapTensor") {
     return std::make_shared<MapTensorType>();
   }
@@ -418,6 +417,7 @@ TypePtr GetTypeByFullString(const std::string &type_name) {
                                                     {"String", std::make_shared<String>()},
                                                     {"Problem", std::make_shared<Problem>()},
                                                     {"mstype", std::make_shared<TypeType>()},
+                                                    {"Keyword", std::make_shared<Keyword>()},
                                                     {"UMonad", kUMonadType},
                                                     {"IOMonad", kIOMonadType}};
 

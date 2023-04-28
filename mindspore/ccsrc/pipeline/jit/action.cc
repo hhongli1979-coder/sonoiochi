@@ -33,6 +33,7 @@
 #include "include/common/utils/utils.h"
 #include "abstract/abstract_value.h"
 #include "include/common/utils/parallel_context.h"
+#include "frontend/parallel/step_auto_parallel.h"
 #include "frontend/parallel/graph_util/graph_splitter.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "pipeline/jit/pipeline.h"
@@ -172,6 +173,7 @@ void TaskEmitActionForMindRT(const ResourcePtr &resource) {
   // The output of graph compiler is actor.
   auto actor_info = mindrt_bc_ptr->CompileGraphs(resource->func_graph());
   resource->SetResult(kOutput, actor_info);
+  resource->SetResult(kActorInfo, actor_info);
 }
 
 void ExecuteActionForMindRT(const ResourcePtr &resource) {
@@ -202,6 +204,9 @@ void ExecuteActionForMindRT(const ResourcePtr &resource) {
 void ModifyOutputNode(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   const auto &used_forward_nodes = func_graph->used_forward_nodes();
+  if (used_forward_nodes.empty()) {
+    return;
+  }
 
   // Get original output node and abstract
   auto original_output_node = func_graph->output();
@@ -383,8 +388,8 @@ bool ParseAction(const ResourcePtr &resource) {
     MS_LOG(EXCEPTION) << "Object to parse " << std::string(py::str(input)) << " is not function or cell.";
   }
   if (py::hasattr(input, parse::PYTHON_PARSE_METHOD)) {
-    std::for_each(top_graph->parameters().begin(), top_graph->parameters().end(),
-                  [](const AnfNodePtr &param) { param->cast<ParameterPtr>()->set_is_top_graph_param(true); });
+    (void)std::for_each(top_graph->parameters().begin(), top_graph->parameters().end(),
+                        [](const AnfNodePtr &param) { param->cast<ParameterPtr>()->set_is_top_graph_param(true); });
   }
   parse::Parser::UpdateTopFuncGraph(top_graph);
 
@@ -602,7 +607,7 @@ FuncGraphPtr GenerateReusingGraph(const FuncGraphPtr &fg) {
     }
   }
   MS_LOG(DEBUG) << "The reusable graph parameter size: " << reusing_graph->parameters().size();
-  if (common::GetEnv("MS_DEV_GRAPH_REUSE") == "2") {
+  if (common::GetEnv("MS_DEV_CELL_REUSE") == "2") {
     reusing_graph->set_flag(FUNC_GRAPH_FLAG_NEED_BACKEND_INLINE, true);
   }
   return reusing_graph;
@@ -623,6 +628,7 @@ void ReplaceWithReusingGraph(const FuncGraphPtr &reusing_graph, const FuncGraphP
   origin_graph->set_output(out);
   MS_LOG(DEBUG) << "The original graph's new out: " << out->DebugString();
   origin_graph->erase_flag(FUNC_GRAPH_FLAG_NO_INLINE);
+  origin_graph->erase_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE);
 }
 }  // namespace
 
@@ -907,11 +913,9 @@ bool EliminateForwardCNode(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   auto ms_func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(ms_func_graph);
-  // Not exist control flow
-  if (!ExistControlFlow(ms_func_graph)) {
-    graph_executor->SetPrimalFuncGraph(BasicClone(ms_func_graph), phase);
-    auto clone_graph = pynative_exec->grad_executor()->ms_function()->ProcessMsFunctionFuncGraph(ms_func_graph);
-    MS_EXCEPTION_IF_NULL(clone_graph);
+  graph_executor->SetPrimalFuncGraph(BasicClone(ms_func_graph), phase);
+  auto clone_graph = pynative_exec->grad_executor()->ms_function()->ProcessMsFunctionFuncGraph(ms_func_graph);
+  if (clone_graph != nullptr) {
     clone_graph->set_flag(kFlagGraphGradByExpander, true);
     graph_executor->SetGradGraph(clone_graph, phase);
     return true;
@@ -922,9 +926,10 @@ bool EliminateForwardCNode(const ResourcePtr &resource) {
   auto grad_exec = pynative_exec->grad_executor();
   bool eliminate_forward = grad_exec->eliminate_forward();
   grad_exec->set_eliminate_forward(eliminate_forward && ms_func_graph->func_graphs_used().empty());
-  auto grad_graph = ad::Grad(ms_func_graph, opt::Optimizer::MakeEmptyOptimizer(resource));
+  // After Grad, graph may be changed; If ms func graph execute secondly, the graph is not same to first execute.
+  // So, do clone here.
+  auto grad_graph = ad::Grad(BasicClone(ms_func_graph), opt::Optimizer::MakeEmptyOptimizer(resource));
   MS_EXCEPTION_IF_NULL(grad_graph);
-  graph_executor->SetPrimalFuncGraph(BasicClone(ms_func_graph), phase);
   graph_executor->SetGradGraph(grad_graph, phase);
   ModifyOutputNode(ms_func_graph);
 
@@ -1018,6 +1023,23 @@ bool HasAbstractFunction(const AbstractBasePtr &abs) {
   return abs->isa<abstract::AbstractFunction>();
 }
 
+bool AcceptableReturnValue(const CNodePtr &cnode, const AnfNodePtr &input0) {
+  if (IsValueNode<FuncGraph>(input0)) {
+    auto fg = GetValueNode<FuncGraphPtr>(input0);
+    MS_EXCEPTION_IF_NULL(fg);
+    auto debug_str = fg->ToString();
+    if (fg->has_flag(FUNC_GRAPH_FLAG_NO_INLINE) && debug_str.find("CR-") != std::string::npos) {
+      return true;
+    }
+  }
+  auto func_graphs = abstract::GetFuncGraphsFromCallNode(cnode);
+  auto graph_has_function_output = [](const FuncGraphPtr &fg) { return HasAbstractFunction(fg->output()->abstract()); };
+  if (std::all_of(func_graphs.cbegin(), func_graphs.cend(), std::not_fn(graph_has_function_output))) {
+    return true;
+  }
+  return false;
+}
+
 bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
   for (const auto &node : all_nodes) {
     if (node == nullptr || !node->isa<CNode>()) {
@@ -1060,11 +1082,7 @@ bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
       auto input0 = cnode->input(0);
       if (IsPrimitiveCNode(input0, prim::kPrimSwitch) || IsPrimitiveCNode(input0, prim::kPrimSwitchLayer) ||
           IsValueNode<FuncGraph>(input0)) {
-        auto func_graphs = abstract::GetFuncGraphsFromCallNode(cnode);
-        auto graph_has_function_output = [](const FuncGraphPtr &fg) {
-          return HasAbstractFunction(fg->output()->abstract());
-        };
-        if (std::all_of(func_graphs.cbegin(), func_graphs.cend(), std::not_fn(graph_has_function_output))) {
+        if (AcceptableReturnValue(cnode, input0)) {
           continue;
         }
       }
@@ -1146,8 +1164,9 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
     return;
   }
 
+  bool pynative_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
   // GRAPH | Single Op : KernelByKernel path in MindRT.
-  if (common::GetEnv(kGraphOpRun) == "1") {
+  if (common::GetEnv(kGraphOpRun) == "1" || (pynative_mode && jit_level != "O2")) {
     MS_LOG(INFO) << "Run graph mode with kernel by kernel because env value GRAPH_OP_RUN is set to 1.";
     set_ctx(false, false, false);
     return;
@@ -1166,8 +1185,6 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
     set_ctx(false, false, false);
     return;
   }
-
-  bool pynative_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
 
   // GRAPH | Closure\ENV\While scenario : KernelByKernel path in MindRT.
   auto graphs = func_graph->func_graphs_used_total();
@@ -1460,6 +1477,8 @@ bool RemoveValueNodeDuplicationsAction(const ResourcePtr &resource) {
 
 bool PipelineSplitAction(const ResourcePtr &resource) { return PipelineSplitPass(resource); }
 
+bool AutoParallelAction(const ResourcePtr &resource) { return AutoParallelPass(resource); }
+
 bool ValidateAction(const ResourcePtr &resource) { return ValidatePass(resource); }
 
 bool SetMindIRGraphAction(const ResourcePtr &resource) {
@@ -1487,8 +1506,8 @@ bool SetMindIRGraphAction(const ResourcePtr &resource) {
     res_mng->AddFuncGraph(fg);
   }
   abstract::AbstractBasePtrList broaded_args;
-  const auto &args_spec_list = resource->args_abs();
-  (void)std::transform(args_spec_list.begin(), args_spec_list.end(), std::back_inserter(broaded_args),
+  const auto &args_abs_list = resource->args_abs();
+  (void)std::transform(args_abs_list.begin(), args_abs_list.end(), std::back_inserter(broaded_args),
                        [](const AbstractBasePtr &arg) -> AbstractBasePtr {
                          MS_EXCEPTION_IF_NULL(arg);
                          if (arg->GetValueTrack() != kValueAny) {
@@ -1520,7 +1539,7 @@ bool SetMindIRGraphAction(const ResourcePtr &resource) {
 
   if (!is_equal_input_args) {
     // Use InferMindir which will find c++ infer in eval_map and backend_eval_map;
-    (void)InferMindir(resource->func_graph(), args_spec_list, true);
+    (void)InferMindir(resource->func_graph(), args_abs_list, true);
   }
   return true;
 }
@@ -1546,7 +1565,7 @@ static std::vector<ActionItem> CommonPipeline() {
 
   // Make the reusable cell to be the reusable function graph
   static bool enable_graph_reusing =
-    (common::GetEnv("MS_DEV_GRAPH_REUSE") == "1" || common::GetEnv("MS_DEV_GRAPH_REUSE") == "2");
+    (common::GetEnv("MS_DEV_CELL_REUSE") == "1" || common::GetEnv("MS_DEV_CELL_REUSE") == "2");
   if (enable_graph_reusing) {
     (void)actions.emplace_back(std::make_pair("graph_reusing", GraphReusingAction));
   }
@@ -1558,6 +1577,8 @@ static std::vector<ActionItem> CommonPipeline() {
   (void)actions.emplace_back(std::make_pair("auto_monad", AutoMonadAction));
   // Do data structure simplifications and inline.
   (void)actions.emplace_back(std::make_pair("inline", OptInlineAction));
+  // Do prepositive auto parallel.
+  (void)actions.emplace_back(std::make_pair("pre_auto_parallel", AutoParallelAction));
   // Do PipelineSplit action.
   (void)actions.emplace_back(std::make_pair("pipeline_split", PipelineSplitAction));
 

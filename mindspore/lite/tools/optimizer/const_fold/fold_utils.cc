@@ -27,7 +27,7 @@
 #include "tools/common/tensor_util.h"
 #include "src/common/context_util.h"
 #include "src/common/ops/populate/populate_register.h"
-#include "src/litert/kernel_exec.h"
+#include "src/executor/kernel_exec.h"
 #include "src/litert/kernel_registry.h"
 #include "src/litert/inner_context.h"
 #include "src/tensor.h"
@@ -291,7 +291,7 @@ int ConstFoldProcessor::DoConstantFold(const FuncGraphPtr &func_graph, const CNo
   }
   auto kernel_exec = GetKernelExec(input_tensors, &output_tensors, cnode, context_.get(), ms_context_.get());
   if (kernel_exec == nullptr) {
-    MS_LOG(ERROR) << "constant_folding schedule node lite kernel nullptr, node " << cnode->fullname_with_scope();
+    MS_LOG(WARNING) << "constant_folding schedule node lite kernel nullptr, node " << cnode->fullname_with_scope();
     return lite::RET_ERROR;
   }
   for (auto output_tensor : output_tensors) {

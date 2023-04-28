@@ -34,7 +34,6 @@
 #include "include/common/utils/offload_context.h"
 #include "frontend/parallel/costmodel_context.h"
 #include "frontend/optimizer/ad/bprop_utils.h"
-#include "frontend/operator/graph_bprop/bprop_meta_func_graph.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "include/backend/distributed/ps/util.h"
 #endif
@@ -52,6 +51,7 @@
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/profiler/profiling.h"
 #endif
+#include "frontend/expander/pack/pack_expander.h"
 
 namespace py = pybind11;
 
@@ -119,7 +119,6 @@ void RegModule(py::module *m) {
   RegSecurity(m);
   mindspore::pynative::RegPyNativeExecutor(m);
   mindspore::prim::RegCompositeOpsGroup(m);
-  mindspore::graph_bprop::RegBpropMetaFuncGraph();
 #ifndef ENABLE_SECURITY
   mindspore::profiler::RegProfilerManager(m);
   mindspore::profiler::RegProfiler(m);
@@ -127,6 +126,7 @@ void RegModule(py::module *m) {
 #ifdef _MSC_VER
   mindspore::abstract::RegPrimitiveFrontEval();
 #endif
+  mindspore::expander::RegPackExpanderPy(m);
 }
 
 void RegModuleHelper(py::module *m) {
@@ -159,6 +159,8 @@ PYBIND11_MODULE(_c_expression, m) {
          py::arg("incremental") = py::bool_(false), py::arg("obf_ratio") = py::float_(1.0),
          py::arg("branch_control_input") = py::int_(0), "Get graph proto of dynamic-obfuscated model.")
     .def("get_params", &GraphExecutorPy::GetParams, py::arg("phase") = py::str(""), "Get Parameters from graph")
+    .def("get_random_status", &GraphExecutorPy::GetRandomStatus, py::arg("phase") = py::str(""),
+         "Get random status from graph")
     .def("compile", &GraphExecutorPy::Compile, py::arg("obj"), py::arg("args"), py::arg("kwargs"),
          py::arg("phase") = py::str(""), py::arg("use_vm") = py::bool_(false), "Compile obj by executor.")
     .def("updata_param_node_default_input", &GraphExecutorPy::UpdataParamNodeDefaultInput, py::arg("phase"),
@@ -430,8 +432,6 @@ PYBIND11_MODULE(_c_expression, m) {
 
   (void)py::class_<OffloadContext, std::shared_ptr<OffloadContext>>(m, "OffloadContext")
     .def_static("get_instance", &OffloadContext::GetInstance, "Get offload context instance.")
-    .def("set_enable_offload", &OffloadContext::set_enable_offload, "Set the flag of whether enabling offload.")
-    .def("enable_offload", &OffloadContext::enable_offload, "Get the flag of whether enabling offload.")
     .def("set_offload_param", &OffloadContext::set_offload_param, "Set the param for offload destination, cpu or disk.")
     .def("offload_param", &OffloadContext::offload_param, "Get the param for offload destination.")
     .def("set_offload_path", &OffloadContext::set_offload_path, "Set the path of offload.")
@@ -451,7 +451,12 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("aio_queue_depth", &OffloadContext::aio_queue_depth, "Get the depth of aio queue.")
     .def("set_enable_pinned_mem", &OffloadContext::set_enable_pinned_mem,
          "Set the flag of whether enabling pinned memory.")
-    .def("enable_pinned_mem", &OffloadContext::enable_pinned_mem, "Get the flag of whether enabling pinned memory.");
+    .def("enable_pinned_mem", &OffloadContext::enable_pinned_mem, "Get the flag of whether enabling pinned memory.")
+    .def("set_auto_offload", &OffloadContext::set_auto_offload,
+         "Set whether to automatically generate the offload strategy")
+    .def("auto_offload", &OffloadContext::auto_offload, "Get the flag of whether auto offload")
+    .def("set_host_mem_block_size", &OffloadContext::set_host_mem_block_size, "Set the block size for host memory pool")
+    .def("host_mem_block_size", &OffloadContext::host_mem_block_size, "Get the block size of host memory pool");
 
   (void)py::module::import("atexit").attr("register")(py::cpp_function{[&]() -> void {
     mindspore::MsContext::GetInstance()->RegisterCheckEnv(nullptr);

@@ -24,8 +24,15 @@
 #include "mindspore/ccsrc/kernel/common_utils.h"
 
 namespace mindspore {
-TensorRefData::TensorRefData(void *data, size_t bytes_size, size_t data_size, size_t ndim)
-    : data_(data), elem_count_(bytes_size), data_size_(data_size), ndim_(ndim) {}
+TensorRefData::TensorRefData(void *data, size_t bytes_size, size_t data_size, size_t ndim,
+                             const std::function<void(uint8_t *)> &deleter)
+    : data_(data), elem_count_(bytes_size), data_size_(data_size), ndim_(ndim), deleter_(deleter) {}
+
+TensorRefData::~TensorRefData() {
+  if (deleter_ && data_) {
+    deleter_(reinterpret_cast<uint8_t *>(data_));
+  }
+}
 
 ssize_t TensorRefData::size() const { return static_cast<ssize_t>(elem_count_); }
 
@@ -104,7 +111,7 @@ std::vector<mindspore::tensor::Tensor> TensorUtils::MSTensorToTensor(const std::
     auto data_type = ms_tensor.DataType();
     auto type_id = static_cast<mindspore::TypeId>(data_type);
     auto shape = ms_tensor.Shape();
-    auto data = ms_tensor.MutableData();
+    auto data = const_cast<void *>(ms_tensor.Data().get());
     auto data_size = ms_tensor.DataSize();
     auto ref_tensor_data = std::make_shared<TensorRefData>(data, ms_tensor.ElementNum(), data_size, shape.size());
     mindspore::tensor::Tensor tensor(type_id, shape, ref_tensor_data);
@@ -202,5 +209,37 @@ std::vector<kernel::KernelTensorPtr> CloudTensorUtils::LiteTensorToKernelTensorP
   }
 
   return kernel_tensor_list;
+}
+
+std::vector<std::vector<int64_t>> AbstractTensorUtils::GetTensorListShapes(
+  const std::vector<infer::abstract::Tensor *> &tensors) {
+  std::vector<std::vector<int64_t>> original_dims;
+  std::transform(tensors.begin(), tensors.end(), std::back_inserter(original_dims),
+                 [](infer::abstract::Tensor *tensor) {
+                   std::vector<int64_t> shape64;
+                   if (tensor != nullptr) {
+                     auto shape32 = tensor->shape();
+                     std::transform(shape32.begin(), shape32.end(), std::back_inserter(shape64),
+                                    [](int dim) { return static_cast<int64_t>(dim); });
+                   }
+                   return shape64;
+                 });
+  return original_dims;
+}
+
+bool AbstractTensorUtils::SetTensorListShapse(const std::vector<infer::abstract::Tensor *> &tensors,
+                                              const std::vector<std::vector<int64_t>> &shapes) {
+  for (size_t i = 0; i < tensors.size(); i++) {
+    auto tensor = tensors.at(i);
+    if (tensor == nullptr) {
+      continue;
+    }
+    auto shape64 = shapes.at(i);
+    std::vector<int> shape32;
+    std::transform(shape64.begin(), shape64.end(), std::back_inserter(shape32),
+                   [](int64_t dim) { return static_cast<int>(dim); });
+    tensor->set_shape(shape32);
+  }
+  return true;
 }
 }  // namespace mindspore

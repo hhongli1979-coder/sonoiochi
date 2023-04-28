@@ -64,9 +64,9 @@ class KernelDumper : public debug::OverflowDumper {
   ~KernelDumper();
 
   void OpLoadDumpInfo(const CNodePtr &kernel) override;
-  void DumpHcclOutput(const std::shared_ptr<HcclTaskInfo> &task_info, const rtStream_t stream);
+  void DumpHcclOutput(const std::shared_ptr<HcclTaskInfo> &task_info, const rtStream_t &stream);
   void Init() override;
-  void ExecutorDumpOp(const aicpu::dump::OpMappingInfo &op_mapping_info, const rtStream_t stream);
+  void ExecutorDumpOp(const aicpu::dump::OpMappingInfo &op_mapping_info, const rtStream_t &stream);
 #ifndef ENABLE_SECURITY
   void OpDebugRegisterForStream(const CNodePtr &kernel) override;
   void OpDebugUnregisterForStream() override;
@@ -87,8 +87,10 @@ class KernelDumper : public debug::OverflowDumper {
   uint32_t task_id_{0U};
   uint32_t stream_id_{0U};
   bool initialed_{false};
+  bool already_print_{false};
   bool is_op_debug_;
   uint32_t op_debug_mode_;
+  std::mutex dump_mutex_;
 
   void *dev_load_mem_ = nullptr;
   void *proto_dev_mem_ = nullptr;

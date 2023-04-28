@@ -63,6 +63,32 @@ bool FuseIsolateReshape::Match(const AreaPtr &dom) {
   return false;
 }
 
+bool FuseElemwiseFwd::Check(const AreaPtr &dom) {
+  if (dom->pattern() != NodePattern::ELEMWISE) {
+    return false;
+  }
+  return fuse_type_ == FuseType::kWidth || dom->input_num() == 1;
+}
+
+bool FuseElemwiseFwd::Match(const AreaPtr &dom) {
+  for (auto &[a, r] : dom->inputs_with_relation()) {
+    // depth match only support one to one pattern
+    if (fuse_type_ == FuseType::kDepth && a->user_num() != 1) {
+      continue;
+    }
+    if (a->pattern() <= NodePattern::ELEMWISE && r == EdgeRelation::INJECTIVE) {
+      // it's unnecessary to check circle for depth match
+      if (fuse_type_ == FuseType::kWidth && HasCircle(a, dom)) {
+        continue;
+      }
+      if (a->compute_size() == dom->compute_size()) {
+        (void)fused_areas_.emplace_back(a);
+      }
+    }
+  }
+  return !fused_areas_.empty();
+}
+
 bool FuseElemwiseBroadcastFwd::Check(const AreaPtr &dom) {
   if (dom->pattern() != NodePattern::ELEMWISE && dom->pattern() != NodePattern::BROADCAST) {
     return false;
@@ -193,8 +219,8 @@ bool FuseMatMul::Match(const AreaPtr &dom) {
       continue;
     }
     auto user_name = a->dom()->op();
-    // MatMul + Add/Cast  or  BatchMatMul + elemwise
-    if ((dom_name == kMatMulOpName && (user_name == kTensorAddOpName || user_name == kCastOpName)) ||
+    if ((dom_name == kMatMulOpName &&
+         (user_name == kTensorAddOpName || user_name == kCastOpName || user_name == kFastGeLUOpName)) ||
         (dom_name == kBatchMatMulOpName && a->pattern() == NodePattern::ELEMWISE)) {
       if (!HasCircle(dom, a)) {
         (void)fused_areas_.emplace_back(a);

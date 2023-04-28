@@ -14,6 +14,7 @@
 # ============================================================================
 """ test graph JIT Fallback runtime feature """
 import math
+from functools import reduce
 import pytest
 import numpy as np
 
@@ -22,7 +23,7 @@ from mindspore import nn
 from mindspore import Tensor
 from mindspore.common.initializer import TruncatedNormal
 from mindspore import ops
-from mindspore import mutable
+from mindspore import mutable, jit
 
 ms.set_context(mode=ms.GRAPH_MODE)
 
@@ -311,6 +312,28 @@ def test_multiple_return_contains_dict_2():
     assert len(out[1]) == 2
     assert out[1][0] == {'a': ms.Tensor([1], ms.int64), 'b': 2}
     assert out[1][1] == (1, 2)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_multiple_return_contains_dict_3():
+    """
+    Feature: Return multiple outputs including dict.
+    Description: Support dict return.
+    Expectation: No exception.
+    """
+    @ms.jit
+    def dict_net_3():
+        return None, {"a": 1}
+
+    out = dict_net_3()
+    print("out: ", out)
+    assert len(out) == 2
+    assert out[0] is None
+    assert out[1] == {'a': 1}
 
 
 @pytest.mark.level0
@@ -1197,6 +1220,165 @@ def test_pyexecute_as_multitype_fg_input():
     sub_class_obj = sub_class()
     sub_class_obj[0] = [1, 2, 3, 4, 5]
     net = InnerNet(sub_class_obj)
-    with pytest.raises(RuntimeError) as err:
-        net(1)
-    assert "current input arguments types are" in str(err.value)
+    assert net(1) is None
+
+
+def user_mul(x, y):
+    return x * y
+
+
+@ms.jit
+def reduce_user_mul(x):
+    out = reduce(user_mul, x)
+    return out
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_pyexecute_with_func_graph_input():
+    """
+    Feature: Fallback runtime.
+    Description: The pyexecute node has FuncGraph input.
+    Expectation: No error.
+    """
+    x1 = (1, 2, 3)
+    x2 = mutable((1, 2, 3), False)
+    ret1 = reduce_user_mul(x1)
+    ret2 = reduce_user_mul(x2)
+    assert ret1 == 6
+    assert ret2 == 6
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_fallback_anytype():
+    """
+    Feature: Fallback runtime.
+    Description: test ops input is PyExecute out
+    Expectation: No error.
+    """
+
+    @jit
+    def func(x):
+        x = x.asnumpy()
+        x = ms.Tensor(x)
+        x = ops.ReLU()(x)
+        return x
+
+    def func_numpy(x):
+        return np.maximum(x, 0)
+
+    x_np = np.array([1, -1])
+    ms_out = func(ms.Tensor(np.array([1, -1])))
+    np_out = func_numpy(x_np)
+    assert np.allclose(np_out, ms_out.asnumpy())
+
+
+class CreateDynTensor(nn.Cell):
+    def construct(self, x):
+        # @jit.typing: () -> tensor[int32]
+        shape_tensor1 = Tensor(ops.shape(x), ms.int32)
+        output1 = ops.FillV2()(shape_tensor1, Tensor(1, ms.int32))
+
+        shape_tensor2 = Tensor(ops.shape(x), ms.int32)  # @jit.typing: () -> tensor[int32]
+        output2 = ops.FillV2()(shape_tensor2, Tensor(1, ms.int32))
+        return output1 + output2
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_dynamic_shape_tensor():
+    """
+    Feature: Fallback runtime.
+    Description: Set PyExecute output type by the annotation from comment.
+    Expectation: No error.
+    """
+    net = CreateDynTensor()
+    x = Tensor(dtype=ms.int32, input_data=[2, 2])
+    out = net(x)
+    return out
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_multiple_return_nested_dict1():
+    """
+    Feature: Return nested output of dict.
+    Description: Support dict return.
+    Expectation: No exception.
+    """
+    @ms.jit
+    def dict_net1():
+        return {'a': None, 'b': {'a': 1}}
+
+    @ms.jit
+    def dict_net2():
+        return {'a': None, 'b': {'a': {'c': 1}}}
+
+    out = dict_net1()
+    assert out == {'a': None, 'b': {'a': 1}}
+    out = dict_net2()
+    assert out == {'a': None, 'b': {'a': {'c': 1}}}
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_multiple_return_nested_dict2():
+    """
+    Feature: Return nested output of dict.
+    Description: Support dict return.
+    Expectation: No exception.
+    """
+    @ms.jit
+    def dict_net1():
+        return {'a': None, 'b': [1, 2, None]}
+
+    @ms.jit
+    def dict_net2():
+        return {'a': None, 'b': [1, 2, {'a': 1}]}
+
+    out = dict_net1()
+    assert out == {'a': None, 'b': [1, 2, None]}
+    out = dict_net2()
+    assert out == {'a': None, 'b': [1, 2, {'a': 1}]}
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_multiple_return_nested_dict3():
+    """
+    Feature: Return nested output of dict.
+    Description: Support dict return.
+    Expectation: No exception.
+    """
+
+    @ms.jit
+    def dict_net1():
+        return {'a': None, 'b': (1, 2, None)}
+
+    @ms.jit
+    def dict_net2():
+        return {'a': None, 'b': (1, 2, {'a': 1})}
+
+    out = dict_net1()
+    assert out == {'a': None, 'b': (1, 2, None)}
+    out = dict_net2()
+    assert out == {'a': None, 'b': (1, 2, {'a': 1})}

@@ -3035,7 +3035,7 @@ void OnnxExporter::ExportPrimArgMinWithValue(const FuncGraphPtr &, const CNodePt
   onnx::AttributeProto *argmax_keepdims_attr_proto = argmax_proto->add_attribute();
   argmax_keepdims_attr_proto->set_name("keepdims");
   argmax_keepdims_attr_proto->set_type(onnx::AttributeProto_AttributeType_INT);
-  argmax_keepdims_attr_proto->set_i(keep_dims);
+  argmax_keepdims_attr_proto->set_i(static_cast<int64_t>(keep_dims));
 
   AddCastOp(indices_cast_name, indices_output_name, onnx::TensorProto_DataType_INT32, graph_proto);
 
@@ -3228,7 +3228,7 @@ void MakeLSTMWeight2(const std::string &input, const std::string &output, const 
   AddConcatOp({split_i_name, split_o_name, split_f_name, split_c_name}, output, 1, graph_proto);
 }
 
-void OnnxExporter::ExportPrimDynamicRNN(const FuncGraphPtr &func_graph, const CNodePtr &node,
+void OnnxExporter::ExportPrimDynamicRNN(const FuncGraphPtr &, const CNodePtr &node,
                                         std::map<AnfNodePtr, std::string> *node_map_ptr,
                                         onnx::GraphProto *const graph_proto) {
   auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
@@ -3780,20 +3780,15 @@ void OnnxExporter::ExportPrimCustom(const FuncGraphPtr &, const CNodePtr &node,
   node_proto->set_name("Custom_" + node_name);
   mindspore::HashSet<size_t> input_attrs;
 
-  constexpr auto kAttrInputNames = "input_names";
-  constexpr auto kAttrAttrNames = "attr_names";
-  auto input_names_vec = GetOpAttribute<std::vector<std::string>>(node, kAttrInputNames);
+  constexpr auto kAttrCusInputNames = "input_names";
+  constexpr auto kAttrCusAttrNames = "attr_names";
+  auto input_names_vec = GetOpAttribute<std::vector<std::string>>(node, kAttrCusInputNames);
   auto primitive = GetPrimitive(node);
-  auto attr_names = primitive->GetAttr(kAttrAttrNames);
+  auto attr_names = primitive->GetAttr(kAttrCusAttrNames);
   if (attr_names != nullptr) {
     auto attr_names_vec = GetValue<std::vector<std::string>>(attr_names);
-    if (input_names_vec.size() >= attr_names_vec.size()) {
-      size_t offset = input_names_vec.size() - attr_names_vec.size();
-      for (size_t i = offset; i < input_names_vec.size(); ++i) {
-        if (input_names_vec[i] != attr_names_vec[i - offset]) {
-          MS_LOG(EXCEPTION) << primitive->name() << " found mismatching attr name " << input_names_vec[i]
-                            << "in input_names and " << attr_names_vec[i - offset] << " in attr_names";
-        }
+    for (size_t i = 0; i < input_names_vec.size(); ++i) {
+      if (std::find(attr_names_vec.begin(), attr_names_vec.end(), input_names_vec[i]) != attr_names_vec.end()) {
         (void)input_attrs.insert(i);
       }
     }
@@ -3822,11 +3817,11 @@ void OnnxExporter::ExportPrimCustom(const FuncGraphPtr &, const CNodePtr &node,
         int64_proto->set_type(onnx::AttributeProto_AttributeType_INT);
         int64_proto->set_i(int64_attr);
       } else if (attr_value->isa<FloatImm>()) {
-        int64_t fp32_attr = attr_value->cast<FP32ImmPtr>()->value();
+        float fp32_attr = attr_value->cast<FP32ImmPtr>()->value();
         onnx::AttributeProto *fp32_proto = node_proto->add_attribute();
         fp32_proto->set_name(input_names_vec[i]);
         fp32_proto->set_type(onnx::AttributeProto_AttributeType_FLOAT);
-        fp32_proto->set_i(fp32_attr);
+        fp32_proto->set_f(fp32_attr);
       } else {
         MS_LOG(EXCEPTION) << "Unsupported attr input type: " << attr_value->ToString();
       }
@@ -4444,6 +4439,20 @@ void OnnxExporter::ExportMergeDynamicGRUV2(const FuncGraphPtr &, const CNodePtr 
   auto bias_input = GetNodeInputName(gru_node->input(kInBiasInput), node_map_ptr, graph_proto);
   auto bias_hidden = GetNodeInputName(gru_node->input(kInBiasHidden), node_map_ptr, graph_proto);
   auto init_h = GetNodeInputName(gru_node->input(kInInitH), node_map_ptr, graph_proto);
+
+  if (GetOutputType(gru_node->input(kInBiasInput)) == onnx::TensorProto_DataType_FLOAT) {
+    auto x_cast = x + "_cast";
+    AddCastOp(x, x_cast, onnx::TensorProto_DataType_FLOAT, graph_proto);
+    x = x_cast;
+
+    auto wi_cast = weight_input + "_cast";
+    AddCastOp(weight_input, wi_cast, onnx::TensorProto_DataType_FLOAT, graph_proto);
+    weight_input = wi_cast;
+
+    auto wh_cast = weight_hidden + "_cast";
+    AddCastOp(weight_hidden, wh_cast, onnx::TensorProto_DataType_FLOAT, graph_proto);
+    weight_hidden = wh_cast;
+  }
 
   auto weight_hidden_shape = dyn_cast<abstract::Shape>(gru_node->input(kInWeightHidden)->Shape())->shape();
   if (weight_hidden_shape.size() != kWeightHiddenDim) {

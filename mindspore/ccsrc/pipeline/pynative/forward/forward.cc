@@ -28,6 +28,10 @@
 #include "pipeline/pynative/predict_out_type_map.h"
 #include "include/common/utils/stub_tensor.h"
 #include "runtime/pynative/op_executor.h"
+#ifndef ENABLE_SECURITY
+#include "include/backend/debug/profiler/profiling.h"
+using mindspore::profiler::ProfilerManager;
+#endif
 
 namespace mindspore {
 namespace pynative {
@@ -86,61 +90,6 @@ MsBackendPolicy GetBackendPolicy(const std::string &device_target) {
   return backend_policy;
 }
 
-void GetSingleOpGraphInfo(const FrontendOpRunInfoPtr &op_run_info, const std::string &cur_target) {
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  const std::vector<tensor::TensorPtr> &input_tensors = op_run_info->base_op_run_info.input_tensor;
-  const std::vector<int64_t> &tensors_mask = op_run_info->base_op_run_info.input_mask;
-  if (input_tensors.size() != tensors_mask.size()) {
-    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
-                      << tensors_mask.size();
-  }
-  std::ostringstream buf;
-  buf << cur_target << "_dynamic" << op_run_info->base_op_run_info.use_dynamic_shape_process << "_";
-  buf << op_run_info->base_op_run_info.op_name << "_";
-  const auto &op_prim = op_run_info->op_prim;
-  MS_EXCEPTION_IF_NULL(op_prim);
-  bool has_hidden_side_effect = op_prim->HasAttr(GRAPH_FLAG_SIDE_EFFECT_HIDDEN);
-  for (size_t index = 0; index < input_tensors.size(); ++index) {
-    const auto &input_tensor = input_tensors[index];
-    MS_EXCEPTION_IF_NULL(input_tensor);
-    bool use_dynamic_shape_process = op_run_info->base_op_run_info.use_dynamic_shape_process;
-    if (use_dynamic_shape_process) {
-      buf << input_tensor->shape().size() << "_";
-    } else {
-      if (input_tensor->base_shape_ptr() != nullptr) {
-        buf << input_tensor->base_shape_ptr()->ToString();
-      } else {
-        buf << input_tensor->shape();
-      }
-    }
-    buf << input_tensor->data_type();
-    buf << input_tensor->padding_type();
-    // In the case of the same shape, but dtype and format are inconsistent
-    auto tensor_addr = input_tensor->device_address();
-    if (tensor_addr != nullptr && !has_hidden_side_effect) {
-      auto p_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor_addr);
-      MS_EXCEPTION_IF_NULL(p_address);
-      buf << p_address->type_id();
-      buf << p_address->format();
-    }
-    // For constant input
-    if (tensors_mask[index] == kValueNodeTensorMask) {
-      buf << common::AnfAlgo::GetTensorValueString(input_tensor);
-    }
-    buf << "_";
-  }
-  // The value of the attribute affects the operator selection
-  const auto &attr_map = op_prim->attrs();
-  (void)std::for_each(attr_map.begin(), attr_map.end(),
-                      [&buf](const auto &element) { buf << element.second->ToString(); });
-
-  // Operator with hidden side effect.
-  if (has_hidden_side_effect) {
-    buf << "_" << std::to_string(op_prim->id());
-  }
-  op_run_info->base_op_run_info.graph_info = buf.str();
-}
-
 void UpdateStubNodeAbs(const FrontendOpRunInfoPtr &op_run_info) {
   const auto &abs = op_run_info->base_op_run_info.abstract;
   MS_EXCEPTION_IF_NULL(op_run_info->stub_output);
@@ -152,19 +101,20 @@ void UpdateStubNodeAbs(const FrontendOpRunInfoPtr &op_run_info) {
                             << ", the name of operator is [" << op_name
                             << "]. Please modify or add predict type of operator in predict_out_type_map.h.";
   }
-  MS_LOG(DEBUG) << "Update abstract " << abs->ToString() << " for StubNode " << op_run_info->stub_output->id();
+  MS_LOG(DEBUG) << "Update StubNode abstract " << abs->ToString();
 }
 }  // namespace
 
-std::string ForwardExecutor::device_target() const {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  return ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+void ForwardExecutor::ClearForwardTask() {
+  if (forward_queue_ != nullptr) {
+    GilReleaseWithCheck gil_release;
+    forward_queue_->Clear();
+  }
 }
 
 void ForwardExecutor::WaitForwardTask() {
-  GilReleaseWithCheck gil_release;
   if (forward_queue_ != nullptr) {
+    GilReleaseWithCheck gil_release;
     forward_queue_->Wait();
   }
 }
@@ -173,20 +123,37 @@ bool ForwardExecutor::IsVmOp(const std::string &op_name) const {
   return kVmOperators.find(op_name) != kVmOperators.end();
 }
 
+std::string ForwardExecutor::GetCurrentCellObjId() const {
+  if (forward_cell_stack_.empty()) {
+    return "";
+  }
+  auto &cell = forward_cell_stack_.top();
+  return cell->id();
+}
+
 GradExecutorPtr ForwardExecutor::grad() const {
   auto grad_executor = grad_executor_.lock();
   MS_EXCEPTION_IF_NULL(grad_executor);
   return grad_executor;
 }
 
+void ForwardExecutor::ReInit() {
+  device_target_ = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  enable_async_ = !MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+}
+
 void ForwardExecutor::Init() {
+  // Single op run with out cell or function packed
+  if (MS_UNLIKELY(infer_operation()->only_single_op_run())) {
+    ReInit();
+  }
   if (init_) {
     return;
   }
+  init_ = true;
   MS_LOG(DEBUG) << "Init ForwardExecutor";
   compile::SetMindRTEnable();
   python_adapter::set_python_env_flag(true);
-  init_ = true;
   runtime::OpExecutor::GetInstance().RegisterForwardCallback([this]() { forward_queue_->Wait(); });
 }
 
@@ -223,7 +190,7 @@ void ForwardExecutor::RunOpForwardAsyncImpl(const FrontendOpRunInfoPtr &op_run_i
   }
   // 4. Do op grad and record op info
   // If ms function is compile, op info will not be find in second training step
-  if (!op_run_info->async_status.is_ms_function_compiling && grad()->custom_bprop_cell_count() <= 0) {
+  if (!op_run_info->async_status.is_ms_function_compiling && op_run_info->async_status.custom_bprop_cell_count <= 0) {
     grad()->ProcessOpGradInfo(op_run_info);
   }
 }
@@ -239,6 +206,7 @@ void ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
   Init();
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_LOG(DEBUG) << "RunOp name: " << op_run_info->base_op_run_info.op_name;
+  PyNativeAlgo::Common::StubNodeToValue(op_run_info);
   // 1.Set cast for inputs
   SetCastForInputs(op_run_info);
   // 2.Infer output abstract
@@ -278,14 +246,14 @@ FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args, bo
   }
   // The input and output of some operators are always static shape
   static const std::unordered_set<std::string> static_shape_op_names = {prim::kPrimNPUClearFloatStatusV2->name()};
-  if (static_shape_op_names.count(op_run_info->base_op_run_info.op_name)) {
+  if (static_shape_op_names.count(op_run_info->base_op_run_info.op_name) > 0) {
     op_run_info->base_op_run_info.use_dynamic_shape_process = false;
   }
   op_run_info->base_op_run_info.lazy_build = lazy_build_;
   PyNativeAlgo::PyParser::SetPrim(op_run_info, args[static_cast<size_t>(RunOpArgsEnum::PY_PRIM)]);
   PyNativeAlgo::PyParser::ParseOpInputByPythonObj(op_run_info, args[static_cast<size_t>(RunOpArgsEnum::PY_INPUTS)],
                                                   stub);
-  (void)op_run_prim_py_list_.emplace_back(op_run_info->op_prim);
+  op_run_info->cell_obj_id = GetCurrentCellObjId();
   return op_run_info;
 }
 
@@ -308,7 +276,9 @@ void ForwardExecutor::SetNodeAbsMapById(const std::string &id, const abstract::A
   infer_operation()->SetNodeAbsCacheById(id, abs);
 }
 
-const NodeAbsCache &ForwardExecutor::NodeAbsMap() const { return infer_operation()->node_abs_cache(); }
+AbstractBasePtr ForwardExecutor::GetNodeAbsById(const std::string &id) const {
+  return infer_operation()->GetNodeAbsById(id);
+}
 
 void ForwardExecutor::InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info) const {
   infer_operation()->DoInfer(op_run_info);
@@ -338,23 +308,23 @@ void ForwardExecutor::GetOutput(const FrontendOpRunInfoPtr &op_run_info) {
   }
 }
 
-compile::MindRTBackendPtr ForwardExecutor::GetMindRtBackend(const std::string &device_target) {
-  auto iter = mindrt_backends_.find(device_target);
-  if (iter == mindrt_backends_.end()) {
-    std::lock_guard<std::mutex> guard(pipeline::Resource::GetBackendInitMutex());
-    auto backend = std::make_shared<compile::MindRTBackend>("ms", device_target, device_id_);
-    MS_EXCEPTION_IF_NULL(backend);
-    mindrt_backends_[device_target] = backend;
-    return backend;
-  } else {
+compile::MindRTBackendPtr ForwardExecutor::GetMindRtBackend(const string &cur_device_target) {
+  const auto iter = mindrt_backends_.find(cur_device_target);
+  if (iter != mindrt_backends_.end()) {
     return iter->second;
+  } else {
+    std::lock_guard<std::mutex> guard(pipeline::Resource::GetBackendInitMutex());
+    auto backend = std::make_shared<compile::MindRTBackend>("ms", cur_device_target, device_id_);
+    MS_EXCEPTION_IF_NULL(backend);
+    mindrt_backends_[cur_device_target] = backend;
+    return backend;
   }
 }
 
 ValuePtr ForwardExecutor::RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   ValuePtr result;
-  auto backend_policy = GetBackendPolicy(device_target());
+  auto backend_policy = GetBackendPolicy(device_target_);
   if (backend_policy == kMsBackendVmOnly) {
 #ifndef ENABLE_TEST
     if (IsVmOp(op_run_info->base_op_run_info.op_name)) {
@@ -449,6 +419,9 @@ void ForwardExecutor::PrintPyObjInfo(const py::object &obj, const std::string &s
 }
 
 void ForwardExecutor::ProcessBeforeNewGraph(const py::object &obj) {
+  if (IsFirstCell()) {
+    ReInit();
+  }
   bool is_cell = py::isinstance<Cell>(obj);
   if (is_cell) {
     PushForwardCell(obj);
@@ -460,6 +433,9 @@ void ForwardExecutor::ProcessBeforeNewGraph(const py::object &obj) {
     if (grad()->is_cell_has_dynamic_inputs(obj_id)) {
       MS_LOG(DEBUG) << "obj id:" << obj_id << " set forward use dynamic shape process true";
       grad()->set_forward_use_dynamic_shape_process(true);
+#ifndef ENABLE_SECURITY
+      ProfilerManager::GetInstance()->SetNetDynamicShapeStatus();
+#endif
     }
   }
 }
@@ -485,16 +461,16 @@ void ForwardExecutor::ProcessBeforeEndGraph(const py::object &obj, bool is_cell)
     if (!grad()->grad_flag()) {
       ClearNodeAbsMap();
     }
+    if (grad()->forward_use_dynamic_shape_process()) {
+      MS_LOG(DEBUG) << "first cell run end, set forward use dynamic shape process false";
+      grad()->set_forward_use_dynamic_shape_process(false);
+    }
   }
 }
 
 void ForwardExecutor::ProcessAfterEndGraph(const py::object &obj, bool is_cell) const {
   if (IsFirstCell()) {
     ClearNodeAbsMap();
-    if (!grad()->grad_flag()) {
-      MS_LOG(DEBUG) << "first cell run end, set forward use dynamic shape process false";
-      grad()->set_forward_use_dynamic_shape_process(false);
-    }
   }
   PrintPyObjInfo(obj, kEnd, is_cell);
 }
@@ -506,7 +482,7 @@ std::string ForwardExecutor::GetCurrentDeviceTarget(const PrimitivePtr &op_prim)
   if (iter != attr_map.end()) {
     return GetValue<std::string>(iter->second);
   }
-  return device_target();
+  return device_target_;
 }
 
 void ForwardExecutor::Sync() {
@@ -515,10 +491,6 @@ void ForwardExecutor::Sync() {
   for (auto &item : mindrt_backends_) {
     MS_EXCEPTION_IF_NULL(item.second);
     item.second->SyncStream();
-  }
-  {
-    py::gil_scoped_acquire acquire;
-    op_run_prim_py_list_.clear();
   }
 }
 
@@ -542,7 +514,8 @@ ValuePtr ForwardExecutor::RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info
   CheckIfNeedSyncForHeterogeneous(cur_target);
   PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, cur_target);
   // get graph info for checking it whether existing in the cache
-  GetSingleOpGraphInfo(op_run_info, cur_target);
+  op_run_info->base_op_run_info.graph_info =
+    pynative::OpCompiler::GetInstance().GetSingleOpGraphInfo(op_run_info->base_op_run_info, op_run_info->op_prim);
   auto backend_op_run_info = std::make_shared<BackendOpRunInfo>(
     op_run_info->base_op_run_info, std::make_shared<Primitive>(*op_run_info->op_prim), true, false);
 
@@ -588,7 +561,6 @@ void ForwardExecutor::ClearRes() {
   infer_operation()->ClearConstFlagPrimCache();
   std::stack<CellPtr>().swap(forward_cell_stack_);
   mindrt_backends_.clear();
-  op_run_prim_py_list_.clear();
 }
 }  // namespace pynative
 }  // namespace mindspore

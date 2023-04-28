@@ -27,7 +27,9 @@ void ContextPyBind(const py::module &m) {
     .value("kKirinNPU", DeviceType::kKirinNPU)
     .value("kAscend", DeviceType::kAscend);
 
-  (void)py::class_<DeviceInfoContext, std::shared_ptr<DeviceInfoContext>>(m, "DeviceInfoContextBind");
+  (void)py::class_<DeviceInfoContext, std::shared_ptr<DeviceInfoContext>>(m, "DeviceInfoContextBind")
+    .def("set_provider", py::overload_cast<const std::string &>(&DeviceInfoContext::SetProvider))
+    .def("get_provider", &DeviceInfoContext::GetProvider);
 
   (void)py::class_<CPUDeviceInfo, DeviceInfoContext, std::shared_ptr<CPUDeviceInfo>>(m, "CPUDeviceInfoBind")
     .def(py::init<>())
@@ -50,6 +52,8 @@ void ContextPyBind(const py::module &m) {
     .def("get_device_type", &AscendDeviceInfo::GetDeviceType)
     .def("set_device_id", &AscendDeviceInfo::SetDeviceID)
     .def("get_device_id", &AscendDeviceInfo::GetDeviceID)
+    .def("set_rank_id", &AscendDeviceInfo::SetRankID)
+    .def("get_rank_id", &AscendDeviceInfo::GetRankID)
     .def("set_input_format",
          [](AscendDeviceInfo &device_info, const std::string &format) { device_info.SetInputFormat(format); })
     .def("get_input_format", &AscendDeviceInfo::GetInputFormat)

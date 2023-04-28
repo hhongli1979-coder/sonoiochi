@@ -256,7 +256,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
 
     Raises:
         TypeError: If `scale_sense` is neither Cell nor Tensor.
-        ValueError: If shape of `scale_sense` is neither (1,) nor ().
+        ValueError: If shape of `scale_sense` is neither :math:`(1,)` nor :math:`()`.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -310,11 +310,11 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         super(TrainOneStepWithLossScaleCell, self).__init__(network, optimizer, sens=None)
         self.hyper_map = C.HyperMap()
         self.base = Tensor(1, mstype.float32)
-        self.base0 = Tensor(0, mstype.int32)
+        self.base_int = Tensor(1, mstype.int32)
+        self.abs = P.Abs()
         self.reduce_sum = P.ReduceSum(keep_dims=False)
-        self.reduce_all = P.ReduceAll(keep_dims=False)
+        self.cast = P.Cast()
         self.less_equal = P.LessEqual()
-        self.equal = P.Equal()
         self.allreduce = P.AllReduce()
         self.is_distributed = (self.parallel_mode != ParallelMode.STAND_ALONE)
         self.gpu_target = (context.get_context("device_target") == "GPU")
@@ -423,23 +423,22 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         if not self.gpu_target:
             status = F.depend(status, compute_output)
             get_status = NPUGetFloatStatusV2()(status)
+            # sum overflow buffer elements, 0:not overflow , !=0:overflow
+            flag_sum = self.reduce_sum(get_status, (0,))
+            flag_sum = self.abs(flag_sum)
 
             if self.is_distributed:
                 # sum overflow flag over devices
-                flag_reduce = self.allreduce(get_status)
-                # get_status not equal to [0]*8 means overflow
-                flag = self.equal(self.base0, flag_reduce)
-                status = F.depend(status, flag)
+                flag_reduce = self.allreduce(flag_sum)
+                status = F.depend(status, flag_reduce)
                 clear_status = NPUClearFloatStatusV2()(status)
-                flag = F.depend(flag, clear_status)
-                overall_finite = self.reduce_all(flag)
+                flag_reduce = F.depend(flag_reduce, clear_status)
+                overflow = self.less_equal(self.base_int, flag_reduce)
             else:
-                status = F.depend(status, get_status)
+                status = F.depend(status, flag_sum)
                 clear_status = NPUClearFloatStatusV2()(status)
-                get_status = F.depend(get_status, clear_status)
-                flag = self.equal(self.base0, get_status)
-                overall_finite = self.reduce_all(flag)
-            overflow = not overall_finite
+                flag_sum = F.depend(flag_sum, clear_status)
+                overflow = self.less_equal(self.base_int, flag_sum)
         else:
             flag_sum = self.hyper_map(F.partial(_grad_overflow), compute_output)
             flag_sum = P.AddN()(flag_sum)
@@ -548,12 +547,12 @@ class _TrainPipelineWithLossScaleCell(TrainOneStepCell):
         scaling_sens = self.scale_sense
         init = self.alloc_status()
         scaling_sens_filled = C.ones_like(loss) * F.cast(scaling_sens, F.dtype(loss))
+        scaling_sens_filled = F.depend(scaling_sens_filled, self.clear_before_grad(init))
         grads = self.grad(self.network, self.weights)(*inputs, scaling_sens_filled)
         init = F.depend(init, grads)
         get_status = self.get_status(init)
         init = F.depend(init, get_status)
         flag_sum = self.reduce_sum(init, (0,))
-        loss = F.depend(loss, self.clear_before_grad(init))
         if self.opt_shard:
             grads = self.grad_reducer(grads)
             grads = self.hyper_map(F.partial(shard_grad_scale, scaling_sens * self.degree), grads, self.accu_grads)

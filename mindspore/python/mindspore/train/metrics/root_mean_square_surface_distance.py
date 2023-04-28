@@ -18,7 +18,7 @@ from __future__ import absolute_import
 from scipy.ndimage import morphology
 import numpy as np
 
-from mindspore._checkparam import Validator as validator
+from mindspore import _checkparam as validator
 from mindspore.train.metrics.metric import Metric, rearrange_inputs
 
 
@@ -53,7 +53,7 @@ class RootMeanSquareDistance(Metric):
         symmetric (bool):  Whether to calculate the symmetric average root mean square distance between
                 y_pred and y. If False, only calculates :math:`RmsSurDis(y\_pred, y)` surface distance,
                 otherwise, the mean of  distance from `y_pred` to `y` and from `y` to `y_pred`, i.e.
-                :math:`RmsSurDis({y\_pred} \leftrightarrow y)` will be returned. Default: False.
+                :math:`RmsSurDis(y\_pred \leftrightarrow y)` will be returned. Default: False.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

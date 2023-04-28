@@ -10,6 +10,10 @@ file(STRINGS "${TOP_DIR}/version.txt" MSVERSION)
 add_definitions(-DMSVERSION=\"${MSVERSION}\")
 add_compile_definitions(ENABLE_SECURITY)
 
+if(MSLITE_ENABLE_CONVERTER AND MSLITE_ENABLE_GRAPH_KERNEL)
+    add_compile_definitions(MSLITE_ENABLE_GRAPH_KERNEL)
+endif()
+
 #link_directories(${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
 
 file(GLOB GE_EXECUTOR_SRC
@@ -42,3 +46,4 @@ target_link_libraries(ascend_ge_plugin ${ge_graph} ${ge_compiler} ${acl_retr} ${
                       ${acl_runtime} ${libplatform} ${libcompress} ${libopskernel} ${libaicore_utils}
                       ${libaicpu_engine_common} ${acl} ${ge_runner} mindspore_converter mindspore_core)
 
+target_link_libraries(ascend_ge_plugin mindspore-extendrt)

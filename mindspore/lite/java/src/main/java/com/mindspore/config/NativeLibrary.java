@@ -43,8 +43,13 @@ public class NativeLibrary {
     private static final String DNNL_LIBNAME = "dnnl";
     private static final String LITE_UNIFIED_EXECUTOR_LIBNAME = "lite-unified-executor";
     private static final String MINDSPORE_LITE_JNI_LIBNAME = "mindspore-lite-jni";
-    private static final String MINDSPORE_LITE_TRAIN_LIBNAME = "mindspore-lite-train";
     private static final String MINDSPORE_LITE_TRAIN_JNI_LIBNAME = "mindspore-lite-train-jni";
+    private static final String ASCEND_KERNEL_PLUGIN_LIBNAME = "ascend_kernel_plugin";
+    private static final String ASCEND_GE_PLUGIN_LIBNAME = "ascend_ge_plugin";
+    private static final String ASCEND_PASS_PLUGIN_LIBNAME = "ascend_pass_plugin";
+    private static final String TENSORRT_PLUGIN_LIBNAME = "tensorrt_plugin";
+    private static final String MSLITE_SHARED_LIB_LIBNAME = "mslite_shared_lib";
+    private static final String TRANSFORMER_SHARED_LIB_LIBNAME = "transformer-shared";
 
     /**
      * Load function.
@@ -132,18 +137,25 @@ public class NativeLibrary {
         try {
             final File tmpDir = mkTmpDir();
             String libName = libResourceName.substring(libResourceName.lastIndexOf('/') + 1);
-            tmpDir.deleteOnExit();
 
             // copy file to tmpFile
             final File tmpFile = new File(tmpDir.getCanonicalPath(), libName);
-            tmpFile.deleteOnExit();
             LOGGER.info(String.format(Locale.ENGLISH,"extract %d bytes to %s", copyLib(libResource, tmpFile),
                     tmpFile));
             if (("lib" + MINDSPORE_LITE_LIBNAME + ".so").equals(libName)) {
                 extractLib(makeResourceName("lib" + MSPLUGIN_GE_LITERT_LIBNAME + ".so"), tmpDir);
                 extractLib(makeResourceName("lib" + RUNTIME_CONVERT_PLUGIN_LIBNAME + ".so"), tmpDir);
+                extractLib(makeResourceName("lib" + ASCEND_KERNEL_PLUGIN_LIBNAME + ".so"), tmpDir);
+                extractLib(makeResourceName("lib" + ASCEND_GE_PLUGIN_LIBNAME + ".so"), tmpDir);
+                extractLib(makeResourceName("lib" + TRANSFORMER_SHARED_LIB_LIBNAME + ".so"), tmpDir);
+                extractLib(makeResourceName("lib" + TENSORRT_PLUGIN_LIBNAME + ".so"), tmpDir);
+            } else if (("lib" + MINDSPORE_CONVERTER_LIBNAME + ".so").equals(libName)) {
+                extractLib(makeResourceName("lib" + MSLITE_SHARED_LIB_LIBNAME + ".so"), tmpDir);
+                extractLib(makeResourceName("lib" + ASCEND_PASS_PLUGIN_LIBNAME + ".so"), tmpDir);
             }
             System.load(tmpFile.toString());
+            deleteFile(tmpFile);
+            deleteFile(tmpDir);
         } catch (IOException e) {
             throw new UnsatisfiedLinkError(
                     String.format(Locale.ENGLISH,"extract library into tmp file (%s) failed.", e));
@@ -170,6 +182,7 @@ public class NativeLibrary {
     private static File mkTmpDir() {
         Long timestamp = System.currentTimeMillis();
         String dirName = "mindspore_lite_libs-" + timestamp + "-";
+        // try maximum 10 times
         for (int i = 0; i < 10; i++) {
             File tmpDir = new File(new File(System.getProperty("java.io.tmpdir")), dirName + i);
             if (tmpDir.mkdir()) {
@@ -207,6 +220,19 @@ public class NativeLibrary {
             LOGGER.info(String.format("extract %d bytes to %s", copyLib(dependLibRes, tmpDependFile), tmpDependFile));
         } catch (IOException e) {
             LOGGER.warning(String.format("extract library into tmp file (%s) failed.", e.toString()));
+        }
+    }
+
+    private static void deleteFile(File tmpFile) {
+        if (tmpFile.exists()) {
+            boolean isSuccess = tmpFile.delete();
+            if (!isSuccess) {
+                LOGGER.severe(String.format(Locale.ENGLISH, "delete tmp file : %s fail.", tmpFile));
+            } else {
+                LOGGER.severe(String.format(Locale.ENGLISH, "delete tmp file : %s success.", tmpFile));
+            }
+        } else {
+            LOGGER.severe(String.format(Locale.ENGLISH, "delete tmp file : %s not exist.", tmpFile));
         }
     }
 }

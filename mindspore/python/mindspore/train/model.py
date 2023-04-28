@@ -21,6 +21,7 @@ from functools import wraps
 import os
 import math
 import copy
+import importlib
 import numpy as np
 
 import mindspore
@@ -29,7 +30,8 @@ from mindspore.train.serialization import save_checkpoint, load_checkpoint
 from mindspore.train.callback._checkpoint import ModelCheckpoint, _chg_ckpt_file_name_if_same_exist
 from mindspore.common.tensor import Tensor
 from mindspore.train.metrics import get_metrics, get_metric_fn
-from mindspore._checkparam import check_input_data, check_output_data, Validator
+from mindspore._checkparam import check_input_data, check_output_data
+from mindspore import _checkparam as Validator
 from mindspore.train.callback import _InternalCallbackParam, RunContext, _CallbackManager, Callback, TimeMonitor
 from mindspore.train.callback import __all__ as internal_cb_names
 from mindspore import context
@@ -137,7 +139,7 @@ class Model:
               Conv3dTranspose, Dense, LSTMCell, RNNCell, GRUCell, MatMul, BatchMatMul, PReLU, ReLU, Ger].
             - "O2": Cast network to float16, keep BatchNorm run in float32, using dynamic loss scale.
             - "O3": Cast network to float16, the BatchNorm is also cast to float16, loss scale will not be used.
-            - auto: Set level to recommended level in different devices. Set level to "O2" on GPU, set
+            - "auto": Set level to recommended level in different devices. Set level to "O2" on GPU, set
               level to "O3" on Ascend. The recommended level is chosen by the expert experience, not applicable to all
               scenarios. User should specify the level for special network.
 
@@ -230,6 +232,8 @@ class Model:
         self.enable_recovery = False
         self._backbone_is_train = True
         self.need_load_ckpt = False
+        self._lite_predictor = None
+        self._mindspore_lite = None
 
     def _check_for_graph_cell(self, kwargs):
         """Check for graph cell"""
@@ -638,10 +642,15 @@ class Model:
                                  Default: 0.
         """
         is_graph = (context.get_context("mode") == context.GRAPH_MODE)
+        dataset_size = train_dataset.get_dataset_size()
+        if dataset_size // sink_size != 0:
+            logger.warning("In dataset_sink mode (dataset_size // sink_size) should equal to 0, "
+                           "it is suggested to pad/drop data or adjust sink_size. "
+                           "But got 'dataset_size': {dataset_size}, 'sink_size': {sink_size}.")
         if sink_size == -1:
             epoch_num = epoch - initial_epoch
         else:
-            epoch_num = math.ceil(epoch * sink_size / train_dataset.get_dataset_size()) - initial_epoch
+            epoch_num = math.ceil(epoch * sink_size / dataset_size) - initial_epoch
             train_dataset.__total_batch__ = (epoch - initial_epoch) * sink_size
 
         cb_params.cur_step_num = 0
@@ -658,7 +667,7 @@ class Model:
 
         self._check_enable_recovery()
         # Used to check whether need perform recovery for process which is restarted.
-        self._check_need_load_ckpt(cb_params, train_dataset.get_dataset_size(), sink_size)
+        self._check_need_load_ckpt(cb_params, dataset_size, sink_size)
         # Check whether this process is embedding cache server.
         is_embedding_cache_server = _is_role_pserver() and _cache_enable()
 
@@ -1003,7 +1012,7 @@ class Model:
             >>> dataset = create_custom_dataset()
             >>> net = Net()
             >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-            >>> loss_scale_manager = ms.FixedLossScaleManager()
+            >>> loss_scale_manager = ms.FixedLossScaleManager(1024., False)
             >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
             >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None,
             ...                  loss_scale_manager=loss_scale_manager)
@@ -1156,6 +1165,10 @@ class Model:
             >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
             >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics={"accuracy"})
             >>> model.fit(2, train_dataset, valid_dataset)
+
+        Tutorial Examples:
+            - `Advanced Encapsulation: Model - Train and Save Model
+              <https://mindspore.cn/tutorials/en/master/advanced/model.html#train-and-save-model>`_
         """
         device_target = context.get_context("device_target")
         if _is_ps_mode() and not _cache_enable() and (device_target in ["Ascend", "CPU"]) and dataset_sink_mode:
@@ -1415,6 +1428,10 @@ class Model:
             >>> loss = nn.SoftmaxCrossEntropyWithLogits()
             >>> model = Model(net, loss_fn=loss, optimizer=None, metrics={'acc'})
             >>> acc = model.eval(dataset, dataset_sink_mode=False)
+
+        Tutorial Examples:
+            - `Advanced Encapsulation: Model - Train and Save Model
+              <https://mindspore.cn/tutorials/en/master/advanced/model.html#train-and-save-model>`_
         """
         dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
 
@@ -1463,7 +1480,48 @@ class Model:
 
         return eval_result
 
-    def predict(self, *predict_data):
+    def _predict_lite(self, *predict_data):
+        """
+        Generate output predictions for the input samples using backend 'lite'.
+
+        Args:
+            predict_data (Union[Tensor, list[Tensor], tuple[Tensor]], optional):
+                The predict data, can be a single tensor,
+                a list of tensor, or a tuple of tensor.
+
+        Returns:
+            Tensor, array(s) of predictions.
+        """
+        def _get_lite_context(lite_context_input):
+            lite_context_input.target = [context.get_context("device_target")]
+            lite_context_input.cpu.thread_num = 1
+            lite_context_input.cpu.thread_affinity_mode = 2
+            return lite_context_input
+
+        if not self._mindspore_lite:
+            self._mindspore_lite = importlib.import_module('mindspore_lite')
+
+        check_input_data(*predict_data, data_class=Tensor)
+        if not self._lite_predictor:
+            lite_context = _get_lite_context(self._mindspore_lite.Context())
+            self._lite_predictor = \
+                self._mindspore_lite.lite_infer.LiteInfer(self, *predict_data, context=lite_context)
+
+        inputs = self._lite_predictor.get_inputs()
+        if len(predict_data) != len(inputs):
+            raise RuntimeError(f"For 'Model.predict', numbers of predict_data {len(predict_data)} "
+                               f"is not equal to numbers of net input {len(inputs)}")
+        for i, single_data in enumerate(predict_data):
+            inputs[i].set_data_from_numpy(single_data.asnumpy())
+        outputs: list = self._lite_predictor.predict(inputs)
+        if not outputs:
+            return Tensor(outputs)
+        if len(outputs) == 1:
+            return Tensor(outputs[0].get_data_to_numpy())
+        outputs = [Tensor(single_output.get_data_to_numpy()) for single_output in outputs]
+        return tuple(outputs)
+
+    def predict(self, *predict_data, backend=None):
         """
         Generate output predictions for the input samples.
 
@@ -1485,6 +1543,17 @@ class Model:
             >>> model = Model(Net())
             >>> result = model.predict(input_data)
         """
+        if backend == "lite":
+            # pylint: disable=broad-except
+            try:
+                return self._predict_lite(*predict_data)
+            except RuntimeError:
+                logger.warning("Lite inference failed, fallback to original inference!")
+            except ImportError:
+                logger.warning("Import mindspore_lite failed, fallback to original inference!")
+            except BaseException as e:
+                logger.warning(f"Lite inference failed, {e.__str__()}, fallback to original inference!")
+
         self._check_network_mode(self._predict_network, False)
         check_input_data(*predict_data, data_class=(int, float, str, None, Tensor))
         _parallel_predict_check()

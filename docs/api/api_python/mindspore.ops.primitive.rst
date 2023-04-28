@@ -54,7 +54,6 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     mindspore.ops.Conv3D
     mindspore.ops.Conv3DTranspose
     mindspore.ops.CTCGreedyDecoder
-    mindspore.ops.Dilation2D
     mindspore.ops.Dropout
     mindspore.ops.Dropout2D
     mindspore.ops.Dropout3D
@@ -62,8 +61,6 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     mindspore.ops.DynamicRNN
     mindspore.ops.EmbeddingLookup
     mindspore.ops.Flatten
-    mindspore.ops.FractionalMaxPoolWithFixedKsize
-    mindspore.ops.FractionalMaxPool3DWithFixedKsize
     mindspore.ops.GridSampler2D
     mindspore.ops.GridSampler3D
     mindspore.ops.LayerNorm
@@ -73,11 +70,13 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     mindspore.ops.MaxPool3D
     mindspore.ops.MaxPool3DWithArgmax
     mindspore.ops.MaxPoolWithArgmax
+    mindspore.ops.MaxPoolWithArgmaxV2
     mindspore.ops.MaxUnpool2D
+    mindspore.ops.MaxUnpool3D
     mindspore.ops.MirrorPad
     mindspore.ops.Pad
     mindspore.ops.Padding
-    mindspore.ops.PadV3
+    mindspore.ops.ResizeBicubic
     mindspore.ops.ResizeBilinear
     mindspore.ops.ResizeNearestNeighbor
 
@@ -114,10 +113,10 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.ops.CeLU
     mindspore.ops.Elu
     mindspore.ops.FastGeLU
     mindspore.ops.GeLU
+    mindspore.ops.GLU
     mindspore.ops.HShrink
     mindspore.ops.HSigmoid
     mindspore.ops.HSwish
@@ -146,7 +145,6 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     mindspore.ops.AdamWeightDecay
     mindspore.ops.AdaptiveAvgPool2D
     mindspore.ops.AdaptiveAvgPool3D
-    mindspore.ops.AdaptiveMaxPool2D
     mindspore.ops.ApplyAdadelta
     mindspore.ops.ApplyAdagrad
     mindspore.ops.ApplyAdagradDA
@@ -179,7 +177,8 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     mindspore.ops.Cdist
     mindspore.ops.EditDistance
     mindspore.ops.LpNorm
-    
+    mindspore.ops.Pdist
+
 采样算子
 ^^^^^^^^^^
 
@@ -203,20 +202,13 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     mindspore.ops.BoundingBoxDecode
     mindspore.ops.BoundingBoxEncode
     mindspore.ops.CheckValid
-    mindspore.ops.CombinedNonMaxSuppression
     mindspore.ops.CropAndResize
-    mindspore.ops.ExtractGlimpse
     mindspore.ops.ExtractVolumePatches
-    mindspore.ops.HSVToRGB
     mindspore.ops.IOU
     mindspore.ops.L2Normalize
     mindspore.ops.NMSWithMask
-    mindspore.ops.NonMaxSuppressionV3
-    mindspore.ops.ResizeArea
-    mindspore.ops.ResizeBicubic
     mindspore.ops.ResizeBilinearV2
     mindspore.ops.ROIAlign
-    mindspore.ops.ScaleAndTranslate
 
 文本处理
 ^^^^^^^^^^
@@ -236,24 +228,11 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.ops.BesselJ0
-    mindspore.ops.BesselJ1
-    mindspore.ops.BesselK0
-    mindspore.ops.BesselK0e
-    mindspore.ops.BesselK1
-    mindspore.ops.BesselK1e
-    mindspore.ops.BesselY0
-    mindspore.ops.BesselY1
     mindspore.ops.Bincount
-    mindspore.ops.Bucketize
-    mindspore.ops.Cauchy
     mindspore.ops.Cholesky
-    mindspore.ops.CholeskyInverse
-    mindspore.ops.CompareAndBitpack
     mindspore.ops.Complex
     mindspore.ops.ComplexAbs
     mindspore.ops.Cross
-    mindspore.ops.CumulativeLogsumexp
     mindspore.ops.Gcd
 
 逐元素运算
@@ -272,13 +251,24 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     mindspore.ops.Addcdiv
     mindspore.ops.Addcmul
     mindspore.ops.AddN
+    mindspore.ops.Angle
     mindspore.ops.Asin
     mindspore.ops.Asinh
     mindspore.ops.Atan
     mindspore.ops.Atan2
     mindspore.ops.Atanh
+    mindspore.ops.BesselI0
     mindspore.ops.BesselI0e
+    mindspore.ops.BesselI1
     mindspore.ops.BesselI1e
+    mindspore.ops.BesselJ0
+    mindspore.ops.BesselJ1
+    mindspore.ops.BesselK0
+    mindspore.ops.BesselK0e
+    mindspore.ops.BesselK1
+    mindspore.ops.BesselK1e
+    mindspore.ops.BesselY0
+    mindspore.ops.BesselY1
     mindspore.ops.BitwiseAnd
     mindspore.ops.BitwiseOr
     mindspore.ops.BitwiseXor
@@ -308,6 +298,7 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     mindspore.ops.LogicalAnd
     mindspore.ops.LogicalNot
     mindspore.ops.LogicalOr
+    mindspore.ops.LogicalXor
     mindspore.ops.Logit
     mindspore.ops.Mod
     mindspore.ops.Mul
@@ -315,6 +306,7 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     mindspore.ops.Neg
     mindspore.ops.NextAfter
     mindspore.ops.Polar
+    mindspore.ops.Polygamma
     mindspore.ops.Pow
     mindspore.ops.Real
     mindspore.ops.RealDiv
@@ -324,6 +316,7 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     mindspore.ops.Rsqrt
     mindspore.ops.Sign
     mindspore.ops.Sin
+    mindspore.ops.Sinc
     mindspore.ops.Sinh
     mindspore.ops.Sqrt
     mindspore.ops.Square
@@ -336,7 +329,6 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     mindspore.ops.TruncateMod
     mindspore.ops.Xdivy
     mindspore.ops.Xlogy
-    mindspore.ops.Zeta
 
 
 Reduction算子
@@ -351,14 +343,13 @@ Reduction算子
     mindspore.ops.ArgMaxWithValue
     mindspore.ops.Argmin
     mindspore.ops.ArgMinWithValue
-    mindspore.ops.EuclideanNorm
+    mindspore.ops.Median
     mindspore.ops.ReduceAll
     mindspore.ops.ReduceAny
     mindspore.ops.ReduceMax
     mindspore.ops.ReduceMean
     mindspore.ops.ReduceMin
     mindspore.ops.ReduceProd
-    mindspore.ops.ReduceStd
     mindspore.ops.ReduceSum
 
 比较算子
@@ -430,9 +421,10 @@ Tensor创建
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.Bernoulli
     mindspore.ops.Gamma
     mindspore.ops.Multinomial
-    mindspore.ops.NonDeterministicInts
+    mindspore.ops.MultinomialWithReplacement
     mindspore.ops.RandomCategorical
     mindspore.ops.RandomChoiceWithMask
     mindspore.ops.RandomGamma
@@ -440,7 +432,6 @@ Tensor创建
     mindspore.ops.Randperm
     mindspore.ops.StandardLaplace
     mindspore.ops.StandardNormal
-    mindspore.ops.TruncatedNormal
     mindspore.ops.UniformInt
     mindspore.ops.UniformReal
 
@@ -457,12 +448,9 @@ Array操作
     mindspore.ops.BatchToSpaceND
     mindspore.ops.BroadcastTo
     mindspore.ops.Cast
-    mindspore.ops.CheckNumerics
-    mindspore.ops.Coalesce
+    mindspore.ops.ChannelShuffle
     mindspore.ops.Col2Im
     mindspore.ops.Concat
-    mindspore.ops.ConjugateTranspose
-    mindspore.ops.CountNonZero
     mindspore.ops.Cummax
     mindspore.ops.Cummin
     mindspore.ops.CumProd
@@ -474,10 +462,9 @@ Array操作
     mindspore.ops.Eig
     mindspore.ops.Expand
     mindspore.ops.ExpandDims
-    mindspore.ops.FFTWithSize
     mindspore.ops.FillV2
     mindspore.ops.FloatStatus
-    mindspore.ops.FillDiagonal
+    mindspore.ops.Fmax
     mindspore.ops.Gather
     mindspore.ops.GatherD
     mindspore.ops.GatherNd
@@ -486,10 +473,12 @@ Array操作
     mindspore.ops.HistogramFixedWidth
     mindspore.ops.Hypot
     mindspore.ops.Identity
+    mindspore.ops.Igamma
     mindspore.ops.Im2Col
     mindspore.ops.IndexAdd
     mindspore.ops.IndexFill
     mindspore.ops.InplaceAdd
+    mindspore.ops.InplaceIndexAdd
     mindspore.ops.InplaceSub
     mindspore.ops.InplaceUpdate
     mindspore.ops.InplaceUpdateV2
@@ -497,10 +486,7 @@ Array操作
     mindspore.ops.IsClose
     mindspore.ops.Lcm
     mindspore.ops.LeftShift
-    mindspore.ops.Lgamma
     mindspore.ops.LogSpace
-    mindspore.ops.Lstsq
-    mindspore.ops.LuSolve
     mindspore.ops.LuUnpack
     mindspore.ops.MaskedFill
     mindspore.ops.MaskedSelect
@@ -510,27 +496,25 @@ Array操作
     mindspore.ops.MatrixSolve
     mindspore.ops.Meshgrid
     mindspore.ops.Mvlgamma
+    mindspore.ops.NanToNum
     mindspore.ops.NonZero
     mindspore.ops.ParallelConcat
     mindspore.ops.PopulationCount
     mindspore.ops.Qr
+    mindspore.ops.RandomShuffle
     mindspore.ops.Range
     mindspore.ops.Rank
     mindspore.ops.Renorm
     mindspore.ops.Reshape
-    mindspore.ops.ResizeNearestNeighborV2
     mindspore.ops.ReverseSequence
     mindspore.ops.ReverseV2
     mindspore.ops.RightShift
-    mindspore.ops.Roll
-    mindspore.ops.ScatterAddWithAxis
     mindspore.ops.ScatterNd
     mindspore.ops.ScatterNdDiv
     mindspore.ops.ScatterNdMax
     mindspore.ops.ScatterNdMin
     mindspore.ops.ScatterNdMul
     mindspore.ops.SearchSorted
-    mindspore.ops.SegmentSum
     mindspore.ops.Select
     mindspore.ops.Shape
     mindspore.ops.Size
@@ -556,7 +540,6 @@ Array操作
     mindspore.ops.Transpose
     mindspore.ops.Tril
     mindspore.ops.TrilIndices
-    mindspore.ops.Triu
     mindspore.ops.TriuIndices
     mindspore.ops.Unique
     mindspore.ops.UniqueConsecutive
@@ -680,7 +663,6 @@ Parameter操作算子
     mindspore.ops.Map
     mindspore.ops.MultitypeFuncGraph
     mindspore.ops.Partial
-    mindspore.ops.StopGradient
 
 算子信息注册
 -------------

@@ -42,6 +42,7 @@
 #include "pipeline/jit/pipeline.h"
 #include "pipeline/jit/resource.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
+#include "include/common/fallback.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "utils/ms_context.h"
@@ -54,6 +55,7 @@
 #include "frontend/operator/ops_front_infer_function.h"
 
 namespace mindspore {
+using ClassTypePtr = std::shared_ptr<parse::ClassType>;
 namespace abstract {
 namespace interpret_abstract_bool_checker {
 std::pair<bool, bool> InterpretAbstractBoolChecker(const AbstractBasePtr &cond) {
@@ -116,7 +118,6 @@ EvalResultPtr DoSignatureEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
                          MS_EXCEPTION_IF_NULL(eval_result);
                          return eval_result->abstract();
                        });
-
   // Do undetermined infer firstly.
   auto do_signature = prim_->cast_ptr<prim::DoSignaturePrimitive>();
   MS_EXCEPTION_IF_NULL(do_signature);
@@ -144,6 +145,7 @@ EvalResultPtr DoSignatureEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
     MS_LOG(EXCEPTION) << "Op: " << func->ToString() << " args size should equal to inputs size minus 1, but args size "
                       << args_conf_list.size() << ", inputs size " << out_node_inputs.size();
   }
+
   AnfNodePtrList args_inputs{out_node_inputs.begin() + 1, out_node_inputs.end()};
   AnfNodePtr new_node = nullptr;
   ScopePtr scope = out_conf->node()->scope();
@@ -173,10 +175,11 @@ static AbstractBasePtrList GetUnpackGraphSpecArgsList(AbstractBasePtrList args_a
       MS_EXCEPTION_IF_NULL(specialize_args_before_unpack[index]);
       if (specialize_args_before_unpack[index]->isa<AbstractTuple>()) {
         auto arg_tuple = specialize_args_before_unpack[index]->cast_ptr<AbstractTuple>();
-        std::transform(arg_tuple->elements().cbegin(), arg_tuple->elements().cend(),
-                       std::back_inserter(graph_specialize_args), [](AbstractBasePtr abs) { return abs; });
+        (void)std::transform(arg_tuple->elements().cbegin(), arg_tuple->elements().cend(),
+                             std::back_inserter(graph_specialize_args), [](AbstractBasePtr abs) { return abs; });
       } else if (specialize_args_before_unpack[index]->isa<AbstractDictionary>()) {
         auto arg_dict = specialize_args_before_unpack[index]->cast_ptr<AbstractDictionary>();
+        MS_EXCEPTION_IF_NULL(arg_dict);
         auto dict_elems = arg_dict->elements();
         (void)std::transform(dict_elems.cbegin(), dict_elems.cend(), std::back_inserter(graph_specialize_args),
                              [](const AbstractElementPair &item) {
@@ -1135,8 +1138,6 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
   if (prim_->prim_type() == PrimType::kPrimTypePyCheck) {
     return EvalPyCheckPrim(engine, args);
   }
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
   bool need_infer_value = std::all_of(args.begin(), args.end(), [](const AbstractBasePtr &abs) -> bool {
     MS_EXCEPTION_IF_NULL(abs);
     auto value = abs->BuildValue();
@@ -1379,7 +1380,6 @@ EvalResultPtr InterpretGetAttrNode(const AbstractBasePtrList &args_abs_list, con
   getattr_node->set_debug_info(cnode->debug_info());
   MS_LOG(DEBUG) << "getattr_node: " << getattr_node->DebugString(debug_recursive_level);
 
-  fg->ReplaceInOrder(cnode, getattr_node);
   auto eng = out_conf->engine();
   MS_EXCEPTION_IF_NULL(eng);
   auto fn_conf = eng->MakeConfig(getattr_node, out_conf->context(), out_conf->func_graph());
@@ -1426,7 +1426,9 @@ EvalResultPtr GetEvaluatedValueForNameSpaceString(const AbstractBasePtrList &arg
   MS_EXCEPTION_IF_NULL(data_value);
   MS_EXCEPTION_IF_NULL(item_value);
   if (item_value->isa<StringImm>()) {
-    item_value = std::make_shared<parse::Symbol>(item_value->cast_ptr<StringImm>()->value());
+    auto string_value = item_value->cast_ptr<StringImm>();
+    MS_EXCEPTION_IF_NULL(string_value);
+    item_value = std::make_shared<parse::Symbol>(string_value->value());
   }
   if (!item_value->isa<parse::Symbol>()) {
     MS_LOG(EXCEPTION) << "The value of the attribute could not be inferred: " << item_value->ToString();
@@ -1491,24 +1493,26 @@ EvalResultPtr GetEvaluatedValueForNameSpace(const AbstractBasePtrList &args_abs_
   MS_EXCEPTION_IF_NULL(item);
   auto data_value = data->BuildValue();
   MS_EXCEPTION_IF_NULL(data_value);
+  auto data_type = data->BuildType();
+  MS_EXCEPTION_IF_NULL(data_type);
+  std::string data_id_str = TypeIdToString(data_type->type_id());
+  if (data_value->isa<parse::ClassType>()) {
+    auto class_val = dyn_cast_ptr<parse::ClassType>(data_value);
+    auto class_obj = class_val->obj();
+    py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
+    py::object ns_obj = python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_GET_MEMBER_NAMESPACE_SYMBOL, class_obj);
+    data_value = std::make_shared<parse::NameSpace>(parse::RESOLVE_NAMESPACE_NAME_CLASS_MEMBER, ns_obj);
+    data_id_str = class_val->name();
+  }
   if (!data_value->isa<parse::NameSpace>()) {
-    auto item_value = item->BuildValue();
-    MS_EXCEPTION_IF_NULL(item_value);
-    if (data_value->isa<parse::ClassType>()) {
-      auto class_val = dyn_cast_ptr<parse::ClassType>(data_value);
-      const auto &class_name = class_val->name();
-      MS_EXCEPTION(TypeError)
-        << "Can not get attribute '" << item_value->ToString() << "' from " << class_name
-        << " in graph mode. Try using jit_class to decorate the class? "
-        << ".\nFor more details, please refer to "
-        << "https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore/mindspore.jit_class.html \n";
-    }
-    static const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
-    if (!support_fallback_runtime) {
+    static const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() == kLax);
+    if (!allow_fallback_runtime) {
       MS_EXCEPTION(TypeError) << "Do not support to get attribute from " << data_value->ToString()
                               << "\nThe first argument should be a NameSpace, but got " << data->ToString();
     }
 
+    auto item_value = item->BuildValue();
+    MS_EXCEPTION_IF_NULL(item_value);
     MS_LOG(DEBUG) << "Evaluate " << data_value->ToString() << " attribute: " << item_value->ToString()
                   << ".\nnode: " << out_conf->node()->DebugString() << "\n"
                   << trace::GetDebugInfo(out_conf->node()->debug_info());
@@ -1518,112 +1522,7 @@ EvalResultPtr GetEvaluatedValueForNameSpace(const AbstractBasePtrList &args_abs_
     }
     return res;
   }
-
-  auto item_value = item->BuildValue();
-  MS_EXCEPTION_IF_NULL(item_value);
-  auto data_type = data->BuildType();
-  MS_EXCEPTION_IF_NULL(data_type);
-  const auto &data_id_str = TypeIdToString(data_type->type_id());
   return GetEvaluatedValueForNameSpaceString(args_abs_list, data_value, out_conf, data_id_str);
-}
-
-EvalResultPtr GetEvaluatedValueForMsClassAttrOrMethod(const AbstractBasePtrList &args_abs_list,
-                                                      const ValuePtr &data_value, const AnfNodeConfigPtr &out_conf) {
-  constexpr size_t item_index = 1;
-  auto item_args = args_abs_list[item_index];
-  ValuePtr item_value = item_args->BuildValue();
-
-  MS_EXCEPTION_IF_NULL(item_value);
-  MS_EXCEPTION_IF_NULL(data_value);
-  MS_EXCEPTION_IF_NULL(out_conf);
-  // Get the name of item.
-  if (!item_value->isa<StringImm>()) {
-    MS_LOG(EXCEPTION) << "Expect a string, but got: " << item_value->ToString();
-  }
-  const auto &item_name = item_value->cast_ptr<StringImm>()->value();
-  // Get ms_class object.
-  if (!data_value->isa<parse::MsClassObject>()) {
-    MS_LOG(EXCEPTION) << "Expect a ms_class object, but got " << data_value->ToString();
-  }
-  auto ms_class = data_value->cast_ptr<parse::MsClassObject>();
-  MS_LOG(DEBUG) << "Resolve ms_class (" << ms_class->name() << ") with item " << item_name << ".";
-
-  // Get the attr/method of ms_class object.
-  auto out_node = out_conf->node();
-  FuncGraphPtr func_graph = out_node->func_graph();
-  // If the attribute is not found and the default is not set, AttributeError will be raised.
-  auto new_node = parse::ResolveMsClassWithAttr(func_graph->manager(), ms_class->obj(), item_name, out_node);
-  if (new_node == nullptr) {
-    constexpr auto max_args_len = 3;
-    bool has_default = (args_abs_list.size() == max_args_len);
-    if (!has_default) {
-      MS_EXCEPTION(AttributeError) << py::str(ms_class->obj()) << " object has no attribute: " << item_name << ".";
-    }
-    constexpr auto default_index = 3;
-    auto out_cnode = out_node->cast_ptr<CNode>();
-    MS_EXCEPTION_IF_NULL(out_cnode);
-    new_node = out_cnode->inputs()[default_index];
-  }
-
-  func_graph->ReplaceInOrder(out_node, new_node);
-  AnalysisEnginePtr eng = out_conf->engine();
-  MS_EXCEPTION_IF_NULL(eng);
-  AnfNodeConfigPtr fn_conf = eng->MakeConfig(new_node, out_conf->context(), out_conf->func_graph());
-  return eng->ForwardConfig(out_conf, fn_conf);
-}
-
-EvalResultPtr GetEvaluatedValueForFuncGraphAttrOrMethod(const AbstractBasePtrList &args_abs_list,
-                                                        const FuncGraphPtr &func_value,
-                                                        const AnfNodeConfigPtr &out_conf) {
-  constexpr size_t item_index = 1;
-  auto item_args = args_abs_list[item_index];
-  ValuePtr item_value = item_args->BuildValue();
-
-  MS_EXCEPTION_IF_NULL(item_value);
-  MS_EXCEPTION_IF_NULL(func_value);
-  if (!item_value->isa<StringImm>()) {
-    MS_LOG(EXCEPTION) << "Expect a string, but got: " << item_value->ToString();
-  }
-  auto python_obj = func_value->python_obj();
-  if (python_obj == nullptr) {
-    return nullptr;
-  }
-  auto wrapper_obj = dyn_cast_ptr<parse::PyObjectWrapper>(python_obj);
-  MS_EXCEPTION_IF_NULL(wrapper_obj);
-  py::object real_python_obj = wrapper_obj->obj();
-  const auto &py_obj_str = py::str(real_python_obj);
-  MS_LOG(DEBUG) << "item_value: " << item_value->ToString() << ", func_value: " << func_value->ToString()
-                << ", real_python_obj: " << py_obj_str;
-  if (py::isinstance<Cell>(real_python_obj)) {
-    py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
-    py::object ns_obj =
-      python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_GET_MEMBER_NAMESPACE_SYMBOL, real_python_obj);
-    auto ns = std::make_shared<parse::NameSpace>(parse::RESOLVE_NAMESPACE_NAME_CLASS_MEMBER, ns_obj);
-    return GetEvaluatedValueForNameSpaceString(args_abs_list, ns, out_conf, py_obj_str);
-  }
-  if (py::hasattr(real_python_obj, PYTHON_MS_CLASS)) {
-    auto out_node = out_conf->node();
-    auto out_cnode = out_node->cast_ptr<CNode>();
-    MS_EXCEPTION_IF_NULL(out_cnode);
-    auto fg = out_cnode->func_graph();
-    std::string item_name = item_value->cast_ptr<StringImm>()->value();
-    auto new_node = parse::ResolveMsClassWithAttr(fg->manager(), real_python_obj, item_name, out_node);
-    if (new_node == nullptr) {
-      constexpr auto max_args_len = 3;
-      bool has_default = (args_abs_list.size() == max_args_len);
-      if (!has_default) {
-        MS_EXCEPTION(AttributeError) << py::str(real_python_obj) << " object has no attribute: " << item_name << ".";
-      }
-      constexpr auto default_index = 3;
-      new_node = out_cnode->inputs()[default_index];
-    }
-    fg->ReplaceInOrder(out_node, new_node);
-    AnalysisEnginePtr eng = out_conf->engine();
-    MS_EXCEPTION_IF_NULL(eng);
-    AnfNodeConfigPtr fn_conf = eng->MakeConfig(new_node, out_conf->context(), out_conf->func_graph());
-    return eng->ForwardConfig(out_conf, fn_conf);
-  }
-  return nullptr;
 }
 
 EvalResultPtr GetEvaluatedValueForPrimitiveAttr(const AbstractBasePtrList &args_abs_list,
@@ -1704,7 +1603,7 @@ bool IsPyExecuteData(const AbstractBasePtr &data_abstract) {
 
 void CheckObjAttrValid(const TypePtr &data_type, const std::string &item_name, const AbstractBasePtr &data_args) {
   // Check if the obj's attr is invalid or decoratored by @jit_forbidden_register
-  std::string data_type_str = TypeIdLabel(data_type->type_id());
+  std::string data_type_str = TypeIdLabel(NormalizeTypeId(data_type->type_id()));
   if (data_args->isa<AbstractRefTensor>()) {
     data_type_str = "Parameter";
   }
@@ -1744,7 +1643,9 @@ EvalResultPtr GetEvaluatedValueForBuiltinTypeAttrOrMethod(const AnalysisEnginePt
   if (!item_value->isa<StringImm>()) {
     MS_LOG(EXCEPTION) << "Expect a string, but got: " << item_value->ToString();
   }
-  std::string item_name = item_value->cast_ptr<StringImm>()->value();
+  auto item_str = item_value->cast_ptr<StringImm>();
+  MS_EXCEPTION_IF_NULL(item_str);
+  std::string item_name = item_str->value();
   REQUIRE_TYPE require_type = REQUIRE_TYPE::METHOD;
   Any require = pipeline::Resource::GetMethodPtr(data_type->type_id(), item_name);
   if (require.empty()) {
@@ -1753,8 +1654,8 @@ EvalResultPtr GetEvaluatedValueForBuiltinTypeAttrOrMethod(const AnalysisEnginePt
       constexpr auto max_args_len = 3;
       bool has_default = (args_abs_list.size() == max_args_len);
       if (!has_default) {
-        static const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
-        if (!support_fallback_runtime) {
+        static const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() == kLax);
+        if (!allow_fallback_runtime) {
           MS_EXCEPTION(AttributeError) << data_type->ToString() << " object has no attribute: " << item_name;
         }
 
@@ -1805,29 +1706,12 @@ EvalResultPtr GetEvaluatedValueForBuiltinTypeAttrOrMethod(const AnalysisEnginePt
   return StaticGetterInferred(converted_value, data_conf, out_conf, require_type);
 }
 
-ValuePtr GetMsClassObject(const AbstractBasePtr &abs) {
-  MS_EXCEPTION_IF_NULL(abs);
-  if (!abs->isa<abstract::PartialAbstractClosure>()) {
-    return nullptr;
-  }
-  auto partial_abs = abs->cast_ptr<abstract::PartialAbstractClosure>();
-  auto fn = partial_abs->fn();
-  if (!fn->isa<abstract::PrimitiveAbstractClosure>()) {
-    return nullptr;
-  }
-  // Check if type is kObjectTypeClass.
-  auto args = partial_abs->args();
-  if (args.size() > 0) {
-    constexpr size_t first_input_index = 0;
-    auto first_arg = args[first_input_index];
-    MS_EXCEPTION_IF_NULL(first_arg);
-    auto type = first_arg->BuildType();
-    MS_EXCEPTION_IF_NULL(type);
-    if (type->type_id() == kObjectTypeClass) {
-      return first_arg->BuildValue();
-    }
-  }
-  return nullptr;
+EvalResultPtr GetClassAttrFromPyObject(const py::object &cls_obj, const std::string &cls_name,
+                                       const AbstractBasePtrList &args_abs_list, const AnfNodeConfigPtr &out_conf) {
+  py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
+  py::object ns_obj = python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_GET_MEMBER_NAMESPACE_SYMBOL, cls_obj);
+  auto ns = std::make_shared<parse::NameSpace>(parse::RESOLVE_NAMESPACE_NAME_CLASS_MEMBER, ns_obj);
+  return GetEvaluatedValueForNameSpaceString(args_abs_list, ns, out_conf, cls_name);
 }
 
 EvalResultPtr GetFuncAbstractAttr(const AbstractFunctionPtr &data_args, const AbstractBasePtrList &args_abs_list,
@@ -1835,18 +1719,39 @@ EvalResultPtr GetFuncAbstractAttr(const AbstractFunctionPtr &data_args, const Ab
   if (data_args == nullptr) {
     return nullptr;
   }
-  // Get attribute or method of PartialAbstractClosure, the object is class object decorated with 'jit_class'.
-  auto class_value = GetMsClassObject(data_args);
-  if (class_value != nullptr) {
-    return GetEvaluatedValueForMsClassAttrOrMethod(args_abs_list, class_value, out_conf);
+  // Get attribute or method of PartialAbstractClosure, the object could be nn.Cell/ms_class object.
+  auto data_partial = dyn_cast_ptr<PartialAbstractClosure>(data_args);
+  if (data_partial != nullptr) {
+    const auto &partial_args = data_partial->args();
+    auto prim_abs = dyn_cast_ptr<PrimitiveAbstractClosure>(data_partial->fn());
+    if (prim_abs != nullptr && !partial_args.empty()) {
+      const auto &prim_name = prim_abs->prim()->name();
+      if (prim_name == prim::kPrimCreateInstance->name() || prim_name == prim::kPrimCallInstance->name()) {
+        constexpr size_t class_index = 0;
+        auto class_val = partial_args[class_index]->BuildValue();
+        MS_EXCEPTION_IF_NULL(class_val);
+        auto wrapper = dyn_cast_ptr<parse::PyObjectWrapper>(class_val);
+        MS_EXCEPTION_IF_NULL(wrapper);
+        return GetClassAttrFromPyObject(wrapper->obj(), wrapper->name(), args_abs_list, out_conf);
+      }
+    }
+    return nullptr;
   }
-  // Get attribute or method of FuncGraphAbstractClosure, the object could be Cell/ms_class object.
+  // Get attribute or method of FuncGraphAbstractClosure, the object could be nn.Cell/ms_class object.
   auto data_func_graph = dyn_cast_ptr<FuncGraphAbstractClosure>(data_args);
   if (data_func_graph != nullptr) {
-    auto res = GetEvaluatedValueForFuncGraphAttrOrMethod(args_abs_list, data_func_graph->func_graph(), out_conf);
-    if (res != nullptr) {
-      return res;
+    auto func_value = data_func_graph->func_graph();
+    MS_EXCEPTION_IF_NULL(func_value);
+    auto python_obj = func_value->python_obj();
+    if (python_obj != nullptr) {
+      auto wrapper = dyn_cast_ptr<parse::PyObjectWrapper>(python_obj);
+      MS_EXCEPTION_IF_NULL(wrapper);
+      auto cls_obj = wrapper->obj();
+      if (py::isinstance<Cell>(cls_obj) || py::hasattr(cls_obj, PYTHON_MS_CLASS)) {
+        return GetClassAttrFromPyObject(cls_obj, wrapper->name(), args_abs_list, out_conf);
+      }
     }
+    return nullptr;
   }
   return GetEvaluatedValueForPrimitiveAttr(args_abs_list, data_args);
 }
@@ -1874,8 +1779,8 @@ EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePt
     MS_LOG(EXCEPTION) << "The value of the attribute could not be inferred: " << item_value->ToString();
   }
 
-  static const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
-  if (!support_fallback_runtime && data_args->isa<abstract::AbstractScalar>()) {
+  static const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() == kLax);
+  if (!allow_fallback_runtime && data_args->isa<abstract::AbstractScalar>()) {
     ValuePtr data_value = data_args->BuildValue();
     if (data_value->isa<parse::InterpretedObject>()) {
       auto obj = ValueToPyData(data_value);
@@ -1889,7 +1794,7 @@ EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePt
   }
 
   constexpr auto max_args_size = 3;
-  if (!support_fallback_runtime && args_abs_list.size() == max_args_size) {
+  if (!allow_fallback_runtime && args_abs_list.size() == max_args_size) {
     constexpr size_t default_index = 2;
     auto default_args = args_abs_list[default_index];
     if (default_args->isa<abstract::AbstractScalar>()) {
@@ -1923,12 +1828,12 @@ EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePt
 }
 }  // namespace
 
-EvalResultPtr ConstexprEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_spec_list,
+EvalResultPtr ConstexprEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list,
                                            const ConfigPtr &, const AnfNodeConfigPtr &out_conf) {
   // Consider all primitive implemented python infer() real use the tuple/list arguments.
-  CheckSequenceArgumentForPythonPrimitive(prim_py_, args_spec_list);
+  CheckSequenceArgumentForPythonPrimitive(prim_py_, args_abs_list);
   MS_EXCEPTION_IF_NULL(prim_py_);
-  auto py_args = PreparePyInputs(args_spec_list);
+  auto py_args = PreparePyInputs(args_abs_list);
   prim_py_->BeginRecordAddAttr();
   py::dict output = prim_py_->RunInfer(py_args);
   prim_py_->EndRecordAddAttr();
@@ -1966,7 +1871,7 @@ EvalResultPtr ConstexprEvaluator::EvalPrim(const AnalysisEnginePtr &engine, cons
   }
   // If all inputs are constant value, use python prim evaluator.
   // Ensure input arguments are evaluated.
-  auto res_abstract = EvalUndeterminedArgs(args_spec_list);
+  auto res_abstract = EvalUndeterminedArgs(args_abs_list);
   if (res_abstract != nullptr) {
     MS_LOG(DEBUG) << "PythonPrimEvaluator eval Undetermined";
     return res_abstract;
@@ -1974,7 +1879,7 @@ EvalResultPtr ConstexprEvaluator::EvalPrim(const AnalysisEnginePtr &engine, cons
   auto forbid_reuse = prim_py_->HasAttr(GRAPH_FLAG_FORBID_REUSE_RESULT);
   if (!forbid_reuse) {
     // Try to get infer result from evaluator cache.
-    EvalResultPtr eval_result = evaluator_cache_mgr_->GetValue(args_spec_list);
+    EvalResultPtr eval_result = evaluator_cache_mgr_->GetValue(args_abs_list);
     if (eval_result != nullptr) {
       return std::make_shared<EvalResult>(eval_result->abstract()->Clone(), eval_result->attribute());
     }
@@ -1984,7 +1889,7 @@ EvalResultPtr ConstexprEvaluator::EvalPrim(const AnalysisEnginePtr &engine, cons
   auto res_abs = PyInferRes2Abstract(prim_py_, output);
   MS_LOG(DEBUG) << "Python InferTensor result abstract: " << res_abs->ToString();
   EvalResultPtr eval_result = std::make_shared<EvalResult>(res_abs, std::make_shared<AttrValueMap>(added_attrs));
-  evaluator_cache_mgr_->SetValue(args_spec_list, eval_result);
+  evaluator_cache_mgr_->SetValue(args_abs_list, eval_result);
   return eval_result;
 }
 
@@ -2066,30 +1971,37 @@ EvalResultPtr PyExecuteEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abst
   const std::string &script = script_obj->value();
   // Call python script string.
   MS_LOG(DEBUG) << "Call script: " << script << ", args: " << args_abs_list;
-
-  // when return value should be none
-  constexpr auto data_type = "__py_execute_no_return_type__";
-  if (current_interpret_node->has_user_data(data_type)) {
-    auto type = current_interpret_node->user_data<Type>(data_type);
-    if (type->isa<TypeNone>()) {
-      AbstractBasePtr res = std::make_shared<abstract::AbstractNone>();
-      res->set_value(kValueAny);
-      auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
-      evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
-      return infer_result;
-    }
-  }
+  // Make abstract by type and shape.
   AbstractBasePtr res = nullptr;
-  if (current_interpret_node->has_user_data("__py_execute_tensor_type__") &&
-      current_interpret_node->has_user_data("__py_execute_tensor_shape__")) {
-    const auto &type = current_interpret_node->user_data<Type>("__py_execute_tensor_type__");
-    MS_LOG(DEBUG) << "type: " << type->ToString();
+  // Support Tensor annotation type. Add list and tuple here later.
+  const auto &type = GetJitAnnotationTypeFromComment(current_interpret_node);
+  TypePtr dtype = nullptr;
+  if (type != nullptr && type->isa<TensorType>()) {
+    dtype = type->cast<TensorTypePtr>()->element();
+  }
+  if (dtype != nullptr) {
+    res = std::make_shared<AbstractTensor>(dtype, std::make_shared<Shape>(ShapeVector({Shape::kShapeRankAny})));
+  } else if (current_interpret_node->has_user_data("__py_execute_tensor_type__") &&
+             current_interpret_node->has_user_data("__py_execute_tensor_shape__")) {
+    const auto &preset_type = current_interpret_node->user_data<Type>("__py_execute_tensor_type__");
+    MS_LOG(DEBUG) << "preset_type: " << preset_type->ToString();
     const auto &shape = current_interpret_node->user_data<BaseShape>("__py_execute_tensor_shape__");
     MS_LOG(DEBUG) << "shape: " << shape->ToString();
-    res = std::make_shared<AbstractTensor>(type, shape);
+    res = std::make_shared<AbstractTensor>(preset_type, shape);
   } else {
     res = std::make_shared<AbstractAny>();
   }
+
+  if (current_interpret_node->has_user_data(kPyObject)) {
+    MS_LOG(DEBUG) << "Current PyExecute node has python object, attach it to the abstract.";
+    res->set_user_data<py::object>(kPyObject, current_interpret_node->user_data<py::object>(kPyObject));
+  }
+
+  auto prim = GetCNodePrimitive(current_interpret_node);
+  if (prim->HasAttr("is_raise_prim")) {
+    res->set_user_data("__raise_flag__", MakeValue(true));
+  }
+
   auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
   evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
   return infer_result;
@@ -2234,6 +2146,91 @@ class GetAttrEvaluator : public TransitionPrimEvaluator {
     // may add different entry to anfnode_config_map, like getattr primitive;
     evaluator_cache_mgr_->SetValue(args_abs_list, res);
     return res;
+  }
+};
+
+class SetAttrEvaluator : public TransitionPrimEvaluator {
+ public:
+  SetAttrEvaluator() : TransitionPrimEvaluator("SetAttrEvaluator") {}
+  ~SetAttrEvaluator() override = default;
+  MS_DECLARE_PARENT(SetAttrEvaluator, TransitionPrimEvaluator);
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list,
+                         const ConfigPtr &in_conf0, const AnfNodeConfigPtr &out_conf) override {
+    constexpr size_t args_size = 3;
+    constexpr size_t obj_index = 0;
+    constexpr size_t attr_index = 1;
+    constexpr size_t target_index = 2;
+    constexpr auto class_obj_str = "__class_obj__";
+    constexpr auto attr_name_str = "__attr_name__";
+    constexpr auto target_obj_str = "__target_obj_str__";
+    auto res_abstract = EvalUndeterminedArgs(args_abs_list);
+    if (res_abstract != nullptr) {
+      MS_LOG(DEBUG) << "SetAttrEvaluator eval Undetermined";
+      return res_abstract;
+    }
+    if (args_abs_list.size() != args_size) {
+      MS_LOG(EXCEPTION) << "For Primitive SetAttr, the input size should be " << args_size
+                        << ", but got size:" << args_abs_list.size();
+    }
+    auto attr_abs = args_abs_list[attr_index];
+    auto attr_abs_type = attr_abs->BuildType();
+    MS_EXCEPTION_IF_NULL(attr_abs_type);
+    auto type_id = attr_abs_type->type_id();
+    if (type_id != TypeId::kObjectTypeString) {
+      MS_EXCEPTION(TypeError) << "setattr(): attribute name must be string but got: " << TypeIdToString(type_id);
+    }
+
+    auto out_node = out_conf->node();
+    MS_EXCEPTION_IF_NULL(out_node);
+    auto out_cnode = dyn_cast<CNode>(out_node);
+    MS_EXCEPTION_IF_NULL(out_cnode);
+    FuncGraphPtr func_graph = out_node->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+
+    // Script
+    std::stringstream script_buffer;
+    script_buffer << "__import__('mindspore').common._utils.ms_setattr(" << class_obj_str << ", " << attr_name_str
+                  << ", " << target_obj_str << ")";
+    const std::string &script = script_buffer.str();
+    const auto script_str = std::make_shared<StringImm>(script);
+    auto script_node = NewValueNode(script_str);
+
+    // Pack local parameters keys.
+    const auto class_obj_node = NewValueNode(std::make_shared<StringImm>(class_obj_str));
+    const auto attr_name_node = NewValueNode(std::make_shared<StringImm>(attr_name_str));
+    const auto target_obj_node = NewValueNode(std::make_shared<StringImm>(target_obj_str));
+    std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
+    (void)key_value_names_list.emplace_back(class_obj_node);
+    (void)key_value_names_list.emplace_back(attr_name_node);
+    (void)key_value_names_list.emplace_back(target_obj_node);
+    const auto key_value_name_tuple = func_graph->NewCNode(key_value_names_list);
+
+    // Pack the local parameters values
+    auto obj_node = out_cnode->input(obj_index + 1);
+    auto attr_node = out_cnode->input(attr_index + 1);
+    auto target_node = out_cnode->input(target_index + 1);
+    std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple), obj_node, attr_node, target_node};
+    const auto key_value_tuple = func_graph->NewCNode(key_value_list);
+    AnfNodePtrList ret_inputs{NewValueNode(prim::kPrimPyExecute), script_node, key_value_name_tuple, key_value_tuple};
+    auto new_node = func_graph->NewCNode(ret_inputs);
+    MS_LOG(DEBUG) << "create setattr pyexecute node: " << new_node->DebugString();
+
+    // Attach result abstract to pyexecute node user data.
+    auto obj_abs = args_abs_list[obj_index];
+    if (!obj_abs->has_user_data(kPyObject)) {
+      MS_LOG(EXCEPTION) << "For setattr, the first input should attach python object.";
+    }
+    auto origin_obj = obj_abs->user_data<PyExecObject>(kPyObject);
+    auto new_obj = std::make_shared<PyExecObject>();
+    new_obj->obj = origin_obj->obj;
+    new_obj->changed = true;
+    new_node->set_user_data<PyExecObject>(kPyObject, new_obj);
+
+    func_graph->ReplaceInOrder(out_node, new_node);
+    AnalysisEnginePtr eng = out_conf->engine();
+    MS_EXCEPTION_IF_NULL(eng);
+    AnfNodeConfigPtr fn_conf = eng->MakeConfig(new_node, out_conf->context(), out_conf->func_graph());
+    return eng->ForwardConfig(out_conf, fn_conf, false);
   }
 };
 
@@ -2517,8 +2514,8 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
       MS_EXCEPTION_IF_NULL(local_abs_val);
       auto py_data_name = py::str(ValueToPyData(name->BuildValue()));
       if (local_abs_val == kValueAny) {
-        static const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
-        if (support_fallback_runtime) {
+        static const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() == kLax);
+        if (allow_fallback_runtime) {
           MS_LOG(INFO) << "When using JIT Fallback to handle script '" << script
                        << "', the inputs should be constant, but found variable '" << py_data_name
                        << "' to be nonconstant. To convert to PyExecute() afterwards";
@@ -2742,11 +2739,33 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
   MS_DECLARE_PARENT(RaiseEvaluator, TransitionPrimEvaluator);
   EvalResultPtr EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
                          const AnfNodeConfigPtr &out_conf) override {
+    // Handle for DDE.
+    for (size_t i = 0; i < args_abs_list.size(); ++i) {
+      MS_EXCEPTION_IF_NULL(args_abs_list[i]);
+      if (args_abs_list[i]->isa<abstract::AbstractSequence>()) {
+        MS_LOG(DEBUG) << "Primitive \'Raise\' is consuming tuple/list arguments[" << i
+                      << "]: " << args_abs_list[i]->ToString();
+        SetSequenceElementsUseFlagsRecursively(args_abs_list[i], true);
+      }
+    }
     // initialize member variable to avoid problems caused by reusing instance.
     num_str_ = 0;
     keys_ = {NewValueNode(prim::kPrimMakeTuple)};
     values_ = {NewValueNode(prim::kPrimMakeTuple)};
     auto node = out_conf->node();
+    AnalysisEnginePtr eng = out_conf->engine();
+    MS_EXCEPTION_IF_NULL(eng);
+    if (node->has_user_data("__raise_flag__")) {
+      TypePtr type = kFloat64;
+      ShapeVector shp;
+      (void)shp.emplace_back(Shape::kShapeRankAny);
+      BaseShapePtr shape = std::make_shared<Shape>(shp);
+      AbstractBasePtr res = std::make_shared<AbstractTensor>(type, shape);
+      res->set_user_data("__raise_flag__", MakeValue(true));
+      auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
+      evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
+      return infer_result;
+    }
     MS_EXCEPTION_IF_NULL(node);
     auto cur_graph = node->func_graph();
     MS_EXCEPTION_IF_NULL(cur_graph);
@@ -2755,7 +2774,7 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
       MS_LOG(EXCEPTION) << "No active exception to reraise.";
     }
 
-    std::string exception_type = GetExceptionType(args_abs_list[0]);
+    std::string exception_type = GetExceptionType(args_abs_list[0], node);
     has_variable_ = false;
     size_t index_begin = 2;
     auto cnode = node->cast_ptr<CNode>();
@@ -2776,7 +2795,7 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
       exception_string = key;
     }
     // Processed in units of nodes. Raise ValueError(xxxx)
-    for (size_t index = index_begin; index < inputs.size(); ++index) {
+    for (size_t index = index_begin; index < inputs.size() - 1; ++index) {
       const auto input = inputs[index];
       auto input_abs = args_abs_list[index - 1];
       MS_EXCEPTION_IF_NULL(input_abs);
@@ -2789,11 +2808,12 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
       if (need_symbol) {
         exception_string += "'";
       }
-      if (index != inputs.size() - 1) {
+      constexpr auto end_index = 2;
+      if (index < inputs.size() - end_index) {
         exception_string += ", ";
       }
     }
-    bool need_out_symbol = inputs.size() > 3;
+    bool need_out_symbol = inputs.size() > 4;
     if (need_out_symbol) {
       exception_string = "(" + exception_string + ")";
     }
@@ -2811,7 +2831,6 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
     const std::string error_msg =
       "__import__('mindspore').common._utils.raise_func(" + exception_type + "," + exception_string + ")";
     const auto script_str = std::make_shared<StringImm>(error_msg);
-
     // Pack local parameter keys
     const auto key_value_name_tuple = cur_graph->NewCNodeInOrder(keys_);
 
@@ -2819,21 +2838,19 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
     const auto key_value_tuple = cur_graph->NewCNodeInOrder(values_);
 
     // Build the PyExecute node for raise error.
-    const auto raise_error_node = cur_graph->NewCNode(
-      {NewValueNode(prim::kPrimPyExecute), NewValueNode(script_str), key_value_name_tuple, key_value_tuple});
-    auto none_type = std::make_shared<TypeNone>();
-    raise_error_node->set_user_data<Type>("__py_execute_no_return_type__", none_type);
-    cur_graph->ReplaceInOrder(node, raise_error_node);
+    auto prim = prim::kPrimRaise;
+    (void)prim->AddAttr(GRAPH_FLAG_SIDE_EFFECT_IO, MakeValue(true));
+    const auto raise_error_node =
+      cur_graph->NewCNodeInOrder({NewValueNode(prim), NewValueNode(script_str), key_value_name_tuple, key_value_tuple});
+
+    // Avoid entering the Evaluator process multiple times.
+    raise_error_node->set_user_data("__raise_flag__", std::make_shared<bool>(true));
+    raise_error_node->set_debug_info(node->debug_info());
 
     // Set isolated side effect flag for raise node.
-    const auto &manager = cur_graph->manager();
-    manager->Replace(node, raise_error_node);
     raise_error_node->set_has_side_effect_node(true);
     cur_graph->set_has_side_effect_node(true);
     MS_LOG(DEBUG) << "Found Side Effect Primitive CNode: " << raise_error_node->DebugString();
-
-    AnalysisEnginePtr eng = out_conf->engine();
-    MS_EXCEPTION_IF_NULL(eng);
     AnfNodeConfigPtr fn_conf = eng->MakeConfig(raise_error_node, out_conf->context(), out_conf->func_graph());
     return eng->ForwardConfig(out_conf, fn_conf, false);
   }
@@ -2843,7 +2860,6 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
   std::vector<AnfNodePtr> keys_;
   std::vector<AnfNodePtr> values_;
   bool has_variable_ = false;
-  // string need add quotation marks
   void CheckHasVariable(const AbstractBasePtr &arg) {
     if (arg->isa<abstract::AbstractSequence>()) {
       auto arg_tuple = arg->cast_ptr<abstract::AbstractSequence>();
@@ -2862,7 +2878,7 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
   }
   void RaiseConstant(const std::string &type, const std::string &exception_string = "") {
     auto iter = exception_types_map.find(type);
-    if (iter == exception_types_map.end()) {
+    if (iter == exception_types_map.end() && keys_.size() <= 1) {
       MS_LOG(EXCEPTION) << "Unsupported exception type: " << type
                         << ". Raise only support some Python standard exception types: "
                         << SupportedExceptionsToString();
@@ -2874,6 +2890,7 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
       MS_EXCEPTION(error_type) << exception_string;
     }
   }
+  // string need add quotation marks
   bool CheckNeedSymbol(const AnfNodePtr &, const AbstractBasePtr &abs) const {
     MS_EXCEPTION_IF_NULL(abs);
     bool need_symbol = false;
@@ -2909,7 +2926,8 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
     MS_EXCEPTION_IF_NULL(arg);
     if (arg->isa<abstract::AbstractSequence>() && !IsPrimitiveCNode(input, prim::kPrimGetAttr)) {
       return GetTupleOrListString(arg, input, node, need_comma, need_symbol);
-    } else if (arg->BuildValue() == kValueAny || arg->isa<abstract::AbstractTensor>()) {
+    } else if (arg->BuildValue() == kValueAny || arg->isa<abstract::AbstractTensor>() ||
+               IsPrimitiveCNode(input, prim::kPrimGetAttr)) {
       std::string key = "__internal_error_value" + std::to_string(num_str_) + "__";
       num_str_ += 1;
       if (need_symbol) {
@@ -2921,9 +2939,11 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
       (void)values_.emplace_back(input);
     } else if (arg->isa<abstract::AbstractDictionary>()) {
       MS_LOG(EXCEPTION) << "Dictionary type is currently not supporting";
-    } else {
+    } else if (arg->isa<abstract::AbstractScalar>()) {
       // Process raise ValueError
       exception_str += GetScalarStringValue(arg, node);
+    } else {
+      MS_LOG(EXCEPTION) << "Unexpected abstract: " << arg->ToString();
     }
     return exception_str;
   }
@@ -2961,11 +2981,6 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
       }
     }
     auto cnode = input->cast_ptr<CNode>();
-    if (arg_tuple_elements.size() >= cnode->inputs().size()) {
-      MS_LOG(EXCEPTION) << "size of cnode should be greater than arg_tuple_elements. "
-                        << "but got cnode size: " << cnode->inputs().size()
-                        << " arg_tuple_elements size: " << arg_tuple_elements.size();
-    }
     bool not_variable = !has_variable_;
     if (has_variable_) {
       not_variable = (arg->BuildValue() != kValueAny) || IsValueNode<prim::DoSignaturePrimitive>(cnode->input(0));
@@ -2974,6 +2989,11 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
       auto &element = arg_tuple_elements[index];
       if (has_variable_) {
         auto inputs = cnode->inputs();
+        if (arg_tuple_elements.size() >= cnode->inputs().size()) {
+          MS_LOG(EXCEPTION) << "Size of cnode should be greater than arg_tuple_elements, "
+                            << "but got cnode size: " << cnode->inputs().size()
+                            << " arg_tuple_elements size: " << arg_tuple_elements.size();
+        }
         auto inputs_in_tuple = inputs[index + 1];
         exception_str += GetExceptionString(element, inputs_in_tuple, node, need_comma, need_symbol);
       } else {
@@ -2993,8 +3013,19 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
     return exception_str;
   }
 
-  std::string GetExceptionType(const AbstractBasePtr &abs) const {
+  std::string GetExceptionType(const AbstractBasePtr &abs, const AnfNodePtr &node) {
     MS_EXCEPTION_IF_NULL(abs);
+    auto cnode = node->cast_ptr<CNode>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    const auto &inputs = cnode->inputs();
+    auto clt = GetValueNode<ClassTypePtr>(inputs[inputs.size() - 1]);
+    if (clt != nullptr) {
+      const auto &class_name = clt->name();
+      auto begin = class_name.find("'") + 1;
+      auto end = class_name.substr(begin).find("'");
+      auto class_type = class_name.substr(begin, end);
+      return class_type;
+    }
     std::string str;
     if (abs->isa<abstract::AbstractScalar>()) {
       auto scalar = abs->cast_ptr<abstract::AbstractScalar>();
@@ -3003,8 +3034,12 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
       MS_EXCEPTION_IF_NULL(scalar_value);
       if (scalar_value->isa<StringImm>()) {
         str = GetValue<std::string>(scalar_value);
+        if (GetValueNode<StringImmPtr>(inputs[inputs.size() - 1]) == nullptr) {
+          (void)keys_.emplace_back(NewValueNode(std::make_shared<StringImm>(str)));
+          (void)values_.emplace_back(inputs[inputs.size() - 1]);
+        }
+        return str;
       }
-      return str;
     }
     MS_LOG(EXCEPTION) << "The abstract of exception type is not scalar: " << abs->ToString();
   }
@@ -3013,22 +3048,16 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
     MS_EXCEPTION_IF_NULL(abs);
     MS_EXCEPTION_IF_NULL(node);
     std::string str;
-    if (abs->isa<abstract::AbstractScalar>()) {
-      auto scalar = abs->cast<abstract::AbstractScalarPtr>();
-      auto scalar_value = scalar->BuildValue();
-      auto scalar_type = scalar->BuildType();
-      if (scalar_type->isa<Float>()) {
-        str = std::to_string(GetValue<float>(scalar_value));
-      } else {
-        str = scalar_value->ToString();
-      }
-      return str;
+    auto scalar = abs->cast<abstract::AbstractScalarPtr>();
+    MS_EXCEPTION_IF_NULL(scalar);
+    auto scalar_value = scalar->BuildValue();
+    auto scalar_type = scalar->BuildType();
+    if (scalar_type->isa<Float>()) {
+      str = std::to_string(GetValue<float>(scalar_value));
+    } else {
+      str = scalar_value->ToString();
     }
-    MS_LOG(DEBUG) << "The abstract is not scalar: " << abs->ToString();
-    MS_LOG(EXCEPTION) << "Currently only supports raise in constant scenarios. "
-                      << "Tensor type data cannot exist in the raise statement. "
-                      << "Please check your raise statement which is located at: "
-                      << trace::GetDebugInfo(node->debug_info());
+    return str;
   }
 };
 
@@ -3194,6 +3223,89 @@ class JoinedStrEvaluator : public TransitionPrimEvaluator {
   }
 };
 
+class CondEvaluator : public TransitionPrimEvaluator {
+ public:
+  CondEvaluator() : TransitionPrimEvaluator("CondEvaluator") {}
+  ~CondEvaluator() override = default;
+  MS_DECLARE_PARENT(CondEvaluator, TransitionPrimEvaluator);
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
+                         const AnfNodeConfigPtr &out_conf) override {
+    auto node = out_conf->node()->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(node);
+    auto cur_graph = node->func_graph();
+    MS_EXCEPTION_IF_NULL(cur_graph);
+    constexpr size_t input_size = 2;
+    if (args_abs_list.size() != input_size) {
+      MS_LOG(EXCEPTION) << "The input size to cond node should be " << std::to_string(input_size) << ", but got "
+                        << std::to_string(args_abs_list.size());
+    }
+
+    AnfNodePtr new_node = nullptr;
+    constexpr size_t cond_abs_index = 0;
+    constexpr size_t cond_input_index = 1;
+    constexpr size_t flag_input_index = 2;
+    auto cond_abs = args_abs_list[cond_abs_index];
+    auto cond_node = node->input(cond_input_index);
+    auto flag_node = node->input(flag_input_index);
+    if (cond_abs->isa<AbstractAny>()) {
+      // If the input to cond node is AbstractAny, genenrate pyexecute node 'bool(input)';
+      const auto script_str = std::make_shared<StringImm>("bool(__input__)");
+
+      const auto input_str = std::make_shared<StringImm>("__input__");
+      std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
+      (void)key_value_names_list.emplace_back(NewValueNode(input_str));
+      const auto key_value_name_tuple = cur_graph->NewCNode(key_value_names_list);
+
+      std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple), cond_node};
+      const auto key_value_tuple = cur_graph->NewCNode(key_value_list);
+      new_node = cur_graph->NewCNodeInOrder(
+        {NewValueNode(prim::kPrimPyExecute), NewValueNode(script_str), key_value_name_tuple, key_value_tuple});
+    } else if (cond_abs->isa<AbstractTensor>() && is_while_condition(flag_node)) {
+      // When the condition of while is a tensor, do not use standard_method.tensor_bool
+      // to avoid turning the tensor into scalar to cause a loop.
+      constexpr auto operations_module = "mindspore.ops.operations";
+      auto cast_op = python_adapter::GetPyFn(operations_module, kCastOpName)();
+      auto cast_node = NewValueNode(parse::data_converter::PyDataToValue(cast_op));
+      auto type_node = NewValueNode(TypeIdToType(kNumberTypeBool));
+      new_node = cur_graph->NewCNodeInOrder({cast_node, cond_node, type_node});
+    } else {
+      // The logic of truth value testing:
+      //   1. If the object has __bool__ attribute, call __bool__()
+      //   2. Else if the object has __len__ attribute, call __len__()
+      //   3. Else return true.
+      auto cond_type = cond_abs->BuildType();
+      MS_EXCEPTION_IF_NULL(cond_type);
+      auto cond_type_id = cond_type->type_id();
+      constexpr auto bool_attr_str = "__bool__";
+      constexpr auto len_attr_str = "__len__";
+      ValuePtr prim_func;
+      if (!pipeline::Resource::GetMethodPtr(cond_type_id, bool_attr_str).empty()) {
+        prim_func = prim::GetPythonOps(parse::NAMED_PRIMITIVE_BOOL);
+      } else if (!pipeline::Resource::GetMethodPtr(cond_type_id, len_attr_str).empty()) {
+        prim_func = prim::GetPythonOps(parse::NAMED_PRIMITIVE_CHECK_LEN);
+      } else {
+        prim_func = prim::GetPythonOps(parse::NAMED_PRIMITIVE_REAL_BOOL);
+      }
+      auto prim_fg = dyn_cast<FuncGraph>(prim_func);
+      MS_EXCEPTION_IF_NULL(prim_fg);
+      auto mng = cur_graph->manager();
+      MS_EXCEPTION_IF_NULL(mng);
+      prim_fg->set_manager(mng);
+      new_node = cur_graph->NewCNodeInOrder({NewValueNode(prim_fg), cond_node});
+    }
+    cur_graph->ReplaceInOrder(node, new_node);
+    AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_node, out_conf->context(), out_conf->func_graph());
+    return engine->ForwardConfig(out_conf, fn_conf);
+  }
+
+  bool is_while_condition(const AnfNodePtr &flag_node) {
+    MS_EXCEPTION_IF_NULL(flag_node);
+    auto vnode = GetValueNode(flag_node);
+    MS_EXCEPTION_IF_NULL(vnode);
+    return GetValue<bool>(vnode);
+  }
+};
+
 struct PrimitiveImplInferValue {
   PrimitiveImpl impl_;        // implement function of primitive
   bool eval_value_;           // whether evaluate value
@@ -3245,6 +3357,7 @@ void InitPrimEvaluatorConstructors() {
   constructor[prim::kPrimEmbed] = std::make_shared<EmbedEvaluator>();
   constructor[prim::kPrimRefToEmbed] = std::make_shared<RefToEmbedEvaluator>();
   constructor[prim::kPrimGetAttr] = std::make_shared<GetAttrEvaluator>();
+  constructor[prim::kPrimSetAttr] = std::make_shared<SetAttrEvaluator>();
   constructor[prim::kPrimResolve] = std::make_shared<ResolveEvaluator>();
   constructor[prim::kPrimCreateInstance] = std::make_shared<CreateInstanceEvaluator>();
   constructor[prim::kPrimCallInstance] = std::make_shared<CallInstanceEvaluator>();
@@ -3256,6 +3369,7 @@ void InitPrimEvaluatorConstructors() {
   constructor[prim::kPrimWithEnter] = std::make_shared<WithEnterEvaluator>();
   constructor[prim::kPrimWithExit] = std::make_shared<WithExitEvaluator>();
   constructor[prim::kPrimJoinedStr] = std::make_shared<JoinedStrEvaluator>();
+  constructor[prim::kPrimCond] = std::make_shared<CondEvaluator>();
 }
 }  // namespace
 

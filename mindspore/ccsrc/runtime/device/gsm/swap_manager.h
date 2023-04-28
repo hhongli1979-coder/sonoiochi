@@ -26,6 +26,7 @@
 #include "include/backend/device_address.h"
 #include "runtime/device/gsm/io_handle.h"
 #include "runtime/device/gsm/pin_mem_pool.h"
+#include "include/backend/kernel_info.h"
 #include "include/backend/visible.h"
 
 namespace mindspore {
@@ -44,7 +45,7 @@ class BACKEND_EXPORT SwapManager {
   void FreeHostMemory(void *ptr);
 
   // File
-  bool CreateFile(const std::string &file_name);
+  bool CreateFile(const std::string &file_name, size_t file_size);
   bool DeleteFile(const std::string &file_name);
   bool FileToHostMemory(void *host_memory, const std::string &file_name, size_t byte_num, bool async,
                         AsyncIOToken *sync_token);
@@ -55,6 +56,11 @@ class BACKEND_EXPORT SwapManager {
   // Swapping and swappable tensors
   void AddSwappableTensor(const DeviceAddressPtr &device_address);
   void AddSwappingTensor(const DeviceAddress *device_address);
+
+  void SetSwappableBeforeMemAllocate(const std::vector<DeviceAddress *> &inputs,
+                                     const std::vector<DeviceAddress *> &outputs);
+  void SetSwappableBeforeMemFree(const std::vector<DeviceAddress *> &inputs,
+                                 const std::vector<DeviceAddress *> &outputs, const KernelInfo *kernel_info);
 
  private:
   void *AllocDeviceMemorySimply(const size_t &size);

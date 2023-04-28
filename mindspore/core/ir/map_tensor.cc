@@ -130,7 +130,7 @@ void MapTensor::TransExportDataToTensor(const HashTableExportData &export_data) 
   }
 }
 
-MapTensor::ExportData MapTensor::ExportDataFromDevice(const DeviceSyncPtr &device_sync, bool incremental) {
+MapTensor::ExportData MapTensor::ExportDataFromDevice(const DeviceSyncPtr &device_sync, bool incremental) const {
   auto user_data = device_sync->user_data();
   MS_EXCEPTION_IF_NULL(user_data);
   HashTableExportData export_data;
@@ -179,7 +179,7 @@ bool MapTensor::CheckData() const {
   return true;
 }
 
-MapTensor::ExportData MapTensor::Export(bool incremental) {
+MapTensor::ExportData MapTensor::Export(bool incremental) const {
   MS_LOG(DEBUG) << (incremental ? "Incremental" : "Full") << " export MapTensor";
 
   // Check device

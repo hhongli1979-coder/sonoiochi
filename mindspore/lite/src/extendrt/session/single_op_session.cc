@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021  uawei Technologies Co., Ltd
+ * Copyright 2019-2023  uawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -67,7 +67,7 @@ Status SingleOpInferSession::AscendInit(const std::shared_ptr<Context> &context)
   return kSuccess;
 }
 
-Status SingleOpInferSession::Init(const std::shared_ptr<Context> &context) {
+Status SingleOpInferSession::Init(const std::shared_ptr<Context> &context, const ConfigInfos &config_info) {
   MS_LOG(INFO) << "SingleOpInferSession::Init";
   if (context == nullptr) {
     MS_LOG(ERROR) << "Input argument context cannot be nullptr";
@@ -213,13 +213,17 @@ Status SingleOpInferSession::InitInputOutputInfos(const FuncGraphPtr &graph) {
     auto tensor_name = FuncGraphUtils::GetTensorName(tensor);
     auto data_type = static_cast<DataType>(kernel_tensor->GetDtype());
     auto shape = kernel_tensor->GetShapeVector();
+    if (IsDynamicShape(shape)) {
+      dyn_outshape_ = true;
+      MS_LOG(INFO) << "The output shape is dynamic: " << shape;
+    }
     outputs_.push_back(std::make_shared<TensorDefaultImpl>(tensor_name, data_type, shape));
     output_names_.push_back(FuncGraphUtils::GetTensorName(tensor));
   }
   return kSuccess;
 }
 
-Status SingleOpInferSession::CompileGraph(FuncGraphPtr graph, const void *data, size_t size) {
+Status SingleOpInferSession::CompileGraph(FuncGraphPtr graph, const void *data, size_t size, uint32_t *) {
   MS_LOG(INFO) << "SingleOpInferSession::CompileGraph";
 
   auto nodes = graph->TopoSort(graph->get_return());
@@ -259,23 +263,26 @@ Status SingleOpInferSession::CompileGraph(FuncGraphPtr graph, const void *data, 
   return kSuccess;
 }
 
-Status SingleOpInferSession::RunGraph(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs,
-                                      const MSKernelCallBack &before, const MSKernelCallBack &after) {
-  return RunGraph(inputs, outputs);
+Status SingleOpInferSession::RunGraph(uint32_t graph_id, const std::vector<tensor::Tensor> &inputs,
+                                      std::vector<tensor::Tensor> *outputs, const MSKernelCallBack &before,
+                                      const MSKernelCallBack &after) {
+  return RunGraph(graph_id, inputs, outputs);
 }
 
-Status SingleOpInferSession::RunGraph(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs) {
-  if (outputs == nullptr) {
-    MS_LOG(ERROR) << "outputs cannot be nullptr";
-    return kLiteError;
+void SingleOpInferSession::SetBackOutputIfDynamic(std::vector<tensor::Tensor> *outputs) {
+  if (dyn_outshape_) {
+    for (size_t i = 0; i < kernel_args_.outputs.size(); ++i) {
+      ShapeVector shape = kernel_args_.outputs[i]->GetShapeVector();
+      (*outputs)[i].set_shape(shape);
+      kernel::AddressPtr addr = kernel_args_.outputs[i]->GetHostData();
+      TypeId out_type = kernel_args_.outputs[i]->GetDtype();
+      (*outputs)[i] = tensor::Tensor(out_type, shape, addr->addr, addr->size);
+    }
   }
-  MS_LOG(DEBUG) << "SingleOpInferSession::RunGraph with input and outputs";
-  std::vector<ShapeVector> new_shapes;
-  std::transform(inputs.begin(), inputs.end(), std::back_inserter(new_shapes), [](auto &t) { return t.shape_c(); });
-  auto ret = OnNewInputShapes(new_shapes);
-  if (ret != kSuccess) {
-    return ret;
-  }
+}
+
+Status SingleOpInferSession::InitInputOutputData(const std::vector<tensor::Tensor> &inputs,
+                                                 std::vector<tensor::Tensor> *outputs) {
   if (inputs.size() != kernel_args_.inputs.size()) {
     MS_LOG(ERROR) << "Given inputs size " << inputs.size() << " != graph inputs size " << kernel_args_.inputs.size();
     return kLiteError;
@@ -311,7 +318,7 @@ Status SingleOpInferSession::RunGraph(const std::vector<tensor::Tensor> &inputs,
   for (size_t i = 0; i < outputs->size(); i++) {
     auto &output = (*outputs)[i];
     auto &kernel_output = kernel_args_.outputs[i];
-    if (output.Size() != kernel_output->GetSizeInBytes()) {
+    if (!dyn_outshape_ && output.Size() != kernel_output->GetSizeInBytes()) {
       MS_LOG(ERROR) << "Byte size of output " << i << " != the size expected, given size " << output.Size()
                     << ", expected size " << kernel_output->GetSizeInBytes()
                     << ", output shape: " << kernel_output->GetShapeVector();
@@ -327,9 +334,29 @@ Status SingleOpInferSession::RunGraph(const std::vector<tensor::Tensor> &inputs,
       kernel_args_.outputs[i]->SetData(nullptr);
     }
   }
+  return kSuccess;
+}
+
+Status SingleOpInferSession::RunGraph(uint32_t, const std::vector<tensor::Tensor> &inputs,
+                                      std::vector<tensor::Tensor> *outputs) {
+  if (outputs == nullptr) {
+    MS_LOG(ERROR) << "outputs cannot be nullptr";
+    return kLiteError;
+  }
   if (kernel_mod_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been built";
     return kLiteError;
+  }
+  MS_LOG(DEBUG) << "SingleOpInferSession::RunGraph with input and outputs";
+  std::vector<ShapeVector> new_shapes;
+  std::transform(inputs.begin(), inputs.end(), std::back_inserter(new_shapes), [](auto &t) { return t.shape_c(); });
+  auto ret = OnNewInputShapes(new_shapes);
+  if (ret != kSuccess) {
+    return ret;
+  }
+  ret = InitInputOutputData(inputs, outputs);
+  if (ret != kSuccess) {
+    return ret;
   }
   try {
     std::vector<kernel::AddressPtr> ignore_datas;
@@ -341,10 +368,15 @@ Status SingleOpInferSession::RunGraph(const std::vector<tensor::Tensor> &inputs,
     MS_LOG(ERROR) << "Failed to launch kernel, exception: " << e.what();
     return kLiteError;
   }
+  SetBackOutputIfDynamic(outputs);
   return kSuccess;
 }
 
 Status SingleOpInferSession::OnNewInputShapes(const std::vector<ShapeVector> &new_shapes) {
+  if (kernel_mod_ == nullptr) {
+    MS_LOG(ERROR) << "Model has not been built";
+    return kLiteError;
+  }
   if (inputs_.size() != new_shapes.size()) {
     MS_LOG(ERROR) << "Graph inputs size " << inputs_.size() << " != resize input size " << new_shapes.size();
     return kLiteError;
@@ -365,10 +397,6 @@ Status SingleOpInferSession::OnNewInputShapes(const std::vector<ShapeVector> &ne
     return kSuccess;
   }
   MS_LOG(INFO) << "SingleOpInferSession::Resize";
-  if (kernel_mod_ == nullptr) {
-    MS_LOG(ERROR) << "Model has not been built";
-    return kLiteError;
-  }
   if (kernel_mod_->Resize(kernel_args_.op, kernel_args_.inputs, kernel_args_.outputs) != kSuccess) {
     MS_LOG(ERROR) << "Failed to resize custom ascend kernel";
     return kLiteError;
@@ -383,17 +411,17 @@ Status SingleOpInferSession::OnNewInputShapes(const std::vector<ShapeVector> &ne
   return kSuccess;
 }
 
-Status SingleOpInferSession::Resize(const std::vector<tensor::Tensor> &,
+Status SingleOpInferSession::Resize(uint32_t, const std::vector<tensor::Tensor> &,
                                     const std::vector<std::vector<int64_t>> &dims) {
   return OnNewInputShapes(dims);
 }
 
-std::vector<MutableTensorImplPtr> SingleOpInferSession::GetOutputs() { return outputs_; }
-std::vector<MutableTensorImplPtr> SingleOpInferSession::GetInputs() { return inputs_; }
-std::vector<std::string> SingleOpInferSession::GetOutputNames() { return output_names_; }
-std::vector<std::string> SingleOpInferSession::GetInputNames() { return input_names_; }
+std::vector<MutableTensorImplPtr> SingleOpInferSession::GetOutputs(uint32_t) { return outputs_; }
+std::vector<MutableTensorImplPtr> SingleOpInferSession::GetInputs(uint32_t) { return inputs_; }
+std::vector<std::string> SingleOpInferSession::GetOutputNames(uint32_t) { return output_names_; }
+std::vector<std::string> SingleOpInferSession::GetInputNames(uint32_t) { return input_names_; }
 
-MutableTensorImplPtr SingleOpInferSession::GetOutputByTensorName(const std::string &tensor_name) {
+MutableTensorImplPtr SingleOpInferSession::GetOutputByTensorName(uint32_t, const std::string &tensor_name) {
   for (size_t idx = 0; idx < output_names_.size(); ++idx) {
     if (output_names_[idx] == tensor_name) {
       if (idx < outputs_.size()) {
@@ -405,7 +433,7 @@ MutableTensorImplPtr SingleOpInferSession::GetOutputByTensorName(const std::stri
   return nullptr;
 }
 
-MutableTensorImplPtr SingleOpInferSession::GetInputByTensorName(const std::string &tensor_name) {
+MutableTensorImplPtr SingleOpInferSession::GetInputByTensorName(uint32_t, const std::string &tensor_name) {
   for (size_t idx = 0; idx < input_names_.size(); ++idx) {
     if (input_names_[idx] == tensor_name) {
       if (idx < inputs_.size()) {

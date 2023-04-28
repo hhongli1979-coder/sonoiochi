@@ -70,17 +70,27 @@ T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Arg
     return res;
   }
 }
+
+// Tensor may be used before the execution of the asynchronous task.
+void SetCallbackForInputTensor(const FrontendOpRunInfoPtr &op_run_info) {
+  for (auto &input : op_run_info->input_value) {
+    MS_EXCEPTION_IF_NULL(input);
+    if (input->isa<tensor::Tensor>()) {
+      auto tensor = input->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(tensor);
+      tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
+    }
+  }
+}
 }  // namespace
 
 bool PyNativeExecutor::DisablePyTraceAsync(const FrontendOpRunInfoPtr &op_run_info) const {
-#ifdef ENABLE_TEST
+#if defined(ENABLE_TEST) || defined(__APPLE__)
   return true;
 #else
   const auto &op_prim = op_run_info->op_prim;
   return forward_executor()->IsVmOp(op_run_info->base_op_run_info.op_name) || op_prim->name() == "Custom" ||
-         ScopedFallbackRunning::on() || op_prim->HasAttr("side_effect_mem") ||
-         (op_prim->prim_type() == kPrimTypePyCheck || !abstract::GetFrontendPrimitiveInferImpl(op_prim).has_value()) ||
-         MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+         ScopedFallbackRunning::on() || !forward_executor()->enable_async();
 #endif
 }
 
@@ -88,21 +98,16 @@ void PyNativeExecutor::StoreAsyncStatus(const FrontendOpRunInfoPtr &op_run_info)
   op_run_info->async_status.disable_mix_precision =
     (forward_executor()->IsFirstCell() || forward_executor()->CellNotSetMixedPrecision(op_run_info));
   op_run_info->async_status.is_ms_function_compiling = forward_executor()->is_ms_function_compiling();
+  op_run_info->async_status.custom_bprop_cell_count = grad_executor()->custom_bprop_cell_count();
 }
 
 py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
-  if (args.size() != static_cast<size_t>(AsyncRunOpArgsEnum::PY_ARGS_NUM)) {
-    MS_LOG(EXCEPTION) << "Two args are needed by RunOp";
-  }
-  auto prim = args[static_cast<size_t>(AsyncRunOpArgsEnum::PY_PRIM)];
-  auto input_args = args[static_cast<size_t>(AsyncRunOpArgsEnum::PY_INPUTS)];
-  const auto &adapter = prim.cast<PrimitivePyAdapterPtr>();
-  auto run_args = py::make_tuple(prim, adapter->name(), input_args);
-  FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(run_args, true);
+  FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(args, true);
+  SetCallbackForInputTensor(op_run_info);
 
   StoreAsyncStatus(op_run_info);
   // 1. get top_type from Primitive::PredictOutputType
-  auto top_type = PredictOutTypeByName(adapter->name());
+  auto top_type = PredictOutTypeByName(op_run_info->base_op_run_info.op_name);
   // 2. if disable PyTraceAsync, return after infer(half-asynchronous) or run(synchronous mode)
   if (DisablePyTraceAsync(op_run_info)) {
     // Wait for async task finish
@@ -158,7 +163,9 @@ void PyNativeExecutor::set_kernel_build_server_dir(const py::object &kernel_buil
 }
 
 void PyNativeExecutor::ClearRes() const {
+  forward_executor()->ClearForwardTask();
   runtime::OpExecutor::GetInstance().Reset();
+  // Clear forward tasks before clear op graphs cache.
   pynative::OpCompiler::GetInstance().ClearAllCache();
   pynative::autograd::ClearPyNativeAutoGradStaticRes();
 
@@ -262,7 +269,7 @@ void PyNativeExecutor::SetMsFunctionCompileStatus(bool is_compiling, const std::
 
 void PyNativeExecutor::SetDynamicInput(const py::object &cell) const {
   grad_executor()->SaveDynamicInputsCells(cell);
-  MS_LOG(DEBUG) << "Set dynamic shape by set inputs";
+  MS_LOG(INFO) << "Set dynamic shape by set inputs";
 }
 
 void RegPyNativeExecutor(const py::module *m) {

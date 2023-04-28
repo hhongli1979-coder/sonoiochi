@@ -48,8 +48,6 @@ class BernoulliCpuKernelMod : public NativeCpuKernelMod {
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
-  // bool CheckBernoulliShape();
-
   template <typename T, typename S>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
   using BernoulliFunc = std::function<bool(BernoulliCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
@@ -62,7 +60,7 @@ class BernoulliCpuKernelMod : public NativeCpuKernelMod {
   size_t used_result_index_ = random::MSPhiloxRandom::kResultElementCount;
 
   float RandFloat();
-  uint64_t New64();
+  uint64_t New64() const;
   void InitMSPhiloxRandom(int64_t seed, int64_t offset);
   uint32_t GenerateSingle();
 

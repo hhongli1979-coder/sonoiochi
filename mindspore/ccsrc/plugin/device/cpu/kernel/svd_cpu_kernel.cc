@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -69,7 +69,6 @@ int SvdCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vec
                             const std::map<uint32_t, tensor::TensorPtr> &onHost) {
   int ret = NativeCpuKernelMod::Resize(base_operator, inputs, outputs, onHost);
   if (ret != 0) {
-    MS_LOG(WARNING) << kernel_name_ << "resize failed.";
     return ret;
   }
 
@@ -78,7 +77,6 @@ int SvdCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vec
   size_t dim = input_shape.size();
   if (dim < kDim2) {
     MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", input dimension must be greater than or equal to 2.";
-    return -1;
   }
 
   num_of_rows_ = input_shape[dim - kDim2];
@@ -110,7 +108,8 @@ bool SvdCpuKernelMod::LaunchKernelFloat(const std::vector<AddressPtr> &inputs, c
       for (; start < end; ++start) {
         Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, RowMajor>> matrix(
           input_a + start * num_of_rows_ * num_of_cols_, num_of_rows_, num_of_cols_);
-        auto svd = svd_func(matrix, optionMap[full_matrices_].first | optionMap[full_matrices_].second);
+        auto svd = svd_func(matrix, static_cast<int>(optionMap[full_matrices_].first) |
+                                      static_cast<int>(optionMap[full_matrices_].second));
 
         Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, RowMajor> s = svd.singularValues();
         Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, RowMajor> u = svd.matrixU();
@@ -129,7 +128,8 @@ bool SvdCpuKernelMod::LaunchKernelFloat(const std::vector<AddressPtr> &inputs, c
       for (; start < end; ++start) {
         Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, RowMajor>> matrix(
           input_a + start * num_of_rows_ * num_of_cols_, num_of_rows_, num_of_cols_);
-        auto svd = svd_func(matrix, optionMap[full_matrices_].first | optionMap[full_matrices_].second);
+        auto svd = svd_func(matrix, static_cast<int>(optionMap[full_matrices_].first) |
+                                      static_cast<int>(optionMap[full_matrices_].second));
 
         Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, RowMajor> s = svd.singularValues();
         Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, RowMajor>>(output_s + start * s.rows() * s.cols(),
@@ -138,6 +138,12 @@ bool SvdCpuKernelMod::LaunchKernelFloat(const std::vector<AddressPtr> &inputs, c
     };
   }
   ParallelLaunchAutoSearch(task, batch_size_, this, &parallel_search_info_);
+
+  // Set 0 for u and v if not compute u and v.
+  if (!compute_uv_) {
+    output_u[0] = static_cast<T>(0);
+    output_v[0] = static_cast<T>(0);
+  }
   return true;
 }
 
@@ -162,7 +168,8 @@ bool SvdCpuKernelMod::LaunchKernelComplex(const std::vector<AddressPtr> &inputs,
       for (; start < end; ++start) {
         Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, RowMajor>> matrix(
           input_a + start * num_of_rows_ * num_of_cols_, num_of_rows_, num_of_cols_);
-        auto svd = svd_func(matrix, optionMap[full_matrices_].first | optionMap[full_matrices_].second);
+        auto svd = svd_func(matrix, static_cast<int>(optionMap[full_matrices_].first) |
+                                      static_cast<int>(optionMap[full_matrices_].second));
 
         Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, RowMajor> s = svd.singularValues();
         Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, RowMajor> u = svd.matrixU();
@@ -181,7 +188,8 @@ bool SvdCpuKernelMod::LaunchKernelComplex(const std::vector<AddressPtr> &inputs,
       for (; start < end; ++start) {
         Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, RowMajor>> matrix(
           input_a + start * num_of_rows_ * num_of_cols_, num_of_rows_, num_of_cols_);
-        auto svd = svd_func(matrix, optionMap[full_matrices_].first | optionMap[full_matrices_].second);
+        auto svd = svd_func(matrix, static_cast<int>(optionMap[full_matrices_].first) |
+                                      static_cast<int>(optionMap[full_matrices_].second));
 
         Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, RowMajor> s = svd.singularValues();
         Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, RowMajor>>(output_s + start * s.rows() * s.cols(),
@@ -190,6 +198,12 @@ bool SvdCpuKernelMod::LaunchKernelComplex(const std::vector<AddressPtr> &inputs,
     };
   }
   ParallelLaunchAutoSearch(task, batch_size_, this, &parallel_search_info_);
+
+  // Set 0 for u and v if not compute u and v.
+  if (!compute_uv_) {
+    output_u[0] = static_cast<T>(0);
+    output_v[0] = static_cast<T>(0);
+  }
   return true;
 }
 

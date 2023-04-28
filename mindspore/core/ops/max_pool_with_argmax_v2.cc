@@ -53,7 +53,7 @@ void MaxPoolWithArgmaxV2::set_dilation(const std::vector<int64_t> &dilation) {
   (void)CheckAndConvertUtils::CheckInteger("dilation_shape", size, kGreaterThan, kMinDilationSize, name());
   std::vector<int64_t> d;
   for (int64_t i = size - kMinDilationSize; i < size; i++) {
-    d.push_back(dilation[i]);
+    d.push_back(dilation[static_cast<size_t>(i)]);
   }
   (void)AddAttr(kDilation, api::MakeValue(d));
 }
@@ -61,8 +61,8 @@ void MaxPoolWithArgmaxV2::set_dilation(const std::vector<int64_t> &dilation) {
 void MaxPoolWithArgmaxV2::set_ceil_mode(bool ceil_mode) { (void)AddAttr(kCeilMode, api::MakeValue(ceil_mode)); }
 
 void MaxPoolWithArgmaxV2::set_argmax_type(const TypeId &argmax_type) {
-  int f = api::Type::GetType(argmax_type)->number_type() - kNumberTypeBool - 1;
-  (void)AddAttr(kArgmaxType, api::MakeValue(f));
+  int64_t ms_type_value = static_cast<int64_t>(api::Type::GetType(argmax_type)->number_type() - kNumberTypeBool - 1);
+  (void)AddAttr(kArgmaxType, api::MakeValue(ms_type_value));
 }
 
 std::vector<int64_t> MaxPoolWithArgmaxV2::get_kernel_size() const {
@@ -82,7 +82,7 @@ std::vector<int64_t> MaxPoolWithArgmaxV2::get_dilation() const {
 bool MaxPoolWithArgmaxV2::get_ceil_mode() const { return GetValue<bool>(GetAttr(kCeilMode)); }
 
 TypeId MaxPoolWithArgmaxV2::get_argmax_type() const {
-  auto number_type = GetValue<int>(GetAttr(kArgmaxType));
+  auto number_type = GetValue<int64_t>(GetAttr(kArgmaxType));
   if (number_type == kAiCoreNumTypeInt32) {
     return kNumberTypeInt32;
   } else {
@@ -99,6 +99,13 @@ TuplePtr MaxPoolWithArgmaxV2InferType(const PrimitivePtr &prim, const std::vecto
   MS_EXCEPTION_IF_NULL(context);
   TypePtr argmax_dtype;
   if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+    (void)CheckAndConvertUtils::CheckTensorTypeValid("input", input_args[0]->BuildType(), {kFloat16}, prim->name());
+    auto number_type = GetValue<int64_t>(prim->GetAttr(kArgmaxType));
+    if (number_type != kAiCoreNumTypeInt64) {
+      MS_LOG(WARNING) << "While running in Ascend, the attribute `argmax_type` of " << prim->name()
+                      << " is disabled, DO NOT set it.";
+    }
+    prim->set_attr(kArgmaxType, MakeValue(kAiCoreNumTypeInt32));
     argmax_dtype = std::make_shared<TensorType>(kUInt16);
   } else {
     auto target_max = GetValue<int64_t>(prim->GetAttr(kArgmaxType));
@@ -118,8 +125,8 @@ abstract::TupleShapePtr MaxPoolWithArgmaxV2InferShape(const PrimitivePtr &prim,
                                                       const std::vector<AbstractBasePtr> &input_args) {
   const size_t kAttrH = 2;
   const size_t kAttrW = 3;
-  const size_t kInputShapeSize = 4;
-  const size_t kAttrsSize = 4;
+  const int64_t kInputShapeSize = 4;
+  const int64_t kAttrsSize = 4;
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   if (IsDynamicRank(x_shape)) {
     std::vector<abstract::BaseShapePtr> shape_list = {std::make_shared<abstract::Shape>(std::vector<int64_t>{
@@ -156,15 +163,24 @@ abstract::TupleShapePtr MaxPoolWithArgmaxV2InferShape(const PrimitivePtr &prim,
   (void)CheckAndConvertUtils::CheckPositiveVector(kPads, pads, prim->name());
   (void)CheckAndConvertUtils::CheckPositiveVectorExcludeZero(kDilation, dilation, prim->name());
 
+  double half_factor = 0.5;
+  if ((pads[kAttrH] > static_cast<int64_t>(static_cast<double>(kernel_size[kAttrH]) * half_factor)) ||
+      (pads[kAttrW] > static_cast<int64_t>(static_cast<double>(kernel_size[kAttrW]) * half_factor))) {
+    MS_EXCEPTION(ValueError)
+      << "It is required that the `pads` is no more than half of the `kernel_size`, but gets pads(" << pads[kAttrH]
+      << ", " << pads[kAttrW] << ") and kernel_size(" << kernel_size[kAttrH] << ", " << kernel_size[kAttrW] << ").";
+  }
   auto H_in = x_shape[kIndex2];
   auto W_in = x_shape[kIndex3];
   auto H_out = 0;
   auto W_out = 0;
-  auto factor = 2.0;
-  auto H_out_d =
-    ((H_in + factor * pads[kAttrH] - dilation[kAttrH] * (kernel_size[kAttrH] - 1) - 1) / strides[kAttrH]) + 1;
-  auto W_out_d =
-    ((W_in + factor * pads[kAttrW] - dilation[kAttrW] * (kernel_size[kAttrW] - 1) - 1) / strides[kAttrW]) + 1;
+  int64_t factor = 2;
+  auto H_out_d = (static_cast<double>(H_in + factor * pads[kAttrH] - dilation[kAttrH] * (kernel_size[kAttrH] - 1) - 1) /
+                  static_cast<double>(strides[kAttrH])) +
+                 1;
+  auto W_out_d = (static_cast<double>(W_in + factor * pads[kAttrW] - dilation[kAttrW] * (kernel_size[kAttrW] - 1) - 1) /
+                  static_cast<double>(strides[kAttrW])) +
+                 1;
   if (GetValue<bool>(prim->GetAttr(kCeilMode))) {
     H_out = static_cast<int>(ceil(H_out_d));
     W_out = static_cast<int>(ceil(W_out_d));

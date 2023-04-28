@@ -61,7 +61,7 @@ abstract::ShapePtr ConjugateTransposeInferShape(const PrimitivePtr &primitive,
 
   for (auto p : p_value_raw) {
     p = (p >= 0) ? p : (static_cast<int64_t>(p_value_raw.size()) + p);
-    p_value.emplace_back(p);
+    (void)p_value.emplace_back(p);
   }
 
   if (x_shape.size() != p_value.size()) {
@@ -98,6 +98,8 @@ TypePtr ConjugateTransposeInferType(const PrimitivePtr &prim, const std::vector<
                                                     kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), all_types_with_complex,
                                                    prim->name());
+  const std::set<TypePtr> perm_valid_types = {kTuple};
+  (void)CheckAndConvertUtils::CheckTypeValid("perm", input_args[1]->BuildType(), perm_valid_types, prim->name());
   return input_args[0]->BuildType();
 }
 }  // namespace

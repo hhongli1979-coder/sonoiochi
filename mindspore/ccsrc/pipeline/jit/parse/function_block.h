@@ -59,8 +59,7 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
   void CollectRemovablePhi(const ParameterPtr &phi);
   // A block is matured if all its predecessors is generated
   void Mature();
-  CNodePtr ForceToBoolNode(const AnfNodePtr &cond);
-  CNodePtr ForceToWhileCond(const AnfNodePtr &cond);
+  CNodePtr ForceToCondNode(const AnfNodePtr &cond, bool is_while_cond = false);
   void Jump(const FunctionBlockPtr &target_block, const std::vector<AnfNodePtr> &args);
   std::set<AnfNodePtr> SearchAllArgsOfPhiNode(const std::string &var, const ParameterPtr &phi);
   CNodePtr ConditionalJump(const AnfNodePtr &cond_node, const AnfNodePtr &true_block_call,
@@ -71,7 +70,7 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
   void SetStateAssign(const AnfNodePtr &target, const AnfNodePtr &source);
   void AddGlobalVar(const std::string &var_name) { (void)global_vars_.insert(var_name); }
   bool IsGlobalVar(const std::string &var_name) { return global_vars_.find(var_name) != global_vars_.end(); }
-  AnfNodePtr MakeResolveAstOp(const py::object &op);
+  std::pair<AnfNodePtr, std::string> MakeResolveAstOp(const py::object &op);
   AnfNodePtr MakeResolveClassMember(const std::string &attr);
   AnfNodePtr MakeResolveSymbol(const std::string &value);
   AnfNodePtr MakeResolveOperation(const std::string &value);
@@ -83,6 +82,7 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
                            const AnfNodePtr &local_dict_node, const AnfNodePtr &orig_node);
   const std::map<ParameterPtr, std::set<AnfNodePtr>> &phi_args() const { return phi_args_; }
   void FindIsolatedNodes();
+  void ConvertUnusedNodesToIsolated(const std::pair<std::string, std::pair<AnfNodePtr, bool>> var);
   void AddIsolatedNode(const AnfNodePtr &target);
   void AttachIsolatedNodesBeforeReturn();
   const std::vector<FunctionBlock *> &prev_blocks() const { return prev_blocks_; }
@@ -97,6 +97,7 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
 
   const py::dict &global_py_params() const { return global_py_params_; }
   void set_global_py_params(const py::dict &symbols) { global_py_params_ = symbols; }
+  bool IsLocalVariable(const std::string &var_name);
   void AddGlobalPyParam(const std::string &name, const py::object &obj) {
     MS_LOG(DEBUG) << "Add global param '" << name << "', " << py::str(obj) << " for the block:" << ToString();
     global_py_params_[py::str(name)] = obj;
@@ -157,6 +158,18 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
     }
   }
 
+  void SetChangedNonParamAttrs(const std::string &attr, const AnfNodePtr &node, bool used) {
+    changed_non_param_attrs_[attr] = std::pair<AnfNodePtr, bool>(node, used);
+  }
+
+  std::pair<AnfNodePtr, bool> GetChangedNonParamAttr(const std::string &attr) {
+    auto iter = changed_non_param_attrs_.find(attr);
+    if (iter == changed_non_param_attrs_.end()) {
+      return std::pair(nullptr, false);
+    }
+    return iter->second;
+  }
+
  private:
   // Block graph
   FuncGraphPtr func_graph_;
@@ -173,6 +186,9 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
 
   // Store args and variable's node, use a bool flag to indicate if the variable is used.
   std::map<std::string, std::pair<AnfNodePtr, bool>> assigned_vars_;
+
+  // Store the attribute that has been changed.
+  std::map<std::string, std::pair<AnfNodePtr, bool>> changed_non_param_attrs_;
 
   // Map the parameter node to variable, it can be resolved if the block's predecessors are processed
   std::map<ParameterPtr, std::string> phi_nodes_;

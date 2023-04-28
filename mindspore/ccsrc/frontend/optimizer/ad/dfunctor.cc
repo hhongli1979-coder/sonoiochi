@@ -231,7 +231,9 @@ static AnfNodePtr SkipHookNodeInBackProp(const AnfNodePtr &node) {
       auto v_node = dyn_cast_ptr<ValueNode>(tuple_get_item->input(idx));
       MS_EXCEPTION_IF_NULL(v_node);
       auto out_idx = GetValue<int64_t>(v_node->value());
-      return inp->cast_ptr<CNode>()->input(LongToSize(out_idx) + 1);
+      auto cnode = inp->cast_ptr<CNode>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      return cnode->input(LongToSize(out_idx) + 1);
     }
   }
   return node;
@@ -358,6 +360,12 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
     AnfNodePtr k = node_adjoint->k();
     if (k == nullptr) {
       MS_LOG(EXCEPTION) << "MapMorphism adjoint node does not exist, input[" << i << "] " << node->ToString() << ".";
+    }
+    if (i == 0) {
+      auto k_fg = GetValueNode<FuncGraphPtr>(k);
+      if (k_fg != nullptr) {
+        (void)k_fg->transforms().emplace("primal_cnode", FuncGraphTransform(cnode_morph));
+      }
     }
     inputs.push_back(k);
     param_adjoints.push_back(node_adjoint);
@@ -597,6 +605,10 @@ AnfNodePtr DFunctor::MapPrimitiveToK(const CNodePtr &primitive_user, size_t inde
   }
   auto k_prim = g_k_prims.KPrimitive(primitive_user, value_node, resources_);
   if (k_prim != nullptr) {
+    auto prim_recompute_attr = prim->GetAttr(kAttrRecompute);
+    if (prim_recompute_attr != nullptr && prim_recompute_attr->isa<BoolImm>() && !GetValue<bool>(prim_recompute_attr)) {
+      k_prim->set_flag(FUNC_GRAPH_NOT_RECOMPUTE_K_GRAPH, true);
+    }
     return NewValueNode(k_prim);
   }
   // When failed to find k_prim, try k_meta.
@@ -636,6 +648,9 @@ AnfNodePtr DFunctor::MapFuncGraphToK(const AnfNodePtr &primal) {
   if (func_graph->has_flag(GRAPH_FLAG_IS_WHILE_HEADER)) {
     functor->k_graph_->set_flag(GRAPH_FLAG_IS_WHILE_HEADER, true);
     functor->tape_->set_flag(GRAPH_FLAG_IS_WHILE_HEADER, true);
+  }
+  if (func_graph->has_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE)) {
+    functor->k_graph_->set_flag(FUNC_GRAPH_RECOMPUTE_K_GRAPH, true);
   }
 
   MS_LOG(DEBUG) << "Map \"" << func_graph->ToString() << "\" to \"" << functor->k_graph_->ToString() << "\"";
@@ -709,6 +724,7 @@ void DFunctor::MapValueObject() {
     AdjointPtr adjoint = nullptr;
     if (IsValueNode<Primitive>(node)) {  // Primitive.
       auto prim = GetValuePtr<Primitive>(node);
+      MS_EXCEPTION_IF_NULL(prim);
       if ((prim->Hash() == prim::kPrimReturn->hash() && prim->name() == prim::kPrimReturn->name()) ||
           (prim->Hash() == prim::kPrimHookBackward->Hash() && prim->name() == prim::kPrimHookBackward->name()) ||
           (prim->Hash() == prim::kPrimCellBackwardHook->Hash() &&
@@ -826,8 +842,14 @@ bool DFunctor::AllReferencesStopped(const CNodePtr &node) {
   }
   for (auto &kv : users) {
     auto &user = kv.first;
-    if (!user->isa<CNode>() || !user->cast_ptr<CNode>()->stop_gradient()) {
+    if (!user->isa<CNode>()) {
       return false;
+    } else {
+      auto cnode = user->cast_ptr<CNode>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      if (!cnode->stop_gradient()) {
+        return false;
+      }
     }
   }
   return true;

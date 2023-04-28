@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -122,6 +122,10 @@ AnfNodePtr FunctionBlock::ReadLocalVariable(const std::string &var_name) {
   return nullptr;
 }
 
+bool FunctionBlock::IsLocalVariable(const std::string &var_name) {
+  return assigned_vars_.find(var_name) != assigned_vars_.end();
+}
+
 std::pair<AnfNodePtr, bool> FunctionBlock::FindPredInterpretNode(const std::string &var_name) {
   // Search the predecessors of the current block for the local parameter. If one of the local parameter of the
   // predecessors is interpret node, the phi_param needs to set the interpret true.
@@ -235,18 +239,24 @@ AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
 }
 
 // Resolve Ast operator node
-AnfNodePtr FunctionBlock::MakeResolveAstOp(const py::object &op) {
+std::pair<AnfNodePtr, std::string> FunctionBlock::MakeResolveAstOp(const py::object &op) {
   auto ast = parser_.ast();
   MS_EXCEPTION_IF_NULL(ast);
   TraceGuard trace_guard(parser_.GetLocation(op));
   py::tuple namespace_var = ast->CallParseModFunction(PYTHON_PARSE_GET_AST_NAMESPACE_SYMBOL, op);
-  if (namespace_var.size() != 2) {
+  constexpr size_t namespace_size = 3;
+  if (namespace_var.size() != namespace_size) {
     MS_LOG(EXCEPTION) << "Resolve ast op failed, get namespace tuple size=" << namespace_var.size();
   }
-  NameSpacePtr name_space = std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_AST, namespace_var[0]);
-  SymbolPtr symbol = std::make_shared<Symbol>(namespace_var[1].cast<std::string>());
-  MS_LOG(DEBUG) << "name_space: " << name_space->ToString() << ", symbol: " << symbol->ToString();
-  return MakeResolve(name_space, symbol);
+  constexpr size_t namespace_index = 0;
+  constexpr size_t symbol_index = 1;
+  constexpr size_t op_str_index = 2;
+  NameSpacePtr name_space = std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_AST, namespace_var[namespace_index]);
+  SymbolPtr symbol = std::make_shared<Symbol>(namespace_var[symbol_index].cast<std::string>());
+  std::string op_str = py::str(namespace_var[op_str_index]);
+  MS_LOG(DEBUG) << "name_space: " << name_space->ToString() << ", symbol: " << symbol->ToString()
+                << ", operation :" << op_str;
+  return std::pair<AnfNodePtr, std::string>(MakeResolve(name_space, symbol), op_str);
 }
 
 // Resolve class member, two possible: method, member variable
@@ -336,6 +346,9 @@ AnfNodePtr FunctionBlock::HandleBuiltinNamespaceInfo(const py::tuple &info) {
 // Make a resolve node for symbol string
 AnfNodePtr FunctionBlock::MakeResolveSymbol(const std::string &value) {
   MS_LOG(DEBUG) << "value: " << value;
+  // The fallback feature is enabled in default.
+  // Not support change the flag during the process is alive.
+  static const auto use_fallback = (parser_.support_fallback() != "0");
   // The prefix of value is "self.".
   if (value.compare(0, strlen("self"), "self") == 0) {
     auto start = value.find_first_of('.') + 1;
@@ -344,14 +357,14 @@ AnfNodePtr FunctionBlock::MakeResolveSymbol(const std::string &value) {
       return nullptr;
     }
     auto bits_str = value.substr(start);
-    return MakeResolveClassMember(bits_str);
+    auto resolve_node = MakeResolveClassMember(bits_str);
+    if (use_fallback) {
+      UpdateLocalPyParam(value, resolve_node);
+    }
+    return resolve_node;
   }
   auto ast = parser_.ast();
   MS_EXCEPTION_IF_NULL(ast);
-
-  // The fallback feature is enabled in default.
-  // Not support change the flag during the process is alive.
-  static const auto use_fallback = (parser_.support_fallback() != "0");
   if (!use_fallback) {
     py::tuple namespace_info = ast->CallParserObjMethod(PYTHON_PARSE_GET_NAMESPACE_SYMBOL, value);
     return HandleNamespaceInfo(namespace_info);
@@ -498,17 +511,11 @@ void FunctionBlock::Mature() {
   matured_ = true;
 }
 
-// Force the condition node to bool using bool operation
-CNodePtr FunctionBlock::ForceToBoolNode(const AnfNodePtr &cond) {
+// Get the truth value testing for cond node.
+CNodePtr FunctionBlock::ForceToCondNode(const AnfNodePtr &cond, bool is_while_cond) {
   MS_EXCEPTION_IF_NULL(cond);
-  CNodePtr op_apply_node = func_graph_->NewCNodeInOrder({MakeResolveOperation(NAMED_PRIMITIVE_BOOL), cond});
-  return op_apply_node;
-}
-
-CNodePtr FunctionBlock::ForceToWhileCond(const AnfNodePtr &cond) {
-  MS_EXCEPTION_IF_NULL(cond);
-  TraceGuard trace_guard(std::make_shared<TraceForceWhileCond>(cond->debug_info()));
-  CNodePtr op_apply_node = func_graph_->NewCNodeInOrder({MakeResolveOperation("while_cond"), cond});
+  CNodePtr op_apply_node =
+    func_graph_->NewCNodeInOrder({NewValueNode(prim::kPrimCond), cond, NewValueNode(MakeValue(is_while_cond))});
   return op_apply_node;
 }
 
@@ -572,6 +579,23 @@ void FunctionBlock::SetStateAssign(const AnfNodePtr &target, const AnfNodePtr &s
   AddIsolatedNode(assign_node);
 }
 
+void FunctionBlock::ConvertUnusedNodesToIsolated(const std::pair<std::string, std::pair<AnfNodePtr, bool>> var) {
+  auto &node = var.second.first;
+  bool is_used = var.second.second;
+  if (node == nullptr || is_used) {
+    return;
+  }
+  auto &var_name = var.first;
+  if (CanBeIsolatedNode(var_name, node)) {
+    const int recursive_level = 2;
+    MS_LOG(INFO) << "Isolated node found(NoUse), node: " << node->DebugString(recursive_level)
+                 << ", var_name: " << var_name << ", block: " << this << "/"
+                 << (func_graph() ? func_graph()->ToString() : "FG(Null)")
+                 << ", Line: " << trace::GetDebugInfo(node->debug_info(), "", kSourceLineTipDiscard);
+    AddIsolatedNode(node);
+  }
+}
+
 void FunctionBlock::FindIsolatedNodes() {
   //
   // Search isolate nodes from variables, for example,
@@ -581,34 +605,14 @@ void FunctionBlock::FindIsolatedNodes() {
   //        a = print(x) # isolate node
   //        return x + y
   //
-  std::set<AnfNodePtr> used;
-  // Find used variables.
-  for (const auto &var : assigned_vars_) {
-    auto &node = var.second.first;
-    if (node == nullptr) {
-      continue;
-    }
-    bool is_used = var.second.second;
-    if (is_used) {
-      used.emplace(node);
-    }
-  }
   // Add isolated nodes which is unused var but not found in used set.
   for (const auto &var : assigned_vars_) {
-    auto &node = var.second.first;
-    bool is_used = var.second.second;
-    if (node == nullptr || is_used) {
-      continue;
-    }
-    auto &var_name = var.first;
-    if (used.find(node) == used.end() && CanBeIsolatedNode(var_name, node)) {
-      const int recursive_level = 2;
-      MS_LOG(INFO) << "Isolated node found(NoUse), node: " << node->DebugString(recursive_level)
-                   << ", var_name: " << var_name << ", block: " << this << "/"
-                   << (func_graph() ? func_graph()->ToString() : "FG(Null)")
-                   << ", Line: " << trace::GetDebugInfo(node->debug_info(), "", kSourceLineTipDiscard);
-      AddIsolatedNode(node);
-    }
+    ConvertUnusedNodesToIsolated(var);
+  }
+
+  // Add isolated setattr nodes which is unused.
+  for (const auto &var : changed_non_param_attrs_) {
+    ConvertUnusedNodesToIsolated(var);
   }
 }
 

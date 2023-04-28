@@ -18,9 +18,9 @@ from __future__ import absolute_import
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 import mindspore.ops as ops
-from mindspore._checkparam import Rel, Validator as validator
 from mindspore._checkparam import _check_3d_int_or_tuple
-from mindspore.ops.primitive import constexpr
+from mindspore import _checkparam as validator
+from mindspore.ops.primitive import constexpr, _primexpr
 from mindspore.common.tensor import Tensor
 import mindspore.context as context
 from mindspore.common import dtype as mstype
@@ -73,6 +73,17 @@ class _PoolNd(Cell):
         return 'kernel_size={kernel_size}, stride={stride}, pad_mode={pad_mode}'.format(**self.__dict__)
 
 
+@_primexpr
+def _shape_check(in_shape, prim_name=None):
+    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
+
+    def _check():
+        if len(in_shape) != 3:
+            raise ValueError(f"{msg_prefix} input must has 3 dim, but got {len(in_shape)}")
+
+    _check()
+
+
 class LPPool1d(Cell):
     r"""
     Applying 1D LPPooling operation on an input Tensor can be regarded as forming a 1D input plane.
@@ -94,14 +105,18 @@ class LPPool1d(Cell):
         kernel_size (int): The size of kernel window.
         stride (int): The distance of kernel moving, an int number that represents
             the width of movement is stride, if the value is None, the default value `kernel_size` is used;
-        ceil_mode (bool): Whether to use ceil or floor to calculate output shape. Default: False.
+        ceil_mode (bool): Whether to use ceil or floor to calculate output shape. Default: ``False`` .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N_{in}, C_{in}, L_{in})` or :math:`(C_{in}, L_{in})`.
 
     Outputs:
         - **output** (Tensor) - LPPool1d result, with shape :math:`(N_{out}, C_{out}, L_{out})` or
-          :math:`(C_{out}, L_{out})`, it has the same data type as `x`.
+          :math:`(C_{out}, L_{out})`, it has the same data type as `x`, where
+
+        .. math::
+            L_{out} = \left\lfloor\frac{L_{in} - \text{kernel_size}}{\text{stride}} + 1\right\rfloor
+
 
     Raises:
         TypeError: If `x` is not an Tensor.
@@ -168,14 +183,20 @@ class LPPool2d(Cell):
             the height and width of movement are both stride, or a tuple of two int numbers that
             represent height and width of movement respectively, if the value is None,
             the default value `kernel_size` is used;
-        ceil_mode(bool): Whether to use ceil or floor to calculate output shape. Default: False.
+        ceil_mode(bool): Whether to use ceil or floor to calculate output shape. Default: ``False`` .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C, H_{in}, W_{in})`.
 
     Outputs:
         - **output** (Tensor) - LPPool2d result, with shape :math:`(N, C, H_{in}, W_{in})`,
-          It has the same data type as `x`.
+          It has the same data type as `x`, where
+
+        .. math::
+            H_{out} = \left\lfloor\frac{H_{in} - \text{kernel_size}[0]}{\text{stride}[0]} + 1\right\rfloor
+
+        .. math::
+            W_{out} = \left\lfloor\frac{W_{in} - \text{kernel_size}[1]}{\text{stride}[1]} + 1\right\rfloor
 
     Raises:
         TypeError: If `x` is not an Tensor.
@@ -272,37 +293,37 @@ class MaxPool3d(_PoolNd):
 
     Args:
         kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value,
-            is an int number that represents depth, height and width of the kernel, or a tuple
+            is an int number or a single element tuple that represents depth, height and width of the kernel, or a tuple
             of three int numbers that represent depth, height and width respectively.
-            The value must be a positive integer. Default: 1.
-        stride (Union[int, tuple[int]]): The moving stride of pooling operation, an int number that represents
-            the moving stride of pooling kernel in the directions of depth, height and the width,
+            The value must be a positive integer. Default: ``1`` .
+        stride (Union[int, tuple[int]]): The moving stride of pooling operation, an int number or a single element tuple
+            that represents the moving stride of pooling kernel in the directions of depth, height and the width,
             or a tuple of three int numbers that represent depth, height and width of movement respectively.
             The value must be a positive integer. If the value is None, the default value `kernel_size` is used.
-            Default: 1.
-        pad_mode (str): The optional value for pad mode, is "same", "valid" or "pad", not case sensitive.
-            Default: "valid".
+            Default: ``1`` .
+        pad_mode (str): The optional value for pad mode, is ``"same"`` , ``"valid"`` or ``"pad"`` , not case sensitive.
+            Default: ``"valid"`` .
 
-            - same: The output shape is the same as the input shape evenly divided by `stride`.
+            - ``"same"``: The output shape is the same as the input shape evenly divided by `stride`.
 
-            - valid: The possible largest height and width of output
+            - ``"valid"``: The possible largest height and width of output
               will be returned without padding. Extra pixels will be discarded.
 
-            - pad: pads the input. Pads the top, bottom, left, and right sides of the input with `padding` number of
-              zeros. If this mode is set, `padding` must be greater than or equal to 0.
+            - ``"pad"``: pads the input. Pads the top, bottom, left, and right sides of the input with `padding` number
+              of zeros. If this mode is set, `padding` must be greater than or equal to 0.
 
-        padding (Union(int, tuple[int], list[int])): Pooling padding value. Default: 0.
+        padding (Union(int, tuple[int], list[int])): Pooling padding value. Default: ``0`` .
             `padding` can only be an integer or a tuple/list containing one or three integers.
             If `padding` is an integer or a tuple/list containing one integer, it will be padded in six directions of
             front, back, top, bottom, left and right of the input. If `padding` is a tuple/list containing three
             integers, it will be padded in front and back of the input `padding[0]` times, up and down `padding[1]`
             times, and left and right of the input `padding[2]` times.
         dilation (Union(int, tuple[int])): The spacing between the elements of the kernel in convolution,
-            used to increase the receptive field of the pooling operation. If it is a tuple, it must contain three
-            integers. Default: 1.
-        return_indices (bool): If True, output is a Tuple of 2 Tensors, representing the maxpool result and where
-            the max values are generated. Otherwise, only the maxpool result is returned. Default: False.
-        ceil_mode (bool): Whether to use ceil or floor to calculate output shape. Default: False.
+            used to increase the receptive field of the pooling operation. If it is a tuple, it must contain one or
+            three integers. Default: ``1`` .
+        return_indices (bool): If ``True`` , output is a Tuple of 2 Tensors, representing the maxpool result and where
+            the max values are generated. Otherwise, only the maxpool result is returned. Default: ``False`` .
+        ceil_mode (bool): Whether to use ceil or floor to calculate output shape. Default: ``False`` .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N_{in}, C_{in}, D_{in}, H_{in}, W_{in})` or
@@ -319,6 +340,20 @@ class MaxPool3d(_PoolNd):
         - **output** (Tensor) - Maxpooling result, with shape :math:`(N_{out}, C_{out}, D_{out}, H_{out}, W_{out})` or
           :math:`(C_{out}, D_{out}, H_{out}, W_{out})`. It has the same data type as `x`.
         - **argmax** (Tensor) - Index corresponding to the maximum value. Data type is int64.
+
+        If `pad_mode` is in `pad` mode, the output shape calculation formula is as follows:
+
+        .. math::
+            D_{out} = \left\lfloor\frac{D_{in} + 2 \times \text{padding}[0] - \text{dilation}[0] \times
+            (\text{kernel_size}[0] - 1) - 1}{\text{stride}[0]} + 1\right\rfloor
+
+        .. math::
+            H_{out} = \left\lfloor\frac{H_{in} + 2 \times \text{padding}[1] - \text{dilation}[1] \times
+            (\text{kernel_size}[1] - 1) - 1}{\text{stride}[1]} + 1\right\rfloor
+
+        .. math::
+            W_{out} = \left\lfloor\frac{W_{in} + 2 \times \text{padding}[2] - \text{dilation}[2] \times
+            (\text{kernel_size}[2] - 1) - 1}{\text{stride}[2]} + 1\right\rfloor
 
     Raises:
         ValueError: If length of shape of `x` is not equal to 4 or 5.
@@ -400,36 +435,37 @@ class MaxPool2d(_PoolNd):
 
     Args:
         kernel_size (Union[int, tuple[int]]): The size of kernel used to take the max value,
-            is an int number that represents height and width are both kernel_size,
+            is an int number or a single element tuple that represents height and width are both kernel_size,
             or a tuple of two int numbers that represent height and width respectively.
-            Default: 1.
-        stride (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
-            the height and width of movement are both stride, or a tuple of two int numbers that
-            represent height and width of movement respectively. Default: 1.
-        pad_mode (str): The optional value for pad mode, is "same", "valid" or "pad", not case sensitive.
-            Default: "valid".
+            Default: ``1`` .
+        stride (Union[int, tuple[int]]): The distance of kernel moving, an int number or a single element tuple that
+            represents the height and width of movement are both stride, or a tuple of two int numbers that
+            represent height and width of movement respectively. Default: ``1`` .
+        pad_mode (str): The optional value for pad mode, is ``"same"`` , ``"valid"`` or ``"pad"`` , not case sensitive.
+            Default: ``"valid"`` .
 
-            - same: The output shape is the same as the input shape evenly divided by `stride`.
+            - ``"same"``: The output shape is the same as the input shape evenly divided by `stride`.
 
-            - valid: The possible largest height and width of output
+            - ``"valid"``: The possible largest height and width of output
               will be returned without padding. Extra pixels will be discarded.
 
-            - pad: pads the input. Pads the top, bottom, left, and right sides of the input with `padding` number of
-              zeros. If this mode is set, `padding` must be greater than or equal to 0.
+            - ``"pad"``: pads the input. Pads the top, bottom, left, and right sides of the input with `padding` number
+              of zeros. If this mode is set, `padding` must be greater than or equal to 0.
 
-        padding (Union(int, tuple[int], list[int])): Specifies the padding value of the pooling operation. Default: 0.
-            `padding` can only be an integer or a tuple/list containing one or two integers. If `padding` is an integer
-            or a tuple/list containing one integer, it will be padded `padding` times in the four directions of the
-            input. If `padding` is a tuple/list containing two integers, it will be padded `padding[0]` times in the
-            up-down direction of the input and `padding[1]` times in the left-right direction of the input.
+        padding (Union(int, tuple[int], list[int])): Specifies the padding value of the pooling operation.
+            Default: ``0`` . `padding` can only be an integer or a tuple/list containing one or two integers. If
+            `padding` is an integer or a tuple/list containing one integer, it will be padded `padding` times in the
+            four directions of the input. If `padding` is a tuple/list containing two integers, it will be padded
+            `padding[0]` times in the up-down direction of the input and `padding[1]` times in the left-right direction
+            of the input.
         dilation (Union(int, tuple[int])): The spacing between the elements of the kernel in convolution,
-            used to increase the receptive field of the pooling operation. If it is a tuple, it must contain two
-            integers. Default: 1.
-        return_indices (bool): If True, the function will return both the result of max pooling and the indices of the
-            max elements. Default: False.
-        ceil_mode (bool): If True, use ceil to compute the output shape instead of floor. Default: False.
-        data_format (str): The optional value for data format, is 'NHWC' or 'NCHW'.
-            Default: 'NCHW'.
+            used to increase the receptive field of the pooling operation. If it is a tuple, it must contain one or two
+            integers. Default: ``1`` .
+        return_indices (bool): If ``True`` , the function will return both the result of max pooling and the indices of
+            the max elements. Default: ``False`` .
+        ceil_mode (bool): If ``True`` , use ceil to compute the output shape instead of floor. Default: ``False`` .
+        data_format (str): The optional value for data format, is ``'NHWC'`` or ``'NCHW'`` .
+            Default: ``'NCHW'`` .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N,C_{in},H_{in},W_{in})` or :math:`(C_{in},H_{in},W_{in})`.
@@ -441,10 +477,19 @@ class MaxPool2d(_PoolNd):
         If `return_indices` is True, output is a Tuple of 2 Tensors, representing the maxpool result and where
         the max values are generated.
 
-        - **output** (Tensor) - Maxpooling result, with shape :math:`(N, C, H_{out}, W_{out})` or
+        - **output** (Tensor) - Maxpooling result, with shape :math:`(N_{out}, C_{out}, H_{out}, W_{out})` or
           :math:`(C_{out}, H_{out}, W_{out})`. It has the same data type as `x`.
         - **argmax** (Tensor) - Index corresponding to the maximum value. Data type is int64.
 
+        If `pad_mode` is in `pad` mode, the output shape calculation formula is as follows:
+
+        .. math::
+            H_{out} = \left\lfloor\frac{H_{in} + 2 * \text{padding[0]} - \text{dilation[0]}
+                \times (\text{kernel_size[0]} - 1) - 1}{\text{stride[0]}} + 1\right\rfloor
+
+        .. math::
+            W_{out} = \left\lfloor\frac{W_{in} + 2 * \text{padding[1]} - \text{dilation[1]}
+                \times (\text{kernel_size[1]} - 1) - 1}{\text{stride[1]}} + 1\right\rfloor
 
     Raises:
         TypeError: If `kernel_size` or `stride` is neither int nor tuple.
@@ -550,20 +595,20 @@ class MaxPool1d(_PoolNd):
         \text{input}(N_i, C_j, s_0 \times l + n)
 
     Args:
-        kernel_size (int): The size of kernel used to take the max value, Default: 1.
+        kernel_size (int): The size of kernel used to take the max value, Default: ``1`` .
         stride (int): The distance of kernel moving, an int number that represents
-            the width of movement is stride, Default: 1.
-        pad_mode (str): The optional value for pad mode, is "same", "valid" or "pad", not case sensitive.
-            Default: "valid".
+            the width of movement is stride, Default: ``1`` .
+        pad_mode (str): The optional value for pad mode, is ``"same"`` , ``"valid"`` or ``"pad"`` , not case sensitive.
+            Default: ``"valid"`` .
 
-            - same: Adopts the way of completion. The total number of padding will be calculated in horizontal
+            - ``"same"``: Adopts the way of completion. The total number of padding will be calculated in horizontal
               and vertical directions and evenly distributed to top and bottom, left and right if possible.
               Otherwise, the last extra padding will be done from the bottom and the right side.
 
-            - valid: Adopts the way of discarding. The possible largest height and width of output
+            - ``"valid"``: Adopts the way of discarding. The possible largest height and width of output
               will be returned without padding. Extra pixels will be discarded.
 
-            - pad: Performs padding on the input. Adds padding size of zeros to both ends of the input.
+            - ``"pad"``: Performs padding on the input. Adds padding size of zeros to both ends of the input.
               If this mode is set, padding must be greater than or equal to 0.
 
         padding (Union(int, tuple[int], list[int])): Padding value for the pooling. Default value is 0.
@@ -571,10 +616,10 @@ class MaxPool1d(_PoolNd):
             padding[0] times are padded on both sides of the input.
         dilation (Union(int, tuple[int])): The spacing between the elements of the kernel in convolution,
             used to increase the receptive field of the pooling operation. If it is a tuple, its length can only be 1.
-            Default: 1.
-        return_indices (bool): If True, the function will return both the result of max pooling and the indices of the
-            max elements. Default: False.
-        ceil_mode (bool): If True, use ceil to compute the output shape instead of floor. Default: False.
+            Default: ``1`` .
+        return_indices (bool): If ``True`` , the function will return both the result of max pooling and the indices of
+            the max elements. Default: ``False`` .
+        ceil_mode (bool): If True, use ceil to compute the output shape instead of floor. Default: ``False`` .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, L_{in})` or :math:`(C_{in}, L_{in})`.
@@ -589,6 +634,12 @@ class MaxPool1d(_PoolNd):
         - **output** (Tensor) - Maxpooling result, with shape :math:`(N, C_{out}, L_{out})` or
           :math:`(C_{out}, L_{out})`. It has the same data type as `x`.
         - **argmax** (Tensor) - Index corresponding to the maximum value. Data type is int64.
+
+        If `pad_mode` is in `pad` mode, the output shape calculation formula is as follows:
+
+        .. math::
+            L_{out} = \left\lfloor \frac{L_{in} + 2 \times \text{padding} - \text{dilation}
+                \times (\text{kernel_size} - 1) - 1}{\text{stride}} + 1\right\rfloor
 
     Raises:
         TypeError: If `kernel_size` or `strides` is not an int.
@@ -627,8 +678,8 @@ class MaxPool1d(_PoolNd):
                  ceil_mode=False):
         """Initialize MaxPool1d."""
         super(MaxPool1d, self).__init__(kernel_size, stride, pad_mode)
-        validator.check_int(kernel_size, 1, Rel.GE, "kernel_size", self.cls_name)
-        validator.check_int(stride, 1, Rel.GE, "stride", self.cls_name)
+        validator.check_int(kernel_size, 1, validator.GE, "kernel_size", self.cls_name)
+        validator.check_int(stride, 1, validator.GE, "stride", self.cls_name)
         self.kernel_size = (1, kernel_size)
         self.stride = (1, stride)
         self.return_indices = return_indices
@@ -668,6 +719,7 @@ class MaxPool1d(_PoolNd):
             else:
                 output = output.squeeze(3).squeeze(2)
         else:
+            _shape_check(self.shape(x), self.cls_name)
             x = self.expand(x, 2)
             output = self.max_pool(x)
             output = self.squeeze(output)
@@ -714,7 +766,7 @@ def _check_tuple_length(arg_name, prim_name, length, cls_name):
 class AvgPool3d(_PoolNd):
     r"""
     Applies a 3D average pooling over an input Tensor which can be regarded as a composition of 3D input planes.
-    Typically, the input is of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`, and AvgPool3D outputs
+    Typically, the input is of shape :math:`(N_{in}, C_{in}, D_{in}, H_{in}, W_{in})`, and AvgPool3D outputs
     regional average in the :math:`(D_{in}, H_{in}, W_{in})`-dimension. Given kernel size
     is :math:`ks = (d_{ker}, h_{ker}, w_{ker})` and stride :math:`s = (s_0, s_1, s_2)`, the operation is as follows.
 
@@ -728,14 +780,14 @@ class AvgPool3d(_PoolNd):
 
     Args:
         kernel_size (Union[int, tuple[int]], optional): The size of kernel used to take the average value,
-            can be an int number that represents depth, height and width, or a tuple of three positive integers that
-            represent depth, height and width respectively. Default: 1.
-        stride (Union[int, tuple[int]], optional): The distance of kernel moving, can be a positive int that represents
-            the depth, height and width of movement, or a tuple of three positive integers that
-            represents depth, height and width of movement respectively. If the value is None, the default value
-            `kernel_size` is used. Default: 1.
-        pad_mode (str, optional): Specifies the padding method of pooling, optional values are "same", "valid" or "pad",
-            case insensitive. Default: "valid".
+            can be an int number or a single element tuple that represents depth, height and width, or a tuple of three
+            positive integers that represent depth, height and width respectively. Default: ``1`` .
+        stride (Union[int, tuple[int]], optional): The distance of kernel moving, can be a positive int or a single
+            element tuple that represents the depth, height and width of movement, or a tuple of three positive integers
+            that represents depth, height and width of movement respectively. If the value is None, the default value
+            `kernel_size` is used. Default: ``1`` .
+        pad_mode (str, optional): Specifies the padding method of pooling, optional values are ``"same"``, ``"valid"``
+            or ``"pad"`` , case insensitive. Default: ``"valid"`` .
 
             - same: The depth, height and width of the output is the same as the value after the input is divided
               by stride.
@@ -747,7 +799,7 @@ class AvgPool3d(_PoolNd):
               If this mode is set, `padding` must be greater than or equal to 0.
 
         padding (Union(int, tuple[int], list[int]), optional): Pooling padding value, only 'pad' mode can be set to
-            non-zero. Default: 0. Only the following paddings are supported:
+            non-zero. Default: ``0`` . Only the following paddings are supported:
 
             - `padding` is an integer or a tuple/list containing one integer, it will be padded in six directions of
               front, back, top, bottom, left and right of the input.
@@ -755,10 +807,13 @@ class AvgPool3d(_PoolNd):
             - `padding` is a tuple/list containing three integers, it will be padded in front and back of the input
               `padding[0]` times, up and down `padding[1]` times, and left and right of the input `padding[2]` times.
 
-        ceil_mode (bool, optional): If True, use ceil to compute the output shape instead of floor. Default: False.
-        count_include_pad (bool, optional): If True, averaging calculation will include the zero-padding. Default: True.
+        ceil_mode (bool, optional): If ``True`` , use ceil to compute the output shape instead of floor.
+            Default: ``False`` .
+        count_include_pad (bool, optional): If ``True`` , averaging calculation will include the zero-padding.
+            Default: ``True`` .
         divisor_override (int, optional): If it is specified as a non-zero parameter, this parameter will be used as the
-            divisor in the average calculation. Otherwise, `kernel_size` will be used as the divisor. Default: None.
+            divisor in the average calculation. Otherwise, `kernel_size` will be used as the divisor.
+            Default: ``None`` .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})` or
@@ -768,6 +823,20 @@ class AvgPool3d(_PoolNd):
     Outputs:
         Tensor, with shape :math:`(N, C, D_{out}, H_{out}, W_{out})` or
         :math:`(C, D_{out}, H_{out}, W_{out})`, with the same data type as `x`.
+
+        If `pad_mode` is in `pad` mode, the output shape calculation formula is as follows:
+
+        .. math::
+            D_{out} = \left\lfloor\frac{D_{in} + 2 \times \text{padding}[0] -
+                \text{kernel_size}[0]}{\text{stride}[0]} + 1\right\rfloor
+
+        .. math::
+            H_{out} = \left\lfloor\frac{H_{in} + 2 \times \text{padding}[1] -
+                \text{kernel_size}[1]}{\text{stride}[1]} + 1\right\rfloor
+
+        .. math::
+            W_{out} = \left\lfloor\frac{W_{in} + 2 \times \text{padding}[2] -
+                \text{kernel_size}[2]}{\text{stride}[2]} + 1\right\rfloor
 
     Raises:
         TypeError: If `kernel_size` is neither an int nor a tuple.
@@ -838,41 +907,52 @@ class AvgPool2d(_PoolNd):
 
     Args:
         kernel_size (Union[int, tuple[int]]): The size of kernel used to take the average value.
-            The data type of kernel_size must be int and the value represents the height and width,
-            or a tuple of two int numbers that represent height and width respectively.
-            Default: 1.
-        stride (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
-            the height and width of movement are both strides, or a tuple of two int numbers that
-            represent height and width of movement respectively. Default: 1.
-        pad_mode (str) - Specifies the padding method of pooling, optional values are "same", "valid" or "pad",
-            case insensitive. Default: "valid".
+            The data type of kernel_size must be int or a single element tuple and the value represents the height
+            and width, or a tuple of two int numbers that represent height and width respectively.
+            Default: ``1`` .
+        stride (Union[int, tuple[int]]): The distance of kernel moving, an int number or a single element tuple that
+            represents the height and width of movement are both strides, or a tuple of two int numbers that
+            represent height and width of movement respectively. Default: ``1`` .
+        pad_mode (str) - Specifies the padding method of pooling, optional values are ``"same"``, ``"valid"`` or
+            ``"pad"`` , case insensitive. Default: ``"valid"`` .
 
-            - same: The height and width of the output is the same as the value after the input is divided by stride.
+            - ``"same"``: The height and width of the output is the same as the value after the input is divided by
+              stride.
 
-            - valid: Returns the output obtained by effective calculation without padding.
+            - ``"valid"``: Returns the output obtained by effective calculation without padding.
               The excess pixels that do not meet the calculation will be discarded.
 
-            - pad: pads the input. Pads the top, bottom, left, and right sides of the input with `padding` number of
-              zeros. If this mode is set, `padding` must be greater than or equal to 0.
+            - ``"pad"``: pads the input. Pads the top, bottom, left, and right sides of the input with `padding` number
+              of zeros. If this mode is set, `padding` must be greater than or equal to 0.
 
         padding (Union(int, tuple[int], list[int])): Pooling padding value, only 'pad' mode can be set to non-zero.
-            Default: 0. `padding` can only be an integer or a tuple/list containing one or two integers.
+            Default: ``0`` . `padding` can only be an integer or a tuple/list containing one or two integers.
             If `padding` is an integer or a tuple/list containing one integer, it will be padded `padding` times in the
             four directions of the input. If `padding` is a tuple/list containing two integers, it will be padded
             `padding[0]` times in the up-down direction of the input and `padding[1]` times in the left-right direction
             of the input.
-        ceil_mode (bool): If True, use ceil to compute the output shape instead of floor. Default: False.
-        count_include_pad (bool): If True, averaging calculation will include the zero-padding. Default: True.
+        ceil_mode (bool): If ``True`` , use ceil to compute the output shape instead of floor. Default: ``False`` .
+        count_include_pad (bool): If ``True`` , averaging calculation will include the zero-padding. Default: ``True`` .
         divisor_override (int): If it is specified as a non-zero parameter, this parameter will be used as the divisor
-            in the average calculation. Otherwise, `kernel_size` will be used as the divisor. Default: None.
-        data_format (str): The optional value for data format, is 'NHWC' or 'NCHW'.
-            Default: 'NCHW'.
+            in the average calculation. Otherwise, `kernel_size` will be used as the divisor. Default: ``None`` .
+        data_format (str): The optional value for data format, is ``'NHWC'`` or ``'NCHW'`` .
+            Default: ``'NCHW'`` .
 
     Inputs:
-        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})` or :math:`(C_{in},H_{in},W_{in})`.
+        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})` or :math:`(C_{in}, H_{in}, W_{in})`.
 
     Outputs:
-        Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})` or :math:`(C_{out},H_{out},W_{out})`.
+        Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})` or :math:`(C_{out}, H_{out}, W_{out})`.
+
+        If `pad_mode` is in `pad` mode, the output shape calculation formula is as follows:
+
+        .. math::
+            H_{out} = \left\lfloor\frac{H_{in}  + 2 \times \text{padding}[0] -
+            \text{kernel_size}[0]}{\text{stride}[0]} + 1\right\rfloor
+
+        .. math::
+            W_{out} = \left\lfloor\frac{W_{in}  + 2 \times \text{padding}[1] -
+            \text{kernel_size}[1]}{\text{stride}[1]} + 1\right\rfloor
 
     Raises:
         TypeError: If `kernel_size` or `strides` is neither int nor tuple.
@@ -982,11 +1062,11 @@ class AvgPool1d(_PoolNd):
         \text{input}(N_i, C_j, s_0 \times l + n)
 
     Args:
-        kernel_size (int): The size of kernel window used to take the average value, Default: 1.
+        kernel_size (int): The size of kernel window used to take the average value, Default: ``1`` .
         stride (int): The distance of kernel moving, an int number that represents
-            the width of movement is strides, Default: 1.
-        pad_mode (str) - Specifies the padding method of pooling, optional values are "same", "valid" or "pad",
-            case insensitive. Default: "valid".
+            the width of movement is strides, Default: ``1`` .
+        pad_mode (str) - Specifies the padding method of pooling, optional values are ``"same"``, ``"valid"`` or
+            ``"pad"`` , case insensitive. Default: ``"valid"`` .
 
             - same: The width of the output is the same as the value after the input is divided by stride.
 
@@ -994,19 +1074,25 @@ class AvgPool1d(_PoolNd):
               The excess pixels that do not meet the calculation will be discarded.
 
             - pad: Performs padding on the input. Adds padding size of zeros to both ends of the input.
-              If this mode is set, padding must be greater than or equal to 0.
+              If this mode is set, padding must be greater than or equal to ``0`` .
 
         padding (Union(int, tuple[int], list[int])): Pooling padding value, only 'pad' mode can be set to non-zero.
-            Default: 0. padding can only be an integer or a tuple/list containing a single integer, in which case
+            Default: ``0`` . padding can only be an integer or a tuple/list containing a single integer, in which case
             padding times or padding[0] times are padded on both sides of the input.
-        ceil_mode (bool): If True, use ceil to compute the output shape instead of floor. Default: False.
-        count_include_pad (bool): If True, averaging calculation will include the zero-padding. Default: True.
+        ceil_mode (bool): If ``True`` , use ceil to compute the output shape instead of floor. Default: ``False`` .
+        count_include_pad (bool): If ``True`` , averaging calculation will include the zero-padding. Default: ``True`` .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, L_{in})` or :math:`(C_{in}, L_{in})`.
 
     Outputs:
         Tensor of shape :math:`(N, C_{out}, L_{out})` or :math:`(C_{out}, L_{out})`.
+
+        If `pad_mode` is in `pad` mode, the output shape calculation formula is as follows:
+
+        .. math::
+            L_{out} = \left\lfloor \frac{L_{in} +
+            2 \times \text{padding} - \text{kernel_size}}{\text{stride}} + 1\right\rfloor
 
     Raises:
         TypeError: If `kernel_size` or `stride` is not an int.
@@ -1046,8 +1132,8 @@ class AvgPool1d(_PoolNd):
                  count_include_pad=True):
         """Initialize AvgPool1d."""
         super(AvgPool1d, self).__init__(kernel_size, stride, pad_mode)
-        validator.check_int(self.kernel_size, 1, Rel.GE, "kernel_size", self.cls_name)
-        validator.check_int(self.stride, 1, Rel.GE, "stride", self.cls_name)
+        validator.check_int(self.kernel_size, 1, validator.GE, "kernel_size", self.cls_name)
+        validator.check_int(self.stride, 1, validator.GE, "stride", self.cls_name)
         if pad_mode.upper() == 'PAD' or padding != 0 or ceil_mode or not count_include_pad:
             padding = _cal_padding(padding, self.cls_name, 1)
             self.is_expand_3d = True
@@ -1079,6 +1165,7 @@ class AvgPool1d(_PoolNd):
             x = self.avg_pool(x)
             x = x.squeeze(3).squeeze(2)
         else:
+            _shape_check(self.shape(x), self.cls_name)
             batch, channel, width = self.shape(x)
             if width == self.kernel_size[1]:
                 x = self.reduce_mean(x, 2)
@@ -1092,6 +1179,20 @@ class AvgPool1d(_PoolNd):
         if expand_batch:
             x = x.squeeze(0)
         return x
+
+
+@_primexpr
+def _adaptive_shape_check(in_shape, output_size, prim_name):
+    """Check shape."""
+    msg_prefix = "For {}, the".format(prim_name)
+    if len(in_shape) != 3:
+        raise ValueError("{} input must has 3 dim, but got {}.".format(msg_prefix, len(in_shape)))
+    if in_shape[2] < output_size:
+        raise ValueError("{} input's last dimension must be greater or equal to "
+                         "output size {}, but got {}.".format(msg_prefix, output_size, in_shape[2]))
+    if in_shape[2] % output_size != 0:
+        raise ValueError("{} input's last dimension must be divisible by "
+                         "output size {}, but got {}.".format(msg_prefix, output_size, in_shape[2]))
 
 
 @constexpr
@@ -1152,7 +1253,7 @@ class AdaptiveAvgPool1d(Cell):
         """Initialize AdaptiveAvgPool1d."""
         super(AdaptiveAvgPool1d, self).__init__()
         validator.check_value_type('output_size', output_size, [int], self.cls_name)
-        validator.check_int(output_size, 1, Rel.GE, "output_size", self.cls_name)
+        validator.check_int(output_size, 1, validator.GE, "output_size", self.cls_name)
         self.shape = F.shape
         self.expand = P.ExpandDims()
         self.squeeze = P.Squeeze(2)
@@ -1160,6 +1261,7 @@ class AdaptiveAvgPool1d(Cell):
         self.dtype = P.DType()
 
     def construct(self, input):
+        _adaptive_shape_check(self.shape(input), self.output_size, self.cls_name)
         _adaptive_dtype_check(self.dtype(input), self.cls_name)
 
         _, _, width = self.shape(input)
@@ -1215,7 +1317,7 @@ class AdaptiveAvgPool2d(Cell):
         ValueError: If the dimension of `input` is less than or equal to the dimension of `output_size`.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> pool = nn.AdaptiveAvgPool2d(2)
@@ -1365,7 +1467,7 @@ class AdaptiveMaxPool1d(Cell):
     def __init__(self, output_size):
         """Initialize AdaptiveMaxPool1d."""
         super(AdaptiveMaxPool1d, self).__init__()
-        validator.check_int(output_size, 1, Rel.GE, "output_size", self.cls_name)
+        validator.check_int(output_size, 1, validator.GE, "output_size", self.cls_name)
         validator.check_value_type('output_size', output_size, [int], self.cls_name)
         self.expand = P.ExpandDims()
         self.squeeze = P.Squeeze(2)
@@ -1374,6 +1476,7 @@ class AdaptiveMaxPool1d(Cell):
         self.dtype = P.DType()
 
     def construct(self, x):
+        _adaptive_shape_check(self.shape(x), self.output_size, self.cls_name)
         _adaptive_dtype_check(self.dtype(x), self.cls_name)
 
         _, _, width = self.shape(x)
@@ -1419,8 +1522,8 @@ class AdaptiveMaxPool2d(Cell):
         output_size (Union[int, tuple]): The target output size. `ouput_size` can be a tuple :math:`(H, W)`,
             or an int H for :math:`(H, H)`. :math:`H` and :math:`W` can be int or None.
             If it is None, it means the output size is the same as the input size.
-        return_indices (bool): If `return_indices` is True, the indices of max value would be output.
-            Default: False.
+        return_indices (bool): If `return_indices` is ``True`` , the indices of max value would be output.
+            Default: ``False`` .
 
     Inputs:
         - **input** (Tensor) - The input of AdaptiveMaxPool2d, which is a 3D or 4D tensor,
@@ -1500,8 +1603,8 @@ class AdaptiveMaxPool3d(Cell):
         output_size (Union[int, tuple]): The specified output size, which is a positive integer that represents depth,
             height and width, or a tuple of three positive integers that represent depth, height and width respectively.
             If it is None, the output size and input size of the corresponding dimension are the same.
-        return_indices (bool, optional): If `return_indices` is True, the indices of max value would be output.
-            Otherwise, the indices will not be returned. Default: False.
+        return_indices (bool, optional): If `return_indices` is ``True`` , the indices of max value would be output.
+            Otherwise, the indices will not be returned. Default: ``False`` .
 
     Inputs:
         - **input** (Tensor) - Tensor, has shape of :math:`(C, D, H, W)` or :math:`(N, C, D, H, W)`.
@@ -1509,7 +1612,7 @@ class AdaptiveMaxPool3d(Cell):
     Outputs:
         - **y** (Tensor) - Tensor, has the same number of dims and data type as the `input` .
         - **argmax** (Tensor) - Tensor, the indices of the maximum values along with the outputs, has the same shape as
-          `y` and a dtype of int32. Return this only when `return_indices` is True.
+          `y` and a dtype of int32. Return this only when `return_indices` is ``True`` .
 
     Raises:
         TypeError: If `input` is not a Tensor.
@@ -1561,22 +1664,27 @@ class FractionalMaxPool2d(Cell):
         output_size (Union[int, tuple[int]], optional): The Shape of the target `output_size`,
             is a positive int that represents height and width, or a tuple of two positive integers that represent
             height and width respectively. The value must be a positive integer. If None, the shape of the target will
-            be determined by `output_ratio`. Default: None.
+            be determined by `output_ratio`. Default: ``None`` .
         output_ratio (Union[float, tuple[float]], optional): The ratio of target output shape to input shape.
             Specifying the size of the output tensor by using a ratio of the input size.
             Data type : float16, float32, float64, and value is between (0, 1). If None, the shape of the target will be
-            determined by `output_size`. Default: None.
-        return_indices (bool, optional): Whether to return the indices of max value. Default: False.
-        _random_samples (Tensor, optional): The random step of FractionalMaxPool2d, a Tensor of shape :math:`(N, C, 2)`
-            whose elements are within the range of :math:`(0, 1)`. Supported data type : float16, float32, float64.
-            If None, no random step will be set. Default: None.
+            determined by `output_size`. Default: ``None`` .
+        return_indices (bool, optional): Whether to return the indices of max value. Default: ``False`` .
+        _random_samples (Tensor, optional): The random step of FractionalMaxPool2d, which is a 3D tensor.
+            Tensor of data type: float16, float32, double, and value is between [0, 1).
+            Supported shape :math:`(N, C, 2)` or :math:`(1, C, 2)`.
+            Default: ``None``, the values of `_random_samples`
+            will be randomly distributed using uniform distribution over an interval [0,1).
 
     Inputs:
-        - **input** (Tensor) - Tensor of shape :math:`(N, C, H_{in}, W_{in})`,
+        - **input** (Tensor) - Tensor of shape :math:`(N, C, H_{in}, W_{in})` or :math:`(C, H_{in}, W_{in})`,
           with float16, float32, float64, int32, int64 data type.
 
     Outputs:
-        - **y** (Tensor) - Has the same type as the `input`. Has the shape :math:`(N, C, H, W)`.
+        - **y** (Tensor) - Has the same type as the `input`.
+          Has the shape :math:`(N, C, H_{out}, W_{out})` or :math:`(C, H_{out}, W_{out})` ,
+          where :math:`(H_{out}, W_{out})` = `output_size`
+          or :math:`(H_{out}, W_{out})` = `output_ratio` * :math:`(H_{in}, W_{in})`.
         - **argmax** (Tensor) - The indices along with the outputs, which is a Tensor, with the same shape as the
           `y` and int64 data type. It will be returned only when `return_indices` is True.
 
@@ -1659,26 +1767,29 @@ class FractionalMaxPool3d(Cell):
             depth, height and width respectively.
         output_size (Union[int, tuple[int]], optional): The shape of the target `output_size`,
             is an int number that represents depth, height and width, or a tuple of three positive integers that
-            represents depth, height and width respectively. If None, the shape of the target will be determined by
-            `output_ratio`. Default: None.
+            represents depth, height and width respectively. If ``None`` , the shape of the target will be determined
+            by `output_ratio`. Default: ``None`` .
         output_ratio (Union[float, tuple[float]], optional): The ratio of target output shape to input shape.
             Specifying the size of the output tensor by using a ratio of the input size.
-            Data type : float16, float32, float64, and value is between (0, 1). If None, the shape of the target will be
-            determined by `output_size`.Default: None.
-        return_indices (bool, optional): Whether to return the indices of max value. Default: False.
-        _random_samples (Tensor, optional): The random step of FractionalMaxPool2d, a Tensor of shape :math:`(N, C, 3)`
-            whose elements are within the range of :math:`(0, 1)`. Supported data type : float16, float32, float64.
-            If None, no random step will be set. Default: None.
+            Data type : float16, float32, float64, and value is between (0, 1). If ``None`` , the shape of the target
+            will be determined by `output_size`.Default: ``None`` .
+        return_indices (bool, optional): Whether to return the indices of max value. Default: ``False`` .
+        _random_samples (Tensor, optional): The random step of FractionalMaxPool3d, which is a 3D tensor.
+            Tensor of data type: float16, float32, double, and value is between [0, 1).
+            Supported shape :math:`(N, C, 3)` or :math:`(1, C, 3)` . Default: ``None``, the values of `_random_samples`
+            will be randomly distributed using uniform distribution over an interval [0,1).
 
     Inputs:
         - **input** (Tensor) - The input of FractionalMaxPool3d, which is a 4D or 5D tensor.
           Tensor of data type : float16, float32, float64, int32, int64.
-          Supported shape :math:`(N, C, D_{in}, H_{in}, W_{in})` .
+          Supported shape :math:`(N, C, D_{in}, H_{in}, W_{in})` or :math:`(C, D_{in}, H_{in}, W_{in})`.
 
     Outputs:
         - **y** (Tensor) - A tensor, the output of FractionalMaxPool3d.
-          Has the same data type with `imput_x`.
-          Tensor of shape :math:`(N, C, D, H, W)` .
+          Has the same data type with `input`.
+          Has the shape :math:`(N, C, D_{out}, H_{out}, W_{out})` or :math:`(C, D_{out}, H_{out}, W_{out})` ,
+          where :math:`(D_{out}, H_{out}, W_{out})` = `output_size`
+          or :math:`(D_{out}, H_{out}, W_{out})` = `output_ratio` * :math:`(D_{in}, H_{in}, W_{in})` .
 
         - **argmax** (Tensor) - The indices along with the outputs, which is a Tensor, with the same shape as the
           `y` and int32 data type. It will output only when `return_indices` is True.
@@ -1755,8 +1866,8 @@ class MaxUnpool1d(Cell):
     Args:
         kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value.
         stride (Union[int, tuple[int]]): The distance of kernel moving,
-            If stride is None, then stride equal to kernel_size. Default: None.
-        padding (Union[int, tuple[int]]): The pad value to be filled. Default: 0.
+            If stride is None, then stride equal to kernel_size. Default: ``None`` .
+        padding (Union[int, tuple[int]]): The pad value to be filled. Default: ``0`` .
 
     Inputs:
         - **x** (Tensor) - The input Tensor to invert.
@@ -1765,7 +1876,7 @@ class MaxUnpool1d(Cell):
           Tensor of shape must be same with input 'x'.
           Values of indices must belong to :math:`[0, H_{in} - 1]`.
           Data type must be in int32 or int64.
-        - **output_size** (tuple[int], optional) - The output size. Default: None.
+        - **output_size** (tuple[int], optional) - The output size. Default: ``None`` .
           If output_size is None, then the shape of output computed by kernel_size, stride and padding.
           If output_size is not None, then output_size must be :math:`(N, C, H)` , :math:`(C, H)` or
           :math:`(H)` and output_size must belong to
@@ -1840,8 +1951,8 @@ class MaxUnpool2d(Cell):
         stride (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the height and width of movement are both stride, or a tuple of two int numbers that
             represent height and width of movement respectively.
-            If stride is None, then stride equal to kernel_size. Default: None.
-        padding (Union[int, tuple[int]]): The pad value to be filled. Default: 0. If `padding` is an integer,
+            If stride is None, then stride equal to kernel_size. Default: ``None`` .
+        padding (Union[int, tuple[int]]): The pad value to be filled. Default: ``0`` . If `padding` is an integer,
             the paddings of height and width are the same, equal to padding. If `padding` is a tuple of two
             integers, the padding of height and width equal to padding[0] and padding[1] correspondingly.
 
@@ -1852,7 +1963,7 @@ class MaxUnpool2d(Cell):
           Tensor of shape must be same with input 'x'.
           Values of indices must belong to :math:`[0, H_{in} \times W_{in} - 1]`.
           Data type must be in int32 or int64.
-        - **output_size** (tuple[int], optional) - The output size. Default: None.
+        - **output_size** (tuple[int], optional) - The output size. Default: ``None`` .
           If output_size is None, then the shape of output computed by kernel_size, stride and padding.
           If output_size is not None, then output_size must be :math:`(N, C, H, W)`, :math:`(C, H, W)` or
           :math:`(H, W)` and output_size must belong to
@@ -1931,8 +2042,8 @@ class MaxUnpool3d(Cell):
         stride (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the depth, height and width of movement are both stride, or a tuple of three int numbers that
             represent depth, height and width of movement respectively.
-            If stride is None, then stride equal to kernel_size. Default: None.
-        padding (Union[int, tuple[int]]): The pad value to be filled. Default: 0. If `padding` is an integer,
+            If stride is None, then stride equal to kernel_size. Default: ``None`` .
+        padding (Union[int, tuple[int]]): The pad value to be filled. Default: ``0`` . If `padding` is an integer,
             the paddings of depth, height and width are the same, equal to padding. If `padding` is a tuple of three
             integers, the padding of depth, height and width equal to padding[0], padding[1] and padding[2]
             correspondingly.
@@ -1944,7 +2055,7 @@ class MaxUnpool3d(Cell):
           Tensor of shape must be same with input 'x'.
           Values of indices must belong to :math:`[0, D_{in} \times H_{in} \times W_{in} - 1]`.
           Data type must be in int32 or int64.
-        - **output_size** (tuple[int], optional) - The output size. Default: None.
+        - **output_size** (tuple[int], optional) - The output size. Default: ``None`` .
           If output_size is None, then the shape of output computed by kernel_size, stride and padding.
           If output_size is not None, then output_size must be :math:`(N, C, D, H, W)` , :math:`(C, D, H, W)` or
           :math:`(D, H, W)` and output_size must belong to

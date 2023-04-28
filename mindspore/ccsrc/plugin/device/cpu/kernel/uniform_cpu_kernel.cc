@@ -42,16 +42,18 @@ const size_t kUniformInputsNum = 1;
 const size_t kUniformOutputsNum = 1;
 }  // namespace
 
-uint64_t UniformCpuKernelMod::New64() {
+uint64_t UniformCpuKernelMod::New64() const {
+  const int64_t int64_t_max = (std::numeric_limits<int64_t>::max)();
   std::random_device device("/dev/urandom");
+  std::uniform_int_distribution<int64_t> distrib(0, int64_t_max);
   static std::mt19937_64 rng = std::mt19937_64(device());
-  return (rng)();
+  return distrib(rng);
 }
 
 void UniformCpuKernelMod::InitMSPhiloxRandom(int64_t seed_, int64_t offset_) {
   if (seed_ == 0 && offset_ == 0) {
-    seed_ = New64();
-    offset_ = New64();
+    seed_ = SizeToLong(New64());
+    offset_ = SizeToLong(New64());
   }
   generator_ = random::MSPhiloxRandom(seed_, offset_);
 }
@@ -63,7 +65,10 @@ float UniformCpuKernelMod::RandFloat() {
   const uint32_t val = (exp << 23) | man;
 
   float result;
-  memcpy_s(&result, sizeof(result), &val, sizeof(val));
+  int ret = memcpy_s(&result, sizeof(result), &val, sizeof(val));
+  if (ret != EOK) {
+    MS_LOG(EXCEPTION) << "The memcpy error, errorno(" << ret << ")";
+  }
   return result - 1.0f;
 }
 
@@ -104,7 +109,7 @@ int UniformCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std:
   if ((ret = NativeCpuKernelMod::Resize(base_operator, inputs, outputs)) != 0) {
     return ret;
   }
-  input_elements_ = SizeOf(inputs.at(kIndex0)->GetShapeVector());
+  input_elements_ = SizeToLong(SizeOf(inputs.at(kIndex0)->GetShapeVector()));
   return ret;
 }
 

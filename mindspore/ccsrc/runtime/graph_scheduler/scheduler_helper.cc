@@ -135,6 +135,88 @@ void SchedulerHelper::AddDeviceTensorStore(const AnfNode *anf_node, const Device
   UpdateRefCount(device_tensor.get(), true);
 }
 
+void SchedulerHelper::AddMonadDeviceTensorStore(AbstractActor *const to_actor, const CNodePtr &kernel,
+                                                const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(to_actor);
+  MS_EXCEPTION_IF_NULL(kernel);
+  MS_EXCEPTION_IF_NULL(graph);
+  // Ref node monad device tensor store.
+  if (common::AnfAlgo::HasNodeAttr(kAttrRefNodeMonadOutputIdx, kernel)) {
+    auto output_idx = common::AnfAlgo::GetNodeAttr<size_t>(kernel, kAttrRefNodeMonadOutputIdx);
+    const auto &origin_pair = graph->GetRefNodeRecursive({kernel, output_idx});
+    auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(origin_pair.first, *graph);
+    MS_EXCEPTION_IF_NULL(front_node);
+    if (IsPersistentDeviceTensor(front_node)) {
+      MS_LOG(INFO) << to_actor->GetAID().Name() << ", kernel:" << kernel->fullname_with_scope()
+                   << " add ref node monad device tensor store:" << front_node->fullname_with_scope();
+      (void)to_actor->auto_monad_device_tensor_stores_.insert(front_node);
+    }
+  }
+
+  // Input node monad device tensor store.
+  if (!common::AnfAlgo::HasMonadInput(kernel)) {
+    return;
+  }
+
+  // Super kernel actor need fetch by the input device tensor store.
+  if (to_actor->type_ == KernelTransformType::kSuperKernelActor) {
+    for (size_t i = 0; i < common::AnfAlgo::GetInputTensorNum(kernel); ++i) {
+      KernelWithIndex from_kernel_with_output_idx = common::AnfAlgo::GetPrevNodeOutput(kernel, i, false);
+      auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(from_kernel_with_output_idx.first, *graph);
+      MS_EXCEPTION_IF_NULL(front_node);
+      if (IsPersistentDeviceTensor(front_node)) {
+        MS_LOG(INFO) << to_actor->GetAID().Name() << ", kernel:" << kernel->fullname_with_scope()
+                     << " add input node monad device tensor store:" << front_node->fullname_with_scope();
+        (void)to_actor->auto_monad_device_tensor_stores_.insert(front_node);
+      }
+    }
+  } else {
+    // Kernel actor can fetch by the device tensor store key directly.
+    const auto &device_tensor_store_keys = to_actor->device_tensor_store_keys_;
+    (void)std::for_each(device_tensor_store_keys.begin(), device_tensor_store_keys.end(), [&](const auto &store_key) {
+      MS_EXCEPTION_IF_NULL(store_key.second);
+      MS_LOG(INFO) << to_actor->GetAID().Name() << ", kernel:" << kernel->fullname_with_scope()
+                   << " add input node monad device tensor store:" << store_key.second->fullname_with_scope();
+      (void)to_actor->auto_monad_device_tensor_stores_.insert(store_key.second);
+    });
+  }
+}
+
+bool SchedulerHelper::IsIgnoredInputAddress(AbstractActor *const to_actor, size_t to_input_index) {
+  MS_EXCEPTION_IF_NULL(to_actor);
+  if (to_actor->type() != KernelTransformType::kKernelActor) {
+    return false;
+  }
+
+  auto kernel_actor = dynamic_cast<KernelActor *>(to_actor);
+  auto &to_kernel = kernel_actor->kernel();
+  MS_EXCEPTION_IF_NULL(to_kernel);
+  auto kernel_mod = AnfAlgo::GetKernelMod(to_kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  if (kernel_mod->IsLaunchIgnoredInputAddress(to_input_index)) {
+    MS_LOG(INFO) << "Ignore the input address for kernel: " << to_kernel->fullname_with_scope()
+                 << " with input index: " << to_input_index;
+    return true;
+  }
+
+  return false;
+}
+
+size_t SchedulerHelper::GetIgnoredInputAddressCount(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
+  auto kernel_mod = AnfAlgo::GetKernelMod(node);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  const auto &ignored_input_addresses = kernel_mod->GetLaunchIgnoredInputAddressIdx();
+  if (ignored_input_addresses.empty()) {
+    return 0;
+  }
+
+  auto count = std::count_if(ignored_input_addresses.begin(), ignored_input_addresses.end(),
+                             [input_num](size_t index) { return index < input_num; });
+  return static_cast<size_t>(count);
+}
+
 void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActor *const to_actor,
                                    size_t from_output_index, size_t to_input_index, const AnfNodePtr &from_kernel) {
   MS_EXCEPTION_IF_NULL(from_actor);
@@ -157,13 +239,18 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
     }
   }
 
+  AddMemorySign(from_actor, to_actor);
+
+  // Ignore the input address that is not used in the kernel launch.
+  if (IsIgnoredInputAddress(to_actor, to_input_index)) {
+    return;
+  }
+
   auto data_arrow = std::make_shared<DataArrow>(from_output_index, to_actor->GetAID(), to_input_index);
   (void)from_actor->output_data_arrows_.emplace_back(data_arrow);
   (void)from_actor->output_data_nodes_.emplace_back(from_kernel);
   to_actor->input_datas_num_++;
   (void)to_actor->input_data_arrow_aids_.emplace_back(std::make_pair(from_actor->GetAID(), data_arrow.get()));
-
-  AddMemorySign(from_actor, to_actor);
 
   if (from_kernel == nullptr) {
     return;
@@ -823,19 +910,22 @@ void SchedulerHelper::CheckActorValid(const ActorSet *actor_set) {
 
     // Check the input of kernel actors and copy actors.
     if ((actor->type_ == KernelTransformType::kKernelActor) || (actor->type_ == KernelTransformType::kCopyActor)) {
-      size_t expect_toal_input_num = 1;
+      size_t expect_input_num = 1;
       if (actor->type_ == KernelTransformType::kKernelActor) {
         auto kernel_actor = dynamic_cast<KernelActor *>(actor.get());
         MS_EXCEPTION_IF_NULL(kernel_actor);
-        expect_toal_input_num = common::AnfAlgo::GetInputTensorNum(kernel_actor->kernel());
+        auto &kernel = kernel_actor->kernel();
+        MS_EXCEPTION_IF_NULL(kernel);
+        size_t total_input_num = common::AnfAlgo::GetInputTensorNum(kernel);
+        expect_input_num = total_input_num - GetIgnoredInputAddressCount(kernel);
       }
       auto input_data_num = actor->input_datas_num_;
       auto device_tensor_store_num = actor->device_tensor_store_keys_.size();
-      if (input_data_num + device_tensor_store_num != expect_toal_input_num) {
+      if (input_data_num + device_tensor_store_num != expect_input_num) {
         MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#The input building of " << actor->GetAID().Name()
                           << " is wrong, input data num: " << input_data_num
                           << ", device tensor store num: " << device_tensor_store_num
-                          << ", total input num: " << expect_toal_input_num;
+                          << ", total input num: " << expect_input_num;
       }
     }
   }

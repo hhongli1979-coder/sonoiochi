@@ -19,14 +19,29 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         ${MSLITE_KERNEL_PLUGIN}
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel/ascend/plugin/ascend_kernel_plugin.cc)
 
+    set(MSLITE_EXTEND_NNACL_KERNEL_LIB_SRC
+        ${CMAKE_CURRENT_SOURCE_DIR}/../litert/kernel/cpu/nnacl/nnacl_kernel.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../litert/kernel/cpu/nnacl/nnacl_manager.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../litert/kernel/cpu/nnacl/nnacl_matmul.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../litert/kernel/cpu/nnacl/nnacl_reshape.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../litert/kernel/cpu/nnacl/cxx_utils.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/kernel/nnacl/nnacl_lib.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/kernel/default/lite_kernel_mod.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/kernel/default/default_kernel_lib.cc)
+
+    set(MSLITE_EXTEND_DEFAULT_KERNEL_LIB_SRC
+            ${CMAKE_CURRENT_SOURCE_DIR}/kernel/default/lite_kernel_mod.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/kernel/default/default_kernel_lib.cc)
+
     set(MSLITE_EXTEND_RUNTIME_SRC
         ${MSLITE_KERNEL_PLUGIN}
+        ${MSLITE_EXTEND_NNACL_KERNEL_LIB_SRC}
+        ${MSLITE_EXTEND_DEFAULT_KERNEL_LIB_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/file_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/graph_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/config_infos.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/config_file.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/lite_kernel_mod.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/subgraph_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/numa_adapter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel/cpu/less_test_kernel_mod.cc
@@ -49,7 +64,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/plugin/ascend_ge_executor_plugin.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/tensorrt/distribution/distribution_base.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate_graph_executor.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/session/optimizer/tensorrt_optimizer.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/graph_executor/litert/func_graph_reuse_manager.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/graph_compiler/factory.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/graph_compiler/default_graph_compiler.cc
@@ -59,6 +73,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/graph_executor/mindrt_graph_executor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/execution_flow.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/execution_plan.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/kernel/primitive_type.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/graph_compiler/compile_result.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/graph_compiler/cnode_infer_manager.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/graph_compiler/single_graph_compiler.cc
@@ -269,9 +284,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         add_dependencies(cloud_infer_test mindspore-extendrt)
         target_link_libraries(cloud_infer_test mindspore-extendrt)
     endif()
-    add_executable(unify-cpu-infer graph_compiler/main.cc)
-    add_dependencies(unify-cpu-infer mindspore-extendrt)
-    target_link_libraries(unify-cpu-infer mindspore-extendrt)
 else()
     set(MSLITE_EXTEND_RUNTIME_SRC ${MODEL_LOADER_FRAMEWORK_SRC})
     add_library(mindspore-extendrt OBJECT ${MSLITE_EXTEND_RUNTIME_SRC})

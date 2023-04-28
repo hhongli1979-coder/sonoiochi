@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -154,6 +154,9 @@ bool GraphKernelCluster::IsClusterableOp(const AnfNodePtr &node) {
     if (cb->GetProcessor(node) != "aicore" && !IsPrimitiveCNode(node, prim::kPrimReshape)) {
       return false;
     }
+  }
+  if (!ConvertOpUtils::CanConvertInputToAttr(node)) {
+    return false;
   }
   return true;
 }
@@ -432,7 +435,7 @@ bool GraphKernelCluster::Process(const FuncGraphPtr &func_graph) {
   }
   return changed;
 }
-void GraphKernelCluster::ConvertInputToAttrForClusterGraph(const AnfNodePtr &graph_kernel_node) {
+void GraphKernelCluster::ConvertInputToAttrForClusterGraph(const AnfNodePtr &graph_kernel_node) const {
   auto gk_graph = common::AnfAlgo::GetCNodeFuncGraphPtr(graph_kernel_node);
   MS_EXCEPTION_IF_NULL(gk_graph);
   auto todos = TopoSort(gk_graph->get_return());
@@ -461,6 +464,7 @@ void GraphKernelCluster::ConvertInputToAttrForClusterGraph(const AnfNodePtr &gra
   EliminateRedundantParameters(gk_graph, &fn_inputs);
   cnode->set_inputs(fn_inputs);
 }
+
 void GraphKernelCluster::CreateFuncGraph(const FuncGraphPtr &func_graph, const std::vector<size_t> &nodes_id) {
   AnfNodePtrList old_nodes;
   (void)std::transform(nodes_id.begin(), nodes_id.end(), std::back_inserter(old_nodes),

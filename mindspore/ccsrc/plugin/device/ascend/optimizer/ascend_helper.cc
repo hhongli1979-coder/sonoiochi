@@ -556,6 +556,7 @@ AnfNodePtr InsertTransOpForInput(const FuncGraphPtr &func_graph, const AnfNodePt
   auto kernel_graph = func_graph->cast<std::shared_ptr<session::KernelGraph>>();
   if (kernel_graph == nullptr) {
     new_cnode = std::make_shared<CNode>(*cnode);
+    new_cnode->CloneUserData(cnode);
   } else {
     new_cnode = kernel_graph->NewCNode(cnode);
   }
@@ -622,6 +623,7 @@ CNodePtr InsertCastForInput(const FuncGraphPtr &func_graph, const CNodePtr &cnod
   CNodePtr new_node = nullptr;
   if (kernel_graph == nullptr) {
     new_node = std::make_shared<CNode>(*cnode);
+    new_node->CloneUserData(cnode);
   } else {
     new_node = kernel_graph->NewCNode(cnode);
   }
@@ -716,11 +718,16 @@ void SelectCallInlineKernelInfo(const CNodePtr &node) {
     }
     input_types.push_back(type_id);
     input_formats.push_back(AnfAlgo::GetOutputFormat(param, 0));
-    input_object_types.push_back(kernel::KernelObjectType::TENSOR);
+    if (kernel::TypeIdToKernelObjectType(AnfAlgo::GetOutputObjectType(param, 0)) == kernel::KernelObjectType::SCALAR) {
+      input_object_types.push_back(kernel::KernelObjectType::SCALAR);
+    } else {
+      input_object_types.push_back(kernel::KernelObjectType::TENSOR);
+    }
   }
   for (size_t i = 0; i < AnfUtils::GetOutputTensorNum(node); ++i) {
     output_formats.push_back(AnfAlgo::GetOutputFormat(sub_ret, i));
-    output_types.push_back(common::AnfAlgo::GetOutputInferDataType(sub_ret, i));
+    TypeId type_id = common::AnfAlgo::GetOutputInferDataType(sub_ret, i);
+    output_types.push_back(type_id);
     output_object_types.push_back(kernel::KernelObjectType::TENSOR);
   }
   auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();

@@ -26,7 +26,7 @@ from mindspore.common.parameter import Parameter
 from mindspore.common.api import _pynative_executor
 from mindspore.common._stub_tensor import _convert_stub
 from mindspore._c_expression import Primitive_, prim_type
-from mindspore._checkparam import Validator
+from mindspore import _checkparam as Validator
 from mindspore.ops import signature as sig
 
 
@@ -186,9 +186,9 @@ class Primitive(Primitive_):
             In other parallel modes, strategies set here will be ignored.
 
         Args:
-            in_strategy (tuple): Describe the split strategy of operator input. Default: None.
+            in_strategy (tuple): Describe the split strategy of operator input. Default: ``None`` .
             out_strategy (tuple): Describe the split strategy of operator output, it is only for certain operators,
-                                  such as MatMul. Default: None.
+                                  such as MatMul. Default: ``None`` .
 
         Examples:
             >>> from mindspore import ops
@@ -371,7 +371,7 @@ class Primitive(Primitive_):
             - Not supported in pynative mode
 
         Args:
-            mode (bool): Specifies whether the primitive is recomputed. Default: True.
+            mode (bool): Specifies whether the primitive is recomputed. Default: ``True`` .
 
         Examples:
             >>> import numpy as np
@@ -487,10 +487,10 @@ class PrimitiveWithCheck(Primitive):
         ...     def __init__(self):
         ...         pass
         ...     def check_shape(self, input_x):
-        ...         validator.check_int(len(input_x), 1, Rel.GE, 'input_x rank', self.name)
+        ...         Validator.check_int(len(input_x), 1, validator.GE, 'input_x rank', self.name)
         ...
         ...     def check_dtype(self, input_x):
-        ...         validator.check_subclass("input_x", input_x, mstype.tensor, self.name)
+        ...         Validator.check_subclass("input_x", input_x, mstype.tensor, self.name)
         ...
         >>> # init a Primitive obj
         >>> add = Flatten()
@@ -508,7 +508,7 @@ class PrimitiveWithCheck(Primitive):
         is_shape_known = True
         for x in args:
             shape = x['shape']
-            if -1 in shape or -2 in shape:
+            if shape is None or -1 in shape or -2 in shape:
                 is_shape_known = False
                 break
         if is_shape_known:
@@ -764,14 +764,15 @@ def constexpr(fn=None, get_instance=True, name=None, reuse_result=True, check=Tr
     to compute constant value using the constants in the constructor.
 
     Args:
-        fn (function): A `fn` use as the infer_value of the output operator. Default: None.
-        get_instance (bool): If true, return the instance of operator,
-                             otherwise return the operator class. Default: True.
-        name (str): Defines the operator name. If `name` is None, use the function name as op name. Default: None.
-        reuse_result (bool): If true, the operator will be executed once and reuse the result next time,
-                             otherwise the operator will always be executed. Default: True.
-        check (bool): If ture, the parameters will be checked
-            and the warning message will raised if the parameter is not const value. Default: True.
+        fn (function): A `fn` use as the infer_value of the output operator. Default: ``None`` .
+        get_instance (bool): If ``True`` , return the instance of operator,
+                             otherwise return the operator class. Default: ``True`` .
+        name (str): Defines the operator name. If `name` is ``None`` , use the function name as op name.
+                             Default: ``None`` .
+        reuse_result (bool): If ``True`` , the operator will be executed once and reuse the result next time,
+                             otherwise the operator will always be executed. Default: ``True`` .
+        check (bool): If ``True`` , the parameters will be checked
+            and the warning message will raised if the parameter is not const value. Default: ``True`` .
 
     Examples:
         >>> from mindspore.ops import constexpr
@@ -838,12 +839,13 @@ def _primexpr(fn=None, get_instance=True, name=None, reuse_result=True):
     _primexpr is only for internal use.
 
     Args:
-        fn (function): A `fn` use as the infer_value of the output operator. Default: None.
-        get_instance (bool): If true, return the instance of operator,
-                             otherwise return the operator class. Default: True.
-        name (str): Defines the operator name. If `name` is None, use the function name as op name. Default: None.
-        reuse_result (bool): If true, the operator will be executed once and reuse the result next time,
-                             otherwise the operator will always be executed. Default: True.
+        fn (function): A `fn` use as the infer_value of the output operator. Default: ``None`` .
+        get_instance (bool): If ``True`` , return the instance of operator,
+                             otherwise return the operator class. Default: ``True`` .
+        name (str): Defines the operator name. If `name` is ``None`` , use the function name as op name.
+                             Default: ``None`` .
+        reuse_result (bool): If ``True`` , the operator will be executed once and reuse the result next time,
+                             otherwise the operator will always be executed. Default: ``True`` .
     """
     def deco(fn):
         """Decorator for CompileOp."""
@@ -882,15 +884,29 @@ def _primexpr(fn=None, get_instance=True, name=None, reuse_result=True):
     return deco
 
 
-_RUN_OP_ASYNC = True
+class _RunOpHook:
+    """Hook for run op"""
+
+    current = None
+
+    def __init__(self, hook):
+        self.hook = hook
+        self.old = _RunOpHook.current
+
+    def __enter__(self):
+        _RunOpHook.current = self
+        return self
+
+    def __exit__(self, *err):
+        _RunOpHook.current = self.old
 
 
 def _run_op(obj, op_name, args):
     """Single op execution function supported by ge in PyNative mode."""
-    if _RUN_OP_ASYNC:
-        stub = _pynative_executor.run_op_async(obj, args)
+    if not _RunOpHook.current:
+        stub = _pynative_executor.run_op_async(obj, op_name, args)
         return _convert_stub(stub)
-    return _run_op_sync(obj, op_name, args)
+    return _RunOpHook.current.hook(obj, args)
 
 
 @_wrap_func

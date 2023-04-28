@@ -13,8 +13,10 @@
 # limitations under the License.
 # ============================================================================
 """Operations for sequence"""
-from mindspore.ops.primitive import Primitive, prim_attr_register
-from mindspore._checkparam import Validator as validator
+from mindspore.ops.primitive import Primitive, PrimitiveWithCheck, prim_attr_register
+import mindspore._checkparam  as validator
+from mindspore.common import Tensor
+from mindspore._c_expression import Tensor as Tensor_
 
 
 class ListAppend(Primitive):
@@ -347,6 +349,19 @@ class TupleToTensor(Primitive):
         """Initialize TupleToTensor"""
         self.init_prim_io_names(inputs=['input_tuple', 'dtype'], outputs=['output_data'])
 
+    def __call__(self, x, dtype):
+        return self.infer_value(x, dtype)
+
+    def infer_value(self, x, dtype):
+        """infer value"""
+        if x is None:
+            return None
+        if isinstance(x, range):
+            x = tuple(x)
+        if isinstance(x, tuple) and None not in x:
+            return Tensor(x, dtype=dtype)
+        return None
+
 
 class ListToTensor(Primitive):
     r"""
@@ -378,8 +393,13 @@ class ListToTensor(Primitive):
         """Initialize ListToTensor"""
         self.init_prim_io_names(inputs=['input_list', 'dtype'], outputs=['output_data'])
 
+    def __call__(self, x, dtype):
+        if x is not None and None not in x and isinstance(x, list):
+            return Tensor(x, dtype)
+        return None
 
-class TensorToTuple(Primitive):
+
+class TensorToTuple(PrimitiveWithCheck):
     r"""
     Convert tensor to tuple
 
@@ -405,8 +425,18 @@ class TensorToTuple(Primitive):
         """Initialize TensorToTuple"""
         self.init_prim_io_names(inputs=['input_tensor'], outputs=['output_data'])
 
+    def __call__(self, x):
+        return self.infer_value(x)
 
-class TensorToList(Primitive):
+    def infer_value(self, x):
+        """Infer_value TensorToTuple"""
+        value = None
+        if x is not None and None not in x and isinstance(x, (Tensor, Tensor_)):
+            value = tuple(x.asnumpy().tolist())
+        return value
+
+
+class TensorToList(PrimitiveWithCheck):
     r"""
     Convert tensor to list
 
@@ -432,8 +462,18 @@ class TensorToList(Primitive):
         """Initialize TensorToList"""
         self.init_prim_io_names(inputs=['input_tensor'], outputs=['output_data'])
 
+    def __call__(self, x):
+        return self.infer_value(x)
 
-class TensorToScalar(Primitive):
+    def infer_value(self, x):
+        """infer_value TensorToList"""
+        value = None
+        if x is not None and None not in x and isinstance(x, (Tensor, Tensor_)):
+            value = x.asnumpy().tolist()
+        return value
+
+
+class TensorToScalar(PrimitiveWithCheck):
     r"""
     Convert tensor to scalar
 
@@ -458,6 +498,16 @@ class TensorToScalar(Primitive):
     def __init__(self):
         """Initialize TensorToScalar"""
         self.init_prim_io_names(inputs=['input_tensor'], outputs=['output_data'])
+
+    def __call__(self, x):
+        return self.infer_value(x)
+
+    def infer_value(self, x):
+        """infer_value TensorToScalar"""
+        value = None
+        if x is not None and None not in x and isinstance(x, (Tensor, Tensor_)):
+            value = x.asnumpy().tolist()
+        return value
 
 
 class SequenceCount(Primitive):
@@ -498,12 +548,15 @@ class SequenceIndex(Primitive):
     Inputs:
         - **sequence** (Union[List, Tuple]) - The sequence to find the index value of the first occurrence.
         - **target** (Any Object) - The target element to find in sequence.
+        - **start** (Integer) - The start index to find in sequence.
+        - **end** (Integer) - The end index to find in sequence.
 
     Outputs:
         Integer, the index value of the first occurrence of the target element.
 
     Raises:
         TypeError: The 'sequence' is not list or tuple.
+        ValueError: The 'target' is not in the 'sequence'.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -511,7 +564,7 @@ class SequenceIndex(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize SequenceIndex"""
-        self.init_prim_io_names(inputs=['sequence', 'target'], outputs=['output_data'])
+        self.init_prim_io_names(inputs=['sequence', 'target', 'start', 'end'], outputs=['output_data'])
 
 
 class SequenceMul(Primitive):

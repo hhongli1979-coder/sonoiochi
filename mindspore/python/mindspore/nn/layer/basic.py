@@ -28,12 +28,13 @@ from mindspore.common.initializer import initializer
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops.operations import _inner_ops as inner
-from mindspore.ops.primitive import constexpr, Primitive
+from mindspore.ops.primitive import constexpr, Primitive, _primexpr
 from mindspore.common.parameter import Parameter
 from mindspore._extends import cell_attr_register
-from mindspore._checkparam import Rel, Validator
+from mindspore import _checkparam as Validator
 from mindspore.nn.cell import Cell
 from mindspore.nn.layer.activation import get_activation
+from mindspore.common._decorator import deprecated
 
 __all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold', 'Tril', 'Triu',
            'ResizeBilinear', 'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag', 'L1Regularizer', 'Dropout1d',
@@ -125,14 +126,13 @@ class Dropout(Cell):
 
     Args:
         keep_prob (float): Deprecated. The keep rate, greater than 0 and less equal than 1.
-            E.g. rate=0.9, dropping out 10% of input neurons. Default: 0.5.
+            E.g. rate=0.9, dropping out 10% of input neurons. Default: ``0.5`` .
         p (Union[float, int, None]): The dropout rate, greater than or equal to 0 and less than 1.
-            E.g. rate=0.9, dropping out 90% of input neurons. Default: None.
-        dtype (:class:`mindspore.dtype`): Data type of `input`. Default: mindspore.float32.
+            E.g. rate=0.9, dropping out 90% of input neurons. Default: ``None`` .
+        dtype (:class:`mindspore.dtype`): Data type of `input`. Default: ``mindspore.float32`` .
 
     Inputs:
         - **x** (Tensor) - The input of Dropout with data type of float16 or float32.
-          The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
 
     Outputs:
         Tensor, output tensor with the same shape as the `x`.
@@ -216,7 +216,7 @@ class Dropout1d(Cell):
 
     Args:
         p (float, optional): The dropping probability of a channel, between 0 and 1, e.g. `p` = 0.8,
-            which means an 80% chance of being set to 0. Default: 0.5.
+            which means an 80% chance of being set to 0. Default: ``0.5`` .
 
     Inputs:
         - **x** (Tensor) - A tensor with shape :math:`(N, C, L)` or :math:`(C, L)`, where `N` is the batch size,
@@ -401,8 +401,8 @@ class Flatten(Cell):
     Flatten the input Tensor along dimensions from `start_dim` to `end_dim`.
 
     Args:
-        start_dim (int, optional): The first dimension to flatten. Default: 1.
-        end_dim (int, optional): The last dimension to flatten. Default: -1.
+        start_dim (int, optional): The first dimension to flatten. Default: ``1`` .
+        end_dim (int, optional): The last dimension to flatten. Default: ``-1`` .
 
     Inputs:
         - **x** (Tensor) - The input Tensor to be flattened.
@@ -440,21 +440,32 @@ class Flatten(Cell):
         self.end_dim = end_dim
 
     def construct(self, x):
+        x_rank = F.rank(x)
+        ndim = x_rank if x_rank != 0 else 1
+        if self.start_dim < -ndim or self.start_dim >= ndim:
+            const_utils.raise_value_error("'start_dim' out of range.")
+        if self.end_dim < -ndim or self.end_dim >= ndim:
+            const_utils.raise_value_error("'end_dim' out of range.")
         return F.flatten(x, start_dim=self.start_dim, end_dim=self.end_dim)
 
 
+@_primexpr
+def check_dense_input_shape(x, prim_name=None):
+    """ check the shape of inputs"""
+    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
+    if len(x) < 2:
+        raise ValueError(f"{msg_prefix} dimension of 'x' should not be less than 2, but got {len(x)}.")
+
+
 class Identity(Cell):
-    """
-    Returns a Tensor with the same shape and contents as input.
+    r"""
+    A placeholder identity operator that returns the same as input.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`. The data type is Number.
+        - **x** (Any) - The input of Identity.
 
     Outputs:
-        Tensor, the shape of tensor and the data type are the same as `x`.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
+        The same as `x`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -470,11 +481,9 @@ class Identity(Cell):
     def __init__(self):
         """Initialize Identity."""
         super(Identity, self).__init__()
-        self.identity = P.Identity()
 
     def construct(self, x):
-        out = self.identity(x)
-        return out
+        return x
 
 
 class Dense(Cell):
@@ -495,13 +504,13 @@ class Dense(Cell):
         in_channels (int): The number of channels in the input space.
         out_channels (int): The number of channels in the output space.
         weight_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable weight_init parameter. The dtype
-            is same as `x`. The values of str refer to the function `initializer`. Default: 'normal'.
+            is same as `x`. The values of str refer to the function `initializer`. Default: ``'normal'`` .
         bias_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable bias_init parameter. The dtype is
-            same as `x`. The values of str refer to the function `initializer`. Default: 'zeros'.
+            same as `x`. The values of str refer to the function `initializer`. Default: ``'zeros'`` .
         has_bias (bool): Specifies whether the layer uses a bias vector :math:`\text{bias}`. Default: True.
         activation (Union[str, Cell, Primitive, None]): activate function applied to the output of the fully connected
             layer. Both activation name, e.g. 'relu', and mindspore activation function, e.g. mindspore.ops.ReLU(),
-            are supported. Default: None.
+            are supported. Default: ``None`` .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(*, in\_channels)`. The `in_channels` in `Args` should be equal
@@ -580,6 +589,7 @@ class Dense(Cell):
 
     def construct(self, x):
         x_shape = self.shape_op(x)
+        check_dense_input_shape(x_shape, self.cls_name)
         if len(x_shape) != 2:
             x = self.reshape(x, (-1, x_shape[-1]))
         x = self.matmul(x, self.weight)
@@ -645,7 +655,7 @@ class ClipByNorm(Cell):
 
     Args:
         axis (Union[None, int, tuple(int)]): Compute the L2-norm along the Specific dimension.
-                                            Default: None, all dimensions to calculate.
+                                            Default: ``None`` , all dimensions to calculate.
 
     Inputs:
         - **x** (Tensor) - Tensor of shape N-D. The type must be float32 or float16.
@@ -688,11 +698,10 @@ class Norm(Cell):
     this function can be replaced by :func:`ops.norm`
     """
 
+    @deprecated("2.0", "ops.norm", False)
     def __init__(self, axis=(), keep_dims=False):
         """Initialize Norm."""
         super(Norm, self).__init__()
-        logger.warning("The Norm class will be deprecated in the future,"
-                       "this function can be replaced by :func:`ops.norm`")
         Validator.check_value_type(
             "keep_dims", keep_dims, [bool], self.cls_name)
         self.axis = axis
@@ -718,11 +727,10 @@ class OneHot(Cell):
     this function can be replaced by :func:`ops.one_hot`
     """
 
+    @deprecated("2.0", "ops.one_hot", False)
     def __init__(self, axis=-1, depth=1, on_value=1.0, off_value=0.0, dtype=mstype.float32):
         """Initialize OneHot."""
         super(OneHot, self).__init__()
-        logger.warning("The OneHot class will be deprecated in the future,"
-                       "this function can be replaced by :func:`ops.one_hot`")
         self.onehot = P.OneHot(axis)
         self.depth = depth
         self.dtype = dtype
@@ -738,11 +746,11 @@ class Pad(Cell):
     Pads the input tensor according to the paddings and mode.
 
     Args:
-        paddings (tuple): The shape of parameter `paddings` is (N, 2). N is the rank of input data. All elements of
-            paddings are int type. For `D` th dimension of the `x`, paddings[D, 0] indicates how many sizes to be
-            extended ahead of the `D` th dimension of the input tensor, and paddings[D, 1] indicates how many sizes to
-            be extended behind of the `D` th dimension of the input tensor. The padded size of each dimension D of the
-            output is: :math:`paddings[D, 0] + input\_x.dim\_size(D) + paddings[D, 1]`,
+        paddings (tuple): The shape of parameter `paddings` is :math:`(N, 2)` . N is the rank of input data. All
+            elements of paddings are int type. For `D` th dimension of the `x`, paddings[D, 0] indicates how many
+            sizes to be extended ahead of the `D` th dimension of the input tensor, and paddings[D, 1] indicates how
+            many sizes to be extended behind of the `D` th dimension of the input tensor. The padded size of each
+            dimension D of the output is: :math:`paddings[D, 0] + input\_x.dim\_size(D) + paddings[D, 1]`,
             e.g.:
 
             .. code-block::
@@ -756,8 +764,8 @@ class Pad(Cell):
                 # 2nd dimension of output is paddings[1][0] + 3 + paddings[1][1] = 2 + 3 + 2 = 7.
                 # So the shape of output is (5, 7).
 
-        mode (str): Specifies padding mode. The optional values are "CONSTANT", "REFLECT", "SYMMETRIC".
-            Default: "CONSTANT".
+        mode (str): Specifies padding mode. The optional values are ``"CONSTANT"`` , ``"REFLECT"`` , ``"SYMMETRIC"`` .
+            Default: ``"CONSTANT"`` .
 
     Inputs:
         - **x** (Tensor) - The input tensor.
@@ -778,7 +786,7 @@ class Pad(Cell):
 
     Raises:
         TypeError: If `paddings` is not a tuple.
-        ValueError: If length of `paddings` is more than 4 or its shape is not (N, 2).
+        ValueError: If length of `paddings` is more than 4 or its shape is not :math:`(N, 2)` .
         ValueError: If `mode` is not one of 'CONSTANT', 'REFLECT', 'SYMMETRIC'.
 
     Supported Platforms:
@@ -914,53 +922,22 @@ def bilinear(shape, size, scale, align_corners, prim_name=None):
         if not isinstance(size, (tuple, list)):
             raise ValueError(
                 f"{msg_prefix} 'size' must be tuple or list or None, but got {type(size).__name__}.")
+        Validator.check_int(len(size), 2, Validator.EQ, "size", "bilinear")
+        Validator.check_int(size[0], 1, Validator.GE, "size[0]", "bilinear")
+        Validator.check_int(size[1], 1, Validator.GE, "size[1]", "bilinear")
         return size
+    Validator.check_int(scale, 1, Validator.GE, "scale factor", "bilinear")
     ret = (scale * shape[2], scale * shape[3])
     return ret
 
 
 class ResizeBilinear(Cell):
     r"""
-    Samples the input tensor to the given size or scale_factor by using bilinear interpolate.
-
-    Args:
-        half_pixel_centers (bool): Whether half pixel center. If set to True, `align_corners` should be False.
-            Default: False.
-
-    Inputs:
-        - **x** (Tensor) - Tensor to be resized. Input tensor must be a 4-D tensor with shape
-          :math:`(batch, channels, height, width)`, with data type of float16 or float32.
-        - **size** (Union[tuple[int], list[int], None]): A tuple or list of 2 int elements
-          :math:`(new\_height, new\_width)`,the new size of the tensor.
-          One and only one of size and scale_factor can be set to None. Default: None.
-        - **scale_factor** (int, None): The scale factor of new size of the tensor. The value should be positive
-          integer. One and only one of size and scale_factor can be set to None. Default: None.
-        - **align_corners** (bool): If true, rescale input by :math:`(new\_height - 1) / (height - 1)`, which exactly
-          aligns the 4 corners of images and resized images. If false, rescale by :math:`new\_height / height`.
-          Default: False.
-
-    Outputs:
-        Resized tensor.
-        If size is set, the result is 4-D tensor with shape :math:`(batch, channels, new\_height, new\_width)`,
-        and the data type is the same as `x`.
-        If scale is set, the result is 4-D tensor with shape
-        :math:`(batch, channels, scale\_factor * height, scale\_factor * width)` and the data type is the same as `x`.
-
-    Raises:
-        TypeError: If `size` is not one of tuple, list, None.
-        TypeError: If `scale_factor` is neither int nor None.
-        TypeError: If `align_corners` is not a bool.
-        TypeError: If `half_pixel_centers` is not a bool.
-        TypeError: If `align_corners` and `half_pixel_centers` are all True.
-        TypeError: If `half_pixel_centers` is True and device_target not Ascend.
-        TypeError: If dtype of `x` is neither float16 nor float32.
-        ValueError: If `size` and `scale_factor` are both None or not None.
-        ValueError: If length of shape of `x` is not equal to 4.
-        ValueError: If `scale_factor` is an int which is less than 0.
-        ValueError: If `size` is a list or tuple whose length is not equal to 2.
+    'nn.ResizeBilinear' is deprecated from version 2.0 and will be removed in a future version,
+    use :class:`mindspore.ops.ResizeBilinearV2` or :func:`mindspore.ops.interpolate` instead.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        Deprecated
 
     Examples:
         >>> x = Tensor([[[[1, 2, 3, 4], [5, 6, 7, 8]]]], mindspore.float32)
@@ -982,6 +959,8 @@ class ResizeBilinear(Cell):
     def __init__(self, half_pixel_centers=False):
         """Initialize ResizeBilinear."""
         super(ResizeBilinear, self).__init__()
+        logger.warning("'nn.ResizeBilinear' is deprecated from version 2.0 and will be removed in a "
+                       "future version, use 'ops.ResizeBilinearV2' or 'ops.interpolate' instead.")
         self.half_pixel_centers = half_pixel_centers
 
     def construct(self, x, size=None, scale_factor=None, align_corners=False):
@@ -1004,12 +983,13 @@ class Unfold(Cell):
             must be a tuple or list of int, and the format is [1, stride_row, stride_col, 1].
         rates (Union[tuple[int], list[int]]): In each extracted patch, the gap between the corresponding dimension
             pixel positions, must be a tuple or a list of integers, and the format is [1, rate_row, rate_col, 1].
-        padding (str): The type of padding algorithm, is a string whose value is "same" or "valid", not case sensitive.
-            Default: "valid".
+        padding (str): The type of padding algorithm, is a string whose value is ``"same"`` or ``"valid"`` , not case
+            sensitive. Default: ``"valid"`` .
 
-            - same: Means that the patch can take the part beyond the original image, and this part is filled with 0.
+            - ``"same"``: Means that the patch can take the part beyond the original image, and this part is filled
+              with 0.
 
-            - valid: Means that the taken patch area must be completely covered in the original image.
+            - ``"valid"``: Means that the taken patch area must be completely covered in the original image.
 
     Inputs:
         - **x** (Tensor) - A 4-D tensor whose shape is [in_batch, in_depth, in_row, in_col] and
@@ -1076,7 +1056,10 @@ class Unfold(Cell):
         return result
 
 
+@_primexpr
 def tril(x_shape, x_dtype, k):
+    Validator.check_int(len(x_shape), 1, Validator.GE, "x rank", "tril")
+    Validator.check_is_int(k, "k value", "tril")
     value = F.cast(P.Tril(diagonal=k)(F.ones(x_shape, x_dtype)), x_dtype)
     return value
 
@@ -1087,11 +1070,10 @@ class Tril(Cell):
     this function can be replaced by :func:`ops.tril`
     """
 
+    @deprecated("2.0", "ops.tril", False)
     def __init__(self):
         """Initialize Tril."""
         super(Tril, self).__init__()
-        logger.warning("The Tril class will be deprecated in the future,"
-                       "this function can be replaced by :func:`ops.tril`")
         self.dtype = P.DType()
         self.mul = P.Mul()
         self.cast = P.Cast()
@@ -1103,7 +1085,10 @@ class Tril(Cell):
         return self.cast(result, self.dtype(x))
 
 
+@_primexpr
 def triu(x_shape, x_dtype, k):
+    Validator.check_int(len(x_shape), 1, Validator.GE, "x rank", "triu")
+    Validator.check_is_int(k, "k value", "triu")
     value = F.cast(P.Triu(k)(F.ones(x_shape, x_dtype)), x_dtype)
     return value
 
@@ -1114,11 +1099,10 @@ class Triu(Cell):
     this function can be replaced by :func:`ops.triu`
     """
 
+    @deprecated("2.0", "ops.triu", False)
     def __init__(self):
         """Initialize Triu."""
         super(Triu, self).__init__()
-        logger.warning("The Triu class will be deprecated in the future,"
-                       "this function can be replaced by :func:`ops.triu`")
         self.dtype = P.DType()
         self.mul = P.Mul()
         self.cast = P.Cast()
@@ -1130,8 +1114,10 @@ class Triu(Cell):
         return self.cast(result, self.dtype(x))
 
 
+@_primexpr
 def _get_matrix_diag_assist(x_shape, x_dtype):
     """Get matrix diag assist"""
+    Validator.check_int(len(x_shape), 1, Validator.GE, "x rank", "_get_matrix_diag_assist")
     base_eye = F.reshape(
         F.eye(x_shape[-1], x_shape[-1], x_dtype), (x_shape[-1] * x_shape[-1],))
     if len(x_shape) == 1:
@@ -1143,8 +1129,10 @@ def _get_matrix_diag_assist(x_shape, x_dtype):
     return value
 
 
+@constexpr
 def _get_matrix_diag_part_assist(x_shape, x_dtype):
     """Get matrix diag part assist"""
+    Validator.check_int(len(x_shape), 2, Validator.GE, "x rank", "_get_matrix_diag_part_assist")
     base_eye = F.reshape(
         F.eye(x_shape[-2], x_shape[-1], x_dtype), (x_shape[-2] * x_shape[-1],))
     if len(x_shape) <= 2:
@@ -1161,11 +1149,10 @@ class MatrixDiag(Cell):
     this function can be replaced by :func:`ops.diag`
     """
 
+    @deprecated("2.0", "ops.diag", False)
     def __init__(self):
         """Initialize MatrixDiag."""
         super(MatrixDiag, self).__init__()
-        logger.warning("The MatrixDiag class will be deprecated in the future,"
-                       "this function can be replaced by :func:`ops.diag`")
         self.matrix_diag = inner.MatrixDiag()
         self.dtype = P.DType()
 
@@ -1183,11 +1170,10 @@ class MatrixDiagPart(Cell):
     this function can be replaced by :func:`ops.diagonal`
     """
 
+    @deprecated("2.0", "ops.diagonal", False)
     def __init__(self):
         """Initialize MatrixDiagPart."""
         super(MatrixDiagPart, self).__init__()
-        logger.warning("The MatrixDiagPart class will be deprecated in the future,"
-                       "this function can be replaced by :func:`ops.diagonal`")
         self.matrix_diag_part = inner.MatrixDiagPart()
         self.dtype = P.DType()
 
@@ -1260,7 +1246,7 @@ class MatrixSetDiag(Cell):
 
 @constexpr
 def _check_input_dim(axis, dim, cls_name):
-    Validator.check_int_range(axis, -dim, dim, Rel.INC_LEFT, 'axis', cls_name)
+    Validator.check_int_range(axis, -dim, dim, Validator.INC_LEFT, 'axis', cls_name)
 
 
 class Roll(Cell):
@@ -1269,11 +1255,10 @@ class Roll(Cell):
     this function can be replaced by :func:`ops.roll`
     """
 
+    @deprecated("2.0", "ops.roll", False)
     def __init__(self, shift, axis):
         """Initialize Roll"""
         super(Roll, self).__init__()
-        logger.warning("The Roll class will be deprecated in the future,"
-                       "this function can be replaced by :func:`ops.roll`")
         Validator.check_value_type(
             "shift", shift, [int, tuple, list], self.cls_name)
         Validator.check_value_type(
@@ -1289,8 +1274,8 @@ class Roll(Cell):
         if not isinstance(self.shift, (list, tuple)):
             self.shift = [self.shift]
         if context.get_context("device_target") == "GPU":
-            Validator.check_int(len(self.shift), 1, Rel.GE, "shift", "Roll")
-            Validator.check_int(len(self.axis), 1, Rel.GE, "axis", "Roll")
+            Validator.check_int(len(self.shift), 1, Validator.GE, "shift", "Roll")
+            Validator.check_int(len(self.axis), 1, Validator.GE, "axis", "Roll")
             for s_axis in self.axis:
                 Validator.check_is_int(s_axis, "axis", "Roll")
             for s_shift in self.shift:

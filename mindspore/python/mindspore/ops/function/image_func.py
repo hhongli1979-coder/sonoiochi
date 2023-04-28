@@ -33,10 +33,10 @@ def bounding_box_decode(anchor_box, deltas, max_shape, means=(0.0, 0.0, 0.0, 0.0
         anchor_box (Tensor): Anchor boxes. The shape of `anchor_box` must be :math:`(n, 4)`.
         deltas (Tensor): Delta of boxes. Which has the same shape with `anchor_box`.
         max_shape (tuple): The max size limit for decoding box calculation.
-        means (tuple, optional): The means of `deltas` calculation. Default: (0.0, 0.0, 0.0, 0.0).
-        stds (tuple, optional): The standard deviations of `deltas` calculation. Default: (1.0, 1.0, 1.0, 1.0).
+        means (tuple, optional): The means of `deltas` calculation. Default: ``(0.0, 0.0, 0.0, 0.0)`` .
+        stds (tuple, optional): The standard deviations of `deltas` calculation. Default: ``(1.0, 1.0, 1.0, 1.0)`` .
         wh_ratio_clip (float, optional): The limit of width and height ratio for decoding box calculation.
-            Default: 0.016.
+            Default: ``0.016`` .
 
     Returns:
         Tensor, decoded boxes. It has the same data type and shape as `anchor_box`.
@@ -71,8 +71,8 @@ def bounding_box_encode(anchor_box, groundtruth_box, means=(0.0, 0.0, 0.0, 0.0),
     Args:
         anchor_box (Tensor): Anchor boxes. The shape of `anchor_box` must be :math:`(n, 4)`.
         groundtruth_box (Tensor): Ground truth boxes. Which has the same shape with `anchor_box`.
-        means (tuple, optional): Means for encoding bounding boxes calculation. Default: (0.0, 0.0, 0.0, 0.0).
-        stds (tuple, optional): The standard deviations of deltas calculation. Default: (1.0, 1.0, 1.0, 1.0).
+        means (tuple, optional): Means for encoding bounding boxes calculation. Default: ``(0.0, 0.0, 0.0, 0.0)`` .
+        stds (tuple, optional): The standard deviations of deltas calculation. Default: (``1.0, 1.0, 1.0, 1.0)`` .
 
     Returns:
         Tensor, encoded bounding boxes. It has the same data type and shape as input `anchor_box`.
@@ -105,7 +105,7 @@ def check_valid(bboxes, img_metas):
     `bboxes` contain several sets of bounding boxes, each represented by two abscissa points :math:`(x0, x1)` and
     two ordinate points :math:`(y0, y1)` .
     `img_metas` provides information about the original image, including three parameters
-    :math:`(height, width, rate)` , which specify the valid boundary of the image.
+    :math:`(height, width, ratio)` , which specify the valid boundary of the image.
 
     when the following conditions are met:
 
@@ -113,16 +113,16 @@ def check_valid(bboxes, img_metas):
 
     :math:`y0 >= 0`
 
-    :math:`x1 <= width * rate - 1`
+    :math:`x1 <= width * ratio - 1`
 
-    :math:`y1 <= height * rate - 1`
+    :math:`y1 <= height * ratio - 1`
 
     the bounding box is considered to be within the image.
 
     .. warning::
         The bounding box specified by `bboxes` and the image information specified by `img_metas` need to be valid,
         i.e.:
-        :math:`x0 <= x1` , :math:`y0 <= y1` , and :math:`(height, width, rate)` are all positive.
+        :math:`x0 <= x1` , :math:`y0 <= y1` , and :math:`(height, width, ratio)` are all positive.
 
     Args:
         bboxes (Tensor): Bounding boxes tensor with shape :math:`(N, 4)` . :math:`N` indicates the number of
@@ -163,28 +163,29 @@ def crop_and_resize(image, boxes, box_indices, crop_size, method="bilinear", ext
 
     Args:
         image (Tensor): A 4-D Tensor representing a batch of images. It has shape
-            :math:`(batch, image_height, image_width, depth)`.
-        boxes (Tensor):  A 2-D Tensor with shape :math:`(num_boxes, 4)` representing the normalized
+            :math:`(batch, image\_height, image\_width, depth)`.
+        boxes (Tensor):  A 2-D Tensor with shape :math:`(num\_boxes, 4)` representing the normalized
             coordinates of the boxes to be cropped. The coordinates are specified in the
             form :math:`[y1, x1, y2, x2]`, where :math:`(y1, x1)` is the first corner
             and :math:`(y2, x2)` is the second corner of the box.
             If :math:`y1 > y2`, the sampled crop is inverted upside down, the width dimensionis treated
             similarly when :math:`x1 > x2`. If normalized coordinates are not in range :math:`[0, 1]`,
             extrapolated input image values are used instead. Supported data type: float32.
-        box_indices (Tensor): A 1-D Tensor of shape :math:`\text{num_boxes}` representing the batch
+        box_indices (Tensor): A 1-D Tensor of shape :math:`(num\_boxes)` representing the batch
             index for each box. Supported type: int32.
         crop_size (Tuple[int]): A tuple of two elements: (crop_height, crop_width), representing
             the output size of the cropped and resized images.
             Only positive values are supported. Supported type: int32.
         method (str, optional): An optional string that specifies the sampling method for resizing.
-           It can be "bilinear", "nearest" or "bilinear_v2". The option "bilinear" stands for standard bilinear
-           interpolation algorithm, while "bilinear_v2" may result in better result in some cases.
-           "nearest" is the nearest neighbor interpolation algorithm.
-           Default: "bilinear".
-        extrapolation_value (float, optional): An optional float value used extrapolation, if applicable. Default: 0.0.
+            It can be ``"bilinear"`` , ``"nearest"`` or ``"bilinear_v2"`` . The option ``"bilinear"`` stands for
+            standard bilinear interpolation algorithm, while ``"bilinear_v2"`` may result in better result in some
+            cases. ``"nearest"`` is the nearest neighbor interpolation algorithm.
+            Default: ``"bilinear"`` .
+        extrapolation_value (float, optional): An optional float value used extrapolation, if applicable.
+            Default: ``0.0`` .
 
     Returns:
-        A 4-D tensor of shape [num_boxes, crop_height, crop_width, depth] with type(float32).
+        A 4-D tensor of shape :math:`(num_boxes, crop_height, crop_width, depth)` with type(float32).
 
     Raises:
         TypeError: If `image` or `boxes` or `box_indices` is not a Tensor.

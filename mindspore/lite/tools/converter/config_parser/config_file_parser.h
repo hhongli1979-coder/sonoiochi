@@ -91,6 +91,8 @@ struct AclOptionCfgString {
   std::string dynamic_image_size;
   std::string aoe_mode;
   std::string custom_opp_path;
+  std::map<std::string, std::string> init_options_map;
+  std::map<std::string, std::string> build_options_map;
 };
 
 struct MicroParamString {
@@ -101,6 +103,8 @@ struct MicroParamString {
   std::string enable_micro;
   std::string save_path;
   std::string project_name;
+  std::string keep_original_weight;
+  std::string changeable_weights_name;
 };
 
 struct CpuOptionCfgString {
