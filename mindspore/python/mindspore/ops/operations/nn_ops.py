@@ -871,6 +871,34 @@ class HSwish(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
+class SiLU(Primitive):
+    r"""
+    SiLU activation function.
+    Refer to :func:`mindspore.ops.silu` for more details.
+
+    Inputs:
+        - **input_x** (Tensor) - Tensor of any dimension, the data type is float16 or float32.
+
+    Outputs:
+        Tensor, with the same type and shape as the input_x.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
+        >>> silu = ops.SiLU()
+        >>> output = silu(input_x)
+        >>> print(output)
+        [0.7310586  0.880797   0.95257413 0.98201376 0.9933072 ]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SiLU."""
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
+
+
 class Sigmoid(Primitive):
     r"""
     Sigmoid activation function.
