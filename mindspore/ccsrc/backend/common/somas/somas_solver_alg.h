@@ -87,6 +87,9 @@ class Interval {
 class BlockTensor {
  public:
   SomasSolverTensorDescPtr m_start_tensor_;
+  // offsets_candidates_ �Ǹ�map��key�� uint32_t,value�Ǹ� set��
+  // ����set����洢��Ԫ���� pair<size_t,size_t>,
+  // Ԫ�رȽϺ���ԭ�ͣ�bool (*)(const pair<size_t, size_t> &, const pair<size_t, size_t> &)
   mindspore::HashMap<
     uint32_t, std::set<pair<size_t, size_t>, bool (*)(const pair<size_t, size_t> &, const pair<size_t, size_t> &)>>
     offsets_candidates_;
@@ -121,6 +124,7 @@ class BlockTensor {
 class FootPrint : public std::enable_shared_from_this<FootPrint> {
  public:
   uint32_t m_solId_;
+  bool m_offload_;
 
   FootPrint()
       : m_solId_(0),

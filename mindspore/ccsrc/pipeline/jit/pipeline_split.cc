@@ -20,6 +20,7 @@
 #include <string>
 #include <memory>
 #include "pipeline/jit/pipeline_split.h"
+#include "frontend/parallel/graph_util/graph_info.h" //for debug
 #include "utils/ms_context.h"
 #include "include/common/utils/comm_manager.h"
 #include "include/common/utils/parallel_context.h"
@@ -598,6 +599,7 @@ bool PipelineSplit(const ResourcePtr &res) {
   auto transformer =
     std::make_shared<parallel::PipelineTransformer>(manager, stage, root, global_rank, per_stage_rank_num);
   // step1: Do color graph
+  parallel::DumpGraph(root, "beforecoloring");
   transformer->Coloring();
   transformer->MainGraph();
   // step2: Do color broadcast

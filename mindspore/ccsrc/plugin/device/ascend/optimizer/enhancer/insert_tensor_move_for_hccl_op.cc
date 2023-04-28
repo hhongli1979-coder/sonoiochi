@@ -27,7 +27,7 @@ namespace mindspore {
 namespace opt {
 namespace {
 // insert tensormove for some cnode even if not a Ref cnode
-const std::set<std::string> kNeedInsertTensorMoveOpSet = {kLambNextMVOpName, kLambNextMVWithDecayOpName,
+const std::set<std::string> kNeedInsertTensorMoveOpSet = {kSwapMarkerOpName, kLambNextMVOpName, kLambNextMVWithDecayOpName,
                                                           kLambUpdateWithLROpName, kGetNextOpName};
 
 // NodeUsersMap, for node B input i use node A, it will be one item in map with key: A, and value: (B, i)

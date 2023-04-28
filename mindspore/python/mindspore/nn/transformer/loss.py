@@ -120,6 +120,7 @@ class CrossEntropyLoss(Cell):
             self.mul2 = P.Mul().shard(((1,), (1,)))
             self.add2 = P.Add()
             self.div2 = P.RealDiv()
+            self.depend = P.Depend()
 
     def construct(self, logits, label, input_mask):
         self._check_input(logits, label, input_mask)
@@ -138,6 +139,7 @@ class CrossEntropyLoss(Cell):
         # Flatten label to [bs*seq_length]
         label = P.Reshape()(label, (-1,))
         # Get onehot label [bs*seq_length, vocab_size]
+        label = self.depend(label, log_softmax_result)
         one_hot_label = self.onehot(label, F.shape(logits)[-1], self.on_value,
                                     self.off_value)
         # Cross-Entropy loss

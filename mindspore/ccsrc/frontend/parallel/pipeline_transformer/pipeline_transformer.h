@@ -63,21 +63,25 @@ class PipelineTransformer {
 
  private:
   void CreateForwardGroup();
+  void CreateForwardGroup2();
   AnfNodePtr ActualOp(const AnfNodePtr &node);
   bool IsParameterGraph(const AnfNodePtr &node);
+  std::vector<AnfNodePtr>GetLoadNodeByParam(const AnfNodePtr &param);
   AnfNodeIndexSet GetActualOpUsers(const std::pair<AnfNodePtr, int> &node_pair, NodeUsersMap *node_users_map);
   AnfNodePtr HandleParameterGraph(const AnfNodePtr &node, const AnfNodePtr &use_node, int64_t stage, int64_t user_stage,
                                   const ValuePtr &micro, size_t pos, const std::vector<AnfNodePtr> &ops);
   ValuePtr SetMicroBatch(const AnfNodePtr &node, int64_t micro_size);
   std::vector<AnfNodePtr> HandleSharedParameter();
-  SendAttr InsertSend(const AnfNodePtr &parameter, int64_t user_node_stage, int64_t node_stage, const ValuePtr &value);
+  SendAttr InsertSend(const AnfNodePtr &parameter, int64_t user_node_stage, int64_t node_stage, const ValuePtr &value, int64_t segment);
   AnfNodePtr InsertReceive(const FuncGraphPtr &graph, const AnfNodePtr &node, const AnfNodePtr &use_node, int index,
                            int64_t user_node_stage, int64_t node_stage, const ValuePtr &value,
-                           const AnfNodePtr &graph_param);
+                           const AnfNodePtr &graph_param, int64_t segment);
   std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> CutBorder(const FuncGraphPtr &graph);
-  void CutBorderForNode(const FuncGraphPtr &graph, const AnfNodePtr &node, std::vector<AnfNodePtr> *send_ops,
+  void CutBorderForNode(const FuncGraphPtr &graph, const AnfNodePtr &node, std::vector<AnfNodePtr> *send_ops, std::vector<int64_t> *send_ops_segment,
                         std::vector<AnfNodePtr> *receive_ops);
   AnfNodePtr Reuse(const AnfNodePtr &node, int64_t stage, const std::vector<AnfNodePtr> &out_input,
+                   const std::string &tag);
+  AnfNodePtr Reuse(const AnfNodePtr &node, int64_t stage, int64_t node_segment, const std::vector<AnfNodePtr> &out_input, const std::vector<int64_t> &out_input_segment, 
                    const std::string &tag);
   AnfNodePtr FindPipelineCareNode(const AnfNodePtr &node);
   std::pair<OperatorInfoPtr, int> GetOpInfo(const AnfNodePtr &node);
@@ -118,6 +122,22 @@ class NodeStageInfo {
  private:
   int64_t stage_;
 };
+
+
+class NodeSegmentInfo {
+ public:
+  explicit NodeSegmentInfo(int64_t segment) : segment_(segment) {}
+  ~NodeSegmentInfo() = default;
+
+  int64_t segment() const { return segment_; }
+
+  // Key for user data.
+  constexpr static char key[] = "NodeSegmentInfo";
+
+ private:
+  int64_t segment_;
+};
+
 }  // namespace parallel
 }  // namespace mindspore
 

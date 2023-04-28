@@ -65,13 +65,15 @@ enum FittingType {
   kNumFittingTypes
 };
 
+#define SWAP_INTERVAL 2
+
 class DynamicBitSet {
   const size_t bit_width_ = 64;
 
   inline size_t GetIndex(size_t index) const { return index / bit_width_; }
 
   inline uint64_t GetBitMask(size_t index) const {
-    return (((uint64_t)0x1) << ((bit_width_ - 1) - (index % bit_width_)));
+    return (((uint64_t)0x1) << (bit_width_ - 1 - (index % bit_width_)));
   }
 
   inline void Reset(uint64_t val) {
@@ -135,6 +137,7 @@ class DynamicBitSet {
   }
 };
 
+/// 1 �� SomasTensor ��Ӧ�� 1�� SomasSolverTensorDesc�� �ýṹ�൱��1��˫�������������� Tensor ����������
 struct SomasSolverTensorDesc {
   size_t index_;
   size_t size_;
@@ -145,23 +148,38 @@ struct SomasSolverTensorDesc {
   SomasSolverTensorDescPtr right_;
   SomasSolverTensorDescPtr left_;
   bool blocked_;
+  bool offload_control_;
+  bool is_parameter;
+  size_t forward_control_index_;
+  size_t backward_control_index_;
+  size_t secondary_index_;
+  std::string source_node_opname_;
 
   SomasSolverTensorDesc() = default;
 
-  SomasSolverTensorDesc(size_t index, size_t size, size_t offset, bool blifelong)
-      : index_(index), size_(size), offset_(offset), lifelong_(blifelong) {
+  SomasSolverTensorDesc(size_t index, size_t size, size_t offset, bool blifelong, std::string name)
+      : index_(index), size_(size), offset_(offset), lifelong_(blifelong), source_node_opname_(name) {
     constraints_ = 0;
     right_ = nullptr;
     left_ = nullptr;
     blocked_ = false;
+    offload_control_ = false;
+    forward_control_index_ = 0;
+    backward_control_index_ = 0;
+    secondary_index_ = 0;
+    is_parameter = false;
   }
 
-  void Update(size_t index, size_t size, size_t offset, bool blifelong, size_t constraints) {
+  void Update(size_t index, size_t size, size_t offset, bool blifelong, size_t constraints, bool offload_control, size_t forward_control_index, size_t backward_control_index, size_t secondary_index) {
     index_ = index;
     size_ = size;
     offset_ = offset;
     lifelong_ = blifelong;
     constraints_ = constraints;
+    offload_control_ = offload_control;
+    forward_control_index_ = forward_control_index;
+    backward_control_index_ = backward_control_index;
+    secondary_index_ = secondary_index;
   }
 
   friend std::ostream &operator<<(std::ostream &out, const SomasSolverTensorDescPtr n) {

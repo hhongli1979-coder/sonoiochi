@@ -29,11 +29,12 @@ namespace somas {
 class SomasNode;
 class SomasTensor;
 
+using SomasTensorPtr = std::shared_ptr<SomasTensor>;
+
 class SomasStream {
  public:
-  using SomasNodePtr = std::shared_ptr<SomasNode>;
-  using SomasTensorPtr = std::shared_ptr<SomasTensor>;
   using SomasStreamPtr = std::shared_ptr<SomasStream>;
+  using SomasNodePtr = std::shared_ptr<SomasNode>;
 
   // Attributes mutated in code
   std::vector<SomasTensorPtr> tensors_;  // vector needed for same-stream loop in ConflictComputing()
@@ -41,16 +42,16 @@ class SomasStream {
   std::vector<SomasNodePtr> nodes_;
 
   // Constructors/Destructors
-  explicit SomasStream(int64_t id) : id_(id) {}
+  explicit SomasStream(size_t id) : id_(id) {}
   SomasStream(const SomasStream &) = delete;
   SomasStream &operator=(const SomasStream &) = delete;
   ~SomasStream() = default;
 
   // Accessors
-  const int64_t &GetId() const { return id_; }
+  const size_t &GetId() const { return id_; }
 
  private:
-  const int64_t id_{0};
+  const size_t id_{0};
 };
 }  // namespace somas
 }  // namespace mindspore

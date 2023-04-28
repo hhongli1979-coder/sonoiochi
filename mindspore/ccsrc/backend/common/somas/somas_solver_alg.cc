@@ -178,11 +178,21 @@ bool FootPrint::findOffset(const std::vector<DynamicBitSet> *constraints, const 
   }
 
   // merge non-eligible intervals and find a slot to allocate the tensor block
+#if 0
   if (!l_interval.empty()) {
     stack<Interval> l_mergedIntervals;
     Merge(&l_interval, &l_mergedIntervals);
     bretval = findFirst(&l_mergedIntervals, block, offset);
   }
+#else
+  if (!l_interval.empty() && m_starts_[0]->m_start_tensor_->offload_control_ == false) {
+    stack<Interval> l_mergedIntervals;
+    Merge(&l_interval, &l_mergedIntervals);
+    bretval = findFirst(&l_mergedIntervals, block, offset);
+  } else if (!l_interval.empty() && m_starts_[0]->m_start_tensor_->offload_control_ == true) {
+    bretval = false;
+  }
+#endif
 
   return bretval;
 }
@@ -197,10 +207,14 @@ void FootPrint::addElem(BlockTensor *block, const size_t &offset) {
     MS_LOG(DEBUG) << "Creating footprint at offset: " << m_offset_;
   }
 
+  m_offload_ = block->m_start_tensor_->offload_control_;
   addStart(block);
   size_t offset1 = offset;
   SomasSolverTensorDescPtr tensor = block->m_start_tensor_;
-  MS_LOG(DEBUG) << "Allocating block: " << tensor->index_ << " in offset: " << offset;
+  MS_LOG(DEBUG) << "Allocating block: " << tensor->index_
+              << " in offset: " << offset
+              << ", offload: " << m_offload_
+              << ", is_parameter: " << tensor->is_parameter;
   auto sol_id = block->m_current_sol_;
   if (block->offsets_.find(sol_id) != block->offsets_.end()) {
     MS_LOG(WARNING) << "Warning addElem: Offset overwritten at solution " << sol_id << " for block "

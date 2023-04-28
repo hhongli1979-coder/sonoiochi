@@ -125,7 +125,9 @@ std::string PassManager::GetPassFullname(size_t pass_id, const PassPtr &pass) co
 }
 
 void PassManager::DumpPassIR(const FuncGraphPtr &func_graph, const std::string &pass_fullname) const {
-#ifdef ENABLE_DUMP_IR
+//TODO: revert the MACRO before merge to Mindspore
+//#ifdef ENABLE_DUMP_IR
+#ifdef DUMP_IR_NONONO
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);

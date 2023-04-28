@@ -24,6 +24,7 @@
 #include "ir/anf.h"
 #include "include/common/utils/utils.h"
 
+
 namespace mindspore {
 namespace opt {
 struct CommunicationOpInfo {
@@ -41,7 +42,9 @@ class CommunicationOpFusion : public Pass {
 
  private:
   bool DoFusion(const FuncGraphPtr &func_graph, const CommunicationOpInfo &communication_op_info,
-                const std::vector<size_t> &segment_index) const;
+                const std::vector<size_t> &segment_index, std::vector<AnfNodePtr> *fused_allreduce_list, std::vector<std::vector<AnfNodePtr>> *added_assignops_list) const;
+  void InsertDepend(const AnfNodePtr &prior_node, const AnfNodePtr &post_node, const FuncGraphManagerPtr &manager, const FuncGraphPtr &root) const;
+  void InsertAllReduceDepend(std::vector<AnfNodePtr> &backward_start,std::vector<AnfNodePtr> &backward_start_next,  std::vector<AnfNodePtr> &fused_allreduce_list,const FuncGraphPtr &func_graph);
   void GetAllReduceSplitSegment(const std::vector<CNodePtr> &nodes, int64_t threshold,
                                 std::vector<size_t> *segment_index) const;
   AnfNodePtr CreateFusedCommunicationOp(const FuncGraphPtr &func_graph,
@@ -49,6 +52,7 @@ class CommunicationOpFusion : public Pass {
                                         size_t end_index) const;
   bool GetSplitSegments(const CommunicationOpInfo &communication_op_info, std::vector<size_t> *segment_index,
                         const std::string &group) const;
+                      
   std::string op_name_;
   size_t groups_ = 1;
 };

@@ -3348,7 +3348,9 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
                    << ", shard() only valid in [semi_]auto_parallel.";
       root->set_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY, true);
     }
+    DumpGraph(root, "00_before_reorder");
     ReorderForPipelineSplit(root, manager, pipeline_stages);
+    DumpGraph(root, "00_after_reorder");
 
     return changes;
   }

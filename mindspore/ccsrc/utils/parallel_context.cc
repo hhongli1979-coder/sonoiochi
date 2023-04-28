@@ -137,6 +137,8 @@ void ParallelContext::set_loss_repeated_mean(bool loss_repeated_mean) { loss_rep
 
 void ParallelContext::set_pipeline_stage_split_num(const int64_t stage_num) { pipeline_stage_split_num_ = stage_num; }
 
+void ParallelContext::set_pipeline_segment_split_num(const int64_t segment_num) { pipeline_segment_split_num_ = segment_num; }
+
 bool ParallelContext::set_parallel_mode(const std::string &parallel_mode) {
   auto iter = std::find(kParallelModeList.begin(), kParallelModeList.end(), parallel_mode);
   if (iter == kParallelModeList.end()) {

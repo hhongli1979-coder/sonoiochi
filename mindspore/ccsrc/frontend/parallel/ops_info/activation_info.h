@@ -200,6 +200,14 @@ class ReLU6Info : public ActivationOther {
   ~ReLU6Info() override = default;
 };
 
+class SwapMarkerInfo : public ActivationOther {
+ public:
+  SwapMarkerInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+            const PrimitiveAttrs &attrs)
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<ReLU6Cost>()) {}
+  ~SwapMarkerInfo() override = default;
+};
+
 class SoftsignInfo : public ActivationOther {
  public:
   SoftsignInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,

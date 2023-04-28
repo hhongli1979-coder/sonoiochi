@@ -445,6 +445,7 @@ GraphId GraphCompiler::CompileGraph(const FuncGraphPtr &func_graph, const Device
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_LOG(INFO) << "Status record: start compile graph.";
+  func_graph->AdjustRecomputeDepend();
   // Generate kernel graph.
   std::vector<KernelGraphPtr> all_graphs;
   auto device_target = device_context->GetDeviceAddressType();

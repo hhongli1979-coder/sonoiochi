@@ -229,10 +229,64 @@ void SomasSolverCore::Clean() {
   upperbound_ = SIZE_MAX;
 }
 
+#if 1
+static bool GreaterSizeSmallerOffloadSmallerIndex(const BlockTensor &t1, const BlockTensor &t2) {
+//  return (t1.m_start_tensor_->is_parameter < t2.m_start_tensor_->is_parameter // The field will cause SEGMENT FAULT exception
+//         ) ||
+         //�� offload tensor ��ǰ
+  return  (t1.m_start_tensor_->offload_control_ < t2.m_start_tensor_->offload_control_
+          ) ||              // offload tensor �� forward_control_index_ ż�����У�0,2,4,6...1,3,5..
+         (t1.m_start_tensor_->offload_control_ == t2.m_start_tensor_->offload_control_ &&
+          t1.m_start_tensor_->offload_control_ == 1 &&
+          ((t1.m_start_tensor_->forward_control_index_ % SWAP_INTERVAL) <
+           (t2.m_start_tensor_->forward_control_index_ % SWAP_INTERVAL))
+          ) ||             // offload tensor �� forward_control_index_ ͬ��żʱ���� secondary_index_ ����
+         (t1.m_start_tensor_->offload_control_ == t2.m_start_tensor_->offload_control_ &&
+          t1.m_start_tensor_->offload_control_ == 1 &&
+          ((t1.m_start_tensor_->forward_control_index_ % SWAP_INTERVAL) ==
+           (t2.m_start_tensor_->forward_control_index_ % SWAP_INTERVAL)) &&
+           t1.m_start_tensor_->secondary_index_ < t2.m_start_tensor_->secondary_index_
+          ) ||             // offload tensor �� forward_control_index_ͬ��żʱ��secondary_index_ ��ͬ���� m_size ����
+         (t1.m_start_tensor_->offload_control_ == t2.m_start_tensor_->offload_control_ &&
+          t1.m_start_tensor_->offload_control_ == 1 &&
+          ((t1.m_start_tensor_->forward_control_index_ % SWAP_INTERVAL) ==
+           (t2.m_start_tensor_->forward_control_index_ % SWAP_INTERVAL)
+          ) &&
+          t1.m_start_tensor_->secondary_index_ == t2.m_start_tensor_->secondary_index_ &&
+          t1.m_size_ > t2.m_size_
+          ) ||           // offload tensor �� forward_control_index_ͬ��żʱ��secondary_index_ ��m_size ����ȣ��� index_ ����
+         (t1.m_start_tensor_->offload_control_ == t2.m_start_tensor_->offload_control_ &&
+          t1.m_start_tensor_->offload_control_ == 1 &&
+          ((t1.m_start_tensor_->forward_control_index_ % SWAP_INTERVAL) ==
+           (t2.m_start_tensor_->forward_control_index_ % SWAP_INTERVAL)
+          ) &&
+          t1.m_start_tensor_->secondary_index_ == t2.m_start_tensor_->secondary_index_ &&
+          t1.m_size_ == t2.m_size_ &&
+          t1.m_start_tensor_->index_ < t2.m_start_tensor_->index_
+         ) ||          // �� offload tensor �� size ����
+         (t1.m_start_tensor_->offload_control_ == t2.m_start_tensor_->offload_control_ &&
+          t1.m_start_tensor_->offload_control_ == 0 &&
+          t1.m_size_ > t2.m_size_
+          ) ||         // �� offload tensor size ��ͬ���� index_ ����
+         (t1.m_start_tensor_->offload_control_ == t2.m_start_tensor_->offload_control_ &&
+          t1.m_start_tensor_->offload_control_ == 0 &&
+          t1.m_size_ == t2.m_size_ &&
+          t1.m_start_tensor_->index_ < t2.m_start_tensor_->index_
+         );
+}
+#endif
+#if 0
+static bool GreaterSizeSmallerOffloadSmallerIndex(const BlockTensor &t1, const BlockTensor &t2) {
+  return (t1.m_start_tensor_->offload_control_ < t2.m_start_tensor_->offload_control_) ||
+         (t1.m_start_tensor_->offload_control_ == t2.m_start_tensor_->offload_control_ && t1.m_size_ > t2.m_size_) ||
+         (t1.m_size_ == t2.m_size_ && t1.m_start_tensor_->offload_control_ == t2.m_start_tensor_->offload_control_ && ((t1.m_start_tensor_->forward_control_index_ / SWAP_INTERVAL) < (t2.m_start_tensor_->forward_control_index_ / SWAP_INTERVAL))) ||
+         (t1.m_size_ == t2.m_size_ && t1.m_start_tensor_->offload_control_ == t2.m_start_tensor_->offload_control_ && ((t1.m_start_tensor_->forward_control_index_ / SWAP_INTERVAL) == (t2.m_start_tensor_->forward_control_index_ / SWAP_INTERVAL)) && t1.m_start_tensor_->index_ < t2.m_start_tensor_->index_);
+}
 static bool GreaterSizeSmallerIndex(const BlockTensor &t1, const BlockTensor &t2) {
   return t1.m_size_ > t2.m_size_ ||
          (t1.m_size_ == t2.m_size_ && t1.m_start_tensor_->index_ < t2.m_start_tensor_->index_);
 }
+#endif
 #ifdef SOMAS_DEBUG
 static bool GreaterSizeGreaterIndex(const BlockTensor &t1, const BlockTensor &t2) {
   return t1.m_size_ > t2.m_size_ ||
@@ -268,7 +322,8 @@ void SomasSolverCore::SortTensors() {  // need to sort the tensors for Fast Heur
   MS_LOG(DEBUG) << "Sorting Blocks of tensor, strategy: " << sortingNames[sort_strategy_];
   typedef bool (*SortingFunction)(const BlockTensor &, const BlockTensor &);
   mindspore::HashMap<SortingType, SortingFunction> sort_map;
-  sort_map[kGreaterSizeSmallerIndex] = &GreaterSizeSmallerIndex;
+  //sort_map[kGreaterSizeSmallerIndex] = &GreaterSizeSmallerIndex;
+  sort_map[kGreaterSizeSmallerIndex] = &GreaterSizeSmallerOffloadSmallerIndex;
 #ifdef SOMAS_DEBUG
   sort_map[kGreaterSizeGreaterIndex] = &GreaterSizeGreaterIndex;
   sort_map[kGreaterSizeSmallerConstraintsSmallerIndex] = &GreaterSizeSmallerConstraintsSmallerIndex;
