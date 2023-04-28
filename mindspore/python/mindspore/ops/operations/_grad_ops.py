@@ -1936,6 +1936,32 @@ class ResizeNearestNeighborGrad(Primitive):
         self.init_prim_io_names(inputs=['grads', 'size'], outputs=['y'])
 
 
+class ResizeGradD(PrimitiveWithInfer):
+    """
+    Compute gradient of `ResizeNearestNeighbor` operator.
+
+    Note:
+        The shape of input parameter `size` must be (height, width).
+
+    Args:
+        align_corners (bool): Whether the centers of the 4 corner pixels of the input
+            and output tensors are aligned. Default: False.
+    """
+
+    @prim_attr_register
+    def __init__(self, original_size):
+        """Initialize ResizeGradD"""
+        self.init_prim_io_names(inputs=['grads'], outputs=['y'])
+        self.original_size = original_size
+
+    def infer_shape(self, grad_shape):
+        out_shape = grad_shape[:2] + list(self.original_size)
+        return out_shape
+
+    def infer_dtype(self, grad_type):
+        return grad_type
+
+
 class ResizeLinear1DGrad(Primitive):
     """
     Compute gradient of `ResizeLinear1D` operator.
@@ -2788,7 +2814,7 @@ class DeformableOffsetsGrad(Primitive):
 
 
 class GridSampler2DGrad(Primitive):
-    """
+    r"""
     Computes gradients for GridSampler2D operation.
 
     Args:
@@ -2803,9 +2829,9 @@ class GridSampler2DGrad(Primitive):
         - **grad** (Tensor) - A 4-D tensor whose dtype is float16 or float32 and whose shape is :math:`(N, C,
           H_{out}, W_{out})`. The shape is inconsistent with the shape of the output result of forward calculation.
         - **input_x** (Tensor) - A 4-D tensor whose dtype is the same as `grad` and whose shape is :math:`(N, C,
-         H_{in}, W_{in})`.
+          H_{in}, W_{in})`.
         - **grid** (Tensor) - A 4-D tensor whose dtype is the same as `grad` and whose
-         shape is :math:`(N, H_{out}, W_{out}, 2)`.
+          shape is :math:`(N, H_{out}, W_{out}, 2)`.
 
     Outputs:
         - **dx** (Tensor) - A 4-D tensor whose dtype and shape are the same as `input_x`.
@@ -2840,7 +2866,7 @@ class GridSampler2DGrad(Primitive):
 
 
 class UpsampleTrilinear3DGrad(Primitive):
-    """
+    r"""
     Computes gradients for UpsampleTrilinear3DGrad operation.
 
     Args:
@@ -2855,11 +2881,11 @@ class UpsampleTrilinear3DGrad(Primitive):
 
     Inputs:
         - **grad** (Tensor) - 5D tensor of shape :math:`(N, C, D_{grad}, H_{grad}, W_{grad})`. With float16 or
-            float32 data type.
+          float32 data type.
 
     Outputs:
         - **dx** (Tensor) - 5D tensor of shape :math:`(N, C, D_{dx}, H_{dx}, W_{dx})`. With float16 or
-            float32 data type.
+          float32 data type.
 
     Raises:
         TypeError: If data type of `grad` is not float16, float32.
@@ -2976,7 +3002,7 @@ class ResizeBicubicGrad(Primitive):
 
 
 class UpsampleNearest3DGrad(Primitive):
-    """
+    r"""
     Computes gradients for UpsampleNearest3DGrad operation.
 
     Args:
@@ -2989,7 +3015,7 @@ class UpsampleNearest3DGrad(Primitive):
 
     Inputs:
         - **dy** (Tensor) - 5D tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`. With float16 or
-            float32 data type.
+          float32 data type.
 
     Outputs:
         - **dx** (Tensor) - A 5-D tensor whose dtype and shape are the same as `input_x` and 'dy'.
