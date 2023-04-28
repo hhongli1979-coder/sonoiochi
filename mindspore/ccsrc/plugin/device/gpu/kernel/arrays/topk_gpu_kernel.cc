@@ -52,6 +52,7 @@ MS_REG_GPU_KERNEL_TWO(TopK,
                         .AddOutputAttr(kNumberTypeInt32),
                       TopKGpuKernelMod, half, int)
 
+/*
 MS_REG_GPU_KERNEL_TWO(TopK,
                       KernelAttr()
                         .AddInputAttr(kNumberTypeFloat64)
@@ -146,7 +147,6 @@ MS_REG_GPU_KERNEL_TWO(TopK,
                         .AddInputAttr(kNumberTypeInt64)
                         .AddOutputAttr(kNumberTypeInt64)
                         .AddOutputAttr(kNumberTypeInt32),
-                      TopKGpuKernelMod, int64_t, int)
-
+                      TopKGpuKernelMod, int64_t, int) */
 }  // namespace kernel
 }  // namespace mindspore

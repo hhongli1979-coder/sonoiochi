@@ -717,7 +717,6 @@ void SigmoidOpt(const T *input, T *output, const size_t count, cudaStream_t cuda
   cuda::elementwise::Unary(functor, (uint)(count), output, input, cuda_stream);
   return;
 }
-
 template CUDA_LIB_EXPORT void SigmoidOpt<double>(const double *input, double *output, const size_t count,
                                                  cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void SigmoidOpt<float>(const float *input, float *output, const size_t count,

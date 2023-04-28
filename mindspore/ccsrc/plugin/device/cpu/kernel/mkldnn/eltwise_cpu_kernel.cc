@@ -52,11 +52,21 @@ class EltwiseCpuKernelFunc : public CpuKernelFunc {
     static std::map<string, std::vector<std::pair<KernelAttr, TypeComputeFunc>>> eltwise_func_map = {
       {kSigmoid,
        {{KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
-         &EltwiseCpuKernelFunc<T>::SigmoidComplex},
+         &EltwiseCpuKernelFunc<T>::Sigmoid},
         {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
-         &EltwiseCpuKernelFunc<T>::SigmoidComplex},
+         &EltwiseCpuKernelFunc<T>::Sigmoid},
         {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-         &EltwiseCpuKernelFunc<T>::SigmoidComplex}}}};
+         &EltwiseCpuKernelFunc<T>::Sigmoid},
+        {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool), &EltwiseCpuKernelFunc<T>::Sigmoid},
+        {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), &EltwiseCpuKernelFunc<T>::Sigmoid},
+        {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),
+         &EltwiseCpuKernelFunc<T>::Sigmoid},
+        {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
+         &EltwiseCpuKernelFunc<T>::Sigmoid},
+        {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+         &EltwiseCpuKernelFunc<T>::Sigmoid},
+        {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
+         &EltwiseCpuKernelFunc<T>::Sigmoid}}}};
 
     auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
     auto iter = eltwise_func_map.find(kernel_name_);
@@ -96,29 +106,39 @@ class EltwiseCpuKernelFunc : public CpuKernelFunc {
   using TypeComputeFunc = std::function<void(EltwiseCpuKernelFunc *, const T *input, T *output)>;
   TypeComputeFunc compute_func_{nullptr};
   size_t input_element_num_{0};
-  void SigmoidComplex(const T *input, T *output);
+  void Sigmoid(const T *input, T *output);
 };  // namespace
 
 template <typename T>
-void EltwiseCpuKernelFunc<T>::SigmoidComplex(const T *input, T *output) {
-  T one_complex{1, 0};
-  auto task = [&input, &output, &one_complex](size_t start, size_t end) {
-    for (size_t i = start; i < end; i++) {
-      output[i] = one_complex / (one_complex + exp(-input[i]));
-    }
-  };
-  ParallelLaunchAutoSearch(task, input_element_num_, this, &parallel_search_info_);
+void EltwiseCpuKernelFunc<T>::Sigmoid(const T *input, T *output) {
+  if constexpr ((std::is_same_v<T, std::complex<float>>) || (std::is_same_v<T, std::complex<double>>)) {
+    T one_complex{1, 0};
+    auto task = [&input, &output, &one_complex](size_t start, size_t end) {
+      for (size_t i = start; i < end; i++) {
+        output[i] = one_complex / (one_complex + exp(-input[i]));
+      }
+    };
+    ParallelLaunchAutoSearch(task, input_element_num_, this, &parallel_search_info_);
+  } else {
+    T one_scalar = static_cast<double>(1);
+    auto task = [&input, &output, &one_scalar](size_t start, size_t end) {
+      for (size_t i = start; i < end; i++) {
+        output[i] = static_cast<T>(one_scalar / (one_scalar + exp(-static_cast<double>(input[i]))));
+      }
+    };
+    ParallelLaunchAutoSearch(task, input_element_num_, this, &parallel_search_info_);
+  }
 }
 
-template <>
-void EltwiseCpuKernelFunc<double>::SigmoidComplex(const double *input, double *output) {
-  auto task = [&input, &output](size_t start, size_t end) {
-    for (size_t i = start; i < end; i++) {
-      output[i] = 1.0 / (1.0 + exp(-input[i]));
-    }
-  };
-  ParallelLaunchAutoSearch(task, input_element_num_, this, &parallel_search_info_);
-}
+// template <typename T>
+// void EltwiseCpuKernelFunc<T>::Sigmoid(const T *input, T *output) {
+//   auto task = [&input, &output](size_t start, size_t end) {
+//     for (size_t i = start; i < end; i++) {
+//       output[i] = 1.0 / (1.0 + exp(-input[i]));
+//     }
+//   };
+//   ParallelLaunchAutoSearch(task, input_element_num_, this, &parallel_search_info_);
+// }
 
 struct DescParam {
   dnnl::algorithm algorithm{dnnl::algorithm::undef};
@@ -148,6 +168,11 @@ dnnl::eltwise_forward::desc EltWiseCpuKernelMod::GetForwardEltwiseDesc(const dnn
   return desc;
 }
 
+/*
+检查是否有三方库支持该算子以及对应类型
+检查是否有额外的数据类型
+如果找到了对应算子以及数据类型， 返回true
+*/
 bool EltWiseCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                const std::vector<KernelTensorPtr> &outputs) {
   kernel_name_ = base_operator->name();
@@ -159,7 +184,8 @@ bool EltWiseCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::
   dtype_ = inputs[0]->GetDtype();
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto dnnl_type_id = GetDnnlDataType(dtype_);
-  if (dnnl_type_id == dnnl::memory::data_type::undef) {
+  std::cout << "187 kernel_attr: " << kernel_attr << std::endl;  ///
+  if (dnnl_type_id == dnnl::memory::data_type::undef) {  //不是以下类型走此分支： f16, f32, int8, uint8, int32
     auto [is_match, index] = MatchKernelAttr(kernel_attr, GetAdditionalDtypeOpSupport());
     if (!is_match) {
       MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
@@ -176,7 +202,7 @@ bool EltWiseCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::
     }
     additional_func_ = iter->second[index].second();
     use_mkl_ = false;
-  } else {
+  } else {  //是以下类型走此分支： f16, f32, int8, uint8, int32
     auto is_match_pair = MatchKernelAttr(kernel_attr, GetMklOpSupport());
     if (!is_match_pair.first) {
       MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
@@ -193,6 +219,9 @@ bool EltWiseCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::
   return true;
 }
 
+/*
+???不明白这里返回的int返回给谁，不同的int值的后续是什么？
+*/
 int EltWiseCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                 const std::vector<KernelTensorPtr> &outputs,
                                 const std::map<uint32_t, tensor::TensorPtr> &) {
@@ -312,7 +341,6 @@ std::map<std::string, std::vector<std::pair<KernelAttr, EltWiseCpuKernelMod::Elt
       {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
        SpecializeEltwiseFunc<complex128>},
       {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), SpecializeEltwiseFunc<double>},
-      {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), SpecializeEltwiseFunc<float16>},
       {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool), SpecializeEltwiseFunc<bool>},
       {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), SpecializeEltwiseFunc<int8_t>},
       {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8), SpecializeEltwiseFunc<uint8_t>},
