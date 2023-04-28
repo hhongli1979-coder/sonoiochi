@@ -8,6 +8,8 @@ endif()
 set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../src)
 set(TOOLS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
+include_directories(${CMAKE_SOURCE_DIR}/mindspore/lite/)
+
 set(CCSRC_SRC
         ${CCSRC_DIR}/backend/common/optimizer/pattern_engine.cc
         ${CCSRC_DIR}/backend/common/optimizer/visitor.cc
@@ -134,6 +136,7 @@ add_subdirectory(parser/caffe)
 add_subdirectory(parser/tflite)
 add_subdirectory(parser/onnx)
 add_subdirectory(parser/tf)
+add_subdirectory(parser/third_party)
 if(ENABLE_CONVERT_PYTORCH_MODEL)
     add_subdirectory(parser/pytorch)
 endif()
@@ -422,6 +425,7 @@ target_link_libraries(mindspore_converter
         tf_parser_mid
         caffe_parser_mid
         onnx_parser_mid
+        third_party_parser_mid
         lite_exporter_mid
         graph_pass_mid
         fusion_mid

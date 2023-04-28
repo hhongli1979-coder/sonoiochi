@@ -40,13 +40,35 @@ struct CpuOptionCfg {
   std::string instruction;
 };
 
-struct ConverterPara {
-  converter::FmkType fmk_type;
-  std::string model_file;
-  std::string output_file;
-  std::string weight_file;
+struct ThirdPartyModelParam {
+  std::vector<TypeId> input_dtypes;
+  std::vector<std::vector<int64_t>> input_shapes;
+  std::vector<std::string> input_names;
+  std::vector<TypeId> output_dtypes;
+  std::vector<std::vector<int64_t>> output_shapes;
+  std::vector<std::string> output_names;
+  std::map<std::string, std::vector<uint8_t>> extended_parameters;
+};
 
-  std::string config_file;
+#if defined(ENABLE_CLOUD_FUSION_INFERENCE) || defined(ENABLE_CLOUD_INFERENCE)
+constexpr ModelType kDefaultSaveType = kMindIR;
+#else
+constexpr ModelType kDefaultSaveType = kMindIR_Lite;
+#endif
+
+#ifdef ENABLE_OPENSSL
+constexpr bool kDefaultEncryptionSwitch = true;
+#else
+constexpr bool kDefaultEncryptionSwitch = false;
+#endif
+
+struct ConverterPara {
+  converter::FmkType fmk_type;  // Framework of which input model was exported, for example: TFLite
+  std::string model_file;       // Input model file needs to be converted
+  std::string output_file;      // Output model path
+  std::string weight_file;      // Input weight file needs to be converted
+
+  std::string config_file;  // Extended config file, written in section format
   std::map<std::string, std::map<std::string, std::string>> config_param;
   bool weight_fp16 = false;
   std::map<std::string, std::vector<int64_t>> input_shape;
@@ -54,20 +76,12 @@ struct ConverterPara {
   Format spec_input_format = DEFAULT_FORMAT;
   DataType input_data_type = DataType::kNumberTypeFloat32;
   DataType output_data_type = DataType::kNumberTypeFloat32;
-#if defined(ENABLE_CLOUD_FUSION_INFERENCE) || defined(ENABLE_CLOUD_INFERENCE)
-  ModelType save_type = kMindIR;
-#else
-  ModelType save_type = kMindIR_Lite;
-#endif
+  ModelType save_type = kDefaultSaveType;
   std::string decrypt_key;
   std::string decrypt_mode = "AES-GCM";
   std::string encrypt_key;
   std::string encrypt_mode = "AES-GCM";  // inner
-#ifdef ENABLE_OPENSSL
-  bool enable_encryption = true;
-#else
-  bool enable_encryption = false;
-#endif
+  bool enable_encryption = kDefaultEncryptionSwitch;
   bool pre_infer = false;
   bool train_model = false;
   bool no_fusion = false;
@@ -85,6 +99,7 @@ struct ConverterPara {
   lite::acl::AclModelOptionCfg aclModelOptionCfgParam;
   lite::micro::MicroParam microParam;
   ParallelSplitConfig parallel_split_config;
+  ThirdPartyModelParam thirdPartyModelParam;
   std::string device;
   CpuOptionCfg cpuOptionCfgParam;
   lite::quant::TransformQuantParam transformQuantParam;

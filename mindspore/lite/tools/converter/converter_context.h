@@ -152,6 +152,8 @@ class ConverterInnerContext {
                                               std::map<std::string, std::string>{});
     (void)external_used_config_infos_.emplace(mindspore::converter::KMixBitWeightQuantParam,
                                               std::map<std::string, std::string>{});
+    (void)external_used_config_infos_.emplace(mindspore::converter::kThirdPartyModelParam,
+                                              std::map<std::string, std::string>{});
   }
   virtual ~ConverterInnerContext() = default;
   std::map<int32_t, int32_t> graph_input_data_type_map_;

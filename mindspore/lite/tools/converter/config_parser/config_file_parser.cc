@@ -40,6 +40,7 @@ constexpr auto kMicroParam = "micro_param";
 constexpr auto kCpuOptionParam = "cpu_option_cfg_param";
 constexpr auto kCustomOppPath = "custom_opp_path";
 constexpr auto kTransformQuantParam = "transform_quant_param";
+constexpr auto kThirdPartyModelParam = "third_party_model";
 }  // namespace
 using ShapeVector = std::vector<int64_t>;
 const int kBatchDim = 0;
@@ -269,15 +270,15 @@ void ConfigFileParser::SetParamByConfigfile(const std::shared_ptr<mindspore::Con
   SetDynParams(param, ascend_map);
 }
 
-int ConfigFileParser::ParseConfigFile(const std::string &config_file_path,
+int ConfigFileParser::ParseConfigFile(const std::string &config_file,
                                       std::map<int, std::map<std::string, std::string>> *model_param_infos) {
-  std::map<std::string, std::map<std::string, std::string>> maps;
-  auto ret = mindspore::lite::ParseConfigFile(config_file_path, &maps, model_param_infos);
+  std::map<std::string, std::map<std::string, std::string>> section_contents;
+  auto ret = mindspore::lite::ParseConfigFile(config_file, &section_contents, model_param_infos);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Parse config file failed.";
     return ret;
   }
-  ret = ParseConfigParam(&maps);
+  ret = ParseConfigParam(&section_contents);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Parse config param failed.";
     return ret;
@@ -285,70 +286,76 @@ int ConfigFileParser::ParseConfigFile(const std::string &config_file_path,
   return RET_OK;
 }
 
-int ConfigFileParser::ParseConfigParam(std::map<std::string, std::map<std::string, std::string>> *maps) {
-  if (maps == nullptr) {
+int ConfigFileParser::ParseConfigParam(std::map<std::string, std::map<std::string, std::string>> *section_contents) {
+  if (section_contents == nullptr) {
     MS_LOG(ERROR) << "Maps is nullptr.";
     return RET_ERROR;
   }
-  for (const auto &config_info : *maps) {
-    ConverterInnerContext::GetInstance()->SetExternalUsedConfigInfos(config_info.first, config_info.second);
+  for (const auto &content : *section_contents) {
+    ConverterInnerContext::GetInstance()->SetExternalUsedConfigInfos(content.first, content.second);
   }
-  auto ret = ParseDataPreProcessString(*maps);
-  (void)maps->erase(kDataPreprocessParam);
+  auto ret = ParseDataPreProcessString(*section_contents);
+  (void)section_contents->erase(kDataPreprocessParam);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ParseDataPreProcessString failed.";
     return ret;
   }
-  ret = ParseCommonQuantString(*maps);
-  (void)maps->erase(kCommonQuantParam);
+  ret = ParseCommonQuantString(*section_contents);
+  (void)section_contents->erase(kCommonQuantParam);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ParseCommonQuantString failed.";
     return ret;
   }
-  ret = ParseMixedBitQuantString(*maps);
-  (void)maps->erase(kMixedBitWeightQuantParam);
+  ret = ParseMixedBitQuantString(*section_contents);
+  (void)section_contents->erase(kMixedBitWeightQuantParam);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ParseMixedBitQuantString failed.";
     return ret;
   }
-  ret = ParseFullQuantString(*maps);
-  (void)maps->erase(kFullQuantParam);
+  ret = ParseFullQuantString(*section_contents);
+  (void)section_contents->erase(kFullQuantParam);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ParseFullQuantString failed.";
     return ret;
   }
-  ret = ParseRegistryInfoString(*maps);
-  (void)maps->erase(kRegistry);
+  ret = ParseRegistryInfoString(*section_contents);
+  (void)section_contents->erase(kRegistry);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ParseExtendedintegrationString failed.";
     return ret;
   }
-  ret = ParseAclOptionCfgString(*maps);
-  (void)maps->erase(kAclOptionParam);
+  ret = ParseAclOptionCfgString(*section_contents);
+  (void)section_contents->erase(kAclOptionParam);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ParseAclOptionCfgString failed.";
     return ret;
   }
-  ret = ParseMicroParamString(*maps);
-  (void)maps->erase(kMicroParam);
+  ret = ParseMicroParamString(*section_contents);
+  (void)section_contents->erase(kMicroParam);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ParseMicroParamString failed.";
     return ret;
   }
-  ret = ParseWeightQuantString(*maps);
-  (void)maps->erase(kWeightQuantParam);
+  ret = ParseWeightQuantString(*section_contents);
+  (void)section_contents->erase(kWeightQuantParam);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ParseWeightQuantString failed.";
     return ret;
   }
-  ret = ParseCpuOptionCfgString(*maps);
-  (void)maps->erase(kCpuOptionParam);
+  ret = ParseCpuOptionCfgString(*section_contents);
+  (void)section_contents->erase(kCpuOptionParam);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ParseCpuOptionCfgString failed.";
     return ret;
   }
-  ret = ParseTransformQuantString(*maps);
-  (void)maps->erase(kTransformQuantParam);
+  ret = ParseTransformQuantString(*section_contents);
+  (void)section_contents->erase(kTransformQuantParam);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "ParseTransformQuantString failed.";
+    return ret;
+  }
+  ret = ParseThirdPartyParamString(*section_contents);
+  (void)section_contents->erase(kThirdPartyModelParam);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ParseTransformQuantString failed.";
     return ret;
@@ -358,14 +365,13 @@ int ConfigFileParser::ParseConfigParam(std::map<std::string, std::map<std::strin
 
 int ConfigFileParser::SetMapData(const std::map<std::string, std::string> &input_map,
                                  const std::map<std::string, std::string &> &parse_map, const std::string &section) {
-  for (const auto &map : input_map) {
-    if (parse_map.find(map.first) == parse_map.end()) {
-      MS_LOG(ERROR) << "INPUT ILLEGAL: `" << map.first << "` is not supported in "
+  for (const auto &item : input_map) {
+    if (parse_map.find(item.first) == parse_map.end()) {
+      MS_LOG(ERROR) << "INPUT ILLEGAL: `" << item.first << "` is not supported in "
                     << "[" << section << "]";
       return RET_INPUT_PARAM_INVALID;
-    } else {
-      parse_map.at(map.first) = map.second;
     }
+    parse_map.at(item.first) = item.second;
   }
   return RET_OK;
 }
@@ -540,6 +546,24 @@ int ConfigFileParser::ParseTransformQuantString(const std::map<std::string, std:
     return SetMapData(map, parse_map, kTransformQuantParam);
   }
   return RET_OK;
+}
+
+int ConfigFileParser::ParseThirdPartyParamString(
+  const std::map<std::string, std::map<std::string, std::string>> &sections) {
+  if (sections.find(kThirdPartyModelParam) == sections.end()) {
+    return RET_OK;
+  }
+  const auto &input_args = sections.at(kThirdPartyModelParam);
+  const std::map<std::string, std::string &> kValidArgs = {
+    {"input_shapes", third_party_model_string_.input_shapes},
+    {"input_dtypes", third_party_model_string_.input_dtypes},
+    {"input_names", third_party_model_string_.input_names},
+    {"output_shapes", third_party_model_string_.output_shapes},
+    {"output_dtypes", third_party_model_string_.output_dtypes},
+    {"output_names", third_party_model_string_.output_names},
+    {"extended_parameters", third_party_model_string_.extended_parameters},
+  };
+  return SetMapData(input_args, kValidArgs, kThirdPartyModelParam);
 }
 }  // namespace lite
 }  // namespace mindspore
