@@ -21,7 +21,6 @@
 #include "utils/log_adapter.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "include/backend/optimizer/helper.h"
-#include "include/common/utils/convert_utils.h"
 
 namespace mindspore {
 namespace opt {

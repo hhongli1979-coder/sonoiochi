@@ -57,6 +57,7 @@ std::pair<KernelType, std::vector<std::shared_ptr<kernel::KernelBuildInfo>>> Que
   if (kernel_type != KernelType::UNKNOWN_KERNEL_TYPE) {
     return {kernel_type, {}};
   }
+  MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list{};
@@ -338,18 +339,21 @@ void GenerateKernelBuildInfo(const AnfNodePtr &kernel, const KernelType &kernel_
       }
     }
   }
-
   std::vector<TypeId> input_types;
+  input_types.reserve(input_num);
   std::vector<TypeId> output_types;
+  output_types.reserve(output_num);
   std::vector<kernel::KernelObjectType> input_object_types;
+  input_object_types.reserve(input_num);
   std::vector<kernel::KernelObjectType> output_object_types;
+  output_object_types.reserve(output_num);
 
-  for (size_t i = 0; i < common::AnfAlgo::GetInputTensorNum(kernel); i++) {
+  for (size_t i = 0; i < input_num; i++) {
     input_types.push_back(GetInputDeviceType(kernel, i));
     // no tuple in PyNative dynamic shape
     input_object_types.push_back(kernel::KernelObjectType::TENSOR);
   }
-  for (size_t i = 0; i < AnfUtils::GetOutputTensorNum(kernel); i++) {
+  for (size_t i = 0; i < output_num; i++) {
     output_types.push_back(common::AnfAlgo::GetOutputInferDataType(kernel, i));
     // no tuple in PyNative dynamic shape
     output_object_types.push_back(kernel::KernelObjectType::TENSOR);
@@ -576,10 +580,6 @@ bool GeKernelExecutor::PySyncRuning() const {
       !res_manager_->SyncStream(kDefaultStreamIndex)) {
     return false;
   }
-  //  // TODO, for debug
-  //  if (!res_manager_->SyncStream(kDefaultStreamIndex)) {
-  //    return false;
-  //  }
   return true;
 }
 
