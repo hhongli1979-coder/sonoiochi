@@ -1,0 +1,163 @@
+diff --git a/mindspore/lite/tools/converter/graphdef_transform.cc b/mindspore/lite/tools/converter/graphdef_transform.cc
+index dfdad6a2da6..538b1ab1b3d 100644
+--- a/mindspore/lite/tools/converter/graphdef_transform.cc
++++ b/mindspore/lite/tools/converter/graphdef_transform.cc
+@@ -32,7 +32,6 @@
+ #include "tools/converter/legacy_optimizer/graph/convert_fp32_to_fp16_pass.h"
+ #include "tools/converter/legacy_optimizer/graph/subgraph_node_pass.h"
+ #include "tools/converter/legacy_optimizer/graph/subgraph_tensor_pass.h"
+-#include "tools/converter/legacy_optimizer/graph/const_node_reorder_pass.h"
+ 
+ using std::string;
+ namespace mindspore::lite {
+@@ -141,7 +140,6 @@ int GraphDefTransform::Transform(const std::shared_ptr<ConverterPara> &param) {
+     nested_loop_optimizer.AddPass(new (std::nothrow) SubgraphTensorPass());
+     nested_loop_optimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
+     nested_loop_optimizer.AddPass(new (std::nothrow) TopologicalSortPass());
+-    nested_loop_optimizer.AddPass(new (std::nothrow) ConstNodeReorderPass());
+     status = nested_loop_optimizer.Run(graph_defT_);
+     if (status != RET_OK && status != RET_NO_CHANGE) {
+       MS_LOG(ERROR) << "Run nested_loop_optimizer graphPasses Failed";
+diff --git a/mindspore/lite/tools/converter/legacy_optimizer/graph/CMakeLists.txt b/mindspore/lite/tools/converter/legacy_optimizer/graph/CMakeLists.txt
+index 9b16f4f804d..f3e245f4786 100755
+--- a/mindspore/lite/tools/converter/legacy_optimizer/graph/CMakeLists.txt
++++ b/mindspore/lite/tools/converter/legacy_optimizer/graph/CMakeLists.txt
+@@ -11,7 +11,6 @@ file(GLOB GRAPH_PASS
+         ${CMAKE_CURRENT_SOURCE_DIR}/tensor_name_pass.cc
+         ${CMAKE_CURRENT_SOURCE_DIR}/subgraph_node_pass.cc
+         ${CMAKE_CURRENT_SOURCE_DIR}/subgraph_tensor_pass.cc
+-        ${CMAKE_CURRENT_SOURCE_DIR}/const_node_reorder_pass.cc
+         )
+ set_property(SOURCE ${GRAPH_PASS} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
+ add_library(graph_pass_mid OBJECT ${GRAPH_PASS})
+diff --git a/mindspore/lite/tools/converter/legacy_optimizer/graph/const_node_reorder_pass.cc b/mindspore/lite/tools/converter/legacy_optimizer/graph/const_node_reorder_pass.cc
+deleted file mode 100644
+index 70cbdd2ce25..00000000000
+--- a/mindspore/lite/tools/converter/legacy_optimizer/graph/const_node_reorder_pass.cc
++++ /dev/null
+@@ -1,76 +0,0 @@
+-/**
+- * Copyright 2023 Huawei Technologies Co., Ltd
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- * http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-#include <memory>
+-#include <set>
+-#include <algorithm>
+-#include <vector>
+-#include <unordered_map>
+-#include "tools/converter/legacy_optimizer/graph/const_node_reorder_pass.h"
+-#include "tools/common/node_util.h"
+-#include "src/common/log_adapter.h"
+-#include "src/common/utils.h"
+-#include "tools/common/meta_graph_utils.h"
+-
+-namespace mindspore {
+-namespace lite {
+-STATUS ConstNodeReorderPass::Run(schema::MetaGraphT *graph) {
+-  for (size_t i = 0; i < graph->subGraph.size(); i++) {
+-    std::set<unsigned int> const_node_indices;
+-    std::vector<unsigned int> final_order;
+-    std::vector<unsigned int> non_const_node_order;
+-    auto subgraph_node_indices = graph->subGraph[i]->nodeIndices;
+-    std::unordered_map<unsigned int, std::vector<unsigned int>> dependent_nodes_map;
+-    for (size_t j = 0; j < subgraph_node_indices.size(); j++) {
+-      auto node_idx = subgraph_node_indices[j];
+-      auto &node = graph->nodes[node_idx];
+-      auto post_node_idxes = GetOutputNodeIdx(*graph, *(node.get()));
+-      if (IsConstNode(node, *graph) && !post_node_idxes.empty()) {
+-        const_node_indices.insert(node_idx);
+-        for (auto idx : post_node_idxes) {
+-          dependent_nodes_map[idx].emplace_back(node_idx);
+-        }
+-      } else {
+-        non_const_node_order.emplace_back(node_idx);
+-      }
+-    }
+-
+-    for (auto idx : non_const_node_order) {
+-      for (auto depend_node : dependent_nodes_map[idx]) {
+-        if (const_node_indices.find(depend_node) != const_node_indices.end()) {
+-          final_order.emplace_back(depend_node);
+-          const_node_indices.erase(depend_node);
+-        }
+-      }
+-      final_order.emplace_back(idx);
+-    }
+-    graph->subGraph[i]->nodeIndices = final_order;
+-    if (subgraph_node_indices.size() != final_order.size()) {
+-      MS_LOG(ERROR) << "Unknown error in ConstNodeReorderSort, old nodes size: " << subgraph_node_indices.size()
+-                    << ", current nodes size: " << final_order.size();
+-      return RET_ERROR;
+-    }
+-  }
+-  return RET_OK;
+-}
+-
+-bool ConstNodeReorderPass::IsConstNode(const std::unique_ptr<schema::CNodeT> &node, const schema::MetaGraphT &graph) {
+-  // Const node is node whose inputs are all const value.
+-  return std::all_of(node->inputIndex.begin(), node->inputIndex.end(),
+-                     [&](size_t idx) { return graph.allTensors[idx]->nodeType == NodeType_ValueNode; });
+-}
+-}  // namespace lite
+-}  // namespace mindspore
+diff --git a/mindspore/lite/tools/converter/legacy_optimizer/graph/const_node_reorder_pass.h b/mindspore/lite/tools/converter/legacy_optimizer/graph/const_node_reorder_pass.h
+deleted file mode 100644
+index 8e5d4780d04..00000000000
+--- a/mindspore/lite/tools/converter/legacy_optimizer/graph/const_node_reorder_pass.h
++++ /dev/null
+@@ -1,43 +0,0 @@
+-/**
+- * Copyright 2023 Huawei Technologies Co., Ltd
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- * http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_LEGACY_OPTIMIZER_GRAPH_CONST_NODE_REORDERED_PASS_H_
+-#define MINDSPORE_LITE_TOOLS_CONVERTER_LEGACY_OPTIMIZER_GRAPH_CONST_NODE_REORDERED_PASS_H_
+-
+-#include <memory>
+-#include <vector>
+-#include "mindspore/lite/tools/converter/optimizer.h"
+-#include "tools/common/graph_util.h"
+-
+-namespace mindspore {
+-namespace lite {
+-// The goal of this pass is to minimize runtime memory usage. The idea is that for const output node, such as
+-// QuantDtypeCast, we want to put it in the closet place to the node that uses it in the execution order. So when this
+-// node is finished executing, we can free its memory.
+-class ConstNodeReorderPass : public GraphPass {
+- public:
+-  ConstNodeReorderPass() = default;
+-
+-  ~ConstNodeReorderPass() override = default;
+-
+-  STATUS Run(schema::MetaGraphT *graph) override;
+-
+- private:
+-  bool IsConstNode(const std::unique_ptr<schema::CNodeT> &node, const schema::MetaGraphT &graph);
+-};
+-}  // namespace lite
+-}  // namespace mindspore
+-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_LEGACY_OPTIMIZER_GRAPH_CONST_NODE_REORDERED_PASS_H_
