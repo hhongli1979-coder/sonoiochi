@@ -52,6 +52,12 @@ TypeId ConvertGeType(GeDataType type) {
 }
 }  // namespace
 
+bool AclHelper::CheckDefaultSupportFormat(const string &format) {
+  static std::set<std::string> default_support = {kOpFormat_DEFAULT, kOpFormat_ND,    kOpFormat_NCHW,
+                                                  kOpFormat_NHWC,    kOpFormat_NDHWC, kOpFormat_NCDHW};
+  return default_support.find(format) !=  default_support.end();
+}
+
 KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
@@ -203,6 +209,25 @@ void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
   output_reshape_types->assign(output_num, "");
 
   if (!AclAdapterManager::GetInstance().CheckAclAdapter(op_type)) {
+    for (size_t i = 0; i < input_num; ++i) {
+      auto input_format = AnfAlgo::GetPrevNodeOutputFormat(node, i);
+      if (!CheckDefaultSupportFormat(input_format)) {
+        MS_LOG(EXCEPTION) << "Acl kernel input not support this format: " << input_format
+                          << ", kernel: " << node->fullname_with_scope() << ", input idx: " << i;
+      }
+    }
+    for (size_t i = 0; i < output_num; ++i) {
+      std::string output_format;
+      if (AnfAlgo::GetSelectKernelBuildInfo(node) == nullptr) {
+        output_format = kOpFormat_DEFAULT;
+      } else {
+        output_format = AnfAlgo::GetOutputFormat(node, i);
+      }
+      if (!CheckDefaultSupportFormat(output_format)) {
+        MS_LOG(INFO) << "Acl kernel output may not support this format: " << output_format
+                     << ", kernel: " << node->fullname_with_scope() << ", output idx: " << i;
+      }
+    }
     return;
   }
 
@@ -215,14 +240,24 @@ void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
       continue;
     }
     auto special_info = input_info.at(ge_idx);
+    auto input_format = AnfAlgo::GetPrevNodeOutputFormat(node, i);
     if (!special_info.dev_format.empty()) {
-      auto input_format = AnfAlgo::GetPrevNodeOutputFormat(node, i);
       auto iter = std::find(special_info.dev_format.begin(), special_info.dev_format.end(), input_format);
       if (iter != special_info.dev_format.end()) {
         input_formats->at(i) = input_format;
       } else {
-        // If unmatch, use first format;
-        input_formats->at(i) = special_info.dev_format[0];
+        if (CheckDefaultSupportFormat(input_format)) {
+          // TODO(ACL) Need for deeper thinking
+          input_formats->at(i) = kOpFormat_DEFAULT;
+        } else {
+          MS_LOG(EXCEPTION) << "Acl kernel input not support this format: " << input_format
+                            << ", kernel: " << node->fullname_with_scope() << ", input idx: " << i;
+        }
+      }
+    } else {
+      if (!CheckDefaultSupportFormat(input_format)) {
+        MS_LOG(EXCEPTION) << "Acl kernel input not support this format: " << input_format
+                          << ", kernel: " << node->fullname_with_scope() << ", input idx: " << i;
       }
     }
     if (!special_info.reshape_type.empty()) {
@@ -238,19 +273,29 @@ void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
       continue;
     }
     auto special_info = output_info.at(ge_idx);
+    std::string output_format;
+    if (AnfAlgo::GetSelectKernelBuildInfo(node) == nullptr) {
+      output_format = kOpFormat_DEFAULT;
+    } else {
+      output_format = AnfAlgo::GetOutputFormat(node, i);
+    }
     if (!special_info.dev_format.empty()) {
-      std::string output_format;
-      if (AnfAlgo::GetSelectKernelBuildInfo(node) == nullptr) {
-        output_format = kOpFormat_DEFAULT;
-      } else {
-        output_format = AnfAlgo::GetOutputFormat(node, i);
-      }
       auto iter = std::find(special_info.dev_format.begin(), special_info.dev_format.end(), output_format);
       if (iter != special_info.dev_format.end()) {
         output_formats->at(i) = output_format;
       } else {
+        // TODO(ACL) Need for deeper thinking
+        if (!CheckDefaultSupportFormat(output_format)) {
+          MS_LOG(INFO) << "Acl kernel output may not support this format: " << output_format
+                       << ", kernel: " << node->fullname_with_scope() << ", output idx: " << i;
+        }
         // If unmatch, use first format;
         output_formats->at(i) = special_info.dev_format[0];
+      }
+    } else {
+      if (!CheckDefaultSupportFormat(output_format)) {
+        MS_LOG(INFO) << "Acl kernel output may not support this format: " << output_format
+                     << ", kernel: " << node->fullname_with_scope() << ", output idx: " << i;
       }
     }
     if (!special_info.reshape_type.empty()) {

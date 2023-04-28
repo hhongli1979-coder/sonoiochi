@@ -25,6 +25,8 @@ namespace mindspore {
 namespace transform {
 class AclHelper {
  public:
+  static bool CheckDefaultSupportFormat(const string &format);
+
   static KernelType GetKernelInfoFromGe(const AnfNodePtr &node);
 
   static void GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std::string> *input_formats,
