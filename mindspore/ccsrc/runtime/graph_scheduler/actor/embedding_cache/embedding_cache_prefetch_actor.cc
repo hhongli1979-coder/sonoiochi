@@ -24,11 +24,17 @@
 #include "include/backend/distributed/rpc/tcp/constants.h"
 #include "runtime/graph_scheduler/actor/embedding_cache/device_dense_embedding_operation.h"
 #include "runtime/graph_scheduler/actor/embedding_cache/device_sparse_embedding_operation.h"
+#include "include/backend/distributed/embedding_cache/data_queue_manager.h"
 
 namespace mindspore {
 namespace runtime {
+using distributed::IdDataInfo;
+using distributed::IndexDataInfo;
+
+using distributed::DataQueueManager;
 using distributed::cluster::ClusterContext;
 using mindspore::session::KernelGraph;
+constexpr size_t kDefaultQueueCapacity = 128;
 
 namespace {
 // Generate unique inter process edge name, format:
@@ -187,6 +193,18 @@ void EmbeddingCachePrefetchActor::Finalize(bool finalize_remote) {
   }
 
   running_ = false;
+  if (embedding_cache_table_manager.enable_pipeline()) {
+    StopPrefetchCachePipeline();
+
+    for (const auto &item : channel_locks_) {
+      const auto &channel_ptr = item.second;
+      MS_EXCEPTION_IF_NULL(channel_ptr);
+      channel_ptr->TryWakeChannel(true);
+    }
+
+    WaitPrefetchCacheFinish();
+  }
+
   PsDataPrefetch::GetInstance().NotifyFinalize();
 
   if (finalize_remote) {
@@ -226,9 +244,23 @@ void EmbeddingCachePrefetchActor::IncreaseGraphStep(const std::string &channel_n
     MS_LOG(INFO) << "Graph running waiting embedding table init end.";
   }
   graph_step_++;
-  set_channel_name(channel_name);
-  if (!PsDataPrefetch::GetInstance().TryWakeChannel(channel_name)) {
-    MS_LOG(EXCEPTION) << "TryWakeChannel failed, channel name: " << channel_name;
+  if (embedding_cache_table_manager.enable_pipeline()) {
+    if (channel_name != channel_name_) {
+      set_channel_name(channel_name);
+      // create pipeline tasks for this channel
+      StartPrefetchCachePipeline(channel_name);
+    }
+    const auto &iter = channel_locks_.find(channel_name);
+    if (iter == channel_locks_.end()) {
+      MS_LOG(EXCEPTION) << "Can not find channel lock for channel: " << channel_name;
+    }
+    MS_EXCEPTION_IF_NULL(iter->second);
+    iter->second->TryWakeChannel();
+  } else {
+    set_channel_name(channel_name);
+    if (!PsDataPrefetch::GetInstance().TryWakeChannel(channel_name)) {
+      MS_LOG(EXCEPTION) << "TryWakeChannel failed, channel name: " << channel_name;
+    }
   }
   data_parser_.notify_one();
 }
@@ -254,6 +286,9 @@ void EmbeddingCachePrefetchActor::Run() {
   // Wait data channel ready.
   WaitDataChannelInit();
 
+  if (embedding_cache_table_manager.enable_pipeline()) {
+    return;
+  }
   MS_LOG(INFO) << "Begin prefetching cache.";
   while (running_) {
     if (!PrefetchCache()) {
@@ -310,6 +345,240 @@ bool EmbeddingCachePrefetchActor::PrefetchCache() {
   return true;
 }
 
+void EmbeddingCachePrefetchActor::CreateChannelLock(const std::string &channel_name) {
+  if (channel_locks_.find(channel_name) != channel_locks_.end()) {
+    return;
+  }
+  auto sink_size = DataQueueManager::GetInstance().GetSinkSize(channel_name);
+  channel_locks_.emplace(channel_name, std::make_shared<PsDataChannel>(channel_name, sink_size));
+}
+
+void EmbeddingCachePrefetchActor::CreateBlockQueue(const std::string &channel_name) {
+  auto analyse_cache_queue = std::make_shared<BlockingQueue<CacheAnalysis>>(kDefaultQueueCapacity);
+  auto update_cache_queue = std::make_shared<BlockingQueue<IdsAndIndices>>(kDefaultQueueCapacity);
+  (void)channel_to_queues_.emplace(channel_name, std::make_tuple(analyse_cache_queue, update_cache_queue));
+}
+
+void EmbeddingCachePrefetchActor::StartPrefetchCachePipeline(const std::string &channel_name) {
+  if (pipeline_stages_.find(channel_name) != pipeline_stages_.end()) {
+    return;
+  }
+
+  CreateChannelLock(channel_name);
+  CreateBlockQueue(channel_name);
+
+  auto thread_list = std::make_shared<std::vector<std::thread>>(kPipelineStageNum);
+  pipeline_stages_.emplace(channel_name, thread_list);
+
+  thread_list->at(kAnalyseCacheTaskIndex) =
+    std::thread(&EmbeddingCachePrefetchActor::AnalyseCacheTask, this, channel_name);
+  thread_list->at(kUpdateCacheTaskIndex) =
+    std::thread(&EmbeddingCachePrefetchActor::UpdateCacheTask, this, channel_name);
+  thread_list->at(kRetrieveIndicesTaskIndex) =
+    std::thread(&EmbeddingCachePrefetchActor::RetrieveIndicesTask, this, channel_name);
+}
+
+void EmbeddingCachePrefetchActor::StopPrefetchCachePipeline() {
+  stoped_ = true;
+  DataQueueManager::GetInstance().CloseAllQueues();
+  for (const auto &item : channel_to_queues_) {
+    const BlockingQueueTuple &queues_tuple = item.second;
+    const auto &analyse_cache_queue = std::get<kAnalyseCacheTaskIndex>(queues_tuple);
+    MS_EXCEPTION_IF_NULL(analyse_cache_queue);
+    analyse_cache_queue->Close();
+
+    const auto &update_cache_queue = std::get<kUpdateCacheTaskIndex>(queues_tuple);
+    MS_EXCEPTION_IF_NULL(update_cache_queue);
+    update_cache_queue->Close();
+  }
+}
+
+void EmbeddingCachePrefetchActor::WaitPrefetchCacheFinish() {
+  for (auto &item : pipeline_stages_) {
+    const std::string &channel_name = item.first;
+    MS_LOG(INFO) << "Begin stop pipeline for channel: " << channel_name;
+    auto stage_threads = item.second;
+    MS_EXCEPTION_IF_NULL(stage_threads);
+    for (size_t i = 0; i < kPipelineStageNum; ++i) {
+      if (stage_threads->at(i).joinable()) {
+        stage_threads->at(i).join();
+      }
+    }
+    MS_LOG(INFO) << "End stop pipeline for channel: " << channel_name;
+  }
+}
+
+void EmbeddingCachePrefetchActor::AnalyseCacheTask(const std::string &channel_name) {
+  const auto &iter = channel_locks_.find(channel_name);
+  if (iter == channel_locks_.end()) {
+    MS_LOG(EXCEPTION) << "Can not find channel lock for channel: " << channel_name;
+  }
+  auto channel_lock = iter->second;
+  MS_EXCEPTION_IF_NULL(channel_lock);
+
+  const auto &id_data_queue = DataQueueManager::GetInstance().GetDataQueue(channel_name).first;
+  MS_EXCEPTION_IF_NULL(id_data_queue);
+
+  const auto &queue_iter = channel_to_queues_.find(channel_name);
+  if (queue_iter == channel_to_queues_.end()) {
+    MS_LOG(EXCEPTION) << "Can not find queue for channel: " << channel_name;
+  }
+
+  const auto &analyse_cache_queue = std::get<kAnalyseCacheTaskIndex>(queue_iter->second);
+  MS_EXCEPTION_IF_NULL(analyse_cache_queue);
+
+  while (!stoped_) {
+    IdDataInfo *data = id_data_queue->Pop();
+    if (stoped_) {
+      break;
+    }
+    MS_EXCEPTION_IF_NULL(data);
+    int *batch_ids = reinterpret_cast<int *>(data->data_);
+    if (batch_ids) {
+      // Lock in first stage to support multi-channel case for real input data.
+      channel_lock->TryLockChannel();
+      MS_EXCEPTION_IF_CHECK_FAIL(IncreaseStep(), "Increase step failed.");
+    }
+
+    if (batch_ids == nullptr) {
+      // Push empty data for epoch or file end flag.
+      CacheAnalysis *cache_analysis = new CacheAnalysis();
+      MS_EXCEPTION_IF_NULL(cache_analysis);
+      cache_analysis->end_of_epoch_ = data->end_of_epoch_;
+      cache_analysis->end_of_file_ = data->end_of_file_;
+      analyse_cache_queue->Push(cache_analysis);
+      delete data;
+      continue;
+    }
+    size_t batch_ids_num = data->size_ / sizeof(int);
+    int *indices = new int[batch_ids_num];
+    MS_EXCEPTION_IF_NULL(indices);
+
+    EmbeddingDeviceCache *embedding_device_cache =
+      new EmbeddingDeviceCache(embedding_cache_table_manager.batch_ids_num_);
+    MS_EXCEPTION_IF_NULL(embedding_device_cache);
+    EmbeddingHostCache *embedding_host_cache = new EmbeddingHostCache(embedding_cache_table_manager.batch_ids_num_);
+    MS_EXCEPTION_IF_NULL(embedding_host_cache);
+    EmbeddingCacheStatisticsInfo *statistics_info = new EmbeddingCacheStatisticsInfo();
+    MS_EXCEPTION_IF_NULL(statistics_info);
+
+    // Analyse cache hit/miss
+    MS_EXCEPTION_IF_CHECK_FAIL(
+      emb_ops_->AnalyseCache(batch_ids, batch_ids_num, data_step_, graph_running_step_, &device_cache_need_wait_graph_,
+                             &host_cache_need_wait_graph_, indices, embedding_device_cache, embedding_host_cache,
+                             statistics_info),
+      "Analyse cache failed.");
+
+    // Push analyse result to update cache queue
+    CacheAnalysis *cache_analysis =
+      new CacheAnalysis(batch_ids, batch_ids_num, indices, embedding_device_cache, embedding_host_cache,
+                        statistics_info, data->items_, data->end_of_epoch_, data->end_of_file_);
+    MS_EXCEPTION_IF_NULL(cache_analysis);
+    analyse_cache_queue->Push(cache_analysis);
+    delete data;
+  }
+}
+
+void EmbeddingCachePrefetchActor::UpdateCacheTask(const std::string &channel_name) {
+  const auto &queue_iter = channel_to_queues_.find(channel_name);
+  if (queue_iter == channel_to_queues_.end()) {
+    MS_LOG(EXCEPTION) << "Can not find queue for channel: " << channel_name;
+  }
+
+  const auto &analyse_cache_queue = std::get<kAnalyseCacheTaskIndex>(queue_iter->second);
+  MS_EXCEPTION_IF_NULL(analyse_cache_queue);
+
+  const auto &update_cache_queue = std::get<kUpdateCacheTaskIndex>(queue_iter->second);
+  MS_EXCEPTION_IF_NULL(update_cache_queue);
+
+  while (!stoped_) {
+    CacheAnalysis *cache_analysis = analyse_cache_queue->Pop();
+    if (stoped_) {
+      break;
+    }
+    MS_EXCEPTION_IF_NULL(cache_analysis);
+    if (cache_analysis->ids_ == nullptr) {
+      // Push empty data for epoch end flag.
+      IdsAndIndices *ids_and_indices = new IdsAndIndices();
+      MS_EXCEPTION_IF_NULL(ids_and_indices);
+      ids_and_indices->end_of_epoch_ = cache_analysis->end_of_epoch_;
+      ids_and_indices->end_of_file_ = cache_analysis->end_of_file_;
+      update_cache_queue->Push(ids_and_indices);
+      delete cache_analysis;
+      continue;
+    }
+
+    for (const auto &item : embedding_cache_table_manager.hash_tables_) {
+      auto hash_info = item.second;
+      MS_EXCEPTION_IF_CHECK_FAIL(PushCacheFromLocalHostToRemote(hash_info, cache_analysis),
+                                 "Push cache from local host to remote failed.");
+      MS_EXCEPTION_IF_CHECK_FAIL(emb_ops_->PushCacheFromDeviceToLocalHost(hash_info, cache_analysis),
+                                 "Push cache from device to local host failed.");
+      MS_EXCEPTION_IF_CHECK_FAIL(InitLocalCacheForNewIds(hash_info, cache_analysis),
+                                 "Initialize the local cache values using random generator.");
+      MS_EXCEPTION_IF_CHECK_FAIL(PullCacheFromRemoteToLocalHost(hash_info, cache_analysis),
+                                 "Pull cache from remote to local host failed.");
+      MS_EXCEPTION_IF_CHECK_FAIL(emb_ops_->PullCacheFromLocalHostToDevice(hash_info, cache_analysis),
+                                 "Pull cache from local host to device failed.");
+    }
+
+    // Push to next queue for dense mode.
+    IdsAndIndices *ids_and_indices =
+      new IdsAndIndices(cache_analysis->ids_, cache_analysis->ids_num_, cache_analysis->indices_,
+                        cache_analysis->items_, cache_analysis->end_of_epoch_, cache_analysis->end_of_file_);
+
+    update_cache_queue->Push(ids_and_indices);
+
+    delete cache_analysis->embedding_host_cache_;
+    delete cache_analysis->embedding_device_cache_;
+    delete cache_analysis->statistics_info_;
+    delete cache_analysis;
+  }
+}
+
+void EmbeddingCachePrefetchActor::RetrieveIndicesTask(const std::string &channel_name) {
+  const auto &queue_iter = channel_to_queues_.find(channel_name);
+  if (queue_iter == channel_to_queues_.end()) {
+    MS_LOG(EXCEPTION) << "Can not find queue for channel: " << channel_name;
+  }
+  const auto &update_cache_queue = std::get<kUpdateCacheTaskIndex>(queue_iter->second);
+  MS_EXCEPTION_IF_NULL(update_cache_queue);
+
+  const auto &index_data_queue = DataQueueManager::GetInstance().GetDataQueue(channel_name).second;
+  MS_EXCEPTION_IF_NULL(index_data_queue);
+  while (!stoped_) {
+    IdsAndIndices *ids_and_indices = update_cache_queue->Pop();
+    if (stoped_) {
+      break;
+    }
+    MS_EXCEPTION_IF_NULL(ids_and_indices);
+    // Push empty data for epoch end flag.
+    if (ids_and_indices->ids_ == nullptr) {
+      IndexDataInfo *indices_info = new IndexDataInfo();
+      MS_EXCEPTION_IF_NULL(indices_info);
+      indices_info->end_of_epoch_ = ids_and_indices->end_of_epoch_;
+      indices_info->end_of_file_ = ids_and_indices->end_of_file_;
+      index_data_queue->Push(indices_info);
+      delete ids_and_indices;
+      continue;
+    }
+    size_t data_len = ids_and_indices->ids_num_ * sizeof(int);
+    if (!embedding_cache_table_manager.is_sparse_format()) {
+      auto ret = memcpy_s(ids_and_indices->ids_, data_len, ids_and_indices->indices_, data_len);
+      if (ret != EOK) {
+        MS_LOG(EXCEPTION) << "Memcpy hash index failed, errno[" << ret << "]";
+      }
+    }
+    IndexDataInfo *indices_info = new IndexDataInfo(ids_and_indices->ids_, ids_and_indices->items_,
+                                                    ids_and_indices->end_of_epoch_, ids_and_indices->end_of_file_);
+
+    index_data_queue->Push(indices_info);
+
+    delete[] ids_and_indices->indices_;
+    delete ids_and_indices;
+  }
+}
+
 bool EmbeddingCachePrefetchActor::IncreaseStep() {
   if (data_step_ >= UINT64_MAX) {
     MS_LOG(ERROR) << "The data step (" << data_step_ << ") will exceed the maximum value of uint64_t.";
@@ -343,11 +612,9 @@ bool EmbeddingCachePrefetchActor::WaitGraphRun() {
 }
 
 bool EmbeddingCachePrefetchActor::ResetEmbeddingHashMap() {
-  MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_device_cache_);
-  const auto &device_hash_map = embedding_cache_table_manager.embedding_device_cache_->device_hash_map_;
+  const auto &device_hash_map = embedding_cache_table_manager.device_hash_map_;
   MS_ERROR_IF_NULL(device_hash_map);
-  MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_host_cache_);
-  const auto &host_hash_map = embedding_cache_table_manager.embedding_host_cache_->host_hash_map_;
+  const auto &host_hash_map = embedding_cache_table_manager.host_hash_map_;
   MS_ERROR_IF_NULL(host_hash_map);
   device_hash_map->Reset();
   host_hash_map->Reset();
@@ -428,6 +695,38 @@ bool EmbeddingCachePrefetchActor::PushCacheFromLocalHostToRemote(const HashTable
   return true;
 }
 
+bool EmbeddingCachePrefetchActor::PushCacheFromLocalHostToRemote(const HashTableInfo &hash_info,
+                                                                 const CacheAnalysis *cache_analysis) {
+  MS_ERROR_IF_NULL(cache_analysis);
+  auto statistics_info = cache_analysis->statistics_info_;
+  auto embedding_host_cache = cache_analysis->embedding_host_cache_;
+  MS_ERROR_IF_NULL(statistics_info);
+  MS_ERROR_IF_NULL(embedding_host_cache);
+
+  auto swap_indices_size = statistics_info->host_to_server_size_;
+  if (swap_indices_size == 0) {
+    return true;
+  }
+
+  auto host_to_server_ids = embedding_host_cache->host_to_server_ids.get();
+  MS_ERROR_IF_NULL(host_to_server_ids);
+  auto host_to_server_index = embedding_host_cache->host_to_server_index.get();
+  MS_ERROR_IF_NULL(host_to_server_index);
+
+  std::vector<float> swap_out_data;
+  auto embedding_size = hash_info.embedding_size;
+  swap_out_data.resize(swap_indices_size * embedding_size);
+  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
+
+  RETURN_IF_FALSE_WITH_LOG(LookupLocalHostCache(embedding_size, swap_indices_size, host_hash_table_addr,
+                                                host_to_server_index, swap_out_data.data()),
+                           "Lookup local host cache failed.");
+  RETURN_IF_FALSE_WITH_LOG(PushEmbeddingsToRemote(hash_info.param_key_, host_to_server_ids, swap_indices_size,
+                                                  swap_out_data.data(), swap_out_data.size() * sizeof(float)),
+                           "Push embeddings to remote failed.");
+  return true;
+}
+
 bool EmbeddingCachePrefetchActor::PullCacheFromRemoteToLocalHost(const HashTableInfo &hash_info) {
   auto swap_indices_size = statistics_info_.server_to_host_size_;
   if (swap_indices_size == 0) {
@@ -454,6 +753,38 @@ bool EmbeddingCachePrefetchActor::PullCacheFromRemoteToLocalHost(const HashTable
   return true;
 }
 
+bool EmbeddingCachePrefetchActor::PullCacheFromRemoteToLocalHost(const HashTableInfo &hash_info,
+                                                                 const CacheAnalysis *cache_analysis) {
+  MS_ERROR_IF_NULL(cache_analysis);
+  auto statistics_info = cache_analysis->statistics_info_;
+  auto embedding_host_cache = cache_analysis->embedding_host_cache_;
+  MS_ERROR_IF_NULL(statistics_info);
+  MS_ERROR_IF_NULL(embedding_host_cache);
+
+  auto swap_indices_size = statistics_info->server_to_host_size_;
+  if (swap_indices_size == 0) {
+    return true;
+  }
+
+  auto server_to_host_ids = embedding_host_cache->server_to_host_ids.get();
+  MS_ERROR_IF_NULL(server_to_host_ids);
+  auto server_to_host_index = embedding_host_cache->server_to_host_index.get();
+  MS_ERROR_IF_NULL(server_to_host_index);
+
+  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
+  MS_ERROR_IF_NULL(host_hash_table_addr);
+  auto embedding_size = hash_info.embedding_size;
+  std::vector<float> lookup_result(swap_indices_size * embedding_size, 0);
+
+  RETURN_IF_FALSE_WITH_LOG(
+    PullEembeddingsFromRemote(hash_info.param_key_, server_to_host_ids, swap_indices_size, &lookup_result),
+    "Pull embedding from remote failed.");
+  RETURN_IF_FALSE_WITH_LOG(InsertLocalHostCache(embedding_size, IntToSize(swap_indices_size), server_to_host_index,
+                                                lookup_result.data(), host_hash_table_addr),
+                           "Insert local host cache failed.");
+  return true;
+}
+
 bool EmbeddingCachePrefetchActor::InitLocalCacheForNewIds(const HashTableInfo &hash_info) {
   auto new_id_size = statistics_info_.new_id_size_;
   if (new_id_size == 0) {
@@ -462,6 +793,47 @@ bool EmbeddingCachePrefetchActor::InitLocalCacheForNewIds(const HashTableInfo &h
 
   MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_host_cache_);
   auto new_id_index = embedding_cache_table_manager.embedding_host_cache_->new_id_index.get();
+  MS_ERROR_IF_NULL(new_id_index);
+
+  // Compute the feature values size needed to be initialized.
+  auto embedding_size = hash_info.embedding_size;
+  auto total_size = new_id_size * embedding_size;
+  std::vector<float> init_result(total_size, 0);
+
+  // Initialize accumulate values with the configured constant value.
+  if (hash_info.param_init_info_.param_type_ == distributed::ParamType::kAccumulation) {
+    auto init_value = hash_info.param_init_info_.init_val_;
+    GenerateDistributionParallel<DataType, Generator, ConstantDistribution>(total_size, init_result.data(), init_value);
+  } else {
+    // Initialize embedding values from local random generator for feature ids that have never been seen before.
+    const double mean = 0.0;
+    const double sigma = 0.01;
+    GenerateDistributionParallel<DataType, Generator, NormalDistribution>(total_size, init_result.data(), mean, sigma);
+  }
+
+  // Insert initialized feature values into the local hash cache.
+  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
+  MS_ERROR_IF_NULL(host_hash_table_addr);
+  RETURN_IF_FALSE_WITH_LOG(InsertLocalHostCache(embedding_size, IntToSize(new_id_size), new_id_index,
+                                                init_result.data(), host_hash_table_addr),
+                           "Insert local host cache failed.");
+  return true;
+}
+
+bool EmbeddingCachePrefetchActor::InitLocalCacheForNewIds(const HashTableInfo &hash_info,
+                                                          const CacheAnalysis *cache_analysis) {
+  MS_ERROR_IF_NULL(cache_analysis);
+  auto statistics_info = cache_analysis->statistics_info_;
+  auto embedding_host_cache = cache_analysis->embedding_host_cache_;
+  MS_ERROR_IF_NULL(statistics_info);
+  MS_ERROR_IF_NULL(embedding_host_cache);
+
+  auto new_id_size = statistics_info->new_id_size_;
+  if (new_id_size == 0) {
+    return true;
+  }
+
+  auto new_id_index = embedding_host_cache->new_id_index.get();
   MS_ERROR_IF_NULL(new_id_index);
 
   // Compute the feature values size needed to be initialized.
@@ -891,10 +1263,8 @@ void EmbeddingCachePrefetchActor::SyncEmbeddingTable() {
 }
 
 bool EmbeddingCachePrefetchActor::SyncHostEmbeddingTable() {
-  MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_host_cache_);
-  MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_host_cache_->host_hash_map_);
-  const auto &hash_id_to_index =
-    embedding_cache_table_manager.embedding_host_cache_->host_hash_map_->hash_id_to_index();
+  MS_ERROR_IF_NULL(embedding_cache_table_manager.host_hash_map_);
+  const auto &hash_id_to_index = embedding_cache_table_manager.host_hash_map_->hash_id_to_index();
   size_t swap_indices_lens = hash_id_to_index.size();
   if (swap_indices_lens == 0) {
     return true;
@@ -932,8 +1302,7 @@ bool EmbeddingCachePrefetchActor::SyncHostEmbeddingTable() {
 }
 
 bool EmbeddingCachePrefetchActor::SyncDeviceEmbeddingTable() {
-  MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_device_cache_);
-  const auto &device_hash_map = embedding_cache_table_manager.embedding_device_cache_->device_hash_map_;
+  const auto &device_hash_map = embedding_cache_table_manager.device_hash_map_;
   MS_ERROR_IF_NULL(device_hash_map);
   const auto &hash_id_to_index = device_hash_map->hash_id_to_index();
   size_t swap_indices_lens = hash_id_to_index.size();
@@ -993,12 +1362,12 @@ bool EmbeddingCachePrefetchActor::FinalizeRemote() {
   return true;
 }
 
-std::string EmbeddingCachePrefetchActor::channel_name() {
+const std::string &EmbeddingCachePrefetchActor::channel_name() {
   std::lock_guard<std::mutex> locker(channel_mutex_);
   return channel_name_;
 }
 
-void EmbeddingCachePrefetchActor::set_channel_name(const std::string channel_name) {
+void EmbeddingCachePrefetchActor::set_channel_name(const std::string &channel_name) {
   if (channel_name_ == channel_name) {
     return;
   }

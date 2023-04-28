@@ -35,12 +35,14 @@
 #include "utils/hash_map.h"
 #include "include/common/random.h"
 #include "include/backend/distributed/embedding_cache/embedding_cache_utils.h"
+#include "include/backend/distributed/embedding_cache/blocking_queue.h"
 
 // Note: After the code in ps/ps_cache are removed into runtime/addons/embedding_cache/,
 // the follow include file and using declaration of ps will be removed.
 #include "include/backend/distributed/ps/ps_cache/ps_data_prefetch.h"
 #include "include/backend/distributed/ps/ps_context.h"
 using mindspore::ps::PSContext;
+using mindspore::ps::PsDataChannel;
 using mindspore::ps::PsDataPrefetch;
 
 namespace mindspore {
@@ -64,6 +66,12 @@ using distributed::HashTableInfo;
 using distributed::INVALID_INDEX_VALUE;
 using distributed::INVALID_STEP_VALUE;
 
+using distributed::BlockingQueue;
+using distributed::CacheAnalysis;
+using distributed::IdsAndIndices;
+using BlockingQueueTuple =
+  std::tuple<std::shared_ptr<BlockingQueue<CacheAnalysis>>, std::shared_ptr<BlockingQueue<IdsAndIndices>>>;
+
 using distributed::cluster::ActorRouteTableProxy;
 using distributed::cluster::ActorRouteTableProxyPtr;
 using distributed::rpc::TCPClient;
@@ -73,6 +81,11 @@ using DataType = float;
 using Generator = random::Philox;
 using NormalDistribution = random::NormalDistribution<double>;
 using ConstantDistribution = random::ConstantDistribution<DataType>;
+
+constexpr size_t kPipelineStageNum = 3;
+constexpr size_t kAnalyseCacheTaskIndex = 0;
+constexpr size_t kUpdateCacheTaskIndex = 1;
+constexpr size_t kRetrieveIndicesTaskIndex = 2;
 
 // The EmbeddingCachePrefetchActor is used to cache large embedding table scenarios. The cache level is: Device
 // Cache->Local Host Cache->Remote Cache. This Actor is used to perform Local and Device Cache hit analysis and cache
@@ -131,11 +144,15 @@ class EmbeddingCachePrefetchActor : public ActorBase {
 
   // Push non-hotspot embeddings on local host cache to remote.
   bool PushCacheFromLocalHostToRemote(const HashTableInfo &hash_info);
+  bool PushCacheFromLocalHostToRemote(const HashTableInfo &hash_info, const CacheAnalysis *cache_analysis);
+
   // Pull missing embeddings on local cache from remote.
   bool PullCacheFromRemoteToLocalHost(const HashTableInfo &hash_info);
+  bool PullCacheFromRemoteToLocalHost(const HashTableInfo &hash_info, const CacheAnalysis *cache_analysis);
 
   // Initialize local cache values using the random number generator.
   bool InitLocalCacheForNewIds(const HashTableInfo &hash_info);
+  bool InitLocalCacheForNewIds(const HashTableInfo &hash_info, const CacheAnalysis *cache_analysis);
 
   // Lookup embedding from Remote and get embeddings via RPC.
   bool PullEembeddingsFromRemote(int32_t param_key, const int *ids, size_t ids_num, std::vector<float> *outputs);
@@ -183,9 +200,9 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   void LinkRpcOperators();
 
   // Get dataset channel name.
-  std::string channel_name();
+  const std::string &channel_name();
   // Set dataset channel name.
-  void set_channel_name(const std::string channel_name);
+  void set_channel_name(const std::string &channel_name);
 
   // When the device cache does not reach 100% hit, the cache needs to be updated, which involves cache insertion and
   // deletion. That is, push the non-hotspot embeddings on the local side to the remote, and pull the missing embeddings
@@ -204,9 +221,25 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   // the remote side.
   void WaitInitParametersOnRemote();
 
+  void CreateChannelLock(const std::string &channel_name);
+  void CreateBlockQueue(const std::string &channel_name);
+  // ids queue -> cache_analysis_queue->id queue->indices queue
+  void StartPrefetchCachePipeline(const std::string &channel_name);
+  void StopPrefetchCachePipeline();
+  void WaitPrefetchCacheFinish();
+
+  void AnalyseCacheTask(const std::string &channel_name);
+  void UpdateCacheTask(const std::string &channel_name);
+  void RetrieveIndicesTask(const std::string &channel_name);
+
   // Set current error information before finalizing actor.
   void SetErrorInfo(const std::string &error_info);
 
+  mindspore::HashMap<std::string, std::shared_ptr<PsDataChannel>> channel_locks_;
+  mindspore::HashMap<std::string, std::shared_ptr<std::vector<std::thread>>> pipeline_stages_;
+  mindspore::HashMap<std::string, BlockingQueueTuple> channel_to_queues_;
+
+  std::atomic_bool stoped_{false};
   // The operations for the embedding on the device.
   DeviceEmbeddingOperation *emb_ops_{nullptr};
 

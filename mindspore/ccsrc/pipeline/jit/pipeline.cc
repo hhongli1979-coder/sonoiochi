@@ -96,6 +96,7 @@
 #include "include/backend/distributed/cluster/cluster_context.h"
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
 #include "include/backend/distributed/ps/ps_context.h"
+#include "include/backend/distributed/embedding_cache/data_queue_manager.h"
 #endif
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/graph_recorder.h"
@@ -1739,6 +1740,7 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
 #if defined(__linux__) && defined(WITH_BACKEND)
     if (ps::PSContext::instance()->is_worker() && ps::PSContext::instance()->cache_enable()) {
       ps::PsDataPrefetch::GetInstance().CreateDataChannel(queue_name, LongToSize(size));
+      distributed::DataQueueManager::GetInstance().CreateDataQueue(queue_name, size, 128);
     }
 #endif
 

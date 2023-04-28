@@ -35,11 +35,19 @@ EmbeddingCacheTableManager &EmbeddingCacheTableManager::GetInstance() {
 
 void EmbeddingCacheTableManager::Initialize() { GetEmbeddingTableSliceBound(); }
 
-void EmbeddingCacheTableManager::Finalize() {
+void EmbeddingCacheTableManager::Finalize(const device::DeviceContext *device_context) {
   hash_tables_.clear();
 
   embedding_device_cache_ = nullptr;
   embedding_host_cache_ = nullptr;
+
+  device_hash_map_ = nullptr;
+  host_hash_map_ = nullptr;
+
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+  device_context->device_res_manager_->FreeMemory(hash_swap_index_addr_);
+  device_context->device_res_manager_->FreeMemory(hash_swap_value_addr_);
 }
 
 void EmbeddingCacheTableManager::InsertHashTableSize(const std::string &param_name, size_t cache_vocab_size,
@@ -160,17 +168,21 @@ void EmbeddingCacheTableManager::AllocMemForEmbedding(const device::DeviceContex
     max_embedding_size = (embedding_size > max_embedding_size) ? embedding_size : max_embedding_size;
   }
 
-  embedding_device_cache_ = std::make_shared<EmbeddingDeviceCache>(batch_ids_num_, device_cache_size_);
+  embedding_device_cache_ = std::make_shared<EmbeddingDeviceCache>(batch_ids_num_);
   MS_EXCEPTION_IF_NULL(embedding_device_cache_);
-  embedding_host_cache_ = std::make_shared<EmbeddingHostCache>(batch_ids_num_, host_cache_size_);
+  device_hash_map_ = std::make_shared<EmbeddingHashMap>(0, device_cache_size_);
+  MS_EXCEPTION_IF_NULL(device_hash_map_);
+  embedding_host_cache_ = std::make_shared<EmbeddingHostCache>(batch_ids_num_);
   MS_EXCEPTION_IF_NULL(embedding_host_cache_);
+  host_hash_map_ = std::make_shared<EmbeddingHashMap>(0, host_cache_size_);
+  MS_EXCEPTION_IF_NULL(host_hash_map_);
 
-  embedding_device_cache_->hash_swap_index_addr_ =
+  hash_swap_index_addr_ =
     reinterpret_cast<int *>(device_context->device_res_manager_->AllocateMemory(batch_ids_num_ * sizeof(int)));
-  MS_EXCEPTION_IF_NULL(embedding_device_cache_->hash_swap_index_addr_);
-  embedding_device_cache_->hash_swap_value_addr_ = reinterpret_cast<float *>(
+  MS_EXCEPTION_IF_NULL(hash_swap_index_addr_);
+  hash_swap_value_addr_ = reinterpret_cast<float *>(
     device_context->device_res_manager_->AllocateMemory(max_embedding_size * batch_ids_num_ * sizeof(float)));
-  MS_EXCEPTION_IF_NULL(embedding_device_cache_->hash_swap_value_addr_);
+  MS_EXCEPTION_IF_NULL(hash_swap_value_addr_);
 }
 
 void EmbeddingCacheTableManager::GetEmbeddingTableSliceBound() {
@@ -286,16 +298,15 @@ void CreateEmbeddingStorage(std::pair<TypeId, TypeId> key_value_types, int32_t e
   iter->second(embedding_key, embedding_dim, capacity);
 }
 
-EmbeddingDeviceCache::EmbeddingDeviceCache(size_t batch_ids_num, size_t cache_vocab_size)
-    : hash_swap_index_addr_(nullptr), hash_swap_value_addr_(nullptr) {
+EmbeddingDeviceCache::EmbeddingDeviceCache(size_t batch_ids_num) {
   device_to_host_index = std::make_unique<int[]>(batch_ids_num);
   device_to_host_ids = std::make_unique<int[]>(batch_ids_num);
   host_to_device_index = std::make_unique<int[]>(batch_ids_num);
   host_to_device_ids = std::make_unique<int[]>(batch_ids_num);
-  device_hash_map_ = std::make_shared<EmbeddingHashMap>(0, cache_vocab_size);
+  // device_hash_map_ = std::make_shared<EmbeddingHashMap>(0, cache_vocab_size);
 }
 
-EmbeddingHostCache::EmbeddingHostCache(size_t batch_ids_num, size_t host_cache_vocab_size) {
+EmbeddingHostCache::EmbeddingHostCache(size_t batch_ids_num) {
   host_to_server_index = std::make_unique<int[]>(batch_ids_num);
   host_to_server_ids = std::make_unique<int[]>(batch_ids_num);
   server_to_host_index = std::make_unique<int[]>(batch_ids_num);
@@ -303,7 +314,7 @@ EmbeddingHostCache::EmbeddingHostCache(size_t batch_ids_num, size_t host_cache_v
   new_id_index = std::make_unique<int[]>(batch_ids_num);
   host_to_device_index = std::make_unique<int[]>(batch_ids_num);
   device_to_host_index = std::make_unique<int[]>(batch_ids_num);
-  host_hash_map_ = std::make_shared<EmbeddingHashMap>(0, host_cache_vocab_size);
+  // host_hash_map_ = std::make_shared<EmbeddingHashMap>(0, host_cache_vocab_size);
 }
 
 void EmbeddingStorageManager::Add(int32_t param_key,

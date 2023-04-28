@@ -45,9 +45,11 @@ class DeviceSparseEmbeddingOperation : public DeviceEmbeddingOperation {
 
   // Push non-hotspot embeddings on the device cache to the local host cache.
   bool PushCacheFromDeviceToLocalHost(const HashTableInfo &hash_info) override;
+  bool PushCacheFromDeviceToLocalHost(const HashTableInfo &, const CacheAnalysis *) override{return true;}
 
   // Pull missing embeddings on the device cache from the local host.
   bool PullCacheFromLocalHostToDevice(const HashTableInfo &hash_info) override;
+  bool PullCacheFromLocalHostToDevice(const HashTableInfo &, const CacheAnalysis *) override{return true;}
 
   // Get the id range of each server's embedding table slice.
   void GetRemoteEmbeddingSliceBound(size_t vocab_size, size_t server_num,
