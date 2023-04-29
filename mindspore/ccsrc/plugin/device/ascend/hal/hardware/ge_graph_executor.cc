@@ -38,6 +38,7 @@
 #include "plugin/device/ascend/hal/hardware/ge_device_res_manager.h"
 #include "plugin/device/ascend/hal/hardware/ge_utils.h"
 #include "runtime/dev.h"
+#include "plugin/device/ascend/hal/hardware/ascend_graph_optimization.h"
 
 namespace mindspore {
 namespace device {
@@ -258,6 +259,7 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
   KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
   MS_EXCEPTION_IF_NULL(kg);
   //  opt::GeOptimization(kg);
+  AscendGraphOptimization::GetInstance().OptimizeACLGraph(kg);
   (void)BuildDFGraph(kg, GetParams(kg), false);
   SetDynamicShapeAttr(kg);
   AllocInputHostMemory(kg);

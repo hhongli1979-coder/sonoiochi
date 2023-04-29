@@ -20,6 +20,7 @@
 #include "utils/check_convert_utils.h"
 #include "ops/split_combination_ops.h"
 #include "graph/operator_factory_impl.h"
+#include "include/common/utils/convert_utils.h"
 
 namespace mindspore {
 namespace transform {
@@ -942,11 +943,17 @@ int OpAdapterImpl::setAttr(const OperatorPtr &op, const AnfNodePtr &node) {
     if (inputs.size() <= it.first || !inputs[it.first]->isa<ValueNode>()) {
       continue;
     }
+
     auto const_value = GetValueNode(inputs[it.first]);
     MS_LOG(INFO) << "Set attr: input_" << it.first << "(" << it.second.name << "), value: " << const_value->ToString();
     if (const_value->isa<None>()) {
       continue;
     }
+    if (const_value->isa<mindspore::tensor::Tensor>()) {
+      auto tensorptr = const_value->cast<mindspore::tensor::TensorPtr>();
+      const_value = CreateValueFromTensor(tensorptr);
+    }
+
     adpt_->AddAttrToDrawGraph(it.second.name + std::string("=") + const_value->ToString());
     it.second.set_attr(op, const_value);
   }
