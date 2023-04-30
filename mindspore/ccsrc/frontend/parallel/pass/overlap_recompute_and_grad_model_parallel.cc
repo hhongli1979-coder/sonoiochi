@@ -158,6 +158,12 @@ bool IsNotCareCNode(const CNodePtr &cnode) {
 }  // namespace
 
 void OverlapRecomputeAndGradModelParallel(const FuncGraphPtr &graph) {
+  static const auto is_enable = (common::GetEnv("ENABLE_OVERLAP_RECOMPUTE_AND_GRAD_MODEL_PARALLEL") == "1");
+  if (!is_enable) {
+    MS_LOG(INFO) << "ENABLE_OVERLAP_RECOMPUTE_AND_GRAD_MODEL_PARALLEL=False, skip it.";
+    return;
+  }
+  MS_LOG(INFO) << "Step in OverlapRecomputeAndGradModelParallel pass.";
   if (parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kSemiAutoParallel &&
       parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kAutoParallel) {
     return;
