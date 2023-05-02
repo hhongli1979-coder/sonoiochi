@@ -58,6 +58,103 @@ bool AclHelper::CheckDefaultSupportFormat(const string &format) {
   return default_support.find(format) != default_support.end();
 }
 
+KernelType AclHelper::GetKernelInfoByInputs(const CNodePtr &cnode, GeAdapterInfoPtr info) {
+  auto input_supported_dtypes = info->input_supported_dtypes();
+  size_t num_real_inputs = common::AnfAlgo::GetInputTensorNum(node);
+  size_t ms_real_idx = 0;  // index of actual input argument
+  for (size_t ms_proto_idx = 0; ms_proto_idx < info->GetNumInputsOfMsOpProto(); ++ms_proto_idx) {
+    MS_LOG(INFO) << "XXX input:" << ms_proto_idx << " ---" << input_supported_dtypes[ms_proto_idx];
+    // skip attribute converted input
+    if (NeedCheckAttrToInput(cnode, info->attr_input_map(), ms_proto_idx)) {
+      MS_LOG(INFO) << "Op prototype input idx:" << ms_proto_idx << " is attr to input, skip check";
+      continue;
+    }
+
+    if (ms_real_idx >= num_real_inputs) {
+      break;
+    }
+
+    auto opt_ge_input_info = info->GetOptGeInputByMsInputIndex(ms_proto_idx);
+    // skip input which will be converted to attribute, or some extra inputs defined by mindspore, such as AvgPoolGrad
+    if (!opt_ge_input_info.has_value()) {
+      MS_LOG(INFO) << "Unsupported op prototype input idx:" << ms_proto_idx
+                   << " of node:" << node->fullname_with_scope();
+      ms_real_idx += 1;
+      continue;
+    }
+
+    auto &ge_input_info = opt_ge_input_info.value();
+    auto base_type = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, ms_real_idx);
+    if (!std::any_of(
+          input_supported_dtypes[ms_proto_idx].begin(), input_supported_dtypes[ms_proto_idx].end(),
+          [base_type, ge_input_info](const ::ge::DataType ge_type) { return ConvertGeType(ge_type) == base_type; })) {
+      if (base_type == kMetaTypeNone && ge_input_info.type == Ms2GeParamInfo::OPTIONAL) {
+        MS_LOG(INFO) << "Input is a placeholder, continue!";
+        continue;
+      }
+      MS_LOG(INFO) << "Unsupported input dtype:" << TypeIdLabel(base_type)
+                   << " in ACL, node:" << node->fullname_with_scope();
+      return UNKNOWN_KERNEL_TYPE;
+    }
+
+    if (ge_input_info.type == Ms2GeParamInfo::DYNAMIC) {
+      std::vector<int64_t> dyn_input_sizes = {};
+      if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode)) {
+        dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrDynInputSizes);
+      }
+      if (dyn_input_sizes.size() != 1) {
+        MS_LOG(EXCEPTION) << "Attribute of " << node->fullname_with_scope() << " is " << dyn_input_sizes
+                          << ", of which size is not 1";
+      }
+      ms_real_idx += dyn_input_sizes[0];
+    } else {
+      ms_real_idx += 1;
+    }
+  }
+
+  return ACL_KERNEL;
+}
+
+KernelType AclHelper::GetKernelInfoByOutputs(const AnfNodePtr &node, GeAdapterInfoPtr info) {
+  auto output_supported_dtypes = info->output_supported_dtypes();
+  auto output_flags = info->GetOutputMappingFlags();
+  size_t output_num = ((output_flags & GeTensorInfo::kDynamicParam) == 0) ? info->GetNumOutputsOfMsOpProto()
+                                                                          : AnfAlgo::GetOutputTensorNum(node);
+
+  auto is_support = [&node, &output_supported_dtypes](size_t i) {
+    auto base_type = common::AnfAlgo::GetOutputInferDataType(node, i);
+    // TODO(XXX): REMOVE
+    MS_LOG(INFO) << "XXX output:" << i << " ---" << output_supported_dtypes[i];
+    if (!std::any_of(output_supported_dtypes[i].begin(), output_supported_dtypes[i].end(),
+                     [base_type](const ::ge::DataType ge_type) { return ConvertGeType(ge_type) == base_type; })) {
+      MS_LOG(INFO) << "Unsupported output dtype:" << TypeIdLabel(base_type)
+                   << " in ACL, node:" << node->fullname_with_scope();
+      return false;
+    }
+    return true;
+  };
+
+  // operator has dynamic output
+  if ((info->GetOutputMappingFlags() & GeTensorInfo::kDynamicParam) != 0) {
+    if (info->GetNumOutputsOfMsOpProto() == 1) {
+      return is_support(0) ? ACL_KERNEL : UNKNOWN_KERNEL_TYPE;
+    } else {
+      MS_LOG(EXCEPTION)
+        << "Now not support operator containing dynamic output mixed with other outputs, the failed not is "
+        << node->fullname_with_scope();
+    }
+  }
+
+  // operator does not have dynamic output
+  for (size_t i = 0; i < output_num; ++i) {
+    if (!is_support(i)) {
+      return UNKNOWN_KERNEL_TYPE;
+    }
+  }
+
+  return ACL_KERNEL;
+}
+
 KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
@@ -77,109 +174,17 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
   }
 
   // check whether all inputs are matched
-  auto input_supported_dtypes = info->input_supported_dtypes();
-  size_t num_real_inputs = common::AnfAlgo::GetInputTensorNum(node);
-  size_t ms_real_idx = 0;  // index of actual input argument
-  for (size_t ms_proto_idx = 0; ms_proto_idx < info->GetNumInputsOfMsOpProto(); ++ms_proto_idx) {
-    MS_LOG(WARNING) << "XXX input:" << ms_proto_idx << " ---" << input_supported_dtypes[ms_proto_idx];
-    // skip attribute converted input
-    if (NeedCheckAttrToInput(cnode, info->attr_input_map(), ms_proto_idx)) {
-      MS_LOG(WARNING) << "Op prototype input idx:" << ms_proto_idx << " is attr to input, skip check";
-      continue;
-    }
-
-    if (ms_real_idx >= num_real_inputs) {
-      break;
-    }
-
-    auto opt_ge_input_info = info->GetOptGeInputByMsInputIndex(ms_proto_idx);
-    // skip input which will be converted to attribute, or some extra inputs defined by mindspore, such as AvgPoolGrad
-    if (!opt_ge_input_info.has_value()) {
-      MS_LOG(ERROR) << "Unsupported op prototype input idx:" << ms_proto_idx
-                    << " of node:" << node->fullname_with_scope();
-      ms_real_idx += 1;
-      continue;
-    }
-
-    auto &ge_input_info = opt_ge_input_info.value();
-    auto base_type = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, ms_real_idx);
-    if (!std::any_of(
-          input_supported_dtypes[ms_proto_idx].begin(), input_supported_dtypes[ms_proto_idx].end(),
-          [base_type, ge_input_info](const ::ge::DataType ge_type) { return ConvertGeType(ge_type) == base_type; })) {
-      if (base_type == kMetaTypeNone && ge_input_info.type == Ms2GeParamInfo::OPTIONAL) {
-        MS_LOG(WARNING) << "Input is a placeholder, continue!";
-        continue;
-      }
-      MS_LOG(ERROR) << "Unsupported input dtype:" << TypeIdLabel(base_type)
-                    << " in ACL, node:" << node->fullname_with_scope();
-      return UNKNOWN_KERNEL_TYPE;
-    }
-
-    if (ge_input_info.type == Ms2GeParamInfo::DYNAMIC) {
-      std::vector<int64_t> dyn_input_sizes = {};
-      if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode)) {
-        dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrDynInputSizes);
-      }
-      if (dyn_input_sizes.size() != 1) {
-        MS_LOG(EXCEPTION) << "Attribute of " << node->fullname_with_scope() << " is " << dyn_input_sizes
-                          << ", of which size is not 1";
-      }
-      ms_real_idx += dyn_input_sizes[0];
-    } else {
-      ms_real_idx += 1;
-    }
+  if (GetKernelInfoByInputs(cnode, info) == UNKNOWN_KERNEL_TYPE) {
+    return UNKNOWN_KERNEL_TYPE;
   }
 
   // check whether all outputs are matched
-  auto output_supported_dtypes = info->output_supported_dtypes();
-  auto output_flags = info->GetOutputMappingFlags();
-  size_t output_num = ((output_flags & GeTensorInfo::kDynamicParam) == 0) ? info->GetNumOutputsOfMsOpProto()
-                                                                          : AnfAlgo::GetOutputTensorNum(node);
-
-  auto is_support = [&node, &output_supported_dtypes](size_t i) {
-    auto base_type = common::AnfAlgo::GetOutputInferDataType(node, i);
-    // TODO(XXX): REMOVE
-    MS_LOG(WARNING) << "XXX output:" << i << " ---" << output_supported_dtypes[i];
-    if (!std::any_of(output_supported_dtypes[i].begin(), output_supported_dtypes[i].end(),
-                     [base_type](const ::ge::DataType ge_type) { return ConvertGeType(ge_type) == base_type; })) {
-      MS_LOG(WARNING) << "Unsupported output dtype:" << TypeIdLabel(base_type)
-                      << " in ACL, node:" << node->fullname_with_scope();
-      return false;
-    }
-    return true;
-  };
-
-  // operator has dynamic output
-  if ((info->GetOutputMappingFlags() & GeTensorInfo::kDynamicParam) != 0) {
-    if (info->GetNumOutputsOfMsOpProto() == 1) {
-      return is_support(0) ? ACL_KERNEL : UNKNOWN_KERNEL_TYPE;
-    } else {
-      MS_LOG(WARNING)
-        << "Now not support operator containing dynamic output mixed with other outputs, the failed not is "
-        << node->fullname_with_scope();
-    }
-  }
-
-  // operator does not have dynamic output
-  for (size_t i = 0; i < output_num; ++i) {
-    if (!is_support(i)) {
-      return UNKNOWN_KERNEL_TYPE;
-    }
+  if (GetKernelInfoByOutputs(node, info) == UNKNOWN_KERNEL_TYPE) {
+    return UNKNOWN_KERNEL_TYPE;
   }
 
   // TODO(linqingke): Return supported format from adapter.
   return ACL_KERNEL;
-}
-
-bool AclHelper::IsDataTypeSupportedInGe(const std::string &op_name, const TypeId &ms_type, int idx, bool is_input) {
-  auto ge_info = GeAdapterManager::GetInstance().GetInfo(op_name, true);
-  if (ge_info == nullptr) {
-    MS_LOG(INFO) << "Unsupported op type in acl, op type: " << op_name;
-    return false;
-  }
-  auto ge_types = is_input ? ge_info->input_supported_dtypes() : ge_info->output_supported_dtypes();
-  return std::any_of(ge_types[idx].begin(), ge_types[idx].end(),
-                     [ms_type](const ::ge::DataType ge_type) { return ConvertGeType(ge_type) == ms_type; });
 }
 
 void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std::string> *input_formats,
@@ -214,18 +219,6 @@ void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
       if (!CheckDefaultSupportFormat(input_format)) {
         MS_LOG(EXCEPTION) << "Acl kernel input not support this format: " << input_format
                           << ", kernel: " << node->fullname_with_scope() << ", input idx: " << i;
-      }
-    }
-    for (size_t i = 0; i < output_num; ++i) {
-      std::string output_format;
-      if (AnfAlgo::GetSelectKernelBuildInfo(node) == nullptr) {
-        output_format = kOpFormat_DEFAULT;
-      } else {
-        output_format = AnfAlgo::GetOutputFormat(node, i);
-      }
-      if (!CheckDefaultSupportFormat(output_format)) {
-        MS_LOG(INFO) << "Acl kernel output may not support this format: " << output_format
-                     << ", kernel: " << node->fullname_with_scope() << ", output idx: " << i;
       }
     }
     return;

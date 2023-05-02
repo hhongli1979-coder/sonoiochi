@@ -18,7 +18,7 @@
 
 namespace mindspore {
 namespace transform {
-REGISTER_ACL_OP(MaskedSelect).SetNeedRetrieveOutputShape();
-REGISTER_ACL_OP(Unique).SetNeedRetrieveOutputShape();
+REGISTER_ACL_OP(MaskedSelect).set_is_need_retrieve_output_shape();
+REGISTER_ACL_OP(Unique).set_is_need_retrieve_output_shape();
 }  // namespace transform
 }  // namespace mindspore

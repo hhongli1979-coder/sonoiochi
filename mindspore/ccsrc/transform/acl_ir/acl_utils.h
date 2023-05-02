@@ -53,19 +53,19 @@ class AclTensorDescMaker {
   AclTensorDescMaker() = default;
   ~AclTensorDescMaker() = default;
 
-  inline AclTensorDescMaker &Create(aclDataType data_type, const ShapeVector &shape, aclFormat format) {
+  AclTensorDescMaker &Create(aclDataType data_type, const ShapeVector &shape, aclFormat format) {
     acl_desc_ = aclCreateTensorDesc(data_type, shape.size(), shape.data(), format);
     MS_EXCEPTION_IF_NULL(acl_desc_);
     return *this;
   }
 
-  inline AclTensorDescMaker &Create(aclDataType data_type, aclFormat format) {
+  AclTensorDescMaker &Create(aclDataType data_type, aclFormat format) {
     acl_desc_ = aclCreateTensorDesc(data_type, 0, nullptr, format);
     MS_EXCEPTION_IF_NULL(acl_desc_);
     return *this;
   }
 
-  inline AclTensorDescMaker &SetFormat(aclFormat format) {
+  AclTensorDescMaker &SetFormat(aclFormat format) {
     auto ret = aclSetTensorFormat(acl_desc_, format);
     if (ret != ACL_SUCCESS) {
       MS_LOG(EXCEPTION) << "Acl set tensor format failed!";
@@ -73,15 +73,7 @@ class AclTensorDescMaker {
     return *this;
   }
 
-  inline AclTensorDescMaker &SetPlacement(aclMemType memType) {
-    auto ret = aclSetTensorPlaceMent(acl_desc_, memType);
-    if (ret != ACL_SUCCESS) {
-      MS_LOG(EXCEPTION) << "Acl set tensor place ment failed!";
-    }
-    return *this;
-  }
-
-  inline AclTensorDescMaker &SetShape(const ShapeVector &shape) {
+  AclTensorDescMaker &SetShape(const ShapeVector &shape) {
     if (!shape.empty()) {
       auto ret = aclSetTensorShape(acl_desc_, shape.size(), shape.data());
       if (ret != ACL_SUCCESS) {
@@ -91,14 +83,14 @@ class AclTensorDescMaker {
     return *this;
   }
 
-  inline AclTensorDescMaker &SetName(const std::string &name) {
+  AclTensorDescMaker &SetName(const std::string &name) {
     if (!name.empty()) {
       aclSetTensorDescName(acl_desc_, name.c_str());
     }
     return *this;
   }
 
-  inline AclTensorDescMaker &SetTensorPlaceMent(const aclMemType &mem_type) {
+  AclTensorDescMaker &SetTensorPlaceMent(const aclMemType &mem_type) {
     auto ret = aclSetTensorPlaceMent(acl_desc_, mem_type);
     if (ret != ACL_SUCCESS) {
       MS_LOG(EXCEPTION) << "ACL set host tensor failed!";
@@ -106,7 +98,7 @@ class AclTensorDescMaker {
     return *this;
   }
 
-  inline aclTensorDesc *Get() const { return acl_desc_; }
+  aclTensorDesc *Get() const { return acl_desc_; }
 
  private:
   aclTensorDesc *acl_desc_ = nullptr;
@@ -156,11 +148,6 @@ class AclRunner {
 
   void SetDynamicMode() { is_dynamic_ = true; }
 
-  void AddInput(const aclTensorDesc *desc, const aclDataBuffer *buffer) {
-    (void)acl_param_.input_desc.emplace_back(std::move(desc));
-    (void)acl_param_.input_buffer.emplace_back(std::move(buffer));
-  }
-
   void ResizeOpInputs(size_t size) {
     acl_param_.input_desc.clear();
     acl_param_.input_desc.resize(size, nullptr);
@@ -184,11 +171,6 @@ class AclRunner {
       }
     }
     return 0;
-  }
-
-  void AddOutput(const aclTensorDesc *desc, aclDataBuffer *buffer) {
-    acl_param_.output_desc.emplace_back(std::move(desc));
-    acl_param_.output_buffer.emplace_back(std::move(buffer));
   }
 
   void ResizeOpOutputs(size_t size) {

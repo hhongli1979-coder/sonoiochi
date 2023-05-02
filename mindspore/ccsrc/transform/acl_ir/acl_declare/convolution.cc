@@ -24,6 +24,12 @@ REGISTER_ACL_OP(Conv2D)
   .Input(2, {"NCHW"}, {"NCHW"})
   .Output(0, {"NCHW"}, {"NCHW", "NC1HWC0"});
 
+REGISTER_ACL_OP(Conv3D)
+  .Input(0, {"NCHW"}, {"NDC1HWC0"})
+  .Input(1, {"NCHW"}, {"FRACTAL_Z_3D"})
+  .Input(2, {"NCHW"}, {"ND"})
+  .Output(0, {"NCHW"}, {"NDC1HWC0"});
+
 REGISTER_ACL_OP(Conv2DBackpropInput)
   .Input(0, {"NCHW"}, {"NCHW"})
   .Input(1, {"NCHW"}, {"DefaultFormat", "NCHW", "FRACTAL_Z"})

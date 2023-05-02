@@ -18,14 +18,14 @@
 
 namespace mindspore {
 namespace transform {
-REGISTER_ACL_OP(Conv3D).Set3D();
+REGISTER_ACL_OP(Conv3D).set_is_3d_ops();
 
-REGISTER_ACL_OP(GridSampler3D).Set3D();
+REGISTER_ACL_OP(GridSampler3D).set_is_3d_ops();
 
-REGISTER_ACL_OP(AvgPool3D).Set3D();
+REGISTER_ACL_OP(AvgPool3D).set_is_3d_ops();
 
-REGISTER_ACL_OP(MaxPool3D).Set3D();
+REGISTER_ACL_OP(MaxPool3D).set_is_3d_ops();
 
-REGISTER_ACL_OP(MaxPool3DGrad).Set3D();
+REGISTER_ACL_OP(MaxPool3DGrad).set_is_3d_ops();
 }  // namespace transform
 }  // namespace mindspore
