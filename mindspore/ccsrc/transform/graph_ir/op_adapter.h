@@ -106,7 +106,7 @@ class OpAdapterImpl {
   int setAttr(const OperatorPtr &op, const AnfNodePtr &node);
   int setAttr(const OperatorPtr &op, const uint32_t &input_idx, const ValuePtr &attr_value);
   int getAttr(const OperatorPtr &op, const std::string &attr_key, ValuePtr *attr_value);
-  int getAttr(const OperatorPtr &op, const uint32_t &input_idx, ValuePtr *attr_value);
+  int getAttr(const OperatorPtr &op, uint32_t input_idx, ValuePtr *attr_value);
 
  private:
   const mindspore::HashMap<int, InputDesc> &input_map_;

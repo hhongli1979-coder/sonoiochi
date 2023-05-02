@@ -720,7 +720,7 @@ int OpAdapterImpl::getAttr(const OperatorPtr &op, const std::string &attr_key, V
   return static_cast<int>(NOT_FOUND);
 }
 
-int OpAdapterImpl::getAttr(const OperatorPtr &op, const uint32_t &input_idx, ValuePtr *attr_value) {
+int OpAdapterImpl::getAttr(const OperatorPtr &op, uint32_t input_idx, ValuePtr *attr_value) {
   MS_EXCEPTION_IF_NULL(attr_value);
   auto it = input_attr_map_.find(input_idx);
   if (it != input_attr_map_.end()) {
