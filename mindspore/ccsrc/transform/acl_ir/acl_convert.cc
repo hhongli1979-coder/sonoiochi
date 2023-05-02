@@ -172,7 +172,6 @@ void AttrHelper<ConvertType>::ConvertValueToRealType(const ValuePtr &value, cons
 template <typename ConvertType>
 void AttrHelper<ConvertType>::ConvertListAttr(const ValuePtr &value, AclConverter *acl_converter, TensorParams *param) {
   MS_EXCEPTION_IF_NULL(acl_converter);
-  MS_EXCEPTION_IF_NULL(param);
   const auto &value_sequence = value->cast<ValueSequencePtr>()->value();
   ShapeVector shape;
   TypePtr type_ptr;
