@@ -58,7 +58,6 @@ class GeDeviceResManager : public DeviceResManager {
   static void GeSetContextOptions(const std::shared_ptr<MsContext> &ms_context_ptr, transform::SessionOptions *options);
   std::shared_ptr<MemoryManager> mem_manager_;
 };
-
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

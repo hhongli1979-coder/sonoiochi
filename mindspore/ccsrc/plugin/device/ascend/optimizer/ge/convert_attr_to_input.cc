@@ -17,6 +17,7 @@
 #include "plugin/device/ascend/optimizer/ge/convert_attr_to_input.h"
 
 #include <memory>
+#include <vector>
 #include <map>
 #include <utility>
 #include <string>
@@ -26,12 +27,12 @@
 
 namespace mindspore::opt {
 namespace {
-typedef struct kAttrToInputInfo {
-  std::string to_node_type_;
-  std::vector<std::pair<std::string, string>> attr_input_info_;
-} kAttrToInputInfo;
+struct AttrToInputInfo {
+  std::string to_node_type;
+  std::vector<std::pair<std::string, string>> attr_input_info;
+};
 // old version node name | new version node name | {ori_attr_name, new_input_name}
-static const std::map<std::string, kAttrToInputInfo> kNeedTransMap = {
+static const std::map<std::string, AttrToInputInfo> kNeedTransMap = {
   {"ArgMaxV2", {"ArgMaxV2", {{"axis", "dimension"}}}},
   {"ArgMin", {"ArgMin", {{"axis", "dimension"}}}},
   {"ResizeNearestNeighborV2", {"ResizeNearestNeighborV2", {{"size", "size"}}}},
@@ -117,8 +118,8 @@ const AnfNodePtr ConvertAttrToInput::Process(const FuncGraphPtr &graph, const An
   const auto &origin_prim = common::AnfAlgo::GetCNodePrimitive(node);
   MS_EXCEPTION_IF_NULL(origin_prim);
   const auto &item = kNeedTransMap.at(origin_prim->name());
-  std::string new_prim_name = item.to_node_type_;
-  auto attr_input_info = item.attr_input_info_;
+  std::string new_prim_name = item.to_node_type;
+  auto attr_input_info = item.attr_input_info;
   const auto &origin_attrs = origin_prim->attrs();
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);

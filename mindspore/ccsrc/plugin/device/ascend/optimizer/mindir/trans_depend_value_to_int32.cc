@@ -25,7 +25,6 @@
 
 namespace mindspore::opt {
 namespace {
-
 tensor::TensorPtr TransValueToInt32(const AnfNodePtr &input) {
   auto ori_value_node = input->cast<ValueNodePtr>();
   MS_EXCEPTION_IF_NULL(ori_value_node);

@@ -18,7 +18,6 @@
 
 namespace mindspore {
 namespace transform {
-
 AclAdapterManager &AclAdapterManager::GetInstance() {
   static AclAdapterManager instance;
   return instance;

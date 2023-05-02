@@ -401,7 +401,6 @@ FuncGraphPtr GeGraphExecutor::BuildDFGraph(const FuncGraphPtr &anf_graph,
 
   return anf_graph;
 }
-
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

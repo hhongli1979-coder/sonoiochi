@@ -20,7 +20,6 @@
 
 namespace mindspore {
 namespace transform {
-
 void AclAttrMaker::SetAttr(const string &attr_name, const bool value, aclopAttr *attr) {
   auto ret = aclopSetAttrBool(attr, attr_name.c_str(), value);
   if (ret != ACL_SUCCESS) {

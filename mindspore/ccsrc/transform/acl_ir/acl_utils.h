@@ -222,8 +222,6 @@ class AclRunner {
   bool is_dynamic_{true};
   AclExecParam acl_param_;
 };  // class AclRunner
-
 }  // namespace transform
 }  // namespace mindspore
-
 #endif  // MINDSPORE_CCSRC_TRANSFORM_ACL_IR_ACL_UTILS_H_
