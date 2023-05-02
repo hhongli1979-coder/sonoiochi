@@ -1077,17 +1077,6 @@ KernelGraphPtr KernelGraphMgr::ConstructKernelGraph(const AnfNodePtrList &lst, c
   }
 #endif
 
-  MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
-  if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
-    UnifyMindIR(graph);
-    graph->UpdateGraphAquireGilAttr();
-    if (common_opt) {
-      opt::BackendCommonOptimization(graph);
-    }
-    graph->SetInputNodes();
-    SetInputNodeUsage(graph, manager);
-    graph->SetOptimizerFlag();
-  }
   graph->set_parameters(graph->inputs());
   return graph;
 }

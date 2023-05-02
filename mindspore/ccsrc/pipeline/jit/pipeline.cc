@@ -837,7 +837,7 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
     }
     return VmPipeline(resource);
   }
-  return GePipeline();
+  return VmPipeline(resource);
 }
 
 void GraphExecutorPy::InitCompileCacheInfo(const ResourcePtr &resource, const std::string &phase) {

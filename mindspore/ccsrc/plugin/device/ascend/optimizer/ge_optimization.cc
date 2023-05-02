@@ -56,25 +56,25 @@ void GeOptimization(const FuncGraphPtr &func_graph) {
   auto pm = std::make_shared<opt::PassManager>("ge_optimization_pm");
   pm->AddPass(std::make_shared<opt::BatchNormTransform>());
   auto env_train = common::GetEnv("MS_GE_TRAIN");
-  if (env_train == "1") {
-    pm->AddPass(std::make_shared<opt::SparseSoftmaxCrossEntropyWithLogitsSplitCond1>());
-    pm->AddPass(std::make_shared<opt::SparseSoftmaxCrossEntropyWithLogitsSplitCond2>());
-  } else {
-    pm->AddPass(std::make_shared<opt::SparseSoftmaxCrossEntropyWithLogitsSplitInfer>());
-  }
-  pm->AddPass(std::make_shared<opt::AvgPoolGradForGE>());
-  pm->AddPass(std::make_shared<opt::DropoutForGE>());
-  pm->AddPass(std::make_shared<opt::DropoutGradForGE>());
-  pm->AddPass(std::make_shared<opt::LambFissionGe>());
-  pm->AddPass(std::make_shared<opt::ClipByNormFissionGe>());
-  pm->AddPass(std::make_shared<opt::GeTensorArrayAddFlowCond1>());
-  pm->AddPass(std::make_shared<opt::GeTensorArrayAddFlowCond2>());
-  pm->AddPass(std::make_shared<opt::GeTensorArrayCastIndex>());
-  pm->AddPass(std::make_shared<opt::GeTensorArrayPrepare>());
-  pm->AddPass(std::make_shared<opt::ReduceAxisUpdate>());
-  pm->AddPass(std::make_shared<opt::InsertPlaceholderForDynamicGRUV2>());
-  pm->AddPass(std::make_shared<opt::InsertPlaceholderForDynamicRNN>());
-  pm->AddPass(std::make_shared<opt::TensorShapeForGE>());
+  // if (env_train == "1") {
+  //   pm->AddPass(std::make_shared<opt::SparseSoftmaxCrossEntropyWithLogitsSplitCond1>());
+  //   pm->AddPass(std::make_shared<opt::SparseSoftmaxCrossEntropyWithLogitsSplitCond2>());
+  // } else {
+  //   pm->AddPass(std::make_shared<opt::SparseSoftmaxCrossEntropyWithLogitsSplitInfer>());
+  // }
+  // pm->AddPass(std::make_shared<opt::AvgPoolGradForGE>());
+  // pm->AddPass(std::make_shared<opt::DropoutForGE>());
+  // pm->AddPass(std::make_shared<opt::DropoutGradForGE>());
+  // pm->AddPass(std::make_shared<opt::LambFissionGe>());
+  // pm->AddPass(std::make_shared<opt::ClipByNormFissionGe>());
+  // pm->AddPass(std::make_shared<opt::GeTensorArrayAddFlowCond1>());
+  // pm->AddPass(std::make_shared<opt::GeTensorArrayAddFlowCond2>());
+  // pm->AddPass(std::make_shared<opt::GeTensorArrayCastIndex>());
+  // pm->AddPass(std::make_shared<opt::GeTensorArrayPrepare>());
+  // pm->AddPass(std::make_shared<opt::ReduceAxisUpdate>());
+  // pm->AddPass(std::make_shared<opt::InsertPlaceholderForDynamicGRUV2>());
+  // pm->AddPass(std::make_shared<opt::InsertPlaceholderForDynamicRNN>());
+  // pm->AddPass(std::make_shared<opt::TensorShapeForGE>());
   optimizer->AddPassManager(pm);
 
   (void)optimizer->Optimize(func_graph);
