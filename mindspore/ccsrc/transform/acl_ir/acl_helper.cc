@@ -188,6 +188,62 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
   return ACL_KERNEL;
 }
 
+namespace {
+void GetInputBuildInfo(const AnfNodePtr &node, const size_t input_num, const AclAdapterInfo &acl_info,
+                       const GeAdapterInfoPtr &ge_info, std::vector<std::string> *input_formats,
+                       std::vector<std::string> *input_reshape_types) {
+  // TODO(DYNAMIC)
+  auto input_info = acl_info.inputs();
+  for (size_t i = 0; i < input_num; ++i) {
+    auto ge_idx = ge_info->GetGeInputByMsInputIndex(i).index;
+    if (ge_idx >= input_info.size()) {
+      continue;
+    }
+    auto special_info = input_info.at(ge_idx);
+    auto input_format = AnfAlgo::GetPrevNodeOutputFormat(node, i);
+    if (!special_info.dev_format.empty()) {
+      auto iter = std::find(special_info.dev_format.begin(), special_info.dev_format.end(), input_format);
+      if (iter != special_info.dev_format.end()) {
+        input_formats->at(i) = input_format;
+      } else {
+        if (AclHelper::CheckDefaultSupportFormat(input_format)) {
+          input_formats->at(i) = kOpFormat_DEFAULT;
+        } else {
+          MS_LOG(EXCEPTION) << "Acl kernel input not support this format: " << input_format
+                            << ", kernel: " << node->fullname_with_scope() << ", input idx: " << i;
+        }
+      }
+    } else {
+      if (!AclHelper::CheckDefaultSupportFormat(input_format)) {
+        MS_LOG(EXCEPTION) << "Acl kernel input not support this format: " << input_format
+                          << ", kernel: " << node->fullname_with_scope() << ", input idx: " << i;
+      }
+    }
+    if (!special_info.reshape_type.empty()) {
+      input_reshape_types->at(i) = special_info.reshape_type;
+    }
+  }
+}
+
+void GetOutputBuildInfo(const size_t output_num, const AclAdapterInfo &acl_info, const GeAdapterInfoPtr &ge_info,
+                        std::vector<std::string> *output_formats, std::vector<std::string> *output_reshape_types) {
+  // TODO(DYNAMIC)
+  auto output_info = acl_info.outputs();
+  for (size_t i = 0; i < output_num; ++i) {
+    auto ge_idx = ge_info->GetGeOutputByMsOutputIndex(i).index;
+    if (ge_idx >= output_info.size()) {
+      continue;
+    }
+    auto special_info = output_info.at(ge_idx);
+    std::string output_format = kOpFormat_DEFAULT;
+    output_formats->at(i) = output_format;
+    if (!special_info.reshape_type.empty()) {
+      output_reshape_types->at(i) = special_info.reshape_type;
+    }
+  }
+}
+}  // namespace
+
 void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std::string> *input_formats,
                                         std::vector<std::string> *output_formats,
                                         std::vector<std::string> *input_reshape_types,
@@ -226,76 +282,8 @@ void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
   }
 
   auto acl_info = AclAdapterManager::GetInstance().GetOpInfo(op_type);
-  auto input_info = acl_info.inputs();
-  // TODO(DYNAMIC)
-  for (size_t i = 0; i < input_num; ++i) {
-    auto ge_idx = info->GetGeInputByMsInputIndex(i).index;
-    if (ge_idx >= input_info.size()) {
-      continue;
-    }
-    auto special_info = input_info.at(ge_idx);
-    auto input_format = AnfAlgo::GetPrevNodeOutputFormat(node, i);
-    if (!special_info.dev_format.empty()) {
-      auto iter = std::find(special_info.dev_format.begin(), special_info.dev_format.end(), input_format);
-      if (iter != special_info.dev_format.end()) {
-        input_formats->at(i) = input_format;
-      } else {
-        if (CheckDefaultSupportFormat(input_format)) {
-          // TODO(ACL) Need for deeper thinking
-          input_formats->at(i) = kOpFormat_DEFAULT;
-        } else {
-          MS_LOG(EXCEPTION) << "Acl kernel input not support this format: " << input_format
-                            << ", kernel: " << node->fullname_with_scope() << ", input idx: " << i;
-        }
-      }
-    } else {
-      if (!CheckDefaultSupportFormat(input_format)) {
-        MS_LOG(EXCEPTION) << "Acl kernel input not support this format: " << input_format
-                          << ", kernel: " << node->fullname_with_scope() << ", input idx: " << i;
-      }
-    }
-    if (!special_info.reshape_type.empty()) {
-      input_reshape_types->at(i) = special_info.reshape_type;
-    }
-  }
-
-  auto output_info = acl_info.outputs();
-  // TODO(DYNAMIC)
-  for (size_t i = 0; i < output_num; ++i) {
-    auto ge_idx = info->GetGeOutputByMsOutputIndex(i).index;
-    if (ge_idx >= output_info.size()) {
-      continue;
-    }
-    auto special_info = output_info.at(ge_idx);
-    std::string output_format;
-    if (AnfAlgo::GetSelectKernelBuildInfo(node) == nullptr) {
-      output_format = kOpFormat_DEFAULT;
-    } else {
-      output_format = AnfAlgo::GetOutputFormat(node, i);
-    }
-    if (!special_info.dev_format.empty()) {
-      auto iter = std::find(special_info.dev_format.begin(), special_info.dev_format.end(), output_format);
-      if (iter != special_info.dev_format.end()) {
-        output_formats->at(i) = output_format;
-      } else {
-        // TODO(ACL) Need for deeper thinking
-        if (!CheckDefaultSupportFormat(output_format)) {
-          MS_LOG(INFO) << "Acl kernel output may not support this format: " << output_format
-                       << ", kernel: " << node->fullname_with_scope() << ", output idx: " << i;
-        }
-        // If unmatch, use first format;
-        output_formats->at(i) = special_info.dev_format[0];
-      }
-    } else {
-      if (!CheckDefaultSupportFormat(output_format)) {
-        MS_LOG(INFO) << "Acl kernel output may not support this format: " << output_format
-                     << ", kernel: " << node->fullname_with_scope() << ", output idx: " << i;
-      }
-    }
-    if (!special_info.reshape_type.empty()) {
-      output_reshape_types->at(i) = special_info.reshape_type;
-    }
-  }
+  GetInputBuildInfo(node, input_num, acl_info, info, input_formats, input_reshape_types);
+  GetOutputBuildInfo(output_num, acl_info, info, output_formats, output_reshape_types);
 }
 
 std::string AclHelper::ConvertOriginShapeAndFormat(const std::string &name, size_t idx, bool is_input,
