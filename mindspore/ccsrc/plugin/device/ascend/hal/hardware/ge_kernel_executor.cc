@@ -389,7 +389,6 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
     kernel::KernelModPtr kernel_mod_ptr = nullptr;
     auto enable_new_acl = GetEnableNewAcl();
     if (AnfAlgo::GetKernelType(kernel) == KernelType::ACL_KERNEL) {
-      MS_LOG(INFO) << "wyc debug, acl kernel: " << kernel->fullname_with_scope();
       if (enable_new_acl == "2") {
         kernel_mod_ptr = kernel::AclOpBuild(kernel);
       } else if (enable_new_acl == "1") {
@@ -398,10 +397,8 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
         MS_LOG(EXCEPTION) << "ERROR, enable_new_acl: " << enable_new_acl;
       }
     } else if (AnfAlgo::GetKernelType(kernel) == KernelType::AICPU_KERNEL) {
-      MS_LOG(INFO) << "wyc debug, aicpu kernel: " << kernel->fullname_with_scope();
       kernel_mod_ptr = kernel::AicpuOpBuild(kernel);
     } else if (AnfAlgo::GetKernelType(kernel) == KernelType::HOST_KERNEL) {
-      MS_LOG(INFO) << "wyc debug, host kernel: " << kernel->fullname_with_scope();
       kernel_mod_ptr = kernel::HostOpBuild(kernel);
     } else {
       MS_LOG(EXCEPTION) << "The kernel: " << kernel->fullname_with_scope() << " kernel build failed, kernel type: "
@@ -418,7 +415,6 @@ void GeKernelExecutor::Initialize() {
   if (initialized_) {
     return;
   }
-  MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::Initialize";
   res_manager_ = dynamic_cast<AscendDeviceResManager *>(device_context_->device_res_manager_.get());
   MS_EXCEPTION_IF_NULL(res_manager_);
   initialized_ = true;
@@ -428,35 +424,29 @@ void GeKernelExecutor::Destroy() {
   if (!initialized_) {
     return;
   }
-  MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::Destroy";
   AscendGraphOptimization::GetInstance().Reset();
   res_manager_ = nullptr;
   initialized_ = false;
 }
 
 void GeKernelExecutor::UnifyMindIR(const KernelGraphPtr &graph) const {
-  MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::UnifyMindIR";
   MS_EXCEPTION_IF_NULL(graph);
   AscendGraphOptimization::GetInstance().UnifyMindIR(graph);
 }
 
 void GeKernelExecutor::AddUnifyMindIRPass(const std::shared_ptr<opt::GraphOptimizer> &opt) const {
-  MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::AddUnifyMindIRPass";
   AscendGraphOptimization::GetInstance().AddUnifyMindIRPass(opt);
 }
 
 void GeKernelExecutor::AddMindIRPass(const KernelGraphPtr &graph) const {
-  MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::AddMindIRPass";
   AscendGraphOptimization::GetInstance().AscendMindIRPass(graph);
 }
 
 void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   // will be cached by OpCompileInfo
-  MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::OptimizeGraph";
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  // TODO: insert transdata? do some pass?
   AscendGraphOptimization::GetInstance().OptimizeACLGraph(kernel_graph);
   // select kernel
   const auto &kernels = kernel_graph->execution_order();
@@ -466,7 +456,7 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
       MS_LOG(EXCEPTION) << "Query kernel type failed, node name: " << kernel->fullname_with_scope()
                         << ", node info: " << kernel->DebugString();
     }
-    // TODO: in this func, no select process, acl/aicpu/host kernel may not support pre node's format.
+    // in this func, no select process, acl/aicpu/host kernel may not support pre node's format.
     GenerateKernelBuildInfo(kernel, kernel_type);
     if (kernel_type != ACL_KERNEL) {
       auto kernel_info = dynamic_cast<device::KernelInfo *>(kernel->kernel_info());
@@ -506,14 +496,9 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
     DumpIR(file_name, kernel_graph, true, kWholeStack);
   }
 #endif
-  MS_LOG(WARNING) << "wyc debug, end GeKernelExecutor::OptimizeGraph";
 }
 
 void GeKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
-  MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::CreateKernel";
-  // TODO: some new node will be added after optimize?
-  //  SelectKernelInfoAfterKernelSelect(nodes);
-
   // build kernel mod
   MS_LOG(INFO) << "Status record: start create kernel.";
   PROF_START(create_kernel);
@@ -526,7 +511,6 @@ void GeKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
 }
 
 void GeKernelExecutor::LaunchDeviceLibrary() {
-  MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::LaunchDeviceLibrary";
   MS_LOG(INFO) << "Status record: start launch device library.";
   auto ret = mindspore::kernel::AicpuOpKernelLoad::GetInstance().LaunchAicpuKernelSo();
   if (!ret) {
@@ -536,7 +520,6 @@ void GeKernelExecutor::LaunchDeviceLibrary() {
 }
 
 void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
-  MS_LOG(WARNING) << "wyc debug, GeKernelExecutor::PreprocessBeforeRun";
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -559,7 +542,6 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
     bool is_nop_op = nop_nodes.find(op_name) != nop_nodes.end();
     bool is_transpose_nop = (op_name == prim::kPrimTranspose->name() || op_name == prim::kPrimTransposeD->name()) &&
                             common::AnfAlgo::HasNodeAttr(kAttrNopOp, node);
-    // TODO: need check when GE reducesum pass add
     bool is_dynamic_shape_skip_execute = AnfAlgo::IsDynamicShapeSkipExecute(node);
     if (is_dynamic_shape_skip_execute || is_transpose_nop || (is_nop_op && !is_host_reshape_op)) {
       nop_op_to_memcpy_.insert(node);
@@ -637,19 +619,12 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Address
     }
   } else {
     MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
-    //        auto fullname = kernel->fullname_with_scope();
-    //        std::string path = "./wyc_dump";
-    //        rtStreamSynchronize(stream);
-    //        E2eDump::DumpInputData(kernel, false, path, &fullname);
-    MS_LOG(WARNING) << "wyc debug, Begin launch kernel: " << kernel->fullname_with_scope();
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
       return false;
     }
-    //    rtStreamSynchronize(stream);
-    //        E2eDump::DumpOutputData(kernel, false, path, &fullname);
   }
 #ifdef ENABLE_DEBUGGER
   if (DumpJsonParser::GetInstance().async_dump_enabled()) {

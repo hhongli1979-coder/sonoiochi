@@ -25,9 +25,7 @@
 
 namespace mindspore {
 namespace transform {
-void GeAdapterInfo::GetOpType() { info_.op_type = std::move(adapter_->getOpType()); }
-
-bool GeAdapterInfo::IsDynamicInput(size_t idx) { return adapter_->IsDynInputOp(idx); }
+void GeAdapterInfo::InitOpType() { info_.op_type = adapter_->getOpType(); }
 
 void GeAdapterInfo::InitAclInputsAndOutputs() {
   InitParametersMap(adapter_->getInputMap(), adapter_->getDynInputMap(), true);
@@ -90,7 +88,7 @@ void GeAdapterInfo::InitParametersMap(const ParamMap &params, const DynParamMap 
   }
 }
 
-void GeAdapterInfo::GetInputSupportedDataType() {
+void GeAdapterInfo::InitInputSupportedDataType() {
   info_.input_supported_dtypes.clear();
   for (const auto &[k, v] : adapter_->getInputMap()) {
     info_.input_supported_dtypes.emplace(k - 1, v.supported_dtypes);
@@ -100,7 +98,7 @@ void GeAdapterInfo::GetInputSupportedDataType() {
   }
 }
 
-void GeAdapterInfo::GetOutputSupportedDataType() {
+void GeAdapterInfo::InitOutputSupportedDataType() {
   info_.output_supported_dtypes.clear();
   for (const auto &[k, v] : adapter_->getOutputMap()) {
     info_.output_supported_dtypes.emplace(k, v.supported_dtypes);
@@ -108,22 +106,6 @@ void GeAdapterInfo::GetOutputSupportedDataType() {
   for (const auto &[k, v] : adapter_->getDynOutputMap()) {
     info_.output_supported_dtypes.emplace(k, v.supported_dtypes);
   }
-}
-
-const std::string GeAdapterInfo::GetAttrNameByMsInputIndex(const uint32_t &input_idx) {
-  auto iter = info_.input_attr_map.find(input_idx);
-  if (iter == info_.input_attr_map.end()) {
-    MS_LOG(EXCEPTION) << "failed to find attr for primitive " << info_.op_type << " from input index " << input_idx;
-  }
-  return iter->second;
-}
-
-const std::string GeAdapterInfo::GetAttrNameByMsAttrName(const std::string &ms_attr_name) {
-  auto iter = info_.attr_map.find(ms_attr_name);
-  if (iter == info_.attr_map.end()) {
-    return "";
-  }
-  return iter->second;
 }
 
 void GeAdapterInfo::GetGeAttrValueByMsAttrValue(const std::string &attr_name, const ValuePtr &ms_value,
@@ -155,21 +137,21 @@ void GeAdapterInfo::GetGeAttrValueByMsInputValue(const uint32_t &input_idx, cons
   }
 }
 
-void GeAdapterInfo::GetAttrMap() {
+void GeAdapterInfo::InitAttrMap() {
   info_.attr_map.clear();
   for (const auto &[k, v] : adapter_->getAttrMap()) {
     info_.attr_map.emplace(k, v.name);
   }
 }
 
-void GeAdapterInfo::GetInputToAttrMap() {
+void GeAdapterInfo::InitInputToAttrMap() {
   info_.input_attr_map.clear();
   for (const auto &[k, v] : adapter_->getInputAttrMap()) {
     info_.input_attr_map.emplace(k - 1, v.name);
   }
 }
 
-void GeAdapterInfo::GetAttrToInputMap() {
+void GeAdapterInfo::InitAttrToInputMap() {
   auto attr_input_map = adapter_->getAttrInputMap();
   auto input_map = adapter_->getInputMap();
   for (const auto &[ms_attr_name, ge_input_name] : attr_input_map) {
@@ -184,14 +166,14 @@ void GeAdapterInfo::GetAttrToInputMap() {
 }
 
 void GeAdapterInfo::InitInfo() {
-  GetOpType();
+  InitOpType();
 
-  GetInputSupportedDataType();
-  GetOutputSupportedDataType();
+  InitInputSupportedDataType();
+  InitOutputSupportedDataType();
 
-  GetAttrMap();
-  GetInputToAttrMap();
-  GetAttrToInputMap();
+  InitAttrMap();
+  InitInputToAttrMap();
+  InitAttrToInputMap();
 
   InitAclInputsAndOutputs();
   MS_LOG(INFO) << "INIT INFO:" << info_.op_type << " -- " << info_.input_supported_dtypes[0] << " --- "

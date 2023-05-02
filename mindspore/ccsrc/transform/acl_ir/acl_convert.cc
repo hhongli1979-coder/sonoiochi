@@ -490,7 +490,6 @@ aclDataType AclConverter::ConvertType(TypeId type) {
   if (type <= kNumberTypeBegin || type >= kNumberTypeEnd) {
     MS_LOG(EXCEPTION) << "Invalid datatype:" << type;
   }
-  MS_LOG(INFO) << "wyc debug, ConvertType: " << TypeIdToString(type);
   auto acl_type = kDataTypeToAclDataTypeTable[type - kNumberTypeBegin - 1];
   if (acl_type == ACL_DT_UNDEFINED) {
     MS_LOG(EXCEPTION) << "Invalid datatype:" << type;

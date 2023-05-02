@@ -96,12 +96,12 @@
 #define SUBGRAPH_MAP(T) \
   template <>           \
   const mindspore::HashMap<int, SubGraphDesc> OpAdapter<T>::subgraph_map_
-#define SUBGRAPH_DESC(name)                                             \
-  {                                                                     \
-#name, [](const OperatorPtr op, const DfGraphPtr graph) {             \
+#define SUBGRAPH_DESC(name)                                               \
+  {                                                                       \
+    #name, [](const OperatorPtr op, const DfGraphPtr graph) {             \
       auto p = std::static_pointer_cast<OpType>(op);                      \
       (void)p->set_subgraph_builder_##name([graph]() { return *graph; }); \
-    } \
+    }                                                                     \
   }
 
 #define INPUT_INDEX(x) \
@@ -111,7 +111,7 @@
 #define INPUT_OPTIONAL_TYPE(x)                                      \
   OpProtoStorage::GetInstance()                                     \
     .GetOpProto(OpAdapter<OpAdapter::OpType>::getOp()->GetOpType()) \
-    .GetInputOptionalTypeByName(#x)
+    .IsInputOptionalTypeByName(#x)
 #define INPUT_DTYPES(x) \
   OpProtoStorage::GetInstance().GetOpProto(OpAdapter<OpAdapter::OpType>::getOp()->GetOpType()).GetInputTypesByName(#x)
 #define OUTPUT_DTYPES(x) \
@@ -119,15 +119,15 @@
 #define ATTR_OPTIONAL_TYPE(x)                                       \
   OpProtoStorage::GetInstance()                                     \
     .GetOpProto(OpAdapter<OpAdapter::OpType>::getOp()->GetOpType()) \
-    .GetAttrOptionalTypeByName(#x)
+    .IsAttrOptionalTypeByName(#x)
 
 #define INPUT_MAP(T) \
   template <>        \
   const mindspore::HashMap<int, InputDesc> OpAdapter<T>::input_map_
 #define EMPTY_INPUT_MAP mindspore::HashMap<int, InputDesc>()
-#define INPUT_DESC(name)                                                                        \
-  {                                                                                             \
-#name, INPUT_INDEX(name),                                                                     \
+#define INPUT_DESC(name)                                                                          \
+  {                                                                                               \
+    #name, INPUT_INDEX(name),                                                                     \
       [](const OperatorPtr op, const OperatorPtr input) {                                         \
         auto p = std::static_pointer_cast<OpType>(op);                                            \
         (void)p->set_input_##name(*input);                                                        \
@@ -146,9 +146,9 @@
 #define DYN_INPUT_MAP(T) \
   template <>            \
   const mindspore::HashMap<int, DynInputDesc> OpAdapter<T>::dyn_input_map_
-#define DYN_INPUT_DESC(name)                                                 \
-  {                                                                          \
-#name, INPUT_INDEX(name),                                                  \
+#define DYN_INPUT_DESC(name)                                                   \
+  {                                                                            \
+    #name, INPUT_INDEX(name),                                                  \
       [](const OperatorPtr op, unsigned int num) {                             \
         auto p = std::static_pointer_cast<OpType>(op);                         \
         (void)p->create_dynamic_input_##name(num);                             \
@@ -161,15 +161,15 @@
         auto p = std::static_pointer_cast<OpType>(op);                         \
         (void)p->set_dynamic_input_##name(index, *(handle.op), handle.out);    \
       },                                                                       \
-      INPUT_DTYPES(name), \
+      INPUT_DTYPES(name),                                                      \
   }
 
 #define DYN_SUBGRAPH_MAP(T) \
   template <>               \
   const mindspore::HashMap<int, DynSubGraphDesc> OpAdapter<T>::dyn_subgraph_map_
-#define DYN_SUBGRAPH_DESC(name)                                                          \
-  {                                                                                      \
-#name,                                                                                 \
+#define DYN_SUBGRAPH_DESC(name)                                                            \
+  {                                                                                        \
+    #name,                                                                                 \
       [](const OperatorPtr op, unsigned int num) {                                         \
         auto p = std::static_pointer_cast<OpType>(op);                                     \
         (void)p->create_dynamic_subgraph_##name(num);                                      \
@@ -177,31 +177,31 @@
       [](const OperatorPtr op, unsigned int index, const DfGraphPtr graph) {               \
         auto p = std::static_pointer_cast<OpType>(op);                                     \
         (void)p->set_dynamic_subgraph_builder_##name(index, [graph]() { return *graph; }); \
-      } \
+      }                                                                                    \
   }
 
 #define ATTR_MAP(T) \
   template <>       \
   const mindspore::HashMap<std::string, AttrDesc> OpAdapter<T>::attr_map_
 #define EMPTY_ATTR_MAP mindspore::HashMap<std::string, AttrDesc>()
-#define ATTR_DESC(name, ...) \
-  {                          \
-#name, \
-    [](const OperatorPtr op, const ValuePtr& value) { \
-        auto p = std::static_pointer_cast<OpType>(op); \
-        (void)p->set_attr_##name(ConvertAny(value, __VA_ARGS__)); \
-    },                     \
-    [](const OperatorPtr op, ValuePtr* ms_value) {                      \
-        if (ms_value == nullptr || *ms_value == nullptr) {              \
-            auto p = std::static_pointer_cast<OpType>(op);              \
-            auto real_value = p->get_attr_##name();                     \
-            *ms_value = GetRealValue<decltype(real_value)>(real_value); \
-        } else {                                                        \
-            auto real_value = ConvertAny(*ms_value, __VA_ARGS__);       \
-            *ms_value = GetRealValue<decltype(real_value)>(real_value); \
-        }  \
-    }, \
-    (ATTR_OPTIONAL_TYPE(name) ? AttrDesc::OPTIONAL : AttrDesc::REQUIRED)                     \
+#define ATTR_DESC(name, ...)                                               \
+  {                                                                        \
+    #name,                                                                 \
+      [](const OperatorPtr op, const ValuePtr &value) {                    \
+        auto p = std::static_pointer_cast<OpType>(op);                     \
+        (void)p->set_attr_##name(ConvertAny(value, __VA_ARGS__));          \
+      },                                                                   \
+      [](const OperatorPtr op, ValuePtr *ms_value) {                       \
+        if (ms_value == nullptr || *ms_value == nullptr) {                 \
+          auto p = std::static_pointer_cast<OpType>(op);                   \
+          auto real_value = p->get_attr_##name();                          \
+          *ms_value = GetRealValue<decltype(real_value)>(real_value);      \
+        } else {                                                           \
+          auto real_value = ConvertAny(*ms_value, __VA_ARGS__);            \
+          *ms_value = GetRealValue<decltype(real_value)>(real_value);      \
+        }                                                                  \
+      },                                                                   \
+      (ATTR_OPTIONAL_TYPE(name) ? AttrDesc::OPTIONAL : AttrDesc::REQUIRED) \
   }
 
 #define INPUT_ATTR_MAP(T) \
@@ -216,23 +216,23 @@
   template <>         \
   const std::map<int, OutputDesc> OpAdapter<T>::output_map_
 #define EMPTY_OUTPUT_MAP std::map<int, OutputDesc>()
-#define OUTPUT_DESC(name)                               \
-  {                                                     \
-#name, OUTPUT_INDEX(name),                            \
+#define OUTPUT_DESC(name)                                 \
+  {                                                       \
+    #name, OUTPUT_INDEX(name),                            \
       [](const OperatorPtr op, const GeTensorDesc desc) { \
         auto p = std::static_pointer_cast<OpType>(op);    \
         (void)p->update_output_desc_##name(desc);         \
       },                                                  \
-      OUTPUT_DTYPES(name), \
+      OUTPUT_DTYPES(name),                                \
   }
 
 #define DYN_OUTPUT_MAP(T) \
   template <>             \
   const mindspore::HashMap<int, DynOutputDesc> OpAdapter<T>::dyn_output_map_
 
-#define DYN_OUTPUT_DESC(name)                                                  \
-  {                                                                            \
-#name, OUTPUT_INDEX(name),                                                   \
+#define DYN_OUTPUT_DESC(name)                                                    \
+  {                                                                              \
+    #name, OUTPUT_INDEX(name),                                                   \
       [](const OperatorPtr op, unsigned int num) {                               \
         auto p = std::static_pointer_cast<OpType>(op);                           \
         (void)p->create_dynamic_output_##name(num);                              \
@@ -241,7 +241,7 @@
         auto p = std::static_pointer_cast<OpType>(op);                           \
         (void)p->UpdateDynamicOutputDesc(#name, index, tensor_desc);             \
       },                                                                         \
-      OUTPUT_DTYPES(name), \
+      OUTPUT_DTYPES(name),                                                       \
   }
 
 #define ADPT_DESC_ONE(T) std::make_shared<OpAdapterDesc>(std::make_shared<OpAdapter<T>>())

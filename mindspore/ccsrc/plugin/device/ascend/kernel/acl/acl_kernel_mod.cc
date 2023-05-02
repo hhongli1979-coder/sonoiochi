@@ -199,14 +199,6 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
     return false;
   }
 
-  // TODO(REMOVE)
-  for (const auto &in_addr : inputs) {
-    MS_LOG(INFO) << "wyc debug, inputs: " << in_addr->addr << ", " << in_addr->size;
-  }
-  for (const auto &out_addr : outputs) {
-    MS_LOG(INFO) << "wyc debug, outputs: " << out_addr->addr << ", " << out_addr->size;
-  }
-
   if (converter_ == nullptr) {
     converter_ = std::make_shared<transform::AclConverter>();
   }
@@ -222,10 +214,9 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
     converter_->ConvertInputToAclAttr(inputs_on_host_, kernel_name_);
   }
   auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
-  // TODO(CHANGE TO DEBUG)
-  MS_LOG(WARNING) << "New acl launch:" << kernel_name_;
-  MS_LOG(WARNING) << this->DebugString();
-  MS_LOG(WARNING) << converter_->DebugString();
+  MS_LOG(INFO) << "New acl launch:" << kernel_name_;
+  MS_LOG(INFO) << this->DebugString();
+  MS_LOG(INFO) << converter_->DebugString();
   converter_->Run(stream_ptr);
   return true;
 }
