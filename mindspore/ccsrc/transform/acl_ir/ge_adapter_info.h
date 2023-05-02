@@ -28,9 +28,9 @@
 #include "graph/op_desc.h"
 #include "include/transform/graph_ir/types.h"
 #include "transform/graph_ir/op_adapter_base.h"
+#include "mindapi/base/shape_vector.h"
 
 namespace mindspore::transform {
-using ShapeVector = std::vector<int64_t>;
 using TensorPtr = mindspore::tensor::TensorPtr;
 
 struct Ms2GeParamInfo {
@@ -131,24 +131,6 @@ class GeAdapterInfo {
     return std::nullopt;
   }
 
-  int GetMsInputByGeInputIndex(size_t ge_input_idx) const {
-    auto iter = info_.input_idx_ge2ms.find(ge_input_idx);
-    if (iter == info_.input_idx_ge2ms.end()) {
-      MS_LOG(EXCEPTION) << "Find mindspore input info from GE operator " << info_.op_type << " for GE input index "
-                        << ge_input_idx << " fail.";
-    }
-    return iter->second;
-  }
-
-  int GetMsOutputByGeOutputIndex(size_t ge_output_idx) const {
-    auto iter = info_.output_idx_ge2ms.find(ge_output_idx);
-    if (iter == info_.output_idx_ge2ms.end()) {
-      MS_LOG(EXCEPTION) << "Find mindspore output info from GE operator " << info_.op_type << " for GE output index "
-                        << ge_output_idx << " fail.";
-    }
-    return iter->second;
-  }
-
   int GetInputMappingFlags() { return info_.input_mapping_flags; }
 
   int GetOutputMappingFlags() { return info_.output_mapping_flags; }
@@ -159,27 +141,23 @@ class GeAdapterInfo {
   const std::map<int, std::vector<enum ::ge::DataType>> &output_supported_dtypes() const {
     return info_.output_supported_dtypes;
   }
-  const std::string GetAttrNameByMsInputIndex(const uint32_t &input_idx);
-  const std::string GetAttrNameByMsAttrName(const std::string &ms_attr_name);
   void GetGeAttrValueByMsAttrValue(const std::string &attr_name, const ValuePtr &ms_value, ValuePtr &ge_value);
   void GetGeAttrValueByMsInputValue(const uint32_t &input_idx, const ValuePtr &ms_value, ValuePtr &ge_value);
 
  private:
-  void GetOpType();
+  void InitOpType();
 
   void InitAclInputsAndOutputs();
   template <typename ParamMap, typename DynParamMap>
   void InitParametersMap(const ParamMap &params, const DynParamMap &dyn_params, bool is_input);
 
-  bool IsDynamicInput(size_t idx);
-
   // attr
-  void GetAttrMap();
-  void GetInputToAttrMap();
-  void GetAttrToInputMap();
+  void InitAttrMap();
+  void InitInputToAttrMap();
+  void InitAttrToInputMap();
 
-  void GetInputSupportedDataType();
-  void GetOutputSupportedDataType();
+  void InitInputSupportedDataType();
+  void InitOutputSupportedDataType();
 
   OpAdapterPtr adapter_{nullptr};
   GeTensorInfo info_;

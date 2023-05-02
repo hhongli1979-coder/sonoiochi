@@ -94,8 +94,6 @@ class ReshapeInfer : public abstract::OpInferBase {
       MS_EXCEPTION_IF_NULL(value);
       output_shape = GetShapeValue(primitive, input_y);
 
-      MS_LOG(INFO) << "wyc naotou 0, output shape" << output_shape;
-
       const int64_t kSelfComputedDim = -1;
       const int64_t kMaxSelfComputedDimCount = 1;
 
@@ -122,7 +120,6 @@ class ReshapeInfer : public abstract::OpInferBase {
                              });
       } else if (sh->isa<tensor::Tensor>()) {
         output_shape = CheckAndConvertUtils::CheckTensorIntValue("shape", sh, "Reshape");
-        MS_LOG(INFO) << "wyc naotou 1, output shape" << output_shape;
       } else {
         MS_EXCEPTION(ValueError)
           << "In stage of execution， the primitive[Reshape]'s input['shape'] must be a tuple or "

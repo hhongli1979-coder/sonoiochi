@@ -222,7 +222,6 @@ void AscendGraphOptimization::OptimizeGraph(const KernelGraphPtr &graph) {
 void AscendGraphOptimization::OptimizeACLGraph(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Status record: start optimize acl graph. graph id: " << graph->graph_id();
-  MS_LOG(WARNING) << "wyc debug, OptimizeACLGraph";
   // empty graph dont entry to backend
   if (graph->execution_order().empty()) {
     MS_LOG(INFO) << graph->ToString() << " is empty graph.";
