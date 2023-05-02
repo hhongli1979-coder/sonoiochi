@@ -192,7 +192,8 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
   if (!inputs_on_host_.empty()) {
     converter_->ConvertInputToAclAttr(inputs_on_host_, kernel_name_);
   }
-  auto lock = device::KernelRuntime::LockRuntime(stream_ptr);  // cppcheck-suppress unreadVariable
+  // cppcheck-suppress unreadVariable
+  auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
   MS_LOG(INFO) << this->DebugString();
   MS_LOG(INFO) << converter_->DebugString();
   converter_->Run(stream_ptr);
