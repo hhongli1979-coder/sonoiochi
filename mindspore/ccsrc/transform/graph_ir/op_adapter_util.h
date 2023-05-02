@@ -19,7 +19,7 @@
 
 #include <string>
 #include <vector>
-
+#include <memory>
 #include "transform/graph_ir/op_adapter_base.h"
 #include "ir/scalar.h"
 namespace mindspore {

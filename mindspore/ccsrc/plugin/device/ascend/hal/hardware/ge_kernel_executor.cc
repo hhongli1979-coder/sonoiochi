@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/hal/hardware/ge_kernel_executor.h"
-
+#include <utility>
 #include <algorithm>
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/hardware/ascend_graph_optimization.h"
@@ -35,7 +35,6 @@
 #include "debug/data_dump/e2e_dump.h"
 #include "debug/data_dump/overflow_dumper.h"
 #include "kernel/acl/acl_kernel_build.h"
-#include "kernel/acl_old/acl_kernel_build.h"
 #include "kernel/aicpu/aicpu_kernel_build.h"
 #include "kernel/aicpu/aicpu_kernel_metadata.h"
 #include "kernel/host/host_kernel_build.h"

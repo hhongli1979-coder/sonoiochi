@@ -17,7 +17,6 @@
  */
 
 #include "pipeline/jit/pipeline.h"
-#include "pipeline/jit/resource.h"
 
 #include <memory>
 #include <map>

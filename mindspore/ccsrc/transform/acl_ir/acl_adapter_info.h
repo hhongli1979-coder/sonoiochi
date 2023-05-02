@@ -19,6 +19,7 @@
 
 #include <vector>
 #include <string>
+#include <map>
 #include "ir/anf.h"
 #include "ir/tensor.h"
 #include "utils/hash_map.h"

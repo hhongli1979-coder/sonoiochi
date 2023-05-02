@@ -15,7 +15,8 @@
  */
 
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
-
+#include <utility>
+#include <map>
 #include <set>
 #include <algorithm>
 #include "plugin/device/ascend/optimizer/create_node_helper.h"

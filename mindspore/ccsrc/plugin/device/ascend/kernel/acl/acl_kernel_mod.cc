@@ -54,7 +54,6 @@ void AclKernelMod::GetInputInfo(const std::vector<KernelTensorPtr> &inputs) {
     auto device_type = input_device_types_[idx];
     params.data_type = device_type;
     auto shape = input->GetShapeVector();
-    auto device_shape = shape;
     if (!IsValidShape(shape)) {
       // early stop if any input shape contains -1/-2, which means input shape is dynamic
       MS_LOG(EXCEPTION) << "In Resize function, input shape must be valid!";
@@ -67,8 +66,7 @@ void AclKernelMod::GetInputInfo(const std::vector<KernelTensorPtr> &inputs) {
 
     params.ori_shape = shape;
     params.dev_format = input_device_formats_[idx];
-    device_shape = trans::TransShapeToDevice(shape, params.dev_format, device_type);
-    params.dev_shape = device_shape;
+    params.dev_shape = trans::TransShapeToDevice(shape, params.dev_format, device_type);
     (void)input_params_.emplace_back(params);
     ++idx;
   }
@@ -194,7 +192,7 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
   if (!inputs_on_host_.empty()) {
     converter_->ConvertInputToAclAttr(inputs_on_host_, kernel_name_);
   }
-  auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
+  auto lock = device::KernelRuntime::LockRuntime(stream_ptr);  // cppcheck-suppress unreadVariable
   MS_LOG(INFO) << this->DebugString();
   MS_LOG(INFO) << converter_->DebugString();
   converter_->Run(stream_ptr);
