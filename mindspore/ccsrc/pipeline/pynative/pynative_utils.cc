@@ -793,6 +793,7 @@ void ReplaceValueNodeWithParameter(const FrontendOpRunInfoPtr &op_run_info, cons
     op_run_info->base_op_run_info.input_mask = new_masks;
   };
 
+  // value to parameter(onehot)
   if (device_target != kAscendDevice) {
     replace_tensor_mask(op_run_info);
   }

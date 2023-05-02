@@ -40,6 +40,8 @@ class AclHelper {
   static bool IsNeedRetrieveOutputShape(const std::string &name);
 
   static bool NeedCheckAttrToInput(const CNodePtr &node, const mindspore::HashMap<size_t, std::string> &attr_input_map, size_t index);
+
+  static std::string GetFormatFromAttr(const PrimitivePtr &primitive);
 };
 }  // namespace transform
 }  // namespace mindspore

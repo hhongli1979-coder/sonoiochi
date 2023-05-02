@@ -121,196 +121,6 @@ TypeId GetInputDeviceType(const AnfNodePtr &kernel_node, size_t input_idx) {
   return type;
 }
 
-CNodePtr CreateNewCNode(const std::vector<AnfNodePtr> &new_inputs, const CNodePtr &orig_node,
-                        const FuncGraphPtr &func_graph) {
-  MS_EXCEPTION_IF_NULL(orig_node);
-  MS_EXCEPTION_IF_NULL(func_graph);
-  auto new_op = opt::NewCNode(new_inputs, func_graph, {orig_node});
-  new_op->set_abstract(orig_node->abstract());
-  new_op->set_scope(orig_node->scope());
-  AnfAlgo::SetSelectKernelBuildInfo(AnfAlgo::GetSelectKernelBuildInfo(orig_node), new_op.get());
-  return new_op;
-}
-
-CNodePtr CreateCastOp(const FuncGraphPtr &func_graph, const CNodePtr &ori_kernel, const AnfNodePtr &input_node,
-                      const TypeId &src_type, const TypeId &dst_type, const size_t idx, bool for_input) {
-  auto format = for_input ? AnfAlgo::GetInputFormat(ori_kernel, idx) : AnfAlgo::GetOutputFormat(ori_kernel, idx);
-  auto reshape_type =
-    for_input ? AnfAlgo::GetPrevNodeOutputReshapeType(ori_kernel, idx) : AnfAlgo::GetOutputReshapeType(ori_kernel, idx);
-  auto ori_shape = for_input ? common::AnfAlgo::GetPrevNodeOutputInferShape(ori_kernel, idx)
-                             : common::AnfAlgo::GetOutputInferShape(ori_kernel, idx);
-  CNodePtr cast = opt::NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimCast->name())), input_node},
-                                func_graph, {ori_kernel});
-  MS_EXCEPTION_IF_NULL(cast);
-  kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
-  builder.SetInputsFormat({format});
-  builder.SetOutputsFormat({format});
-  builder.SetInputsReshapeType({reshape_type});
-  builder.SetOutputsReshapeType({reshape_type});
-  builder.SetInputsDeviceType({src_type});
-  builder.SetOutputsDeviceType({dst_type});
-  builder.SetKernelType(KernelType::ACL_KERNEL);
-
-  if (cast->kernel_info() == nullptr) {
-    auto kernel_info = std::make_shared<device::KernelInfo>();
-    cast->set_kernel_info(kernel_info);
-  }
-  common::AnfAlgo::SetNodeAttr("src_type", TypeIdToType(src_type), cast);
-  common::AnfAlgo::SetNodeAttr("dst_type", TypeIdToType(dst_type), cast);
-  AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), cast.get());
-  common::AnfAlgo::SetOutputInferTypeAndShape({src_type}, {ori_shape}, cast.get());
-  common::AnfAlgo::SetNodeAttr(kIsBackendCast, MakeValue(true), cast);
-  cast->set_scope(ori_kernel->scope());
-  return cast;
-}
-
-std::vector<AnfNodePtr> TryInsertCastOp(const FuncGraphPtr &func_graph, const CNodePtr &ori_kernel) {
-  std::vector<AnfNodePtr> new_inputs = {common::AnfAlgo::GetCNodePrimitiveNode(ori_kernel)};
-  size_t in_num = common::AnfAlgo::GetInputNum(ori_kernel);
-  bool need_cast = false;
-  for (size_t i = 0; i < in_num; i++) {
-    const auto &input_node = common::AnfAlgo::GetInputNode(ori_kernel, i);
-    if (HasAbstractMonad(input_node)) {
-      // No transfer for monad inputs.
-      (void)new_inputs.emplace_back(input_node);
-      continue;
-    }
-    if (AnfUtils::IsRealKernel(input_node) &&
-        AnfAlgo::GetOutputKernelObjectType(input_node, 0) == kernel::KernelObjectType::TUPLE) {
-      MS_LOG(INFO) << "The output's ObjectType is TUPLE, can not insert Cast yet, skip it. Node: "
-                   << input_node->fullname_with_scope();
-      (void)new_inputs.emplace_back(input_node);
-      continue;
-    }
-    auto src_type = AnfAlgo::GetPrevNodeOutputDeviceDataType(ori_kernel, i);
-    auto dst_type = AnfAlgo::GetInputDeviceDataType(ori_kernel, i);
-    if (src_type != dst_type) {
-      if (!(transform::AclHelper::IsDataTypeSupportedInGe("Cast", src_type, 0, false) &&
-            transform::AclHelper::IsDataTypeSupportedInGe("Cast", dst_type, 0, true))) {
-        MS_LOG(WARNING) << "Current cast_pair cast type from <" << TypeIdLabel(src_type) << "> to <"
-                        << TypeIdLabel(dst_type)
-                        << "> is not support in acl. Node: " << ori_kernel->fullname_with_scope();
-        (void)new_inputs.emplace_back(input_node);
-        continue;
-      }
-      auto cast = CreateCastOp(func_graph, ori_kernel, input_node, src_type, dst_type, i, true);
-      (void)new_inputs.emplace_back(cast);
-      need_cast = true;
-      continue;
-    }
-    (void)new_inputs.emplace_back(input_node);
-  }
-  if (!need_cast) {
-    new_inputs.clear();
-  }
-  return new_inputs;
-}
-
-void InsertCastForOutput(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &mg) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  MS_EXCEPTION_IF_NULL(mg);
-  auto out = func_graph->output();
-  MS_EXCEPTION_IF_NULL(out);
-  if (!out->isa<CNode>()) {
-    MS_LOG(INFO) << "Net output is not a cnode, skip insert cast. " << out->DebugString();
-    return;
-  }
-  auto kernel_graph = func_graph->cast<KernelGraphPtr>();
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  AnfNodePtr output_node = out;
-  if (!AnfUtils::IsRealKernel(out)) {
-    auto kernel_with_idx = common::AnfAlgo::VisitKernel(out, 0);
-    output_node = kernel_with_idx.first;
-  }
-  size_t outputs_num = AnfAlgo::GetOutputElementNum(output_node);
-  if (outputs_num == 0) {
-    return;
-  }
-  if (AnfUtils::IsRealKernel(output_node) &&
-      AnfAlgo::GetOutputKernelObjectType(output_node, 0) == kernel::KernelObjectType::TUPLE) {
-    // output is real tuple
-    MS_LOG(INFO) << "The output's ObjectType is TUPLE, can not insert cast yet, skip it. Node: "
-                 << output_node->fullname_with_scope();
-    return;
-  }
-  // single out
-  if (outputs_num == 1 && !common::AnfAlgo::IsTupleOutput(output_node) && output_node->kernel_info() != nullptr) {
-    auto out_dtype = AnfAlgo::GetOutputDeviceDataType(output_node, 0);
-    auto out_infer_type = common::AnfAlgo::GetOutputInferDataType(output_node, 0);
-    if (out_dtype != out_infer_type) {
-      if (!(transform::AclHelper::IsDataTypeSupportedInGe("Cast", out_dtype, 0, true) &&
-            transform::AclHelper::IsDataTypeSupportedInGe("Cast", out_infer_type, 0, false))) {
-        MS_LOG(WARNING) << "Current cast_pair cast type from <" << TypeIdLabel(out_dtype) << "> to <"
-                        << TypeIdLabel(out_infer_type)
-                        << "> is not support in acl. Node: " << output_node->fullname_with_scope();
-        return;
-      }
-      auto cast =
-        CreateCastOp(func_graph, output_node->cast<CNodePtr>(), output_node, out_dtype, out_infer_type, 0, false);
-      if (kernel_graph->IsInternalOutput(output_node, 0)) {
-        kernel_graph->ReplaceInternalOutput(output_node, cast);
-      }
-      (void)mg->Replace(output_node, cast);
-    }
-    return;
-  }
-  // multi output
-  auto update_states = common::AnfAlgo::GetUpdateStateUsers(mg, output_node);
-  for (auto &update_state : update_states) {
-    mg->SetEdge(update_state.first, update_state.second, output_node);
-  }
-  const auto &all_users = mg->node_users()[output_node];
-  if (all_users.empty()) {
-    return;
-  }
-
-  std::vector<AnfNodePtr> make_tuple_inputs = {NewValueNode(prim::kPrimMakeTuple)};
-  for (size_t i = 0; i < outputs_num; i++) {
-    auto out_dtype = AnfAlgo::GetOutputDeviceDataType(output_node, i);
-    auto out_infer_type = common::AnfAlgo::GetOutputInferDataType(output_node, i);
-    auto tuple_getitem = opt::CreatTupleGetItemNode(func_graph, output_node, i);
-    if (out_dtype != out_infer_type) {
-      if (!(transform::AclHelper::IsDataTypeSupportedInGe("Cast", out_dtype, 0, true) &&
-            transform::AclHelper::IsDataTypeSupportedInGe("Cast", out_infer_type, 0, false))) {
-        MS_LOG(WARNING) << "Current cast_pair cast type from <" << TypeIdLabel(out_dtype) << "> to <"
-                        << TypeIdLabel(out_infer_type)
-                        << "> is not support in acl. Node: " << output_node->fullname_with_scope();
-        (void)make_tuple_inputs.emplace_back(tuple_getitem);
-        continue;
-      }
-      auto cast =
-        CreateCastOp(func_graph, output_node->cast<CNodePtr>(), tuple_getitem, out_dtype, out_infer_type, i, false);
-      (void)make_tuple_inputs.emplace_back(cast);
-      continue;
-    }
-    (void)make_tuple_inputs.emplace_back(tuple_getitem);
-  }
-  AnfNodePtr make_tuple = func_graph->NewCNode(make_tuple_inputs);
-  MS_EXCEPTION_IF_NULL(make_tuple);
-  (void)mg->Replace(output_node, make_tuple);
-}
-
-void InsertCast(const FuncGraphPtr &func_graph) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  auto kernel_graph = func_graph->cast<KernelGraphPtr>();
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  auto mg = kernel_graph->manager();
-  MS_EXCEPTION_IF_NULL(mg);
-  const auto &kernels = kernel_graph->execution_order();
-  for (const auto &kernel : kernels) {
-    const auto &new_inputs = TryInsertCastOp(func_graph, kernel);
-    if (!new_inputs.empty()) {
-      auto new_node = CreateNewCNode(new_inputs, kernel, func_graph);
-      (void)mg->Replace(kernel, new_node);
-    }
-  }
-
-  // deal net output
-  // (由于当前cast是针device信息做处理，如果算子最终device的type与用户不一致，是否将输出type
-  // cast回用户设置状态。是否需要？）
-  InsertCastForOutput(func_graph, mg);
-}
-
 void GenerateKernelBuildInfo(const AnfNodePtr &kernel, const KernelType &kernel_type) {
   std::vector<std::string> input_formats;
   std::vector<std::string> output_formats;
@@ -387,15 +197,8 @@ void GenerateKernelBuildInfo(const AnfNodePtr &kernel, const KernelType &kernel_
 bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
   for (const auto &kernel : kernels) {
     kernel::KernelModPtr kernel_mod_ptr = nullptr;
-    auto enable_new_acl = GetEnableNewAcl();
     if (AnfAlgo::GetKernelType(kernel) == KernelType::ACL_KERNEL) {
-      if (enable_new_acl == "2") {
-        kernel_mod_ptr = kernel::AclOpBuild(kernel);
-      } else if (enable_new_acl == "1") {
-        kernel_mod_ptr = acl::AclOpBuild(kernel);
-      } else {
-        MS_LOG(EXCEPTION) << "ERROR, enable_new_acl: " << enable_new_acl;
-      }
+      kernel_mod_ptr = kernel::AclOpBuild(kernel);
     } else if (AnfAlgo::GetKernelType(kernel) == KernelType::AICPU_KERNEL) {
       kernel_mod_ptr = kernel::AicpuOpBuild(kernel);
     } else if (AnfAlgo::GetKernelType(kernel) == KernelType::HOST_KERNEL) {
@@ -432,10 +235,6 @@ void GeKernelExecutor::Destroy() {
 void GeKernelExecutor::UnifyMindIR(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   AscendGraphOptimization::GetInstance().UnifyMindIR(graph);
-}
-
-void GeKernelExecutor::AddUnifyMindIRPass(const std::shared_ptr<opt::GraphOptimizer> &opt) const {
-  AscendGraphOptimization::GetInstance().AddUnifyMindIRPass(opt);
 }
 
 void GeKernelExecutor::AddMindIRPass(const KernelGraphPtr &graph) const {
@@ -476,26 +275,6 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
       }
     }
   }
-  auto manager = MakeManager({kernel_graph});
-  if (manager) {
-    manager->AddFuncGraph(kernel_graph);
-    kernel_graph->set_manager(manager);
-  }
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-#ifdef ENABLE_DUMP_IR
-  if (context_ptr->CanDump(kIntroductory)) {
-    std::string file_name = "before_insert_cast" + std::to_string(kernel_graph->graph_id()) + ".ir";
-    DumpIR(file_name, kernel_graph, true, kWholeStack);
-  }
-#endif
-  InsertCast(graph);
-#ifdef ENABLE_DUMP_IR
-  if (context_ptr->CanDump(kIntroductory)) {
-    std::string file_name = "after_insert_cast" + std::to_string(kernel_graph->graph_id()) + ".ir";
-    DumpIR(file_name, kernel_graph, true, kWholeStack);
-  }
-#endif
 }
 
 void GeKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {

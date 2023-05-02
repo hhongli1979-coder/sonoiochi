@@ -56,7 +56,6 @@ class GeKernelExecutor : public KernelExecutor {
 
   // Unify the MindIR, the default behavior uses the common unified MindIR.
   void UnifyMindIR(const KernelGraphPtr &graph) const override;
-  void AddUnifyMindIRPass(const std::shared_ptr<opt::GraphOptimizer> &opt) const override;
   void AddMindIRPass(const KernelGraphPtr &graph) const override;
 
   // Get rank id for distributed training.

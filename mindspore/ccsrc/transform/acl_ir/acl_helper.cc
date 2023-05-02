@@ -363,5 +363,20 @@ bool AclHelper::NeedCheckAttrToInput(const CNodePtr &node,
   }
   return false;
 }
+
+std::string AclHelper::GetFormatFromAttr(const PrimitivePtr &primitive) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto attrs = primitive->attrs();
+  std::string format;
+  if (attrs.count("format") != 0) {
+    auto attr_value = attrs.at("format");
+    if (attr_value->isa<StringImm>()) {
+      format = GetValue<std::string>(attr_value);
+    } else {
+      MS_LOG(WARNING) << "The attr format is not a valid value.";
+    }
+  }
+  return format;
+}
 }  // namespace transform
 }  // namespace mindspore

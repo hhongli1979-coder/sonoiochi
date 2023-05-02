@@ -60,12 +60,6 @@ void AscendDeviceContext::Initialize() {
     return;
   }
 
-  auto enable_new_acl = GetEnableNewAcl();
-  if (enable_new_acl != "0") {
-    DeviceContext::SetDynKernelExecutor(std::make_shared<GeKernelExecutor>());
-    GetKernelExecutor(true)->SetDeviceContext(this);
-  }
-
   MS_EXCEPTION_IF_NULL(device_res_manager_);
   device_res_manager_->Initialize();
   auto ascend_res_manager = dynamic_cast<AscendDeviceResManager *>(device_res_manager_.get());
@@ -73,10 +67,8 @@ void AscendDeviceContext::Initialize() {
   runtime_instance_ = ascend_res_manager->runtime_instance_;
   MS_EXCEPTION_IF_NULL(GetKernelExecutor(false));
   GetKernelExecutor(false)->Initialize();
-  if (enable_new_acl != "0") {
-    MS_EXCEPTION_IF_NULL(GetKernelExecutor(true));
-    GetKernelExecutor(true)->Initialize();
-  }
+  MS_EXCEPTION_IF_NULL(GetKernelExecutor(true));
+  GetKernelExecutor(true)->Initialize();
   auto ascend_graph_executor = dynamic_cast<AscendGraphExecutor *>(graph_executor_.get());
   MS_EXCEPTION_IF_NULL(ascend_graph_executor);
   ascend_graph_executor->Initialize();
@@ -106,18 +98,14 @@ void AscendDeviceContext::Destroy() {
     return;
   }
 
-  auto enable_new_acl = GetEnableNewAcl();
-
   MS_LOG(INFO) << "Start Destroy ";
   auto ascend_graph_executor = dynamic_cast<AscendGraphExecutor *>(graph_executor_.get());
   MS_EXCEPTION_IF_NULL(ascend_graph_executor);
   ascend_graph_executor->Destroy();
   MS_EXCEPTION_IF_NULL(GetKernelExecutor(false));
   GetKernelExecutor(false)->Destroy();
-  if (enable_new_acl != "0") {
-    MS_EXCEPTION_IF_NULL(GetKernelExecutor(true));
-    GetKernelExecutor(true)->Destroy();
-  }
+  MS_EXCEPTION_IF_NULL(GetKernelExecutor(true));
+  GetKernelExecutor(true)->Destroy();
   MS_EXCEPTION_IF_NULL(device_res_manager_);
   device_res_manager_->Destroy();
   if (runtime_instance_) {

@@ -18,9 +18,7 @@
 #include <vector>
 #include <map>
 #include <set>
-#include <algorithm>
 #include "ir/tensor.h"
-#include "include/backend/anf_runtime_algorithm.h"
 #include "runtime/device/kernel_runtime.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "transform/acl_ir/acl_helper.h"
@@ -46,16 +44,7 @@ void AclKernelMod::GetInputInfo(const std::vector<KernelTensorPtr> &inputs) {
                       << " - input's size:" << inputs.size();
   }
 
-  auto attrs = primitive_ptr_->attrs();
-  string format;
-  if (attrs.count("format") != 0) {
-    auto attr_value = attrs.at("format");
-    if (attr_value->isa<StringImm>()) {
-      format = GetValue<std::string>(attr_value);
-    } else {
-      MS_LOG(WARNING) << "The attr format is not a valid value.";
-    }
-  }
+  std::string format = transform::AclHelper::GetFormatFromAttr(primitive_ptr_);
 
   size_t idx = 0;
   for (auto &input : inputs) {
@@ -91,16 +80,7 @@ int AclKernelMod::GetOutputInfo(const BaseOperatorPtr &base_operator, const std:
                       << " - output's size:" << outputs.size();
   }
 
-  auto attrs = primitive_ptr_->attrs();
-  string format;
-  if (attrs.count("format") != 0) {
-    auto attr_value = attrs.at("format");
-    if (attr_value->isa<StringImm>()) {
-      format = GetValue<std::string>(attr_value);
-    } else {
-      MS_LOG(WARNING) << "The attr format is not a valid value.";
-    }
-  }
+  std::string format = transform::AclHelper::GetFormatFromAttr(primitive_ptr_);
 
   size_t idx = 0;
   for (auto &output : outputs) {
@@ -214,7 +194,6 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
     converter_->ConvertInputToAclAttr(inputs_on_host_, kernel_name_);
   }
   auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
-  MS_LOG(INFO) << "New acl launch:" << kernel_name_;
   MS_LOG(INFO) << this->DebugString();
   MS_LOG(INFO) << converter_->DebugString();
   converter_->Run(stream_ptr);
@@ -241,6 +220,7 @@ void AclKernelMod::SetDeviceInfo(const std::vector<std::string> &input_device_fo
 
 std::vector<TaskInfoPtr> AclKernelMod::GenTask(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
                                                const std::vector<AddressPtr> &, uint32_t) {
+  MS_LOG(EXCEPTION) << "Acl kernels do not support task sink mode.";
   return {};
 }
 
