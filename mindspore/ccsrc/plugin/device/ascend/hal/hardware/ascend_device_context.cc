@@ -60,6 +60,9 @@ void AscendDeviceContext::Initialize() {
     return;
   }
 
+  DeviceContext::SetDynKernelExecutor(std::make_shared<GeKernelExecutor>());
+  GetKernelExecutor(true)->SetDeviceContext(this);
+
   MS_EXCEPTION_IF_NULL(device_res_manager_);
   device_res_manager_->Initialize();
   auto ascend_res_manager = dynamic_cast<AscendDeviceResManager *>(device_res_manager_.get());
