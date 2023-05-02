@@ -32,5 +32,4 @@ bool IsGeTrain();
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
-
 #endif  // MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_UTILS_H_

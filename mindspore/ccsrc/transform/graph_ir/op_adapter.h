@@ -105,8 +105,8 @@ class OpAdapterImpl {
   int setAttr(const OperatorPtr &op, const PrimitivePtr &prim);
   int setAttr(const OperatorPtr &op, const AnfNodePtr &node);
   int setAttr(const OperatorPtr &op, const uint32_t &input_idx, const ValuePtr &attr_value);
-  int getAttr(const OperatorPtr &op, const std::string &attr_key, ValuePtr &attr_value);
-  int getAttr(const OperatorPtr &op, const uint32_t &input_idx, ValuePtr &attr_value);
+  int getAttr(const OperatorPtr &op, const std::string &attr_key, ValuePtr *attr_value);
+  int getAttr(const OperatorPtr &op, const uint32_t &input_idx, ValuePtr *attr_value);
 
  private:
   const mindspore::HashMap<int, InputDesc> &input_map_;
@@ -368,16 +368,22 @@ class OpAdapter : public BaseOpAdapter {
 
   int setAttr(const OperatorPtr &op, const AnfNodePtr &node) override { return impl_->setAttr(op, node); }
 
-  int setAttr(const std::string &attrKey, const ValuePtr &attrValue) {
-    return impl_->setAttr(getOp(), attrKey, attrValue);
+  int setAttr(const std::string &attr_key, const ValuePtr &attr_value) {
+    return impl_->setAttr(getOp(), attr_key, attr_value);
   }
 
-  int setAttr(const uint32_t &input_idx, const ValuePtr &attrValue) {
-    return impl_->setAttr(getOp(), input_idx, attrValue);
+  int setAttr(const uint32_t &input_idx, const ValuePtr &attr_value) {
+    return impl_->setAttr(getOp(), input_idx, attr_value);
   }
 
-  int getAttr(const std::string &attrKey, ValuePtr &attrValue) { return impl_->getAttr(getOp(), attrKey, attrValue); };
-  int getAttr(const uint32_t &input_idx, ValuePtr &attrValue) { return impl_->getAttr(getOp(), input_idx, attrValue); };
+  int getAttr(const std::string &attr_key, ValuePtr *attr_value) {
+    MS_EXCEPTION_IF_NULL(attr_value);
+    return impl_->getAttr(getOp(), attr_key, attr_value);
+  }
+  int getAttr(const uint32_t &input_idx, ValuePtr *attr_value) {
+    MS_EXCEPTION_IF_NULL(attr_value);
+    return impl_->getAttr(getOp(), input_idx, attr_value);
+  }
   mindspore::HashMap<std::string, ValuePtr> GetExtraAttr() override { return extra_attr_; }
 
  private:

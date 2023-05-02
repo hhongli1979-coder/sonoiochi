@@ -15,7 +15,7 @@
  */
 
 #include "transform/acl_ir/ge_adapter_info.h"
-
+#include <limits>
 #include <utility>
 #include <vector>
 #include "include/transform/graph_ir/utils.h"
@@ -48,7 +48,7 @@ void GeAdapterInfo::InitParametersMap(const ParamMap &params, const DynParamMap 
   if (!dyn_params.empty()) {
     // NOTE: Now only support one dynamic input or output
     if (dyn_params.size() > 1) {
-      MS_LOG(EXCEPTION) << "Now only suport op with one dynamic input/output, but op " << adapter_->getOpType()
+      MS_LOG(EXCEPTION) << "Now only support op with one dynamic input/output, but op " << adapter_->getOpType()
                         << " has " << dyn_params.size() << " dynamic " << (is_input ? "inputs" : "outputs");
     }
     mapping_flags |= GeTensorInfo::kDynamicParam;
@@ -109,7 +109,8 @@ void GeAdapterInfo::InitOutputSupportedDataType() {
 }
 
 void GeAdapterInfo::GetGeAttrValueByMsAttrValue(const std::string &attr_name, const ValuePtr &ms_value,
-                                                ValuePtr &ge_value) {
+                                                ValuePtr *ge_value) {
+  MS_EXCEPTION_IF_NULL(ge_value);
   int ret = 0;
   if (ms_value != nullptr) {
     ret = adapter_->setAttr(attr_name, ms_value);
@@ -125,7 +126,8 @@ void GeAdapterInfo::GetGeAttrValueByMsAttrValue(const std::string &attr_name, co
 }
 
 void GeAdapterInfo::GetGeAttrValueByMsInputValue(const uint32_t &input_idx, const ValuePtr &ms_value,
-                                                 ValuePtr &ge_value) {
+                                                 ValuePtr *ge_value) {
+  MS_EXCEPTION_IF_NULL(ge_value);
   int ret = 0;
   ret = adapter_->setAttr(input_idx, ms_value);
   if (ret != 0) {
@@ -155,8 +157,10 @@ void GeAdapterInfo::InitAttrToInputMap() {
   auto attr_input_map = adapter_->getAttrInputMap();
   auto input_map = adapter_->getInputMap();
   for (const auto &[ms_attr_name, ge_input_name] : attr_input_map) {
-    auto iter = std::find_if(input_map.begin(), input_map.end(),
-                             [&ge_input_name](const auto &desc) { return desc.second.name == ge_input_name; });
+    const auto &ge_input_name_for_cpp17 = ge_input_name;
+    auto iter = std::find_if(input_map.begin(), input_map.end(), [&ge_input_name_for_cpp17](const auto &desc) {
+      return desc.second.name == ge_input_name_for_cpp17;
+    });
     if (iter == input_map.end()) {
       MS_LOG(EXCEPTION) << "Error adapter register of" << ms_attr_name << " and " << ge_input_name
                         << ", type: " << adapter_->getOpType();

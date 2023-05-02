@@ -16,9 +16,12 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_ACL_IR_ACL_CONVERT_H_
 #define MINDSPORE_CCSRC_TRANSFORM_ACL_IR_ACL_CONVERT_H_
 
+#include <map>
 #include <string>
 #include <vector>
 #include <utility>
+#include <memory>
+#include <algorithm>
 #include "transform/acl_ir/acl_utils.h"
 #include "kernel/kernel.h"
 
@@ -54,13 +57,13 @@ class AclConverter {
  public:
   void ConvertToAclOpType(const std::string &prim_name);
   void ResizeAclOpInputs(const PrimitivePtr &prim);
-  void ConvertToAclInput(const PrimitivePtr &prim, std::map<uint32_t, tensor::TensorPtr> &host_inputs,
+  void ConvertToAclInput(const PrimitivePtr &prim, const std::map<uint32_t, tensor::TensorPtr> &host_inputs,
                          const std::vector<AddressPtr> &inputs, const std::vector<TensorParams> &input_params);
   void ConvertToAclOutput(const std::string &kernel_name, const std::vector<AddressPtr> &outputs,
                           const std::vector<TensorParams> &output_params);
 
   void ConvertAttrToAclInput(const mindspore::HashMap<std::string, ValuePtr> &attrs, const std::string &kernel_name,
-                             std::map<uint32_t, tensor::TensorPtr> &inputs_on_host, std::vector<TensorParams> &params);
+                             std::map<uint32_t, tensor::TensorPtr> *inputs_on_host);
   void ConvertInputToAclAttr(const std::map<uint32_t, tensor::TensorPtr> &inputs, const std::string &kernel_name);
   void ConvertToAclAttr(const mindspore::HashMap<std::string, ValuePtr> &attrs, const std::string &prim_name,
                         std::vector<std::string> *ms_attr_str);
@@ -90,9 +93,6 @@ class AclConverter {
                                                                      AclDumpString *dump_str);
 
   static aclFormat ConvertFormat(const std::string &format);
-  // void SetAclAttr(const std::string &attr_name, const ValuePtr &value);
-  // void SetListAttr(const std::string &attr_name, const ValuePtr &value);
-  // void SetListListAttr(const std::string &attr_name, const ValuePtr &value);
 
   template <typename T>
   void AclRunnerAddAttr(const std::string &attrName, T value);
@@ -113,19 +113,20 @@ using AclConverterPtr = std::shared_ptr<AclConverter>;
 template <typename ConvertType>
 class AttrHelper {
  public:
-  void ConvertValueToRealType(const ValuePtr &value, const std::string &attr_name, AclConverter &acl_converter,
+  void ConvertValueToRealType(const ValuePtr &value, const std::string &attr_name, AclConverter *acl_converter,
                               TensorParams *param = nullptr);
-  void ConvertListAttr(const ValuePtr &value, AclConverter &acl_converter, TensorParams *param = nullptr);
+  void ConvertListAttr(const ValuePtr &value, AclConverter *acl_converter, TensorParams *param = nullptr);
 
-  void GetValueSequenceDataTypeAndShape(const ValuePtrList &value_sequence, TypePtr &data_type, ShapeVector &shape);
+  void GetValueSequenceDataTypeAndShape(const ValuePtrList &value_sequence, TypePtr *data_type, ShapeVector *shape);
 
   template <typename T>
-  void ConvertValueSequenceToList(const ValuePtr &value, std::vector<T> &array_list) {
+  void ConvertValueSequenceToList(const ValuePtr &value, std::vector<T> *array_list) {
+    MS_EXCEPTION_IF_NULL(array_list);
     const auto &value_sequence = value->cast<ValueSequencePtr>()->value();
     auto val = value_sequence[0];
     if (val->isa<Scalar>()) {
       auto list_value = GetValue<std::vector<T>>(value);
-      array_list.insert(array_list.end(), list_value.begin(), list_value.end());
+      array_list->insert(array_list->end(), list_value.begin(), list_value.end());
     }
     if (val->isa<ValueSequence>()) {
       for (size_t i = 0; i < value_sequence.size(); i++) {
@@ -140,45 +141,49 @@ class AttrHelper {
 class AttrConverter : public AttrHelper<AttrConverter> {
  public:
   template <typename T>
-  void ConvertValue(const ValuePtr &value, const AttrDeclType<T> &, AclConverter &acl_converter, TensorParams *) {
+  void ConvertValue(const ValuePtr &value, const AttrDeclType<T> &, AclConverter *acl_converter, TensorParams *) {
     auto real_val = GetValue<T>(value);
-    acl_converter.AclRunnerAddAttr(attr_name_, real_val);
+    MS_EXCEPTION_IF_NULL(acl_converter);
+    acl_converter->AclRunnerAddAttr(attr_name_, real_val);
   }
 
-  void ConvertValue(const ValuePtr &value, const AttrDeclType<int32_t> &, AclConverter &acl_converter, TensorParams *) {
+  void ConvertValue(const ValuePtr &value, const AttrDeclType<int32_t> &, AclConverter *acl_converter, TensorParams *) {
     auto real_val = static_cast<int64_t>(GetValue<int32_t>(value));
-    acl_converter.AclRunnerAddAttr(attr_name_, real_val);
+    MS_EXCEPTION_IF_NULL(acl_converter);
+    acl_converter->AclRunnerAddAttr(attr_name_, real_val);
   }
 
   template <typename T>
-  void ConvertValue(const ValuePtr &value, const AttrDeclType<std::vector<T>> &, AclConverter &acl_converter,
+  void ConvertValue(const ValuePtr &value, const AttrDeclType<std::vector<T>> &, AclConverter *acl_converter,
                     TensorParams *) {
     std::vector<T> array_list;
-    ConvertValueSequenceToList(value, array_list);
-    acl_converter.AclRunnerAddAttr(attr_name_, array_list);
+    ConvertValueSequenceToList(value, &array_list);
+    MS_EXCEPTION_IF_NULL(acl_converter);
+    acl_converter->AclRunnerAddAttr(attr_name_, array_list);
   }
 
-  void ConvertValue(const ValuePtr &value, const AttrDeclType<std::vector<int32_t>> &, AclConverter &acl_converter,
+  void ConvertValue(const ValuePtr &value, const AttrDeclType<std::vector<int32_t>> &, AclConverter *acl_converter,
                     TensorParams *) {
     std::vector<int32_t> array_list;
-    ConvertValueSequenceToList(value, array_list);
+    ConvertValueSequenceToList(value, &array_list);
     std::vector<int64_t> array_list_int64;
     std::transform(array_list.begin(), array_list.end(), std::back_inserter(array_list_int64),
                    [](const int val) { return IntToLong(val); });
-    acl_converter.AclRunnerAddAttr(attr_name_, array_list_int64);
+    MS_EXCEPTION_IF_NULL(acl_converter);
+    acl_converter->AclRunnerAddAttr(attr_name_, array_list_int64);
   }
 
   template <typename T>
   void ConvertValue(const ValuePtr &value, const AttrDeclType<std::vector<std::vector<T>>> &, const ShapeVector &shape,
-                    AclConverter &acl_converter, TensorParams *) {
+                    AclConverter *acl_converter, TensorParams *) {
     std::vector<T> array_list;
-    ConvertValueSequenceToList(value, array_list);
+    ConvertValueSequenceToList(value, &array_list);
     std::vector<std::vector<int64_t>> array_list_int64(shape[0], std::vector<int64_t>(shape[1], 0));
     for (int64_t i = 0; i < shape[0]; ++i) {
       array_list_int64[i].assign(array_list.begin() + i * shape[1], array_list.begin() + (i + 1) * shape[1]);
     }
-    MS_LOG(INFO) << "array_list_int64:" << array_list_int64;
-    acl_converter.AclRunnerAddAttr(attr_name_, array_list_int64);
+    MS_EXCEPTION_IF_NULL(acl_converter);
+    acl_converter->AclRunnerAddAttr(attr_name_, array_list_int64);
   }
 };
 
@@ -187,20 +192,20 @@ class AttrToInputConverter : public AttrHelper<AttrToInputConverter> {
   const tensor::TensorPtr &GetTensor() const { return tensor_; }
 
   template <typename T>
-  void ConvertValue(const ValuePtr &value, const AttrDeclType<T> &, AclConverter &, TensorParams *) {
+  void ConvertValue(const ValuePtr &value, const AttrDeclType<T> &, AclConverter *, TensorParams *) {
     tensor_ = std::make_shared<tensor::Tensor>(GetValue<T>(value));
     MS_EXCEPTION_IF_NULL(tensor_);
   }
 
-  void ConvertValue(const ValuePtr &value, const AttrDeclType<std::string> &, AclConverter &, TensorParams *) {
+  void ConvertValue(const ValuePtr &value, const AttrDeclType<std::string> &, AclConverter *, TensorParams *) {
     MS_LOG(EXCEPTION) << "Unsupported convert from string to input.";
   }
 
-  void ConvertValue(const ValuePtr &value, const AttrDeclType<::ge::DataType> &, AclConverter &, TensorParams *) {
+  void ConvertValue(const ValuePtr &value, const AttrDeclType<::ge::DataType> &, AclConverter *, TensorParams *) {
     MS_LOG(EXCEPTION) << "Unsupported convert from ::ge::DataType to input.";
   }
 
-  void ConvertValue(const ValuePtr &value, const AttrDeclType<int64_t> &, AclConverter &, TensorParams *param) {
+  void ConvertValue(const ValuePtr &value, const AttrDeclType<int64_t> &, AclConverter *, TensorParams *param) {
     auto real_val = static_cast<int32_t>(GetValue<int64_t>(value));
     tensor_ = std::make_shared<tensor::Tensor>(real_val);
     param->data_type = TypeId::kNumberTypeInt32;
@@ -208,26 +213,26 @@ class AttrToInputConverter : public AttrHelper<AttrToInputConverter> {
   }
 
   template <typename T>
-  void ConvertValue(const ValuePtr &value, const AttrDeclType<std::vector<T>> &, AclConverter &, TensorParams *param) {
+  void ConvertValue(const ValuePtr &value, const AttrDeclType<std::vector<T>> &, AclConverter *, TensorParams *) {
     std::vector<T> array_list;
-    ConvertValueSequenceToList(value, array_list);
+    ConvertValueSequenceToList(value, &array_list);
     tensor_ = std::make_shared<tensor::Tensor>(array_list);
     MS_EXCEPTION_IF_NULL(tensor_);
   }
 
-  void ConvertValue(const ValuePtr &value, const AttrDeclType<std::vector<std::string>> &, AclConverter &,
+  void ConvertValue(const ValuePtr &value, const AttrDeclType<std::vector<std::string>> &, AclConverter *,
                     TensorParams *) {
     MS_LOG(EXCEPTION) << "Unsupported convert from list_string to input.";
   }
 
-  void ConvertValue(const ValuePtr &value, const AttrDeclType<std::vector<float>> &, AclConverter &, TensorParams *) {
+  void ConvertValue(const ValuePtr &value, const AttrDeclType<std::vector<float>> &, AclConverter *, TensorParams *) {
     MS_LOG(EXCEPTION) << "Unsupported convert from list_float to input.";
   }
 
-  void ConvertValue(const ValuePtr &value, const AttrDeclType<std::vector<uint8_t>> &, AclConverter &,
+  void ConvertValue(const ValuePtr &value, const AttrDeclType<std::vector<uint8_t>> &, AclConverter *,
                     TensorParams *param) {
     std::vector<uint8_t> array_list;
-    ConvertValueSequenceToList(value, array_list);
+    ConvertValueSequenceToList(value, &array_list);
     std::vector<int32_t> array_list_int32;
     std::transform(array_list.begin(), array_list.end(), std::back_inserter(array_list_int32),
                    [](const uint8_t val) { return static_cast<int32_t>(val); });
@@ -236,10 +241,10 @@ class AttrToInputConverter : public AttrHelper<AttrToInputConverter> {
     MS_EXCEPTION_IF_NULL(tensor_);
   }
 
-  void ConvertValue(const ValuePtr &value, const AttrDeclType<std::vector<int64_t>> &, AclConverter &,
+  void ConvertValue(const ValuePtr &value, const AttrDeclType<std::vector<int64_t>> &, AclConverter *,
                     TensorParams *param) {
     std::vector<int64_t> array_list;
-    ConvertValueSequenceToList(value, array_list);
+    ConvertValueSequenceToList(value, &array_list);
     std::vector<int32_t> array_list_int32;
     std::transform(array_list.begin(), array_list.end(), std::back_inserter(array_list_int32),
                    [](const int64_t val) { return LongToInt(val); });
@@ -250,9 +255,9 @@ class AttrToInputConverter : public AttrHelper<AttrToInputConverter> {
 
   template <typename T>
   void ConvertValue(const ValuePtr &value, const AttrDeclType<std::vector<std::vector<T>>> &, const ShapeVector &shape,
-                    AclConverter &, TensorParams *param) {
+                    AclConverter *, TensorParams *) {
     std::vector<T> array_list;
-    ConvertValueSequenceToList(value, array_list);
+    ConvertValueSequenceToList(value, &array_list);
     tensor_ = std::make_shared<tensor::Tensor>(kNumberTypeInt64, shape);
     MS_EXCEPTION_IF_NULL(tensor_);
     auto data_ptr = tensor_->data_c();

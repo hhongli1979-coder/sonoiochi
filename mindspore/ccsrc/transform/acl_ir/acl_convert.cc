@@ -15,12 +15,11 @@
  */
 
 #include "transform/acl_ir/acl_convert.h"
-#include "include/common/utils/convert_utils.h"
-
 #include <map>
 #include <algorithm>
 #include "transform/acl_ir/acl_adapter_info.h"
 #include "transform/graph_ir/op_adapter_util.h"
+#include "include/common/utils/convert_utils.h"
 
 namespace mindspore::transform {
 namespace {
@@ -136,8 +135,10 @@ void DumpAclString(const aclDataType data_type, const ShapeVector &ori_shape, co
 
 template <typename ConvertType>
 void AttrHelper<ConvertType>::ConvertValueToRealType(const ValuePtr &value, const std::string &attr_name,
-                                                     AclConverter &acl_converter, TensorParams *param) {
+                                                     AclConverter *acl_converter, TensorParams *param) {
   MS_EXCEPTION_IF_NULL(value);
+  MS_EXCEPTION_IF_NULL(acl_converter);
+  MS_EXCEPTION_IF_NULL(param);
   attr_name_ = attr_name;
 
   auto sub_converter = static_cast<ConvertType *>(this);
@@ -170,11 +171,13 @@ void AttrHelper<ConvertType>::ConvertValueToRealType(const ValuePtr &value, cons
 }
 
 template <typename ConvertType>
-void AttrHelper<ConvertType>::ConvertListAttr(const ValuePtr &value, AclConverter &acl_converter, TensorParams *param) {
+void AttrHelper<ConvertType>::ConvertListAttr(const ValuePtr &value, AclConverter *acl_converter, TensorParams *param) {
+  MS_EXCEPTION_IF_NULL(acl_converter);
+  MS_EXCEPTION_IF_NULL(param);
   const auto &value_sequence = value->cast<ValueSequencePtr>()->value();
   ShapeVector shape;
   TypePtr type_ptr;
-  GetValueSequenceDataTypeAndShape(value_sequence, type_ptr, shape);
+  GetValueSequenceDataTypeAndShape(value_sequence, &type_ptr, &shape);
   MS_EXCEPTION_IF_NULL(type_ptr);
   TypeId type_id = type_ptr->type_id();
   if (param != nullptr) {
@@ -213,15 +216,17 @@ void AttrHelper<ConvertType>::ConvertListAttr(const ValuePtr &value, AclConverte
 }
 
 template <typename ConvertType>
-void AttrHelper<ConvertType>::GetValueSequenceDataTypeAndShape(const ValuePtrList &value_sequence, TypePtr &data_type,
-                                                               ShapeVector &shape) {
+void AttrHelper<ConvertType>::GetValueSequenceDataTypeAndShape(const ValuePtrList &value_sequence, TypePtr *data_type,
+                                                               ShapeVector *shape) {
+  MS_EXCEPTION_IF_NULL(data_type);
+  MS_EXCEPTION_IF_NULL(shape);
   if (value_sequence.size() == 0) {
     MS_LOG(EXCEPTION) << "value sequence is empty, failed to get data type";
   }
-  shape.push_back(value_sequence.size());
+  shape->push_back(value_sequence.size());
   auto val = value_sequence[0];
   if (val->isa<Scalar>()) {
-    data_type = val->type();
+    *data_type = val->type();
     MS_EXCEPTION_IF_NULL(data_type);
   }
   if (val->isa<ValueSequence>()) {
@@ -230,7 +235,7 @@ void AttrHelper<ConvertType>::GetValueSequenceDataTypeAndShape(const ValuePtrLis
   }
 }
 
-void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, std::map<uint32_t, tensor::TensorPtr> &host_inputs,
+void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, const std::map<uint32_t, tensor::TensorPtr> &host_inputs,
                                      const std::vector<AddressPtr> &inputs,
                                      const std::vector<TensorParams> &input_params) {
   auto &prim_name = prim->name();
@@ -307,7 +312,7 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
   auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
   auto flags = info->GetOutputMappingFlags();
 
-  // pre-allocate output bufer
+  // pre-allocate output buffer
   size_t num_max_outputs = ((flags & GeTensorInfo::kDynamicParam) ? outputs.size() : info->GetNumOutputsOfMsOpProto());
   output_str_.clear();
   output_str_.resize(num_max_outputs);
@@ -361,9 +366,9 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
 
 void AclConverter::ConvertAttrToAclInput(const mindspore::HashMap<std::string, ValuePtr> &attrs,
                                          const std::string &kernel_name,
-                                         std::map<uint32_t, tensor::TensorPtr> &inputs_on_host,
-                                         std::vector<TensorParams> &params) {
+                                         std::map<uint32_t, tensor::TensorPtr> *inputs_on_host) {
   MS_LOG(DEBUG) << "Start convert attr to acl input";
+  MS_EXCEPTION_IF_NULL(inputs_on_host);
   auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
   for (const auto &[input_idx, ms_attr_name] : info->attr_input_map()) {
     auto iter = attrs.find(ms_attr_name);
@@ -390,9 +395,9 @@ void AclConverter::ConvertAttrToAclInput(const mindspore::HashMap<std::string, V
     AttrToInputConverter attr_coverter;
     TensorParams new_params;
     AclDumpString dump_str;
-    attr_coverter.ConvertValueToRealType(iter->second, ms_attr_name, *this, &new_params);
+    attr_coverter.ConvertValueToRealType(iter->second, ms_attr_name, this, &new_params);
     auto input_tensor = attr_coverter.GetTensor();
-    inputs_on_host.emplace(std::pair{input_idx, input_tensor});
+    inputs_on_host->emplace(std::pair{input_idx, input_tensor});
     auto [acl_desc, acl_data] = ConvertTensorToAclDesc(input_tensor, new_params, ge_input_info.name, true, &dump_str);
     input_str_[acl_real_input_idx] = dump_str;
     runner_.SetInput(acl_real_input_idx, acl_desc, acl_data);
@@ -417,7 +422,7 @@ void AclConverter::ConvertInputToAclAttr(const std::map<uint32_t, tensor::Tensor
     info->GetGeAttrValueByMsInputValue(input_idx, tensor_value, ge_attr_value);
 
     AttrConverter attr_coverter;
-    attr_coverter.ConvertValueToRealType(ge_attr_value, attr_name, *this);
+    attr_coverter.ConvertValueToRealType(ge_attr_value, attr_name, this);
   }
   MS_LOG(DEBUG) << "Convert input to acl attr over";
 }
@@ -435,7 +440,7 @@ void AclConverter::ConvertToAclAttr(const mindspore::HashMap<std::string, ValueP
       attr_value = attrs.at(ms_attr_name);
     }
     ValuePtr ge_attr_value;
-    info->GetGeAttrValueByMsAttrValue(ms_attr_name, attr_value, ge_attr_value);
+    info->GetGeAttrValueByMsAttrValue(ms_attr_name, attr_value, &ge_attr_value);
 
     // Dump Info
     std::stringstream ss;
@@ -443,7 +448,7 @@ void AclConverter::ConvertToAclAttr(const mindspore::HashMap<std::string, ValueP
     (void)ms_attr_str->emplace_back(ss.str());
 
     AttrConverter attr_coverter;
-    attr_coverter.ConvertValueToRealType(ge_attr_value, ge_attr_name, *this);
+    attr_coverter.ConvertValueToRealType(ge_attr_value, ge_attr_name, this);
   }
   MS_LOG(INFO) << "convert mindspore attr to acl attr over";
 }

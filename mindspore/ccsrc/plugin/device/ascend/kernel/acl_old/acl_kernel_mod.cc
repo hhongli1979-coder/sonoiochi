@@ -31,7 +31,6 @@
 namespace mindspore {
 namespace acl {
 namespace {
-const char kNAttrName[] = "N";
 const mindspore::HashSet<std::string> kAclUnConst = {kScatterNdOpName};
 
 std::map<uint32_t, tensor::TensorPtr> CheckValueDependEdge(
@@ -339,8 +338,7 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
   if (need_skip_execute_) {
     // Skip reduce if axis is a empty Tensor (shape = 0)
     MS_LOG(INFO) << "The node " << node->fullname_with_scope() << " need skip.";
-    // cppcheck-suppress unreadVariable
-    auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
+    auto lock = device::KernelRuntime::LockRuntime(stream_ptr);  // cppcheck-suppress unreadVariable
     rtError_t status = aclrtMemcpyAsync(outputs[0]->addr, inputs[0]->size, inputs[0]->addr, inputs[0]->size,
                                         ACL_MEMCPY_DEVICE_TO_DEVICE, stream_ptr);
     if (status != RT_ERROR_NONE) {
@@ -372,8 +370,7 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
   ProcessAttribute(op_desc_ptr, input_names);
   op_desc_ptr->ClearNullTensor();
 
-  // cppcheck-suppress unreadVariable
-  auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
+  auto lock = device::KernelRuntime::LockRuntime(stream_ptr);  // cppcheck-suppress unreadVariable
   // Current enable binary->fuzz->stable mode.
   auto set_compile_flag = ACL_SUCCESS;
   if (is_dynamic_) {

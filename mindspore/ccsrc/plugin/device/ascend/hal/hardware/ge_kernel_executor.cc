@@ -52,8 +52,7 @@ using mindspore::profiler::ascend::MemoryProfiling;
 namespace mindspore::device::ascend {
 namespace {
 std::pair<KernelType, std::vector<std::shared_ptr<kernel::KernelBuildInfo>>> QueryKernelType(const AnfNodePtr &node) {
-  auto kernel_type = KernelType::UNKNOWN_KERNEL_TYPE;
-  kernel_type = transform::AclHelper::GetKernelInfoFromGe(node);
+  auto kernel_type = transform::AclHelper::GetKernelInfoFromGe(node);
   if (kernel_type != KernelType::UNKNOWN_KERNEL_TYPE) {
     return {kernel_type, {}};
   }

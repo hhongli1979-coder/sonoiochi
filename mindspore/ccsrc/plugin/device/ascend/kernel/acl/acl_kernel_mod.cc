@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/kernel/acl/acl_kernel_mod.h"
-
+#include <functional>
+#include <algorithm>
 #include <vector>
 #include <map>
 #include <set>

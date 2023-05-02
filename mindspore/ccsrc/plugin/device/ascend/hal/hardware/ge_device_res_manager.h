@@ -62,5 +62,4 @@ class GeDeviceResManager : public DeviceResManager {
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
-
 #endif  // MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_DEVICE_RES_MANAGER_H_

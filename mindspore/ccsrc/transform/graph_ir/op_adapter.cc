@@ -710,19 +710,21 @@ int OpAdapterImpl::setAttr(const OperatorPtr &op, const uint32_t &input_idx, con
   return static_cast<int>(NOT_FOUND);
 }
 
-int OpAdapterImpl::getAttr(const OperatorPtr &op, const std::string &attr_key, ValuePtr &attr_value) {
+int OpAdapterImpl::getAttr(const OperatorPtr &op, const std::string &attr_key, ValuePtr *attr_value) {
+  MS_EXCEPTION_IF_NULL(attr_value);
   auto it = attr_map_.find(attr_key);
   if (it != attr_map_.end()) {
-    it->second.get_attr(op, &attr_value);
+    it->second.get_attr(op, attr_value);
     return static_cast<int>(SUCCESS);
   }
   return static_cast<int>(NOT_FOUND);
 }
 
-int OpAdapterImpl::getAttr(const OperatorPtr &op, const uint32_t &input_idx, ValuePtr &attr_value) {
+int OpAdapterImpl::getAttr(const OperatorPtr &op, const uint32_t &input_idx, ValuePtr *attr_value) {
+  MS_EXCEPTION_IF_NULL(attr_value);
   auto it = input_attr_map_.find(input_idx);
   if (it != input_attr_map_.end()) {
-    it->second.get_attr(op, &attr_value);
+    it->second.get_attr(op, attr_value);
     return static_cast<int>(SUCCESS);
   }
   return static_cast<int>(NOT_FOUND);

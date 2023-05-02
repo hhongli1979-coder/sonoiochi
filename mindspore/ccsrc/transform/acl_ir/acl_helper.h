@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_ACL_IR_ACL_HELPER_H_
 #define MINDSPORE_CCSRC_TRANSFORM_ACL_IR_ACL_HELPER_H_
 
+#include <vector>
+#include <string>
 #include "ir/anf.h"
 #include "ir/tensor.h"
 #include "kernel/kernel.h"
