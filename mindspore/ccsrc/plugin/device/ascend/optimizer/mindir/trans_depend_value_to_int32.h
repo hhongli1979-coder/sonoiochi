@@ -23,10 +23,11 @@
 namespace mindspore::opt {
 class TransDependValueToInt32 : public PatternProcessPass {
  public:
-  explicit TransDependValueToInt32(bool multigraph = true) : PatternProcessPass("trans_depend_value_to_int32", multigraph) {}
+  explicit TransDependValueToInt32(bool multigraph = true)
+      : PatternProcessPass("trans_depend_value_to_int32", multigraph) {}
   ~TransDependValueToInt32() override = default;
 
   const AnfNodePtr Process(const FuncGraphPtr &graph, const AnfNodePtr &node, const EquivPtr &) const override;
 };
-}  // namespace mindspore
+}  // namespace mindspore::opt
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_MINDIR_TRANS_DEPEND_VALUE_TO_INT32_

@@ -554,7 +554,8 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
     auto cpu_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {kCPUDevice, device_context->device_context_key().device_id_});
     MS_EXCEPTION_IF_NULL(cpu_device_context);
-    auto cpu_executor = dynamic_cast<device::cpu::CPUKernelExecutor *>(cpu_device_context->GetKernelExecutor(false).get());
+    auto cpu_executor =
+      dynamic_cast<device::cpu::CPUKernelExecutor *>(cpu_device_context->GetKernelExecutor(false).get());
     MS_EXCEPTION_IF_NULL(cpu_executor);
     cpu_executor->RebuildKernelSelectBackoffOp(graph->execution_order());
   }

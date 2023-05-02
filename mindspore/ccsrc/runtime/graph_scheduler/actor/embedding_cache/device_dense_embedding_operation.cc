@@ -287,7 +287,7 @@ bool DeviceDenseEmbeddingOperation::LookupDeviceCache(void *indices, void *embed
   MS_ERROR_IF_NULL(device_context_);
   MS_ERROR_IF_NULL(device_context_->GetKernelExecutor(false));
   auto ret = device_context_->GetKernelExecutor(false)->LaunchKernel(embedding_cache_lookup_node_, kernel_inputs, {},
-                                                             kernel_outputs, stream_id_);
+                                                                     kernel_outputs, stream_id_);
   if (!ret) {
     MS_LOG(ERROR) << "Launch kernel: " << embedding_cache_lookup_node_->fullname_with_scope() << " failed.";
     return false;
@@ -338,7 +338,7 @@ bool DeviceDenseEmbeddingOperation::UpdateDeviceCache(void *indices, void *updat
   MS_ERROR_IF_NULL(device_context_);
   MS_ERROR_IF_NULL(device_context_->GetKernelExecutor(false));
   auto ret = device_context_->GetKernelExecutor(false)->LaunchKernel(embedding_cache_update_node_, kernel_inputs, {},
-                                                             kernel_outputs, stream_id_);
+                                                                     kernel_outputs, stream_id_);
   if (!ret) {
     MS_LOG(ERROR) << "Launch kernel: " << embedding_cache_update_node_->fullname_with_scope() << " failed.";
     return false;

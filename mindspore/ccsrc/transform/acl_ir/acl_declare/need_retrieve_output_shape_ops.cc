@@ -22,4 +22,3 @@ REGISTER_ACL_OP(MaskedSelect).SetNeedRetrieveOutputShape();
 REGISTER_ACL_OP(Unique).SetNeedRetrieveOutputShape();
 }  // namespace transform
 }  // namespace mindspore
-
