@@ -57,12 +57,12 @@ class AclAdapterInfo {
     return *this;
   }
 
-  AclAdapterInfo &Set3D() {
+  AclAdapterInfo &set_is_3d_ops() {
     is_3d_ops_ = true;
     return *this;
   }
 
-  AclAdapterInfo &SetNeedRetrieveOutputShape() {
+  AclAdapterInfo &set_is_need_retrieve_output_shape() {
     is_need_retrieve_output_shape_ = true;
     return *this;
   }

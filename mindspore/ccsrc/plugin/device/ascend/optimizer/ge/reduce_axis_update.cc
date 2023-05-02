@@ -45,9 +45,9 @@ tensor::TensorPtr CreateTensor(const std::vector<int64_t> &values) {
   tensor->set_device_info(device_info);
   auto data_ptr = tensor->data_c();
   MS_EXCEPTION_IF_NULL(data_ptr);
-  auto elem_num = values.size() * data_length;
-  if (elem_num != 0) {
-    auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->data().nbytes()), values.data(), elem_num);
+  auto buffer_size = values.size() * data_length;
+  if (buffer_size != 0) {
+    auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->data().nbytes()), values.data(), buffer_size);
     if (ret_code != EOK) {
       MS_LOG(EXCEPTION) << "Failed to copy data into tensor, memcpy_s errorno: " << ret_code;
     }
