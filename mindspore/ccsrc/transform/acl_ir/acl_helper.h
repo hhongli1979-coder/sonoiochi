@@ -19,18 +19,21 @@
 
 #include <vector>
 #include <string>
+#include <memory>
 #include "ir/anf.h"
 #include "ir/tensor.h"
 #include "kernel/kernel.h"
 
 namespace mindspore {
 namespace transform {
+class GeAdapterInfo;
+
 class AclHelper {
  public:
   static bool CheckDefaultSupportFormat(const string &format);
 
-  static KernelType GetKernelInfoByInputs(const CNodePtr &cnode, GeAdapterInfoPtr info);
-  static KernelType GetKernelInfoByOutputs(const AnfNodePtr &node, GeAdapterInfoPtr info);
+  static KernelType GetKernelInfoByInputs(const CNodePtr &cnode, const std::shared_ptr<GeAdapterInfo> &info);
+  static KernelType GetKernelInfoByOutputs(const AnfNodePtr &node, const std::shared_ptr<GeAdapterInfo> &info);
   static KernelType GetKernelInfoFromGe(const AnfNodePtr &node);
 
   static void GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std::string> *input_formats,
@@ -45,6 +48,7 @@ class AclHelper {
 
   static bool NeedCheckAttrToInput(const CNodePtr &node, const mindspore::HashMap<size_t, std::string> &attr_input_map,
                                    size_t index);
+  static std::string GetFormatFromAttr(const PrimitivePtr &primitive);
 };
 }  // namespace transform
 }  // namespace mindspore

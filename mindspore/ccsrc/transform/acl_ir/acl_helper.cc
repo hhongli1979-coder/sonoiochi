@@ -15,7 +15,8 @@
  */
 
 #include "transform/acl_ir/acl_helper.h"
-
+#include <set>
+#include <string>
 #include "include/common/utils/utils.h"
 #include "include/transform/graph_ir/types.h"
 #include "include/api/data_type.h"
@@ -58,9 +59,9 @@ bool AclHelper::CheckDefaultSupportFormat(const string &format) {
   return default_support.find(format) != default_support.end();
 }
 
-KernelType AclHelper::GetKernelInfoByInputs(const CNodePtr &cnode, GeAdapterInfoPtr info) {
+KernelType AclHelper::GetKernelInfoByInputs(const CNodePtr &cnode, const std::shared_ptr<GeAdapterInfo> &info) {
   auto input_supported_dtypes = info->input_supported_dtypes();
-  size_t num_real_inputs = common::AnfAlgo::GetInputTensorNum(node);
+  size_t num_real_inputs = common::AnfAlgo::GetInputTensorNum(cnode);
   size_t ms_real_idx = 0;  // index of actual input argument
   for (size_t ms_proto_idx = 0; ms_proto_idx < info->GetNumInputsOfMsOpProto(); ++ms_proto_idx) {
     MS_LOG(INFO) << "XXX input:" << ms_proto_idx << " ---" << input_supported_dtypes[ms_proto_idx];
@@ -78,13 +79,13 @@ KernelType AclHelper::GetKernelInfoByInputs(const CNodePtr &cnode, GeAdapterInfo
     // skip input which will be converted to attribute, or some extra inputs defined by mindspore, such as AvgPoolGrad
     if (!opt_ge_input_info.has_value()) {
       MS_LOG(INFO) << "Unsupported op prototype input idx:" << ms_proto_idx
-                   << " of node:" << node->fullname_with_scope();
+                   << " of node:" << cnode->fullname_with_scope();
       ms_real_idx += 1;
       continue;
     }
 
     auto &ge_input_info = opt_ge_input_info.value();
-    auto base_type = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, ms_real_idx);
+    auto base_type = common::AnfAlgo::GetPrevNodeOutputInferDataType(cnode, ms_real_idx);
     if (!std::any_of(
           input_supported_dtypes[ms_proto_idx].begin(), input_supported_dtypes[ms_proto_idx].end(),
           [base_type, ge_input_info](const ::ge::DataType ge_type) { return ConvertGeType(ge_type) == base_type; })) {
@@ -93,7 +94,7 @@ KernelType AclHelper::GetKernelInfoByInputs(const CNodePtr &cnode, GeAdapterInfo
         continue;
       }
       MS_LOG(INFO) << "Unsupported input dtype:" << TypeIdLabel(base_type)
-                   << " in ACL, node:" << node->fullname_with_scope();
+                   << " in ACL, node:" << cnode->fullname_with_scope();
       return UNKNOWN_KERNEL_TYPE;
     }
 
@@ -103,7 +104,7 @@ KernelType AclHelper::GetKernelInfoByInputs(const CNodePtr &cnode, GeAdapterInfo
         dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrDynInputSizes);
       }
       if (dyn_input_sizes.size() != 1) {
-        MS_LOG(EXCEPTION) << "Attribute of " << node->fullname_with_scope() << " is " << dyn_input_sizes
+        MS_LOG(EXCEPTION) << "Attribute of " << cnode->fullname_with_scope() << " is " << dyn_input_sizes
                           << ", of which size is not 1";
       }
       ms_real_idx += dyn_input_sizes[0];
@@ -115,7 +116,7 @@ KernelType AclHelper::GetKernelInfoByInputs(const CNodePtr &cnode, GeAdapterInfo
   return ACL_KERNEL;
 }
 
-KernelType AclHelper::GetKernelInfoByOutputs(const AnfNodePtr &node, GeAdapterInfoPtr info) {
+KernelType AclHelper::GetKernelInfoByOutputs(const AnfNodePtr &node, const std::shared_ptr<GeAdapterInfo> &info) {
   auto output_supported_dtypes = info->output_supported_dtypes();
   auto output_flags = info->GetOutputMappingFlags();
   size_t output_num = ((output_flags & GeTensorInfo::kDynamicParam) == 0) ? info->GetNumOutputsOfMsOpProto()
@@ -160,8 +161,8 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
 
-  // TODO: for excuded nodes, acl have some bugs
-  const static std::set<std::string> excuded_nodes = {prim::kCTCLoss};
+  // TODO(acl): for excuded nodes, acl have some bugs
+  static const std::set<std::string> excuded_nodes = {prim::kCTCLoss};
   std::string name = GetCNodeFuncName(cnode);
   if (excuded_nodes.count(name) != 0) {
     return KernelType::UNKNOWN_KERNEL_TYPE;
