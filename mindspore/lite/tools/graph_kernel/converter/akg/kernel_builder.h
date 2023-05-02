@@ -26,7 +26,7 @@ class KernelBuilder : public opt::Pass {
   ~KernelBuilder() override = default;
 
   AnfNodePtr CreateCustomOp(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
-
+  ParameterPtr GenerateAkgKernelNodes(const FuncGraphPtr &func_graph) override;
   bool Run(const FuncGraphPtr &func_graph) override;
 };
 }  // namespace mindspore::graphkernel

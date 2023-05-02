@@ -33,7 +33,7 @@
 
 namespace mindspore::graphkernel {
 namespace {
-void BuildAKGKernel(const std::vector<AnfNodePtr> &node_list) {
+ParameterPtr BuildAKGKernel(const std::vector<AnfNodePtr> &node_list, const FuncGraphPtr &func_graph) {
   AnfNodePtrList anf_list;
   for (auto &node : node_list) {
     if (AnfUtils::IsGraphKernel(node)) {
@@ -47,6 +47,7 @@ void BuildAKGKernel(const std::vector<AnfNodePtr> &node_list) {
   if (!gk.CompileJsonsInAnfnodes(anf_list)) {
     MS_LOG(EXCEPTION) << "Graph kernel compile fail";
   }
+  return gk.GenerateAkgKernelNodes(func_graph);
 }
 
 std::string GetCNodeDynamicInputIndex(const CNodePtr &cnode) {
@@ -170,7 +171,7 @@ bool KernelBuilder::Run(const FuncGraphPtr &func_graph) {
     }
   }
 
-  BuildAKGKernel(node_list);
+  auto akg_node = BuildAKGKernel(node_list,func_graph);
   auto manager = Manage(func_graph, true);
   MS_EXCEPTION_IF_NULL(manager);
   for (auto &node : node_list) {
@@ -183,6 +184,9 @@ bool KernelBuilder::Run(const FuncGraphPtr &func_graph) {
       MS_LOG(EXCEPTION) << "Create custom op fail for " << cnode->fullname_with_scope();
     }
     manager->Replace(node, custom_cnode);
+      if(akg_node != nullptr){
+      manager->AddEdge(custom_cnode,akg_node);
+    }
     changed = true;
   }
   return changed;

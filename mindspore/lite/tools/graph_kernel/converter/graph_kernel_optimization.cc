@@ -130,9 +130,30 @@ void GraphKernelOptimizer::Run(const FuncGraphPtr &func_graph) {
   (void)optimizer->Optimize(func_graph);
 }
 
-void GraphKernelOptimize(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param) {
-  if (graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
-    GraphKernelOptimizer(param).Run(func_graph);
+lite::STATUS GraphKernelOptimize(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param) {
+#ifndef Debug
+  try {
+#endif
+    if (!param->graphKernelParam.graph_kernel_flags.empty()) {
+      std::map<std::string, std::string> jit_config;
+      jit_config["graph_kernel_flags"] = param->graphKernelParam.graph_kernel_flags;
+      graphkernel::GraphKernelFlags::SaveJitConfig(jit_config);
+    }
+    if (graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
+      MS_LOG(INFO) << "Run graphkernel optimization begin.";
+      auto p = param;
+      if (p == nullptr) {
+        p = std::make_shared<ConverterPara>();
+        p->device = "Ascend";
+      }
+      graphkernel::GraphKernelOptimizer(p).Run(func_graph);
+      MS_LOG(INFO) << "Run graphkernel optimization end.";
+    }
+    return lite::RET_OK;
+#ifndef Debug
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << e.what();
+    return lite::RET_ERROR;
   }
 }
 }  // namespace mindspore::graphkernel

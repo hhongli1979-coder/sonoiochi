@@ -197,6 +197,12 @@ void GraphKernelFlags::SaveJitConfig(const std::map<std::string, std::string> &j
 std::pair<std::string, bool> GraphKernelFlags::GetGraphKernelConfig() {
 #ifdef MSLITE_ENABLE_GRAPH_KERNEL
   auto flags = common::GetEnv("MS_GRAPH_KERNEL_FLAGS");
+  if (flags.empty()) {
+    const auto &jit_config = GetJitConfig();
+    if (jit_config.count("graph_kernel_flags")) {
+      flags = jit_config.at("graph_kernel_flags");
+    }
+  }
   return std::make_pair(flags, false);
 #else
   const auto &jit_config = GetJitConfig();

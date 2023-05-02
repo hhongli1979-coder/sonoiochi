@@ -40,6 +40,10 @@ struct CpuOptionCfg {
   std::string instruction;
 };
 
+struct GraphKernelCfg {
+  std::string graph_kernel_flags;
+};
+
 struct ConverterPara {
   converter::FmkType fmk_type;
   std::string model_file;
@@ -87,6 +91,7 @@ struct ConverterPara {
   ParallelSplitConfig parallel_split_config;
   std::string device;
   CpuOptionCfg cpuOptionCfgParam;
+  GraphKernelCfg graphKernelParam;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_CXX_API_CONVERTER_PARA_H_
