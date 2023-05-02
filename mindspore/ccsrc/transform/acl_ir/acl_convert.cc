@@ -419,7 +419,7 @@ void AclConverter::ConvertInputToAclAttr(const std::map<uint32_t, tensor::Tensor
     }
     auto tensor_value = CreateValueFromTensor(iter->second);
     ValuePtr ge_attr_value;
-    info->GetGeAttrValueByMsInputValue(input_idx, tensor_value, ge_attr_value);
+    info->GetGeAttrValueByMsInputValue(input_idx, tensor_value, &ge_attr_value);
 
     AttrConverter attr_coverter;
     attr_coverter.ConvertValueToRealType(ge_attr_value, attr_name, this);
