@@ -49,6 +49,7 @@
 #include "frontend/parallel/pass/overlap_recompute_and_grad_model_parallel.h"
 #include "frontend/parallel/pass/overlap_gradmatmul_and_gradallreduce.h"
 #include "frontend/parallel/pass/split_matmul_comm_elementwise_fp.h"
+#include "frontend/parallel/pass/split_layernorm_comm_fp.h"
 #include "frontend/optimizer/recompute.h"
 #include "frontend/optimizer/slice_activation_in_recompute.h"
 #include "frontend/optimizer/comm_op_attrs.h"
@@ -680,6 +681,12 @@ bool SplitMatmulCommElementwiseOpFpPass(const ResourcePtr &resource) {
   return true;
 }
 
+bool SplitLayerNormCommFpPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::SplitLayerNormCommFp(resource->func_graph());
+  return true;
+}
+
 bool CommOpAddAttrs(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   opt::CommOpAttrs(resource->func_graph());
@@ -942,6 +949,7 @@ std::vector<PassItem> kVmPasses = {{"py_interpret_to_execute", PyInterpretToExec
                                    {"overlap_opt_shard_in_pipeline", OverlapOptShardInPipelinePass},
                                    {"overlap_recompute_and_grad_model_parallel", OverlapRecomputeAndGradModelParallel},
                                    {"split_matmul_comm_elemetwise", SplitMatmulCommElementwiseOpFpPass},
+                                   {"split_layernorm_comm", SplitLayerNormCommFpPass},
                                    // The pass cache hccl group, so the hccl group should be created before the pass
                                    {"overlap_grad_matmul_and_grad_allreduce", OverlapGradMatmulAndGradAllreduce},
                                    {"handle_group_info", HandleGroupInfoPass}};
