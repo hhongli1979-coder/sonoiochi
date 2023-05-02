@@ -138,7 +138,6 @@ void AttrHelper<ConvertType>::ConvertValueToRealType(const ValuePtr &value, cons
                                                      AclConverter *acl_converter, TensorParams *param) {
   MS_EXCEPTION_IF_NULL(value);
   MS_EXCEPTION_IF_NULL(acl_converter);
-  MS_EXCEPTION_IF_NULL(param);
   attr_name_ = attr_name;
 
   auto sub_converter = static_cast<ConvertType *>(this);
