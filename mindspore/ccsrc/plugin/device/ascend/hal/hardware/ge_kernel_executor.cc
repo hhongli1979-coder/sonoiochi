@@ -103,17 +103,17 @@ TypeId GetInputDeviceType(const AnfNodePtr &kernel_node, size_t input_idx) {
   if (kernel_info != nullptr && kernel_info->select_kernel_build_info() != nullptr) {
     type = AnfAlgo::GetPrevNodeOutputDeviceDataType(kernel_node, input_idx);
     if (type == kTypeUnknown) {
-      MS_LOG(WARNING) << "This node kernel build info in valid, it may be parameter or value node: "
-                      << kernel_node->DebugString() << ", idx: " << input_idx
-                      << ", input node: " << input_node->DebugString();
+      MS_LOG(INFO) << "This node kernel build info in valid, it may be parameter or value node: "
+                   << kernel_node->DebugString() << ", idx: " << input_idx
+                   << ", input node: " << input_node->DebugString();
       type = common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, input_idx);
       auto build_info = kernel_info->GetMutableSelectKernelBuildInfo();
       MS_EXCEPTION_IF_NULL(build_info);
       build_info->SetOutputDeviceType(type, idx);
     }
   } else {
-    MS_LOG(ERROR) << "Node no build info, node name: " << kernel_node->DebugString() << ", idx: " << input_idx
-                  << ", input node: " << input_node->DebugString();
+    MS_LOG(INFO) << "Node no build info, node name: " << kernel_node->DebugString() << ", idx: " << input_idx
+                 << ", input node: " << input_node->DebugString();
     type = common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, input_idx);
   }
   return type;
@@ -277,23 +277,23 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
 
 void GeKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
   // build kernel mod
-  MS_LOG(INFO) << "Status record: start create kernel.";
+  MS_LOG(DEBUG) << "Status record: start create kernel.";
   PROF_START(create_kernel);
   auto ret = GenerateKernelMod(nodes);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Kernel build error.";
   }
   PROF_END(create_kernel);
-  MS_LOG(INFO) << "Status record: end create kernel.";
+  MS_LOG(DEBUG) << "Status record: end create kernel.";
 }
 
 void GeKernelExecutor::LaunchDeviceLibrary() {
-  MS_LOG(INFO) << "Status record: start launch device library.";
+  MS_LOG(DEBUG) << "Status record: start launch device library.";
   auto ret = mindspore::kernel::AicpuOpKernelLoad::GetInstance().LaunchAicpuKernelSo();
   if (!ret) {
     MS_LOG(EXCEPTION) << "Cust aicpu kernel so load failed.";
   }
-  MS_LOG(INFO) << "Status record: end launch device library.";
+  MS_LOG(DEBUG) << "Status record: end launch device library.";
 }
 
 void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
@@ -346,8 +346,8 @@ bool GeKernelExecutor::MemoryCopyAsync(const CNodePtr &node, const vector<Addres
                                        const vector<AddressPtr> &outputs) const {
   MS_LOG(DEBUG) << "Launch MemoryCopyAsync instead for kernel " << node->fullname_with_scope();
   if (inputs.size() != 1 || outputs.size() != 1) {
-    MS_LOG(WARNING) << "Kernel " << node->fullname_with_scope() << " input output size should be 1 but"
-                    << " input size is:" << inputs.size() << " output size is:" << outputs.size();
+    MS_LOG(INFO) << "Kernel " << node->fullname_with_scope() << " input output size should be 1 but"
+                 << " input size is:" << inputs.size() << " output size is:" << outputs.size();
   }
 
   const auto stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
