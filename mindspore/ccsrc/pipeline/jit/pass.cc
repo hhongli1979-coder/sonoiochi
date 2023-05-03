@@ -713,6 +713,7 @@ bool AddCacheEmbeddingPass(const ResourcePtr &resource) {
                   [&args_spec_list](const AnfNodePtr &node) { args_spec_list.push_back(node->abstract()); });
     func_graph = pipeline::Renormalize(resource, func_graph, args_spec_list);
   }
+  MS_LOG(INFO) << "useless debug info";
   return true;
 }
 
