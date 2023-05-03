@@ -56,7 +56,7 @@ TEST_F(TestHWSplitFission, test_split_fission_divided_by_3) {
 
   FuncGraphPtr g_after = get_py_fun_.CallAndParseRet("test_split_fission", "after");
   EXPECT_TRUE(CheckEqualGraph(g_after, new_graph));
-  context->set_param<std::string>(MS_CTX_DEVICE_TARGET, kAscendDevice);
+  context->set_param<std::string>(MS_CTX_DEVICE_TARGET, orig_deivce);
 }
 }  // namespace opt
 }  // namespace mindspore
