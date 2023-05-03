@@ -64,7 +64,6 @@ KernelType AclHelper::GetKernelInfoByInputs(const CNodePtr &cnode, const std::sh
   size_t num_real_inputs = common::AnfAlgo::GetInputTensorNum(cnode);
   size_t ms_real_idx = 0;  // index of actual input argument
   for (size_t ms_proto_idx = 0; ms_proto_idx < info->GetNumInputsOfMsOpProto(); ++ms_proto_idx) {
-    MS_LOG(INFO) << "XXX input:" << ms_proto_idx << " ---" << input_supported_dtypes[ms_proto_idx];
     // skip attribute converted input
     if (NeedCheckAttrToInput(cnode, info->attr_input_map(), ms_proto_idx)) {
       MS_LOG(INFO) << "Op prototype input idx:" << ms_proto_idx << " is attr to input, skip check";
@@ -124,8 +123,6 @@ KernelType AclHelper::GetKernelInfoByOutputs(const AnfNodePtr &node, const std::
 
   auto is_support = [&node, &output_supported_dtypes](size_t i) {
     auto base_type = common::AnfAlgo::GetOutputInferDataType(node, i);
-    // TODO(XXX): REMOVE
-    MS_LOG(INFO) << "XXX output:" << i << " ---" << output_supported_dtypes[i];
     if (!std::any_of(output_supported_dtypes[i].begin(), output_supported_dtypes[i].end(),
                      [base_type](const ::ge::DataType ge_type) { return ConvertGeType(ge_type) == base_type; })) {
       MS_LOG(INFO) << "Unsupported output dtype:" << TypeIdLabel(base_type)

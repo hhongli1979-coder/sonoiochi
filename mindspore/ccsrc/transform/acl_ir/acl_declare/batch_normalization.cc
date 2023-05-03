@@ -56,7 +56,7 @@ REGISTER_ACL_OP(BNTrainingReduceGrad)
   .Output(0, {"NCHW"}, {"NCHW"}, "NCH");
 
 REGISTER_ACL_OP(BNInfer)
-  .Input(0, {"NCHW"}, {"NCHW"}, "NCH")
+  .Input(0, {"NCHW"}, {"NCHW", "HC1HWC0"}, "NCH")
   .Input(1, {"NCHW"}, {"NCHW"})
   .Input(2, {"NCHW"}, {"NCHW"})
   .Input(3, {"NCHW"}, {"NCHW"})
