@@ -1593,12 +1593,13 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
     }
   }
 #endif
+#ifdef WITH_BACKEND
   // Compile the ANF graph
   (void)actions.emplace_back(std::make_pair("task_emit", TaskEmitAction));
 
   // Execute the graph
   (void)actions.emplace_back(std::make_pair("execute", ExecuteAction));
-
+#endif  // #ifdef WITH_BACKEND
   return actions;
 }
 
