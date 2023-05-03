@@ -107,9 +107,9 @@ std::string AclTensorDescString(const AclDumpString &desc) {
   ss << ", Device Format = " << desc.dev_format;
   ss << ", Device Shape = " << desc.dev_shape;
   ss << ", Tensor Type = ";
-  if (desc.tensor_type == 0) {
+  if (desc.tensor_type == AclDumpString::TensorType::kDeviceTensor) {
     ss << "Device Tensor";
-  } else if (desc.tensor_type == 1) {
+  } else if (desc.tensor_type == AclDumpString::TensorType::kNullTensor) {
     ss << "Null Tensor";
   } else {
     ss << "Host Tensor";
@@ -124,11 +124,11 @@ void DumpAclString(const aclDataType data_type, const ShapeVector &ori_shape, co
   dump->dev_format = aclFormatToStr(dev_format);
   dump->ori_shape = VectorToString(ori_shape);
   dump->dev_shape = VectorToString(dev_shape);
-  dump->tensor_type = 0;
+  dump->tensor_type = AclDumpString::TensorType::kDeviceTensor;
   if (ori_format == ACL_FORMAT_UNDEFINED && dev_format == ACL_FORMAT_UNDEFINED) {
-    dump->tensor_type = 1;
+    dump->tensor_type = AclDumpString::TensorType::kNullTensor;
   } else if (dev_format == ACL_FORMAT_UNDEFINED) {
-    dump->tensor_type = 2;
+    dump->tensor_type = AclDumpString::TensorType::kHostTensor;
   }
 }
 }  // namespace
@@ -239,7 +239,6 @@ void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, const std::map<ui
   auto &prim_name = prim->name();
   auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
   auto flags = info->GetInputMappingFlags();
-
   if ((flags & GeTensorInfo::kEmptyParam) != 0) {
     return;
   }

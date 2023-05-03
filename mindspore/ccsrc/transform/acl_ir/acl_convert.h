@@ -50,7 +50,11 @@ struct AclDumpString {
   std::string dev_shape;
   std::string ori_format;
   std::string dev_format;
-  int tensor_type;
+  enum class TensorType {
+    kDeviceTensor = 0,
+    kNullTensor = 1,
+    kHostTensor = 2,
+  } tensor_type;
 };
 
 class AclConverter {
