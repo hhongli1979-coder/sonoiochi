@@ -17,6 +17,7 @@
 #include "nnacl/kernel/init_vs_kernels.h"
 #include "nnacl/kernel/activation.h"
 #include "nnacl/kernel/arithmetic.h"
+#include "nnacl/kernel/arithmetic_compare.h"
 #include "nnacl/kernel/biasadd.h"
 #include "nnacl/kernel/clip.h"
 #include "nnacl/kernel/concat.h"
@@ -27,15 +28,20 @@
 #include "nnacl/kernel/gather_d.h"
 #include "nnacl/kernel/group_norm.h"
 #include "nnacl/kernel/matmul.h"
+#include "nnacl/kernel/prelu.h"
 #include "nnacl/kernel/reshape.h"
 #include "nnacl/kernel/shape.h"
+#include "nnacl/kernel/reduce.h"
 #include "nnacl/kernel/stack.h"
+#include "nnacl/kernel/strided_slice.h"
 #include "nnacl/kernel/softmax.h"
 #include "nnacl/kernel/tile.h"
 #include "nnacl/kernel/transpose.h"
 #ifdef ENABLE_FP16
 #include "nnacl/kernel/f16/arithmetic_f16.h"
+#include "nnacl/kernel/f16/arithmetic_compare_f16.h"
 #include "nnacl/kernel/f16/concat_f16.h"
+#include "nnacl/kernel/f16/reduce_f16.h"
 #include "nnacl/kernel/f16/stack_f16.h"
 #endif
 
@@ -46,6 +52,7 @@ void init_vs_kernels_f16(KernelCreator **creators) {
   creators[PrimType_Concat][REGIST_DT(kNumberTypeFloat16)] = CreateConcatF16;
   creators[PrimType_DivFusion][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticF16;
   creators[PrimType_Eltwise][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticF16;
+  creators[PrimType_Equal][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticCompareF16;
   creators[PrimType_ExpandDims][REGIST_DT(kNumberTypeFloat16)] = CreateReshape;
   creators[PrimType_Fill][REGIST_DT(kNumberTypeFloat16)] = CreateFill;
   creators[PrimType_Flatten][REGIST_DT(kNumberTypeFloat16)] = CreateReshape;
@@ -54,16 +61,24 @@ void init_vs_kernels_f16(KernelCreator **creators) {
   creators[PrimType_FloorDiv][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticF16;
   creators[PrimType_Gather][REGIST_DT(kNumberTypeFloat16)] = CreateGather;
   creators[PrimType_GatherD][REGIST_DT(kNumberTypeFloat16)] = CreateGatherD;
+  creators[PrimType_Greater][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticCompareF16;
+  creators[PrimType_GreaterEqual][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticCompareF16;
+  creators[PrimType_Less][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticCompareF16;
+  creators[PrimType_LessEqual][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticCompareF16;
   creators[PrimType_LogicalAnd][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticF16;
   creators[PrimType_LogicalOr][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticF16;
   creators[PrimType_Maximum][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticF16;
   creators[PrimType_Minimum][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticF16;
   creators[PrimType_MulFusion][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticF16;
+  creators[PrimType_NotEqual][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticCompareF16;
+  creators[PrimType_PReLUFusion][REGIST_DT(kNumberTypeFloat16)] = CreatePRelu;
   creators[PrimType_Reshape][REGIST_DT(kNumberTypeFloat16)] = CreateReshape;
   creators[PrimType_RealDiv][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticF16;
+  creators[PrimType_ReduceFusion][REGIST_DT(kNumberTypeFloat16)] = CreateReduceF16;
   creators[PrimType_Shape][REGIST_DT(kNumberTypeFloat16)] = CreateShape;
   creators[PrimType_Softmax][REGIST_DT(kNumberTypeFloat16)] = CreateSoftmax;
   creators[PrimType_Stack][REGIST_DT(kNumberTypeFloat16)] = CreateStackF16;
+  creators[PrimType_StridedSlice][REGIST_DT(kNumberTypeFloat16)] = CreateStridedSlice;
   creators[PrimType_Squeeze][REGIST_DT(kNumberTypeFloat16)] = CreateReshape;
   creators[PrimType_SubFusion][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticF16;
   creators[PrimType_SquaredDifference][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticF16;
@@ -90,6 +105,8 @@ void init_vs_kernels_a(KernelCreator **creators) {
   creators[PrimType_DivFusion][REGIST_DT(kNumberTypeFloat32)] = CreateArithmetic;
   creators[PrimType_DivFusion][REGIST_DT(kNumberTypeInt32)] = CreateArithmetic;
   creators[PrimType_Eltwise][REGIST_DT(kNumberTypeFloat32)] = CreateArithmetic;
+  creators[PrimType_Equal][REGIST_DT(kNumberTypeFloat32)] = CreateArithmeticCompare;
+  creators[PrimType_Equal][REGIST_DT(kNumberTypeInt32)] = CreateArithmeticCompare;
   creators[PrimType_ExpFusion][REGIST_DT(kNumberTypeFloat32)] = CreateExp;
   creators[PrimType_ExpandDims][REGIST_DT(kNumberTypeInt32)] = CreateReshape;
   creators[PrimType_ExpandDims][REGIST_DT(kNumberTypeFloat32)] = CreateReshape;
@@ -111,10 +128,18 @@ void init_vs_kernels_a(KernelCreator **creators) {
   creators[PrimType_Gather][REGIST_DT(kNumberTypeBool)] = CreateGather;
   creators[PrimType_GatherD][REGIST_DT(kNumberTypeFloat32)] = CreateGatherD;
   creators[PrimType_GatherD][REGIST_DT(kNumberTypeInt32)] = CreateGatherD;
+  creators[PrimType_Greater][REGIST_DT(kNumberTypeFloat32)] = CreateArithmeticCompare;
+  creators[PrimType_Greater][REGIST_DT(kNumberTypeInt32)] = CreateArithmeticCompare;
+  creators[PrimType_GreaterEqual][REGIST_DT(kNumberTypeFloat32)] = CreateArithmeticCompare;
+  creators[PrimType_GreaterEqual][REGIST_DT(kNumberTypeInt32)] = CreateArithmeticCompare;
   creators[PrimType_GroupNormFusion][REGIST_DT(kNumberTypeFloat32)] = CreateGroupNorm;
 }
 
 void init_vs_kernels_i(KernelCreator **creators) {
+  creators[PrimType_Less][REGIST_DT(kNumberTypeFloat32)] = CreateArithmeticCompare;
+  creators[PrimType_Less][REGIST_DT(kNumberTypeInt32)] = CreateArithmeticCompare;
+  creators[PrimType_LessEqual][REGIST_DT(kNumberTypeFloat32)] = CreateArithmeticCompare;
+  creators[PrimType_LessEqual][REGIST_DT(kNumberTypeInt32)] = CreateArithmeticCompare;
   creators[PrimType_LogicalAnd][REGIST_DT(kNumberTypeFloat32)] = CreateArithmetic;
   creators[PrimType_LogicalAnd][REGIST_DT(kNumberTypeBool)] = CreateArithmetic;
   creators[PrimType_LogicalAnd][REGIST_DT(kNumberTypeInt32)] = CreateArithmetic;
@@ -129,6 +154,10 @@ void init_vs_kernels_i(KernelCreator **creators) {
   creators[PrimType_MulFusion][REGIST_DT(kNumberTypeInt32)] = CreateArithmetic;
   creators[PrimType_Minimum][REGIST_DT(kNumberTypeFloat32)] = CreateArithmetic;
   creators[PrimType_Minimum][REGIST_DT(kNumberTypeInt32)] = CreateArithmetic;
+  creators[PrimType_NotEqual][REGIST_DT(kNumberTypeFloat32)] = CreateArithmeticCompare;
+  creators[PrimType_NotEqual][REGIST_DT(kNumberTypeInt32)] = CreateArithmeticCompare;
+  creators[PrimType_NotEqual][REGIST_DT(kNumberTypeInt64)] = CreateArithmeticCompare;
+  creators[PrimType_PReLUFusion][REGIST_DT(kNumberTypeFloat32)] = CreatePRelu;
 }
 
 void init_vs_kernels_r(KernelCreator **creators) {
@@ -136,6 +165,9 @@ void init_vs_kernels_r(KernelCreator **creators) {
   creators[PrimType_Reshape][REGIST_DT(kNumberTypeFloat32)] = CreateReshape;
   creators[PrimType_Reshape][REGIST_DT(kNumberTypeBool)] = CreateReshape;
   creators[PrimType_RealDiv][REGIST_DT(kNumberTypeFloat32)] = CreateArithmetic;
+  creators[PrimType_ReduceFusion][REGIST_DT(kNumberTypeBool)] = CreateReduce;
+  creators[PrimType_ReduceFusion][REGIST_DT(kNumberTypeInt32)] = CreateReduce;
+  creators[PrimType_ReduceFusion][REGIST_DT(kNumberTypeFloat32)] = CreateReduce;
   creators[PrimType_Shape][REGIST_DT(kNumberTypeInt32)] = CreateShape;
   creators[PrimType_Shape][REGIST_DT(kNumberTypeBool)] = CreateShape;
   creators[PrimType_Shape][REGIST_DT(kNumberTypeFloat32)] = CreateShape;
@@ -146,6 +178,10 @@ void init_vs_kernels_r(KernelCreator **creators) {
   creators[PrimType_SquaredDifference][REGIST_DT(kNumberTypeFloat32)] = CreateArithmetic;
   creators[PrimType_Stack][REGIST_DT(kNumberTypeFloat32)] = CreateStack;
   creators[PrimType_Stack][REGIST_DT(kNumberTypeInt32)] = CreateStack;
+  creators[PrimType_StridedSlice][REGIST_DT(kNumberTypeFloat32)] = CreateStridedSlice;
+  creators[PrimType_StridedSlice][REGIST_DT(kNumberTypeInt64)] = CreateStridedSlice;
+  creators[PrimType_StridedSlice][REGIST_DT(kNumberTypeInt32)] = CreateStridedSlice;
+  creators[PrimType_StridedSlice][REGIST_DT(kNumberTypeInt8)] = CreateStridedSlice;
   creators[PrimType_SubFusion][REGIST_DT(kNumberTypeFloat32)] = CreateArithmetic;
   creators[PrimType_SubFusion][REGIST_DT(kNumberTypeInt32)] = CreateArithmetic;
   creators[PrimType_Squeeze][REGIST_DT(kNumberTypeFloat32)] = CreateReshape;
