@@ -7,8 +7,13 @@ function Run_Converter() {
     cd ${x86_path} || exit 1
     tar -zxf mindspore-lite-${version}-linux-x64.tar.gz || exit 1
     cd ${x86_path}/mindspore-lite-${version}-linux-x64/ || exit 1
+    mkdir -p ./tools/converter/lib/3516D
+    cp ./tools/converter/lib/libmslite_converter_plugin.so ./tools/converter/lib/3516D || exit 1
+    cp ./tools/converter/lib/libmindspore_glog.so.0 ./tools/converter/lib/3516D || exit 1
+    cp ./tools/converter/lib/libmindspore_core.so ./tools/converter/lib/3516D || exit 1
+    cp ./tools/converter/lib/libmindspore_converter.so ./tools/converter/lib/3516D || exit 1
 
-    export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:../tools/converter/lib/:../tools/converter/third_party/glog/lib:../tools/converter/providers/Hi3516D/third_party/opencv-4.2.0:../tools/converter/providers/Hi3516D/third_party/protobuf-3.9.0
+    export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:../tools/converter/providers/Hi3516D/third_party/opencv-4.2.0:../tools/converter/lib/3516D:../tools/converter/third_party/glog/lib:../tools/converter/providers/Hi3516D/third_party/protobuf-3.9.0
     export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:../runtime/lib/
 
     echo ' ' > ${run_converter_log_file}
