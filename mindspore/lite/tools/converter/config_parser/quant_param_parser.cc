@@ -303,6 +303,11 @@ int QuantParamParser::ParseTransformQuant(const TransformQuantString &transform_
       return ret;
     }
   }
+  if (!transform_quant_string.enable_golden_stick.empty() &&
+      !ConvertBool(transform_quant_string.enable_golden_stick, &transform_quant->enable_golden_stick)) {
+    MS_LOG(ERROR) << "INPUT ILLEGAL: enable_golden_stick should be true or false.";
+    return RET_INPUT_PARAM_INVALID;
+  }
   return RET_OK;
 }
 }  // namespace lite

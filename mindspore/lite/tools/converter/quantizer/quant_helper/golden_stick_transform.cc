@@ -1,0 +1,326 @@
+/**
+ * Copyright 2023 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#define USE_DEPRECATED_API
+
+#include "tools/converter/quantizer/quant_helper/golden_stick_transform.h"
+#include <memory>
+#include <vector>
+#include "ops/tuple_get_item.h"
+#include "tools/converter/quantizer/quantize_util.h"
+#include "tools/optimizer/common/gllo_utils.h"
+#include "src/common/log_adapter.h"
+#include "tools/common/tensor_util.h"
+#include "src/common/utils.h"
+#include "nnacl/op_base.h"
+#include "src/common/log_util.h"
+#include "tools/optimizer/graph/redundant_op_remove_pass.h"
+#include "tools/converter/quantizer/quant_helper/qat_transform.h"
+#include "tools/converter/quantizer/quant_helper/quant_node_pass.h"
+#include "tools/converter/quantizer/insert_quant_node_manager.h"
+#include "tools/converter/import/cast_op_adjust.h"
+#include "tools/optimizer/fusion/matmul_add_fusion.h"
+#include "include/backend/optimizer/graph_optimizer.h"
+#include "tools/optimizer/common/pass_manager_extends.h"
+
+namespace mindspore::lite::quant {
+GoldenStickTransform::~GoldenStickTransform() {}
+
+int GoldenStickTransform::CalQuantParam(const CNodePtr &cnode, tensor::TensorPtr &min_value,
+                                        tensor::TensorPtr &max_value, int index) {
+  MS_CHECK_TRUE_RET(cnode != nullptr, false);
+  auto quant_param_holder = GetCNodeQuantHolder(cnode);
+  MS_CHECK_TRUE_MSG(quant_param_holder != nullptr, false, "Primitive quant param holder nullptr.");
+
+  std::vector<schema::QuantParamT> quant_params;
+  if (min_value->ElementsNum() != max_value->ElementsNum()) {
+    MS_LOG(ERROR) << "min value size not equal max value size";
+    return RET_ERROR;
+  }
+  int size = min_value->ElementsNum();
+  auto min_data = reinterpret_cast<float *>(min_value->data_c());
+  auto max_data = reinterpret_cast<float *>(max_value->data_c());
+  for (int i = 0; i < size; i++) {
+    float real_min = *(min_data + i);
+    float real_max = *(max_data + i);
+    schema::QuantParamT quant_param;
+    int bit_num = k8Bit;
+    bool narrow_range = false;
+
+    MS_LOG(DEBUG) << "min: " << real_min << " max: " << real_max << " bit_num: " << bit_num << " narrow_range"
+                  << narrow_range;
+    auto ret = CalQuantizationParams(&quant_param, real_min, real_max, bit_num, narrow_range);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Failed to calculate quant params, node name: " << cnode->fullname_with_scope();
+      return ret;
+    }
+    quant_params.push_back(quant_param);
+  }
+
+  quant_param_holder->set_input_quant_param(index, quant_params);
+  quant_param_holder->set_quant_type(quant::QUANT_ALL);
+  return RET_OK;
+}
+
+int GoldenStickTransform::SetQuantParamWithDependNode(const CNodePtr &depend_node, const CNodePtr &current_node,
+                                                  int index) {
+  CHECK_NULL_RETURN(depend_node);
+
+  auto tuple_node = depend_node->input(2);
+  if (!utils::isa<CNodePtr>(tuple_node)) {
+    MS_LOG(ERROR) << "Quant Param Depend node's input[1] isn't tuple node";
+    return RET_ERROR;
+  }
+
+  tensor::TensorPtr min_value;
+  tensor::TensorPtr max_value;
+
+  auto tuple_cnode = tuple_node->cast<mindspore::CNodePtr>();
+  auto min_input = tuple_cnode->input(1);
+  if (utils::isa<ParameterPtr>(min_input)) {
+    min_value = min_input->cast<ParameterPtr>()->default_param()->cast<tensor::TensorPtr>();
+  } else {
+    MS_LOG(ERROR) << "Quant param get min value failed";
+    return RET_ERROR;
+  }
+  auto max_input = tuple_cnode->input(2);
+  if (utils::isa<ParameterPtr>(max_input)) {
+    max_value = max_input->cast<ParameterPtr>()->default_param()->cast<tensor::TensorPtr>();
+  } else {
+    MS_LOG(ERROR) << "Quant param get max value failed";
+    return RET_ERROR;
+  }
+
+  auto ret = CalQuantParam(current_node, min_value, max_value, index);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Failed to cal quant param, node name: " << current_node->fullname_with_scope();
+    return ret;
+  }
+
+  return RET_OK;
+}
+
+int GoldenStickTransform::SetInputQuantParam(const FuncGraphPtr &func_graph) {
+  const std::set<PrimitivePtr> support_gold_stick_quant_types = {prim::kPrimMatMulFusion, prim::kPrimMatMul};
+  auto manager = func_graph->manager();
+  for (auto &cnode : func_graph->GetOrderedCnodes()) {
+    auto op_name = cnode->fullname_with_scope();
+    auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
+    CHECK_NULL_RETURN(primitive);
+
+    if (!CheckNodeInSet(cnode, support_gold_stick_quant_types)) {
+      MS_LOG(INFO) << cnode->fullname_with_scope() << " of type: " << primitive->name() << " dont need weight quant.";
+      continue;
+    }
+
+    int index = kInputIndex;
+    auto input_node = cnode->input(index + kPrimOffset);
+    auto pre_cnode = cnode;
+    if (!utils::isa<CNodePtr>(input_node)) {
+      continue;
+    }
+
+    auto input_cnode = input_node->cast<mindspore::CNodePtr>();
+    while (opt::CheckPrimitiveType(input_cnode, prim::kPrimStridedSlice)) {
+      pre_cnode = input_cnode;
+      input_node = input_cnode->input(1);
+      if (utils::isa<CNodePtr>(input_node)) {
+        input_cnode = input_node->cast<mindspore::CNodePtr>();
+      }
+    }
+
+    if (!opt::CheckPrimitiveType(input_cnode, prim::kPrimDepend)) {
+      MS_LOG(INFO) << op_name << "can not quant";
+      continue;
+    }
+
+    // golden stick quantization not support matmul input is parameter
+    if (input_cnode->input(kInputIndex + kPrimOffset)->isa<Parameter>() &&
+        input_cnode->input(kInputIndex + kPrimOffset)->cast<ParameterPtr>()->has_default()) {
+      MS_LOG(INFO) << "MatMul" << cnode->fullname_with_scope() << " input[0] is Parameter, will not quant";
+      auto ret = lite::RemoveIfDepend(pre_cnode);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "Remove depend node failed";
+        return ret;
+      }
+      continue;
+    }
+
+    // Save cnode dtype to origin_type attr
+    TypeId type_id = kTypeUnknown;
+    auto ret = opt::GetDataTypeFromAnfNode(cnode, &type_id);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << cnode->fullname_with_scope() << "Fetch DataType from cnode failed.";
+      return ret;
+    }
+    if (type_id != kTypeUnknown) {
+      MS_LOG(INFO) << cnode->fullname_with_scope() << " origin type is " << type_id;
+      cnode->AddAttr("origin_type", MakeValue(static_cast<int>(type_id)));
+    }
+
+    ret = SetQuantParamWithDependNode(input_cnode, cnode, index);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Fail to Set QuantParam With Depend node, node name: " << op_name;
+      return ret;
+    }
+    MS_LOG(INFO) << "CNode: " << cnode->fullname_with_scope() << " set input quant param";
+
+    MS_LOG(INFO) << "Remove Depend Node: " << pre_cnode->fullname_with_scope();
+    ret = lite::RemoveIfDepend(pre_cnode);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Remove Depend Node failed";
+      return ret;
+    }
+
+    // Remove Weight Parameter-Cast Node
+    auto weight_node = cnode->input(kWeightIndex + kPrimOffset);
+    if (opt::CheckPrimitiveType(weight_node, prim::kPrimCast)) {
+      auto weight_cnode = weight_node->cast<CNodePtr>();
+      MS_LOG(INFO) << "Remove Cast Node: " << weight_cnode->fullname_with_scope();
+      bool success = manager->Replace(weight_node, weight_cnode->input(1));
+      if (!success) {
+        MS_LOG(ERROR) << "Fail to remove Load node";
+        return RET_ERROR;
+      }
+    }
+
+    // Remove Matmul Weight Load Node
+    weight_node = cnode->input(kWeightIndex + kPrimOffset);
+    if (opt::CheckPrimitiveType(weight_node, prim::kPrimLoad)) {
+      auto weight_cnode = weight_node->cast<CNodePtr>();
+      MS_LOG(INFO) << "Remove Load Node: " << weight_cnode->fullname_with_scope();
+      bool success = manager->Replace(weight_node, weight_cnode->input(1));
+      if (!success) {
+        MS_LOG(ERROR) << "Fail to remove Load node";
+        return RET_ERROR;
+      }
+    }
+
+    weight_node = cnode->input(kWeightIndex + kPrimOffset);
+    if (!weight_node->isa<Parameter>()) {
+      MS_LOG(ERROR) << cnode->fullname_with_scope() << ": node‘s weight is not Parameter";
+      return RET_ERROR;
+    }
+    if (weight_node->isa<Parameter>() && !weight_node->cast<ParameterPtr>()->has_default()) {
+      MS_LOG(ERROR) << cnode->fullname_with_scope() << ": node‘s weight is Parameter, but don't have default param";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
+
+int GoldenStickTransform::DoSingleGraphGoldenStickTransform(const FuncGraphPtr &func_graph) {
+  // Matmul Add Fusion
+  auto optimizer = std::make_shared<opt::GraphOptimizer>();
+  CHECK_NULL_RETURN(optimizer);
+  auto convert_pm = std::make_shared<opt::LitePassManager>("anf graph convert pass manager", true);
+  CHECK_NULL_RETURN(convert_pm);
+  convert_pm->AddPass(std::make_shared<opt::MatMulAddFusion>());
+  optimizer->AddPassManager(convert_pm);
+  if (optimizer->Optimize(func_graph) == nullptr) {
+    MS_LOG(ERROR) << "run graph convert pass failed.";
+    return RET_ERROR;
+  }
+
+  // Set input quant param
+  auto ret = SetInputQuantParam(func_graph);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Fail to SetInputQuantParam";
+    return ret;
+  }
+
+  // Ascend device not support transpose is true
+  lite::quant::InsertQuantNodeManager quant_manager;
+  auto cnodes = func_graph->GetOrderedCnodes();
+  for (auto &cnode : cnodes) {
+    auto quant_param_holder = GetCNodeQuantHolder(cnode);
+    if (quant_param_holder == nullptr) {
+      continue;
+    }
+    auto quant_type = quant_param_holder->quant_type();
+    if (quant_type != quant::QUANT_WEIGHT && quant_type != quant::QUANT_ALL) {
+      MS_LOG(DEBUG) << "Invalid quant type, dont need transpose weight.";
+      continue;
+    }
+    ret = quant_manager.AdjustTransposeNodeForSingleMatMulNode(func_graph, cnode);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << cnode->fullname_with_scope() << " Adjust Transpose Node failed.";
+      return ret;
+    }
+  }
+
+  std::shared_ptr<ConverterPara> param;
+  auto qat_transform = quant::QATTransform(func_graph, param);
+  std::set<PrimitivePtr> per_channel_primitive_types = {prim::kPrimMatMulFusion, prim::kPrimMatMul};
+  ret = qat_transform.StaticWeightQuantInfo(func_graph, per_channel_primitive_types);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Static weight auant info failed.";
+    return RET_ERROR;
+  }
+
+  auto quant_node_pass = QuantNodePass(func_graph);
+  ret = quant_node_pass.Quant();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Run quant node pass failed.";
+    return ret;
+  }
+
+  // Insert QuantDtypeCast for matmul
+  for (auto &cnode : func_graph->GetOrderedCnodes()) {
+    lite::quant::QuantType curr_quant_type;
+    if (GetQuantType(cnode, &curr_quant_type) != RET_OK) {
+      MS_LOG(ERROR) << "Get quant type failed, cnode name: " << cnode->fullname_with_scope();
+      return RET_ERROR;
+    }
+    if (curr_quant_type != lite::quant::QUANT_ALL) {
+      continue;
+    }
+    lite::quant::InsertQuantNodeManager insert_node_manager;
+    ret = insert_node_manager.InsertAscendQuantNode(func_graph, cnode);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Insert AscendQuant node failed, cnode name: " << cnode->fullname_with_scope();
+      return ret;
+    }
+    ret = insert_node_manager.InsertAscendDeQuantNode(func_graph, cnode);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Insert AscendDeQuant node failed, cnode name: " << cnode->fullname_with_scope();
+      return ret;
+    }
+    ret = UpdateDataType(cnode, kNumberTypeInt32);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Update datatype failed, cnode name: " << cnode->fullname_with_scope();
+      return ret;
+    }
+    MS_LOG(INFO) << "Insert Qunat&DeQuant node: " << cnode->fullname_with_scope();
+  }
+
+  return RET_OK;
+}
+
+int GoldenStickTransform::Transform() {
+  std::set<FuncGraphPtr> all_func_graphs{};
+  GetFuncGraphs(func_graph_, &all_func_graphs);
+  // Support for multi-subgraph models
+  for (auto &item : all_func_graphs) {
+    auto status = DoSingleGraphGoldenStickTransform(item);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Do GoldenStickTransform failed.";
+      return status;
+    }
+  }
+  return RET_OK;
+}
+}  // namespace mindspore::lite::quant

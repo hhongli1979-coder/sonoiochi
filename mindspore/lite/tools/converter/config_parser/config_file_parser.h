@@ -114,6 +114,7 @@ struct CpuOptionCfgString {
 
 struct TransformQuantString {
   std::string export_precision_mode;
+  std::string enable_golden_stick;
 };
 
 class ConfigFileParser {
