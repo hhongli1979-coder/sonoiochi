@@ -102,22 +102,39 @@ static void ExpandSliceRangeToLeft(const FuncGraphPtr &func_graph, const FuncGra
                                    const CNodePtr &split_cnode) {
   MS_EXCEPTION_IF_NULL(split_cnode);
   auto pre_node = split_cnode->input(kIndex1);
+  std::shared_ptr<abstract::Shape> slice_pre_cnode_shape_abstract;
   while (IsCareNode(pre_node)) {
     auto pre_cnode = pre_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(pre_cnode);
+    auto pre_cnode_dtype = common::AnfAlgo::GetOutputInferDataType(pre_cnode, kIndex0);
+    auto pre_cnode_shape = common::AnfAlgo::GetOutputInferShape(pre_cnode, kIndex0);
+    auto slice_pre_cnode_shape = {pre_cnode_shape[kIndex0] / 2, pre_cnode_shape[kIndex1]};
+    slice_pre_cnode_shape_abstract = std::make_shared<abstract::Shape>(slice_pre_cnode_shape);
     auto pre_node_prim = GetCNodePrimitive(pre_cnode);
     auto node_users = manager->node_users()[split_cnode];
     for (auto node_user : node_users) {
       auto tuple_get_item_node = node_user.first;
       auto tuple_get_item_node_users = manager->node_users()[tuple_get_item_node];
       auto pre_cnode_sub = func_graph->NewCNode({NewValueNode(pre_node_prim), tuple_get_item_node});
-      pre_cnode_sub->set_abstract(tuple_get_item_node->abstract());
+      common::AnfAlgo::SetOutputTypeAndDetailShape({pre_cnode_dtype}, {slice_pre_cnode_shape_abstract},
+                                                   pre_cnode_sub.get());
       for (auto tuple_get_item_node_user : tuple_get_item_node_users) {
         manager->SetEdge(tuple_get_item_node_user.first, tuple_get_item_node_user.second, pre_cnode_sub);
       }
     }
+
     manager->SetEdge(split_cnode, kIndex1, pre_cnode->input(kIndex1));
     pre_node = split_cnode->input(kIndex1);
+  }
+  // Refresh abstract for split and tuple_get_item
+  auto new_split_cnode_dtype = common::AnfAlgo::GetOutputInferDataType(split_cnode->input(kIndex1), kIndex0);
+  common::AnfAlgo::SetOutputTypeAndDetailShape({new_split_cnode_dtype, new_split_cnode_dtype},
+                                               {slice_pre_cnode_shape_abstract, slice_pre_cnode_shape_abstract},
+                                               split_cnode.get());
+  auto node_users = manager->node_users()[split_cnode];
+  for (auto node_user : node_users) {
+    common::AnfAlgo::SetOutputTypeAndDetailShape({new_split_cnode_dtype}, {slice_pre_cnode_shape_abstract},
+                                                 node_user.first.get());
   }
 }
 
@@ -241,10 +258,13 @@ static void SplitIntoInterleaved(const FuncGraphPtr &func_graph, const FuncGraph
   AddCNodePrimAttr(concat_cnode, kAttrInputNums, MakeValue(int64_2));
 
   // Insert depend node
-  auto depend_b = func_graph->NewCNode({NewValueNode(prim::kPrimDepend), cast_b, allgather_a});
-  manager->SetEdge(allgather_b, kIndex1, depend_b);
-  auto depend_a = func_graph->NewCNode({NewValueNode(prim::kPrimDepend), matmul2_a, reduce_scatter_b});
-  manager->SetEdge(reduce_scatter_a, kIndex1, depend_a);
+  auto depend_cast_b_allgather_a = func_graph->NewCNode({NewValueNode(prim::kPrimDepend), cast_b, allgather_a});
+  manager->SetEdge(allgather_b, kIndex1, depend_cast_b_allgather_a);
+  auto depend_matmul2_b_reduce_scatter_a =
+    func_graph->NewCNode({NewValueNode(prim::kPrimDepend), matmul2_b, reduce_scatter_a});
+  manager->SetEdge(reduce_scatter_b, kIndex1, depend_matmul2_b_reduce_scatter_a);
+  auto depend_matmul2_a_allgather_b = func_graph->NewCNode({NewValueNode(prim::kPrimDepend), matmul2_a, allgather_b});
+  manager->SetEdge(reduce_scatter_a, kIndex1, depend_matmul2_a_allgather_b);
 
   // Set abstract for split
   auto dtype = common::AnfAlgo::GetOutputInferDataType(layernorm_input1, 0);
@@ -284,20 +304,21 @@ static void SplitIntoInterleaved(const FuncGraphPtr &func_graph, const FuncGraph
   common::AnfAlgo::SetOutputTypeAndDetailShape({common::AnfAlgo::GetOutputInferDataType(matmul2_cnode, kIndex0)},
                                                {std::make_shared<abstract::Shape>(slice_matmul2_shape)},
                                                matmul2_a.get());
-  depend_a->set_abstract(matmul2_a->abstract());
-  reduce_scatter_a->set_abstract(depend_a->abstract());
+  depend_matmul2_a_allgather_b->set_abstract(matmul2_a->abstract());
+  reduce_scatter_a->set_abstract(depend_matmul2_a_allgather_b->abstract());
 
   // Set abstract for branch_b
   get_slice_b->set_abstract(get_slice_a->abstract());
   layernorm_b->set_abstract(layernorm_a->abstract());
   tuple_get_item_b->set_abstract(tuple_get_item_a->abstract());
   cast_b->set_abstract(cast_a->abstract());
-  depend_b->set_abstract(cast_b->abstract());
+  depend_cast_b_allgather_a->set_abstract(cast_b->abstract());
   allgather_b->set_abstract(allgather_a->abstract());
   matmul1_b->set_abstract(matmul1_a->abstract());
   add_b->set_abstract(add_a->abstract());
   fast_gelu_b->set_abstract(fast_gelu_a->abstract());
   matmul2_b->set_abstract(matmul2_a->abstract());
+  depend_matmul2_b_reduce_scatter_a->set_abstract(matmul2_b->abstract());
   reduce_scatter_b->set_abstract(reduce_scatter_a->abstract());
 
   // set abstract for make_tuple and concat
