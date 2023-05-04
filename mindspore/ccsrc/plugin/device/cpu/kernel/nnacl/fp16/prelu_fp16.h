@@ -21,9 +21,9 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-void PReluFp16(const float16_t *input, float16_t *output, const float16_t *slope, int start, int end, int channel);
+void PReluFp16(const void *input_data, void *output_data, const void *slope_data, int start, int end, int channel);
 
-void PReluShareChannelFp16(const float16_t *input, float16_t *output, float16_t slope, int start, int end);
+void PReluShareChannelFp16(const void *input_data, void *output_data, float slope, int start, int end);
 #ifdef __cplusplus
 }
 #endif
