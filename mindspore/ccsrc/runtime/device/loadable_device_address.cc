@@ -80,6 +80,9 @@ bool LoadableDeviceAddress::MoveTo(mindspore::device::StorageType dst, bool asyn
     MS_LOG(INFO) << "Skip move empty device address.";
     return true;
   }
+  MS_LOG(ERROR) << "Move " << this << " from " << status_ << " to " << dst << ", ptr: " << ptr_
+                << ", host ptr: " << storage_info_.host_ptr_ << ", file name: " << storage_info_.file_name_
+                << ", size: " << size_;
   if (dst == StorageType::kDevice) {
     if (!MoveToDevice(async, stream_id)) {
       MS_LOG(WARNING) << "Move data to device failed.";
@@ -145,6 +148,10 @@ bool LoadableDeviceAddress::MoveToDevice(bool async, size_t stream_id) const {
   if (status_ == DeviceAddressStatus::kInDevice) {
     return true;
   }
+
+  MS_LOG(ERROR) << "Move " << this << " from " << status_ << " to device, ptr: " << ptr_
+                << ", host ptr: " << storage_info_.host_ptr_ << ", file name: " << storage_info_.file_name_
+                << ", size: " << size_;
   const auto device_context = GetDeviceContext();
   MS_EXCEPTION_IF_NULL(device_context);
   const auto swap_manager = device_context->device_res_manager_->swap_manager();
@@ -288,6 +295,8 @@ std::string LoadableDeviceAddress::GetSwapFileName() const {
 void LoadableDeviceAddress::SetStorageInfo(const mindspore::device::StorageInfo &storage_info) {
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   storage_info_ = storage_info;
+  MS_LOG(ERROR) << "Set " << this << "storage info, host ptr: " << storage_info_.host_ptr_
+                << ", file: " << storage_info_.file_name_;
   if (storage_info_.host_ptr_ != nullptr) {
     status_ = DeviceAddressStatus::kInHost;
     storage_info_.host_ptr_mutable_ = false;
@@ -317,6 +326,10 @@ void LoadableDeviceAddress::Swap(mindspore::device::DeviceAddress *other) {
     status_ = DeviceAddressStatus::kInDevice;
     offload_ptr_ = nullptr;
     mem_offloaded_ = false;
+    MS_LOG(ERROR) << "Swap " << this << " to " << other << ", ptr: " << loadable_device_address->ptr_
+                  << ", host ptr: " << loadable_device_address->storage_info_.host_ptr_
+                  << ", file name: " << loadable_device_address->storage_info_.file_name_
+                  << ", size: " << loadable_device_address->size_;
   }
 }
 
