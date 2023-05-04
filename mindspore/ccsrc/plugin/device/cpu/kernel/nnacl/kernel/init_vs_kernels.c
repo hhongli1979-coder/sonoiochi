@@ -28,6 +28,7 @@
 #include "nnacl/kernel/gather_d.h"
 #include "nnacl/kernel/group_norm.h"
 #include "nnacl/kernel/matmul.h"
+#include "nnacl/kernel/prelu.h"
 #include "nnacl/kernel/reshape.h"
 #include "nnacl/kernel/shape.h"
 #include "nnacl/kernel/reduce.h"
@@ -70,6 +71,7 @@ void init_vs_kernels_f16(KernelCreator **creators) {
   creators[PrimType_Minimum][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticF16;
   creators[PrimType_MulFusion][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticF16;
   creators[PrimType_NotEqual][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticCompareF16;
+  creators[PrimType_PReLUFusion][REGIST_DT(kNumberTypeFloat16)] = CreatePRelu;
   creators[PrimType_Reshape][REGIST_DT(kNumberTypeFloat16)] = CreateReshape;
   creators[PrimType_RealDiv][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticF16;
   creators[PrimType_ReduceFusion][REGIST_DT(kNumberTypeFloat16)] = CreateReduceF16;
@@ -155,6 +157,7 @@ void init_vs_kernels_i(KernelCreator **creators) {
   creators[PrimType_NotEqual][REGIST_DT(kNumberTypeFloat32)] = CreateArithmeticCompare;
   creators[PrimType_NotEqual][REGIST_DT(kNumberTypeInt32)] = CreateArithmeticCompare;
   creators[PrimType_NotEqual][REGIST_DT(kNumberTypeInt64)] = CreateArithmeticCompare;
+  creators[PrimType_PReLUFusion][REGIST_DT(kNumberTypeFloat32)] = CreatePRelu;
 }
 
 void init_vs_kernels_r(KernelCreator **creators) {
