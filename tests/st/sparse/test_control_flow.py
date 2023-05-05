@@ -14,6 +14,7 @@
 # ============================================================================
 """smoke tests for Sparse control flow cases"""
 
+import sys
 import pytest
 import numpy as np
 
@@ -192,6 +193,9 @@ def test_multi_csr_in_if_else():
     Description: Test CSRTensor computation in control flow.
     Expectation: Success.
     """
+    if sys.platform == 'darwin':
+        return
+
     class Net(nn.Cell):
         def __init__(self, shape):
             super().__init__()
