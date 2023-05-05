@@ -42,6 +42,7 @@ constexpr size_t kMinSize3 = 3;
 constexpr size_t kTableExtend = 3;
 constexpr size_t kAlignOffset = 7;
 constexpr size_t kInt32Mask = 31;
+const std::string ATTR_NO_NEED_CONSTANT_FOLDING = "no_need_constant_folding";
 }  // namespace
 int InsertQuantNodeManager::SetCastNodeAbstract(const CNodePtr &cnode, const AnfNodePtr &input_node,
                                                 const CNodePtr &cast_cnode) {
@@ -480,6 +481,12 @@ int InsertQuantNodeManager::InsertQuantDtypeCastFlyNode(const FuncGraphPtr &func
     return RET_ERROR;
   }
   auto input_node = cnode->input(input_index);
+  auto manager = func_graph->manager();
+  CHECK_NULL_RETURN(manager);
+  auto node_map = manager->node_users();
+  auto node_user = node_map[input_node];
+  MS_LOG(ERROR) << input_node->fullname_with_scope() << " node_user:" << node_user.size();
+  MS_LOG(ERROR) << cnode->fullname_with_scope() << " InsertQuantDtypeCastFlyNode.";
   if (!input_node->isa<mindspore::Parameter>()) {
     MS_LOG(ERROR) << cnode->fullname_with_scope() << " input " << input_index << " is not parameter node.";
     return RET_ERROR;
@@ -533,9 +540,14 @@ int InsertQuantNodeManager::InsertQuantDtypeCastFlyNode(const FuncGraphPtr &func
   auto mul_cnode = NewMulNode(func_graph, add_cnode, scales_node);
   CHECK_NULL_RETURN(mul_cnode);
 
-  auto manager = func_graph->manager();
-  CHECK_NULL_RETURN(manager);
-  manager->SetEdge(cnode, input_index, mul_cnode);
+  // auto load_cnode = NewLoadNode(func_graph, mul_cnode);
+  // CHECK_NULL_RETURN(load_cnode);
+
+  for (auto user : node_user) {
+    MS_LOG(ERROR) << "========================================" << user.first->fullname_with_scope() << ":"
+                  << user.second;
+    manager->SetEdge(user.first, user.second, mul_cnode);
+  }
 
   return RET_OK;
 }
@@ -680,17 +692,37 @@ int InsertQuantNodeManager::CreateFSEInputs(const FuncGraphPtr &func_graph, cons
   return RET_OK;
 }
 
+CNodePtr InsertQuantNodeManager::NewLoadNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node) {
+  // auto prim_c = std::make_shared<ops::Load>();
+  // MS_CHECK_TRUE_MSG(prim_c != nullptr, nullptr, "prim_c is nullptr.");
+  // auto prim = prim_c->GetPrim();
+  auto load_prim = NewValueNode(prim::kPrimLoad);
+  MS_CHECK_TRUE_MSG(load_prim != nullptr, nullptr, "prim is nullptr");
+  // prim->AddAttr(ATTR_NO_NEED_CONSTANT_FOLDING,MakeValue(true));
+  std::vector<AnfNodePtr> op_inputs = {load_prim, input_node};
+  auto cnode = func_graph->NewCNode(op_inputs);
+  // cast_cnode->AddAttr(ATTR_NO_NEED_CONSTANT_FOLDING,MakeValue(true));
+  cnode->set_fullname_with_scope(input_node->fullname_with_scope() + "-Load");
+  cnode->set_abstract(input_node->abstract());
+  return cnode;
+}
+
 CNodePtr InsertQuantNodeManager::NewCastNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node,
                                              int dst_type) {
   auto prim_c = std::make_shared<ops::Cast>();
   MS_CHECK_TRUE_MSG(prim_c != nullptr, nullptr, "prim_c is nullptr.");
   auto prim = prim_c->GetPrim();
   MS_CHECK_TRUE_MSG(prim != nullptr, nullptr, "prim is nullptr");
-  //  prim->AddAttr(ops::kDstType, MakeValue(dst_type)->cast<TypePtr>());
-
+  MS_LOG(ERROR) << "dst_type:" << dst_type;
+  TypePtr type_ptr = TypeIdToType(TypeId(dst_type));
+  prim->AddAttr(ops::kDstType, type_ptr);
+  prim->AddAttr(ATTR_NO_NEED_CONSTANT_FOLDING, MakeValue(true));
   auto dtype_node = opt::BuildIntValueParameterNode(func_graph, dst_type, input_node->fullname_with_scope() + "-dtype");
   std::vector<AnfNodePtr> cast_op_inputs = {NewValueNode(prim), input_node, dtype_node};
   auto cast_cnode = func_graph->NewCNode(cast_op_inputs);
+  // cast_cnode->AddAttr(ATTR_NO_NEED_CONSTANT_FOLDING,MakeValue(true));
+  cast_cnode->set_fullname_with_scope(input_node->fullname_with_scope() + "-Cast");
+  cast_cnode->set_abstract(input_node->abstract());
   return cast_cnode;
 }
 
@@ -700,9 +732,12 @@ CNodePtr InsertQuantNodeManager::NewMulNode(const FuncGraphPtr &func_graph, cons
   MS_CHECK_TRUE_MSG(prim_c != nullptr, nullptr, "prim_c is nullptr.");
   auto prim = prim_c->GetPrim();
   MS_CHECK_TRUE_MSG(prim != nullptr, nullptr, "prim is nullptr");
-
+  prim->AddAttr(ATTR_NO_NEED_CONSTANT_FOLDING, MakeValue(true));
   std::vector<AnfNodePtr> op_inputs = {NewValueNode(prim), input_1, input_2};
   auto cnode = func_graph->NewCNode(op_inputs);
+  // cnode->AddAttr(ATTR_NO_NEED_CONSTANT_FOLDING,MakeValue(true));
+  cnode->set_fullname_with_scope(input_1->fullname_with_scope() + "-Mul");
+  cnode->set_abstract(input_1->abstract());
   return cnode;
 }
 
@@ -712,9 +747,12 @@ CNodePtr InsertQuantNodeManager::NewAddNode(const FuncGraphPtr &func_graph, cons
   MS_CHECK_TRUE_MSG(prim_c != nullptr, nullptr, "prim_c is nullptr.");
   auto prim = prim_c->GetPrim();
   MS_CHECK_TRUE_MSG(prim != nullptr, nullptr, "prim is nullptr");
-
+  prim->AddAttr(ATTR_NO_NEED_CONSTANT_FOLDING, MakeValue(true));
   std::vector<AnfNodePtr> op_inputs = {NewValueNode(prim), input_1, input_2};
   auto cnode = func_graph->NewCNode(op_inputs);
+  // cnode->AddAttr(ATTR_NO_NEED_CONSTANT_FOLDING,MakeValue(true));
+  cnode->set_fullname_with_scope(input_1->fullname_with_scope() + "-Add");
+  cnode->set_abstract(input_1->abstract());
   return cnode;
 }
 

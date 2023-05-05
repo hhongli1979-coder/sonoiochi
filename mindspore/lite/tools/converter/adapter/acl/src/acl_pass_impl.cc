@@ -844,10 +844,10 @@ STATUS AclPassImpl::PreQuantization(const FuncGraphPtr &func_graph) {
     return lite::RET_ERROR;
   }
 
-  if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
-    MS_LOG(ERROR) << "Infer shape pass failed.";
-    return lite::RET_ERROR;
-  }
+  // if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
+  //   MS_LOG(ERROR) << "Infer shape pass failed.";
+  //   return lite::RET_ERROR;
+  // }
   return RET_OK;
 }
 
@@ -1017,23 +1017,23 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
   }
 #endif
 
-  if (BuildGraph(func_graph) != lite::RET_OK) {
-    MS_LOG(ERROR) << "Build graph failed.";
-    return false;
-  }
+  // if (BuildGraph(func_graph) != lite::RET_OK) {
+  //   MS_LOG(ERROR) << "Build graph failed.";
+  //   return false;
+  // }
 
-  custom_node_ = CreateCustomNode(func_graph);
-  MS_CHECK_TRUE_MSG(custom_node_ != nullptr, false, "Create custom node failed.");
-  // prepare graph for export create
-  if (ModifyGraphByCustomNode(func_graph, manager, custom_node_) != lite::RET_OK) {
-    MS_LOG(ERROR) << "Modify func graph by custom failed.";
-    return false;
-  }
+  // custom_node_ = CreateCustomNode(func_graph);
+  // MS_CHECK_TRUE_MSG(custom_node_ != nullptr, false, "Create custom node failed.");
+  // // prepare graph for export create
+  // if (ModifyGraphByCustomNode(func_graph, manager, custom_node_) != lite::RET_OK) {
+  //   MS_LOG(ERROR) << "Modify func graph by custom failed.";
+  //   return false;
+  // }
 
-  if (PostProcGraph(func_graph) != lite::RET_OK) {
-    MS_LOG(ERROR) << "Post proc graph failed.";
-    return false;
-  }
+  // if (PostProcGraph(func_graph) != lite::RET_OK) {
+  //   MS_LOG(ERROR) << "Post proc graph failed.";
+  //   return false;
+  // }
   MS_LOG(INFO) << "Acl pass run end.";
   return true;
 }

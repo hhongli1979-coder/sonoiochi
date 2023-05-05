@@ -409,13 +409,16 @@ int WeightQuantizer::MarkGraphWeightQuantType(const FuncGraphPtr &func_graph) {
 int WeightQuantizer::DoQuantize(FuncGraphPtr func_graph) {
   CHECK_NULL_RETURN(func_graph);
   weight_quantized_tensors_.clear();
-  const std::set<PrimitivePtr> support_primitive_types = {prim::kPrimConv2DFusion,  prim::kPrimConv2dTransposeFusion,
-                                                          prim::kPrimMatMulFusion,  prim::kPrimFullConnection,
-                                                          prim::kPrimLstm,          prim::kPrimGather,
-                                                          prim::kPrimAdam,          prim::kPrimSGD,
-                                                          prim::kPrimApplyMomentum, prim::kPrimConv2D,
-                                                          prim::kPrimMatMul};
-  std::set<PrimitivePtr> per_layer_primitive_types = {prim::kPrimAdam, prim::kPrimSGD, prim::kPrimApplyMomentum};
+  const std::set<PrimitivePtr> support_primitive_types = {
+    // prim::kPrimLoad,
+    // prim::kPrimConv2DFusion,  prim::kPrimConv2dTransposeFusion,
+    prim::kPrimMatMulFusion, prim::kPrimFullConnection,
+    //                                                       prim::kPrimLstm,          prim::kPrimGather,
+    //                                                       prim::kPrimAdam,          prim::kPrimSGD,
+    //                                                       prim::kPrimApplyMomentum, prim::kPrimConv2D,
+    prim::kPrimMatMul, prim::kPrimBatchMatMul};
+  std::set<PrimitivePtr> per_layer_primitive_types = {prim::kPrimAdam, prim::kPrimSGD,    prim::kPrimApplyMomentum,
+                                                      prim::kPrimLoad, prim::kPrimMatMul, prim::kPrimBatchMatMul};
   auto ret = WeightQuant(func_graph, support_primitive_types, per_layer_primitive_types, {});
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Weight Quant failed.";

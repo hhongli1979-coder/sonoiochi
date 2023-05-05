@@ -35,6 +35,7 @@ class AnfTransform {
   AnfTransform();
   virtual ~AnfTransform();
   STATUS Transform(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param);
+  static bool StoreBuiltinPass(const std::shared_ptr<ConverterPara> &param);
 
  private:
   STATUS TransformFuncGraph(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param);
@@ -57,7 +58,6 @@ class AnfTransform {
 
   static int DoFormatForMindIR(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param);
 
-  static bool StoreBuiltinPass(const std::shared_ptr<ConverterPara> &param);
   static void ClearBuiltinPass();
 
   static int RunFormatTrans(const FuncGraphPtr &old_graph);

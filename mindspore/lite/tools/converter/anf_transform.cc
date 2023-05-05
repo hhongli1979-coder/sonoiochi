@@ -471,6 +471,7 @@ int AnfTransform::RunConvertPass(const FuncGraphPtr &old_graph, const std::share
       return RET_ERROR;
     }
   }
+  return RET_OK;
   // adjust for conv2d_transpose
   if (!(param->no_fusion && param->save_type == kMindIR)) {
     std::set<FuncGraphPtr> all_func_graphs = {};
@@ -658,7 +659,7 @@ int AnfTransform::RunPass(const FuncGraphPtr &old_graph, const std::shared_ptr<C
     MS_LOG(ERROR) << "Run convert pass failed.";
     return RET_ERROR;
   }
-
+  return status;
   if (!RunExternalPass(old_graph, registry::POSITION_BEGIN)) {
     MS_LOG(ERROR) << "Run external pass failed, place is BEGIN";
     return RET_ERROR;
@@ -752,7 +753,7 @@ STATUS AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, const std
     MS_LOG(ERROR) << "Proc online transform failed.";
     return RET_ERROR;
   }
-
+  return RET_OK;
   if (CheckExternalExtension(param)) {
     MS_LOG(ERROR) << "Unsupported external extension with quantization.";
     return RET_ERROR;
