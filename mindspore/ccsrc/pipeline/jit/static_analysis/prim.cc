@@ -2180,8 +2180,8 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
 
     // Make global and local parameters.
     non_const_err_ = false;
-    const std::string &script = script_obj->script();
-    py::tuple params = MakeParameters(args_abs_list, script);
+    std::string script = script_obj->script();
+    py::tuple params = MakeParameters(args_abs_list, &script);
     if (non_const_err_) {  // Would convert PyInterpret to PyExecute then.
       // Make abstract by type and shape.
       AbstractBasePtr res = nullptr;
@@ -2283,7 +2283,30 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     return;
   }
 
-  py::tuple MakeParameters(const AbstractBasePtrList &args_abs_list, const std::string &script) const {
+  void HandleLocalPythonFunction(const AbstractDictionaryPtr &local_dict, std::string *script) const {
+    MS_EXCEPTION_IF_NULL(local_dict);
+    MS_EXCEPTION_IF_NULL(script);
+    const auto &local_dict_elements = local_dict->elements();
+    for (const auto &element : local_dict_elements) {
+      const auto &element_name = element.first;
+      const auto &element_abs = element.second;
+      if (element_abs->isa<abstract::AbstractFunction>()) {
+        std::string unicode_element_name = py::str(ValueToPyData(element_name->BuildValue()));
+        if (unicode_element_name.substr(0, std::strlen(fallback::kPyExecPrefix)) != fallback::kPyExecPrefix) {
+          continue;
+        }
+        const auto &real_element_name = fallback::ConvertUnicodeStrToRealStr(unicode_element_name);
+        size_t pos = 0;
+        while ((pos = (*script).find(unicode_element_name, pos)) != string::npos) {
+          (*script).replace(pos, unicode_element_name.length(), real_element_name);
+          pos += real_element_name.length();
+        }
+      }
+    }
+    return;
+  }
+
+  py::tuple MakeParameters(const AbstractBasePtrList &args_abs_list, std::string *script) const {
     constexpr int params_size = 3;
     if (params_size != args_abs_list.size()) {
       MS_LOG(EXCEPTION) << "Unexpected params_size: " << params_size
@@ -2323,9 +2346,10 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     py::dict local_params_dict = ReCheckLocalDict(filtered_local_dict);
     MS_LOG(DEBUG) << "arg_2, python local_params_dict: " << local_dict_value->ToString() << " -> "
                   << py::str(local_params_dict);
+    HandleLocalPythonFunction(local_dict, script);
     params[1] = local_params_dict;
 
-    CheckInterpretInput(filtered_local_dict, script);
+    CheckInterpretInput(filtered_local_dict, *script);
 
     return params;
   }

@@ -210,7 +210,6 @@ TypePtr GetJitAnnotationTypeFromComment(const AnfNodePtr &node, const FormatedVa
   return nullptr;
 }
 
-namespace {
 std::string ConvertRealStrToUnicodeStr(const std::string &target, size_t index) {
   std::stringstream script_buffer;
   script_buffer << kPyExecPrefix << std::to_string(index);
@@ -288,7 +287,6 @@ std::string ConvertToRealStr(const std::string &target) {
   }
   return real_str;
 }
-}  // namespace
 
 std::vector<std::string> GetPyExecuteInputFromUnicodeStr(const std::string &script) {
   // Get substr from script, substr start with kPyExecPrefix and end with kPyExecSuffix.
@@ -403,12 +401,28 @@ std::string GeneratePyExecuteScriptForSubscript(const std::string &value, const 
   auto unicode_value = ConvertRealStrToUnicodeStr(real_value, 0);
   std::string res;
   if (is_slice) {
-    res = unicode_value + kPyExecuteSlice;
+    res = unicode_value + "[" + kPyExecuteSlice + "]";
   } else {
     auto unicode_slice = ConvertRealStrToUnicodeStr(slice, 1);
     res = unicode_value + "[" + unicode_slice + "]";
   }
   MS_LOG(DEBUG) << "Generate new script for SubScript: " << res;
+  return res;
+}
+
+std::string GeneratePyExecuteScriptForCall(const std::string &call_function,
+                                           const std::vector<std::string> &call_inputs) {
+  std::stringstream script_buffer;
+  script_buffer << call_function << "(";
+  for (size_t i = 0; i < call_inputs.size(); ++i) {
+    const auto &input = call_inputs[i];
+    auto real_input = ConvertToRealStr(input);
+    auto unicode_input = ConvertRealStrToUnicodeStr(real_input, i);
+    script_buffer << unicode_input << ",";
+  }
+  script_buffer << ")";
+  auto res = script_buffer.str();
+  MS_LOG(DEBUG) << "Generate new script for Call: " << res;
   return res;
 }
 }  // namespace fallback

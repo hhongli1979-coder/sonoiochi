@@ -1015,6 +1015,13 @@ AnfNodePtr Parser::ParseBinOp(const FunctionBlockPtr &block, const py::object &n
   MS_EXCEPTION_IF_NULL(block->func_graph());
   AnfNodePtr new_node = block->func_graph()->NewCNodeInOrder({op_node, left_node, right_node});
   UpdateInterpretForUserNode(new_node, {left_node, right_node});
+
+  // Generate expression script for binary operation node.
+  std::string left_str = GetExprStr(left_node, left);
+  std::string right_str = GetExprStr(right_node, right);
+  auto new_expr_src = fallback::GeneratePyExecuteScriptForBinOrComp(left_str, right_str, op_node_pair.second);
+  fallback::SetNodeExprSrc(new_node, new_expr_src);
+
   new_node = HandleInterpret(block, new_node, node);
   // Handling % symbol in formatted string values by JIT Fallback.
   // The string AnfNode may be created by ParseJoinedStr or ParseStr.
@@ -1051,13 +1058,6 @@ AnfNodePtr Parser::ParseBinOp(const FunctionBlockPtr &block, const py::object &n
       }
     }
   }
-
-  // Generate expression script for binary operation node.
-  std::string left_str = GetExprStr(left_node, left);
-  std::string right_str = GetExprStr(right_node, right);
-  auto new_expr_src = fallback::GeneratePyExecuteScriptForBinOrComp(left_str, right_str, op_node_pair.second);
-  fallback::SetNodeExprSrc(new_node, new_expr_src);
-
   return new_node;
 }
 
@@ -1306,6 +1306,17 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
   MS_EXCEPTION_IF_NULL(call_cnode);
   MS_LOG(DEBUG) << "call_cnode: " << call_cnode->DebugString()
                 << ", call_function_node: " << call_function_node->DebugString();
+  auto call_function_expr = GetExprStr(call_function_node, function_ast_node);
+  std::vector<std::string> call_inputs_expr;
+  const auto &call_cnode_inputs = call_cnode->cast<CNodePtr>()->inputs();
+  // kwargs input can not handle now.
+  if (call_cnode_inputs.size() - py::len(args) == 1) {
+    for (size_t i = 1; i < call_cnode_inputs.size(); ++i) {
+      (void)call_inputs_expr.emplace_back(GetExprStr(call_cnode_inputs[i], args[i - 1]));
+    }
+    auto new_expr_src = fallback::GeneratePyExecuteScriptForCall(call_function_expr, call_inputs_expr);
+    fallback::SetNodeExprSrc(call_cnode, new_expr_src);
+  }
 
   // Process bulitin function, for example, sum(np.array(xx))
   py::tuple namespace_info = ast_->CallParserObjMethod(PYTHON_PARSE_GET_NAMESPACE_SYMBOL, name_id);
@@ -1601,13 +1612,12 @@ AnfNodePtr Parser::ParseCompare(const FunctionBlockPtr &block, const py::object 
   MS_EXCEPTION_IF_NULL(block->func_graph());
   AnfNodePtr new_node = block->func_graph()->NewCNodeInOrder({op_node, left_node, right_node});
   UpdateInterpretForUserNode(new_node, {left_node, right_node});
-  new_node = HandleInterpret(block, new_node, node);
-
   // Generate expression script for binary operation node.
   std::string left_str = GetExprStr(left_node, left);
   std::string right_str = GetExprStr(right_node, comparators[0]);
   auto new_expr_src = fallback::GeneratePyExecuteScriptForBinOrComp(left_str, right_str, op_node_pair.second);
   fallback::SetNodeExprSrc(new_node, new_expr_src);
+  new_node = HandleInterpret(block, new_node, node);
   return new_node;
 }
 
@@ -1771,8 +1781,6 @@ AnfNodePtr Parser::ParseSubscript(const FunctionBlockPtr &block, const py::objec
   MS_EXCEPTION_IF_NULL(block->func_graph());
   AnfNodePtr new_node = block->func_graph()->NewCNodeInOrder({op_getitem, value, slice});
   UpdateInterpretForUserNode(new_node, {value, slice});
-  new_node = HandleInterpret(block, new_node, node);
-
   // Generate expression script for binary operation node.
   std::string value_str = GetExprStr(value, value_node);
   std::string slice_str = GetExprStr(slice, slice_node);
@@ -1781,6 +1789,7 @@ AnfNodePtr Parser::ParseSubscript(const FunctionBlockPtr &block, const py::objec
   bool is_slice = slice_type_name == "Slice";
   auto new_expr_src = fallback::GeneratePyExecuteScriptForSubscript(value_str, slice_str, is_slice);
   fallback::SetNodeExprSrc(new_node, new_expr_src);
+  new_node = HandleInterpret(block, new_node, node);
   return new_node;
 }
 
@@ -3023,6 +3032,9 @@ bool Parser::CheckNeedConvertInterpret(const FunctionBlockPtr &block, const AnfN
   if (IsScriptInParams(script_text, global_dict, keys, block->func_graph())) {
     return false;
   }
+  if (IsPrimitiveCNode(node, prim::kPrimPyInterpret)) {
+    return false;
+  }
   return true;
 }
 
@@ -3045,25 +3057,84 @@ AnfNodePtr Parser::MakeInterpretNode(const FunctionBlockPtr &block, const AnfNod
   auto [keys, values] = block->local_py_params();
   std::vector<AnfNodePtr> filter_keys;
   std::vector<AnfNodePtr> filter_values;
-  const py::set &ids = data_converter::GetPythonScriptIdAttrs(py::str(script_text));
-  for (const auto &id : ids) {
-    const auto &id_str = py::str(id);
-    const auto &iter = values.find(id_str);
-    if (iter != values.end()) {
-      (void)filter_keys.emplace_back(keys[iter->first]);
-      auto &val_node = iter->second;
-      // '__py_interpret_local_value_flag__' is used by 'ConvertInterpretedObjForResolve' not to convert PyExecute.
-      val_node->set_user_data("__py_interpret_local_value_flag__", std::make_shared<bool>(true));
-      (void)filter_values.emplace_back(val_node);
+  bool has_unicode_input = false;
+  auto value_node_debug_info = value_node->debug_info();
+  MS_EXCEPTION_IF_NULL(value_node_debug_info);
+  auto value_node_location = value_node_debug_info->location();
+  MS_EXCEPTION_IF_NULL(value_node_location);
+  auto node_expr_src = value_node_location->expr_src();
+  if (value_node->isa<CNode>()) {
+    auto cnode = value_node->cast<CNodePtr>();
+    auto inputs_str = fallback::GetPyExecuteInputFromUnicodeStr(node_expr_src);
+    if (!inputs_str.empty()) {
+      has_unicode_input = true;
+      const auto &cnode_inputs = cnode->inputs();
+      if (node_expr_src.find(fallback::kPyExecuteSlice) != string::npos) {
+        auto unicode_slice = fallback::ConvertRealStrToUnicodeStr(fallback::kPyExecuteSlice, inputs_str.size());
+        (void)inputs_str.emplace_back(unicode_slice);
+        size_t pos = 0;
+        while ((pos = node_expr_src.find(fallback::kPyExecuteSlice, pos)) != string::npos) {
+          node_expr_src.replace(pos, std::strlen(fallback::kPyExecuteSlice), unicode_slice);
+          pos += unicode_slice.length();
+        }
+      }
+      if (inputs_str.size() != cnode_inputs.size() - 1) {
+        MS_LOG(EXCEPTION) << "For InterpretNode, input size is not matched.";
+      }
+      for (size_t i = 0; i < inputs_str.size(); ++i) {
+        auto unicode_input_str = inputs_str[i];
+        auto input_node = cnode_inputs[i + 1];
+        auto real_input_str = fallback::ConvertUnicodeStrToRealStr(unicode_input_str);
+        MS_LOG(ERROR) << "real_input_str: " << real_input_str;
+        if (global_dict.contains(real_input_str)) {
+          // The input to origin node is in global dict, should not put into local dict.
+          // Change variable in global dict to origin name.
+          size_t pos = 0;
+          while ((pos = node_expr_src.find(unicode_input_str, pos)) != string::npos) {
+            node_expr_src.replace(pos, unicode_input_str.length(), real_input_str);
+            pos += real_input_str.length();
+          }
+        } else {
+          (void)filter_keys.emplace_back(NewValueNode(unicode_input_str));
+          input_node->set_user_data("__py_interpret_local_value_flag__", std::make_shared<bool>(true));
+          (void)filter_values.emplace_back(input_node);
+        }
+      }
+      const py::set &ids = data_converter::GetPythonScriptIdAttrs(py::str(node_expr_src));
+      for (const auto &id : ids) {
+        const auto &id_str = py::str(id);
+        const auto &iter = values.find(id_str);
+        if (iter != values.end()) {
+          (void)filter_keys.emplace_back(keys[iter->first]);
+          auto &val_node = iter->second;
+          // '__py_interpret_local_value_flag__' is used by 'ConvertInterpretedObjForResolve' not to convert PyExecute.
+          val_node->set_user_data("__py_interpret_local_value_flag__", std::make_shared<bool>(true));
+          (void)filter_values.emplace_back(val_node);
+        }
+      }
     }
   }
-
+  if (!has_unicode_input) {
+    const py::set &ids = data_converter::GetPythonScriptIdAttrs(py::str(script_text));
+    for (const auto &id : ids) {
+      const auto &id_str = py::str(id);
+      const auto &iter = values.find(id_str);
+      if (iter != values.end()) {
+        (void)filter_keys.emplace_back(keys[iter->first]);
+        auto &val_node = iter->second;
+        // '__py_interpret_local_value_flag__' is used by 'ConvertInterpretedObjForResolve' not to convert PyExecute.
+        val_node->set_user_data("__py_interpret_local_value_flag__", std::make_shared<bool>(true));
+        (void)filter_values.emplace_back(val_node);
+      }
+    }
+  }
+  std::string interpret_script = has_unicode_input ? node_expr_src : script_text;
   auto local_dict_node = ParseDictByKeysAndValues(block, filter_keys, filter_values);
   // Update the valued node if it need interpreting.
   constexpr int recursive_level = 2;
   MS_EXCEPTION_IF_NULL(block->func_graph());
-  AnfNodePtr interpreted_node = block->MakeInterpret(script_text, global_dict_node, local_dict_node, value_node);
-  MS_LOG(INFO) << "[" << block->func_graph()->ToString() << "] script_text: `" << script_text
+  AnfNodePtr interpreted_node = block->MakeInterpret(interpret_script, global_dict_node, local_dict_node, value_node);
+  MS_LOG(INFO) << "[" << block->func_graph()->ToString() << "] script_text: `" << interpret_script
                << "`,\nvalue_node: " << value_node->DebugString(recursive_level)
                << ",\nglobal_dict_node: " << global_dict_node->ToString()
                << ",\nlocal_dict_node: " << local_dict_node->DebugString(recursive_level)

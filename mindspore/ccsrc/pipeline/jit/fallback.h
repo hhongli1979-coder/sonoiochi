@@ -19,6 +19,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "ir/anf.h"
 #include "ir/dtype/type.h"
@@ -30,16 +31,21 @@ constexpr auto kPyExecPrefix = "__py_exec_index";
 constexpr auto kPyExecSuffix = "__";
 constexpr auto kUnderLine = "_";
 constexpr auto kHexPrefix = "0x";
-constexpr auto kPyExecuteSlice = "[__start__:__stop__:__step__]";
+constexpr auto kPyExecuteSlice = "__start__:__stop__:__step__";
 
 AnfNodePtr GeneratePyExecuteNodeWithScriptSrc(const FuncGraphPtr &func_graph, const TypePtrList &types,
                                               const AnfNodePtrList &node_inputs, std::string script_str);
 void SetNodeExprSrc(const AnfNodePtr &node, const std::string &expr_src);
 std::string GetNodeExprSrc(const AnfNodePtr &node);
+std::vector<std::string> GetPyExecuteInputFromUnicodeStr(const std::string &script);
+std::string ConvertRealStrToUnicodeStr(const std::string &target, size_t index);
+std::string ConvertUnicodeStrToRealStr(const std::string &target);
 std::string GeneratePyExecuteScriptForBinOrComp(const std::string &left, const std::string &right,
                                                 const std::string &op);
 std::string GeneratePyExecuteScriptForUnary(const std::string &operand, const std::string &op);
 std::string GeneratePyExecuteScriptForSubscript(const std::string &value, const std::string &slice, bool is_slice);
+std::string GeneratePyExecuteScriptForCall(const std::string &call_function,
+                                           const std::vector<std::string> &call_inputs);
 
 AnfNodePtr ConvertPyObjectToPyExecute(const FuncGraphPtr &fg, const std::string &key, const py::object value,
                                       const AnfNodePtr &node);
