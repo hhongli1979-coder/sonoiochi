@@ -276,13 +276,14 @@ bool ModelProcess::InitInputsBuffer() {
       MS_LOG(ERROR) << "Get input shape failed, ret = " << ret;
       return false;
     }
-    auto buffer_size = aclmdlGetInputSizeByIndex(model_desc_, i);
+    auto data_type = aclmdlGetInputDataType(model_desc_, i);
+    const int const_set_shape = 8980400;
+    auto buffer_size = const_set_shape * aclDataTypeSize(data_type);
     void *data_mem_buffer = nullptr;
-    if (!is_dynamic_input_ && !CreateDataBuffer(&data_mem_buffer, buffer_size, inputs_)) {
+    if (!CreateDataBuffer(&data_mem_buffer, buffer_size, inputs_)) {
       MS_LOG(ERROR) << "Add input data buffer failed, buffer size " << buffer_size;
       return false;
     }
-    aclDataType data_type = aclmdlGetInputDataType(model_desc_, i);
     std::vector<int64_t> shape(dims.dims, dims.dims + dims.dimCount);
     std::string input_name = aclmdlGetInputNameByIndex(model_desc_, i);
     if (!is_dynamic_input_) {
@@ -414,11 +415,13 @@ void ModelProcess::DestroyInputsBuffer() {
 }
 
 void ModelProcess::DestroyOutputsBuffer() {
-  for (const auto &item : output_infos_) {
-    if (!is_run_on_device_) {
-      aclrtFree(item.device_data);
-    } else {
-      aclrtFreeHost(item.device_data);
+  if (!is_dynamic_input_) {
+    for (const auto &item : output_infos_) {
+      if (!is_run_on_device_) {
+        aclrtFree(item.device_data);
+      } else {
+        aclrtFreeHost(item.device_data);
+      }
     }
   }
   output_infos_.clear();
@@ -430,8 +433,10 @@ void ModelProcess::DestroyOutputsBuffer() {
     auto dataBuffer = aclmdlGetDatasetBuffer(outputs_, i);
     aclDestroyDataBuffer(dataBuffer);
   }
-  aclmdlDestroyDataset(outputs_);
-  outputs_ = nullptr;
+  if (!is_dynamic_input_) {
+    aclmdlDestroyDataset(outputs_);
+    outputs_ = nullptr;
+  }
 }
 
 bool ModelProcess::Load(const void *om_data, size_t om_data_size) {
@@ -499,9 +504,7 @@ bool ModelProcess::ResetInputSize(const std::vector<ShapeVector> &new_shapes) {
       }
       elem_count *= shape[i];
     }
-    auto data_type = aclmdlGetInputDataType(model_desc_, index);
     input_infos_[index].dims = shape;
-    input_infos_[index].buffer_size = elem_count * aclDataTypeSize(data_type);
   }
   return true;
 }
@@ -579,22 +582,6 @@ bool ModelProcess::Resize(const std::vector<ShapeVector> &new_shapes) {
 bool ModelProcess::ResizeDynamicInputShape(const std::vector<ShapeVector> &new_shapes) {
   ResetInputSize(new_shapes);
   for (size_t i = 0; i < new_shapes.size(); ++i) {
-    void *data_buf = nullptr;
-    if (!CreateDataBuffer(&data_buf, input_infos_[i].buffer_size, inputs_)) {
-      MS_LOG(ERROR) << "Add input data buffer failed";
-      return false;
-    }
-    auto data_type = aclmdlGetInputDataType(model_desc_, i);
-    std::string input_name = aclmdlGetInputNameByIndex(model_desc_, i);
-    if (input_name.empty()) {
-      MS_LOG(ERROR) << "Get name of input " << i << " failed.";
-      return false;
-    }
-    MS_LOG(INFO) << "Name of input " << i << " is " << input_name;
-    input_infos_[i].cur_device_data = data_buf;
-    input_infos_[i].device_data = data_buf;
-    input_infos_[i].data_type = data_type;
-    input_infos_[i].name = input_name;
     aclTensorDesc *input_desc =
       aclCreateTensorDesc(ACL_FLOAT, new_shapes[i].size(), &new_shapes[i][0], ACL_FORMAT_NCHW);
     auto ret = aclmdlSetDatasetTensorDesc(inputs_, input_desc, i);
@@ -745,11 +732,6 @@ bool ModelProcess::CheckOutputTensors(const std::vector<KernelTensorPtr> &output
 }
 
 bool ModelProcess::CheckAndInitInput(const std::vector<KernelTensorPtr> &inputs) {
-  // check inputs
-  if (!CheckInputTensors(inputs)) {
-    MS_LOG(ERROR) << "Check input tensor failed.";
-    return false;
-  }
   aclError ret;
   // copy inputs
   for (size_t i = 0; i < inputs.size(); ++i) {
@@ -863,9 +845,11 @@ bool ModelProcess::PredictFromHost(const std::vector<KernelTensorPtr> &inputs,
     MS_LOG(ERROR) << "Check or init input failed";
     return false;
   }
-  if (!CheckAndInitOutput(outputs)) {
-    MS_LOG(ERROR) << "Check output tensor failed";
-    return false;
+  if (!is_dynamic_input_) {
+    if (!CheckAndInitOutput(outputs)) {
+      MS_LOG(ERROR) << "Check output tensor failed";
+      return false;
+    }
   }
 
   aclError acl_ret;
@@ -924,6 +908,33 @@ bool ModelProcess::GetOutputs(const std::vector<KernelTensorPtr> &outputs) {
         MS_LOG(ERROR) << "Memcpy input " << i << " from " << (is_run_on_device_ ? "host" : "device")
                       << " to host failed, memory size " << output_info.buffer_size;
         return false;
+      }
+      if (is_dynamic_input_) {
+        for (const auto &item : output_infos_) {
+          if (!is_run_on_device_) {
+            aclrtFree(item.device_data);
+          } else {
+            aclrtFreeHost(item.device_data);
+          }
+        }
+        aclmdlDestroyDataset(outputs_);
+        outputs_ = nullptr;
+        auto data_buffer = aclCreateDataBuffer(nullptr, 0);
+        if (data_buffer == nullptr) {
+          MS_LOG(ERROR) << "Create Data Buffer failed";
+          return false;
+        }
+        outputs_ = aclmdlCreateDataset();
+        if (outputs_ == nullptr) {
+          MS_LOG(ERROR) << "Create output dataset failed";
+          return false;
+        }
+        ret = aclmdlAddDatasetBuffer(outputs_, data_buffer);
+        if (ret != ACL_ERROR_NONE) {
+          MS_LOG(ERROR) << "add data buffer failed";
+          aclmdlDestroyDataset(outputs_);
+          return false;
+        }
       }
     }
   }
