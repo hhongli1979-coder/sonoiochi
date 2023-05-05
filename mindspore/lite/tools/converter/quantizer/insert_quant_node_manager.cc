@@ -472,9 +472,80 @@ int InsertQuantNodeManager::InsertBackwardCastNode(const FuncGraphPtr &graph, co
   }  // node_users
   return RET_OK;
 }
+
 int InsertQuantNodeManager::InsertQuantDtypeCastFlyNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
                                                         size_t input_index, TypeId src_dtype, TypeId dst_dtype,
                                                         int axis) {
+  auto primitive = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(kPrimIndex));
+  if (primitive == nullptr) {
+    MS_LOG(ERROR) << "primitive_c is nullptr: " << cnode->fullname_with_scope();
+    return RET_ERROR;
+  }
+  auto input_node = cnode->input(input_index);
+  if (!input_node->isa<mindspore::Parameter>()) {
+    MS_LOG(ERROR) << cnode->fullname_with_scope() << " input " << input_index << " is not parameter node.";
+    return RET_ERROR;
+  }
+
+  auto curr_primitive_quant_param_holder = GetCNodeQuantHolder(primitive);
+  if (curr_primitive_quant_param_holder == nullptr ||
+      curr_primitive_quant_param_holder->get_input_quant_params().size() < input_index) {
+    MS_LOG(ERROR) << input_node->fullname_with_scope() << " quant param is invalid.";
+    return RET_ERROR;
+  }
+  auto input_quant_params = curr_primitive_quant_param_holder->get_input_quant_params().at(input_index - kPrimOffset);
+
+  ValueNodePtr new_primitive = NewQuantCastPrimitive(src_dtype, dst_dtype, input_quant_params, {}, axis, false);
+  std::vector<float> scales;
+  std::vector<int> zps;
+  std::vector<float> mean_corrs;
+  std::vector<float> var_corrs;
+  for (size_t i = 0; i < input_quant_params.size(); ++i) {
+    scales.push_back(static_cast<float>(input_quant_params.at(i).scale));
+    zps.push_back(static_cast<int64_t>(input_quant_params.at(i).zeroPoint));
+    mean_corrs.push_back(static_cast<float>(input_quant_params.at(i).meanCorr));
+    var_corrs.push_back(static_cast<float>(input_quant_params.at(i).varCorr));
+  }
+  auto scales_node = opt::BuildFloatVecParameterNode(func_graph, scales, "scales");
+  auto zps_node = opt::BuildIntVecParameterNode(func_graph, zps, "zps");
+  auto mean_corrs_node = opt::BuildFloatVecParameterNode(func_graph, mean_corrs, "mean_corrs");
+  auto var_corrs_node = opt::BuildFloatVecParameterNode(func_graph, var_corrs, "var_corrs");
+
+  std::vector<AnfNodePtr> op_inputs = {new_primitive, input_node,      scales_node,
+                                       zps_node,      mean_corrs_node, var_corrs_node};
+  auto quant_cast_cnode = func_graph->NewCNode(op_inputs);
+  CHECK_NULL_RETURN(quant_cast_cnode);
+  auto strings = SplitStringToVector(cnode->fullname_with_scope(), "-op");
+  int index = 0;
+  if (!ConvertIntNum(strings.at(strings.size() - 1), &index)) {
+    index = 0;
+  }
+  const int quant_dtype_cast_offset = 10000;
+  quant_cast_cnode->set_fullname_with_scope(strings.at(0) + "-QuantDtypeCast-op" +
+                                            std::to_string(index + quant_dtype_cast_offset));
+  opt::NodeInferShape infer;
+  auto status = infer.InferShape(quant_cast_cnode);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << quant_cast_cnode->fullname_with_scope() << " InferShape failed.";
+    return RET_ERROR;
+  }
+  auto manager = func_graph->manager();
+  CHECK_NULL_RETURN(manager);
+  auto ret = manager->Replace(input_node, quant_cast_cnode);
+  if (!ret) {
+    MS_LOG(ERROR) << "Replace QuantDtypeCast failed.";
+    return RET_ERROR;
+  }
+  curr_primitive_quant_param_holder->ClearQuantParams();
+  MS_LOG(INFO) << "InsertCastNode cnode name: " << quant_cast_cnode->fullname_with_scope()
+               << " src_dtype: " << src_dtype << " dst_dtype: " << dst_dtype;
+
+  return RET_OK;
+}
+
+int InsertQuantNodeManager::InsertAscendAntiQuantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
+                                                      size_t input_index, TypeId src_dtype, TypeId dst_dtype,
+                                                      int axis) {
   auto primitive = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(kPrimIndex));
   if (primitive == nullptr) {
     MS_LOG(ERROR) << "primitive_c is nullptr: " << cnode->fullname_with_scope();
@@ -485,8 +556,6 @@ int InsertQuantNodeManager::InsertQuantDtypeCastFlyNode(const FuncGraphPtr &func
   CHECK_NULL_RETURN(manager);
   auto node_map = manager->node_users();
   auto node_user = node_map[input_node];
-  MS_LOG(ERROR) << input_node->fullname_with_scope() << " node_user:" << node_user.size();
-  MS_LOG(ERROR) << cnode->fullname_with_scope() << " InsertQuantDtypeCastFlyNode.";
   if (!input_node->isa<mindspore::Parameter>()) {
     MS_LOG(ERROR) << cnode->fullname_with_scope() << " input " << input_index << " is not parameter node.";
     return RET_ERROR;
@@ -503,32 +572,23 @@ int InsertQuantNodeManager::InsertQuantDtypeCastFlyNode(const FuncGraphPtr &func
   // Insert cast node
   auto cast_cnode = NewCastNode(func_graph, input_node, dst_dtype);
   CHECK_NULL_RETURN(cast_cnode);
-
   ParameterPtr scales_node;
   ParameterPtr zps_node;
   if (dst_dtype == kNumberTypeFloat16) {
     std::vector<float16> scales;
     std::vector<float16> zps;
-    //  std::vector<float> mean_corrs;
-    //  std::vector<float> var_corrs;
     for (size_t i = 0; i < input_quant_params.size(); ++i) {
       scales.push_back(static_cast<float16>(input_quant_params.at(i).scale));
       zps.push_back(static_cast<float16>(-input_quant_params.at(i).zeroPoint));
-      //    mean_corrs.push_back(static_cast<float>(input_quant_params.at(i).meanCorr));
-      //    var_corrs.push_back(static_cast<float>(input_quant_params.at(i).varCorr));
     }
     scales_node = opt::BuildFloat16VecParameterNode(func_graph, scales, input_node->fullname_with_scope() + "-scales");
     zps_node = opt::BuildFloat16VecParameterNode(func_graph, zps, input_node->fullname_with_scope() + "-zps");
   } else {
     std::vector<float> scales;
     std::vector<float> zps;
-    //  std::vector<float> mean_corrs;
-    //  std::vector<float> var_corrs;
     for (size_t i = 0; i < input_quant_params.size(); ++i) {
       scales.push_back(static_cast<float>(input_quant_params.at(i).scale));
       zps.push_back(static_cast<float>(-input_quant_params.at(i).zeroPoint));
-      //    mean_corrs.push_back(static_cast<float>(input_quant_params.at(i).meanCorr));
-      //    var_corrs.push_back(static_cast<float>(input_quant_params.at(i).varCorr));
     }
     scales_node = opt::BuildFloatVecParameterNode(func_graph, scales, input_node->fullname_with_scope() + "-scales");
     zps_node = opt::BuildFloatVecParameterNode(func_graph, zps, input_node->fullname_with_scope() + "-zps");
@@ -539,16 +599,9 @@ int InsertQuantNodeManager::InsertQuantDtypeCastFlyNode(const FuncGraphPtr &func
 
   auto mul_cnode = NewMulNode(func_graph, add_cnode, scales_node);
   CHECK_NULL_RETURN(mul_cnode);
-
-  // auto load_cnode = NewLoadNode(func_graph, mul_cnode);
-  // CHECK_NULL_RETURN(load_cnode);
-
-  for (auto user : node_user) {
-    MS_LOG(ERROR) << "========================================" << user.first->fullname_with_scope() << ":"
-                  << user.second;
+  for (const auto &user : node_user) {
     manager->SetEdge(user.first, user.second, mul_cnode);
   }
-
   return RET_OK;
 }
 

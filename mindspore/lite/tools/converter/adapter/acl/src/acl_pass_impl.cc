@@ -163,7 +163,7 @@ AclPassImpl::AclPassImpl(const std::shared_ptr<ConverterPara> &param)
   is_ascend_quant_ = (param_->commonQuantParam.quant_type == lite::quant::QUANT_ALL &&
                       param_->fullQuantParam.target_device == lite::quant::ASCEND) ||
                      (param_->commonQuantParam.quant_type == lite::quant::QUANT_WEIGHT &&
-                      param_->weightQuantParam.dequant_strategy == lite::quant::ON_THE_FLY)||
+                      param_->weightQuantParam.dequant_strategy == lite::quant::ON_THE_FLY) ||
                      (param_->ascendQuantParam.mode != lite::quant::NONE);
 }
 
@@ -198,15 +198,17 @@ STATUS AclPassImpl::RemoveSingleInputConcatNode(const FuncGraphPtr &func_graph) 
 }
 
 STATUS AclPassImpl::CommonPass(const FuncGraphPtr &func_graph) {
+  if (param_->ascendQuantParam.mode != lite::quant::GE) {
+    MS_LOG(ERROR) << "Ascend quant mode is GE. It will dont run common pass.";
+    return lite::RET_OK;
+  }
   if (RemoveSingleInputConcatNode(func_graph) != RET_OK) {
     MS_LOG(ERROR) << "Remove single input concat node failed.";
     return lite::RET_ERROR;
   }
-  if (param_->ascendQuantParam.mode == lite::quant::NONE) {
-    if (!lite::RunOptimizerPass(func_graph, {kRemoveRedundantOpPass})) {
-      MS_LOG(ERROR) << "Remove redundant op pass failed.";
-      return lite::RET_ERROR;
-    }
+  if (!lite::RunOptimizerPass(func_graph, {kRemoveRedundantOpPass})) {
+    MS_LOG(ERROR) << "Remove redundant op pass failed.";
+    return lite::RET_ERROR;
   }
   if (fmk_type_ == converter::kFmkTypeMs) {
     MS_LOG(INFO) << "Ms model no need to run const fold pass.";
@@ -352,7 +354,15 @@ STATUS AclPassImpl::MapperForOrgMindIR(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::DeparseGraph(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager) {
-  if (param_->ascendQuantParam.mode == lite::quant::NONE && !is_ascend_quant_ && fmk_type_ == converter::kFmkTypeMs) {
+  if (param_->ascendQuantParam.mode == lite::quant::AscendQuantMode::GE) {
+    auto status = QuantDTypeCastDeparse(func_graph);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "GE Quantization Offline: Run QuantDTypeCastDeparse failed.";
+      return lite::RET_ERROR;
+    }
+    return lite::RET_OK;
+  }
+  if (!is_ascend_quant_ && fmk_type_ == converter::kFmkTypeMs) {
     MapperForOrgMindIR(func_graph);
     return lite::RET_OK;
   }
@@ -793,61 +803,68 @@ STATUS AclPassImpl::ModifyGraphByCustomNode(const FuncGraphPtr &func_graph, cons
 }
 
 STATUS AclPassImpl::PreQuantization(const FuncGraphPtr &func_graph) {
+  for (auto &cnode : func_graph->GetOrderedCnodes()) {
+    if (CheckPrimitiveType(cnode, prim::kPrimLoad)) {
+      MS_LOG(INFO) << cnode->fullname_with_scope() << " remove load.";
+      func_graph->DropNode(cnode);
+    }
+  }
   auto ret = lite::quant::MarkOriginDataType(func_graph);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "mark origin data type failed.";
     return ret;
   }
-  auto value = func_graph->get_attr(ops::kFormat);
-  if (value == nullptr) {
-    auto unify_format = std::make_shared<lite::UnifyFormatToNHWC>(fmk_type_, false, param_->save_type);
-    CHECK_NULL_RETURN(unify_format);
-    if (!unify_format->Run(func_graph)) {
-      MS_LOG(ERROR) << "Run insert transpose failed.";
+  if (param_->commonQuantParam.quant_type == lite::quant::QUANT_ALL) {
+    auto value = func_graph->get_attr(ops::kFormat);
+    if (value == nullptr) {
+      auto unify_format = std::make_shared<lite::UnifyFormatToNHWC>(fmk_type_, false, param_->save_type);
+      CHECK_NULL_RETURN(unify_format);
+      if (!unify_format->Run(func_graph)) {
+        MS_LOG(ERROR) << "Run insert transpose failed.";
+        return lite::RET_ERROR;
+      }
+      if (!lite::RunOptimizerPass(func_graph, {"DecreaseTransposeAlgo"})) {
+        MS_LOG(ERROR) << "Run ToNCHWFormat pass failed";
+        return lite::RET_ERROR;
+      }
+    }
+    if (value == nullptr || GetValue<int64_t>(value) == mindspore::NCHW) {
+      if (!lite::RunOptimizerPass(func_graph, {kToNHWCFormatPass, "DecreaseTransposeAlgo"})) {
+        MS_LOG(ERROR) << "Run ToNCHWFormat pass failed";
+        return lite::RET_ERROR;
+      }
+    }
+    auto optimizer = std::make_shared<opt::GraphOptimizer>();
+    CHECK_NULL_RETURN(optimizer);
+    auto fusion_pm = std::make_shared<opt::LitePassManager>("anf fusion pass manager", false);
+    CHECK_NULL_RETURN(fusion_pm);
+    std::vector<opt::PassPtr> fusions{
+      std::make_shared<opt::ClipConvertActivationPass>(true),
+      std::make_shared<opt::BatchNormToScaleFusion>(),
+      std::make_shared<opt::ConvBiasaddFusion>(),
+      std::make_shared<opt::ConvBatchNormFusion>(param_->fmk_type),
+      std::make_shared<opt::ConvScaleFusion>(param_->fmk_type),
+      std::make_shared<opt::TransposeFusion>(),
+    };
+    for (size_t index = 0; index < fusions.size(); index++) {
+      auto pass_ptr = fusions.at(index);
+      fusion_pm->AddPass(pass_ptr);
+    }
+    optimizer->AddPassManager(fusion_pm);
+    if (optimizer->Optimize(func_graph) == nullptr) {
+      MS_LOG(ERROR) << "run op fusion failed.";
+      return RET_ERROR;
+    }
+    lite::quant::InsertQuantNodeManager quant_manager;
+    if (quant_manager.AdjustTransposeNodeForMatMul(func_graph) != lite::RET_OK) {
+      MS_LOG(ERROR) << "InsertTransposeNodeForMatMul failed.";
       return lite::RET_ERROR;
     }
-    if (!lite::RunOptimizerPass(func_graph, {"DecreaseTransposeAlgo"})) {
-      MS_LOG(ERROR) << "Run ToNCHWFormat pass failed";
+    if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
+      MS_LOG(ERROR) << "Infer shape pass failed.";
       return lite::RET_ERROR;
     }
   }
-  if (value == nullptr || GetValue<int64_t>(value) == mindspore::NCHW) {
-    if (!lite::RunOptimizerPass(func_graph, {kToNHWCFormatPass, "DecreaseTransposeAlgo"})) {
-      MS_LOG(ERROR) << "Run ToNCHWFormat pass failed";
-      return lite::RET_ERROR;
-    }
-  }
-  auto optimizer = std::make_shared<opt::GraphOptimizer>();
-  CHECK_NULL_RETURN(optimizer);
-  auto fusion_pm = std::make_shared<opt::LitePassManager>("anf fusion pass manager", false);
-  CHECK_NULL_RETURN(fusion_pm);
-  std::vector<opt::PassPtr> fusions{
-    std::make_shared<opt::ClipConvertActivationPass>(true),
-    std::make_shared<opt::BatchNormToScaleFusion>(),
-    std::make_shared<opt::ConvBiasaddFusion>(),
-    std::make_shared<opt::ConvBatchNormFusion>(param_->fmk_type),
-    std::make_shared<opt::ConvScaleFusion>(param_->fmk_type),
-    std::make_shared<opt::TransposeFusion>(),
-  };
-  for (size_t index = 0; index < fusions.size(); index++) {
-    auto pass_ptr = fusions.at(index);
-    fusion_pm->AddPass(pass_ptr);
-  }
-  optimizer->AddPassManager(fusion_pm);
-  if (optimizer->Optimize(func_graph) == nullptr) {
-    MS_LOG(ERROR) << "run op fusion failed.";
-    return RET_ERROR;
-  }
-  lite::quant::InsertQuantNodeManager quant_manager;
-  if (quant_manager.AdjustTransposeNodeForMatMul(func_graph) != lite::RET_OK) {
-    MS_LOG(ERROR) << "InsertTransposeNodeForMatMul failed.";
-    return lite::RET_ERROR;
-  }
-
-  // if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
-  //   MS_LOG(ERROR) << "Infer shape pass failed.";
-  //   return lite::RET_ERROR;
-  // }
   return RET_OK;
 }
 
@@ -910,7 +927,7 @@ STATUS AclPassImpl::PostQuantization(const FuncGraphPtr &func_graph) {
   return RET_OK;
 }
 
-STATUS AclPassImpl::AscendDistributeFakeQuantDeparse(const FuncGraphPtr &func_graph) {
+STATUS AclPassImpl::QuantDTypeCastDeparse(const FuncGraphPtr &func_graph) {
   for (auto &cnode : func_graph->GetOrderedCnodes()) {
     if (!opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
       continue;
@@ -938,7 +955,7 @@ STATUS AclPassImpl::AscendDistributeFakeQuantDeparse(const FuncGraphPtr &func_gr
 }
 
 STATUS AclPassImpl::Quantization(const FuncGraphPtr &func_graph) {
-  if (param_->ascendQuantParam.mode != lite::quant::NONE) {
+  if (param_->ascendQuantParam.mode != lite::quant::AscendQuantMode::NONE) {
     auto ascend_distribute_fake_quant_transform = lite::quant::AscendDistributeFakeQuantTransform(func_graph);
     auto status = ascend_distribute_fake_quant_transform.Transform();
     if (status != RET_OK) {
@@ -994,15 +1011,6 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
     return false;
   }
 
-  if (param_->ascendQuantParam.mode == lite::quant::GE) {
-    auto status = AscendDistributeFakeQuantDeparse(func_graph);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "GE Quantization Offline: Do AscendDistributeFakeQuantDeparse failed.";
-      return false;
-    }
-    return true;
-  }
-
   if (DeparseGraph(func_graph, manager) != lite::RET_OK) {
     MS_LOG(ERROR) << "Deparse graph failed.";
     return false;
@@ -1017,23 +1025,23 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
   }
 #endif
 
-  // if (BuildGraph(func_graph) != lite::RET_OK) {
-  //   MS_LOG(ERROR) << "Build graph failed.";
-  //   return false;
-  // }
+  if (BuildGraph(func_graph) != lite::RET_OK) {
+    MS_LOG(ERROR) << "Build graph failed.";
+    return false;
+  }
 
-  // custom_node_ = CreateCustomNode(func_graph);
-  // MS_CHECK_TRUE_MSG(custom_node_ != nullptr, false, "Create custom node failed.");
-  // // prepare graph for export create
-  // if (ModifyGraphByCustomNode(func_graph, manager, custom_node_) != lite::RET_OK) {
-  //   MS_LOG(ERROR) << "Modify func graph by custom failed.";
-  //   return false;
-  // }
+  custom_node_ = CreateCustomNode(func_graph);
+  MS_CHECK_TRUE_MSG(custom_node_ != nullptr, false, "Create custom node failed.");
+  // prepare graph for export create
+  if (ModifyGraphByCustomNode(func_graph, manager, custom_node_) != lite::RET_OK) {
+    MS_LOG(ERROR) << "Modify func graph by custom failed.";
+    return false;
+  }
 
-  // if (PostProcGraph(func_graph) != lite::RET_OK) {
-  //   MS_LOG(ERROR) << "Post proc graph failed.";
-  //   return false;
-  // }
+  if (PostProcGraph(func_graph) != lite::RET_OK) {
+    MS_LOG(ERROR) << "Post proc graph failed.";
+    return false;
+  }
   MS_LOG(INFO) << "Acl pass run end.";
   return true;
 }

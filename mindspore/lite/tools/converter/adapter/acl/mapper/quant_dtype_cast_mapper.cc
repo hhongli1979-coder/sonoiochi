@@ -30,7 +30,6 @@ namespace lite {
 namespace {
 constexpr auto kQuantInputNum = 2;
 constexpr auto kDequantInputNum = 3;
-constexpr auto kAntiQuantInputNum = 6;
 }  // namespace
 
 STATUS QuantDTypeCastMapper::Mapper(const CNodePtr &cnode) {
@@ -60,27 +59,12 @@ STATUS QuantDTypeCastMapper::Mapper(const CNodePtr &cnode) {
   } else if (cnode->inputs().size() == kDequantInputNum) {
     // map to Dequant.
     dst_prim = std::make_shared<acl::Dequant>();
-    CHECK_NULL_RETURN(dst_prim);
     auto dst_type = src_prim->GetAttr(mindspore::ops::kDstT);
     if (dst_type != nullptr) {
       auto origin_type = static_cast<TypeId>(opt::CastToInt(dst_type).front());
       dst_prim->AddAttr("dtype", TypeIdToType(origin_type));
     }
-  } else if (cnode->inputs().size() == kAntiQuantInputNum) {
-    // map to Dequant.
-    //    auto quant_params_holder_attr = src_prim->GetAttr("quant_params");
-    //    CHECK_NULL_RETURN(quant_params_holder_attr);
-    //    auto quant_params_holder = quant_params_holder_attr->cast<QuantParamHolderPtr>();
-    //    CHECK_NULL_RETURN(quant_params_holder);
-    //    MS_CHECK_TRUE_RET(!quant_params_holder->get_output_quant_params().empty(), RET_ERROR);
-    //    auto quant_param = quant_params_holder->get_output_quant_params().front();
-    //    MS_CHECK_TRUE_RET(!quant_param.empty(), RET_ERROR);
-    dst_prim = std::make_shared<acl::AscendAntiQuant>();
     CHECK_NULL_RETURN(dst_prim);
-    dst_prim->AddAttr("scale", MakeValue(static_cast<float>(1)));
-    dst_prim->AddAttr("offset", MakeValue(static_cast<float>(0)));
-    //    MS_LOG(INFO) << cnode->fullname_with_scope() << " scale:" << quant_param.front().scale;
-    //    MS_LOG(INFO) << cnode->fullname_with_scope() << " offset:" << quant_param.front().zeroPoint;
   } else {
     MS_LOG(ERROR) << "Invalid input size: " << cnode->inputs().size();
     return lite::RET_ERROR;

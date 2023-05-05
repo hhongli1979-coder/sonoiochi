@@ -151,7 +151,6 @@ FuncGraphPtr ConverterFuncGraph::Build(const std::shared_ptr<ConverterPara> &par
     kernel::PopulateTrainParameters();
 #endif
     func_graph = Load(param);
-    MS_LOG(ERROR) << "func_graph size:" << func_graph->get_inputs().size();
   } else {
     func_graph = Load3rdModelToFuncgraph(param);
   }
@@ -312,20 +311,6 @@ STATUS ConverterFuncGraph::Optimize(const std::shared_ptr<ConverterPara> &param,
     MS_LOG(ERROR) << "funcGraph is nullptr";
     return RET_ERROR;
   }
-  MS_LOG(ERROR) << "func_graph size:" << func_graph->get_inputs().size();
-  AnfTransform::StoreBuiltinPass(param);
-  auto acl_pass_ptr = opt::AclPassPlugin::CreateAclPass(param);
-  if (acl_pass_ptr == nullptr) {
-    MS_LOG(ERROR) << "Failed to create acl pass";
-    return RET_ERROR;
-  }
-  if (!acl_pass_ptr->Run(func_graph)) {
-    MS_LOG(ERROR) << "Acl pass failed.";
-    return RET_ERROR;
-  }
-  MS_LOG(INFO) << "GE offline";
-  func_graph->set_attr(kIsOptimized, MakeValue(false));
-  return RET_OK;
 
   if (param->ascendQuantParam.mode == lite::quant::GE) {
     auto acl_pass_ptr = opt::AclPassPlugin::CreateAclPass(param);

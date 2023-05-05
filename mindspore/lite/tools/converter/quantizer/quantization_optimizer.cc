@@ -332,32 +332,12 @@ int QuantizationOptimizer::Run(const mindspore::FuncGraphPtr &func_graph) {
   std::set<FuncGraphPtr> all_func_graphs{};
   quant::GetFuncGraphs(func_graph, &all_func_graphs);
   // Support for multi-subgraph models
-  for (auto &graph : all_func_graphs) {
-    MS_LOG(ERROR) << "========================================graph1:";
-    auto node_list = TopoSort(graph->get_return());
-    for (auto &node : node_list) {
-      if (utils::isa<ParameterPtr>(node) && !node->cast<ParameterPtr>()->has_default()) {
-        MS_LOG(ERROR) << node->fullname_with_scope();
-      }
-    }
-  }
   MS_LOG(ERROR) << "all_func_graphs size:" << all_func_graphs.size();
   for (auto &item : all_func_graphs) {
     auto status = DoSingleGraphQuantize(item, param_);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Do Quantize failed.";
       return status;
-    }
-  }
-  quant::GetFuncGraphs(func_graph, &all_func_graphs);
-  // Support for multi-subgraph models
-  for (auto &graph : all_func_graphs) {
-    MS_LOG(ERROR) << "========================================graph2:";
-    auto node_list = TopoSort(graph->get_return());
-    for (auto &node : node_list) {
-      if (utils::isa<ParameterPtr>(node) && !node->cast<ParameterPtr>()->has_default()) {
-        MS_LOG(ERROR) << node->fullname_with_scope();
-      }
     }
   }
   return RET_OK;

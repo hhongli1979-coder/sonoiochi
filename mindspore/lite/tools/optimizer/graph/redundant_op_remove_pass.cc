@@ -491,16 +491,9 @@ int RemoveRedundantOpPass::RemoveRedundantOp(const FuncGraphPtr &func_graph, con
   if (CheckPrimitiveType(node, prim::kPrimTensorMove)) {
     status = ReplaceOp(node, manager);
   }
-  // if (CheckPrimitiveType(node, prim::kPrimMakeTuple)) {
-  //   status = ReplaceOp(node, manager);
-  // }
-  // if (CheckPrimitiveType(node, prim::kPrimDepend)) {
-  //   MS_LOG(ERROR) << node->fullname_with_scope();
-  //   status = ReplaceOp(node, manager);
-  // }
-  // if (CheckPrimitiveType(node, prim::kPrimUpdateState)) {
-  //   status = ReplaceUpdateStateOp(func_graph, node);
-  // }
+  if (CheckPrimitiveType(node, prim::kPrimUpdateState)) {
+    status = ReplaceUpdateStateOp(func_graph, node);
+  }
   if (CheckPrimitiveType(node, prim::kPrimTupleGetItem)) {
     status = ReplaceTupleGetItem(node, manager);
   }
