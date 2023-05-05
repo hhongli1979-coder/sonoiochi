@@ -122,13 +122,14 @@ void FuncGraph::GenerateVarParams(const FuncGraphPtr &specialized_graph, int var
 
 void FuncGraph::GenerateKwParams(const FuncGraphPtr &specialized_graph,
                                  const std::vector<abstract::AbstractKeywordArgPtr> &kwarg_list,
-                                 std::vector<AnfNodePtr> *specialized_parameter_list,
+                                 int pos_args_input_count, std::vector<AnfNodePtr> *specialized_parameter_list,
                                  mindspore::HashMap<AnfNodePtr, AnfNodePtr> *repl_nodes) const {
   std::vector<AnfNodePtr> kwarg_keys_tuple_nodes = {NewValueNode(prim::kPrimMakeTuple)};
   std::vector<AnfNodePtr> kwarg_values_tuple_nodes = {NewValueNode(prim::kPrimMakeTuple)};
 
   std::set<AnfNodePtr> kwarg_nodes;
-  for (const auto &kwarg : kwarg_list) {
+  for (size_t i = 0; i < kwarg_list.size(); ++i) {
+    auto kwarg = kwarg_list[i];
     MS_EXCEPTION_IF_NULL(kwarg);
     std::string kw_param_name = kwarg->get_key();
     MS_EXCEPTION_IF_NULL(specialized_graph);
@@ -136,7 +137,10 @@ void FuncGraph::GenerateKwParams(const FuncGraphPtr &specialized_graph,
     // If not find corresponding parameter node.
     if (param_node == nullptr) {
       if (!has_kwarg()) {
-        MS_LOG(EXCEPTION) << "Got unexpected keyword argument: " << kw_param_name;
+        if (IntToSize(pos_args_input_count) + i + 1 > specialized_graph->parameters().size()) {
+          MS_LOG(EXCEPTION) << "Got unexpected keyword argument: " << kw_param_name;
+        }
+        specialized_parameter_list->push_back(specialized_graph->parameters()[IntToSize(pos_args_input_count) + 1]);
       } else {
         ParameterPtr para = std::make_shared<Parameter>(specialized_graph);
         std::string param_name = specialized_graph->GetVariableKwargName() + "[" + kw_param_name + "]";
@@ -264,7 +268,7 @@ FuncGraphPtr FuncGraph::GenerateGraph(const AbstractBasePtrList &args_spec_list)
   mindspore::HashMap<AnfNodePtr, AnfNodePtr> repl_nodes;
   GenerateVarParams(specialized_graph, variable_args_count, pos_args_input_count, &specialized_parameter_list,
                     &repl_nodes);
-  GenerateKwParams(specialized_graph, kwarg_list, &specialized_parameter_list, &repl_nodes);
+  GenerateKwParams(specialized_graph, kwarg_list, pos_args_input_count, &specialized_parameter_list, &repl_nodes);
 
   GenerateDefaultValue(specialized_graph, specialized_parameter_list, &repl_nodes);
 
