@@ -36,6 +36,41 @@ static bool IsForwardCNode(const CNodePtr &cnode) {
   return !(cnode->HasPrimalAttr(kPrimalAttrForwardUniqueId) || cnode->HasAttr(kAttrDuplicated));
 }
 
+static AnfNodeIndexSet GetLayerNormFirstOutputNodeUser(const CNodePtr &layernrom_cnode) {
+  MS_EXCEPTION_IF_NULL(layernrom_cnode);
+  if (!IsPrimitiveCNode(layernrom_cnode, prim::kPrimLayerNorm)) {
+    MS_LOG(EXCEPTION) << "The primitive type for input cnode must be LayerNorm, but got primitive type: "
+                      << GetCNodePrimitive(layernrom_cnode)->name();
+  }
+  AnfNodeIndexSet first_output_users;
+  const auto &node_users = layernrom_cnode->func_graph()->manager()->node_users()[layernrom_cnode];
+  for (const auto &node_user : node_users) {
+    auto node = node_user.first;
+    if (!IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto tuple_get_item_index_node = cnode->input(2);
+    if (!IsValueNode<Int64Imm>(tuple_get_item_index_node)) {
+      continue;
+    }
+    auto tuple_get_item_index_value = GetValue<int64_t>(GetValueNode(tuple_get_item_index_node));
+    if (tuple_get_item_index_value == int64_0) {
+      first_output_users.insert(node_user);
+    }
+  }
+  return first_output_users;
+}
+
+static AnfNodeIndexSet GetNodeUsers(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (IsPrimitiveCNode(cnode, prim::kPrimLayerNorm)) {
+    return GetLayerNormFirstOutputNodeUser(cnode);
+  }
+  return cnode->func_graph()->manager()->node_users()[cnode];
+}
+
 static bool IsCareNode(const AnfNodePtr node) {
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
@@ -43,7 +78,7 @@ static bool IsCareNode(const AnfNodePtr node) {
   if (!IsOneOfPrimitiveCNode(cnode, elementwise_op_white_list)) {
     return false;
   }
-  const auto &node_user = cnode->func_graph()->manager()->node_users()[cnode];
+  const auto &node_user = GetNodeUsers(cnode);
   return node_user.size() == kSizeOne;
 }
 
@@ -63,7 +98,7 @@ static bool PatternFilter(const AnfNodePtr &node) {
   AnfNodePtr cur_node = node;
   for (const auto &expect_prim : expect_primitive_list) {
     auto cur_cnode = cur_node->cast<CNodePtr>();
-    auto output_node_set = cur_cnode->func_graph()->manager()->node_users()[cur_cnode];
+    auto output_node_set = GetNodeUsers(cur_cnode);
     if (output_node_set.size() != kSizeOne) {
       return true;
     }
@@ -111,7 +146,7 @@ static void ExpandSliceRangeToLeft(const FuncGraphPtr &func_graph, const FuncGra
     auto slice_pre_cnode_shape = {pre_cnode_shape[kIndex0] / 2, pre_cnode_shape[kIndex1]};
     slice_pre_cnode_shape_abstract = std::make_shared<abstract::Shape>(slice_pre_cnode_shape);
     auto pre_node_prim = GetCNodePrimitive(pre_cnode);
-    auto node_users = manager->node_users()[split_cnode];
+    auto node_users = GetNodeUsers(split_cnode);
     for (auto node_user : node_users) {
       auto tuple_get_item_node = node_user.first;
       auto tuple_get_item_node_users = manager->node_users()[tuple_get_item_node];
@@ -131,7 +166,7 @@ static void ExpandSliceRangeToLeft(const FuncGraphPtr &func_graph, const FuncGra
   common::AnfAlgo::SetOutputTypeAndDetailShape({new_split_cnode_dtype, new_split_cnode_dtype},
                                                {slice_pre_cnode_shape_abstract, slice_pre_cnode_shape_abstract},
                                                split_cnode.get());
-  auto node_users = manager->node_users()[split_cnode];
+  auto node_users = GetNodeUsers(split_cnode);
   for (auto node_user : node_users) {
     common::AnfAlgo::SetOutputTypeAndDetailShape({new_split_cnode_dtype}, {slice_pre_cnode_shape_abstract},
                                                  node_user.first.get());
@@ -141,7 +176,7 @@ static void ExpandSliceRangeToLeft(const FuncGraphPtr &func_graph, const FuncGra
 static void ExpandSliceRangeToRight(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager,
                                     const CNodePtr &concat_cnode) {
   while (1) {
-    const auto &node_users = manager->node_users()[concat_cnode];
+    const auto &node_users = GetNodeUsers(concat_cnode);
     if (node_users.size() != kSizeOne) {
       return;
     }
@@ -161,7 +196,7 @@ static void ExpandSliceRangeToRight(const FuncGraphPtr &func_graph, const FuncGr
       next_cnode_sub->set_abstract(input_node->abstract());
       manager->SetEdge(make_tuple_cnode, i, next_cnode_sub);
     }
-    auto next_cnode_users = manager->node_users()[next_cnode];
+    auto next_cnode_users = GetNodeUsers(next_cnode);
     for (const auto &next_cnode_pair : next_cnode_users) {
       manager->SetEdge(next_cnode_pair.first, next_cnode_pair.second, concat_cnode);
     }
@@ -171,22 +206,22 @@ static void ExpandSliceRangeToRight(const FuncGraphPtr &func_graph, const FuncGr
 static void SplitIntoInterleaved(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager,
                                  const AnfNodePtr &layernorm_node) {
   auto layernorm_cnode = layernorm_node->cast<CNodePtr>();
-  auto tuple_get_item_cnode = manager->node_users()[layernorm_cnode].front().first->cast<CNodePtr>();
-  auto cast_cnode = manager->node_users()[tuple_get_item_cnode].front().first->cast<CNodePtr>();
-  auto allgather_cnode = manager->node_users()[cast_cnode].front().first->cast<CNodePtr>();
-  auto matmul1_cnode = manager->node_users()[allgather_cnode].front().first->cast<CNodePtr>();
+  auto tuple_get_item_cnode = GetNodeUsers(layernorm_cnode).front().first->cast<CNodePtr>();
+  auto cast_cnode = GetNodeUsers(tuple_get_item_cnode).front().first->cast<CNodePtr>();
+  auto allgather_cnode = GetNodeUsers(cast_cnode).front().first->cast<CNodePtr>();
+  auto matmul1_cnode = GetNodeUsers(allgather_cnode).front().first->cast<CNodePtr>();
   if (GetValue<bool>(GetCNodePrimitive(matmul1_cnode)->GetAttr("transpose_a")) ||
       GetValue<bool>(GetCNodePrimitive(matmul1_cnode)->GetAttr("transpose_b"))) {
     return;
   }
-  auto add_cnode = manager->node_users()[matmul1_cnode].front().first->cast<CNodePtr>();
-  auto fast_gelu_cnode = manager->node_users()[add_cnode].front().first->cast<CNodePtr>();
-  auto matmul2_cnode = manager->node_users()[fast_gelu_cnode].front().first->cast<CNodePtr>();
+  auto add_cnode = GetNodeUsers(matmul1_cnode).front().first->cast<CNodePtr>();
+  auto fast_gelu_cnode = GetNodeUsers(add_cnode).front().first->cast<CNodePtr>();
+  auto matmul2_cnode = GetNodeUsers(fast_gelu_cnode).front().first->cast<CNodePtr>();
   if (GetValue<bool>(GetCNodePrimitive(matmul2_cnode)->GetAttr("transpose_a")) ||
       GetValue<bool>(GetCNodePrimitive(matmul2_cnode)->GetAttr("transpose_b"))) {
     return;
   }
-  auto reduce_scatter_cnode = manager->node_users()[matmul2_cnode].front().first->cast<CNodePtr>();
+  auto reduce_scatter_cnode = GetNodeUsers(matmul2_cnode).front().first->cast<CNodePtr>();
 
   // Create const value
   auto value0 = NewValueNode(MakeValue(int64_0));
@@ -334,7 +369,7 @@ static void SplitIntoInterleaved(const FuncGraphPtr &func_graph, const FuncGraph
   // Replace graph
   auto prev_cnode = layernorm_cnode->input(kIndex1);
   manager->SetEdge(split_cnode, kIndex1, prev_cnode);
-  auto next_cnode_users = manager->node_users()[reduce_scatter_cnode];
+  auto next_cnode_users = GetNodeUsers(reduce_scatter_cnode);
   for (const auto &next_cnode_pair : next_cnode_users) {
     manager->SetEdge(next_cnode_pair.first, next_cnode_pair.second, concat_cnode);
   }
