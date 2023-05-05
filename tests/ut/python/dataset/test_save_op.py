@@ -566,3 +566,97 @@ def test_case_10():
                              "You can reshape the Tensor to a fixed shape before saving."):
         d1.save(file_name_auto)
     remove_file(file_name_auto)
+
+
+def test_case_11():
+    """
+    Feature: Save op
+    Description: Test all different type
+    Expectation: Success
+    """
+
+    datas = [{"bool": True, "int8": 4, "uint8": 255, "int16": 1000, "uint16": 9999, "int32": 12345, "uint32": 123450,
+        "int64": 6434567890, "uint64": 116434567890, "float16": 12.123, "float32": 1.6875923, "float64": 123456.98765,
+        "string": "it's so cool.", "bytes": bytes("image1 bytes abc", encoding='UTF-8'),
+        "int8_array": np.array([1, 2, 3], dtype=np.int8), "uint8_array": np.array([255, 255, 255], dtype=np.uint8),
+        "int16_array": np.array([1000, 1000, 1000], dtype=np.int16),
+        "uint16_array": np.array([9999, 9999, 9999], dtype=np.uint16),
+        "int32_array": np.array([1000, 12345, 1000], dtype=np.int32),
+        "uint32_array": np.array([123450, 1000, 1000], dtype=np.uint32),
+        "int64_array": np.array([6434567890, 12345, 1000], dtype=np.int64),
+        "uint64_array": np.array([1000, 12345, 116434567890], dtype=np.uint64),
+        "float16_array": np.array([12.123, 123.79, 10.0], dtype=np.float16),
+        "float32_array": np.array([1.6875923, 1245.361, 1000.9821], dtype=np.float32),
+        "float64_array": np.array([123456.98765, 12345.0, 1000.123456], dtype=np.float64)},
+             {"bool": False, "int8": 0, "uint8": 128, "int16": 999, "uint16": 9669, "int32": 312345, "uint32": 9123450,
+        "int64": 3434567890, "uint64": 316434567890, "float16": 12.223, "float32": 1.9875923, "float64": 223456.98765,
+        "string": "it's so cool2.", "bytes": bytes("image2 bytes abc", encoding='UTF-8'),
+        "int8_array": np.array([3, 2, 3], dtype=np.int8), "uint8_array": np.array([255, 1, 255], dtype=np.uint8),
+        "int16_array": np.array([1000, 100, 1000], dtype=np.int16),
+        "uint16_array": np.array([9999, 999, 9999], dtype=np.uint16),
+        "int32_array": np.array([100, 12345, 1000], dtype=np.int32),
+        "uint32_array": np.array([123450, 1000, 100], dtype=np.uint32),
+        "int64_array": np.array([6434567890, 2345, 1000], dtype=np.int64),
+        "uint64_array": np.array([1000, 12345, 316434567890], dtype=np.uint64),
+        "float16_array": np.array([12.923, 123.79, 10.0], dtype=np.float16),
+        "float32_array": np.array([1.6875923, 1245.961, 1000.9821], dtype=np.float32),
+        "float64_array": np.array([123456.98765, 12345.0, 1000.93456], dtype=np.float64)}]
+
+    class Iterable:
+        def __init__(self, datas):
+            self._datas = datas
+
+        def __getitem__(self, index):
+            return self._datas[index]["bool"], self._datas[index]["int8"], self._datas[index]["uint8"],
+                self._datas[index]["int16"], self._datas[index]["uint16"], self._datas[index]["int32"],
+                self._datas[index]["uint32"], self._datas[index]["int64"], self._datas[index]["uint64"],
+                self._datas[index]["float16"], self._datas[index]["float32"], self._datas[index]["float64"],
+                self._datas[index]["string"], self._datas[index]["bytes"], self._datas[index]["int8_array"],
+                self._datas[index]["uint8_array"], self._datas[index]["int16_array"],
+                self._datas[index]["uint16_array"], self._datas[index]["int32_array"],
+                self._datas[index]["uint32_array"], self._datas[index]["int64_array"],
+                self._datas[index]["uint64_array"], self._datas[index]["float16_array"],
+                self._datas[index]["float32_array"], self._datas[index]["float64_array"]
+
+        def __len__(self):
+            return len(self._datas)
+
+    data = Iterable()
+    dataset = GeneratorDataset(source=data, column_names=["data", "label"])
+
+    mindrecord_filename = "test_all_types.mindrecord"
+    remove_file(mindrecord_filename)
+    dataset.save(mindrecord_filename)
+
+    data_set = ds.MindDataset(dataset_files=mindrecord_filename, shuffle=False)
+    count = 0
+    for item in data_set.create_dict_iterator(output_numpy=True, num_epochs=1):
+        assert datas[count]["bool"] == item["bool"]
+        assert datas[count]["int8"] == item["int8"]
+        assert datas[count]["uint8"] == item["uint8"]
+        assert datas[count]["int16"] == item["int16"]
+        assert datas[count]["uint16"] == item["uint16"]
+        assert datas[count]["int32"] == item["int32"]
+        assert datas[count]["uint32"] == item["uint32"]
+        assert datas[count]["int64"] == item["int64"]
+        assert datas[count]["uint64"] == item["uint64"]
+        assert datas[count]["float16"] == item["float16"]
+        assert datas[count]["float32"] == item["float32"]
+        assert datas[count]["float64"] == item["float64"]
+        assert datas[count]["string"] == item["string"]
+        assert datas[count]["bytes"] == item["bytes"]
+        assert datas[count]["int8_array"] == item["int8_array"]
+        assert datas[count]["uint8_array"] == item["uint8_array"]
+        assert datas[count]["int16_array"] == item["int16_array"]
+        assert datas[count]["uint16_array"] == item["uint16_array"]
+        assert datas[count]["int32_array"] == item["int32_array"]
+        assert datas[count]["uint32_array"] == item["uint32_array"]
+        assert datas[count]["int64_array"] == item["int64_array"]
+        assert datas[count]["uint64_array"] == item["uint64_array"]
+        assert datas[count]["float16_array"] == item["float16_array"]
+        assert datas[count]["float32_array"] == item["float32_array"]
+        assert datas[count]["float64_array"] == item["float64_array"]
+        count += 1
+    assert count == 2
+
+    remove_file(mindrecord_filename)
