@@ -2419,7 +2419,7 @@ def softmin(x, axis=-1, *, dtype=None):
     if dtype is not None:
         x = ops.cast(x, dtype)
     softmax_ = _get_cache_prim(P.Softmax)(axis=axis)
-    return softmax_(-1*x)
+    return softmax_(-1 * x)
 
 
 def softshrink(x, lambd=0.5):
@@ -3216,8 +3216,12 @@ def cross_entropy(input, target, weight=None, ignore_index=-100, reduction='mean
         >>> target = mindspore.Tensor(np.random.randn(3, 5), mindspore.float32)
         >>> output = ops.cross_entropy(inputs, target)
     """
+
+    def size_equal(tensor1, tensor2):
+        return ops.stop_gradient(tensor1.size == tensor2.size)
+
     class_dim = 0 if input.ndim == 1 else 1
-    if input.size == target.size:
+    if size_equal(input, target):
         return _cross_entropy(input, target, class_dim, weight, reduction, label_smoothing)
     return nll_loss(_innner_log_softmax(input, class_dim), target, weight, ignore_index, reduction, label_smoothing)
 
@@ -4295,6 +4299,7 @@ def hinge_embedding_loss(inputs, targets, margin=1.0, reduction='mean'):
         >>> print(loss)
         0.16666666
     """
+
     def _check(inputs_dtype):
         targets_dtype = targets.dtype
         if not isinstance(margin, (float, int)):
@@ -4930,6 +4935,7 @@ def adaptive_avg_pool1d(input, output_size):
         >>> print(output.shape)
         (1, 3, 2)
     """
+
     def _check(x, output_size):
         x_in_shape = x.shape
         x_dtype = _get_cache_prim(P.DType)()(x)
