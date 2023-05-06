@@ -283,6 +283,9 @@ void Cloner::SetFuncGraphInfo(const FuncGraphPtr &func_graph, const FuncGraphPtr
   target_func_graph->set_switch_input(func_graph->switch_input());
   target_func_graph->set_switch_layer_input(func_graph->switch_layer_input());
   target_func_graph->set_python_obj(func_graph->python_obj());
+  if (clone_has_side_effect_node()) {
+    target_func_graph->set_has_side_effect_node(func_graph->has_side_effect_node());
+  }
 }
 
 void Cloner::CloneParameters(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph) {
@@ -840,12 +843,13 @@ FuncGraphPtr Cloner::operator[](const FuncGraphPtr &func_graph) {
   return ret;
 }
 
-FuncGraphPtr BasicClone(const FuncGraphPtr &func_graph, bool clone_value_nodes, const UpdateInfoPtr update_info) {
+FuncGraphPtr BasicClone(const FuncGraphPtr &func_graph, bool clone_value_nodes, const UpdateInfoPtr update_info,
+                        const bool clone_has_side_effect_node) {
   MS_EXCEPTION_IF_NULL(func_graph);
   Cloner cloner({func_graph}, clone_value_nodes, true, true);
-  if (update_info != nullptr) {
-    cloner.set_update_info(update_info);
-  }
+  cloner.set_update_info(update_info);
+  cloner.set_clone_has_side_effect_node(clone_has_side_effect_node);
+
   auto target_func_graph = cloner[func_graph];
   if (func_graph->has_flag(GRAPH_FLAG_IS_WHILE_HEADER)) {
     target_func_graph->set_flag(GRAPH_FLAG_IS_WHILE_HEADER, true);
