@@ -197,6 +197,9 @@ class ModelImpl {
   Status BuildByBufferImpl(const void *model_data, size_t data_size, ModelType model_type,
                            const std::shared_ptr<Context> &model_context, const std::string &model_path = "");
 
+  FuncGraphPtr LoadGraphByBufferImpl(const void *model_data, size_t data_size, ModelType model_type,
+                                     const std::shared_ptr<Context> &model_context, const std::string &model_path);
+
   /// \brief Compare and optimize model online.
   ///
   /// \param[in] func_graph load from a model file.
@@ -208,7 +211,7 @@ class ModelImpl {
   /// \brief Set Mindspore Context.
   /// This is used for load mindir file for model, turn off the infer shape flow
   ///
-  void SetMsContext();
+  static void SetMsContext();
 
   friend class Model;
   friend class Serialization;
@@ -223,6 +226,7 @@ class ModelImpl {
   ConfigInfos config_info_;
   std::map<std::string, TypeId> execution_plan_;
   std::recursive_mutex mutex_;
+  uint32_t graph_id_ = 0;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_CXX_API_MODEL_MODEL_IMPL_H_

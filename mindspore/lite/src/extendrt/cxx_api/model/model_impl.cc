@@ -33,13 +33,70 @@
 #include "src/common/common.h"
 #include "src/extendrt/delegate/plugin/tensorrt_executor_plugin.h"
 #include "src/extendrt/kernel/ascend/plugin/ascend_kernel_plugin.h"
+#include "utils/ms_utils_secure.h"
+#include "ops/custom.h"
+#include "ops/return.h"
 
 namespace mindspore {
 namespace {
 const char *const kExecutionPlan = "execution_plan";
+const char *const kDataFlowGraphType = "data_flow";
+const char *const kDataFlowGraphName = "data_flow_graph";
 constexpr size_t kMaxSectionNum = 100;
 constexpr size_t kMaxConfigNumPerSection = 1000;
 std::shared_mutex g_model_converter_lock;
+
+FuncGraphPtr CreateFuncGraphFromDataFlow(const void *model_data, size_t data_size) {
+  auto func_graph = std::make_shared<FuncGraph>();
+  if (func_graph == nullptr) {
+    MS_LOG(ERROR) << "The func_graph is nullptr.";
+    return nullptr;
+  }
+  func_graph->set_attr(kAttrFuncType, MakeValue(kDataFlowGraphType));
+
+  // Create custom node with the dataFlow graph.
+  auto param = func_graph->add_parameter();
+  MS_CHECK_TRUE_RET(param != nullptr, nullptr);
+  param->set_name(kDataFlowGraphName);
+  auto type_ptr = TypeIdToType(kNumberTypeUInt8);
+  MS_CHECK_TRUE_RET(type_ptr != nullptr, nullptr);
+  ShapeVector shape = {static_cast<int64_t>(data_size)};
+  auto param_tensor = std::make_shared<tensor::Tensor>(kNumberTypeUInt8, shape);
+  MS_CHECK_TRUE_RET(param_tensor != nullptr, nullptr);
+  if (param_tensor->Size() != data_size) {
+    MS_LOG(ERROR) << "The data size of param value is not equal to the data size: " << data_size;
+    return nullptr;
+  }
+  auto tensor_data = param_tensor->data_c();
+  MS_CHECK_TRUE_RET(tensor_data != nullptr, nullptr);
+  if (common::huge_memcpy(reinterpret_cast<uint8_t *>(tensor_data), param_tensor->Size(),
+                          reinterpret_cast<uint8_t *>(const_cast<void *>(model_data)), data_size) != EOK) {
+    MS_LOG(ERROR) << "Memcpy dataflow graph data failed.";
+    return nullptr;
+  }
+  param->set_default_param(param_tensor);
+  auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape);
+  MS_CHECK_TRUE_RET(abstract_tensor != nullptr, nullptr);
+  param->set_abstract(abstract_tensor);
+
+  auto custom_prim = std::make_shared<ops::Custom>();
+  MS_CHECK_TRUE_RET(custom_prim != nullptr, nullptr);
+  custom_prim->set_type(kDataFlowGraphType);
+  auto custom_prim_c = custom_prim->GetPrim();
+  MS_CHECK_TRUE_RET(custom_prim_c != nullptr, nullptr);
+  CNodePtr custom_cnode = func_graph->NewCNode(custom_prim_c, {param});
+  MS_CHECK_TRUE_RET(custom_cnode != nullptr, nullptr);
+  custom_cnode->set_fullname_with_scope("Custom_" + std::string(kDataFlowGraphName));
+  auto return_prim = std::make_shared<ops::Return>();
+  MS_CHECK_TRUE_RET(custom_prim != nullptr, nullptr);
+  auto return_prim_c = return_prim->GetPrim();
+  MS_CHECK_TRUE_RET(return_prim_c != nullptr, nullptr);
+  auto return_cnode = func_graph->NewCNode(return_prim_c, {custom_cnode});
+  MS_CHECK_TRUE_RET(return_cnode != nullptr, nullptr);
+  return_cnode->set_fullname_with_scope("Return");
+  func_graph->set_return(return_cnode);
+  return func_graph;
+}
 }  // namespace
 
 void ModelImpl::SetMsContext() {
@@ -93,25 +150,24 @@ ConverterPlugin::ConverterFunc ConverterPlugin::GetConverterFuncInner() {
 #endif
 }
 
-Status ModelImpl::BuildByBufferImpl(const void *model_buff, size_t model_size, ModelType model_type,
-                                    const std::shared_ptr<Context> &model_context, const std::string &model_path) {
+FuncGraphPtr ModelImpl::LoadGraphByBufferImpl(const void *model_buff, size_t model_size, ModelType model_type,
+                                              const std::shared_ptr<Context> &model_context,
+                                              const std::string &model_path) {
   if (model_buff == nullptr) {
     MS_LOG(ERROR) << "The input model buffer is nullptr.";
-    return kLiteNullptr;
+    return nullptr;
   }
   if (model_size == 0) {
     MS_LOG(ERROR) << "The input model buffer size is 0.";
-    return kLiteInputParamInvalid;
+    return nullptr;
   }
-
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
-  if (session_) {
-    MS_LOG(ERROR) << "Model has been called Build";
-    return kLiteError;
+  if (model_type != kMindIR) {
+    MS_LOG(ERROR) << "Invalid model type";
+    return nullptr;
   }
   if (model_context == nullptr) {
     MS_LOG(ERROR) << "Invalid context pointers.";
-    return kLiteNullptr;
+    return nullptr;
   }
   auto mindir_path = GetConfig(lite::kConfigModelFileSection, lite::kConfigMindIRPathKey);
   std::string weight_path = "./";
@@ -134,6 +190,22 @@ Status ModelImpl::BuildByBufferImpl(const void *model_buff, size_t model_size, M
     (void)UpdateConfig(lite::kAscendContextSection,
                        std::pair<std::string, std::string>(lite::kDumpModelNameKey, model_name));
   }
+  MindIRLoader mindir_loader(true, nullptr, 0, kDecModeAesGcm, false);
+  auto func_graph = mindir_loader.LoadMindIR(model_buff, model_size, weight_path);
+  if (func_graph == nullptr) {
+    MS_LOG(ERROR) << "Failed to load MindIR model, please check the validity of the model: " << weight_path;
+    return nullptr;
+  }
+  return func_graph;
+}
+
+Status ModelImpl::BuildByBufferImpl(const void *model_buff, size_t model_size, ModelType model_type,
+                                    const std::shared_ptr<Context> &model_context, const std::string &model_path) {
+  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (session_) {
+    MS_LOG(ERROR) << "Model has been called Build";
+    return kLiteError;
+  }
   SetMsContext();
   auto thread_num = model_context->GetThreadNum();
   if (thread_num < 0) {
@@ -151,37 +223,41 @@ Status ModelImpl::BuildByBufferImpl(const void *model_buff, size_t model_size, M
     return ret;
   }
   if (model_type == kMindIR_Lite) {
-    ret = session_->CompileGraph(model_buff, model_size);
+    ret = session_->CompileGraph(model_buff, model_size, &graph_id_);
     if (ret != kSuccess) {
       MS_LOG(ERROR) << "compile graph failed.";
       return ret;
     }
     return kSuccess;
   }
-  if (model_type != kMindIR) {
-    MS_LOG(ERROR) << "Invalid model type: " << model_type;
-    return kLiteError;
-  }
   // for model pool
   FuncGraphPtr func_graph = FuncGraphReuseManager::GetInstance()->GetSharedFuncGraph(config_info_);
   if (func_graph != nullptr) {
     MS_LOG(INFO) << "the model buffer is the same as the last time. we can directly use the cached function graph.";
-    return session_->CompileGraph(func_graph);
+    return session_->CompileGraph(func_graph, nullptr, 0, &graph_id_);
   }
 
-  MindIRLoader mindir_loader(true, nullptr, 0, kDecModeAesGcm, false);
-  func_graph = mindir_loader.LoadMindIR(model_buff, model_size, weight_path);
-  if (func_graph == nullptr) {
-    MS_LOG(ERROR) << "Failed to load MindIR model, please check the validity of the model: " << base_path;
-    return kLiteError;
+  if (model_type != ModelType::kDataFlow) {
+    func_graph = LoadGraphByBufferImpl(model_buff, model_size, model_type, model_context, model_path);
+    if (func_graph == nullptr) {
+      MS_LOG(ERROR) << "Failed to load MindIR model, please check the validity of the model: " << model_path;
+      return kLiteError;
+    }
+    // convert and optimize func graph to infer
+    ret = ConvertGraphOnline(func_graph, model_context);
+    if (ret != kSuccess) {
+      MS_LOG(ERROR) << "convert graph failed.";
+      return ret;
+    }
+  } else {
+    // new a func graph contains a custom node, which is the data-flow graph.
+    func_graph = CreateFuncGraphFromDataFlow(model_buff, model_size);
+    if (func_graph == nullptr) {
+      MS_LOG(ERROR) << "Create func graph failed from data flow graph.";
+      return kLiteError;
+    }
   }
-  // convert and optimize func graph to infer
-  ret = ConvertGraphOnline(func_graph, model_context);
-  if (ret != kSuccess) {
-    MS_LOG(ERROR) << "convert graph failed.";
-    return ret;
-  }
-  ret = session_->CompileGraph(func_graph);
+  ret = session_->CompileGraph(func_graph, nullptr, 0, &graph_id_);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "compile graph failed.";
     return ret;
@@ -272,7 +348,7 @@ Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<
     MS_LOG(ERROR) << "The size of inputs does not match the size of dims.";
     return kLiteInputParamInvalid;
   }
-  auto model_inputs = session_->GetInputs();
+  auto model_inputs = session_->GetInputs(graph_id_);
   if (model_inputs.empty()) {
     MS_LOG(ERROR) << "The inputs of model is null.";
     return kLiteParamInvalid;
@@ -282,7 +358,7 @@ Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<
     return kLiteInputParamInvalid;
   }
   std::vector<mindspore::tensor::Tensor> resize_inputs = TensorUtils::MSTensorToTensor(inputs);
-  return session_->Resize(resize_inputs, dims);
+  return session_->Resize(graph_id_, resize_inputs, dims);
 }
 
 std::vector<MSTensor> ModelImpl::GetInputs() {
@@ -291,7 +367,7 @@ std::vector<MSTensor> ModelImpl::GetInputs() {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return {};
   }
-  auto graph_inputs = session_->GetInputs();
+  auto graph_inputs = session_->GetInputs(graph_id_);
   std::vector<MSTensor> inputs;
   std::transform(graph_inputs.begin(), graph_inputs.end(), std::back_inserter(inputs),
                  [](auto &impl) { return MSTensor(impl); });
@@ -304,7 +380,7 @@ std::vector<MSTensor> ModelImpl::GetOutputs() {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return {};
   }
-  auto graph_outputs = session_->GetOutputs();
+  auto graph_outputs = session_->GetOutputs(graph_id_);
   std::vector<MSTensor> outputs;
   std::transform(graph_outputs.begin(), graph_outputs.end(), std::back_inserter(outputs),
                  [](auto &impl) { return MSTensor(impl); });
@@ -317,7 +393,7 @@ MSTensor ModelImpl::GetInputByTensorName(const std::string &name) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return MSTensor(nullptr);
   }
-  auto tensor_impl = session_->GetInputByTensorName(name);
+  auto tensor_impl = session_->GetInputByTensorName(graph_id_, name);
   if (tensor_impl == nullptr) {
     MS_LOG(ERROR) << "Model does not contains tensor " << name << " .";
     return MSTensor(nullptr);
@@ -331,7 +407,7 @@ std::vector<std::string> ModelImpl::GetOutputTensorNames() {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return {};
   }
-  return session_->GetOutputNames();
+  return session_->GetOutputNames(graph_id_);
 }
 
 MSTensor ModelImpl::GetOutputByTensorName(const std::string &name) {
@@ -340,7 +416,7 @@ MSTensor ModelImpl::GetOutputByTensorName(const std::string &name) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return MSTensor(nullptr);
   }
-  auto tensor_impl = session_->GetOutputByTensorName(name);
+  auto tensor_impl = session_->GetOutputByTensorName(graph_id_, name);
   if (tensor_impl == nullptr) {
     MS_LOG(ERROR) << "Model does not contains tensor " << name << " .";
     return MSTensor(nullptr);
@@ -363,7 +439,7 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
     graph_outputs = TensorUtils::MSTensorToTensor(*outputs);
     org_graph_outputs = graph_outputs;
   }
-  auto ret = session_->RunGraph(graph_inputs, &graph_outputs, before, after);
+  auto ret = session_->RunGraph(graph_id_, graph_inputs, &graph_outputs, before, after);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "ModelImpl::Predict RunGraph failed with " << ret;
     return ret;
@@ -380,14 +456,14 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
     }
   }
   if (!output_remain) {
-    auto session_outputs = session_->GetOutputNames();
+    auto session_outputs = session_->GetOutputNames(graph_id_);
     if (session_outputs.empty() || session_outputs.size() != graph_outputs.size()) {
       MS_LOG(ERROR) << "output name is wrong.";
       return kLiteError;
     }
     *outputs = TensorUtils::TensorToMSTensor(graph_outputs, session_outputs);
   }
-  auto session_outputs = session_->GetOutputs();
+  auto session_outputs = session_->GetOutputs(graph_id_);
   if (graph_outputs.size() != session_outputs.size()) {
     MS_LOG(ERROR) << "Outputs count get from session " << session_outputs.size() << " != outputs count of RunGraph "
                   << graph_outputs.size();
