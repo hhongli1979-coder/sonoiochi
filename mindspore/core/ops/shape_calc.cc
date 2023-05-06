@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -48,42 +48,22 @@ class MIND_API ShapeCalcInfer : public abstract::OpInferBase {
     HashSet<size_t> unknown_inputs;
     for (size_t i = 0; i < input_args.size(); ++i) {
       MS_EXCEPTION_IF_NULL(input_args[i]);
-      auto value_ptr = input_args[i]->BuildValue();
-      MS_EXCEPTION_IF_NULL(value_ptr);
-      if (input_args[i]->isa<abstract::AbstractSequence>() || input_args[i]->isa<abstract::AbstractScalar>()) {
-        if (IsValueKnown(value_ptr)) {
-          args[i] = CheckAndConvertUtils::CheckIntOrTupleInt(std::to_string(i), value_ptr, prim_name);
+      if (input_args[i]->isa<abstract::AbstractTensor>() &&
+          std::find(value_depend.begin(), value_depend.end(), SizeToLong(i)) != value_depend.end()) {
+        auto value_ptr = input_args[i]->BuildValue();
+        MS_EXCEPTION_IF_NULL(value_ptr);
+        if (value_ptr->isa<tensor::Tensor>()) {
+          args[i] = CheckAndConvertUtils::CheckTensorIntValue(std::to_string(i), value_ptr, prim_name);
         } else {
           (void)unknown_inputs.insert(i);
         }
-      } else if (input_args[i]->isa<abstract::AbstractTensor>()) {
-        if (std::find(value_depend.begin(), value_depend.end(), SizeToLong(i)) != value_depend.end()) {
-          // value tensor
-          if (value_ptr->isa<tensor::Tensor>()) {
-            args[i] = CheckAndConvertUtils::CheckTensorIntValue(std::to_string(i), value_ptr, prim_name);
-          } else {
-            (void)unknown_inputs.insert(i);
-          }
-          continue;
-        }
-        // shape tensor
-        auto input = input_args[i]->cast<abstract::AbstractTensorPtr>();
-        MS_EXCEPTION_IF_NULL(input);
-        auto shape_ptr = input->shape();
-        MS_EXCEPTION_IF_NULL(shape_ptr);
-        const auto &shape = shape_ptr->shape();
-        // input is a tensor that saves the shape, and tensor itself should be 0D or 1D
-        MS_EXCEPTION_IF_CHECK_FAIL(shape.size() <= 1, "Input tensor's rank must be <= 1");
-        if (!shape.empty()) {
-          args[i] = shape[0] < 0 ? ShapeVector{abstract::Shape::kShapeRankAny}
-                                 : ShapeVector(shape[0], abstract::Shape::kShapeDimAny);
-        }
-      } else {
-        MS_EXCEPTION(TypeError) << "For '" << prim_name << "', input[" << i
-                                << "] must be a Tensor, scalar integer, list integer or tuple integer, but got "
-                                << input_args[i]->ToString();
+
+        continue;
       }
+
+      args[i] = GetShapeValue(primitive, input_args[i]);
     }
+
     auto functor_attr = primitive->GetAttr(kAttrFunctor);
     MS_EXCEPTION_IF_NULL(functor_attr);
     auto functor = functor_attr->cast<ShapeCalcFunctorPtr>();
