@@ -29,6 +29,12 @@ inline void BoolToFloat32(const bool *input, float *output, int number) {
   }
 }
 
+inline void Int8ToFloat32(const int8_t *input, float *output, int number) {
+  for (int i = 0; i < number; ++i) {
+    output[i] = (float)input[i];
+  }
+}
+
 inline void Uint8ToFloat32(const uint8_t *input, float *output, int number) {
   for (int i = 0; i < number; ++i) {
     output[i] = (float)input[i];
