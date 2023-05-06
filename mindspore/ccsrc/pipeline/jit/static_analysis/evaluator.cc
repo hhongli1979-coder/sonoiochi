@@ -495,9 +495,9 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
     auto new_scope = std::make_shared<Scope>(scope_->name() + method);
     cloned_func_graph = GetCloneBpropGraph(meta_func_graph_, generated_func_graph, this->bound_node(), new_scope);
   } else {
-    cloned_func_graph = BasicClone(generated_func_graph, false, std::make_shared<UpdateInfo>(scope_, debug_info));
+    // Here need clone FuncGraph's has_side_effect_node for avoiding missing isolated nodes.
+    cloned_func_graph = BasicClone(generated_func_graph, false, std::make_shared<UpdateInfo>(scope_, debug_info), true);
   }
-  cloned_func_graph->set_has_side_effect_node(generated_func_graph->has_side_effect_node());
   func_graph_cache_[args_abs_list] = cloned_func_graph;
   MS_EXCEPTION_IF_NULL(engine);
   engine->func_graph_manager()->AddFuncGraph(cloned_func_graph);

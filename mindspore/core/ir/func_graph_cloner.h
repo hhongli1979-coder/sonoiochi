@@ -88,6 +88,12 @@ class MS_CORE_API Cloner {
     inline_call_node_debug_info_ = call_debug_info;
   }
 
+  void set_clone_has_side_effect_node(bool clone_has_side_effect_node) {
+    clone_has_side_effect_node_ = clone_has_side_effect_node;
+  }
+
+  const bool clone_has_side_effect_node() const { return clone_has_side_effect_node_; }
+
  private:
   void CloneNodes();
   void LinkEdges();
@@ -126,6 +132,7 @@ class MS_CORE_API Cloner {
   bool clone_all_valuenodes_;
   bool clone_all_child_graphs_;
   bool clone_all_used_graphs_;
+  bool clone_has_side_effect_node_{false};
   TraceInfoPtr relation_;
   TraceInfoPtr target_relation_;
   NodeToNodeMap repl_node_;
@@ -155,7 +162,8 @@ MS_CORE_API ClonerPtr SpecializerClone(const FuncGraphPtr &func_graph, const Tra
 MS_CORE_API FuncGraphPtr TransformableClone(const FuncGraphPtr &func_graph,
                                             const TraceInfoPtr &relation = std::make_shared<TraceTransform>());
 MS_CORE_API FuncGraphPtr BasicClone(const FuncGraphPtr &func_graph, bool clone_value_nodes = false,
-                                    const UpdateInfoPtr update_info = nullptr);
+                                    const UpdateInfoPtr update_info = nullptr,
+                                    const bool clone_has_side_effect_node = false);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_IR_FUNC_GRAPH_CLONER_H_
