@@ -23,6 +23,7 @@
 #include <map>
 
 #include "mindapi/ir/primitive.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace abstract {

@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "plugin/device/ascend/kernel/acl/acl_kernel_utils.h"
+#include "plugin/device/ascend/kernel/acl_old/acl_kernel_utils.h"
 #include <string>
 #include <map>
 #include <utility>
@@ -42,7 +42,7 @@
 #include "utils/log_adapter.h"
 
 namespace mindspore {
-namespace kernel {
+namespace acl {
 namespace {
 constexpr size_t kMaxAttrToInputSize = 1024;
 constexpr size_t KFormatLimitNumber = 2;
@@ -116,7 +116,7 @@ AclOpDesc::AclOpDesc(const std::string &op_type, const AnfNodePtr &anf_node_ptr)
 AclOpDesc::~AclOpDesc() {
   aclopDestroyAttr(acl_attr_);
   if (attr_to_input_ != nullptr) {
-    (void)aclrtFreeHost(attr_to_input_);
+    aclrtFreeHost(attr_to_input_);
     attr_to_input_ = nullptr;
   }
   for (auto *input_desc : input_tensor_desc_) {
@@ -506,7 +506,7 @@ void AclOpDesc::AddConstDescAndBuf(const T &val, const TypeId type, const std::s
   MS_EXCEPTION_IF_NULL(node);
   const auto &attr_to_input_maps = GeOpConvertor::GetNeedAddInput(node, true);
   auto to_input_name = attr_to_input_maps.at(attr_name);
-  const auto &input_names = kernel::AclUtils::GetOpInputAnchorNames(node);
+  const auto &input_names = AclUtils::GetOpInputAnchorNames(node);
   auto iter = std::find(input_names.begin(), input_names.end(), to_input_name);
   if (iter == input_names.end()) {
     MS_LOG(EXCEPTION) << "Error input name of " << to_input_name;
@@ -840,5 +840,5 @@ std::vector<GeTensorDescPtr> AclUtils::GetOutputTensorDesc(const AnfNodePtr &anf
   }
   return res;
 }
-}  // namespace kernel
+}  // namespace acl
 }  // namespace mindspore
