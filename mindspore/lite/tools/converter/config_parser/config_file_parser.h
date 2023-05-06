@@ -112,6 +112,7 @@ struct TransformQuantString {
   std::string export_precision_mode;
 };
 
+using GraphKernelString = std::vector<std::string>;
 class ConfigFileParser {
  public:
   int ParseConfigFile(const std::string &config_file_path,
@@ -129,6 +130,7 @@ class ConfigFileParser {
   MicroParamString GetMicroParamString() { return this->micro_param_string_; }
   CpuOptionCfgString GetCpuOptionCfgString() { return this->cpu_option_cfg_string_; }
   TransformQuantString GetTransformQuantString() const { return this->transform_quant_string_; }
+  GraphKernelString GetGraphKernelString() const { return this->graph_kernel_string_; }
 
  private:
   int ParseDataPreProcessString(const std::map<std::string, std::map<std::string, std::string>> &maps);
@@ -143,6 +145,7 @@ class ConfigFileParser {
   int ParseMicroParamString(const std::map<std::string, std::map<std::string, std::string>> &maps);
   int ParseCpuOptionCfgString(const std::map<std::string, std::map<std::string, std::string>> &maps);
   int ParseTransformQuantString(const std::map<std::string, std::map<std::string, std::string>> &maps);
+  int ParseGraphKernelString(const std::map<std::string, std::map<std::string, std::string>> &maps);
 
  private:
   DataPreProcessString data_pre_process_string_;
@@ -155,6 +158,7 @@ class ConfigFileParser {
   MicroParamString micro_param_string_;
   CpuOptionCfgString cpu_option_cfg_string_;
   TransformQuantString transform_quant_string_;
+  GraphKernelString graph_kernel_string_;
 };
 
 }  // namespace lite
