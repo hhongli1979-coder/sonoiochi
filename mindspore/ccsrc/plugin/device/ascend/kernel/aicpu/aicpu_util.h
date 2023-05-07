@@ -34,6 +34,7 @@ constexpr auto kInitDataSetQueue = "InitDataSetQueue";
 constexpr auto kInitData = "InitData";
 constexpr auto kInplaceIndexAdd = "InplaceIndexAdd";
 constexpr auto kLeftShift = "LeftShift";
+constexpr auto kCTCLoss = "CTCLoss";
 constexpr auto kCTCLossV2 = "CTCLossV2";
 constexpr auto kCTCLossV2Grad = "CTCLossV2Grad";
 constexpr auto kGetNext = "GetNext";
@@ -329,6 +330,7 @@ const std::set<std::string> kCpuKernelBaseOps{kDropoutGenMaskOpName,
                                               kReservoirReplayBufferDestroy,
                                               kGatherDGradV2,
                                               kConcatOffset,
+                                              kCTCLoss,
                                               kSequenceAdd,
                                               kSequenceAddN,
                                               kSequenceAddOffset,

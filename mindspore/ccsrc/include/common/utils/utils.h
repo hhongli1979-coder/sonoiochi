@@ -260,6 +260,7 @@ constexpr auto kSparseSegmentMeanWithNumSegmentsOpName = "SparseSegmentMeanWithN
 constexpr auto kSparseSegmentMeanGradOpName = "SparseSegmentMeanGrad";
 constexpr auto kSparseSegmentSqrtNWithNumSegmentsOpName = "SparseSegmentSqrtNWithNumSegments";
 constexpr auto kSspaddmmOpName = "Sspaddmm";
+constexpr auto kCTCLossOpName = "CTCLoss";
 constexpr auto kCTCGreedyDecoderOpName = "CTCGreedyDecoder";
 constexpr auto kCumprodOpName = "Cumprod";
 constexpr auto kCumprodDOpName = "CumprodD";
