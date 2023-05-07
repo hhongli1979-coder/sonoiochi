@@ -567,6 +567,8 @@ constexpr char SPLITV[] = "SplitV";
 constexpr char GAMMA[] = "Gamma";
 constexpr char KLDIV_LOSS[] = "KLDivLoss";
 constexpr char LIN_SPACE[] = "LinSpace";
+constexpr char ZEROS[] = "Zeros";
+constexpr char ONES[] = "Ones";
 
 // pipeline
 constexpr size_t PIPELINE_FUSTION_OFFSET = 100;
