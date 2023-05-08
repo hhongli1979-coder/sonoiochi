@@ -71,6 +71,10 @@ int CastCPUKernel::CastToFp32(const lite::Tensor *input, lite::Tensor *output, i
       BoolToFloat32(reinterpret_cast<const bool *>(input->data()) + offset,
                     reinterpret_cast<float *>(output_data) + offset, data_num);
       break;
+    case kNumberTypeInt8:
+      Int8ToFloat32(reinterpret_cast<const int8_t *>(input->data()) + offset,
+                    reinterpret_cast<float *>(output_data) + offset, data_num);
+      break;
     case kNumberTypeUInt8:
       Uint8ToFloat32(reinterpret_cast<const uint8_t *>(input->data()) + offset,
                      reinterpret_cast<float *>(output_data) + offset, data_num);
