@@ -90,9 +90,8 @@ void FillV2Info::ReplaceNodeInputOrAttrs() {
     MS_EXCEPTION_IF_NULL(func_graph);
     auto manager = func_graph->manager();
     MS_EXCEPTION_IF_NULL(manager);
-    ValuePtr new_shape = MakeValue(input_shape);
-    AnfNodePtr val = NewValueNode(new_shape);
-    cnode->set_input(kIndex1, val);
+    auto val_tensor_node = NewValueNode(MakeValue(std::make_shared<tensor::Tensor>(input_shape)));
+    cnode->set_input(kIndex1, val_tensor_node);
   }
 }
 
