@@ -78,9 +78,7 @@ def test_str_format_variable_input():
         ms_str = "{} is {}".format("String", a)
         return ms_str
 
-    with pytest.raises(ValueError) as ex:
-        foo(Tensor([1]), Tensor([1]))
-    assert "str.format not support to input a variable." in str(ex.value)
+    foo(Tensor([1]), Tensor([1]))
 
 
 def test_fallback_str_format_input():
@@ -132,11 +130,8 @@ def test_format_with_key_input():
         ms_format_str = ms_str.format(name2="Mind", name1="Spore")
         return ms_format_str
 
-    with pytest.raises(TypeError) as ex:
-        result_st = foo()
-        assert result_st == "hello Mind,It's me, Spore"
-    assert "Only supported positional parameter type for python primitive, "\
-           "but got keyword parameter type." in str(ex.value)
+    result_st = foo()
+    assert result_st == "hello Mind,It's me, Spore"
 
 
 def test_format_with_list_index():
