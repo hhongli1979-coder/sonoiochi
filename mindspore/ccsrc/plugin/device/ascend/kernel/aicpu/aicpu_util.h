@@ -38,6 +38,7 @@ constexpr auto kCTCLossV2 = "CTCLossV2";
 constexpr auto kCTCLossV2Grad = "CTCLossV2Grad";
 constexpr auto kGetNext = "GetNext";
 constexpr auto kPrint = "Print";
+constexpr auto kCholeskyInverse = "CholeskyInverse";
 constexpr auto kPack = "Pack";
 constexpr auto kCumSum = "CumSum";
 constexpr auto kCumMax = "CumMax";
@@ -146,6 +147,7 @@ constexpr auto kHSigmoidGrad = "HSigmoidGrad";
 constexpr auto kIsInf = "IsInf";
 constexpr auto kIsNan = "IsNan";
 constexpr auto kLogMatrixDeterminant = "LogMatrixDeterminant";
+constexpr auto kMatrixDeterminant = "MatrixDeterminant";
 constexpr auto kSegmentMean = "SegmentMean";
 constexpr auto kSegmentSum = "SegmentSum";
 constexpr auto kCross = "Cross";
@@ -313,6 +315,7 @@ const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable,      
                                             kDropout2D,   kNonMaxSuppressionV3, kGetNext,      kInitData,    kPrint};
 const std::set<std::string> kCpuKernelBaseOps{kDropoutGenMaskOpName,
                                               kRandomChoiceWithMask,
+                                              kMatrixDeterminant,
                                               kEnvironCreate,
                                               kEnvironSet,
                                               kEnvironGet,
@@ -331,6 +334,7 @@ const std::set<std::string> kCpuKernelBaseOps{kDropoutGenMaskOpName,
                                               kSequenceAdd,
                                               kSequenceAddN,
                                               kSequenceAddOffset,
+                                              kCholeskyInverseOpName,
                                               kSliceGrad,
                                               kRandomShuffle,
                                               kRange,

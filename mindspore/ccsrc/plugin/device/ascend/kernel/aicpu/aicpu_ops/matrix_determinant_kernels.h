@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,27 +13,27 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef AICPU_OPS_MATRIX_DETERMINANT_KERNEL_H_
+#define AICPU_OPS_MATRIX_DETERMINANT_KERNEL_H_
 
-#ifndef AICPU_KERNELS_NORMALIZED_MATRIXDETERMINANT_H_
-#define AICPU_KERNELS_NORMALIZED_MATRIXDETERMINANT_H_
-
-#include "cpu_ops_kernel.h"
-#include "utils/bcast.h"
-#include <complex>
+#include <vector>
+#include <random>
+#include "common/kernel_base.h"
 
 namespace aicpu {
-class MatrixDeterminantCpuKernel : public CpuKernel {
+class MatrixDeterminantKernel : public KernelBase {
  public:
-  MatrixDeterminantCpuKernel() = default;
-  ~MatrixDeterminantCpuKernel() override = default;
+  MatrixDeterminantKernel() : KernelBase("MatrixDeterminant") {}
+  ~MatrixDeterminantKernel() = default;
 
  protected:
-  uint32_t Compute(CpuKernelContext &ctx) override;
-
- private:
-  static uint32_t MatrixDeterminantCheck(CpuKernelContext &ctx);
+  uint32_t ParseKernelParam() override;
+  uint32_t DoCompute() override;
   template <typename T>
-  static uint32_t MatrixDeterminantCompute(CpuKernelContext &ctx);
+  uint32_t MatrixDeterminantTask();
+
+  aicpuops::DataType input_data_type_{aicpuops::DataType::MS_UNKNOWN};
+  std::vector<int64_t> input_shape_{};
 };
 }  // namespace aicpu
-#endif
+#endif  // AICPU_OPS_MATRIX_DETERMINANT_KERNEL_H_
