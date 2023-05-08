@@ -59,6 +59,9 @@ class MulFusionMapper : public PrimitiveMapper {
   ~MulFusionMapper() override = default;
 
   STATUS Mapper(const CNodePtr &cnode) override;
+
+ private:
+  STATUS AdjustMulFormat(const CNodePtr &cnode, const PrimitivePtr &dst_prim);
 };
 
 class PowFusionMapper : public PrimitiveMapper {

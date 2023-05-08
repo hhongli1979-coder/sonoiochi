@@ -28,6 +28,10 @@
 
 namespace mindspore {
 namespace lite {
+constexpr auto kNameMulFusionInputNum = 3;
+constexpr auto kNameInputIndexOne = 1;
+constexpr auto kNameInputIndexTwo = 2;
+
 STATUS AddFusionMapper::Mapper(const CNodePtr &cnode) {
   ops::Add op_add;
   auto dst_prim = op_add.GetPrim();
@@ -62,6 +66,51 @@ STATUS DivFusionMapper::Mapper(const CNodePtr &cnode) {
   CHECK_NULL_RETURN(dst_prim);
   dst_prim->SetAttrs(src_prim->attrs());
   value_node->set_value(dst_prim);
+  return RET_OK;
+}
+
+STATUS MulFusionMapper::AdjustMulFormat(const CNodePtr &cnode, const PrimitivePtr &dst_prim) {
+  ValueNodePtr value_node = nullptr;
+  PrimitivePtr src_prim = nullptr;
+  if (GetValueNodeAndPrimFromCnode(cnode, &value_node, &src_prim) != lite::RET_OK) {
+    MS_LOG(ERROR) << "Get primitive from cnode failed.";
+    return lite::RET_ERROR;
+  }
+
+  if (cnode->size() != kNameMulFusionInputNum) {
+    MS_LOG(ERROR) << "Input size of MulFusion must be " << kNameMulFusionInputNum << ", real size: " << cnode->size();
+    return lite::RET_ERROR;
+  }
+  auto input_x = cnode->input(kNameInputIndexOne);
+  auto input_y = cnode->input(kNameInputIndexTwo);
+  CHECK_NULL_RETURN(input_x);
+  CHECK_NULL_RETURN(input_y);
+
+  // No parameter as input, no need to update format
+  if (!utils::isa<ParameterPtr>(input_x) && !utils::isa<ParameterPtr>(input_y)) {
+    return RET_OK;
+  }
+
+  CNodePtr selected_cnode = nullptr;
+  // If one of the inputs is parameter node, set format to the cnode input's format.
+  if (utils::isa<ParameterPtr>(input_x) && utils::isa<CNode>(input_y)) {
+    selected_cnode = input_y->cast<CNodePtr>();
+  } else if (utils::isa<ParameterPtr>(input_x) && utils::isa<CNode>(input_y)) {
+    selected_cnode = input_x->cast<CNodePtr>();
+  }
+
+  if (selected_cnode != nullptr) {
+    ValueNodePtr in_value_node = nullptr;
+    PrimitivePtr in_src_prim = nullptr;
+    if (GetValueNodeAndPrimFromCnode(selected_cnode, &in_value_node, &in_src_prim) != lite::RET_OK) {
+      MS_LOG(ERROR) << "Get primitive from cnode failed.";
+      return lite::RET_ERROR;
+    }
+    if (in_src_prim->HasAttr("format")) {
+      dst_prim->set_attr("format", in_src_prim->GetAttr("format"));
+    }
+  }
+
   return RET_OK;
 }
 
