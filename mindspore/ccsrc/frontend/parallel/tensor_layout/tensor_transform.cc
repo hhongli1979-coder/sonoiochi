@@ -28,6 +28,7 @@ const size_t kAllConcatSize = 3;
 const size_t kIndex0 = 0;
 const size_t kIndex1 = 1;
 const size_t kIndex2 = 2;
+const size_t kSize1 = 1;
 const size_t kSize2 = 2;
 const size_t kSize3 = 3;
 
@@ -203,23 +204,20 @@ RedistributionOpListPtr TensorTransform::OptimizeTensorRedistributionOperatorLis
   if ((redistribution_op_list->first).size() != (redistribution_op_list->second).size()) {
     return redistribution_op_list;
   }
-  for (auto pd : redistribution_op_list->first) {
-    MS_LOG(INFO) << "====origin:" << pd.first;
-  }
   auto operators_vector = redistribution_op_list->first;
   std::vector<std::pair<std::string, std::vector<int64_t>>> transform_op_list;
   for (auto op_pair : operators_vector) {
     auto op_name = op_pair.first;
     auto it = transform_operator_.find(op_name);
     if (it == transform_operator_.end()) {
-      MS_LOG(EXCEPTION) << "The op:" << op_name << " is not a valid redistrbution op.";
+      MS_LOG(WARNING) << "The op:" << op_name << " would not be optimized.";
+      return redistribution_op_list;
     }
     transform_op_list.push_back(it->second(op_pair));
   }
   OptimizeAllConcat(&transform_op_list);
   size_t current_allgather_pos_in_origin_list = 0;
   std::unordered_map<size_t, std::vector<int64_t>> left_reshape_op_list;
-  std::unordered_map<size_t, std::vector<int64_t>> right_reshape_op_list;
   std::vector<size_t> allconcat_pos_list;
   // 3 remove the dim which value is 1 for AllConcat
   for (size_t i = 0; i < transform_op_list.size(); ++i) {
@@ -254,23 +252,20 @@ RedistributionOpListPtr TensorTransform::OptimizeTensorRedistributionOperatorLis
       left_reshape_op_list[current_allgather_pos_in_origin_list] = new_src_shape;
       allconcat_pos_list.push_back(current_allgather_pos_in_origin_list);
     }
-    current_allgather_pos_in_origin_list += 3;
+    current_allgather_pos_in_origin_list += kSize3;
   }
   // Insert reshape and adjust allgather-split-concat for redistribution_op_list
   std::reverse(allconcat_pos_list.begin(), allconcat_pos_list.end());
   for (auto pos : allconcat_pos_list) {
     // erase split concat
-    redistribution_op_list->first.erase(redistribution_op_list->first.begin() + pos + 2);
-    redistribution_op_list->first.erase(redistribution_op_list->first.begin() + pos + 1);
-    redistribution_op_list->second.erase(redistribution_op_list->second.begin() + pos + 2);
-    redistribution_op_list->second.erase(redistribution_op_list->second.begin() + pos + 1);
+    redistribution_op_list->first.erase(redistribution_op_list->first.begin() + pos + kSize2);
+    redistribution_op_list->first.erase(redistribution_op_list->first.begin() + pos + kSize1);
+    redistribution_op_list->second.erase(redistribution_op_list->second.begin() + pos + kSize2);
+    redistribution_op_list->second.erase(redistribution_op_list->second.begin() + pos + kSize1);
     // insert reshape before allgather
     Operator left_reshape_op = ConstructReshapeOp(left_reshape_op_list[pos]);
     redistribution_op_list->first.insert(redistribution_op_list->first.begin() + pos, left_reshape_op);
     redistribution_op_list->second.insert(redistribution_op_list->second.begin() + pos, {false, 0});
-  }
-  for (auto pd : redistribution_op_list->first) {
-    MS_LOG(INFO) << "====new:" << pd.first;
   }
   return redistribution_op_list;
 }
