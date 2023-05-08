@@ -566,7 +566,7 @@ FuncGraphPtr GenerateReusingGraph(const FuncGraphPtr &fg) {
     }
   }
   MS_LOG(DEBUG) << "The reusable graph parameter size: " << reusing_graph->parameters().size();
-  if (common::GetEnv("MS_DEV_GRAPH_REUSE") == "2") {
+  if (common::GetEnv("MS_DEV_CELL_REUSE") == "2") {
     reusing_graph->set_flag(FUNC_GRAPH_FLAG_NEED_BACKEND_INLINE, true);
   }
   return reusing_graph;
@@ -587,6 +587,7 @@ void ReplaceWithReusingGraph(const FuncGraphPtr &reusing_graph, const FuncGraphP
   origin_graph->set_output(out);
   MS_LOG(DEBUG) << "The original graph's new out: " << out->DebugString();
   origin_graph->erase_flag(FUNC_GRAPH_FLAG_NO_INLINE);
+  origin_graph->erase_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE);
 }
 }  // namespace
 
@@ -964,6 +965,23 @@ bool HasAbstractFunction(const AbstractBasePtr &abs) {
   return abs->isa<abstract::AbstractFunction>();
 }
 
+bool AcceptableReturnValue(const AnfNodePtr &input0) {
+  if (IsValueNode<FuncGraph>(input0)) {
+    auto fg = GetValueNode<FuncGraphPtr>(input0);
+    MS_EXCEPTION_IF_NULL(fg);
+    auto debug_str = fg->ToString();
+    if (fg->has_flag(FUNC_GRAPH_FLAG_NO_INLINE) && debug_str.find("CR-") != std::string::npos) {
+      return true;
+    }
+  }
+  auto func_graphs = abstract::GetFuncGraphsFromAbs(input0);
+  auto graph_has_function_output = [](const FuncGraphPtr &fg) { return HasAbstractFunction(fg->output()->abstract()); };
+  if (std::all_of(func_graphs.cbegin(), func_graphs.cend(), std::not_fn(graph_has_function_output))) {
+    return true;
+  }
+  return false;
+}
+
 bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
   for (const auto &node : all_nodes) {
     if (node == nullptr || !node->isa<CNode>()) {
@@ -1006,11 +1024,7 @@ bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
       auto input0 = cnode->input(0);
       if (IsPrimitiveCNode(input0, prim::kPrimSwitch) || IsPrimitiveCNode(input0, prim::kPrimSwitchLayer) ||
           IsValueNode<FuncGraph>(input0)) {
-        auto func_graphs = abstract::GetFuncGraphsFromAbs(input0);
-        auto graph_has_function_output = [](const FuncGraphPtr &fg) {
-          return HasAbstractFunction(fg->output()->abstract());
-        };
-        if (std::all_of(func_graphs.cbegin(), func_graphs.cend(), std::not_fn(graph_has_function_output))) {
+        if (AcceptableReturnValue(input0)) {
           continue;
         }
       }
@@ -1208,8 +1222,9 @@ void SetRunMode(const ResourcePtr &resource) {
   auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
   auto is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   auto enable_hccl = context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL);
-  if (!is_task_sink && mode == kGraphMode && enable_hccl && !common::UseHostCollective()) {
-    MS_LOG(EXCEPTION) << "Current execute mode is kernelbykernel, the processes must be launched with OpenMPI or MS";
+  if (!is_task_sink && mode == kGraphMode && enable_hccl && (!common::UseHostCollective() || common::UseHcclCM())) {
+    MS_LOG(EXCEPTION)
+      << "Current execute mode is kernelbykernel, the processes must be launched with OpenMPI or Dynamic Cluster.";
   }
 }
 
@@ -1482,7 +1497,7 @@ static std::vector<ActionItem> CommonPipeline() {
 
   // Make the reusable cell to be the reusable function graph
   static bool enable_graph_reusing =
-    (common::GetEnv("MS_DEV_GRAPH_REUSE") == "1" || common::GetEnv("MS_DEV_GRAPH_REUSE") == "2");
+    (common::GetEnv("MS_DEV_CELL_REUSE") == "1" || common::GetEnv("MS_DEV_CELL_REUSE") == "2");
   if (enable_graph_reusing) {
     (void)actions.emplace_back(std::make_pair("graph_reusing", GraphReusingAction));
   }

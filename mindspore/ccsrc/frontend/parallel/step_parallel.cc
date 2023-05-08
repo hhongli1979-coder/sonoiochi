@@ -42,6 +42,7 @@
 #include "frontend/parallel/node_check.h"
 #include "frontend/parallel/parameter_manager.h"
 #include "frontend/parallel/ops_info/matmul_info.h"
+#include "frontend/parallel/tensor_layout/tensor_transform.h"
 #include "ir/param_info.h"
 #include "ir/tensor.h"
 #include "utils/trace_base.h"
@@ -463,6 +464,8 @@ static void Redistribution(const std::pair<AnfNodePtr, int64_t> &node_pair, cons
     MS_LOG(EXCEPTION) << "Failure:tensor_redistribution init failed";
   }
   RedistributionOpListPtr redistribution_oplist_ptr = tensor_redistribution.InferTensorRedistributionOperatorList();
+  redistribution_oplist_ptr =
+    TensorTransform::GetInstance()->OptimizeTensorRedistributionOperatorList(redistribution_oplist_ptr);
   if (redistribution_oplist_ptr == nullptr) {
     MS_LOG(EXCEPTION) << "Failure:InferTensorRedistribution failed";
   }
@@ -509,7 +512,9 @@ static void SplitTensor(const AnfNodePtr &node, const CNodePtr &next_node, int64
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(next_node);
   OperatorInfoPtr op_info = next_node->user_data<OperatorInfo>();
-  MS_EXCEPTION_IF_NULL(op_info);
+  if (!op_info) {
+    return;
+  }
 
   // If the shape of tensor is [] or [1], no need to split it.
   Shapes shapes = GetNodeShape(node);
@@ -1629,7 +1634,7 @@ static std::shared_ptr<TensorLayout> FindNextLayout(const CNodePtr &cnode, bool 
       *next_is_reshape = true;
       continue;
     }
-    if (IsPrimitiveCNode(use_apply, prim::kPrimDepend) && node_pair.second != 1) {
+    if (IsOneOfPrimitiveCNode(use_apply, {prim::kPrimDepend, prim::kPrimUpdateState}) && node_pair.second != 1) {
       continue;
     }
     if (IsPrimitiveCNode(use_apply, prim::kPrimMakeTuple)) {
@@ -1893,6 +1898,9 @@ static TensorLayouts GetLossNodeGradOutputLayout(const LossNodeInfo &node_info) 
   }
 
   OperatorInfoPtr operator_info = loss_cnode->user_data<OperatorInfo>();
+  if (!operator_info) {
+    return ret;
+  }
   MS_EXCEPTION_IF_NULL(operator_info);
   TensorInfo loss_grad_tensor_info;
   size_t op_output_size = operator_info->outputs_tensor_info().size();
@@ -2129,7 +2137,7 @@ static void ParallelCommunication(const FuncGraphPtr &root, const std::vector<An
   TensorRedistribution tensor_redistribution;
 
   std::vector<std::pair<CNodePtr, LossNodeInfo>> sens_loss_pairs = GetSensLossPairs(root);
-  bool has_backward = !sens_loss_pairs.empty();
+  auto has_backward = HasBackward(root);
   // split sens must before inserting the operators.
   for (auto &pair : sens_loss_pairs) {
     // If the shape of grad-sens tensor is not [] or [1], use get tensor slice to handle it.
@@ -2770,6 +2778,8 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   SetClonedTensorShapeForOptimizer(root);
 
   HandleAdaFactorOpt(root);
+
+  InsertStdNormForTaggedNodes(manager, all_nodes);
 
   auto adasum_param_tensor_layout_map = AdaSumParamTensorLayout(root);
   bool is_apply_adasum = HandleAdaSum(root, all_nodes, &adasum_param_tensor_layout_map);

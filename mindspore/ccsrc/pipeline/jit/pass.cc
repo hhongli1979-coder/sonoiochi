@@ -46,6 +46,10 @@
 #include "frontend/parallel/pass/micro_interleaved_order_control.h"
 #include "frontend/parallel/pass/overlap_opt_shard_in_pipeline.h"
 #include "frontend/parallel/pass/handle_group_info.h"
+#include "frontend/parallel/pass/overlap_recompute_and_grad_model_parallel.h"
+#include "frontend/parallel/pass/split_matmul_comm_elementwise_fp.h"
+#include "frontend/parallel/pass/overlap_gradmatmul_and_gradallreduce.h"
+#include "frontend/parallel/pass/split_layernorm_comm_fp.h"
 #include "frontend/optimizer/recompute.h"
 #include "frontend/optimizer/slice_activation_in_recompute.h"
 #include "frontend/optimizer/comm_op_attrs.h"
@@ -387,6 +391,14 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig recompute_prepare = opt::OptPassConfig({irpass.set_cell_output_no_recompute_});
   opt::OptPassConfig get_grad = opt::OptPassConfig({irpass.get_grad_eliminate_});
 
+  opt::OptPassConfig cell_reuse_recompute_pass = opt::OptPassConfig(
+    {
+      irpass.add_recompute_primal_,
+      irpass.remove_not_recompute_node_,
+      irpass.add_recompute_depend_,
+    },
+    false, true);
+
   // Before adjusting map_a, check GetA1A2() and GetOptPynativeGradEpiloguePhases().
   OptPassGroupMap map_a({{"expand_dump_flag", opt::OptPassConfig(opt::irpass::ExpandDumpFlag())},
                          {"switch_simplify", opt::OptPassConfig({irpass.switch_simplify_})},
@@ -405,6 +417,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"virtual_dataset", virtual_dataset},
                          {"get_grad_eliminate_", get_grad},
                          {"virtual_output", opt::OptPassConfig({irpass.virtual_output_eliminate_})},
+                         {"cell_reuse_recompute_pass", cell_reuse_recompute_pass},
                          {"meta_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
                          {"after_resolve", after_resolve_pass},
                          {"a_after_grad", a_after_grad},
@@ -628,6 +641,11 @@ bool OptPassRNGroup(const ResourcePtr &resource) { return OptPassGroup(resource,
 bool OptPassGradEpilogueGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "opt_grad_epilogue"); }
 
 bool AddRecomputationPass(const ResourcePtr &resource) {
+  static const auto cell_reuse_env = common::GetEnv("MS_DEV_CELL_REUSE");
+  static const auto cell_reuse = (cell_reuse_env == "1" || cell_reuse_env == "2");
+  if (cell_reuse) {
+    return true;
+  }
   MS_EXCEPTION_IF_NULL(resource);
   opt::InsertRecomputedNodes(resource->func_graph());
   return true;
@@ -657,6 +675,18 @@ bool MicroInterLeavedOrderControlPass(const ResourcePtr &resource) {
   return true;
 }
 
+bool SplitMatmulCommElementwiseOpFpPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::SplitMatmulCommElementwiseFp(resource->func_graph());
+  return true;
+}
+
+bool SplitLayerNormCommFpPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::SplitLayerNormCommFp(resource->func_graph());
+  return true;
+}
+
 bool CommOpAddAttrs(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   opt::CommOpAttrs(resource->func_graph());
@@ -675,9 +705,21 @@ bool OverlapOptShardInPipelinePass(const ResourcePtr &resource) {
   return true;
 }
 
+bool OverlapGradMatmulAndGradAllreduce(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::OverlapGradMatmulAndGradAllreduce(resource->func_graph());
+  return true;
+}
+
 bool HandleGroupInfoPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::HandleGroupInfo(resource->func_graph());
+  return true;
+}
+
+bool OverlapRecomputeAndGradModelParallel(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::OverlapRecomputeAndGradModelParallel(resource->func_graph());
   return true;
 }
 
@@ -905,7 +947,11 @@ std::vector<PassItem> kVmPasses = {{"py_interpret_to_execute", PyInterpretToExec
                                    {"comm_op_add_attrs", CommOpAddAttrs},
                                    {"add_comm_op_reuse_tag", AddCommOpReusePass},
                                    {"overlap_opt_shard_in_pipeline", OverlapOptShardInPipelinePass},
+                                   {"overlap_recompute_and_grad_model_parallel", OverlapRecomputeAndGradModelParallel},
+                                   {"split_matmul_comm_elemetwise", SplitMatmulCommElementwiseOpFpPass},
+                                   {"split_layernorm_comm", SplitLayerNormCommFpPass},
                                    // The pass cache hccl group, so the hccl group should be created before the pass
+                                   {"overlap_grad_matmul_and_grad_allreduce", OverlapGradMatmulAndGradAllreduce},
                                    {"handle_group_info", HandleGroupInfoPass}};
 
 std::vector<PassItem> kGePasses = {{"py_interpret_to_execute", PyInterpretToExecutePass},

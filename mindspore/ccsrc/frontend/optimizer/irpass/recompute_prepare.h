@@ -30,6 +30,11 @@ namespace irpass {
 class SetCellOutputNoRecompute : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    static const auto cell_reuse_env = common::GetEnv("MS_DEV_CELL_REUSE");
+    static const auto cell_reuse = (cell_reuse_env == "1" || cell_reuse_env == "2");
+    if (cell_reuse) {
+      return nullptr;
+    }
     if (!IsValueNode<FuncGraph>(node)) {
       return nullptr;
     }
