@@ -35,5 +35,11 @@ REGISTER_ACL_OP(Conv2DBackpropInput)
   .Input(1, {"NCHW"}, {"DefaultFormat", "NCHW", "FRACTAL_Z"})
   .Input(2, {"NCHW"}, {"NCHW", "NC1HWC0"})
   .Output(0, {"NCHW"}, {"NCHW", "NC1HWC0"});
+
+REGISTER_ACL_OP(Conv2DBackpropFilter)
+  .Input(0, {"NCHW"}, {"NCHW", "NC1HWC0"})
+  .Input(1, {"NCHW"}, {"ND"})
+  .Input(2, {"NCHW"}, {"NCHW", "NC1HWC0"})
+  .Output(0, {"NCHW"}, {"NCHW", "FRACTAL_Z"});
 }  // namespace transform
 }  // namespace mindspore
