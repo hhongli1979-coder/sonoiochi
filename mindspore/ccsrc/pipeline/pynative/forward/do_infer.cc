@@ -88,7 +88,7 @@ void InferOperation::PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) cons
   auto eval_impl = abstract::GetFrontendPrimitiveInferImpl(prim);
   bool need_call_python_code = false;
   // Charge if the primitive should call the python code, when infer abstract.
-  if (prim->prim_type() == kPrimTypePyCheck || !eval_impl.has_value()) {
+  if (!eval_impl.has_value()) {
     need_call_python_code = true;
   }
   // Only cache the abstract when the primitive should call the python code.
