@@ -5041,11 +5041,11 @@ def batch_norm(input_x, running_mean, running_var, weight, bias, training=False,
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> input_x = Tensor([[1.0, 2.0], [3.0, 4.0]], dtype.float32)
-        >>> running_mean = Tensor([0.5, 1.5], dtype.float32)
-        >>> running_var = Tensor([0.1, 0.2], dtype.float32)
-        >>> weight = Tensor([2.0, 2.0], dtype.float32)
-        >>> bias = Tensor([-1.0, -1.0], dtype.float32)
+        >>> input_x = Tensor([[1.0, 2.0], [3.0, 4.0]], mindspore.float32)
+        >>> running_mean = Tensor([0.5, 1.5], mindspore.float32)
+        >>> running_var = Tensor([0.1, 0.2], mindspore.float32)
+        >>> weight = Tensor([2.0, 2.0], mindspore.float32)
+        >>> bias = Tensor([-1.0, -1.0], mindspore.float32)
         >>> output = ops.batch_norm(input_x, running_mean, running_var, weight, bias)
         >>> print(output)
         [[ 2.1621194  1.2360122]
