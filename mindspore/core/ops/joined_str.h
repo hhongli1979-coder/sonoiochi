@@ -23,11 +23,11 @@
 
 namespace mindspore {
 namespace ops {
-constexpr kJoinedStr = "JoinedStr" class MIND_API JoinedStr;
-class MIND_API JoinedStr : BaseOperator {
+constexpr auto kNameJoinedStr = "JoinedStr";
+class MIND_API JoinedStr : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(JoinedStr);
-  IsNan() : BaseOperator(kJoinedStr) {}
+  JoinedStr() : BaseOperator(kNameJoinedStr) {}
 };
 }  // namespace ops
 }  // namespace mindspore

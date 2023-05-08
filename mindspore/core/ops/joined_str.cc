@@ -35,7 +35,6 @@
 
 namespace mindspore {
 namespace ops {
-MIND_API_OPERATOR_IMPL(IsNan, BaseOperator);
 class JoinedStrInfer : public abstract::OpInferBase {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive,
@@ -44,12 +43,12 @@ class JoinedStrInfer : public abstract::OpInferBase {
   }
 
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
-    retunr std::make_shared<String>();
+    return std::make_shared<String>();
   }
 
-  ValuePtr InferValue(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  ValuePtr InferValue(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
     std::string res;
-    for (const auto &arg : args_abs_list) {
+    for (const auto &arg : input_args) {
       auto arg_value = arg->BuildValue();
       MS_EXCEPTION_IF_NULL(arg_value);
       res += arg_value->ToString();
@@ -57,7 +56,7 @@ class JoinedStrInfer : public abstract::OpInferBase {
     return MakeValue(res);
   }
 };
-
-REGISTER_PRIMITIVE_OP_INFER_IMPL(IsNan, prim::kPrimJoinedStr, JoinedStrInfer, true);
+MIND_API_OPERATOR_IMPL(JoinedStr, BaseOperator);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(JoinedStr, prim::kPrimJoinedStr, JoinedStrInfer, true);
 }  // namespace ops
 }  // namespace mindspore
