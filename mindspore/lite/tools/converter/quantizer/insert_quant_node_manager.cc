@@ -766,14 +766,13 @@ CNodePtr InsertQuantNodeManager::NewCastNode(const FuncGraphPtr &func_graph, con
   MS_CHECK_TRUE_MSG(prim_c != nullptr, nullptr, "prim_c is nullptr.");
   auto prim = prim_c->GetPrim();
   MS_CHECK_TRUE_MSG(prim != nullptr, nullptr, "prim is nullptr");
-  MS_LOG(ERROR) << "dst_type:" << dst_type;
+  MS_LOG(INFO) << "dst_type:" << dst_type;
   TypePtr type_ptr = TypeIdToType(TypeId(dst_type));
   prim->AddAttr(ops::kDstType, type_ptr);
   prim->AddAttr(ATTR_NO_NEED_CONSTANT_FOLDING, MakeValue(true));
   auto dtype_node = opt::BuildIntValueParameterNode(func_graph, dst_type, input_node->fullname_with_scope() + "-dtype");
   std::vector<AnfNodePtr> cast_op_inputs = {NewValueNode(prim), input_node, dtype_node};
   auto cast_cnode = func_graph->NewCNode(cast_op_inputs);
-  // cast_cnode->AddAttr(ATTR_NO_NEED_CONSTANT_FOLDING,MakeValue(true));
   cast_cnode->set_fullname_with_scope(input_node->fullname_with_scope() + "-Cast");
   cast_cnode->set_abstract(input_node->abstract());
   return cast_cnode;

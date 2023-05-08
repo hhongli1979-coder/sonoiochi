@@ -56,6 +56,8 @@
 #include "tools/graph_kernel/converter/graph_kernel_optimization.h"
 #include "tools/lite_exporter/fetch_content.h"
 #include "tools/converter/quantizer/quant_helper/ascend_distribute_fake_quant_transform.h"
+#include "tools/optimizer/graph/redundant_op_remove_pass.cc"
+#include "src/common/common.h"
 
 namespace mindspore {
 namespace opt {
@@ -163,8 +165,7 @@ AclPassImpl::AclPassImpl(const std::shared_ptr<ConverterPara> &param)
   is_ascend_quant_ = (param_->commonQuantParam.quant_type == lite::quant::QUANT_ALL &&
                       param_->fullQuantParam.target_device == lite::quant::ASCEND) ||
                      (param_->commonQuantParam.quant_type == lite::quant::QUANT_WEIGHT &&
-                      param_->weightQuantParam.dequant_strategy == lite::quant::ON_THE_FLY) ||
-                     (param_->ascendQuantParam.mode != lite::quant::NONE);
+                      param_->weightQuantParam.dequant_strategy == lite::quant::ON_THE_FLY);
 }
 
 bool AclPassImpl::IsDynamicInput() {
@@ -198,8 +199,8 @@ STATUS AclPassImpl::RemoveSingleInputConcatNode(const FuncGraphPtr &func_graph) 
 }
 
 STATUS AclPassImpl::CommonPass(const FuncGraphPtr &func_graph) {
-  if (param_->ascendQuantParam.mode != lite::quant::GE) {
-    MS_LOG(ERROR) << "Ascend quant mode is GE. It will dont run common pass.";
+  if (param_->ascendQuantParam.mode == lite::quant::GE) {
+    MS_LOG(INFO) << "Ascend quant mode is GE. It will dont run common pass.";
     return lite::RET_OK;
   }
   if (RemoveSingleInputConcatNode(func_graph) != RET_OK) {
@@ -354,14 +355,6 @@ STATUS AclPassImpl::MapperForOrgMindIR(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::DeparseGraph(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager) {
-  if (param_->ascendQuantParam.mode == lite::quant::AscendQuantMode::GE) {
-    auto status = QuantDTypeCastDeparse(func_graph);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "GE Quantization Offline: Run QuantDTypeCastDeparse failed.";
-      return lite::RET_ERROR;
-    }
-    return lite::RET_OK;
-  }
   if (!is_ascend_quant_ && fmk_type_ == converter::kFmkTypeMs) {
     MapperForOrgMindIR(func_graph);
     return lite::RET_OK;
@@ -803,11 +796,10 @@ STATUS AclPassImpl::ModifyGraphByCustomNode(const FuncGraphPtr &func_graph, cons
 }
 
 STATUS AclPassImpl::PreQuantization(const FuncGraphPtr &func_graph) {
-  for (auto &cnode : func_graph->GetOrderedCnodes()) {
-    if (CheckPrimitiveType(cnode, prim::kPrimLoad)) {
-      MS_LOG(INFO) << cnode->fullname_with_scope() << " remove load.";
-      func_graph->DropNode(cnode);
-    }
+  auto redundant_op_remove_pass = std::make_shared<mindspore::opt::RemoveRedundantOpPass>(false, true, true);
+  if (!redundant_op_remove_pass->Run(func_graph)) {
+    MS_LOG(ERROR) << "Run remove redundant op failed";
+    return RET_ERROR;
   }
   auto ret = lite::quant::MarkOriginDataType(func_graph);
   if (ret != RET_OK) {
@@ -955,16 +947,6 @@ STATUS AclPassImpl::QuantDTypeCastDeparse(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::Quantization(const FuncGraphPtr &func_graph) {
-  if (param_->ascendQuantParam.mode != lite::quant::AscendQuantMode::NONE) {
-    auto ascend_distribute_fake_quant_transform = lite::quant::AscendDistributeFakeQuantTransform(func_graph);
-    auto status = ascend_distribute_fake_quant_transform.Transform();
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "Do AscendDistributeFakeQuantTransform failed.";
-      return RET_ERROR;
-    }
-    return RET_OK;
-  }
-
   auto ret = PreQuantization(func_graph);
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "Pre quantization execution failed.";
@@ -1005,7 +987,14 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "Pre proc graph failed.";
     return false;
   }
-
+  if (param_->ascendQuantParam.mode != lite::quant::AscendQuantMode::NONE) {
+    auto ascend_distribute_fake_quant_transform = lite::quant::AscendDistributeFakeQuantTransform(func_graph);
+    auto status = ascend_distribute_fake_quant_transform.Transform();
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Do AscendDistributeFakeQuantTransform failed.";
+      return false;
+    }
+  }
   if (is_ascend_quant_ && Quantization(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Quantization failed.";
     return false;
@@ -1016,6 +1005,9 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
     return false;
   }
 
+  if (param_->ascendQuantParam.mode == lite::quant::AscendQuantMode::GE) {
+    return true;
+  }
 #ifdef MSLITE_ENABLE_GRAPH_KERNEL
   if (param_->device.find("Ascend") != std::string::npos) {
     if (GraphKernelOptimize(func_graph, param_) != lite::RET_OK) {
