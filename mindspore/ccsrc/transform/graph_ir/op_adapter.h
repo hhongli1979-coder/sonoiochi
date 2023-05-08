@@ -468,6 +468,28 @@ class OpAdapter : public BaseOpAdapter {
       list.push_back(static_cast<int64_t>(GetValue<int64_t>(value)));
       return list;
     }
+    if (value->isa<MeTensor>()) {
+      auto tensor_ptr = value->cast<MeTensorPtr>();
+      MS_EXCEPTION_IF_NULL(tensor_ptr);
+      auto type = tensor_ptr->data_type();
+      std::vector<int64_t> v;
+      if (type == kNumberTypeInt64) {
+        int64_t *data = static_cast<int64_t *>(tensor_ptr->data_c());
+        auto size = tensor_ptr->Size() / sizeof(int64_t);
+        for (size_t i = 0; i < size; i++) {
+          (void)v.emplace_back(data[i]);
+        }
+        return v;
+      }
+      if (type == kNumberTypeInt32) {
+        int32_t *data = static_cast<int32_t *>(tensor_ptr->data_c());
+        auto size = tensor_ptr->Size() / sizeof(int32_t);
+        for (size_t i = 0; i < size; i++) {
+          (void)v.emplace_back(IntToLong(data[i]));
+        }
+        return v;
+      }
+    }
     MS_LOG(EXCEPTION) << "Value should be ValueTuple or Scalar, but got " << value->type_name();
   }
 

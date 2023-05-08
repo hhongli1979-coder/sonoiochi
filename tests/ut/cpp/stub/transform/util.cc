@@ -106,5 +106,6 @@ std::string OpAdapterImpl::GetCustomOpType(const PrimitivePtr &prim) const { ret
 
 bool IsCustomCNode(const mindspore::AnfNodePtr &node) { return true; }
 std::string TransformUtil::NormOpName(const std::string &anf_name) { return ""; }
+GeDataType TransformUtil::ConvertDataType(const MeDataType &type) { return GeDataType::DT_UNDEFINED; }
 }  // namespace transform
 }  // namespace mindspore

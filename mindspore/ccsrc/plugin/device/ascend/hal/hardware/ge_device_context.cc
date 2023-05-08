@@ -41,6 +41,8 @@
 #include "runtime/config.h"
 #include "runtime/dev.h"
 #include "include/backend/distributed/init.h"
+#include "plugin/device/ascend/optimizer/ascend_backend_optimization.h"
+#include "backend/common/optimizer/common_backend_optimization.h"
 
 namespace mindspore {
 namespace device {
@@ -299,7 +301,9 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
   MS_EXCEPTION_IF_NULL(graph);
   KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
   MS_EXCEPTION_IF_NULL(kg);
-  opt::GeOptimization(kg);
+  opt::OptimizationWithoutBackend(kg);
+  // use kernel_executor->AddMindIRPass(kg) later
+  opt::AscendUnifyMindIR(kg);
   (void)BuildDFGraph(kg, GetParams(kg), false);
   SetDynamicShapeAttr(kg);
   AllocInputHostMemory(kg);
