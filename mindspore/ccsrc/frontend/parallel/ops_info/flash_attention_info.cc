@@ -58,7 +58,8 @@ Status FlashAttentionPrimitiveInfo::GetAttrs() {
   size_t v_dim_sz = inputs_shape_.at(2).size();
   size_t dim_mask_d_sz = inputs_shape_.at(3).size();
   size_t attn_mask_d_sz = inputs_shape_.at(4).size();
-  size_t dropout_mask_d_sz = inputs_shape_.at(5).size();
+  vector<int64_t> &dropout_mask_shape = inputs_shape_.at(5);
+  size_t dropout_mask_d_sz = dropout_mask_shape.size();
 
   MS_LOG(INFO) << name_ << " q_dim_sz: " << q_dim_sz;
   MS_LOG(INFO) << name_ << " k_dim_sz: " << k_dim_sz;
@@ -66,10 +67,18 @@ Status FlashAttentionPrimitiveInfo::GetAttrs() {
   MS_LOG(INFO) << name_ << " dim_mask_dim_sz: " << dim_mask_d_sz;
   MS_LOG(INFO) << name_ << " attn_mask_dim_sz: " << attn_mask_d_sz;
   MS_LOG(INFO) << name_ << " dropout_mask_dim_sz: " << dropout_mask_d_sz;
+  MS_LOG(INFO) << name_ << "dropout_mask_dim:" << ShapeToString(dropout_mask_shape);
+  bool drop_mask_shape_ok = false;
+  if (IsDynamic(dropout_mask_shape)) {
+    drop_mask_shape_ok = true;
+  }
+  if (!drop_mask_shape_ok && dropout_mask_d_sz != dropout_mask_dim_sz) {
+    MS_LOG(ERROR) << name_ << ": The dim dropout mask dim should be equal to 4, ";
+    return FAILED;
+  }
 
   if (!(q_dim_sz == qkv_dim_sz && k_dim_sz == qkv_dim_sz && v_dim_sz == qkv_dim_sz &&
-        dim_mask_d_sz == dim_mask_dim_sz && attn_mask_d_sz == attn_mask_dim_sz &&
-        dropout_mask_d_sz == dropout_mask_dim_sz)) {
+        dim_mask_d_sz == dim_mask_dim_sz && attn_mask_d_sz == attn_mask_dim_sz)) {
     MS_LOG(ERROR) << name_
                   << ": The dim of Q, K, V, attn_mask, dropout mask dim should be equal to 4, "
                      "and dim mask dim size should be equal to 1.";
