@@ -17,6 +17,7 @@
 from __future__ import absolute_import
 from math import pi, log
 
+from mindspore import context
 from mindspore import log as logger
 import mindspore.ops as ops
 from mindspore.ops.primitive import constexpr, _primexpr
@@ -556,6 +557,12 @@ def _check_adaptive_max_pool1d_output_size(output_size):
     validator.check_value_type('output_size', output_size, [int], 'adaptive_max_pool1d')
 
 
+@constexpr
+def is_ascend_backend():
+    """Check if the Ascend is used"""
+    return context.get_context('device_target') == 'Ascend'
+
+
 def adaptive_max_pool1d(input, output_size):
     r"""
     Applies a 1D adaptive maximum pooling over an input Tensor which can be regarded as
@@ -615,10 +622,23 @@ def adaptive_max_pool1d(input, output_size):
 
     expand_ = _get_cache_prim(P.ExpandDims)()
     squeeze_ = _get_cache_prim(P.Squeeze)(2)
+
+    width = x_in_shape[2]
+    stride = width // output_size
+    kernel_size = width - (output_size - 1) * stride
+    stride = (1, width // output_size)
+    kernel_size = (1, kernel_size)
+
+    if is_ascend_backend():
+        max_pool_ = _get_cache_prim(NN_OPS.MaxPoolV1)(kernel_size=kernel_size, strides=stride)
+    else:
+        max_pool_ = _get_cache_prim(NN_OPS.MaxPool)(kernel_size=kernel_size, strides=stride)
+
     input = expand_(input, 2)
-    output = adaptive_avg_pool2d(input, (1, output_size))
-    output = squeeze_(output)
-    return output
+    input = max_pool_(input)
+    input = squeeze_(input)
+
+    return input
 
 
 @constexpr
