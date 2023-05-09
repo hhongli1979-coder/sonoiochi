@@ -37,7 +37,7 @@ REGISTER_ACL_OP(Conv2DBackpropInput)
   .Output(0, {"NCHW"}, {"NCHW", "NC1HWC0"});
 
 REGISTER_ACL_OP(Conv2DBackpropFilter)
-  .Input(0, {}, {"DefaultFormat", "NCHW", "NC1HWC0"})
+  .Input(0, {}, {"ND", "NCHW", "NC1HWC0"})
   .Input(1, {}, {})
   .Input(2, {}, {})
   .Output(0, {}, {});
