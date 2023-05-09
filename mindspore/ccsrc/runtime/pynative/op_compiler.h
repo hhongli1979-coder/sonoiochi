@@ -67,8 +67,7 @@ class BACKEND_EXPORT OpCompiler {
 
   // Accumulate a certain number of operators,
   // and then compile the operators in parallel to improve compilation efficiency.
-  static void BatchBuild(const std::vector<KernelGraphPtr> &graphs, const DeviceContext *device_context,
-                         bool is_dynamic_shape = false);
+  static void BatchBuild(const std::vector<KernelGraphPtr> &graphs, const DeviceContext *device_context);
 
   // Clear anf resources before process exit.
   void ClearAllCache();

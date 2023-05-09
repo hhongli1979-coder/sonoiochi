@@ -33,13 +33,13 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
-class AscendKernelExecutor : public KernelExecutor {
+class AscendKernelExecutor : public DeprecatedKernelExecutor {
  public:
   AscendKernelExecutor() = default;
   ~AscendKernelExecutor() override = default;
 
-  void Initialize() override;
-  void Destroy() override;
+  void Initialize();
+  void Destroy();
 
   // Optimize the kernel graph for graph mode.
   void OptimizeGraph(const FuncGraphPtr &graph) const override;
@@ -58,7 +58,7 @@ class AscendKernelExecutor : public KernelExecutor {
 
   // Unify the MindIR, the default behavior uses the common unified MindIR.
   void UnifyMindIR(const KernelGraphPtr &graph) const override;
-  void AddMindIRPass(const KernelGraphPtr &graph) const override;
+  void AddUnifyMindIRPass(const std::shared_ptr<opt::GraphOptimizer> &opt) const override;
 
   // Get rank id for distributed training.
   uint32_t GetRankID() const override { return res_manager_->rank_id_; }
@@ -91,7 +91,6 @@ class AscendKernelExecutor : public KernelExecutor {
   mutable std::mutex launch_mutex_;
   AscendDeviceResManager *res_manager_{nullptr};
   AscendGraphExecutor *graph_executor_{nullptr};
-  bool initialized_ = false;
 };
 }  // namespace ascend
 }  // namespace device

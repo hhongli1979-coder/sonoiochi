@@ -54,6 +54,9 @@ void DeviceResManager::FreeMemory(DeviceAddress *const &address) const {
   address->set_ptr(nullptr);
 }
 
-void KernelExecutor::UnifyMindIR(const KernelGraphPtr &graph) const { opt::CommonUnifyMindIR(graph); }
+void DeprecatedKernelExecutor::UnifyMindIR(const KernelGraphPtr &graph) const { opt::CommonUnifyMindIR(graph); }
+void DeprecatedKernelExecutor::AddUnifyMindIRPass(const std::shared_ptr<opt::GraphOptimizer> &opt) const {
+  opt->AddPassManager(opt::GetCommonUnifyMindIRPassManager());
+}
 }  // namespace device
 }  // namespace mindspore
