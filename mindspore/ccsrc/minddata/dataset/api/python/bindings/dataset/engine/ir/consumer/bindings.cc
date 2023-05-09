@@ -148,6 +148,7 @@ PYBIND_REGISTER(ToDevice, 1, ([](const py::module *m) {
                     .def("Send", [](ToDevice &self) { THROW_IF_ERROR(self.Send()); })
                     .def("ContinueSend", [](ToDevice &self) { THROW_IF_ERROR(self.Continue()); })
                     .def("StopSend", [](ToDevice &self) { THROW_IF_ERROR(self.Stop()); })
+                    .def("SinkStatus", [](ToDevice &self) { THROW_IF_ERROR(self.SinkStatus()); })
                     .def("GetOffload", [](ToDevice &self) { return self.GetOffload(); })
                     .def("GetDataInfo",
                          [](ToDevice &self) {

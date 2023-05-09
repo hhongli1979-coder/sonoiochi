@@ -317,6 +317,11 @@ Status ToDevice::Stop() {
   return Status::OK();
 }
 
+Status ToDevice::SinkStatus() {
+  auto task_status = tree_adapter_->tree_->AllTasks()->GetTaskErrorIfAny();
+  return task_status;
+}
+
 Status ToDevice::GetDataInfo(std::vector<DataType> *const types, std::vector<TensorShape> *const shapes) {
   RETURN_UNEXPECTED_IF_NULL(types);
   RETURN_UNEXPECTED_IF_NULL(shapes);
