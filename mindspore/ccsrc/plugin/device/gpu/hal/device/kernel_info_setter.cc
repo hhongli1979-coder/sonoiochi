@@ -611,8 +611,10 @@ std::pair<bool, std::pair<std::string, ExceptionType>> GetSelectKernelObjectType
 
   // Some dynamic kernels may not set the kernel attrs on GPU. Skip check only supports the tuple fold.
   if (kernel_attrs.empty() || kernel_attrs[0].GetSkipCheck()) {
-    auto input_object_types =
-      kernel::TypeIdToKernelObjectTypeForTupleUnfold(AnfAlgo::GetAllInputObjectType(kernel_node));
+    auto input_obj_types = AnfAlgo::GetAllInputObjectType(kernel_node);
+    auto input_object_types = IsPrimitiveCNode(kernel_node, prim::kPrimShapeCalc)
+                                ? kernel::TypeIdToKernelObjectType(input_obj_types)
+                                : kernel::TypeIdToKernelObjectTypeForTupleUnfold(input_obj_types);
     auto output_object_types =
       kernel::TypeIdToKernelObjectTypeForTupleUnfold(AnfAlgo::GetAllOutputObjectType(kernel_node));
     kernel::SetKernelObjectTypeBuildInfo(kernel_node, input_object_types, output_object_types);

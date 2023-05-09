@@ -419,7 +419,7 @@ NodePtrList Emitter::ShapeCalc(const ShapeCalcFunctorPtr &functor, const NodePtr
     if (const_args_indices.count(i) != 0) {
       args[i] = Value(const_args[i]);
     } else if (std::find(value_depend.begin(), value_depend.end(), static_cast<int64_t>(i)) == value_depend.end()) {
-      args[i] = Emit("TensorShape", {inputs[i]});
+      args[i] = Emit("Shape", {inputs[i]});
     } else {
       args[i] = inputs[i];
     }
