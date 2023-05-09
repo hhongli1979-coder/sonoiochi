@@ -1291,16 +1291,13 @@ std::pair<py::object, bool> GraphExecutorPy::GetPyExecuteOutputFromAddress(const
 
 std::pair<py::object, bool> GraphExecutorPy::GetPyExecuteSequenceOutputFromAddress(const py::object &obj,
                                                                                    const BaseRef &value) const {
+  if (py::isinstance<py::list>(obj)) {
+    return {obj, true};
+  }
   bool has_real_node_address = false;
   py::object output = py::none();
   if (py::isinstance<py::tuple>(obj)) {
     const auto &[py_res, has_real_output] = GetPyExecuteData<py::tuple>(obj, value);
-    if (has_real_output) {
-      output = py_res;
-      has_real_node_address = true;
-    }
-  } else if (py::isinstance<py::list>(obj)) {
-    const auto &[py_res, has_real_output] = GetPyExecuteData<py::list>(obj, value);
     if (has_real_output) {
       output = py_res;
       has_real_node_address = true;

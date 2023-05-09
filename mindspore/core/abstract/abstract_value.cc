@@ -1062,6 +1062,20 @@ ValuePtr AbstractList::RealBuildValue() const {
   return ElementsBuildValue<ValueList>();
 }
 
+template <typename T>
+void AbstractList::set_list_py_obj(const std::shared_ptr<T> &list_user_data) {
+  list_user_data_.set<T>(py_obj_key, list_user_data);
+}
+
+template <typename T>
+std::shared_ptr<T> AbstractList::list_py_obj() const {
+  return list_user_data_.get<T>(py_obj_key);
+}
+
+bool AbstractList::has_list_py_obj() const {
+  return list_user_data_.has(py_obj_key);
+}
+
 std::shared_ptr<AbstractSequence> AbstractSequence::DynamicLenSequenceJoin(const AbstractSequencePtr &other) {
   auto other_dyn_sequence_abs = other;
   if (!other->dynamic_len()) {

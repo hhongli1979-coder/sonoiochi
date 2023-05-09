@@ -27,6 +27,7 @@ namespace fallback {
 COMMON_EXPORT bool HasPyExecuteOutput();
 COMMON_EXPORT py::object PopPyExecuteOutput();
 COMMON_EXPORT void PushPyExecuteOutput(const py::object &output);
+COMMON_EXPORT bool CheckNeedListToRawMemory(const py::list& obj);
 }  // namespace fallback
 }  // namespace mindspore
 
