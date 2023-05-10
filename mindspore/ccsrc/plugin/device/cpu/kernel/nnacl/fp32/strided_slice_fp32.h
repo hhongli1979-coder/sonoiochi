@@ -23,8 +23,6 @@
 extern "C" {
 #endif
 
-int DoStridedSlice(const void *in_data, void *out_data, StridedSliceParameter *param); /* only for micro */
-
 int PadStridedSliceParameterTo8D(StridedSliceStruct *strided_slice);
 int DoStridedSliceIn8D(const void *input, void *output, StridedSliceStruct *strided_slice);
 
