@@ -53,6 +53,7 @@ class FlashAttentionPrimitiveInfo : public OperatorInfo {
   size_t dim_mask_dim_sz = 1;
   size_t attn_mask_dim_sz = 3;
   size_t dropout_mask_dim_sz = 4;
+  size_t alibi_mask_dim_sz = 4;
 };
 }  // namespace parallel
 }  // namespace mindspore
