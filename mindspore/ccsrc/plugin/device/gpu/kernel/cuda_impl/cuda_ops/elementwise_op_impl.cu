@@ -674,12 +674,41 @@ template CUDA_LIB_EXPORT void TanhOpt<Complex<float>>(const Complex<float> *inpu
 template CUDA_LIB_EXPORT void TanhOpt<Complex<double>>(const Complex<double> *input, Complex<double> *output,
                                                        const size_t count, cudaStream_t cuda_stream);
 
-// sigmoid
 template <typename T>
 struct SigmoidFunctor {
   SigmoidFunctor() {}
   __device__ __forceinline__ T operator()(T x) const {
     T one_{1};
+    return one_ / (one_ + expf(-x));
+  }
+};
+
+// original
+
+// template <typename T>
+// struct SigmoidFunctor {
+//   SigmoidFunctor() {}
+//   __device__ __forceinline__ T operator()(T x) const {
+//     T one_{1};
+//     return one_ / (one_ + exp(-x));
+//   }
+// };
+
+// all in one
+// template <typename T>
+// struct SigmoidFunctor {
+//   SigmoidFunctor() {}
+//   __device__ __forceinline__ T operator()(T x) const {
+//     auto one_scalar = static_cast<double>(1);
+//     return static_cast<T>(one_scalar / (one_scalar + exp(-static_cast<double>(x))));
+//   }
+// };
+
+template <>
+struct SigmoidFunctor<double> {
+  SigmoidFunctor() {}
+  __device__ __forceinline__ double operator()(double x) const {
+    double one_{1.};
     return one_ / (one_ + exp(-x));
   }
 };
@@ -711,6 +740,7 @@ struct SigmoidFunctor<Complex<double>> {
   }
 };
 
+
 template <typename T>
 void SigmoidOpt(const T *input, T *output, const size_t count, cudaStream_t cuda_stream) {
   SigmoidFunctor<T> functor;
@@ -727,6 +757,18 @@ template CUDA_LIB_EXPORT void SigmoidOpt<Complex<float>>(const Complex<float> *i
                                                          const size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void SigmoidOpt<Complex<double>>(const Complex<double> *input, Complex<double> *output,
                                                           const size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SigmoidOpt<bool>(const bool *input, bool *output, const size_t count,
+                                               cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SigmoidOpt<int8_t>(const int8_t *input, int8_t *output, const size_t count,
+                                                 cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SigmoidOpt<uint8_t>(const uint8_t *input, uint8_t *output, const size_t count,
+                                                  cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SigmoidOpt<int16_t>(const int16_t *input, int16_t *output, const size_t count,
+                                                  cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SigmoidOpt<int32_t>(const int32_t *input, int32_t *output, const size_t count,
+                                                  cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SigmoidOpt<int64_t>(const int64_t *input, int64_t *output, const size_t count,
+                                                  cudaStream_t cuda_stream);
 
 // silu
 template <typename T>

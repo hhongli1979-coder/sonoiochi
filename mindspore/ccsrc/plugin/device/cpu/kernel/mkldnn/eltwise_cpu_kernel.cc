@@ -130,16 +130,6 @@ void EltwiseCpuKernelFunc<T>::Sigmoid(const T *input, T *output) {
   }
 }
 
-// template <typename T>
-// void EltwiseCpuKernelFunc<T>::Sigmoid(const T *input, T *output) {
-//   auto task = [&input, &output](size_t start, size_t end) {
-//     for (size_t i = start; i < end; i++) {
-//       output[i] = 1.0 / (1.0 + exp(-input[i]));
-//     }
-//   };
-//   ParallelLaunchAutoSearch(task, input_element_num_, this, &parallel_search_info_);
-// }
-
 struct DescParam {
   dnnl::algorithm algorithm{dnnl::algorithm::undef};
   float alpha{0.0f};
@@ -168,11 +158,6 @@ dnnl::eltwise_forward::desc EltWiseCpuKernelMod::GetForwardEltwiseDesc(const dnn
   return desc;
 }
 
-/*
-检查是否有三方库支持该算子以及对应类型
-检查是否有额外的数据类型
-如果找到了对应算子以及数据类型， 返回true
-*/
 bool EltWiseCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                const std::vector<KernelTensorPtr> &outputs) {
   kernel_name_ = base_operator->name();
@@ -184,8 +169,7 @@ bool EltWiseCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::
   dtype_ = inputs[0]->GetDtype();
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto dnnl_type_id = GetDnnlDataType(dtype_);
-  std::cout << "187 kernel_attr: " << kernel_attr << std::endl;  ///
-  if (dnnl_type_id == dnnl::memory::data_type::undef) {  //不是以下类型走此分支： f16, f32, int8, uint8, int32
+  if (dnnl_type_id == dnnl::memory::data_type::undef) {
     auto [is_match, index] = MatchKernelAttr(kernel_attr, GetAdditionalDtypeOpSupport());
     if (!is_match) {
       MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
@@ -202,7 +186,7 @@ bool EltWiseCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::
     }
     additional_func_ = iter->second[index].second();
     use_mkl_ = false;
-  } else {  //是以下类型走此分支： f16, f32, int8, uint8, int32
+  } else {
     auto is_match_pair = MatchKernelAttr(kernel_attr, GetMklOpSupport());
     if (!is_match_pair.first) {
       MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
@@ -219,9 +203,6 @@ bool EltWiseCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::
   return true;
 }
 
-/*
-???不明白这里返回的int返回给谁，不同的int值的后续是什么？
-*/
 int EltWiseCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                 const std::vector<KernelTensorPtr> &outputs,
                                 const std::map<uint32_t, tensor::TensorPtr> &) {

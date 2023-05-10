@@ -43,7 +43,6 @@ class EltWiseCpuKernelMod : public MKLCpuKernelMod {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs) override {
-    /*？？？为啥输入为空的时候返回的是true*/
     if (is_null_input_) {
       return true;
     }
