@@ -336,11 +336,6 @@ REG_ASCEND_VM_OP_ADAPTATION_INFO(kReduceMinOpName)
   .set_need_tbe_check_supported(true)
   .set_input_attr_info(1, "listInt");
 
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kReduceProdOpName)
-  .set_target_op_name(kReduceProdDOpName)
-  .set_need_tbe_check_supported(true)
-  .set_input_attr_info(1, "listInt");
-
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kReduceSumOpName)
   .set_target_op_name(kReduceSumDOpName)
   .set_need_tbe_check_supported(true)
