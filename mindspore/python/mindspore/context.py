@@ -162,6 +162,7 @@ class _Context:
         self._context_handle = MSContext.get_instance()
         self._support_binary = False
         self.enable_compile_cache = None
+        self._lite_context = None
 
     def __getattribute__(self, attr):
         value = object.__getattribute__(self, attr)
@@ -508,6 +509,129 @@ class _Context:
         if not isinstance(support, bool):
             raise TypeError(f"The attribute 'support_binary' should be a bool, but got {type(support)}.")
         self._support_binary = support
+
+    @property
+    def lite_context(self):
+        return self._lite_context
+
+    @lite_context.setter
+    def lite_context(self, lite_context_input: dict):
+        """
+        Set Lite Context. Following properties are need:
+
+        Details about lite context can refer to `mindspore_lite.Context`.
+
+        target (str): The target device to run, support "ascend", "gpu", and "cpu". If not set,
+          the output value of ms.get_context('device_target') will be used.
+
+        cpu properties:
+            inter_op_parallel_num, precision_mode, thread_num, thread_affinity_mode, thread_affinity_core_list.
+
+        gpu properties:
+            device_id, precision_mode.
+
+        ascend properties:
+            device_id, precision_mode, provider, rank_id.
+
+        Examples:
+            >>> import mindspore as ms
+            >>> # set cpu context.
+            >>> ms.set_context(lite_context={"target": "cpu", "inter_op_parallel_num": 2, \
+            ... "precision_mode": "preferred_fp16", "thread_num": 2, "thread_affinity_mode": 1, \
+            ... "thread_affinity_core_list": [0,1]})
+            >>> # set gpu context.
+            >>> ms.set_context(lite_context={"target": "gpu", "device_id": 2, "precision_mode": "preferred_fp16"})
+            >>> # set ascend context.
+            >>> ms.set_context(lite_context={"target": "ascend", "device_id": 2, "precision_mode": "enforce_fp32", \
+            ... "provider": "ge", "rank_id": 0})
+
+        """
+        # only support check value type [int, str, list, list(str)] right now
+        # if new attr types are added, pls refresh func _check_single_value and _check_single_value_tuple
+        lite_attrs = {
+            "cpu": {
+                "inter_op_parallel_num": int,
+                "precision_mode": ["preferred_fp16", "enforce_fp32"],
+                "thread_num": int,
+                "thread_affinity_mode": [1, 2, 3],
+                "thread_affinity_core_list": (list, int)
+            },
+            "gpu": {
+                "device_id": int,
+                "precision_mode": ["preferred_fp16", "enforce_fp32"],
+            },
+            "ascend": {
+                "device_id": int,
+                "precision_mode": ["enforce_fp32", "preferred_fp32", "enforce_fp16",
+                                   "enforce_origin", "preferred_optimal"],
+                "provider": str,
+                "rank_id": int
+            }
+        }
+
+        def _check_single_value_tuple(key, value, check_type):
+            if len(check_type) != 2 or check_type[0] != list or check_type[1] != int:
+                raise ValueError(f"For checking Lite context attr {key}, only support check valid type list(int), "
+                                 f"but got {check_type}")
+            if not isinstance(value, list):
+                raise ValueError(f"For setting Lite context attr {key}, "
+                                 f"value should be list, but got {type(value)}")
+            for nested_value in value:
+                if not isinstance(nested_value, int):
+                    raise ValueError(f"For setting Lite context attr {key}, value in list should be int, "
+                                     f"but got {type(nested_value)}")
+
+        def _check_single_value(key, value, valid_types):
+            """If new attr types are added, pls refresh this func."""
+            if isinstance(valid_types, list):
+                # check value in list options
+                if value not in valid_types:
+                    raise ValueError(f"For setting Lite context attr {key}, value should be in {valid_types}, "
+                                     f"but got {value}")
+            elif isinstance(valid_types, tuple):
+                # check value is list(int)
+                _check_single_value_tuple(key, value, valid_types)
+            elif valid_types in [str, int]:
+                # check value is int or str
+                if not isinstance(value, valid_types):
+                    raise ValueError(f"For setting Lite context attr {key}, value type should be {valid_types}, "
+                                     f"but got {type(value)}")
+            else:
+                raise RuntimeError(f"Checking Lite context attr type {valid_types} is not supported now.")
+
+        def _check_lite_context(input_dict: dict, lite_target: str):
+            if not isinstance(input_dict, dict):
+                raise TypeError(f"For 'context', attribute 'lite_context_input' should be a dict, "
+                                f"but got {type(lite_context_input)}")
+
+            device_attrs: dict = lite_attrs.get(lite_target)
+            if not device_attrs:
+                raise RuntimeError(f"For setting Lite context, device target must be 'cpu', 'gpu' or 'ascend', "
+                                   f"but got {lite_target}")
+            keys_to_delete = []
+            for key, value in input_dict.items():
+                if key == "target":
+                    continue
+
+                if key not in device_attrs.keys():
+                    logger.warning(f"For setting Lite context, device target {lite_target}, "
+                                   f"attr {key} is not supported, will be ignored.")
+                    keys_to_delete.append(key)
+                else:
+                    _check_single_value(key, value, device_attrs[key])
+            for key in keys_to_delete:
+                del input_dict[key]
+
+        target: str = lite_context_input.get('target')
+        if not target:
+            target = self.get_param(ms_ctx_param.device_target)
+            if not target:
+                raise RuntimeError("When setting Lite context, 'target' should be set, "
+                                   "options are ['cpu', 'gpu', 'ascend']")
+            lite_context_input['target'] = target.lower()
+        lite_context_input['target'] = lite_context_input['target'].lower()
+        _check_lite_context(lite_context_input, lite_context_input['target'])
+        self._lite_context = lite_context_input
 
 
 def _context():
