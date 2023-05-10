@@ -20,6 +20,7 @@
 #include <vector>
 
 namespace mindspore {
-enum SessionType { kDefaultSession = 0, kSingleOpSession, kLiteInferSession, kDelegateSession, kNoneSession };
+// kBinshengSession is temp used by bisheng delegate for flow test, it will use default finally
+enum SessionType { kDefaultSession = 0, kSingleOpSession, kLiteInferSession, kDelegateSession, kBishengSession, kNoneSession };
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_EXTENDRT_SESSION_TYPE_H_
