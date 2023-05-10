@@ -141,7 +141,7 @@ class CheckpointConfig:
         >>> optim = nn.Momentum(net.trainable_params(), 0.01, 0.9)
         >>> model = Model(net, loss_fn=loss, optimizer=optim)
         >>> data_path = './MNIST_Data'
-        >>> dataset = create_dataset(data_path)
+        >>> dataset = create_dataset_mnist(data_path)
         >>> config = CheckpointConfig(saved_network=net)
         >>> ckpoint_cb = ModelCheckpoint(prefix='LeNet5', directory='./checkpoint', config=config)
         >>> model.train(10, dataset, callbacks=ckpoint_cb)
