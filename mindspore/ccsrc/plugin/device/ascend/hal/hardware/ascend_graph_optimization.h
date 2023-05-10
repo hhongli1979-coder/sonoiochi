@@ -34,11 +34,9 @@ class AscendGraphOptimization {
   }
 
   void OptimizeGraph(const KernelGraphPtr &graph);
-  void OptimizeACLGraph(const KernelGraphPtr &graph);
-  void OptimizeACLGraphAfterKernelSelect(const KernelGraphPtr &graph);
   void OptimizeSingleOpGraph(const KernelGraphPtr &graph);
   void UnifyMindIR(const KernelGraphPtr &graph);
-  void AscendMindIRPass(const KernelGraphPtr &graph) const;
+  void AddUnifyMindIRPass(const std::shared_ptr<opt::GraphOptimizer> &opt) const;
   void OpAdaptation(const KernelGraphPtr &graph);
   void Reset();
 

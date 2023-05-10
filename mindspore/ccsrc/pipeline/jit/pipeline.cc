@@ -831,10 +831,13 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
 #endif
 
   compile::SetMindRTEnable();
-  if (use_vm && backend != "ge" && !is_air && IsPhaseLoadFromMindIR(phase)) {
-    return MindIRPipeline();
+  if (use_vm && backend != "ge" && !is_air) {
+    if (IsPhaseLoadFromMindIR(phase)) {
+      return MindIRPipeline();
+    }
+    return VmPipeline(resource);
   }
-  return VmPipeline(resource);
+  return GePipeline();
 }
 
 void GraphExecutorPy::InitCompileCacheInfo(const ResourcePtr &resource, const std::string &phase) {

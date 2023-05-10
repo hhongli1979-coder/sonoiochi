@@ -22,7 +22,7 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameBNInfer = "BNInfer";
+constexpr auto kNameBNInfer = "ABNInfer";
 class MIND_API BNInfer : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(BNInfer);
