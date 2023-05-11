@@ -51,10 +51,23 @@ public class MSContext {
      * @param deviceType      support cpu,npu and gpu.
      * @param isEnableFloat16 whether to use float16 operator for priority.
      * @param npuFreq         npu frequency used for npu device.
+     * @param isGeProvider    whether using GE as ascend provider, default ACL
+     * @return add status.
+     */
+    public boolean addDeviceInfo(int deviceType, boolean isEnableFloat16, int npuFreq, boolean isGeProvider) {
+        return addDeviceInfo(msContextPtr, deviceType, isEnableFloat16, npuFreq, isGeProvider);
+    }
+
+    /**
+     * Add device info to context.
+     *
+     * @param deviceType      support cpu,npu and gpu.
+     * @param isEnableFloat16 whether to use float16 operator for priority.
+     * @param npuFreq         npu frequency used for npu device.
      * @return add status.
      */
     public boolean addDeviceInfo(int deviceType, boolean isEnableFloat16, int npuFreq) {
-        return addDeviceInfo(msContextPtr, deviceType, isEnableFloat16, npuFreq);
+        return addDeviceInfo(msContextPtr, deviceType, isEnableFloat16, npuFreq, false);
     }
 
     /**
@@ -65,7 +78,7 @@ public class MSContext {
      * @return add status.
      */
     public boolean addDeviceInfo(int deviceType, boolean isEnableFloat16) {
-        return addDeviceInfo(msContextPtr, deviceType, isEnableFloat16, NPU_FREQUENCY_VALUE);
+        return addDeviceInfo(msContextPtr, deviceType, isEnableFloat16, NPU_FREQUENCY_VALUE, false);
     }
 
     /**
@@ -297,7 +310,8 @@ public class MSContext {
 
     private native long createDefaultMSContext();
 
-    private native boolean addDeviceInfo(long msContextPtr, int deviceType, boolean isEnableFloat16, int npuFrequency);
+    private native boolean addDeviceInfo(long msContextPtr, int deviceType, boolean isEnableFloat16, int npuFrequency,
+    boolean isGeProvider);
 
     private native void free(long msContextPtr);
 
