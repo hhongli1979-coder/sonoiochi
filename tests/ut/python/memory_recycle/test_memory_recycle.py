@@ -13,8 +13,8 @@
 # limitations under the License.
 # ============================================================================
 import os
-import pytest
 import psutil
+import time
 import numpy as np
 import mindspore as ms
 from mindspore import ms_memory_recycle, context, nn, Tensor, Parameter, jit
@@ -81,7 +81,6 @@ def test_single_cell_memory_auto_recycle():
     assert not cells_compile_cache, "cells_compile_cache size should be 0"
 
 
-@pytest.mark.skip(reason="random failures")
 def test_control_flow_cell_memory_auto_recycle():
     """
     Feature: Memory recycle.
@@ -130,17 +129,19 @@ def test_control_flow_cell_memory_auto_recycle():
         net.compile(x, y)
 
     context.set_context(mode=context.GRAPH_MODE)
-    init_mem = psutil.Process(os.getpid()).memory_info().rss / 1024
     first_mem = 0
     last_mem = 0
-    for i in range(20):
+    steps = 10
+    for i in range(steps):
         run()
         if i == 0:
             first_mem = psutil.Process(os.getpid()).memory_info().rss / 1024
-        if i == 19:
+        if i == steps - 1:
             last_mem = psutil.Process(os.getpid()).memory_info().rss / 1024
-
-    first_increase_mem = first_mem - init_mem
-    all_increase_mem = last_mem - init_mem
-    assert all_increase_mem < first_increase_mem * 1.1, f"first_increase_mem={first_increase_mem}, " \
-                                                        f"all_increase_mem={all_increase_mem}, "
+    time.sleep(2)
+    leak_memory = last_mem - first_mem
+    assert leak_memory < 1, f"leak_memory={leak_memory} after all {steps} steps. " \
+                            f"last_mem={last_mem}, first_mem={first_mem}. " \
+                            f"Please check your PR whether freed newly added resources in time. " \
+                            f"Or it may randomly exceed the max given " \
+                            f"value, please contact the owner of this test case。"
