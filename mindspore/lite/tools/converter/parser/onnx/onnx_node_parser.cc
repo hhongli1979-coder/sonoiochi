@@ -343,5 +343,38 @@ const void *OnnxNodeParser::LoadOnnxRawData(const onnx::TensorProto &onnx_const_
 #endif
   return ReadFile(external_data_file.c_str(), data_size);
 }
+
+const onnx::TensorProto *OnnxNodeParser::GetConstantTensorData(const onnx::GraphProto &onnx_graph,
+                                                               const std::string &input_name) {
+  auto &initializer = onnx_graph.initializer();
+  auto init_iter = std::find_if(initializer.begin(), initializer.end(),
+                                [input_name](const onnx::TensorProto &proto) { return proto.name() == input_name; });
+  if (init_iter != initializer.end()) {
+    return &(*init_iter);
+  }
+  auto &nodes = onnx_graph.node();
+  auto node_iter = std::find_if(nodes.begin(), nodes.end(), [input_name](const onnx::NodeProto &proto) {
+    if (proto.op_type() != "Constant" || proto.output_size() != 1) {
+      return false;
+    }
+    return proto.output(0) == input_name;
+  });
+  if (node_iter == nodes.end()) {
+    MS_LOG(ERROR) << "Cannot find const input " << input_name;
+    return nullptr;
+  }
+  auto &onnx_node = *node_iter;
+  for (const auto &onnx_node_attr : onnx_node.attribute()) {
+    const auto &attribute_name = onnx_node_attr.name();
+    if (attribute_name == "value") {
+      if (onnx_node_attr.has_t()) {
+        return &onnx_node_attr.t();
+      }
+      break;
+    }
+  }
+  MS_LOG(ERROR) << "Failed to find const value from input " << input_name;
+  return nullptr;
+}
 }  // namespace lite
 }  // namespace mindspore
