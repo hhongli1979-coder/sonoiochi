@@ -35,6 +35,7 @@
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/profiler/profiling.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#include "utils/profile.h"
 
 using mindspore::profiler::ProfilerManager;
 #endif
@@ -874,6 +875,13 @@ void UpdateOutputShapeForCompileInfo(const std::vector<device::DeviceAddressPtr>
   }
 }
 
+struct MetaData {
+  std::vector<device::DeviceAddressPtr> inputs_device_address_;
+  std::vector<device::DeviceAddressPtr> outputs_device_address_;
+  CNodePtr kernel_;
+};
+using MetaDataList = std::vector<MetaData>;
+
 // launch dynamic kernel with input and output tensors
 void LaunchKernelsDynamicNew(const pynative::OpCompilerInfoPtr &op_compiler_info,
                              const session::BackendOpRunInfoPtr &op_run_info,
@@ -886,6 +894,24 @@ void LaunchKernelsDynamicNew(const pynative::OpCompilerInfoPtr &op_compiler_info
   UpdateInputInCompileInfo(op_compiler_info, input_tensors, &address_map_to_tensor);
   // Alloc const value memory
   MallocForConstValue(op_compiler_info);
+
+  auto start = GetTime();
+  MetaDataList temp_copy;
+  for (auto execute_kernel: op_compiler_info->execute_kernel_list_) {
+    std::vector<device::DeviceAddressPtr> inputs_device_address_;
+    std::vector<device::DeviceAddressPtr> outputs_device_address_;
+    for (auto input:execute_kernel.inputs_device_address_) {
+      inputs_device_address_.emplace_back(
+              runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(input,op_compiler_info->device_context_)
+              );
+    }
+    for (auto output:execute_kernel.outputs_device_address_){
+      outputs_device_address_.emplace_back(
+              runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(output,op_compiler_info->device_context_)
+      );
+    }
+  }
+  MsProfile::StatTime("copy cost",GetTime() - start);
 
   // Ref
   if (device_address_list->empty()) {
