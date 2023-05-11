@@ -201,8 +201,30 @@ class BatchOp : public ParallelOp<std::pair<std::unique_ptr<TensorQTable>, CBatc
   // @param bool contains_per_batch_map - whether user has provided per_batch_map
   // @notes contains_per_batch_map is passed to this function since some callers require this function to be static
   // @return Status The status code returned
-  static Status BatchRows(const std::unique_ptr<TensorQTable> *src, TensorRow *dest, dsize_t batch_size,
+  static Status BatchRows(const std::unique_ptr<TensorQTable> *src, TensorRow *dest, size_t batch_size,
                           bool concat_batch = false, bool contains_per_batch_map = false);
+
+  /// Copy tensors from table to the output tensor.
+  /// \param[in] table Input tensor deque.
+  /// \param[out] out Output tensor.
+  /// \param[in] copy_start The start index to copy from the table.
+  /// \param[in] copy_end The end index (not inclusive) to copy from the table.
+  /// \param[in] column_index The index of column to copy in the tensor row.
+  /// \param[in] expect_shape The expect tensor shape of the samples.
+  /// \param[in] expect_type The expect tensor data type of the samples.
+  /// \return Status code.
+  static Status CopyTensor(const TensorQTable &table, std::shared_ptr<Tensor> *out, size_t copy_start, size_t copy_end,
+                           size_t column_index, const TensorShape &expect_shape, const DataType &expect_type);
+
+  /// Parallel copy tensors from table to the output tensor if needed.
+  /// \param[in] table Input tensor deque.
+  /// \param[out] out Output tensor.
+  /// \param[in] column_index The index of column to copy in the tensor row.
+  /// \param[in] expect_shape The expect tensor shape of the samples.
+  /// \param[in] expect_type The expect tensor data type of the samples.
+  /// \return Status code.
+  static Status ParallelCopyTensor(const TensorQTable &table, std::shared_ptr<Tensor> *out, size_t column_index,
+                                   const TensorShape &expect_shape, const DataType &expect_type);
 
   // convert the rows to tensor
   // @param const std::unique_ptr<TensorQTable> *src - table that has the rows for batching
@@ -213,7 +235,7 @@ class BatchOp : public ParallelOp<std::pair<std::unique_ptr<TensorQTable>, CBatc
   // @notes contains_per_batch_map is passed to this function since some callers require this function to be static
   // @return Status The status code returned
   static Status ConvertRowsToTensor(const std::unique_ptr<TensorQTable> *src, std::shared_ptr<Tensor> *dst,
-                                    dsize_t batch_size, size_t col, bool contains_per_batch_map);
+                                    size_t batch_size, size_t col, bool contains_per_batch_map);
 
   // @param table
   // @param const PadInfo &pad_info pad info
