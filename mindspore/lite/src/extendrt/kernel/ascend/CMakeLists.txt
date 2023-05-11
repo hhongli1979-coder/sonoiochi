@@ -11,6 +11,7 @@ file(GLOB_RECURSE ASCEND_SRC ${CMAKE_CURRENT_SOURCE_DIR}
         "src/*.cc"
         "api/*.cc"
         "model/*.cc"
+        "../acl/*.cc"
         )
 
 add_library(ascend_kernel_plugin_mid OBJECT ${ASCEND_SRC})
