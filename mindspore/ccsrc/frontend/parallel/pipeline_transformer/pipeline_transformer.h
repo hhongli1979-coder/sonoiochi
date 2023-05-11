@@ -63,6 +63,7 @@ class PipelineTransformer {
 
  private:
   void CreateForwardGroup();
+  AnfNodePtr GetArgumentsByParameter(const AnfNodePtr &parameter);
   void RemoveMonadNode();
   std::vector<AnfNodePtr> GetLoadNodeByParam(const AnfNodePtr &param);
   AnfNodePtr ActualOp(const AnfNodePtr &node);
@@ -71,7 +72,7 @@ class PipelineTransformer {
   AnfNodePtr HandleParameterGraph(const AnfNodePtr &node, const AnfNodePtr &use_node, int64_t stage, int64_t user_stage,
                                   const ValuePtr &micro, size_t pos, const std::vector<AnfNodePtr> &ops);
   ValuePtr SetMicroBatch(const AnfNodePtr &node, int64_t micro_size) const;
-  std::vector<AnfNodePtr> HandleSharedParameter();
+  std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> HandleSharedParameter();
   SendAttr InsertSend(const AnfNodePtr &parameter, int64_t user_node_stage, int64_t node_stage, const ValuePtr &value);
   AnfNodePtr InsertReceive(const FuncGraphPtr &graph, const AnfNodePtr &node, const AnfNodePtr &use_node, int index,
                            int64_t user_node_stage, int64_t node_stage, const ValuePtr &value,
@@ -92,10 +93,26 @@ class PipelineTransformer {
   void RedundancyNode(const AnfNodePtr &node, mindspore::HashMap<CNodePtr, std::vector<AnfNodePtr>> *make_tuple_map);
   bool IsRedundancyParameter(const AnfNodePtr &parameter);
   void ElimParameter();
+  AnfNodePtr GetZeroOutputs(const AnfNodePtr &node, const FuncGraphPtr &graph);
+  AnfNodePtr GetZeroOutputs(const FuncGraphPtr &graph);
+
+  void SetNodeAbstract(const std::vector<AnfNodePtr> &nodes);
+  std::vector<AnfNodePtr> FetchSend(const AnfNodePtr &node, bool pipeline_param, bool single_pipeline_end,
+                                    size_t end_index);
+  AnfNodePtr GenNewSendFromOld(const AnfNodePtr &node, const AnfNodePtr &send_input, const ValuePtr &value);
+  void HandleGraphOutputs(const std::vector<AnfNodePtr> &nodes);
+
+  std::vector<AnfNodePtr> FetchRecv(const AnfNodePtr &node, bool pipeline_param, bool single_pipeline_begin,
+                                    size_t begin_index);
+  AnfNodePtr GenNewRecvFromOld(const AnfNodePtr &node, const AnfNodePtr &input, const ValuePtr &value);
+  void HandleGraphInputs(const std::vector<AnfNodePtr> &recv_ops);
+  std::pair<OperatorInfoPtr, int> GetOpInfoPair(const AnfNodePtr &node);
+
   FuncGraphManagerPtr manager_;
   int64_t stage_;
   FuncGraphPtr root_;
   FuncGraphPtr main_graph_;
+  FuncGraphPtr shared_cell_;
   AnfNodePtr virtual_dataset_;
   int64_t global_rank_;
   int64_t per_stage_rank_num_;
@@ -106,6 +123,7 @@ class PipelineTransformer {
   std::vector<std::string> group_ = {};
   mindspore::HashMap<AnfNodePtr, std::set<int64_t>> parameter_color_map_ = {};
   bool is_train_{true};
+  std::vector<AnfNodePtr> shared_cell_users_;
 };
 
 class NodeStageInfo {

@@ -596,6 +596,13 @@ constexpr char INTERLEAVED_NUM[] = "interleave_num";
 constexpr char MICRO_INTERLEAVED_INDEX[] = "micro_interleaved_index";
 constexpr char MICRO_INTERLEAVED_FORWARD_COMM_ORDER[] = "micro_interleaved_forward_comm_order";
 constexpr char SEND_REC_DEPEND[] = "send_receive_depend";
+constexpr char USER_NODE_STAGE[] = "user_node_stage";
+constexpr char NODE_STAGE[] = "node_stage";
+constexpr char SLICE_SHAPE[] = "slice_shape";
+constexpr char BEFORE_NODE[] = "before_node";
+constexpr char SLICE_DTYPE[] = "slice_dtype";
+constexpr char INPUT_PARAM[] = "input_param";
+constexpr char ORIGIN_INPUT_IS_PARAM[] = "origin_input_is_param";
 
 // Parallel don't care
 constexpr char MAKE_TUPLE[] = "MakeTuple";
