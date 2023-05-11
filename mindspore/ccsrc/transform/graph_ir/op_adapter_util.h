@@ -79,6 +79,8 @@ std::vector<int64_t> ConvertAnyUtil(const ValuePtr &value, const std::string &fo
 
 GeDataType ConvertAnyUtil(const ValuePtr &value, const AnyTraits<GEType>);
 
+std::vector<GeDataType> ConvertAnyUtil(const ValuePtr &value, const AnyTraits<std::vector<GEType>>);
+
 template <typename P, typename Q>
 std::vector<Q> ConvertAnyUtil(const ValuePtr &value, AnyTraits<P>, const AnyTraits<std::vector<Q>>) {
   MS_EXCEPTION_IF_NULL(value);
