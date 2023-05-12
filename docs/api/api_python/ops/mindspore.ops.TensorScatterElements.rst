@@ -16,8 +16,8 @@ mindspore.ops.TensorScatterElements
 
     输入：
         - **data** (Tensor) - 输入Tensor。 其rank必须至少为1。
-        - **indices** (Tensor) - 输入Tensor的索引，数据类型为int32或int64的。其rank必须和 `data` 一致。取值范围是[-s, s)，这里的s是 `data` 在 `axis` 指定轴的size。
-        - **updates** (Tensor) - 指定与 `data` 进行reduction操作的Tensor，其数据类型和shape与 `data` 相同。
+        - **indices** (Tensor) - `data` 的索引，数据类型为int32或int64的。其rank必须和 `data` 一致。取值范围是[-s, s)，这里的s是 `data` 在 `axis` 指定轴的size。
+        - **updates** (Tensor) - 指定与 `data` 进行reduction操作的Tensor，其数据类型与 `data` 类型相同，shape与 `indices` 的shape相同。
 
     输出：
         Tensor，shape和数据类型与输入 `data` 相同。
