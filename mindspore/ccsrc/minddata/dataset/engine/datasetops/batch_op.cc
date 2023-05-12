@@ -164,7 +164,7 @@ void BatchOp::Print(std::ostream &out, bool show_all) const {
   }
 }
 
-Status BatchOp::BatchRows(const std::unique_ptr<TensorQTable> *src, TensorRow *dest, dsize_t batch_size,
+Status BatchOp::BatchRows(const std::unique_ptr<TensorQTable> *src, TensorRow *dest, size_t batch_size,
                           bool concat_batch, bool contains_per_batch_map) {
   RETURN_UNEXPECTED_IF_NULL(src);
   RETURN_UNEXPECTED_IF_NULL(dest);
@@ -195,8 +195,69 @@ Status BatchOp::BatchRows(const std::unique_ptr<TensorQTable> *src, TensorRow *d
   return Status::OK();
 }
 
+Status BatchOp::CopyTensor(const TensorQTable &table, std::shared_ptr<Tensor> *out, size_t copy_start, size_t copy_end,
+                           size_t column_index, const TensorShape &expect_shape, const DataType &expect_type) {
+  for (auto copy_index = copy_start; copy_index < copy_end; ++copy_index) {
+    std::shared_ptr<Tensor> old_tensor = table[copy_index].at(column_index);
+    // check the newly popped rows have the same dim and type as the first
+    if (old_tensor->shape() == expect_shape && old_tensor->type() == expect_type) {
+      if ((*out)->shape().NumOfElements() != 0) {
+        RETURN_IF_NOT_OK((*out)->InsertTensor({static_cast<dsize_t>(copy_index)}, old_tensor));
+      }
+      // Don't do anything if the tensor has no data
+    } else if (old_tensor->shape() != expect_shape) {  // newly popped rows have different dim
+      std::stringstream shape1, shape2;
+      expect_shape.Print(shape1);
+      old_tensor->shape().Print(shape2);
+      RETURN_STATUS_UNEXPECTED(
+        "Inconsistent batch shapes, batch operation expects same shape for each data row, "
+        "but got inconsistent shape in column " +
+        std::to_string(column_index) + ", expected shape for this column is:" + shape1.str() +
+        ", got shape:" + shape2.str());
+    } else {  // newly popped rows have different type
+      std::string type1, type2;
+      type1 = expect_type.ToString();
+      type2 = old_tensor->type().ToString();
+      RETURN_STATUS_UNEXPECTED(
+        "Inconsistent batch type, batch operation expects same type for each data row, "
+        "but got inconsistent type in column " +
+        std::to_string(column_index) + ", expected type for this column is:" + type1 + ", got type:" + type2);
+    }
+  }
+  return Status::OK();
+}
+
+Status BatchOp::ParallelCopyTensor(const TensorQTable &table, std::shared_ptr<Tensor> *out, size_t column_index,
+                                   const TensorShape &expect_shape, const DataType &expect_type) {
+  const size_t kMaxSamplesPerWorker = 4;
+  auto num_samples = table.size();
+  if (num_samples <= kMaxSamplesPerWorker) {
+    RETURN_IF_NOT_OK(CopyTensor(table, out, 0, num_samples, column_index, expect_shape, expect_type));
+  } else {
+    // make sure each worker processes no more than kMaxSamplesPerWorker samples
+    int32_t copy_workers = (num_samples - 1) / kMaxSamplesPerWorker + 1;
+    // make sure the num samples to be processed by each worker is equal
+    size_t samples_per_worker = (num_samples - 1) / copy_workers + 1;
+    std::vector<std::future<Status>> tasks;
+    int worker_index = 0;
+    // the first `copy_workers - 1` workers will process samples_per_worker each
+    for (; worker_index < copy_workers - 1; ++worker_index) {
+      (void)tasks.emplace_back(std::async(std::launch::async, &CopyTensor, table, out,
+                                          worker_index * samples_per_worker, (worker_index + 1) * samples_per_worker,
+                                          column_index, expect_shape, expect_type));
+    }
+    // this thread will do the rest work while waiting for the async workers
+    RETURN_IF_NOT_OK(
+      CopyTensor(table, out, worker_index * samples_per_worker, num_samples, column_index, expect_shape, expect_type));
+    for (auto &task : tasks) {
+      RETURN_IF_NOT_OK(task.get());
+    }
+  }
+  return Status::OK();
+}
+
 Status BatchOp::ConvertRowsToTensor(const std::unique_ptr<TensorQTable> *src, std::shared_ptr<Tensor> *dst,
-                                    dsize_t batch_size, size_t col, bool contains_per_batch_map) {
+                                    size_t batch_size, size_t col, bool contains_per_batch_map) {
   RETURN_UNEXPECTED_IF_NULL(src);
   RETURN_UNEXPECTED_IF_NULL(dst);
   std::shared_ptr<Tensor> first_tensor = (*src)->at(0).at(col);  // first row, column i
@@ -207,33 +268,7 @@ Status BatchOp::ConvertRowsToTensor(const std::unique_ptr<TensorQTable> *src, st
   std::shared_ptr<Tensor> new_tensor;
   if (first_type.IsNumeric()) {  // numeric tensor
     RETURN_IF_NOT_OK(Tensor::CreateEmpty(new_shape, first_type, &new_tensor));
-    dsize_t j = 0;
-    for (auto row : **src) {
-      std::shared_ptr<Tensor> old_tensor = row.at(col);  // row j, column i
-      // check the newly popped rows have the same dim and type as the first
-      if (old_tensor->shape() == first_shape && old_tensor->type() == first_type) {
-        if (new_shape.NumOfElements() != 0) {
-          RETURN_IF_NOT_OK(new_tensor->InsertTensor({j++}, old_tensor));
-        }
-        // Don't do anything if the tensor has no data
-      } else if (old_tensor->shape() != first_shape) {  // newly popped rows have different dim
-        std::stringstream shape1, shape2;
-        first_shape.Print(shape1);
-        old_tensor->shape().Print(shape2);
-        RETURN_STATUS_UNEXPECTED(
-          "Inconsistent batch shapes, batch operation expects same shape for each data row, "
-          "but got inconsistent shape in column " +
-          std::to_string(col) + ", expected shape for this column is:" + shape1.str() + ", got shape:" + shape2.str());
-      } else {  // newly popped rows have different type
-        std::string type1, type2;
-        type1 = first_type.ToString();
-        type2 = old_tensor->type().ToString();
-        RETURN_STATUS_UNEXPECTED(
-          "Inconsistent batch type, batch operation expects same type for each data row, "
-          "but got inconsistent type in column " +
-          std::to_string(col) + ", expected type for this column is:" + type1 + ", got type:" + type2);
-      }
-    }
+    RETURN_IF_NOT_OK(ParallelCopyTensor(**src, &new_tensor, col, first_shape, first_type));
 #ifdef ENABLE_PYTHON
   } else if (first_type.IsPython()) {
     // handle python dictionary columns differently:
