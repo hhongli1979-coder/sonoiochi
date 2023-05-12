@@ -23,6 +23,9 @@
 
 namespace mindspore {
 namespace transform {
+namespace {
+const char *ATTR_NO_NEED_CONSTANT_FOLDING = "no_need_constant_folding";
+}
 static uint32_t CustomInferFunc(const Operator &) { return 0; }
 
 static ge::graphStatus CustomAkgOpInferFunc(Operator &op) {
@@ -689,6 +692,11 @@ void OpAdapterImpl::updateOutputDesc(const OperatorPtr &op, const abstract::Base
 
 int OpAdapterImpl::setAttr(const OperatorPtr &op, const std::string &attr_key, const ValuePtr &attr_value) {
   auto it = attr_map_.find(attr_key);
+  if (attr_key == ATTR_NO_NEED_CONSTANT_FOLDING) {
+    adpt_->AddAttrToDrawGraph(attr_key + std::string("=") + attr_value->ToString());
+    adpt_->setAttr(op, attr_key, attr_value);
+    return 0;
+  }
   if (it != attr_map_.end()) {
     // switch case for each avalilable attribute type
     MS_LOG(INFO) << "Op: " << op->GetName() << ", set attr: " << attr_key << "(" << it->second.name
@@ -813,6 +821,10 @@ std::map<std::string, ValuePtr> OpAdapterImpl::GetNormalOpAttrList(const Operato
 int OpAdapterImpl::SetNormalOpAttr(const OperatorPtr &op, const PrimitivePtr &prim) {
   MS_EXCEPTION_IF_NULL(prim);
   MS_EXCEPTION_IF_NULL(op);
+  auto folding_attr = prim->GetAttr(ATTR_NO_NEED_CONSTANT_FOLDING);
+  if (folding_attr != nullptr) {
+    op->SetAttr(ATTR_NO_NEED_CONSTANT_FOLDING, "true");
+  }
   for (auto &it : attr_map_) {
     if (attr_input_map_.count(it.first) != 0) {
       MS_LOG(WARNING) << "Attr: " << it.first << " will convert to input, please del it from ATTR_MAP.";
