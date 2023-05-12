@@ -34,6 +34,7 @@
 #include "frontend/operator/ops_front_infer_function.h"
 #include "backend/operator/ops_backend_infer_function.h"
 #include "include/common/utils/python_fallback_running.h"
+#include "include/common/bind_numa.h"
 
 namespace mindspore::pynative {
 std::shared_ptr<PyNativeExecutor> PyNativeExecutor::executor_ = nullptr;
@@ -121,6 +122,7 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   auto node = stub::MakeTopNode(top_type);
   // The task in the AsyncQueue may need to acquire gil.
   GilReleaseWithCheck release_gil;
+  BindNumaNode();
   // 4. set abstract and value in asynchronous thread after infer and run
   op_run_info->stub_output = node.second;
   PyNativeExecutorTry(forward_executor()->RunOpSAsync, op_run_info);
@@ -184,6 +186,12 @@ void PyNativeExecutor::ClearRes() const {
   ad::CleanRes();
   pipeline::ReclaimOptimizer();
   MS_LOG(DEBUG) << "Clear all res";
+}
+
+void PyNativeExecutor::BindNumaNode() {
+  if (numa_handle_ == nullptr) {
+    numa_handle_ = common::BindNumaNode();
+  }
 }
 
 void PyNativeExecutor::Init() {
