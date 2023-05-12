@@ -661,3 +661,25 @@ def test_pyexecute_raise_error_with_dynamic_length_sequence_2():
         input_x = Tensor(np.arange(6).reshape(3, 2).astype(np.float32))
         net(input_x)
     assert "does not match the shape" in str(err.value)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_interpret_object_convert_to_pyexecute_with_same_value():
+    """
+    Feature: Fallback runtime.
+    Description: Two different interpret object that converted to pyexecute node should return different obj.
+    Expectation: No error.
+    """
+    @ms.jit
+    def foo():
+        x = np.array([1, 2, 3, 4])
+        y = np.array([1, 2, 3, 4])
+        return x, y
+
+    ret = foo()
+    assert len(ret) == 2
+    assert id(ret[0]) != id(ret[1])
