@@ -536,7 +536,7 @@ def load(file_name, **kwargs):
 
             - obf_func (function): A python function used for loading obfuscated MindIR model, which can refer to
               `obfuscate_model()
-              <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore/mindspore.obfuscate_model.html>` .
+              <https://www.mindspore.cn/docs/en/r2.0/api_python/mindspore/mindspore.obfuscate_model.html>`_.
 
     Returns:
         GraphCell, a compiled graph that can executed by `GraphCell`.
@@ -1280,7 +1280,7 @@ def export(net, *inputs, file_name, file_format, **kwargs):
         >>> import numpy as np
         >>> from mindspore import Tensor
         >>>
-        >>> net = LeNet()
+        >>> net = LeNet5()
         >>> input_tensor = Tensor(np.ones([1, 1, 32, 32]).astype(np.float32))
         >>> ms.export(net, input_tensor, file_name='lenet', file_format='MINDIR')
     """
@@ -1538,7 +1538,7 @@ def _msfunc_info(net, *inputs):
 
 def _cell_info(net, incremental, *inputs):
     """Get mindir stream and net dict of cell"""
-    phase_name = "export.mindir"
+    phase_name = "predict" if _is_in_auto_parallel_mode() else "export.mindir"
     graph_id, _ = _executor.compile(net, *inputs, phase=phase_name, do_convert=False)
     # pylint: disable=protected-access
     mindir_stream = _executor._get_func_graph_proto(net, graph_id, 'mind_ir', incremental=incremental)

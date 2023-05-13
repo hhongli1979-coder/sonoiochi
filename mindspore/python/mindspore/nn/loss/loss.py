@@ -180,8 +180,8 @@ class _Loss(LossBase):
 @constexpr(check=False)
 def _check_is_tensor(param_name, input_data, cls_name):
     """Internal function, used to check whether the input data is Tensor."""
-    if input_data is not None and not isinstance(F.typeof(input_data), mstype.tensor_type):
-        raise TypeError(f"For '{cls_name}', the '{param_name}' must be '{mstype.tensor_type}', "
+    if input_data is not None and not isinstance(F.typeof(input_data), mstype.TensorType):
+        raise TypeError(f"For '{cls_name}', the '{param_name}' must be '{mstype.TensorType}', "
                         f"but got '{F.typeof(input_data)}'")
 
 
@@ -282,7 +282,8 @@ class MSELoss(LossBase):
           and they should be broadcasted to each other.
 
     Outputs:
-        Tensor, loss of type float, the shape is zero if `reduction` is 'mean' or 'sum',
+        Tensor, the mean squared error between the predicted value and the label value,
+        the shape is zero if `reduction` is 'mean' or 'sum',
         while the shape of output is the broadcasted shape if `reduction` is 'none'.
 
     Raises:
@@ -944,7 +945,7 @@ class SampledSoftmaxLoss(LossBase):
         num_true (int): The number of labels classes per training example. Default: 1.
         sampled_values (Union[list, tuple]):  List or tuple of (`sampled_candidates`, `true_expected_count`,
             `sampled_expected_count`) returned by a `*CandidateSampler` function.
-            Default to None, `UniformCandidateSampler` is applied.
+            Default to None, `UniformCandidateSampler` is applied. Default: None.
         remove_accidental_hits (bool): Whether to remove "accidental hits"
             where a sampled class equals to one of the labels classes. Default: True.
         seed (int): Random seed for candidate sampling. Default: 0
@@ -1613,7 +1614,7 @@ class MultilabelMarginLoss(LossBase):
        >>> target = Tensor(np.array([[1, 2, 0, 3], [2, 3, -1, 1]]), mindspore.int32)
        >>> output = loss(x, target)
        >>> print(output)
-       Tensor(shape=[], dtype=Float32, value=0.325)
+       0.325
     """
 
     def __init__(self, reduction='mean'):
@@ -1892,8 +1893,8 @@ class HuberLoss(LossBase):
 
     Args:
         reduction (str): Type of reduction to be applied to loss. The optional values are "mean", "sum", and "none".
-            Default: "mean". If `reduction` is "mean" or "sum", then output a scalar Tensor, if `reduction` is "none",
-            the shape of the output Tensor is the broadcasted shape.
+            If `reduction` is "mean" or "sum", then output a scalar Tensor, if `reduction` is "none",
+            the shape of the output Tensor is the broadcasted shape. Default: "mean".
         delta (Union[int, float]): The threshold to change between two type of loss.
             The value must be positive. Default: 1.0.
 
@@ -1979,7 +1980,7 @@ class TripletMarginLoss(LossBase):
         p (int, optional): The degree of norm for pairwise distance. Default: 2.
         eps (float, optional): Add small value to avoid division by zero. Default: 1e-06.
         swap (bool, optional): The distance swap change the negative distance to the distance between positive
-            sample and negative sample. Default: "False".
+            sample and negative sample. Default: False.
         reduction (str, optional): Apply specific reduction method to the output: 'none', 'mean', 'sum'.
             Default: "mean".
         margin (Union[Tensor, float]) - Make a margin between the positive pair and the negative pair. Default: 1.0.
@@ -2106,7 +2107,6 @@ class NLLLoss(LossBase):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-
         >>> logits = mindspore.Tensor(np.random.randn(3, 5), mindspore.float32)
         >>> labels = mindspore.Tensor(np.array([1, 0, 4]), mindspore.int32)
         >>> loss = nn.NLLLoss()

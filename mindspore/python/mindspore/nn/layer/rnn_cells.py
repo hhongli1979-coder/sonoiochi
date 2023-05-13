@@ -14,6 +14,7 @@
 # ============================================================================
 """RNN Cells module, include RNNCell, GRUCell, LSTMCell."""
 from __future__ import absolute_import
+from functools import wraps
 
 import math
 import numpy as np
@@ -39,8 +40,8 @@ def _check_input_dtype(input_dtype, param_name, allow_dtypes, cls_name):
 @constexpr(check=False)
 def _check_is_tensor(param_name, input_data, cls_name):
     """Internal function, used to check whether the input data is Tensor."""
-    if input_data is not None and not isinstance(P.typeof(input_data), mstype.tensor_type):
-        raise TypeError(f"For '{cls_name}', the '{param_name}' must be '{mstype.tensor_type}', "
+    if input_data is not None and not isinstance(P.typeof(input_data), mstype.TensorType):
+        raise TypeError(f"For '{cls_name}', the '{param_name}' must be '{mstype.TensorType}', "
                         f"but got '{P.typeof(input_data)}'")
 
 
@@ -68,6 +69,8 @@ def _check_batch_size_equal(batch_size_x, batch_size_hx, cls_name):
 
 
 def _check_lstmcell_init(func):
+    """Internal function, used to check init args."""
+    @wraps(func)
     def wrapper(*args, **kwargs):
         logger.warning(f"LSTMCell has been changed from 'single LSTM layer' to 'single LSTM cell', "
                        f"if you still need use single LSTM layer, please use `nn.LSTM` instead.")

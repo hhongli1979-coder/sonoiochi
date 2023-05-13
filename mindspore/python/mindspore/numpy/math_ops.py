@@ -483,12 +483,15 @@ def power(x1, x2, dtype=None):
         [ 1. 16.]
         [ 1. 16.]]
     """
+    def _check(min_val):
+        if min_val < 0:
+            raise ValueError("Integers to negative integer powers are not allowed.")
+
     int_list = [mstype.int8, mstype.int16, mstype.int32, mstype.int64, mstype.uint8, mstype.uint16, mstype.uint32,
                 mstype.uint64]
     if x1.dtype not in int_list or x2.dtype not in int_list:
         return _apply_tensor_op(F.tensor_pow, x1, x2, dtype=dtype)
-    if x2.min() < 0:
-        raise ValueError("Integers to negative integer powers are not allowed.")
+    _check(x2.min())
     return _apply_tensor_op(F.tensor_pow, x1, x2, dtype=dtype)
 
 
@@ -2426,7 +2429,7 @@ def _shape_reduced_keepdims(shape, axes):
     keeping the number of dimensions unchanged.
     """
     ndim_out = F.tuple_len(shape)
-    shape_out = [1]*ndim_out
+    shape_out = [1] * ndim_out
     for i in range(ndim_out):
         if i not in axes:
             shape_out[i] = shape[i]
@@ -5198,7 +5201,7 @@ def polyder(p, m=1):
         return _to_tensor([])
     for _ in range(m):
         coeff = _to_tensor(F.make_range(_type_convert(int, p.size) - 1, 0, -1))
-        p = p[:-1]*coeff
+        p = p[:-1] * coeff
     return p
 
 

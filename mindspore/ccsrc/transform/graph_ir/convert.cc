@@ -147,6 +147,11 @@ std::vector<T> GetAllValues(const ValuePtr &value) {
 
 TypeId GetElemType(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<tensor::Tensor>()) {
+    auto tensor_ptr = value->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor_ptr);
+    return tensor_ptr->data_type();
+  }
   if (!value->isa<ValueList>() && !value->isa<ValueTuple>()) {
     return value->type()->type_id();
   }
@@ -165,6 +170,17 @@ ValuePtr CastDstValue(const ValuePtr &value, const TypeId &dst_type) {
     return nullptr;
   }
   if (src_type == kNumberTypeInt64) {
+    if (value->isa<tensor::Tensor>()) {
+      auto tensor_ptr = value->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(tensor_ptr);
+      auto tensor_size = tensor_ptr->Size() / sizeof(int64_t);
+      int64_t *data = static_cast<int64_t *>(tensor_ptr->data_c());
+      std::vector<int32_t> v;
+      for (size_t i = 0; i < tensor_size; i++) {
+        (void)v.emplace_back(LongToInt(data[i]));
+      }
+      return MakeValue(v);
+    }
     auto values = GetAllValues<int64_t>(value);
     return CreateNewValue<int64_t>(value, values, dst_type);
   } else {
@@ -383,7 +399,8 @@ void DfGraphConvertor::SetupParamInitSubGraph(const TensorOrderMap &tensors,
   }
 
   // set up init sub graph
-  if (init_input->size() != 0) {
+  bool is_eval_after_train = common::GetEnv("MS_GE_TRAIN") == "1" && phase_prefix_ == "eval";
+  if (init_input->size() != 0 && !is_eval_after_train) {
     // init sub graph needs no input
     MS_LOG(INFO) << "Build data init subgraph.";
     (void)init_graph->SetInputs(*init_input);
@@ -430,7 +447,8 @@ void DfGraphConvertor::SetupBroadcast(const std::shared_ptr<HcomBroadcast> &broa
   this->broadcast_graph_ = broadcast_graph;
 }
 
-void DfGraphConvertor::InitParamWithConst(const TensorOrderMap &tensors) {
+void DfGraphConvertor::InitParamWithData(const TensorOrderMap &tensors) {
+  int index = 0;
   std::vector<Operator> init_input;
   for (auto it : tensors) {
     std::string name = it.first;
@@ -450,20 +468,20 @@ void DfGraphConvertor::InitParamWithConst(const TensorOrderMap &tensors) {
       MS_LOG(EXCEPTION) << "Can not find op for node " << node->ToString() << ".";
     }
 
-    auto adpt_const = FindAdapter(kNameConst, training_);
-    if (adpt_const == nullptr) {
-      continue;
-    }
-    auto const_op = adpt_const->generate(name + "_const");
-    (void)adpt_const->setAttr(const_op, "value", it.second);
-
     auto desc = TransformUtil::GetGeTensorDesc(it.second->shape_c(), it.second->data_type(), kOpFormat_NCHW);
     if (desc == nullptr) {
       MS_LOG(WARNING) << "Create const " << name << " output descriptor failed!";
       continue;
     }
-    (void)std::static_pointer_cast<Constant>(const_op)->update_output_desc_y(*desc);
+
     if (!training_) {
+      auto adpt_const = FindAdapter(kNameConst, training_);
+      if (adpt_const == nullptr) {
+        continue;
+      }
+      auto const_op = adpt_const->generate(name + "_const");
+      (void)std::static_pointer_cast<Constant>(const_op)->update_output_desc_y(*desc);
+      (void)adpt_const->setAttr(const_op, "value", it.second);
       const_op_to_value_[const_op] = it.second;
       vars_[name] = const_op;
       op_itor->second = const_op;
@@ -473,12 +491,19 @@ void DfGraphConvertor::InitParamWithConst(const TensorOrderMap &tensors) {
     // we need three variable ops for each graph with same name
     // build init subgraph
     if (it.second->is_init() == 0) {
+      auto adpt = FindAdapter(kNameParam, training_);
+      if (adpt == nullptr) {
+        continue;
+      }
+      auto param_op = adpt->generate(name + "_data");
+      (void)std::static_pointer_cast<Data>(param_op)->update_output_desc_y(*desc);
+      (void)std::static_pointer_cast<Data>(param_op)->set_attr_index(index++);
       auto init_var = std::make_shared<Variable>(name);
       auto assign_op = std::make_shared<Assign>("assign_" + name);
       (void)init_var->update_output_desc_y(*desc);
-      (void)assign_op->set_input_ref(*init_var).set_input_value(*const_op);
+      (void)assign_op->set_input_ref(*init_var).set_input_value(*param_op);
       init_input.push_back(*init_var);
-      init_ops_.push_back(const_op);
+      init_ops_.push_back(param_op);
       init_ops_.push_back(assign_op);
       init_ops_.push_back(init_var);
     }
@@ -522,7 +547,7 @@ DfGraphConvertor &DfGraphConvertor::InitParam(const TensorOrderMap &tensors) {
       }
     }
   }
-  InitParamWithConst(tensors);
+  InitParamWithData(tensors);
   init_sout_ << "}" << endl;
   return *this;
 }
@@ -998,7 +1023,7 @@ void DfGraphConvertor::ConvertWhileBody(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(graph_node);
   FuncGraphPtr anf_graph = graph_node->value()->cast<FuncGraphPtr>();
   MS_EXCEPTION_IF_NULL(anf_graph);
-  DfGraphConvertor converter(anf_graph);
+  DfGraphConvertor converter(anf_graph, phase_prefix_);
   converter.use_inputs_ = true;
 
   const auto &params = anf_graph->parameters();
@@ -1131,7 +1156,7 @@ void DfGraphConvertor::ConvertWhileCond(const AnfNodePtr &node) {
   auto func_graph = node->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
 
-  DfGraphConvertor converter(func_graph);
+  DfGraphConvertor converter(func_graph, phase_prefix_);
   converter.use_inputs_ = true;
 
   converter.inputs_ = func_graph->parameters();
@@ -1176,7 +1201,7 @@ void DfGraphConvertor::ConvertWhileAfter(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(graph_node);
   FuncGraphPtr anf_graph = graph_node->value()->cast<FuncGraphPtr>();
   MS_EXCEPTION_IF_NULL(anf_graph);
-  DfGraphConvertor converter(anf_graph);
+  DfGraphConvertor converter(anf_graph, phase_prefix_);
   converter.use_inputs_ = true;
 
   const auto &params = anf_graph->parameters();
@@ -1703,7 +1728,8 @@ DfGraphPtr DfGraphConvertor::GetBroadcastGraph() { return broadcast_graph_; }
 const std::vector<std::string> trans_var_list = {string(kNameAssign), string(kNameAssignAdd), string(kNameAssignSub)};
 
 AnfNodePtr DfGraphConvertor::ParseLoadInput(const CNodePtr &cnode) const {
-  if (cnode->inputs().size() < 3) {
+  size_t min_inputs_size = 3;
+  if (cnode->inputs().size() < min_inputs_size) {
     MS_LOG(EXCEPTION) << "input size error, " << cnode->ToString();
   }
   const size_t para_index = 1;
@@ -2379,7 +2405,7 @@ void DfGraphConvertor::ProcessSubgraph(const AnfNodePtr &node, const AnfNodePtr 
   MS_EXCEPTION_IF_NULL(graph_node);
   auto anf_graph = graph_node->value()->cast<AnfGraphPtr>();
   MS_EXCEPTION_IF_NULL(anf_graph);
-  DfGraphConvertor converter(anf_graph);
+  DfGraphConvertor converter(anf_graph, phase_prefix_);
   converter.graph_type_ = GraphType::kBranch;
 
   auto &params = anf_graph->parameters();
@@ -2519,24 +2545,6 @@ OperatorPtr DfGraphConvertor::Convert(const AnfNodePtr node) {
   MS_LOG(ERROR) << "Invalid AnfNode";
   error_ = INVALID_ARGUMENT;
   return nullptr;
-}
-
-void DfGraphConvertor::ConvertTopK(const CNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  MS_LOG(INFO) << "Convert TopK second input's type from int64 to int32.";
-  auto value_ptr = node->input(2)->cast<ValueNodePtr>();
-  MS_EXCEPTION_IF_NULL(value_ptr);
-  std::ostringstream ss;
-  ss << "op" << value_ptr.get();
-  op_draw_name_[value_ptr.get()] = ss.str();
-  compute_sout_ << ss.str() << "[label= \"" << value_ptr->value()->ToString() << "\" shape=ellipse]" << endl;
-  auto input_value = value_ptr->value();
-  auto int64_value = GetValue<int64_t>(input_value);
-  OpAdapterPtr adpt = FindAdapter(value_ptr, training_);
-  MS_EXCEPTION_IF_NULL(adpt);
-  auto op = adpt->generate(value_ptr);
-  (void)adpt->setAttr(op, "value", static_cast<int32_t>(int64_value));
-  op_cache_[value_ptr.get()] = op;
 }
 
 AnfNodePtr DfGraphConvertor::CreateCast(const AnfNodePtr &input, const TypePtr &dst_type) const {
@@ -2782,6 +2790,9 @@ void DfGraphConvertor::ConvertConv2D(const CNodePtr &node) {
     if (value->isa<StringImm>()) {
       pad_mode = GetValue<std::string>(value);
       (void)std::transform(pad_mode.cbegin(), pad_mode.cend(), pad_mode.begin(), toupper);
+      if (pad_mode != "SAME" && pad_mode != "VALID") {
+        return;
+      }
     } else if (auto it = pad_mode_map.find(GetValue<int64_t>(value)); it != pad_mode_map.cend()) {
       // 'pad_mode' attr could be an enumeration
       pad_mode = it->second;
@@ -2866,8 +2877,6 @@ bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) 
 
   const mindspore::HashMap<std::string, std::function<void(decltype(this), const CNodePtr &)>>
     auxiliary_node_converters{
-      // Convert TopK second input from int64 to int32.
-      {prim::kPrimTopK->name(), &DfGraphConvertor::ConvertTopK},
       // Convert Reshape add const input to attr(shape)
       {prim::kPrimReshape->name(), &DfGraphConvertor::ConvertReshape},
       {prim::kPrimOCRRecognitionPreHandle->name(), &DfGraphConvertor::ConvertOCRRecPreHandle},

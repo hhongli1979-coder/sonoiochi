@@ -91,15 +91,15 @@ class _MathBinaryOp(_BinaryOp):
     def do_infer_dtype(x_dtype, y_dtype, valid_dtype=mstype.number_type, prim_name=None):
         """Staticmethod of infer dtype for _MathBinaryOp."""
         args_type = {"x": x_dtype, "y": y_dtype}
-        complex_types = [mstype.tensor_type(mstype.complex64), mstype.tensor_type(mstype.complex128)]
+        complex_types = [mstype.TensorType(mstype.complex64), mstype.TensorType(mstype.complex128)]
         if x_dtype in complex_types or y_dtype in complex_types:
             type_infer_dict = {
-                (mstype.complex64, mstype.complex64): mstype.tensor_type(mstype.complex64),
-                (mstype.complex64, mstype.float32): mstype.tensor_type(mstype.complex64),
-                (mstype.float32, mstype.complex64): mstype.tensor_type(mstype.complex64),
-                (mstype.complex128, mstype.complex128): mstype.tensor_type(mstype.complex128),
-                (mstype.complex128, mstype.float64): mstype.tensor_type(mstype.complex128),
-                (mstype.float64, mstype.complex128): mstype.tensor_type(mstype.complex128),
+                (mstype.complex64, mstype.complex64): mstype.TensorType(mstype.complex64),
+                (mstype.complex64, mstype.float32): mstype.TensorType(mstype.complex64),
+                (mstype.float32, mstype.complex64): mstype.TensorType(mstype.complex64),
+                (mstype.complex128, mstype.complex128): mstype.TensorType(mstype.complex128),
+                (mstype.complex128, mstype.float64): mstype.TensorType(mstype.complex128),
+                (mstype.float64, mstype.complex128): mstype.TensorType(mstype.complex128),
             }
             if (x_dtype.element_type(), y_dtype.element_type()) not in type_infer_dict.keys():
                 raise TypeError('Complex math binary op expecting Tensor [Complex64, Complex64],'
@@ -4012,7 +4012,7 @@ class _LogicBinaryOp(_BinaryOp):
         """Staticmethod of infer dtype for _LogicBinaryOp."""
         args_dtype = {"x": x_dtype, "y": y_dtype}
         validator.check_tensors_dtypes_same_and_valid(args_dtype, valid_type, prim_name)
-        return mstype.tensor_type(mstype.bool_)
+        return mstype.TensorType(mstype.bool_)
 
     def infer_dtype(self, x_dtype, y_dtype):
         return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, prim_name=self.name)
@@ -4738,7 +4738,8 @@ class NPUAllocFloatStatus(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize NPUAllocFloatStatus"""
-        logger.warning("The 'NPUAllocFloatStatus' operator will be deprecated in the future. Please don't use it.")
+        logger.warning("The 'NPUAllocFloatStatus' operator will be deprecated in the future, "
+                       "please use 'nn.TrainOneStepWithLossScaleCell' or 'amp.all_finite'.")
 
 
 class NPUGetFloatStatus(Primitive):
@@ -4808,7 +4809,8 @@ class NPUGetFloatStatus(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize NPUGetFloatStatus"""
-        logger.warning("The 'NPUGetFloatStatus' operator will be deprecated in the future. Please don't use it.")
+        logger.warning("The 'NPUGetFloatStatus' operator will be deprecated in the future, "
+                       "please use 'nn.TrainOneStepWithLossScaleCell' or 'amp.all_finite'.")
 
 
 class NPUClearFloatStatus(Primitive):
@@ -4872,7 +4874,8 @@ class NPUClearFloatStatus(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize NPUClearFloatStatus"""
-        logger.warning("The 'NPUClearFloatStatus' operator will be deprecated in the future. Please don't use it.")
+        logger.warning("The 'NPUClearFloatStatus' operator will be deprecated in the future,"
+                       "please use 'nn.TrainOneStepWithLossScaleCell' or 'amp.all_finite'.")
 
 
 class NPUGetFloatStatusV2(Primitive):
@@ -4921,9 +4924,10 @@ class NPUGetFloatStatusV2(Primitive):
         ...         self.get_status = NPUGetFloatStatusV2()
         ...         self.sub = ops.Sub()
         ...         self.neg = ops.Neg()
-        ...         self.not_equal = ops.NotEqual()
-        ...         self.reduce_any = ops.ReduceAny(keep_dims=False)
+        ...         self.equal = ops.Equal()
+        ...         self.reduce_all = ops.ReduceAll(keep_dims=False)
         ...         self.base = Tensor([0], dtype=ms.int32)
+        ...         self.logic_not = ops.LogicalNot()
         ...
         ...     def construct(self, x):
         ...         init = Tensor([0]*8, dtype=ms.int32)
@@ -4932,8 +4936,9 @@ class NPUGetFloatStatusV2(Primitive):
         ...         res = self.sub(x, self.neg(x))
         ...         init = ops.depend(init, res)
         ...         get_status = self.get_status(init)
-        ...         flag = self.not_equal(self.base, get_status)
-        ...         overflow = self.reduce_any(flag)
+        ...         flag = self.equal(self.base, get_status)
+        ...         overall_finite = self.reduce_all(flag)
+        ...         overflow = self.logic_not(overall_finite)
         ...         return overflow
         ...
         >>> value = 65504
@@ -5003,9 +5008,10 @@ class NPUClearFloatStatusV2(Primitive):
         ...         self.get_status = NPUGetFloatStatusV2()
         ...         self.sub = ops.Sub()
         ...         self.neg = ops.Neg()
-        ...         self.not_equal = ops.NotEqual()
-        ...         self.reduce_any = ops.ReduceAny(keep_dims=False)
+        ...         self.equal = ops.Equal()
+        ...         self.reduce_all = ops.ReduceAll(keep_dims=False)
         ...         self.base = Tensor([0], dtype=ms.int32)
+        ...         self.logic_not = ops.LogicalNot()
         ...
         ...     def construct(self, x):
         ...         init = Tensor([0]*8, dtype=ms.int32)
@@ -5014,8 +5020,9 @@ class NPUClearFloatStatusV2(Primitive):
         ...         res = self.sub(x, self.neg(x))
         ...         init = ops.depend(init, res)
         ...         get_status = self.get_status(init)
-        ...         flag = self.not_equal(self.base, get_status)
-        ...         overflow = self.reduce_any(flag)
+        ...         flag = self.equal(self.base, get_status)
+        ...         overall_finite = self.reduce_all(flag)
+        ...         overflow = self.logic_not(overall_finite)
         ...         return overflow
         ...
         >>> value = 65504
@@ -5913,7 +5920,7 @@ class BesselJ1(Primitive):
         >>> x = Tensor(np.array([0.5, 1., 2., 4.]), mindspore.float32)
         >>> output = bessel_j1(x)
         >>> print(output)
-        [0.24226846,  0.44005059,  0.57672481, -0.06604333]
+        [0.24226846  0.44005059  0.57672481  -0.06604333]
     """
 
     @prim_attr_register
@@ -7955,7 +7962,7 @@ class FFTWithSize(Primitive):
         A tensor containing the complex-to-complex, real-to-complex or complex-to-real Fourier transform result.
 
     Raises:
-        TypeError: If the input type of FFT/IFFT/IRFF is not one of: complex64, complex128.
+        TypeError: If the input type of FFT/IFFT/IRFFT is not one of: complex64, complex128.
         TypeError: If the input type of RFFT is not one of: float32, float64.
         TypeError: If the input type is not Tensor.
         ValueError: If `x` dimension is less than signal_ndim.

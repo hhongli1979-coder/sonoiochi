@@ -81,11 +81,12 @@ class GeOpConvertor {
 
 class DfGraphConvertor {
  public:
-  explicit DfGraphConvertor(const AnfGraphPtr &anf_graph) : anf_graph_(anf_graph) {
+  explicit DfGraphConvertor(const AnfGraphPtr &anf_graph, const std::string &phase_prefix)
+      : anf_graph_(anf_graph), phase_prefix_(phase_prefix) {
     MS_EXCEPTION_IF_NULL(anf_graph);
     auto env_ge = mindspore::common::GetEnv("MS_ENABLE_GE");
     auto env_training = mindspore::common::GetEnv("MS_GE_TRAIN");
-    if (env_ge == "1" && env_training == "1") {
+    if (env_ge == "1" && (env_training == "1" || phase_prefix == "eval")) {
       training_ = true;
     } else {
       training_ = anf_graph->has_flag("training");
@@ -152,7 +153,7 @@ class DfGraphConvertor {
   DfGraphConvertor &InitParam(const TensorOrderMap &tensors);
   DfGraphConvertor &GenerateCheckpointGraph();
   DfGraphConvertor &GenerateBroadcastGraph(const TensorOrderMap &tensors);
-  void InitParamWithConst(const TensorOrderMap &tensors);
+  void InitParamWithData(const TensorOrderMap &tensors);
   OutHandler GetNormalOpInput(const AnfNodePtr &node, const AnfNodePtr &pred);
   void DrawOpInput(const AnfNodePtr &node, const AnfNodePtr &pred, size_t i);
   void SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node);
@@ -194,7 +195,6 @@ class DfGraphConvertor {
   OperatorPtr ConvertValueNode(ValueNodePtr node);
   void SaveParamFormat(CNodePtr node);
   void GetBranchNodeInput(const CNodePtr node);
-  void ConvertTopK(const CNodePtr &node);
   void ConvertSpaceBatchNd(const FuncGraphPtr anf_graph) const;
   AnfNodePtr CreateCast(const AnfNodePtr &input, const TypePtr &dst_type) const;
   void ConvertReshape(const CNodePtr &node);
@@ -325,6 +325,8 @@ class DfGraphConvertor {
   mindspore::HashMap<size_t, OutHandler> bypass_node_handle_cache_;
   size_t case_call_input_size_ = 0;
   bool is_kernel_graph_ = false;
+
+  std::string phase_prefix_;
 };
 }  // namespace transform
 }  // namespace mindspore
