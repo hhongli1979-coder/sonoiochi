@@ -74,7 +74,10 @@ class ValueTransferType(IntEnum):
     kSetItemByBool = 18
     kEmptyTensor = 19
     kSetItemByEllipsis = 20
-    kRaiseIndexError = 21
+    kFormatIndexTensor = 21
+    kGetitemByBoolTensor = 22
+    kSetitemByBoolTensor = 23
+    kRaiseIndexError = 24
 
 
 def data_update(transfer_types, args, data, new_index, value=None):
@@ -98,6 +101,12 @@ def data_update(transfer_types, args, data, new_index, value=None):
             return data
         if transfer_type == ValueTransferType.kEmptyTensor:
             return handle_empty_tensor(arg, data)
+        if transfer_type == ValueTransferType.kFormatIndexTensor:
+            new_index = format_index_tensor(new_index, arg)
+        if transfer_type == ValueTransferType.kGetitemByBoolTensor:
+            return F.gather_nd(data, new_index.nonzero())
+        if transfer_type == ValueTransferType.kSetitemByBoolTensor:
+            return handle_setitem_by_bool_tensor(data, new_index, value)
         if transfer_type == ValueTransferType.kRaiseIndexError:
             raise IndexError(
                 f'index {arg[0]} is out of bounds for dimension with size {arg[1]}')
@@ -429,12 +438,39 @@ def handle_multi_dim_index_tensor(new_index, arg):
     return new_index
 
 
+def format_index_tensor(index, arg):
+    """Format index tensor when tensor less than 0"""
+    format_indices, format_dims = arg
+    if isinstance(index, list):
+        for format_idx, format_dim in zip(format_indices, format_dims):
+            index_tensor = index[format_idx]
+            index[format_idx] = F.select(index_tensor < 0, index_tensor + format_dim, index_tensor)
+        return index
+    index = Tensor(index)
+    return F.select(index < 0, index + format_dims, index)
+
+
+def handle_setitem_by_bool_tensor(data, index, value):
+    """Set a tensor item by a bool tensor with a tensor."""
+    value = F.cast(value, F.dtype(data))
+    indices = index.nonzero()
+    if indices.shape[0] == 0:
+        return data
+    value_shape = (indices.shape[0],) + data.shape[index.ndim:]
+    value = _broadcast(value_shape, value)
+    value = F.scatter_nd(indices, value, data.shape)
+    index = index.reshape(const_utils.generate_padding_shape(index.shape, len(data.shape)))
+    index = _broadcast(data.shape, index)
+    result = F.select(index, value, data)
+    return result
+
+
 def _expand_data_dims(data, tuple_index):
     """expand the data's dim with 'None' and 'Boolean' in tuple_index"""
     indexes_types = hyper_map(toptypeof, tuple_index)
     expand_positions, tuple_index_new = (), ()
     for i, (index, index_type) in enumerate(zip(tuple_index, indexes_types)):
-        if isinstance(index_type, mstype.none_type):
+        if isinstance(index_type, mstype.NoneType):
             tuple_index_new += (const_utils.make_empty_slice(),)
             expand_positions += (i,)
         elif isinstance(index_type, mstype.Bool):
@@ -644,7 +680,7 @@ def judeg_tuple_index_dim(data, tuple_index):
     data_dim = data.ndim
     index_dim = 0
     for index in tuple_index:
-        if isinstance(toptypeof(index), mstype.tensor_type) and index.dtype == mstype.bool_:
+        if isinstance(toptypeof(index), mstype.TensorType) and index.dtype == mstype.bool_:
             index_dim += index.ndim
         else:
             index_dim += 1
@@ -1066,8 +1102,6 @@ def _tensor_setitem_by_int_tensor_with_tensor(data, index, value):
     updates = _generate_updates_from_tensor(data, index, value, const_utils.SET_ITEM_BY_ONE_TENSOR)
     data_shape = F.shape(data)
     first_val = data_shape[0]
-    if not F.isconstant(first_val):
-        first_val = -1
     index = F.select(index < 0, index + first_val, index)
     index = F.expand_dims(index, -1)
     if F.rank(index) < 2:

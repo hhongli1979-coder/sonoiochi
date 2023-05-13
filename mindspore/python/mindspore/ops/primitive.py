@@ -490,7 +490,7 @@ class PrimitiveWithCheck(Primitive):
         ...         Validator.check_int(len(input_x), 1, validator.GE, 'input_x rank', self.name)
         ...
         ...     def check_dtype(self, input_x):
-        ...         Validator.check_subclass("input_x", input_x, mstype.tensor, self.name)
+        ...         Validator.check_subclass("input_x", input_x, mstype.tensor_type, self.name)
         ...
         >>> # init a Primitive obj
         >>> add = Flatten()
@@ -803,7 +803,7 @@ def constexpr(fn=None, get_instance=True, name=None, reuse_result=True, check=Tr
 
             def __init__(self):
                 op_name = name if name else fn.__name__
-                PrimitiveWithInfer.__init__(self, op_name)
+                super(CompileOp, self).__init__(op_name)
                 self.set_const_prim(True)
                 self.fn = fn
                 self.add_prim_attr('constexpr_prim', True)

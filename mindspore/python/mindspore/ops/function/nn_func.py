@@ -16,8 +16,8 @@
 """Defines nn operators with functional form."""
 from __future__ import absolute_import
 from math import pi, log
-import numpy as np
 
+from mindspore import context
 from mindspore import log as logger
 import mindspore.ops as ops
 from mindspore.ops.primitive import constexpr, _primexpr
@@ -54,6 +54,9 @@ check_positive_int_sequence_const = constexpr(validator.check_positive_int_seque
 check_positive_float_const = constexpr(validator.check_positive_float)
 check_positive_float_sequence_const = constexpr(validator.check_positive_float_sequence)
 check_bool_const = constexpr(validator.check_bool)
+check_int_const = constexpr(validator.check_is_int)
+check_non_negative_float_const = constexpr(validator.check_non_negative_float)
+check_string_const = constexpr(validator.check_string)
 
 
 def adaptive_avg_pool2d(input, output_size):
@@ -80,7 +83,7 @@ def adaptive_avg_pool2d(input, output_size):
     Args:
         input (Tensor): The input of adaptive_avg_pool2d, which is a 3D or 4D tensor,
             with float16, float32 or float64 data type.
-        output_size (Union[int, tuple]): The target output size. `ouput_size` can be a tuple :math:`(H, W)`,
+        output_size (Union[int, tuple]): The target output size. `output_size` can be a tuple :math:`(H, W)`,
             or an int H for :math:`(H, H)`. :math:`H` and :math:`W` can be int or None.
             If it is None, it means the output size is the same as the input size.
 
@@ -169,7 +172,7 @@ def adaptive_avg_pool3d(input, output_size):
 
     Args:
         input (Tensor): The input of adaptive_avg_pool3d, which is a 5D or 4D Tensor.
-        output_size (Union[int, tuple]): The target output size. `ouput_size` can be a tuple :math:`(D, H, W)`,
+        output_size (Union[int, tuple]): The target output size. `output_size` can be a tuple :math:`(D, H, W)`,
             or an int D for :math:`(D, D, D)`. :math:`D`, :math:`H` and :math:`W` can be int or None
             which means the output size is the same as that of the input.
 
@@ -246,15 +249,15 @@ def avg_pool1d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
 
     Args:
         input_x (Tensor): Tensor of shape :math:`(N, C_{in}, L_{in})`.
-        kernel_size (int): The size of kernel window used to take the average value. Default: 1.
+        kernel_size (int): The size of kernel window used to take the average value. Default: ``1`` .
         stride (Union(int, tuple[int])): The distance of kernel moving, an int number that represents the height and
             width of movement are both strides, or a tuple of two int numbers that represent height and width of
-            movement respectively. Default: 1.
+            movement respectively. Default: ``1`` .
         padding (Union(int, tuple[int])): The pad value to be filled. If `padding` is an integer, the paddings of left
             and right are the same, equal to pad. If `padding` is a tuple of `2` integers, the padding of left and right
-            equal to `padding[0]` and `padding[1]` correspondingly. Default: 0.
+            equal to `padding[0]` and `padding[1]` correspondingly. Default: ``0`` .
         ceil_mode (bool): If True, apply ceil instead of floor to compute the output shape. Default: False.
-        count_include_pad (bool): If True, include the zero-padding in the averaging calculation. Default: True.
+        count_include_pad (bool): If True, include the zero-padding in the averaging calculation. Default: ``True`` .
 
     Returns:
         Tensor of shape :math:`(N, C_{out}, L_{out})`.
@@ -389,18 +392,18 @@ def avg_pool2d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
         input_x (Tensor): Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
         kernel_size (Union[int, tuple[int]]): The size of kernel used to take the average value. It is an int number
             that represents height and width of the kernel, or a tuple of two int numbers that represent height and
-            width respectively. Default: 1.
+            width respectively. Default: ``1`` .
         stride (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents the height and
             width of movement are both strides, or a tuple of two int numbers that represent height and width of
-            movement respectively. Default: 1.
+            movement respectively. Default: ``1`` .
         padding (Union(int, tuple[int])): The pad value to be filled. Default: 0. If `padding` is an integer, the
             paddings of top, bottom, left and right are the same, equal to pad. If `padding` is a tuple of `4` integers,
             the padding of top, bottom, left and right equal to `padding[0]`, `padding[1]`, `padding[2]` and
-            `padding[3]` correspondingly. Default: 0.
+            `padding[3]` correspondingly. Default: ``0`` .
         ceil_mode (bool): If True, apply ceil instead of floor to compute the output shape. Default: False.
-        count_include_pad (bool): If True, include the zero-padding in the averaging calculation. Default: True.
+        count_include_pad (bool): If True, include the zero-padding in the averaging calculation. Default: ``True`` .
         divisor_override (int): If specified, it will be used as divisor in the averaging calculation, otherwise
-            `kernel_size` will be used. Default: 0.
+            `kernel_size` will be used. Default: ``0`` .
 
     Returns:
         Tensor, with shape :math:`(N, C_{out}, H_{out}, W_{out})`.
@@ -492,18 +495,20 @@ def avg_pool3d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
             float32 data type.
         kernel_size (Union[int, tuple[int]], optional): The size of kernel used to take the average value, is an int
             number that represents depth, height and width are both `kernel_size`, or a tuple of three int numbers that
-            represent depth, height and width respectively. Default: 1.
+            represent depth, height and width respectively. Default: ``1`` .
         stride (Union[int, tuple[int]], optional): The distance of kernel moving, an int number that represents the
             depth, height and width of movement are both stride, or a tuple of three int numbers that represent depth,
-            height and width of movement respectively. Default: 1.
+            height and width of movement respectively. Default: ``1`` .
         padding (Union(int, tuple[int]), optional): The pad value to be filled. If `padding` is an integer, the addings
             of head, tail, top, bottom, left and right are the same, equal to pad. If `padding` is a tuple of six
             integers, the padding of head, tail, top, bottom, left and right equal to padding[0], padding[1],
-            padding[2], padding[3], padding[4] and padding[5] correspondingly. Default: 0
-        ceil_mode (bool, optional): If True, ceil instead of floor to compute the output shape. Default: False.
-        count_include_pad (bool, optional): If True, averaging calculation will include the zero-padding. Default: True.
+            padding[2], padding[3], padding[4] and padding[5] correspondingly. Default: ``0`` .
+        ceil_mode (bool, optional): If ``True`` , ceil instead of floor to
+            compute the output shape. Default: ``False`` .
+        count_include_pad (bool, optional): If ``True`` , averaging calculation
+            will include the zero-padding. Default: ``True`` .
         divisor_override (int, optional): If specified, it will be used as divisor in the averaging calculation,
-            otherwise `kernel_size` will be used. Default: 0.
+            otherwise `kernel_size` will be used. Default: ``0`` .
 
     Returns:
         Tensor, with shape :math:`(N, C, D_{out}, H_{out}, W_{out})`. Has the same data type with `input_x`.
@@ -548,6 +553,12 @@ def avg_pool3d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
 
 
 @constexpr
+def is_ascend_backend():
+    """Check if the Ascend is used"""
+    return context.get_context('device_target') == 'Ascend'
+
+
+@constexpr
 def _check_adaptive_max_pool1d_output_size(output_size):
     """Check the output_size value in adaptive_max_pool1d op."""
     validator.check_int(output_size, 1, validator.GE, "output_size", 'adaptive_max_pool1d')
@@ -564,7 +575,8 @@ def adaptive_max_pool1d(input, output_size):
     shape :math:`(N, C, L_{out})`, where :math:`L_{out}` is defined by `output_size`.
 
     Note:
-        :math:`L_{in}` must be divisible by `output_size`.
+        - :math:`L_{in}` must be divisible by `output_size`.
+        - Ascend platform only supports float16 type for input.
 
     Args:
         input (Tensor): Tensor of shape :math:`(N, C, L_{in})`, with float16 or float32 data type.
@@ -607,16 +619,31 @@ def adaptive_max_pool1d(input, output_size):
     if x_in_shape[2] % output_size != 0:
         raise ValueError("For adaptive_max_pool1d input's last dimension must be divisible by "
                          "output size {}, but got {}.".format(output_size, x_in_shape[2]))
-    if x_dtype not in [mstype.float16, mstype.float32]:
-        raise TypeError("For adaptive_max_pool1d, the input dtype must be float16 or float32, "
-                        "but got {}.".format(x_dtype))
+    if is_ascend_backend():
+        if x_dtype not in [mstype.float16]:
+            raise TypeError("For adaptive_max_pool1d in Ascend platform, the input dtype must be float16, "
+                            "but got {}.".format(x_dtype))
+    else:
+        if x_dtype not in [mstype.float16, mstype.float32]:
+            raise TypeError("For adaptive_max_pool1d, the input dtype must be float16 or float32, "
+                            "but got {}.".format(x_dtype))
 
     expand_ = _get_cache_prim(P.ExpandDims)()
     squeeze_ = _get_cache_prim(P.Squeeze)(2)
+
+    width = x_in_shape[2]
+    stride = width // output_size
+    kernel_size = width - (output_size - 1) * stride
+    stride = (1, width // output_size)
+    kernel_size = (1, kernel_size)
+
+    max_pool_ = _get_cache_prim(NN_OPS.MaxPool)(kernel_size=kernel_size, strides=stride)
+
     input = expand_(input, 2)
-    output = adaptive_avg_pool2d(input, (1, output_size))
-    output = squeeze_(output)
-    return output
+    input = max_pool_(input)
+    input = squeeze_(input)
+
+    return input
 
 
 @constexpr
@@ -650,7 +677,7 @@ def adaptive_max_pool2d(input, output_size, return_indices=False):
     Args:
         input (Tensor): A 3D or 4D tensor,
             with float16, float32 or float64 data type.
-        output_size (Union[int, tuple]): The target output size. `ouput_size` can be a tuple :math:`(H, W)`,
+        output_size (Union[int, tuple]): The target output size. `output_size` can be a tuple :math:`(H, W)`,
             or an int H for :math:`(H, H)`. :math:`H` and :math:`W` can be int or None.
             If it is None, it means the output size is the same as the input size.
 
@@ -786,9 +813,10 @@ def max_unpool1d(x, indices, kernel_size, stride=None, padding=0, output_size=No
           Data type must be in int32 or int64.
         kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value.
         stride (Union[int, tuple[int]]): The distance of kernel moving,
-            If stride is 0, (0) or None, then stride equal to kernel_size. Default: None.
-        padding (Union[int, tuple[int]]): The pad value to be filled. Default: 0.
-        output_size (tuple[int], optional): The output shape. Default: None.
+            If stride is 0, (0) or ``None`` , then stride equal to kernel_size.
+            Default: ``None`` , which indicates the moving step is `kernel_size` .
+        padding (Union[int, tuple[int]]): The pad value to be filled. Default: ``0`` .
+        output_size (tuple[int], optional): The output shape. Default: ``None`` .
             If output_size == (), then the shape of output computed by `kernel_size`, `stride` and `padding`.
             If output_size != (), then output_size must be :math:`(N, C, H)` , :math:`(C, H)` or
             :math:`(H)` and output_size must belong to
@@ -903,11 +931,11 @@ def max_unpool2d(x, indices, kernel_size, stride=None, padding=0, output_size=No
         stride (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the height and width of movement are both stride, or a tuple of two int numbers that
             represent height and width of movement respectively.
-            If stride is None, then stride equal to kernel_size. Default: None.
-        padding (Union[int, tuple[int]]): The pad value to be filled. Default: 0. If `padding` is an integer,
+            Default: ``None`` , which indicates the moving step is `kernel_size` .
+        padding (Union[int, tuple[int]]): The pad value to be filled. Default: ``0`` . If `padding` is an integer,
             the paddings of height and width are the same, equal to padding. If `padding` is a tuple of two
             integers, the padding of height and width equal to padding[0] and padding[1] correspondingly.
-        output_size (tuple[int], optional): The target output size. Default: None.
+        output_size (tuple[int], optional): The target output size. Default: ``None`` .
             If output_size == (), then the shape of output computed by `kernel_size`, `stride` and `padding`.
             If output_size != (), then output_size must be :math:`(N, C, H, W)` , :math:`(C, H, W)` or :math:`(H, W)`
             and output_size must belong to
@@ -1006,12 +1034,12 @@ def max_unpool3d(x, indices, kernel_size, stride=None, padding=0, output_size=No
         stride (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the depth, height and width of movement are both stride, or a tuple of three int numbers that
             represent depth, height and width of movement respectively.
-            If stride is None, then stride equal to kernel_size. Default: None.
-        padding (Union[int, tuple[int]]): The pad value to be filled. Default: 0. If `padding` is an integer,
+            Default: ``None`` , which indicates the moving step is `kernel_size` .
+        padding (Union[int, tuple[int]]): The pad value to be filled. Default: ``0`` . If `padding` is an integer,
             the paddings of depth, height and width are the same, equal to padding. If `padding` is a tuple of three
             integers, the padding of depth, height and width equal to padding[0], padding[1] and padding[2]
             correspondingly.
-        output_size (tuple[int], optional): The output size. Default: None. If output_size == (), then the shape of
+        output_size (tuple[int], optional): The output size. Default: ``None`` . If output_size == (), then the shape of
             output computed by `kernel_size`, `stride` and `padding`. If output_size != (), then output_size must be
             :math:`(N, C, D, H, W)` or :math:`(C, D, H, W)` or :math:`(D, H, W)` and output_size must belong to
             :math:`[(N, C, D_{out} - stride[0], H_{out} - stride[1], W_{out} - stride[2]),
@@ -1137,8 +1165,10 @@ def binary_cross_entropy_with_logits(logits, label, weight, pos_weight, reductio
         pos_weight (Tensor): A weight of positive examples. Must be a vector with length equal to the
           number of classes. It can be broadcast to a tensor with shape of `logits`.
           Data type must be float16 or float32.
-        reduction (str): Type of reduction to be applied to loss. The optional values are 'mean', 'sum', and 'none',
-             not case sensitive. If 'none', do not perform reduction. Default: 'mean'.
+        reduction (str): Type of reduction to be applied to loss. The optional values
+             are ``'mean'`` , ``'sum'`` , and ``'none'`` ,
+             not case sensitive. If ``'none'`` , do not perform reduction. Default: ``'mean'`` .
+
     Returns:
         Tensor or Scalar, if `reduction` is 'none', it's a tensor with the same shape and type as input `logits`.
         Otherwise, the output is a scalar.
@@ -1172,15 +1202,15 @@ def dropout(input, p=0.5, training=True, seed=None):
     During training, randomly zeroes some of the elements of the input tensor
     with probability `p` from a Bernoulli distribution. It plays the role of
     reducing neuron correlation and avoid overfitting. The meaning of probability
-    here is opposite to that in `ops.Dropout` and `nn.Dropout`.
+    here is opposite to that in :class:`mindspore.ops.Dropout` and :class:`mindspore.nn.Dropout`.
 
     Args:
         input (Tensor): The input of Dropout, a Tensor of any shape with data type of float16 or float32.
         p (float, optional): The dropping rate, between 0 and 1, e.g. p = 0.1,
-            means dropping out 10% of input units. Default: 0.5.
+            means dropping out 10% of input units. Default: ``0.5`` .
         training (bool): Apply dropout if is True. Default: True.
         seed (int, optional): Seed is used as entropy source for Random number engines generating pseudo-random numbers.
-            Default: None, which will be treated as 0.
+            Default: ``None`` , which will be treated as ``0`` .
 
     Returns:
         - **output** (Tensor) - Zeroed tensor, with the same shape and data type as `input`.
@@ -1269,8 +1299,8 @@ def dropout1d(input, p=0.5, training=True):
             number of channels, `L` is the feature length. The data type must be int8, int16, int32, int64, float16,
             float32 or float64.
         p (float, optional): The dropping probability of a channel, between 0 and 1, e.g. `p` = 0.8,
-            which means an 80% chance of clearing. Default: 0.5.
-        training (bool, optional): Apply dropout if is True. Default: True.
+            which means an 80% chance of clearing. Default: ``0.5`` .
+        training (bool, optional): Apply dropout if is True. Default: ``True`` .
 
     Returns:
         Tensor, output, with the same shape and data type as `input`.
@@ -1340,8 +1370,8 @@ def dropout2d(input, p=0.5, training=True):
             of channels, `H` is the feature height, and `W` is the feature width. The data type must be int8,
             int16, int32, int64, float16, float32 or float64.
         p (float): The dropping probability of a channel, between 0 and 1, e.g. `p` = 0.8,
-            which means dropping out 80% of channels. Default: 0.5.
-        training(bool): If `training` is True, applying dropout, otherwise, not applying. Default: True.
+            which means dropping out 80% of channels. Default: ``0.5`` .
+        training(bool): If `training` is True, applying dropout, otherwise, not applying. Default: ``True`` .
 
     Returns:
         Tensor, output, with the same shape and data type as `input`.
@@ -1389,8 +1419,8 @@ def dropout3d(input, p=0.5, training=True):
             of channels, `D` is the feature depth, `H` is the feature height, and `W` is the feature width.
             The data type must be int8, int16, int32, int64, float16, float32 or float64.
         p (float): The dropping probability of a channel, between 0 and 1, e.g. `p` = 0.8,
-            which means dropping out 80% of channels. Default: 0.5.
-        training(bool): If `training` is True, applying dropout, otherwise, not applying. Default: True.
+            which means dropping out 80% of channels. Default: ``0.5`` .
+        training(bool): If `training` is True, applying dropout, otherwise, not applying. Default: ``True`` .
 
     Returns:
         Tensor, output, with the same shape and data type as `input`.
@@ -1584,7 +1614,7 @@ def fractional_max_pool3d(input, kernel_size, output_size=None, output_ratio=Non
 
     Args:
         input (Tensor): The input of FractionalMaxPool3d, which is a 4D or 5D tensor.
-            Tensor of data type: float16, float32, double, int32, int64.
+            Tensor of data type: float16, float32, double.
             Supported shape :math:`(N, C, D_{in}, H_{in}, W_{in})` or :math:`(C, D_{in}, H_{in}, W_{in})`.
         kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value,
             is an int number that represents depth, height and width of the kernel, or a tuple
@@ -1594,12 +1624,12 @@ def fractional_max_pool3d(input, kernel_size, output_size=None, output_ratio=Non
             is an int number that represents depth, height and width, or a tuple
             of three int numbers that represent depth, height and width respectively.
             The value must be a positive integer.
-            Default: None.
+            Default: ``None`` .
         output_ratio (Union[float, tuple[float]], optional): The ratio of target output shape to input shape.
             Specifying the size of the output tensor by using a ratio of the input size.
             Data type: float16, float32, double, and value is between (0, 1).
-            Default: None.
-        return_indices (bool, optional): Whether to return the indices of max value. Default: False.
+            Default: ``None`` .
+        return_indices (bool, optional): Whether to return the indices of max value. Default: ``False`` .
         _random_samples (Tensor, optional): The random step of fractional_max_pool3d, which is a 3D tensor.
             Tensor of data type: float16, float32, double, and value is between [0, 1).
             Supported shape :math:`(N, C, 3)` or :math:`(1, C, 3)` . Default: ``None``, the values of `_random_samples`
@@ -1621,6 +1651,7 @@ def fractional_max_pool3d(input, kernel_size, output_size=None, output_ratio=Non
         TypeError: If data type of `input` is not float16, float32, double, int32, int64.
         TypeError: If dtype of `_random_samples` is not float16, float32, double.
         TypeError: If dtype of `argmax` is not int32, int64.
+        TypeError: if _random_samples to have the different dtypes as input.
         ValueError: If `output_size` is a tuple and if `output_size` length is not 3.
         ValueError: If `kernel_size` is a tuple and if `kernel_size` length is not 3.
         ValueError: If numbers in `output_size` or `kernel_size` is not positive.
@@ -1670,6 +1701,8 @@ def fractional_max_pool3d(input, kernel_size, output_size=None, output_ratio=Non
         _check_float_range_inc_neither(output_ratio[2], 0.0, 1.0, "output_ratio[2]", "fractional_max_pool3d")
         output_size = (int(input.shape[-3] * output_ratio[0]), int(input.shape[-2] * output_ratio[1]),
                        int(input.shape[-1] * output_ratio[2]))
+    if input.dtype != _random_samples.dtype:
+        raise TypeError("Expect _random_samples to have the same dtypes as input")
     fractional_max_pool = FractionalMaxPool3DWithFixedKsize(kernel_size, output_size)
     output = fractional_max_pool(input, _random_samples)
     if return_indices:
@@ -1710,7 +1743,7 @@ def kl_div(logits, labels, reduction='mean'):
         logits (Tensor): The input Tensor. The data type must be float16, float32 or float64.
         labels (Tensor): The label Tensor which has the same shape and data type as `logits`.
         reduction (str): Specifies the reduction to be applied to the output.
-            Its value must be one of 'none', 'mean', 'batchmean' or 'sum'. Default: 'mean'.
+            Its value must be one of ``'none'`` , ``'mean'`` , ``'batchmean'`` or ``'sum'`` . Default: ``'mean'`` .
 
     Returns:
         Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `logits`.
@@ -1768,7 +1801,7 @@ def hardshrink(x, lambd=0.5):
 
     Args:
         x (Tensor): The input of Hard Shrink with data type of float16 or float32.
-        lambd (float): The threshold :math:`\lambda` defined by the Hard Shrink formula. Default: 0.5.
+        lambd (float): The threshold :math:`\lambda` defined by the Hard Shrink formula. Default: ``0.5`` .
 
     Returns:
         Tensor, has the same data type and shape as the input `x`.
@@ -1959,7 +1992,7 @@ def is_floating_point(input):
         input (Tensor): The input Tensor.
 
     Returns:
-        Bool. If the dtype of `input` is a floating point data type, return True. Otherwise, return False.
+        Bool. If the dtype of `input` is a floating point data type, return ``True`` . Otherwise, return ``False`` .
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2030,16 +2063,17 @@ def interpolate(input, size=None, scale_factor=None, mode="nearest", align_corne
         size (Union[int, tuple[int], list[int]], optional): The target size.
             If size is a tuple or list, its length should be the same as the number of dimensions in input
             after removing the first two dimensions N, C.
-            One and only one of size and scale_factor can be set to None. Default: None.
+            One and only one of size and scale_factor can be set to None. Default: ``None`` .
         scale_factor (Union[float, tuple[float], list[float]], optional): The scale factor of new size of the tensor.
             If scale_factor is a tuple or list, its length should be the same as the number of dimensions in input
             after removing the first two dimensions N, C.
-            One and only one of size and scale_factor can be set to None. Default: None.
+            One and only one of size and scale_factor can be set to None. Default: ``None`` .
         mode (str): The sampling algorithm.
             One of 'nearest'(3D and 4D), 'linear' (3D only), 'bilinear' (4D only), 'bicubic' (4D only),
-            'area', 'nearest-exact'(3D and 4D). Default: 'nearest'.
+            'area', 'nearest-exact'(3D and 4D). Default: ``"nearest"`` .
         align_corners (bool): If True, rescale input by :math:`(new\_height - 1) / (height - 1)`, which exactly
             aligns the corners of data and resized data. If False, rescale by :math:`new\_height / height`.
+            Default: ``None`` .
 
             .. code-block::
 
@@ -2047,11 +2081,11 @@ def interpolate(input, size=None, scale_factor=None, mode="nearest", align_corne
 
                 old_i = new_length > 1 ? (new_x + 0.5) * old_length / new_length - 0.5 : 0  # 'align_corners' = False
 
-            This is only valid for 'linear', 'bilinear', or 'bicubic' modes. Default: False.
+            This is only valid for 'linear', 'bilinear', or 'bicubic' modes. Default: ``False`` .
         recompute_scale_factor (bool, optional): Recalculate `scale_factor`.
             If True, the parameter `size` will be calculated using the value of the `scale_factor`,
             and finally scaled using the value of `size`.
-            If False, the value of `size` or `scale_factor` will be used for direct interpolation. Default: None.
+            If False, the value of `size` or `scale_factor` will be used for direct interpolation. Default: ``None`` .
 
     .. note::
         The 'nearest-exact' mode is the same as the nearest-neighbor interpolation algorithm used in
@@ -2336,18 +2370,18 @@ def softmax(x, axis=-1, *, dtype=None):
     the Softmax function is shown as follows:
 
     .. math::
-        \text{output}(x_i) = \frac{exp(x_i)}{\sum_{j = 0}^{N-1}\exp(x_j)},
+        \text{output}(x_i) = \frac{\exp(x_i)}{\sum_{j = 0}^{N-1}\exp(x_j)},
 
     where :math:`N` is the length of the tensor.
 
     Args:
-        axis (Union[int, tuple[int]], optional): The axis to perform the Softmax operation. Default: -1.
+        axis (Union[int, tuple[int]], optional): The axis to perform the Softmax operation. Default: ``-1`` .
         x (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
           additional dimensions, with float16 or float32 data type.
 
     Keyword Args:
         dtype (:class:`mindspore.dtype`, optional): When set, `x` will be converted to the specified type,
-            `dtype`, before execution, and dtype of returned Tensor will also be `dtype`. Default: None.
+            `dtype`, before execution, and dtype of returned Tensor will also be `dtype`. Default: ``None`` .
 
     Returns:
         Tensor, with the same type and shape as the logits.
@@ -2384,18 +2418,18 @@ def softmin(x, axis=-1, *, dtype=None):
     the Softmin function is shown as follows:
 
     .. math::
-        \text{output}(x_i) = \frac{exp(-x_i)}{\sum_{j = 0}^{N-1}\exp(-x_j)},
+        \text{output}(x_i) = \frac{\exp(-x_i)}{\sum_{j = 0}^{N-1}\exp(-x_j)},
 
     where :math:`N` is the length of the tensor.
 
     Args:
-        axis (Union[int, tuple[int]], optional): The axis to perform the Softmin operation. Default: -1.
+        axis (Union[int, tuple[int]], optional): The axis to perform the Softmin operation. Default: ``-1`` .
         x (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
           additional dimensions, with float16 or float32 data type.
 
     Keyword Args:
         dtype (:class:`mindspore.dtype`, optional): When set, `x` will be converted to the specified type,
-            `dtype`, before execution, and dtype of returned Tensor will also be `dtype`. Default: None.
+            `dtype`, before execution, and dtype of returned Tensor will also be `dtype`. Default: ``None`` .
 
     Returns:
         Tensor, with the same type and shape as the logits.
@@ -2436,7 +2470,7 @@ def softshrink(x, lambd=0.5):
 
     Args:
         x (Tensor): The input of soft shrink with data type of float16 or float32.
-        lambd (float): The :math:`\lambda` must be no less than zero. Default: 0.5.
+        lambd (float): The :math:`\lambda` must be no less than zero. Default: ``0.5`` .
 
     Returns:
         Tensor, has the same shape and data type as `x`.
@@ -2586,7 +2620,7 @@ def logsigmoid(x):
     Logsigmoid is defined as:
 
     .. math::
-        \text{logsigmoid}(x_{i}) = log(\frac{1}{1 + \exp(-x_i)}),
+        \text{logsigmoid}(x_{i}) = \log(\frac{1}{1 + \exp(-x_i)}),
 
     where :math:`x_{i}` is the element of the input.
 
@@ -2615,6 +2649,51 @@ def logsigmoid(x):
     output = _get_cache_prim(P.Reciprocal)()(output)
     ret = _get_cache_prim(P.Log)()(output)
     return ret
+
+
+def dense(input, weight, bias=None):
+    r"""
+    Applies the dense connected operation to the `input`. The dense function is defined as:
+
+    .. math::
+        output = input * weight^{T} + bias
+
+    Args:
+        input (Union[Tensor, Parameter]): Input Tensor of shape :math:`(*, in\_channels)`,
+            where :math:`*` means any number of additional dimensions.
+        weight (Union[Tensor, Parameter]): The weight applied to the input.
+            The shape is :math:`(out\_channels, in\_channels)` or :math:`(in\_channels)`.
+        bias (Union[Tensor, Parameter], optional): Additive biases to the output.
+            The shape is :math:`(out\_channels)` or :math:`()`. Defaults: ``None``, the `bias` is 0.
+
+    Returns:
+        Output whose shape is determined by the shape of the input and the weight.
+
+    Raises:
+        TypeError: If `input` is not Tensor or Parameter.
+        TypeError: If `weight` is not Tensor or Parameter.
+        TypeError: If `bias` is not Tensor or Parameter.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``  ``CPU``
+
+    Examples:
+        >>> input = mindspore.Tensor([[-1., 1., 2.], [-3., -3., 1.]], mindspore.float32)
+        >>> weight = mindspore.Tensor([[-2., -2., -2.], [0., -1., 0.]], mindspore.float32)
+        >>> bias = mindspore.Tensor([0., 1.], mindspore.float32)
+        >>> output = mindspore.ops.dense(input, weight, bias)
+        >>> print(output)
+        [[-4.  0.]
+         [10.  4.]]
+    """
+    _check_is_tensor("input", input, "dense")
+    _check_is_tensor("weight", weight, "dense")
+    _check_is_tensor("bias", bias, "dense")
+    weight = ops.t(weight)
+    input = ops.matmul(input, weight)
+    if bias is not None:
+        input = input + bias
+    return input
 
 
 def deformable_conv2d(x, weight, offsets, kernel_size, strides, padding, bias=None, dilations=(1, 1, 1, 1), groups=1,
@@ -2652,16 +2731,16 @@ def deformable_conv2d(x, weight, offsets, kernel_size, strides, padding, bias=No
         padding (tuple[int]): A tuple of 4 integers. The number of pixels to add to each (top, bottom, left,
             right) side of the input.
         bias (Tensor, optional): An 1D tensor of additive biases to the filter outputs.
-            The shape is :math:`(C_{out})`. Defaults to None.
+            The shape is :math:`(C_{out})`. Default: ``None`` .
         dilations (tuple[int], optional): A tuple of 4 integers. The dilation factor for each dimension of input. The
             dimension order is interpreted according to the data format of `x`. The N and C dimensions must be set
-            to 1. Defaults to (1, 1, 1, 1).
+            to 1. Default: ``(1, 1, 1, 1)`` .
         groups (int, optional): An integer of type int32. The number of blocked connections from input channels
-            to output channels. In_channels and out_channels must both be divisible by `groups`. Defaults to 1.
+            to output channels. In_channels and out_channels must both be divisible by `groups`. Default: ``1`` .
         deformable_groups (int, optional): An integer of type int32. The number of deformable group partitions.
-            In_channels must be divisible by `deformable_groups`. Defaults to 1.
+            In_channels must be divisible by `deformable_groups`. Default: ``1`` .
         modulated (bool, optional): Specifies version of DeformableConv2D, True means v2, False means v1, currently
-            only supports v2. Defaults to True.
+            only supports v2. Default: ``True`` .
 
     Returns:
         Tensor, A 4D Tensor of output feature map. With the same type as `x`. With the format "NCHW",
@@ -2730,7 +2809,7 @@ def pdist(input, p=2.0):
     Args:
         input (Tensor): Input tensor of shape :math:`(*B, N, M)`. :math:`*B` is batch size, one-dim or multi-dim.
             dtype: float16, float32 or float64.
-        p (float): The order of norm distance, :math:`p∈[0, ∞)`. Default: 2.0.
+        p (float): The order of norm distance, :math:`p∈[0, ∞)`. Default: ``2.0`` .
 
     Returns:
         Tensor, has the same dtype as `input`.
@@ -2791,7 +2870,8 @@ def pad(input_x, padding, mode='constant', value=None):
             :math:`\text{padding_top}, \text{padding_bottom}`,
             :math:`\text{padding_front}, \text{padding_back})` and so on.
 
-        mode (str, optional): Pad filling mode, "constant", "reflect" or "replicate". Default: "constant".
+        mode (str, optional): Pad filling mode, ``"constant"`` , ``"reflect"`` or ``"replicate"`` .
+            Default: ``'constant'`` .
 
             For "constant" mode, please refer to :class:`mindspore.nn.ConstantPad1d` as an example to understand
             this filling pattern and extend the padding pattern to n dimensions.
@@ -2808,6 +2888,7 @@ def pad(input_x, padding, mode='constant', value=None):
 
         value (Union[int, float, None], optional): Valid only in "constant" mode.
             Set the padding value in "constant" mode. If the value is None, 0 is used as the default padding value.
+            Default: ``None`` .
 
     Returns:
         Tensor, the tensor after padding.
@@ -2893,7 +2974,7 @@ def relu(input):
 
     .. math::
 
-        ReLU(input) = (input)^+ = max(0, input)
+        ReLU(input) = (input)^+ = \max(0, input)
 
     Note:
         In general, this operator is more commonly used. The difference from `ReLuV2` is that the `ReLuV2` will
@@ -2979,12 +3060,12 @@ def prelu(x, weight):
           The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
         weight (Tensor):  Weight Tensor. The data type is float16 or float32.
           The weight can only be a Tensor, and the length is the same as the number of channels C of the `input_x`.
-          On GPU devices, when the input is a scalar, the shape is (1,).
+          On GPU devices, when the input is a scalar, the shape is :math:`(1,)` .
 
     Returns:
         Tensor, with the same shape and dtype as `x`.
 
-    For detailed information, please refer to :class:`mindspore.nn.PReLU`.
+        For detailed information, please refer to :class:`mindspore.nn.PReLU`.
 
     Raises:
         TypeError: If dtype of `x` or `weight` is neither float16 nor float32.
@@ -3029,8 +3110,8 @@ def rrelu(input, lower=1.0 / 8, upper=1.0 / 3):
 
     Args:
         input  (Tensor): The input of rrelu is a Tensor of any dimension.
-        lower (Union[int, float]): Slope of the activation function at x < 0. Default: 1.0/8.
-        upper (Union[int, float]): Slope of the activation function at x < 0. Default: 1.0/3.
+        lower (Union[int, float]): Slope of the activation function at x < 0. Default: ``1.0 / 8`` .
+        upper (Union[int, float]): Slope of the activation function at x < 0. Default: ``1.0 / 3`` .
 
     Returns:
         Tensor, after rrelu, has the same type and shape as the `input`.
@@ -3053,18 +3134,22 @@ def rrelu(input, lower=1.0 / 8, upper=1.0 / 3):
          [ 2.          0.        ]]
     """
     if not isinstance(upper, (float, int)):
-        raise TypeError(f"For 'ops.rrelu', `upper` must be an int or a float, but got {type(upper)}")
+        raise TypeError(f"For 'rrelu', 'upper' must be an int or a float, but got {type(upper)}")
     if not isinstance(lower, (float, int)):
-        raise TypeError(f"For 'ops.rrelu', `lower` must be an int or a float, but got {type(lower)}")
+        raise TypeError(f"For 'rrelu', 'lower' must be an int or a float, but got {type(lower)}")
     if lower > upper:
-        raise ValueError(f"For 'ops.rrelu', the value of `upper` must be greater than `lower`, "
+        raise ValueError(f"For 'rrelu', the value of 'upper' must be greater than or equal to 'lower', "
                          f"but got upper: {upper}, lower: {lower}. ")
-    size = input.shape
+    if not isinstance(input, Tensor):
+        raise TypeError(f"For 'rrelu', the 'input' must be a Tensor but got {type(input)}.")
+    _lower = Tensor(lower, mstype.float32)
+    _upper = Tensor(upper, mstype.float32)
+    _size = input.shape
     sign_matrix = _get_cache_prim(P.Sign)()(input)
     negative_filter = sign_matrix.clip(None, 0)
     positive_filter = sign_matrix.clip(0, None)
-    dtype = _get_cache_prim(P.DType)()(input)
-    mask = _get_cache_prim(P.Cast)()(Tensor(np.random.uniform(lower, upper, size=size)), dtype)
+    _dtype = _get_cache_prim(P.DType)()(input)
+    mask = ops.uniform(_size, _lower, _upper).astype(_dtype)
     negative_mask = negative_filter * mask * -1
     total_mask = negative_mask + positive_filter
     out = total_mask * input
@@ -3185,20 +3270,20 @@ def cross_entropy(input, target, weight=None, ignore_index=-100, reduction='mean
               \end{cases}
 
     Args:
-        input (Tensor): :math:`(N, C)` where `C = number of classes` or :math:`(N, C, H, W)`
+        input (Tensor): :math:`(N)` or :math:`(N, C)` where `C = number of classes` or :math:`(N, C, H, W)`
             in case of 2D Loss, or :math:`(N, C, d_1, d_2, ..., d_K)`.
             `input` is expected to be log-probabilities, data type must be float16 or float32.
         target (Tensor): :math:`(N)` or :math:`(N, d_1, d_2, ..., d_K)` for
             high-dimensional loss.
         weight (Tensor): A rescaling weight applied to the loss of each batch element.
             If not None, the shape is :math:`(C,)`,
-            data type must be float16 or float32. Default: None.
+            data type must be float16 or float32. Default: ``None`` .
         ignore_index (int): Specifies a target value that is ignored
-            and does not contribute to the input gradient. Default: -100
-        reduction (str):  Apply specific reduction method to the output: 'none', 'mean', or 'sum'.
-            Default: 'mean'.
+            and does not contribute to the input gradient. Default: ``-100`` .
+        reduction (str):  Apply specific reduction method to the output: ``'none'`` , ``'mean'`` , or ``'sum'`` .
+            Default: ``'mean'`` .
         label_smoothing (float): Label smoothing values, a regularization tool used to prevent the model
-            from overfitting when calculating Loss. The value range is [0.0, 1.0]. Default value: 0.0.
+            from overfitting when calculating Loss. The value range is [0.0, 1.0]. Default value: ``0.0`` .
 
     Returns:
         Tensor, the computed loss value.
@@ -3216,8 +3301,15 @@ def cross_entropy(input, target, weight=None, ignore_index=-100, reduction='mean
         >>> target = mindspore.Tensor(np.random.randn(3, 5), mindspore.float32)
         >>> output = ops.cross_entropy(inputs, target)
     """
+    _check_is_tensor('input', input, "cross_entropy_loss")
+    _check_is_tensor('target', target, "cross_entropy_loss")
+    _check_is_tensor('weight', weight, "cross_entropy_loss")
+    check_int_const(ignore_index, 'ignore_index', "cross_entropy_loss")
+    check_non_negative_float_const(label_smoothing, 'label_smoothing', "cross_entropy_loss")
+    check_string_const(reduction, ['none', 'mean', 'sum'], 'reduction', "cross_entropy_loss")
+
     class_dim = 0 if input.ndim == 1 else 1
-    if input.size == target.size:
+    if target.dtype in [mstype.float32, mstype.float16]:
         return _cross_entropy(input, target, class_dim, weight, reduction, label_smoothing)
     return nll_loss(_innner_log_softmax(input, class_dim), target, weight, ignore_index, reduction, label_smoothing)
 
@@ -3280,13 +3372,13 @@ def nll_loss(inputs, target, weight=None, ignore_index=-100, reduction='mean', l
             high-dimensional loss, data type must be int32.
         weight (Tensor): A rescaling weight applied to the loss of each batch element.
             If not None, the shape is :math:`(C,)`.
-            The data type must be float16 or float32. Default: None.
+            The data type must be float16 or float32. Default: ``None`` .
         ignore_index (int): Specifies a target value that is ignored
-            and does not contribute to the input gradient. Default: -100
-        reduction (str):  Apply specific reduction method to the output: 'none', 'mean', or 'sum'.
-            Default: 'mean'.
+            and does not contribute to the input gradient. Default: ``-100`` .
+        reduction (str):  Apply specific reduction method to the output: ``'none'`` , ``'mean'`` , or ``'sum'`` .
+            Default: ``'mean'`` .
         label_smoothing (float): Label smoothing values, a regularization tool used to prevent the model
-            from overfitting when calculating Loss. The value range is [0.0, 1.0]. Default value: 0.0.
+            from overfitting when calculating Loss. The value range is [0.0, 1.0]. Default value: ``0.0`` .
 
     Returns:
         Tensor, the computed loss value.
@@ -3386,7 +3478,7 @@ def l1_loss(input, target, reduction='mean'):
 
     where :math:`N` is the batch size.
 
-    If `reduction` is "mean" or "sum", then:
+    If `reduction` is ``"mean"`` or ``"sum"`` , then:
 
     .. math::
         \ell(x, y) =
@@ -3399,8 +3491,9 @@ def l1_loss(input, target, reduction='mean'):
         input (Tensor): Predicted value, Tensor of any dimension.
         target (Tensor): Target value, usually has the same shape as the `input`.
             If `input` and `target` have different shape, make sure they can broadcast to each other.
-        reduction (str, optional): Type of reduction to be applied to loss. The optional value is "mean", "sum" or
-            "none". Default: "mean".
+        reduction (str, optional): Type of reduction to be applied to loss.
+            The optional value is ``"mean"`` , ``"sum"`` or
+            ``"none"`` . Default: ``'mean'`` .
 
     Returns:
         Tensor or Scalar, if `reduction` is "none", return a Tensor with same shape and dtype as `input`.
@@ -3456,18 +3549,19 @@ def smooth_l1_loss(input, target, beta=1.0, reduction='none'):
         \end{cases}
 
     Here :math:`\text{beta}` controls the point where the loss function changes from quadratic to linear.
-    :math:`\text{beta}>0` , its default value is 1.0. :math:`N` is the batch size.
+    :math:`\text{beta}>0` , its default value is ``1.0`` . :math:`N` is the batch size.
 
     Args:
         input (Tensor): Tensor of shape :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
         target (Tensor): Ground truth data, tensor of shape :math:`(N, *)`, same shape and dtype as the `input`.
         beta (float): A parameter used to control the point where the function will change between
-            L1 to L2 loss. The value should be greater than zero. Default: 1.0.
-        reduction (str): Apply specific reduction method to the output: 'none', 'mean' or 'sum'. Default: 'none'.
+            L1 to L2 loss. The value should be greater than zero. Default: ``1.0`` .
+        reduction (str): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` or ``'sum'`` .
+            Default: ``'none'`` .
 
     Returns:
         Tensor, if `reduction` is 'none', then output is a tensor with the same shape as `input`.
-        Otherwise, the shape of output tensor is `(1,)`.
+        Otherwise, the shape of output tensor is :math:`(1,)`.
 
     Raises:
         TypeError: If `beta` is not a float.
@@ -3555,7 +3649,7 @@ def leaky_relu(input, alpha=0.2):
     Args:
         input (Tensor): The input of leaky_relu is a Tensor of any dimension.
         alpha (Union[int, float]): Slope of the activation function when the element of `input` is less than 0.
-          Default: 0.2.
+          Default: ``0.2`` .
 
     Returns:
         Tensor, has the same type and shape as the `input`.
@@ -3630,7 +3724,7 @@ def log_softmax(logits, axis=-1):
     Args:
         logits (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
           additional dimensions, with float16 or float32 data type.
-        axis (int): The axis to perform the Log softmax operation. Default: -1.
+        axis (int): The axis to perform the Log softmax operation. Default: ``-1`` .
 
     Returns:
         Tensor, with the same type and shape as the logits.
@@ -3667,11 +3761,12 @@ def lrn(x, depth_radius=5, bias=1.0, alpha=1.0, beta=0.5, norm_region="ACROSS_CH
     where the :math:`\alpha` indicates the `alpha`; where the :math:`\beta` indicates the `beta`.
 
     Args:
-        depth_radius (int): Half-width of the 1-D normalization window with the shape of 0-D. Default: 5.
-        bias (float): An offset (usually positive to avoid dividing by 0). Default: 1.0.
-        alpha (float): A scale factor, usually positive. Default: 1.0.
-        beta (float): An exponent. Default: 0.5.
-        norm_region (str): Specifies normalization region. Options: "ACROSS_CHANNELS". Default: "ACROSS_CHANNELS".
+        depth_radius (int): Half-width of the 1-D normalization window with the shape of 0-D. Default: ``5`` .
+        bias (float): An offset (usually positive to avoid dividing by 0). Default: ``1.0`` .
+        alpha (float): A scale factor, usually positive. Default: ``1.0`` .
+        beta (float): An exponent. Default: ``0.5`` .
+        norm_region (str): Specifies normalization region. Options: ``"ACROSS_CHANNELS"`` .
+            Default: ``"ACROSS_CHANNELS"`` .
         x (Tensor): A 4-D Tensor with float16 or float32 data type.
 
     Returns:
@@ -3745,8 +3840,8 @@ def _check_value_type(arg_name, arg_value, valid_types, prim_name=None):
 @constexpr(check=False)
 def _check_is_tensor(param_name, input_data, cls_name):
     """Internal function, used to check whether the input data is Tensor."""
-    if input_data is not None and not isinstance(ops.typeof(input_data), mstype.tensor_type):
-        raise TypeError(f"For '{cls_name}', the '{param_name}' must be '{mstype.tensor_type}', "
+    if input_data is not None and not isinstance(ops.typeof(input_data), mstype.TensorType):
+        raise TypeError(f"For '{cls_name}', the '{param_name}' must be a Tensor, "
                         f"but got '{ops.typeof(input_data)}'")
 
 
@@ -3849,9 +3944,10 @@ def cosine_embedding_loss(input1, input2, target, margin=0.0, reduction="mean"):
         input2 (Tensor): Tensor of shape :math:`(N, *)`, same shape and dtype as `input1`.
         target (Tensor): Contains value 1 or -1. Suppose the shape of `input1` is
           :math:`(x_1, x_2, x_3, ..., x_R)`, then the shape of `target` must be :math:`(x_1, x_3, x_4, ..., x_R)`.
-        margin (float, optional): Should be in [-1.0, 1.0]. Default 0.0.
+        margin (float, optional): Should be in [-1.0, 1.0]. Default: 0.0.
         reduction (str, optional): Specifies which reduction to be applied to the output. It must be one of
-          "none", "mean", and "sum", meaning no reduction, reduce mean and sum on output, respectively. Default "mean".
+          ``"none"`` , ``"mean"`` , and ``"sum"`` ,
+          meaning no reduction, reduce mean and sum on output, respectively. Default: ``"mean"`` .
 
     Returns:
         Tensor or Scalar, if `reduction` is "none", its shape is the same as `target`.
@@ -3928,13 +4024,14 @@ def max_pool3d(x, kernel_size, stride=None, padding=0, dilation=1, ceil_mode=Fal
             three int numbers that represent depth, height and width respectively.
         stride (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the depth, height and width of movement are both stride, or a tuple of three int numbers that
-            represent depth, height and width of movement respectively. Default: `kernel_size`.
+            represent depth, height and width of movement respectively.
+            Default: ``None`` , which indicates the moving step is `kernel_size` .
         padding (Union[int, tuple[int]]): An int number that represents the depth, height and width of movement are both
             strides, or a tuple of three int numbers that represent depth, height and width of movement respectively.
-            Default: 0.
-        dilation (Union[int, tuple[int]]): Control the stride of elements in the kernel. Default: 1.
-        ceil_mode (bool): Whether to use ceil instead of floor to calculate output shape. Default: False.
-        return_indices (bool): Whether to output the indices of max value. Default: False.
+            Default: ``0`` .
+        dilation (Union[int, tuple[int]]): Control the stride of elements in the kernel. Default: ``1`` .
+        ceil_mode (bool): Whether to use ceil instead of floor to calculate output shape. Default: ``False`` .
+        return_indices (bool): Whether to output the indices of max value. Default: ``False`` .
 
     Returns:
         If `return_indices` is False, return a Tensor `output`, else return a tuple (`output`, `argmax`).
@@ -3942,7 +4039,7 @@ def max_pool3d(x, kernel_size, stride=None, padding=0, dilation=1, ceil_mode=Fal
         - **output** (Tensor) - Maxpooling result, with shape :math:`(N_{out}, C_{out}, D_{out}, H_{out}, W_{out})`.
           It has the same data type as `x`.
         - **argmax** (Tensor) - Index corresponding to the maximum value. Data type is int64. It will be return
-          only when `return_indices` is True.
+          only when `return_indices` is ``True`` .
 
     Raises:
         TypeError: If `x` is not a Tensor.
@@ -4000,15 +4097,16 @@ def grid_sample(input, grid, mode='bilinear', padding_mode='zeros', align_corner
         grid (Tensor): flow-field with shape of :math:`(N, H_{out}, W_{out}, 2)` (4-D case) or :math:`(N, D_{out},
             H_{out}, W_{out}, 3)` (5-D case) and same dtype as `input`.
         mode (str): An optional string specifying the interpolation method. The optional values are
-            "bilinear", "nearest". Default: "bilinear". Note: `bicubic` is not supported yet. When
+            'bilinear', 'nearest'. Default: ``'bilinear'`` . Note: `bicubic` is not supported yet. When
             `mode="bilinear"` and the input is 5-D, the interpolation mode used internally will actually
             be trilinear. However, when the input is 4-D, the interpolation mode will legistimately be bilinear.
+            Default: ``'bilinear'`` .
         padding_mode (str): An optional string specifying the pad method. The optional values are "zeros", "border" or
-            "reflection". Default: "zeros".
+            "reflection". Default: ``'zeros'`` .
         align_corners (bool): An optional bool. If set to `True`, the extrema (-1 and 1) are considered as referring to
             the center points of the input’s corner pixels. If set to `False`, they are instead considered as referring
             to the corner points of the input’s corner pixels, making the sampling more resolution agnostic. Default:
-            `False`.
+            ``False`` .
 
     Returns:
         Tensor, dtype is the same as `input` and whose shape is :math:`(N, C, H_{out}, W_{out})` (4-D) and
@@ -4080,11 +4178,12 @@ def ctc_loss(log_probs, targets, input_lengths, target_lengths, blank=0, reducti
         targets (Tensor): Target sequences. A tensor of shape :math:`(N, S)`, where S is max target length.
         input_lengths (Union(tuple, Tensor)): Lengths of the input. A tuple or Tensor of shape(N).
         target_lengths (Union(tuple, Tensor)): Lengths of the target. A tuple or Tensor of shape(N).
-        blank (int, optional): The blank label. Default: 0.
-        reduction (str, optional): Implements the reduction method to the output with 'none', 'mean', or 'sum',
+        blank (int, optional): The blank label. Default: ``0`` .
+        reduction (str, optional): Implements the reduction method to the output with
+            ``'none'`` , ``'mean'`` , or ``'sum'`` ,
             respectively indicate that no calculation is specified, that the mean is used, and that is calculated
-            using summation. Default: 'mean'.
-        zero_infinity (bool, optional): Whether to set infinite loss and correlation gradient to 0. Default: False.
+            using summation. Default: ``"mean"`` .
+        zero_infinity (bool, optional): Whether to set infinite loss and correlation gradient to 0. Default: ``False`` .
 
     Returns:
         neg_log_likelihood (Tensor), A loss value with shape :math:`(N)` , which is differentiable with respect to
@@ -4165,9 +4264,9 @@ def gaussian_nll_loss(x, target, var, full=False, eps=1e-6, reduction='mean'):
             (to allow for broadcasting).
         full (bool, optional): Include the constant term in the loss calculation. When :math:`full=True`,
             the constant term will be :math:`const = 0.5*log(2\pi)`. Default: ``False``.
-        eps (float, optional): Used to improve the stability of log function must be greater than 0. Default: 1e-6.
+        eps (float, optional): Used to improve the stability of log function must be greater than 0. Default: ``1e-6`` .
         reduction (str, optional): Apply specific reduction method to the
-            output: ``"none"``, ``"mean"``, or ``"sum"``. Default: ``"mean"``.
+            output: ``"none"``, ``"mean"``, or ``"sum"``. Default: ``'mean'``.
 
     Returns:
         Tensor or Tensor scalar, the computed loss depending on :math:`reduction`.
@@ -4265,9 +4364,10 @@ def hinge_embedding_loss(inputs, targets, margin=1.0, reduction='mean'):
         targets (Tensor): Label values, represented as :math:`y` in the formula.
             Has the same shape as `inputs`, contains -1 or 1.
         margin (float, int): Threshold defined by Hinge Embedding Loss :math:`margin`.
-            Represented as :math:`\Delta` in the formula. Default: 1.0.
-        reduction (str): Specify the computing method to be applied to the outputs: 'none', 'mean', or 'sum'.
-            Default: 'mean'.
+            Represented as :math:`\Delta` in the formula. Default: ``1.0`` .
+        reduction (str): Specify the computing method to be applied to the outputs:
+            ``'none'`` , ``'mean'`` , or ``'sum'`` .
+            Default: ``'mean'`` .
 
     Returns:
         Tensor or Tensor scalar, the computed loss depending on :math:`reduction`.
@@ -4348,7 +4448,7 @@ def ctc_greedy_decoder(inputs, sequence_length, merge_repeated=True):
             Default blank label is `num_classes - 1`. Data type must be float32 or float64.
         sequence_length (Tensor): A tensor containing sequence lengths with the shape of :math:`(batch\_size, )`.
             The type must be int32. Each value in the tensor must be equal to or less than `max_time`.
-        merge_repeated (bool): If true, merge repeated classes in output. Default: True.
+        merge_repeated (bool): If ``true`` , merge repeated classes in output. Default: ``True`` .
 
     Returns:
         decoded_indices (Tensor), A tensor with shape of :math:`(total\_decoded\_outputs, 2)`.
@@ -4544,11 +4644,12 @@ def conv1d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
         weight (Tensor): Tensor of shape
             :math:`(N, C_{in} / \text{groups}, \text{kernel_size})`, then the size of kernel is
             :math:`(\text{kernel_size})`.
-        bias (Tensor): Bias Tensor with shape :math:`(C_{out})`. When bias is None, zeros will be used. Default: None.
+        bias (Tensor): Bias Tensor with shape :math:`(C_{out})`.
+            When bias is None, zeros will be used. Default: ``None`` .
         stride (Union(int, tuple[int]), optional): The distance of kernel moving, an int number or a tuple of one int
             that represents width of movement. Default: 1.
         pad_mode (str, optional): Specifies padding mode. The optional values are
-            "same", "valid" and "pad". Default: "valid".
+            ``"same"`` , ``"valid"`` and ``"pad"`` . Default: ``"valid"`` .
 
             - same: Adopts the way of completion. The height and width of the output will be equal to
               the input `x` divided by stride. The padding will be evenly calculated in left and right possiblily.
@@ -4562,12 +4663,12 @@ def conv1d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
               Tensor borders. `padding` must be greater than or equal to 0.
         padding (Union(int, tuple[int]), optional): Implicit paddings on both sides of `input`, meaning the paddings of
             left and right are the same, equal to padding or padding[0] when padding is a tuple of 1 integer.
-            Default: 0.
+            Default: ``0`` .
         dilation (Union(int, tuple[int]), optional): Gaps between kernel elements. The data type is int or a tuple of
             1 integer. Specifies the dilation rate to use for dilated convolution. If set to be :math:`k > 1`,
             there will be :math:`k - 1` pixels skipped for each sampling location. Its value must be greater than or
-            equal to 1 and bounded by the width of `input`. Default: 1.
-        groups (int, optional): Splits `input` into groups. Default: 1.
+            equal to 1 and bounded by the width of `input`. Default: ``1`` .
+        groups (int, optional): Splits `input` into groups. Default: ``1`` .
 
     Returns:
         Tensor, the value that applied 1D convolution. The shape is :math:`(N, C_{out}, W_{out})`.
@@ -4666,12 +4767,13 @@ def conv2d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
         weight (Tensor): Tensor of shape
             :math:`(N, C_{in} / \text{groups}, \text{kernel_size[0]}, \text{kernel_size[1]})`, then the size of kernel
             is :math:`(\text{kernel_size[0]}, \text{kernel_size[1]})`.
-        bias (Tensor): Bias Tensor with shape :math:`(C_{out})`. When bias is None, zeros will be used. Default: None.
+        bias (Tensor): Bias Tensor with shape :math:`(C_{out})`.
+            When bias is ``None`` , zeros will be used. Default: ``None`` .
         stride (Union(int, tuple[int]), optional): The distance of kernel moving, an int number that represents
             the height and width of movement are both strides, or a tuple of two int numbers that
-            represent height and width of movement respectively. Default: 1.
+            represent height and width of movement respectively. Default: ``1`` .
         pad_mode (str, optional): Specifies padding mode. The optional values are
-            "same", "valid" and "pad". Default: "valid".
+            ``"same"`` , ``"valid"`` and ``"pad"`` . Default: ``"valid"`` .
 
             - same: Adopts the way of completion. The height and width of the output will be equal to
               the input `x` divided by stride. The padding will be evenly calculated in top and bottom,
@@ -4686,12 +4788,12 @@ def conv2d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
         padding (Union(int, tuple[int]), optional): Implicit paddings on both sides of the input `x`.
             If `padding` is one integer, the paddings of top, bottom, left and right are the same, equal to padding.
             If `padding` is a tuple with two integers, the padding of top adn bottom is padding[0], and the padding of
-            left and right is padding[1]. Default: 0.
+            left and right is padding[1]. Default: ``0`` .
         dilation (Union(int, tuple[int]), optional): Gaps between kernel elements.The data type is int or a tuple of
             2 integers. Specifies the dilation rate to use for dilated convolution. If set to be :math:`k > 1`,
             there will be :math:`k - 1` pixels skipped for each sampling location. Its value must
-            be greater than or equal to 1 and bounded by the height and width of the input `x`. Default: 1.
-        groups (int, optional): Splits `input` into groups. Default: 1.
+            be greater than or equal to 1 and bounded by the height and width of the input `x`. Default: ``1`` .
+        groups (int, optional): Splits `input` into groups. Default: ``1`` .
 
     Returns:
         Tensor, the value that applied 2D convolution. The shape is :math:`(N, C_{out}, H_{out}, W_{out})`.
@@ -4783,8 +4885,8 @@ def hardtanh(input, min_val=-1.0, max_val=1.0):
 
     Args:
         input (Tensor): Input Tensor.
-        min_val (Union[int, float]): Minimum value of the linear region range. Default: -1.0.
-        max_val (Union[int, float]): Maximum value of the linear region range. Default: 1.0.
+        min_val (Union[int, float]): Minimum value of the linear region range. Default: ``-1.0`` .
+        max_val (Union[int, float]): Maximum value of the linear region range. Default: ``1.0`` .
 
     Returns:
         Tensor, with the same dtype and shape as `input`.
@@ -4846,10 +4948,11 @@ def huber_loss(input, target, reduction='mean', delta=1.0):
         target (Tensor): Target value, has same dtype and shape as the `input` in common cases.
             However, when the shape of `target` is different from the shape of `input`,
             and they should be broadcasted to each other.
-        reduction (str): Type of reduction to be applied to loss. The optional values are "mean", "sum" and "none".
-            Default: "mean".
+        reduction (str): Type of reduction to be applied to loss.
+            The optional values are ``'mean'`` , ``'sum'`` and ``'none'`` .
+            Default: ``'mean'``.
         delta (Union[int, float]): The threshold to change between two type of loss.
-            The value must be greater than zero. Default: 1.0.
+            The value must be greater than zero. Default: ``1.0`` .
 
     Returns:
         Tensor or Scalar, if `reduction` is "none", return a Tensor with same shape and dtype as `input`.
@@ -5002,11 +5105,11 @@ def batch_norm(input_x, running_mean, running_var, weight, bias, training=False,
         weight (Union[Tensor, Parameter]): The shape :math:`(C,)`, with float16 or float32 data type.
         bias (Union[Tensor, Parameter]): The shape :math:`(C,)`, has the same data type with `weight`.
         training (bool, optional): If `training` is `True`, `mean` and `variance` are computed during training.
-            If `training` is `False`, they're loaded from checkpoint during inference. Default: False.
+            If `training` is `False`, they're loaded from checkpoint during inference. Default: ``False`` .
         momentum (float, optional): The hyper parameter to compute moving average for `running_mean` and `running_var`
             (e.g. :math:`new\_running\_mean = (1 - momentum) * running\_mean + momentum * current\_mean`).
-            Momentum value must be `[0, 1]`. Default: 0.1.
-        eps (float, optional): A small value added for numerical stability. Default: 1e-5.
+            Momentum value must be `[0, 1]`. Default: ``0.1`` .
+        eps (float, optional): A small value added for numerical stability. Default: ``1e-5``, value must be `(0, 1]` .
 
     Returns:
         output_x (Tensor) - The same type and shape as the `input_x`. The shape is :math:`(N, C)`.
@@ -5021,11 +5124,11 @@ def batch_norm(input_x, running_mean, running_var, weight, bias, training=False,
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> input_x = Tensor([[1.0, 2.0], [3.0, 4.0]], dtype.float32)
-        >>> running_mean = Tensor([0.5, 1.5], dtype.float32)
-        >>> running_var = Tensor([0.1, 0.2], dtype.float32)
-        >>> weight = Tensor([2.0, 2.0], dtype.float32)
-        >>> bias = Tensor([-1.0, -1.0], dtype.float32)
+        >>> input_x = Tensor([[1.0, 2.0], [3.0, 4.0]], mindspore.float32)
+        >>> running_mean = Tensor([0.5, 1.5], mindspore.float32)
+        >>> running_var = Tensor([0.1, 0.2], mindspore.float32)
+        >>> weight = Tensor([2.0, 2.0], mindspore.float32)
+        >>> bias = Tensor([-1.0, -1.0], mindspore.float32)
         >>> output = ops.batch_norm(input_x, running_mean, running_var, weight, bias)
         >>> print(output)
         [[ 2.1621194  1.2360122]
@@ -5098,13 +5201,15 @@ def binary_cross_entropy(logits, labels, weight=None, reduction='mean'):
         labels (Tensor): The target value which has the same shape and data type as `logits`.
         weight (Tensor, optional): A rescaling weight applied to the loss of each batch element.
             Its shape must be able to broadcast to that of `logits` and `labels`.
-            And it must have the same shape and data type as `logits`. Default: None. If set to None, the loss function
+            And it must have the same shape and data type as `logits`. Default: ``None`` . If set to ``None`` ,
+            the loss function
             will not consider any sample weights, and each sample will be treated as having equal importance
             when calculating the loss.
         reduction (str, optional): Specify the protocol calculation method used to output the results.
-            Its value must be one of 'none', 'mean' or 'sum', respectively indicate that no calculation method is
+            Its value must be one of ``'none'`` , ``'mean'`` or ``'sum'`` ,
+            respectively indicate that no calculation method is
             specified, using the average value for calculation, and using summation for calculation, not case-sensitive.
-            Default: 'mean'.
+            Default: ``'mean'`` .
 
     Returns:
         Tensor or Scalar. Returns Tensor that has the same dtype and shape as `logits` if `reduction` is 'none'.
@@ -5170,13 +5275,13 @@ def conv3d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
             \text{kernel_size[2]})`, then the shape is :math:`(C_{out}, C_{in}, \text{kernel_size[0]},
             \text{kernel_size[1]}, \text{kernel_size[1]})`.
         bias (Tensor): Bias Tensor with shape :math:`(C_{out})`. When bias is None, zeros will be used. Default:
-            None.
+            ``None`` .
         stride (Union[int, tuple[int]], optional): The distance of kernel moving,
             it can be an int number that represents
             the depth, height and width of movement or a tuple of three int numbers that
-            represent depth, height and width movement respectively. Default: 1.
+            represent depth, height and width movement respectively. Default: ``1`` .
         pad_mode (str, optional): Specifies padding mode. The optional values are
-            "same", "valid" and "pad". Default: "valid".
+            ``"same"`` , ``"valid"`` and ``"pad"`` . Default: ``"valid"`` .
 
             - same: Adopts the way of completion. The depth, height and width of the output will be equal to
               the input `x` divided by stride. The padding will be evenly calculated in head and tail, top and bottom,
@@ -5194,15 +5299,15 @@ def conv3d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
         padding (Union[int, tuple[int]], optional): The pad value to be filled. If `pad` is an integer,
             the paddings of head, tail, top, bottom, left and right are the same, equal to pad.
             If `pad` is a tuple of 3 integers, the padding of head, tail, top, bottom,
-            left and right equal to pad[0], pad[0], pad[1], pad[1], pad[2] and pad[2] correspondingly. Default: 0.
+            left and right equal to pad[0], pad[0], pad[1], pad[1], pad[2] and pad[2] correspondingly. Default: ``0`` .
         dilation (Union[int, tuple[int]], optional): The data type is int or a tuple of 3 integers
             :math:`(dilation_d, dilation_h, dilation_w)`. Currently, dilation on depth only supports the case of 1
             on Ascend backend. Specifies the dilation rate to use for dilated convolution. If set :math:`k > 1`,
             there will be :math:`k - 1` pixels skipped for each sampling location.
             The value ranges for the depth, height, and width dimensions are [1, D], [1, H], and [1, W],
-            respectively. Default: 1.
+            respectively. Default: ``1`` .
         groups (int, optional):The number of groups into which the filter is divided. `in_channels`
-            and `out_channels` must be divisible by `group`. Default: 1.
+            and `out_channels` must be divisible by `group`. Default: ``1`` .
 
     Returns:
         Tensor, the value that applied 3D convolution. The shape is :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`.
@@ -5425,7 +5530,7 @@ def glu(x, axis=-1):
     Args:
         x (Tensor): Tensor to be splited. Its dtype is Number, and shape is :math:`(\ast_1, N, \ast_2)`
             where `*` means, any number of additional dimensions.
-        axis (int, optional): the axis to split the input. It must be int. Default: -1, the last axis of `x`.
+        axis (int, optional): the axis to split the input. It must be int. Default: ``-1`` , the last axis of `x`.
 
     Returns:
         Tensor, the same dtype as the `x`, with the shape :math:`(\ast_1, M, \ast_2)` where :math:`M=N/2`.
@@ -5473,16 +5578,16 @@ def multi_margin_loss(input, target, p=1, margin=1, weight=None, reduction='mean
             It is :math:`x` in the above formula.
         target (Tensor): Ground truth labels, with shape :math:`(N,)`. Data type only support int64. The
             value of target should be non-negative, less than C. It is :math:`y` in the above formula.
-        p (int, optional): The norm degree for pairwise distance. Should be 1 or 2. Default: 1.
-        margin (int, optional): A parameter to change pairwise distance. Default: 1.
+        p (int, optional): The norm degree for pairwise distance. Should be 1 or 2. Default: ``1`` .
+        margin (int, optional): A parameter to change pairwise distance. Default: ``1`` .
         weight (Tensor, optional): The rescaling weight to each class with shape :math:`(C,)`. Data type only
-            support float16, float32 or float64. Default: None.
-        reduction (str, optional): Apply specific reduction method to the output: 'none', 'mean',
-            'sum'. Default: 'mean'.
+            support float16, float32 or float64. Default: ``None`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
 
-            - 'none': no reduction will be applied.
-            - 'mean': the sum of the output will be divided by the number of elements in the output.
-            - 'sum': the output will be summed.
+            - ``'none'`` : no reduction will be applied.
+            - ``'mean'`` : the sum of the output will be divided by the number of elements in the output.
+            - ``'sum'`` : the output will be summed.
 
     Returns:
         Tensor. If `reduction` is 'none', returns a Tensor with the same shape as `target`.
@@ -5498,7 +5603,7 @@ def multi_margin_loss(input, target, p=1, margin=1, weight=None, reduction='mean
         ValueError: If `reduction` is not one of {'none','sum','mean'}.
         ValueError: If shape[0] of `input` is not equal to shape[0] of `target`.
         ValueError: If shape[1] of `input` is not equal to shape[0] of `weight`.
-        ValueError: If rank of `weight` is not 1 or  rank of `target` is not 1 or `input` is not 2.
+        ValueError: If rank of `weight` is not 1 or rank of `target` is not 1 or `input` is not 2.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -5546,12 +5651,12 @@ def multilabel_margin_loss(input, target, reduction='mean'):
             is the batch size and :math:`C` is the number of classes. Data type must be float16 or float32.
         target (Tensor): Ground truth data, with the same shape as `input`, data type must be int32 and
             label targets padded by -1.
-        reduction (str, optional): Apply specific reduction method to the output: 'none', 'mean',
-            'sum'. Default: 'mean'.
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
 
-            - 'none': no reduction will be applied.
-            - 'mean': the sum of the output will be divided by the number of elements in the output.
-            - 'sum': the output will be summed.
+            - ``'none'`` : no reduction will be applied.
+            - ``'mean'`` : the sum of the output will be divided by the number of elements in the output.
+            - ``'sum'`` : the output will be summed.
 
     Returns:
         - **outputs** (Union[Tensor, Scalar]) - The loss of MultilabelMarginLoss. If `reduction` is "none", its shape
@@ -5603,15 +5708,16 @@ def multilabel_soft_margin_loss(input, target, weight=None, reduction='mean'):
     multiply to the loss of each class if given.
 
     Args:
-        input (Tensor): A tensor of shape (N, C), where N is batch size and C is number of classes.
+        input (Tensor): A tensor of shape :math:`(N, C)` , where N is batch size and C is number of classes.
         target (Tensor): The label target Tensor which has the same shape as `input`.
-        weight (Union[Tensor, int, float]): The manual rescaling weight given to each class. Default: None.
+        weight (Union[Tensor, int, float]): The manual rescaling weight given to each class. Default: ``None``.
         reduction (str): Specifies which reduction to be applied to the output. It must be one of
-            'none', 'mean', and 'sum', meaning no reduction, reduce mean and sum on output, respectively.
-            Default: 'mean'.
+            ``'none'`` , ``'mean'`` , and ``'sum'`` , meaning no reduction, reduce mean and sum on output, respectively.
+            Default: ``'mean'`` .
 
     Returns:
-        Tensor, the data type is the same as input, if the reduction is 'none', its shape is (N), otherwise it is zero.
+        Tensor, the data type is the same as input, if the reduction is 'none',
+        its shape is :math:`(N)` , otherwise it is zero.
 
     Raises:
         ValueError: If the rank of `input` or `target` is not 2.
@@ -5677,7 +5783,7 @@ def elu(input_x, alpha=1.0):
     Args:
         input_x (Tensor): The input of ELU is a Tensor of any dimension with data type of float16 or float32.
         alpha (float, optional): The alpha value of ELU, the data type is float. Only support '1.0' currently.
-            Default: 1.0.
+            Default: ``1.0`` .
 
     Returns:
         Tensor, has the same shape and data type as `input_x`.
@@ -5719,12 +5825,12 @@ def gelu(input_x, approximate='none'):
     When `approximate` argument is `tanh`, GeLU is estimated with:
 
     .. math::
-        GELU(x_i) = 0.5 * x_i * (1 + tanh(\sqrt(2 / \pi) * (x_i + 0.044715 * x_i^3)))
+        GELU(x_i) = 0.5 * x_i * (1 + \tanh(\sqrt(2 / \pi) * (x_i + 0.044715 * x_i^3)))
 
     Args:
         input_x (Tensor): The input of the activation function GeLU, the data type is float16, float32 or float64.
-        approximate (str): the gelu approximation algorithm to use. Acceptable vaslues are 'none' and 'tanh'.
-            Default: 'none'.
+        approximate (str): the gelu approximation algorithm to use. Acceptable vaslues are ``'none'`` and ``'tanh'`` .
+            Default: ``'none'`` .
 
     Returns:
         Tensor, with the same type and shape as `input_x`.
@@ -5834,8 +5940,8 @@ def lp_pool1d(x, norm_type, kernel_size, stride=None, ceil_mode=False):
 
         kernel_size (int): The size of kernel window.
         stride (int): The distance of kernel moving, an int number that represents
-            the width of movement is stride, if the value is None, the default value `kernel_size` is used;
-        ceil_mode (bool): Whether to use ceil or floor to calculate output shape. Default: False.
+            the width of movement is stride. Default: ``None`` , which indicates the moving step is `kernel_size` .
+        ceil_mode (bool): Whether to use ceil or floor to calculate output shape. Default: ``False`` .
 
     Returns:
         - **output** (Tensor) - LPPool1d result, with shape :math:`(N, C, L_{out})` or :math:`(C, L_{out})`,
@@ -5915,9 +6021,9 @@ def lp_pool2d(x, norm_type, kernel_size, stride=None, ceil_mode=False):
             or a tuple of two int numbers that represent height and width respectively.
         stride (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the height and width of movement are both strides, or a tuple of two int numbers that
-            represent height and width of movement respectively, if the value is None,
-            the default value `kernel_size` is used.
-        ceil_mode (bool): Whether to use ceil or floor to calculate output shape. Default: False.
+            represent height and width of movement respectively.
+            Default: ``None`` , which indicates the moving step is `kernel_size` .
+        ceil_mode (bool): Whether to use ceil or floor to calculate output shape. Default: ``False`` .
 
     Returns:
         - **output** (Tensor) - LPPool2d result, with shape :math:`(N, C, H_{in}, W_{in})`,
@@ -5992,14 +6098,14 @@ def mse_loss(input, target, reduction='mean'):
             However, it supports that the shape of `input` is different from the shape of `target`
             and they should be broadcasted to each other.
         reduction (str, optional): Type of reduction to be applied to loss.
-            The optional values are "mean", "none" and "sum". Default: "mean".
+            The optional values are ``"mean"`` , ``"none"`` and ``"sum"`` . Default: ``'mean'`` .
 
     Returns:
-        Tensor, loss of type float, the shape is zero if `reduction` is 'mean' or 'sum',
-        while the shape of output is the broadcasted shape if `reduction` is 'none'.
+        Tensor, loss of type float, the shape is zero if `reduction` is ``'mean'`` or ``'sum'`` ,
+        while the shape of output is the broadcasted shape if `reduction` is ``'none'`` .
 
     Raises:
-        ValueError: If `reduction` is not one of 'none', 'mean' or 'sum'.
+        ValueError: If `reduction` is not one of ``'none'`` , ``'mean'`` or ``'sum'``.
         ValueError: If `input` and `target` have different shapes and cannot be broadcasted.
 
     Supported Platforms:
@@ -6092,13 +6198,13 @@ def triplet_margin_loss(anchor, positive, negative, margin=1.0, p=2, eps=1e-06, 
             as `anchor`.
         negative (Tensor): A sample belonging to the different class from `anchor`, with the same type and shape
             as `anchor`.
-        margin (float, optional): Make a margin between the positive pair and the negative pair. Default: 1.0.
-        p (int, optional): The degree of norm for pairwise distance. Default: 2.
-        eps (float, optional): Add small value to avoid division by zero. Default: 1e-06.
+        margin (float, optional): Make a margin between the positive pair and the negative pair. Default: ``1.0`` .
+        p (int, optional): The degree of norm for pairwise distance. Default: ``2`` .
+        eps (float, optional): Add small value to avoid division by zero. Default: ``1e-06``.
         swap (bool, optional): The distance swap change the negative distance to the distance between positive
-            sample and negative sample. Default: "False".
-        reduction (str, optional): Apply specific reduction method to the output: 'none', 'mean', 'sum'.
-            Default: "mean".
+            sample and negative sample. Default: ``False`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` , ``'sum'`` .
+            Default: ``'mean'`` .
 
     Returns:
         Tensor. If `reduction` is "none", its shape is :math:`(N)`. Otherwise, a scalar value will be returned.
@@ -6491,16 +6597,16 @@ def max_pool2d(x, kernel_size, stride=None, padding=0, dilation=1, return_indice
         stride (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the height and width of movement are both stride, or a tuple of two int numbers that
             represent height and width of movement respectively.
-            Default: None, meaning that the value of `kernel_size` is used here.
+            Default: ``None`` , which indicates the moving step is `kernel_size` .
         padding (Union[int, tuple[int]]): An int number that represents the height and width of movement are both
             strides, or a tuple of two int numbers that represent height and width of movement respectively.
-            Default: 0.
-        dilation (Union[int, tuple[int]]): Control the stride of elements in the kernel. Default: 1.
-        return_indices (bool): Whether to output the indices of max value. Default: False.
-        ceil_mode (bool): Whether to use ceil instead of floor to calculate output shape. Default: False.
+            Default: ``0`` .
+        dilation (Union[int, tuple[int]]): Control the stride of elements in the kernel. Default: ``1`` .
+        return_indices (bool): Whether to output the indices of max value. Default: ``False`` .
+        ceil_mode (bool): Whether to use ceil instead of floor to calculate output shape. Default: ``False`` .
 
     Returns:
-        If `return_indices` is False, return a Tensor `output`, else return a tuple (`output`, `argmax`).
+        If `return_indices` is ``False`` , return a Tensor `output`, else return a tuple (`output`, `argmax`).
 
         - **output** (Tensor) - Maxpooling result, with shape :math:`(N_{out}, C_{out}, H_{out}, W_{out})`.
           It has the same data type as `x`.
@@ -6564,6 +6670,7 @@ __all__ = [
     'max_pool3d',
     'kl_div',
     'celu',
+    'dense',
     'deformable_conv2d',
     'dropout1d',
     'dropout2d',

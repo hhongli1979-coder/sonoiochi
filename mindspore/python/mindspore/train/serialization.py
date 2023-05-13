@@ -359,8 +359,8 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
         enc_key (Union[None, bytes]): Byte type key used for encryption. If the value is ``None`` , the encryption
                                       is not required. Default: ``None`` .
         enc_mode (str): This parameter is valid only when enc_key is not set to ``None`` . Specifies the encryption
-                        mode, currently supports ``'AES-GCM'`` and ``'AES-CBC'`` and ``'SM4-CBC'`` .
-                        Default: ``'AES-GCM'`` .
+                        mode, currently supports ``"AES-GCM"`` and ``"AES-CBC"`` and ``"SM4-CBC"`` .
+                        Default: ``"AES-GCM"`` .
 
     Raises:
         TypeError: If the parameter `save_obj` is not `nn.Cell` or list type.
@@ -568,7 +568,7 @@ def load(file_name, **kwargs):
 
             - obf_func (function): A python function used for loading obfuscated MindIR model, which can refer to
               `obfuscate_model()
-              <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.obfuscate_model.html>` .
+              <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.obfuscate_model.html>`_.
 
     Returns:
         GraphCell, a compiled graph that can executed by `GraphCell`.
@@ -833,8 +833,8 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
         dec_key (Union[None, bytes]): Byte type key used for decryption. If the value is ``None`` , the decryption
                                       is not required. Default: ``None`` .
         dec_mode (str): This parameter is valid only when dec_key is not set to ``None`` . Specifies the decryption
-                        mode, currently supports ``'AES-GCM'`` and ``'AES-CBC'`` and ``'SM4-CBC'`` .
-                        Default: ``'AES-GCM'`` .
+                        mode, currently supports ``"AES-GCM"`` and ``"AES-CBC"`` and ``"SM4-CBC"`` .
+                        Default: ``"AES-GCM"`` .
         specify_prefix (Union[str, list[str], tuple[str]]): Deprecated(see `choice_func`). Parameters starting with the
             specify_prefix will be loaded. Default: ``None`` .
         choice_func (Union[None, function]) : Input value of the function is a Parameter name of type string,
@@ -1327,7 +1327,7 @@ def export(net, *inputs, file_name, file_format, **kwargs):
         >>> import numpy as np
         >>> from mindspore import Tensor
         >>>
-        >>> net = LeNet()
+        >>> net = LeNet5()
         >>> input_tensor = Tensor(np.ones([1, 1, 32, 32]).astype(np.float32))
         >>> ms.export(net, input_tensor, file_name='lenet', file_format='MINDIR')
 
@@ -1626,7 +1626,7 @@ def _msfunc_info(net, *inputs):
 
 def _cell_info(net, incremental, *inputs):
     """Get mindir stream and net dict of cell"""
-    phase_name = "export.mindir"
+    phase_name = "predict" if _is_in_auto_parallel_mode() else "export.mindir"
     graph_id, _ = _executor.compile(net, *inputs, phase=phase_name, do_convert=False)
     # pylint: disable=protected-access
     mindir_stream = _executor._get_func_graph_proto(net, graph_id, 'mind_ir', incremental=incremental)

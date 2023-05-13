@@ -11,6 +11,7 @@ mindspore
     :toctree: mindspore
 
     mindspore.Tensor
+    mindspore.tensor
     mindspore.COOTensor
     mindspore.CSRTensor
     mindspore.RowTensor

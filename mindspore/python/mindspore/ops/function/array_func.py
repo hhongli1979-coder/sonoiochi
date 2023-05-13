@@ -179,12 +179,12 @@ def arange(start=0, end=None, step=1, *, dtype=None):
 
     Args:
         start (Union[float, int, Tensor], optional): The start of the interval.
-            If Tensor, the shape must be (). Default: ``0`` .
+            If Tensor, the shape must be :math:`()` . Default: ``0`` .
         end (Union[float, int, Tensor], optional): The end of the interval, exclusive.
-            If Tensor, the shape must be ().
+            If Tensor, the shape must be :math:`()`.
             Default: ``None`` . If ``None`` , it defaults to the value of `start`, and 0 is used as the starting value.
         step (Union[float, int, Tensor], optional): Number that increments `start`.
-            If Tensor, the shape must be (). Default: ``1`` .
+            If Tensor, the shape must be :math:`()`. Default: ``1`` .
 
     Keyword Args:
         dtype (mindspore.dtype, optional): The required data type of returned Tensor. Default: ``None`` .
@@ -369,8 +369,9 @@ def hamming_window(window_length, periodic=True, alpha=0.54, beta=0.46, *, dtype
     Args:
         window_length (int): The size of returned window. Must be a non negative integer.
         periodic (bool, optional): If True, return a periodic window. If False, return a symmetric window.
-        alpha (float, optional): The coefficient α.
-        beta (float, optional): The coefficient β.
+            Default: ``True`` .
+        alpha (float, optional): The coefficient α. Default: ``0.54`` .
+        beta (float, optional): The coefficient β. Default: ``0.46`` .
 
     Keyword Args:
         dtype (mindspore.dtype, optional): The output window data type. Default: ``None`` .
@@ -560,7 +561,7 @@ def matrix_band_part(x, lower, upper):
         ValueError: If the shape of `upper` is not equal to 0D.
 
     Supported Platforms:
-
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.ones([2, 4, 4]).astype(np.float32))
@@ -1605,8 +1606,9 @@ def flatten(input, order='C', *, start_dim=1, end_dim=-1):
 
     Args:
         input (Tensor): The input Tensor.
-        order (str, optional): Only 'C' and 'F' are supported. 'C' means to flatten in row-major (C-style) order.
-            'F' means to flatten in column-major (Fortran-style) order. Default: ``'C'`` .
+        order (str, optional): Only ``'C'`` and ``'F'`` are supported.
+            ``'C'`` means to flatten in row-major (C-style) order.
+            ``'F'`` means to flatten in column-major (Fortran-style) order. Default: ``'C'`` .
 
     Keyword Args:
         start_dim (int, optional): The first dimension to flatten. Default: ``1`` .
@@ -3770,8 +3772,8 @@ def tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none")
           mindspore.int64. Same rank as input_x. And accepted range is [-s, s) where s is the size along axis.
         updates (Tensor): The tensor doing the add operation with `input_x`, has the same type as input_x,
           and update.shape should be equal to indices.shape.
-        axis (int): Which axis to scatter, default is 0. Accepted range is [-r, r) where r = rank(input_x).
-        reduction (str): Which reduction operation to scatter, default is "none". Other option: "add".
+        axis (int): Which axis to scatter. Accepted range is [-r, r) where r = rank(input_x). Default: ``0``.
+        reduction (str): Which reduction operation to scatter, supports ``"none"`` , ``"add"`` . Default: ``"none"``.
 
     Returns:
         Tensor, has the same shape and type as `input_x`.
@@ -4066,8 +4068,8 @@ def matrix_diag(x, k=0, num_rows=-1, num_cols=-1, padding_value=0, align="RIGHT_
     Returns:
         A Tensor. Has the same type as `x`.
         Suppose `x` has r dimensions with shape :math:`(I, J, ..., M, N)` . The output Tensor has rank r + 1 with shape
-        :math:`(I, J, ..., M, num_rows, num_cols)` when only one diagonal is given (k is an integer or k[0] == k[1]).
-        Otherwise, it has rank r with shape :math:`(I, J, ..., num_rows, num_cols)` .
+        :math:`(I, J, ..., M, num\_rows, num\_cols)` when only one diagonal is given (k is an integer or k[0] == k[1]).
+        Otherwise, it has rank r with shape :math:`(I, J, ..., num\_rows, num\_cols)` .
 
     Raises:
         TypeError: If `x` is not Tensor.
@@ -4131,13 +4133,13 @@ def matrix_diag_part(x, k=0, padding_value=0, align="RIGHT_LEFT"):
             superdiagonal, 0 refers to the main diagonal, and negative value means subdiagonals. k can be
             a single integer (for a single diagonal) or a pair of integers specifying the low and high ends
             of a matrix band. k[0] must not be larger than k[1]. The value of k has restructions, meaning
-            value of k must be in (-x.shape[-2], x.shape[-1]).
+            value of k must be in (-x.shape[-2], x.shape[-1]). Default: ``0``.
         padding_value (Union[int, float, Tensor], optional): A Tensor with only one value. Have the same dtype as x.
             The number to fill the area outside the specified diagonal band. Default: ``0`` .
-        align (str, optional): An optional string from: ``"RIGHT_LEFT"`` (Default), ``"LEFT_RIGHT"`` ,
+        align (str, optional): An optional string from: ``"RIGHT_LEFT"`` , ``"LEFT_RIGHT"`` ,
             ``"LEFT_LEFT"`` , ``"RIGHT_RIGHT"`` . Align is a string specifying how superdiagonals and subdiagonals
             should be aligned, respectively. ``"RIGHT_LEFT"`` aligns superdiagonals to the right (left-pads the row)
-            and subdiagonals to the left (right-pads the row).
+            and subdiagonals to the left (right-pads the row). Default: ``"RIGHT_LEFT"`` . Default: ``"RIGHT_LEFT"``.
 
     Returns:
         A Tensor. Has the same type as `x`.
@@ -4204,10 +4206,10 @@ def matrix_set_diag(x, diagonal, k=0, align="RIGHT_LEFT"): # pylint: disable=red
             single integer (for a single diagonal) or a pair of integers specifying the low and high ends of
             a matrix band. k[0] must not be larger than k[1].
             The alue of k has restructions, meaning value of k must be in :math:`(-x.shape[-2], x.shape[-1])`.
-            Input k must be const Tensor when taking Graph mode.
-        align (str, optional): An optional string from: "RIGHT_LEFT"(default), "LEFT_RIGHT", "LEFT_LEFT",
-            "RIGHT_RIGHT". Align is a string specifying how superdiagonals and subdiagonals should be aligned,
-            respectively. "RIGHT_LEFT" aligns superdiagonals to the right (left-pads the row) and subdiagonals
+            Input k must be const Tensor when taking Graph mode. Default: ``0`` .
+        align (str, optional): An optional string from: ``"RIGHT_LEFT"`` (default), ``"LEFT_RIGHT"`` , ``"LEFT_LEFT"`` ,
+            ``"RIGHT_RIGHT"`` . Align is a string specifying how superdiagonals and subdiagonals should be aligned,
+            respectively. ``"RIGHT_LEFT"`` aligns superdiagonals to the right (left-pads the row) and subdiagonals
             to the left (right-pads the row).
 
     Returns:
@@ -4354,6 +4356,7 @@ def affine_grid(theta, size, align_corners=False):
             If ``True`` , consider extremum -1 and 1 referring to the centers of the pixels rather than pixel corners.
             The default value is ``False`` , extremum -1 and 1 refer to the corners of the pixels, so that sampling is
             irrelevant to resolution of the image. Default: ``False`` .
+
     Returns:
         Tensor, a tensor whose data type is same as 'theta', and the shape is :math:`(N, H, W, 2)` for 2D grid
         or :math:`(N, D, H, W, 3)` for 3D grid.
@@ -4923,8 +4926,7 @@ def scalar_to_tensor(input_x, dtype=mstype.float32):
 
     Args:
         input_x (Union[bool, int, float]): The input is a scalar. Only constant value is allowed.
-        dtype (mindspore.dtype): The target data type. Default: ``mindspore.float32`` . Only
-            constant value is allowed.
+        dtype (mindspore.dtype): The target data type. Only constant value is allowed. Default: ``mstype.float32``.
 
     Returns:
         Tensor. 0-D Tensor and the content is the input.
@@ -5149,11 +5151,11 @@ def col2im(input_x, output_size, kernel_size, dilation, padding_value, stride):
         kernel_size (Union[int, tuple[int], list[int]]): The size of the kernel, should be two int
             for height and width. If type is int, it means that height equal with width. Must be specified.
         dilation (Union[int, tuple[int], list[int]]): The size of the dilation, should be two int
-            for height and width. If type is int, it means that height equal with width. Default: ``1`` .
+            for height and width. If type is int, it means that height equal with width.
         padding_value (Union[int, tuple[int], list[int]]): The size of the padding, should be two int
-            for height and width. If type is int, it means that height equal with width. Default: ``1`` .
+            for height and width. If type is int, it means that height equal with width.
         stride (Union[int, tuple[int], list[int]]): The size of the stride, should be two int
-            for height and width. If type is int, it means that height equal with width. Default: ``0`` .
+            for height and width. If type is int, it means that height equal with width.
 
     Returns:
         A 4D Tensor, with same type as 'input_x'.
@@ -6210,7 +6212,7 @@ def fold(input, output_size, kernel_size, dilation=1, padding=0, stride=1):
             for height and width. If type is int, it means that height equal with width. Default: ``1`` .
 
     Returns:
-        A Tensor, with same type as `input` , format of the Tensor is (N, C, H, W).
+        A Tensor, with same type as `input` , format of the Tensor is :math:`(N, C, H, W)`.
 
     Raises:
         TypeError: If `kernel_size`, `dilation`, `padding`, `stride` data type is not int, tuple or list.
@@ -6361,13 +6363,13 @@ def diagonal(input, offset=0, dim1=0, dim2=1):
     Args:
         input (Tensor): Array from which the diagonals are taken.
         offset (int, optional): Offset of the diagonal from the main diagonal.
-            Can be positive or negative. Defaults: 0.
+            Can be positive or negative. Default: ``0`` .
         dim1 (int, optional): Axis to be used as the first axis of the 2-D
             sub-arrays from which the diagonals should be taken. Defaults to
-            first axis (0).
+            first axis (0). Default: ``0`` .
         dim2 (int, optional): Axis to be used as the second axis of the 2-D
             sub-arrays from which the diagonals should be taken. Defaults to
-            second axis (1).
+            second axis (1). Default: ``1`` .
 
     Returns:
         Tensor, if `input` is 2-D, then `input` 1-D array containing the diagonal. If
@@ -6569,18 +6571,19 @@ def argwhere(input):
 
 def column_stack(tensors):
     """
-    Stacks 1-D tensors as columns into a 2-D tensor. 2-D tensors are stacked as-is,
+    Stacks 1-D tensors as columns into a 2-D tensor. Tensors of other dimension are stacked as-is,
     like :func:`mindspore.ops.hstack`.
 
     Args:
-        tensors (Union[Tensor, tuple, list]): A sequence of 1-D or 2-D tensors. All
+        tensors (Union[tuple[Tensor], list[Tensor]]): A sequence of tensors. All
             of them must have the same shape except the axis to be concatenated.
 
     Returns:
         2-D Tensor, formed by stacking the given tensors.
 
     Raises:
-        TypeError: If `tensors` is not Tensor, list or tuple.
+        TypeError: If `tensors` is not list or tuple.
+        TypeError: If element in `tensors` is not Tensor.
         ValueError: If `tensors` is empty.
 
     Supported Platforms:
@@ -6597,11 +6600,13 @@ def column_stack(tensors):
          [1 2]]
     """
     if not isinstance(tensors, (list, tuple)):
-        raise TypeError(f"For column_stack, the input must be list or tuple or tensor, but got {type(tensors)}.")
+        raise TypeError(f"For column_stack, the input must be list or tuple of tensors, but got {type(tensors)}.")
 
     trans_x = ()
     _expand_dims = _get_cache_prim(P.ExpandDims)()
     for tensor in tensors:
+        if not isinstance(tensor, Tensor):
+            raise TypeError(f"For column_stack, the input element must be tensor, but got {type(tensor)}.")
         if tensor.ndim < 1:
             tensor = _expand_dims(tensor, 0)
         if tensor.ndim == 1:
@@ -6609,7 +6614,7 @@ def column_stack(tensors):
         trans_x += (tensor,)
     if not trans_x:
         raise ValueError(f"For column_stack, the input must have at least 1 tensor, but got 0.")
-    _concat = _get_cache_prim(P.Concat)(-1)
+    _concat = _get_cache_prim(P.Concat)(1)
     return _concat(trans_x)
 
 
@@ -6620,7 +6625,7 @@ def hstack(tensors):
     where it concatenates along the first axis.
 
     Args:
-        tensors (Union[Tensor, tuple, list]): A sequence of 1-D or 2-D tensors. The
+        tensors (Union[tuple[Tensor], list[Tensor]]): A sequence of tensors. The
             tensors must have the same shape along all but the second axis, except
             1-D tensors which can be any length.
 
@@ -6628,7 +6633,8 @@ def hstack(tensors):
         Stacked Tensor, formed by stacking the given tensors.
 
     Raises:
-        TypeError: If `tensors` is not Tensor, list or tuple.
+        TypeError: If `tensors` is not list or tuple.
+        TypeError: If element in `tensors` is not Tensor.
         ValueError: If `tensors` is empty.
 
     Supported Platforms:
@@ -6647,6 +6653,8 @@ def hstack(tensors):
 
     tuple_of_tensor = ()
     for tensor in tensors:
+        if not isinstance(tensor, Tensor):
+            raise TypeError(f"For hstack, the input element must be tensor, but got {type(tensor)}.")
         if tensor.ndim < 1:
             tensor = expand_dims_(tensor, 0)
         tuple_of_tensor += (tensor,)
@@ -6708,16 +6716,17 @@ def movedim(x, source, destination):
 
     Args:
         x (Tensor): The tensor array whose axis should be reordered.
+            The dimension of `x` must not be 0.
         source (Union[int, sequence[int]]): Original positions of the
-            axis to move. These must be unique.
+            axis to move. The length of `source` and `destination` must be the same.
         destination (Union[int, sequence[int]]): Destination positions
-            for each of the original axis. These must also be unique.
+            for each of the original axis. The length of `source` and `destination` must be the same.
 
     Returns:
         Tensor, array with moved axis.
 
     Raises:
-        ValueError: If axis are out of the range of `[-a.ndim, a.ndim)`, or
+        ValueError: If axis are out of the range of `[-x.ndim, x.ndim)`, or
             if the axis contain duplicates.
 
     Supported Platforms:
@@ -6932,7 +6941,7 @@ def repeat_elements(x, rep, axis=0):
         x (Tensor): The tensor to repeat values for. Must be of type: float16,
             float32, int8, uint8, int16, int32, or int64.
         rep (int): The number of times to repeat, must be positive.
-        axis (int): The axis along which to repeat, default 0.
+        axis (int): The axis along which to repeat. Default: 0.
 
     Returns:
         One tensor with values repeated along the specified axis. If x has shape

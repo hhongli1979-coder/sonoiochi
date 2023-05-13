@@ -74,13 +74,16 @@ class _TensorMeta(type(Tensor_), abc.ABCMeta):
     """
 
 
-def make_tensor(input_data=None, dtype=None, shape=None, init=None, internal=False, const_arg=False):
+def tensor(input_data=None, dtype=None, shape=None, init=None, internal=False, const_arg=False):
     """
     Create a new Tensor in Cell.construct() or function decorated by @jit.
 
-    The arguments are the same as class 'Tensor'. Also see: :class:`mindspore.common.Tensor`.
+    In graph mode, different from the Tensor class, MindSpore would create a new Tensor object at runtime dynamically,
+    based on the `dtype` argument.
+
+    The arguments and return values are the same as the Tensor class. Also see: :class:`mindspore.Tensor`.
     """
-    return Tensor(input_data, dtype, shape, init, internal, const_arg)  # @jit.typing: () -> tensor[{dtype}]
+    return Tensor(input_data, dtype, shape, init, internal, const_arg)  # @jit.typing: () -> tensor_type[{dtype}]
 
 
 class Tensor(Tensor_, metaclass=_TensorMeta):
@@ -2747,7 +2750,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             indices (Tensor): The indices with shape `(Nj...)` of the values to extract.
             axis (int, optional): The axis over which to select values. By default,
                 the flattened input tensor is used. Default: ``None`` .
-            mode ('raise', 'wrap', 'clip', optional):
+            mode (str, optional): Support ``'raise'``, ``'wrap'``, ``'clip'``.
 
                 - ``raise``: Raises an error;
 
@@ -2815,17 +2818,17 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
                 `choices` must be broadcasted to the same shape. If `choices` is itself a tensor,
                 then its outermost dimension (i.e., the one corresponding to ``choices.shape[0]``)
                 is taken as defining the "sequence".
-            mode ('raise', 'wrap', 'clip', optional): Specifies how indices outside
-                ``[0, n-1]`` will be treated:
+            mode (str, optional): Specifies how indices outside
+                ``[0, n-1]`` will be treated. Support ``'raise'``, ``'wrap'``, ``'clip'``.
 
-                - raise: Raises an error;
+                - ``raise``: Raises an error;
 
-                - wrap: Wraps around;
+                - ``wrap``: Wraps around;
 
-                - clip: Clips to the range. 'clip' mode means that values greater than n-1 are mapped to n-1.
-                  Note that this disables indexing with negative numbers.
+                - ``clip``: Clips to the range. The values greater than n-1 will be mapped to n-1.
+                  Note that this mode disables indexing with negative numbers.
 
-                Default: 'clip'.
+                Default: ``'clip'``.
 
         Returns:
             Tensor, the merged result.
@@ -4342,26 +4345,26 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         return tensor_operator_registry.get('ormqr')(self, input2, input3, left, transpose)
 
 
-    def masked_scatter(self, mask, tensor):
+    def masked_scatter(self, mask, x):
         r"""
         Returns a Tensor. Updates the value in the "self Tensor" with the `tensor` value according to the mask.
         The shape of `mask` and the "self Tensor" must be the same or `mask` is broadcastable.
 
         Args:
             mask (Tensor[bool]): A bool tensor with a shape broadcastable to the "self Tensor".
-            tensor (Tensor): A tensor with the same data type as the "self Tensor". The number
+            x (Tensor): A tensor with the same data type as the "self Tensor". The number
                 of elements must be greater than or equal to the number of True's in `mask`.
 
         Returns:
             Tensor, with the same type and shape as the "self Tensor".
 
         Raises:
-            TypeError: If `mask` or `tensor` is not a Tensor.
+            TypeError: If `mask` or `x` is not a Tensor.
             TypeError: If data type of the "self Tensor" is not be supported.
             TypeError: If dtype of `mask` is not bool.
             TypeError: If the dim of the "self Tensor" less than the dim of `mask`.
             ValueError: If `mask` can not be broadcastable to the "self Tensor".
-            ValueError: If the number of elements in `tensor` is less than the number required for the updates.
+            ValueError: If the number of elements in `x` is less than the number required for the updates.
 
         Supported Platforms:
             ``CPU``
@@ -4375,7 +4378,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             [5. 6. 3. 7.]
         """
         self._init_check()
-        return tensor_operator_registry.get('masked_scatter')()(self, mask, tensor)
+        return tensor_operator_registry.get('masked_scatter')()(self, mask, x)
 
 
     def index_put(self, indices, values, accumulate=False):

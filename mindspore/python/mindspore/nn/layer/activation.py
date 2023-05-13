@@ -559,13 +559,15 @@ class RReLU(Cell):
         validator.check_value_type('upper', upper, [float, int], self.cls_name)
         validator.check_value_type('lower', lower, [float, int], self.cls_name)
         if lower > upper:
-            raise ValueError(f"For {self.cls_name}, the value of 'upper' must be greater than 'lower', "
+            raise ValueError(f"For {self.cls_name}, the value of 'upper' must be greater than or equal to 'lower', "
                              f"but got upper: {upper}, lower: {lower}. ")
         self.lower = Tensor(lower, dtype=mstype.float32)
         self.upper = Tensor(upper, dtype=mstype.float32)
         self.sign = P.Sign()
 
     def construct(self, x):
+        if not isinstance(x, Tensor):
+            raise TypeError(f"For 'rrelu', the input must be a Tensor, but got {type(x)}.")
         _size = x.shape
         _dtype = x.dtype
         sign_matrix = self.sign(x)
@@ -609,7 +611,7 @@ class SiLU(Cell):
     r"""
     Sigmoid Linear Unit activation function.
 
-    Applies the sigmoid linear unit function element-wise.
+    Applies the silu linear unit function element-wise.
 
     .. math::
 
@@ -1135,7 +1137,7 @@ class HSigmoid(Cell):
     Hard sigmoid is defined as:
 
     .. math::
-        \text{hsigmoid}(x_{i}) = max(0, min(1, \frac{x_{i} + 3}{6})),
+        \text{hsigmoid}(x_{i}) = \max(0, \min(1, \frac{x_{i} + 3}{6})),
 
     Inputs:
         - **input_x** (Tensor) - The input of HSigmoid. Tensor of any dimension.
@@ -1173,7 +1175,7 @@ class LogSigmoid(Cell):
     Logsigmoid is defined as:
 
     .. math::
-        \text{logsigmoid}(x_{i}) = log(\frac{1}{1 + \exp(-x_i)}),
+        \text{logsigmoid}(x_{i}) = \log(\frac{1}{1 + \exp(-x_i)}),
 
     where :math:`x_{i}` is the element of the input.
 

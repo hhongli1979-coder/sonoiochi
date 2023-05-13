@@ -19,7 +19,7 @@
 #include "nnacl/op_base.h"
 #include "nnacl/tensor_c.h"
 #include "nnacl/kernel.h"
-#include "nnacl/arithmetic.h"
+#include "nnacl/arithmetic_parameter.h"
 
 typedef struct ArithmeticFuncions {
   int primitive_type_;
@@ -37,7 +37,7 @@ typedef struct ArithmeticMatrixInfo {
   bool is_valid_;
   void *data_;
   int64_t inner_size_;
-  int shape_[MAX_SHAPE_SIZE];
+  int shape_[ARITHMETIC_SUPPORT_DIMS_NUM];
   int shape_size_;
   int *batch_post_sum_; /* shape size + 1 */
 } ArithmeticMatrixInfo;

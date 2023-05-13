@@ -29,7 +29,9 @@ class Convolution1x1FP16Coder final : public Conv2DBaseCoder {
  public:
   Convolution1x1FP16Coder(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                           const LiteGraph::Node *node, size_t node_index, Target target)
-      : Conv2DBaseCoder(in_tensors, out_tensors, node, node_index, target) {}
+      : Conv2DBaseCoder(in_tensors, out_tensors, node, node_index, target) {
+    data_type_ = kNumberTypeFloat16;
+  }
 
   int Prepare(CoderContext *const context) override;
 
@@ -55,7 +57,6 @@ class Convolution1x1FP16Coder final : public Conv2DBaseCoder {
   size_t pack_input_size_{0};
   bool pre_trans_input_{false};
   std::string output_ptr_;
-  TypeId data_type_{kNumberTypeFloat16};
 };
 }  // namespace mindspore::lite::micro::nnacl
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_FP16_CONVOLUTION_1X1_FP16_CODER_H_

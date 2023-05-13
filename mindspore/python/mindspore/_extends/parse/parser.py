@@ -491,8 +491,8 @@ def ms_isinstance(x, cmp_type):
         list: mstype.List,
         tuple: mstype.Tuple,
         dict: mstype.Dict,
-        Tensor: mstype.tensor_type,
-        Parameter: mstype.ref_type,
+        Tensor: mstype.TensorType,
+        Parameter: mstype.RefType,
         slice: mstype.Slice,
     }
     if cmp_type not in pytype_to_mstype:
@@ -1023,22 +1023,6 @@ class Parser:
         return False
 
     def get_namespace_symbol(self, var: str):
-        """Get symbol type and namespace and symbol."""
-        if var in self.closure_namespace:
-            logger.debug(f"Found '{var}' in closure_namespace {self.closure_namespace.__str__()}")
-            return self.closure_namespace, var
-        if var in self.global_namespace:
-            logger.debug(f"Found '{var}' in global_namespace {self.global_namespace.__str__()}")
-            value = self.global_namespace[var]
-            if self.is_unsupported_namespace(value):
-                error_info = f"The builtin function '{var}' of python is not supported in graph mode."
-                return None, error_info
-            return self.global_namespace, var
-
-        error_info = f"The name '{var}' is not defined in function '{self.function_name}'."
-        return None, error_info
-
-    def get_builtin_namespace_symbol(self, var: str):
         """Get mindspore builtin namespace and symbol."""
         if var in self.closure_namespace:
             logger.debug(f"Found '{var}' in closure_namespace {self.closure_namespace.__str__()}.")
@@ -1061,9 +1045,8 @@ class Parser:
                 support_info = self.global_namespace, var, value, SYNTAX_SUPPORTED
             return support_info
 
-        error_info = f"The name '{var}' is not defined, or not supported in graph mode."
-        logger.debug(f"error_info: {error_info}")
-        return None, error_info
+        logger.debug(f"The name '{var}' is an undefined symbol.")
+        return None, None
 
     def analyze_super(self, class_type_node, subclass_instance):
         """Analyze super and return a class instance."""

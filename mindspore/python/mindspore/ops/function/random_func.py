@@ -135,9 +135,9 @@ def random_categorical(logits, num_sample, seed=0, dtype=mstype.int64):
     Args:
         logits (Tensor): The input tensor. 2-D Tensor with shape :math:`(batch\_size, num\_classes)`.
         num_sample (int):  Number of sample to be drawn. Only constant values is allowed.
-        seed (int):  Random seed. Only constant values is allowed. Default: 0.
+        seed (int):  Random seed. Only constant values is allowed. Default: ``0`` .
         dtype (mindspore.dtype): The type of output. Its value must be one of mindspore.int16,
-            mindspore.int32 and mindspore.int64. Default: mindspore.int64.
+            mindspore.int32 and mindspore.int64. Default: ``mstype.int64`` .
 
     Returns:
         Tensor, The output Tensor with shape :math:`(batch\_size, num\_samples)`.
@@ -184,7 +184,7 @@ def multinomial_with_replacement(x, seed, offset, numsamples, replacement=False)
           generator is seeded by a random seed. Otherwise, it is seeded by the given seed.
         offset (int): Offset used to avoid seed collision.
         numsamples (int): the number of samples to draw.
-        replacement (bool, optional): Whether to draw with replacement or not. Default: False.
+        replacement (bool, optional): Whether to draw with replacement or not. Default: ``False`` .
 
     Returns:
         Tensor with the same rows as `x`, each row has `numsamples` sampled indices.
@@ -244,7 +244,7 @@ def uniform(shape, minval, maxval, seed=None, dtype=mstype.float32):
           must be non-negative. Default: None, which will be treated as 0.
         dtype (mindspore.dtype): Type of the Uniform distribution. If it is int32, it generates numbers from discrete
           uniform distribution; if it is float32, it generates numbers from continuous uniform distribution. It only
-          supports these two data types. Default: mindspore.float32.
+          supports these two data types. Default: mstype.float32.
 
     Returns:
         Tensor. The shape should be equal to the broadcasted shape between the input `shape` and shapes
@@ -364,8 +364,8 @@ def uniform_candidate_sampler(true_classes,
         unique (bool): Whether all sampled classes in a batch are unique.
         range_max (int): The number of possible classes, must be positive.
         seed (int): Used for random number generation, must be non-negative. If seed has a value of 0,
-            the seed will be replaced with a randomly generated value. Default: 0.
-        remove_accidental_hits (bool): Whether accidental hit is removed. Default: False.
+            the seed will be replaced with a randomly generated value. Default: ``0`` .
+        remove_accidental_hits (bool): Whether accidental hit is removed. Default: ``False`` .
 
     Returns:
         - **sampled_candidates** (Tensor) - The sampled_candidates is independent of the true classes.
@@ -512,13 +512,13 @@ def log_uniform_candidate_sampler(true_classes, num_true=1, num_sampled=5, uniqu
     Args:
         true_classes (Tensor): The target classes. With data type of int64 and
           shape :math:`(batch\_size, num\_true)` .
-        num_true (int): The number of target classes per training example. Default: 1.
-        num_sampled (int): The number of classes to randomly sample. Default: 5.
+        num_true (int): The number of target classes per training example. Default: ``1`` .
+        num_sampled (int): The number of classes to randomly sample. Default: ``5`` .
         unique (bool): Determines whether sample with rejection. If `unique` is True,
-          all sampled classes in a batch are unique. Default: True.
+          all sampled classes in a batch are unique. Default: ``True`` .
         range_max (int): The number of possible classes. When `unique` is True,
-          `range_max` must be greater than or equal to `num_sampled`. Default: 5.
-        seed (int): Random seed, must be non-negative. Default: 0.
+          `range_max` must be greater than or equal to `num_sampled`. Default: ``5`` .
+        seed (int): Random seed, must be non-negative. Default: ``0`` .
 
     Returns:
         Tuple of 3 Tensors.
@@ -569,9 +569,9 @@ def choice_with_mask(input_x, count=256, seed=None):
     Args:
         input_x (Tensor[bool]): The input tensor.
             The input tensor rank must be greater than or equal to 1 and less than or equal to 5.
-        count (int, optional): Number of items expected to get and the number must be greater than 0. Default: 256.
+        count (int, optional): Number of items expected to get and the number must be greater than 0. Default: ``256`` .
         seed (int, optional): Seed is used as entropy source for Random number engines generating pseudo-random numbers.
-            Default: None, which will be treated as 0.
+            Default: ``None`` , which will be treated as 0.
 
     Returns:
         Two tensors, the first one is the index tensor and the other one is the mask tensor.
@@ -627,7 +627,7 @@ def randperm(n, seed=0, offset=0, dtype=mstype.int64):
             Default: 0. It must be non-negative.
         dtype (mindspore.dtype, optional): The type of output.
             Its value must be one of the following types: int32, int16, int8,
-            uint8, int64, float64, float32, float16. Default: int64.
+            uint8, int64, float64, float32, float16. Default: mstype.int64.
 
     Returns:
         Tensor. Its shape is specified by the required args `n`. Its type is specified by `dtype`.
@@ -742,7 +742,7 @@ def laplace(shape, mean, lambda_param, seed=None):
         lambda_param (Tensor): The parameter used for controlling the variance of this random distribution. The
           variance of Laplace distribution is equal to twice the square of lambda_param. With float32 data type.
         seed (int, optional): Seed is used as entropy source for Random number engines generating pseudo-random numbers.
-          Default: None, which will be treated as 0.
+          Default: ``None`` , which will be treated as 0.
 
     Returns:
         Tensor. The shape should be the broadcasted shape of input `shape` and shapes of `mean` and `lambda_param`.
@@ -785,7 +785,7 @@ def gamma(shape, alpha, beta, seed=None):
         alpha (Tensor): The :math:`\alpha` distribution parameter. It should be greater than 0 with float32 data type.
         beta (Tensor): The :math:`\beta` distribution parameter. It should be greater than 0 with float32 data type.
         seed (int): Seed is used as entropy source for the random number engines to generate
-          pseudo-random numbers, must be non-negative. Default: None, which will be treated as 0.
+          pseudo-random numbers, must be non-negative. Default: ``None`` , which will be treated as ``0`` .
 
     Returns:
         Tensor. The shape should be equal to the broadcasted shape between the input `shape` and shapes
@@ -890,8 +890,8 @@ def rand(*size, dtype=None, seed=None):
 
     Keyword Args:
         dtype (:class:`mindspore.dtype`, optional): Designated tensor dtype, it must be float type. If None,
-            `mindspore.float32` will be applied. Default: None.
-        seed (int, optional): Random seed, must be greater or equal to 0. Default: None, and 0 will be used.
+            `mindspore.float32` will be applied. Default: ``None`` .
+        seed (int, optional): Random seed, must be greater or equal to 0. Default: ``None`` , and ``0`` will be used.
 
     Returns:
         Tensor, with the designated shape and dtype, filled with random numbers from the uniform distribution on
@@ -931,11 +931,11 @@ def rand_like(input, seed=None, *, dtype=None):
 
     Args:
         input (Tensor): Input Tensor to specify the output shape and its default dtype.
-        seed (int, optional): Random seed, must be greater or equal to 0. Default: None, and 0 will be used.
+        seed (int, optional): Random seed, must be greater or equal to 0. Default: ``None`` , and ``0`` will be used.
 
     Keyword Args:
         dtype (:class:`mindspore.dtype`, optional): Designated tensor dtype, it must be float type. If None,
-            the same dtype of `input` will be applied. Default: None.
+            the same dtype of `input` will be applied. Default: ``None`` .
 
     Returns:
         Tensor, with the designated shape and dtype, filled with random numbers from the uniform distribution on
@@ -1073,11 +1073,11 @@ def randint(low, high, size, seed=None, *, dtype=None):
         low (int): Start value of interval.
         high (int): End value of interval.
         size (tuple): Shape of the new tensor.
-        seed (int, optional): Random seed, must be greater or equal to 0. Default: None, and 0 will be used.
+        seed (int, optional): Random seed, must be greater or equal to 0. Default: ``None`` , and ``0`` will be used.
 
     Keyword Args:
-        dtype (:class:`mindspore.dtype`, optional): Designated tensor dtype, it must be int type. If None,
-            `mindspore.int64` will be used. Default: None.
+        dtype (:class:`mindspore.dtype`, optional): Designated tensor dtype, it must be int type. If ``None`` ,
+            `mindspore.int64` will be used. Default: ``None`` .
 
     Returns:
         Tensor, with the designated shape and dtype, filled with random integers from low (inclusive)
@@ -1129,11 +1129,11 @@ def randint_like(input, low, high, seed=None, *, dtype=None):
         input (Tensor): Input Tensor to specify the output shape and its default dtype.
         low(int): Start value of interval.
         high(int): End value of interval.
-        seed (int, optional): Random seed, must be greater or equal to 0. Default: None, and 0 will be used.
+        seed (int, optional): Random seed, must be greater or equal to 0. Default: ``None`` , and 0 will be used.
 
     Keyword Args:
-        dtype (:class:`mindspore.dtype`, optional): Designated tensor dtype, it must be int type. If None,
-            `mindspore.int64` will be used. Default is `mindspore.int64`.
+        dtype (:class:`mindspore.dtype`, optional): Designated tensor dtype, it must be int type. If ``None`` ,
+            `mindspore.int64` will be used. Default: ``None`` .
 
     Returns:
         Tensor, with the designated shape and dtype, filled with random integers from low (inclusive)
@@ -1243,9 +1243,9 @@ def multinomial(input, num_samples, replacement=True, seed=None):
         input (Tensor): The input tensor containing probabilities, must be 1 or 2 dimensions, with
           float32 data type.
         num_samples (int): Number of samples to draw.
-        replacement (bool, optional): Whether to draw with replacement or not, default: True.
+        replacement (bool, optional): Whether to draw with replacement or not. Default: ``True`` .
         seed (int, optional): Seed is used as entropy source for the random number engines to generate
-          pseudo-random numbers, must be non-negative. Default: None.
+          pseudo-random numbers, must be non-negative. Default: ``None`` .
 
     Returns:
         Tensor, has the same rows with input. The number of sampled indices of each row is `num_samples`.

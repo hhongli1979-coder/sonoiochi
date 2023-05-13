@@ -354,7 +354,7 @@ class CheckValid(Primitive):
 
     Inputs:
         - **bboxes** (Tensor) - Bounding boxes tensor with shape :math:`(N, 4)`. :math:`N` indicates the number of
-          bounding boxes, the value "4" indicates "x0", "x1", "y0", and "y1". Data type must be float16 or float32.
+          bounding boxes, the value "4" indicates "x0", "y0", "x1", and "y1". Data type must be float16 or float32.
         - **img_metas** (Tensor) - Raw image size information with the format of :math:`(height, width, ratio)`,
           specifying the valid boundary :math:`(height * ratio, width * ratio)`. Data type must be float16 or float32.
 
@@ -615,7 +615,7 @@ class ConfusionMatrix(PrimitiveWithInfer):
 
     Args:
         num_classes (int): The num of classes.
-        dtype (str): Data type of confusion matrix. Default: 'int32'.
+        dtype (str): Data type of confusion matrix. Default: ``'int32'`` .
 
     Inputs:
         - **labels** (Tensor) - real labels, tensor of 1-D. the dtype must be non-negative Integer.
@@ -658,10 +658,10 @@ class ConfusionMatrix(PrimitiveWithInfer):
         return ret
 
     def infer_dtype(self, labels, predictions, weights=None):
-        validator.check_subclass('labels', labels, mstype.tensor, self.name)
-        validator.check_subclass('predictions', predictions, mstype.tensor, self.name)
+        validator.check_subclass('labels', labels, mstype.tensor_type, self.name)
+        validator.check_subclass('predictions', predictions, mstype.tensor_type, self.name)
         if weights is not None:
-            validator.check_subclass('weights', weights, mstype.tensor, self.name)
+            validator.check_subclass('weights', weights, mstype.tensor_type, self.name)
         args = {"labels": labels, "predictions": predictions}
         validator.check_tensors_dtypes_same_and_valid(args, (mstype.number_type), self.name)
         return labels

@@ -274,15 +274,48 @@ def _auto_black_list(network, black_list):
 
 def auto_mixed_precision(network, amp_level="O0"):
     """
-    auto mixed precision function.
+    Returns a network processed with auto mixed precision.
+
+    This interface will automatically perform mixed-precision processing on the input network, and the cells
+    and operators in the processed network will add precision conversion operations to calculate with float16 accuracy.
+    Inputs and parameters of cells and operators are converted to float16 type, and calculation results are converted
+    back to float32 type.
+
+    The framework has a set of built-in blacklists and whitelists, and the `amp_level` determines which cells and
+    operators are specifically converted:
+
+    - When `amp_level="O0"` , no precision conversion is performed.
+    - When `amp_level="O1"` , only the cells and operators in the whitelist will be converted.
+    - When `amp_level="O2"` , all cells and operators except those in the blacklist will be converted.
+    - When `amp_level="O3"` , all cells and operators in the network are converted.
+
+    The current built-in whitelist contents are:
+
+    [:class:`mindspore.nn.Conv1d`, :class:`mindspore.nn.Conv2d`, :class:`mindspore.nn.Conv3d`,
+    :class:`mindspore.nn.Conv1dTranspose`, :class:`mindspore.nn.Conv2dTranspose`,
+    :class:`mindspore.nn.Conv3dTranspose`, :class:`mindspore.nn.Dense`, :class:`mindspore.nn.LSTMCell`,
+    :class:`mindspore.nn.RNNCell`, :class:`mindspore.nn.GRUCell`, :class:`mindspore.ops.Conv2D`,
+    :class:`mindspore.ops.Conv3D`, :class:`mindspore.ops.Conv2DTranspose`,
+    :class:`mindspore.ops.Conv3DTranspose`, :class:`mindspore.ops.MatMul`, :class:`mindspore.ops.BatchMatMul`,
+    :class:`mindspore.ops.PReLU`, :class:`mindspore.ops.ReLU`, :class:`mindspore.ops.Ger`]
+
+    The current built-in blacklist contents are:
+
+    [:class:`mindspore.nn.BatchNorm1d`, :class:`mindspore.nn.BatchNorm2d`, :class:`mindspore.nn.BatchNorm3d`,
+    :class:`mindspore.nn.LayerNorm`]
+
+    For details on automatic mixed precision, refer to
+    `Automatic Mix Precision <https://www.mindspore.cn/tutorials/en/master/advanced/mixed_precision.html>`_ .
 
     Args:
         network (Cell): Definition of the network.
-        amp_level (str): Supports ["O0", "O1", "O2", "O3"]. Default: "O0".
+        amp_level (str): Supports ["O0", "O1", "O2", "O3"]. Default: ``"O0"`` .
 
             - "O0": Do not change.
-            - "O1": Cast the operators in white_list to float16, the remaining operators are kept in float32.
-            - "O2": Cast network to float16, keep operators in black_list run in float32,
+            - "O1": Convert cells and operators in whitelist to float16 precision operations, and keep float32
+              precision operations for the rest.
+            - "O2": Keep float32 precision operations for cells and operators in blacklist, and convert the rest
+              to float16 precision operations.
             - "O3": Cast network to float16.
 
     Raises:
@@ -423,34 +456,34 @@ def build_train_network(network, optimizer, loss_fn=None, level='O0', boost_leve
         network (Cell): Definition of the network.
         optimizer (Optimizer): Define the optimizer to update the Parameter.
         loss_fn (Union[None, Cell]): Define the loss function. If None, the `network` should have the loss inside.
-            Default: None.
-        level (str): Supports ["O0", "O1", "O2", "O3", "auto"]. Default: "O0".
+            Default: ``None`` .
+        level (str): Supports ['O0', 'O1', 'O2', 'O3', 'auto']. Default: ``'O0'`` .
 
-            - "O0": Do not change.
-            - "O1": Cast the operators in white_list to float16, the remaining operators are kept in float32.
+            - 'O0': Do not change.
+            - 'O1': Cast the operators in white_list to float16, the remaining operators are kept in float32.
               The operators in the whitelist: [Conv1d, Conv2d, Conv3d, Conv1dTranspose, Conv2dTranspose,
               Conv3dTranspose, Dense, LSTMCell, RNNCell, GRUCell, MatMul, BatchMatMul, PReLU, ReLU, Ger].
-            - "O2": Cast network to float16, keep batchnorm and `loss_fn` (if set) run in float32,
+            - 'O2': Cast network to float16, keep batchnorm and `loss_fn` (if set) run in float32,
               using dynamic loss scale.
-            - "O3": Cast network to float16, with additional property `keep_batchnorm_fp32=False` .
-            - "auto": Set to level to recommended level in different devices. Set level to "O2" on GPU, Set
-              level to "O3" Ascend. The recommended level is chosen by the export experience, not applicable to all
+            - 'O3': Cast network to float16, with additional property `keep_batchnorm_fp32=False` .
+            - 'auto': Set to level to recommended level in different devices. Set level to 'O2' on GPU, Set
+              level to 'O3' Ascend. The recommended level is chosen by the export experience, not applicable to all
               scenarios. User should specify the level for special network.
 
-            "O2" is recommended on GPU, "O3" is recommended on Ascend. Property of `keep_batchnorm_fp32`,
+            'O2' is recommended on GPU, 'O3' is recommended on Ascend. Property of `keep_batchnorm_fp32`,
             `cast_model_type` and `loss_scale_manager` determined by `level` setting may be overwritten by settings in
             `kwargs`.
 
         boost_level (str): Option for argument `level` in `mindspore.boost` , level for boost mode
-            training. Supports ["O0", "O1", "O2"]. Default: "O0".
+            training. Supports ['O0', 'O1', 'O2']. Default: ``'O0'`` .
 
-            - "O0": Do not change.
-            - "O1": Enable the boost mode, the performance is improved by about 20%, and
+            - 'O0': Do not change.
+            - 'O1': Enable the boost mode, the performance is improved by about 20%, and
               the accuracy is the same as the original accuracy.
-            - "O2": Enable the boost mode, the performance is improved by about 30%, and
+            - 'O2': Enable the boost mode, the performance is improved by about 30%, and
               the accuracy is reduced by less than 3%.
 
-            If "O1" or "O2" mode is set, the boost related library will take effect automatically.
+            If 'O1' or 'O2' mode is set, the boost related library will take effect automatically.
 
         cast_model_type (:class:`mindspore.dtype`): Supports `mstype.float16` or `mstype.float32` . If set, the
             network will be casted to `cast_model_type` ( `mstype.float16` or `mstype.float32` ), but not to be casted
@@ -573,9 +606,9 @@ def custom_mixed_precision(network, *, white_list=None, black_list=None):
 
     Args:
         network (Cell): Definition of the network.
-        white_list (list[Primitive, Cell], optional): White list of custom mixed precision. Defaults: None, means
+        white_list (list[Primitive, Cell], optional): White list of custom mixed precision. Defaults: ``None`` , means
             white list is not used.
-        black_list (list[Primitive, Cell], optional): Black list of custom mixed precision. Defaults: None, means
+        black_list (list[Primitive, Cell], optional): Black list of custom mixed precision. Defaults: ``None`` , means
             black list is not used.
 
     Returns:
@@ -588,9 +621,9 @@ def custom_mixed_precision(network, *, white_list=None, black_list=None):
 
     Examples:
         >>> from mindspore import amp
-        >>> net = MyNet()
+        >>> net = LeNet5()
         >>> custom_white_list = amp.get_white_list()
-        >>> custom_white_list.append(nn.Tanhshrink)
+        >>> custom_white_list.append(nn.Flatten)
         >>> net = amp.custom_mixed_precision(net, white_list=custom_white_list)
     """
     if not isinstance(network, nn.Cell):

@@ -31,11 +31,9 @@
 
 namespace mindspore {
 namespace {
-std::map<std::string, MsBackendPolicy> kPolicyMap = {{"ge", kMsBackendGePrior},
-                                                     {"vm", kMsBackendVmOnly},
-                                                     {"ms", kMsBackendMsPrior},
-                                                     {"ge_only", kMsBackendGeOnly},
-                                                     {"vm_prior", kMsBackendVmPrior}};
+std::map<std::string, MsBackendPolicy> kPolicyMap = {{"ge", kMsBackendGePrior},     {"bisheng", kMsBackendBishengPrior},
+                                                     {"vm", kMsBackendVmOnly},      {"ms", kMsBackendMsPrior},
+                                                     {"ge_only", kMsBackendGeOnly}, {"vm_prior", kMsBackendVmPrior}};
 constexpr auto kDeviceTargetSize2 = 2;
 }  // namespace
 std::atomic<bool> thread_1_must_end(false);
@@ -181,8 +179,8 @@ void MsContext::RefreshMemoryOffload() {
   }
   if (target == kAscendDevice && get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode &&
       common::GetEnv(kGraphOpRun) != "1") {
-    MS_LOG(WARNING) << "Memory offload is not available when GRAPH_OP_RUN is not set to 1.";
-    set_param(MS_CTX_ENABLE_MEM_OFFLOAD, false);
+    MS_LOG(WARNING) << "Run graph mode with kernel by kernel because memory offload is ON.";
+    set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
     return;
   }
   if (get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO1) {

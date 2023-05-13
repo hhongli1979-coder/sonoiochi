@@ -341,9 +341,10 @@ class Cell(Cell_):
         raise AttributeError("The '{}' object has no attribute '{}'.".format(type(self).__name__, name))
 
     def __del__(self):
-        # while deepcopy a cell instance, the copied cell instance can't be added to cells_compile_cache
-        # here using pop(id(self), None) to avoid KeyError exception
-        cells_compile_cache.pop(id(self), None)
+        if isinstance(cells_compile_cache, dict):
+            # while deepcopy a cell instance, the copied cell instance can't be added to cells_compile_cache
+            # here using pop(id(self), None) to avoid KeyError exception
+            cells_compile_cache.pop(id(self), None)
         try:
             if self.compile_cache:
                 logger.info(f"Recycle for Cell <{type(self).__name__}>, compile_cache = {self.compile_cache}")
@@ -548,7 +549,7 @@ class Cell(Cell_):
                              Support [ ``"CPU"`` , ``"GPU"`` , ``"Ascend"`` ]. Default: ``"Ascend"`` .
             level (int): Option for parallel strategy infer algorithm, namely the object function, maximize computation
                          over communication ratio, maximize speed performance, minimize memory usage etc. It is not in
-                         use right now. Support [ ``"0"`` , ``"1"`` , ``"2"`` ]. Default: ``"0"`` .
+                         use right now. Support [ ``"0"`` , ``"1"`` , ``"2"`` ]. Default: ``0`` .
 
         Returns:
             Cell, the cell itself.
@@ -1474,7 +1475,7 @@ class Cell(Cell_):
 
         Args:
             flags (dict): Network configuration information, currently it is used for the binding of network and
-                dataset. Users can also customize network attributes by this parameter. Default: ``None`` .
+                dataset. Users can also customize network attributes by this parameter.
         """
         if not hasattr(self, "_func_graph_flags"):
             self._func_graph_flags = {}
@@ -1489,7 +1490,7 @@ class Cell(Cell_):
 
         Args:
             flags (dict): Network configuration information, currently it is used for the binding of network and
-                dataset. Users can also customize network attributes by this parameter. Default: ``None`` .
+                dataset. Users can also customize network attributes by this parameter.
         """
         self.add_flags(**flags)
         self._add_mixed_precision_flag_recursive(**flags)
@@ -2126,7 +2127,7 @@ class Cell(Cell_):
                                "are not support recomputation in pipeline parallel.")
             elif context.get_auto_parallel_context("pipeline_stages") == 1:
                 self._parallel_optimizer_comm_recompute(kwargs.get('parallel_optimizer_comm_recompute', False))
-        if 'recompute_slice_activation' in kwargs.keys():
+        if 'recompute_slice_activation' in kwargs:
             self._recompute_slice_activation(kwargs.get('recompute_slice_activation', False))
 
         for key, _ in kwargs.items():

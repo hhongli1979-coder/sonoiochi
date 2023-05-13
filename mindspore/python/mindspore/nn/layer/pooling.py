@@ -103,8 +103,8 @@ class LPPool1d(Cell):
             - if p = :math:`\infty`, the result is the result of maximum pooling.
 
         kernel_size (int): The size of kernel window.
-        stride (int): The distance of kernel moving, an int number that represents
-            the width of movement is stride, if the value is None, the default value `kernel_size` is used;
+        stride (int): The distance of kernel moving, an int number that represents the width of movement is stride,
+            if the value is None, the default value `kernel_size` is used. Default: ``None`` .
         ceil_mode (bool): Whether to use ceil or floor to calculate output shape. Default: ``False`` .
 
     Inputs:
@@ -182,7 +182,7 @@ class LPPool2d(Cell):
         stride(Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the height and width of movement are both stride, or a tuple of two int numbers that
             represent height and width of movement respectively, if the value is None,
-            the default value `kernel_size` is used;
+            the default value `kernel_size` is used. Default: ``None`` .
         ceil_mode(bool): Whether to use ceil or floor to calculate output shape. Default: ``False`` .
 
     Inputs:
@@ -550,7 +550,7 @@ class MaxPool2d(_PoolNd):
         else:
             self.use_pad = False
             if padding != 0 or dilation != 1 or return_indices or ceil_mode:
-                raise ValueError(f"For MaxPool1d, the parameter 'padding', 'dilation', 'return_indices', 'ceil_mode' "
+                raise ValueError(f"For MaxPool2d, the parameter 'padding', 'dilation', 'return_indices', 'ceil_mode' "
                                  f"can not be set to non-default value when pad_mode is not 'pad', "
                                  f"but got pad_mode:{pad_mode}.")
             self.max_pool = P.MaxPool(kernel_size=self.kernel_size,
@@ -1300,7 +1300,7 @@ class AdaptiveAvgPool2d(Cell):
 
     Args:
         output_size (Union[int, tuple]): The target output size is H x W.
-            `ouput_size` can be a tuple consisted of int type H and W, or a single H for H x H, or None.
+            `output_size` can be a tuple consisted of int type H and W, or a single H for H x H, or None.
             If it is None, it means the output size is the same as the input size.
 
     Inputs:
@@ -1363,7 +1363,7 @@ class AdaptiveAvgPool3d(Cell):
         \end{array}
 
     Args:
-        output_size (Union[int, tuple]): The target output size. `ouput_size` can be a tuple :math:`(D, H, W)`,
+        output_size (Union[int, tuple]): The target output size. `output_size` can be a tuple :math:`(D, H, W)`,
             or an int D for :math:`(D, D, D)`. :math:`D`, :math:`H` and :math:`W` can be int or None
             which means the output size is the same as that of the input.
 
@@ -1519,7 +1519,7 @@ class AdaptiveMaxPool2d(Cell):
         Ascend platform only supports float16 type for input.
 
     Args:
-        output_size (Union[int, tuple]): The target output size. `ouput_size` can be a tuple :math:`(H, W)`,
+        output_size (Union[int, tuple]): The target output size. `output_size` can be a tuple :math:`(H, W)`,
             or an int H for :math:`(H, H)`. :math:`H` and :math:`W` can be int or None.
             If it is None, it means the output size is the same as the input size.
         return_indices (bool): If `return_indices` is ``True`` , the indices of max value would be output.
@@ -1618,7 +1618,7 @@ class AdaptiveMaxPool3d(Cell):
         TypeError: If `input` is not a Tensor.
         ValueError: If the dimensions number of `input` is not 4 or 5.
         TypeError: If dtype of `input` is not int, uint or float.
-        ValueError: If `output_size` is neither an int nor a tuple with shape (3,).
+        ValueError: If `output_size` is neither an int nor a tuple with shape :math:`(3,)`.
 
     Supported Platforms:
         ``GPU`` ``CPU``

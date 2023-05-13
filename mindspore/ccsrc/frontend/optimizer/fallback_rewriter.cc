@@ -24,6 +24,7 @@
 #include <functional>
 #include <utility>
 #include <memory>
+#include <unordered_map>
 #include "abstract/abstract_value.h"
 #include "base/base.h"
 #include "mindspore/core/ops/core_ops.h"
@@ -118,7 +119,7 @@ class BaseRewriter : protected SimpleRewriter {
   }
 
  protected:
-  virtual AnfNodePtr ConvertPrimitiveCNode(const CNodePtr &cnode, const PrimitivePtr &prim) = 0;
+  virtual AnfNodePtr ConvertPrimitiveCNode(const CNodePtr &cnode) = 0;
   virtual AnfNodePtr ConvertValueNode(const ValueNodePtr &value_node, const ValuePtr &value) = 0;
   virtual AbstractBasePtr ConvertAbstract(const AbstractBasePtr &abs) = 0;
 
@@ -140,13 +141,8 @@ class BaseRewriter : protected SimpleRewriter {
       if (cnode->size() == 0) {
         return nullptr;
       }
-      // Get primitive from cnode.
-      auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-      if (prim == nullptr) {
-        return nullptr;
-      }
       // Call primitive cnode converter.
-      return ConvertPrimitiveCNode(cnode, prim);
+      return ConvertPrimitiveCNode(cnode);
     }
     auto value_node = node->cast<ValueNodePtr>();
     if (value_node != nullptr) {
@@ -514,7 +510,12 @@ class BeforeOptARewriter : public BaseRewriter {
     {prim::kPrimDictItems, &ThisClass::EraseDictItems},
   };
 
-  AnfNodePtr ConvertPrimitiveCNode(const CNodePtr &cnode, const PrimitivePtr &prim) override {
+  AnfNodePtr ConvertPrimitiveCNode(const CNodePtr &cnode) override {
+    // Get primitive from cnode.
+    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    if (prim == nullptr) {
+      return nullptr;
+    }
     // Find cnode converter by primitive.
     auto iter = converters_.find(prim);
     if (iter == converters_.end()) {
@@ -634,8 +635,8 @@ class BeforeOptARewriter : public BaseRewriter {
 class AfterOptARewriter : public BaseRewriter {
  public:
   using ThisClass = AfterOptARewriter;
-  AfterOptARewriter(const FuncGraphPtr &root_graph, const FuncGraphManagerPtr &manager)
-      : BaseRewriter(root_graph, manager) {}
+  AfterOptARewriter(const FuncGraphPtr &root_graph, const FuncGraphManagerPtr &manager, bool vm_pipeline)
+      : BaseRewriter(root_graph, manager), vm_pipeline_(vm_pipeline) {}
   ~AfterOptARewriter() override = default;
 
  protected:
@@ -816,6 +817,7 @@ class AfterOptARewriter : public BaseRewriter {
     const auto make_key_tuple_node =
       fg->NewCNode({NewValueNode(prim::kPrimPyExecute), NewValueNode(script_key_tuple_str),
                     NewValueNode(dict_py_exec_key), dict_tuple_key_value});
+    make_key_tuple_node->set_debug_info(keys_node->debug_info());
     return make_key_tuple_node;
   }
 
@@ -828,6 +830,7 @@ class AfterOptARewriter : public BaseRewriter {
     const auto make_value_tuple_node =
       fg->NewCNode({NewValueNode(prim::kPrimPyExecute), NewValueNode(script_value_tuple_str),
                     NewValueNode(dict_py_exec_value), dict_tuple_node});
+    make_value_tuple_node->set_debug_info(values_node->debug_info());
     return make_value_tuple_node;
   }
 
@@ -859,6 +862,7 @@ class AfterOptARewriter : public BaseRewriter {
     const auto make_dict_node = fg->NewCNodeInOrder(
       {NewValueNode(prim::kPrimPyExecute), NewValueNode(script_str), key_value_name_tuple, key_value_tuple});
     MS_LOG(DEBUG) << "Made dict node: " << make_dict_node->DebugString();
+    make_dict_node->set_debug_info(key_value_name_tuple->debug_info());
     return make_dict_node;
   }
 
@@ -943,9 +947,12 @@ class AfterOptARewriter : public BaseRewriter {
     auto arg_name_node = NewValueNode(std::make_shared<StringImm>(internal_scalar_arg_str));
     auto keys_tuple_node = fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), arg_name_node});
     auto values_tuple_node = fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), x_node});
+    keys_tuple_node->set_debug_info(cnode->debug_info());
+    values_tuple_node->set_debug_info(cnode->debug_info());
     auto scalar_cast_node =
       fg->NewCNodeInOrder({NewValueNode(prim::kPrimPyExecute), script_node, keys_tuple_node, values_tuple_node});
     MS_LOG(DEBUG) << "Convert CastToScalar: " << cnode->DebugString() << " -> " << scalar_cast_node->DebugString();
+    scalar_cast_node->set_debug_info(cnode->debug_info());
     return scalar_cast_node;
   }
 
@@ -1024,7 +1031,7 @@ class AfterOptARewriter : public BaseRewriter {
     {prim::kPrimMakeSlice, &ThisClass::ConvertMakeSlice}};
 
   // Convert ValueNode<None> to PyExecute("None", ("None"), ("None")).
-  AnfNodePtr NoneConvertPyExecute(const FuncGraphPtr &func_graph) {
+  AnfNodePtr ConvertNoneToPyExecute(const FuncGraphPtr &func_graph) {
     MS_EXCEPTION_IF_NULL(func_graph);
     auto str_value = std::make_shared<StringImm>("None");
     auto script_node = NewValueNode(str_value);
@@ -1042,7 +1049,7 @@ class AfterOptARewriter : public BaseRewriter {
   }
 
   // Convert ValueNode<ClassType> to PyExecute("type", ("None"), ("None")).
-  AnfNodePtr ClassTypeConvertPyExecute(const FuncGraphPtr &func_graph, const ClassTypePtr &clt) {
+  AnfNodePtr ConvertClassTypeToPyExecute(const FuncGraphPtr &func_graph, const ClassTypePtr &clt) {
     MS_EXCEPTION_IF_NULL(func_graph);
     MS_EXCEPTION_IF_NULL(clt);
     const auto &class_name = clt->name();
@@ -1075,6 +1082,7 @@ class AfterOptARewriter : public BaseRewriter {
       auto v_node = NewValueNode(v);
       v_node->set_debug_info(value_node->debug_info());
       auto new_node = GetPyExecuteFromValue(fg, v_node, v, py_execute_input);
+      new_node->set_debug_info(value_node->debug_info());
       (void)new_inputs.emplace_back(new_node);
       if (new_node != v_node) {
         changed = true;
@@ -1086,13 +1094,27 @@ class AfterOptARewriter : public BaseRewriter {
     return value_node;
   }
 
+  AnfNodePtr ConvertTypeToPyExecute(const ValueNodePtr &node, const TypePtr &type) const {
+    // Support convert type to PyExecute.
+    const auto py_type = ValueToPyData(type);
+    MS_LOG(DEBUG) << "py_type: " << py_type;
+    auto res = fallback::ConvertPyObjectToPyExecute(root_graph_, py::str(py_type).cast<std::string>(), py_type, node);
+    fallback::SetRealType(res, type);
+    return res;
+  }
+
   AnfNodePtr GetPyExecuteFromValue(const FuncGraphPtr &fg, const ValueNodePtr &value_node, const ValuePtr &value,
                                    bool py_execute_input) {
     MS_EXCEPTION_IF_NULL(fg);
     MS_EXCEPTION_IF_NULL(value_node);
     MS_EXCEPTION_IF_NULL(value);
     if (value->isa<None>()) {
-      return NoneConvertPyExecute(fg);
+      return ConvertNoneToPyExecute(fg);
+    }
+    if (vm_pipeline_ && MsContext::GetInstance()->GetJitSyntaxLevel() == kLax) {
+      if (value->isa<Type>()) {
+        return ConvertTypeToPyExecute(value_node, value->cast<TypePtr>());
+      }
     }
     if (value->isa<parse::InterpretedObject>()) {
       return fallback::ConvertInterpretedObjectToPyExecute(fg, value, value_node);
@@ -1133,10 +1155,23 @@ class AfterOptARewriter : public BaseRewriter {
       if (value_node == nullptr) {
         continue;
       }
-      auto new_input = GetPyExecuteFromValue(cur_func, value_node, value_node->value(), false);
+      const auto &value = value_node->value();
+      if (vm_pipeline_ && MsContext::GetInstance()->GetJitSyntaxLevel() == kLax) {
+        // Not convert the 'type' used by Cast primitive.
+        if (value->isa<Type>() && IsPrimitiveCNode(cnode, prim::kPrimCast)) {
+          continue;
+        }
+      }
+      auto debug_info = value_node->debug_info();
+      auto location_info = trace::GetDebugInfo(debug_info, std::string(""));
+      if (location_info.empty()) {
+        value_node->set_debug_info(cnode->debug_info());
+      }
+      auto new_input = GetPyExecuteFromValue(cur_func, value_node, value, false);
       if (new_input == input) {
         continue;
       }
+      new_input->set_debug_info(value_node->debug_info());
       (void)manager_->Replace(input, new_input);
       set_need_renormalized(true);
     }
@@ -1158,20 +1193,23 @@ class AfterOptARewriter : public BaseRewriter {
         auto tuple_node = GetValueNode(value_list);
         if (tuple_node->isa<ValueTuple>()) {
           auto value_tuple = tuple_node->cast<ValueTuplePtr>()->value();
-          std::vector<AnfNodePtr> make_tuple = {NewValueNode(prim::kPrimMakeTuple)};
+          std::vector<AnfNodePtr> make_tuple_inputs = {NewValueNode(prim::kPrimMakeTuple)};
           bool found_clt = false;
           for (auto value : value_tuple) {
             if (value->isa<parse::ClassType>()) {
               auto class_type = value->cast<ClassTypePtr>();
-              auto type_py_execute = ClassTypeConvertPyExecute(cur_func, class_type);
-              (void)make_tuple.emplace_back(type_py_execute);
+              auto type_py_execute = ConvertClassTypeToPyExecute(cur_func, class_type);
+              type_py_execute->set_debug_info(cnode->debug_info());
+              (void)make_tuple_inputs.emplace_back(type_py_execute);
               found_clt = true;
             } else {
-              (void)make_tuple.emplace_back(NewValueNode(value));
+              (void)make_tuple_inputs.emplace_back(NewValueNode(value));
             }
           }
           if (found_clt) {
-            (void)manager_->Replace(value_list, cur_func->NewCNodeInOrder(make_tuple));
+            auto new_make_tuple = cur_func->NewCNodeInOrder(make_tuple_inputs);
+            new_make_tuple->set_debug_info(cnode->debug_info());
+            (void)manager_->Replace(value_list, new_make_tuple);
             set_need_renormalized(true);
           }
         }
@@ -1184,14 +1222,19 @@ class AfterOptARewriter : public BaseRewriter {
         if (class_type == nullptr) {
           continue;
         }
-        auto type_py_execute = ClassTypeConvertPyExecute(cur_func, class_type);
+        auto type_py_execute = ConvertClassTypeToPyExecute(cur_func, class_type);
         (void)manager_->Replace(input, type_py_execute);
         set_need_renormalized(true);
       }
     }
   }
 
-  AnfNodePtr ConvertPrimitiveCNode(const CNodePtr &cnode, const PrimitivePtr &prim) override {
+  AnfNodePtr ConvertPrimitiveCNode(const CNodePtr &cnode) override {
+    // Get primitive from cnode.
+    const auto &prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    if (prim == nullptr) {
+      return nullptr;
+    }
     ConvertValueInputToPyExecute(cnode);
     CheckCNodeInputsHasClassType(cnode);
     // Find cnode converter by primitive.
@@ -1233,6 +1276,7 @@ class AfterOptARewriter : public BaseRewriter {
       auto element_vnode = NewValueNode(element);
       element_vnode->set_debug_info(value_node->debug_info());
       auto converted_element = GetPyExecuteFromValue(func_graph, element_vnode, element, true);
+      converted_element->set_debug_info(value_node->debug_info());
       (void)key_value_list.emplace_back(converted_element);
     }
     const auto key_value_tuple = func_graph->NewCNode(key_value_list);
@@ -1241,6 +1285,7 @@ class AfterOptARewriter : public BaseRewriter {
     const auto list_value_node = func_graph->NewCNodeInOrder(
       {NewValueNode(prim::kPrimPyExecute), NewValueNode(script_str), key_value_name_tuple, key_value_tuple});
     MS_LOG(DEBUG) << "List value node convert to PyExecute node: " << list_value_node->DebugString();
+    list_value_node->set_debug_info(value_node->debug_info());
     return list_value_node;
   }
 
@@ -1251,6 +1296,7 @@ class AfterOptARewriter : public BaseRewriter {
       auto new_vnode = NewValueNode(key_value.second);
       new_vnode->set_debug_info(value_node->debug_info());
       auto iter_value = GetPyExecuteFromValue(fg, new_vnode, key_value.second, true);
+      iter_value->set_debug_info(value_node->debug_info());
       (void)value_list.emplace_back(iter_value);
     }
     auto value_tuple_node = root_graph_->NewCNode(value_list);
@@ -1270,7 +1316,7 @@ class AfterOptARewriter : public BaseRewriter {
     }
     const auto key_tuple = std::make_shared<ValueTuple>(key_list);
     auto key_tuple_node = NewValueNode(key_tuple);
-
+    key_tuple_node->set_debug_info(value_node->debug_info());
     // Pack the value tuple.
     auto value_tuple_node = PackDictValue(fg, value_node, dict);
 
@@ -1288,15 +1334,6 @@ class AfterOptARewriter : public BaseRewriter {
     return fallback::ConvertInterpretedObjectToPyExecute(root_graph_, value, node);
   }
 
-  AnfNodePtr ConvertTypeObjectValue(const ValueNodePtr &node, const TypePtr &type) const {
-    // Support convert type to PyExecute.
-    const auto py_type = ValueToPyData(type);
-    MS_LOG(DEBUG) << "py_type: " << py_type;
-    auto res = fallback::ConvertPyObjectToPyExecute(root_graph_, py::str(py_type).cast<std::string>(), py_type, node);
-    fallback::SetRealType(res, type);
-    return res;
-  }
-
   AnfNodePtr ConvertValueNode(const ValueNodePtr &value_node, const ValuePtr &value) override {
     const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
     if (allow_fallback_runtime) {
@@ -1304,10 +1341,6 @@ class AfterOptARewriter : public BaseRewriter {
         return RebuildValueDict(root_graph_, value_node, value->cast<ValueDictionaryPtr>());
       } else if (value->isa<parse::InterpretedObject>()) {
         return ConvertInterpretedObjectValue(value_node, value->cast<parse::InterpretedObjectPtr>());
-      } else if (value->isa<Type>()) {
-        // If the type value node is used by Cast primitive, should not convert.
-        // Add convert next PR.
-        return nullptr;
       }
     }
     return nullptr;
@@ -1370,6 +1403,9 @@ class AfterOptARewriter : public BaseRewriter {
     // AbstractSequence, AbstractDict, AbstractRowTensor --> AbstractTuple.
     return ConvertToAbstractTuple(abs, 0);
   }
+
+ private:
+  bool vm_pipeline_{true};
 };
 
 // ===========================================================================
@@ -1447,7 +1483,12 @@ class ExportRewriter : public BaseRewriter {
     {prim::kPrimListGetItem, &ThisClass::ConvertListGetItemToTupleGetItem},
     {prim::kPrimListSetItem, &ThisClass::ConvertListSetItemToTupleSetItem},
   };
-  AnfNodePtr ConvertPrimitiveCNode(const CNodePtr &cnode, const PrimitivePtr &prim) override {
+  AnfNodePtr ConvertPrimitiveCNode(const CNodePtr &cnode) override {
+    // Get primitive from cnode.
+    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    if (prim == nullptr) {
+      return nullptr;
+    }
     // Find cnode converter by primitive.
     auto iter = converters_.find(prim);
     if (iter == converters_.end()) {
@@ -1553,13 +1594,13 @@ bool RewriterBeforeOptA(const FuncGraphPtr &root, const FuncGraphManagerPtr &man
   return rewriter.Execute();
 }
 
-bool RewriterAfterOptA(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource) {
+bool RewriterAfterOptA(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource, bool vm_pipeline) {
   MS_EXCEPTION_IF_NULL(root);
   MS_EXCEPTION_IF_NULL(resource);
   auto manager = resource->manager();
   MS_EXCEPTION_IF_NULL(manager);
   manager->AddFuncGraph(root);
-  AfterOptARewriter rewriter(root, manager);
+  AfterOptARewriter rewriter(root, manager, vm_pipeline);
   bool change = rewriter.Execute();
   if (rewriter.need_renormalized()) {
     abstract::AbstractBasePtrList new_args_spec;

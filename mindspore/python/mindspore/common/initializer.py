@@ -548,7 +548,7 @@ class Dirac(Initializer):
         for group in range(self.groups):
             for dim in range(min_dim):
                 if dimension == 3:
-                    data[group * out_channel_per_group + dim, dim, shapes[2]//2] = 1
+                    data[group * out_channel_per_group + dim, dim, shapes[2] // 2] = 1
                 elif dimension == 4:
                     data[group * out_channel_per_group + dim, dim, shapes[2] // 2, shapes[3] // 2] = 1
                 else:
@@ -772,8 +772,8 @@ def initializer(init, shape=None, dtype=mstype.float32):
 
             - `Tensor`: The tensor will be called to initialize tensor.
 
-        shape (Union[tuple, list, int]): The shape of the initialized tensor. Default: None.
-        dtype (:class:`mindspore.dtype`): The type of data in initialized tensor. Default: mindspore.float32.
+        shape (Union[tuple, list, int]): The shape of the initialized tensor. Default: ``None`` .
+        dtype (:class:`mindspore.dtype`): The type of data in initialized tensor. Default: ``mstype.float32`` .
 
     Returns:
         Tensor, return is Tensor object.

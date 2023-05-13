@@ -28,7 +28,7 @@ from mindspore.ops._utils import get_broadcast_shape
 from mindspore.common._utils import is_shape_unknown, is_dim_unknown
 from mindspore.ops.primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
 from mindspore import _checkparam as validator
-from mindspore._checkparam import _check_3d_int_or_tuple
+from mindspore._checkparam import _check_3d_int_or_tuple, is_pack_tensor
 from mindspore.common import dtype as mstype
 from mindspore.common._decorator import deprecated
 from mindspore.common.parameter import Parameter
@@ -357,7 +357,7 @@ class Cast(PrimitiveWithCheck):
                 data = x.data
                 if data.dtype == dtype:
                     return (True, x)
-            if isinstance(x, Tensor) and x.dtype == dtype:
+            if isinstance(x, Tensor) and x.dtype == dtype and not is_pack_tensor(x):
                 x = Tensor(x)
                 x.set_cast_dtype()
                 return (True, x)
@@ -370,12 +370,12 @@ class Cast(PrimitiveWithCheck):
             return None
         src_type = mstype.get_py_obj_dtype(x)
         validator.check_subclass("input_x", src_type,
-                                 [mstype.tensor, mstype.number], self.name)
+                                 [mstype.tensor_type, mstype.number], self.name)
         validator.check_subclass("type", dst_type, mstype.number, self.name)
 
-        if isinstance(src_type, type(mstype.tensor)):
+        if isinstance(src_type, type(mstype.tensor_type)):
             src_type = src_type.element_type()
-        if isinstance(dst_type, type(mstype.tensor)):
+        if isinstance(dst_type, type(mstype.tensor_type)):
             dst_type = dst_type.element_type()
 
         value = None
@@ -625,7 +625,7 @@ class Reshape(PrimitiveWithCheck):
             return None
 
         if isinstance(shape, (Tensor, Tensor_)):
-            validator.check_tensor_dtype_valid("shape", mstype.tensor_type(shape.dtype),
+            validator.check_tensor_dtype_valid("shape", mstype.TensorType(shape.dtype),
                                                [mstype.int32, mstype.int64], self.name)
             shape = shape.asnumpy().tolist()
         else:
@@ -997,6 +997,10 @@ class Gather(Primitive):
 
     Refer to :func:`mindspore.ops.gather` for more details.
 
+    Args:
+        batch_dims (int, optional): Specifies the number of batch dimensions.
+            It must be less than or euqal to the rank of `input_indices`. Default: ``0`` .
+
     Inputs:
         - **input_params** (Tensor) - The original Tensor. The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
         - **input_indices** (Tensor) - Index tensor to be sliced, the shape of tensor is :math:`(y_1, y_2, ..., y_S)`.
@@ -1067,7 +1071,7 @@ class GatherV2(PrimitiveWithCheck):
         self.init_prim_io_names(inputs=['params', 'indices', 'axis'], outputs=['output'])
 
     def __check__(self, params, indices, axis):
-        validator.check_subclass("params", params['dtype'], mstype.tensor, self.name)
+        validator.check_subclass("params", params['dtype'], mstype.tensor_type, self.name)
         validator.check_tensor_dtype_valid("indices", indices['dtype'], mstype.int_type, self.name)
         validator.check_subclass("axis", axis['dtype'], [mstype.number], self.name)
         axis_v = axis['value']
@@ -1114,7 +1118,7 @@ class SparseGatherV2(PrimitiveWithCheck):
         self.add_prim_attr('bprop_return_sparse', True)
 
     def __check__(self, params, indices, axis):
-        validator.check_subclass("params", params['dtype'], mstype.tensor, self.name)
+        validator.check_subclass("params", params['dtype'], mstype.tensor_type, self.name)
         validator.check_tensor_dtype_valid("indices", indices['dtype'], mstype.int_type, self.name)
         validator.check_subclass("axis", axis['dtype'], [mstype.number], self.name)
         axis_v = axis['value']
@@ -1582,17 +1586,17 @@ class MatrixBandPart(Primitive):
 
     Inputs:
         - **x** (Tensor) - Input tensor. :math:`(*, m, n)` where :math:`*` means, any number of additional dimensions.
-            The data type must be float16, float32, float64, int32 or int64.
+          The data type must be float16, float32, float64, int32 or int64.
         - **lower** (Union[int, Tensor]) - Number of subdiagonals to keep. The data type must be int32 or int64.
-            If negative, keep entire lower triangle.
+          If negative, keep entire lower triangle.
         - **upper** (Union[int, Tensor]) - Number of superdiagonals to keep. The data type must be int32 or int64.
-            If negative, keep entire upper triangle.
+          If negative, keep entire upper triangle.
 
     Outputs:
         Tensor, has the same type and shape as `x`.
 
     Supported Platforms:
-
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> matrix_band_part = ops.MatrixBandPart()
@@ -2013,12 +2017,11 @@ class InvertPermutation(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize InvertPermutation"""
-        self.set_const_prim(True)
 
     def __infer__(self, x):
         x_shp = x['shape']
         x_value = x['value']
-        if mstype._issubclass_(x['dtype'], mstype.tensor):  # pylint: disable=W0212
+        if mstype._issubclass_(x['dtype'], mstype.tensor_type):  # pylint: disable=W0212
             raise ValueError(f"For \'{self.name}\', the value of 'input_x' must be non-Tensor, but got {x['dtype']}")
         if x_value is None:
             raise ValueError(f"For '{self.name}', the value of 'input_x' can not be None, but got {x_value}.")
@@ -2058,8 +2061,8 @@ class Argmax(Primitive):
 
     Args:
         axis (int): Axis where the Argmax operation applies to. Default: ``-1`` .
-        output_type (:class:`mindspore.dtype`): An optional data type of ``mindspore.dtype.int32`` .
-            Default: ``mindspore.dtype.int32``.
+        output_type (:class:`mindspore.dtype`): An optional data type of ``mstype.int32`` .
+            Default: ``mstype.int32``.
 
     Inputs:
         - **input_x** (Tensor) - Input tensor. :math:`(N, *)` where :math:`*` means, any number of additional
@@ -2208,7 +2211,7 @@ class ArgMaxWithValue(Primitive):
         - If there are multiple maximum values, the index of the first maximum value is used.
         - The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "x".
 
-    Also see: func: `mindspore.ops.max`.
+    Also see :func:`mindspore.ops.max`.
 
     Args:
         axis (int): The dimension to reduce. Default: ``0`` .
@@ -2454,7 +2457,7 @@ class Tile(PrimitiveWithInfer):
             validator.check_positive_int(
                 multiple, "multiples[%d]" % i, self.name)
         validator.check_value_type(
-            "x[\'dtype\']", x["dtype"], mstype.tensor_type, self.name)
+            "x[\'dtype\']", x["dtype"], mstype.TensorType, self.name)
         out_shp, value = self._get_shape_and_range(x, multiples)
         shp = out_shp.get('shape', None)
         out = {'shape': shp,
@@ -2890,11 +2893,12 @@ def _get_stack_shape(value, x_shape, x_type, axis, prim_name):
     """for stack output shape"""
     validator.check_value_type("shape", x_shape, [tuple, list], prim_name)
     validator.check_int(len(x_shape), 1, validator.GE, "len of input_x", prim_name)
-    validator.check_subclass("input_x[0]", x_type[0], mstype.tensor, prim_name)
+    validator.check_subclass("input_x[0]", x_type[0], mstype.tensor_type, prim_name)
 
     out_n = len(x_shape)
     for i in range(1, out_n):
-        validator.check('x_type[%d]' % i, x_type[i], 'base', x_type[0], validator.EQ, prim_name, TypeError)
+        if x_type[i] != x_type[i-1]:
+            raise ValueError("For \'{}\', all types should be same, but got {}".format(prim_name, x_type))
 
     new_x_shape = []
     for i, shp in enumerate(x_shape):
@@ -3045,7 +3049,7 @@ class Unpack(PrimitiveWithInfer):
         self.axis = axis
 
     def __infer__(self, x):
-        validator.check_subclass("x", x['dtype'], mstype.tensor, self.name)
+        validator.check_subclass("x", x['dtype'], mstype.tensor_type, self.name)
         x_shape = list(x['shape'])
         dim = len(x_shape)
         validator.check_int_range(self.axis, -dim, dim, validator.INC_LEFT, 'axis value', self.name)
@@ -4203,7 +4207,7 @@ class ResizeNearestNeighborV2(Primitive):
 
     Args:
         align_corners (bool, optional): If ``True`` , the centers of the 4 corner pixels of the input and output
-            tensors are aligned, preserving the values at the corner pixels. Defaults: ``False`` .
+            tensors are aligned, preserving the values at the corner pixels. Default: ``False`` .
         half_pixel_centers (bool, optional): Whether half pixel center. If set to ``True`` ,
             `align_corners` should be False. Default: ``False`` .
         data_format (str, optional): An optional `string` that describes the
@@ -6010,12 +6014,13 @@ class Meshgrid(PrimitiveWithInfer):
     Refer to :func:`mindspore.ops.meshgrid` for more details.
 
     Args:
-        indexing (str, optional): Cartesian ('xy', default) or
+        indexing (str, optional): Cartesian ('xy') or
             matrix ('ij') indexing of output. Valid options: xy' or 'ij'. In the 2-D case with
             inputs of length `M` and `N`, the outputs are of shape :math:`(N, M)`
             for 'xy' indexing and :math:`(M, N)` for 'ij' indexing. In the 3-D
             case with inputs of length `M`, `N` and `P`, outputs are of shape
             :math:`(N, M, P)` for 'xy' indexing and :math:`(M, N, P)` for 'ij' indexing.
+            Default: 'xy'.
 
     Inputs:
         - **input** (Union[tuple]) - A Tuple of N 1-D Tensor objects.
@@ -6097,7 +6102,7 @@ class Meshgrid(PrimitiveWithInfer):
         return out_shape
 
     def infer_dtype(self, x_type):
-        validator.check_subclass("input[0]", x_type[0], mstype.tensor, self.name)
+        validator.check_subclass("input[0]", x_type[0], mstype.tensor_type, self.name)
         n = len(x_type)
         for i in range(1, n):
             validator.check('x_type[%d]' % i, x_type[i], 'base', x_type[0], validator.EQ, self.name, TypeError)
@@ -6261,7 +6266,6 @@ class EditDistance(Primitive):
     def __init__(self, normalize=True):
         """Initialize EditDistance"""
         self.normalize = validator.check_value_type("normalize", normalize, [bool], self.name)
-        self.set_const_input_indexes([2, 5])
 
 
 class TransShape(PrimitiveWithInfer):
@@ -6391,7 +6395,7 @@ class EmbeddingLookup(PrimitiveWithCheck):
         self.add_prim_attr('bprop_return_sparse', True)
 
     def __check__(self, params, indices, offset):
-        validator.check_subclass("params", params['dtype'], mstype.tensor, self.name)
+        validator.check_subclass("params", params['dtype'], mstype.tensor_type, self.name)
         validator.check_tensor_dtype_valid("indices", indices['dtype'], mstype.int_type, self.name)
         validator.check_subclass("offset", offset['dtype'], mstype.int_, self.name)
         indices_shp = indices['shape']
@@ -6498,7 +6502,7 @@ class Range(PrimitiveWithCheck):
 
     Args:
         maxlen (int, optional): Memory that can fit `maxlen` many elements
-            will be allocated for the output. Optional, must be positive, defaults to 1000000.
+            will be allocated for the output. Optional, must be positive. Default: 1000000.
             If the output has more than `maxlen` elements, a runtime error
             will occur.
 
@@ -7803,8 +7807,8 @@ class LogSpace(Primitive):
     Args:
         steps (int, optional): The steps must be a non-negative integer. Default: ``10`` .
         base (int, optional): The base must be a non-negative integer. Default: ``10`` .
-        dtype (mindspore.dtype, optional): The dtype of output, include ``mindspore.float16`` ,
-            ``mindspore.float32`` or ``mindspore.float64`` . Default: ``mindspore.float32`` .
+        dtype (mindspore.dtype, optional): The dtype of output, include ``mstype.float16`` ,
+            ``mstype.float32`` or ``mstype.float64`` . Default: ``mstype.float32`` .
 
     Inputs:
         - **start** (Tensor) - Start value of interval, with shape of 0-D,
@@ -7819,8 +7823,8 @@ class LogSpace(Primitive):
         TypeError: If `input` is not a Tensor.
         TypeError: If `steps` is not an int.
         TypeError: If `base` is not an int.
-        TypeError: If `dtype` is not mindspore.float16, mindspore.float32 or
-            mindspore.float64.
+        TypeError: If `dtype` is not mstype.float16, mstype.float32 or
+            mstype.float64.
         ValueError: If `steps` is not a non-negative integer.
         ValueError: If `base` is not a non-negative integer.
 
@@ -7828,9 +7832,9 @@ class LogSpace(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> logspace = ops.LogSpace(steps = 10, base = 10, dtype=mindspore.float32)
-        >>> start = Tensor(1, mindspore.float32)
-        >>> end = Tensor(10, mindspore.float32)
+        >>> logspace = ops.LogSpace(steps = 10, base = 10, dtype=mstype.float32)
+        >>> start = Tensor(1, mstype.float32)
+        >>> end = Tensor(10, mstype.float32)
         >>> output = logspace(start, end)
         >>> print(output)
         [1.e+01 1.e+02 1.e+03 1.e+04 1.e+05 1.e+06 1.e+07 1.e+08 1.e+09 1.e+10]

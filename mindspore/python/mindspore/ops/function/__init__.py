@@ -421,7 +421,13 @@ from .math_func import (
     nextafter,
     trace,
     zeta,
-    histc
+    histc,
+    fft,
+    fft2,
+    fftn,
+    ifft,
+    ifft2,
+    ifftn,
 )
 from .nn_func import (
     adaptive_avg_pool1d,
@@ -444,6 +450,7 @@ from .nn_func import (
     dropout1d,
     dropout2d,
     dropout3d,
+    dense,
     deformable_conv2d,
     fast_gelu,
     flip,

@@ -668,7 +668,6 @@ class SparseTensorDenseMatmul(Primitive):
         self.add_prim_attr('adjoint_b', self.adjoint_dt)
         validator.check_value_type("adjoint_st", adjoint_st, [bool], self.name)
         validator.check_value_type("adjoint_dt", adjoint_dt, [bool], self.name)
-        self.set_const_input_indexes([2])
 
 
 class CSRSparseMatrixToSparseTensor(Primitive):
@@ -2380,9 +2379,9 @@ class SparseCountSparseOutput(Primitive):
 
     Args:
         binary_output (bool) - If ``False`` , output the number of occurrences of each value,
-                               if ``True`` output 1 for orresponding values. Default ``False`` .
-        minlength(Scalar) - Int type minimum value to count, Default ``-1`` .
-        maxlength(Scalar) - Int type maximum value to count, Default ``-1`` .
+                               if ``True`` output 1 for orresponding values. Default: ``False`` .
+        minlength(Scalar) - Int type minimum value to count, Default: ``-1`` .
+        maxlength(Scalar) - Int type maximum value to count, Default: ``-1`` .
 
     Inputs:
         - **indices** (Tensor) - Tensor representing the position of the element in the sparse

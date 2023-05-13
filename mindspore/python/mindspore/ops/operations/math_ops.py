@@ -91,15 +91,15 @@ class _MathBinaryOp(_BinaryOp):
     def do_infer_dtype(x_dtype, y_dtype, valid_dtype=mstype.number_type, prim_name=None):
         """Staticmethod of infer dtype for _MathBinaryOp."""
         args_type = {"x": x_dtype, "y": y_dtype}
-        complex_types = [mstype.tensor_type(mstype.complex64), mstype.tensor_type(mstype.complex128)]
+        complex_types = [mstype.TensorType(mstype.complex64), mstype.TensorType(mstype.complex128)]
         if x_dtype in complex_types or y_dtype in complex_types:
             type_infer_dict = {
-                (mstype.complex64, mstype.complex64): mstype.tensor_type(mstype.complex64),
-                (mstype.complex64, mstype.float32): mstype.tensor_type(mstype.complex64),
-                (mstype.float32, mstype.complex64): mstype.tensor_type(mstype.complex64),
-                (mstype.complex128, mstype.complex128): mstype.tensor_type(mstype.complex128),
-                (mstype.complex128, mstype.float64): mstype.tensor_type(mstype.complex128),
-                (mstype.float64, mstype.complex128): mstype.tensor_type(mstype.complex128),
+                (mstype.complex64, mstype.complex64): mstype.TensorType(mstype.complex64),
+                (mstype.complex64, mstype.float32): mstype.TensorType(mstype.complex64),
+                (mstype.float32, mstype.complex64): mstype.TensorType(mstype.complex64),
+                (mstype.complex128, mstype.complex128): mstype.TensorType(mstype.complex128),
+                (mstype.complex128, mstype.float64): mstype.TensorType(mstype.complex128),
+                (mstype.float64, mstype.complex128): mstype.TensorType(mstype.complex128),
             }
             if (x_dtype.element_type(), y_dtype.element_type()) not in type_infer_dict.keys():
                 raise TypeError('Complex math binary op expecting Tensor [Complex64, Complex64],'
@@ -898,7 +898,7 @@ class ReduceAll(_Reduce):
 
     Args:
        keep_dims (bool): If ``True`` , keep these reduced dimensions and the length is 1.
-                         If ``False`` , don't keep these dimensions. Default : ``False`` .
+                         If ``False`` , don't keep these dimensions. Default: ``False`` .
 
     Inputs:
         - **x** (Tensor[bool]) - The input tensor. The dtype of the tensor to be reduced is bool.
@@ -953,7 +953,7 @@ class ReduceAny(_Reduce):
 
     Args:
        keep_dims (bool): If ``True`` , keep these reduced dimensions and the length is 1.
-                         If ``False`` , don't keep these dimensions. Default : ``False`` .
+                         If ``False`` , don't keep these dimensions. Default: ``False`` .
 
     Inputs:
         - **x** (Tensor[bool]) - The input tensor. The dtype of the tensor to be reduced is bool.
@@ -1008,7 +1008,7 @@ class ReduceMax(_Reduce):
 
     Args:
         keep_dims (bool): If ``True`` , keep these reduced dimensions and the length is 1.
-                          If ``False`` , don't keep these dimensions. Default : ``False`` .
+                          If ``False`` , don't keep these dimensions. Default: ``False`` .
 
     Inputs:
          - **x** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
@@ -1092,7 +1092,7 @@ class ReduceMin(_Reduce):
 
     Args:
         keep_dims (bool): If ``True`` , keep these reduced dimensions and the length is 1.
-                          If ``False`` , don't keep these dimensions. Default : ``False`` .
+                          If ``False`` , don't keep these dimensions. Default: ``False`` .
 
     Inputs:
         - **x** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
@@ -2842,7 +2842,7 @@ class Histogram(Primitive):
     Elements lower than min and higher than max are ignored.
 
     Args:
-        bins (int, optional): Number of histogram bins, optional. Default ``100`` . If specified, must be positive.
+        bins (int, optional): Number of histogram bins, optional. Default: ``100`` . If specified, must be positive.
         min (float, optional): An optional float of the lower end of the range (inclusive). Default value is ``0.0`` .
         max (float, optional): An optional float of the upper end of the range (inclusive). Default value is ``0.0`` .
 
@@ -2889,7 +2889,7 @@ class HistogramFixedWidth(PrimitiveWithInfer):
 
     Args:
         nbins (int): The number of histogram bins, the type is a positive integer.
-        dtype (str, optional): An optional attribute. The dtype must be str. Default: ``"int32"`` .
+        dtype (str, optional): An optional attribute. The dtype must be str. Default: ``'int32'`` .
 
     Inputs:
         - **x** (Tensor) - Numeric Tensor. Must be one of the following types: int32, float32, float16.
@@ -4013,7 +4013,7 @@ class _LogicBinaryOp(_BinaryOp):
         """Staticmethod of infer dtype for _LogicBinaryOp."""
         args_dtype = {"x": x_dtype, "y": y_dtype}
         validator.check_tensors_dtypes_same_and_valid(args_dtype, valid_type, prim_name)
-        return mstype.tensor_type(mstype.bool_)
+        return mstype.TensorType(mstype.bool_)
 
     def infer_dtype(self, x_dtype, y_dtype):
         return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, prim_name=self.name)
@@ -4740,7 +4740,8 @@ class NPUAllocFloatStatus(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize NPUAllocFloatStatus"""
-        logger.warning("The 'NPUAllocFloatStatus' operator will be deprecated in the future. Please don't use it.")
+        logger.warning("The 'NPUAllocFloatStatus' operator will be deprecated in the future, "
+                       "please use 'nn.TrainOneStepWithLossScaleCell' or 'amp.all_finite'.")
 
 
 class NPUGetFloatStatus(Primitive):
@@ -4810,7 +4811,8 @@ class NPUGetFloatStatus(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize NPUGetFloatStatus"""
-        logger.warning("The 'NPUGetFloatStatus' operator will be deprecated in the future. Please don't use it.")
+        logger.warning("The 'NPUGetFloatStatus' operator will be deprecated in the future, "
+                       "please use 'nn.TrainOneStepWithLossScaleCell' or 'amp.all_finite'.")
 
 
 class NPUClearFloatStatus(Primitive):
@@ -4874,7 +4876,8 @@ class NPUClearFloatStatus(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize NPUClearFloatStatus"""
-        logger.warning("The 'NPUClearFloatStatus' operator will be deprecated in the future. Please don't use it.")
+        logger.warning("The 'NPUClearFloatStatus' operator will be deprecated in the future,"
+                       "please use 'nn.TrainOneStepWithLossScaleCell' or 'amp.all_finite'.")
 
 
 class NPUGetFloatStatusV2(Primitive):
@@ -4923,9 +4926,10 @@ class NPUGetFloatStatusV2(Primitive):
         ...         self.get_status = NPUGetFloatStatusV2()
         ...         self.sub = ops.Sub()
         ...         self.neg = ops.Neg()
-        ...         self.not_equal = ops.NotEqual()
-        ...         self.reduce_any = ops.ReduceAny(keep_dims=False)
+        ...         self.equal = ops.Equal()
+        ...         self.reduce_all = ops.ReduceAll(keep_dims=False)
         ...         self.base = Tensor([0], dtype=ms.int32)
+        ...         self.logic_not = ops.LogicalNot()
         ...
         ...     def construct(self, x):
         ...         init = Tensor([0]*8, dtype=ms.int32)
@@ -4934,8 +4938,9 @@ class NPUGetFloatStatusV2(Primitive):
         ...         res = self.sub(x, self.neg(x))
         ...         init = ops.depend(init, res)
         ...         get_status = self.get_status(init)
-        ...         flag = self.not_equal(self.base, get_status)
-        ...         overflow = self.reduce_any(flag)
+        ...         flag = self.equal(self.base, get_status)
+        ...         overall_finite = self.reduce_all(flag)
+        ...         overflow = self.logic_not(overall_finite)
         ...         return overflow
         ...
         >>> value = 65504
@@ -5005,9 +5010,10 @@ class NPUClearFloatStatusV2(Primitive):
         ...         self.get_status = NPUGetFloatStatusV2()
         ...         self.sub = ops.Sub()
         ...         self.neg = ops.Neg()
-        ...         self.not_equal = ops.NotEqual()
-        ...         self.reduce_any = ops.ReduceAny(keep_dims=False)
+        ...         self.equal = ops.Equal()
+        ...         self.reduce_all = ops.ReduceAll(keep_dims=False)
         ...         self.base = Tensor([0], dtype=ms.int32)
+        ...         self.logic_not = ops.LogicalNot()
         ...
         ...     def construct(self, x):
         ...         init = Tensor([0]*8, dtype=ms.int32)
@@ -5016,8 +5022,9 @@ class NPUClearFloatStatusV2(Primitive):
         ...         res = self.sub(x, self.neg(x))
         ...         init = ops.depend(init, res)
         ...         get_status = self.get_status(init)
-        ...         flag = self.not_equal(self.base, get_status)
-        ...         overflow = self.reduce_any(flag)
+        ...         flag = self.equal(self.base, get_status)
+        ...         overall_finite = self.reduce_all(flag)
+        ...         overflow = self.logic_not(overall_finite)
         ...         return overflow
         ...
         >>> value = 65504
@@ -5914,7 +5921,7 @@ class BesselJ1(Primitive):
         >>> x = Tensor(np.array([0.5, 1., 2., 4.]), mindspore.float32)
         >>> output = bessel_j1(x)
         >>> print(output)
-        [0.24226846,  0.44005059,  0.57672481, -0.06604333]
+        [0.24226846  0.44005059  0.57672481  -0.06604333]
     """
 
     @prim_attr_register
@@ -6930,7 +6937,7 @@ class MatrixSolveLs(Primitive):
     path is typically 6-7 times slower than the fast path. If `fast` is `False` then `l2_regularizer` is ignored.
 
     Args:
-        fast (bool): An optional bool. Defaults to ``True`` .
+        fast (bool): An optional bool. Default: ``True`` .
 
     Inputs:
         - **matrix** (Tensor) -  A Tensor. Must be one of the following data types: float64, float32, complex64,
@@ -7469,7 +7476,7 @@ class Median(Primitive):
 
     Args:
         global_median (bool, optional): Whether the output tensor is the median of all
-            input tensor elements or not. Default: ``Fasle`` .
+            input tensor elements or not. Default: ``False`` .
         axis (int, optional): The specified dimension to compute median. Default: ``0`` .
         keep_dims (bool, optional): Whether the output tensor need to retain `axis` dimension or not.
             Default: ``False`` .
@@ -7963,7 +7970,7 @@ class FFTWithSize(Primitive):
         A tensor containing the complex-to-complex, real-to-complex or complex-to-real Fourier transform result.
 
     Raises:
-        TypeError: If the input type of FFT/IFFT/IRFF is not one of: complex64, complex128.
+        TypeError: If the input type of FFT/IFFT/IRFFT is not one of: complex64, complex128.
         TypeError: If the input type of RFFT is not one of: float32, float64.
         TypeError: If the input type is not Tensor.
         ValueError: If `x` dimension is less than signal_ndim.

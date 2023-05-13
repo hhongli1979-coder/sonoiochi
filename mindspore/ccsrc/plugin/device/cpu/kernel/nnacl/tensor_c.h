@@ -30,7 +30,4 @@ typedef struct TensorC {
   char *name_;  // only used in micro now.
 } TensorC;
 
-inline bool IsConst(const TensorC *tensor) {
-  return (tensor->category_ == ConstTensor || tensor->category_ == ConstScalar) && tensor->data_ != NULL;
-}
 #endif  // MINDSPORE_NNACL_TENSOR_C_H_

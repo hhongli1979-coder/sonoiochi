@@ -238,13 +238,13 @@ class COOTensor(COOTensor_):
     Args:
         indices (Tensor): A 2-D integer Tensor of shape :math:`(N, ndims)`,
             where N and ndims are the number of `values` and number of dimensions in
-            the COOTensor, respectively. Currently, `ndims` must be 2.
+            the COOTensor, respectively. Currently, `ndims` must be 2. Default: ``None`` .
             Please make sure that the indices are in range of the given shape.
         values (Tensor): A 1-D tensor of any type and shape :math:`(N)`, which
-            supplies the values for each element in `indices`.
+            supplies the values for each element in `indices`. Default: ``None`` .
         shape (tuple(int)): An integer tuple of size `ndims`,
-            which specifies the dense_shape of the sparse tensor.
-        coo_tensor (COOTensor): A COOTensor object.
+            which specifies the dense_shape of the sparse tensor. Default: ``None`` .
+        coo_tensor (COOTensor): A COOTensor object. Default: ``None`` .
 
     Returns:
         COOTensor, composed of `indices`, `values`, and `shape`.
@@ -817,7 +817,7 @@ class CSRTensor(CSRTensor_):
 
         Note:
             If right matrix is CSRTensor, currently only supports GPU backend.
-            if right matrix is Tensor, currently supports CPU backend with LLVM 12.0.1 or GPU backend.
+            If right matrix is Tensor, currently supports CPU backend with LLVM no lower than 12.0.1, and GPU backend.
 
         Args:
             matrix (Tensor or CSRTensor): A dense Tensor or CSRTensor,
@@ -919,9 +919,9 @@ class CSRTensor(CSRTensor_):
             >>> a = CSRTensor(indptr, indices, values_a, dense_shape)
             >>> b = CSRTensor(indptr, indices, values_b, dense_shape)
             >>> print(a.add(b, alpha, beta))
-                CSRTensor(shape=[2,4], dtype=Float32,
-                          indptr=Tensor(shape=[3], dtype=Int32, value = [0, 1, 2]),
-                          indices=Tensor(shape=[2], dtype=Int32, value = [0, 1]),
-                          values=Tensor(shape=[2], dtype=Float32, value = [3.0, 3.0]))
+                CSRTensor(shape=[2, 4], dtype=Float32, \
+                          indptr=Tensor(shape=[3], dtype=Int32, value=[0 1 2]), \
+                          indices=Tensor(shape=[2], dtype=Int32, value=[0 1]), \
+                          values=Tensor(shape=[2], dtype=Float32, value=[ 3.00000000e+00  3.00000000e+00]))
         """
         return tensor_operator_registry.get('csr_add')(self, b, alpha, beta)

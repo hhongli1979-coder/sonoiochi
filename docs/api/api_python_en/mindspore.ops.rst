@@ -29,6 +29,7 @@ Neural Network
     mindspore.ops.conv2d
     mindspore.ops.conv3d
     mindspore.ops.deformable_conv2d
+    mindspore.ops.dense
     mindspore.ops.dropout
     mindspore.ops.dropout1d
     mindspore.ops.dropout2d
@@ -401,6 +402,7 @@ Linear Algebraic Functions
     mindspore.ops.lu_unpack
     mindspore.ops.matmul
     mindspore.ops.matrix_solve
+    mindspore.ops.matrix_band_part
     mindspore.ops.matrix_diag
     mindspore.ops.matrix_diag_part
     mindspore.ops.matrix_set_diag
@@ -548,6 +550,7 @@ Array Operation
     mindspore.ops.reshape
     mindspore.ops.reverse
     mindspore.ops.reverse_sequence
+    mindspore.ops.roll
     mindspore.ops.scatter
     mindspore.ops.scatter_nd
     mindspore.ops.select
@@ -576,6 +579,7 @@ Array Operation
     mindspore.ops.tensor_split
     mindspore.ops.tile
     mindspore.ops.tril
+    mindspore.ops.triu
     mindspore.ops.transpose
     mindspore.ops.unbind
     mindspore.ops.unique

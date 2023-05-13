@@ -288,14 +288,19 @@ std::pair<bool, ShapeVector> Emitter::NeedReduce(const ShapeVector &shape, const
   return std::make_pair(need_reduce, out_shape);
 }
 
-std::pair<bool, ShapeVector> Emitter::NeedReduce(const NodePtr &shape, const NodePtr &axis, bool keep_dim,
-                                                 bool skip_mode) const {
-  auto [shape_success, shape_value] = GetIntList(shape);
+std::pair<bool, NodePtr> Emitter::NeedReduce(const NodePtr &shape, const NodePtr &axis, bool keep_dim,
+                                             bool skip_mode) const {
   auto [axis_success, axis_value] = GetIntList(axis);
-  if (shape_success && axis_success) {
-    return NeedReduce(shape_value, axis_value, keep_dim, skip_mode);
+  if (axis_success && skip_mode && axis_value.empty()) {
+    return std::make_pair(false, shape);
   }
-  ShapeVector v;
+  auto [shape_success, shape_value] = GetIntList(shape);
+  if (shape_success && axis_success) {
+    auto [need_reduce, shape_vec] = NeedReduce(shape_value, axis_value, keep_dim, skip_mode);
+    return std::make_pair(need_reduce, Value(shape_vec));
+  }
+
+  auto v = Value(ShapeVector{});
   return std::make_pair(true, v);
 }
 
@@ -337,39 +342,8 @@ NodePtr Emitter::Gather(const NodePtr &params, const NodePtr &indices, int64_t a
   return Gather(params, indices, Tensor(axis, kInt64), batch_dims);
 }
 
-namespace deprecated {
-class DeprecatedShapeCalcFunctor : public ShapeCalcFunctor {
- public:
-  // cppcheck-suppress unknownMacro
-  DECLARE_SHAPE_CALC(DeprecatedShapeCalcFunctor)
-  DeprecatedShapeCalcFunctor(const ShapeFunc &shape_func, const InferFunc &infer_func)
-      : ShapeCalcFunctor("DeprecatedShapeCalcFunctor"), shape_func_(shape_func), infer_func_(infer_func) {}
-
-  ShapeArray Calc(const ShapeArray &shape_array) const override {
-    MS_EXCEPTION_IF_NULL(shape_func_);
-    return shape_func_(shape_array);
-  }
-
-  std::vector<int64_t> Infer(const ShapeArray &shape_array, const HashSet<size_t> &unknown_inputs) const override {
-    MS_EXCEPTION_IF_NULL(infer_func_);
-    return infer_func_(shape_array, std::unordered_set<size_t>(unknown_inputs.begin(), unknown_inputs.end()));
-  }
-
- protected:
-  ShapeFunc shape_func_{nullptr};
-  InferFunc infer_func_{nullptr};
-};
-}  // namespace deprecated
-
-NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const deprecated::ShapeFunc &shape_func,
-                               const deprecated::InferFunc &infer_func,
-                               const std::vector<int64_t> &value_depend_indices) const {
-  auto functor = std::make_shared<deprecated::DeprecatedShapeCalcFunctor>(shape_func, infer_func);
-  return ShapeCalc(functor, inputs, value_depend_indices);
-}
-
 NodePtrList Emitter::ShapeCalc(const ShapeCalcFunctorPtr &functor, const NodePtrList &inputs,
-                               const std::vector<int64_t> &value_depend) const {
+                               const std::vector<int64_t> &value_depend, const ShapeValidFunc &valid_func) const {
   if (inputs.empty()) {
     MS_LOG(EXCEPTION) << "ShapeCalc got empty inputs";
   }
@@ -380,7 +354,8 @@ NodePtrList Emitter::ShapeCalc(const ShapeCalcFunctorPtr &functor, const NodePtr
     if (std::find(value_depend.begin(), value_depend.end(), static_cast<int64_t>(i)) == value_depend.end()) {
       // input[i]'s shape is used
       auto input_shape = inputs[i]->shape();
-      if (!IsDynamic(input_shape)) {
+      auto input_valid = valid_func ? valid_func(i, input_shape) : !IsDynamic(input_shape);
+      if (input_valid) {
         (void)const_args_indices.insert(i);
         const_args[i] = input_shape;
       }

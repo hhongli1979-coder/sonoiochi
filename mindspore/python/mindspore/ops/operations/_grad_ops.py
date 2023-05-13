@@ -2182,7 +2182,6 @@ class StridedSliceV2Grad(Primitive):
                  new_axis_mask=0,
                  shrink_axis_mask=0):
         """Initialize StridedSliceV2Grad"""
-        self.set_const_input_indexes([0])
         self.init_prim_io_names(inputs=['shapex', 'begin', 'end', 'strides', 'dy'], outputs=['output'])
 
 
@@ -2240,7 +2239,6 @@ class MirrorPadGrad(Primitive):
     @prim_attr_register
     def __init__(self, mode="REFLECT"):
         """Initialize MirrorPad"""
-        self.set_const_input_indexes([1])
         self.init_prim_io_names(inputs=['dy', 'paddings'], outputs=['output'])
         validator.check_string(mode, ['REFLECT', 'SYMMETRIC'], 'mode', self.name)
         self.mode = mode
@@ -2256,7 +2254,6 @@ class PadV3Grad(Primitive):
         self.init_prim_io_names(inputs=['x', 'paddings'], outputs=['y'])
         validator.check_string(mode, ['reflect', 'edge', 'circular'], 'mode', self.name)
         validator.check_bool(paddings_contiguous, "paddings_contiguous", self.name)
-        self.set_const_input_indexes([1])
         self.mode = mode
         self.paddings_contiguous = paddings_contiguous
 
@@ -2371,14 +2368,14 @@ class BasicLSTMCellCStateGrad(PrimitiveWithInfer):
         return (dgate_shape, dct_1_shape)
 
     def infer_dtype(self, c_dtype, dht_dtype, dct_dtype, it_dtype, jt_dtype, ft_dtype, ot_dtype, tanhct_dtype):
-        validator.check_subclass("c", c_dtype, [mstype.tensor], self.name)
-        validator.check_subclass("dht", dht_dtype, [mstype.tensor], self.name)
-        validator.check_subclass("dct", dct_dtype, [mstype.tensor], self.name)
-        validator.check_subclass("it", it_dtype, [mstype.tensor], self.name)
-        validator.check_subclass("jt", jt_dtype, [mstype.tensor], self.name)
-        validator.check_subclass("ft", ft_dtype, [mstype.tensor], self.name)
-        validator.check_subclass("ot", ot_dtype, [mstype.tensor], self.name)
-        validator.check_subclass("tanhct", tanhct_dtype, [mstype.tensor], self.name)
+        validator.check_subclass("c", c_dtype, [mstype.tensor_type], self.name)
+        validator.check_subclass("dht", dht_dtype, [mstype.tensor_type], self.name)
+        validator.check_subclass("dct", dct_dtype, [mstype.tensor_type], self.name)
+        validator.check_subclass("it", it_dtype, [mstype.tensor_type], self.name)
+        validator.check_subclass("jt", jt_dtype, [mstype.tensor_type], self.name)
+        validator.check_subclass("ft", ft_dtype, [mstype.tensor_type], self.name)
+        validator.check_subclass("ot", ot_dtype, [mstype.tensor_type], self.name)
+        validator.check_subclass("tanhct", tanhct_dtype, [mstype.tensor_type], self.name)
         validator.check_type_name("c", c_dtype, [mstype.float16, mstype.float32], self.name)
         validator.check_type_name("dht", dht_dtype, [mstype.float16, mstype.float32], self.name)
         validator.check_type_name("dct", dct_dtype, [mstype.float16, mstype.float32], self.name)
@@ -2411,9 +2408,9 @@ class BasicLSTMCellWeightGrad(PrimitiveWithInfer):
         return (dw_shape, db_shape)
 
     def infer_dtype(self, x_dtype, h_dtype, dgate_dtype):
-        validator.check_subclass("x", x_dtype, mstype.tensor, self.name)
-        validator.check_subclass("h", h_dtype, mstype.tensor, self.name)
-        validator.check_subclass("dgate", dgate_dtype, mstype.tensor, self.name)
+        validator.check_subclass("x", x_dtype, mstype.tensor_type, self.name)
+        validator.check_subclass("h", h_dtype, mstype.tensor_type, self.name)
+        validator.check_subclass("dgate", dgate_dtype, mstype.tensor_type, self.name)
         validator.check_type_name("x", x_dtype, [mstype.float16, mstype.float32], self.name)
         validator.check_type_name("h", h_dtype, [mstype.float16, mstype.float32], self.name)
         validator.check_type_name("dgate", dgate_dtype, [mstype.float16, mstype.float32], self.name)
@@ -2440,8 +2437,8 @@ class BasicLSTMCellInputGrad(PrimitiveWithInfer):
         return (dxt_shape, dht_shape)
 
     def infer_dtype(self, dgate_dtype, w_dtype):
-        validator.check_subclass("dgate", dgate_dtype, mstype.tensor, self.name)
-        validator.check_subclass("w", w_dtype, mstype.tensor, self.name)
+        validator.check_subclass("dgate", dgate_dtype, mstype.tensor_type, self.name)
+        validator.check_subclass("w", w_dtype, mstype.tensor_type, self.name)
         validator.check_type_name("dgate", dgate_dtype, [mstype.float16, mstype.float32], self.name)
         validator.check_type_name("w", w_dtype, [mstype.float16, mstype.float32], self.name)
         return (dgate_dtype, dgate_dtype)
