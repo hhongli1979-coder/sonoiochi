@@ -14,9 +14,32 @@
 # ============================================================================
 
 import pytest
+import numpy as np
 from mindspore import Tensor, jit, context
 
 context.set_context(mode=context.GRAPH_MODE)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_fallback_bool_tensor():
+    """
+    Feature: JIT Fallback
+    Description: Test bool() in fallback runtime
+    Expectation: No exception.
+    """
+    @jit
+    def foo():
+        x = Tensor([1, 2, 3]).asnumpy() - np.array([1, 2, 3])
+        y = all(x)
+        return bool(y)
+
+    out = foo()
+    print("out:", out)
+    assert not out
 
 
 @pytest.mark.skip(reason="No support yet.")

@@ -124,6 +124,17 @@ EvalResultPtr DoSignatureEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
   auto &func = do_signature->function();
   auto do_signature_func = dyn_cast_ptr<Primitive>(func);
   if (do_signature_func != nullptr) {
+    if (do_signature_func->name() == "isinstance") {
+      // Handle for DDE.
+      for (size_t i = 0; i < args_abs_list.size(); ++i) {
+        MS_EXCEPTION_IF_NULL(args_abs_list[i]);
+        if (args_abs_list[i]->isa<abstract::AbstractSequence>()) {
+          MS_LOG(DEBUG) << "Primitive \'IsInstance\' is consuming tuple/list arguments[" << i
+                        << "]: " << args_abs_list[i]->ToString();
+          SetSequenceElementsUseFlagsRecursively(args_abs_list[i], true);
+        }
+      }
+    }
     if (prims_to_skip_undetermined_infer.find(do_signature_func->name()) == prims_to_skip_undetermined_infer.end()) {
       auto res_abstract = EvalUndeterminedArgs(args_abs_list);
       if (res_abstract != nullptr) {

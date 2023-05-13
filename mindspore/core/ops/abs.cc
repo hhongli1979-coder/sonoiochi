@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -47,7 +47,9 @@ class AbsInfer : public abstract::OpInferBase {
     auto prim_name = primitive->name();
     (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, 1, prim_name);
     MS_EXCEPTION_IF_NULL(input_args[0]);
-    (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
+    if (!input_args[0]->isa<abstract::AbstractTensor>() && !input_args[0]->isa<abstract::AbstractScalar>()) {
+      MS_LOG(EXCEPTION) << "The type of Abs inputs only support Tensor and Scalar.";
+    }
     auto shape_element = input_args[0]->BuildShape();
     MS_EXCEPTION_IF_NULL(shape_element);
     return shape_element;
@@ -60,8 +62,9 @@ class AbsInfer : public abstract::OpInferBase {
     (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num,
                                              prim_name);
     auto x_type = input_args[0]->BuildType();
-    (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, common_valid_types_with_complex_and_bool,
-                                                     prim->name());
+    if (!input_args[0]->isa<abstract::AbstractTensor>() && !input_args[0]->isa<abstract::AbstractScalar>()) {
+      MS_LOG(EXCEPTION) << "The type of Abs inputs only support Tensor and Scalar.";
+    }
     return x_type;
   }
 

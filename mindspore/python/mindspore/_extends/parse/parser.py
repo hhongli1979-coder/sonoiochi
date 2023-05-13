@@ -1048,6 +1048,14 @@ class Parser:
         logger.debug(f"The name '{var}' is an undefined symbol.")
         return None, None
 
+    def get_module_name(self, var: str):
+        """Get module name in global namespace."""
+        if var in self.global_namespace:
+            value = self.global_namespace[var]
+            if is_third_party_module(value):
+                return value.__name__
+        return None
+
     def analyze_super(self, class_type_node, subclass_instance):
         """Analyze super and return a class instance."""
         sub_class = type(subclass_instance)

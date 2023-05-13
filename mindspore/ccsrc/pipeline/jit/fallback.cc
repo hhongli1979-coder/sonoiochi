@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "include/common/utils/python_adapter.h"
+#include "include/common/utils/convert_utils_py.h"
 #include "utils/log_adapter.h"
 #include "ops/core_ops.h"
 #include "pipeline/jit/debug/trace.h"
@@ -410,6 +411,47 @@ std::string GeneratePyExecuteScriptForSubscript(const std::string &value, const 
   }
   MS_LOG(DEBUG) << "Generate new script for SubScript: " << res;
   return res;
+}
+
+py::object CallPythonPushGlobalParams(const py::object &dict) {
+  constexpr auto python_mod_parse = "mindspore._extends.parse";  // The same as PYTHON_MOD_PARSE_MODULE[]
+  py::module mod = python_adapter::GetPyModule(python_mod_parse);
+  constexpr auto python_merge_dict = "merge_global_params";
+  return python_adapter::CallPyModFn(mod, python_merge_dict, dict);
+}
+
+void FuncGraphToPyData(const ValueDictionaryPtr &value_dict, py::object *global_params_dict) {
+  MS_EXCEPTION_IF_NULL(value_dict);
+  MS_EXCEPTION_IF_NULL(global_params_dict);
+  for (const auto &element : value_dict->value()) {
+    const auto &element_name = element.first;
+    const auto &element_abs = element.second;
+    if (element_abs->IsFromTypeId(FuncGraph::kTypeId)) {
+      auto fg = element_abs->cast<FuncGraphPtr>();
+      MS_EXCEPTION_IF_NULL(fg);
+      auto wrapper_obj = fg->python_obj();
+      if (wrapper_obj != nullptr && wrapper_obj->isa<parse::PyObjectWrapper>()) {
+        auto fn_py_obj = wrapper_obj->cast_ptr<parse::PyObjectWrapper>()->obj();
+        (*global_params_dict)[ValueToPyData(element_name)] = fn_py_obj;
+        MS_LOG(DEBUG) << "Found python function object for " << element_name << ", add it to global dict.";
+      }
+    }
+  }
+  return;
+}
+
+bool ContainsAnyType(const AbstractBasePtr &abs) {
+  if (abs->isa<abstract::AbstractSequence>()) {
+    auto seq_abs = abs->cast_ptr<abstract::AbstractSequence>();
+    const auto &elements = seq_abs->elements();
+    for (size_t item_index = 0; item_index < elements.size(); ++item_index) {
+      const auto &item_abs = elements[item_index];
+      if (ContainsAnyType(item_abs)) {
+        return true;
+      }
+    }
+  }
+  return abs->isa<abstract::AbstractAny>();
 }
 }  // namespace fallback
 }  // namespace mindspore

@@ -1030,6 +1030,77 @@ class AfterOptARewriter : public BaseRewriter {
     {prim::kPrimScalarCast, &ThisClass::ConvertScalarCast},
     {prim::kPrimMakeSlice, &ThisClass::ConvertMakeSlice}};
 
+  using PrimitiveScriptMap = std::unordered_map<PrimitivePtr, string, PrimitiveHasher, PrimitiveEqual>;
+
+  const PrimitiveScriptMap builtin_functions_prim_names = {{prim::kPrimIsInstance, "isinstance"}};
+
+  const PrimitiveScriptMap compares_prim_scripts = {{prim::kPrimIs_, "is"}, {prim::kPrimIsNot, "is not"}};
+
+  AnfNodePtr ConvertPyExecute(const CNodePtr &cnode, string name, bool is_builtin) const {
+    const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
+    if (!allow_fallback_runtime) {
+      return nullptr;
+    }
+    const auto &fg = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    bool exist_any_type = false;
+    for (auto input : cnode->inputs()) {
+      auto input_abs = input->abstract();
+      if (fallback::ContainsAnyType(input_abs)) {
+        exist_any_type = true;
+        break;
+      }
+    }
+    // Only process the node that have a PyExecute node(the abstract is AbstractAny).
+    if (!exist_any_type) {
+      return nullptr;
+    }
+
+    string name_in_args = name;
+    if (name == "is not") {
+      name_in_args = "is_not";
+    }
+    std::string script;
+    std::string internal_arg;
+    size_t arg_nums = cnode->inputs().size() - 1;
+    if (is_builtin) {
+      script = name + "(";
+      for (size_t index = 1; index < arg_nums; ++index) {
+        internal_arg = "__internal_" + name + "_arg__" + std::to_string(index);
+        script = script + internal_arg + ", ";
+      }
+      string last_input = "__internal_" + name + "_arg__" + std::to_string(arg_nums);
+      script = script + last_input + ")";
+    } else {
+      // compare node only has two input: a is b
+      string internal_arg_1 = "__internal_" + name_in_args + "_arg__1";
+      string internal_arg_2 = "__internal_" + name_in_args + "_arg__2";
+      script = internal_arg_1 + " " + name + " " + internal_arg_2;
+    }
+    vector<AnfNodePtr> keys_tuple_node_inputs{NewValueNode(prim::kPrimMakeTuple)};
+    vector<AnfNodePtr> values_tuple_node_inputs{NewValueNode(prim::kPrimMakeTuple)};
+    for (size_t index = 1; index < arg_nums; ++index) {
+      internal_arg = "__internal_" + name_in_args + "_arg__" + std::to_string(index);
+      auto key_node = NewValueNode(std::make_shared<StringImm>(internal_arg));
+      auto value_node = cnode->input(index);
+      (void)keys_tuple_node_inputs.emplace_back(key_node);
+      (void)values_tuple_node_inputs.emplace_back(value_node);
+    }
+    string last_input = "__internal_" + name_in_args + "_arg__" + std::to_string(arg_nums);
+    (void)keys_tuple_node_inputs.emplace_back(NewValueNode(std::make_shared<StringImm>(last_input)));
+    (void)values_tuple_node_inputs.emplace_back(cnode->input(arg_nums));
+    auto script_node = NewValueNode(std::make_shared<StringImm>(script));
+    auto keys_tuple_node = fg->NewCNodeInOrder(keys_tuple_node_inputs);
+    auto values_tuple_node = fg->NewCNodeInOrder(values_tuple_node_inputs);
+    keys_tuple_node->set_debug_info(cnode->debug_info());
+    values_tuple_node->set_debug_info(cnode->debug_info());
+    auto pyexecute_node =
+      fg->NewCNodeInOrder({NewValueNode(prim::kPrimPyExecute), script_node, keys_tuple_node, values_tuple_node});
+    MS_LOG(DEBUG) << "Convert: " << cnode->DebugString() << " -> " << pyexecute_node->DebugString();
+    pyexecute_node->set_debug_info(cnode->debug_info());
+    return pyexecute_node;
+  }
+
   // Convert ValueNode<None> to PyExecute("None", ("None"), ("None")).
   AnfNodePtr ConvertNoneToPyExecute(const FuncGraphPtr &func_graph) {
     MS_EXCEPTION_IF_NULL(func_graph);
@@ -1049,7 +1120,7 @@ class AfterOptARewriter : public BaseRewriter {
   }
 
   // Convert ValueNode<ClassType> to PyExecute("type", ("None"), ("None")).
-  AnfNodePtr ConvertClassTypeToPyExecute(const FuncGraphPtr &func_graph, const ClassTypePtr &clt) {
+  AnfNodePtr ConvertClassTypeToPyExecute(const FuncGraphPtr &func_graph, const ClassTypePtr &clt) const {
     MS_EXCEPTION_IF_NULL(func_graph);
     MS_EXCEPTION_IF_NULL(clt);
     const auto &class_name = clt->name();
@@ -1180,11 +1251,15 @@ class AfterOptARewriter : public BaseRewriter {
   void CheckCNodeInputsHasClassType(const CNodePtr &cnode) {
     MS_EXCEPTION_IF_NULL(cnode);
     const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
-    const auto &cur_func = cnode->func_graph();
-    if (!allow_fallback_runtime ||
-        (!IsPrimitiveCNode(cnode, prim::kPrimMakeTuple) && !IsPrimitiveCNode(cnode, prim::kPrimPyExecute))) {
+    if (!allow_fallback_runtime) {
       return;
     }
+    const PrimitiveSet has_class_type_prims = {prim::kPrimPyExecute, prim::kPrimMakeTuple, prim::kPrimIsInstance};
+    PrimitivePtr prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    if (prim != nullptr && has_class_type_prims.find(prim) == has_class_type_prims.end()) {
+      return;
+    }
+    const auto &cur_func = cnode->func_graph();
     if (IsPrimitiveCNode(cnode, prim::kPrimPyExecute)) {
       constexpr auto num_three = 3;
       const auto &inputs = cnode->inputs();
@@ -1237,6 +1312,16 @@ class AfterOptARewriter : public BaseRewriter {
     }
     ConvertValueInputToPyExecute(cnode);
     CheckCNodeInputsHasClassType(cnode);
+
+    auto builtin_functions_iter = builtin_functions_prim_names.find(prim);
+    auto compares_iter = compares_prim_scripts.find(prim);
+    bool is_builtin = (builtin_functions_iter != builtin_functions_prim_names.end());
+    if (is_builtin) {
+      return ConvertPyExecute(cnode, builtin_functions_iter->second, is_builtin);
+    } else if (compares_iter != compares_prim_scripts.end()) {
+      return ConvertPyExecute(cnode, compares_iter->second, false);
+    }
+
     // Find cnode converter by primitive.
     auto iter = converters_.find(prim);
     if (iter == converters_.end()) {

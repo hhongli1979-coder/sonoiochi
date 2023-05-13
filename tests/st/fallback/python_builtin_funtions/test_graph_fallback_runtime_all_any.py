@@ -71,13 +71,12 @@ def test_fallback_any_dict():
     assert out[0] and out[1]
 
 
-@pytest.mark.skip(reason="No support yet.")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_fallback_all_asnumpy():
+def test_fallback_all_any_asnumpy():
     """
     Feature: JIT Fallback
     Description: Test all(numpy.array) in fallback runtime
@@ -88,11 +87,10 @@ def test_fallback_all_asnumpy():
     def foo():
         x = Tensor(np.array([0, 1, 2, 3]))
         y = x.asnumpy()
-        y[0] = 1
-        return all(x), all(y)
+        return all(x), any(y)
 
     out = foo()
-    assert out[0] and out[1]
+    assert not out[0] and out[1]
 
 
 @pytest.mark.skip(reason="No support yet.")
@@ -101,7 +99,7 @@ def test_fallback_all_asnumpy():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_fallback_any_asnumpy():
+def test_fallback_any_all_asnumpy_modify():
     """
     Feature: JIT Fallback
     Description: Test any(numpy.array) in fallback runtime
@@ -113,7 +111,7 @@ def test_fallback_any_asnumpy():
         x = Tensor(np.array([0, 1, 2, 3]))
         y = x.asnumpy()
         y[0] = 1
-        return any(x), any(y)
+        return any(x), all(y)
 
     out = foo()
     assert out[0] and out[1]
