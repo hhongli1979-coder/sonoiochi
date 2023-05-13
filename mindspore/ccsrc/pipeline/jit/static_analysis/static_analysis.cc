@@ -809,7 +809,6 @@ void AnalysisEngine::Clear() {
   constructors_app_.clear();
   continued_evals_.clear();
   dyn_len_args_.clear();
-  root_func_graph_ = nullptr;
   root_context_ = nullptr;
 }
 
