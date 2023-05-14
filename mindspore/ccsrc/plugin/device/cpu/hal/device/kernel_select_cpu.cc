@@ -286,10 +286,12 @@ void SetKernelBuildInfoWithSelectedAttr(const CNodePtr &kernel_node, const kerne
   }
   SetKernelBuildInfo(input_formats, input_types, output_formats, output_types, kernel_node.get());
   if (selected_kernel_attr.GetSkipCheck()) {
+    SetKernelObjectTypeBuildInfoForSkipCheckNode(selected_kernel_attr, kernel_node);
     auto kernel_build_info = AnfAlgo::GetSelectKernelBuildInfo(kernel_node);
     kernel_build_info->SetOpType(kernel::OpType::SKIP);
+  } else {
+    kernel::SetKernelObjectTypeWithSelectedAttr(kernel_node, selected_kernel_attr);
   }
-  kernel::SetKernelObjectTypeWithSelectedAttr(kernel_node, selected_kernel_attr);
   kernel::UnfoldKernelBuildInfo(kernel_node);
   if (!common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, kernel_node)) {
     kernel::SetDynamicInputSizeAttr(kernel_node);
