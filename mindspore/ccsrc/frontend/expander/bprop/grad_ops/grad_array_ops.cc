@@ -226,7 +226,7 @@ NodePtr CalcNumSegment(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr
   MS_EXCEPTION_IF_NULL(ib);
   MS_EXCEPTION_IF_NULL(x);
   MS_EXCEPTION_IF_NULL(axis);
-  auto num_segment = ib->ShapeCalc(g_calc_num_segment, {x, axis}, {1})[0];
+  auto num_segment = ib->ShapeCalc(g_calc_num_segment, {x, axis}, {kIndex1})[0];
   if (num_segment->isa<ValueNode>()) {
     auto num_segment_value = GetIntList(num_segment);
     MS_EXCEPTION_IF_CHECK_FAIL(num_segment_value.size() == 1,
@@ -376,7 +376,7 @@ REG_FUNCTOR("ShapeCalc_ResizeNearestNeighborV2", ResizeNearestNeighborV2ShapeCal
 NodePtr CalBatchGather(const BpropIRBuilder *ib, const NodePtr &values, const NodePtr &indices, const NodePtr &x,
                        int64_t axis, int64_t batch_dims) {
   auto reshape_shape =
-    ib->ShapeCalc(g_gather_reshape, {values, indices, x, ib->Tensor(axis), ib->Tensor(batch_dims)}, {3, 4});
+    ib->ShapeCalc(g_gather_reshape, {values, indices, x, ib->Tensor(axis), ib->Tensor(batch_dims)}, {kIndex3, kIndex4});
   constexpr size_t reshape_size = 4;
   MS_EXCEPTION_IF_CHECK_FAIL(reshape_shape.size() == reshape_size, "reshape_shape should equal to 4.");
   auto values_reshape = reshape_shape[0];
@@ -1412,7 +1412,7 @@ DEF_PURE_SHAPE_CALC(g_transpose)
 REG_BPROP_BUILDER("Transpose").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   auto perm = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
-  auto res_perm = ib->ShapeCalc(g_transpose, {perm}, {0})[0];
+  auto res_perm = ib->ShapeCalc(g_transpose, {perm}, {kIndex0})[0];
   return {ib->Transpose(dout, res_perm), ib->ZerosLike(perm)};
 });
 
@@ -1458,7 +1458,7 @@ REG_BPROP_BUILDER("Tile").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto input_multiples = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
-  auto calc_res = ib->ShapeCalc(g_tile, {x, input_multiples}, {1});
+  auto calc_res = ib->ShapeCalc(g_tile, {x, input_multiples}, {kIndex1});
   auto r_shape = calc_res[0];
   auto axis = calc_res[1];
   auto dout_reshaped = ib->Reshape(dout, r_shape);
