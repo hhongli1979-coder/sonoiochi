@@ -38,6 +38,7 @@
 #include "plugin/device/ascend/optimizer/ge/tensorshape_for_ge.h"
 #include "plugin/device/ascend/optimizer/ge/convert_data_depend_to_control_depend.h"
 #include "plugin/device/ascend/optimizer/ge/adam_weight_decay_fission.h"
+#include "plugin/device/ascend/optimizer/ge/add_depend_for_all_gather.h"
 
 namespace mindspore {
 namespace opt {
@@ -69,6 +70,7 @@ void GeOptimization(const FuncGraphPtr &func_graph, const std::string &phase_pre
   pm->AddPass(std::make_shared<opt::DropoutForGE>());
   pm->AddPass(std::make_shared<opt::DropoutGradForGE>());
   pm->AddPass(std::make_shared<opt::LambFissionGe>());
+  pm->AddPass(std::make_shared<opt::AddDependForAllGather>());
   pm->AddPass(std::make_shared<opt::ClipByNormFissionGe>());
   pm->AddPass(std::make_shared<opt::GeTensorArrayAddFlowCond1>());
   pm->AddPass(std::make_shared<opt::GeTensorArrayAddFlowCond2>());
