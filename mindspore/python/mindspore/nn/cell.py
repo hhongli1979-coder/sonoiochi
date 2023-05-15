@@ -149,6 +149,7 @@ class Cell(Cell_):
         self._has_config_recompute = False
         self._user_parameters = []
         self._dynamic_shape_inputs = None
+        self._dynamic_rank_inputs = None
         self.saved_dynamic_shape = None
         self._jit_config_dict = dict()
         self.grad_ops_label = False
@@ -919,15 +920,20 @@ class Cell(Cell_):
             args (tuple): Args of the Cell object.
             kwargs (dict): Kwargs of the Cell object.
         """
-        if self._dynamic_shape_inputs is None:
+        if self._dynamic_shape_inputs is None and self._dynamic_rank_inputs is None:
             _cell_graph_executor.compile(self, phase=self.phase,
                                          jit_config_dict=self._jit_config_dict, *args, **kwargs)
-        else:
+        elif self._dynamic_shape_inputs is not None and self._dynamic_rank_inputs is None:
             self._check_compile_dynamic_shape(self._dynamic_shape_inputs, args)
             self.saved_dynamic_shape = self._dynamic_shape_inputs
             _cell_graph_executor.compile(self, *self._dynamic_shape_inputs, phase=self.phase,
                                          jit_config_dict=self._jit_config_dict, **kwargs)
             logger.debug("Compiled Graph with dynamic shape")
+        else:
+            self._check_compile_dynamic_shape(self._dynamic_rank_inputs, args)
+            _cell_graph_executor.compile(self, *self._dynamic_rank_inputs, phase=self.phase,
+                                         jit_config_dict=self._jit_config_dict, **kwargs)
+            logger.debug("Compiled Graph with dynamic rank")
 
     def compile_and_run(self, *args, **kwargs):
         """
@@ -2200,6 +2206,42 @@ class Cell(Cell_):
         for op in all_ops:
             op.place(role, rank_id)
 
+    def _set_dyn_inputs(self, *inputs):
+        """
+        Save dynamic inputs for computation graph. The number of inputs should be the same with that of the
+        datasets. The inputs can be Tensor of dynamic rank, dynamic shape or static shape.
+
+        Args:
+            inputs (tuple): Inputs of the Cell object.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
+        Examples:
+            >>> class reluNet(nn.Cell):
+            ...     def __init__(self):
+            ...         super(reluNet, self).__init__()
+            ...         self.relu = nn.ReLU()
+            ...     def construct(self, x):
+            ...         return self.relu(x)
+            >>>
+            >>> net = reluNet()
+            >>> input_dyn = Tensor(shape=[-2], dtype=ms.float32)
+            >>> net._set_dyn_inputs(input_dyn)
+            >>> input1 = Tensor(np.random.random([3, 10]), dtype=ms.float32)
+            >>> output = net(input1)
+        """
+        if self.grad_ops_label:
+            logger.warning(f'For Cell, _set_dyn_inputs must be set before the gradient function of the network is '
+                           f'generated.')
+        for ele in inputs:
+            if isinstance(ele, str):
+                raise TypeError(f"For element in '_set_dyn_inputs', the type must not be str.")
+        self._dynamic_rank_inputs = inputs
+        self._check_construct_args(*inputs)
+        if context._get_mode() == context.PYNATIVE_MODE:
+            _pynative_executor.set_dynamic_input(self)
+
     def _check_dynamic_tensor(self, set_input, net_input, index):
         """
         Check if tensor is correctly set for dynamic shape.
@@ -2223,14 +2265,17 @@ class Cell(Cell_):
             raise TypeError(
                 f"For 'set_inputs' and tuple(list) in 'set_inputs',the dtype of {index + 1}th input must be the same "
                 f"as network's input, but got 'set_inputs': {set_input.dtype} and network's input: {net_input.dtype}.")
-        if net_input.dim() != 0 and set_input.dim() != net_input.dim():
-            raise ValueError(
-                f"For 'set_inputs' and tuple(list) in 'set_inputs',the dims of {index + 1}th input must be the same as "
-                f"network's input, but got 'set_inputs': {set_input.dim()} and network's input: {net_input.dim()}.")
-        if not all([ele1 in (-1, ele2) for ele1, ele2 in zip(set_input.shape, net_input.shape)]):
-            raise ValueError(
-                f"For 'set_inputs' and tuple(list) in 'set_inputs',the shape of {index + 1}th input must be the same "
-                f"as network's input, but got 'set_inputs': {set_input.shape} and network's input: {net_input.shape}.")
+        if -2 not in set_input.shape:
+            if net_input.dim() != 0 and set_input.dim() != net_input.dim():
+                raise ValueError(
+                    f"For 'set_inputs' and tuple(list) in 'set_inputs',the dims of {index + 1}th input must be the "
+                    f"same as network's input, but got 'set_inputs': {set_input.dim()} and network's input: "
+                    f"{net_input.dim()}.")
+            if not all([ele1 in (-1, ele2) for ele1, ele2 in zip(set_input.shape, net_input.shape)]):
+                raise ValueError(
+                    f"For 'set_inputs' and tuple(list) in 'set_inputs',the shape of {index + 1}th input must be the "
+                    f"same as network's input, but got 'set_inputs': {set_input.shape} and network's input: "
+                    f"{net_input.shape}.")
 
     def _check_compile_dynamic_shape(self, set_inputs, net_inputs):
         """
