@@ -36,6 +36,7 @@
 #include "plugin/device/ascend/optimizer/enhancer/add_placeholder_for_dynamic_gru.h"
 #include "plugin/device/ascend/optimizer/enhancer/add_placeholder_for_dynamic_rnn.h"
 #include "plugin/device/ascend/optimizer/ge/tensorshape_for_ge.h"
+#include "plugin/device/ascend/optimizer/ge/adam_weight_decay_fission.h"
 
 namespace mindspore {
 namespace opt {
@@ -55,6 +56,7 @@ void GeOptimization(const FuncGraphPtr &func_graph, const std::string &phase_pre
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>("ge_optimization_pm");
   pm->AddPass(std::make_shared<opt::BatchNormTransform>());
+  pm->AddPass(std::make_shared<AdamWeightDecayFissionGE>());
   auto env_train = common::GetEnv("MS_GE_TRAIN");
   if (env_train == "1" && phase_prefix != "eval") {
     pm->AddPass(std::make_shared<opt::SparseSoftmaxCrossEntropyWithLogitsSplitCond1>());
