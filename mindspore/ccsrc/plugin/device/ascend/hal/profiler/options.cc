@@ -35,9 +35,15 @@ namespace ascend {
 std::string GetOutputPath() {
   auto ascend_profiler = Profiler::GetInstance(kAscendDevice);
   MS_EXCEPTION_IF_NULL(ascend_profiler);
-  const std::string options_str = ascend_profiler->GetProfilingOptions();
+  std::string options_str = ascend_profiler->GetProfilingOptions();
   nlohmann::json options_json;
   try {
+    if (options_str.empty()) {
+      options_str = std::string(std::getenv("PROFILING_OPTIONS"));
+      if (options_str.empty()) {
+        return "";
+      }
+    }
     options_json = nlohmann::json::parse(options_str);
   } catch (nlohmann::json::parse_error &e) {
     MS_LOG(EXCEPTION) << "Parse profiling option json failed, error:" << e.what();
