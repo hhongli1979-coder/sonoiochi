@@ -33,8 +33,8 @@
 
 namespace mindspore {
 namespace fallback {
-AnfNodePtr ConvertPyObjectToPyExecute(const FuncGraphPtr &fg, const std::string &key, const py::object value,
-                                      const AnfNodePtr &node) {
+AnfNodePtr GeneratePyExecuteFromOyObject(const FuncGraphPtr &fg, const std::string &key, const py::object value,
+                                         const AnfNodePtr &node) {
   auto value_node_key = key;
   (void)value_node_key.erase(
     std::remove_if(value_node_key.begin(), value_node_key.end(), [](char c) { return !std::isalnum(c); }),
@@ -55,15 +55,21 @@ AnfNodePtr ConvertPyObjectToPyExecute(const FuncGraphPtr &fg, const std::string 
   // Build new CNode for value node.
   ValuePtrList keys({std::make_shared<StringImm>(value_node_key)});
   ValuePtrList values({std::make_shared<StringImm>(value_node_key)});
-  const auto interpreted_cnode = fg->NewCNode({NewValueNode(prim::kPrimPyExecute), NewValueNode(script_str),
-                                               NewValueNode(std::make_shared<ValueTuple>(keys)),
-                                               NewValueNode(std::make_shared<ValueTuple>(values))});
+  const auto py_execute_cnode = fg->NewCNode({NewValueNode(prim::kPrimPyExecute), NewValueNode(script_str),
+                                              NewValueNode(std::make_shared<ValueTuple>(keys)),
+                                              NewValueNode(std::make_shared<ValueTuple>(values))});
   constexpr auto debug_recursive_level = 2;
   MS_LOG(DEBUG) << "original node: " << node->DebugString(debug_recursive_level)
-                << ", interpreted_cnode: " << interpreted_cnode->DebugString(debug_recursive_level);
-  interpreted_cnode->set_debug_info(node->debug_info());
-  fg->ReplaceInOrder(node, interpreted_cnode);
-  return interpreted_cnode;
+                << ", py_execute_cnode: " << py_execute_cnode->DebugString(debug_recursive_level);
+  py_execute_cnode->set_debug_info(node->debug_info());
+  return py_execute_cnode;
+}
+
+AnfNodePtr ConvertPyObjectToPyExecute(const FuncGraphPtr &fg, const std::string &key, const py::object value,
+                                      const AnfNodePtr &node) {
+  auto py_execute_cnode = GeneratePyExecuteFromOyObject(fg, key, value, node);
+  fg->ReplaceInOrder(node, py_execute_cnode);
+  return py_execute_cnode;
 }
 
 AnfNodePtr ConvertInterpretedObjectToPyExecute(const FuncGraphPtr &fg, const ValuePtr &value, const AnfNodePtr &node) {

@@ -175,6 +175,16 @@ class PyExecuteInitializer {
         const auto &infer_shape = std::make_shared<abstract::Shape>(tensor->shape());
         return abstract::MakeAbstract(infer_shape, tensor->Dtype());
       }
+      if (py::isinstance<py::list>(output) && fallback::CheckNeedListToRawMemory(py::list(output))) {
+        ValuePtr converted_res = nullptr;
+        bool converted = parse::ConvertData(output, &converted_res);
+        if (converted) {
+          auto ret_list = converted_res->ToAbstract();
+          auto ret = std::make_shared<abstract::AbstractTuple>(ret_list->cast<abstract::AbstractListPtr>()->elements());
+          MS_LOG(ERROR) << "Result abstract is: " << ret->ToString();
+          return ret;
+        }
+      }
     } catch (const py::error_already_set &e) {
       auto error_type_name = py::cast<std::string>(python_adapter::GetPyObjAttr(e.type(), "__name__"));
       auto error_iter = exception_types_map.find(error_type_name);

@@ -2130,7 +2130,7 @@ EvalResultPtr PyExecuteEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abst
     MS_LOG(DEBUG) << "preset_type: " << preset_type->ToString();
     const auto &shape = fallback::GetRealShape<AnfNode, BaseShape>(current_interpret_node);
     MS_LOG(DEBUG) << "shape: " << shape->ToString();
-    res = std::make_shared<AbstractTensor>(preset_type, shape);
+    res = MakeAbstract(shape, preset_type);
   } else {
     res = std::make_shared<AbstractAny>();
     // Set input type for caller.

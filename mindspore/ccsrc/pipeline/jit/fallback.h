@@ -43,6 +43,8 @@ std::string GeneratePyExecuteScriptForBinOrComp(const std::string &left, const s
 std::string GeneratePyExecuteScriptForUnary(const std::string &operand, const std::string &op);
 std::string GeneratePyExecuteScriptForSubscript(const std::string &value, const std::string &slice, bool is_slice);
 
+AnfNodePtr GeneratePyExecuteFromOyObject(const FuncGraphPtr &fg, const std::string &key, const py::object value,
+                                         const AnfNodePtr &node);
 AnfNodePtr ConvertPyObjectToPyExecute(const FuncGraphPtr &fg, const std::string &key, const py::object value,
                                       const AnfNodePtr &node);
 AnfNodePtr ConvertInterpretedObjectToPyExecute(const FuncGraphPtr &fg, const ValuePtr &value, const AnfNodePtr &node);

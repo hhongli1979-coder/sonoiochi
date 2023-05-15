@@ -886,6 +886,48 @@ class AfterOptARewriter : public BaseRewriter {
     return new_dict_node;
   }
 
+  // MakeList(x1, x2, ...) --> PyExecute('[x1, x2, ...]', ...)
+  AnfNodePtr ConvertMakeList(const CNodePtr &node) const {
+    const auto &fg = node->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+
+    auto abs = node->abstract();
+    MS_EXCEPTION_IF_NULL(abs);
+    auto list_abs = abs->cast<abstract::AbstractListPtr>();
+    MS_EXCEPTION_IF_NULL(list_abs);
+
+    const auto &inputs = node->inputs();
+    constexpr auto internal_element_str_prefix = "__internal_list_element_";
+    std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
+    std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
+    std::stringstream script_buffer;
+    script_buffer << "[";
+    for (size_t i = 1; i < inputs.size(); ++i) {
+      if (IsValueNode<None>(inputs[i])) {
+        script_buffer << "None, ";
+        continue;
+      }
+      std::string cur_element = internal_element_str_prefix + std::to_string(i) + "_";
+      (void)key_value_names_list.emplace_back(NewValueNode(cur_element));
+      (void)key_value_list.emplace_back(inputs[i]);
+      script_buffer << cur_element << ", ";
+    }
+    script_buffer << "]";
+    const std::string &script = script_buffer.str();
+    const auto script_str = std::make_shared<StringImm>(script);
+    const auto key_value_name_tuple = fg->NewCNode(key_value_names_list);
+    const auto key_value_tuple = fg->NewCNode(key_value_list);
+    auto res = fg->NewCNodeInOrder(
+      {NewValueNode(prim::kPrimPyExecute), NewValueNode(script_str), key_value_name_tuple, key_value_tuple});
+    res->set_debug_info(node->debug_info());
+    // Set real type and shape
+    fallback::SetRealType(res, list_abs->BuildType());
+    fallback::SetRealShape(res, list_abs->BuildShape());
+
+    MS_LOG(ERROR) << "Convert make_list node to PyExecute node: " << res->DebugString();
+    return res;
+  }
+
   // raise(string, keys, values, io) --> PyExecute(string, keys, values, io)
   AnfNodePtr ConvertRaise(const CNodePtr &cnode) const {
     const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
@@ -1079,6 +1121,7 @@ class AfterOptARewriter : public BaseRewriter {
     {prim::kPrimCOOTensorGetDenseShape, &ThisClass::ConvertSparseGetAttrToTupleGetItem},
     {prim::kPrimDictGetItem, &ThisClass::ConvertDictGetItem},
     {prim::kPrimDictSetItem, &ThisClass::ConvertDictSetItem},
+    {prim::kPrimMakeList, &ThisClass::ConvertMakeList},
     {prim::kPrimMakeDict, &ThisClass::ConvertMakeDict},
     {prim::kPrimRaise, &ThisClass::ConvertRaise},
     {prim::kPrimScalarCast, &ThisClass::ConvertScalarCast},
@@ -1383,6 +1426,32 @@ class AfterOptARewriter : public BaseRewriter {
     return make_dict_node;
   }
 
+  /*AnfNodePtr RebuildValueList(const FuncGraphPtr &fg, const ValueNodePtr &value_node) {
+    MS_EXCEPTION_IF_NULL(fg);
+
+    auto abs = value_node->abstract();
+    MS_EXCEPTION_IF_NULL(abs);
+    auto list_abs = abs->cast<abstract::AbstractListPtr>();
+    MS_EXCEPTION_IF_NULL(list_abs);
+
+    if (!list_abs->has_list_py_obj()) {
+      MS_LOG(ERROR) << "List ValueNode: " << value_node->DebugString()
+                    << " do not have python object, do not convert to PyExecute.";
+      return nullptr;
+    }
+    py::list list_object = *(list_abs->list_py_obj<py::list>());
+
+    // Generate PyExecute node: __list_object__
+    const std::string list_obj_str_prefix = "__list_py_object_";
+    auto list_obj_str = list_obj_str_prefix + (std::string)py::str(list_object) + "_";
+    auto res = fallback::GeneratePyExecuteFromOyObject(fg, list_obj_str, list_object, value_node);
+
+    // Set real type and shape
+    fallback::SetRealType(res, list_abs->BuildType());
+    fallback::SetRealShape(res, list_abs->BuildShape());
+    return res;
+  }*/
+
   AnfNodePtr ConvertInterpretedObjectValue(const ValueNodePtr &node, const parse::InterpretedObjectPtr &value) const {
     // Convert InterpretedObject value node to PyExecute CNode.
     return fallback::ConvertInterpretedObjectToPyExecute(root_graph_, value, node);
@@ -1395,6 +1464,8 @@ class AfterOptARewriter : public BaseRewriter {
         return RebuildValueDict(root_graph_, value_node, value->cast<ValueDictionaryPtr>());
       } else if (value->isa<parse::InterpretedObject>()) {
         return ConvertInterpretedObjectValue(value_node, value->cast<parse::InterpretedObjectPtr>());
+      //} else if (value->isa<ValueList>()) {
+      //  return RebuildValueList(root_graph_, value_node);
       }
     }
     return nullptr;

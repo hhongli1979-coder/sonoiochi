@@ -38,5 +38,29 @@ void PushPyExecuteOutput(const py::object &output) {
   MS_LOG(DEBUG) << "output: " << output;
   py_execute_output_queue.push(output);
 }
+
+bool CheckNeedListToRawMemory(const py::list& obj) {
+  // List should not be passed to raw memory if:
+  //   1. List is empty.
+  //   2. List is nested.
+  //   3. List contains element which is not Tensor or scalar.
+  if (py::len(obj) == 0) {
+    return false;
+  }
+  bool is_nested = std::any_of(obj.begin(), obj.end(), [](const auto &element) {
+    return py::isinstance<py::list>(element) || py::isinstance<py::tuple>(element);
+  });
+  if (is_nested) {
+    return false;
+  }
+  bool is_unsupported_element = std::any_of(obj.begin(), obj.end(), [](const auto &element) {
+    return !py::isinstance<py::bool_>(element) && !py::isinstance<py::int_>(element) &&
+           !py::isinstance<py::float_>(element) && !py::isinstance<tensor::Tensor>(element);
+  });
+  if (is_unsupported_element) {
+    return false;
+  }
+  return true;
+}
 }  // namespace fallback
 }  // namespace mindspore
