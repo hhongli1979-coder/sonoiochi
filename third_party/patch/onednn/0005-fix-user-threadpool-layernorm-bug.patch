@@ -1,0 +1,74 @@
+Index: src/cpu/simple_layer_normalization.cpp
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/src/cpu/simple_layer_normalization.cpp b/src/cpu/simple_layer_normalization.cpp
+--- a/src/cpu/simple_layer_normalization.cpp	(revision 3d53cd3f17ce7ca365c980f0e1e50359751ca038)
++++ b/src/cpu/simple_layer_normalization.cpp	(revision 102bf65f98a83755c8d1a6fc5aa3aa98a94cba76)
+@@ -156,6 +156,7 @@
+                 engine, stat_md(), &reordered_stat_md_, reorder_pd_));
+     }
+ 
++    nthr_ = dnnl_get_max_threads();
+     init_scratchpad();
+     return status::success;
+ }
+@@ -193,8 +194,10 @@
+         diff_scaleshift = scratchpad.template get<float>(key_lnorm_tmp_diff_ss);
+ 
+     const int max_nthr = dnnl_get_max_threads();
++    const int init_max_nthr = pd()->nthr_;
++    const int curr_nthr = std::min(max_nthr, init_max_nthr);
+ 
+-    parallel(max_nthr, [&](int ithr, int nthr) {
++    parallel(curr_nthr, [&](int ithr, int nthr) {
+         dim_t N_start = 0, N_end = 0;
+         balance211(N, nthr, ithr, N_start, N_end);
+         const int block_size = N_end - N_start;
+@@ -213,15 +216,15 @@
+ 
+     parallel_nd(C, [&](dim_t c) {
+         float diff_gamma = 0, diff_beta = 0;
+-        for (dim_t n = 0; n < max_nthr; n++) {
++        for (dim_t n = 0; n < curr_nthr; n++) {
+             diff_gamma += reduce[C * n + c];
+-            diff_beta += reduce[C * max_nthr + C * n + c];
++            diff_beta += reduce[C * curr_nthr + C * n + c];
+         }
+         diff_scaleshift[c] = diff_gamma;
+         diff_scaleshift[C + c] = diff_beta;
+     });
+ 
+-    parallel(max_nthr, [&](int ithr, int nthr) {
++    parallel(curr_nthr, [&](int ithr, int nthr) {
+         dim_t N_start = 0, N_end = 0;
+         balance211(N, nthr, ithr, N_start, N_end);
+         const int block_size = N_end - N_start;
+Index: src/cpu/simple_layer_normalization.hpp
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/src/cpu/simple_layer_normalization.hpp b/src/cpu/simple_layer_normalization.hpp
+--- a/src/cpu/simple_layer_normalization.hpp	(revision 3d53cd3f17ce7ca365c980f0e1e50359751ca038)
++++ b/src/cpu/simple_layer_normalization.hpp	(revision 102bf65f98a83755c8d1a6fc5aa3aa98a94cba76)
+@@ -172,6 +172,7 @@
+ 
+         std::unique_ptr<primitive_desc_t> reorder_pd_;
+         memory_desc_t reordered_stat_md_;
++        int nthr_; // To not exceed the limit in execute used for set up.
+ 
+     private:
+         void init_scratchpad() {
+@@ -183,8 +184,8 @@
+                 scratchpad.template book<float>(
+                         key_lnorm_tmp_var, across_axis());
+             }
+-            scratchpad.template book<float>(key_lnorm_reduction,
+-                    2 * norm_axis() * dnnl_get_max_threads());
++            scratchpad.template book<float>(
++                    key_lnorm_reduction, 2 * norm_axis() * nthr_);
+             scratchpad.template book<float>(
+                     key_lnorm_tmp_diff_ss, 2 * norm_axis());
+             if (reordered_stat_md_ != *stat_md() && !stats_are_tmp()) {
