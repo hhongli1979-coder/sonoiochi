@@ -3721,7 +3721,7 @@ def tensor_scatter_min(input_x, indices, updates):
 
 def tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none"):
     """
-    Updates the value of the input tensor through the reduction operation.
+    Updates the value of the input Tensor through specified reduction operation.
 
     tensor_scatter_elements takes three inputs data, updates, and indices of the same rank r >= 1,
     an optional attribute axis that identifies an axis of data (default is 0),  and another optional attribute reduction
@@ -3747,15 +3747,15 @@ def tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none")
         - On Ascend, the data type of `input_x` must be float16 or float32.
 
     .. note::
-        If some values of the `indices` are out of bound, instead of raising an index error,
-        the corresponding `updates` will not be updated to `input_x`.
+        If some values of the `indices` exceed the upper or lower bounds of the index of `input_x`, instead of raising
+        an index error, the corresponding `updates` will not be updated to `input_x`.
 
     Args:
-        input_x (Tensor): The target tensor. The rank of `input` must be at least 1.
-        indices (Tensor): The index to do add operation whose data type must be mindspore.int32 or
-          mindspore.int64. Same rank as input_x. And accepted range is [-s, s) where s is the size along axis.
-        updates (Tensor): The tensor doing the add operation with `input_x`, has the same type as input_x,
-          and update.shape should be equal to indices.shape.
+        input_x (Tensor): The target tensor. The rank must be at least 1.
+        indices (Tensor): The index of `input_x` to do add operation whose data type must be mindspore.int32 or
+            mindspore.int64. Same rank as  `input_x`. And accepted range is [-s, s) where s is the size along axis.
+        updates (Tensor): The tensor doing the add operation with `input_x`, has the same type as `input_x` and
+            the same shape as `indices`.
         axis (int): Which axis to scatter. Accepted range is [-r, r) where r = rank(input_x). Default: ``0``.
         reduction (str): Which reduction operation to scatter, supports ``"none"`` , ``"add"`` . Default: ``"none"``.
 
