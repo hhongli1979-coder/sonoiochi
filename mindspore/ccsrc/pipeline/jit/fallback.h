@@ -17,12 +17,15 @@
 #ifndef MINDSPORE_CCSRC_PIPELINE_JIT_FALLBACK_H_
 #define MINDSPORE_CCSRC_PIPELINE_JIT_FALLBACK_H_
 
+#include <string>
 #include "ir/anf.h"
 
 namespace mindspore {
 AnfNodePtr ConvertInterpretedObjectToPyExecute(const FuncGraphPtr &fg, const ValuePtr &value, const AnfNodePtr &node);
 
 TypePtr GetJitAnnotationTypeFromComment(const AnfNodePtr &node);
+
+std::string MakeRaiseKey(const int index);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_PIPELINE_JIT_FALLBACK_H_

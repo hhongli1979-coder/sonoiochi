@@ -19,6 +19,7 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_FALLBACK_REWRITRER_H_
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_FALLBACK_REWRITRER_H_
 
+#include <vector>
 #include "ir/anf.h"
 #include "frontend/operator/ops.h"
 #include "ir/manager.h"
@@ -33,6 +34,11 @@ bool RewriterBeforeOptA(const FuncGraphPtr &root, const FuncGraphManagerPtr &man
 bool RewriterAfterOptA(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource);
 bool OrderPyExecuteAfterRewriter(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource);
 bool RewriterForExport(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource);
+struct KeyValueInfo {
+  int num_str = 0;
+  std::vector<AnfNodePtr> keys;
+  std::vector<AnfNodePtr> values;
+};
 }  // namespace opt
 }  // namespace mindspore
 
