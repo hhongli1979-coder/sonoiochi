@@ -1375,6 +1375,7 @@ COMMON_EXPORT bool IsOneOfHWSpecialFormat(const std::string &format);
 COMMON_EXPORT bool IsOneOfFormat(const std::string &format);
 COMMON_EXPORT bool IsOneOfServerFormatC04(const std::string &format);
 COMMON_EXPORT bool IsOneOfDynRankNeedPadShape(const std::string &format);
+COMMON_EXPORT void DisplayAscendSpecialFormats();
 
 COMMON_EXPORT size_t GetSystemMemorySize(const std::string &key);
 

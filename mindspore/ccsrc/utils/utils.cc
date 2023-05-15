@@ -24,6 +24,10 @@ namespace mindspore {
 namespace {
 constexpr size_t kKBToByte = 1024;
 constexpr size_t kLineMaxSize = 1024;
+static const std::set<std::string> kHWSpecialFormatSet = {
+  kOpFormat_FRACTAL_Z_3D,   kOpFormat_NC1KHKWHWC0, kOpFormat_NC1HWC0,       kOpFormat_FRAC_NZ,
+  kOpFormat_C1HWNCoC0,      kOpFormat_NC1HWC0_C04, kOpFormat_FRACTAL_Z_C04, kOpFormat_FRACTAL_ZN_LSTM,
+  kOpFormat_FRACTAL_ZN_RNN, kOpFormat_NDC1HWC0,    kOpFormat_FRAC_Z};
 }  // namespace
 bool IsOneOfPosteriorOperator(const std::string &name) {
   static const std::set<std::string> kPosteriorOperatorSet = {kPullOpName};
@@ -188,13 +192,21 @@ bool IsOneOfComputeDepend(const std::string &name) {
 }
 
 bool IsOneOfHWSpecialFormat(const std::string &format) {
-  static const std::set<std::string> kHWSpecialFormatSet = {
-    kOpFormat_FRACTAL_Z_3D,   kOpFormat_NC1KHKWHWC0, kOpFormat_NC1HWC0,       kOpFormat_FRAC_NZ,
-    kOpFormat_C1HWNCoC0,      kOpFormat_NC1HWC0_C04, kOpFormat_FRACTAL_Z_C04, kOpFormat_FRACTAL_ZN_LSTM,
-    kOpFormat_FRACTAL_ZN_RNN, kOpFormat_NDC1HWC0,    kOpFormat_FRAC_Z};
-
   auto iter = kHWSpecialFormatSet.find(format);
   return iter != kHWSpecialFormatSet.end();
+}
+
+void DisplayAscendSpecialFormats() {
+  std::ostringstream buffer;
+  auto iter = kHWSpecialFormatSet.begin();
+  while (iter != kHWSpecialFormatSet.end()) {
+    buffer << iter->data();
+    iter++;
+    if (iter != kHWSpecialFormatSet.end()) {
+      buffer << "\n";
+    }
+  }
+  MS_LOG(INFO) << buffer.str();
 }
 
 bool IsOneOfFormat(const std::string &format) {
@@ -218,9 +230,9 @@ bool IsOneOfServerFormatC04(const std::string &format) {
 }
 
 bool IsOneOfDynRankNeedPadShape(const std::string &format) {
-  const std::set<std::string> kOpFormats = {kOpFormat_NC1HWC0,      kOpFormat_NDC1HWC0,      kOpFormat_FRAC_Z,
-                                            kOpFormat_NDC1HWC0,     kOpFormat_C1HWNCoC0,     kOpFormat_NC1HWC0_C04,
-                                            kOpFormat_FRACTAL_Z_3D, kOpFormat_FRACTAL_Z_C04, kOpFormat_NCDHW};
+  static const std::set<std::string> kOpFormats = {
+    kOpFormat_NC1HWC0,     kOpFormat_NDC1HWC0,     kOpFormat_FRAC_Z,        kOpFormat_NDC1HWC0, kOpFormat_C1HWNCoC0,
+    kOpFormat_NC1HWC0_C04, kOpFormat_FRACTAL_Z_3D, kOpFormat_FRACTAL_Z_C04, kOpFormat_NCDHW};
   return kOpFormats.find(format) != kOpFormats.end();
 }
 

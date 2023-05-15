@@ -106,6 +106,7 @@
 #include "plugin/device/ascend/optimizer/format_type/change_axis_of_reduce_kernel.h"
 #include "plugin/device/ascend/optimizer/format_type/convert_cast_format.h"
 #include "plugin/device/ascend/optimizer/format_type/set_fracz_group_attr.h"
+#include "plugin/device/ascend/optimizer/format_type/insert_trans_data_v2.h"
 #include "backend/common/pass/getitem_tuple.h"
 #include "backend/common/pass/optimize_dependence.h"
 #include "backend/common/pass/erase_visit_attr.h"
@@ -311,7 +312,8 @@ void AscendDataLayout(const std::shared_ptr<session::KernelGraph> &kernel_graph)
     data_layout_pm->AddPass(std::make_shared<MergeCastToOp>());
     data_layout_pm->AddPass(std::make_shared<ConvertCastFormat>());
     data_layout_pm->AddPass(std::make_shared<EraseVisitAttr>());
-    data_layout_pm->AddPass(std::make_shared<InsertTransOp>());
+    // data_layout_pm->AddPass(std::make_shared<InsertTransOp>());
+    data_layout_pm->AddPass(std::make_shared<InsertTransDataV2>());
     data_layout_pm->AddPass(std::make_shared<GetitemTuple>());
   }
   data_layout_pm->AddPass(std::make_shared<EraseVisitAttr>());
