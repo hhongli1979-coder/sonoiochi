@@ -86,8 +86,11 @@ static inline void PRelu4x16(const float *in, float *out, const float *cur_slope
 }
 #endif
 
-void PRelu(const float *input, float *output, const float *slope, int start, int end, int channel) {
+void PRelu(const void *input_data, void *output_data, const void *slope_data, int start, int end, int channel) {
   int i = start;
+  const float *input = (const float *)input_data;
+  float *output = (float *)output_data;
+  const float *slope = (const float *)slope_data;
 #ifdef ENABLE_ARM64
   for (; i < end - 3; i += 4) {
     const float *cur_in = input + i * channel;
@@ -134,8 +137,10 @@ void PRelu(const float *input, float *output, const float *slope, int start, int
   }
 }
 
-void PReluShareChannel(const float *input, float *output, float slope, int start, int end) {
+void PReluShareChannel(const void *input_data, void *output_data, float slope, int start, int end) {
   int i = start;
+  const float *input = (const float *)input_data;
+  float *output = (float *)output_data;
 #if defined(ENABLE_AVX)
 #define mask_offset 30
   for (; i <= end - C8NUM; i += C8NUM) {
