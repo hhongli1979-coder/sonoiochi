@@ -569,7 +569,7 @@ DEF_PURE_SHAPE_CALC(g_sumgrad_shapecalc)
     return {x_rank, x_rank};
   });
 NodePtr SumGrad(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &axis, const NodePtr &dout) {
-  auto calc_res = ib->ShapeCalc(g_sumgrad_shapecalc, {x, axis}, {1});
+  auto calc_res = ib->ShapeCalc(g_sumgrad_shapecalc, {x, axis}, {kIndex1});
   const size_t cal_num = 2;
   if (calc_res.size() != cal_num) {
     MS_LOG(EXCEPTION) << "Number of ShapeCalc should be 2, but got " << calc_res.size();
@@ -594,7 +594,7 @@ DEF_PURE_SHAPE_CALC(g_min_or_max_grad)
   });
 NodePtr MinOrMaxGrad(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &axis, const NodePtr &out,
                      const NodePtr &dout) {
-  auto output_shape_kept_dims = ib->ShapeCalc(g_min_or_max_grad, {x, axis}, {1})[0];
+  auto output_shape_kept_dims = ib->ShapeCalc(g_min_or_max_grad, {x, axis}, {kIndex1})[0];
   auto y = ib->Reshape(out, output_shape_kept_dims);
   auto grad = ib->Reshape(dout, output_shape_kept_dims);
   auto indicators = ib->Cast(ib->Equal(y, x), ib->GetDtype(grad));

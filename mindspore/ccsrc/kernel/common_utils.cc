@@ -1410,6 +1410,20 @@ std::string FetchPrintInfoByKernelAttr(KernelAttr selected_kernel_attr) {
   return attr_info;
 }
 
+void SetKernelObjectTypeBuildInfoForSkipCheckNode(const KernelAttr &attr, const AnfNodePtr &kernel_node) {
+  auto keep_tuple_target = attr.GetKeepTuple();
+  auto get_kernel_obj_func = [keep_tuple_target](const ApplyTarget &tat, const std::vector<TypeId> &type_ids) {
+    if ((keep_tuple_target == ApplyTarget::kInOut && tat != ApplyTarget::kNone) || keep_tuple_target == tat) {
+      return kernel::TypeIdToKernelObjectType(type_ids);
+    }
+    return kernel::TypeIdToKernelObjectTypeForTupleUnfold(type_ids);
+  };
+
+  auto input_object_types = get_kernel_obj_func(ApplyTarget::kIn, AnfAlgo::GetAllInputObjectType(kernel_node));
+  auto output_object_types = get_kernel_obj_func(ApplyTarget::kOut, AnfAlgo::GetAllOutputObjectType(kernel_node));
+  kernel::SetKernelObjectTypeBuildInfo(kernel_node, input_object_types, output_object_types);
+}
+
 void SetKernelObjectTypeBuildInfo(const AnfNodePtr &kernel_node,
                                   const std::vector<KernelObjectType> &input_kernel_object_types,
                                   const std::vector<KernelObjectType> &output_kernel_object_types) {
@@ -1633,6 +1647,11 @@ KernelAttr &KernelAttr::AddSkipCheckAttr(const bool &skip_check) {
   return *this;
 }
 
+KernelAttr &KernelAttr::AddKeepTuple(const ApplyTarget &keep_tuple_target) {
+  keep_tuple_target_ = keep_tuple_target;
+  return *this;
+}
+
 KernelAttr &KernelAttr::AddOutInRef(size_t output_index, size_t input_index) {
   out_in_ref_map_[output_index] = input_index;
   return *this;
@@ -1668,6 +1687,24 @@ void KernelAttr::SetOutputAttrList(const std::vector<DataType> &addr_list) {
 std::ostream &operator<<(std::ostream &os, KernelAttr kernel_attr) {
   std::stringstream ss;
   ss << "[Kernel Attr] all same: " << kernel_attr.GetAllSame();
+  if (kernel_attr.GetSkipCheck()) {
+    ss << ", skip check: true";
+  }
+  if (auto keep_tuple_tat = kernel_attr.GetKeepTuple(); keep_tuple_tat != ApplyTarget::kNone) {
+    switch (keep_tuple_tat) {
+      case ApplyTarget::kIn:
+        ss << ", keep tuple target: inputs";
+        break;
+      case ApplyTarget::kOut:
+        ss << ", keep tuple target: outputs";
+        break;
+      case ApplyTarget::kInOut:
+        ss << ", keep tuple target: inputs and outputs";
+        break;
+      default:
+        MS_EXCEPTION(TypeError) << "Type for keep tuple target failed, got " << keep_tuple_tat << "!";
+    }
+  }
   size_t input_num = kernel_attr.GetInputSize();
   if (input_num > 0) {
     ss << ", input(";

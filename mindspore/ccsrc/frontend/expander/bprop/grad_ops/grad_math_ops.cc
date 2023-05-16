@@ -1192,7 +1192,7 @@ REG_BPROP_BUILDER("ReduceProd").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   if (ib->GetShape(x).empty()) {
     return {SumGrad(ib, x, axis, dout), ib->ZerosLike(axis)};
   }
-  auto res = ib->ShapeCalc(g_reduce_prod, {x, axis}, {1});
+  auto res = ib->ShapeCalc(g_reduce_prod, {x, axis}, {kIndex1});
   dout = ib->Reshape(dout, res[0]);
   auto grad = ib->Tile(dout, res[1]);
   auto permuted = ib->Transpose(x, res[3]);
