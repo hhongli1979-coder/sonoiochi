@@ -103,6 +103,22 @@ void ReduceSum(const T *in, T *out, size_t start, size_t end, TransposeIterator 
   *out = value;
 }
 
+template <>
+void ReduceSum(const bool *in, bool *out, size_t start, size_t end, TransposeIterator *iter) {
+  bool value = *out;
+  if (iter != nullptr) {
+    for (size_t i = start; i < end; i++) {
+      value |= in[iter->GetPos()];
+      iter->GenNextPos();
+    }
+  } else {
+    for (size_t i = start; i < end; i++) {
+      value |= in[i];
+    }
+  }
+  *out = value;
+}
+
 template <typename T>
 void ReduceMean(const T *in, T *out, size_t start, size_t end, TransposeIterator *iter) {
   ReduceSum(in, out, start, end, iter);
@@ -291,6 +307,9 @@ void ReduceCpuKernelFunc<T>::ChooseFunc(const std::string &kernel_name_) {
     } else if (kernel_name_ == kReduceProd) {
       reduce_type_ = ReduceFuncType::kReduceProdType;
       reduce_func_ = ReduceProd<T>;
+    } else if (kernel_name_ == kReduceSum){
+      reduce_type_ = ReduceFuncType::kReduceSumType;
+      reduce_func_ = ReduceSum<T>;
     } else {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', unsupported reduce operation for bool.";
     }
