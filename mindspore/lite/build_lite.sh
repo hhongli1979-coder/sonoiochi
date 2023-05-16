@@ -236,6 +236,15 @@ build_python_wheel_package() {
       if [ -f "src/extendrt/delegate/ascend_ge/libascend_ge_plugin_python.so" ]; then
         cp src/extendrt/delegate/ascend_ge/libascend_ge_plugin_python.so package/mindspore_lite/lib/
       fi
+      local python3_version=`python3 -V 2>&1 | awk '{print $2}' | awk -F '.' '{print $1"."$2}'` || true
+      if [[ "${python3_version}" == "3.10" || "${python3_version}" == "3.9" ]]; then
+        echo "python version: ${python3_version}"
+        python_path=$(which python)
+        local python_so_path=`ls $(dirname ${python_path})/../lib/libpython3.*.so.1.0` || true
+        if [ -f "${python_so_path}" ]; then
+          cp ${python_so_path} package/mindspore_lite/lib/
+        fi
+      fi
     else
       if [[ "X${MSLITE_ENABLE_ACL}" == "Xon" ]]; then
         cp src/litert/kernel/ascend/*.so package/mindspore_lite/lib/
