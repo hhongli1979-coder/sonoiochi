@@ -94,27 +94,13 @@ bool ArgmaxGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::v
   attr_ptr_->axis = kernel_ptr->get_axis();
   helper_ptr_ = std::move(kernel_attr[index].second(kernel_name_, device_id_));
   helper_ptr_->SetKernelParam(attr_ptr_);
-
-  Resize(base_operator, inputs, outputs);
   return true;
 }
 
 int ArgmaxGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                const std::vector<KernelTensorPtr> &outputs,
                                const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
-  std::vector<std::vector<int64_t>> input_shapes;
-  std::vector<std::vector<int64_t>> output_shapes;
-  std::vector<int64_t> inp_shape = inputs[0]->GetShapeVector();
-  std::vector<int64_t> out_shape = outputs[0]->GetShapeVector();
-  input_shapes.emplace_back(inp_shape);
-  output_shapes.emplace_back(out_shape);
-  if (helper_ptr_->CalMemSize(input_shapes, output_shapes) == -1) {
-    return KRET_RESIZE_FAILED;
-  }
-  input_size_list_ = helper_ptr_->GetInputSizeList();
-  output_size_list_ = helper_ptr_->GetOutputSizeList();
-  workspace_size_list_ = helper_ptr_->GetWorkSizeList();
-  return KRET_OK;
+  return KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
 }
 
 std::vector<KernelAttr> ArgmaxGpuKernelMod::GetOpSupport() {
