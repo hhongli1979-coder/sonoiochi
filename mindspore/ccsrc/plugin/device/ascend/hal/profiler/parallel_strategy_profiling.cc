@@ -33,6 +33,7 @@
 namespace mindspore {
 namespace profiler {
 namespace ascend {
+constexpr char const *kProfilingMode = "PROFILING_MODE";
 std::shared_ptr<ParallelStrategy> ParallelStrategy::parallel_strategy_inst_ = std::make_shared<ParallelStrategy>();
 
 std::shared_ptr<ParallelStrategy> &ParallelStrategy::GetInstance() {
@@ -40,10 +41,15 @@ std::shared_ptr<ParallelStrategy> &ParallelStrategy::GetInstance() {
   return parallel_strategy_inst_;
 }
 
-bool ParallelStrategy::IsProfilingParallelStrategyEnabled() const {
+bool ParallelStrategy::IsProfilingParallelStrategyEnabled() {
   auto ascend_profiler = Profiler::GetInstance(kAscendDevice);
   MS_EXCEPTION_IF_NULL(ascend_profiler);
-  if (!ascend_profiler->IsInitialized() || !ascend_profiler->GetParallelStrategyEnableFlag()) {
+  auto env_profiling_mode = std::getenv(kProfilingMode);
+  if (env_profiling_mode != nullptr && std::string(env_profiling_mode) == "true") {
+    profiling_mode = true;
+  }
+  if ((!ascend_profiler->IsInitialized() || !ascend_profiler->GetParallelStrategyEnableFlag()) &&
+      profiling_mode == false) {
     MS_LOG(INFO) << "Profiling parallel strategy is disabled.";
     return false;
   }
@@ -144,7 +150,7 @@ void ParallelStrategy::DumpProfileParallelStrategy(const FuncGraphPtr &func_grap
 
   auto ascend_profiler = Profiler::GetInstance(kAscendDevice);
   MS_EXCEPTION_IF_NULL(ascend_profiler);
-  if (!ascend_profiler->GetEnableFlag()) {
+  if (!ascend_profiler->GetEnableFlag() && profiling_mode == false) {
     MS_LOG(INFO) << "Profiling parallel strategy has not started.";
     return;
   }
@@ -153,7 +159,7 @@ void ParallelStrategy::DumpProfileParallelStrategy(const FuncGraphPtr &func_grap
 }
 
 void ParallelStrategy::SaveParallelStrategyToFile() {
-  if (has_save_parallel_strategy_ || !has_got_parallel_strategy_data_) {
+  if ((has_save_parallel_strategy_ || !has_got_parallel_strategy_data_) && profiling_mode == false) {
     return;
   }
 
