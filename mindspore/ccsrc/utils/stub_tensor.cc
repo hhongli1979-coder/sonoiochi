@@ -90,18 +90,22 @@ StubNode::StubNode() : id_(MakeId()) {}
 
 bool StubNode::SetAbstract(const AbstractBasePtr &abs) {
   abstract_ = abs;
+  MS_LOG(ERROR) << "set abs for id=" << (void *)this;
   if (wait_flag_.load()) {
     std::unique_lock<std::mutex> lock(stub_mutex_);
     stub_cond_var_.notify_all();
+    MS_LOG(ERROR) << "notify_all abs for id=" << (void *)this;
   }
   return true;
 }
 
 void StubNode::SetValue(const ValuePtr &val) {
   value_ = val;
+  MS_LOG(ERROR) << "set value for id=" << (void *)this;
   if (wait_flag_.load()) {
     std::unique_lock<std::mutex> lock(stub_mutex_);
     stub_cond_var_.notify_all();
+    MS_LOG(ERROR) << "notify_all value for id=" << (void *)this;
   }
 }
 
@@ -120,7 +124,9 @@ AbstractBasePtr StubNode::WaitAbstract() {
   if (abstract_.get() == nullptr) {
     wait_flag_.store(true);
     std::unique_lock<std::mutex> lock(stub_mutex_);
+    MS_LOG(ERROR) << "waiting abs for id=" << (void *)this;
     stub_cond_var_.wait(lock, [this] { return abstract_.get() != nullptr || e_ptr_ != nullptr; });
+    MS_LOG(ERROR) << "waited abs for id=" << (void *)this;
     wait_flag_.store(false);
     if (e_ptr_ != nullptr) {
       // Need to clear exception in the instance.
@@ -137,7 +143,9 @@ ValuePtr StubNode::WaitValue() {
   if (value_.get() == nullptr) {
     wait_flag_.store(true);
     std::unique_lock<std::mutex> lock(stub_mutex_);
+    MS_LOG(ERROR) << "waiting value for id=" << (void *)this;
     stub_cond_var_.wait(lock, [this] { return value_.get() != nullptr || e_ptr_ != nullptr; });
+    MS_LOG(ERROR) << "waited value for id=" << (void *)this;
     wait_flag_.store(false);
     if (e_ptr_ != nullptr) {
       // Need to clear exception in the instance.
