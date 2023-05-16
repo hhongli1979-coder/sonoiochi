@@ -345,7 +345,6 @@ class CreateNotDynTensor(nn.Cell):
         return output1 + output2
 
 
-@pytest.mark.skip('ops.shape(x) is constant, not mutable.')
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
