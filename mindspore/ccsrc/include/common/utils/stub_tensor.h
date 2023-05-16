@@ -62,7 +62,8 @@ class COMMON_EXPORT StubNode : public Value {
  protected:
   AbstractBasePtr abstract_;
   ValuePtr value_;
-  std::atomic<bool> wait_flag_{false};
+  std::atomic<bool> abstract_wait_flag_{false};
+  std::atomic<bool> value_wait_flag_{false};
   std::exception_ptr e_ptr_{};
   std::string id_;
 };
