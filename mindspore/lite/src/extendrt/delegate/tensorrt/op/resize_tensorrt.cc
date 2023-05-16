@@ -141,10 +141,12 @@ int ResizeTensorRT::SetOutputDims(TensorRTContext *ctx, nvinfer1::ITensor *resiz
         if (resize_in_tensor->getDimensions().d[0] == -1) {
           nvinfer1::IShapeLayer *shape_layer = ctx->network()->addShape(*resize_in_tensor);
           auto in_shape = shape_layer->getOutput(0);
-          mask2_[2] = out_shape[kNCHW_H];
-          mask2_[3] = out_shape[kNCHW_W];
-          auto mask1 = ConvertConstantTensor1D(ctx, mask1_, nvinfer1::DataType::kINT32);
-          auto mask2 = ConvertConstantTensor1D(ctx, mask2_, nvinfer1::DataType::kINT32);
+          std::vector<int> mask1_vec = {1, 1, 0, 0};
+          std::vector<int> mask2_vec = {0, 0, static_cast<int>(out_shape[kNCHW_H]),
+                                        static_cast<int>(out_shape[kNCHW_W])};
+          auto mask1 = ctx->ConvertTo1DTensor(mask1_vec);
+          auto mask2 = ctx->ConvertTo1DTensor(mask2_vec);
+
           in_shape =
             ctx->network()->addElementWise(*in_shape, *mask1, nvinfer1::ElementWiseOperation::kPROD)->getOutput(0);
           in_shape =

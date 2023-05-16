@@ -17,6 +17,7 @@
 #include "src/extendrt/delegate/tensorrt/op/strideslice_tensorrt.h"
 #include <algorithm>
 #include <numeric>
+#include <limits>
 #include "src/extendrt/delegate/tensorrt/tensorrt_utils.h"
 #include "ops/strided_slice.h"
 
@@ -48,7 +49,7 @@ nvinfer1::ITensor *StrideSliceTensorRT::GetDynamicAxisSliceStart(TensorRTContext
 }
 
 nvinfer1::ITensor *StrideSliceTensorRT::GetDynamicAxisSliceSize(TensorRTContext *ctx, nvinfer1::ITensor *input,
-                                                                int size_dim, int axis,
+                                                                int size_dim, const std::vector<int> &axis_vec,
                                                                 nvinfer1::ITensor *size_tensor) {
   auto in_tensor_shape = ctx->network()->addShape(*input)->getOutput(0);
   if (in_tensor_shape == nullptr) {
@@ -78,7 +79,9 @@ nvinfer1::ITensor *StrideSliceTensorRT::GetDynamicAxisSliceSize(TensorRTContext 
 
   std::vector<int> gather_slices(input->getDimensions().nbDims);
   std::iota(gather_slices.begin(), gather_slices.end(), 0);
-  gather_slices[axis] = gather_slices.size();
+  for (size_t i = 0; i != axis_vec.size(); ++i) {
+    gather_slices[axis_vec[i]] = gather_slices.size() + i;
+  }
   auto gather_slices_tensor = ctx->ConvertTo1DTensor(gather_slices);
   nvinfer1::IGatherLayer *gather_layer = ctx->network()->addGather(*shape_and_len, *gather_slices_tensor, 0);
   if (gather_layer == nullptr) {
@@ -247,7 +250,7 @@ int StrideSliceTensorRT::ComputeDimsSingle(TensorRTContext *ctx, ITensorHelper *
                                            size_t end_mask) {
   auto input_dims = slice_input->trt_tensor_->getDimensions();
 
-  int axis_value = GetAxis(ctx);
+  int axis_value = GetFirstOnlyAxis(ctx);
   int start_value = 0;
   int stride_value = 0;
   if (!GetConstInputValue(&start_value, &stride_value)) {
@@ -298,17 +301,17 @@ int StrideSliceTensorRT::ComputeDims(TensorRTContext *ctx, ITensorHelper *slice_
   return ComputeDimsSingle(ctx, slice_input, begin, stride, end, start_mask, end_mask);
 }
 
-int StrideSliceTensorRT::GetAxis(TensorRTContext *ctx) {
+std::vector<int> StrideSliceTensorRT::GetVecAxis(TensorRTContext *ctx) {
   int64_t axis_index = in_tensors_.size() == HAS_AXIS ? AXIS_INDEX : -1;
-  int axis_value = 0;
   if (axis_index != -1) {
-    auto axis_vec = ConvertTensorAsIntVector(in_tensors_[axis_index]);
-    if (axis_vec.size() != 1) {
-      MS_LOG(ERROR) << "Failed to get axis input, node: " << op_name_ << ", axis count: " << axis_vec.size();
-      return -1;
-    }
-    axis_value = axis_vec[0];
+    return ConvertTensorAsIntVector(in_tensors_[axis_index]);
   }
+  return {};
+}
+
+int StrideSliceTensorRT::GetFirstOnlyAxis(TensorRTContext *ctx) {
+  auto axis_vec = GetVecAxis(ctx);
+  int axis_value = axis_vec[0];
   if (axis_value < 0) {
     axis_value += input(ctx, 0).trt_tensor_->getDimensions().nbDims;
   }
@@ -341,7 +344,7 @@ int StrideSliceTensorRT::ComputeSliceDims(TensorRTContext *ctx, ITensorHelper *s
       size_dims_ = nvinfer1::Dims{-1};
     }
   } else {
-    int axis_value = GetAxis(ctx);
+    int axis_value = GetFirstOnlyAxis(ctx);
     int dims_ret = ComputeDims(ctx, slice_input, begin, stride, end, start_mask, end_mask);
     if (dims_ret) {
       MS_LOG(ERROR) << "comput start dims, stride dims, size dims filed for " << op_name_;
@@ -349,7 +352,7 @@ int StrideSliceTensorRT::ComputeSliceDims(TensorRTContext *ctx, ITensorHelper *s
     }
     if (IsDynamicInput(ctx, 0) && begin.IsConst() && end.IsConst()) {
       size_tensor_ =
-        GetDynamicAxisSliceSize(ctx, slice_input->trt_tensor_, size_dims_.d[axis_value], axis_value, nullptr);
+        GetDynamicAxisSliceSize(ctx, slice_input->trt_tensor_, size_dims_.d[axis_value], {axis_value}, nullptr);
       size_dims_ = nvinfer1::Dims{-1};
     }
     if (!begin.IsConst()) {
@@ -370,10 +373,55 @@ int StrideSliceTensorRT::ComputeSliceDims(TensorRTContext *ctx, ITensorHelper *s
         ctx->network()
           ->addElementWise(*input(ctx, INPUT_SIZE2).trt_tensor_, *start_tensor, nvinfer1::ElementWiseOperation::kSUB)
           ->getOutput(0);
-      size_tensor_ = GetDynamicAxisSliceSize(ctx, slice_input->trt_tensor_, -1, axis_value, len_tensor);
+      size_tensor_ = GetDynamicAxisSliceSize(ctx, slice_input->trt_tensor_, -1, {axis_value}, len_tensor);
       size_dims_ = nvinfer1::Dims{-1};
     }
   }
+  return RET_OK;
+}
+
+int StrideSliceTensorRT::AddInnerOpForMultiAxis(TensorRTContext *ctx, ITensorHelper &in_tensor,
+                                                const std::vector<int> &axis_vec) {
+  auto begin_vec = ConvertTensorAsIntVector(in_tensors_[BEGINS_INDEX]);
+  auto end_vec = ConvertTensorAsIntVector(in_tensors_[ENDS_INDEX]);
+  auto stride_vec = ConvertTensorAsIntVector(in_tensors_[ENDS_INDEX + 1]);
+
+  auto in_tensor_shape = ctx->network()->addShape(*in_tensor.trt_tensor_)->getOutput(0);
+  start_dims_ = lite::ConvertCudaDims(0, in_tensor_shape->getDimensions().d[0]);
+  stride_dims_ = lite::ConvertCudaDims(1, start_dims_.nbDims);
+  std::vector<int> end_or_max_vec(start_dims_.nbDims, std::numeric_limits<int>::max());
+  std::vector<int> start_or_zero_vec(start_dims_.nbDims, 0);
+  for (size_t i = 0; i != axis_vec.size(); ++i) {
+    std::cout << axis_vec[i] << " ";
+  }
+  std::cout << std::endl;
+  for (int i = 0; i != start_dims_.nbDims; ++i) {
+    auto it = std::find(axis_vec.begin(), axis_vec.end(), i);
+    if (it != axis_vec.end()) {
+      int dis = std::distance(axis_vec.begin(), it);
+      start_dims_.d[i] = begin_vec[dis];
+      start_or_zero_vec[i] = start_dims_.d[i];
+      end_or_max_vec[i] = end_vec[dis] > 0 ? end_vec[dis] : end_vec[dis] + in_tensor.trt_tensor_->getDimensions().d[i];
+    }
+  }
+
+  auto end_tensor = ctx->ConvertTo1DTensor(end_or_max_vec);
+  for (size_t i = 0; i != end_or_max_vec.size(); ++i) {
+    std::cout << end_or_max_vec[i] << " ";
+  }
+  std::cout << std::endl;
+  end_tensor = Min(ctx, end_tensor, in_tensor_shape);
+
+  auto start_tensor = ctx->ConvertTo1DTensor(start_or_zero_vec);
+  auto size_tensor = Sub(ctx, end_tensor, start_tensor);
+
+  auto layer = ctx->network()->addSlice(*in_tensor.trt_tensor_, start_dims_, {}, stride_dims_);
+  layer->setName(op_name_.c_str());
+  layer->setInput(INPUT_SIZE2, *size_tensor);
+  nvinfer1::ITensor *out_tensor = layer->getOutput(0);
+  auto helper = ITensorHelper{out_tensor, in_tensor.format_, in_tensor.same_format_, false};
+  ctx->RegisterTensor(helper, out_tensors_[0].Name());
+  MS_LOG(DEBUG) << "slice output : " << GetTensorFormat(helper);
   return RET_OK;
 }
 
@@ -383,6 +431,11 @@ int StrideSliceTensorRT::AddInnerOp(TensorRTContext *ctx) {
     in_tensor.trt_tensor_ = lite::ConvertConstantTensor(ctx, in_tensors_[0], op_name_);
     in_tensor.format_ = Format::NCHW;
     ctx->RegisterTensor(in_tensor, in_tensors_[0].Name());
+  }
+
+  auto axis_vec = GetVecAxis(ctx);
+  if (axis_vec.size() > 1) {
+    return AddInnerOpForMultiAxis(ctx, in_tensor, axis_vec);
   }
 
   if (ComputeSliceDims(ctx, &in_tensor) != RET_OK) {

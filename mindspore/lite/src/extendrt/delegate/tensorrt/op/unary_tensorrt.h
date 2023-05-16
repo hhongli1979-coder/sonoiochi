@@ -30,6 +30,7 @@
 #include "ops/ceil.h"
 #include "ops/floor.h"
 #include "ops/logical_not.h"
+#include "ops/erf.h"
 
 namespace mindspore::lite {
 class UnaryTensorRT : public TensorRTOp {
@@ -56,6 +57,7 @@ class UnaryTensorRT : public TensorRTOp {
     {ops::kNameCeil, nvinfer1::UnaryOperation::kCEIL},
     {ops::kNameFloor, nvinfer1::UnaryOperation::kFLOOR},
     {ops::kNameExpFusion, nvinfer1::UnaryOperation::kEXP},
+    {ops::kNameErf, nvinfer1::UnaryOperation::kERF},
 #if TRT_VERSION_GE(7, 2)
     {ops::kNameLogicalNot, nvinfer1::UnaryOperation::kNOT},
 #endif

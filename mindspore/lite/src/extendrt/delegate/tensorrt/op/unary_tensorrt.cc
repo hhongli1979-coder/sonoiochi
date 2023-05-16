@@ -97,6 +97,7 @@ REGISTER_TENSORRT_CREATOR(ops::kNameCos, UnaryTensorRT)
 REGISTER_TENSORRT_CREATOR(ops::kNameCeil, UnaryTensorRT)
 REGISTER_TENSORRT_CREATOR(ops::kNameFloor, UnaryTensorRT)
 REGISTER_TENSORRT_CREATOR(ops::kNameExpFusion, UnaryTensorRT)
+REGISTER_TENSORRT_CREATOR(ops::kNameErf, UnaryTensorRT)
 #if TRT_VERSION_GE(7, 2)
 REGISTER_TENSORRT_CREATOR(ops::kNameLogicalNot, UnaryTensorRT)
 #endif

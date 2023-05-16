@@ -26,6 +26,23 @@
 #include "src/extendrt/delegate/tensorrt/distribution/distribution_collective.h"
 
 namespace mindspore::lite {
+namespace {
+template <nvinfer1::ElementWiseOperation OP>
+nvinfer1::ITensor *ElementWiseOp(TensorRTContext *ctx, nvinfer1::ITensor *in1, nvinfer1::ITensor *in2) {
+  auto elem_layer = ctx->network()->addElementWise(*in1, *in2, OP);
+  if (elem_layer == nullptr) {
+    MS_LOG(ERROR) << "addElementWise layer failed !";
+    return nullptr;
+  }
+  auto out = elem_layer->getOutput(0);
+  if (out == nullptr) {
+    MS_LOG(ERROR) << "get nullptr from addElementWise !";
+    return nullptr;
+  }
+  return out;
+}
+}  // namespace
+
 nvinfer1::Dims ConvertCudaDims(int data, size_t size) {
   nvinfer1::Dims dims{};
   dims.nbDims = -1;
@@ -401,12 +418,12 @@ nvinfer1::ITensor *ConvertTensorWithExpandDims(TensorRTContext *ctx, const Tenso
   return tensor_ptr;
 }
 
-nvinfer1::ITensor *ConvertConstantTensor1D(TensorRTContext *ctx, int *weights_vec, nvinfer1::DataType data_type) {
-  constexpr int nchw_dims_count = 4;
-  nvinfer1::Weights weights{data_type, weights_vec, nchw_dims_count};
+nvinfer1::ITensor *ConvertConstantTensor1D(TensorRTContext *ctx, const void *weights_vec,
+                                           nvinfer1::DataType data_type) {
+  nvinfer1::Weights weights{data_type, weights_vec, 1};
   nvinfer1::Dims dims;
   dims.nbDims = 1;
-  dims.d[0] = nchw_dims_count;
+  dims.d[0] = 1;
   nvinfer1::IConstantLayer *constant_tensor = ctx->network()->addConstant(dims, weights);
   if (constant_tensor == nullptr) {
     MS_LOG(ERROR) << "create constant_tensor failed.";
@@ -989,4 +1006,22 @@ std::ostream &operator<<(std::ostream &out, const SimpleProfiler &value) {
   return out;
 }
 #endif  // PROFILER_
+
+nvinfer1::ITensor *ShapeIndex(TensorRTContext *ctx, nvinfer1::ITensor *input, int index) {
+  auto shape_tensor = ctx->network()->addShape(*input)->getOutput(0);
+  auto index_tensor = ctx->ConvertTo1DTensor(index);
+  return ctx->network()->addGather(*shape_tensor, *index_tensor, 0)->getOutput(0);
+}
+
+#define DECLARE_ELEMEMTWISE_FUNC(FUNC_NAME, OP)                                                        \
+  nvinfer1::ITensor *FUNC_NAME(TensorRTContext *ctx, nvinfer1::ITensor *in1, nvinfer1::ITensor *in2) { \
+    return ElementWiseOp<nvinfer1::ElementWiseOperation::k##OP>(ctx, in1, in2);                        \
+  }
+
+DECLARE_ELEMEMTWISE_FUNC(Mul, PROD)
+DECLARE_ELEMEMTWISE_FUNC(Div, DIV)
+DECLARE_ELEMEMTWISE_FUNC(Sub, SUB)
+DECLARE_ELEMEMTWISE_FUNC(Max, MAX)
+DECLARE_ELEMEMTWISE_FUNC(Min, MIN)
+DECLARE_ELEMEMTWISE_FUNC(FloorDiv, FLOOR_DIV)
 }  // namespace mindspore::lite

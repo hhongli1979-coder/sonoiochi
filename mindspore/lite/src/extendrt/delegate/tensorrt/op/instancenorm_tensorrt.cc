@@ -61,20 +61,10 @@ int InstanceNormTensorRT::AddInnerOp(TensorRTContext *ctx) {
                   << " , op: " << op_name_;
     return RET_ERROR;
   }
-  if (IsDynamicInput(ctx, 0)) {
-    MS_LOG(ERROR) << "Not support dynamic input, input dims: " << CudaDimsAsString(norm_input_dims)
-                  << ", op: " << op_name_;
-    return RET_ERROR;
-  }
+
   auto &gamma_input = in_tensors_[GAMMA_INDEX];
   auto &beta_input = in_tensors_[BETA_INDEX];
-  auto nc = norm_input_dims.d[0] * norm_input_dims.d[1];
-  if (gamma_input.ElementNum() != nc || beta_input.ElementNum() != nc) {
-    MS_LOG(ERROR) << "Element number of gamma or beta expect to be N*C of input, but got gamma element number: "
-                  << gamma_input.ElementNum() << ", beta element number: " << beta_input.ElementNum()
-                  << ", input dims: " << CudaDimsAsString(norm_input_dims) << ", op: " << op_name_;
-    return RET_ERROR;
-  }
+
   auto expect_shape = ConvertMSShape(norm_input_dims);
   if (gamma_input.Shape().size() == 1) {
     expect_shape[kDim2] = expect_shape[kDim2] * expect_shape[kDim3];
