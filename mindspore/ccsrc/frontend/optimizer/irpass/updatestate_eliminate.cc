@@ -823,10 +823,10 @@ bool UpdatestateDependEliminater::operator()(const FuncGraphPtr &func_graph, con
   bool change = false;
   auto manager = optimizer->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  auto &all_nodes = manager->all_nodes();
-  auto todo = TopoSort(func_graph->get_return(), SuccDeeperSimple);
-  for (auto &node : todo) {
-    if (node == nullptr || !all_nodes.contains(node)) {
+  // Copy all nodes to avoid iter invalid.
+  auto all_nodes = manager->all_nodes();
+  for (auto &node : all_nodes) {
+    if (node == nullptr) {
       continue;
     }
     if (filter(node)) {
@@ -861,10 +861,9 @@ bool UpdatestateAssignEliminater::operator()(const FuncGraphPtr &func_graph, con
   bool change = false;
   auto manager = optimizer->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  auto &all_nodes = manager->all_nodes();
-  std::vector<AnfNodePtr> todo = TopoSort(func_graph->get_return(), SuccDeeperSimple);
-  for (auto &node : todo) {
-    if (node == nullptr || !all_nodes.contains(node)) {
+  auto all_nodes = manager->all_nodes();
+  for (auto &node : all_nodes) {
+    if (node == nullptr) {
       continue;
     }
     if (filter(node)) {
@@ -901,10 +900,9 @@ bool UpdatestateLoadsEliminater::operator()(const FuncGraphPtr &func_graph, cons
   bool change = false;
   auto manager = optimizer->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  auto &all_nodes = manager->all_nodes();
-  std::vector<AnfNodePtr> todo = TopoSort(func_graph->get_return(), SuccDeeperSimple);
-  for (auto &node : todo) {
-    if (node == nullptr || !all_nodes.contains(node)) {
+  auto all_nodes = manager->all_nodes();
+  for (auto &node : all_nodes) {
+    if (node == nullptr) {
       continue;
     }
     if (filter(node)) {
