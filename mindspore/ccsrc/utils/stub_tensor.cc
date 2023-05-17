@@ -13,8 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <condition_variable>
-#include <mutex>
 #include "utils/ms_exception.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/stub_tensor.h"
@@ -23,9 +21,6 @@
 namespace mindspore {
 namespace stub {
 namespace {
-std::condition_variable stub_cond_var_;
-std::mutex stub_mutex_;
-
 static std::string MakeId() {
   // Use atomic to make id generator thread safe.
   static std::atomic<uint64_t> last_id{1};
@@ -89,50 +84,40 @@ py::object MakeOutput(const StubNodePtr &node) {
 StubNode::StubNode() : id_(MakeId()) {}
 
 bool StubNode::SetAbstract(const AbstractBasePtr &abs) {
+  std::unique_lock<std::mutex> lock(stub_mutex_);
   abstract_ = abs;
   MS_LOG(ERROR) << "set abs for id=" << (void *)this;
-  if (abstract_wait_flag_.load()) {
-    std::unique_lock<std::mutex> lock(stub_mutex_);
-    stub_cond_var_.notify_all();
-    MS_LOG(ERROR) << "notify_all abs for id=" << (void *)this;
-  }
+  stub_cond_var_.notify_all();
+  MS_LOG(ERROR) << "notify_all abs for id=" << (void *)this;
   return true;
 }
 
 void StubNode::SetValue(const ValuePtr &val) {
+  std::unique_lock<std::mutex> lock(stub_mutex_);
   value_ = val;
   MS_LOG(ERROR) << "set value for id=" << (void *)this;
-  if (value_wait_flag_.load()) {
-    std::unique_lock<std::mutex> lock(stub_mutex_);
-    stub_cond_var_.notify_all();
-    MS_LOG(ERROR) << "notify_all value for id=" << (void *)this;
-  }
+  stub_cond_var_.notify_all();
+  MS_LOG(ERROR) << "notify_all value for id=" << (void *)this;
 }
 
 void StubNode::SetException(const std::exception_ptr &e_ptr) {
+  // cppcheck-suppress unreadVariable
+  std::unique_lock<std::mutex> lock(stub_mutex_);
   e_ptr_ = e_ptr;
-  if (abstract_wait_flag_.load() || value_wait_flag_.load()) {
-    // cppcheck-suppress unreadVariable
-    std::unique_lock<std::mutex> lock(stub_mutex_);
-    stub_cond_var_.notify_all();
-  }
+  stub_cond_var_.notify_all();
 }
 
 AbstractBasePtr StubNode::WaitAbstract() {
   // cppcheck-suppress unreadVariable
   GilReleaseWithCheck gil_release;
-  if (abstract_.get() == nullptr) {
-    abstract_wait_flag_.store(true);
-    std::unique_lock<std::mutex> lock(stub_mutex_);
-    MS_LOG(ERROR) << "waiting abs for id=" << (void *)this;
-    stub_cond_var_.wait(lock, [this] { return abstract_.get() != nullptr || e_ptr_ != nullptr; });
-    MS_LOG(ERROR) << "waited abs for id=" << (void *)this;
-    abstract_wait_flag_.store(false);
-    if (e_ptr_ != nullptr) {
-      // Need to clear exception in the instance.
-      MsException::Instance().CheckException();
-      std::rethrow_exception(e_ptr_);
-    }
+  std::unique_lock<std::mutex> lock(stub_mutex_);
+  MS_LOG(ERROR) << "waiting abs for id=" << (void *)this;
+  stub_cond_var_.wait(lock, [this] { return abstract_.get() != nullptr || e_ptr_ != nullptr; });
+  MS_LOG(ERROR) << "waited abs for id=" << (void *)this;
+  if (e_ptr_ != nullptr) {
+    // Need to clear exception in the instance.
+    MsException::Instance().CheckException();
+    std::rethrow_exception(e_ptr_);
   }
   return abstract_;
 }
@@ -140,18 +125,14 @@ AbstractBasePtr StubNode::WaitAbstract() {
 ValuePtr StubNode::WaitValue() {
   // cppcheck-suppress unreadVariable
   GilReleaseWithCheck gil_release;
-  if (value_.get() == nullptr) {
-    value_wait_flag_.store(true);
-    std::unique_lock<std::mutex> lock(stub_mutex_);
-    MS_LOG(ERROR) << "waiting value for id=" << (void *)this;
-    stub_cond_var_.wait(lock, [this] { return value_.get() != nullptr || e_ptr_ != nullptr; });
-    MS_LOG(ERROR) << "waited value for id=" << (void *)this;
-    value_wait_flag_.store(false);
-    if (e_ptr_ != nullptr) {
-      // Need to clear exception in the instance.
-      MsException::Instance().CheckException();
-      std::rethrow_exception(e_ptr_);
-    }
+  std::unique_lock<std::mutex> lock(stub_mutex_);
+  MS_LOG(ERROR) << "waiting value for id=" << (void *)this;
+  stub_cond_var_.wait(lock, [this] { return value_.get() != nullptr || e_ptr_ != nullptr; });
+  MS_LOG(ERROR) << "waited value for id=" << (void *)this;
+  if (e_ptr_ != nullptr) {
+    // Need to clear exception in the instance.
+    MsException::Instance().CheckException();
+    std::rethrow_exception(e_ptr_);
   }
   return value_;
 }
