@@ -39,7 +39,7 @@ class ParallelStrategy {
 
  private:
   std::shared_ptr<irpb::ProfilingParallel> GetProfilingParallel();
-  bool IsProfilingParallelStrategyEnabled() const;
+  bool IsProfilingParallelStrategyEnabled();
   bool StringToInt(std::string *str, int32_t *value) const;
 
   static std::shared_ptr<ParallelStrategy> parallel_strategy_inst_;
@@ -47,6 +47,7 @@ class ParallelStrategy {
   bool has_got_parallel_strategy_data_ = false;
   std::shared_ptr<irpb::ProfilingParallel> cache_profiling_parallel_pb_;
   std::string graph_proto_str_;
+  bool profiling_mode = false;
 };
 }  // namespace ascend
 }  // namespace profiler
