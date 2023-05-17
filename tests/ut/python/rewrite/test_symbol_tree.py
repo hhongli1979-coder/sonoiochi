@@ -112,7 +112,7 @@ def test_insert_node():
     assert get_symbol_tree_nodes_count(stree) == 7
     assert len(construct_ast.body) == 6
     assert len(relu1.get_targets()) == 1
-    assert len(relu2.get_normalized_args().values()) == 1
+    assert len(relu2.get_normalized_args().values()) == 2 # args[1]:self (scope)
     assert relu1.get_targets()[0] == list(relu2.get_normalized_args().values())[0]
     input1 = 1
     node = Node.create_call_buildin_op(Add(), None, [ScopedValue.create_naming_value('x')],
@@ -125,7 +125,7 @@ def test_insert_node():
     # check nodes size
     assert get_symbol_tree_nodes_count(stree) == 8
     # check args
-    assert len(relu2.get_normalized_args().values()) == 1
+    assert len(relu2.get_normalized_args().values()) == 2 # args[1]:self (scope)
     assert relu1.get_targets()[0] == list(relu2.get_normalized_args().values())[0]
     assert len(node.get_normalized_args().values()) == 2
     assert list(node.get_normalized_args().values())[0] == ScopedValue.create_naming_value('x')
@@ -200,7 +200,7 @@ def test_set_node_arg():
     assert stree.get_node_inputs(relu2)[0] == relu1
     # check relu1 and relu2 edge
     assert len(relu1.get_targets()) == 1
-    assert len(relu2.get_normalized_args().values()) == 1
+    assert len(relu2.get_normalized_args().values()) == 2 # args[1]:self (scope)
     assert relu1.get_targets()[0] == list(relu2.get_normalized_args().values())[0]
 
     stree.set_node_arg(relu2, 0, bn_output)
@@ -217,7 +217,7 @@ def test_set_node_arg():
     assert stree.get_node_inputs(relu2)[0] == bn
     # check bn and relu2 edge
     assert len(relu1.get_targets()) == 1
-    assert len(relu2.get_normalized_args().values()) == 1
+    assert len(relu2.get_normalized_args().values()) == 2 # args[1]:self (scope)
     assert bn_output == list(relu2.get_normalized_args().values())[0]
     # check ast
     node_ast = relu2.get_ast()
@@ -252,7 +252,7 @@ def test_set_node_arg_by_node():
     assert stree.get_node_inputs(relu2)[0] == relu1
     # check relu1 and relu2 edge
     assert len(relu1.get_targets()) == 1
-    assert len(relu2.get_normalized_args().values()) == 1
+    assert len(relu2.get_normalized_args().values()) == 2 # args[1]:self (scope)
     assert relu1.get_targets()[0] == list(relu2.get_normalized_args().values())[0]
 
     stree.set_node_arg_by_node(relu2, 0, bn)
@@ -269,7 +269,7 @@ def test_set_node_arg_by_node():
     assert stree.get_node_inputs(relu2)[0] == bn
     # check bn and relu2 edge
     assert len(relu1.get_targets()) == 1
-    assert len(relu2.get_normalized_args().values()) == 1
+    assert len(relu2.get_normalized_args().values()) == 2 # args[1]:self (scope)
     assert bn_output == list(relu2.get_normalized_args().values())[0]
     # check ast
     node_ast = relu2.get_ast()
@@ -351,10 +351,10 @@ def test_replace_one_to_one():
     assert stree.get_node_inputs(relu2)[0] == new_conv_node
     # check arg edge
     assert len(bn.get_targets()) == 1
-    assert len(new_conv_node.get_normalized_args().values()) == 1
+    assert len(new_conv_node.get_normalized_args().values()) == 2 # args[1]:self (scope)
     assert bn.get_targets()[0] == list(new_conv_node.get_normalized_args().values())[0]
     assert len(new_conv_node.get_targets()) == 1
-    assert len(relu2.get_normalized_args().values()) == 1
+    assert len(relu2.get_normalized_args().values()) == 2 # args[1]:self (scope)
     assert new_conv_node.get_targets()[0] == list(relu2.get_normalized_args().values())[0]
 
 
@@ -423,15 +423,15 @@ def test_replace_one_to_multi():
     assert stree.get_node_inputs(relu2)[0] == new_relu_node
     # check arg edge
     assert len(bn.get_targets()) == 1
-    assert len(new_conv_node.get_normalized_args().values()) == 1
+    assert len(new_conv_node.get_normalized_args().values()) == 2 # args[1]:self (scope)
     assert bn.get_targets()[0] == list(new_conv_node.get_normalized_args().values())[0]
 
     assert len(new_conv_node.get_targets()) == 1
-    assert len(new_relu_node.get_normalized_args().values()) == 1
+    assert len(new_relu_node.get_normalized_args().values()) == 2 # args[1]:self (scope)
     assert new_conv_node.get_targets()[0] == list(new_relu_node.get_normalized_args().values())[0]
 
     assert len(new_relu_node.get_targets()) == 1
-    assert len(relu2.get_normalized_args().values()) == 1
+    assert len(relu2.get_normalized_args().values()) == 2 # args[1]:self (scope)
     assert new_relu_node.get_targets()[0] == list(relu2.get_normalized_args().values())[0]
 
 
