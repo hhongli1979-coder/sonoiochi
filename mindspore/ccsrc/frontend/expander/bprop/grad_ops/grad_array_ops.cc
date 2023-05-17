@@ -1462,17 +1462,10 @@ REG_BPROP_BUILDER("Tile").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   auto r_shape = calc_res[0];
   auto axis = calc_res[1];
   auto dout_reshaped = ib->Reshape(dout, r_shape);
-  auto dout_dtype = ib->GetDtype(dout_reshaped)->type_id();
   NodePtr dx;
   auto need_reduce = ib->NeedReduce(r_shape, axis, false);
   if (need_reduce.first) {
-    if (dout_dtype == kNumberTypeInt16 || dout_dtype == kNumberTypeInt32 || dout_dtype == kNumberTypeInt64) {
-      dout_reshaped = ib->Cast(dout_reshaped, kFloat32);
-      dx = ib->ReduceSum(dout_reshaped, axis);
-      dx = ib->Cast(dx, dout_dtype);
-    } else {
-      dx = ib->ReduceSum(dout_reshaped, axis);
-    }
+    dx = ib->ReduceSum(dout_reshaped, axis);
   } else {
     dx = ib->Reshape(dout_reshaped, need_reduce.second);
   }
