@@ -49,6 +49,97 @@ std::string TagForSendRecDepend(const AnfNodePtr &prior_node, const AnfNodePtr &
   return std::string(SEND_REC_DEPEND);
 }
 }  // namespace
+
+bool IsFirstStage() {
+  MS_EXCEPTION_IF_NULL(g_device_manager);
+  auto stage_id = g_device_manager->stage_id();
+  return stage_id == 0;
+}
+
+bool IsLastStage() {
+  MS_EXCEPTION_IF_NULL(g_device_manager);
+  auto stage_num = g_device_manager->stage_num();
+  auto stage_id = g_device_manager->stage_id();
+  return ((stage_num - 1) == stage_id);
+}
+
+ValuePtr GetReceiveMicro(const CNodePtr &cnode) {
+  std::queue<CNodePtr> que;
+  std::set<AnfNodePtr> visited;
+  que.push(cnode);
+  while (!que.empty()) {
+    auto front = que.front();
+    que.pop();
+    visited.insert(front);
+    for (size_t i = 1; i < front->inputs().size(); i++) {
+      auto input = front->input(i);
+      if (!input->isa<CNode>()) {
+        continue;
+      }
+      auto cinput = input->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cinput);
+      if (IsPrimitiveCNode(cinput, prim::kPrimReceive)) {
+        return cinput->GetPrimalAttr(MICRO);
+      }
+      if (visited.find(cinput) == visited.end()) {
+        que.push(cinput);
+      }
+    }
+  }
+  return nullptr;
+}
+
+static bool EnableShareCell() {
+  const auto &cell_reuse_env = common::GetEnv("MS_DEV_CELL_REUSE");
+  return cell_reuse_env == "1" || cell_reuse_env == "2";
+}
+
+void SetParameterStartForCellShare(const FuncGraphPtr &root) {
+  auto share_cell = EnableShareCell();
+  if (!share_cell) {
+    return;
+  }
+  if (!IsFirstStage()) {
+    return;
+  }
+  FuncGraphPtr grad_main_graph;
+  auto nodes = DeepScopedGraphSearch(root->get_return());
+  for (auto &node : nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode->HasPrimalAttr(PARAMETER_START_SHARE_CELL) && cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+      grad_main_graph = cnode->func_graph();
+      break;
+    }
+  }
+
+  auto all_nodes = root->GetOrderedCnodes();
+  for (auto &node : all_nodes) {
+    // if cnode is a call_backward node
+    if (!IsPrimitiveCNode(node->input(0), prim::kPrimTupleGetItem)) {
+      continue;
+    }
+    const auto &abs = node->input(0)->abstract();
+    if (abs == nullptr || !abs->isa<abstract::AbstractFunction>()) {
+      continue;
+    }
+    const auto &abs_func = abs->cast<abstract::AbstractFunctionPtr>();
+    if (abs_func->isa<abstract::FuncGraphAbstractClosure>()) {
+      const auto &abs_func_graph = abs->cast<abstract::FuncGraphAbstractClosurePtr>();
+      auto fg = abs_func_graph->func_graph();
+      if (fg != nullptr && fg == grad_main_graph) {
+        auto micro = GetReceiveMicro(node);
+        MS_EXCEPTION_IF_NULL(micro);
+        node->AddPrimalAttr(MICRO, micro);
+        node->AddPrimalAttr(PARAMETER_START, micro);
+      }
+    }
+  }
+  return;
+}
+
 AnfNodePtr FindAccuGrad(const CNodePtr &cnode) {
   auto pre_node = cnode->input(1);
   size_t depth = 0;
@@ -69,13 +160,6 @@ AnfNodePtr FindAccuGrad(const CNodePtr &cnode) {
     }
   }
   return nullptr;
-}
-
-bool IsLastStage() {
-  MS_EXCEPTION_IF_NULL(g_device_manager);
-  auto stage_num = g_device_manager->stage_num();
-  auto stage_id = g_device_manager->stage_id();
-  return ((stage_num - 1) == stage_id);
 }
 
 void SetStridedSliceStrategy(const AnfNodePtr &node) {
@@ -360,8 +444,9 @@ bool CompFunc(const AnfNodePtr &node1, const AnfNodePtr &node2) {
     }
     auto prim1 = GetCNodePrimitive(cnode1);
     auto prim2 = GetCNodePrimitive(cnode2);
-    MS_EXCEPTION_IF_NULL(prim1);
-    MS_EXCEPTION_IF_NULL(prim2);
+    if (prim1 == nullptr || prim2 == nullptr) {
+      return false;
+    }
     auto rank_tag1 = prim1->GetAttr(SRC_RANK);
     auto rank_tag2 = prim2->GetAttr(SRC_RANK);
     if (rank_tag1 == nullptr) {
@@ -643,8 +728,13 @@ void ParameterStartNode(const std::vector<AnfNodePtr> &all_nodes, const FuncGrap
     }
     auto cnode = node->cast<CNodePtr>();
     auto prim = GetCNodePrimitive(node);
+    if (prim && prim->HasAttr(PARAMETER_START_SHARE_CELL)) {
+      cnode->AddPrimalAttr(PARAMETER_START_SHARE_CELL, prim->GetAttr(PARAMETER_START_SHARE_CELL));
+      continue;
+    }
     if (prim && prim->HasAttr(PARAMETER_START)) {
       auto micro = Micro(cnode, &node_users_map, 0);
+      MS_EXCEPTION_IF_NULL(micro);
       cnode->AddPrimalAttr(MICRO, micro);
       cnode->AddPrimalAttr(PARAMETER_START, micro);
     }
@@ -691,6 +781,10 @@ void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePt
     }
     auto prim = GetCNodePrimitive(node);
     auto cnode = node->cast<CNodePtr>();
+    auto share_cell = EnableShareCell();
+    if (share_cell && cnode->HasPrimalAttr(PARAMETER_START)) {
+      backward_end->push_back(node);
+    }
     if (cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
       auto forward_node_name = cnode->GetPrimalAttr(kPrimalAttrForwardNodeName);
       if (std::find(name_list.begin(), name_list.end(), forward_node_name) != name_list.end()) {
@@ -703,7 +797,7 @@ void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePt
       if (cnode->HasPrimalAttr(PIPELINE_BEGIN)) {
         backward_end->push_back(node);
       }
-      if (cnode->HasPrimalAttr(PARAMETER_START)) {
+      if (!share_cell && cnode->HasPrimalAttr(PARAMETER_START)) {
         backward_end->push_back(node);
       }
       if (cnode->HasPrimalAttr(PIPELINE_PARAM)) {
@@ -766,6 +860,7 @@ void Reorder(const FuncGraphPtr &root) {
   std::vector<AnfNodePtr> backward_end;
   std::vector<AnfNodePtr> backward_params;
   std::vector<AnfNodePtr> allreduce_params;
+  SetParameterStartForCellShare(root);
   GetBorderNode(&forward_start, &forward_end, &backward_start, &backward_end, &forward_params, &backward_params,
                 &allreduce_params, root);
   int64_t micro_max = 0;
