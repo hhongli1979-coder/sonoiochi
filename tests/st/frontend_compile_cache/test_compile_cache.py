@@ -393,6 +393,9 @@ def test_compile_cache_pipeline_parallel_and_recompute():
     old_list = ["total_epochs=config.epoch_size", "config.epoch_size - config.pretrain_epoch_size"]
     new_list = ["total_epochs=10", "10"]
     utils.exec_sed_command(old_list, new_list, os.path.join(cur_model_path, "train.py"))
+    old_list = ["from mindspore._checkparam import Validator"]
+    new_list = ["from mindspore import _checkparam as Validator"]
+    utils.exec_sed_command(old_list, new_list, os.path.join(cur_model_path, "src/momentum.py"))
     net_path = os.path.join(cur_model_path, "src/resnet.py")
     cache_path = os.path.join(cur_model_path, "cache")
 
