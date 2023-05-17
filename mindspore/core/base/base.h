@@ -55,32 +55,21 @@ class MS_CORE_API Base : public std::enable_shared_from_this<Base> {
   /// \param[in] other Define another instance of Base.
   ///
   /// \return The instance of Base.
-  Base(const Base &other) : std::enable_shared_from_this<Base>(other) {}
+  Base(const Base &other);
 
   /// \brief The operator overloading for "==".
   ///
   /// \param[in] rhs Define the right operand of "==".
   ///
   /// \return The comparison result.
-  virtual bool operator==(const Base &rhs) {
-    if (this == &rhs) {
-      return true;
-    }
-    return false;
-  }
+  virtual bool operator==(const Base &rhs);
 
   /// \brief The copy assignment operator of Base.
   ///
   /// \param[in] Define another instance of Base.
   ///
   /// \return The instance of Base.
-  Base &operator=(const Base &other) {
-    if (this == &other) {
-      return *this;
-    }
-    user_data_ = other.user_data_;
-    return *this;
-  }
+  Base &operator=(const Base &other);
 
   /// \brief The destructor of Base.
   virtual ~Base() = default;
@@ -88,44 +77,44 @@ class MS_CORE_API Base : public std::enable_shared_from_this<Base> {
   /// \brief Get the hash value of this object.
   ///
   /// \return The hash value.
-  virtual std::size_t hash() const { return tid(); }
+  virtual std::size_t hash() const;
 
   /// \brief Get the string representation of this object.
   ///
   /// \return The string representation.
-  virtual std::string ToString() const { return type_name(); }
+  virtual std::string ToString() const;
 
   /// \brief Export the string representation to the standard output stream.
-  virtual void dump() const { std::cout << ToString() << std::endl; }
+  virtual void dump() const;
 
   /// \brief Get the text representation of this object.
   ///
   /// \return The text representation.
-  virtual std::string DumpText() const { return ToString(); }
+  virtual std::string DumpText() const;
 
   /// \brief Judge whether this object is an instance of class with the given type id.
   ///
   /// \param[in] tid Define a type id.
   ///
   /// \return The result of the judgment.
-  virtual bool IsFromTypeId(uint32_t tid) const { return Base::IsDerivedFrom(tid); }
+  virtual bool IsFromTypeId(uint32_t tid) const;
 
   /// \brief Judge whether the type id of this object is same as the given type id.
   ///
   /// \param[in] tid Define a type id.
   ///
   /// \return The result of the judgment.
-  virtual bool IsSameTypeId(uint32_t tid) const { return tid == Base::kTypeId; }
+  virtual bool IsSameTypeId(uint32_t tid) const;
 
   /// \brief Get the type name of this object.
   ///
   /// \return The type name.
-  virtual std::string type_name() const { return "Base"; }
+  virtual std::string type_name() const;
 
   /// \brief Get the type id of this object.
   ///
   /// \return The type id.
-  virtual uint32_t tid() const { return Base::kTypeId; }
+  virtual uint32_t tid() const;
 
   /// \brief Judge whether this class is derived from class with the given type id.
   ///
@@ -133,7 +122,7 @@ class MS_CORE_API Base : public std::enable_shared_from_this<Base> {
   ///
   /// \return The result of the judgment.
 
-  static bool IsDerivedFrom(uint32_t tid) ALWAYS_INLINE { return tid == Base::kTypeId; }
+  static bool IsDerivedFrom(uint32_t tid);
 
   /// \brief Judge whether this object is an instance of a given class which is derived from Base.
   ///
@@ -175,7 +164,7 @@ class MS_CORE_API Base : public std::enable_shared_from_this<Base> {
   /// \param[in] key The key of user data.
   /// \param[in] value The value of user data.
   template <typename T>
-  void set_user_data(const std::string &key, const std::shared_ptr<T> &value) {
+  inline void set_user_data(const std::string &key, const std::shared_ptr<T> &value) {
     user_data_.set<T>(key, value);
   }
 
@@ -192,7 +181,7 @@ class MS_CORE_API Base : public std::enable_shared_from_this<Base> {
   /// \param[in] key The key of user data.
   /// \return Pointer to user data.
   template <typename T>
-  std::shared_ptr<T> user_data(const std::string &key) const {
+  inline std::shared_ptr<T> user_data(const std::string &key) const {
     return user_data_.get<T>(key);
   }
 
@@ -208,7 +197,7 @@ class MS_CORE_API Base : public std::enable_shared_from_this<Base> {
   ///
   /// \param[in] key The key of user data.
   /// \return True if it exists, otherwise false.
-  bool has_user_data(const std::string &key) const { return user_data_.has(key); }
+  bool has_user_data(const std::string &key) const;
 
   /// \brief Check if there is user data.
   ///
@@ -221,24 +210,24 @@ class MS_CORE_API Base : public std::enable_shared_from_this<Base> {
   /// \brief Clone user data.
   ///
   /// \param[in] other used to copy user data.
-  void CloneUserData(const std::shared_ptr<Base> &other) { user_data_ = other->user_data_; }
+  void CloneUserData(const std::shared_ptr<Base> &other);
 
   /// \brief Clone user data.
   ///
   /// \param[in] other used to copy.
-  void CloneUserData(const UserData &other) { user_data_ = other; }
+  void CloneUserData(const UserData &other);
 
   /// \brief Get user data.
   ///
   /// \return User data.
-  const UserData &GetUserData() const { return user_data_; }
+  const UserData &GetUserData() const;
 
  protected:
   /// \brief Get the shared_ptr of Base.
   ///
   /// \return The shared_ptr of Base.
   template <typename Derived>
-  std::shared_ptr<Derived> shared_from_base() {
+  inline std::shared_ptr<Derived> shared_from_base() {
     return std::static_pointer_cast<Derived>(shared_from_this());
   }
 

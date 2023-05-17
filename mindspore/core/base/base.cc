@@ -15,4 +15,48 @@
  */
 
 #include "base/base.h"
-// This file is kept to make cmake happy.
+
+namespace mindspore {
+inline Base::Base(const Base &other) : std::enable_shared_from_this<Base>(other) {}
+
+inline bool Base::operator==(const Base &rhs) {
+  if (this == &rhs) {
+    return true;
+  }
+  return false;
+}
+
+inline Base &Base::operator=(const Base &other) {
+  if (this == &other) {
+    return *this;
+  }
+  user_data_ = other.user_data_;
+  return *this;
+}
+
+inline std::size_t Base::hash() const { return tid(); }
+
+inline std::string Base::ToString() const { return type_name(); }
+
+inline void Base::dump() const { std::cout << ToString() << std::endl; }
+
+inline std::string Base::DumpText() const { return ToString(); }
+
+inline bool Base::IsFromTypeId(uint32_t tid) const { return Base::IsDerivedFrom(tid); }
+
+inline bool Base::IsSameTypeId(uint32_t tid) const { return tid == Base::kTypeId; }
+
+inline std::string Base::type_name() const { return "Base"; }
+
+inline uint32_t Base::tid() const { return Base::kTypeId; }
+
+inline bool Base::IsDerivedFrom(uint32_t tid) { return tid == Base::kTypeId; }
+
+inline bool Base::has_user_data(const std::string &key) const { return user_data_.has(key); }
+
+inline void Base::CloneUserData(const std::shared_ptr<Base> &other) { user_data_ = other->user_data_; }
+
+inline void Base::CloneUserData(const UserData &other) { user_data_ = other; }
+
+inline const UserData &Base::GetUserData() const { return user_data_; }
+}  // namespace mindspore

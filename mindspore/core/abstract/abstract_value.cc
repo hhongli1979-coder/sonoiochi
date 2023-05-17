@@ -34,6 +34,34 @@
 namespace mindspore {
 namespace abstract {
 using mindspore::common::IsEqual;
+
+inline AbstractBase::AbstractBase(const ValuePtr &value, const TypePtr &type, const BaseShapePtr &shape)
+    : value_(value), type_(type), shape_(shape) {}
+
+inline AbstractBase::AbstractBase(const AbstractBase &other)
+    : Base(other),
+      value_(other.value_),
+      type_(other.type_),
+      shape_(other.shape_),
+      value_desc_(other.value_desc_),
+      name_(other.name_),
+      inplace_abstract_(other.inplace_abstract_) {
+  user_data_ = other.user_data_;
+}
+
+inline AbstractBase &AbstractBase::operator=(const AbstractBase &other) {
+  if (&other != this) {
+    this->value_ = other.value_;
+    this->type_ = other.type_;
+    this->shape_ = other.shape_;
+    this->user_data_ = other.user_data_;
+    this->value_desc_ = other.value_desc_;
+    this->name_ = other.name_;
+    this->inplace_abstract_ = other.inplace_abstract_;
+  }
+  return *this;
+}
+
 AbstractBase::TraceNodeProvider AbstractBase::trace_node_provider_ = nullptr;
 
 std::string JoinSupplementaryInfo(const AbstractBasePtr &abstract1, const AbstractBasePtr &abstract2) {
@@ -90,6 +118,52 @@ std::string ExtractLoggingInfo(const std::string &info) {
 static inline bool IsUndeterminedType(const TypePtr &type) {
   return (type != nullptr) && (type->type_id() == kObjectTypeUndeterminedType);
 }
+
+inline void AbstractBase::set_value(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  value_ = value;
+}
+
+inline void AbstractBase::set_type(const TypePtr &type) {
+  MS_EXCEPTION_IF_NULL(type);
+  type_ = type;
+}
+
+inline void AbstractBase::set_shape(const BaseShapePtr &shape) {
+  MS_EXCEPTION_IF_NULL(shape);
+  shape_ = shape;
+}
+
+inline const std::string &AbstractBase::value_desc() const { return value_desc_; }
+
+inline std::size_t AbstractBase::hash() const { return tid(); }
+
+inline void AbstractBase::set_value_desc(const std::string &desc) { value_desc_ = desc; }
+
+inline const TypePtr &AbstractBase::GetTypeTrack() const { return type_; }
+
+inline const ValuePtr &AbstractBase::GetValueTrack() const { return value_; }
+
+inline const BaseShapePtr &AbstractBase::GetShapeTrack() const { return shape_; }
+
+inline BaseShapePtr AbstractBase::BuildShape() const { return kNoShape; }
+
+inline void AbstractBase::set_trace_node_provider(const TraceNodeProvider &trace_node_provider) {
+  trace_node_provider_ = trace_node_provider;
+}
+
+inline AbstractBasePtr Join(const AbstractBasePtr &other) {
+  MS_EXCEPTION_IF_NULL(other);
+  if (other->isa<AbstractScalar>()) {
+    const auto &value_other = other->GetValueTrack();
+    if (!value_other->isa<ValueAny>()) {
+      return std::make_shared<AbstractAny>();
+    }
+  }
+  return other;
+}
+
+inline bool AbstractBase::IsBroaden() const { return value_ == kValueAny; }
 
 bool AbstractBase::operator==(const AbstractBase &other) const {
   if (this == &other) {
@@ -159,6 +233,46 @@ std::string AbstractBase::ToString(bool verbose) const {
   return buffer.str();
 }
 
+inline void AbstractBase::set_pyexecute_user_data_catcher(PyExecuteUserDataCatcher catcher) {
+  pyexecute_user_data_catcher_ = catcher;
+}
+
+inline AbstractBase::PyExecuteUserDataCatcher AbstractBase::pyexecute_user_data_catcher() {
+  return pyexecute_user_data_catcher_;
+}
+
+inline std::string AbstractBase::name() const { return name_; }
+
+inline void AbstractBase::set_name(const std::string &name) { name_ = name; }
+
+inline AbstractBasePtr AbstractBase::inplace_abstract() const { return inplace_abstract_; }
+
+inline void AbstractBase::set_inplace_abstract(const AbstractBasePtr &inplace_abstract) {
+  inplace_abstract_ = inplace_abstract;
+}
+
+inline ValuePtr AbstractBase::RealBuildValue() const { return kValueAny; }
+
+inline AbstractScalar::AbstractScalar() : AbstractBase(kValueAny, kTypeAny) {}
+
+inline AbstractScalar::AbstractScalar(const ValuePtr &value, const TypePtr &type) : AbstractBase(value, type) {}
+
+inline AbstractScalar::AbstractScalar(const ValuePtr &value) : AbstractBase(value, value->type()) {}
+
+inline AbstractScalar::AbstractScalar(int value) : AbstractBase(MakeValue(value), kInt32) {}
+
+inline AbstractScalar::AbstractScalar(int64_t value) : AbstractBase(MakeValue(value), kInt64) {}
+
+inline AbstractScalar::AbstractScalar(float value) : AbstractBase(MakeValue(value), kFloat32) {}
+
+inline AbstractScalar::AbstractScalar(double value) : AbstractBase(MakeValue(value), kFloat64) {}
+
+inline AbstractScalar::AbstractScalar(bool value) : AbstractBase(MakeValue(value), kBool) {}
+
+inline AbstractScalar::AbstractScalar(const std::string &value) : AbstractBase(MakeValue(value), kString) {}
+
+inline AbstractScalar::AbstractScalar(const TypePtr &type) : AbstractBase(kValueAny, type) {}
+
 AbstractBasePtr AbstractScalar::Broaden() const {
   if (is_variable_) {
     return AbstractBase::Broaden();
@@ -199,6 +313,20 @@ AbstractBasePtr AbstractScalar::Join(const AbstractBasePtr &other) {
   return std::make_shared<AbstractScalar>(res_value, res_type);
 }
 
+inline void AbstractScalar::set_is_variable(bool is_variable) { is_variable_ = is_variable; }
+
+inline std::size_t AbstractScalar::hash() const {
+  return hash_combine({tid(), GetValueTrack()->hash(), GetTypeTrack()->hash()});
+}
+
+inline TypePtr AbstractScalar::BuildType() const { return GetTypeTrack(); }
+
+inline AbstractBasePtr AbstractScalar::Clone() const {
+  auto abs = std::make_shared<AbstractScalar>(GetValueTrack(), GetTypeTrack()->Clone());
+  abs->set_is_variable(is_variable_);
+  return abs;
+}
+
 AbstractBasePtr AbstractType::Clone() const {
   ValuePtr value_self = GetValueTrack();
   if (value_self == nullptr || !value_self->isa<Type>()) {
@@ -233,6 +361,17 @@ std::string AbstractType::ToString() const {
   return buffer.str();
 }
 
+inline TypePtr AbstractType::BuildType() const { return std::make_shared<TypeType>(); }
+
+inline AbstractBasePtr AbstractType::Broaden() const { return Clone(); }
+
+inline AbstractProblem::AbstractProblem(const ValueProblemPtr &err, const AnfNodePtr &node)
+    : AbstractBase(err), node_(node) {
+  if (err == nullptr || node == nullptr) {
+    MS_LOG(EXCEPTION) << "err or node is nullptr";
+  }
+}
+
 std::string AbstractProblem::ToString() const {
   std::ostringstream buffer;
   auto value_track = GetValueTrack();
@@ -242,6 +381,32 @@ std::string AbstractProblem::ToString() const {
          << "Value: " << value_track->ToString() << ", Node: " << node_->DebugString() << ")";
   return buffer.str();
 }
+
+inline TypePtr AbstractProblem::BuildType() const { return std::make_shared<Problem>(); }
+
+inline AbstractBasePtr AbstractProblem::Broaden() const { return Clone(); }
+
+inline AbstractBasePtr AbstractProblem::Clone() const {
+  return std::make_shared<AbstractProblem>(GetValueTrack()->cast<ValueProblemPtr>(), node_);
+}
+
+inline AbstractScript::AbstractScript() : AbstractBase(kValueAny, kTypeAny) {}
+
+inline AbstractScript::AbstractScript(const ValuePtr &value, const TypePtr &type) : AbstractBase(value, type) {}
+
+inline AbstractScript::AbstractScript(const ValuePtr &value) : AbstractBase(value, kString) {}
+
+inline std::size_t AbstractScript::hash() const {
+  return hash_combine({tid(), GetValueTrack()->hash(), GetTypeTrack()->hash()});
+}
+
+inline TypePtr AbstractScript::BuildType() const { return GetTypeTrack(); }
+
+inline AbstractBasePtr AbstractScript::Clone() const {
+  return std::make_shared<AbstractScript>(GetValueTrack(), GetTypeTrack()->Clone());
+}
+
+inline AbstractBasePtr AbstractScript::Broaden() const { return Clone(); }
 
 AbstractBasePtr AbstractFunction::Join(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(other);
@@ -260,6 +425,161 @@ bool AbstractFunction::operator==(const AbstractBase &other) const {
     return false;
   }
   return *this == static_cast<const AbstractFunction &>(other);
+}
+
+inline TypePtr AbstractFunction::BuildType() const { return std::make_shared<Function>(); }
+
+inline AbstractBasePtr AbstractFunction::Clone() const { return Copy(); }
+
+inline AbstractBasePtr AbstractFunction::Broaden() const {
+  return const_cast<AbstractFunction *>(this)->shared_from_base<AbstractFunction>();
+}
+
+inline std::uintptr_t AbstractFunction::tracking_id() const { return 0; }
+
+inline AbstractFunctionPtr AbstractFunction::CopyWithoutTrackingId() const { return Copy(); }
+
+inline AnalysisContextPtr AbstractFunction::context() const { return nullptr; }
+
+inline std::uintptr_t AbstractFunction::ToTrackingId(const AnfNodePtr &node) {
+  return reinterpret_cast<std::uintptr_t>(node.get());
+}
+
+inline AbstractKeywordArg::AbstractKeywordArg(const std::string &key, const AbstractBasePtr &argument)
+    : arg_name_(key), arg_value_(argument) {}
+
+inline std::string AbstractKeywordArg::get_key() const { return arg_name_; }
+
+inline AbstractBasePtr AbstractKeywordArg::get_arg() const { return arg_value_; }
+
+inline AbstractUndetermined::AbstractUndetermined() : AbstractBase(kValueAny) {}
+
+inline AbstractUndetermined::AbstractUndetermined(const AbstractBasePtr &element, const BaseShapePtr &shape)
+    : AbstractBase(kValueAny), element_(element) {
+  if (element == nullptr) {
+    MS_LOG(EXCEPTION) << "element is nullptr";
+  }
+  if (element->isa<AbstractUndetermined>()) {
+    MS_LOG(EXCEPTION) << "element type error";
+  }
+  MS_EXCEPTION_IF_NULL(shape);
+  if (shape->isa<NoShape>()) {
+    MS_LOG(EXCEPTION) << "AbstractUndetermined can't set shape as NoShape.";
+  }
+  AbstractBase::set_shape(shape);
+}
+
+inline AbstractUndetermined::AbstractUndetermined(const TypePtr &element_type, const ShapeVector &shape)
+    : AbstractBase(kValueAny), element_(std::make_shared<AbstractScalar>(kValueAny, element_type)) {
+  if (element_type == nullptr) {
+    MS_LOG(EXCEPTION) << "element_type is nullptr";
+  }
+  AbstractBase::set_shape(std::make_shared<Shape>(shape));
+}
+
+inline AbstractUndetermined::AbstractUndetermined(const TypePtr &element_type, const BaseShapePtr &shape)
+    : AbstractBase(kValueAny), element_(std::make_shared<AbstractScalar>(kValueAny, element_type)) {
+  if (element_type == nullptr) {
+    MS_LOG(EXCEPTION) << "element_type is nullptr";
+  }
+  MS_EXCEPTION_IF_NULL(shape);
+  if (shape->isa<NoShape>()) {
+    MS_LOG(EXCEPTION) << "AbstractUndetermined can't set shape as NoShape.";
+  }
+  AbstractBase::set_shape(shape);
+}
+
+inline TypePtr AbstractUndetermined::BuildType() const { return std::make_shared<UndeterminedType>(); }
+
+inline AbstractBasePtr AbstractUndetermined::Clone() const { return std::make_shared<AbstractUndetermined>(); }
+
+inline AbstractBasePtr AbstractUndetermined::element() const { return element_; }
+
+inline AbstractTensor::AbstractTensor(const AbstractBasePtr &element, const BaseShapePtr &shape)
+    : AbstractUndetermined(element, shape) {}
+
+inline AbstractTensor::AbstractTensor(const TypePtr &element_type, const ShapeVector &shape)
+    : AbstractUndetermined(element_type, shape) {}
+
+inline AbstractTensor::AbstractTensor(const tensor::TensorPtr &tensor)
+    : AbstractUndetermined(tensor->Dtype(), tensor->shape()) {}
+
+inline AbstractTensor::AbstractTensor(const TypePtr &element_type, const BaseShapePtr &shape)
+    : AbstractUndetermined(element_type, shape) {}
+
+inline void AbstractTensor::set_value_range(const ValuePtr &min_value, const ValuePtr &max_value) {
+  min_value_ = min_value;
+  max_value_ = max_value;
+}
+
+inline const ValuePtr &AbstractTensor::get_min_value() const { return min_value_; }
+
+inline const ValuePtr &AbstractTensor::get_max_value() const { return max_value_; }
+
+inline void AbstractTensor::set_shape_value(const ValuePtr &shape_value) { shape_value_ = shape_value; }
+
+inline const ValuePtr &AbstractTensor::get_shape_value() const { return shape_value_; }
+
+inline std::size_t AbstractTensor::hash() const {
+  // We have to exclude value pointer from hash, because CSE (Common Subexpression Elimination)
+  // will use this hash to find duplicate ValueNodes that Tensor values are equal.
+  auto hash_sum = hash_combine(tid(), element_->hash());
+  const auto &shape = GetShapeTrack();
+  if (shape != nullptr) {
+    hash_sum = hash_combine(hash_sum, shape->hash());
+  }
+  return hash_sum;
+}
+
+inline bool AbstractTensor::is_adapter() const { return is_adapter_; }
+
+inline void AbstractTensor::set_is_adapter(bool is_adapter) { is_adapter_ = is_adapter; }
+
+inline AbstractAny::AbstractAny()
+    : AbstractTensor(DefaultDtype(), std::make_shared<Shape>(ShapeVector({Shape::kShapeRankAny}))) {}
+
+inline AbstractBasePtr AbstractAny::Join(const AbstractBasePtr &other) {
+  MS_EXCEPTION_IF_NULL(other);
+  return std::make_shared<AbstractAny>();
+}
+
+inline AbstractBasePtr AbstractAny::Broaden() const { return Clone(); }
+
+inline AbstractBasePtr AbstractAny::Clone() const {
+  auto any_abstract = std::make_shared<AbstractAny>();
+  if (supposed_tensor_dtype()) {
+    MS_EXCEPTION_IF_NULL(element());
+    const auto &dtype = element()->BuildType();
+    any_abstract->element()->set_type(dtype);
+    any_abstract->set_supposed_tensor_dtype(true);
+  }
+  return any_abstract;
+}
+
+inline std::string AbstractAny::ToString() const { return type_name(); }
+
+inline bool AbstractAny::supposed_tensor_dtype() const { return supposed_tensor_dtype_; }
+
+inline void AbstractAny::set_supposed_tensor_dtype(bool flag) { supposed_tensor_dtype_ = flag; }
+
+inline TypePtr AbstractAny::DefaultDtype() { return kFloat64; }
+
+inline const std::string &AbstractJoinedAny::message() const { return message_; }
+
+inline void AbstractJoinedAny::set_message(const std::string &message) { message_ = message; }
+
+inline AbstractJoinedAny::ExceptionType AbstractJoinedAny::exception() const { return exception_; }
+
+inline void AbstractJoinedAny::set_exception(ExceptionType exception) { exception_ = exception; }
+
+inline void AbstractJoinedAny::ThrowException() const {
+  if (exception_ == kTypeError) {
+    MS_EXCEPTION(TypeError) << message_;
+  } else if (exception_ == kValueError) {
+    MS_EXCEPTION(ValueError) << message_;
+  } else {
+    MS_LOG(EXCEPTION) << message_;
+  }
 }
 
 namespace {
@@ -944,6 +1264,30 @@ bool AbstractSequence::operator==(const AbstractBase &other) const {
   return true;
 }
 
+inline const AbstractBasePtrList &AbstractSequence::elements() const { return elements_; }
+
+inline const std::shared_ptr<AnfNodeWeakPtrList> &AbstractSequence::sequence_nodes() const { return sequence_nodes_; }
+
+inline void AbstractSequence::set_sequence_nodes(const std::shared_ptr<AnfNodeWeakPtrList> &sequence_nodes) {
+  sequence_nodes_ = sequence_nodes;
+}
+
+inline bool AbstractSequence::dynamic_len() const { return dynamic_len_; }
+
+inline AbstractBasePtr AbstractSequence::dynamic_len_element_abs() const { return dynamic_len_element_abs_; }
+
+inline void AbstractSequence::set_dyn_len_arg() { dyn_len_arg_ = true; }
+
+inline bool AbstractSequence::dyn_len_arg() const { return dyn_len_arg_; }
+
+inline AbstractTuple::AbstractTuple(AbstractBasePtrList &&elements,
+                                    const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes)
+    : AbstractSequence(std::move(elements), tuple_nodes) {}
+
+inline AbstractTuple::AbstractTuple(const AbstractBasePtrList &elements,
+                                    const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes)
+    : AbstractSequence(elements, tuple_nodes) {}
+
 TypePtr AbstractTuple::BuildType() const {
   auto ret = std::make_shared<Tuple>(ElementsType());
   if (dynamic_len_) {
@@ -1049,6 +1393,13 @@ bool AbstractTuple::operator==(const AbstractBase &other) const {
   }
   return AbstractSequence::operator==(static_cast<const AbstractSequence &>(other));
 }
+
+inline AbstractList::AbstractList(AbstractBasePtrList &&elements, const std::shared_ptr<AnfNodeWeakPtrList> &list_nodes)
+    : AbstractSequence(std::move(elements), list_nodes) {}
+
+inline AbstractList::AbstractList(const AbstractBasePtrList &elements,
+                                  const std::shared_ptr<AnfNodeWeakPtrList> &list_nodes)
+    : AbstractSequence(elements, list_nodes) {}
 
 bool AbstractList::operator==(const AbstractBase &other) const {
   if (this == &other) {
@@ -1198,6 +1549,17 @@ TypePtr AbstractSlice::BuildType() const {
   return std::make_shared<Slice>(start, stop, step);
 }
 
+inline AbstractDictionary::AbstractDictionary(const std::vector<AbstractElementPair> &key_values)
+    : key_values_(key_values) {}
+
+inline std::size_t AbstractDictionary::size() const { return key_values_.size(); }
+
+inline const std::vector<AbstractElementPair> &AbstractDictionary::elements() const { return key_values_; }
+
+inline AbstractSlice::AbstractSlice(const AbstractBasePtr &start, const AbstractBasePtr &stop,
+                                    const AbstractBasePtr &step)
+    : start_(start), stop_(stop), step_(step) {}
+
 bool AbstractSlice::operator==(const AbstractBase &other) const {
   if (this == &other) {
     return true;
@@ -1261,6 +1623,12 @@ std::size_t AbstractSlice::hash() const {
   MS_EXCEPTION_IF_NULL(step_);
   return hash_combine({tid(), start_->hash(), stop_->hash(), step_->hash()});
 }
+
+inline AbstractBasePtr AbstractSlice::start() const { return start_; }
+
+inline AbstractBasePtr AbstractSlice::stop() const { return stop_; }
+
+inline AbstractBasePtr AbstractSlice::step() const { return step_; }
 
 ShapePtr AbstractUndetermined::shape() const {
   auto shp = dyn_cast<Shape>(GetShapeTrack());
@@ -1439,6 +1807,17 @@ TypePtr AbstractAny::BuildType() const {
   return std::make_shared<AnyType>(element_type);
 }
 
+inline AbstractBasePtr AbstractNegligible::Join(const AbstractBasePtr &other) {
+  MS_EXCEPTION_IF_NULL(other);
+  return Clone();
+}
+
+inline AbstractBasePtr AbstractNegligible::Clone() const { return std::make_shared<AbstractNegligible>(); }
+
+inline AbstractBasePtr AbstractNegligible::Broaden() const { return Clone(); }
+
+inline std::string AbstractNegligible::ToString() const { return type_name(); }
+
 TypePtr AbstractNegligible::BuildType() const {
   MS_EXCEPTION_IF_NULL(element_);
   TypePtr element_type = element_->BuildType();
@@ -1540,6 +1919,8 @@ ValuePtr AbstractDictionary::RealBuildValue() const {
   return std::make_shared<ValueDictionary>(key_values);
 }
 
+inline AbstractJTagged::AbstractJTagged(const AbstractBasePtr &element) : element_(element) {}
+
 TypePtr AbstractJTagged::BuildType() const {
   MS_EXCEPTION_IF_NULL(element_);
   TypePtr subtype = element_->BuildType();
@@ -1575,6 +1956,16 @@ std::string AbstractJTagged::ToString() const {
          << "element: " << element_->ToString() << ")";
   return buffer.str();
 }
+
+inline AbstractBasePtr AbstractJTagged::Clone() const { return std::make_shared<AbstractJTagged>(element_->Clone()); }
+
+inline AbstractBasePtr AbstractJTagged::Broaden() const {
+  return std::make_shared<AbstractJTagged>(element_->Broaden());
+}
+
+inline AbstractBasePtr AbstractJTagged::element() { return element_; }
+
+inline std::size_t AbstractJTagged::hash() const { return hash_combine(tid(), element_->hash()); }
 
 AbstractRefTensor::AbstractRefTensor(const AbstractTensorPtr &ref_value, const ValuePtr &ref_key_value)
     : AbstractTensor(*ref_value), ref_key_value_(ref_key_value) {
@@ -1658,6 +2049,12 @@ std::string AbstractRefTensor::ToString() const {
 
 AbstractBasePtr AbstractRefTensor::PartialBroaden() const { return Clone(); }
 
+inline AbstractNone::AbstractNone() : AbstractBase() { set_type(std::make_shared<TypeNone>()); }
+
+inline TypePtr AbstractNone::BuildType() const { return std::make_shared<TypeNone>(); }
+
+inline AbstractBasePtr AbstractNone::Clone() const { return std::make_shared<AbstractNone>(); }
+
 bool AbstractNone::operator==(const AbstractBase &other) const { return other.isa<AbstractNone>(); }
 
 std::string AbstractNone::ToString() const {
@@ -1674,6 +2071,12 @@ AbstractBasePtr AbstractNone::Join(const AbstractBasePtr &other) {
   return shared_from_base<AbstractNone>();
 }
 
+inline AbstractNull::AbstractNull() : AbstractBase(kNull) { set_type(std::make_shared<TypeNull>()); }
+
+inline TypePtr AbstractNull::BuildType() const { return std::make_shared<TypeNull>(); }
+
+inline AbstractBasePtr AbstractNull::Clone() const { return std::make_shared<AbstractNull>(); }
+
 ValuePtr AbstractNone::RealBuildValue() const { return kNone; }
 
 bool AbstractNull::operator==(const AbstractBase &other) const { return other.isa<AbstractNull>(); }
@@ -1684,7 +2087,13 @@ std::string AbstractNull::ToString() const {
   return buffer.str();
 }
 
-bool AbstractTimeOut::operator==(const AbstractBase &other) const { return other.isa<AbstractTimeOut>(); }
+inline AbstractTimeOut::AbstractTimeOut() : AbstractBase(kNull) { set_type(std::make_shared<TypeNull>()); }
+
+inline TypePtr AbstractTimeOut::BuildType() const { return std::make_shared<TypeNull>(); }
+
+inline AbstractBasePtr AbstractTimeOut::Clone() const { return std::make_shared<AbstractTimeOut>(); }
+
+inline bool AbstractTimeOut::operator==(const AbstractBase &other) const { return other.isa<AbstractTimeOut>(); }
 
 std::string AbstractTimeOut::ToString() const {
   std::ostringstream buffer;
@@ -1693,6 +2102,12 @@ std::string AbstractTimeOut::ToString() const {
   return buffer.str();
 }
 
+inline AbstractEllipsis::AbstractEllipsis() : AbstractBase(kEllipsis) { set_type(std::make_shared<TypeEllipsis>()); }
+
+inline TypePtr AbstractEllipsis::BuildType() const { return std::make_shared<TypeEllipsis>(); }
+
+inline AbstractBasePtr AbstractEllipsis::Clone() const { return std::make_shared<AbstractEllipsis>(); }
+
 bool AbstractEllipsis::operator==(const AbstractBase &other) const { return other.isa<AbstractEllipsis>(); }
 
 std::string AbstractEllipsis::ToString() const {
@@ -1700,6 +2115,98 @@ std::string AbstractEllipsis::ToString() const {
   buffer << type_name() << "(Value: Ellipsis)";
   return buffer.str();
 }
+
+inline AbstractBasePtr AbstractRefTensor::CloneAsTensor() const { return AbstractTensor::Clone(); }
+
+inline AbstractTensorPtr AbstractRefTensor::ref() { return shared_from_base<AbstractTensor>(); }
+
+inline ValuePtr AbstractRefTensor::ref_key_value() const { return ref_key_value_; }
+
+inline AbstractSparseTensor::AbstractSparseTensor(AbstractBasePtrList &&elements,
+                                                  const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes)
+    : AbstractTuple(std::move(elements), tuple_nodes) {}
+
+inline AbstractSparseTensor::AbstractSparseTensor(const AbstractBasePtrList &elements,
+                                                  const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes)
+    : AbstractTuple(elements, tuple_nodes) {}
+
+inline BaseShapePtr AbstractSparseTensor::BuildShape() const {
+  return std::make_shared<TupleShape>(ElementsShapeTupleRecursive());
+}
+
+inline AbstractRowTensor::AbstractRowTensor(const AbstractBasePtr &element, const BaseShapePtr &shape)
+    : AbstractUndetermined(element, shape) {}
+
+inline AbstractRowTensor::AbstractRowTensor(const TypePtr &element_type, const ShapeVector &shape)
+    : AbstractUndetermined(element_type, shape) {}
+
+inline const AbstractTensorPtr AbstractRowTensor::indices() const { return indices_; }
+
+inline void AbstractRowTensor::set_indices(const AbstractTensorPtr &indices) { indices_ = indices; }
+
+inline const AbstractTensorPtr AbstractRowTensor::values() const { return values_; }
+
+inline void AbstractRowTensor::set_values(const AbstractTensorPtr &values) { values_ = values; }
+
+inline const AbstractTuplePtr AbstractRowTensor::dense_shape() const { return dense_shape_; }
+
+inline void AbstractRowTensor::set_dense_shape(const AbstractTuplePtr &dense_shape) { dense_shape_ = dense_shape; }
+
+inline AbstractCOOTensor::AbstractCOOTensor(AbstractBasePtrList &&elements,
+                                            const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes)
+    : AbstractSparseTensor(std::move(elements), tuple_nodes) {}
+
+inline AbstractCOOTensor::AbstractCOOTensor(const AbstractBasePtrList &elements,
+                                            const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes)
+    : AbstractSparseTensor(elements, tuple_nodes) {}
+
+inline AbstractCSRTensor::AbstractCSRTensor(AbstractBasePtrList &&elements,
+                                            const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes)
+    : AbstractSparseTensor(std::move(elements), tuple_nodes) {}
+
+inline AbstractCSRTensor::AbstractCSRTensor(const AbstractBasePtrList &elements,
+                                            const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes)
+    : AbstractSparseTensor(elements, tuple_nodes) {}
+
+inline std::size_t AbstractMonad::hash() const { return hash_combine({tid()}); }
+
+inline TypePtr AbstractMonad::BuildType() const { return GetTypeTrack(); }
+
+inline AbstractBasePtr AbstractMonad::Broaden() const { return AbstractBase::Broaden(); }
+
+inline std::string AbstractMonad::ToString() const {
+  std::ostringstream buffer;
+  buffer << type_name() << "(" << GetValueTrack()->ToString() << ")";
+  return buffer.str();
+}
+
+inline AbstractMonad::AbstractMonad(const ValuePtr &value, const TypePtr &type) : AbstractBase(value, type) {}
+
+inline AbstractUMonad::AbstractUMonad(const ValuePtr &value) : AbstractMonad(value, kUMonadType) {}
+
+inline AbstractBasePtr AbstractUMonad::Clone() const { return std::make_shared<AbstractUMonad>(GetValueTrack()); }
+
+inline AbstractIOMonad::AbstractIOMonad(const ValuePtr &value) : AbstractMonad(value, kIOMonadType) {}
+
+inline AbstractBasePtr AbstractIOMonad::Clone() const { return std::make_shared<AbstractIOMonad>(GetValueTrack()); }
+
+inline MapTensorTypePtr AbstractMapTensor::map_tensor_type() const { return dyn_cast<MapTensorType>(GetTypeTrack()); }
+
+inline ShapePtr AbstractMapTensor::shape() const { return dyn_cast<Shape>(GetShapeTrack()); }
+
+inline const ShapePtr &AbstractMapTensor::value_shape() const { return value_shape_; }
+
+inline const ValuePtr &AbstractMapTensor::ref_key_value() const { return ref_key_value_; }
+
+inline const ValuePtr &AbstractMapTensor::default_value() const { return default_value_; }
+
+inline const ValuePtr &AbstractMapTensor::permit_filter_value() const { return permit_filter_value_; }
+
+inline const ValuePtr &AbstractMapTensor::evict_filter_value() const { return evict_filter_value_; }
+
+inline TypePtr AbstractMapTensor::BuildType() const { return GetTypeTrack(); }
+
+inline BaseShapePtr AbstractMapTensor::BuildShape() const { return GetShapeTrack(); }
 
 TypePtr AbstractKeywordArg::BuildType() const {
   MS_EXCEPTION_IF_NULL(arg_value_);
