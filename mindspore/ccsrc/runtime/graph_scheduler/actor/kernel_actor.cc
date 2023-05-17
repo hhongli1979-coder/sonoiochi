@@ -24,6 +24,7 @@
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "kernel/common_utils.h"
+#include "utils/timing.h"
 
 namespace mindspore {
 namespace runtime {
@@ -167,6 +168,8 @@ void KernelActor::InitWorkspaceInfo() {
 }
 
 void KernelActor::Run(OpContext<DeviceTensor> *const context) {
+  auto &ct = CTiming::GetInstance();
+  auto t1 = ct.Now();
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
 
@@ -185,6 +188,8 @@ void KernelActor::Run(OpContext<DeviceTensor> *const context) {
   } else {
     OnMemoryAllocFinish(context);
   }
+  auto t2 = ct.Now();
+  ct.Record("KernelRun", GetAID().Name(), t1, t2);
 }
 
 void KernelActor::FetchWorkspaceDeviceTensor() {
@@ -333,6 +338,7 @@ void *KernelActor::GetSomasDevicePtr(size_t offset) const {
 
 void KernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
   running_dependent_msg_num_ = 1;
+  auto t1 = NOW();
   if (device_contexts_.empty() || device_contexts_[0] == nullptr) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context),
                                                   "Invalid device context for kernel actor:" + GetAID().Name());
@@ -356,6 +362,8 @@ void KernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
     if (ActorDispatcher::is_memory_allocation_sync()) {
       ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &memory_alloc_list_,
                                 device_contexts_[0], context, GetAID());
+      auto t2 = NOW();
+      RECORD("MemSync", GetAID().Name(), t1, t2, 1);
       OnMemoryAllocFinish(context);
     } else {
       ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &memory_alloc_list_,
@@ -642,11 +650,14 @@ void KernelActor::PreLaunchKernel(OpContext<DeviceTensor> *) {
 bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const) {
   // Check the skipped launch condition.
   if (is_launch_skipped_) {
+    auto t1 = CTiming::GetInstance().Now();
     MS_EXCEPTION_IF_CHECK_FAIL((launch_info_.inputs_.size() >= 1), "The inputs size is wrong.");
     MS_EXCEPTION_IF_CHECK_FAIL((launch_info_.outputs_.size() == 1), "The outputs size is wrong.");
     MS_EXCEPTION_IF_NULL(launch_info_.inputs_[0]);
     MS_EXCEPTION_IF_NULL(launch_info_.outputs_[0]);
     if (launch_info_.inputs_[0]->addr == launch_info_.outputs_[0]->addr) {
+      auto t2 = CTiming::GetInstance().Now();
+      CTiming::GetInstance().Record("SkippedLaunch", GetAID().Name(), t1, t2);
       return true;
     } else {
       MS_LOG(ERROR) << "Input address and output address are not equal of skipped launch actor: " << GetAID().Name();
@@ -654,6 +665,7 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const) {
     }
   }
 
+  auto t1 = CTiming::GetInstance().Now();
   // Check the address of ref node.
   for (const auto &ref : kernel_info_->out_in_ref_map()) {
     size_t input_index = ref.second;
@@ -675,10 +687,13 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const) {
   auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
     kernel_, launch_info_.inputs_, launch_info_.workspaces_, launch_info_.outputs_, kernel_info_->stream_id());
   MS_LOG(DEBUG) << "End launch kernel of actor: " << GetAID().Name();
+  auto t2 = CTiming::GetInstance().Now();
+  CTiming::GetInstance().Record("KernelLaunch", GetAID().Name(), t1, t2);
   return ret;
 }
 
 void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *const context) {
+  auto t1 = NOW();
   if (is_dynamic_shape_) {
     try {
       MS_EXCEPTION_IF_NULL(kernel_);
@@ -694,6 +709,8 @@ void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *const context) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
     }
   }
+
+  auto t2 = NOW();
 
   running_dependent_msg_num_ = SizeToInt(input_datas_num_ + input_controls_num_);
 
@@ -715,6 +732,9 @@ void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *const context) {
   if (strategy_ == GraphExecutionStrategy::kPipeline) {
     SendOutput(context);
   }
+  auto t3 = NOW();
+  RECORD("KL-Post1", GetAID().Name(), t1, t2, 1);
+  RECORD("KL-Post2", GetAID().Name(), t2, t3, 1);
 }
 
 void KernelActor::RefreshDeviceTensorCopyStore(OpContext<DeviceTensor> *const context) {

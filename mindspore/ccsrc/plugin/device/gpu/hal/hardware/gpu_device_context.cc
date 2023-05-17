@@ -746,6 +746,11 @@ bool GPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<A
     return false;
   }
 
+  auto sync_stream = getenv("FORCE_SYNC_STREAM");
+  if (sync_stream != nullptr) {
+    res_manager_->SyncAllStreams();
+  }
+
   // Sync running.
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
