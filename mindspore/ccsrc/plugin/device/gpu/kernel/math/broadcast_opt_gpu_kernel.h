@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_MATH_BROADCAST_GPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_MATH_BROADCAST_GPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_MATH_BROADCAST_OPT_GPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_MATH_BROADCAST_OPT_GPU_KERNEL_H_
 
 #include <cuda_runtime_api.h>
 #include <vector>
@@ -27,6 +27,7 @@
 
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast_opt_impl.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast_impl.cuh"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
 #include "include/backend/anf_runtime_algorithm.h"
@@ -35,53 +36,48 @@
 
 namespace mindspore {
 namespace kernel {
-constexpr int MAX_DIMS = 7;
+constexpr int STRIDE_NUM = 3;
+template <typename T>
+using Complex = mindspore::utils::Complex<T>;
 
-static const std::map<std::string, BinaryOpType> kBroadcastCmpTypeMap = {
-  {"Greater", BinaryOpType::kGreater},       {"Less", BinaryOpType::kLess},
-  {"Equal", BinaryOpType::kEqual},           {"GreaterEqual", BinaryOpType::kGreaterEqual},
-  {"LessEqual", BinaryOpType::kLessEqual},   {"NotEqual", BinaryOpType::kNotEqual},
-  {"LogicalAnd", BinaryOpType::kLogicalAnd}, {"LogicalOr", BinaryOpType::kLogicalOr},
-};
-
-static const std::map<std::string, BinaryOpType> kBroadcastArithmetricTypeMap = {
+static const std::map<std::string, BinaryOpType> kBroadcastOpMap = {
+  {"Greater", BinaryOpType::kGreater},
+  {"Less", BinaryOpType::kLess},
+  {"Equal", BinaryOpType::kEqual},
+  {"GreaterEqual", BinaryOpType::kGreaterEqual},
+  {"LessEqual", BinaryOpType::kLessEqual},
+  {"NotEqual", BinaryOpType::kNotEqual},
+  {"LogicalAnd", BinaryOpType::kLogicalAnd},
+  {"LogicalOr", BinaryOpType::kLogicalOr},
   {"Maximum", BinaryOpType::kMaximum},
   {"Minimum", BinaryOpType::kMinimum},
-  {"Pow", BinaryOpType::kPower},
-  {"RealDiv", BinaryOpType::kRealDiv},
   {"Mul", BinaryOpType::kMul},
   {"Sub", BinaryOpType::kSub},
   {"Add", BinaryOpType::kAdd},
-  {"FloorDiv", BinaryOpType::kFloorDiv},
-  {"AbsGrad", BinaryOpType::kAbsGrad},
   {"Div", BinaryOpType::kDiv},
-  {"DivNoNan", BinaryOpType::kDivNoNan},
-  {"MulNoNan", BinaryOpType::kMulNoNan},
-  {"Mod", BinaryOpType::kMod},
-  {"FloorMod", BinaryOpType::kFloorMod},
-  {"Atan2", BinaryOpType::kAtan2},
-  {"TruncateDiv", BinaryOpType::kTruncateDiv},
-  {"TruncateMod", BinaryOpType::kTruncateMod},
+  {"Power", BinaryOpType::kPower},
+  {"RealDiv", BinaryOpType::kRealDiv},
   {"BitwiseAnd", BinaryOpType::kBitwiseAnd},
   {"BitwiseOr", BinaryOpType::kBitwiseOr},
   {"BitwiseXor", BinaryOpType::kBitwiseXor},
-  {"Xdivy", BinaryOpType::kXdivy},
+  {"Mod", BinaryOpType::kMod},
+  {"FloorMod", BinaryOpType::kFloorMod},
+  {"SquaredDifference", BinaryOpType::kSquaredDifference},
+  {"Atan2", BinaryOpType::kAtan2},
+  {"TruncateDiv", BinaryOpType::kTruncateDiv},
+  {"TruncateMod", BinaryOpType::kTruncateMod},
+  {"AbsGrad", BinaryOpType::kAbsGrad},
+  {"FloorDiv", BinaryOpType::kFloorDiv},
+  {"DivNoNan", BinaryOpType::kDivNoNan},
+  {"MulNoNan", BinaryOpType::kMulNoNan},
   {"Xlogy", BinaryOpType::kXlogy},
-};
-
-static const std::map<std::string, BinaryOpType> kBroadcastComplexAndRealTypeMap = {
-  {"RealDiv", BinaryOpType::kRealDiv}, {"Mul", BinaryOpType::kMul},     {"Sub", BinaryOpType::kSub},
-  {"Add", BinaryOpType::kAdd},         {"Div", BinaryOpType::kDiv},     {"MulNoNan", BinaryOpType::kMulNoNan},
-  {"Pow", BinaryOpType::kPower},       {"Xdivy", BinaryOpType::kXdivy}, {"Xlogy", BinaryOpType::kXlogy}};
-
-static const std::map<std::string, BinaryOpType> kBroadcastComplexOnlyTypeMap = {
+  {"Xdivy", BinaryOpType::kXdivy},
   {"Complex", BinaryOpType::kComplex},
 };
-
-class BroadcastOpGpuKernelMod : public NativeGpuKernelMod {
+class BroadcastOptGpuKernelMod : public NativeGpuKernelMod {
  public:
-  BroadcastOpGpuKernelMod() {}
-  ~BroadcastOpGpuKernelMod() override = default;
+  explicit BroadcastOptGpuKernelMod(const std::string &kernel_name) { kernel_name_ = kernel_name; }
+  ~BroadcastOptGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs, void *cuda_stream) override {
@@ -101,37 +97,27 @@ class BroadcastOpGpuKernelMod : public NativeGpuKernelMod {
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
-  bool GetOpType();
-
-  template <typename T>
+  void BroadcastAndSimplifyShape(const std::vector<int64_t> &inp0_shape, const std::vector<int64_t> &inp1_shape,
+                                 const std::vector<int64_t> &out_shape);
+  template <BinaryOpType op, typename In0, typename In1, typename OUT>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
-  template <typename T, typename S, typename G>
-  bool LaunchComplexKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
-
-  using BroadCastFunc = std::function<bool(BroadcastOpGpuKernelMod *, const std::vector<kernel::AddressPtr> &,
+  using BroadCastFunc = std::function<bool(BroadcastOptGpuKernelMod *, const std::vector<kernel::AddressPtr> &,
                                            const std::vector<kernel::AddressPtr> &)>;
 
-  std::string GetValidKernelTypes();
-
   BinaryOpType op_type_;
-  bool need_broadcast_;
-  bool is_compare_op_;
-  bool support_complex_{true};
-  bool support_real_{true};
+  BroadcastType broadcast_type_;
   bool is_null_input_;
-  std::vector<size_t> lhs_shape_;
-  std::vector<size_t> rhs_shape_;
-  std::vector<size_t> output_shape_;
-  size_t unit_size_{1};
+  std::vector<int64_t> simplified_lft_shape_;
+  std::vector<int64_t> simplified_rht_shape_;
+  std::vector<int64_t> simplified_out_shape_;
   size_t output_num_{1};
   cudaStream_t cuda_stream_{nullptr};
-  BroadCastFunc kernel_func_{};
-  static std::vector<std::pair<KernelAttr, BroadCastFunc>> real_list_;
-  static std::vector<std::pair<KernelAttr, BroadCastFunc>> complex_list_;
-  std::vector<std::pair<KernelAttr, BroadcastOpGpuKernelMod::BroadCastFunc>> func_list_;
+  BroadCastFunc kernel_func_{nullptr};
+  static std::map<std::string, std::vector<std::pair<KernelAttr, BroadcastOptGpuKernelMod::BroadCastFunc>>>
+    supported_type_map_;
 };
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_MATH_BROADCAST_GPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_MATH_BROADCAST_OPT_GPU_KERNEL_H_

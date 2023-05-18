@@ -19,8 +19,6 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast_impl.cuh"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 
-constexpr int MAX_DIMS = 8;
-
 // Returns 2^(ceil(lg(n)) from Stanford bit twiddling hacks
 static uint64_t NextHighestPowerOf2(uint64_t n) {
   const int pow0of2 = 1;
