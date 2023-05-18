@@ -45,6 +45,8 @@ constexpr size_t STRIDED_SLICE_BEGIN_INDEX = 1;
 constexpr size_t STRIDED_SLICE_END_INDEX = 2;
 constexpr size_t STRIDED_SLICE_STRIDES_INDEX = 3;
 constexpr size_t MATMUL_INPUTS_SIZE = 2;
+constexpr size_t FLASH_ATTENTION_INPUTS_SIZE = 7;
+constexpr size_t FLASH_ATTENTION_OUTPUTS_SIZE = 3;
 constexpr size_t MATMUL_OUTPUTS_SIZE = 1;
 constexpr size_t LAYERNORM_INPUTS_SIZE = 3;
 constexpr size_t ONEHOT_INPUTS_SIZE = 4;
@@ -567,6 +569,9 @@ constexpr char SPLITV[] = "SplitV";
 constexpr char GAMMA[] = "Gamma";
 constexpr char KLDIV_LOSS[] = "KLDivLoss";
 constexpr char LIN_SPACE[] = "LinSpace";
+constexpr char ZEROS[] = "Zeros";
+constexpr char ONES[] = "Ones";
+constexpr char FILLV2[] = "FillV2";
 
 // pipeline
 constexpr size_t PIPELINE_FUSTION_OFFSET = 100;
