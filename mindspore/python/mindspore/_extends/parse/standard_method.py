@@ -2325,19 +2325,9 @@ def hasnext(it):
     return it.__ms_hasnext__()
 
 
-@constexpr
-def constant_abs(x):
-    """Returns the absolute value of the constant."""
-    if x is None:
-        raise ValueError("For abs(), the input should be a constant or Tensor type.")
-    return abs(x)
-
-
 def ms_abs(x):
     """Implementation of `abs`."""
-    if isinstance(x, Tensor):
-        return abs_(x)
-    return constant_abs(x)
+    return abs_(x)
 
 
 @constexpr
@@ -2777,16 +2767,8 @@ def ms_sum(*data):
     return result
 
 
-@constexpr
-def python_len(data):
-    """Return the result of python built-in len function"""
-    return len(data)
-
-
 def ms_len(data):
     """Implementation of `len`."""
-    if not isinstance(data, Tensor) and F.isconstant(data):
-        return python_len(data)
     return data.__len__()
 
 

@@ -62,6 +62,12 @@ using FormatedVariableTypeFunc = std::function<TypePtr(const std::string &)>;
 TypePtr GetJitAnnotationTypeFromComment(const AnfNodePtr &node,
                                         const FormatedVariableTypeFunc &format_type_func = FormatedVariableTypeFunc());
 
+py::object CallPythonPushGlobalParams(const py::object &dict);
+
+void FuncGraphToPyData(const ValueDictionaryPtr &value_dict, py::object *global_params_dict);
+
+bool ContainsAnyType(const AbstractBasePtr &abs);
+
 template <typename T>
 bool HasRealType(const std::shared_ptr<T> &owner) {
   return owner->has_user_data("__py_execute_real_type__");

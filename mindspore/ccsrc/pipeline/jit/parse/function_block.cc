@@ -24,6 +24,7 @@
 #include "pipeline/jit/parse/resolve.h"
 #include "pipeline/jit/parse/parse.h"
 #include "pipeline/jit/parse/data_converter.h"
+#include "pipeline/jit/fallback.h"
 #include "frontend/operator/ops.h"
 #include "utils/info.h"
 #include "utils/hash_set.h"
@@ -353,6 +354,13 @@ AnfNodePtr FunctionBlock::HandleNamespaceSymbol(const std::string &var_name) {
   AddGlobalPyParam(symbol_name, py_obj);
   MS_LOG(INFO) << "[" << func_graph()->ToString() << "] Added global python symbol: {" << symbol_name << " : "
                << py::str(py_obj) << "}";
+  py::dict add_global = py::dict();
+  add_global[info[symbol_index]] = py_obj;
+  py::object module_name = ast->CallParserObjMethod(PYTHON_PARSE_GET_MODULE_NAME, var_name);
+  if (!module_name.is_none()) {
+    add_global[module_name] = py_obj;
+  }
+  (void)fallback::CallPythonPushGlobalParams(add_global);
   return resolved_node;
 }
 
