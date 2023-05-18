@@ -79,6 +79,14 @@ template CUDA_LIB_EXPORT void CalReverseV2<uint16_t>(const uint16_t* input, uint
                                                     const int64_t* strides, const int64_t* axis, size_t input_size,
                                                     size_t axis_size, cudaStream_t cuda_stream);
 
+template CUDA_LIB_EXPORT void CalReverseV2<uint32_t>(const uint32_t* input, uint32_t* output, const size_t* input_shape,
+                                                    const int64_t* strides, const int64_t* axis, size_t input_size,
+                                                    size_t axis_size, cudaStream_t cuda_stream);
+
+template CUDA_LIB_EXPORT void CalReverseV2<uint64_t>(const uint64_t* input, uint64_t* output, const size_t* input_shape,
+                                                    const int64_t* strides, const int64_t* axis, size_t input_size,
+                                                    size_t axis_size, cudaStream_t cuda_stream);
+
 template CUDA_LIB_EXPORT void CalReverseV2<int8_t>(const int8_t* input, int8_t* output, const size_t* input_shape,
                                                     const int64_t* strides, const int64_t* axis, size_t input_size,
                                                     size_t axis_size, cudaStream_t cuda_stream);
