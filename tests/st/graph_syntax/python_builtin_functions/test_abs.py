@@ -14,8 +14,9 @@
 # ============================================================================
 """test python built-in functions in graph mode"""
 import pytest
+import math
 import numpy as np
-from mindspore import Tensor, context, nn
+from mindspore import Tensor, context, nn, jit
 
 context.set_context(mode=context.GRAPH_MODE)
 
@@ -39,3 +40,188 @@ def test_fallback_abs_tensor():
 
     net = Net()
     assert np.all(net(Tensor([-1, 2])).asnumpy() == np.array([2, 4]))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_fallback_abs_integer():
+    """
+    Feature: JIT Fallback
+    Description: Test abs(int) in graph mode
+    Expectation: No exception
+    """
+
+    @jit
+    def foo():
+        x = -1
+        return abs(x)
+
+    assert foo() == 1
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_fallback_abs_float():
+    """
+    Feature: JIT Fallback
+    Description: Test abs(float) in graph mode
+    Expectation: No exception
+    """
+
+    @jit
+    def foo():
+        x = -1.0
+        return abs(x)
+
+    assert math.isclose(foo(), 1.0, abs_tol=1e-5)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_fallback_abs_complex():
+    """
+    Feature: JIT Fallback
+    Description: Test abs(complex) in graph mode
+    Expectation: No exception
+    """
+
+    @jit
+    def foo():
+        x = complex(-1, 2)
+        return abs(x)
+
+    assert math.isclose(foo(), abs(-1 + 2j), abs_tol=1e-5)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_fallback_abs_numpy():
+    """
+    Feature: JIT Fallback
+    Description: Test abs(np.array) in graph mode
+    Expectation: No exception
+    """
+
+    @jit
+    def foo():
+        x = abs(np.array([1, -2, 3])) + 1
+        return Tensor(x)
+
+    assert np.all(foo().asnumpy() == abs(np.array([-1, 2, -3]))) + 1
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_fallback_abs_cell_construct_tensor():
+    """
+    Feature: JIT Fallback
+    Description: Test abs(Tensor) the tensor is construct in construct function in graph mode
+    Expectation: No exception
+    """
+
+    class TestCell(nn.Cell):
+        def construct(self):
+            x = Tensor([-1, 2])
+            return abs(x)
+
+    test_cell = TestCell()
+    assert np.all(test_cell().asnumpy() == np.array([1, 2]))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_fallback_abs_cell_init_tensor():
+    """
+    Feature: JIT Fallback
+    Description: Test abs(Tensor) the tensor is construct in construct function in graph mode
+    Expectation: No exception
+    """
+
+    class TestCell(nn.Cell):
+        def __init__(self):
+            super(TestCell, self).__init__()
+            self.x = Tensor([-1, 2])
+
+        def construct(self):
+            return abs(self.x)
+
+    test_cell = TestCell()
+    assert np.allclose(test_cell().asnumpy(), np.array([1, 2]))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_fallback_abs_jit_decorated_function_tensor():
+    """
+    Feature: JIT Fallback
+    Description: Test abs(Tensor) in graph mode
+    Expectation: No exception
+    """
+
+    @jit
+    def foo():
+        x = abs(Tensor(np.array([1, -2, 3])))
+        return x
+
+    assert np.allclose(foo().asnumpy(), abs(np.array([-1, 2, -3])))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_fallback_isolated_node():
+    """
+    Feature: JIT Fallback
+    Description: Test abs(Tensor) in graph mode
+    Expectation: No exception
+    """
+
+    @jit
+    def foo():
+        a = abs(-1)
+        abs(2)
+        return a
+    assert foo() == 1
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_fallback_tensor_one_element():
+    """
+    Feature: JIT Fallback
+    Description: Test abs(Tensor) in graph mode
+    Expectation: No exception
+    """
+
+    @jit
+    def foo():
+        a = abs(Tensor(-1))
+        return a
+    assert foo() == 1
+
