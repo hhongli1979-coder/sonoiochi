@@ -123,6 +123,7 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
   // Call this method to update or add a variable.
   void UpdateLocalPyParam(const std::string &name, const AnfNodePtr &node) {
     MS_EXCEPTION_IF_NULL(node);
+    node->set_user_data("__py_interpret_local_value_flag__", std::make_shared<bool>(true));
     const auto key_iter = local_py_params_keys_.find(name);
     if (key_iter == local_py_params_keys_.end()) {
       MS_LOG(DEBUG) << "Add '" << name << "', " << node->DebugString();
@@ -143,6 +144,7 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
     }
     for (auto iter = keys.begin(); iter != keys.end(); ++iter) {
       const std::string &cur_key_name = iter->first;
+      values[cur_key_name]->set_user_data("__py_interpret_local_value_flag__", std::make_shared<bool>(true));
       const auto key_iter = local_py_params_keys_.find(cur_key_name);
       if (key_iter == local_py_params_keys_.end()) {
         (void)local_py_params_keys_.emplace(std::pair<std::string, AnfNodePtr>(cur_key_name, iter->second));
