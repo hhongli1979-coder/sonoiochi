@@ -37,17 +37,6 @@ static bool IsForwardCNode(const CNodePtr &cnode) {
   return !(cnode->HasPrimalAttr(kPrimalAttrForwardUniqueId) || cnode->HasAttr(kAttrDuplicated));
 }
 
-static bool IsCareNode(const AnfNodePtr node) {
-  MS_EXCEPTION_IF_NULL(node);
-  auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  if (!IsOneOfPrimitiveCNode(cnode, elementwise_op_white_list)) {
-    return false;
-  }
-  const auto &node_user = cnode->func_graph()->manager()->node_users()[cnode];
-  return node_user.size() == kSizeOne;
-}
-
 // MatMul -> AllReduce -> Add
 static bool PatternFilter(const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
@@ -88,59 +77,6 @@ static void CopyAllAttrs(const CNodePtr &dst_cnode, const CNodePtr &src_cnode) {
   }
 }
 
-static void ExpandSliceRangeToLeft(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager,
-                                   const CNodePtr &split_cnode) {
-  MS_EXCEPTION_IF_NULL(split_cnode);
-  auto pre_node = split_cnode->input(kIndex1);
-  while (IsCareNode(pre_node)) {
-    auto pre_cnode = pre_node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(pre_cnode);
-    auto pre_node_prim = GetCNodePrimitive(pre_cnode);
-    auto node_users = manager->node_users()[split_cnode];
-    for (auto node_user : node_users) {
-      auto tuple_get_item_node = node_user.first;
-      auto tuple_get_item_node_users = manager->node_users()[tuple_get_item_node];
-      auto pre_cnode_sub = func_graph->NewCNode({NewValueNode(pre_node_prim), tuple_get_item_node});
-      pre_cnode_sub->set_abstract(tuple_get_item_node->abstract());
-      for (auto tuple_get_item_node_user : tuple_get_item_node_users) {
-        manager->SetEdge(tuple_get_item_node_user.first, tuple_get_item_node_user.second, pre_cnode_sub);
-      }
-    }
-    manager->SetEdge(split_cnode, kIndex1, pre_cnode->input(kIndex1));
-    pre_node = split_cnode->input(kIndex1);
-  }
-}
-
-static void ExpandSliceRangeToRight(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager,
-                                    const CNodePtr &concat_cnode) {
-  while (1) {
-    const auto &node_users = manager->node_users()[concat_cnode];
-    if (node_users.size() != kSizeOne) {
-      return;
-    }
-    auto next_cnode = node_users.front().first->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(next_cnode);
-    auto next_cnode_prim = GetCNodePrimitive(next_cnode);
-    if (!IsOneOfPrimitiveCNode(next_cnode, elementwise_op_white_list)) {
-      return;
-    }
-
-    auto make_tuple_cnode = concat_cnode->input(kIndex1)->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(make_tuple_cnode);
-
-    for (size_t i = 1; i < make_tuple_cnode->inputs().size(); ++i) {
-      auto input_node = make_tuple_cnode->input(i);
-      auto next_cnode_sub = func_graph->NewCNode({NewValueNode(next_cnode_prim), input_node});
-      next_cnode_sub->set_abstract(input_node->abstract());
-      manager->SetEdge(make_tuple_cnode, i, next_cnode_sub);
-    }
-    auto next_cnode_users = manager->node_users()[next_cnode];
-    for (const auto &next_cnode_pair : next_cnode_users) {
-      manager->SetEdge(next_cnode_pair.first, next_cnode_pair.second, concat_cnode);
-    }
-  }
-}
-
 static void SplitIntoInterleaved(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager,
                                  const AnfNodePtr &comm_node) {
   auto comm_cnode = comm_node->cast<CNodePtr>();
@@ -167,7 +103,7 @@ static void SplitIntoInterleaved(const FuncGraphPtr &func_graph, const FuncGraph
   auto value1 = NewValueNode(MakeValue(kInt64Num1));
 
   // New split(matmul_input1, axis_a_0, 2)
-  auto split_cnode = func_graph->NewCNode({NewValueNode(prim::kPrimSplit), matmul_input1});
+  auto split_cnode = func_graph->NewCNode({NewValueNode(prim::kPrimSplit->Clone()), matmul_input1});
   int64_t slice_size = matmul_input1_shape[axis_a_0] / kInt64Num2;
   AddCNodePrimAttr(split_cnode, kAttrAxis, MakeValue(axis_a_0));
   AddCNodePrimAttr(split_cnode, kAttrOutputNum, MakeValue(kInt64Num2));
@@ -175,25 +111,25 @@ static void SplitIntoInterleaved(const FuncGraphPtr &func_graph, const FuncGraph
   AddCNodePrimAttr(split_cnode, kAttrNumSplit, MakeValue(kInt64Num2));
 
   // branch_a: split_cnode->TupleGetItem(0)->Matmul_a->AllReduce_a->Add_a
-  auto tuple_get_item_a = func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), split_cnode, value0});
-  auto matmul_a = func_graph->NewCNode({NewValueNode(prim::kPrimMatMul), tuple_get_item_a, matmul_input2});
+  auto tuple_get_item_a = func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem->Clone()), split_cnode, value0});
+  auto matmul_a = func_graph->NewCNode({NewValueNode(prim::kPrimMatMul->Clone()), tuple_get_item_a, matmul_input2});
   CopyAllAttrs(matmul_a, matmul_cnode);
-  auto comm_a = func_graph->NewCNode({NewValueNode(comm_primtive), matmul_a});
+  auto comm_a = func_graph->NewCNode({NewValueNode(comm_primtive->Clone()), matmul_a});
   CopyAllAttrs(comm_a, comm_cnode);
-  CNodePtr add_a = func_graph->NewCNode({NewValueNode(prim::kPrimAdd), comm_a, add_input2});
+  CNodePtr add_a = func_graph->NewCNode({NewValueNode(prim::kPrimAdd->Clone()), comm_a, add_input2});
 
   // branch_b: split_cnode->TupleGetItem(1)->Matmul_b->AllReduce_b(depend AllReduce_a) ->Add_b
-  auto tuple_get_item_b = func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), split_cnode, value1});
-  auto matmul_b = func_graph->NewCNode({NewValueNode(prim::kPrimMatMul), tuple_get_item_b, matmul_input2});
+  auto tuple_get_item_b = func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem->Clone()), split_cnode, value1});
+  auto matmul_b = func_graph->NewCNode({NewValueNode(prim::kPrimMatMul->Clone()), tuple_get_item_b, matmul_input2});
   CopyAllAttrs(matmul_b, matmul_cnode);
-  auto depend = func_graph->NewCNode({NewValueNode(prim::kPrimDepend), matmul_b, comm_a});
-  auto comm_b = func_graph->NewCNode({NewValueNode(comm_primtive), depend});
+  auto depend = func_graph->NewCNode({NewValueNode(prim::kPrimDepend->Clone()), matmul_b, comm_a});
+  auto comm_b = func_graph->NewCNode({NewValueNode(comm_primtive->Clone()), depend});
   CopyAllAttrs(comm_b, comm_cnode);
-  auto add_b = func_graph->NewCNode({NewValueNode(prim::kPrimAdd), comm_b, add_input2});
+  auto add_b = func_graph->NewCNode({NewValueNode(prim::kPrimAdd->Clone()), comm_b, add_input2});
 
   // New concat(MakeTuple(add_a, add_b))
-  auto make_tuple_cnode = func_graph->NewCNode({NewValueNode(prim::kPrimMakeTuple), add_a, add_b});
-  auto concat_cnode = func_graph->NewCNode({NewValueNode(prim::kPrimConcat), make_tuple_cnode});
+  auto make_tuple_cnode = func_graph->NewCNode({NewValueNode(prim::kPrimMakeTuple->Clone()), add_a, add_b});
+  auto concat_cnode = func_graph->NewCNode({NewValueNode(prim::kPrimConcat->Clone()), make_tuple_cnode});
   AddCNodePrimAttr(concat_cnode, kAttrAxis, MakeValue(axis_a_0));
   AddCNodePrimAttr(concat_cnode, "N", MakeValue(kInt64Num2));
   AddCNodePrimAttr(concat_cnode, kAttrInputNums, MakeValue(kInt64Num2));
@@ -231,10 +167,6 @@ static void SplitIntoInterleaved(const FuncGraphPtr &func_graph, const FuncGraph
   for (const auto &next_cnode_pair : next_cnode_users) {
     manager->SetEdge(next_cnode_pair.first, next_cnode_pair.second, concat_cnode);
   }
-
-  // Expand slice range by white list
-  ExpandSliceRangeToLeft(func_graph, manager, split_cnode);
-  ExpandSliceRangeToRight(func_graph, manager, concat_cnode);
 }
 
 // From:

@@ -115,7 +115,7 @@ static void ExpandSliceRangeToLeft(const FuncGraphPtr &func_graph, const FuncGra
     for (auto node_user : node_users) {
       auto tuple_get_item_node = node_user.first;
       auto tuple_get_item_node_users = manager->node_users()[tuple_get_item_node];
-      auto pre_cnode_sub = func_graph->NewCNode({NewValueNode(pre_node_prim), tuple_get_item_node});
+      auto pre_cnode_sub = func_graph->NewCNode({NewValueNode(pre_node_prim->Clone()), tuple_get_item_node});
       common::AnfAlgo::SetOutputTypeAndDetailShape({pre_cnode_dtype}, {slice_pre_cnode_shape_abstract},
                                                    pre_cnode_sub.get());
       for (auto tuple_get_item_node_user : tuple_get_item_node_users) {
@@ -125,6 +125,9 @@ static void ExpandSliceRangeToLeft(const FuncGraphPtr &func_graph, const FuncGra
 
     manager->SetEdge(split_cnode, kIndex1, pre_cnode->input(kIndex1));
     pre_node = split_cnode->input(kIndex1);
+  }
+  if (slice_pre_cnode_shape_abstract == nullptr) {
+    return;
   }
   // Refresh abstract for split and tuple_get_item
   auto new_split_cnode_dtype = common::AnfAlgo::GetOutputInferDataType(split_cnode->input(kIndex1), kIndex0);
@@ -157,7 +160,7 @@ static void ExpandSliceRangeToRight(const FuncGraphPtr &func_graph, const FuncGr
 
     for (size_t i = 1; i < make_tuple_cnode->inputs().size(); ++i) {
       auto input_node = make_tuple_cnode->input(i);
-      auto next_cnode_sub = func_graph->NewCNode({NewValueNode(next_cnode_prim), input_node});
+      auto next_cnode_sub = func_graph->NewCNode({NewValueNode(next_cnode_prim->Clone()), input_node});
       next_cnode_sub->set_abstract(input_node->abstract());
       manager->SetEdge(make_tuple_cnode, i, next_cnode_sub);
     }
@@ -198,7 +201,7 @@ static void SplitIntoInterleaved(const FuncGraphPtr &func_graph, const FuncGraph
   if (layernorm_input1_shape[kIndex0] % 2 != 0) {
     return;
   }
-  auto split_cnode = func_graph->NewCNode({NewValueNode(prim::kPrimSplit), layernorm_input1});
+  auto split_cnode = func_graph->NewCNode({NewValueNode(prim::kPrimSplit->Clone()), layernorm_input1});
   int64_t slice_size = layernorm_input1_shape[kIndex0] / 2;
   AddCNodePrimAttr(split_cnode, kAttrAxis, MakeValue(int64_0));
   AddCNodePrimAttr(split_cnode, kAttrOutputNum, MakeValue(int64_2));
@@ -206,64 +209,72 @@ static void SplitIntoInterleaved(const FuncGraphPtr &func_graph, const FuncGraph
   AddCNodePrimAttr(split_cnode, kAttrNumSplit, MakeValue(int64_2));
 
   // branch_a: split_cnode->TupleGetItem(0)->LayerNorm->...->ReduceScatter->MakeTuple->Concat
-  auto get_slice_a = func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), split_cnode, value0});
-  auto layernorm_a = func_graph->NewCNode({NewValueNode(prim::kPrimLayerNorm), get_slice_a,
+  auto get_slice_a = func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem->Clone()), split_cnode, value0});
+  auto layernorm_a = func_graph->NewCNode({NewValueNode(prim::kPrimLayerNorm->Clone()), get_slice_a,
                                            layernorm_cnode->input(kIndex2), layernorm_cnode->input(kIndex3)});
   CopyAllAttrs(layernorm_a, layernorm_cnode);
-  auto tuple_get_item_a =
-    func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), layernorm_a, tuple_get_item_cnode->input(kIndex2)});
-  auto cast_a = func_graph->NewCNode({NewValueNode(prim::kPrimCast), tuple_get_item_a, cast_cnode->input(kIndex2)});
+  auto tuple_get_item_a = func_graph->NewCNode(
+    {NewValueNode(prim::kPrimTupleGetItem->Clone()), layernorm_a, tuple_get_item_cnode->input(kIndex2)});
+  auto cast_a =
+    func_graph->NewCNode({NewValueNode(prim::kPrimCast->Clone()), tuple_get_item_a, cast_cnode->input(kIndex2)});
   CopyAllAttrs(cast_a, cast_cnode);
-  auto allgather_a = func_graph->NewCNode({NewValueNode(prim::kPrimAllGather), cast_a});
+  auto allgather_a = func_graph->NewCNode({NewValueNode(prim::kPrimAllGather->Clone()), cast_a});
   CopyAllAttrs(allgather_a, allgather_cnode);
-  auto matmul1_a = func_graph->NewCNode({NewValueNode(prim::kPrimMatMul), allgather_a, matmul1_cnode->input(kIndex2)});
+  auto matmul1_a =
+    func_graph->NewCNode({NewValueNode(prim::kPrimMatMul->Clone()), allgather_a, matmul1_cnode->input(kIndex2)});
   CopyAllAttrs(matmul1_a, matmul1_cnode);
-  auto add_a = func_graph->NewCNode({NewValueNode(prim::kPrimAdd), matmul1_a, add_cnode->input(kIndex2)});
+  auto add_a = func_graph->NewCNode({NewValueNode(prim::kPrimAdd->Clone()), matmul1_a, add_cnode->input(kIndex2)});
   CopyAllAttrs(add_a, add_cnode);
-  auto fast_gelu_a = func_graph->NewCNode({NewValueNode(prim::kPrimFastGeLU), add_a});
+  auto fast_gelu_a = func_graph->NewCNode({NewValueNode(prim::kPrimFastGeLU->Clone()), add_a});
   CopyAllAttrs(fast_gelu_a, fast_gelu_cnode);
-  auto matmul2_a = func_graph->NewCNode({NewValueNode(prim::kPrimMatMul), fast_gelu_a, matmul2_cnode->input(kIndex2)});
+  auto matmul2_a =
+    func_graph->NewCNode({NewValueNode(prim::kPrimMatMul->Clone()), fast_gelu_a, matmul2_cnode->input(kIndex2)});
   CopyAllAttrs(matmul2_a, matmul2_cnode);
-  auto reduce_scatter_a = func_graph->NewCNode({NewValueNode(prim::kPrimReduceScatter), matmul2_a});
+  auto reduce_scatter_a = func_graph->NewCNode({NewValueNode(prim::kPrimReduceScatter->Clone()), matmul2_a});
   CopyAllAttrs(reduce_scatter_a, reduce_scatter_cnode);
 
   // branch_b: split_cnode->TupleGetItem(0)->LayerNorm->...->ReduceScatter->MakeTuple->Concat
-  auto get_slice_b = func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), split_cnode, value1});
-  auto layernorm_b = func_graph->NewCNode({NewValueNode(prim::kPrimLayerNorm), get_slice_b,
+  auto get_slice_b = func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem->Clone()), split_cnode, value1});
+  auto layernorm_b = func_graph->NewCNode({NewValueNode(prim::kPrimLayerNorm->Clone()), get_slice_b,
                                            layernorm_cnode->input(kIndex2), layernorm_cnode->input(kIndex3)});
   CopyAllAttrs(layernorm_b, layernorm_cnode);
-  auto tuple_get_item_b =
-    func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), layernorm_b, tuple_get_item_cnode->input(kIndex2)});
-  auto cast_b = func_graph->NewCNode({NewValueNode(prim::kPrimCast), tuple_get_item_b, cast_cnode->input(kIndex2)});
+  auto tuple_get_item_b = func_graph->NewCNode(
+    {NewValueNode(prim::kPrimTupleGetItem->Clone()), layernorm_b, tuple_get_item_cnode->input(kIndex2)});
+  auto cast_b =
+    func_graph->NewCNode({NewValueNode(prim::kPrimCast->Clone()), tuple_get_item_b, cast_cnode->input(kIndex2)});
   CopyAllAttrs(cast_b, cast_cnode);
-  auto allgather_b = func_graph->NewCNode({NewValueNode(prim::kPrimAllGather), cast_b});
+  auto allgather_b = func_graph->NewCNode({NewValueNode(prim::kPrimAllGather->Clone()), cast_b});
   CopyAllAttrs(allgather_b, allgather_cnode);
-  auto matmul1_b = func_graph->NewCNode({NewValueNode(prim::kPrimMatMul), allgather_b, matmul1_cnode->input(kIndex2)});
+  auto matmul1_b =
+    func_graph->NewCNode({NewValueNode(prim::kPrimMatMul->Clone()), allgather_b, matmul1_cnode->input(kIndex2)});
   CopyAllAttrs(matmul1_b, matmul1_cnode);
-  auto add_b = func_graph->NewCNode({NewValueNode(prim::kPrimAdd), matmul1_b, add_cnode->input(kIndex2)});
+  auto add_b = func_graph->NewCNode({NewValueNode(prim::kPrimAdd->Clone()), matmul1_b, add_cnode->input(kIndex2)});
   CopyAllAttrs(add_b, add_cnode);
-  auto fast_gelu_b = func_graph->NewCNode({NewValueNode(prim::kPrimFastGeLU), add_b});
+  auto fast_gelu_b = func_graph->NewCNode({NewValueNode(prim::kPrimFastGeLU->Clone()), add_b});
   CopyAllAttrs(fast_gelu_b, fast_gelu_cnode);
-  auto matmul2_b = func_graph->NewCNode({NewValueNode(prim::kPrimMatMul), fast_gelu_b, matmul2_cnode->input(kIndex2)});
+  auto matmul2_b =
+    func_graph->NewCNode({NewValueNode(prim::kPrimMatMul->Clone()), fast_gelu_b, matmul2_cnode->input(kIndex2)});
   CopyAllAttrs(matmul2_b, matmul2_cnode);
-  auto reduce_scatter_b = func_graph->NewCNode({NewValueNode(prim::kPrimReduceScatter), matmul2_b});
+  auto reduce_scatter_b = func_graph->NewCNode({NewValueNode(prim::kPrimReduceScatter->Clone()), matmul2_b});
   CopyAllAttrs(reduce_scatter_b, reduce_scatter_cnode);
 
   // New concat(MakeTuple(reduce_scatter_a, reduce_scatter_b))
   auto make_tuple_cnode =
-    func_graph->NewCNode({NewValueNode(prim::kPrimMakeTuple), reduce_scatter_a, reduce_scatter_b});
-  auto concat_cnode = func_graph->NewCNode({NewValueNode(prim::kPrimConcat), make_tuple_cnode});
+    func_graph->NewCNode({NewValueNode(prim::kPrimMakeTuple->Clone()), reduce_scatter_a, reduce_scatter_b});
+  auto concat_cnode = func_graph->NewCNode({NewValueNode(prim::kPrimConcat->Clone()), make_tuple_cnode});
   AddCNodePrimAttr(concat_cnode, kAttrAxis, MakeValue(int64_0));
   AddCNodePrimAttr(concat_cnode, "N", MakeValue(int64_2));
   AddCNodePrimAttr(concat_cnode, kAttrInputNums, MakeValue(int64_2));
 
   // Insert depend node
-  auto depend_cast_b_allgather_a = func_graph->NewCNode({NewValueNode(prim::kPrimDepend), cast_b, allgather_a});
+  auto depend_cast_b_allgather_a =
+    func_graph->NewCNode({NewValueNode(prim::kPrimDepend->Clone()), cast_b, allgather_a});
   manager->SetEdge(allgather_b, kIndex1, depend_cast_b_allgather_a);
   auto depend_matmul2_b_reduce_scatter_a =
-    func_graph->NewCNode({NewValueNode(prim::kPrimDepend), matmul2_b, reduce_scatter_a});
+    func_graph->NewCNode({NewValueNode(prim::kPrimDepend->Clone()), matmul2_b, reduce_scatter_a});
   manager->SetEdge(reduce_scatter_b, kIndex1, depend_matmul2_b_reduce_scatter_a);
-  auto depend_matmul2_a_allgather_b = func_graph->NewCNode({NewValueNode(prim::kPrimDepend), matmul2_a, allgather_b});
+  auto depend_matmul2_a_allgather_b =
+    func_graph->NewCNode({NewValueNode(prim::kPrimDepend->Clone()), matmul2_a, allgather_b});
   manager->SetEdge(reduce_scatter_a, kIndex1, depend_matmul2_a_allgather_b);
 
   // Set abstract for split
