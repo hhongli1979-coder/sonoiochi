@@ -1474,12 +1474,14 @@ std::vector<std::tuple<std::vector<uint8_t>, json>> ShardReader::GetNext() {
   return *res;
 }
 
-Status ShardReader::GetNextById(const int64_t &task_id, const int32_t &consumer_id,
-                                std::shared_ptr<TASK_CONTENT> *task_content_ptr) {
+TASK_CONTENT ShardReader::GetNextById(const int64_t &task_id, const int32_t &consumer_id) {
+  auto task_content_ptr =
+    std::make_shared<TASK_CONTENT>(TaskType::kCommonTask, std::vector<std::tuple<std::vector<uint8_t>, json>>());
   if (interrupt_) {
-    return Status::OK();
+    return *task_content_ptr;
   }
-  RETURN_IF_NOT_OK_MR(ConsumerOneTask(task_id, consumer_id, task_content_ptr));
+  (void)ConsumerOneTask(task_id, consumer_id, &task_content_ptr);
+  return std::move(*task_content_ptr);
 }
 
 Status ShardReader::UnCompressBlob(const std::vector<uint8_t> &raw_blob_data,
