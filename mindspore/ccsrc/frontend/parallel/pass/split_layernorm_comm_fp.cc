@@ -305,7 +305,11 @@ static void SplitIntoInterleaved(const FuncGraphPtr &func_graph, const FuncGraph
                                                {std::make_shared<abstract::Shape>(slice_matmul2_shape)},
                                                matmul2_a.get());
   depend_matmul2_a_allgather_b->set_abstract(matmul2_a->abstract());
-  reduce_scatter_a->set_abstract(depend_matmul2_a_allgather_b->abstract());
+  ShapeVector reduce_scatter_cnode_slice_shape = common::AnfAlgo::GetOutputInferShape(reduce_scatter_cnode, kIndex0);
+  reduce_scatter_cnode_slice_shape[0] /= 2;
+  common::AnfAlgo::SetOutputTypeAndDetailShape({common::AnfAlgo::GetOutputInferDataType(reduce_scatter_cnode, kIndex0)},
+                                               {std::make_shared<abstract::Shape>(reduce_scatter_cnode_slice_shape)},
+                                               reduce_scatter_a.get());
 
   // Set abstract for branch_b
   get_slice_b->set_abstract(get_slice_a->abstract());
