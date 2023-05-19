@@ -156,11 +156,11 @@ REGISTER_BINARY_OP_CUDA_FUNC_BOOL_TYPE(BinaryOpType::kAbsGrad);
     const std::vector<int64_t> &out_shape, double *input0, double *input1, Complex<double> *output, size_t device_id, \
     cudaStream_t cuda_stream)
 
-template <typename T>
-struct BinaryFunc<BinaryOpType::kComplex, T, T, Complex<T>> {
+template <typename IN0, typename IN1, typename OUT>
+struct BinaryFunc<BinaryOpType::kComplex, IN0, IN1, OUT> {
   __device__ __host__ __forceinline__ BinaryFunc() {}
-  __device__ __host__ __forceinline__ Complex<T> operator()(const T &lhs, const T &rhs) const {
-    return Complex<T>(lhs, rhs);
+  __device__ __host__ __forceinline__ OUT operator()(const IN0 &lhs, const IN1 &rhs) const {
+    return OUT(lhs, rhs);
   }
 };
 REGISTER_BINARY_OP_CUDA_FUNC_COMPLEX(BinaryOpType::kComplex);
