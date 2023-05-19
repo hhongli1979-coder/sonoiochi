@@ -22,9 +22,11 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/binary_types.cuh"
 
 template <BinaryOpType OP, typename IN0, typename IN1, typename OUT>
-cudaError_t BinaryOpWithBroadcastCudaFunc(const bool is_broadcast, const std::vector<int64_t> &in0_shape,
-                                          const std::vector<int64_t> &in1_shape, const std::vector<int64_t> &out_shape,
-                                          IN0* input0, IN1* input1, OUT* output, size_t device_id,
-                                          cudaStream_t cuda_stream);
+CUDA_LIB_EXPORT cudaError_t BinaryOpWithBroadcastCudaFunc(const bool is_broadcast,
+                                                          const std::vector<int64_t> &in0_shape,
+                                                          const std::vector<int64_t> &in1_shape,
+                                                          const std::vector<int64_t> &out_shape, IN0 *input0,
+                                                          IN1 *input1, OUT *output, size_t device_id,
+                                                          cudaStream_t cuda_stream);
 
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_BINARY_OP_IMPL_CUH_
