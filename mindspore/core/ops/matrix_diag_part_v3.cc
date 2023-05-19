@@ -51,7 +51,7 @@ abstract::ShapePtr MatrixDiagPartV3InferShape(const PrimitivePtr &primitive,
   auto padding_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
   auto padding_value_rank = SizeToLong(padding_shape.size());
   if (!IsDynamic(padding_shape)) {
-    (void)CheckAndConvertUtils::CheckInteger("padding_value rank", padding_value_rank, kEqual, 0, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("padding_value rank", padding_value_rank, kGreaterEqual, 0, prim_name);
   }
   auto k_val_ptr = input_args[kInputIndex1]->BuildValue();
   MS_EXCEPTION_IF_NULL(k_val_ptr);

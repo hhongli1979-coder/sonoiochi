@@ -138,9 +138,10 @@ abstract::ShapePtr MatrixDiagV3InferShape(const PrimitivePtr &primitive,
   std::vector<ShapeVector> check_shapes = {row_shape, col_shape, padding_shape};
   auto is_dynamic = std::any_of(check_shapes.begin(), check_shapes.end(), IsDynamic);
   if (!is_dynamic) {
-    (void)CheckAndConvertUtils::CheckInteger("rank of 'num_rows'", row_rank, kEqual, 0, prim_name);
-    (void)CheckAndConvertUtils::CheckInteger("rank of 'num_cols'", col_rank, kEqual, 0, prim_name);
-    (void)CheckAndConvertUtils::CheckInteger("rank of 'padding_value'", padding_value_rank, kEqual, 0, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("rank of 'num_rows'", row_rank, kGreaterEqual, 0, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("rank of 'num_cols'", col_rank, kGreaterEqual, 0, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("rank of 'padding_value'", padding_value_rank, kGreaterEqual, 0,
+                                             prim_name);
   }
 
   std::vector<AbstractBasePtr> depend_args = {input_args[kInputIndex1], input_args[kInputIndex2],
