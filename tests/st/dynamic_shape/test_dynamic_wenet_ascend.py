@@ -238,58 +238,6 @@ class TrainAccumulationAllReduceEachWithLossScaleCell(nn.TrainOneStepWithLossSca
     def reset_accu_grads_(self):
         return self.hyper_map(reset_accu_grads, self.accu_grads)
 
-    def start_overflow_check(self, pre_cond, compute_input):
-        """
-        Args:
-            pre_cond(object): A precondition for starting overflow detection. It determines the executing order of
-                overflow state clearing and prior processions. It makes sure that the function 'start_overflow' clears
-                status after finishing the process of precondition.
-            compute_input(object): The input of subsequent process. Overflow detection should be performed on a certain
-                computation. Set `compute_input` as the input of the computation, to ensure overflow status is cleared
-                before executing the computation.
-
-        Returns:
-            Tuple[object, object], the first value is False for GPU backend, while it is a instance of
-            NPUAllocFloatStatus for other backend. The status is used to detect overflow during overflow detection.
-            The second value is the same as the input of `compute_input`, but contains some information about the
-            execution order.
-        """
-        status = False
-        # init overflow buffer
-        status = P.NPUAllocFloatStatus()()
-        status = F.depend(status, pre_cond)
-        # clear overflow buffer
-        clear_status = P.NPUClearFloatStatus()(status)
-        compute_input = F.depend(compute_input, clear_status)
-        return status, compute_input
-
-    def get_overflow_status(self, status, compute_output):
-        """
-        Get floating-point overflow status.
-
-        Get overflow results after executing the target process for overflow detection.
-
-        Args:
-            status(object): A status instance used to detect the overflow.
-            compute_output: Overflow detection should be performed on a certain computation. Set `compute_output` as
-                the output of the computation, to ensure overflow status is acquired before executing the computation.
-                Returns:
-            bool, whether the overflow occurs or not.
-        """
-        status = F.depend(status, compute_output)
-        get_status = P.NPUGetFloatStatus()(status)
-        status = F.depend(status, get_status)
-        # sum overflow buffer elements, 0:not overflow , >0:overflow
-        flag_sum = self.reduce_sum(status, (0,))
-
-        if self.is_distributed:
-            # sum overflow flag over devices
-            flag_reduce = self.allreduce(flag_sum)
-            overflow = self.less_equal(self.base, flag_reduce)
-        else:
-            overflow = self.less_equal(self.base, flag_sum)
-        return overflow
-
 
 class TimeMonitor(Callback):
     """
@@ -1763,7 +1711,7 @@ def test_train():
     train_proccess(context.GRAPH_MODE)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
