@@ -22,7 +22,7 @@ import numbers
 import numpy as np
 
 from mindspore.communication.management import get_group_size
-from mindspore.common._utils import is_shape_unknown
+from mindspore.common._utils import is_shape_unknown, is_stub_tensor
 from mindspore.common.seed import get_seed
 from mindspore import context
 from mindspore import log as logger
