@@ -95,6 +95,12 @@ void TensorPyBind(const py::module &m) {
            memcpy(tensor_data, data, tensor.DataSize());
            Py_DECREF(darray);
          })
+    .def("set_data_ref_numpy",
+         [](MSTensor &tensor, const py::array &input) {
+           PyArrayObject *darray = reinterpret_cast<PyArrayObject *>(input.ptr());
+           void *data = PyArray_DATA(darray);
+           tensor.SetData(data, false);
+         })
     .def("get_data_to_numpy", [](MSTensor &tensor) -> py::array {
       auto info = GetPyBufferInfo(tensor);
       py::object self = py::cast(&tensor);
@@ -115,6 +121,8 @@ MSTensor create_tensor() {
 
 std::string GetPyTypeFormat(DataType data_type) {
   switch (data_type) {
+    case DataType::kNumberTypeFloat16:
+      return "e";
     case DataType::kNumberTypeFloat32:
       return py::format_descriptor<float>::format();
     case DataType::kNumberTypeFloat64:
