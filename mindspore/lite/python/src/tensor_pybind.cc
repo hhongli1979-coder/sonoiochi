@@ -93,6 +93,12 @@ void TensorPyBind(const py::module &m) {
     .def("is_null", [](const MSTensor &tensor) { return tensor == nullptr; })
     .def("set_data_from_numpy",
          [](MSTensor &tensor, const py::array &input) { return SetTensorNumpyData(&tensor, input); })
+    .def("set_data_ref_numpy",
+         [](MSTensor &tensor, const py::array &input) {
+           PyArrayObject *darray = reinterpret_cast<PyArrayObject *>(input.ptr());
+           void *data = PyArray_DATA(darray);
+           tensor.SetData(data, false);
+         })
     .def("get_data_to_numpy", [](MSTensor &tensor) -> py::array {
       auto info = GetPyBufferInfo(tensor);
       py::object self = py::cast(&tensor);
