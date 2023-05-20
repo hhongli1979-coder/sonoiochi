@@ -23,6 +23,7 @@
 #include <utility>
 #include <memory>
 #include "mindapi/base/format.h"
+#include "acl/acl_mdl.h"
 
 namespace mindspore::kernel {
 namespace acl {
