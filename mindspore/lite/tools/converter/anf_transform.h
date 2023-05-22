@@ -36,6 +36,8 @@ class AnfTransform {
   virtual ~AnfTransform();
   STATUS Transform(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param);
 
+  static int DoQuantize(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param);
+
  private:
   STATUS TransformFuncGraph(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param);
 
@@ -52,8 +54,6 @@ class AnfTransform {
   static int RunConstFoldPass(const FuncGraphPtr &olde_graph, const std::shared_ptr<ConverterPara> &param);
 
   static int RunParallelPass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param);
-
-  static int DoQuantize(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param);
 
   static int DoFormatForMindIR(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param);
 
