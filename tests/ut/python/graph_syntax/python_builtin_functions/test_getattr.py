@@ -707,3 +707,51 @@ def test_getattr_for_fg_object():
 
     context.set_context(mode=context.GRAPH_MODE)
     net(x)
+
+
+class SubCellClass1(nn.Cell):
+    def __init__(self):
+        super(SubCellClass1, self).__init__()
+        self.a = 1
+
+    def construct(self, x):
+        @jit
+        def add(x):
+            return x + self.a
+        return add(x)
+
+
+class SubCellClass2(nn.Cell):
+    def __init__(self):
+        super(SubCellClass2, self).__init__()
+        self.a = 1
+
+    def construct(self, x):
+        b = self
+        @jit
+        def add(x):
+            return x + b.a
+        return add(x)
+
+
+class PlainClass():
+    def __init__(self):
+        self.a = 1
+
+    def construct(self, x):
+        @jit
+        def add(x):
+            return x + self.a
+        return add(x)
+
+
+def test_getattr_from_self_in_function_closure():
+    """
+    Feature: Syntax getattr.
+    Description: Graph syntax getattr from self in function.
+    Expectation: No Exception
+    """
+    context.set_context(mode=context.PYNATIVE_MODE)
+    SubCellClass1()(1)
+    SubCellClass2()(1)
+    PlainClass().construct(1)
