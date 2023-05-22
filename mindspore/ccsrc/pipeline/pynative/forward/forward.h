@@ -42,7 +42,8 @@ class ForwardExecutor {
   ForwardExecutor()
       : cast_operation_(std::make_shared<CastOperation>()),
         infer_operation_(std::make_shared<InferOperation>()),
-        forward_queue_(std::make_shared<AsyncQueue>()) {}
+        forward_queue_(std::make_shared<AsyncQueue>()),
+        forward_split_queue_(std::make_shared<AsyncQueue>()) {}
   ~ForwardExecutor() = default;
 
   void Init();
@@ -90,7 +91,10 @@ class ForwardExecutor {
   }
   bool is_ms_function_compiling() const { return is_ms_function_compiling_; }
 
-  void WorkerJoin() { forward_queue_->WorkerJoin(); }
+  void WorkerJoin() {
+    forward_queue_->WorkerJoin();
+    forward_split_queue_->WorkerJoin();
+  }
   void ClearForwardTask();
   void WaitForwardTask();
   bool IsVmOp(const std::string &op_name) const;
@@ -106,16 +110,21 @@ class ForwardExecutor {
     return cast_operation_;
   }
   ValuePtr RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) const;
-  ValuePtr RunOpInMs(const FrontendOpRunInfoPtr &op_run_info);
-  ValuePtr RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info);
-  ValuePtr RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_run_info);
-  void GetOutput(const FrontendOpRunInfoPtr &op_run_info);
+  ValuePtr RunOpInMs(const FrontendOpRunInfoPtr &op_run_info, const BackendOpRunInfoPtr &backend_op_run_info);
+  ValuePtr RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info, const BackendOpRunInfoPtr &backend_op_run_info);
+  ValuePtr RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_run_info,
+                                  const BackendOpRunInfoPtr &backend_op_run_info);
+  void GetOutput(const FrontendOpRunInfoPtr &op_run_info, const BackendOpRunInfoPtr &backend_op_run_info);
   // Mix precision and Implicit transform
   void SetCastForInputs(const FrontendOpRunInfoPtr &op_run_info) const;
   // Infer output abstract
   void InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info) const;
   // Check sync condition in heterogeneous
   void CheckIfNeedSyncForHeterogeneous(const std::string &cur_target);
+
+  void AsyncForwardSplit(const FrontendOpRunInfoPtr &op_run_info);
+
+  void PrepareInput(const FrontendOpRunInfoPtr &op_run_info);
 
  private:
   bool init_{false};
@@ -131,6 +140,7 @@ class ForwardExecutor {
   InferOperationPtr infer_operation_;
   MindrtBackendMap mindrt_backends_;
   AsyncQueuePtr forward_queue_;
+  AsyncQueuePtr forward_split_queue_;
 };
 }  // namespace pynative
 }  // namespace mindspore

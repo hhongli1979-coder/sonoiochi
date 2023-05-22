@@ -381,6 +381,7 @@ class MS_CORE_API Tensor : public MetaTensor {
     need_wait_ = tensor.need_wait_;
     sync_status_ = tensor.sync_status_;
     device_sync_ = tensor.device_sync_;
+    device_sync_wrapper_ = tensor.device_sync_wrapper_;
     need_release_device_mem_ = tensor.need_release_device_mem_;
     cache_enable_ = tensor.cache_enable_;
     base_shape_ptr_ = tensor.base_shape_ptr_;
@@ -558,10 +559,19 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \param[in] is_forward_output Whether this Tensor is forward output.
   void set_is_forward_output(bool is_forward_output) { is_forward_output_ = is_forward_output; }
 
+  void WaitDeviceAddress() const {
+    if (device_sync_wrapper_ != nullptr) {
+      device_sync_ = device_sync_wrapper_->WaitDeviceSyncPtr();
+    }
+  }
+
   /// \brief Get the device address.
   ///
   /// \return The device address.
-  DeviceSyncPtr device_address() const { return device_sync_; }
+  DeviceSyncPtr device_address() const {
+    WaitDeviceAddress();
+    return device_sync_;
+  }
 
   /// \brief Set the device address.
   ///
@@ -569,6 +579,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \param[in] need_update_ref_count If need_update_ref_count is true, the device address cannot be released and
   /// reused, so the feature map should set false when set device address of tensor.
   void set_device_address(const DeviceSyncPtr &device_sync, bool need_update_ref_count = true) {
+    device_sync_wrapper_ = nullptr;
     device_sync_ = device_sync;
     // To support the old and new runtime coexistence, the output of old runtime may be the input of new runtime, so the
     // device address cannot be released through ref count and set max ref count in this scenario.
@@ -576,6 +587,10 @@ class MS_CORE_API Tensor : public MetaTensor {
       device_sync_->set_original_ref_count(SIZE_MAX);
       device_sync_->ResetRefCount();
     }
+  }
+
+  void set_device_sync_wrapper(const DeviceSyncWrapperPtr &device_sync_wrapper) {
+    device_sync_wrapper_ = device_sync_wrapper;
   }
 
   /// \brief Check whether to release device memory.
@@ -882,6 +897,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   TensorCompressionType compression_type_{kNoCompression};
   std::vector<std::shared_ptr<QuantizationParam>> quant_params_;
   std::string tensor_name_;
+  DeviceSyncWrapperPtr device_sync_wrapper_;
 };
 
 // CSRTensor entity class

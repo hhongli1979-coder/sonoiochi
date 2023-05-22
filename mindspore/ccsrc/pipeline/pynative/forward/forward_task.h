@@ -21,6 +21,7 @@
 #include <utility>
 #include "runtime/pynative/async/task.h"
 #include "pipeline/pynative/base.h"
+#include "backend/common/session/session_basic.h"
 
 namespace mindspore {
 namespace pynative {
@@ -35,6 +36,28 @@ class ForwardTask : public AsyncTask {
  private:
   std::function<void(const FrontendOpRunInfoPtr &op_run_info)> run_func_;
   FrontendOpRunInfoPtr op_run_info_;
+};
+
+using BackendOpRunInfoPtr = session::BackendOpRunInfoPtr;
+class ForwardSplitTask : public AsyncTask {
+ public:
+  ForwardSplitTask(
+    std::function<void(const FrontendOpRunInfoPtr &op_run_info, const BackendOpRunInfoPtr &backend_op_run_info)>
+      run_func,
+    FrontendOpRunInfoPtr op_run_info, BackendOpRunInfoPtr backend_op_run_info)
+      : AsyncTask(kForwardSplitTask),
+        run_func_(std::move(run_func)),
+        op_run_info_(std::move(op_run_info)),
+        backend_op_run_info_(std::move(backend_op_run_info)) {}
+  ~ForwardSplitTask() override = default;
+  void Run() override;
+  void SetException(const std::exception_ptr &e) override;
+
+ private:
+  std::function<void(const FrontendOpRunInfoPtr &op_run_info, const BackendOpRunInfoPtr &backend_op_run_info)>
+    run_func_;
+  FrontendOpRunInfoPtr op_run_info_;
+  BackendOpRunInfoPtr backend_op_run_info_;
 };
 }  // namespace pynative
 }  // namespace mindspore

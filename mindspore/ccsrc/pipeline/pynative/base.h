@@ -86,6 +86,8 @@ struct FrontendOpRunInfo {
   std::vector<Signature> signatures;
   AsyncStatus async_status;
   mindspore::HashSet<size_t> input_to_attr;
+  std::vector<tensor::TensorPtr> output_tensors;
+  std::vector<std::promise<DeviceSyncPtr>> device_sync_promises;
 };
 using FrontendOpRunInfoPtr = std::shared_ptr<FrontendOpRunInfo>;
 

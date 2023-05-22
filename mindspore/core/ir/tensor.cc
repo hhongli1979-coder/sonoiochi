@@ -678,7 +678,8 @@ Tensor::Tensor(const Tensor &tensor)
       pin_mem_register_(tensor.pin_mem_register_),
       auto_grad_meta_data_(tensor.auto_grad_meta_data_),
       compression_type_(tensor.compression_type_),
-      tensor_name_(tensor.tensor_name_) {
+      tensor_name_(tensor.tensor_name_),
+      device_sync_wrapper_(tensor.device_sync_wrapper_) {
   user_data_ = tensor.user_data_;
 }
 
@@ -703,7 +704,8 @@ Tensor::Tensor(const Tensor &tensor, TypeId data_type)
       pin_mem_register_(tensor.pin_mem_register_),
       auto_grad_meta_data_(tensor.auto_grad_meta_data_),
       compression_type_(tensor.compression_type_),
-      tensor_name_(tensor.tensor_name_) {
+      tensor_name_(tensor.tensor_name_),
+      device_sync_wrapper_(tensor.device_sync_wrapper_) {
   user_data_ = tensor.user_data_;
 }
 
@@ -838,6 +840,7 @@ Tensor &Tensor::AssignValue(const Tensor &tensor) {
     lazy_callback_ = tensor.lazy_callback_;
     ExecuteLazyTask();
     MetaTensor::operator=(tensor);
+    tensor.WaitDeviceAddress();
     device_sync_ = tensor.device_sync_;
     need_release_device_mem_ = tensor.need_release_device_mem_;
     is_forward_output_ = tensor.is_forward_output_;
@@ -926,6 +929,7 @@ std::string Tensor::ToStringRepr() const {
 }
 
 void Tensor::data_sync(bool need_wait) const {
+  WaitDeviceAddress();
   if (need_wait) {
     ExecuteLazyTask();
     Wait();
