@@ -221,6 +221,7 @@ cudaError_t BinaryWithBroadcast(BinaryFunc<OP, IN0, IN1, OUT> func, ScalarOption
   //       func, dim_size, total_threads, strides, in0, in1, out);
   //   CHECK_CUDA_LAUNCH_SUCCESS();
   // }
+    CHECK_CUDA_LAUNCH_SUCCESS();
 }
 
 template <BinaryOpType OP, typename IN0, typename IN1, typename OUT>
