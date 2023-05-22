@@ -171,56 +171,56 @@ cudaError_t BinaryWithBroadcast(BinaryFunc<OP, IN0, IN1, OUT> func, ScalarOption
                                 const std::vector<int64_t> &in0_shape, const std::vector<int64_t> &in1_shape,
                                 const std::vector<int64_t> &out_shape, IN0 *in0, IN1 *in1, OUT *out, size_t device_id,
                                 cudaStream_t cuda_stream) {
-  cudaDeviceProp prop;
-  cudaGetDeviceProperties(&prop, device_id);
-  size_t vec_thread_num = prop.multiProcessorCount * 8 * 32;
-  const size_t dim_size = out_shape.size();
-  constexpr size_t vec_num = 4;
-  // constexpr size_t vec_num = VecSize<IN0, IN1, OUT>();
-  size_t total_threads = out_num / out_shape.back();
-  if (out_num > vec_thread_num && vec_num > 1) {
-    if (out_shape.back() == 2) {
-      BinaryBroadcastStrideInfo strides = BinaryBroadcastCalStride(dim_size, in0_shape, in1_shape, out_shape, 2);
-      size_t thread_num = total_threads > 1024 ? 1024 : total_threads;
-      BinaryBroadcastVecWithoutTailCuda<OP, IN0, IN1, OUT, 2>
-        <<<CUDA_BLOCKS_CAL(device_id, total_threads, thread_num), thread_num, 0, cuda_stream>>>(
-          func, scalar_option, dim_size, total_threads, strides, in0, in1, out);
-      CHECK_CUDA_LAUNCH_SUCCESS();
-    } else if (out_shape.back() == 3) {
-      BinaryBroadcastStrideInfo strides = BinaryBroadcastCalStride(dim_size, in0_shape, in1_shape, out_shape, 3);
-      size_t total_threads = out_shape[0] * strides.out_stride[0];
-      size_t thread_num = total_threads > 1024 ? 1024 : total_threads;
-      BinaryBroadcastVecWithoutTailCuda<OP, IN0, IN1, OUT, 3>
-        <<<CUDA_BLOCKS_CAL(device_id, total_threads, thread_num), thread_num, 0, cuda_stream>>>(
-          func, scalar_option, dim_size, total_threads, strides, in0, in1, out);
-      CHECK_CUDA_LAUNCH_SUCCESS();
-    } else {
-      BinaryBroadcastStrideInfo strides = BinaryBroadcastCalStride(dim_size, in0_shape, in1_shape, out_shape, vec_num);
-      size_t step = out_shape.back() / vec_num;
-      total_threads *= step;
-      size_t tail_num = out_shape.back() % vec_num;
-      size_t thread_num = total_threads > 1024 ? 1024 : total_threads;
-      if (tail_num == 0) {
-        BinaryBroadcastVecWithoutTailCuda<OP, IN0, IN1, OUT, vec_num>
-          <<<CUDA_BLOCKS_CAL(device_id, total_threads, thread_num), thread_num, 0, cuda_stream>>>(
-            func, scalar_option, dim_size, total_threads, strides, in0, in1, out);
-        CHECK_CUDA_LAUNCH_SUCCESS();
-      } else {
-        BinaryBroadcastVecWithTailCuda<OP, IN0, IN1, OUT, vec_num>
-          <<<CUDA_BLOCKS_CAL(device_id, total_threads, thread_num), thread_num, 0, cuda_stream>>>(
-            func, scalar_option, dim_size, total_threads, step, tail_num, strides, in0, in1, out);
-        CHECK_CUDA_LAUNCH_SUCCESS();
-      }
-    }
-  } else {
-    BinaryBroadcastStrideInfo strides = BinaryBroadcastCalStride(dim_size, in0_shape, in1_shape, out_shape, 1);
-    total_threads *= out_shape.back();
-    size_t thread_num = total_threads > 1024 ? 1024 : total_threads;
-    BinaryWithBroadcastNoVecCuda<OP, IN0, IN1, OUT>
-      <<<CUDA_BLOCKS_CAL(device_id, total_threads, thread_num), thread_num, 0, cuda_stream>>>(
-        func, dim_size, total_threads, strides, in0, in1, out);
-    CHECK_CUDA_LAUNCH_SUCCESS();
-  }
+  // cudaDeviceProp prop;
+  // cudaGetDeviceProperties(&prop, device_id);
+  // size_t vec_thread_num = prop.multiProcessorCount * 8 * 32;
+  // const size_t dim_size = out_shape.size();
+  // constexpr size_t vec_num = 4;
+  // // constexpr size_t vec_num = VecSize<IN0, IN1, OUT>();
+  // size_t total_threads = out_num / out_shape.back();
+  // if (out_num > vec_thread_num && vec_num > 1) {
+  //   if (out_shape.back() == 2) {
+  //     BinaryBroadcastStrideInfo strides = BinaryBroadcastCalStride(dim_size, in0_shape, in1_shape, out_shape, 2);
+  //     size_t thread_num = total_threads > 1024 ? 1024 : total_threads;
+  //     BinaryBroadcastVecWithoutTailCuda<OP, IN0, IN1, OUT, 2>
+  //       <<<CUDA_BLOCKS_CAL(device_id, total_threads, thread_num), thread_num, 0, cuda_stream>>>(
+  //         func, scalar_option, dim_size, total_threads, strides, in0, in1, out);
+  //     CHECK_CUDA_LAUNCH_SUCCESS();
+  //   } else if (out_shape.back() == 3) {
+  //     BinaryBroadcastStrideInfo strides = BinaryBroadcastCalStride(dim_size, in0_shape, in1_shape, out_shape, 3);
+  //     size_t total_threads = out_shape[0] * strides.out_stride[0];
+  //     size_t thread_num = total_threads > 1024 ? 1024 : total_threads;
+  //     BinaryBroadcastVecWithoutTailCuda<OP, IN0, IN1, OUT, 3>
+  //       <<<CUDA_BLOCKS_CAL(device_id, total_threads, thread_num), thread_num, 0, cuda_stream>>>(
+  //         func, scalar_option, dim_size, total_threads, strides, in0, in1, out);
+  //     CHECK_CUDA_LAUNCH_SUCCESS();
+  //   } else {
+  //     BinaryBroadcastStrideInfo strides = BinaryBroadcastCalStride(dim_size, in0_shape, in1_shape, out_shape, vec_num);
+  //     size_t step = out_shape.back() / vec_num;
+  //     total_threads *= step;
+  //     size_t tail_num = out_shape.back() % vec_num;
+  //     size_t thread_num = total_threads > 1024 ? 1024 : total_threads;
+  //     if (tail_num == 0) {
+  //       BinaryBroadcastVecWithoutTailCuda<OP, IN0, IN1, OUT, vec_num>
+  //         <<<CUDA_BLOCKS_CAL(device_id, total_threads, thread_num), thread_num, 0, cuda_stream>>>(
+  //           func, scalar_option, dim_size, total_threads, strides, in0, in1, out);
+  //       CHECK_CUDA_LAUNCH_SUCCESS();
+  //     } else {
+  //       BinaryBroadcastVecWithTailCuda<OP, IN0, IN1, OUT, vec_num>
+  //         <<<CUDA_BLOCKS_CAL(device_id, total_threads, thread_num), thread_num, 0, cuda_stream>>>(
+  //           func, scalar_option, dim_size, total_threads, step, tail_num, strides, in0, in1, out);
+  //       CHECK_CUDA_LAUNCH_SUCCESS();
+  //     }
+  //   }
+  // } else {
+  //   BinaryBroadcastStrideInfo strides = BinaryBroadcastCalStride(dim_size, in0_shape, in1_shape, out_shape, 1);
+  //   total_threads *= out_shape.back();
+  //   size_t thread_num = total_threads > 1024 ? 1024 : total_threads;
+  //   BinaryWithBroadcastNoVecCuda<OP, IN0, IN1, OUT>
+  //     <<<CUDA_BLOCKS_CAL(device_id, total_threads, thread_num), thread_num, 0, cuda_stream>>>(
+  //       func, dim_size, total_threads, strides, in0, in1, out);
+  //   CHECK_CUDA_LAUNCH_SUCCESS();
+  // }
 }
 
 template <BinaryOpType OP, typename IN0, typename IN1, typename OUT>
