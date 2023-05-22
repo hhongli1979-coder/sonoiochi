@@ -166,6 +166,22 @@ void EmbeddingCacheTableManager::AllocMemForEmbedding(const device::DeviceContex
     MS_EXCEPTION_IF_NULL(host_address);
 
     max_embedding_size = (embedding_size > max_embedding_size) ? embedding_size : max_embedding_size;
+
+    // lzylog tmp
+    MS_EXCEPTION_IF_NULL(device_context);
+    MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+    if (!device_context->device_res_manager_->CreateStream(&item.second.stream_id_)) {
+      MS_LOG(EXCEPTION) << "Create stream failed.";
+    }
+
+    item.second.hash_swap_index_addr_ =
+      reinterpret_cast<int *>(device_context->device_res_manager_->AllocateMemory(batch_ids_num_ * sizeof(int)));
+    MS_EXCEPTION_IF_NULL(item.second.hash_swap_index_addr_);
+
+    item.second.hash_swap_value_addr_ = reinterpret_cast<float *>(
+      device_context->device_res_manager_->AllocateMemory(max_embedding_size * batch_ids_num_ * sizeof(float)));
+    MS_EXCEPTION_IF_NULL(item.second.hash_swap_value_addr_);
+    // end lzylog tmp
   }
 
   embedding_device_cache_ = std::make_shared<EmbeddingDeviceCache>(batch_ids_num_);

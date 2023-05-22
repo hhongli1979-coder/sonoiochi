@@ -457,27 +457,27 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
       return false;
     }
   } else {
-    MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
-    ret = kernel_mod->Launch(real_inputs, workspace, outputs, stream);
-    MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
-    if (!ret) {
-      MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
-      return false;
-    }
     // MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
-    // AscendStreamMng::GetInstance().SyncStream((rtStream_t)(stream));
-    // auto shape = common::AnfAlgo::GetOutputInferShape(kernel, 0);
-    // MS_LOG(WARNING) << "lzylog Begin launch kernel: " << kernel->fullname_with_scope() << ", shape: " << shape;
-    // PROFILE_TIME_COST(
-    //   ret = kernel_mod->Launch(real_inputs, workspace, outputs, stream);
-    //   MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
-    //   if (!ret) {
-    //     MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
-    //     return false;
-    //   } AscendStreamMng::GetInstance()
-    //     .SyncStream((rtStream_t)(stream)),
-    //   std::string("lzylog prof launch kernel:") + kernel->fullname_with_scope());
-    // MS_LOG(WARNING) << "lzylog end real launch kernel: " << kernel->fullname_with_scope();
+    // ret = kernel_mod->Launch(real_inputs, workspace, outputs, stream);
+    // MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
+    // if (!ret) {
+    //   MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
+    //   return false;
+    // }
+    MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
+    AscendStreamMng::GetInstance().SyncStream((rtStream_t)(stream));
+    auto shape = common::AnfAlgo::GetOutputInferShape(kernel, 0);
+    MS_LOG(WARNING) << "lzylog Begin launch kernel: " << kernel->fullname_with_scope() << ", shape: " << shape;
+    PROFILE_TIME_COST(
+      ret = kernel_mod->Launch(real_inputs, workspace, outputs, stream);
+      MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
+      if (!ret) {
+        MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
+        return false;
+      } AscendStreamMng::GetInstance()
+        .SyncStream((rtStream_t)(stream)),
+      std::string("lzylog prof launch kernel:") + kernel->fullname_with_scope());
+    MS_LOG(WARNING) << "lzylog end real launch kernel: " << kernel->fullname_with_scope();
   }
 #ifndef ENABLE_SECURITY
   auto ascend_instance = profiler::ascend::AscendProfiler::GetInstance();

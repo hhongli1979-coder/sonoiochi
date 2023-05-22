@@ -73,6 +73,10 @@ struct HashTableInfo {
   std::shared_ptr<float> host_address{nullptr};
   ParamInitInfo param_init_info_;
   int32_t param_key_{-1};
+
+  size_t stream_id_{0};
+  int *hash_swap_index_addr_;
+  float *hash_swap_value_addr_;
 };
 
 // Record the hash mapping relationship of all embedding tables with cache enabled on the device side, and the

@@ -26,6 +26,67 @@
 #include "runtime/graph_scheduler/actor/embedding_cache/device_sparse_embedding_operation.h"
 #include "include/backend/distributed/embedding_cache/data_queue_manager.h"
 
+#include <sys/time.h>
+#define PROFILE_TIME_COST(expression, message)                                                       \
+  {                                                                                                  \
+    struct timeval start_time, end_time;                                                             \
+    const uint64_t kUSecondInSecond = 1000000;                                                       \
+    uint64_t cost = 0;                                                                               \
+    (void)gettimeofday(&start_time, nullptr);                                                        \
+    expression;                                                                                      \
+    (void)gettimeofday(&end_time, nullptr);                                                          \
+                                                                                                     \
+    cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);            \
+    cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);                            \
+    MS_LOG(WARNING) << "lzyprof " << message << " cost: " << (double)((double)cost / 1000) << " ms"; \
+  }
+
+#define PROFILE_TIME_COST_WITH_KEY(expression, param_key, message)                                      \
+  {                                                                                                     \
+    if (param_key == 0) {                                                                               \
+      struct timeval start_time, end_time;                                                              \
+      const uint64_t kUSecondInSecond = 1000000;                                                        \
+      uint64_t cost = 0;                                                                                \
+      (void)gettimeofday(&start_time, nullptr);                                                         \
+      expression;                                                                                       \
+      (void)gettimeofday(&end_time, nullptr);                                                           \
+                                                                                                        \
+      cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);             \
+      cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);                             \
+      MS_LOG(WARNING) << "lzyprof " << message << " cost : " << (double)((double)cost / 1000) << " ms"; \
+    } else {                                                                                            \
+      expression;                                                                                       \
+    }                                                                                                   \
+  }
+
+#define PROFILE_TIME_COST_ACCU(expression, accu)                                          \
+  {                                                                                       \
+    struct timeval start_time, end_time;                                                  \
+    const uint64_t kUSecondInSecond = 1000000;                                            \
+    uint64_t cost = 0;                                                                    \
+    (void)gettimeofday(&start_time, nullptr);                                             \
+    expression;                                                                           \
+    (void)gettimeofday(&end_time, nullptr);                                               \
+                                                                                          \
+    cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec); \
+    cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);                 \
+    accu += cost;                                                                         \
+  }
+
+#define LZY_PROF_START(stage) uint64_t start_usec_##stage = mindspore::GetCurrentUSec()
+#define LZY_PROF_END(stage)                                                                                           \
+  do {                                                                                                                \
+    uint64_t end_usec_##stage = mindspore::GetCurrentUSec();                                                          \
+    MS_LOG(WARNING) << "lzyprof " << #stage << " costs " << (end_usec_##stage - start_usec_##stage) / 1000 << " ms."; \
+  } while (0)
+
+#define LZY_PROF_END_WITH_KEY(stage, param_key)                                                            \
+  do {                                                                                                     \
+    uint64_t end_usec_##stage = mindspore::GetCurrentUSec();                                               \
+    MS_LOG(WARNING) << "lzyprof " << #stage << " costs " << (end_usec_##stage - start_usec_##stage) / 1000 \
+                    << " ms for param key: " << param_key;                                                 \
+  } while (0)
+
 namespace mindspore {
 namespace runtime {
 using distributed::IdDataInfo;
@@ -37,6 +98,16 @@ using mindspore::session::KernelGraph;
 constexpr size_t kDefaultQueueCapacity = 128;
 
 namespace {
+bool lzylog_enable_parallel_updata_cache() {
+  auto env_str = "LzyEnableParallelUpdateCache";
+  auto env = std::getenv(env_str);
+  if (env == nullptr) {
+    // MS_LOG(EXCEPTION) << "lzy_log not export :" << env_str;
+    return false;
+  }
+  return std::stoi(env) > 0;
+  // return enable_pipeline_;
+}
 // Generate unique inter process edge name, format:
 // src role + src rank id -> dst role + dst rank id + embedding cache operation + parameter key.
 std::string GenerateInterProcessEdge(const std::string &src_role, uint32_t src_rank, const std::string &dst_role,
@@ -526,6 +597,7 @@ void EmbeddingCachePrefetchActor::UpdateCacheTask(const std::string &channel_nam
   while (!stoped_) {
     MS_LOG(WARNING) << "lzylog begin update cache for step: " << ++lzylog_cnt;
     CacheAnalysis *cache_analysis = analyse_cache_queue->Pop();
+    MS_LOG(WARNING) << "lzylog got update cache content for step: " << lzylog_cnt;
     if (stoped_) {
       break;
     }
@@ -543,19 +615,109 @@ void EmbeddingCachePrefetchActor::UpdateCacheTask(const std::string &channel_nam
       continue;
     }
 
-    for (const auto &item : embedding_cache_table_manager.hash_tables_) {
-      auto hash_info = item.second;
-      MS_EXCEPTION_IF_CHECK_FAIL(PushCacheFromLocalHostToRemote(hash_info, cache_analysis),
-                                 "Push cache from local host to remote failed.");
-      MS_EXCEPTION_IF_CHECK_FAIL(emb_ops_->PushCacheFromDeviceToLocalHost(hash_info, cache_analysis),
-                                 "Push cache from device to local host failed.");
-      MS_EXCEPTION_IF_CHECK_FAIL(InitLocalCacheForNewIds(hash_info, cache_analysis),
-                                 "Initialize the local cache values using random generator.");
-      MS_EXCEPTION_IF_CHECK_FAIL(PullCacheFromRemoteToLocalHost(hash_info, cache_analysis),
-                                 "Pull cache from remote to local host failed.");
-      MS_EXCEPTION_IF_CHECK_FAIL(emb_ops_->PullCacheFromLocalHostToDevice(hash_info, cache_analysis),
-                                 "Pull cache from local host to device failed.");
+    if (lzylog_enable_parallel_updata_cache()) {
+      LZY_PROF_START(lzylog_update_cache_parallel);
+      auto task = [this](const HashTableInfo &hash_info, CacheAnalysis *cache_analysis) {
+        static thread_local size_t lzylog_cnt_tmp = 0;
+        // MS_LOG(WARNING) << "lzylog update cache step 1 for param key: " << hash_info.param_key_
+        //                 << " for step: " << lzylog_cnt_tmp;
+        PROFILE_TIME_COST(MS_EXCEPTION_IF_CHECK_FAIL(PushCacheFromLocalHostToRemote(hash_info, cache_analysis),
+                                                     "Push cache from local host to remote failed."),
+                          "lzylog update step 1 for param key: " + std::to_string(hash_info.param_key_));
+
+        // MS_LOG(WARNING) << "lzylog update cache step 2 for param key: " << hash_info.param_key_
+        //                 << " for step: " << lzylog_cnt_tmp;
+        PROFILE_TIME_COST(
+          MS_EXCEPTION_IF_CHECK_FAIL(emb_ops_->PushCacheFromDeviceToLocalHost(hash_info, cache_analysis),
+                                     "Push cache from device to local host failed."),
+          "lzylog update step 2 for param key: " + std::to_string(hash_info.param_key_));
+
+        // MS_LOG(WARNING) << "lzylog update cache step 2.5 for param key: " << hash_info.param_key_
+        //                 << " for step: " << lzylog_cnt_tmp;
+        PROFILE_TIME_COST(MS_EXCEPTION_IF_CHECK_FAIL(InitLocalCacheForNewIds(hash_info, cache_analysis),
+                                                     "Initialize the local cache values using random generator."),
+                          "lzylog update step 2.5 for param key: " + std::to_string(hash_info.param_key_));
+
+        // MS_LOG(WARNING) << "lzylog update cache step 3 for param key: " << hash_info.param_key_
+        //                 << " for step: " << lzylog_cnt_tmp;
+        PROFILE_TIME_COST(MS_EXCEPTION_IF_CHECK_FAIL(PullCacheFromRemoteToLocalHost(hash_info, cache_analysis),
+                                                     "Pull cache from remote to local host failed."),
+                          "lzylog update step 3 for param key: " + std::to_string(hash_info.param_key_));
+
+        // MS_LOG(WARNING) << "lzylog update cache step 4 for param key: " << hash_info.param_key_
+        //                 << " for step: " << lzylog_cnt_tmp;
+        PROFILE_TIME_COST(
+          MS_EXCEPTION_IF_CHECK_FAIL(emb_ops_->PullCacheFromLocalHostToDevice(hash_info, cache_analysis),
+                                     "Pull cache from local host to device failed."),
+          "lzylog update step 4 for param key: " + std::to_string(hash_info.param_key_));
+        MS_LOG(WARNING) << "lzylog end update cache for param key: " << hash_info.param_key_
+                        << " for step: " << lzylog_cnt_tmp;
+      };
+
+      std::thread threads[8];
+      int i = 0;
+      for (const auto &item : embedding_cache_table_manager.hash_tables_) {
+        const auto &hash_info = item.second;
+        // const auto &param_key = item.second.param_key_;
+
+        threads[i++] = std::thread(task, hash_info, cache_analysis);
+        // task(hash_info, cache_analysis);
+      }
+
+      for (size_t j = 0; j < embedding_cache_table_manager.hash_tables_.size(); ++j) {
+        if (threads[j].joinable()) {
+          threads[j].join();
+        }
+      }
+      LZY_PROF_END(lzylog_update_cache_parallel);
+    } else {
+      LZY_PROF_START(lzylog_update_cache_no_parallel);
+      for (const auto &item : embedding_cache_table_manager.hash_tables_) {
+        auto hash_info = item.second;
+        MS_LOG(WARNING) << "lzylog update cache step 1 for param key: " << hash_info.param_key_
+                        << " for step: " << lzylog_cnt;
+        PROFILE_TIME_COST(MS_EXCEPTION_IF_CHECK_FAIL(PushCacheFromLocalHostToRemote(hash_info, cache_analysis),
+                                                     "Push cache from local host to remote failed."),
+                          "lzylog update step 1 for param key: " + std::to_string(hash_info.param_key_));
+
+        MS_LOG(WARNING) << "lzylog update cache step 2 for param key: " << hash_info.param_key_
+                        << " for step: " << lzylog_cnt;
+        MS_EXCEPTION_IF_CHECK_FAIL(emb_ops_->PushCacheFromDeviceToLocalHost(hash_info, cache_analysis),
+                                   "Push cache from device to local host failed.");
+
+        MS_LOG(WARNING) << "lzylog update cache step 2.5 for param key: " << hash_info.param_key_
+                        << " for step: " << lzylog_cnt;
+        MS_EXCEPTION_IF_CHECK_FAIL(InitLocalCacheForNewIds(hash_info, cache_analysis),
+                                   "Initialize the local cache values using random generator.");
+
+        MS_LOG(WARNING) << "lzylog update cache step 3 for param key: " << hash_info.param_key_
+                        << " for step: " << lzylog_cnt;
+        MS_EXCEPTION_IF_CHECK_FAIL(PullCacheFromRemoteToLocalHost(hash_info, cache_analysis),
+                                   "Pull cache from remote to local host failed.");
+
+        MS_LOG(WARNING) << "lzylog update cache step 4 for param key: " << hash_info.param_key_
+                        << " for step: " << lzylog_cnt;
+        MS_EXCEPTION_IF_CHECK_FAIL(emb_ops_->PullCacheFromLocalHostToDevice(hash_info, cache_analysis),
+                                   "Pull cache from local host to device failed.");
+
+        MS_LOG(WARNING) << "lzylog end update cache for param key: " << hash_info.param_key_
+                        << " for step: " << lzylog_cnt;
+      }
+      LZY_PROF_END(lzylog_update_cache_no_parallel);
     }
+    // for (const auto &item : embedding_cache_table_manager.hash_tables_) {
+    //   auto hash_info = item.second;
+    //   MS_EXCEPTION_IF_CHECK_FAIL(PushCacheFromLocalHostToRemote(hash_info, cache_analysis),
+    //                              "Push cache from local host to remote failed.");
+    //   MS_EXCEPTION_IF_CHECK_FAIL(emb_ops_->PushCacheFromDeviceToLocalHost(hash_info, cache_analysis),
+    //                              "Push cache from device to local host failed.");
+    //   MS_EXCEPTION_IF_CHECK_FAIL(InitLocalCacheForNewIds(hash_info, cache_analysis),
+    //                              "Initialize the local cache values using random generator.");
+    //   MS_EXCEPTION_IF_CHECK_FAIL(PullCacheFromRemoteToLocalHost(hash_info, cache_analysis),
+    //                              "Pull cache from remote to local host failed.");
+    //   MS_EXCEPTION_IF_CHECK_FAIL(emb_ops_->PullCacheFromLocalHostToDevice(hash_info, cache_analysis),
+    //                              "Pull cache from local host to device failed.");
+    // }
 
     // Push to next queue for dense mode.
     MS_LOG(WARNING) << "lzylog new ids_and_indices ";

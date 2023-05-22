@@ -19,6 +19,66 @@
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "runtime/graph_scheduler/actor/embedding_cache/device_dense_embedding_operation.h"
 
+#include <sys/time.h>
+#define PROFILE_TIME_COST(expression, message)                                                       \
+  {                                                                                                  \
+    struct timeval start_time, end_time;                                                             \
+    const uint64_t kUSecondInSecond = 1000000;                                                       \
+    uint64_t cost = 0;                                                                               \
+    (void)gettimeofday(&start_time, nullptr);                                                        \
+    expression;                                                                                      \
+    (void)gettimeofday(&end_time, nullptr);                                                          \
+                                                                                                     \
+    cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);            \
+    cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);                            \
+    MS_LOG(WARNING) << "lzyprof " << message << " cost: " << (double)((double)cost / 1000) << " ms"; \
+  }
+
+#define PROFILE_TIME_COST_WITH_KEY(expression, param_key, message)                                      \
+  {                                                                                                     \
+    if (param_key == 0) {                                                                               \
+      struct timeval start_time, end_time;                                                              \
+      const uint64_t kUSecondInSecond = 1000000;                                                        \
+      uint64_t cost = 0;                                                                                \
+      (void)gettimeofday(&start_time, nullptr);                                                         \
+      expression;                                                                                       \
+      (void)gettimeofday(&end_time, nullptr);                                                           \
+                                                                                                        \
+      cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);             \
+      cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);                             \
+      MS_LOG(WARNING) << "lzyprof " << message << " cost : " << (double)((double)cost / 1000) << " ms"; \
+    } else {                                                                                            \
+      expression;                                                                                       \
+    }                                                                                                   \
+  }
+
+#define PROFILE_TIME_COST_ACCU(expression, accu)                                          \
+  {                                                                                       \
+    struct timeval start_time, end_time;                                                  \
+    const uint64_t kUSecondInSecond = 1000000;                                            \
+    uint64_t cost = 0;                                                                    \
+    (void)gettimeofday(&start_time, nullptr);                                             \
+    expression;                                                                           \
+    (void)gettimeofday(&end_time, nullptr);                                               \
+                                                                                          \
+    cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec); \
+    cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);                 \
+    accu += cost;                                                                         \
+  }
+
+#define LZY_PROF_START(stage) uint64_t start_usec_##stage = mindspore::GetCurrentUSec()
+#define LZY_PROF_END(stage)                                                                                           \
+  do {                                                                                                                \
+    uint64_t end_usec_##stage = mindspore::GetCurrentUSec();                                                          \
+    MS_LOG(WARNING) << "lzyprof " << #stage << " costs " << (end_usec_##stage - start_usec_##stage) / 1000 << " ms."; \
+  } while (0)
+
+#define LZY_PROF_END_WITH_KEY(stage, param_key)                                                            \
+  do {                                                                                                     \
+    uint64_t end_usec_##stage = mindspore::GetCurrentUSec();                                               \
+    MS_LOG(WARNING) << "lzyprof " << #stage << " costs " << (end_usec_##stage - start_usec_##stage) / 1000 \
+                    << " ms for param key: " << param_key;                                                 \
+  } while (0)
 namespace mindspore {
 namespace runtime {
 using distributed::INVALID_INDEX_VALUE;
@@ -188,10 +248,10 @@ bool DeviceDenseEmbeddingOperation::PushCacheFromDeviceToLocalHost(const HashTab
                             swap_indices_size * sizeof(int), device_context_, stream_id_),
     "Memcpy host to device asynchronously failed.");
 
-  RETURN_IF_FALSE_WITH_LOG(
-    LookupDeviceCache(embedding_cache_table_manager.hash_swap_index_addr_, hash_table_addr, swap_indices_size,
-                      cache_vocab_size, embedding_size, embedding_cache_table_manager.hash_swap_value_addr_),
-    "Lookup device cache failed.");
+  RETURN_IF_FALSE_WITH_LOG(LookupDeviceCache(embedding_cache_table_manager.hash_swap_index_addr_, hash_table_addr,
+                                             swap_indices_size, cache_vocab_size, embedding_size,
+                                             embedding_cache_table_manager.hash_swap_value_addr_, stream_id_),
+                           "Lookup device cache failed.");
 
   RETURN_IF_FALSE_WITH_LOG(
     MemcpyDeviceToHostAsync(swap_out_data.get(), embedding_cache_table_manager.hash_swap_value_addr_,
@@ -233,28 +293,38 @@ bool DeviceDenseEmbeddingOperation::PushCacheFromDeviceToLocalHost(const HashTab
   auto embedding_size = hash_info.embedding_size;
   auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
 
-  RETURN_IF_FALSE_WITH_LOG(
-    MemcpyHostToDeviceAsync(embedding_cache_table_manager.hash_swap_index_addr_, device_cache_device_to_host_index,
-                            swap_indices_size * sizeof(int), device_context_, stream_id_),
-    "Memcpy host to device asynchronously failed.");
+  PROFILE_TIME_COST(RETURN_IF_FALSE_WITH_LOG(
+                      MemcpyHostToDeviceAsync(hash_info.hash_swap_index_addr_, device_cache_device_to_host_index,
+                                              swap_indices_size * sizeof(int), device_context_, hash_info.stream_id_),
+                      "Memcpy host to device asynchronously failed.");
+                    RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(hash_info.stream_id_),
+                                             "lzylog Synchronize stream failed."),
+                    "lzylog step 2.1 memcpy index to device for param key: " + std::to_string(hash_info.param_key_));
 
-  RETURN_IF_FALSE_WITH_LOG(
-    LookupDeviceCache(embedding_cache_table_manager.hash_swap_index_addr_, hash_table_addr, swap_indices_size,
-                      cache_vocab_size, embedding_size, embedding_cache_table_manager.hash_swap_value_addr_),
-    "Lookup device cache failed.");
+  PROFILE_TIME_COST(RETURN_IF_FALSE_WITH_LOG(LookupDeviceCache(hash_info.hash_swap_index_addr_, hash_table_addr,
+                                                               swap_indices_size, cache_vocab_size, embedding_size,
+                                                               hash_info.hash_swap_value_addr_, hash_info.stream_id_),
+                                             "Lookup device cache failed.");
+                    RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(hash_info.stream_id_),
+                                             "lzylog Synchronize stream failed."),
+                    "lzylog step 2.2 lookup device cache for param key: " + std::to_string(hash_info.param_key_));
 
-  RETURN_IF_FALSE_WITH_LOG(
-    MemcpyDeviceToHostAsync(swap_out_data.get(), embedding_cache_table_manager.hash_swap_value_addr_,
-                            swap_indices_size * embedding_size * sizeof(float), device_context_, stream_id_),
-    "Memcpy device to host asynchronously failed.");
+  PROFILE_TIME_COST(
+    RETURN_IF_FALSE_WITH_LOG(MemcpyDeviceToHostAsync(swap_out_data.get(), hash_info.hash_swap_value_addr_,
+                                                     swap_indices_size * embedding_size * sizeof(float),
+                                                     device_context_, hash_info.stream_id_),
+                             "Memcpy device to host asynchronously failed.");
 
-  MS_ERROR_IF_NULL(device_context_);
-  MS_ERROR_IF_NULL(device_context_->device_res_manager_);
-  RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(stream_id_), "Synchronize stream failed.");
-  RETURN_IF_FALSE_WITH_LOG(
-    actor_->InsertLocalHostCache(embedding_size, IntToSize(swap_indices_size), host_cache_device_to_host_index,
-                                 swap_out_data.get(), host_hash_table_addr),
-    "Insert local host cache failed.");
+    MS_ERROR_IF_NULL(device_context_); MS_ERROR_IF_NULL(device_context_->device_res_manager_);
+    RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(hash_info.stream_id_),
+                             "Synchronize stream failed."),
+    "lzylog step 2.3 mempcy evict value to host for param key: " + std::to_string(hash_info.param_key_));
+
+  PROFILE_TIME_COST(RETURN_IF_FALSE_WITH_LOG(actor_->InsertLocalHostCache(embedding_size, IntToSize(swap_indices_size),
+                                                                          host_cache_device_to_host_index,
+                                                                          swap_out_data.get(), host_hash_table_addr),
+                                             "Insert local host cache failed."),
+                    "lzylog step 2.4 InsertLocalHostCache for param key: " + std::to_string(hash_info.param_key_));
   return true;
 }
 
@@ -296,7 +366,7 @@ bool DeviceDenseEmbeddingOperation::PullCacheFromLocalHostToDevice(const HashTab
 
   RETURN_IF_FALSE_WITH_LOG(UpdateDeviceCache(embedding_cache_table_manager.hash_swap_index_addr_,
                                              embedding_cache_table_manager.hash_swap_value_addr_, swap_indices_size,
-                                             cache_vocab_size, embedding_size, hash_table_addr),
+                                             cache_vocab_size, embedding_size, hash_table_addr, stream_id_),
                            "Update device embedding cache failed.");
   MS_ERROR_IF_NULL(device_context_);
   MS_ERROR_IF_NULL(device_context_->device_res_manager_);
@@ -331,26 +401,45 @@ bool DeviceDenseEmbeddingOperation::PullCacheFromLocalHostToDevice(const HashTab
   MS_ERROR_IF_NULL(hash_info.host_address);
   auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
   auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
-  RETURN_IF_FALSE_WITH_LOG(actor_->LookupLocalHostCache(embedding_size, swap_indices_size, host_hash_table_addr,
-                                                        host_cache_host_to_device_index, swap_out_data.get()),
-                           "Lookup local host cache failed.");
 
-  RETURN_IF_FALSE_WITH_LOG(
-    MemcpyHostToDeviceAsync(embedding_cache_table_manager.hash_swap_value_addr_, swap_out_data.get(),
-                            swap_indices_size * embedding_size * sizeof(float), device_context_, stream_id_),
-    "Memcpy host to device asynchronously failed.");
-  RETURN_IF_FALSE_WITH_LOG(
-    MemcpyHostToDeviceAsync(embedding_cache_table_manager.hash_swap_index_addr_, device_cache_host_to_device_index,
-                            swap_indices_size * sizeof(int), device_context_, stream_id_),
-    "Memcpy host to device asynchronously failed.");
+  PROFILE_TIME_COST(
+    RETURN_IF_FALSE_WITH_LOG(actor_->LookupLocalHostCache(embedding_size, swap_indices_size, host_hash_table_addr,
+                                                          host_cache_host_to_device_index, swap_out_data.get()),
+                             "Lookup local host cache failed."),
+    "lzylog step 4.1 LookupLocalHostCache for param key: " + std::to_string(hash_info.param_key_));
 
-  RETURN_IF_FALSE_WITH_LOG(UpdateDeviceCache(embedding_cache_table_manager.hash_swap_index_addr_,
-                                             embedding_cache_table_manager.hash_swap_value_addr_, swap_indices_size,
-                                             cache_vocab_size, embedding_size, hash_table_addr),
-                           "Update device embedding cache failed.");
-  MS_ERROR_IF_NULL(device_context_);
-  MS_ERROR_IF_NULL(device_context_->device_res_manager_);
-  RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(stream_id_), "Synchronize stream failed.");
+  // MS_LOG(WARNING) << "lzylog begin memcpy1 for param key: " << hash_info.param_key_
+  //                 << ", stream id: " << hash_info.stream_id_;
+  PROFILE_TIME_COST(
+    RETURN_IF_FALSE_WITH_LOG(MemcpyHostToDeviceAsync(hash_info.hash_swap_value_addr_, swap_out_data.get(),
+                                                     swap_indices_size * embedding_size * sizeof(float),
+                                                     device_context_, hash_info.stream_id_),
+                             "Memcpy host to device asynchronously failed.");
+    RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(hash_info.stream_id_),
+                             "lzylog Synchronize stream failed."),
+    "lzylog step 4.2 memcpy value to device for param key: " + std::to_string(hash_info.param_key_));
+
+  // MS_LOG(WARNING) << "lzylog begin memcpy2 for param key: " << hash_info.param_key_
+  //                 << ", stream id: " << hash_info.stream_id_;
+  PROFILE_TIME_COST(RETURN_IF_FALSE_WITH_LOG(
+                      MemcpyHostToDeviceAsync(hash_info.hash_swap_index_addr_, device_cache_host_to_device_index,
+                                              swap_indices_size * sizeof(int), device_context_, hash_info.stream_id_),
+                      "Memcpy host to device asynchronously failed.");
+                    RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(hash_info.stream_id_),
+                                             "lzylog Synchronize stream failed."),
+                    "lzylog step 4.3 memcpy index to device for param key: " + std::to_string(hash_info.param_key_));
+
+  // MS_LOG(WARNING) << "lzylog begin UpdateDeviceCache for param key: " << hash_info.param_key_
+  //                 << ", stream id: " << hash_info.stream_id_;
+  PROFILE_TIME_COST(
+    RETURN_IF_FALSE_WITH_LOG(
+      UpdateDeviceCache(hash_info.hash_swap_index_addr_, hash_info.hash_swap_value_addr_, swap_indices_size,
+                        cache_vocab_size, embedding_size, hash_table_addr, hash_info.stream_id_),
+      "Update device embedding cache failed.");
+    MS_ERROR_IF_NULL(device_context_); MS_ERROR_IF_NULL(device_context_->device_res_manager_);
+    RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(hash_info.stream_id_),
+                             "Synchronize stream failed."),
+    "lzylog step 4.4 UpdateDeviceCache for param key: " + std::to_string(hash_info.param_key_));
   return true;
 }
 
@@ -440,12 +529,19 @@ void DeviceDenseEmbeddingOperation::BuildEmbeddingCacheUpdateKernel() {
 }
 
 bool DeviceDenseEmbeddingOperation::LookupDeviceCache(void *indices, void *embedding_cache, size_t indices_num,
-                                                      size_t cache_size, size_t embedding_size, void *outputs) {
+                                                      size_t cache_size, size_t embedding_size, void *outputs,
+                                                      size_t stream_id) {
   MS_ERROR_IF_NULL(indices);
   MS_ERROR_IF_NULL(embedding_cache);
   MS_ERROR_IF_NULL(outputs);
   MS_ERROR_IF_NULL(embedding_cache_lookup_node_);
 
+  LZY_PROF_START(lzylog_lookup_device_cache_mtx1);
+  static std::mutex mtx;  // lzylog
+  std::unique_lock<std::mutex> locker(mtx);
+  LZY_PROF_END(lzylog_lookup_device_cache_mtx1);
+
+  LZY_PROF_START(lzylog_lookup_device_cache2);
   // 1. Update parameter nodes' shape.
   auto input_param_node = common::AnfAlgo::GetInputNode(embedding_cache_lookup_node_, kInputIndexZero);
   MS_ERROR_IF_NULL(input_param_node);
@@ -463,13 +559,17 @@ bool DeviceDenseEmbeddingOperation::LookupDeviceCache(void *indices, void *embed
   MS_ERROR_IF_NULL(input_offset_node);
   auto offset_address = AnfAlgo::GetMutableOutputAddr(input_offset_node, 0);
   MS_ERROR_IF_NULL(offset_address);
+  LZY_PROF_END(lzylog_lookup_device_cache2);
 
+  LZY_PROF_START(lzylog_lookup_device_cache3);
   // 2. Infer shape for embedding cache look up kernel(operator name: 'EmbeddingLookup') which is dynamic shape kernel.
   if (!InferOpShape(embedding_cache_lookup_node_)) {
     MS_LOG(ERROR) << "Infer operator shape failed, op name: " << embedding_cache_lookup_node_->fullname_with_scope();
     return false;
   }
+  LZY_PROF_END(lzylog_lookup_device_cache3);
 
+  LZY_PROF_START(lzylog_lookup_device_cache4);
   // 3. Do embedding cache look up on device.
   AddressPtrList kernel_inputs = {
     std::make_shared<Address>(embedding_cache, cache_size * embedding_size * sizeof(float)),
@@ -485,16 +585,25 @@ bool DeviceDenseEmbeddingOperation::LookupDeviceCache(void *indices, void *embed
     MS_LOG(ERROR) << "Launch kernel: " << embedding_cache_lookup_node_->fullname_with_scope() << " failed.";
     return false;
   }
+  RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(stream_id),
+                           "lzylog Synchronize stream failed.");
+  LZY_PROF_END(lzylog_lookup_device_cache4);
   return true;
 }
 
 bool DeviceDenseEmbeddingOperation::UpdateDeviceCache(void *indices, void *update_value, size_t indices_num,
-                                                      size_t cache_size, size_t embedding_size, void *embedding_cache) {
+                                                      size_t cache_size, size_t embedding_size, void *embedding_cache,
+                                                      size_t stream_id) {
   MS_ERROR_IF_NULL(indices);
   MS_ERROR_IF_NULL(update_value);
   MS_ERROR_IF_NULL(embedding_cache);
   MS_ERROR_IF_NULL(embedding_cache_update_node_);
+  LZY_PROF_START(lzylog_update_device_cache_mtx1);
+  static std::mutex mtx;  // lzylog
+  std::unique_lock<std::mutex> locker(mtx);
+  LZY_PROF_END(lzylog_update_device_cache_mtx1);
 
+  LZY_PROF_START(lzylog_update_param_shape2);
   // 1. Update parameter nodes' shape.
   auto input_param_node = common::AnfAlgo::GetInputNode(embedding_cache_update_node_, kInputIndexZero);
   MS_ERROR_IF_NULL(input_param_node);
@@ -513,13 +622,17 @@ bool DeviceDenseEmbeddingOperation::UpdateDeviceCache(void *indices, void *updat
   const ShapeVector update_values_shape = {SizeToLong(indices_num), SizeToLong(embedding_size)};
   auto update_values_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, update_values_shape);
   update_values_node->set_abstract(update_values_abstract);
+  LZY_PROF_END(lzylog_update_param_shape2);
 
+  LZY_PROF_START(lzylog_infer_shape3);
   // 2. Infer shape for embedding cache update kernel(operator name: 'ScatterUpdate') which is dynamic shape kernel.
   if (!InferOpShape(embedding_cache_update_node_)) {
     MS_LOG(ERROR) << "Infer operator shape failed, op name: " << embedding_cache_update_node_->fullname_with_scope();
     return false;
   }
+  LZY_PROF_END(lzylog_infer_shape3);
 
+  LZY_PROF_START(lzylog_launch_scatter_update4);
   // 3. Do update cache on device.
   AddressPtrList kernel_inputs = {
     std::make_shared<Address>(embedding_cache, cache_size * embedding_size * sizeof(float)),
@@ -536,6 +649,9 @@ bool DeviceDenseEmbeddingOperation::UpdateDeviceCache(void *indices, void *updat
     MS_LOG(ERROR) << "Launch kernel: " << embedding_cache_update_node_->fullname_with_scope() << " failed.";
     return false;
   }
+  RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(stream_id),
+                           "lzylog Synchronize stream failed.");
+  LZY_PROF_END(lzylog_launch_scatter_update4);
   return true;
 }
 

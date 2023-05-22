@@ -69,14 +69,14 @@ class DeviceDenseEmbeddingOperation : public DeviceEmbeddingOperation {
   // 2. Infer shape for embedding cache look up kernel(operator name: 'EmbeddingLookup').
   // 3. Launch embedding cache look up kernel.
   bool LookupDeviceCache(void *indices, void *embedding_cache, size_t indices_num, size_t cache_size,
-                         size_t embedding_size, void *outputs);
+                         size_t embedding_size, void *outputs, size_t stream_id);
 
   // Update feature weights on Device Embedding Cache:
   // 1. Update the shape of parameter node.
   // 2. Infer shape for embedding cache update kernel(operator name: 'ScatterUpdate').
   // 3. Launch embedding cache update kernel.
   bool UpdateDeviceCache(void *indices, void *update_value, size_t indices_num, size_t cache_size,
-                         size_t embedding_size, void *embedding_cache);
+                         size_t embedding_size, void *embedding_cache, size_t stream_id);
 
   // Batch preprocess the current batch ids information of cache hitting or exceeding the range of the embedding table
   // slice corresponding to the process.
