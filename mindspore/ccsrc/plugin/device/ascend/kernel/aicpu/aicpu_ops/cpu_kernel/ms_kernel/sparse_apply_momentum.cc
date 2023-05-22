@@ -16,7 +16,7 @@
 
 #include "sparse_apply_momentum.h"
 
-#include <securec.h>
+#include "include/securec.h"
 #include "cpu_kernel_utils.h"
 #include "cpu_types.h"
 #include "utils/eigen_tensor.h"

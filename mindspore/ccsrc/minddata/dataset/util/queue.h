@@ -24,7 +24,7 @@
 #include <utility>
 #include <vector>
 
-#include "./securec.h"
+#include "include/securec.h"
 #include "utils/ms_utils.h"
 #include "minddata/dataset/util/allocator.h"
 #include "minddata/dataset/util/log_adapter.h"

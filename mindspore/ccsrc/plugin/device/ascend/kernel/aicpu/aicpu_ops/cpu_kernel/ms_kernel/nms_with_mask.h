@@ -25,7 +25,7 @@
 #include "cpu_ops_kernel.h"
 #include "cpu_kernel_utils.h"
 #include "kernel_log.h"
-#include "securec.h"
+#include "include/securec.h"
 
 namespace aicpu {
 class NMSWithMaskCpuKernel : public CpuKernel {

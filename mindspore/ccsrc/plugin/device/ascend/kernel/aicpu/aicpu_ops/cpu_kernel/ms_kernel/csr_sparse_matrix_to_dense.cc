@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "csr_sparse_matrix_to_dense.h"
-#include <securec.h>
+#include "include/securec.h"
 #include <complex>
 #include <numeric>
 #include <string>

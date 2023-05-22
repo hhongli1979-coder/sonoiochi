@@ -20,7 +20,7 @@
 #include <iostream>
 #include <vector>
 
-#include "securec.h"
+#include "include/securec.h"
 #include "cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"

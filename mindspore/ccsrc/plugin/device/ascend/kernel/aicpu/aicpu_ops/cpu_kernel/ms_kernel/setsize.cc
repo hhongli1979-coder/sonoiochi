@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "setsize.h"
-#include <securec.h>
+#include "include/securec.h"
 #include "cpu_kernel_utils.h"
 #include "status.h"
 #include "utils/kernel_util.h"

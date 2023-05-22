@@ -15,7 +15,7 @@
  */
 #include "sparse_softmax.h"
 
-#include <securec.h>
+#include "include/securec.h"
 #include <iostream>
 #include <stack>
 #include <memory>

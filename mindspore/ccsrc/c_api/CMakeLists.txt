@@ -19,7 +19,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     add_compile_definitions(BUILDING_C_API_DLL)
 endif()
 
-target_link_libraries(mindspore_c_api PRIVATE ${SECUREC_LIBRARY} mindspore_backend mindspore
+target_link_libraries(mindspore_c_api PRIVATE mindspore::securec mindspore_backend mindspore
         mindspore_core mindspore_common proto_input mindspore::protobuf)
 
 if(ENABLE_CPU)

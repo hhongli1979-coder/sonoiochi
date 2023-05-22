@@ -24,7 +24,7 @@
 #include "src/tensor.h"
 #include "src/common/log_adapter.h"
 #include "tools/common/tensor_util.h"
-#include "securec/include/securec.h"
+#include "include/securec.h"
 #include "nnacl/op_base.h"
 #include "ops/op_utils.h"
 

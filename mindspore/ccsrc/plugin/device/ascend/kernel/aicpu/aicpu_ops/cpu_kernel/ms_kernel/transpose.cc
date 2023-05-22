@@ -17,7 +17,7 @@
 #include "transpose.h"
 
 #include "cpu_kernel_utils.h"
-#include "securec.h"
+#include "include/securec.h"
 #include "unsupported/Eigen/CXX11/Tensor"
 #include "utils/kernel_util.h"
 

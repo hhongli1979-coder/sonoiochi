@@ -671,8 +671,11 @@ include_directories(${CCSRC_DIR}/minddata/dataset)
 
 include(${TOP_DIR}/cmake/utils.cmake)
 include(${TOP_DIR}/cmake/dependency_utils.cmake)
-include(${TOP_DIR}/cmake/dependency_securec.cmake)
 
+# securec is not required when compiling OHOS mode
+if(NOT TARGET_OHOS)
+    set(MSLITE_DEPS_SECUREC on)
+endif()
 # include(${TOP_DIR}/cmake/external_libs/flatbuffers.cmake)
 set(MSLITE_DEPS_FLATBUFFERS on)
 

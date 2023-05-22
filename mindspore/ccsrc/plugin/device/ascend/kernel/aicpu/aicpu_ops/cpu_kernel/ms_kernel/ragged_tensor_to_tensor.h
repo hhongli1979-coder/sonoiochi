@@ -22,7 +22,7 @@
 #include "cpu_ops_kernel.h"
 #include "cpu_kernel_utils.h"
 #include "kernel_log.h"
-#include "securec.h"
+#include "include/securec.h"
 #include "status.h"
 #include "utils/eigen_tensor.h"
 #include "utils/broadcast_iterator.h"
