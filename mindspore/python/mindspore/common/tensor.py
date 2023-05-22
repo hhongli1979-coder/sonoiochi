@@ -191,7 +191,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             _check_tensor_input(input_data, dtype, shape, init)
 
             # If input_data is tuple/list/numpy.ndarray, it's support in check_type method.
-            if (isinstance(shape, (list, tuple)) and None in shape) or init is not None:
+            if (isinstance(shape, (list, tuple)) and (None in shape or -2 in shape)) or init is not None:
                 shape = _check_tensor_dynamic_shape(dtype, shape, init)
                 Tensor_.__init__(self, dtype, shape)
             else:
@@ -4496,7 +4496,7 @@ def _check_tensor_dynamic_shape(dtype=None, shape=None, init=None):
         if isinstance(shape, list):
             shape = shape_replaced_list
     if is_shape_unknown(shape) and (dtype is None or init is not None):
-        raise ValueError("If setting dynamic shape, dtype must not be None, init must be None")
+        raise ValueError("If setting dynamic shape or dynamic rank, dtype must not be None, init must be None")
     return shape
 
 
