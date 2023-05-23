@@ -43,7 +43,8 @@ class ParallelThreadPoolManager {
 
   void SetHasIdlePool(std::string runner_id, bool is_idle);
 
-  ParallelThreadPool *GetIdleThreadPool(const std::string &runner_id, ParallelTask *task);
+  std::vector<ParallelThreadPool *> GetIdleThreadPool(const std::string &runner_id, ParallelTask *task,
+                                                      std::vector<int> *use_task_num);
 
   void ResetParallelThreadPoolManager(const std::string &runner_id);
 

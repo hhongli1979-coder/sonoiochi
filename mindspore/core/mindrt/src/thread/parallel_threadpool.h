@@ -35,6 +35,7 @@ typedef struct ParallelTask : public Task {
   std::atomic<Distributor> distributor;
   std::atomic_bool valid = false;
   std::atomic_bool occupied = false;
+  int task_num;
 } ParallelTask;
 class ParallelThreadPool;
 class ParallelWorker : public Worker {
@@ -48,7 +49,7 @@ class ParallelWorker : public Worker {
   void RunOtherPoolTask(ParallelTask *p_task);
   void WaitOtherPoolTask();
   void DirectRunOtherPoolTask();
-  void ActivateByOtherPoolTask(ParallelTask *task = nullptr);
+  bool ActivateByOtherPoolTask(ParallelTask *task = nullptr);
 
  protected:
   void WaitUntilActive() override;
@@ -57,7 +58,7 @@ class ParallelWorker : public Worker {
   void Run() override;
   bool RunQueueActorTask();
   ParallelThreadPool *parallel_pool_{nullptr};
-  bool wait_do_other_task_{true};
+  bool worker_is_idle_{true};
   ParallelTask *other_task_ = nullptr;
   std::mutex other_task_mutex_;
   std::condition_variable cv_other_task_;

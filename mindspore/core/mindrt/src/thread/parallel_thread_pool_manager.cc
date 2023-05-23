@@ -165,25 +165,40 @@ void ParallelThreadPoolManager::SetFreePool(const std::string &runner_id, int mo
 #endif
 }
 
-ParallelThreadPool *ParallelThreadPoolManager::GetIdleThreadPool(const std::string &runner_id, ParallelTask *task) {
+std::vector<ParallelThreadPool *> ParallelThreadPoolManager::GetIdleThreadPool(const std::string &runner_id,
+                                                                               ParallelTask *task,
+                                                                               std::vector<int> *use_task_num) {
 #ifndef MS_COMPILE_IOS
+  std::vector<ParallelThreadPool *> idle_pools;
   if (!has_idle_pool_[runner_id]) {
-    return nullptr;
+    return idle_pools;
   }
   std::shared_lock<std::shared_mutex> l(pool_manager_mutex_);
   auto &all_pools = runner_id_pools_[runner_id];
+  size_t all_use = 0;
   for (int pool_index = all_pools.size() - 1; pool_index >= 0; pool_index--) {
     auto &pool = all_pools[pool_index];
     if (pool->IsIdlePool()) {
+      int use_num = 0;
       auto &workers = pool_workers_[pool];
       for (size_t i = 0; i < workers.size() - remaining_thread_num_[runner_id]; i++) {
-        workers[i]->ActivateByOtherPoolTask(task);
+        if (workers[i]->ActivateByOtherPoolTask(task)) {
+          pool->UseThreadPool(1);
+          use_num++;
+          all_use++;
+        }
       }
-      return pool;
+      if (use_num > 0) {
+        idle_pools.push_back(pool);
+        use_task_num->push_back(use_num);
+      }
+      if (use_num >= task->task_num) {
+        return idle_pools;
+      }
     }
   }
 #endif
-  return nullptr;
+  return idle_pools;
 }
 
 void ParallelThreadPoolManager::ResetParallelThreadPoolManager(const std::string &runner_id) {
