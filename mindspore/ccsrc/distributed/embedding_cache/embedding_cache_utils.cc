@@ -28,12 +28,36 @@
 
 namespace mindspore {
 namespace distributed {
+constexpr size_t multi_batch_threshold =
+  10 / 10;  // lzylog, total tmp ids and values buffer don't need 10 bei after unique.
+
+namespace {
+
+size_t GetHostScale() {
+  auto env_str = "LzyHostScale";
+  auto env = std::getenv(env_str);
+  if (env == nullptr) {
+    MS_LOG(EXCEPTION) << "lzy_log not export :" << env_str;
+  }
+  auto ret = std::stoul(env);
+  MS_LOG(WARNING) << "lzylog host scale: " << ret;
+  return ret;
+}
+}  // namespace
+
 EmbeddingCacheTableManager &EmbeddingCacheTableManager::GetInstance() {
   static EmbeddingCacheTableManager instance{};
   return instance;
 }
 
-void EmbeddingCacheTableManager::Initialize() { GetEmbeddingTableSliceBound(); }
+void EmbeddingCacheTableManager::Initialize() {
+  GetEmbeddingTableSliceBound();
+
+  device::DeviceContextKey host_key = {"CPU", 0};
+  cpu_device_context_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+  MS_EXCEPTION_IF_NULL(cpu_device_context_);
+  cpu_device_context_->Initialize();
+}
 
 void EmbeddingCacheTableManager::Finalize(const device::DeviceContext *device_context) {
   hash_tables_.clear();
@@ -48,6 +72,12 @@ void EmbeddingCacheTableManager::Finalize(const device::DeviceContext *device_co
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   device_context->device_res_manager_->FreeMemory(hash_swap_index_addr_);
   device_context->device_res_manager_->FreeMemory(hash_swap_value_addr_);
+  for (auto &item : hash_tables_) {
+    device_context->device_res_manager_->FreeMemory(item.second.hash_swap_index_addr_);
+    device_context->device_res_manager_->FreeMemory(item.second.hash_swap_value_addr_);
+
+    cpu_device_context_->device_res_manager_->FreeMemory(item.second.host_address);
+  }
 }
 
 void EmbeddingCacheTableManager::InsertHashTableSize(const std::string &param_name, size_t cache_vocab_size,
@@ -55,6 +85,11 @@ void EmbeddingCacheTableManager::InsertHashTableSize(const std::string &param_na
   if (cache_vocab_size == 0 || embedding_size == 0 || vocab_size == 0) {
     MS_LOG(EXCEPTION) << "The size of hash table can not equal to zero.";
   }
+
+  if (kHostCacheScaleFactor == 0) {          // lzylog
+    kHostCacheScaleFactor = GetHostScale();  // lzylog
+  }                                          // lzylog
+
   hash_tables_[param_name].cache_vocab_size = cache_vocab_size;
   hash_tables_[param_name].host_cache_vocab_size = cache_vocab_size * kHostCacheScaleFactor;
   hash_tables_[param_name].embedding_size = embedding_size;
@@ -160,9 +195,11 @@ void EmbeddingCacheTableManager::AllocMemForEmbedding(const device::DeviceContex
 
     size_t embedding_size = item.second.embedding_size;
     auto &host_address = item.second.host_address;
-    auto host_hash_table_addr = std::make_unique<float[]>(host_cache_size_ * embedding_size);
-    MS_EXCEPTION_IF_NULL(host_hash_table_addr);
-    host_address = std::shared_ptr<float>(host_hash_table_addr.release(), std::default_delete<float[]>());
+    // auto host_hash_table_addr = std::make_unique<float[]>(host_cache_size_ * embedding_size);
+    // MS_EXCEPTION_IF_NULL(host_hash_table_addr);
+    // host_address = std::shared_ptr<float>(host_hash_table_addr.release(), std::default_delete<float[]>());
+    host_address = reinterpret_cast<float *>(
+      cpu_device_context_->device_res_manager_->AllocateMemory(host_cache_size_ * embedding_size * sizeof(float)));
     MS_EXCEPTION_IF_NULL(host_address);
 
     max_embedding_size = (embedding_size > max_embedding_size) ? embedding_size : max_embedding_size;
@@ -174,12 +211,12 @@ void EmbeddingCacheTableManager::AllocMemForEmbedding(const device::DeviceContex
       MS_LOG(EXCEPTION) << "Create stream failed.";
     }
 
-    item.second.hash_swap_index_addr_ =
-      reinterpret_cast<int *>(device_context->device_res_manager_->AllocateMemory(batch_ids_num_ * sizeof(int)));
+    item.second.hash_swap_index_addr_ = reinterpret_cast<int *>(
+      device_context->device_res_manager_->AllocateMemory(batch_ids_num_ * sizeof(int) * multi_batch_threshold));
     MS_EXCEPTION_IF_NULL(item.second.hash_swap_index_addr_);
 
-    item.second.hash_swap_value_addr_ = reinterpret_cast<float *>(
-      device_context->device_res_manager_->AllocateMemory(max_embedding_size * batch_ids_num_ * sizeof(float)));
+    item.second.hash_swap_value_addr_ = reinterpret_cast<float *>(device_context->device_res_manager_->AllocateMemory(
+      embedding_size * batch_ids_num_ * sizeof(float) * multi_batch_threshold));
     MS_EXCEPTION_IF_NULL(item.second.hash_swap_value_addr_);
     // end lzylog tmp
   }
@@ -243,7 +280,7 @@ void EmbeddingCacheTableManager::DumpHashTables() const {
                  << ", vocab size:" << vocab_size << ", embedding size:" << embedding_size
                  << ", device cache size:" << cache_vocab_size << ", host cache size:" << host_cache_vocab_size
                  << ", device cache address:" << item.second.address.addr
-                 << ", host cache address:" << item.second.host_address.get();
+                 << ", host cache address:" << item.second.host_address;
   }
 }
 

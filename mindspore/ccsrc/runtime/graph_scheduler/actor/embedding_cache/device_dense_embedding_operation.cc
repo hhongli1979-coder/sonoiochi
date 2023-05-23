@@ -239,7 +239,7 @@ bool DeviceDenseEmbeddingOperation::PushCacheFromDeviceToLocalHost(const HashTab
   MS_ERROR_IF_NULL(host_cache_device_to_host_index);
   auto hash_table_addr = reinterpret_cast<float *>(hash_info.address.addr);
   auto cache_vocab_size = hash_info.cache_vocab_size;
-  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
+  auto host_hash_table_addr = hash_info.host_address;
   auto embedding_size = hash_info.embedding_size;
   auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
 
@@ -289,26 +289,34 @@ bool DeviceDenseEmbeddingOperation::PushCacheFromDeviceToLocalHost(const HashTab
   MS_ERROR_IF_NULL(host_cache_device_to_host_index);
   auto hash_table_addr = reinterpret_cast<float *>(hash_info.address.addr);
   auto cache_vocab_size = hash_info.cache_vocab_size;
-  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
+  auto host_hash_table_addr = hash_info.host_address;
   auto embedding_size = hash_info.embedding_size;
   auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
+  if (swap_indices_size > embedding_cache_table_manager.batch_ids_num_) {
+    MS_LOG(EXCEPTION) << "The swap size is greater than the size of batch id buffer.";
+  }
+  PROFILE_TIME_COST(
+    RETURN_IF_FALSE_WITH_LOG(
+      MemcpyHostToDeviceAsync(hash_info.hash_swap_index_addr_, device_cache_device_to_host_index,
+                              swap_indices_size * sizeof(int), device_context_, hash_info.stream_id_),
+      "Memcpy host to device asynchronously failed.");
+    RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(hash_info.stream_id_),
+                             "lzylog Synchronize stream failed."),
+    "lzylog update step 2.1 memcpy index to device for param key: " + std::to_string(hash_info.param_key_));
 
-  PROFILE_TIME_COST(RETURN_IF_FALSE_WITH_LOG(
-                      MemcpyHostToDeviceAsync(hash_info.hash_swap_index_addr_, device_cache_device_to_host_index,
-                                              swap_indices_size * sizeof(int), device_context_, hash_info.stream_id_),
-                      "Memcpy host to device asynchronously failed.");
-                    RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(hash_info.stream_id_),
-                                             "lzylog Synchronize stream failed."),
-                    "lzylog step 2.1 memcpy index to device for param key: " + std::to_string(hash_info.param_key_));
+  PROFILE_TIME_COST(
+    RETURN_IF_FALSE_WITH_LOG(
+      LookupDeviceCache(hash_info.hash_swap_index_addr_, hash_table_addr, swap_indices_size, cache_vocab_size,
+                        embedding_size, hash_info.hash_swap_value_addr_, hash_info.stream_id_),
+      "Lookup device cache failed.");
+    RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(hash_info.stream_id_),
+                             "lzylog Synchronize stream failed."),
+    "lzylog update step 2.2 lookup device cache for param key: " + std::to_string(hash_info.param_key_));
+  if (swap_indices_size * embedding_size > embedding_size * embedding_cache_table_manager.batch_ids_num_) {
+    MS_LOG(EXCEPTION) << "The swap size is greater than the size of batch value buffer.";
+  }
 
-  PROFILE_TIME_COST(RETURN_IF_FALSE_WITH_LOG(LookupDeviceCache(hash_info.hash_swap_index_addr_, hash_table_addr,
-                                                               swap_indices_size, cache_vocab_size, embedding_size,
-                                                               hash_info.hash_swap_value_addr_, hash_info.stream_id_),
-                                             "Lookup device cache failed.");
-                    RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(hash_info.stream_id_),
-                                             "lzylog Synchronize stream failed."),
-                    "lzylog step 2.2 lookup device cache for param key: " + std::to_string(hash_info.param_key_));
-
+  MS_LOG(WARNING) << "lzylog swap size: " << swap_indices_size;
   PROFILE_TIME_COST(
     RETURN_IF_FALSE_WITH_LOG(MemcpyDeviceToHostAsync(swap_out_data.get(), hash_info.hash_swap_value_addr_,
                                                      swap_indices_size * embedding_size * sizeof(float),
@@ -349,7 +357,7 @@ bool DeviceDenseEmbeddingOperation::PullCacheFromLocalHostToDevice(const HashTab
   auto hash_table_addr = reinterpret_cast<float *>(hash_info.address.addr);
   auto cache_vocab_size = hash_info.cache_vocab_size;
   MS_ERROR_IF_NULL(hash_info.host_address);
-  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
+  auto host_hash_table_addr = hash_info.host_address;
   auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
   RETURN_IF_FALSE_WITH_LOG(actor_->LookupLocalHostCache(embedding_size, swap_indices_size, host_hash_table_addr,
                                                         host_cache_host_to_device_index, swap_out_data.get()),
@@ -398,8 +406,8 @@ bool DeviceDenseEmbeddingOperation::PullCacheFromLocalHostToDevice(const HashTab
   MS_ERROR_IF_NULL(hash_info.address.addr);
   auto hash_table_addr = reinterpret_cast<float *>(hash_info.address.addr);
   auto cache_vocab_size = hash_info.cache_vocab_size;
-  MS_ERROR_IF_NULL(hash_info.host_address);
-  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
+  auto host_hash_table_addr = hash_info.host_address;
+  MS_ERROR_IF_NULL(host_hash_table_addr);
   auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
 
   PROFILE_TIME_COST(
@@ -410,6 +418,9 @@ bool DeviceDenseEmbeddingOperation::PullCacheFromLocalHostToDevice(const HashTab
 
   // MS_LOG(WARNING) << "lzylog begin memcpy1 for param key: " << hash_info.param_key_
   //                 << ", stream id: " << hash_info.stream_id_;
+  if (swap_indices_size * embedding_size > embedding_size * embedding_cache_table_manager.batch_ids_num_) {
+    MS_LOG(EXCEPTION) << "The swap size is greater than the size of batch value buffer.";
+  }
   PROFILE_TIME_COST(
     RETURN_IF_FALSE_WITH_LOG(MemcpyHostToDeviceAsync(hash_info.hash_swap_value_addr_, swap_out_data.get(),
                                                      swap_indices_size * embedding_size * sizeof(float),
@@ -419,6 +430,9 @@ bool DeviceDenseEmbeddingOperation::PullCacheFromLocalHostToDevice(const HashTab
                              "lzylog Synchronize stream failed."),
     "lzylog step 4.2 memcpy value to device for param key: " + std::to_string(hash_info.param_key_));
 
+  if (swap_indices_size > embedding_cache_table_manager.batch_ids_num_) {
+    MS_LOG(EXCEPTION) << "The swap size is greater than the size of batch id buffer.";
+  }
   // MS_LOG(WARNING) << "lzylog begin memcpy2 for param key: " << hash_info.param_key_
   //                 << ", stream id: " << hash_info.stream_id_;
   PROFILE_TIME_COST(RETURN_IF_FALSE_WITH_LOG(

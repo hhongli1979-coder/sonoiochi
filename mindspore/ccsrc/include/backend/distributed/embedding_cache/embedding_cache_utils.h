@@ -39,7 +39,7 @@ class DeviceSparseEmbeddingOperation;
 
 namespace distributed {
 // The local host cache size defaults to 10 times the device cache size.
-static constexpr size_t kHostCacheScaleFactor = 10;
+// static constexpr size_t kHostCacheScaleFactor = 10;
 // The maximum number of concurrent threads for data prefetching.
 static constexpr size_t kMaxThreadNum = 16;
 // Maximum number of feature ids processed per thread.
@@ -70,7 +70,8 @@ struct HashTableInfo {
   // For performance, set address the snapshot of device_address.
   Address address{nullptr, 0};
   DeviceAddress *device_address{nullptr};
-  std::shared_ptr<float> host_address{nullptr};
+  // std::shared_ptr<float> host_address{nullptr};
+  float *host_address{nullptr};
   ParamInitInfo param_init_info_;
   int32_t param_key_{-1};
 
@@ -158,47 +159,62 @@ struct IndexDataInfo {
 //   size_t data_step_{0};
 // };
 
+struct UniqueIds {
+  std::vector<void *> multi_batch_data_;
+  std::vector<size_t> multi_batch_size_;
+  std::vector<std::vector<device::DataQueueItem> *> multi_batch_items_;
+  // void *data_{nullptr};
+  // size_t size_{0};
+  // std::vector<device::DataQueueItem> *items_{nullptr};
+  int *ids_{nullptr};
+  size_t ids_num_{0};
+
+  bool end_of_epoch_{false};
+  bool end_of_file_{false};
+};
+
 struct CacheAnalysis {
   CacheAnalysis() = default;
-  CacheAnalysis(int *ids, size_t ids_num, int *indices, EmbeddingDeviceCache *embedding_device_cache,
-                EmbeddingHostCache *embedding_host_cache, EmbeddingCacheStatisticsInfo *statistics_info,
-                std::vector<device::DataQueueItem> *items, bool end_of_epoch, bool end_of_file)
-      : ids_(ids),
-        ids_num_(ids_num),
-        indices_(indices),
-        embedding_device_cache_(embedding_device_cache),
+  CacheAnalysis(EmbeddingDeviceCache *embedding_device_cache, EmbeddingHostCache *embedding_host_cache,
+                EmbeddingCacheStatisticsInfo *statistics_info, UniqueIds *unique_ids, int *indices, bool end_of_epoch,
+                bool end_of_file)
+      : embedding_device_cache_(embedding_device_cache),
         embedding_host_cache_(embedding_host_cache),
         statistics_info_(statistics_info),
-        items_(items),
+        // multi_batch_items_(std::move(multi_batch_items)),
+        unique_ids_(unique_ids),
+        indices_(indices),
         end_of_epoch_(end_of_epoch),
         end_of_file_(end_of_file) {}
 
-  int *ids_{nullptr};
-  size_t ids_num_{0};
-  int *indices_{nullptr};
+  // int *ids_{nullptr};
+  // size_t ids_num_{0};
   EmbeddingDeviceCache *embedding_device_cache_{nullptr};
   EmbeddingHostCache *embedding_host_cache_{nullptr};
   EmbeddingCacheStatisticsInfo *statistics_info_{nullptr};
-  std::vector<device::DataQueueItem> *items_{nullptr};
+  // std::vector<std::vector<device::DataQueueItem> *> multi_batch_items_;
+  UniqueIds *unique_ids_{nullptr};
+  int *indices_{nullptr};
   bool end_of_epoch_{false};
   bool end_of_file_{false};
 };
 
 struct IdsAndIndices {
   IdsAndIndices() = default;
-  IdsAndIndices(int *ids, size_t ids_num, int *indices, std::vector<device::DataQueueItem> *items, bool end_of_epoch,
-                bool end_of_file)
-      : ids_(ids),
-        ids_num_(ids_num),
+  IdsAndIndices(UniqueIds *unique_ids, int *indices, bool end_of_epoch, bool end_of_file)
+      : unique_ids_(unique_ids),
         indices_(indices),
-        items_(items),
+        // items_(items),
+        // multi_batch_items_(std::move(multi_batch_items)),
         end_of_epoch_(end_of_epoch),
         end_of_file_(end_of_file) {}
 
-  int *ids_{nullptr};
-  size_t ids_num_{0};
+  // int *ids_{nullptr};
+  UniqueIds *unique_ids_{nullptr};
+  // size_t ids_num_{0};
   int *indices_{nullptr};
-  std::vector<device::DataQueueItem> *items_{nullptr};
+  // std::vector<device::DataQueueItem> *items_{nullptr};
+  // std::vector<std::vector<device::DataQueueItem> *> multi_batch_items_;
   bool end_of_epoch_{false};
   bool end_of_file_{false};
 };
@@ -281,6 +297,8 @@ class BACKEND_EXPORT EmbeddingCacheTableManager {
   ~EmbeddingCacheTableManager() = default;
   DISABLE_COPY_AND_ASSIGN(EmbeddingCacheTableManager);
 
+  size_t kHostCacheScaleFactor{0};  // lzylog
+
   // Get embedding table slice bound info on each worker in a multi-worker automatic parallel scenario.
   void GetEmbeddingTableSliceBound();
 
@@ -324,6 +342,8 @@ class BACKEND_EXPORT EmbeddingCacheTableManager {
   bool sparse_format_{false};
 
   bool enable_pipeline_{false};
+
+  device::DeviceContext *cpu_device_context_{nullptr};
 
   friend class mindspore::runtime::EmbeddingCachePrefetchActor;
   friend class mindspore::runtime::DeviceEmbeddingOperation;

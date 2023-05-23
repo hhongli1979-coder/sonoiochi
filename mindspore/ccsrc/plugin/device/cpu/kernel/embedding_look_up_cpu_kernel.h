@@ -71,6 +71,7 @@ class EmbeddingLookUpCpuKernelMod : public NativeCpuKernelMod, public MatchKerne
   bool enable_embedding_storage_{false};
   // The global unique parameter key, used to get the embedding storage instance.
   int32_t parameter_key_{-1};
+  size_t send_cnt_{0};
 };
 }  // namespace kernel
 }  // namespace mindspore

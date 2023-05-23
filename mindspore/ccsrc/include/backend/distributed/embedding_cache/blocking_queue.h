@@ -21,6 +21,7 @@
 #include <mutex>
 #include <condition_variable>
 #include "utils/ms_utils.h"
+#include "utils/log_adapter.h"  //lzylog
 
 namespace mindspore {
 namespace distributed {
@@ -41,7 +42,9 @@ class BlockingQueue {
    */
   void Push(T *data) {
     std::unique_lock<std::mutex> lock(mtx_);
+    MS_LOG(WARNING) << "lzylog begin push data : size: " << size_ << ", capacity: " << capacity_;
     while (Full()) {
+      MS_LOG(WARNING) << "lzylog full : size: " << size_;
       if (closed_) {
         return;
       }
@@ -53,6 +56,7 @@ class BlockingQueue {
     tail_ = (tail_ + 1) % capacity_;
     ++size_;
 
+    MS_LOG(WARNING) << "lzylog end push data : size: " << size_ << ", capacity: " << capacity_;
     empty_cv_.notify_one();
   }
 

@@ -24,7 +24,12 @@
 #include "plugin/device/cpu/kernel/rpc/rpc_recv_kernel.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/distributed/rpc/tcp/constants.h"
-
+#define LZY_PROF_START(stage) uint64_t start_usec_##stage = mindspore::GetCurrentUSec()
+#define LZY_PROF_END(stage)                                                                                           \
+  do {                                                                                                                \
+    uint64_t end_usec_##stage = mindspore::GetCurrentUSec();                                                          \
+    MS_LOG(WARNING) << "lzyprof " << #stage << " costs " << (end_usec_##stage - start_usec_##stage) / 1000 << " ms."; \
+  } while (0)
 namespace mindspore {
 namespace runtime {
 RecvActor::~RecvActor() {
@@ -282,7 +287,7 @@ void RecvActor::AddArgSpecForInput(AbstractBasePtrList *args_spec_list, const Sh
   auto out_tensor = std::make_shared<tensor::Tensor>(data_type, shapes);
   MS_EXCEPTION_IF_NULL(out_tensor);
   out_tensor->set_device_address(output_addr, false);
-  out_tensor->data_sync();
+  // out_tensor->data_sync();
 
   auto real_abs = real_input->abstract();
   MS_EXCEPTION_IF_NULL(real_abs);
@@ -333,7 +338,9 @@ size_t RecvActor::ParseDynamicShapeData(const RpcDataPtr &dynamic_shape_data, si
       MS_LOG(EXCEPTION) << "The dynamic shape data size is invalid.";
     }
     // Step 1: parse the magic header which indicates the dynamic shape.
+    // LZY_PROF_START(lzylog_copy_header);
     std::string dynamic_shape_magic_header(data_to_be_parsed, strlen(kRpcDynamicShapeData));
+    // LZY_PROF_END(lzylog_copy_header);
     if (dynamic_shape_magic_header != kRpcDynamicShapeData) {
       MS_LOG(EXCEPTION) << "The dynamie shape data must have the magic header RPC_DYNAMIC_SHAPE_DATA. But got "
                         << dynamic_shape_magic_header;
@@ -342,18 +349,24 @@ size_t RecvActor::ParseDynamicShapeData(const RpcDataPtr &dynamic_shape_data, si
     // Step 2: parse the size of serialized protobuf message.
     data_to_be_parsed += strlen(kRpcDynamicShapeData);
     size_t pb_msg_size = 0;
+    // LZY_PROF_START(lzylog_copy_msg_size);
     MS_EXCEPTION_IF_CHECK_FAIL(memcpy_s(&pb_msg_size, sizeof(pb_msg_size), data_to_be_parsed, sizeof(size_t)) == EOK,
                                "memcpy_s protobuf message size failed.");
+    // LZY_PROF_END(lzylog_copy_msg_size);
 
     // Step 3: deserialize the protobuf message.
     data_to_be_parsed += sizeof(pb_msg_size);
+    // LZY_PROF_START(lzylog_parse_from_array);
     rpc::DynamicShapeMessage pb_msg;
     (void)pb_msg.ParseFromArray(data_to_be_parsed, SizeToInt(pb_msg_size));
+    // LZY_PROF_END(lzylog_parse_from_array);
 
     // Step 4: parse the data shape and
+    // LZY_PROF_START(lzylog_copy_shape);
     ShapeVector shapes(pb_msg.shape_vector().begin(), pb_msg.shape_vector().end());
     TypeId data_type = static_cast<TypeId>(pb_msg.type_id());
     data_to_be_parsed += pb_msg_size;
+    // LZY_PROF_END(lzylog_copy_shape);
 
     // Step 5: get the size of real data as recv's input.
     int64_t real_data_size = 1;
@@ -363,7 +376,9 @@ size_t RecvActor::ParseDynamicShapeData(const RpcDataPtr &dynamic_shape_data, si
     data_to_be_parsed += real_data_size;
 
     // Step 6: update the abstract.
+    LZY_PROF_START(lzylog_add_arg);
     AddArgSpecForInput(args_spec_list, shapes, data_type, i);
+    LZY_PROF_END(lzylog_add_arg);
 
     offset += strlen(kRpcDynamicShapeData) + sizeof(pb_msg_size) + pb_msg_size;
     real_data_offsets.push_back(offset);
@@ -396,11 +411,17 @@ void RecvActor::PreprocessRemoteInput(const MessageBase *const msg, bool *need_f
   }
 
   MS_LOG(INFO) << "Preprocess for dynamic shape data.";
+  MS_LOG(WARNING) << "lzylog begin Preprocess for dynamic shape data for step: " << recv_cnt_;
   AbstractBasePtrList args_spec_list;
   size_t input_size = common::AnfAlgo::GetInputTensorNum(kernel_);
+  LZY_PROF_START(lzylog_parse_dynamic_shape_data);
   size_t dynamic_shape_data_msg_len = ParseDynamicShapeData(dynamic_shape_data, data_size, &args_spec_list, input_size);
+  LZY_PROF_END(lzylog_parse_dynamic_shape_data);
+  LZY_PROF_START(lzylog_parse_finalize_data);
   ParseFinalizeReqData(dynamic_shape_data_msg_len, msg, need_finalize);
+  LZY_PROF_END(lzylog_parse_finalize_data);
 
+  LZY_PROF_START(lzylog_infer_shape);
   // The args_spec_list is updated in ParseDynamicShapeData method. So do the Infer and Resize operation.
   auto eval_result = opt::CppInferShapeAndType(common::AnfAlgo::GetCNodePrimitive(kernel_), args_spec_list);
   kernel_->set_abstract(eval_result);
@@ -411,6 +432,8 @@ void RecvActor::PreprocessRemoteInput(const MessageBase *const msg, bool *need_f
       static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
     MS_LOG(EXCEPTION) << "Node " << kernel_->fullname_with_scope() << " Resize() failed.";
   }
+  LZY_PROF_END(lzylog_infer_shape);
+  MS_LOG(WARNING) << "lzylog end Preprocess for dynamic shape data for step: " << recv_cnt_;
 }
 
 MessageBase *RecvActor::HandleMessage(MessageBase *const msg) {

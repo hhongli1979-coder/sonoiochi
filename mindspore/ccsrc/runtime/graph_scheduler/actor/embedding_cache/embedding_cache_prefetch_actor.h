@@ -69,8 +69,10 @@ using distributed::INVALID_STEP_VALUE;
 using distributed::BlockingQueue;
 using distributed::CacheAnalysis;
 using distributed::IdsAndIndices;
+using distributed::UniqueIds;
 using BlockingQueueTuple =
-  std::tuple<std::shared_ptr<BlockingQueue<CacheAnalysis>>, std::shared_ptr<BlockingQueue<IdsAndIndices>>>;
+  std::tuple<std::shared_ptr<BlockingQueue<UniqueIds>>, std::shared_ptr<BlockingQueue<CacheAnalysis>>,
+             std::shared_ptr<BlockingQueue<IdsAndIndices>>>;
 
 using distributed::cluster::ActorRouteTableProxy;
 using distributed::cluster::ActorRouteTableProxyPtr;
@@ -82,10 +84,11 @@ using Generator = random::Philox;
 using NormalDistribution = random::NormalDistribution<double>;
 using ConstantDistribution = random::ConstantDistribution<DataType>;
 
-constexpr size_t kPipelineStageNum = 3;
-constexpr size_t kAnalyseCacheTaskIndex = 0;
-constexpr size_t kUpdateCacheTaskIndex = 1;
-constexpr size_t kRetrieveIndicesTaskIndex = 2;
+constexpr size_t kPipelineStageNum = 4;
+constexpr size_t kIndex0 = 0;
+constexpr size_t kIndex1 = 1;
+constexpr size_t kIndex2 = 2;
+constexpr size_t kIndex3 = 3;
 
 // The EmbeddingCachePrefetchActor is used to cache large embedding table scenarios. The cache level is: Device
 // Cache->Local Host Cache->Remote Cache. This Actor is used to perform Local and Device Cache hit analysis and cache
@@ -228,9 +231,10 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   void StopPrefetchCachePipeline();
   void WaitPrefetchCacheFinish();
 
+  void UniqueIdsTask(const std::string &channel_name);
   void AnalyseCacheTask(const std::string &channel_name);
   void UpdateCacheTask(const std::string &channel_name);
-  void RetrieveIndicesTask(const std::string &channel_name);
+  void TransformIdsToIndicesTask(const std::string &channel_name);
 
   // Set current error information before finalizing actor.
   void SetErrorInfo(const std::string &error_info);
@@ -453,6 +457,8 @@ class Receiver : public RpcOperator {
 
   // The CPU device context used for allocating rpc message data.
   device::DeviceContext *cpu_device_context_;
+
+  size_t recv_cnt_{0};
 };
 
 using EmbeddingCachePrefetchActorPtr = std::shared_ptr<EmbeddingCachePrefetchActor>;

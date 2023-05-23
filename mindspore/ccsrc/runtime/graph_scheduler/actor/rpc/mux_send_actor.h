@@ -55,6 +55,7 @@ class MuxSendActor : public SendActor {
   // MuxSendActor and MuxRecvActor of the server are used in pairs, and the MuxSendActor
   // needs to obtain the information(ip and port) of peer from the corresponding MuxRecvActor.
   MuxRecvActorPtr mux_recv_actor_;
+  size_t send_cnt_{0};
 };
 
 using MuxSendActorPtr = std::shared_ptr<MuxSendActor>;

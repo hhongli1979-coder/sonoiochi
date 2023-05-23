@@ -362,9 +362,10 @@ Status DataQueueOp::PushDataToAscend() {
 Status DataQueueOp::PushDataToCacheQueue(const TensorRow &curr_row) {
   thread_local size_t cnt = 0;
   MS_LOG(WARNING) << "lzylog begin PushDataToCacheQueue for step: " << ++cnt;
-  MS_LOG(WARNING) << "lzylog new std::vector<device::DataQueueItem>";
   std::vector<device::DataQueueItem> *items =
     new std::vector<device::DataQueueItem>(DeepCopyConvertTensorRowToDataQueueItem(curr_row));
+  MS_LOG(WARNING) << "lzylog end new std::vector<device::DataQueueItem> for step : " << cnt
+                  << ", item size: " << items->size();
   MS_EXCEPTION_IF_NULL(items);
   if (items->empty()) {
     MS_LOG(EXCEPTION) << "The data queue item is empty.";
@@ -372,16 +373,16 @@ Status DataQueueOp::PushDataToCacheQueue(const TensorRow &curr_row) {
   // auto status = ascend_data_queue_->Push(items);
   const auto &id_data_queue = DataQueueManager::GetInstance().GetDataQueue(channel_name_).first;
   MS_EXCEPTION_IF_NULL(id_data_queue);
-  MS_LOG(WARNING) << "lzylog new data";
-  MS_LOG(WARNING) << "lzylog items size: " << items->size();
+  // MS_LOG(WARNING) << "lzylog new data";
+  // MS_LOG(WARNING) << "lzylog items size: " << items->size();
   MS_LOG(WARNING) << "lzylog id ptr: " << items->at(0).data_ptr << ", item[o] ptr: " << items->at(0).data_ptr
                   << ", for step: " << cnt;
   IdDataInfo *data =
     new IdDataInfo(items->at(0).data_ptr, items->at(0).data_len, items, curr_row.eoe(), curr_row.eof());
-  MS_LOG(WARNING) << "lzylog end new data";
+  MS_LOG(WARNING) << "lzylog begin push data for step: " << cnt;
   MS_EXCEPTION_IF_NULL(data);
   id_data_queue->Push(data);
-  MS_LOG(WARNING) << "lzylog end push data";
+  MS_LOG(WARNING) << "lzylog end push data for step: " << cnt;
 
   if (create_data_info_queue_) {
     DATA_INFO data_info;
@@ -505,6 +506,10 @@ Status DataQueueOp::SendDataToAscendPipeline() {
         MS_LOG(WARNING) << "Thread has already been terminated.";
         is_break_loop = true;
         continue;
+      }
+      if (DataQueueManager::GetInstance().IsClosed()) {
+        is_break_loop = true;
+        break;
       }
       // RETURN_IF_NOT_OK(SendRowToTdt(curr_row, is_profiling_enable, &tdt_cost));
       RETURN_IF_NOT_OK(PushDataToCacheQueue(curr_row));

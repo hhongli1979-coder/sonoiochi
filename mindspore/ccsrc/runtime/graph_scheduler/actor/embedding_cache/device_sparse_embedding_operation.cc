@@ -88,7 +88,7 @@ bool DeviceSparseEmbeddingOperation::PushCacheFromDeviceToLocalHost(const HashTa
   MS_ERROR_IF_NULL(device_cache_device_to_host_ids);
   MS_ERROR_IF_NULL(host_cache_device_to_host_index);
   auto hash_table_addr = reinterpret_cast<float *>(hash_info.address.addr);
-  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
+  auto host_hash_table_addr = hash_info.host_address;
   auto embedding_size = hash_info.embedding_size;
   auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
 
@@ -141,7 +141,7 @@ bool DeviceSparseEmbeddingOperation::PushCacheFromDeviceToLocalHost(const HashTa
   MS_ERROR_IF_NULL(device_cache_device_to_host_ids);
   MS_ERROR_IF_NULL(host_cache_device_to_host_index);
   auto hash_table_addr = reinterpret_cast<float *>(hash_info.address.addr);
-  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
+  auto host_hash_table_addr = hash_info.host_address;
   auto embedding_size = hash_info.embedding_size;
   auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
 
@@ -194,7 +194,7 @@ bool DeviceSparseEmbeddingOperation::PullCacheFromLocalHostToDevice(const HashTa
   MS_ERROR_IF_NULL(hash_info.address.addr);
   auto hash_table_addr = reinterpret_cast<float *>(hash_info.address.addr);
   MS_ERROR_IF_NULL(hash_info.host_address);
-  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
+  auto host_hash_table_addr = hash_info.host_address;
   auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
   RETURN_IF_FALSE_WITH_LOG(actor_->LookupLocalHostCache(embedding_size, swap_indices_size, host_hash_table_addr,
                                                         host_cache_host_to_device_index, swap_out_data.get()),
@@ -244,7 +244,7 @@ bool DeviceSparseEmbeddingOperation::PullCacheFromLocalHostToDevice(const HashTa
   MS_ERROR_IF_NULL(hash_info.address.addr);
   auto hash_table_addr = reinterpret_cast<float *>(hash_info.address.addr);
   MS_ERROR_IF_NULL(hash_info.host_address);
-  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
+  auto host_hash_table_addr = hash_info.host_address;
   auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
   RETURN_IF_FALSE_WITH_LOG(actor_->LookupLocalHostCache(embedding_size, swap_indices_size, host_hash_table_addr,
                                                         host_cache_host_to_device_index, swap_out_data.get()),

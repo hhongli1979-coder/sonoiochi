@@ -43,6 +43,7 @@ MessageBase *MuxRecvActor::HandleMessage(MessageBase *const msg) {
     return distributed::rpc::NULL_MSG;
   }
 
+  MS_LOG(WARNING) << "lzylog recv message for cnt: " << ++recv_cnt_;
   // Save from actor url.
   from_actor_aid_ = msg->From();
 

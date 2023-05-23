@@ -29,6 +29,8 @@ bool RpcRecvKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
     return true;
   }
 
+  MS_LOG(WARNING) << "lzylog begin launch rpc recv kernel : "
+                  << ", for step: " << ++step_;
   MS_EXCEPTION_IF_NULL(remote_input_);
   // If the string body is not empty, it means we need to copy data from 'body' instead of raw pointer 'data'.
   bool use_string_msg = !remote_input_->Body().empty();
@@ -44,6 +46,10 @@ bool RpcRecvKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
       int ret = memcpy_s(inputs[i]->addr, inputs[i]->size, data_ptr + real_data_offset_[i], inputs[i]->size);
       if (ret != EOK) {
         MS_LOG(EXCEPTION) << "memcpy_s for recv output " << i << " failed, ret code: " << ret;
+      }
+      if (i == 2) {
+        MS_LOG(WARNING) << "lzylog service id in recv : " << *reinterpret_cast<int *>(inputs[i]->addr)
+                        << ", for step: " << step_;
       }
     }
   } else {

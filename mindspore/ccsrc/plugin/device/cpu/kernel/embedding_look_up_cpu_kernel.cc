@@ -19,6 +19,42 @@
 #include "utils/check_convert_utils.h"
 #include "include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 
+#include <sys/time.h>
+#define PROFILE_TIME_COST(expression, message)                                            \
+  {                                                                                       \
+    struct timeval start_time, end_time;                                                  \
+    const uint64_t kUSecondInSecond = 1000000;                                            \
+    uint64_t cost = 0;                                                                    \
+    (void)gettimeofday(&start_time, nullptr);                                             \
+    expression;                                                                           \
+    (void)gettimeofday(&end_time, nullptr);                                               \
+                                                                                          \
+    cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec); \
+    cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);                 \
+    MS_LOG(WARNING) << (message) << ": " << (double)((double)cost / 1000) << " ms";       \
+  }
+
+#define PROFILE_TIME_COST_ACCU(expression, accu)                                          \
+  {                                                                                       \
+    struct timeval start_time, end_time;                                                  \
+    const uint64_t kUSecondInSecond = 1000000;                                            \
+    uint64_t cost = 0;                                                                    \
+    (void)gettimeofday(&start_time, nullptr);                                             \
+    expression;                                                                           \
+    (void)gettimeofday(&end_time, nullptr);                                               \
+                                                                                          \
+    cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec); \
+    cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);                 \
+    accu += cost;                                                                         \
+  }
+
+#define LZY_PROF_START(stage) uint64_t start_usec_##stage = mindspore::GetCurrentUSec()
+#define LZY_PROF_END(stage)                                                                                           \
+  do {                                                                                                                \
+    uint64_t end_usec_##stage = mindspore::GetCurrentUSec();                                                          \
+    MS_LOG(WARNING) << "lzyprof " << #stage << " costs " << (end_usec_##stage - start_usec_##stage) / 1000 << " ms."; \
+  } while (0)
+
 namespace mindspore {
 namespace kernel {
 namespace {
@@ -166,6 +202,9 @@ int EmbeddingLookUpCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
 template <typename T, typename S, typename G>
 bool EmbeddingLookUpCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                                                const std::vector<AddressPtr> &outputs) {
+  MS_LOG(WARNING) << "lzylog launch embedding lookup, id num: " << inputs[1]->size << ", param key: " << parameter_key_
+                  << ", embedding dim: " << outer_dim_size_ << ", send cnt: " << ++send_cnt_;
+  LZY_PROF_START(lzylog_prof_embedding_lookup);
   T *input_params_addr = GetDeviceAddress<T>(inputs, 0);
   S *input_indices_addr = GetDeviceAddress<S>(inputs, 1);
   T *output_addr = GetDeviceAddress<T>(outputs, 0);
@@ -189,6 +228,7 @@ bool EmbeddingLookUpCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &in
                     << "', lookup embedding from embedding storage failed, parameter key: " << parameter_key_;
       return false;
     }
+    LZY_PROF_END(lzylog_prof_embedding_lookup);
     return true;
   }
 
@@ -199,6 +239,7 @@ bool EmbeddingLookUpCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &in
   };
 
   ParallelLaunchAutoSearch(task, input_indices_lens_, this, &parallel_search_info_);
+  LZY_PROF_END(lzylog_prof_embedding_lookup);
   return true;
 }
 

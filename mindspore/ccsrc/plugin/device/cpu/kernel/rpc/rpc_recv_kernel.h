@@ -42,7 +42,7 @@ class RpcRecvKernelMod : public RpcKernelMod {
  private:
   // Whether this RpcRecv node receives a monda data.
   bool recv_monad_;
-
+  size_t step_{0};
   // When this kernel receives dynamic shape data, the data must be parsed by offset set by RecvActor.
   std::vector<size_t> real_data_offset_;
 };
