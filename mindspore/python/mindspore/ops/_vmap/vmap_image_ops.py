@@ -23,39 +23,7 @@ from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops.operations import image_ops as IMG
 from mindspore.ops import constexpr
 from mindspore.ops._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, _bdim_at_front, \
-    _raise_value_error
-
-
-@vmap_rules_getters.register(IMG.ResizeBilinearV2)
-@vmap_rules_getters.register(IMG.ResizeLinear1D)
-def get_resize_dynamic_input_rule(prim, axis_size):
-    """VmapRule for `Resize` operation."""
-    prim_name = prim.name
-
-    def vmap_rule(x_bdim, size_bdim):
-        is_all_none, result = vmap_general_preprocess(prim, x_bdim, size_bdim)
-        if is_all_none:
-            return result
-
-        x, x_dim = x_bdim
-        size, size_dim = size_bdim
-        if size_dim is not None:
-            _raise_value_error("The source axis of `size` in `{}` must be None, "
-                               "but got {}.".format(prim_name, size_dim))
-
-        x = _bdim_at_front(x, x_dim, axis_size)
-        x_shape = F.shape(x)
-        # (b, n, c, i_h, i_w) -> (b*n, c, i_h, i_w) for 4-D input
-        # (b, n, c, i_w) -> (b*n, c, i_w) for 3-D input
-        x = F.reshape(x, (-1,) + x_shape[2:])
-        out = prim(x, size)
-        out_shape = F.shape(out)
-        # (b*n, c, o_h, o_w) -> (b, n, c, o_h, o_w) for 4-D input
-        # (b*n, c, o_w) -> (b, n, c, o_w) for 3-D input
-        out = F.reshape(out, x_shape[:2] + out_shape[1:])
-        return out, 0
-
-    return vmap_rule
+    _raise_value_error get_unsupported_dynamic_vmap_rule
 
 
 @vmap_rules_getters.register(G.ResizeBilinearGrad)
@@ -94,13 +62,15 @@ def get_crop_and_resize_vmap_rule(prim, axis_size):
 
     @constexpr
     def get_box_indices_offsets(axis_size, batch_size, num_boxes):
-        offsets = np.arange(0, axis_size * batch_size, batch_size).astype(np.int32)
+        offsets = np.arange(0, axis_size * batch_size,
+                            batch_size).astype(np.int32)
         offsets = np.reshape(offsets, (axis_size, 1))
         offsets = np.broadcast_to(offsets, (axis_size, num_boxes))
         return Tensor(offsets)
 
     def vmap_rule(x_bdim, boxes_bdim, box_indices_bdim, crop_size_bdim):
-        is_all_none, result = vmap_general_preprocess(x_bdim, boxes_bdim, box_indices_bdim, crop_size_bdim)
+        is_all_none, result = vmap_general_preprocess(
+            x_bdim, boxes_bdim, box_indices_bdim, crop_size_bdim)
         if is_all_none:
             return result
 
@@ -133,5 +103,13 @@ def get_crop_and_resize_vmap_rule(prim, axis_size):
         out = F.reshape(out, (-1, num_boxes) + out_shape[1:])
         return out, 0
 
-
     return vmap_rule
+
+
+get_unsupported_dynamic_vmap_rule = \
+    vmap_rules_getters.register(IMG.ResizeBilinearV2)(
+        get_unsupported_dynamic_vmap_rule)
+
+get_unsupported_dynamic_vmap_rule = \
+    vmap_rules_getters.register(IMG.ResizeLinear1D)(
+        get_unsupported_dynamic_vmap_rule)
