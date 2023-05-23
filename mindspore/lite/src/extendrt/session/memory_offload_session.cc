@@ -52,7 +52,7 @@ kernel::KernelModKernel *MemoryOffloadInferSession::BuildCustomAscendKernelImpl(
 
   auto lite_kernel_mod =
     new (std::nothrow) kernel::KernelModKernel(kernel_mod, base_operator, compile_node->GetCNode(),
-                                               compile_node->GetInputs(), compile_node->GetOutputs(), nullptr);
+                                               compile_node->in_tensors(), compile_node->out_tensors(), nullptr);
   if (lite_kernel_mod == nullptr) {
     MS_LOG(ERROR) << "new kernel failed " << kernel_name;
     return nullptr;

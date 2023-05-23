@@ -37,7 +37,6 @@ void ChangeTensorDesc(Tensor *tensor, Format specified_format) {
     }
   }
   tensor->set_format(specified_format);
-  return;
 }
 
 void Nc4hw4PassReplace(std::vector<kernel::KernelExec *> *kernels, std::vector<Tensor *> *tensors, size_t index) {
@@ -95,8 +94,6 @@ void Nc4hw4PassReplace(std::vector<kernel::KernelExec *> *kernels, std::vector<T
   (void)VectorErase(kernels, transpose2_kernel);
   delete transpose2_kernel;
   transpose2_kernel = nullptr;
-
-  return;
 }
 
 bool Nc4hw4PassMatch(const std::vector<kernel::KernelExec *> *kernels, size_t index) {
@@ -187,7 +184,7 @@ void Nc4hw4PassAct(std::vector<kernel::KernelExec *> *kernels, std::vector<Tenso
 
     if (kernel->subgraph_type() != kernel::kNotSubGraph) {
       kernel::SubGraphKernel *subgraph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
-      std::vector<kernel::KernelExec *> &particial_nodes = subgraph->nodes();
+      auto particial_nodes = subgraph->nodes();
       Nc4hw4PassAct(&particial_nodes, tensors, i);
     }
 
@@ -197,7 +194,6 @@ void Nc4hw4PassAct(std::vector<kernel::KernelExec *> *kernels, std::vector<Tenso
     }
     kernel_size = kernels->size();
   }
-  return;
 }
 
 void ConvNormC4PassActReplace(const kernel::KernelExec *conv_op, const kernel::KernelExec *in_op) {
@@ -242,8 +238,6 @@ void ConvNormC4PassActIndex(std::vector<kernel::KernelExec *> *kernels, size_t i
     ConvNormC4PassActReplace(start_kernel, after_kernel);
     return;
   }
-
-  return;
 }
 
 void ConvNormC4PassAct(std::vector<kernel::KernelExec *> *kernels) {
@@ -252,14 +246,13 @@ void ConvNormC4PassAct(std::vector<kernel::KernelExec *> *kernels) {
   for (; index < kernel_size; index++) {
     ConvNormC4PassActIndex(kernels, index);
   }
-  return;
 }
 
 STATUS DeleteRedundantTrans(std::vector<kernel::KernelExec *> *kernels, bool *changed = nullptr) {
   for (auto *pre_kernel : *kernels) {
     if (pre_kernel->subgraph_type() != kernel::kNotSubGraph) {
       auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(pre_kernel);
-      auto &partial = sub_graph->nodes();
+      auto partial = sub_graph->nodes();
       if (DeleteRedundantTrans(&partial, changed) != RET_OK) {
         MS_LOG(ERROR) << "DeleteRedundantTrans failed in subgraph.";
         return RET_ERROR;
@@ -328,12 +321,12 @@ STATUS RuntimePass(std::vector<kernel::KernelExec *> *subgraphs, std::vector<Ten
 #ifndef RUNTIME_PASS_CLIP
   for (auto subgraph : *subgraphs) {
     auto sub = reinterpret_cast<kernel::SubGraphKernel *>(subgraph);
-    if (RuntimePassValid(sub) == false) {
+    if (!RuntimePassValid(sub)) {
       continue;
     }
 
     int i = 0;
-    auto &kernels = sub->nodes();
+    auto kernels = sub->nodes();
     Nc4hw4PassAct(&kernels, tensors, i);
     ConvNormC4PassAct(&kernels);
     auto status = DeleteRedundantTrans(&kernels);
@@ -350,10 +343,10 @@ STATUS GraphOptimizePass(std::vector<kernel::KernelExec *> *sub_graphs) {
 #ifndef RUNTIME_PASS_CLIP
   for (auto subgraph : *sub_graphs) {
     auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(subgraph);
-    if (RuntimePassValid(sub_graph) == false) {
+    if (!RuntimePassValid(sub_graph)) {
       continue;
     }
-    auto &kernels = sub_graph->nodes();
+    auto kernels = sub_graph->nodes();
     bool changed = false;
     auto status = DeleteRedundantTrans(&kernels, &changed);
     if (changed) {

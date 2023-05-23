@@ -30,37 +30,31 @@
 #include "include/api/status.h"
 #include "kernel/common_utils.h"
 #include "src/infer/primitive_type.h"
+#include "src/executor/kernel_exec.h"
 
 namespace mindspore {
 namespace lite {
-class CompileNode {
+class CompileNode : public kernel::KernelExec {
  public:
-  explicit CompileNode(std::string name, const kernel::PrimitiveType &type) : name_(std::move(name)), type_(type) {}
+  CompileNode(std::string name, const kernel::PrimitiveType &type) : kernel::KernelExec(std::move(name), type) {}
   static std::shared_ptr<CompileNode> Create(CNodePtr cnode);
 
-  virtual ~CompileNode() = default;
+  ~CompileNode() override = default;
 
-  std::string GetName() const { return name_; }
-  kernel::PrimitiveType GetType() const { return type_; }
   std::shared_ptr<ops::BaseOperator> GetBaseOperator() const { return base_operator_; }
   CNodePtr GetCNode() const { return cnode_; }
-  const std::vector<InferTensor *> &GetInputs() const { return inputs_; }
-  InferTensor *GetInput(size_t i) const { return inputs_.at(i); }
-  size_t InputSize() const { return inputs_.size(); }
-  const std::vector<InferTensor *> &GetOutputs() const { return outputs_; }
-  InferTensor *GetOutput(size_t i) const { return outputs_.at(i); }
-  size_t OutputSize() const { return outputs_.size(); }
+  InferTensor *GetInput(size_t i) const { return in_tensors().at(i); }
+  size_t InputSize() const { return in_tensors().size(); }
+  InferTensor *GetOutput(size_t i) const { return out_tensors().at(i); }
+  size_t OutputSize() const { return out_tensors().size(); }
 
-  void SetName(const std::string &name) { name_ = name; }
-  void AppendInputTensor(InferTensor *tensor);
-  void AppendOutputTensor(InferTensor *tensor);
+  //  void AppendInputTensor(InferTensor *tensor);
+  //  void AppendOutputTensor(InferTensor *tensor);
   void ReplaceInputTensor(InferTensor *dst, const InferTensor *src);
   kernel::KernelAttr GetKernelAttr() const;
   std::string Dump(int indent = 0) const;
 
  private:
-  std::string name_{};
-  kernel::PrimitiveType type_{};
   std::shared_ptr<ops::BaseOperator> base_operator_{nullptr};
   CNodePtr cnode_{nullptr};
   std::vector<InferTensor *> inputs_{};
@@ -97,10 +91,20 @@ class CompileResult {
   StatusCode AppendInputTensor(InferTensor *tensor, bool is_borrow = false);
   StatusCode AppendOutputTensor(InferTensor *tensor, bool is_borrow = false);
 
-  StatusCode AppendNodeInputTensor(const CompileNodePtr &compile_node, InferTensor *tensor, bool is_borrow = false);
-  StatusCode AppendNodeInputTensor(const std::string &node_name, InferTensor *tensor, bool is_borrow = false);
-  StatusCode AppendNodeOutputTensor(const CompileNodePtr &compile_node, InferTensor *tensor, bool is_borrow = false);
-  StatusCode AppendNodeOutputTensor(const std::string &node_name, InferTensor *tensor, bool is_borrow = false);
+  //  StatusCode AppendNodeInputTensor(const CompileNodePtr &compile_node, InferTensor *tensor, bool is_borrow = false);
+  //  StatusCode AppendNodeInputTensor(const std::string &node_name, InferTensor *tensor, bool is_borrow = false);
+  //  StatusCode AppendNodeOutputTensor(const CompileNodePtr &compile_node, InferTensor *tensor, bool is_borrow =
+  //  false); StatusCode AppendNodeOutputTensor(const std::string &node_name, InferTensor *tensor, bool is_borrow =
+  //  false);
+
+  StatusCode SetNodeInputTensors(const CompileNodePtr compile_node, const std::vector<InferTensor *> &tensors,
+                                 const std::vector<bool> &is_borrows);
+  StatusCode SetNodeInputTensors(const std::string &node_name, const std::vector<InferTensor *> &tensors,
+                                 const std::vector<bool> &is_borrows);
+  StatusCode SetNodeOutputTensors(const CompileNodePtr compile_node, const std::vector<InferTensor *> &tensors,
+                                  const std::vector<bool> &is_borrows);
+  StatusCode SetNodeOutputTensors(const std::string &node_name, const std::vector<InferTensor *> &tensors,
+                                  const std::vector<bool> &is_borrows);
 
   void Assemble() { this->assembled_ = true; }
 

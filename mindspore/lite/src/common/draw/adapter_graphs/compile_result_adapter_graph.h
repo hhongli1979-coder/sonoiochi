@@ -35,8 +35,8 @@ class CompileNodeAdapterNode : public AdapterNode {
  public:
   explicit CompileNodeAdapterNode(CompileNodePtr node) : node_(std::move(node)) {}
 
-  std::string GetName() const override { return node_->GetName(); }
-  std::vector<Tensor *> GetInputs() const override { return node_->GetInputs(); }
+  std::string GetName() const override { return node_->name(); }
+  std::vector<Tensor *> GetInputs() const override { return node_->in_tensors(); }
   Tensor *GetInput(const size_t &index) const override {
     if (index >= InputSize()) {
       return nullptr;
@@ -44,7 +44,7 @@ class CompileNodeAdapterNode : public AdapterNode {
     return node_->GetInput(index);
   }
   size_t InputSize() const override { return node_->InputSize(); }
-  std::vector<Tensor *> GetOutputs() const override { return node_->GetOutputs(); }
+  std::vector<Tensor *> GetOutputs() const override { return node_->out_tensors(); }
   Tensor *GetOutput(const size_t &index) const override {
     if (index >= OutputSize()) {
       return nullptr;

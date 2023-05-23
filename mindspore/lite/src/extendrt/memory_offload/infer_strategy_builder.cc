@@ -58,11 +58,11 @@ void MemoryOffloadInferStrategyBuilder::AnalyzeMemoryInfo(const lite::CompileRes
   size_t kernel_mem = 0;
   for (size_t i = 0; i < exec_order.size(); ++i) {
     auto compile_node = exec_order[i];
-    for (auto in_tensor : compile_node->GetInputs()) {
+    for (auto in_tensor : compile_node->in_tensors()) {
       tensor_usedby_kernel_ids_[in_tensor].insert(i);
       kernel_mem += in_tensor->Size();
     }
-    for (auto out_tensor : compile_node->GetOutputs()) {
+    for (auto out_tensor : compile_node->out_tensors()) {
       tensor_to_kernel_id_[out_tensor] = i;
       kernel_mem += out_tensor->Size();
     }

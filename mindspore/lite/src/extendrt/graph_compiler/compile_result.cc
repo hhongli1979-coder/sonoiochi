@@ -65,10 +65,10 @@ inline std::string DumpTensor(const InferTensor *tensor, int indent = 0) {
 
 kernel::KernelAttr CompileNode::GetKernelAttr() const {
   kernel::KernelAttr attr;
-  for (auto &input : inputs_) {
+  for (auto &input : this->in_tensors()) {
     attr.AddInputAttr(input->data_type(), FormatEnumToString(input->format()));
   }
-  for (auto &output : outputs_) {
+  for (auto &output : this->out_tensors()) {
     attr.AddOutputAttr(output->data_type(), FormatEnumToString(output->format()));
   }
   return attr;
@@ -90,49 +90,59 @@ CompileNodePtr CompileNode::Create(CNodePtr cnode) {
     primc = utils::cast<ops::PrimitiveCPtr>(primitive);
   } else {
     static auto ops_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
-    auto primc_creator_iter = ops_primc_fns.find(node->type_.TypeName());
+    auto primc_creator_iter = ops_primc_fns.find(node->type().TypeName());
     if (primc_creator_iter == ops_primc_fns.end()) {
-      MS_LOG(ERROR) << "Can not find primitive_c create function for: " << node->type_;
+      MS_LOG(ERROR) << "Can not find primitive_c create function for: " << node->type();
       return nullptr;
     }
     primc = primc_creator_iter->second();
     if (primc == nullptr) {
-      MS_LOG(ERROR) << "Create primitive_c failed, type: " << node->type_;
+      MS_LOG(ERROR) << "Create primitive_c failed, type: " << node->type();
       return nullptr;
     }
     primc->SetAttrs(primitive->attrs());
   }
   static auto baseops_fns = ops::OperatorRegister::GetInstance().GetOperatorMap();
-  auto baseops_creator_iter = baseops_fns.find(node->type_.TypeName());
+  auto baseops_creator_iter = baseops_fns.find(node->type().TypeName());
   if (baseops_creator_iter == baseops_fns.end()) {
-    MS_LOG(ERROR) << "Can not find base-operator create function for: " << node->type_;
+    MS_LOG(ERROR) << "Can not find base-operator create function for: " << node->type();
     return nullptr;
   }
   auto baseops_creator = baseops_creator_iter->second;
   node->base_operator_ = baseops_creator(primc);
   if (node->base_operator_ == nullptr) {
-    MS_LOG(ERROR) << "Create base-operator failed, type: " << node->type_;
+    MS_LOG(ERROR) << "Create base-operator failed, type: " << node->type();
     return nullptr;
   }
   node->cnode_ = std::move(cnode);
   return node;
 }
 
-void CompileNode::AppendInputTensor(InferTensor *tensor) { this->inputs_.emplace_back(tensor); }
-
-void CompileNode::AppendOutputTensor(InferTensor *tensor) { this->outputs_.emplace_back(tensor); }
+// void CompileNode::AppendInputTensor(InferTensor *tensor) {
+//  this->inputs_.emplace_back(tensor);
+//  auto inputs = in_tensors();
+//  inputs.emplace_back(tensor);
+//  set_in_tensors(inputs);
+//}
+//
+// void CompileNode::AppendOutputTensor(InferTensor *tensor) {
+//  this->outputs_.emplace_back(tensor);
+//  auto outputs = out_tensors();
+//  outputs.emplace_back(tensor);
+//  set_out_tensors(outputs);
+//}
 
 std::string CompileNode::Dump(int indent) const {
   constexpr int kNumberTwo = 2;
   std::ostringstream oss;
-  oss << GenIndent(indent) << "CompileNode <name:" << name_ << ", type:" << type_ << "> {" << std::endl;
+  oss << GenIndent(indent) << "CompileNode <name:" << name() << ", type:" << type() << "> {" << std::endl;
   oss << GenIndent(indent + 1) << "inputs: [" << std::endl;
-  for (auto &input : inputs_) {
+  for (auto &input : in_tensors()) {
     oss << DumpTensor(input, indent + kNumberTwo) << std::endl;
   }
   oss << GenIndent(indent + 1) << "]" << std::endl;
   oss << GenIndent(indent + 1) << "outputs: [" << std::endl;
-  for (auto &output : outputs_) {
+  for (auto &output : out_tensors()) {
     oss << DumpTensor(output, indent + kNumberTwo) << std::endl;
   }
   oss << GenIndent(indent + 1) << "]" << std::endl;
@@ -191,7 +201,7 @@ StatusCode CompileResult::AppendNode(CompileNodePtr node) {
     MS_LOG(ERROR) << "Input node is nullptr";
     return kLiteInputParamInvalid;
   }
-  const std::string &node_name = node->GetName();
+  const std::string &node_name = node->name();
   auto iter = node_map_.find(node_name);
   if (iter != node_map_.end()) {
     MS_LOG(ERROR) << "Duplicated node name : " << node_name;
@@ -210,7 +220,7 @@ StatusCode CompileResult::AppendArgNode(CompileNodePtr node) {
     MS_LOG(ERROR) << "Input node is nullptr";
     return kLiteInputParamInvalid;
   }
-  const std::string &node_name = node->GetName();
+  const std::string &node_name = node->name();
   auto iter = arg_node_map_.find(node_name);
   if (iter != arg_node_map_.end()) {
     MS_LOG(ERROR) << "Duplicated node name : " << node_name;
@@ -266,65 +276,87 @@ StatusCode CompileResult::AppendOutputTensor(InferTensor *tensor, bool is_borrow
   return kSuccess;
 }
 
-StatusCode CompileResult::AppendNodeInputTensor(const CompileNodePtr &compile_node, InferTensor *tensor,
-                                                bool is_borrow) {
+StatusCode CompileResult::SetNodeInputTensors(const CompileNodePtr compile_node,
+                                              const std::vector<InferTensor *> &tensors,
+                                              const std::vector<bool> &is_borrows) {
   if (compile_node == nullptr) {
     MS_LOG(ERROR) << "Input compile_node is nullptr";
     return kLiteInputParamInvalid;
   }
-  return AppendNodeInputTensor(compile_node->GetName(), tensor, is_borrow);
+  return SetNodeInputTensors(compile_node->name(), tensors, is_borrows);
 }
 
-StatusCode CompileResult::AppendNodeInputTensor(const std::string &node_name, InferTensor *input_tensor,
-                                                bool is_borrow) {
+StatusCode CompileResult::SetNodeInputTensors(const std::string &node_name, const std::vector<InferTensor *> &tensors,
+                                              const std::vector<bool> &is_borrows) {
   if (assembled_) {
-    MS_LOG(EXCEPTION) << "CompileResult not mutable after build.";
+    MS_LOG(ERROR) << "CompileResult not mutable after build.";
+    return kLiteError;
   }
-  if (input_tensor == nullptr) {
-    MS_LOG(ERROR) << "`input_tensor` is nullptr";
+  if (tensors.size() != is_borrows.size()) {
+    MS_LOG(ERROR) << "`tensors` and `is_borrows` have different size.";
     return kLiteInputParamInvalid;
   }
-
   auto iter = node_map_.find(node_name);
   if (iter == node_map_.end()) {
     MS_LOG(ERROR) << "CompileNode not belong to this graph, node: " << node_name;
     return kLiteError;
   }
-  iter->second->AppendInputTensor(input_tensor);
-  if (!is_borrow) {
-    return AppendTensor(input_tensor);
+  for (size_t i = 0; i < tensors.size(); i++) {
+    auto input_tensor = tensors[i];
+    auto is_borrow = is_borrows[i];
+    if (input_tensor == nullptr) {
+      MS_LOG(ERROR) << "nullptr exist in `tensors`";
+      return kLiteInputParamInvalid;
+    }
+    if (!is_borrow) {
+      auto ret = AppendTensor(input_tensor);
+      if (ret != kSuccess) {
+        return ret;
+      }
+    }
   }
+  iter->second->set_in_tensors(tensors);
   return kSuccess;
 }
 
-StatusCode CompileResult::AppendNodeOutputTensor(const CompileNodePtr &compile_node, InferTensor *tensor,
-                                                 bool is_borrow) {
+StatusCode CompileResult::SetNodeOutputTensors(const CompileNodePtr compile_node,
+                                               const std::vector<InferTensor *> &tensors,
+                                               const std::vector<bool> &is_borrows) {
   if (compile_node == nullptr) {
     MS_LOG(ERROR) << "Input compile_node is nullptr";
     return kLiteInputParamInvalid;
   }
-  return AppendNodeOutputTensor(compile_node->GetName(), tensor, is_borrow);
+  return SetNodeOutputTensors(compile_node->name(), tensors, is_borrows);
 }
 
-StatusCode CompileResult::AppendNodeOutputTensor(const std::string &node_name, InferTensor *output_tensor,
-                                                 bool is_borrow) {
+StatusCode CompileResult::SetNodeOutputTensors(const std::string &node_name, const std::vector<InferTensor *> &tensors,
+                                               const std::vector<bool> &is_borrows) {
   if (assembled_) {
-    MS_LOG(EXCEPTION) << "CompileResult not mutable after build.";
+    MS_LOG(ERROR) << "CompileResult not mutable after build.";
+    return kLiteError;
   }
-  if (output_tensor == nullptr) {
-    MS_LOG(ERROR) << "`output_tensor` is nullptr";
+  if (tensors.size() != is_borrows.size()) {
+    MS_LOG(ERROR) << "`tensors` and `is_borrows` have different size.";
     return kLiteInputParamInvalid;
   }
-
   auto iter = node_map_.find(node_name);
   if (iter == node_map_.end()) {
     MS_LOG(ERROR) << "CompileNode not belong to this graph, node: " << node_name;
     return kLiteError;
   }
-  iter->second->AppendOutputTensor(output_tensor);
-  if (!is_borrow) {
-    return AppendTensor(output_tensor);
+  if (std::any_of(tensors.begin(), tensors.end(), [](const Tensor *tensor) { return tensor == nullptr; })) {
+    MS_LOG(ERROR) << "nullptr exist in `tensors`";
+    return kLiteInputParamInvalid;
   }
+  // for the convenience of memory freeing in some unexpected scenarios, we separate to two for loop.
+  for (size_t i = 0; i < tensors.size(); i++) {
+    auto output_tensor = tensors[i];
+    auto is_borrow = is_borrows[i];
+    if (!is_borrow) {
+      (void)AppendTensor(output_tensor);
+    }
+  }
+  iter->second->set_out_tensors(tensors);
   return kSuccess;
 }
 

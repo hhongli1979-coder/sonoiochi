@@ -25,7 +25,7 @@
 namespace mindspore::kernel {
 class ExtendRTKernelExec : public KernelExec {
  public:
-  ExtendRTKernelExec() : KernelExec() {}
+  ExtendRTKernelExec(std::string name, const kernel::PrimitiveType &type) : KernelExec(std::move(name), type) {}
 
   explicit ExtendRTKernelExec(std::shared_ptr<MSKernel> kernel) : KernelExec(std::move(kernel)) {}
 

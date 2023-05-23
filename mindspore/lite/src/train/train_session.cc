@@ -49,7 +49,7 @@ void FreeGradients(const std::vector<lite::Tensor *> &gradients) {
   for (auto &gradient : gradients) {
     delete gradient;
   }
-}  // namespace
+}
 
 void AddNonConstTrainableParams(const std::vector<kernel::KernelExec *> &in_kernels, kernel::OptimizerKernel *optimizer,
                                 std::vector<lite::Tensor *> *params) {

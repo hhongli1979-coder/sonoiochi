@@ -51,9 +51,17 @@ class CompileResultBuilder {
   StatusCode OptimizeGraph();
   // methods about node
   StatusCode CreateAndAppendNode(const CNodePtr &cnode);
-  StatusCode AppendInputCNodeToInputs(const CNodePtr &cnode, const CompileNodePtr &compile_node);
-  StatusCode AppendInputParameterToInputs(const ParameterPtr &param_node, const CompileNodePtr &compile_node);
-  StatusCode AppendInputValueNodeToInputs(const ValueNodePtr &value_node, const CompileNodePtr &compile_node);
+
+  //  StatusCode AppendInputCNodeToInputs(const CNodePtr &cnode, const CompileNodePtr &compile_node);
+  //  StatusCode AppendInputParameterToInputs(const ParameterPtr &param_node, const CompileNodePtr &compile_node);
+  //  StatusCode AppendInputValueNodeToInputs(const ValueNodePtr &value_node, const CompileNodePtr &compile_node);
+
+  StatusCode AppendInputCNodeToInputs(const CNodePtr &cnode, const CompileNode &compile_node,
+                                      std::vector<InferTensor *> *inputs, std::vector<bool> *is_inputs_borrow);
+  StatusCode AppendInputParameterToInputs(const ParameterPtr &param_node, const CompileNode &compile_node,
+                                          std::vector<InferTensor *> *inputs, std::vector<bool> *is_inputs_borrow);
+  StatusCode AppendInputValueNodeToInputs(const ValueNodePtr &value_node, const CompileNode &compile_node,
+                                          std::vector<InferTensor *> *inputs, std::vector<bool> *is_inputs_borrow);
   // methods about tensor
   StatusCode BuildNodeOutputTensor(const CNodePtr &cnode, const CompileNodePtr &compile_node);
   // methods about optimize
