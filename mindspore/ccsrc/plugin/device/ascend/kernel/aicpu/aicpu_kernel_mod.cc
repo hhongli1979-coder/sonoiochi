@@ -178,14 +178,15 @@ void AicpuOpKernelMod::AllocateExtInfoDeviceAddr(const CNodePtr &cnode) {
   if (ext_info_addr_dev_ != nullptr) {
     return;
   }
-  // Allocate ext info addr in device
+  // Get ext info addr in device
   if (!ext_info_.empty()) {
-    auto mem_manager = std::make_shared<device::ascend::AscendMemoryManager>();
-    ext_info_addr_dev_ = mem_manager->MallocMemFromMemPool(ext_info_.size(), false);
-    if (ext_info_addr_dev_ == nullptr) {
-      MS_LOG(EXCEPTION) << "Call MemoryPool to allocate ext_info_addr_dev_ failed. Op name: "
-                        << cnode->fullname_with_scope();
+    auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+    if (kernel_mod->GetWorkspaceSizeList().empty()) {
+      MS_LOG(EXCEPTION) << "Current node's ext_info must be no none.";
     }
+    ext_info_addr_dev_ = const_cast<void *>(AnfAlgo::GetWorkspaceAddr(cnode, 0)->GetPtr());
+    MS_EXCEPTION_IF_NULL(ext_info_addr_dev_);
   }
   ext_info_size_ = ext_info_.size();
 }
@@ -373,9 +374,6 @@ bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
     }
   }
 
-  if (unknow_type_ != ::ge::UnknowShapeOpType::DEPEND_COMPUTE) {
-    FreeExtInfoDeviceAddr();
-  }
   return true;
 }
 
