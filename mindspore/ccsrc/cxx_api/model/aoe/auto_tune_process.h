@@ -27,6 +27,8 @@ class AutoTuneProcess {
  public:
   static Status AoeOfflineTurningGraph(const std::weak_ptr<AclModelOptions> &options,
                                        const transform::DfGraphPtr &graph);
+  static Status AoeOnlineTuningGraph(ge::Session *ge_session, const transform::DfGraphPtr &graph,
+                                     const std::map<std::string, std::string> &ge_options);
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_CXXAPI_MODEL_AOE_AUTO_TUNE_PROCESS_H
