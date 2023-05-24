@@ -180,7 +180,7 @@ void AicpuOpKernelMod::AllocateExtInfoDeviceAddr(const CNodePtr &cnode, const st
   }
   // Get ext info addr in device
   if (!ext_info_.empty()) {
-    if (workspace().empty()) {
+    if (workspace.empty()) {
       MS_LOG(EXCEPTION) << "Current node's ext_info must be no none.";
     }
     ext_info_addr_dev_ = const_cast<void *>(workspace.at(0)->GetPtr());
