@@ -183,7 +183,7 @@ void AicpuOpKernelMod::AllocateExtInfoDeviceAddr(const CNodePtr &cnode, const st
     if (workspace.empty()) {
       MS_LOG(EXCEPTION) << "Current node's ext_info must be no none.";
     }
-    ext_info_addr_dev_ = const_cast<void *>(workspace.at(0)->GetPtr());
+    ext_info_addr_dev_ = workspace.at(0)->addr;
     MS_EXCEPTION_IF_NULL(ext_info_addr_dev_);
   }
   ext_info_size_ = ext_info_.size();
