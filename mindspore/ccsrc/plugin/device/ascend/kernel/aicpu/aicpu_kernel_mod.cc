@@ -173,19 +173,17 @@ void AicpuOpKernelMod::SetExtInfo(const std::string &ext_info) {
   }
 }
 
-void AicpuOpKernelMod::AllocateExtInfoDeviceAddr(const CNodePtr &cnode) {
+void AicpuOpKernelMod::AllocateExtInfoDeviceAddr(const CNodePtr &cnode, const std::vector<AddressPtr> &workspace) {
   MS_EXCEPTION_IF_NULL(cnode);
   if (ext_info_addr_dev_ != nullptr) {
     return;
   }
   // Get ext info addr in device
   if (!ext_info_.empty()) {
-    auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
-    MS_EXCEPTION_IF_NULL(kernel_mod);
-    if (kernel_mod->GetWorkspaceSizeList().empty()) {
+    if (workspace().empty()) {
       MS_LOG(EXCEPTION) << "Current node's ext_info must be no none.";
     }
-    ext_info_addr_dev_ = const_cast<void *>(AnfAlgo::GetWorkspaceAddr(cnode, 0)->GetPtr());
+    ext_info_addr_dev_ = const_cast<void *>(workspace.at(0)->GetPtr());
     MS_EXCEPTION_IF_NULL(ext_info_addr_dev_);
   }
   ext_info_size_ = ext_info_.size();
@@ -275,7 +273,7 @@ void AicpuOpKernelMod::CreateCpuKernelInfo(const std::vector<AddressPtr> &inputs
   MS_LOG(DEBUG) << "CreateCpuKernelInfoOffline end";
 }
 
-bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                               const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   if (stream_ptr == nullptr) {
     MS_LOG(ERROR) << "stream_ptr should not be nullptr.";
@@ -310,7 +308,7 @@ bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
   CreateAsyncWaitEventAndUpdateEventInfo(cnode);
 
   // alloc extinfo device address memory
-  AllocateExtInfoDeviceAddr(cnode);
+  AllocateExtInfoDeviceAddr(cnode, workspace);
 
   // copy extinfo to device
   if (ext_info_handler_ != nullptr) {
