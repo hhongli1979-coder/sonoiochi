@@ -347,7 +347,7 @@ void KernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
       }
       // Pointer in DeviceAddress which is reference output may not be updated to the same as the reference input which
       // is swapped out.
-      MS_LOG(DEBUG) << "Set device ptr of " << out_in.first << "th ref output the same as input " << out_in.second
+      MS_LOG(ERROR) << "Set device ptr of " << out_in.first << "th ref output the same as input " << out_in.second
                     << ": " << ptr;
       output_device_tensors_[out_in.first]->set_ptr(ptr);
     }
@@ -619,6 +619,8 @@ void KernelActor::PreLaunchKernel(OpContext<DeviceTensor> *) {
     if (input_device_tensors_[i]->user_data() != nullptr) {
       kernel_mod_->set_input_user_data(input_device_tensors_[i]->user_data().get(), i);
     }
+    MS_LOG(ERROR) << "Input " << i << ": " << input_device_tensors_[i] << ", ptr: " << launch_info_.inputs_[i]->addr
+                  << ", size: " << launch_info_.inputs_[i]->size;
   }
 
   for (size_t i = 0; i < output_device_tensors_.size(); ++i) {
@@ -629,6 +631,8 @@ void KernelActor::PreLaunchKernel(OpContext<DeviceTensor> *) {
     if (output_device_tensors_[i]->user_data() != nullptr) {
       kernel_mod_->set_output_user_data(output_device_tensors_[i]->user_data().get(), i);
     }
+    MS_LOG(ERROR) << "Output " << i << ": " << output_device_tensors_[i] << ", ptr: " << launch_info_.outputs_[i]->addr
+                  << ", size: " << launch_info_.outputs_[i]->size;
   }
 
   for (size_t i = 0; i < workspace_device_tensors_.size(); ++i) {
@@ -636,6 +640,8 @@ void KernelActor::PreLaunchKernel(OpContext<DeviceTensor> *) {
     MS_EXCEPTION_IF_NULL(launch_info_.workspaces_[i]);
     launch_info_.workspaces_[i]->addr = workspace_device_tensors_[i]->GetValidPtr(kernel_info_->stream_id());
     launch_info_.workspaces_[i]->size = workspace_device_tensors_[i]->GetSize();
+    MS_LOG(ERROR) << "Workspace " << i << ": " << workspace_device_tensors_[i]
+                  << ", ptr: " << launch_info_.workspaces_[i]->addr << ", size: " << launch_info_.workspaces_[i]->size;
   }
 }
 

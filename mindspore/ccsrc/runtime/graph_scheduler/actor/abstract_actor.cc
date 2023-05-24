@@ -33,14 +33,14 @@ void AbstractActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<
   (void)input_op_datas_[sequential_num].emplace_back(input_data);
 
   auto is_run = CheckRunningCondition(context);
-  MS_LOG(DEBUG) << "Actor(" << GetAID().Name() << ") receive the input op data and check running condition:" << is_run
-                << ", sequential num:" << sequential_num << ", the input data:" << input_data->data_
-                << ", size:" << input_data->data_->GetSize()
-                << ", origin ref count:" << input_data->data_->original_ref_count()
-                << ", current ref count:" << input_data->data_->ref_count()
-                << ", dynamic ref count:" << input_data->data_->dynamic_ref_count()
-                << ", flag:" << input_data->data_->flag();
   if (is_run) {
+    MS_LOG(ERROR) << "Actor(" << GetAID().Name() << ") receive the input op data and check running condition:" << is_run
+                  << ", sequential num:" << sequential_num << ", the input data:" << input_data->data_
+                  << ", size:" << input_data->data_->GetSize()
+                  << ", origin ref count:" << input_data->data_->original_ref_count()
+                  << ", current ref count:" << input_data->data_->ref_count()
+                  << ", dynamic ref count:" << input_data->data_->dynamic_ref_count()
+                  << ", flag:" << input_data->data_->flag();
     Run(context);
   }
 }
@@ -51,10 +51,10 @@ void AbstractActor::RunOpControl(AID *const input_control, OpContext<DeviceTenso
   (void)input_op_controls_[sequential_num].emplace_back(input_control);
 
   auto is_run = CheckRunningCondition(context);
-  MS_LOG(DEBUG) << "Actor(" << GetAID().Name()
-                << ") receive the input op control and check running condition:" << is_run
-                << ", sequential num:" << sequential_num;
   if (is_run) {
+    MS_LOG(ERROR) << "Actor(" << GetAID().Name()
+                  << ") receive the input op control and check running condition:" << is_run
+                  << ", sequential num:" << sequential_num;
     Run(context);
   }
 }

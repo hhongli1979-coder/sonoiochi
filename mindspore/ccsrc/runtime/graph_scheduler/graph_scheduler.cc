@@ -2650,11 +2650,6 @@ void GraphScheduler::PersistDeviceTensorForRootGraphControlNode(const GraphCompi
 
 void GraphScheduler::DumpActor(const ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info) const {
   MS_EXCEPTION_IF_NULL(actor_set);
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (!context->CanDump(kIntroductory)) {
-    return;
-  }
 
   // Get the saved actor set name.
   std::string strategy = kGraphExecutionStrategyStr.at(graph_compiler_info.strategy_);
