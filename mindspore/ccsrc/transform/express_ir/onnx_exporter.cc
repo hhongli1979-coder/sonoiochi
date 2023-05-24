@@ -4257,21 +4257,52 @@ void OnnxExporter::ExportMergeLayerNorm(const FuncGraphPtr &, const CNodePtr &no
   auto layernorm_input_x = GetNodeInputName(LayerNormNode->input(kOneNum), node_map_ptr, graph_proto);
   auto layernorm_input_gamma = GetNodeInputName(LayerNormNode->input(kTwoNum), node_map_ptr, graph_proto);
   auto layernorm_input_beta = GetNodeInputName(LayerNormNode->input(kThreeNum), node_map_ptr, graph_proto);
-
   auto begin_norm_axis = GetOpAttribute<int64_t>(LayerNormNode, "begin_norm_axis");
   auto begin_params_axis = GetOpAttribute<int64_t>(LayerNormNode, "begin_params_axis");
-  if (begin_norm_axis != -1 || begin_params_axis != -1) {
-    MS_LOG(EXCEPTION) << "begin_norm_axis != -1 and begin_params_axis != -1 are not implemented";
-  }
 
   auto onnx_type = GetOutputType(LayerNormNode->input(kOneNum));
   auto input_shape = dyn_cast<abstract::Shape>(LayerNormNode->input(kOneNum)->Shape())->shape();
   auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
   auto epsilon = GetOpAttribute<float>(LayerNormNode, "epsilon");
-  std::vector<int64_t> reduce_axes = {static_cast<int64_t>(input_shape.size()) - 1};
+  std::vector<int64_t> reduce_axes = {static_cast<int64_t>(begin_norm_axis)};
 
-  AddMeanVarianceNormalizationOp(layernorm_input_x, layernorm_input_gamma, layernorm_input_beta, node_name, reduce_axes,
-                                 epsilon, input_shape, onnx_type, graph_proto);
+  if (begin_norm_axis != -1 || begin_params_axis != -1) {
+    for (size_t i = begin_norm_axis + 1; i < input_shape.size(); ++i) {
+      reduce_axes.push_back(static_cast<int64_t>(i));
+    }
+    auto input_name = node_name + "_input_one";
+    AddCastOp(layernorm_input_x, input_name, onnx::TensorProto_DataType_FLOAT, graph_proto);
+
+    auto meanvariancenormal_node_name = node_name + "_normalized_one";
+    auto mean_name = node_name + "_mean_one";
+    AddReduceOp("ReduceMean", input_name, mean_name, reduce_axes, true, graph_proto);
+    auto centered_name = node_name + "_centered_one";
+    AddOp("Sub", {input_name, mean_name}, {centered_name}, graph_proto);
+    auto sqsum_name = node_name + "_sqsum_one";
+    AddReduceOp("ReduceSumSquare", centered_name, sqsum_name, reduce_axes, true, graph_proto);
+    float reduce_size = std::accumulate(reduce_axes.begin(), reduce_axes.end(), 1.0f,
+                                        [&input_shape](auto acc, auto axis) { return acc * input_shape[axis]; });
+
+    auto reduce_size_name = node_name + "_reduce_size_one";
+    AddFloatScalarInitializer(reduce_size_name, reduce_size, onnx::TensorProto_DataType_FLOAT, graph_proto);
+    auto variance_name = node_name + "_variance_one";
+    AddOp("Div", {sqsum_name, reduce_size_name}, {variance_name}, graph_proto);
+
+    auto epsilon_name = node_name + "_epsilon_one";
+    AddFloatScalarInitializer(epsilon_name, epsilon, onnx::TensorProto_DataType_FLOAT, graph_proto);
+    auto variance_with_epsilon_name = node_name + "_variance_with_epsilon_one";
+    AddOp("Add", {variance_name, epsilon_name}, {variance_with_epsilon_name}, graph_proto);
+    auto std_name = node_name + "_std_one";
+    AddOp("Sqrt", {variance_with_epsilon_name}, {std_name}, graph_proto);
+    AddOp("Div", {centered_name, std_name}, {meanvariancenormal_node_name}, graph_proto);
+
+    AddMeanVarianceNormalizationOp(meanvariancenormal_node_name, layernorm_input_gamma, layernorm_input_beta, node_name,
+                                   reduce_axes, epsilon, input_shape, onnx_type, graph_proto);
+  } else {
+    std::vector<int64_t> reduce_axes_one = {static_cast<int64_t>(input_shape.size()) - 1};
+    AddMeanVarianceNormalizationOp(layernorm_input_x, layernorm_input_gamma, layernorm_input_beta, node_name,
+                                   reduce_axes_one, epsilon, input_shape, onnx_type, graph_proto);
+  }
 }
 
 void OnnxExporter::ExportMergeConv2DTranspose(const FuncGraphPtr &, const CNodePtr &node,
