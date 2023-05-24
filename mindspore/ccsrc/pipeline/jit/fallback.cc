@@ -445,6 +445,22 @@ std::string GeneratePyExecuteScriptForSubscript(const std::string &value, const 
   return res;
 }
 
+std::string GeneratePyExecuteScriptForCall(const std::string &call_func_name,
+                                           const std::vector<std::string> &call_arg_name) {
+  std::stringstream script_buffer;
+  script_buffer << call_func_name << "(";
+  for (size_t i = 0; i < call_arg_name.size(); ++i) {
+    const auto &input = call_arg_name[i];
+    auto real_input = ConvertToRealStr(input);
+    auto unicode_input = ConvertRealStrToUnicodeStr(real_input, i);
+    script_buffer << unicode_input << ", ";
+  }
+  script_buffer << ")";
+  auto res = script_buffer.str();
+  MS_LOG(DEBUG) << "Generate new script for Call: " << res;
+  return res;
+}
+
 bool ContainsSequenceAnyType(const AbstractBasePtr &abs) {
   if (abs == nullptr) {
     return false;

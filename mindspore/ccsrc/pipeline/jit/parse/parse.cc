@@ -1307,6 +1307,18 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
   MS_LOG(DEBUG) << "call_cnode: " << call_cnode->DebugString()
                 << ", call_function_node: " << call_function_node->DebugString();
 
+  auto call_function_expr = GetExprStr(call_function_node, function_ast_node);
+  std::vector<std::string> call_inputs_expr;
+  const auto &call_cnode_inputs = call_cnode->cast<CNodePtr>()->inputs();
+  // kwargs input can not handle now.
+  if (call_cnode_inputs.size() - py::len(args) == 1) {
+    for (size_t i = 1; i < call_cnode_inputs.size(); ++i) {
+      (void)call_inputs_expr.emplace_back(GetExprStr(call_cnode_inputs[i], args[i - 1]));
+    }
+    auto new_expr_src = fallback::GeneratePyExecuteScriptForCall(call_function_expr, call_inputs_expr);
+    fallback::SetNodeExprSrc(call_cnode, new_expr_src);
+  }
+
   // Process bulitin function, for example, sum(np.array(xx))
   py::tuple namespace_info = ast_->CallParserObjMethod(PYTHON_PARSE_GET_NAMESPACE_SYMBOL, name_id);
   constexpr size_t namespace_info_size = 4;

@@ -1085,13 +1085,8 @@ class AfterOptARewriter : public BaseRewriter {
     return slice_node;
   }
 
-  AnfNodePtr ConvertBuiltinCNodeToPyExecute(const CNodePtr &cnode) const {
-    const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
-    if (!allow_fallback_runtime) {
-      return nullptr;
-    }
-    const auto &fg = cnode->func_graph();
-    MS_EXCEPTION_IF_NULL(fg);
+  // Only process the node that have a PyExecute node(the abstract is AbstractAny).
+  bool CheckNeedConvert(const CNodePtr &cnode) {
     bool exist_any_type = false;
     for (const auto &input : cnode->inputs()) {
       auto input_abs = input->abstract();
@@ -1100,8 +1095,17 @@ class AfterOptARewriter : public BaseRewriter {
         break;
       }
     }
-    // Only process the node that have a PyExecute node(the abstract is AbstractAny).
-    if (!exist_any_type) {
+    return exist_any_type;
+  }
+
+  AnfNodePtr ConvertBuiltinCNodeToPyExecute(const CNodePtr &cnode) const {
+    const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
+    if (!allow_fallback_runtime) {
+      return nullptr;
+    }
+    const auto &fg = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    if (CheckNeedConvert(cnode)) {
       return nullptr;
     }
     const auto &prim = GetValueNode<PrimitivePtr>(cnode->input(0));
@@ -1172,6 +1176,8 @@ class AfterOptARewriter : public BaseRewriter {
     return joined_result_node;
   }
 
+  AnfNodePtr ConvertIsInstance(const CNodePtr &cnode) const { return ConvertBuiltinCNodeToPyExecute(cnode); }
+
   using Converter = AnfNodePtr (ThisClass::*)(const CNodePtr &) const;
   using ConverterMap = std::unordered_map<PrimitivePtr, Converter, PrimitiveHasher, PrimitiveEqual>;
   static inline const ConverterMap converters_{
@@ -1195,8 +1201,8 @@ class AfterOptARewriter : public BaseRewriter {
     {prim::kPrimRaise, &ThisClass::ConvertRaise},
     {prim::kPrimScalarCast, &ThisClass::ConvertScalarCast},
     {prim::kPrimMakeSlice, &ThisClass::ConvertMakeSlice},
-    {prim::kPrimIsInstance, &ThisClass::ConvertBuiltinCNodeToPyExecute},
-    {prim::kPrimJoinedStr, &ThisClass::ConvertJoinedStr}};
+    {prim::kPrimJoinedStr, &ThisClass::ConvertJoinedStr},
+    {prim::kPrimIsInstance, &ThisClass::ConvertIsInstance}};
 
   // Convert ValueNode<None> to PyExecute("None", ("None"), ("None")).
   AnfNodePtr ConvertNoneToPyExecute(const FuncGraphPtr &func_graph) {
