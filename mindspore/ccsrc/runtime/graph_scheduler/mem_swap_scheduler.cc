@@ -230,6 +230,7 @@ void MemSwapScheduler::AddSwappableRootParameter(const mindspore::runtime::Graph
     for (const auto &device_tensor : device_tensors) {
       if (device_tensor != nullptr && device_tensor->GetDeviceType() == device_context->GetDeviceType()) {
         swap_manager->AddSwappableTensor(device_tensor);
+        device_tensor->set_swappable(true);
       }
     }
   }
