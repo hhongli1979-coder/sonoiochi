@@ -71,12 +71,31 @@ class AddRecomputePrimal : public AnfVisitor {
 
     auto fg = node->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
-    // Replace the forward result of k graph with the original primal graph.
-    std::vector<AnfNodePtr> inputs{NewValueNode(primal_fg_)};
+    // Replace the forward result of k graph with the original primal primitive or primal graph.
+    std::vector<AnfNodePtr> inputs;
+    if (primal_fg_ != nullptr) {
+      (void)inputs.emplace_back(NewValueNode(primal_fg_));
+    } else {
+      (void)inputs.emplace_back(NewValueNode(primal_primitive_));
+    }
     (void)inputs.insert(inputs.cend(), k_fg_caller_->inputs().begin() + 1, k_fg_caller_->inputs().end());
-    auto new_primal_fg_caller = fg->NewCNodeInOrder(inputs);
-    k_fg_caller_->set_user_data("primal_fg_caller", new_primal_fg_caller);
-    return new_primal_fg_caller;
+    auto new_primal_caller = fg->NewCNodeInOrder(inputs);
+    AddRecomputeAttr(new_primal_caller);
+    k_fg_caller_->set_user_data("primal_fg_caller", new_primal_caller);
+    return new_primal_caller;
+  }
+
+  void AddRecomputeAttr(const CNodePtr &new_primal_caller) {
+    if (primal_primitive_ != nullptr) {
+      new_primal_caller->AddAttr(kAttrRecompute, MakeValue(true));
+      return;
+    }
+    for (const auto &node : primal_fg_->nodes()) {
+      if (!node->isa<CNode>()) {
+        continue;
+      }
+      node->cast_ptr<CNode>()->AddAttr(kAttrRecompute, MakeValue(true));
+    }
   }
 
   void Visit(const CNodePtr &cnode) override {
@@ -91,9 +110,17 @@ class AddRecomputePrimal : public AnfVisitor {
     if (iter == called_fg->transforms().end()) {
       return;
     }
+    // The func_graph of Cell is set recomputed.
     auto primal_fg = iter->second.func_graph();
     if (primal_fg != nullptr && primal_fg->has_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE)) {
       primal_fg_ = primal_fg;
+      k_fg_caller_ = cnode;
+      return;
+    }
+    // The primitive is set recomputed.
+    auto primal_primitive = iter->second.primitive();
+    if (primal_primitive != nullptr) {
+      primal_primitive_ = primal_primitive;
       k_fg_caller_ = cnode;
     }
   }
@@ -107,12 +134,14 @@ class AddRecomputePrimal : public AnfVisitor {
   }
 
   void Reset() {
+    primal_primitive_ = nullptr;
     primal_fg_ = nullptr;
     k_fg_caller_ = nullptr;
     is_match_ = false;
   }
 
  private:
+  PrimitivePtr primal_primitive_{nullptr};
   FuncGraphPtr primal_fg_{nullptr};
   CNodePtr k_fg_caller_{nullptr};
   bool is_match_{false};
