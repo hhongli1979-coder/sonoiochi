@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -132,7 +132,7 @@ convert_object_map = {
     T.not_contains: multitype_ops.not_in_,
 
     # system function
-    T.abs:          M.ms_abs,
+    T.abs:          F.abs,
     T.round:        M.ms_round,
     T.len:          M.ms_len,
     T.bool_:        M.bool_,

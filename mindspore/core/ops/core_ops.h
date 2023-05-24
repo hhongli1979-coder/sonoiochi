@@ -513,6 +513,7 @@ constexpr auto kListGreaterEqual = "list_greater_equal";
 constexpr auto kCond = "Cond";
 constexpr auto kPackFunc = "PackFunc";
 constexpr auto kIsInstance = "isinstance";
+constexpr auto kAbsInScript = "abs";
 
 GVAR_DEF(PrimitivePtr, kPrimExtractGlimpse, std::make_shared<Primitive>(kExtractGlimpse));
 //

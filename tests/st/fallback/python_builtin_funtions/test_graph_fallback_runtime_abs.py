@@ -17,11 +17,11 @@ import pytest
 import numpy as np
 from mindspore import Tensor, jit, context
 import mindspore.nn as nn
+import mindspore as ms
 
 context.set_context(mode=context.GRAPH_MODE)
 
 
-@pytest.mark.skip(reason="No support yet.")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -45,7 +45,6 @@ def test_fallback_runtime_abs():
     assert res == 21
 
 
-@pytest.mark.skip(reason="No support yet.")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -64,4 +63,37 @@ def test_fallback_runtime_abs_asnumpy():
             return abs(x)
 
     test_cell = TestCell()
-    assert np.all(test_cell() == np.array([1, 2]))
+    res = test_cell()
+    assert np.all(res == np.array([1, 2]))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_getattr_cust_class_abs():
+    """
+    Feature: getattr for custom class.
+    Description: Support getattr for custom class.
+    Expectation: No exception.
+    """
+    class GetattrClass():
+        def __init__(self):
+            self.attr1 = 99
+            self.attr2 = 1
+
+        def method1(self, x):
+            return self.attr2 - x
+
+    class GetattrClassNet(ms.nn.Cell):
+        def __init__(self):
+            super(GetattrClassNet, self).__init__()
+            self.cls = GetattrClass()
+
+        def construct(self):
+            return abs(self.cls.method1(self.cls.attr1))
+
+    net = GetattrClassNet()
+    out = net()
+    assert out == 98

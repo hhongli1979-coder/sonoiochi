@@ -2326,21 +2326,6 @@ def hasnext(it):
 
 
 @constexpr
-def constant_abs(x):
-    """Returns the absolute value of the constant."""
-    if x is None:
-        raise ValueError("For abs(), the input should be a constant or Tensor type.")
-    return abs(x)
-
-
-def ms_abs(x):
-    """Implementation of `abs`."""
-    if isinstance(x, Tensor):
-        return abs_(x)
-    return constant_abs(x)
-
-
-@constexpr
 def constant_round(*data):
     """Returns the rounded value of the constant."""
     for x in data:

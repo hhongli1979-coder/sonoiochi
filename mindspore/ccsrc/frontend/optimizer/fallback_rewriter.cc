@@ -1085,7 +1085,7 @@ class AfterOptARewriter : public BaseRewriter {
     return slice_node;
   }
 
-  AnfNodePtr ConvertBuiltinCNodeToPyExecute(const CNodePtr &cnode) const {
+  AnfNodePtr ConvertBuiltinCNodeToPyExecute(const CNodePtr &cnode, string name) const {
     const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
     if (!allow_fallback_runtime) {
       return nullptr;
@@ -1104,9 +1104,6 @@ class AfterOptARewriter : public BaseRewriter {
     if (!exist_any_type) {
       return nullptr;
     }
-    const auto &prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-    MS_EXCEPTION_IF_NULL(prim);
-    string name = prim->name();
     std::string script = name + "(";
     std::string internal_arg;
     size_t arg_nums = cnode->inputs().size() - 1;
@@ -1134,6 +1131,18 @@ class AfterOptARewriter : public BaseRewriter {
     return pyexecute_node;
   }
 
+  AnfNodePtr ConvertIsInstanceToPyExecute(const CNodePtr &cnode) const {
+    const auto &prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    MS_EXCEPTION_IF_NULL(prim);
+    string name = prim->name();
+    return ConvertBuiltinCNodeToPyExecute(cnode, name);
+  }
+
+  AnfNodePtr ConvertAbsToPyExecute(const CNodePtr &cnode) const {
+    string name = prim::kAbsInScript;
+    return ConvertBuiltinCNodeToPyExecute(cnode, name);
+  }
+
   using Converter = AnfNodePtr (ThisClass::*)(const CNodePtr &) const;
   using ConverterMap = std::unordered_map<PrimitivePtr, Converter, PrimitiveHasher, PrimitiveEqual>;
   static inline const ConverterMap converters_{
@@ -1157,7 +1166,8 @@ class AfterOptARewriter : public BaseRewriter {
     {prim::kPrimRaise, &ThisClass::ConvertRaise},
     {prim::kPrimScalarCast, &ThisClass::ConvertScalarCast},
     {prim::kPrimMakeSlice, &ThisClass::ConvertMakeSlice},
-    {prim::kPrimIsInstance, &ThisClass::ConvertBuiltinCNodeToPyExecute}};
+    {prim::kPrimIsInstance, &ThisClass::ConvertIsInstanceToPyExecute},
+    {prim::kPrimAbs, &ThisClass::ConvertAbsToPyExecute}};
 
   // Convert ValueNode<None> to PyExecute("None", ("None"), ("None")).
   AnfNodePtr ConvertNoneToPyExecute(const FuncGraphPtr &func_graph) {
