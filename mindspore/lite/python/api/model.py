@@ -562,8 +562,8 @@ class ModelParallelRunner:
             >>> total_end_time = time.time()
             >>> print("total run time: ", total_end_time - total_start_time, " s")
         """
-        if not isinstance(inputs, list):
-            raise TypeError("inputs must be list, but got {}.".format(type(inputs)))
+        if not isinstance(inputs, (list, tuple)):
+            raise TypeError("inputs must be list or tuple, but got {}.".format(type(inputs)))
         _inputs = []
         for i, element in enumerate(inputs):
             if not isinstance(element, Tensor):
