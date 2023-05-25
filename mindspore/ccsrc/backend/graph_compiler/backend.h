@@ -144,7 +144,7 @@ class BACKEND_EXPORT MindRTBackend : public MindRTBackendBase {
   std::map<GraphId, std::map<KernelWithIndex, size_t>> cnode_ref_counts_;
 
   // Cache forward op output value node tensor ref count of kernels for back propagation graph in PyNative mode.
-  std::map<std::string, size_t> forward_op_output_tensor_id_;
+  std::map<size_t, size_t> forward_op_output_tensor_id_;
 };
 using MindRTBackendPtr = std::shared_ptr<compile::MindRTBackend>;
 }  // namespace compile

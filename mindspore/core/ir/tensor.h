@@ -597,10 +597,15 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \return The padding type.
   std::string padding_type() const { return padding_type_; }
 
+  /// \brief Set the id of this Tensor.
+  ///
+  /// \param[in] id The input id.
+  void set_id(size_t id) { id_ = id; }
+
   /// \brief Get the id of this Tensor.
   ///
   /// \return The id of this Tensor.
-  std::string id() const { return id_; }
+  size_t id() const { return id_; }
 
   /// \brief Get the cast dtype of this Tensor.
   ///
@@ -858,7 +863,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   bool adapter_flag_{false};
   bool is_forward_output_{false};
   TensorDataPtr data_{nullptr};
-  std::string id_{""};
+  size_t id_{0};
   mutable std::shared_ptr<WaitEvent> event_{nullptr};
   bool need_wait_{false};
   mutable TensorSyncStatus sync_status_{kNeedSyncHostToDevice};

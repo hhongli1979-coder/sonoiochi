@@ -285,7 +285,7 @@ class AutoGradCellImpl {
   // Top cell inputs
   std::vector<std::pair<AnfNodePtr, VariableAdjointPtr>> cell_inputs_;
   // These weights need to calculate gradient.
-  mindspore::HashSet<std::string> need_grad_weights_{};
+  mindspore::HashSet<size_t> need_grad_weights_;
   AnfNodePtrList weights_used_in_graph_;
   AnfNodePtrList k_nodes_used_in_graph_;
   // Flag for ms_funtcion and high order

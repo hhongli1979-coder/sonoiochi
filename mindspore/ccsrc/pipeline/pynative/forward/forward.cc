@@ -517,6 +517,7 @@ void ForwardExecutor::ProcessBeforeEndGraph(const py::object &obj, bool is_cell)
     ExecuteLazyTask();
     if (!grad()->RequiresGrad()) {
       ClearNodeAbsMap();
+      ObjectPool::GetInstance().Reset();
     }
     if (grad()->forward_use_dynamic_shape_process()) {
       MS_LOG(DEBUG) << "first cell run end, set forward use dynamic shape process false";
@@ -527,7 +528,9 @@ void ForwardExecutor::ProcessBeforeEndGraph(const py::object &obj, bool is_cell)
 
 void ForwardExecutor::ProcessAfterEndGraph(const py::object &obj, bool is_cell) const {
   if (IsFirstCell()) {
-    ClearNodeAbsMap();
+    auto forward_task =
+      std::make_shared<ForwardTask>([this](const FrontendOpRunInfoPtr &op_run_info) { ClearNodeAbsMap(); }, nullptr);
+    forward_queue_->Push(forward_task);
   }
   PrintPyObjInfo(obj, kEnd, is_cell);
 }

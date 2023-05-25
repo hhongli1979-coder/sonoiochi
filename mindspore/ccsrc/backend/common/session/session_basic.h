@@ -164,10 +164,10 @@ class BACKEND_EXPORT SessionBasic : public KernelGraphMgr, public std::enable_sh
   // Cut op not flatten, so we need calculate maketuple input ref count.
   void CalculateRefCount(const AnfNodePtr &node, std::map<KernelWithIndex, size_t> *ref_count) const;
   void GetForwardOpOutputRefCount(const KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs,
-                                  std::map<std::string, size_t> *forward_op_output_tensor_id,
+                                  std::map<size_t, size_t> *forward_op_output_tensor_id,
                                   const std::map<AnfNodePtr, size_t> &parameter_index) const;
   void ReleaseForwardOpOutput(const std::vector<tensor::TensorPtr> &input_tensors,
-                              std::map<std::string, size_t> *forward_op_output_tensor_id) const;
+                              std::map<size_t, size_t> *forward_op_output_tensor_id) const;
   void HandleOpInputs(const std::set<KernelWithIndex> &input_kernel, std::map<KernelWithIndex, size_t> *ref_count,
                       std::map<KernelWithIndex, tensor::TensorPtr> *op_output_map) const;
 
