@@ -823,10 +823,13 @@ bool UpdatestateDependEliminater::operator()(const FuncGraphPtr &func_graph, con
   bool change = false;
   auto manager = optimizer->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  auto &all_nodes = manager->all_nodes();
-  std::vector<AnfNodePtr> todo = DeepScopedGraphSearchWithFilter(func_graph->get_return(), AlwaysInclude, filter);
-  for (auto &node : todo) {
-    if (node == nullptr || !all_nodes.contains(node)) {
+  // Copy all nodes to avoid iter invalid.
+  auto all_nodes = manager->all_nodes();
+  for (auto &node : all_nodes) {
+    if (node == nullptr) {
+      continue;
+    }
+    if (filter(node)) {
       continue;
     }
     auto new_node = EliminateUpdateStateWithDepend(node->cast<CNodePtr>());
@@ -858,10 +861,12 @@ bool UpdatestateAssignEliminater::operator()(const FuncGraphPtr &func_graph, con
   bool change = false;
   auto manager = optimizer->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  auto &all_nodes = manager->all_nodes();
-  std::vector<AnfNodePtr> todo = DeepScopedGraphSearchWithFilter(func_graph->get_return(), AlwaysInclude, filter);
-  for (auto &node : todo) {
-    if (node == nullptr || !all_nodes.contains(node)) {
+  auto all_nodes = manager->all_nodes();
+  for (auto &node : all_nodes) {
+    if (node == nullptr) {
+      continue;
+    }
+    if (filter(node)) {
       continue;
     }
     auto new_node = EliminateUpdateStateForAssign(node->cast<CNodePtr>());
@@ -895,10 +900,12 @@ bool UpdatestateLoadsEliminater::operator()(const FuncGraphPtr &func_graph, cons
   bool change = false;
   auto manager = optimizer->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  auto &all_nodes = manager->all_nodes();
-  std::vector<AnfNodePtr> todo = DeepScopedGraphSearchWithFilter(func_graph->get_return(), AlwaysInclude, filter);
-  for (auto &node : todo) {
-    if (node == nullptr || !all_nodes.contains(node)) {
+  auto all_nodes = manager->all_nodes();
+  for (auto &node : all_nodes) {
+    if (node == nullptr) {
+      continue;
+    }
+    if (filter(node)) {
       continue;
     }
     std::vector<CNodePtr> update_states;

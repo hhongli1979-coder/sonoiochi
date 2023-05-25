@@ -453,10 +453,7 @@ void KernelGraphUtils::SetInputNodeUsage(const KernelGraphPtr &graph, const Func
 #ifndef ENABLE_SECURITY
 bool KernelGraphUtils::ExistSummaryNode(const KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  auto ret = graph->get_return();
-  MS_EXCEPTION_IF_NULL(ret);
-  auto all_nodes = DeepLinkedGraphSearch(ret);
-  for (auto &n : all_nodes) {
+  for (auto &n : TopoSort(graph->get_return())) {
     if (AnfAlgo::IsSummaryNode(n)) {
       return true;
     }
