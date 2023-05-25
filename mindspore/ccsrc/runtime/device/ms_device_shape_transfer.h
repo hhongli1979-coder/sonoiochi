@@ -374,6 +374,9 @@ std::vector<T> PaddingShapeTo5dDefault(const std::vector<T> &shape, const AnfNod
  * */
 template <typename T>
 std::vector<T> PaddingShapeTo4dDefault(const std::vector<T> &shape, const AnfNodePtr &node = nullptr) {
+  if (shape.size() >= kDim4) {
+    return shape;
+  }
   std::vector<T> shape_4d(kNchwDims, 1);
   switch (shape.size()) {
     case kN:
@@ -390,8 +393,6 @@ std::vector<T> PaddingShapeTo4dDefault(const std::vector<T> &shape, const AnfNod
       shape_4d[kH] = shape[kC];
       shape_4d[kW] = shape[kH];
       break;
-    case kNchwDims:
-      return shape;
     default:
       auto node_info = (node != nullptr) ? ". Node: " + node->fullname_with_scope() : " .";
       MS_LOG(EXCEPTION) << "Unexpected shape : " << shape << node_info;
