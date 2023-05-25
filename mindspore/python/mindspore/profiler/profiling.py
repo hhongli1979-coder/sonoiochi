@@ -131,6 +131,8 @@ class Profiler:
             Default value: ``True`` .
         timeline_limit (int, optional): Set the maximum storage size of the timeline file (unit M). When using this
             parameter, `op_time` must be set to True. Default value: ``500`` .
+        profile_framework (str, optional): Whether to collect host memory and time, it must be one of ["all", "time",
+            "memory"]. Default: "all".
 
     Raises:
         RuntimeError: When the version of CANN does not match the version of MindSpore,
@@ -514,6 +516,7 @@ class Profiler:
         self._profile_communication = options.get('profile_communication')
         self._op_time = options.get('op_time')
         self._device_target = context.get_context("device_target").lower()
+        self._profile_framework = options.get('profile_framework')
         self._profiler_manager = c_expression.ProfilerManager.get_instance()
         self._cpu_profiler = c_expression.Profiler.get_instance("CPU")
         if self._data_process:
@@ -622,7 +625,8 @@ class Profiler:
             "hccl": "on" if self._op_time and self._profile_communication else "off",
             "l2_cache": self._l2_cache,
             "parallel_strategy": "on" if self._parallel_strategy else "off",
-            "op_time": "on" if self._op_time else "off"
+            "op_time": "on" if self._op_time else "off",
+            "profile_framework": self.profile_framework
         }
 
         return profiling_options

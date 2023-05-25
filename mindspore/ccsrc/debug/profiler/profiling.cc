@@ -219,5 +219,52 @@ std::string ProfilerManager::GetProfilingOptions() const {
 
   return "";
 }
+
+std::string ProfilerManager::ProfileDataPath() const {
+  if (auto gpu_instance = Profiler::GetInstance(kGPUDevice); gpu_instance != nullptr) {
+    return gpu_instance->ProfileDataPath();
+  }
+
+  if (auto ascend_instance = Profiler::GetInstance(kAscendDevice); ascend_instance != nullptr) {
+    return ascend_instance->ProfileDataPath();
+  }
+
+  return "";
+}
+
+void ProfilerManager::SetProfileFramework(std::string profile_framework) {
+  profile_framework_ = profile_framework;
+}
+
+bool ProfilerManager::NeedCollectHostTime() const {
+  return profile_framework == "all" || profile_framework == "time";
+}
+
+bool ProfilerManager::NeedCollectHostMemory() const {
+  return profile_framework == "memory" || profile_framework == "time";
+}
+
+bool CollectHostInfo(string module_name, string event, int stage, int level, int profile_framework, int start_end,
+                     map<string, string> custom_info) {
+  auto profiler_manager = profiler::ProfilerManager::GetInstance();
+  MS_EXCEPTION_IF_NULL(profiler_manager);
+  if (profiler_manager->GetProfilingEnableFlag()) {
+    MS_LOG(INFO) << "Profiler is not enabled, no need to record Host info.";
+    return;
+  }
+  auto output_path = profiler_manager->ProfileDataPath();
+  if (output_path.empty()) {
+    MS_LOG(ERROR) << "The output path is empty, skip collect host info.";
+    return;
+  }
+  // Collect Host info.
+  if (profiler_manager->NeedCollectHostTime()) {
+    //TODO. Collect time.
+  }
+  if (profiler_manager->NeedCollectHostMemory()) {
+    //TODO. Collect Memory.
+  }
+  //TODO. If the cache data reach 10000 items, write them to disk.
+}
 }  // namespace profiler
 }  // namespace mindspore

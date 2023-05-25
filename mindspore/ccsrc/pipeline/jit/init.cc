@@ -91,7 +91,8 @@ void RegProfiler(const py::module *m) {
 void RegProfilerManager(const py::module *m) {
   (void)py::class_<ProfilerManager, std::shared_ptr<ProfilerManager>>(*m, "ProfilerManager")
     .def_static("get_instance", &ProfilerManager::GetInstance, "ProfilerManager get_instance.")
-    .def("dynamic_status", &ProfilerManager::GetNetDynamicShapeStatus, "dynamic_status");
+    .def("dynamic_status", &ProfilerManager::GetNetDynamicShapeStatus, "dynamic_status")
+    .def("set_profile_framework",  &ProfilerManager::SetProfileFramework, py::arg("profile_framework"));
 }
 }  // namespace profiler
 }  // namespace mindspore

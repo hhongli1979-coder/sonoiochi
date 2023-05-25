@@ -243,7 +243,8 @@ def profiler_check_env():
              l2_cache=config.get("l2_cache", False),
              sync_enable=config.get("sync_enable", False),
              op_time=config.get("op_time", False),
-             timeline_limit=config.get("timeline_limit", 500))
+             timeline_limit=config.get("timeline_limit", 500),
+             profile_framework=config.get("profile_framework", "all"))
 
 
 profiler_check_env()

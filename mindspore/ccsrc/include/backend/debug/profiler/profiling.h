@@ -69,10 +69,15 @@ class BACKEND_EXPORT ProfilerManager {
   std::string GetProfilingOptions() const;
   bool GetNetDynamicShapeStatus() const { return is_dynamic_shape_net_; }
   void SetNetDynamicShapeStatus() { is_dynamic_shape_net_ = true; }
+  std::string ProfileDataPath() const;
+  void SetProfileFramework(std::string profile_framework);
+  bool NeedCollectHostTime() const;
+  bool NeedCollectHostMemory() const;
 
  private:
   inline static std::shared_ptr<ProfilerManager> profiler_manager_inst_ = std::make_shared<ProfilerManager>();
   bool is_dynamic_shape_net_ = 0;
+  std::string profile_framework_ = "all";
 };
 
 class BACKEND_EXPORT Profiler {
@@ -136,6 +141,10 @@ class BACKEND_EXPORT Profiler {
  private:
   static std::map<std::string, std::shared_ptr<Profiler>> &GetInstanceMap();
 };
+
+bool CollectHostInfo(string module_name, string event, int stage, int level, int profile_framework, int start_end,
+                     map<string, string> custom_info);
+
 }  // namespace profiler
 }  // namespace mindspore
 
