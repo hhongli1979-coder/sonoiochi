@@ -186,7 +186,8 @@ void GetOriginRecomputeAndTargetNodes(const FuncGraphManagerPtr &mng,
   }
 }
 
-std::vector<AnfNodePtr> GetInputNodesWithFilter(const CNodePtr &node, std::function<bool(const AnfNodePtr &)> filter) {
+std::vector<AnfNodePtr> GetInputNodesWithFilter(const CNodePtr &node, std::function<bool(const AnfNodePtr &)> filter,
+                                                std::function<bool(const AnfNodePtr &)> push_func) {
   auto func_graph = node->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> res;
@@ -198,7 +199,7 @@ std::vector<AnfNodePtr> GetInputNodesWithFilter(const CNodePtr &node, std::funct
     auto input_nodes = queue_end->inputs();
     bool is_filtered = false;
     for (size_t i = 1; i < input_nodes.size(); ++i) {
-      if (filter(input_nodes[i])) {
+      if (push_func(input_nodes[i])) {
         res.push_back(queue_end);
         is_filtered = true;
         break;
@@ -207,6 +208,9 @@ std::vector<AnfNodePtr> GetInputNodesWithFilter(const CNodePtr &node, std::funct
     if (!is_filtered) {
       for (size_t i = 1; i < input_nodes.size(); ++i) {
         if (!input_nodes[i]->isa<CNode>()) {
+          continue;
+        }
+        if (filter(input_nodes[i])) {
           continue;
         }
         cnode_queue.push(input_nodes[i]->cast<CNodePtr>());
@@ -251,12 +255,26 @@ std::vector<AnfNodePtr> GetFirstTargetInputs(const std::vector<CNodePtr> &origin
                           GetValue<std::string>(r_cnode->GetPrimalAttr(kPrimalAttrUniqueId)) == forward_unique_id;
                  }) == max_recomputed_sub_graph.end();
         };
+        auto push_func = [&](const AnfNodePtr &anode) {
+          if (!anode->isa<CNode>()) {
+            return false;
+          }
+          auto c_node = anode->cast<CNodePtr>();
+          if (!c_node->HasPrimalAttr(kPrimalAttrForwardUniqueId)) {
+            return false;
+          }
+          auto forward_unique_id = GetValue<std::string>(c_node->GetPrimalAttr(kPrimalAttrForwardUniqueId));
+          return std::find_if(max_recomputed_sub_graph.begin(), max_recomputed_sub_graph.end(), [&](CNodePtr r_cnode) {
+                   return r_cnode->HasPrimalAttr(kPrimalAttrUniqueId) &&
+                          GetValue<std::string>(r_cnode->GetPrimalAttr(kPrimalAttrUniqueId)) == forward_unique_id;
+                 }) == max_recomputed_sub_graph.end();
+        };
         for (size_t j = 1; j < input_cnode->size(); ++j) {
           if (filt_func(input_cnode->input(j))) {
             continue;
           }
           auto select_node = input_cnode->input(j)->cast<CNodePtr>();
-          auto recompute_input_border_bprop_nodes = GetInputNodesWithFilter(select_node, filt_func);
+          auto recompute_input_border_bprop_nodes = GetInputNodesWithFilter(select_node, filt_func, push_func);
           if (recompute_input_border_bprop_nodes.empty()) {
             (void)first_target_inputs.emplace_back(input);
           } else {
@@ -269,7 +287,7 @@ std::vector<AnfNodePtr> GetFirstTargetInputs(const std::vector<CNodePtr> &origin
               }
               auto input_border_bprop_cnode = input_border_bprop_node->cast<CNodePtr>();
               for (size_t k = 1; k < input_border_bprop_cnode->size(); ++k) {
-                if (!filt_func(input_border_bprop_cnode->input(k))) {
+                if (!push_func(input_border_bprop_cnode->input(k))) {
                   continue;
                 }
                 (void)first_target_inputs.emplace_back(input_border_bprop_cnode->input(k));
