@@ -331,10 +331,10 @@ class _MindsporeFunctionExecutor:
         try:
             if context.get_context("mode") == context.PYNATIVE_MODE:
                 _pynative_executor.set_ms_function_compile_status(True, phase)
-                phase = self.compile(self.fn.__name__, *args_list, **kwargs)
+                phase = self.compile(*args_list, **kwargs)
                 _pynative_executor.set_ms_function_compile_status(False, phase)
             else:
-                phase = self.compile(self.fn.__name__, *args_list, **kwargs)
+                phase = self.compile(*args_list, **kwargs)
         except Exception as err:
             _pynative_executor.clear_res()
             raise err
@@ -365,7 +365,7 @@ class _MindsporeFunctionExecutor:
             logger.info(f"Recycle for Function <{self.fn.__name__}>, compile_cache = {self.compile_cache}")
             _cell_graph_executor.del_net_res(self.fn, self.compile_cache)
 
-    def compile(self, method_name, *args, **kwargs):
+    def compile(self, *args, **kwargs):
         """Returns pipeline for the given args."""
         # Check whether hook function registered on Cell object.
         if self.obj and hasattr(self.obj, "_hook_fn_registered"):
@@ -391,7 +391,7 @@ class _MindsporeFunctionExecutor:
                 logger.info(
                     f'The module of `self.obj`: `{self.obj.__module__}` is not same with the module of `self.fn`: '
                     f'`{self.fn.__module__}`')
-            self.obj.__parse_method__ = method_name
+            self.obj.__parse_method__ = self.fn.__name__
             if isinstance(self.obj, ms.nn.Cell):
                 generate_name = generate_name + '.' + str(self.obj.create_time)
             else:
