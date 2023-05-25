@@ -189,7 +189,7 @@ std::shared_ptr<Graph> TorchGraphTransform(Module &module) {
   FuseListUnpack(torch_graph->block());
 
   OutputsUnpack(torch_graph.get());
-  torch_graph->dump();
+//  torch_graph->dump();
   return torch_graph;
 }
 

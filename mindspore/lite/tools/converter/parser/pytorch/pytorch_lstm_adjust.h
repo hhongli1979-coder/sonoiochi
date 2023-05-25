@@ -21,17 +21,16 @@
 #include <set>
 #include <string>
 #include <unordered_map>
-#include "backend/common/optimizer/optimizer.h"
 #include "include/common/utils/utils.h"
 #include "tools/optimizer/common/format_utils.h"
 
 namespace mindspore {
 namespace opt {
-class TorchLstmAdjustPass : public Pass {
+class TorchLstmAdjustPass {
  public:
-  TorchLstmAdjustPass() : Pass("torch_lstm_adjust_pass") {}
-  ~TorchLstmAdjustPass() override = default;
-  bool Run(const FuncGraphPtr &func_graph) override;
+  TorchLstmAdjustPass() {}
+  ~TorchLstmAdjustPass() = default;
+  bool Run(const FuncGraphPtr &func_graph);
 };
 }  // namespace opt
 }  // namespace mindspore

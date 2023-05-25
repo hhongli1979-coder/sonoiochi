@@ -81,11 +81,13 @@ bool TorchLstmAdjustPass::Run(const FuncGraphPtr &func_graph) {
       auto input_weight_shape = weight_input_tensor->shape();
       input_weight_shape.insert(input_weight_shape.begin(), bidirectional_dim);
       weight_input_tensor->set_shape(input_weight_shape);
+      weight_input->set_abstract(weight_input_tensor->ToAbstract());
 
       auto weight_hidden_tensor = weight_hidden->abstract()->BuildValue()->cast<tensor::TensorPtr>();
       auto hidden_weight_shape = weight_hidden_tensor->shape();
       hidden_weight_shape.insert(hidden_weight_shape.begin(), bidirectional_dim);
-      weight_input_tensor->set_shape(hidden_weight_shape);
+      weight_hidden_tensor->set_shape(hidden_weight_shape);
+      weight_hidden->set_abstract(weight_hidden_tensor->ToAbstract());
 
       auto hidden_size = hidden_weight_shape.back();
       if (has_project) {
@@ -114,23 +116,29 @@ bool TorchLstmAdjustPass::Run(const FuncGraphPtr &func_graph) {
       auto bias_parameter = opt::BuildParameterNode(func_graph, tensor_info, lstm->fullname_with_scope() + "_B");
 
       std::vector<AnfNodePtr> op_inputs{lstm->input(kAnfPrimitiveIndex),
-                                        lstm->input(FIRST_INPUT),
+                                        lstm->input(SECOND_INPUT),
                                         weight_input,
                                         weight_hidden,
                                         bias_parameter,
                                         hidden_state,
                                         cell_state};
       if (has_project) {
+        auto proj_tensor = project_weight->abstract()->BuildValue()->cast<tensor::TensorPtr>();
+        auto proj_shape = proj_tensor->shape();
+        proj_shape.insert(proj_shape.begin(), bidirectional_dim);
+        proj_tensor->set_shape(proj_shape);
+        project_weight->set_abstract(proj_tensor->ToAbstract());
         op_inputs.emplace_back(project_weight);
       }
-      auto adjusted_lstm = func_graph->NewCNode(op_inputs);
-      MS_CHECK_TRUE_RET(adjusted_lstm != nullptr, false);
-      adjusted_lstm->set_abstract(lstm->abstract()->Clone());
-      auto ret = manager->Replace(lstm, adjusted_lstm);
-      if (!ret) {
-        MS_LOG(ERROR) << "Replace old lstm to new lstm failed.";
-        return false;
-      }
+      //      auto adjusted_lstm = func_graph->NewCNode(op_inputs);
+      //      MS_CHECK_TRUE_RET(adjusted_lstm != nullptr, false);
+      //      adjusted_lstm->set_abstract(lstm->abstract()->Clone());
+      //      auto ret = manager->Replace(lstm, adjusted_lstm);
+      //      if (!ret) {
+      //        MS_LOG(ERROR) << "Replace old lstm to new lstm failed.";
+      //        return false;
+      //      }
+      lstm->set_inputs(op_inputs);
     }
   }
   return true;

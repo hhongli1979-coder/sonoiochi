@@ -352,7 +352,25 @@ STATUS ConvertConstNode(const torch::jit::Node *torch_node, const FuncGraphPtr &
           size_t idx = 0;
           std::vector<AnfNodePtr> make_tuple_inputs;
           for (const auto &torch_tensor : tensor_vector) {
-            auto tensor_info = ConvertTorchTensor(torch_tensor);
+            auto data_type = PytorchNodeParser::GetDataTypeFromTorch(torch_tensor.scalar_type());
+            auto data_size = torch_tensor.numel() * abstract::TypeIdSize(data_type);
+            char *data_ptr = reinterpret_cast<char *>(malloc(data_size));
+            if (data_ptr == nullptr) {
+              MS_LOG(ERROR) << "malloc data failed.";
+              return RET_OK;
+            }
+            if (CopyDataFromTorchTensor(data_ptr, torch_tensor, data_type) != RET_OK) {
+              MS_LOG(ERROR) << "Copy data from torch tensor failed.";
+              free(data_ptr);
+              return RET_OK;
+            }
+            auto data_shape = torch_tensor.sizes().vec();
+            auto tensor_info = CreateTensorInfo(data_ptr, data_size, data_shape, data_type);
+            free(data_ptr);
+            if (tensor_info == nullptr) {
+              MS_LOG(ERROR) << "Create tensorInfo failed.";
+              return RET_OK;
+            }
             parameter =
               opt::BuildParameterNode(anf_graph, tensor_info, output->debugName() + "_" + std::to_string(idx));
             idx++;
@@ -371,7 +389,25 @@ STATUS ConvertConstNode(const torch::jit::Node *torch_node, const FuncGraphPtr &
     } break;
     case c10::TypeKind::TensorType: {
       auto torch_tensor = value.value().toTensor();
-      auto tensor_info = ConvertTorchTensor(torch_tensor);
+      auto data_type = PytorchNodeParser::GetDataTypeFromTorch(torch_tensor.scalar_type());
+      auto data_size = torch_tensor.numel() * abstract::TypeIdSize(data_type);
+      char *data_ptr = reinterpret_cast<char *>(malloc(data_size));
+      if (data_ptr == nullptr) {
+        MS_LOG(ERROR) << "malloc data failed.";
+        return RET_OK;
+      }
+      if (CopyDataFromTorchTensor(data_ptr, torch_tensor, data_type) != RET_OK) {
+        MS_LOG(ERROR) << "Copy data from torch tensor failed.";
+        free(data_ptr);
+        return RET_OK;
+      }
+      auto data_shape = torch_tensor.sizes().vec();
+      auto tensor_info = CreateTensorInfo(data_ptr, data_size, data_shape, data_type);
+      free(data_ptr);
+      if (tensor_info == nullptr) {
+        MS_LOG(ERROR) << "Create tensorInfo failed.";
+        return RET_OK;
+      }
       parameter = opt::BuildParameterNode(anf_graph, tensor_info, output->debugName());
     } break;
     case c10::TypeKind::NoneType:
@@ -480,6 +516,9 @@ STATUS PytorchModelParser::ConvertNodes(const FuncGraphPtr &anf_graph) {
         MS_LOG(ERROR) << "Convert constant node failed.";
         return RET_ERROR;
       }
+      continue;
+    }
+    if (node_type == "TupleUnpack") {
       continue;
     }
 

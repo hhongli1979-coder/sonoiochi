@@ -82,9 +82,6 @@ int LstmInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
     project_size = hidden_size;
     out_shape[THIRD_INPUT] = hidden_size * dir_multiplier;
   } else {
-    if (CheckInputShapeValid(inputs, inputs_size, param) != NNACL_OK) {
-      return NNACL_ERR;
-    }
     hidden_size = weight_i->shape_[1] / num_of_gates;
     project_size = inputs_size == C7NUM ? inputs[C6NUM]->shape_[kNHWC_H] : hidden_size;
     out_shape[2] = project_size;

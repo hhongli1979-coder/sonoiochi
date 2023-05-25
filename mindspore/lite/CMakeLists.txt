@@ -724,7 +724,7 @@ endif()
 
 if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
     if((${MSLITE_REGISTRY_DEVICE} STREQUAL "off") OR (${MSLITE_REGISTRY_DEVICE} STREQUAL "OFF"))
-        set(ENABLE_GLIBCXX OFF)
+        set(ENABLE_GLIBCXX ON)
     else()
         set(ENABLE_GLIBCXX ON)
     endif()

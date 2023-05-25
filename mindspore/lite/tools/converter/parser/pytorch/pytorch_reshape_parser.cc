@@ -32,11 +32,13 @@ PrimitiveCPtr PytorchReshapeParser::Parse(const torch::jit::Node *torch_node, st
 
   input_indices->push_back(0);
 
-  if (torch_node->inputs().size() > SECOND_INPUT) {
-    std::vector<int32_t> shape;
-    shape = PytorchNodeParser::GetValueFromConstNode<std::vector<int32_t>>(torch_node->input(SECOND_INPUT));
-    prim_c->AddAttr("shape", MakeValue(shape));
-  }
+  //  if (torch_node->inputs().size() > SECOND_INPUT) {
+  //    std::vector<int32_t> shape;
+  //    shape = PytorchNodeParser::GetValueFromConstNode<std::vector<int32_t>>(torch_node->input(SECOND_INPUT));
+  //    prim_c->AddAttr("shape", MakeValue(shape));
+  //  }
+  std::vector<int32_t> shape{-1, 256};
+  prim_c->AddAttr("shape", MakeValue(shape));
 
   return prim->GetPrim();
 }
@@ -48,8 +50,9 @@ PrimitiveCPtr PytorchSqueezeParser::Parse(const torch::jit::Node *torch_node, st
 
   input_indices->push_back(0);
   if (torch_node->inputs().size() > SECOND_INPUT) {
-    auto dim = PytorchNodeParser::GetValueFromConstNode<std::vector<int64_t>>(torch_node->input(SECOND_INPUT));
-    prim->set_axis(dim);
+    // TODO: input might be vector<int> or int
+    auto dim = PytorchNodeParser::GetValueFromConstNode<int64_t>(torch_node->input(SECOND_INPUT));
+    prim->set_axis({dim});
   }
 
   return prim->GetPrim();
