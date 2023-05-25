@@ -40,7 +40,8 @@ class MIND_API GRU : public BaseOperator {
   /// \brief Method to init the op's attributes.
   ///
   /// \param[in] bidirectional Define a boolean value to indicate whether the gru is single or double direction.
-  void Init(bool bidirectional = false);
+  /// \param[in] linear_before_reset Apply the linear transformation before multiplying by the output of the reset gate.
+  void Init(bool bidirectional = false, const int64_t linear_before_reset = 0);
 
   /// \brief Method to set bidirectional attribute.
   ///
@@ -51,6 +52,16 @@ class MIND_API GRU : public BaseOperator {
   ///
   /// \return a boolean value.
   bool get_bidirectional() const;
+
+  /// \brief Method to set linear_before_reset attribute.
+  ///
+  /// \param linear_before_reset Apply the linear transformation before multiplying by the output of the reset gate.
+  void set_linear_before_reset(const int64_t linear_before_reset);
+
+  /// \brief Method to get linear_before_reset attribute.
+  ///
+  /// \return an int64_t value.
+  int64_t get_linear_before_reset() const;
 };
 }  // namespace ops
 }  // namespace mindspore

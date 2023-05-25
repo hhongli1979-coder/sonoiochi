@@ -25,13 +25,25 @@
 namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(GRU, BaseOperator);
-void GRU::Init(bool bidirectional) { this->set_bidirectional(bidirectional); }
+void GRU::Init(bool bidirectional, const int64_t linear_before_reset) {
+  this->set_bidirectional(bidirectional);
+  this->set_linear_before_reset(linear_before_reset);
+}
 
 void GRU::set_bidirectional(bool bidirectional) { (void)AddAttr(kBidirectional, api::MakeValue(bidirectional)); }
 
 bool GRU::get_bidirectional() const {
   auto value_ptr = this->GetAttr(kBidirectional);
   return GetValue<bool>(value_ptr);
+}
+
+void GRU::set_linear_before_reset(const int64_t linear_before_reset) {
+  (void)AddAttr(kLinearBeforeReset, api::MakeValue(linear_before_reset));
+}
+
+int64_t GRU::get_linear_before_reset() const {
+  auto value_ptr = this->GetAttr(kLinearBeforeReset);
+  return GetValue<int64_t>(value_ptr);
 }
 REGISTER_PRIMITIVE_C(kNameGRU, GRU);
 }  // namespace ops

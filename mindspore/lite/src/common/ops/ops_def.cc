@@ -1076,6 +1076,7 @@ OP_SCHEMA_DEF_END(Select)
 
 OP_SCHEMA_DEF(GRU)
 OP_ATTR_WITH_VALUE(bidirectional, bool, false)
+OP_ATTR_WITH_VALUE(linear_before_reset, long, 0)
 OP_SCHEMA_DEF_END(GRU)
 
 OP_SCHEMA_DEF(NonZero)
