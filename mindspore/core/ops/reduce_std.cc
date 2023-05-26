@@ -80,6 +80,7 @@ abstract::TupleShapePtr ReduceStdInferShape(const PrimitivePtr &primitive,
       }
     }
   }
+  primitive->AddAttr("axis", MakeValue(axis));
   abstract::ShapePtr output_shape = std::make_shared<abstract::Shape>(temp_shape);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{output_shape, output_shape});
 }
