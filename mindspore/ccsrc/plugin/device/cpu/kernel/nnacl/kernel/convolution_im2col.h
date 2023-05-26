@@ -23,10 +23,6 @@
 #include "nnacl/conv_parameter.h"
 #include "nnacl/kernel/convolution_base.h"
 
-typedef struct ConvolutionIm2ColStruct {
-  ConvolutionBaseStruct conv_;
-} ConvolutionIm2ColStruct;
-
-ConvolutionBaseStruct *CreateConvolutionIm2Col(ConvParameter *conv_param);
+ConvolutionBaseStruct *CreateConvolutionIm2Col(KernelBase *base, ConvParameter *conv_param);
 
 #endif  // NNACL_KERNEL_CONVOLLUTION_IM2COL_H_
