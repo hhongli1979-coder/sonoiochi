@@ -146,9 +146,10 @@ void OverlapRecomputeAndGradModelParallel(const FuncGraphPtr &graph) {
        parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kAutoParallel)) {
     return;
   }
-  auto speedup_config = parallel::ParallelContext::GetInstance()->speedup_config();
-  if (speedup_config.find("recompute_comm_overlap") == speedup_config.end() ||
-      !speedup_config["recompute_comm_overlap"]) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto is_enable = ms_context->get_param<bool>(MS_CTX_RECOMPUTE_COMM_OVERLAP);
+  if (!is_enable) {
     return;
   }
   MS_EXCEPTION_IF_NULL(graph);

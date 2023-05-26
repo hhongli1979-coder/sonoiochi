@@ -112,7 +112,9 @@ void InsertRecomputedNodes(const FuncGraphPtr &graph) {
       node->AddAttr(kAttrNeedCseAfterRecompute, MakeValue(true));
     }
   }
-  AddRecomputeSubGraphForBpNodes(origin_nodes_topological);
+  std::list<CNodePtr> new_orders = graph->GetOrderedCnodes();
+  std::vector<CNodePtr> new_origin_nodes_topological(new_orders.cbegin(), new_orders.cend());
+  AddRecomputeSubGraphForBpNodes(new_origin_nodes_topological);
 }
 }  // namespace opt
 }  // namespace mindspore

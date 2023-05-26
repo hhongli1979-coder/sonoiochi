@@ -255,19 +255,22 @@ class _Context:
                 - precision_mode (str): "force_fp16", "allow_fp32_to_fp16", "allow_mix_precision",
                             "must_keep_origin_dtype", "force_fp32", "force_lowerprecision", "allow_fp32_to_bf16",
                             "allow_fp32_to_lowprecision", "allow_mix_precision_fp16" and "allow_mix_precision_bf16".
+                - parallel_speed_up_json_path(Union[str, None]): The path to the parallel speed up json file.
+                            If its value is None or '', it does not take effect. Default None.
         """
 
         ascend_cfgs = {'precision_mode': ["force_fp16", "allow_fp32_to_fp16", "allow_mix_precision",
                                           "must_keep_origin_dtype", "force_fp32", "force_lowerprecision",
                                           "allow_fp32_to_bf16", "allow_fp32_to_lowprecision",
                                           "allow_mix_precision_fp16", "allow_mix_precision_bf16"],
-                       'jit_compile': [True, False]}
+                       'jit_compile': [True, False],
+                       'parallel_speed_up_json_path': (str, None)}
         for ascend_key in ascend_config:
             if ascend_key not in ascend_cfgs:
                 raise ValueError(f"For 'context.set_context', the key of argument 'ascend_config' must be one of "
                                  f"{ascend_cfgs}, but got {ascend_key}.")
             supported_modes = ascend_cfgs.get(ascend_key)
-            if ascend_config[ascend_key] not in supported_modes:
+            if ascend_key != 'parallel_speed_up_json_path' and ascend_config[ascend_key] not in supported_modes:
                 raise ValueError(f"For 'ascend_config', the value of argument {ascend_key} must be one of "
                                  f"{supported_modes}, but got {ascend_config[ascend_key]}.")
             if ascend_key == 'precision_mode':
@@ -277,6 +280,15 @@ class _Context:
                     self.set_param(ms_ctx_param.jit_compile, "1")
                 else:
                     self.set_param(ms_ctx_param.jit_compile, "0")
+            if ascend_key == 'parallel_speed_up_json_path':
+                support_types = ascend_cfgs.get('parallel_speed_up_json_path')
+                parallel_speed_up_json_path = ascend_config[ascend_key]
+                if not isinstance(parallel_speed_up_json_path, support_types):
+                    raise TypeError(f"For 'ascend_config', the type of argument {ascend_key} must be one of "
+                                    f"{support_types}, but got type {type(parallel_speed_up_json_path)}")
+                if parallel_speed_up_json_path is None or parallel_speed_up_json_path == "":
+                    return
+                self._set_speedup_config_path(parallel_speed_up_json_path)
 
     def set_backend_policy(self, policy):
         success = self._context_handle.set_backend_policy(policy)
@@ -496,6 +508,35 @@ class _Context:
             raise TypeError(f"The attribute 'support_binary' should be a bool, but got {type(support)}.")
         self._support_binary = support
 
+    def _set_speedup_config_path(self, speedup_config_path):
+        """"Check and set speedup config for auto parallel."""
+        speedup_config_real_path = os.path.abspath(speedup_config_path)
+        if not os.path.exists(speedup_config_real_path):
+            raise ValueError(f"For 'ascend_config', the path to parallel_speed_up_json: "
+                             f"{speedup_config_real_path} does not exist, please check whether the "
+                             f"'parallel_speed_up_json_path' is correct.")
+        try:
+            valid_option = {"recompute_comm_overlap": ms_ctx_param.recompute_comm_overlap,
+                            "matmul_grad_comm_overlap": ms_ctx_param.matmul_grad_comm_overlap,
+                            "enable_task_opt": ms_ctx_param.enable_task_opt,
+                            "interleaved_matmul_comm": ms_ctx_param.interleaved_matmul_comm,
+                            "interleaved_layernorm_comm": ms_ctx_param.interleaved_layernorm_comm}
+            with open(speedup_config_real_path, 'r') as f:
+                speedup_config = json.load(f)
+                for k, v in speedup_config.items():
+                    if not isinstance(k, str):
+                        raise TypeError("key {} is not a str".format(k))
+                    if k not in valid_option:
+                        raise ValueError("key {} should be one of {}.".format(k, valid_option.keys()))
+                    if not isinstance(v, bool):
+                        raise TypeError("value {} is not a bool".format(v))
+                    self.set_param(valid_option.get(k), v)
+        except (TypeError, ValueError) as exo:
+            raise ValueError(str(exo) + "\nFor 'context.set_context', "
+                                        "open or load the 'speedup_config_path' file {} "
+                                        "failed, please check whether 'speedup_config_path' is json file and correct, "
+                                        "or may not have permission to read it.".format(speedup_config_real_path))
+
 
 def _context():
     """
@@ -525,7 +566,7 @@ def _context():
                  auto_parallel_search_mode=str, search_mode=str, parameter_broadcast=bool, strategy_ckpt_load_file=str,
                  strategy_ckpt_save_file=str, full_batch=bool, enable_parallel_optimizer=bool, enable_alltoall=bool,
                  all_reduce_fusion_config=list, pipeline_stages=int, grad_accumulation_step=int,
-                 parallel_optimizer_config=dict, comm_fusion=dict, strategy_ckpt_config=dict, speedup_config_path=str)
+                 parallel_optimizer_config=dict, comm_fusion=dict, strategy_ckpt_config=dict)
 def set_auto_parallel_context(**kwargs):
     r"""
     Set auto parallel context, only data parallel supported on CPU.
@@ -678,9 +719,6 @@ def set_auto_parallel_context(**kwargs):
 
                         - only_trainable_params (bool): Only save/load the strategy information for trainable parameter.
                           Default: True.
-
-        speedup_config_path (str): Json format config files for speedup large model distributed training
-                        in auto parallel mode. Default: "".
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.

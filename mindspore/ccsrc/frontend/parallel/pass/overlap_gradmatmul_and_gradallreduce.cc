@@ -126,9 +126,10 @@ void OverlapGradMatmulAndGradAllreduce(const FuncGraphPtr &graph) {
     MS_LOG(INFO) << "parallel::g_device_manager is not initialized.";
     return;
   }
-  auto speedup_config = parallel::ParallelContext::GetInstance()->speedup_config();
-  if (speedup_config.find("matmul_grad_comm_overlap") == speedup_config.end() ||
-      !speedup_config["matmul_grad_comm_overlap"]) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto is_enable = ms_context->get_param<bool>(MS_CTX_GRAD_COMM_OVERLAP);
+  if (!is_enable) {
     return;
   }
   auto manager = graph->manager();
