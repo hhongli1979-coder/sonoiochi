@@ -33,6 +33,8 @@ from mindspore.ops.operations._grad_ops import AvgPoolGradV1
 from mindspore.ops.operations.nn_ops import MaxPoolWithArgmaxV2
 from mindspore.ops.operations.nn_ops import FractionalMaxPoolWithFixedKsize
 from mindspore.ops.operations._grad_ops import FractionalMaxPoolGradWithFixedKsize
+from mindspore.ops.operations.nn_ops import WKV
+from mindspore.ops.operations._grad_ops import WKVGrad
 from mindspore.ops.operations.nn_ops import GLU
 from mindspore.ops.operations.nn_ops import AdaptiveMaxPool3D
 from mindspore.ops.operations._sequence_ops import TupleToTensor
@@ -153,7 +155,7 @@ def get_bprop_fractional_max_pool_with_fixed_ksize(self):
 
 @bprop_getters.register(P.DepthwiseConv2dNative)
 def get_bprop_depthwise_conv2d_native(self):
-    """Grad definition for `DepthwiseConv2dNative` operation."""
+    """Grad definition for 'depthwise_conv2d_native' operation."""
     input_grad = G.DepthwiseConv2dNativeBackpropInput(
         self.channel_multiplier, self.kernel_size, self.pad_mode, self.pad, self.pad_list, self.mode, self.stride,
         self.dilation, self.group
@@ -266,3 +268,18 @@ def get_bprop_basic_lstm_cell(self):
         return res
 
     return bprop
+
+
+@bprop_getters.register(WKV)
+def get_bprop_wkv(self):
+    """Grad definition for `wkv` operation."""
+    wkv_backward = WKVGrad()
+
+    def bpro(w, u, k, v, sp, sq, sm, out, out_sp, out_sq, out_sm, dout):
+        gw, gu, gk, gv = wkv_backward(w, u, k, v, dout)
+        gw = F.sum(gw, 0)
+        gu = F.sum(gu, 0)
+        res = (gw, gu, gk, gv, zeros_like(out_sp), zeros_like(out_sq), zeros_like(out_sm))
+        return res
+
+    return bpro
