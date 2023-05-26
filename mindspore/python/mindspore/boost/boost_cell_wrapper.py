@@ -25,8 +25,10 @@ from mindspore.nn.cell import Cell
 from mindspore.nn import SequentialCell
 from mindspore.common import Tensor
 from mindspore.common.sparse_tensor import RowTensorInner
+from mindspore.common._utils import is_shape_unknown
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
+from mindspore import ops
 from mindspore.ops.operations.math_ops import NPUGetFloatStatusV2, NPUClearFloatStatusV2
 from mindspore.ops import functional as F
 from mindspore.ops import composite as C
@@ -211,6 +213,8 @@ class BoostTrainOneStepCell(TrainOneStepCell):
             loss = self.gradient_freeze_process(*inputs)
         else:
             loss = self.network(*inputs)
+            if is_shape_unknown(loss.shape):
+                return self._dynamic_shape_impl(*inputs)
             sens = F.fill(loss.dtype, loss.shape, self.sens)
             grads = self.grad(self.network, self.weights)(*inputs, sens)
             grads = self.grad_reducer(grads)
@@ -335,6 +339,23 @@ class BoostTrainOneStepCell(TrainOneStepCell):
             return False
         return True
 
+    def _dynamic_shape_impl(self, *inputs):
+        """construct implementation when loss is dynamic shape."""
+        loss = self.loss_scale_network(*inputs)
+        sens = F.fill(loss.dtype, loss.shape, self.sens)
+        grads = self.grad_no_sense(self.loss_scale_network, self.weights)(*inputs)
+        grads = self.grad_reducer(grads)
+        if self.use_grad_accumulation:
+            loss = self.gradient_accumulation_process(loss, grads, sens, *inputs)
+        else:
+            if self.enable_dim_reduce:
+                loss = F.depend(loss, self.dim_reduce(loss, grads, sens, self.weights, self.weights_clone, *inputs))
+            elif self.enable_adasum:
+                loss = F.depend(loss, self.adasum_process(loss, grads))
+            else:
+                loss = F.depend(loss, self.optimizer(grads))
+        return ops.div(loss, self.sens)
+
     def __init_dim_reduce(self):
         """dim reduce algorithm init method."""
         local_pca_mat_path = self.auto_boost.local_pca_mat_path
@@ -455,7 +476,8 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
     """
 
     def __init__(self, network, optimizer, scale_sense):
-        super(BoostTrainOneStepWithLossScaleCell, self).__init__(network, optimizer, sens=None)
+        super(BoostTrainOneStepWithLossScaleCell, self).__init__(network, optimizer, \
+            sens=self._get_sense_value(scale_sense))
         self.base = Tensor(1, mstype.float32)
         self.reduce_sum = P.ReduceSum(keep_dims=False)
         self.less_equal = P.LessEqual()
@@ -494,6 +516,8 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
     def construct(self, *inputs):
         weights = self.weights
         loss = self.network(*inputs)
+        if is_shape_unknown(loss.shape):
+            return self._dynamic_shape_impl(*inputs)
 
         if self.enable_enhanced_amp:
             scaling_sens = F.fill(loss.dtype, loss.shape, 1)
@@ -516,6 +540,42 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
             if not overflow:
                 loss = self.__multi_update(loss, grads, scaling_sens_filled, *inputs)
         return loss, cond, scaling_sens
+
+    def _get_sense_value(self, scale_sense):
+        if isinstance(scale_sense, Cell):
+            return Parameter(Tensor(scale_sense.get_loss_scale(), dtype=mstype.float32),
+                             name="scale_sense")
+        if isinstance(scale_sense, Tensor):
+            if scale_sense.shape == (1,) or scale_sense.shape == ():
+                return Parameter(scale_sense, name='scale_sense')
+        return 1.0
+
+    def _dynamic_shape_impl(self, *inputs):
+        """construct implementation when loss is dynamic shape."""
+        weights = self.weights
+        loss = self.loss_scale_network(*inputs)
+
+        if self.enable_enhanced_amp:
+            scaling_sens = F.fill(loss.dtype, loss.shape, 1)
+            grads = self.grad_no_sense(self.loss_scale_network, weights)(*inputs)
+            grads = self.grad_reducer(grads)
+            cond, scaling_sens = self._enhanced_amp_process_overflow_status(grads)
+        else:
+            scaling_sens = self.scale_sense
+            status, scaling_sens = self._start_overflow_check(loss, scaling_sens)
+            scaling_sens_filled = C.ones_like(loss) * F.cast(scaling_sens, F.dtype(loss))
+
+            grads = self.grad_no_sense(self.loss_scale_network, weights)(*inputs)
+            grads = self.hyper_map(F.partial(_grad_scale, scaling_sens), grads)
+            grads = self.grad_reducer(grads)
+
+            # get the overflow buffer
+            cond = self._get_overflow_status(status, grads)
+            overflow = self._process_loss_scale(cond)
+            # if there is no overflow, do optimize
+            if not overflow:
+                loss = self.__multi_update(loss, grads, scaling_sens_filled, *inputs)
+        return ops.div(loss, self.sens), cond, scaling_sens
 
     def __multi_update(self, loss, grads, scaling_sens_filled, *inputs):
         """enable multi-algorithm's process"""
