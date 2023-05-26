@@ -437,8 +437,7 @@ void MsFunction::KPynativeWithFPropAsync(const GradExecutor *grad_executor,
       MS_LOG(EXCEPTION) << "Failed to make adjoint for ms_function cnode";
     }
   };
-  auto task = std::make_shared<BpropTask>(fn);
-  grad_executor->async_executor()->Push(task);
+  grad_executor->async_executor()->Push(new (std::nothrow) BpropTask(std::move(fn)));
 }
 
 void MsFunction::RecordForwardGraphForMsFunction(const FrontendOpRunInfoPtr &op_run_info,

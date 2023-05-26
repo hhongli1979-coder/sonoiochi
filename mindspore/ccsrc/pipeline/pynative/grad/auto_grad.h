@@ -228,7 +228,7 @@ class AutoGradCellImpl {
   AnfNodePtr MapParameter(const ValuePtr &value);
   ParameterPtr ExtractParameter(const tensor::TensorPtr &tensor);
   AnfNodePtrList ExtractParamters(const tensor::TensorPtrList weights, const FuncGraphPtr &fg);
-  AnfNodePtr TraceShape(const FunctionNodePtr &fn, const ValuePtr &out_value, const ValuePtr &input_arg,
+  AnfNodePtr TraceShape(const FunctionNodePtr &fn, const ValuePtr &out_value, const tensor::TensorPtr &input_tensor,
                         const AnfNodePtr &din);
   void BuildBPropCutCNode(const CNodePtr &cnode, const PrimitivePtr &prim, std::vector<CNodePtr> *outputs);
   void BuildCustomBpropCNode(const CNodePtr &cnode, const PrimitivePtr &prim, std::vector<CNodePtr> *outputs);
