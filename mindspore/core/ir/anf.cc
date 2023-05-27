@@ -22,6 +22,7 @@
 #include <sstream>
 #include <vector>
 #include <queue>
+#include <limits>
 
 #include "utils/hash_map.h"
 #include "ir/func_graph.h"
@@ -31,6 +32,26 @@
 #include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
+void AnfNode::Init() {
+  unique_id_ = gen_unique_id();
+  unique_id_through_copy_ = unique_id_;
+  auto top_action = NodeReplaceGuard::GetTopAction();
+  if (top_action == nullptr) {
+    return;
+  }
+  top_action->DoAction(this);
+}
+
+AnfNode::AnfNode() { Init(); }
+
+size_t AnfNode::gen_unique_id() {
+  static std::atomic<size_t> cur_unique_id = 0;
+  if (cur_unique_id == std::numeric_limits<size_t>::max()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Unique id overflow.";
+  }
+  return ++cur_unique_id;
+}
+
 const AbstractBasePtr &AnfNode::abstract() const {
   // cppcheck-suppress unreadVariable
   auto lock = AnfUtils::GetAbstractLock(this);
