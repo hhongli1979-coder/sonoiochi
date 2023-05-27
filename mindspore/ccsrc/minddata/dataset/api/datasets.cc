@@ -793,7 +793,6 @@ Status SchemaObj::parse_column(nlohmann::json columns) {
   std::string name, de_type;
   std::vector<int32_t> shape;
 
-  data_->columns_.clear();
   if (columns.type() == nlohmann::json::value_t::array) {
     // reference to python list
     for (auto column : columns) {
