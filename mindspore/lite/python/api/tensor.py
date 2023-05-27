@@ -500,3 +500,75 @@ class Tensor:
                 f"data size not equal! Numpy size: {numpy_obj.nbytes}, Tensor size: {self.data_size}")
         self._numpy_obj = numpy_obj.flatten()  # keep reference count of numpy objects
         self._tensor.set_data_from_numpy(self._numpy_obj)
+
+    def set_data_ref_numpy(self, numpy_obj):
+        """
+        Set the data for the Tensor share the numpy object.
+        Different from the `set_data_from_numpy`, tensor shares numpy data without copying it,
+        and the numpy_obj must be 'C' contiguous.
+
+        Args:
+            numpy_obj(numpy.ndarray): the numpy object.
+
+        Raises:
+            TypeError: `numpy_obj` is not a 'C' contiguous numpy.ndarray.
+            RuntimeError: The data type of `numpy_obj` is not equivalent to the data type of the Tensor.
+            RuntimeError: The data size of `numpy_obj` is not equal to the data size of the Tensor.
+
+        Examples:
+            >>> # 1. set Tensor data which is from file
+            >>> import mindspore_lite as mslite
+            >>> import numpy as np
+            >>> tensor = mslite.Tensor()
+            >>> tensor.shape = [1, 3, 224, 224]
+            >>> tensor.dtype = mslite.DataType.FLOAT32
+            >>> in_data = np.fromfile("input.bin", dtype=np.float32)
+            >>> tensor.set_data_ref_numpy(in_data)
+            >>> print(tensor)
+            name: ,
+            dtype: DataType.FLOAT32,
+            shape: [1, 3, 224, 224],
+            format: Format.NCHW,
+            element_num: 150528,
+            data_size: 602112.
+            >>> # 2. set Tensor data which is numpy arange
+            >>> import mindspore_lite as mslite
+            >>> import numpy as np
+            >>> tensor = mslite.Tensor()
+            >>> tensor.shape = [1, 3, 2, 2]
+            >>> tensor.dtype = mslite.DataType.FLOAT32
+            >>> in_data = np.arange(1 * 3 * 2 * 2, dtype=np.float32)
+            >>> tensor.set_data_ref_numpy(in_data)
+            >>> print(tensor)
+            name: ,
+            dtype: DataType.FLOAT32,
+            shape: [1, 3, 2, 2],
+            format: Format.NCHW,
+            element_num: 12,
+            data_size: 48.
+        """
+        if not isinstance(numpy_obj, numpy.ndarray) or not numpy_obj.flags['C_CONTIGUOUS']:
+            error_msg = "'F' contiguous, cloud use another interface 'set_data_from_numpy' instead'." \
+                if isinstance(numpy_obj, numpy.ndarray) else f"{type(numpy_obj)}."
+            raise TypeError(f"The numpy_obj must be a 'C' contiguous numpy.ndarray, but got {error_msg}")
+        data_type_map = {
+            numpy.bool_: DataType.BOOL,
+            numpy.int8: DataType.INT8,
+            numpy.int16: DataType.INT16,
+            numpy.int32: DataType.INT32,
+            numpy.int64: DataType.INT64,
+            numpy.uint8: DataType.UINT8,
+            numpy.uint16: DataType.UINT16,
+            numpy.uint32: DataType.UINT32,
+            numpy.uint64: DataType.UINT64,
+            numpy.float16: DataType.FLOAT16,
+            numpy.float32: DataType.FLOAT32,
+            numpy.float64: DataType.FLOAT64,
+        }
+        if data_type_map.get(numpy_obj.dtype.type) != self.dtype:
+            raise RuntimeError(
+                f"The data type is not equal! Numpy data type: {numpy_obj.dtype.type}, Tensor data type: {self.dtype}")
+        if numpy_obj.nbytes != self.data_size:
+            raise RuntimeError(
+                f"The data size is not equal! Numpy data size: {numpy_obj.nbytes}, Tensor data size: {self.data_size}")
+        self._tensor.set_data_ref_numpy(numpy_obj)
