@@ -57,6 +57,19 @@ struct OpInfo {
   uint32_t pid;
 };
 
+struct HostProfileData {
+  int pid = 0;
+  int parent_pid = 0;
+  string module_name = "";
+  string event = "";
+  string stage = "";
+  int level = 0;
+  int start_end = 0;
+  map<std::string, std::string> custom_info;
+  uint64 memory_usage = 0;
+  uint64 time_stamp = 0;
+};
+
 class BACKEND_EXPORT ProfilerManager {
  public:
   static std::shared_ptr<ProfilerManager> &GetInstance();
@@ -78,6 +91,7 @@ class BACKEND_EXPORT ProfilerManager {
   inline static std::shared_ptr<ProfilerManager> profiler_manager_inst_ = std::make_shared<ProfilerManager>();
   bool is_dynamic_shape_net_ = 0;
   std::string profile_framework_ = "all";
+
 };
 
 class BACKEND_EXPORT Profiler {

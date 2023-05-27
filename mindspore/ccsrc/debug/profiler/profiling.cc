@@ -19,6 +19,7 @@
 #include <cmath>
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
+#include "utils/profile.h"
 
 namespace mindspore {
 namespace profiler {
@@ -257,14 +258,31 @@ bool CollectHostInfo(string module_name, string event, int stage, int level, int
     MS_LOG(ERROR) << "The output path is empty, skip collect host info.";
     return;
   }
+  HostProfileData host_profile_data;
+  host_profile_data.module_name = module_name;
+  host_profile_data.event = event;
+  host_profile_data.stage = stage;
+  host_profile_data.level = level;
+  host_profile_data.start_end = start_end;
+  host_profile_data.custom_info = custom_info;
+  ProcessStatus process_status = ProcessStatus::GetInstance();
+  host_profile_data.pid = process_status.GetMemoryCost("Pid");
+  host_profile_data.parent.pid = process_status.GetMemoryCost("PPid");
+
   // Collect Host info.
   if (profiler_manager->NeedCollectHostTime()) {
     //TODO. Collect time.
+    auto now = std::chrono::steady_clock::now();
+    int64_t ns = std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count();
+    uint64_t time_stamp = static_cast<uint64_t>(ns);
+    host_profile_data.time_stamp = time_stamp;
   }
   if (profiler_manager->NeedCollectHostMemory()) {
     //TODO. Collect Memory.
+    uint64_t memory_usage = process_status.GetMemoryCost(kVmRSS);
+    host_profile_data.memory_usage = memory_usage;
   }
-  //TODO. If the cache data reach 10000 items, write them to disk.
+  //TODO. Write host_profile_data to disk.
 }
 }  // namespace profiler
 }  // namespace mindspore
