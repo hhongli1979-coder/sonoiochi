@@ -35,6 +35,7 @@ if(EXISTS ${CMAKE_C_COMPILER} AND EXISTS ${CMAKE_CXX_COMPILER})
         ${PROTO_SRCS}
         ${CMAKE_CURRENT_SOURCE_DIR}/common/kernel_base.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/range_sampler.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/group_iterator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_sharder/aicpu_async_event.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_sharder/aicpu_context.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_sharder/aicpu_pulse.cc
@@ -43,6 +44,7 @@ if(EXISTS ${CMAKE_C_COMPILER} AND EXISTS ${CMAKE_CXX_COMPILER})
         ${CMAKE_CURRENT_SOURCE_DIR}/candidate_sampler_kernels.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cast_kernels.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/expand_dims_kernels.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/ctc_loss_kernels.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/flatten_kernels.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/reshape_kernels.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/squeeze_kernels.cc
