@@ -537,9 +537,11 @@ def matrix_band_part(x, lower, upper):
     r"""
     Copy a tensor setting everything outside a central band in each innermost matrix to zero.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         x (Tensor): Input tensor. :math:`(*, m, n)` where :math:`*` means, any number of additional dimensions.
-            The data type must be float16, float32, float64, int32 or int64.
         lower (Union[int, Tensor]): Number of subdiagonals to keep. The data type must be int32 or int64.
             If negative, keep entire lower triangle.
         upper (Union[int, Tensor]): Number of superdiagonals to keep. The data type must be int32 or int64.
@@ -550,7 +552,6 @@ def matrix_band_part(x, lower, upper):
 
     Raises:
         TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is not one of float16, float32, float64, int32 or int64.
         TypeError: If `lower` is neither a number nor a Tensor.
         TypeError: If `upper` is neither a number nor a Tensor.
         TypeError: If dtype of `lower` is neither int32 nor int64.
@@ -560,7 +561,7 @@ def matrix_band_part(x, lower, upper):
         ValueError: If the shape of `upper` is not equal to 0D.
 
     Supported Platforms:
-
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.ones([2, 4, 4]).astype(np.float32))
@@ -3754,6 +3755,9 @@ def tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none")
         If some values of the `indices` are out of bound, instead of raising an index error,
         the corresponding `updates` will not be updated to `input_x`.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         input_x (Tensor): The target tensor. The rank of `input` must be at least 1.
         indices (Tensor): The index to do add operation whose data type must be mindspore.int32 or
@@ -5346,6 +5350,9 @@ def triu(input, diagonal=0): # pylint: disable=redefined-outer-name
     Returns the upper triangle part of 'input' (elements that contain the diagonal and below),
     and set the other elements to zeros.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         input (Tensor): The input tensor with shape :math:`(N,∗)` where ∗ means any number of additional dimensions.
         diagonal (int, optional): An optional attribute indicates the diagonal to consider, default: 0,
@@ -5360,7 +5367,7 @@ def triu(input, diagonal=0): # pylint: disable=redefined-outer-name
         ValueError: If length of shape of `input` is less than 2.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[ 1,  2,  3,  4],
@@ -6286,6 +6293,9 @@ def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
           is :math:`(N, C, \prod(\text{kernel_size}), L)` .
         - In version 2.0, it is a 3-dimensional Tensor whose shape is
           :math:`(N, C \times \prod(\text{kernel_size}), L)` .
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Args:
         input (Tensor): 4-D Tensor, supported dtypes: float16, float32, float64, complex64 and complex128.

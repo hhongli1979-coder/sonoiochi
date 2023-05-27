@@ -81,6 +81,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.celu
     mindspore.ops.elu
     mindspore.ops.fast_gelu
     mindspore.ops.gelu
@@ -299,6 +300,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.truncate_mod
     mindspore.ops.xdivy
     mindspore.ops.xlogy
+    mindspore.ops.zeta
 
 Reduction函数
 ^^^^^^^^^^^^^
@@ -395,6 +397,8 @@ Reduction函数
     mindspore.ops.kron
     mindspore.ops.lu_unpack
     mindspore.ops.matmul
+    mindspore.ops.matrix_band_part
+    mindspore.ops.matrix_power
     mindspore.ops.matrix_solve
     mindspore.ops.matrix_diag
     mindspore.ops.matrix_diag_part
@@ -402,6 +406,7 @@ Reduction函数
     mindspore.ops.mm
     mindspore.ops.mv
     mindspore.ops.outer
+    mindspore.ops.ormqr
     mindspore.ops.orgqr
     mindspore.ops.pinv
     mindspore.ops.svd
@@ -504,7 +509,6 @@ Array操作
     mindspore.ops.dsplit
     mindspore.ops.dstack
     mindspore.ops.einsum
-    mindspore.ops.expand
     mindspore.ops.expand_dims
     mindspore.ops.flip
     mindspore.ops.fliplr
@@ -569,8 +573,10 @@ Array操作
     mindspore.ops.tensor_split
     mindspore.ops.tile
     mindspore.ops.tril
+    mindspore.ops.triu
     mindspore.ops.transpose
     mindspore.ops.unbind
+    mindspore.ops.unfold
     mindspore.ops.unique
     mindspore.ops.unique_consecutive
     mindspore.ops.unique_with_pad

@@ -419,6 +419,9 @@ class Im2Col(Primitive):
     Note:
         Currently, only 4-D input tensors (batched image-like tensors) are supported.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         ksizes (Union[int, tuple[int], list[int]]): The size of the kernel, should be two int
             for height and width. If type is int, it means that height equal with width. Must be specified.
@@ -1577,9 +1580,11 @@ class MatrixBandPart(Primitive):
 
     Refer to :func:`mindspore.ops.matrix_band_part` for more details.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Inputs:
         - **x** (Tensor) - Input tensor. :math:`(*, m, n)` where :math:`*` means, any number of additional dimensions.
-            The data type must be float16, float32, float64, int32 or int64.
         - **lower** (Union[int, Tensor]) - Number of subdiagonals to keep. The data type must be int32 or int64.
             If negative, keep entire lower triangle.
         - **upper** (Union[int, Tensor]) - Number of superdiagonals to keep. The data type must be int32 or int64.
@@ -1589,7 +1594,7 @@ class MatrixBandPart(Primitive):
         Tensor, has the same type and shape as `x`.
 
     Supported Platforms:
-
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> matrix_band_part = ops.MatrixBandPart()
@@ -4786,6 +4791,9 @@ class Triu(Primitive):
     The upper triangular section of the matrix comprises of the
     elements present on and above the main diagonal.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         diagonal (int, optional): The index of diagonal. Default: 0, indicating the main diagonal.
 
@@ -4802,7 +4810,7 @@ class Triu(Primitive):
         ValueError: If length of shape of x is less than 1.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[ 1,  2,  3,  4],
@@ -5925,6 +5933,9 @@ class BatchToSpaceNDV2(Primitive):
 
     Refer to :func:`mindspore.ops.batch_to_space_nd` for more details.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Inputs:
         - **input_x** (Tensor) - The input tensor. It must be greater or equal to 2-D
           tensor(equal to 4-D tensor on Ascend), batch dimension must be divisible by product of `block_shape`.
@@ -6652,6 +6663,9 @@ class MaskedScatter(Primitive):
     Updates the value in the input with the updates value according to the mask.
     The shapes of `mask` and `x` must be the same or broadcastable.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Inputs:
         - **x** (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
         - **mask** (Tensor[bool]): A bool tensor with a shape broadcastable to x.
@@ -6670,7 +6684,7 @@ class MaskedScatter(Primitive):
         ValueError: If the number of elements in `updates` is less than the number required for the updates.
 
     Supported Platforms:
-        ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> x= Tensor(np.array([1., 2., 3., 4.]), mindspore.float32)
@@ -7344,6 +7358,9 @@ class TensorScatterElements(Primitive):
         If there are multiple index vectors in `indices` that correspond to the same position,
         the value of that position in the output will be nondeterministic.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         axis (int, optional): Specify which axis to do scatter operation. Default: 0.
         reduction (str, optional): Which reduction operation to scatter, default is "none". Other option: "add".
@@ -7397,6 +7414,9 @@ class ExtractVolumePatches(Primitive):
     r"""
     Extract patches from input and put them in the "depth" output dimension.
     "depth" dimension is the second dim of output.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Args:
         kernel_size (Union[int, tuple[int], list[int]]): A list of ints which's length is 3 or 5.
@@ -8036,7 +8056,7 @@ class IndexPut(Primitive):
             ValueError: If `accumulate` is not equal to 0 or 1.
 
     Supported Platforms:
-        ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> x1 = Tensor(np.array([[1, 2, 3], [4, 5, 6]]).astype(np.int32))
@@ -8275,6 +8295,9 @@ class FillDiagonal(Primitive):
     Fills the main diagonal of a Tensor in-place with a specified value and returns the result.
     The input has at least 2 dimensions, and all dimensions of input must be equal in length
     when the dimension of input is greater than 2.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Args:
         fill_value (float): The value to fill the diagonal of `input_x`.

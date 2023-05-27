@@ -6207,7 +6207,7 @@ class MatrixPower(Primitive):
         ValueError: If n is negative but got input x has singular matrices.
 
     Supported Platforms:
-
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> x = Tensor([[[0, 1], [-1, 0]], [[1, 0], [0, -1]]], dtype=ms.float32)
@@ -6240,7 +6240,7 @@ class MatrixDeterminant(Primitive):
         Tensor, the shape is `x_shape[:-2]`, the dtype is same as `x`.
 
     Supported Platforms:
-
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
@@ -7925,6 +7925,9 @@ class FFTWithSize(Primitive):
         - RFFT requires float32 or float64 inputs, return complex64 or complex128 outputs.
         - IRFFT requires complex64 or complex128 inputs, return float32 or float64 outputs.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         signal_ndim (int): The number of dimensions in each signal, this controls how many dimensions
             of the fourier transform are realized, can only be 1, 2 or 3.
@@ -8636,6 +8639,9 @@ class Ormqr(Primitive):
     Computes the matrix-matrix multiplication of a product of Householder matrices with a general matrix.
     Multiplies a(m, n) matrix C (given by other) with a matrix Q, where Q is represented using Householder
     reflectors (x, tau), which is the output of geqrf().
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Args:
         left (bool, optional): controls the order of multiplication. If true, compute op(Q)*C.

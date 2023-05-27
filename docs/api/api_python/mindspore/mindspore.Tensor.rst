@@ -106,7 +106,6 @@ mindspore.Tensor
     mindspore.Tensor.erfc
     mindspore.Tensor.erfinv
     mindspore.Tensor.exp
-    mindspore.Tensor.expand
     mindspore.Tensor.expand_as
     mindspore.Tensor.expand_dims
     mindspore.Tensor.expm1
@@ -141,6 +140,7 @@ mindspore.Tensor
     mindspore.Tensor.hsplit
     mindspore.Tensor.hypot
     mindspore.Tensor.i0
+    mindspore.Tensor.index_put
     mindspore.Tensor.igamma
     mindspore.Tensor.igammac
     mindspore.Tensor.imag
@@ -189,8 +189,11 @@ mindspore.Tensor
     mindspore.Tensor.long
     mindspore.Tensor.lt
     mindspore.Tensor.masked_fill
+    mindspore.Tensor.index_put
+    mindspore.Tensor.masked_scatter
     mindspore.Tensor.masked_select
     mindspore.Tensor.matmul
+    mindspore.Tensor.matrix_power
     mindspore.Tensor.max
     mindspore.Tensor.maximum
     mindspore.Tensor.mean
@@ -225,6 +228,7 @@ mindspore.Tensor
     mindspore.Tensor.nonzero
     mindspore.Tensor.norm
     mindspore.Tensor.not_equal
+    mindspore.Tensor.ormqr
     mindspore.Tensor.permute
     mindspore.Tensor.positive
     mindspore.Tensor.pow
@@ -297,9 +301,11 @@ mindspore.Tensor
     mindspore.Tensor.trace
     mindspore.Tensor.transpose
     mindspore.Tensor.tril
+    mindspore.Tensor.triu
     mindspore.Tensor.true_divide
     mindspore.Tensor.trunc
     mindspore.Tensor.unbind
+    mindspore.Tensor.unfold
     mindspore.Tensor.unique_consecutive
     mindspore.Tensor.unique_with_pad
     mindspore.Tensor.unsorted_segment_max
