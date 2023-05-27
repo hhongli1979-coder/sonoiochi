@@ -30,6 +30,7 @@
 #include "ops/core_ops.h"
 #include "pipeline/jit/debug/trace.h"
 #include "pipeline/jit/parse/resolve.h"
+#include "pipeline/jit/parse/parse_base.h"
 #include "abstract/abstract_value.h"
 #include "ir/func_graph.h"
 
@@ -151,10 +152,10 @@ AnfNodePtr ConvertPyObjectToPyExecute(const FuncGraphPtr &fg, const std::string 
                                       const AnfNodePtr &node) {
   auto value_node_key = ConvertRealStrToUnicodeStr(key, 0);
   // Set the value node into dict firstly.
+  MS_LOG(DEBUG) << parse::PYTHON_MOD_SET_LOCAL_VARIABLE << "([" << key << "]/" << value_node_key << ", " << value
+                << ")";
   py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
-  constexpr auto set_local_variable = "set_local_variable";
-  MS_LOG(DEBUG) << set_local_variable << "([" << key << "]/" << value_node_key << ", " << value << ")";
-  (void)python_adapter::CallPyModFn(mod, set_local_variable, value_node_key, value);
+  (void)python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_SET_LOCAL_VARIABLE, value_node_key, value);
 
   // Get the value node from the dict in IR.
   std::stringstream script_buffer;
@@ -180,7 +181,12 @@ AnfNodePtr ConvertInterpretedObjectToPyExecute(const FuncGraphPtr &fg, const Val
   if (interpreted_value == nullptr) {
     return nullptr;
   }
-  return ConvertPyObjectToPyExecute(fg, interpreted_value->name(), interpreted_value->obj(), node);
+  std::stringstream ss;
+  ss << interpreted_value->name() << "_";
+  auto py_obj = interpreted_value->obj().ptr();
+  ss << py_obj << "_";
+  auto key = ss.str();
+  return ConvertPyObjectToPyExecute(fg, key, interpreted_value->obj(), node);
 }
 
 TypePtr GetJitAnnotationTypeFromComment(const AnfNodePtr &node, const FormatedVariableTypeFunc &format_type_func) {
