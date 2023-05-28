@@ -30,6 +30,7 @@ class BatchNorm2BNInfer : public PatternProcessPass {
 
  private:
   CNodePtr CreateBNInfer(const FuncGraphPtr &graph, const CNodePtr &batchnorm) const;
+  std::vector<std::string> MustExistPrimitiveName() const override;
 };
 }  // namespace opt
 }  // namespace mindspore

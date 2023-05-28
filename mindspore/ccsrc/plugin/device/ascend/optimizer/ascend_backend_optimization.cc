@@ -744,6 +744,7 @@ void AscendBackendUBFusionOptimization(const std::shared_ptr<session::KernelGrap
 
 PassManagerPtr GetAscendUnifyMindIRPassManager() {
   auto unify_mindir_pm = std::make_shared<opt::PassManager>("unify_mindir_pm");
+  unify_mindir_pm->AddPass(std::make_shared<opt::ReduceAxisUpdate>());
   unify_mindir_pm->AddPass(std::make_shared<HistogramFixedWidthFusion>());
   unify_mindir_pm->AddPass(std::make_shared<opt::ClipByNormFissionGe>());
   unify_mindir_pm->AddPass(std::make_shared<opt::GeTensorArrayAddFlowCond1>());
@@ -752,7 +753,6 @@ PassManagerPtr GetAscendUnifyMindIRPassManager() {
   unify_mindir_pm->AddPass(std::make_shared<opt::GeTensorArrayPrepare>());
   unify_mindir_pm->AddPass(std::make_shared<opt::InsertPlaceholderForDynamicGRUV2>());
   unify_mindir_pm->AddPass(std::make_shared<opt::InsertPlaceholderForDynamicRNN>());
-  unify_mindir_pm->AddPass(std::make_shared<opt::ReduceAxisUpdate>());
   unify_mindir_pm->AddPass(std::make_shared<opt::SpaceToBatchNDAttrUpdate>());
   unify_mindir_pm->AddPass(std::make_shared<opt::BatchToSpaceNDAttrUpdate>());
   unify_mindir_pm->AddPass(std::make_shared<opt::FtrlUnifyOutput>());
@@ -802,11 +802,11 @@ PassManagerPtr GetAscendUnifyMindIRPassManager() {
   unify_mindir_pm->AddPass(std::make_shared<BatchNorm2BNInfer>());
   unify_mindir_pm->AddPass(std::make_shared<BatchNormGrad2BNInferGrad>());
   unify_mindir_pm->AddPass(std::make_shared<BatchNormGradInferFission>());
-  unify_mindir_pm->AddPass(std::make_shared<opt::TensorShapeForGE>());
   unify_mindir_pm->AddPass(std::make_shared<TensorScatterAddFission>());
   unify_mindir_pm->AddPass(std::make_shared<TensorScatterSubFission>());
   unify_mindir_pm->AddPass(std::make_shared<TensorScatterMaxFission>());
   unify_mindir_pm->AddPass(std::make_shared<TensorScatterMinFission>());
+  unify_mindir_pm->AddPass(std::make_shared<opt::TensorShapeForGE>());
   // just rename primitive name
   unify_mindir_pm->AddPass(std::make_shared<opt::AscendMindIROpAdapter>());
 

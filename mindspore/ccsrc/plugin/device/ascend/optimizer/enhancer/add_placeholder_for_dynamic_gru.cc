@@ -25,6 +25,12 @@
 
 namespace mindspore {
 namespace opt {
+std::vector<std::string> InsertPlaceholderForDynamicGRUV2::MustExistPrimitiveName() const {
+  std::vector<std::string> ret;
+  ret.emplace_back(prim::kPrimDynamicGRUV2->name());
+  return ret;
+}
+
 const BaseRef InsertPlaceholderForDynamicGRUV2::DefinePattern() const {
   std::shared_ptr<Var> V = std::make_shared<CondVar>(UnVisited);
   std::shared_ptr<Var> Xs = std::make_shared<SeqVar>();

@@ -597,6 +597,10 @@ void AscendGraphOptimization::UnifyMindIR(const KernelGraphPtr &graph) {
 
 void AscendGraphOptimization::AscendMindIRPass(const KernelGraphPtr &graph) const { opt::AscendUnifyMindIR(graph); }
 
+void AscendGraphOptimization::AddAscendUnifyMindIRPass(const std::shared_ptr<opt::GraphOptimizer> &opt) const {
+  opt->AddPassManager(opt::GetAscendUnifyMindIRPassManager());
+}
+
 void AscendGraphOptimization::OpAdaptation(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Status record: start op adaptation. graph id: " << graph->graph_id();

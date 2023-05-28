@@ -333,6 +333,39 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   return graph_id;
 }
 
+namespace {
+void OptimizeDynamicGraph(const KernelGraphPtr &graph, const DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(device_context);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+#ifdef ENABLE_DUMP_IR
+  if (context_ptr->CanDump(kIntroductory)) {
+    std::string file_name = "hwopt_d_before_opt_dynamic_graph_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(file_name, graph);
+    DumpIRProto(graph, "before_opt_dynamic_graph_hwopt_" + std::to_string(graph->graph_id()));
+  }
+#endif
+  auto opt = std::make_shared<opt::GraphOptimizer>();
+  opt->AddPassManager(opt::GetEliminateIllegalDataTypePassManager());
+  opt->AddPassManager(opt::GetCommonUnifyMindIRPassManager());
+  opt->AddPassManager(opt::GetBackendCommonOptimizationPassManagerPtr(graph));
+  // Unify the MindIR, must be before of the graph optimization.
+  auto kernel_executor = device_context->GetKernelExecutor(true);
+  if (kernel_executor != nullptr) {
+    kernel_executor->AddMindIRPassToOptimizer(opt);
+  }
+  (void)opt->Optimize(graph);
+  graph->SetExecOrderByDefault();
+#ifdef ENABLE_DUMP_IR
+  if (context_ptr->CanDump(kIntroductory)) {
+    std::string file_name = "hwopt_d_after_opt_dynamic_graph_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(file_name, graph);
+  }
+#endif
+}
+}  // namespace
+
 GraphId GraphCompiler::CompileDynamicGraph(const GraphSegmentPtr &segment, const AnfNodePtrList &outputs,
                                            const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(session_);
@@ -350,13 +383,7 @@ GraphId GraphCompiler::CompileDynamicGraph(const GraphSegmentPtr &segment, const
   MS_LOG(INFO) << "Set kFlagEnableRunGraphBySingleOp: Dynamic shape or dynamic graph structure flag";
   graph->set_flag(kFlagEnableRunGraphBySingleOp, true);
 
-  //  Speedup: OptimizeDynamicGraph(graph, device_context);
-  opt::OptimizationWithoutBackend(graph);
-  // Unify the MindIR, must be before of the graph optimization.
-  auto kernel_executor = device_context->GetKernelExecutor(true);
-  if (kernel_executor != nullptr) {
-    kernel_executor->AddMindIRPass(graph);
-  }
+  OptimizeDynamicGraph(graph, device_context);
   graph->UpdateGraphAquireGilAttr();
   graph->SetInputNodes();
   auto manager = Manage(graph);

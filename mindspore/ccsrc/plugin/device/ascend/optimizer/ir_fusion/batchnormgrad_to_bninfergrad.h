@@ -28,6 +28,9 @@ class BatchNormGrad2BNInferGrad : public PatternProcessPass {
   ~BatchNormGrad2BNInferGrad() override = default;
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &graph, const AnfNodePtr &node, const EquivPtr &) const override;
+
+ private:
+  std::vector<std::string> MustExistPrimitiveName() const override;
 };
 }  // namespace opt
 }  // namespace mindspore

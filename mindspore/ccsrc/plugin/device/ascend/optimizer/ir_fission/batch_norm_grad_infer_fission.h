@@ -39,6 +39,7 @@ class BatchNormGradInferFission : public PatternProcessPass {
   AnfNodePtr CreateBNInferGrad(const FuncGraphPtr &func_graph, const AnfNodePtr &bn_grad, const EquivPtr &equiv) const;
   AnfNodePtr CreateBNTrainingUpdateGrad(const FuncGraphPtr &func_graph, const AnfNodePtr &bn_grad,
                                         const EquivPtr &equiv) const;
+  std::vector<std::string> MustExistPrimitiveName() const override;
 
   VarPtr input0_var_;
   VarPtr input1_var_;

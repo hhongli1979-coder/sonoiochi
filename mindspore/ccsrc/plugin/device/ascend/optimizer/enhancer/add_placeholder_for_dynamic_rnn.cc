@@ -27,6 +27,12 @@
 namespace mindspore {
 namespace opt {
 constexpr size_t kInsertIdx = 3;
+std::vector<std::string> InsertPlaceholderForDynamicRNN::MustExistPrimitiveName() const {
+  std::vector<std::string> ret;
+  ret.emplace_back(prim::kPrimDynamicRNN->name());
+  return ret;
+}
+
 const BaseRef InsertPlaceholderForDynamicRNN::DefinePattern() const {
   std::shared_ptr<Var> V = std::make_shared<CondVar>(UnVisited);
   std::shared_ptr<Var> Xs = std::make_shared<SeqVar>();
