@@ -585,6 +585,7 @@ bool CheckControlFlowType(const AnfNodePtr &node) {
   }
   return false;
 }
+
 int CloneFuncGraph(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param,
                    FuncGraphPtr *func_graph_bak) {
   CHECK_NULL_RETURN(func_graph_bak);
@@ -727,5 +728,76 @@ bool IsPerchannelWeight(const std::vector<schema::QuantParamT> &quant_params, co
                         int preferred_dim) {
   auto dims = weight->shape();
   return (static_cast<int>(quant_params.size()) == dims[preferred_dim]);
+}
+
+QuantizationParamPtr ConvertQuantParamTToQuantizationParam(const std::vector<schema::QuantParamT> &quant_params) {
+  QuantizationParam quantization(quant::kLinearQuant);
+  std::vector<ValuePtr> scale_list;
+  std::vector<ValuePtr> zeroPoint_list;
+  std::vector<ValuePtr> min_list;
+  std::vector<ValuePtr> max_list;
+  std::vector<ValuePtr> varCorr_list;
+  std::vector<ValuePtr> meanCorr_list;
+  std::vector<ValuePtr> numBits_list;
+  std::vector<ValuePtr> narrowRange_list;
+  for (auto quant_param : quant_params) {
+    scale_list.push_back(MakeValue(quant_param.scale));
+    zeroPoint_list.push_back(MakeValue(quant_param.zeroPoint));
+    min_list.push_back(MakeValue(quant_param.min));
+    max_list.push_back(MakeValue(quant_param.max));
+    varCorr_list.push_back(MakeValue(quant_param.varCorr));
+    meanCorr_list.push_back(MakeValue(quant_param.meanCorr));
+    numBits_list.push_back(MakeValue(quant_param.numBits));
+    narrowRange_list.push_back(MakeValue(quant_param.narrowRange));
+  }
+  quantization.AddAttr(quant::kScaleList, std::make_shared<ValueList>(scale_list));
+  quantization.AddAttr(quant::kZeroPointList, std::make_shared<ValueList>(zeroPoint_list));
+  quantization.AddAttr(quant::kMinList, std::make_shared<ValueList>(min_list));
+  quantization.AddAttr(quant::kMaxList, std::make_shared<ValueList>(max_list));
+  quantization.AddAttr(quant::kVarCorrList, std::make_shared<ValueList>(varCorr_list));
+  quantization.AddAttr(quant::kMeanCorrList, std::make_shared<ValueList>(meanCorr_list));
+  quantization.AddAttr(quant::kNumBitList, std::make_shared<ValueList>(numBits_list));
+  quantization.AddAttr(quant::kNarrowRangeList, std::make_shared<ValueList>(narrowRange_list));
+  return std::make_shared<mindspore::QuantizationParam>(quantization);
+}
+
+std::vector<schema::QuantParamT> ConvertQuantizationParamToQuantParamT(const QuantizationParamPtr &quantization_param) {
+  std::vector<schema::QuantParamT> quant_params;
+  if (quantization_param == nullptr) {
+    return quant_params;
+  }
+  auto scale_list_attr = quantization_param->GetAttr(quant::kScaleList);
+  auto zero_point_list_attr = quantization_param->GetAttr(quant::kZeroPointList);
+  auto min_list_attr = quantization_param->GetAttr(quant::kMinList);
+  auto max_list_attr = quantization_param->GetAttr(quant::kMaxList);
+  auto var_corr_list_attr = quantization_param->GetAttr(quant::kVarCorrList);
+  auto mean_corr_list_attr = quantization_param->GetAttr(quant::kMeanCorrList);
+  auto num_bits_list_attr = quantization_param->GetAttr(quant::kNumBitList);
+  auto narrow_range_list_attr = quantization_param->GetAttr(quant::kNarrowRangeList);
+  if (scale_list_attr != nullptr && zero_point_list_attr != nullptr && min_list_attr != nullptr &&
+      max_list_attr != nullptr && var_corr_list_attr != nullptr && mean_corr_list_attr != nullptr &&
+      num_bits_list_attr != nullptr && narrow_range_list_attr != nullptr) {
+    auto scales = GetValue<std::vector<double>>(scale_list_attr);
+    auto zero_points = GetValue<std::vector<int32_t>>(zero_point_list_attr);
+    auto mins = GetValue<std::vector<double>>(min_list_attr);
+    auto maxs = GetValue<std::vector<double>>(max_list_attr);
+    auto var_corrs = GetValue<std::vector<float>>(var_corr_list_attr);
+    auto mean_corrs = GetValue<std::vector<float>>(mean_corr_list_attr);
+    auto num_bits_list = GetValue<std::vector<int32_t>>(num_bits_list_attr);
+    auto narrow_range_list = GetValue<std::vector<bool>>(narrow_range_list_attr);
+    for (size_t index = 0; index < scales.size(); ++index) {
+      schema::QuantParamT quant_param;
+      quant_param.scale = scales.at(index);
+      quant_param.zeroPoint = zero_points.at(index);
+      quant_param.min = mins.at(index);
+      quant_param.max = maxs.at(index);
+      quant_param.varCorr = var_corrs.at(index);
+      quant_param.meanCorr = mean_corrs.at(index);
+      quant_param.numBits = num_bits_list.at(index);
+      quant_param.narrowRange = narrow_range_list.at(index);
+      quant_params.push_back(quant_param);
+    }
+  }
+  return quant_params;
 }
 }  // namespace mindspore::lite::quant

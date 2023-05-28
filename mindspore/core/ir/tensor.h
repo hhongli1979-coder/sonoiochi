@@ -799,6 +799,9 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \return tensor quant param.
   const std::vector<std::shared_ptr<QuantizationParam>> &quant_params() const { return quant_params_; }
 
+  /// \brief Clear the tensor quant param.
+  void clear_quant_param() { quant_params_.clear(); }
+
   /// \brief Offload tensor to file.
   ///
   /// \return offload tensor success.

@@ -15,6 +15,7 @@
  */
 
 #define USE_DEPRECATED_API
+
 #include "tools/lite_exporter/anf_exporter.h"
 #include <list>
 #include <memory>
@@ -45,9 +46,6 @@
 #include "tools/common/node_util.h"
 #include "src/common/log_util.h"
 #include "tools/converter/converter_context.h"
-#include "tools/converter/quantizer/quantize_util.h"
-#include "tools/converter/quantizer/fse_encoder.h"
-#include "tools/converter/quantizer/tensor_compressor.h"
 #include "nnacl/op_base.h"
 
 using mindspore::ops::PrimitiveC;
@@ -64,6 +62,7 @@ namespace mindspore::lite {
 namespace {
 constexpr int kIndexOfValueInputOfGetTupleItem = 2;
 constexpr int kMaxDepth = 2048;
+
 std::list<CNodePtr> GetOrderedCNodes(const FuncGraphPtr fg) {
   MS_CHECK_TRUE_MSG(fg != nullptr, {}, "fg is nullptr.");
   auto BelongSameGraph = std::bind(IncludeBelongGraph, fg, std::placeholders::_1);
@@ -233,7 +232,7 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
       MS_LOG(DEBUG) << input->fullname_with_scope() << " quantization params empty.";
       continue;
     }
-    auto quantization_param = quantization_params[0];
+    auto quantization_param = quantization_params.front();
     auto cluster_centroid_list_attr = quantization_param->GetAttr(quant::kClusterCentroidList);
     if (cluster_centroid_list_attr != nullptr) {
       tensor_input->quantClusters = GetValue<std::vector<float>>(cluster_centroid_list_attr);

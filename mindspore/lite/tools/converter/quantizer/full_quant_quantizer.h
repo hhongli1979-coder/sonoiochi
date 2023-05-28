@@ -34,7 +34,7 @@
 #include "tools/converter/quantizer/data_distribution.h"
 #include "src/common/quant_utils.h"
 #include "tools/converter/quantizer/quant_strategy.h"
-#include "tools/converter/quantizer/fixed_bit_weight_quantization.h"
+#include "tools/converter/quantizer/fixed_bit_weight_quantization_v1.h"
 
 namespace mindspore::lite::quant {
 struct FullQuantInitParam {
@@ -124,7 +124,7 @@ class FullQuantQuantizer : public Quantizer {
 
   // key is tensor_name
   std::map<std::string, std::vector<schema::QuantParamT>> weight_quant_params_bak_;
-  FixedBitWeightQuantization fixed_bit_quant_;
+  FixedBitWeightQuantizationV1 fixed_bit_quant_;
 };
 }  // namespace mindspore::lite::quant
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_FULL_QUANT_QUANTIZER_H_
