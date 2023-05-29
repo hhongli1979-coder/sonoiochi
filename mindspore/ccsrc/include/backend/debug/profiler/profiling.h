@@ -159,6 +159,8 @@ class BACKEND_EXPORT Profiler {
 bool CollectHostInfo(string module_name, string event, int stage, int level, int profile_framework, int start_end,
                      map<string, string> custom_info);
 
+void WriteHostDataToFile(const HostProfileData& host_profile_data, const std::string& output_path);
+
 }  // namespace profiler
 }  // namespace mindspore
 

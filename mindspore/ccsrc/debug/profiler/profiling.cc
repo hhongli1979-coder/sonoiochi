@@ -20,9 +20,13 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/profile.h"
+#include "include/backend/debug/common/csv_writer.h"
 
 namespace mindspore {
 namespace profiler {
+
+constexpr auto HostDataHeader =
+  "pid,parent_pid,module_name,event,stage,level,start_end,custom_info,memory_usage,time_stamp";
 std::map<std::string, std::shared_ptr<Profiler>> &Profiler::GetInstanceMap() {
   static std::map<std::string, std::shared_ptr<Profiler>> instance_map = {};
   return instance_map;
@@ -233,13 +237,9 @@ std::string ProfilerManager::ProfileDataPath() const {
   return "";
 }
 
-void ProfilerManager::SetProfileFramework(std::string profile_framework) {
-  profile_framework_ = profile_framework;
-}
+void ProfilerManager::SetProfileFramework(std::string profile_framework) { profile_framework_ = profile_framework; }
 
-bool ProfilerManager::NeedCollectHostTime() const {
-  return profile_framework == "all" || profile_framework == "time";
-}
+bool ProfilerManager::NeedCollectHostTime() const { return profile_framework == "all" || profile_framework == "time"; }
 
 bool ProfilerManager::NeedCollectHostMemory() const {
   return profile_framework == "memory" || profile_framework == "time";
@@ -271,18 +271,46 @@ bool CollectHostInfo(string module_name, string event, int stage, int level, int
 
   // Collect Host info.
   if (profiler_manager->NeedCollectHostTime()) {
-    //TODO. Collect time.
+    // TODO. Collect time.
     auto now = std::chrono::steady_clock::now();
     int64_t ns = std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count();
     uint64_t time_stamp = static_cast<uint64_t>(ns);
     host_profile_data.time_stamp = time_stamp;
   }
   if (profiler_manager->NeedCollectHostMemory()) {
-    //TODO. Collect Memory.
+    // TODO. Collect Memory.
     uint64_t memory_usage = process_status.GetMemoryCost(kVmRSS);
     host_profile_data.memory_usage = memory_usage;
   }
-  //TODO. Write host_profile_data to disk.
+  // TODO. Write host_profile_data to disk.
+  WriteHostDataToFile(host_profile_data, output_path);
+}
+
+void WriteHostDataToFile(const HostProfileData& host_profile_data, const std::string& output_path) {
+  std::string csv_file = output_path + "/host_info.csv";
+  // try to open file
+  CsvWriter &csv = CsvWriter::GetInstance();
+  int retry = 2;
+  while (retry > 0) {
+    if (csv.OpenFile(csv_file, HostDataHeader)) {
+      break;
+    }
+    retry--;
+  }
+  if (retry == 0) {
+    MS_LOG(WARNING) << "Open csv file failed, skipping saving host info to file.";
+    return;
+  }
+  csv.WriteToCsv(host_profile_data.pid);
+  ccsv.WriteToCsv(host_profile_data.module_name);
+  csv.WriteToCsv(host_profile_data.event);
+  csv.WriteToCsv(host_profile_data.stage);
+  csv.WriteToCsv(host_profile_data.level);
+  csv.WriteToCsv(host_profile_data.start_end);
+  csv.WriteToCsv(host_profile_data.custom_info);
+  csv.WriteToCsv(host_profile_data.memory_usage);
+  csv.WriteToCsv(host_profile_data.time_stamp, true);
+  MS_LOG(INFO) << "Write file finished. File path is: " << csv_file;
 }
 }  // namespace profiler
 }  // namespace mindspore
