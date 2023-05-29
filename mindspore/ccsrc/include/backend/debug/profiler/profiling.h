@@ -60,14 +60,14 @@ struct OpInfo {
 struct HostProfileData {
   int pid = 0;
   int parent_pid = 0;
-  string module_name = "";
-  string event = "";
-  string stage = "";
+  std::string module_name = "";
+  std::string event = "";
+  std::string stage = "";
   int level = 0;
   int start_end = 0;
-  map<std::string, std::string> custom_info;
-  uint64 memory_usage = 0;
-  uint64 time_stamp = 0;
+  std::map<std::string, std::string> custom_info;
+  uint64_t memory_usage = 0;
+  uint64_t time_stamp = 0;
 };
 
 class BACKEND_EXPORT ProfilerManager {
@@ -91,7 +91,6 @@ class BACKEND_EXPORT ProfilerManager {
   inline static std::shared_ptr<ProfilerManager> profiler_manager_inst_ = std::make_shared<ProfilerManager>();
   bool is_dynamic_shape_net_ = 0;
   std::string profile_framework_ = "all";
-
 };
 
 class BACKEND_EXPORT Profiler {
@@ -156,10 +155,10 @@ class BACKEND_EXPORT Profiler {
   static std::map<std::string, std::shared_ptr<Profiler>> &GetInstanceMap();
 };
 
-bool CollectHostInfo(string module_name, string event, int stage, int level, int profile_framework, int start_end,
-                     map<string, string> custom_info);
+bool CollectHostInfo(std::string module_name, std::string event, int stage, int level, int profile_framework,
+                     int start_end, std::map<std::string, std::string> custom_info);
 
-void WriteHostDataToFile(const HostProfileData& host_profile_data, const std::string& output_path);
+void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::string &output_path);
 
 }  // namespace profiler
 }  // namespace mindspore

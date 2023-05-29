@@ -27,6 +27,8 @@ namespace profiler {
 
 constexpr auto HostDataHeader =
   "pid,parent_pid,module_name,event,stage,level,start_end,custom_info,memory_usage,time_stamp";
+const auto kVmRSS = "VmRSS";
+
 std::map<std::string, std::shared_ptr<Profiler>> &Profiler::GetInstanceMap() {
   static std::map<std::string, std::shared_ptr<Profiler>> instance_map = {};
   return instance_map;
@@ -239,24 +241,24 @@ std::string ProfilerManager::ProfileDataPath() const {
 
 void ProfilerManager::SetProfileFramework(std::string profile_framework) { profile_framework_ = profile_framework; }
 
-bool ProfilerManager::NeedCollectHostTime() const { return profile_framework == "all" || profile_framework == "time"; }
+bool ProfilerManager::NeedCollectHostTime() const { return profile_framework_ == "all" || profile_framework_ == "time"; }
 
 bool ProfilerManager::NeedCollectHostMemory() const {
-  return profile_framework == "memory" || profile_framework == "time";
+  return profile_framework_ == "memory" || profile_framework_ == "time";
 }
 
-bool CollectHostInfo(string module_name, string event, int stage, int level, int profile_framework, int start_end,
-                     map<string, string> custom_info) {
+bool CollectHostInfo(std::string module_name, std::string event, int stage, int level, int profile_framework, int start_end,
+                     std::map<std::string, std::string> custom_info) {
   auto profiler_manager = profiler::ProfilerManager::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_manager);
   if (profiler_manager->GetProfilingEnableFlag()) {
     MS_LOG(INFO) << "Profiler is not enabled, no need to record Host info.";
-    return;
+    return true;
   }
   auto output_path = profiler_manager->ProfileDataPath();
   if (output_path.empty()) {
     MS_LOG(ERROR) << "The output path is empty, skip collect host info.";
-    return;
+    return false;
   }
   HostProfileData host_profile_data;
   host_profile_data.module_name = module_name;
@@ -267,7 +269,7 @@ bool CollectHostInfo(string module_name, string event, int stage, int level, int
   host_profile_data.custom_info = custom_info;
   ProcessStatus process_status = ProcessStatus::GetInstance();
   host_profile_data.pid = process_status.GetMemoryCost("Pid");
-  host_profile_data.parent.pid = process_status.GetMemoryCost("PPid");
+  host_profile_data.parent_pid = process_status.GetMemoryCost("PPid");
 
   // Collect Host info.
   if (profiler_manager->NeedCollectHostTime()) {
@@ -284,6 +286,7 @@ bool CollectHostInfo(string module_name, string event, int stage, int level, int
   }
   // TODO. Write host_profile_data to disk.
   WriteHostDataToFile(host_profile_data, output_path);
+  return true;
 }
 
 void WriteHostDataToFile(const HostProfileData& host_profile_data, const std::string& output_path) {
@@ -302,7 +305,7 @@ void WriteHostDataToFile(const HostProfileData& host_profile_data, const std::st
     return;
   }
   csv.WriteToCsv(host_profile_data.pid);
-  ccsv.WriteToCsv(host_profile_data.module_name);
+  csv.WriteToCsv(host_profile_data.module_name);
   csv.WriteToCsv(host_profile_data.event);
   csv.WriteToCsv(host_profile_data.stage);
   csv.WriteToCsv(host_profile_data.level);
