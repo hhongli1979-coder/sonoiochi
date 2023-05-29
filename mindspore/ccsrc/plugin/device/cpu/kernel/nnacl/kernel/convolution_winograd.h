@@ -27,6 +27,6 @@ typedef struct ConvolutionWinogradStruct {
   ConvolutionBaseStruct conv_;
 } ConvolutionWinogradStruct;
 
-ConvolutionBaseStruct *CreateConvolutionWinograd(ConvParameter *conv_param);
+ConvolutionBaseStruct *CreateConvolutionWinograd(ConvParameter *conv_param, int out_uint);
 
 #endif  // NNACL_KERNEL_CONVOLLUTION_WINOGRAD_H_
