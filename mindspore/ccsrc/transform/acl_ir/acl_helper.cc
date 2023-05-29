@@ -316,17 +316,6 @@ void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
   GetOutputBuildInfo(node, output_num, acl_info, output_formats);
 }
 
-namespace {
-struct TupleHasher {
-  size_t operator()(const std::tuple<std::string, size_t, std::string> &p) const {
-    auto& [name, idx, format] = p;
-    auto hash_value = hash_combine(std::hash<std::string>()(name), std::hash<std::string>()(format));
-    hash_value = hash_combine(hash_value, idx);
-    return hash_value;
-  }
-};
-}
-
 std::string AclHelper::ConvertOriginShapeAndFormat(const std::string &name, size_t idx, const std::string &dev_format,
                                                    ShapeVector *shape) {
   MS_EXCEPTION_IF_NULL(shape);
@@ -337,51 +326,29 @@ std::string AclHelper::ConvertOriginShapeAndFormat(const std::string &name, size
   if (!AclAdapterManager::GetInstance().CheckAclAdapter(op_type)) {
     return ret_format;
   }
-  static std::unordered_map<std::tuple<std::string, size_t, std::string>, OriginCacheInfo, TupleHasher> cache;
-  auto iter = cache.find({name, idx, dev_format});
-  if (iter != cache.end()) {
-    auto& cache_info = iter->second;
-    if (cache_info.need_update_shape) {
-      *shape = cache_info.shape;
-    }
-    return cache_info.format;
-  }
-  OriginCacheInfo cache_info;
   // case1: 3d operator
   auto acl_info = AclAdapterManager::GetInstance().GetOpInfo(op_type);
   if (acl_info.is_3d()) {
     *shape = trans::PaddingShape(*shape, kOpFormat_NCDHW);
-    cache_info.need_update_shape = true;
-    cache_info.shape = *shape;
-    cache_info.format = kOpFormat_NCDHW;
-    cache[{name, idx, dev_format}] = cache_info;
     return kOpFormat_NCDHW;
   }
   // case2: no special config
   auto info_list = acl_info.inputs();
   if (info_list.empty()) {
-    cache_info.format = ret_format;
-    cache[{name, idx, dev_format}] = cache_info;
     return ret_format;
   }
   auto ge_idx = info->GetGeInputByMsInputIndex(idx).index;
   auto special_iter = info_list.find(ge_idx);
   if (special_iter == info_list.end() || special_iter->second.ori_format.empty()) {
-    cache_info.format = ret_format;
-    cache[{name, idx, dev_format}] = cache_info;
     return ret_format;
   }
   // case3: if config input ori format or dev_format is special
   if (!special_iter->second.ori_format.empty() || !CheckDefaultSupportFormat(dev_format)) {
     if (ret_format == kOpFormat_DEFAULT && shape->size() < kDim4) {
       *shape = trans::PaddingShape(*shape, kOpFormat_NCHW, special_iter->second.reshape_type);
-      cache_info.need_update_shape = true;
-      cache_info.shape = *shape;
       ret_format = kOpFormat_NCHW;
     }
   }
-  cache_info.format = ret_format;
-  cache[{name, idx, dev_format}] = cache_info;
   return ret_format;
 }
 
