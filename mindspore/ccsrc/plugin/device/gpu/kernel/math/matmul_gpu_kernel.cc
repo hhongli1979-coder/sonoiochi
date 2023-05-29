@@ -241,14 +241,6 @@ std::map<std::string, std::vector<std::pair<KernelAttr, MatMulGpuKernelMod::MatM
        &MatMulGpuKernelMod::LaunchKernel<half, float>},
       {KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt32),
        &MatMulGpuKernelMod::LaunchKernel<int8_t, int32_t>},
-      {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),
-       &MatMulGpuKernelMod::LaunchKernel<uint8_t, uint8_t>},
-      {KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
-       &MatMulGpuKernelMod::LaunchKernel<int16_t, int16_t>},
-      {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-       &MatMulGpuKernelMod::LaunchKernel<int32_t, int32_t>},
-      {KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
-       &MatMulGpuKernelMod::LaunchKernel<int64_t, int64_t>},
       {KernelAttr()
          .AddInputAttr(kNumberTypeComplex64)
          .AddInputAttr(kNumberTypeComplex64)
