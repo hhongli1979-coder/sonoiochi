@@ -281,7 +281,11 @@ void GeGraphExecutor::AllocRefDataMemory(const KernelGraphPtr &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   std::vector<GeTensor> ref_inputs;
   auto ref_data_list = kernel_graph->user_data<transform::RefDataList>();
-  MS_EXCEPTION_IF_NULL(ref_data_list);
+  if (ref_data_list == nullptr) {
+    MS_LOG(INFO) << "11111dsj ref_data_list is nullptr";
+    ref_data_inputs_[kernel_graph] = ref_inputs;
+    return;
+  }
   auto parameters = FilterAllParameters(kernel_graph);
   for (const auto &op : ref_data_list->ref_datas) {
     auto name = op->GetName();
