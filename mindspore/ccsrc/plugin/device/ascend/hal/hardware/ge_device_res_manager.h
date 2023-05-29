@@ -25,6 +25,7 @@
 #include "utils/ms_context.h"
 #include "include/transform/graph_ir/types.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/device/ascend_kernel_runtime.h"
 
 namespace mindspore {
 namespace device {
@@ -50,13 +51,18 @@ class GeDeviceResManager : public DeviceResManager {
     return true;
   }
 
+  bool BindDeviceToCurrentThread(bool /* force_bind */) const override;
+  void *GetStream() const { return stream_; }
+
   // Relevant function to allocate and free device memory of raw ptr.
   void *AllocateMemory(size_t size) const override;
   void FreeMemory(void *ptr) const override;
 
  private:
   static void GeSetContextOptions(const std::shared_ptr<MsContext> &ms_context_ptr, transform::SessionOptions *options);
-  std::shared_ptr<MemoryManager> mem_manager_;
+  std::shared_ptr<MemoryManager> mem_manager_ = nullptr;
+  AscendKernelRuntime *runtime_instance_ = nullptr;
+  void *stream_ = nullptr;
 };
 }  // namespace ascend
 }  // namespace device

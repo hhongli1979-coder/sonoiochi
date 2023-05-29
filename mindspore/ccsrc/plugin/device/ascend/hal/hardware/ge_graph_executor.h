@@ -26,6 +26,7 @@
 #include "utils/ms_context.h"
 #include "include/transform/graph_ir/types.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ge_device_res_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -41,8 +42,17 @@ class GeGraphExecutor : public GraphExecutor {
                                    bool export_air);
 
  private:
-  void AllocInputHostMemory(const KernelGraphPtr &kernel_graph) const;
-  void AllocOutputHostMemory(const KernelGraphPtr &kernel_graph) const;
+  void AllocConstMemory(const transform::RunOptions &options, size_t memory_size) const;
+  void AllocFeatureMemory(const transform::RunOptions &options, size_t memory_size) const;
+  void AllocParameterMemory(const KernelGraphPtr &kernel_graph, std::set<KernelGraphPtr> *memo = nullptr) const;
+  void AllocRefDataMemory(const KernelGraphPtr &kernel_graph);
+  void AllocOutputMemory(const KernelGraphPtr &kernel_graph, const std::vector<ShapeVector> &outputs_shape) const;
+  std::vector<GeTensor> GenerateInputGeTensor(const KernelGraphPtr &kernel_graph) const;
+  std::vector<GeTensor> GenerateOutputGeTensor(const KernelGraphPtr &kernel_graph) const;
+  GeDeviceResManager *ResManager() const;
+  void RunInitGraph(const std::string &graph_name);
+
+  std::map<KernelGraphPtr, std::vector<GeTensor>> ref_data_inputs_;
 };
 }  // namespace ascend
 }  // namespace device
