@@ -46,6 +46,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
+constexpr int kNumberZero = 0;
 constexpr int kLenImageSize2D = 4;
 constexpr int kLenImageSize3D = 5;
 
@@ -75,6 +76,8 @@ abstract::ShapePtr AffineGridGradInferShape(const PrimitivePtr &primitive,
     int64_t x_size_val_size = SizeToLong(x_size_val.size());
     CheckAndConvertUtils::CheckInRange<int64_t>("size of 'x_size'", x_size_val_size, kIncludeBoth,
                                                 {kLenImageSize2D, kLenImageSize3D}, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("y_grad_shape", SizeToLong(y_grad_shape.size()), kGreaterThan, kNumberZero,
+                                             prim_name);
     if (x_size_val[kInputIndex0] != y_grad_shape[kInputIndex0]) {
       MS_EXCEPTION(ValueError) << "For '" << prim_name << "', "
                                << "the x_size[0] must be equal to the shape[0] of y_grad, "
