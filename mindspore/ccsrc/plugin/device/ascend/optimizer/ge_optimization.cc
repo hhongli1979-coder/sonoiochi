@@ -21,6 +21,7 @@
 #include "include/backend/optimizer/optimizer.h"
 #include "include/common/utils/config_manager.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
+#include "backend/common/pass/dropout_gen_mask_fusion.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "plugin/device/ascend/optimizer/ge/clip_by_norm_fission.h"
 #include "plugin/device/ascend/optimizer/ge/lamb_fission.h"
@@ -83,6 +84,7 @@ void GeOptimization(const FuncGraphPtr &func_graph, const std::string &phase_pre
   pm->AddPass(std::make_shared<opt::TensorShapeForGE>());
   pm->AddPass(std::make_shared<opt::ConvertDataDependToControlDepend>());
   pm->AddPass(std::make_shared<opt::MakeTupleDependRemoverGe>());
+  pm->AddPass(std::make_shared<opt::DropoutGenMaskFusion>());
   optimizer->AddPassManager(pm);
 
   (void)optimizer->Optimize(func_graph);
