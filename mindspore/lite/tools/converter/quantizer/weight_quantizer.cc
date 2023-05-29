@@ -297,9 +297,6 @@ int WeightQuantizer::DoMixBitQuant(const CNodePtr &cnode, const ParameterPtr &pa
     mindspore::TensorCompressionType compress_type =
       dequant_strategy_ == ON_THE_FLY ? mindspore::kFSEInfer : mindspore::kFSE;
     status = fse_encoder.Compress(parameter, quant_params, compress_type);
-    if (status == RET_OK) {
-      tensor_info->clear_quant_param();
-    }
     auto new_tensor_info = parameter->default_param()->cast<tensor::TensorPtr>();
     CHECK_NULL_RETURN(new_tensor_info);
     weight_quantized_tensors_.insert(new_tensor_info);
