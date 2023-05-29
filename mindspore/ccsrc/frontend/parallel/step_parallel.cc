@@ -2737,10 +2737,10 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     MS_LOG(EXCEPTION) << "Parallel init failed";
   }
   PipelinePreProcess(root, manager, all_nodes);
+  // mark the forward cnodes, parallel only care these nodes
+  MarkForwardCNode(root);
   if (parallel_mode != kAutoParallel) {
     TOTAL_OPS = 0;
-    // mark the forward cnodes, parallel only care these nodes
-    MarkForwardCNode(root);
 
     ExceptionIfHasCommunicationOp(all_nodes);
 
