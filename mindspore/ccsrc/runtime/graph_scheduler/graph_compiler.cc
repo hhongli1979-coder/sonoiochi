@@ -381,7 +381,6 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   }
 
   graph->set_front_outputs(outputs);
-
   graph->set_root_graph_id(graph_id);
   session_->DumpGraphs({graph});
 
@@ -696,6 +695,7 @@ KernelGraphPtr GraphCompiler::Fetch(GraphId graph_id) const {
 
 void GraphCompiler::CreateDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context) const {
   MS_EXCEPTION_IF_NULL(graph);
+  // TODO: need check GE param/value...
   MS_LOG(INFO) << "Status record: start create device address. graph id: " << graph->graph_id();
   DeviceAddressUtils::CreateParameterDeviceAddress(device_context, graph);
   DeviceAddressUtils::CreateValueNodeDeviceAddress(device_context, graph);

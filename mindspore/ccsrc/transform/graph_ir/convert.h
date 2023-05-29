@@ -54,27 +54,9 @@ enum class GraphType { kNormal, kCond, kBody, kAfter, kBranch };
 enum class DfsVisitFlag { kUnVisited, kVisiting, kVisited };
 constexpr char kGraphFlagHasGetNext[] = "graph_has_getnext";
 
-class GeOpConvertor {
- public:
-  static std::map<std::string, ValuePtr> GetAttrAndValue(const AnfNodePtr &node, const bool training);
-
-  static std::string GetOpType(const AnfNodePtr &node, const bool training);
-
-  static std::shared_ptr<GeTensorDesc> GetTensorDesc(const ShapeVector &dev_shape, const TypeId &dev_type,
-                                                     const std::string &dev_format, const ShapeVector &ori_shape,
-                                                     const std::string &ori_format);
-
-  static mindspore::HashMap<std::string, std::string> GetNeedAddInput(const AnfNodePtr &node, const bool training);
-
-  static bool IsDynamicInput(const AnfNodePtr &node, const size_t idx);
-
-  static std::map<int, std::string> GetAclInputNames(const AnfNodePtr &node);
-
-  static std::map<int, std::string> GetAclOutputNames(const AnfNodePtr &node);
-
-  static std::map<int, std::string> GetAclDynamicInputNames(const AnfNodePtr &node);
-
-  static std::map<int, std::string> GetAclDynamicOutputNames(const AnfNodePtr &node);
+struct InputDataList {
+  std::vector<OperatorPtr> input_datas;
+  constexpr static char key[] = "RefDataList";
 };
 
 class DfGraphConvertor {
@@ -107,9 +89,6 @@ class DfGraphConvertor {
 
   ~DfGraphConvertor() {}
 
-  static void RegisterAdapter(const std::string &name, OpAdapterPtr adpt);
-  static void RegisterAdapter(const std::string &name, OpAdapterPtr train_adpt, OpAdapterPtr infer_adpt);
-
   void DrawComputeGraph(const std::string &name) {
 #ifndef ENABLE_SECURITY
     std::ofstream fout(name);
@@ -120,28 +99,6 @@ class DfGraphConvertor {
     fout << compute_sout_.str();
     fout.close();
 #endif
-  }
-
-  void DrawInitGraph(const std::string &name) {
-#ifndef ENABLE_SECURITY
-    std::ofstream fout(name);
-    if (!fout.is_open()) {
-      MS_LOG(ERROR) << "Open file '" << name << "' failed!";
-      return;
-    }
-    fout << init_sout_.str();
-    fout.close();
-#endif
-  }
-
-  void DrawSaveCheckpointGraph(const std::string &name) {
-    std::ofstream fout(name);
-    if (!fout.is_open()) {
-      MS_LOG(ERROR) << "Open file '" << name << "' failed!";
-      return;
-    }
-    fout << checkpoint_sout_.str();
-    fout.close();
   }
 
   DfGraphConvertor &ConvertAllNode();
@@ -155,12 +112,11 @@ class DfGraphConvertor {
   void SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node);
   void SetupBroadcast(const std::shared_ptr<HcomBroadcast> &broadcast, const std::vector<GeTensorDesc> &broadcast_desc,
                       const DfGraphPtr &broadcast_graph, std::vector<::ge::Operator> broadcast_input);
-  void SetupParamInitSubGraph(const TensorOrderMap &tensors, const std::vector<::ge::Operator> *init_input);
+  void SetupParamInitSubGraph();
   void DrawParamInitSubGraph(const std::string &name, const AnfNodePtr &it);
 
-  DfGraphPtr GetComputeGraph();
   DfGraphPtr GetInitGraph();
-  std::vector<std::string> GetInitDataNames() const { return init_data_names_; }
+  DfGraphPtr GetComputeGraph();
   DfGraphPtr GetSaveCheckpointGraph();
   DfGraphPtr GetBroadcastGraph();
   int ErrCode() const { return static_cast<int>(error_); }
@@ -218,7 +174,7 @@ class DfGraphConvertor {
   void UpdateConstOpDesc(const AnfNodePtr &it, const OperatorPtr &op) const;
   void AddGraphConstInput(const OperatorPtr &op);
   AnfNodePtr ParseLoadInput(const CNodePtr &cnode) const;
-  void SetGraphInputs(std::vector<Operator> *inputs);
+  void SetGraphInputs(std::vector<Operator> *inputs, std::vector<OperatorPtr> *input_datas);
   void TransformConstOp(const CNodePtr &node, const AnfNodePtr &pred);
   AnfNodePtr GetRealInputNode(const CNodePtr &node, const AnfNodePtr &input);
 
@@ -266,7 +222,7 @@ class DfGraphConvertor {
 
   std::shared_ptr<AnfGraph> anf_graph_{nullptr};
   std::shared_ptr<DfGraph> df_graph_{nullptr};
-  std::shared_ptr<DfGraph> init_graph_{nullptr};
+  std::shared_ptr<DfGraph> init_graph_{nullptr};  // for loop var
   std::shared_ptr<DfGraph> save_ckp_graph_{nullptr};
   std::shared_ptr<DfGraph> restore_ckp_graph_{nullptr};
   std::shared_ptr<DfGraph> broadcast_graph_{nullptr};
@@ -279,6 +235,7 @@ class DfGraphConvertor {
   mindspore::HashMap<AnfNode *, std::shared_ptr<std::vector<AnfNodePtr>>> branch_input_handle_cache_;
   mindspore::HashMap<std::string, AnfNodePtr> params_;
   mindspore::HashMap<std::string, OperatorPtr> vars_;
+  std::vector<OperatorPtr> ref_datas_;
   std::vector<std::pair<::ge::Operator, std::string>> graph_outputs_;
   std::vector<AnfNodePtr> graph_anf_outputs_;
   std::vector<OperatorPtr> graph_const_inputs_;

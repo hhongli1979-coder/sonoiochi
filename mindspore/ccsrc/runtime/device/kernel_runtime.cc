@@ -45,7 +45,7 @@ namespace mindspore {
 namespace device {
 constexpr size_t kAtomicCleanInputSize = 2;
 namespace {
-std::vector<AnfNodePtr> GetGraphInputs(const session::KernelGraph &graph) {
+std::vector<AnfNodePtr>  GetGraphInputs(const session::KernelGraph &graph) {
   auto graph_inputs = graph.inputs();
   std::vector<AnfNodePtr> result(graph_inputs.begin(), graph_inputs.end());
   std::set<AnfNodePtr> inputs_set(graph_inputs.begin(), graph_inputs.end());

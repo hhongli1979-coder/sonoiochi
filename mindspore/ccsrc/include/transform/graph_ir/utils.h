@@ -83,7 +83,6 @@ BACKEND_EXPORT void GenerateCheckpointGraph(const DfGraphConvertorPtr &converter
 BACKEND_EXPORT int ErrCode(const DfGraphConvertorPtr &converter);
 
 BACKEND_EXPORT DfGraphPtr GetComputeGraph(const DfGraphConvertorPtr &converter);
-BACKEND_EXPORT DfGraphPtr GetInitGraph(const DfGraphConvertorPtr &converter);
 BACKEND_EXPORT DfGraphPtr GetSaveCheckpointGraph(const DfGraphConvertorPtr &converter);
 BACKEND_EXPORT DfGraphPtr GetBroadcastGraph(const DfGraphConvertorPtr &converter);
 
@@ -95,6 +94,9 @@ Status RunGraph(const std::shared_ptr<GraphRunner> &runner, const RunOptions &op
 
 Status RunGraphAsync(const std::shared_ptr<GraphRunner> &runner, const RunOptions &options,
                      const std::vector<GeTensorPtr> &inputs, std::vector<GeTensorPtr> *outputs);
+
+Status RunGraphWithStreamAsync(const std::shared_ptr<GraphRunner> &runner, const RunOptions &options, void *stream,
+                               const std::vector<GeTensor> &inputs, std::vector<GeTensor> *outputs);
 
 transform::Status CompileDatasetGraph(const DatasetGraphParam &param, const std::string &phase = "dataset");
 }  // namespace transform
