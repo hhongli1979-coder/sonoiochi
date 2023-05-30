@@ -105,7 +105,7 @@ void CacheForGraphOutputs(const OpCompilerInfoPtr &op_compiler_info,
 
     auto xnode = GetGraphMapToXNode(*graph_map_to_cache, item_with_index.first);
     MS_EXCEPTION_IF_NULL(xnode);
-    op_compiler_info->outputs_[xnode] = item_with_index.second;
+    op_compiler_info->outputs_.emplace_back(xnode, item_with_index.second);
   }
 }
 

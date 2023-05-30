@@ -56,9 +56,8 @@ struct OpCompilerInfo {
   DeviceContext *device_context_;
   bool need_erase_;
   std::vector<XNodePtr> inputs_;
-  std::map<XNodePtr, size_t> outputs_;
+  std::vector<std::pair<XNodePtr, size_t>> outputs_;
   std::map<XNodePtr, tensor::TensorPtr> value_map_to_tensor_;
-  std::vector<PrimitivePtr> prim_list_;
   XNodePtrList xnode_list_;
 };
 using OpCompilerInfoPtr = std::shared_ptr<OpCompilerInfo>;
