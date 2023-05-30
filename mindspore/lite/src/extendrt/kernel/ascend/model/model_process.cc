@@ -28,6 +28,9 @@ namespace acl {
 namespace {
 constexpr size_t kBatchSizeNum = 1;
 constexpr size_t kImageSizeHwNum = 2;
+constexpr size_t kMaxSharedMem = 10179869184;
+constexpr size_t kByteSize = 1024;
+std::mutex mtx_acl_allocator_;
 }  // namespace
 static TypeId TransToDataType(aclDataType data_type) {
   static const std::map<aclDataType, enum TypeId> data_type_map = {
@@ -44,6 +47,27 @@ static TypeId TransToDataType(aclDataType data_type) {
   } else {
     return it->second;
   }
+}
+
+AclAllocator *AclAllocator::GetInstance() {
+  std::unique_lock<std::mutex> l(mtx_acl_allocator_);
+  static AclAllocator instance;
+  return &instance;
+}
+
+std::pair<void *, size_t> AclAllocator::GetShareMem() {
+  std::unique_lock<std::mutex> l(mtx_acl_allocator_);
+  if (first_) {
+    first_ = false;
+    work_size_ = kMaxSharedMem;
+    auto acl_ret = aclrtMalloc(&work_addr_, work_size_, ACL_MEM_MALLOC_NORMAL_ONLY);
+    if (acl_ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "aclrtMalloc failed, error_ret = " << acl_ret;
+      return std::make_pair(nullptr, 0);
+    }
+    return std::make_pair(work_addr_, work_size_);
+  }
+  return std::make_pair(work_addr_, work_size_);
 }
 
 static std::string ShapeToString(const std::vector<int64_t> &shape) {
@@ -472,10 +496,40 @@ bool ModelProcess::Load(const void *om_data, size_t om_data_size) {
   }
   MS_LOG(INFO) << "Start load model model.";
   // model load model
-  auto acl_ret = aclmdlLoadFromMem(om_data, om_data_size, &model_id_);
-  if (acl_ret != ACL_ERROR_NONE) {
-    MS_LOG(ERROR) << "Call aclmdlLoadFromMem failed, ret = " << acl_ret;
-    return false;
+  auto env = std::getenv("use_share");
+  if (env != nullptr && env[0] == '1') {
+    auto mem_pair = AclAllocator::GetInstance()->GetShareMem();
+    size_t work_size = 0;
+    size_t weight_size = 0;
+    auto acl_ret = aclmdlQuerySizeFromMem(om_data, om_data_size, &work_size, &weight_size);
+    if (acl_ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "Call aclmdlQuerySizeFromMem failed, ret = " << acl_ret;
+      return false;
+    }
+    if (mem_pair.second < work_size || mem_pair.first == nullptr) {
+      MS_LOG(ERROR) << "work size is wrong, work size: " << work_size << " | malloc size: " << mem_pair.second;
+      return false;
+    }
+    void *weight_addr = nullptr;
+    acl_ret = aclrtMalloc(&weight_addr, weight_size, ACL_MEM_MALLOC_NORMAL_ONLY);
+    if (acl_ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "aclrtMalloc failed, error_ret = " << acl_ret;
+      return false;
+    }
+    acl_ret =
+      aclmdlLoadFromMemWithMem(om_data, om_data_size, &model_id_, mem_pair.first, work_size, weight_addr, weight_size);
+    if (acl_ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "aclmdlLoadFromMemWithMem failed, error_ret = " << acl_ret;
+      return false;
+    }
+    MS_LOG(ERROR) << "work size: " << work_size / kByteSize / kByteSize
+                  << " MB, weight size: " << weight_size / kByteSize / kByteSize << " MB";
+  } else {
+    auto acl_ret = aclmdlLoadFromMem(om_data, om_data_size, &model_id_);
+    if (acl_ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "Call aclmdlLoadFromMem failed, ret = " << acl_ret;
+      return false;
+    }
   }
   // model init model resource
   if (!PreInitModelResource()) {
@@ -899,6 +953,7 @@ bool ModelProcess::ResetDynamicOutputTensor(const std::vector<KernelTensorPtr> &
 
 bool ModelProcess::PredictFromHost(const std::vector<KernelTensorPtr> &inputs,
                                    const std::vector<KernelTensorPtr> &outputs) {
+  MS_LOG(INFO) << "PredictFromHost start..";
   if (!loaded_) {
     MS_LOG(ERROR) << "Model has not been loaded";
     return false;
@@ -907,17 +962,20 @@ bool ModelProcess::PredictFromHost(const std::vector<KernelTensorPtr> &inputs,
     MS_LOG(ERROR) << "Check or init input failed";
     return false;
   }
+  MS_LOG(INFO) << "PredictFromHost start..";
   if (!CheckAndInitOutput(outputs)) {
     MS_LOG(ERROR) << "Check output tensor failed";
     return false;
   }
-
+  MS_LOG(INFO) << "PredictFromHost start..";
   aclError acl_ret;
   auto env = std::getenv("GLOG_v");
   if (env != nullptr && env[0] == '1') {
     struct timeval start_time;
     struct timeval end_time;
     (void)gettimeofday(&start_time, nullptr);
+    std::unique_lock<std::mutex> l(mtx_acl_allocator_);
+    MS_LOG(ERROR) << "=== aclmdlExecute start ====";
     acl_ret = aclmdlExecute(model_id_, inputs_, outputs_);
     (void)gettimeofday(&end_time, nullptr);
     constexpr uint64_t kUSecondInSecond = 1000000;
@@ -926,7 +984,10 @@ bool ModelProcess::PredictFromHost(const std::vector<KernelTensorPtr> &inputs,
       (kUSecondInSecond * static_cast<uint64_t>(start_time.tv_sec) + static_cast<uint64_t>(start_time.tv_usec));
     MS_LOG(INFO) << "Model execute in " << cost << " us";
   } else {
+    std::unique_lock<std::mutex> l(mtx_acl_allocator_);
+    MS_LOG(ERROR) << "=== aclmdlExecute start ====";
     acl_ret = aclmdlExecute(model_id_, inputs_, outputs_);
+    MS_LOG(ERROR) << "=== aclmdlExecute end ====";
   }
   if (acl_ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Execute Model Failed, ret = " << acl_ret;
@@ -937,7 +998,9 @@ bool ModelProcess::PredictFromHost(const std::vector<KernelTensorPtr> &inputs,
     if (!ret) {
       return false;
     }
+    MS_LOG(INFO) << "ResetDynamicOutputTensor success.";
   }
+  MS_LOG(INFO) << "GetOutputs start";
   if (!GetOutputs(outputs)) {
     MS_LOG(ERROR) << "Build outputs failed";
     return false;
@@ -955,6 +1018,7 @@ bool ModelProcess::GetOutputs(const std::vector<KernelTensorPtr> &outputs) {
       MS_LOG(WARNING) << "Output device add is nullptr.";
       continue;
     }
+    MS_LOG(INFO) << "GetOutputs..";
     auto host_data = output->GetHostData();
     if (host_data && host_data->addr && !is_run_on_device_) {
       if (host_data->size != output_info.buffer_size) {
@@ -962,6 +1026,7 @@ bool ModelProcess::GetOutputs(const std::vector<KernelTensorPtr> &outputs) {
                       << output_info.buffer_size << ", output shape: " << output_info.dims;
         return false;
       }
+      MS_LOG(INFO) << "aclrtMemcpy start..";
       auto ret =
         aclrtMemcpy(host_data->addr, host_data->size, output_info.cur_device_data, output_info.buffer_size, kind);
       if (ret != ACL_ERROR_NONE) {
@@ -969,8 +1034,10 @@ bool ModelProcess::GetOutputs(const std::vector<KernelTensorPtr> &outputs) {
                       << " to host failed, memory size " << output_info.buffer_size;
         return false;
       }
+      MS_LOG(INFO) << "aclrtMemcpy success..";
     }
   }
+  MS_LOG(INFO) << "GetOutputs success..";
   return true;
 }
 }  // namespace acl
