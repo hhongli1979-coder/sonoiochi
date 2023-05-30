@@ -21,6 +21,13 @@
 #include "tools/optimizer/common/pattern_process_pass_extends.h"
 
 namespace mindspore::opt {
+/*
+ *  Add     Add             AddFusion   AddFusion
+ *    \     /                   \          /
+ *     Concat      ====>         \        /
+ *       |                        \      /
+ *   Activation                    Concat
+ */
 class AddConcatActivationFusion : public LitePatternProcessPass {
  public:
   explicit AddConcatActivationFusion(bool multigraph = true, const std::string &name = "AddConcatActivationFusion")

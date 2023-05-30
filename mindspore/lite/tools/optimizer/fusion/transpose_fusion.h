@@ -24,6 +24,19 @@
 
 namespace mindspore {
 namespace opt {
+/*
+ * 1.
+ *            Conv2DFusion                 Conv2DFusion
+ *                 |                            |
+ *             Transpose    ====>    Activation/BN/Scale/BiasAdd
+ *                 |                            |
+ *    Activation/BN/Scale/BiasAdd           Transpose
+ *
+ * 2. Adjust axis:
+ *    Softmax/Scale             Transpose
+ *          |        ====>          |
+ *      Transpose             Softmax/Scale
+ */
 class TransposeFusion : public MultiplePatternProcessPass {
  public:
   explicit TransposeFusion(const std::string &name = "TransposeFusion", bool multigraph = true)
@@ -36,13 +49,13 @@ class TransposeFusion : public MultiplePatternProcessPass {
   std::unordered_map<std::string, VectorRef> DefinePatterns() const override;
 
  private:
-  VectorRef DefineBNPattern() const;
-  VectorRef DefineActivationPattern() const;
-  VectorRef DefineActivationscalePattern() const;
+  VectorRef DefineConvBNPattern() const;
+  VectorRef DefineConvActivationPattern() const;
+  VectorRef DefineConvScalePattern() const;
   VectorRef DefineScalePattern() const;
   VectorRef DefineSoftmaxPattern() const;
   VectorRef DefineTransTransPattern() const;
-  VectorRef DefineBiasAddPattern() const;
+  VectorRef DefineConvBiasAddPattern() const;
   AnfNodePtr TransTransFusion(const FuncGraphPtr &func_graph, const mindspore::AnfNodePtr &node) const;
   int AdjustAxis(const mindspore::AnfNodePtr &node) const;
 };

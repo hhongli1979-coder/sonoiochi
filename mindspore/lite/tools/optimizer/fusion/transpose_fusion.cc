@@ -44,7 +44,7 @@ bool IsSoftmaxNode(const BaseRef &n) {
   return false;
 }
 
-VectorRef TransposeFusion::DefineBNPattern() const {
+VectorRef TransposeFusion::DefineConvBNPattern() const {
   auto is_transpose = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
   MS_CHECK_TRUE_RET(is_transpose != nullptr, {});
   auto is_conv = std::make_shared<CondVar>(IsConvNode);
@@ -64,7 +64,7 @@ VectorRef TransposeFusion::DefineBNPattern() const {
   return bn_ref;
 }
 
-VectorRef TransposeFusion::DefineActivationscalePattern() const {
+VectorRef TransposeFusion::DefineConvScalePattern() const {
   auto is_transpose = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
   MS_CHECK_TRUE_RET(is_transpose != nullptr, {});
   auto is_conv = std::make_shared<CondVar>(IsConvNode);
@@ -82,7 +82,7 @@ VectorRef TransposeFusion::DefineActivationscalePattern() const {
   return sclae_ref;
 }
 
-VectorRef TransposeFusion::DefineActivationPattern() const {
+VectorRef TransposeFusion::DefineConvActivationPattern() const {
   auto is_transpose = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
   MS_CHECK_TRUE_RET(is_transpose != nullptr, {});
   auto is_conv = std::make_shared<CondVar>(IsConvNode);
@@ -96,7 +96,7 @@ VectorRef TransposeFusion::DefineActivationPattern() const {
   return act_ref;
 }
 
-VectorRef TransposeFusion::DefineBiasAddPattern() const {
+VectorRef TransposeFusion::DefineConvBiasAddPattern() const {
   auto is_transpose = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
   MS_CHECK_TRUE_RET(is_transpose != nullptr, {});
   auto is_conv = std::make_shared<CondVar>(IsConvNode);
@@ -147,10 +147,10 @@ VectorRef TransposeFusion::DefineTransTransPattern() const {
 
 std::unordered_map<std::string, VectorRef> TransposeFusion::DefinePatterns() const {
   std::unordered_map<std::string, VectorRef> patterns;
-  patterns["BNPatternName"] = DefineBNPattern();
-  patterns["ActivationPatternName"] = DefineActivationPattern();
-  patterns["BiasAddPatternName"] = DefineBiasAddPattern();
-  patterns["ScalePatternName"] = DefineActivationscalePattern();
+  patterns["ConvBNPatternName"] = DefineConvBNPattern();
+  patterns["ConvActivationPatternName"] = DefineConvActivationPattern();
+  patterns["ConvBiasAddPatternName"] = DefineConvBiasAddPattern();
+  patterns["ConvScalePatternName"] = DefineConvScalePattern();
   patterns["TransScalePatternName"] = DefineScalePattern();
   patterns["TransSoftmaxPatternName"] = DefineSoftmaxPattern();
   patterns["TransTransPatternName"] = DefineTransTransPattern();

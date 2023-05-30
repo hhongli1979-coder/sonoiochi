@@ -25,7 +25,17 @@
 
 namespace mindspore {
 namespace opt {
-/// fuse hard swish into one operator
+/* fuse hard swish into one operator
+ *      tensor    const_data:3
+ *       \   \     /
+ *        \    Add
+ *         \    |                                tensor
+ *          \  ReLU6            ====>              |
+ *           \   /                             HardSwish
+ *            Mul  const_data:6
+ *             \   /
+ *              Div
+ */
 class HardSwishFusion : public LitePatternProcessPass {
  public:
   explicit HardSwishFusion(const std::string &name = "HardSwishFusion", bool multigraph = true)

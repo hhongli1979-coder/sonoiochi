@@ -23,6 +23,15 @@
 
 namespace mindspore {
 namespace opt {
+/* fusion Squeeze and Unsqueeze with same axis
+ *   Squeeze
+ *      |
+ *  BatchNorm          BatchNorm
+ *      |      ====>       |
+ *  Activation         Activation
+ *      |
+ *  Unsqueeze
+ */
 class SqueezeFusion : public LitePatternProcessPass {
  public:
   explicit SqueezeFusion(bool multigraph = true, const std::string &name = "SqueezeFusion")
