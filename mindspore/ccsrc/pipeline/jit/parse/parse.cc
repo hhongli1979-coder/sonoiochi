@@ -324,7 +324,7 @@ bool TransformParallelCallMiddleToLatter(const FuncGraphPtr &middle_call_graph,
   AnfNodePtr new_middle_graph_output = nullptr;
   if (middle_graph_output_cnode_size == output_inputs_num) {  // Only one argument.
     new_middle_graph_output = middle_graph_output_cnode->input(1);
-  } else {  // More than one argument, pack them with tuple.
+  } else {                                                    // More than one argument, pack them with tuple.
     use_arguments_pack = true;
     middle_graph_output_cnode->set_input(0, NewValueNode(prim::kPrimMakeTuple));
     new_middle_graph_output = middle_graph_output_cnode;
@@ -408,6 +408,17 @@ bool CheckMiddleGraphOutputPyInterpret(
   }
 
   return false;
+}
+
+void SetControlFlowBlockMixedPrecisionFlag(const FunctionBlockPtr &block, const FunctionBlockPtr &control_flow_block) {
+  MS_EXCEPTION_IF_NULL(block->func_graph());
+  MS_EXCEPTION_IF_NULL(control_flow_block->func_graph());
+  if (block->func_graph()->has_flag(GRAPH_FLAG_MIX_PRECISION_FP16)) {
+    control_flow_block->func_graph()->set_flag(GRAPH_FLAG_MIX_PRECISION_FP16, true);
+  }
+  if (block->func_graph()->has_flag(GRAPH_FLAG_MIX_PRECISION_FP32)) {
+    control_flow_block->func_graph()->set_flag(GRAPH_FLAG_MIX_PRECISION_FP32, true);
+  }
 }
 }  // namespace
 
@@ -2026,6 +2037,10 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
     after_block = MakeFunctionBlock(*this);
   }
 
+  SetControlFlowBlockMixedPrecisionFlag(block, true_block);
+  SetControlFlowBlockMixedPrecisionFlag(block, false_block);
+  SetControlFlowBlockMixedPrecisionFlag(block, after_block);
+
   if (MsContext::GetInstance()->backend_policy() != "ge") {
     // For backends excludes 'ge', it can handle multi graph call, use this flag to
     // generate call not inline `after_block` graph to reduce if by if switch expansion.
@@ -2128,6 +2143,9 @@ FunctionBlockPtr Parser::ParseWhile(const FunctionBlockPtr &block, const py::obj
     TraceGuard guard(std::make_shared<TraceWhileAfter>(block->func_graph()->debug_info()));
     after_block = MakeFunctionBlock(*this);
   }
+
+  SetControlFlowBlockMixedPrecisionFlag(block, body_block);
+  SetControlFlowBlockMixedPrecisionFlag(block, after_block);
 
   std::string block_name = "outside of 'while'";
   block->set_block_name(block_name);
@@ -2329,6 +2347,9 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
     after_block = MakeFunctionBlock(*this);
   }
   MS_EXCEPTION_IF_NULL(after_block);
+  SetControlFlowBlockMixedPrecisionFlag(block, body_block);
+  SetControlFlowBlockMixedPrecisionFlag(block, after_block);
+
   after_block->AddPrevBlock(header_block);
   block->Jump(header_block, {NewValueNode(static_cast<int64_t>(0))});
   body_block->Mature();
@@ -2425,6 +2446,9 @@ FunctionBlockPtr Parser::ParseForRepeat(const FunctionBlockPtr &block, const py:
     after_block = MakeFunctionBlock(*this);
   }
   MS_EXCEPTION_IF_NULL(after_block);
+  SetControlFlowBlockMixedPrecisionFlag(block, body_block);
+  SetControlFlowBlockMixedPrecisionFlag(block, after_block);
+
   after_block->AddPrevBlock(header_block);
   block->Jump(header_block, {iter_node, NewValueNode(static_cast<int64_t>(0))});
   body_block->Mature();
