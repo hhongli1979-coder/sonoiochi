@@ -4473,6 +4473,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         _index_put = tensor_operator_registry.get('index_put')(0 if accumulate is False else 1)
         return _index_put(self, values, indices)
 
+        def _offload(self):
+            return Tensor_._offload(self)
+
 
 def _vm_compare(*args):
     """Implement `vm_compare` for tensor."""
