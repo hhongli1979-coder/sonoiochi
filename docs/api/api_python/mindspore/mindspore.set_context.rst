@@ -95,7 +95,7 @@ mindspore.set_context
           - 1：运行时会输出图编译过程中生成的一些中间文件。
           - True或2：生成更多后端流程相关的ir文件。
           - 3：生成可视化计算图和更多详细的前端ir图。
-          
+
           当 `save_graphs` 属性设为1、2、3或者True时， `save_graphs_path` 属性用于设置中间编译图的存储路径。默认情况下，计算图保存在当前目录下。
         - **save_graphs_path** (str) - 表示保存计算图的路径。默认值："."。如果指定的目录不存在，系统将自动创建该目录。在分布式训练中，图形将被保存到 `save_graphs_path/rank_${rank_id}/` 目录下。 `rank_id` 为集群中当前设备的ID。
         - **enable_dump** (bool) - 此参数已弃用，将在下一版本中删除。
@@ -184,6 +184,7 @@ mindspore.set_context
             - allow_mix_precision_bf16: 自动混合精度，针对全网算子，按照内置的优化策略，自动将部分算子的精度降低到bfloat16。
 
           - **jit_compile** (bool): 表示是否选择在线编译。默认值：以CANN设置的默认值为准。当设置为False时，优先选择系统中已经编译好的算子二进制文件，提升编译性能。
+          - **atomic_clean_policy** (int): 表示清理网络中atomic算子占用的内存的策略。默认值：以CANN设置的默认值为准。当设置为 ``0`` 时，集中清理网络中所有atomic算子占用的内存；当设置为 ``1`` 时，不集中清理内存，对网络中每一个atomic算子进行单独清零。当网络中内存超限时，可以尝试此种清理方式，但可能会导致一定的性能损耗。
 
     异常：
         - **ValueError** - 输入key不是上下文中的属性。
