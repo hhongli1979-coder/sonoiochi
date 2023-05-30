@@ -23,6 +23,12 @@
 
 namespace mindspore {
 namespace opt {
+std::vector<std::string> HistogramFixedWidthFusion::MustExistPrimitiveName() const {
+  std::vector<std::string> ret;
+  ret.emplace_back(prim::kPrimHistogramFixedWidth->name());
+  return ret;
+}
+
 const BaseRef HistogramFixedWidthFusion::DefinePattern() const {
   VarPtr Xs = std::make_shared<SeqVar>();
   return VectorRef({prim::kPrimHistogramFixedWidth, Xs});

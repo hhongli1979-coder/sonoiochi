@@ -28,10 +28,20 @@ namespace mindspore {
 namespace transform {
 class GeAdapterInfo;
 
+struct OriginCacheInfo {
+  bool need_update_shape;
+  ShapeVector shape;
+  std::string format;
+  OriginCacheInfo() {
+    need_update_shape = false;
+  }
+};
+
 class AclHelper {
  public:
   // Check is data layout unchanged format.
   static bool CheckDefaultSupportFormat(const string &format);
+  static bool IsPrintDebugString();
 
   // Kernel select by ge_ir.
   static KernelType GetKernelInfoByInputs(const CNodePtr &cnode, const std::shared_ptr<GeAdapterInfo> &info);

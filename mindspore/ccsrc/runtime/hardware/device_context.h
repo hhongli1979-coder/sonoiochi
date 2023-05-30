@@ -245,6 +245,7 @@ class BACKEND_EXPORT KernelExecutor {
   // Unify the MindIR, the default behavior uses the common unified MindIR.
   virtual void UnifyMindIR(const KernelGraphPtr &graph) const;
   virtual void AddMindIRPass(const KernelGraphPtr &graph) const {};
+  virtual void AddMindIRPassToOptimizer(const std::shared_ptr<opt::GraphOptimizer> &opt) const {};
 
   // Get rank id for distributed training.
   virtual uint32_t GetRankID() const { return 0; }

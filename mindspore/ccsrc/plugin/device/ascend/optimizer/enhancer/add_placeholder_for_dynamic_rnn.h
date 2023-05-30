@@ -29,6 +29,9 @@ class InsertPlaceholderForDynamicRNN : public PatternProcessPass {
   ~InsertPlaceholderForDynamicRNN() override = default;
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &) const override;
+
+ private:
+  std::vector<std::string> MustExistPrimitiveName() const override;
 };
 }  // namespace opt
 }  // namespace mindspore

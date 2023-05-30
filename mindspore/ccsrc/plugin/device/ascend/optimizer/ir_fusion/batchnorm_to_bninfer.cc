@@ -85,6 +85,12 @@ CNodePtr BatchNorm2BNInfer::CreateBNInfer(const FuncGraphPtr &graph, const CNode
   return new_node;
 }
 
+std::vector<std::string> BatchNorm2BNInfer::MustExistPrimitiveName() const {
+  std::vector<std::string> ret;
+  ret.emplace_back(prim::kPrimBatchNorm->name());
+  return ret;
+}
+
 const BaseRef BatchNorm2BNInfer::DefinePattern() const {
   VarPtr Xs = std::make_shared<SeqVar>();
   VarPtr Y = std::make_shared<Var>();

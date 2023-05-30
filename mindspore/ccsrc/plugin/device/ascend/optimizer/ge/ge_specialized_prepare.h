@@ -33,6 +33,7 @@ class GeTensorArrayPrepare : public PatternProcessPass {
   // Add a const input with value `size` to TensorArray node
   static void TransformTASizeFromAttrToInput(const AnfNodePtr &node);
   static void InsertFlowOutputToTA(const AnfNodePtr &node);
+  std::vector<std::string> MustExistPrimitiveName() const override;
 };
 }  // namespace opt
 }  // namespace mindspore

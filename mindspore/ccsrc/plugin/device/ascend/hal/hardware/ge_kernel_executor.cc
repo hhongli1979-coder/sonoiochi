@@ -50,22 +50,22 @@ using mindspore::profiler::ascend::MemoryProfiling;
 namespace mindspore::device::ascend {
 namespace {
 std::pair<KernelType, std::vector<std::shared_ptr<kernel::KernelBuildInfo>>> QueryKernelType(const AnfNodePtr &node) {
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list{};
+  kernel::HostMetadataInfo(cnode, &kernel_info_list);
+  if (!kernel_info_list.empty()) {
+    return {KernelType::HOST_KERNEL, kernel_info_list};
+  }
   auto kernel_type = transform::AclHelper::GetKernelInfoFromGe(node);
   if (kernel_type != KernelType::UNKNOWN_KERNEL_TYPE) {
     return {kernel_type, {}};
   }
   MS_EXCEPTION_IF_NULL(node);
-  auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list{};
   opt::ConvertAttrAndInputBeforeAicpuKernelSelect(cnode);
   kernel::AicpuMetadataInfo(cnode, &kernel_info_list);
   if (!kernel_info_list.empty()) {
     return {KernelType::AICPU_KERNEL, kernel_info_list};
-  }
-  kernel::HostMetadataInfo(cnode, &kernel_info_list);
-  if (!kernel_info_list.empty()) {
-    return {KernelType::HOST_KERNEL, kernel_info_list};
   }
   return {KernelType::UNKNOWN_KERNEL_TYPE, {}};
 }
@@ -236,6 +236,10 @@ void GeKernelExecutor::UnifyMindIR(const KernelGraphPtr &graph) const {
 
 void GeKernelExecutor::AddMindIRPass(const KernelGraphPtr &graph) const {
   AscendGraphOptimization::GetInstance().AscendMindIRPass(graph);
+}
+
+void GeKernelExecutor::AddMindIRPassToOptimizer(const std::shared_ptr<opt::GraphOptimizer> &opt) const {
+  AscendGraphOptimization::GetInstance().AddAscendUnifyMindIRPass(opt);
 }
 
 void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {

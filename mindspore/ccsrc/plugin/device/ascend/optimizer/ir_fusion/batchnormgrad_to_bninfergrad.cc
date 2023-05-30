@@ -107,6 +107,12 @@ bool NeedFusion(const FuncGraphPtr &graph, const AnfNodePtr &node, CNodePtr *bat
 }
 }  // namespace
 
+std::vector<std::string> BatchNormGrad2BNInferGrad::MustExistPrimitiveName() const {
+  std::vector<std::string> ret;
+  ret.emplace_back(prim::kPrimBatchNormGrad->name());
+  return ret;
+}
+
 const BaseRef BatchNormGrad2BNInferGrad::DefinePattern() const {
   VarPtr Xs = std::make_shared<SeqVar>();
   VarPtr Y = std::make_shared<Var>();

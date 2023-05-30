@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/kernel/acl/acl_kernel_mod.h"
-#include <functional>
 #include <algorithm>
 #include <vector>
 #include <map>
@@ -40,80 +39,74 @@ std::string MsTensorDescString(const TensorParams &param) {
 }  // namespace
 
 void AclKernelMod::GetInputInfo(const std::vector<KernelTensorPtr> &inputs) {
-  if (input_device_formats_.size() != inputs.size()) {
-    MS_LOG(EXCEPTION) << "Acl kernel's input size is not equal with format's size:" << input_device_formats_.size()
-                      << " - input's size:" << inputs.size();
+  if (input_params_.size() != inputs.size()) {
+    MS_LOG(EXCEPTION) << "Acl kernel's input size is not equal with acl param's size:" << input_params_.size()
+                      << " - input's size:" << inputs.size() ;
   }
 
   std::string format = transform::AclHelper::GetFormatFromAttr(primitive_ptr_);
 
-  size_t idx = 0;
-  for (auto &input : inputs) {
+  for (size_t i = 0; i < input_params_.size(); i ++) {
+    auto& input = inputs[i];
     MS_EXCEPTION_IF_NULL(input);
-    TensorParams params;
-    auto device_type = input_device_types_[idx];
-    params.data_type = device_type;
+    auto &params = input_params_[i];
     auto shape = input->GetShapeVector();
     if (!IsValidShape(shape)) {
       // early stop if any input shape contains -1/-2, which means input shape is dynamic
       MS_LOG(EXCEPTION) << "In Resize function, input shape must be valid!";
     }
+    params.ori_shape = shape;
     if (!format.empty()) {
       params.ori_format = format;
     } else {
       params.ori_format =
-        transform::AclHelper::ConvertOriginShapeAndFormat(kernel_name_, idx, input_device_formats_[idx], &shape);
+        transform::AclHelper::ConvertOriginShapeAndFormat(kernel_name_, i, params.dev_format, &shape);
     }
-
-    params.ori_shape = shape;
-    params.dev_format = input_device_formats_[idx];
-    auto groups = transform::AclHelper::GetFracZGroupFromAttr(primitive_ptr_);
-    params.dev_shape = trans::TransShapeToDevice(shape, params.dev_format, device_type, groups);
-    (void)input_params_.emplace_back(params);
-    ++idx;
+    if (!params.is_default) {
+      auto groups = transform::AclHelper::GetFracZGroupFromAttr(primitive_ptr_);
+      params.dev_shape = trans::TransShapeToDevice(shape, params.dev_format, params.data_type, groups);
+    } else {
+      params.dev_shape = shape;
+    }
   }
 }
 
-int AclKernelMod::GetOutputInfo(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &outputs) {
+int AclKernelMod::GetOutputInfo(const std::vector<KernelTensorPtr> &outputs) {
   int ret = KRET_OK;
-  if (output_device_formats_.size() != outputs.size()) {
-    MS_LOG(EXCEPTION) << "Acl kernel's output size is not equal with format's size:" << output_device_formats_.size()
+  if (output_params_.size() != outputs.size()) {
+    MS_LOG(EXCEPTION) << "Acl kernel's output size is not equal with output param's size:" << output_params_.size()
                       << " - output's size:" << outputs.size();
   }
 
-  size_t idx = 0;
-  for (auto &output : outputs) {
+  for (size_t i = 0; i < output_params_.size(); i ++) {
+    auto& output = outputs[i];
     MS_EXCEPTION_IF_NULL(output);
-    TensorParams params;
-    auto device_type = output_device_types_[idx];
-    params.data_type = device_type;
-    size_t type_size = GetTypeByte(TypeIdToType(params.data_type));
+    auto &params = output_params_[i];
     size_t tensor_size = 0;
 
     auto shape = output->GetShapeVector();
     params.ori_format = shape.size() == kDim4 ? kOpFormat_NCHW : kOpFormat_DEFAULT;
+    if (!params.is_default) {
+      auto groups = transform::AclHelper::GetFracZGroupFromAttr(primitive_ptr_);
+      params.dev_shape = trans::TransShapeToDevice(shape, params.dev_format, params.data_type, groups);
+    } else {
+      params.dev_shape = shape;
+    }
     if (!IsValidShape(shape)) {
       shape = output->GetMaxShape();
       if (shape.empty()) {
-        auto primitive = base_operator->GetPrim();
-        MS_ERROR_IF_NULL(primitive);
-        MS_LOG(EXCEPTION) << "For " << primitive->name()
-                          << ", the max_shape should not be empty when input shape is known.";
+        MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", the max_shape should not be empty when input shape is known.";
       }
-      tensor_size = SizeOf(shape) * type_size;
+      tensor_size = SizeOf(shape) * params.type_size;
       ret = KRET_UNKNOWN_OUT_SHAPE;
     } else {
-      tensor_size =
-        shape.empty() ? type_size : std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
-      tensor_size = std::max(tensor_size, type_size);
+      tensor_size = params.dev_shape.empty() ? params.type_size
+                                             : std::accumulate(params.dev_shape.begin(), params.dev_shape.end(),
+                                                               params.type_size, std::multiplies<size_t>());
+      tensor_size = std::max(tensor_size, params.type_size);
     }
     params.ori_shape = shape;
-    params.dev_format = output_device_formats_[idx];
-    auto groups = transform::AclHelper::GetFracZGroupFromAttr(primitive_ptr_);
-    params.dev_shape = trans::TransShapeToDevice(shape, params.dev_format, device_type, groups);
-    (void)output_params_.emplace_back(params);
-    (void)output_size_list_.emplace_back(tensor_size);
-    ++idx;
+    output_size_list_[i] = tensor_size;
   }
   return ret;
 }
@@ -129,21 +122,35 @@ int AclKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector
   this->inputs_ = inputs;
   this->outputs_ = outputs;
 
-  input_size_list_.clear();
-  output_size_list_.clear();
-  workspace_size_list_.clear();
-  input_params_.clear();
-  output_params_.clear();
-  ms_attr_str_.clear();
-
   GetInputInfo(inputs);
-  ret = GetOutputInfo(base_operator, outputs);
+  ret = GetOutputInfo(outputs);
 
-  inputs_on_host_ = inputs_on_host;
+  if (ret == KRET_OK) {
+    input_to_host_array_.build(inputs_on_host);
+    MS_EXCEPTION_IF_NULL(converter_);
+    converter_->Reset();
+    converter_->ConvertToAclOpType(kernel_name_);
+    converter_->ResizeAclOpInputs(primitive_ptr_);
+    converter_->ConvertAttrToAclInput(primitive_ptr_->attrs(), kernel_name_, &input_to_host_array_);
+    if (!input_to_host_array_.empty()) {
+      converter_->ConvertInputToAclAttr(input_to_host_array_, kernel_name_);
+    }
+    if (transform::AclHelper::IsPrintDebugString()) {
+      ms_attr_str_.clear();
+      converter_->ConvertToAclAttr(primitive_ptr_->attrs(), kernel_name_, &ms_attr_str_);
+    } else {
+      converter_->ConvertToAclAttr(primitive_ptr_->attrs(), kernel_name_, nullptr);
+    }
+    converter_->SetRunnerSpecialInfo(kernel_name_, output_params_);
+  }
+
   return ret;
 }
 
 std::string AclKernelMod::DebugString() const {
+  if (!transform::AclHelper::IsPrintDebugString()) {
+    return "";
+  }
   std::stringstream ss;
   ss << "[MsLaunchInfo]OpType:" << kernel_name_ << std::endl;
   for (size_t i = 0; i < input_params_.size(); ++i) {
@@ -168,19 +175,9 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
     MS_LOG(ERROR) << "stream_ptr should not be nullptr.";
     return false;
   }
-
   MS_EXCEPTION_IF_NULL(converter_);
-  converter_->Reset();
-  converter_->ConvertToAclOpType(kernel_name_);
-  converter_->ResizeAclOpInputs(primitive_ptr_);
-  converter_->ConvertAttrToAclInput(primitive_ptr_->attrs(), kernel_name_, &inputs_on_host_);
-  converter_->ConvertToAclInput(primitive_ptr_, inputs_on_host_, inputs, input_params_);
+  converter_->ConvertToAclInput(primitive_ptr_, input_to_host_array_, inputs, input_params_);
   converter_->ConvertToAclOutput(kernel_name_, outputs, output_params_);
-  converter_->ConvertToAclAttr(primitive_ptr_->attrs(), kernel_name_, &ms_attr_str_);
-  if (!inputs_on_host_.empty()) {
-    converter_->ConvertInputToAclAttr(inputs_on_host_, kernel_name_);
-  }
-  converter_->SetRunnerSpecialInfo(kernel_name_, output_params_);
   // cppcheck-suppress unreadVariable
   auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
   MS_LOG(DEBUG) << this->DebugString();
@@ -201,10 +198,23 @@ void AclKernelMod::SetDeviceInfo(const std::vector<std::string> &input_device_fo
     MS_LOG(EXCEPTION) << "Acl kernel's output size is not equal with format's size:" << output_device_formats.size()
                       << " and type's size:" << output_device_types.size();
   }
-  input_device_formats_ = input_device_formats;
-  output_device_formats_ = output_device_formats;
-  input_device_types_ = input_device_types;
-  output_device_types_ = output_device_types;
+  input_params_.resize(input_device_formats.size());
+  for (size_t i = 0; i < input_device_formats.size(); i ++) {
+    input_params_[i].data_type = input_device_types[i];
+    input_params_[i].dev_format = input_device_formats[i];
+    input_params_[i].is_default = transform::AclHelper::CheckDefaultSupportFormat(input_device_formats[i]);
+    input_params_[i].type_size = GetTypeByte(TypeIdToType(input_params_[i].data_type));
+  }
+  input_size_list_.resize(input_device_formats.size(), 0);
+
+  output_params_.resize(output_device_formats.size());
+  for (size_t i = 0; i < output_device_formats.size(); i ++) {
+    output_params_[i].data_type = output_device_types[i];
+    output_params_[i].dev_format = output_device_formats[i];
+    output_params_[i].is_default = transform::AclHelper::CheckDefaultSupportFormat(output_device_formats[i]);
+    output_params_[i].type_size = GetTypeByte(TypeIdToType(output_params_[i].data_type));
+  }
+  output_size_list_.resize(output_device_formats.size(), 0);
 }
 
 std::vector<TaskInfoPtr> AclKernelMod::GenTask(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,

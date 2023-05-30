@@ -88,6 +88,12 @@ void GeTensorArrayPrepare::TransformTASizeFromAttrToInput(const AnfNodePtr &node
   ta_node->set_abstract(new_ta_abstract);
 }
 
+std::vector<std::string> GeTensorArrayPrepare::MustExistPrimitiveName() const {
+  std::vector<std::string> ret;
+  ret.emplace_back(prim::kPrimTensorArray->name());
+  return ret;
+}
+
 const BaseRef GeTensorArrayPrepare::DefinePattern() const {
   VarPtr seq_xs = std::make_shared<SeqVar>();
   return VectorRef({prim::kPrimTensorArray, seq_xs});

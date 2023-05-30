@@ -55,6 +55,9 @@ class TensorScatterAddFission : public TensorScatterFission {
 
  protected:
   ValueNodePtr GetScatterNdPrimNode() const override;
+
+ private:
+  std::vector<std::string> MustExistPrimitiveName() const override;
 };
 
 class TensorScatterSubFission : public TensorScatterFission {
@@ -66,6 +69,9 @@ class TensorScatterSubFission : public TensorScatterFission {
 
  protected:
   ValueNodePtr GetScatterNdPrimNode() const override;
+
+ private:
+  std::vector<std::string> MustExistPrimitiveName() const override;
 };
 
 class TensorScatterMaxFission : public TensorScatterFission {
@@ -77,6 +83,9 @@ class TensorScatterMaxFission : public TensorScatterFission {
 
  protected:
   ValueNodePtr GetScatterNdPrimNode() const override;
+
+ private:
+  std::vector<std::string> MustExistPrimitiveName() const override;
 };
 
 class TensorScatterMinFission : public TensorScatterFission {
@@ -88,6 +97,9 @@ class TensorScatterMinFission : public TensorScatterFission {
 
  protected:
   ValueNodePtr GetScatterNdPrimNode() const override;
+
+ private:
+  std::vector<std::string> MustExistPrimitiveName() const override;
 };
 }  // namespace opt
 }  // namespace mindspore
