@@ -85,7 +85,6 @@ class GradExecutor {
     return top_input_args_info_;
   }
 
-  inline bool need_renormalize() const { return need_renormalize_; }
   inline void set_top_cell(TopCellInfoPtr top_cell) { top_cell_ = std::move(top_cell); }
   inline bool grad_flag() const { return grad_flag_; }
   inline void set_grad_flag(bool flag) { grad_flag_ = flag; }
@@ -104,7 +103,6 @@ class GradExecutor {
   TopCellInfoPtr GetAlreadyRunTopCell(const std::string &already_run_cell_id) const;
   void GetPreRunTopCell(const prim::GradOperationPtr &grad, const py::object &obj, const py::args &args);
   void ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) const;
-  void AsyncProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) const;
   AnfNodePtr GetInput(const ValuePtr &v, const string &obj_id) const;
   AnfNodePtr GetParamInput(const ValuePtr &v, const std::string &id) const;
   void UpdateForwardTensorInfoInBpropGraph(const std::string &op_info, const ValuePtr &v) const;
@@ -143,18 +141,12 @@ class GradExecutor {
   void SetGradOrder(const std::string &obj_id);
   void SaveOutputNodeMap(const std::string &obj_id, const FrontendOpRunInfoPtr &op_run_info,
                          const CNodePtr &cnode) const;
-  void DoOpGrad(const FrontendOpRunInfoPtr &op_run_info, const CNodePtr &cnode, const ValuePtr &op_out) const;
-  void GradPynativeOp(const autograd::AutoGradCellImplPtr &auto_grad_cell_ptr,
-                      const autograd::GradParamPtr &grad_param) const;
-  void AsyncGradPynativeOp(const autograd::AutoGradCellImplPtr &auto_grad_cell_ptr,
-                           const autograd::GradParamPtr &grad_param) const;
-  void AsyncUpdateOutputNodeOfTopCell(const AnfNodePtr &output_node, const ValuePtr &cloned_value) const;
+  void DoOpGrad(const FrontendOpRunInfoPtr &op_run_info, const CNodePtr &cnode) const;
   AnfNodePtr GetRealInputNodeBySkipHook(const AnfNodePtr &input_node) const;
   void SetBpropGraphJitLevel(const py::object &obj) const;
   void ClearGlobalRes() const;
   void ClearGradRes();
   std::string GetAlreadyRunCellId(const std::string &cell_id) const;
-  bool FreeUselessTensors(const CNodePtr &cnode, const ValuePtrList &inputs, const ValuePtr &output) const;
 
   // Higher derivative
   inline bool IsNestedGrad() const { return grad_order_ > 1; }

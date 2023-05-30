@@ -245,20 +245,6 @@ tensor::TensorPtr Common::GetTensorFromParam(const AnfNodePtr &param_node) {
   return tensor_value;
 }
 
-void Common::SetForwardOutputFlag(const ValuePtr &v) {
-  MS_EXCEPTION_IF_NULL(v);
-  if (v->isa<tensor::Tensor>()) {
-    auto tensor_value = v->cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(tensor_value);
-    tensor_value->set_is_forward_output(true);
-  } else if (v->isa<ValueSequence>()) {
-    auto v_seq = v->cast<ValueSequencePtr>();
-    MS_EXCEPTION_IF_NULL(v_seq);
-    (void)std::for_each(v_seq->value().begin(), v_seq->value().end(),
-                        [](const ValuePtr &elem) { return SetForwardOutputFlag(elem); });
-  }
-}
-
 std::shared_ptr<PyNativeExecutor> Common::GetPyNativeExecutor() {
   const auto &executor = PyNativeExecutor::GetInstance();
   MS_EXCEPTION_IF_NULL(executor);
@@ -367,6 +353,17 @@ void Common::StubNodeToValue(const FrontendOpRunInfoPtr &op_run_info) {
   for (size_t i = 0; i < op_run_info->input_size; i++) {
     op_run_info->input_value[i] = StubNodeToValueInner(op_run_info->input_value[i]);
   }
+}
+
+ValueNodePtr Common::CreateValueNodeByValue(const ValuePtr &v, const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(v);
+  auto v_node = NewValueNode(v);
+  if (abs == nullptr) {
+    v_node->set_abstract(SetAbstractValueToAnyValue(v->ToAbstract()));
+  } else {
+    v_node->set_abstract(abs);
+  }
+  return v_node;
 }
 
 std::string PyParser::GetIdByPyObj(const py::object &obj) {

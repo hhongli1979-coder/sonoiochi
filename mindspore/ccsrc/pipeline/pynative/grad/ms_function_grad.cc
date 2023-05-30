@@ -140,17 +140,21 @@ void ModifyOutputNode(const FuncGraphPtr &func_graph) {
   func_graph->ClearUsedForwardNodes();
 }
 
-bool IsRealOp(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  const auto &prim = GetCNodePrimitive(node);
-  if (prim == nullptr) {
-    MS_LOG(EXCEPTION) << "Should be primitive, but: " << node->DebugString();
-  }
+bool IsRealOp(const PrimitivePtr &prim) {
+  MS_EXCEPTION_IF_NULL(prim);
   return kNotRealOP.find(prim->name()) == kNotRealOP.end();
 }
 
-void GetUsedCNodeInBpropGraph(const CNodePtr &cnode, const std::vector<size_t> &unused_inputs,
-                              AnfNodePtrList *node_list) {
+bool IsRealOp(const AnfNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  const auto &prim = GetCNodePrimitive(cnode);
+  if (prim == nullptr) {
+    return false;
+  }
+  return IsRealOp(prim);
+}
+
+void GetUsedCNodeInBpropGraph(const CNodePtr &cnode, const vector<size_t> &unused_inputs, AnfNodePtrList *node_list) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(node_list);
   // Check input used in single op bprop graph. For example,
@@ -465,17 +469,19 @@ FuncGraphPtr MsFunction::ProcessMsFunctionFuncGraph(const FuncGraphPtr &ms_func_
     }
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
-    if (!IsRealOp(cnode)) {
+    const auto &prim = GetCNodePrimitive(cnode);
+    if (prim == nullptr) {
+      MS_LOG(EXCEPTION) << "Should be primitive, but: " << node->DebugString();
+    }
+    if (!IsRealOp(prim)) {
       continue;
     }
     MS_LOG(DEBUG) << "Get cnode " << cnode->DebugString();
-    const auto &unused_inputs = BpropExpander().GetUnusedInputs(cnode);
-    if (!unused_inputs.empty() && unused_inputs.back() == INT_MAX) {
-      if (auto prim = GetCNodePrimitive(cnode);
-          prim == nullptr || kExpanderWhiteList.find(prim->name()) == kExpanderWhiteList.end()) {
-        MS_LOG(DEBUG) << "Prim is not support by expander";
-        return nullptr;
-      }
+    const auto &unused_inputs = BpropExpander().GetUnusedInputs(prim->name());
+    if (!unused_inputs.empty() && unused_inputs.back() == INT_MAX &&
+        kExpanderWhiteList.find(prim->name()) == kExpanderWhiteList.end()) {
+      MS_LOG(DEBUG) << "Prim " << prim->name() << " is not support by expander";
+      return nullptr;
     }
     GetUsedCNodeInBpropGraph(cnode, unused_inputs, &node_list);
   }
@@ -485,11 +491,9 @@ FuncGraphPtr MsFunction::ProcessMsFunctionFuncGraph(const FuncGraphPtr &ms_func_
   }
   for (const auto &cn : node_list) {
     auto out = pynative::PyNativeAlgo::Common::CreatOutputTensorValueByAbstract(cn->abstract());
-    auto v_node = NewValueNode(out);
-    v_node->set_abstract(cn->abstract());
     const auto &c_node = cn->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(c_node);
-    c_node->set_forward(v_node, "");
+    c_node->set_forward(PyNativeAlgo::Common::CreateValueNodeByValue(out, cn->abstract()), "");
   }
   auto clone_graph = BasicClone(ms_func_graph);
   ms_func_graph->set_used_forward_nodes(node_list);
