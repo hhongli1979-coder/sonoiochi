@@ -113,6 +113,8 @@ class TensorPy {
 
   static py::array SyncAsNumpy(const Tensor &tensor);
 
+  static void Offload(const Tensor &tensor);
+
   static py::array AsNumpy(const Tensor &tensor);
 
   // brief Get slice data as numpy of tensor which use persistent tensor data.
