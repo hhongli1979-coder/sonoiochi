@@ -1629,6 +1629,7 @@ class Model:
         predict_net = self._predict_network
         # Unlike the cases in build_train_network() and build_eval_network(), 'multi_subgraphs' is not set
         predict_net = self._check_network_mode(predict_net, False)
+        predict_net.phase = "export." + predict_net.phase
         predict_net.compile(*predict_data)
         return predict_net.parameter_layout_dict
 
