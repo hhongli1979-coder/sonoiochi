@@ -959,10 +959,10 @@ class AfterOptARewriter : public BaseRewriter {
     if (!allow_fallback_runtime) {
       return nullptr;
     }
-    const auto allow_inplace_ops = common::GetEnv("MS_DEV_FALLBACK_SUPPORT_LIST") == "1";
-    if (!allow_inplace_ops) {
-      return nullptr;
-    }
+    //const auto allow_inplace_ops = common::GetEnv("MS_DEV_FALLBACK_SUPPORT_LIST") == "1";
+    //if (!allow_inplace_ops) {
+    //  return nullptr;
+    //}
 
     const auto &fg = node->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
@@ -1404,7 +1404,7 @@ class AfterOptARewriter : public BaseRewriter {
                                            py_execute_input);
     }
     if (value->isa<ValueList>()) {
-      const auto allow_inplace_ops = common::GetEnv("MS_DEV_FALLBACK_SUPPORT_LIST") == "1";
+      /*const auto allow_inplace_ops = common::GetEnv("MS_DEV_FALLBACK_SUPPORT_LIST") == "1";
       if (!allow_inplace_ops) {
         if (py_execute_input) {
           return ValueListConvertPyExecute(fg, value_node, value);
@@ -1412,7 +1412,7 @@ class AfterOptARewriter : public BaseRewriter {
           return GetPyExecuteFromValueSequence(fg, value_node, value->cast<ValueSequencePtr>(), prim::kPrimMakeList,
                                                py_execute_input);
         }
-      }
+      }*/
       return RebuildValueList(fg, value_node);
     }
     if (value->isa<ValueDictionary>()) {

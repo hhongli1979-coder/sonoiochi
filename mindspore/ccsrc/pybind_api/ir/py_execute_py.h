@@ -174,8 +174,9 @@ class PyExecuteInitializer {
         const auto &infer_shape = std::make_shared<abstract::Shape>(tensor->shape());
         return abstract::MakeAbstract(infer_shape, tensor->Dtype());
       }
-      const auto allow_inplace_ops = common::GetEnv("MS_DEV_FALLBACK_SUPPORT_LIST") == "1";
-      if (allow_inplace_ops && py::isinstance<py::list>(output)) {
+      //const auto allow_inplace_ops = common::GetEnv("MS_DEV_FALLBACK_SUPPORT_LIST") == "1";
+      //if (allow_inplace_ops && py::isinstance<py::list>(output)) {
+      if (py::isinstance<py::list>(output)) {
         // Runtime can not handle real operator with nested output.
         // Hence, the abstract should be AbstractAny for nested sequence.
         ValuePtr converted_res = nullptr;
