@@ -1165,12 +1165,27 @@ void MindRTBackend::CompileSingleOpGraph(const KernelGraphPtr &graph, const Devi
 void MindRTBackend::UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes,
                                  VectorRef *const outputs) const {
   MS_EXCEPTION_IF_NULL(outputs);
-  for (auto &item_with_index : output_nodes) {
-    MS_EXCEPTION_IF_NULL(item_with_index.first);
-    if (AnfAlgo::GetOutputTensorNum(item_with_index.first) == 0) {
+  for (auto &[node, index] : output_nodes) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
+      auto cnode = node->cast<CNodePtr>();
+      std::vector<session::KernelWithIndex> output_tuple_nodes;
+      for (size_t i = 1; i < cnode->size(); i++) {
+        auto node_ = cnode->inputs(i);
+        if (IsPrimitiveCNode(node_, prim::kPrimMakeTuple)) {
+          (void)output_tuple_nodes.emplace_back(std::make_pair(node_, 0U));
+        } else {
+          (void)output_tuple_nodes.emplace_back(common::AnfAlgo::VisitKernel(node_, 0));
+        }
+      }
+      VectorRef tuple_tensor;
+      UpdateOutput(output_tuple_nodes, &tuple_tensor);
+      outputs->emplace_back(tuple_tensor);
+    }
+    if (AnfAlgo::GetOutputTensorNum(node) == 0) {
       continue;
     }
-    auto output_tensor = CreateOutputTensor(item_with_index.first, item_with_index.second);
+    auto output_tensor = CreateOutputTensor(node, index);
     MS_EXCEPTION_IF_NULL(output_tensor);
     output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
     outputs->emplace_back(output_tensor);
