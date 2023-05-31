@@ -32,6 +32,10 @@ namespace pynative {
 namespace PyNativeAlgo {
 namespace {
 void ClonePrim(const FrontendOpRunInfoPtr &op_run_info) {
+  if (!op_run_info->op_prim->isa<PrimitivePy>()) {
+    MS_LOG(INFO) << "Not a python frontend op, skip prim clone!";
+    return;
+  }
   py::gil_scoped_acquire acquire_gil;
   // Clone a new prim
   MS_EXCEPTION_IF_NULL(op_run_info);
@@ -800,7 +804,8 @@ bool DataConvert::NeedConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_run
   return !input_to_attr_ptr->empty();
 }
 
-void ReplaceValueNodeWithParameter(const FrontendOpRunInfoPtr &op_run_info, const std::string &device_target) {
+void DataConvert::ReplaceValueNodeWithParameter(const FrontendOpRunInfoPtr &op_run_info,
+                                                const std::string &device_target) {
   if (!op_run_info->base_op_run_info.use_dynamic_shape_process) {
     return;
   }
@@ -820,7 +825,7 @@ void ReplaceValueNodeWithParameter(const FrontendOpRunInfoPtr &op_run_info, cons
   }
 }
 
-void ReplaceReduceAxis(const FrontendOpRunInfoPtr &op_run_info) {
+void DataConvert::ReplaceReduceAxis(const FrontendOpRunInfoPtr &op_run_info) {
   if (!common::AnfAlgo::IsReduceOp(op_run_info->base_op_run_info.op_name)) {
     return;
   }
