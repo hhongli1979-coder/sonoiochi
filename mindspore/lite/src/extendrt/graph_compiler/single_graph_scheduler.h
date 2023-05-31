@@ -25,27 +25,25 @@
 #include "src/litert/inner_context.h"
 #include "src/infer/graph_compiler.h"
 #include "src/infer/kernel.h"
+#include "src/infer/context.h"
 #include "src/extendrt/kernel/kernel_selector.h"
 
 namespace mindspore {
 namespace infer {
 class SingleGraphScheduler {
  public:
-  explicit SingleGraphScheduler(lite::InnerContext *context, const abstract::CompileOption &option)
+  explicit SingleGraphScheduler(InferContext *context, const abstract::CompileOption &option)
       : context_(context), compile_option_(option) {}
   virtual ~SingleGraphScheduler() = default;
-  abstract::Kernel *Schedule(const CompileResultPtr &node_list);
+  InferKernel *Schedule(const CompileResultPtr &node_list);
 
  private:
   int SelectKernel(const CompileResultPtr &node_list);
   bool HandleWeightForKernels();
   Status OptimizeTranspose(std::vector<kernel::KernelExec *> *kernels);
-  int InferShapeByNNACL(CompileNode *node, OpParameter *op_parameter);
-  int InferShapeByOps(CompileNode *node);
-  int FallBackInferShape(const CompileResultPtr &node_list);
 
  private:
-  lite::InnerContext *context_;
+  InferContext *context_;
   const abstract::CompileOption &compile_option_;
   ExecutionFlowPtr execution_flow_{nullptr};
   std::shared_ptr<kernel::KernelSelector> kernel_selector_{nullptr};
