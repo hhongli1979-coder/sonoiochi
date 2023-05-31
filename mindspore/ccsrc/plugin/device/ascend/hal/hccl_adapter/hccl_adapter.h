@@ -25,6 +25,7 @@
 #include "mindspore/core/ir/anf.h"
 #include "hccl/hccl_types.h"
 #include "plugin/device/ascend/hal/hccl_adapter/plugin/hccl_plugin.h"
+#include "include/common/utils/parallel_context.h"
 
 namespace ge {
 class OpsKernelInfoStore;
@@ -91,6 +92,10 @@ class HcclAdapter {
   // for enqueue op
   HcclResult HcclExecEnqueueOp(const ::HcomOperation &op_info, const HExecCallBack &callback) const;
   HcclResult HcclExecAllToAllv(const ::HcomAllToAllVParams &params, const HExecCallBack &callback) const;
+
+  bool IsSameServer(const std::vector<uint32_t> &rank_ids) const;
+
+  string GetHcomGroup(const string &original_group, const std::vector<uint32_t> &rank_ids) const;
 
  private:
   HcclAdapter() = default;
