@@ -579,6 +579,12 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
                                    std::map<std::string, std::string> *ge_options) {
   MS_EXCEPTION_IF_NULL(ms_context_ptr);
   MS_EXCEPTION_IF_NULL(ge_options);
+  // set op debug level
+  (*ge_options)["ge.opDebugLevel"] = "3";
+  auto env_op_level = common::GetEnv("MS_COMPILER_OP_LEVEL");
+  if (!env_op_level.empty()) {
+    (*ge_options)["ge.opDebugLevel"] = env_op_level;
+  }
 
   (*ge_options)["device_id"] = "0";
   auto env_atomic_clean_policy = common::GetEnv("MS_GE_ATOMIC_CLEAN_POLICY");
