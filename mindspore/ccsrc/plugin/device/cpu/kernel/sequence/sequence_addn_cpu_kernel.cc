@@ -45,7 +45,7 @@ template <>
 void Add(const int *in_0, const int *in_1, int *out, int start, int end) {
   int ret = ElementAddInt(in_0 + start, in_1 + start, out + start, end - start);
   if (ret != NNACL_OK) {
-    MS_LOG(EXCEPTION) << "For 'AddN', AddInt failed.";
+    MS_LOG(EXCEPTION) << "For 'SequenceAddN', AddInt failed.";
   }
 }
 
@@ -53,7 +53,7 @@ template <>
 void Add(const float *in_0, const float *in_1, float *out, int start, int end) {
   int ret = ElementAdd(in_0 + start, in_1 + start, out + start, end - start);
   if (ret != NNACL_OK) {
-    MS_LOG(EXCEPTION) << "For 'AddN', AddFloat failed.";
+    MS_LOG(EXCEPTION) << "For 'SequenceAddN', AddFloat failed.";
   }
 }
 }  // namespace

@@ -52,7 +52,7 @@ AbstractBasePtr SequenceAddNInferInner(const PrimitivePtr &primitive, const std:
   }
 
   if (queue->elements().size() == 0) {
-    MS_LOG(EXCEPTION) << "Sequence length should not be 0.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << " the input tuple size must greater than 0";
   }
   return queue->elements()[0];
 }

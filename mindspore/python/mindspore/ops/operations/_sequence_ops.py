@@ -803,7 +803,7 @@ class SequenceAddN(Primitive):
         This it is only for internal used.
 
     Inputs:
-        - **sequence** (Union[List, Tuple]) - The sequence.
+        - **sequence** (Union[List, Tuple]) - A sequence of Tensor or scalar objects with same shape and type.
 
     Outputs:
         The addition of all input.
