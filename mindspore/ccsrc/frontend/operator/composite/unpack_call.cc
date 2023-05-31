@@ -40,12 +40,10 @@ using mindspore::abstract::AbstractTuple;
 using mindspore::abstract::AbstractTuplePtr;
 
 FuncGraphPtr UnpackCall::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
-  // slice a tensor
-  // args: tensor, slice or slice tuple
   size_t arg_length = args_abs_list.size();
   const size_t min_args_size = 2;
   if (arg_length < min_args_size) {
-    MS_LOG(EXCEPTION) << "The UnpackCall operator requires at least two arguments, but got " << arg_length << ".";
+    MS_LOG(INTERNAL_EXCEPTION) << "The UnpackCall operator requires arguments >=2, but got " << arg_length << ".";
   }
 
   // No need to check, check will be done in infer.
@@ -92,11 +90,6 @@ FuncGraphPtr UnpackCall::GenerateFuncGraph(const AbstractBasePtrList &args_abs_l
   }
   // Add to order list to trace if fn_node had side effect.
   res_graph->set_output(res_graph->NewCNodeInOrder(elems));
-
-  auto abs_fn = args_abs_list[0]->cast<abstract::FuncGraphAbstractClosurePtr>();
-  if (abs_fn != nullptr) {
-    res_graph->set_has_side_effect_node(abs_fn->func_graph()->has_side_effect_node());
-  }
   return res_graph;
 }
 }  // namespace prim

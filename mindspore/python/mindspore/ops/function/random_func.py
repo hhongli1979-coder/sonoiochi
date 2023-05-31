@@ -618,6 +618,9 @@ def randperm(n, seed=0, offset=0, dtype=mstype.int64):
     Returns the tensor with the determined shape inferred by n, the random numbers in it drawn from the data range
     that a given type can represent.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         n (Union[Tensor, int]): The input n Tensor with shape: () or (1,) and with data type of int64.
             The value of `n` must be greater than zero.
@@ -868,13 +871,13 @@ def _generate_shapes(shape):
         elif isinstance(shape[0], tuple):
             size = shape[0]
         else:
-            raise TypeError("If the length of the argument 'shape' is 1, the type of the argument 'shape' must be "
-                            "one of ['int', 'list', 'tuple'], but got ", shape[0])
+            raise TypeError(f"If the length of the argument 'shape' is 1, the type of the argument 'shape' must be "
+                            f"one of ['int', 'list', 'tuple'], but got {shape[0]}.")
     else:
         for value in shape:
             if not isinstance(value, int):
-                raise TypeError("If the length of the argument 'shape' is > 1, the type of the argument 'shape' must "
-                                "all be int, but got ", value)
+                raise TypeError(f"If the length of the argument 'shape' is > 1, the type of the argument 'shape' must "
+                                f"all be int, but got {value}.")
         size = shape
     return size
 
@@ -1052,7 +1055,7 @@ def randn_like(input, seed=None, *, dtype=None):
     if not isinstance(input, Tensor):
         raise TypeError(f"For 'randn_like', the 'input' must be a Tensor, but got {type(input)}")
     if dtype is None:
-        dtype = input.dtype
+        dtype = mstype.float32
     if dtype not in mstype.float_type:
         raise ValueError(f"For 'randn_like', the 'dtype' must be a float type, but got {dtype}.")
     shape = input.shape

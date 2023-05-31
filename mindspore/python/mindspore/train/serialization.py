@@ -370,7 +370,9 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
     Examples:
         >>> import mindspore as ms
         >>>
-        >>> net = Net()
+        >>> # Define the network structure of LeNet5. Refer to
+        >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
+        >>> net = LeNet5()
         >>> ms.save_checkpoint(net, "lenet.ckpt")
 
     Tutorial Examples:
@@ -1077,7 +1079,9 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
     Examples:
         >>> import mindspore as ms
         >>>
-        >>> net = Net()
+        >>> # Define the network structure of LeNet5. Refer to
+        >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
+        >>> net = LeNet5()
         >>> ckpt_file_name = "./checkpoint/LeNet5-1_32.ckpt"
         >>> param_dict = ms.load_checkpoint(ckpt_file_name, filter_prefix="conv1")
         >>> param_not_load, _ = ms.load_param_into_net(net, param_dict)
@@ -1247,11 +1251,14 @@ def _fill_param_into_net(net, parameter_list):
         parameter_list (list): parameters list from ge callback.
     """
     parameter_dict = {}
-    for each_param in parameter_list:
-        param_name = each_param["name"]
-        if isinstance(each_param["data"], Parameter):
-            each_param["data"].init_data()
-        np_val = each_param["data"].asnumpy()
+    while parameter_list:
+        tmp_param = parameter_list.pop(0)
+        param_name = tmp_param["name"]
+        param_data = tmp_param["data"]
+        if isinstance(param_data, Parameter):
+            param_data.init_data()
+        np_val = param_data.asnumpy()
+
         if np_val.shape == (1,):
             parameter_dict[param_name] = Parameter(np_val, name=param_name)
         elif np_val.shape == ():
@@ -1327,6 +1334,8 @@ def export(net, *inputs, file_name, file_format, **kwargs):
         >>> import numpy as np
         >>> from mindspore import Tensor
         >>>
+        >>> # Define the network structure of LeNet5. Refer to
+        >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
         >>> net = LeNet5()
         >>> input_tensor = Tensor(np.ones([1, 1, 32, 32]).astype(np.float32))
         >>> ms.export(net, input_tensor, file_name='lenet', file_format='MINDIR')
@@ -1387,7 +1396,9 @@ def _get_funcgraph(net, *inputs):
         >>> import numpy as np
         >>> from mindspore import Tensor
         >>>
-        >>> net = LeNet()
+        >>> # Define the network structure of LeNet5. Refer to
+        >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
+        >>> net = LeNet5()
         >>> input_tensor = Tensor(np.ones([1, 1, 32, 32]).astype(np.float32))
         >>> ms.get_funcgraph(net, input_tensor)
 
@@ -2016,7 +2027,7 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
         sliced_parameters (list[Parameter]): Parameter slices in order of rank id.
         strategy (Optional[dict]): Parameter slice strategy, whose key is parameter name and
             value is slice strategy of this parameter. If strategy is None, just merge
-            parameter slices in 0 axis order. Default: None.
+            parameter slices in 0 axis order. Default: ``None``.
 
     Returns:
         Parameter, the merged parameter which has the whole data.

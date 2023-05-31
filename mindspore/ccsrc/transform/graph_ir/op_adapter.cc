@@ -476,7 +476,7 @@ Status OpAdapterImpl::UpdateSingleOutputDesc(const OperatorPtr &op, const abstra
     } else if (!dyn_output_map_.empty()) {
       dyn_output_map_.begin()->second.update_dyn_output_desc(op, 0, *desc);
     } else {
-      MS_LOG(INFO) << "This op does not have output map";
+      MS_LOG(DEBUG) << "This op does not have output map";
       return FAILED;
     }
   }
@@ -524,14 +524,14 @@ Status OpAdapterImpl::UpdateMultiOutputDesc(const OperatorPtr &op, const abstrac
   }
 
   if (output_size == 0) {
-    MS_LOG(INFO) << "This op does not have output map";
+    MS_LOG(DEBUG) << "This op does not have output map";
     return FAILED;
   }
 
   // There are scenarios that output_size is greater than tuple_shape size.
   // Reserved outputs exist in output_map taking BatchNormGrad as an example.
   if (output_size < tuple_shp->shape().size()) {
-    MS_LOG(ERROR) << "output_map is smaller than tuple_shape size";
+    MS_LOG(INFO) << "output_map is smaller than tuple_shape size, node: " << op->GetName();
     return FAILED;
   }
 
@@ -662,8 +662,8 @@ void OpAdapterImpl::updateOutputDesc(const OperatorPtr &op, const abstract::Base
     return;
   }
   MS_EXCEPTION_IF_NULL(node);
-  MS_LOG(INFO) << "Op name is " << op->GetName() << " anf is " << node->DebugString() << ", shape: " << shp->ToString()
-               << ", type: " << type;
+  MS_LOG(DEBUG) << "Op name is " << op->GetName() << " anf is " << node->DebugString() << ", shape: " << shp->ToString()
+                << ", type: " << type;
   if (AnfUtils::GetOutputTensorNum(node) == 0) {
     return;
   }
@@ -697,8 +697,8 @@ int OpAdapterImpl::setAttr(const OperatorPtr &op, const std::string &attr_key, c
   auto it = attr_map_.find(attr_key);
   if (it != attr_map_.end()) {
     // switch case for each avalilable attribute type
-    MS_LOG(INFO) << "Op: " << op->GetName() << ", set attr: " << attr_key << "(" << it->second.name
-                 << "), value: " << attr_value->ToString();
+    MS_LOG(DEBUG) << "Op: " << op->GetName() << ", set attr: " << attr_key << "(" << it->second.name
+                  << "), value: " << attr_value->ToString();
     adpt_->AddAttrToDrawGraph(attr_key + std::string("=") + attr_value->ToString());
     it->second.set_attr(op, attr_value);
     return 0;
@@ -748,7 +748,7 @@ int OpAdapterImpl::SetCustomOpAttr(const CusOperatorPtr &op, const PrimitivePtr 
   ValueType value_type = SINGLE_VALUE;
   for (auto item : prim->attrs()) {
     if (item.second->isa<Int32Imm>()) {
-      (void)op->SetAttr(item.first, GetValue<int64_t>(item.second));
+      (void)op->SetAttr(item.first, GetValue<int32_t>(item.second));
     } else if (item.second->isa<Int64Imm>()) {
       (void)op->SetAttr(item.first, GetValue<int64_t>(item.second));
     } else if (item.second->isa<StringImm>()) {
@@ -841,8 +841,8 @@ std::map<std::string, ValuePtr> OpAdapterImpl::GetNormalOpAttrList(const Operato
       continue;
     }
     auto const_value = GetValueNode(inputs[it.first]);
-    MS_LOG(INFO) << "Get input attr: input_" << it.first << "(" << it.second.name
-                 << "), value: " << const_value->ToString();
+    MS_LOG(DEBUG) << "Get input attr: input_" << it.first << "(" << it.second.name
+                  << "), value: " << const_value->ToString();
     if (const_value->isa<None>()) {
       continue;
     }
@@ -892,11 +892,20 @@ int OpAdapterImpl::SetNormalOpAttr(const OperatorPtr &op, const PrimitivePtr &pr
   return 0;
 }
 
+int OpAdapterImpl::SetNoFoldingOpAttr(const OperatorPtr &op, const PrimitivePtr &prim) {
+  MS_EXCEPTION_IF_NULL(prim);
+  MS_EXCEPTION_IF_NULL(op);
+  op->SetAttr("no_need_constant_folding", true);
+  return SetNormalOpAttr(op, prim);
+}
+
 int OpAdapterImpl::setAttr(const OperatorPtr &op, const PrimitivePtr &prim) {
   int ret = 0;
   if (IsCustomPrim(prim)) {
     auto cus_op = std::dynamic_pointer_cast<CustomOperator>(op);
     ret = SetCustomOpAttr(cus_op, prim);
+  } else if (IsNoNeedConstantFoldCNode(prim)) {
+    ret = SetNoFoldingOpAttr(op, prim);
   } else {
     ret = SetNormalOpAttr(op, prim);
   }

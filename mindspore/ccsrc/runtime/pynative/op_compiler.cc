@@ -29,7 +29,15 @@ namespace mindspore {
 using runtime::DeviceAddressUtils;
 namespace pynative {
 namespace {
-constexpr size_t kGraphInfoReserveLen = 128;
+static std::vector<std::string> kNumStrCache;
+
+inline std::string GetNumString(int n) {
+  if (n >= static_cast<int>(kNumStrCache.size())) {
+    return std::to_string(n);
+  }
+
+  return kNumStrCache[n];
+}
 
 void UpdateRefInfoBeforeCreateKernel(const session::BackendOpRunInfoPtr &op_run_info, const KernelGraphPtr &graph) {
   // Building Graph and Create Kernel is async, under pynative mode.Ref info is bind with kernel.
@@ -142,6 +150,12 @@ void CacheForGraphExecuteList(const OpCompilerInfoPtr &op_compiler_info,
     ExecuteKernelInfo exe_kernel_info;
     exe_kernel_info.kernel_ = node;
 
+    auto &inputs = node->inputs();
+    if (inputs.empty()) {
+      MS_LOG(EXCEPTION) << "Invalid inputs.";
+    }
+    exe_kernel_info.primitive_ = common::AnfAlgo::GetCNodePrimitive(node);
+
     // Save inputs
     auto input_num = common::AnfAlgo::GetInputTensorNum(node);
     for (size_t i = 0; i < input_num; ++i) {
@@ -176,7 +190,12 @@ void CacheForGraphExecuteList(const OpCompilerInfoPtr &op_compiler_info,
 }
 }  // namespace
 
-OpCompiler::OpCompiler() { session_ = session::SessionFactory::Get().Create(kSessionBasic); }
+OpCompiler::OpCompiler() {
+  session_ = session::SessionFactory::Get().Create(kSessionBasic);
+  for (size_t i = 0; i < kNumberTypeEnd; i++) {
+    (void)kNumStrCache.emplace_back(std::to_string(i));
+  }
+}
 
 OpCompiler &OpCompiler::GetInstance() {
   static OpCompiler instance;
@@ -226,9 +245,8 @@ void OpCompiler::ConvertGraphToExecuteInfo(const OpCompilerInfoPtr &op_compiler_
 }
 
 OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run_info, bool *single_op_cache_hit,
-                                      device::DeviceContext *device_context) {
+                                      const std::string &device_name, const uint32_t &device_id) {
   MS_EXCEPTION_IF_NULL(op_run_info);
-  MS_EXCEPTION_IF_NULL(device_context);
   const auto &graph_info = op_run_info->base_op_run_info.graph_info;
   const auto &iter = op_compiler_infos_.find(graph_info);
   // Check if the graph cache exists.
@@ -245,6 +263,10 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
   *single_op_cache_hit = false;
   // Generate kernel graph.
   MS_EXCEPTION_IF_NULL(session_);
+  const auto &device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+  MS_EXCEPTION_IF_NULL(device_context);
+  device_context->Initialize();
   py::gil_scoped_acquire acquire_gil;
   KernelGraphPtr graph = GenerateKernelGraph(op_run_info, device_context);
   MS_EXCEPTION_IF_NULL(graph);
@@ -268,14 +290,23 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
 
   auto output_nodes = graph->outputs();
   std::vector<KernelWithIndex> outputs_with_index;
+  std::vector<size_t> outputs_tensor_num;
+  std::vector<std::string> outputs_padding_type;
   for (auto &node : output_nodes) {
     MS_EXCEPTION_IF_NULL(node);
-    (void)outputs_with_index.emplace_back(common::AnfAlgo::VisitKernel(node, 0));
+    const auto &output_with_index = common::AnfAlgo::VisitKernel(node, 0);
+    (void)outputs_with_index.emplace_back(output_with_index);
+    (void)outputs_tensor_num.emplace_back(AnfAlgo::GetOutputTensorNum(output_with_index.first));
+    const auto &padding_type = (device_context->GetDeviceType() == device::DeviceType::kAscend
+                                  ? AnfAlgo::GetOutputReshapeType(output_with_index.first, output_with_index.second)
+                                  : "");
+    (void)outputs_padding_type.emplace_back(padding_type);
   }
   AnfAlgo::UpdateGraphValidRefPair(graph);
 
   auto op_compiler_info =
-    std::make_shared<OpCompilerInfo>(graph_info, graph->graph_id(), graph, outputs_with_index, device_context, false);
+    std::make_shared<OpCompilerInfo>(graph_info, graph->graph_id(), graph, outputs_with_index, outputs_tensor_num,
+                                     outputs_padding_type, device_context, false);
 
   graph->set_graph_info(graph_info);
   ConvertGraphToExecuteInfo(op_compiler_info);
@@ -315,20 +346,19 @@ std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_i
                       << " should be equal to tensors mask size " << op_info.input_mask.size();
   }
   std::string graph_info = op_info.device_target;
-  graph_info.reserve(kGraphInfoReserveLen);
 
   if (op_info.use_dynamic_shape_process) {
     graph_info += "_1_";
   } else {
     graph_info += "_0_";
   }
-  graph_info.append(op_prim->name()).append("_");
+  graph_info += op_prim->name();
   bool has_hidden_side_effect = op_prim->HasAttr(GRAPH_FLAG_SIDE_EFFECT_HIDDEN);
   for (size_t index = 0; index < op_info.input_tensor.size(); ++index) {
     const auto &input_tensor = op_info.input_tensor[index];
     MS_EXCEPTION_IF_NULL(input_tensor);
     if (op_info.use_dynamic_shape_process) {
-      graph_info += std::to_string(input_tensor->shape().size());
+      graph_info += GetNumString(static_cast<int>(input_tensor->shape().size()));
     } else {
       if (input_tensor->base_shape_ptr() != nullptr) {
         graph_info += input_tensor->base_shape_ptr()->ToString();
@@ -342,14 +372,14 @@ std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_i
         }
       }
     }
-    graph_info += std::to_string(input_tensor->data_type());
+
+    graph_info += GetNumString(input_tensor->data_type());
     graph_info += input_tensor->padding_type();
     // In the case of the same shape, but dtype and format are inconsistent
     auto tensor_addr = input_tensor->device_address();
     if (tensor_addr != nullptr && !has_hidden_side_effect) {
       auto p_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor_addr);
       MS_EXCEPTION_IF_NULL(p_address);
-      graph_info += std::to_string(p_address->type_id());
       graph_info += p_address->format();
     }
     // For constant input

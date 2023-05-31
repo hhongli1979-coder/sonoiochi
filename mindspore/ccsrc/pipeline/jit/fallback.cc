@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "include/common/utils/python_adapter.h"
+#include "include/common/utils/convert_utils_py.h"
 #include "utils/log_adapter.h"
 #include "utils/interpret_node_recorder.h"
 #include "ops/core_ops.h"
@@ -58,37 +59,6 @@ std::string GetErrorFormatMessage(const AnfNodePtr &node, const std::string &com
           << "\n---\n\tdtype_var = ms.int32\n\t# @jit.typing: () -> tensor_type[{dtype_var}]\n\t...\n---\n\n"
           << trace::GetDebugInfo(node->debug_info());
   return err_buf.str();
-}
-
-std::string ConvertRealStrToUnicodeStr(const std::string &target, size_t index) {
-  std::stringstream script_buffer;
-  script_buffer << kPyExecPrefix << std::to_string(index);
-  std::vector<size_t> convert_pos;
-  for (size_t i = 0; i < target.size(); ++i) {
-    auto c = target[i];
-    if (!std::isalnum(c)) {
-      convert_pos.push_back(i);
-    }
-  }
-  size_t start = 0;
-  for (auto end : convert_pos) {
-    std::string sub_non_convert = target.substr(start, end - start);
-    if (sub_non_convert.size() != 0) {
-      script_buffer << kUnderLine << sub_non_convert;
-    }
-    char sub_convert = target[end];
-    std::stringstream hex_s;
-    hex_s << kUnderLine << kHexPrefix << std::hex << static_cast<int>(sub_convert);
-    script_buffer << hex_s.str();
-    start = end + 1;
-  }
-  if (target.substr(start).size() != 0) {
-    script_buffer << kUnderLine << target.substr(start);
-  }
-  script_buffer << kPyExecSuffix;
-  auto unicode_str = script_buffer.str();
-  MS_LOG(DEBUG) << "Get Unicode str: " << unicode_str;
-  return script_buffer.str();
 }
 
 std::string ConvertUnicodeStrToRealStr(const std::string &target) {
@@ -152,7 +122,7 @@ CNodePtr CreatePyExecuteCNode(const AnfNodePtr &orig_node, const AnfNodePtr &scr
                               const AnfNodePtr &values) {
   const FuncGraphPtr &fg = orig_node->func_graph();
   if (fg == nullptr) {
-    MS_LOG(EXCEPTION) << "The func graph is null. orig_node: " << orig_node->DebugString();
+    MS_LOG(INTERNAL_EXCEPTION) << "The func graph is null. orig_node: " << orig_node->DebugString();
   }
   const auto interpreted_cnode = CreatePyExecuteCNode(fg, script, keys, values, orig_node->debug_info());
   return interpreted_cnode;
@@ -171,20 +141,24 @@ CNodePtr CreatePyExecuteCNodeInOrder(const AnfNodePtr &orig_node, const AnfNodeP
                                      const AnfNodePtr &values) {
   const FuncGraphPtr &fg = orig_node->func_graph();
   if (fg == nullptr) {
-    MS_LOG(EXCEPTION) << "The func graph is null. orig_node: " << orig_node->DebugString();
+    MS_LOG(INTERNAL_EXCEPTION) << "The func graph is null. orig_node: " << orig_node->DebugString();
   }
   const auto interpreted_cnode = CreatePyExecuteCNodeInOrder(fg, script, keys, values, orig_node->debug_info());
   return interpreted_cnode;
 }
 
-AnfNodePtr ConvertPyObjectToPyExecute(const FuncGraphPtr &fg, const std::string &key, const py::object value,
-                                      const AnfNodePtr &node) {
-  auto value_node_key = ConvertRealStrToUnicodeStr(key, 0);
-  // Set the value node into dict firstly.
+void SetPyObjectToLocalVariable(const std::string &key, const py::object &value) {
   py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
   constexpr auto set_local_variable = "set_local_variable";
-  MS_LOG(DEBUG) << set_local_variable << "([" << key << "]/" << value_node_key << ", " << value << ")";
-  (void)python_adapter::CallPyModFn(mod, set_local_variable, value_node_key, value);
+  MS_LOG(DEBUG) << set_local_variable << "([" << key << "]/" << key << ", " << value << ")";
+  (void)python_adapter::CallPyModFn(mod, set_local_variable, key, value);
+}
+
+AnfNodePtr ConvertPyObjectToPyExecute(const FuncGraphPtr &fg, const std::string &key, const py::object value,
+                                      const AnfNodePtr &node, bool replace) {
+  auto value_node_key = ConvertRealStrToUnicodeStr(key, 0);
+  // Set the value node into dict firstly.
+  SetPyObjectToLocalVariable(value_node_key, value);
 
   // Get the value node from the dict in IR.
   std::stringstream script_buffer;
@@ -201,7 +175,9 @@ AnfNodePtr ConvertPyObjectToPyExecute(const FuncGraphPtr &fg, const std::string 
   constexpr auto debug_recursive_level = 2;
   MS_LOG(DEBUG) << "original node: " << node->DebugString(debug_recursive_level)
                 << ", interpreted_cnode: " << interpreted_cnode->DebugString(debug_recursive_level);
-  fg->ReplaceInOrder(node, interpreted_cnode);
+  if (replace) {
+    fg->ReplaceInOrder(node, interpreted_cnode);
+  }
   return interpreted_cnode;
 }
 
@@ -210,7 +186,15 @@ AnfNodePtr ConvertInterpretedObjectToPyExecute(const FuncGraphPtr &fg, const Val
   if (interpreted_value == nullptr) {
     return nullptr;
   }
-  return ConvertPyObjectToPyExecute(fg, interpreted_value->name(), interpreted_value->obj(), node);
+  return ConvertPyObjectToPyExecute(fg, interpreted_value->name(), interpreted_value->obj(), node, true);
+}
+
+AnfNodePtr ConvertMsClassObjectToPyExecute(const FuncGraphPtr &fg, const ValuePtr &value, const AnfNodePtr &node) {
+  const auto &ms_class_value = dyn_cast<parse::MsClassObject>(value);
+  if (ms_class_value == nullptr) {
+    return nullptr;
+  }
+  return ConvertPyObjectToPyExecute(fg, ms_class_value->name(), ms_class_value->obj(), node, true);
 }
 
 TypePtr GetJitAnnotationTypeFromComment(const AnfNodePtr &node, const FormatedVariableTypeFunc &format_type_func) {
@@ -322,6 +306,37 @@ TypePtr GetJitAnnotationTypeFromComment(const AnfNodePtr &node, const FormatedVa
   return nullptr;
 }
 
+std::string ConvertRealStrToUnicodeStr(const std::string &target, size_t index) {
+  std::stringstream script_buffer;
+  script_buffer << kPyExecPrefix << std::to_string(index);
+  std::vector<size_t> convert_pos;
+  for (size_t i = 0; i < target.size(); ++i) {
+    auto c = target[i];
+    if (!std::isalnum(c)) {
+      convert_pos.push_back(i);
+    }
+  }
+  size_t start = 0;
+  for (auto end : convert_pos) {
+    std::string sub_non_convert = target.substr(start, end - start);
+    if (sub_non_convert.size() != 0) {
+      script_buffer << kUnderLine << sub_non_convert;
+    }
+    char sub_convert = target[end];
+    std::stringstream hex_s;
+    hex_s << kUnderLine << kHexPrefix << std::hex << static_cast<int>(sub_convert);
+    script_buffer << hex_s.str();
+    start = end + 1;
+  }
+  if (target.substr(start).size() != 0) {
+    script_buffer << kUnderLine << target.substr(start);
+  }
+  script_buffer << kPyExecSuffix;
+  auto unicode_str = script_buffer.str();
+  MS_LOG(DEBUG) << "Get Unicode str: " << unicode_str;
+  return script_buffer.str();
+}
+
 std::vector<std::string> GetPyExecuteInputFromUnicodeStr(const std::string &script) {
   // Get substr from script, substr start with kPyExecPrefix and end with kPyExecSuffix.
   std::vector<std::string> res;
@@ -342,12 +357,14 @@ AnfNodePtr GeneratePyExecuteNodeWithScriptSrc(const FuncGraphPtr &func_graph, co
   // Pack local parameters keys.
   auto input_str_list = GetPyExecuteInputFromUnicodeStr(script_str);
   if (input_str_list.empty()) {
-    MS_LOG(EXCEPTION) << "Not found PyExecute input. script: " << script_str;
+    MS_LOG(ERROR) << "Not found PyExecute input. script: " << script_str;
+    return nullptr;
   }
   if (input_str_list.size() != node_inputs.size()) {
     if (script_str.find(kPyExecuteSlice) == string::npos) {
-      MS_LOG(EXCEPTION) << "Input string size is " << input_str_list.size()
-                        << " and input node size is: " << node_inputs.size() << ". Size not match.";
+      MS_LOG(ERROR) << "Input string size is " << input_str_list.size()
+                    << " and input node size is: " << node_inputs.size() << ". Size not match.";
+      return nullptr;
     }
     if (input_str_list.size() == 1 && types.size() > 1 && types[1]->isa<AnyType>()) {
       // The script is subscript, and slice input is PyExecute node.
@@ -443,6 +460,68 @@ std::string GeneratePyExecuteScriptForSubscript(const std::string &value, const 
   MS_LOG(DEBUG) << "Generate new script for SubScript: " << res;
   return res;
 }
+
+bool ContainsSequenceAnyType(const AbstractBasePtr &abs) {
+  if (abs == nullptr) {
+    return false;
+  }
+  if (abs->isa<abstract::AbstractSequence>()) {
+    auto seq_abs = abs->cast_ptr<abstract::AbstractSequence>();
+    if (seq_abs->dynamic_len()) {
+      auto element_abs = seq_abs->dynamic_len_element_abs();
+      if (ContainsSequenceAnyType(element_abs)) {
+        return true;
+      }
+    } else {
+      const auto &elements = seq_abs->elements();
+      for (size_t item_index = 0; item_index < elements.size(); ++item_index) {
+        const auto &item_abs = elements[item_index];
+        if (ContainsSequenceAnyType(item_abs)) {
+          return true;
+        }
+      }
+    }
+  }
+  return abs->isa<abstract::AbstractAny>();
+}
+
+void AttachListObjToAbs(const AbstractBasePtr &abs, const py::object &obj) {
+  // Nested attach list object to corresponding abstract list.
+  // Do not consider dictionary yet.
+  if (!abs->isa<abstract::AbstractSequence>()) {
+    return;
+  }
+  if (abs->isa<abstract::AbstractList>()) {
+    auto abs_list = abs->cast<abstract::AbstractListPtr>();
+    if (!py::isinstance<py::list>(obj)) {
+      MS_INTERNAL_EXCEPTION(TypeError) << "Object should be list but got: " << py::str(obj);
+    }
+    auto list_obj = py::list(obj);
+    abs_list->set_list_py_obj<py::list>(std::make_shared<py::list>(list_obj));
+    for (size_t i = 0; i < abs_list->size(); ++i) {
+      auto element_abs = abs_list->elements()[i];
+      auto element_obj = list_obj[i];
+      AttachListObjToAbs(element_abs, element_obj);
+    }
+    return;
+  }
+  auto abs_tuple = abs->cast<abstract::AbstractTuplePtr>();
+  if (!py::isinstance<py::tuple>(obj)) {
+    MS_INTERNAL_EXCEPTION(TypeError) << "Object should be tuple but got: " << py::str(obj);
+  }
+  auto tuple_obj = py::tuple(obj);
+  for (size_t i = 0; i < abs_tuple->size(); ++i) {
+    auto element_abs = abs_tuple->elements()[i];
+    auto element_obj = tuple_obj[i];
+    AttachListObjToAbs(element_abs, element_obj);
+  }
+}
+
+std::string GetPyObjectPtrStr(const py::object &obj) {
+  std::stringstream ss;
+  ss << obj.ptr();
+  return ss.str();
+}
 }  // namespace fallback
 
 namespace raiseutils {
@@ -465,38 +544,39 @@ std::string GetScalarStringValue(const AbstractBasePtr &abs) {
   return scalar_value->ToString();
 }
 
-std::string GetVariable(const AnfNodePtr &input, const bool need_symbol, const std::shared_ptr<KeyValueInfo> &key_value,
-                        std::string exception_str) {
+std::string GetVariable(const AnfNodePtr &input, const std::shared_ptr<KeyValueInfo> &key_value,
+                        const std::string &exception_str, bool need_symbol) {
   std::string key = MakeRaiseKey(key_value->num_str);
+  std::stringstream script_buffer;
   key_value->num_str += 1;
   if (need_symbol) {
-    exception_str = exception_str + "'+f'{" + key + "}'+'";
+    script_buffer << exception_str << "'+f'{" << key << "}'+'";
   } else {
-    exception_str = exception_str + key;
+    script_buffer << exception_str << key;
   }
   (void)key_value->keys.emplace_back(NewValueNode(std::make_shared<StringImm>(key)));
   (void)key_value->values.emplace_back(input);
-  return exception_str;
+  return script_buffer.str();
 }
 
 std::string GetTupleOrListString(const AbstractBasePtr &arg, const AnfNodePtr &input,
                                  const std::shared_ptr<KeyValueInfo> &key_value, bool need_symbol, bool need_comma) {
   MS_EXCEPTION_IF_NULL(arg);
   bool has_variable = CheckHasVariable(arg);
-  std::string exception_str;
+  std::stringstream exception_str;
   bool is_tuple = arg->isa<abstract::AbstractTuple>();
   // Process raise ValueError("str")
   auto arg_tuple = arg->cast_ptr<abstract::AbstractSequence>();
   MS_EXCEPTION_IF_NULL(arg_tuple);
   const auto &arg_tuple_elements = arg_tuple->elements();
   if (!input->isa<CNode>() && has_variable) {
-    return GetVariable(input, need_symbol, key_value, exception_str);
+    return GetVariable(input, key_value, exception_str.str(), need_symbol);
   }
   if (arg_tuple_elements.size() > 1 && !IsPrimitiveCNode(input, prim::kPrimJoinedStr)) {
     if (is_tuple) {
-      exception_str += "(";
+      exception_str << "(";
     } else {
-      exception_str += "[";
+      exception_str << "[";
     }
   }
   auto cnode = input->cast_ptr<CNode>();
@@ -514,22 +594,22 @@ std::string GetTupleOrListString(const AbstractBasePtr &arg, const AnfNodePtr &i
                           << " arg_tuple_elements size: " << arg_tuple_elements.size();
       }
       auto inputs_in_tuple = inputs[index + 1];
-      exception_str += GetExceptionString(element, inputs_in_tuple, key_value, need_symbol, need_comma);
+      exception_str << GetExceptionString(element, inputs_in_tuple, key_value, need_symbol, need_comma);
     } else {
-      exception_str += GetExceptionString(element, input, key_value, need_symbol, need_comma);
+      exception_str << GetExceptionString(element, input, key_value, need_symbol, need_comma);
     }
     if (index != arg_tuple_elements.size() - 1 && need_comma && not_variable) {
-      exception_str += ", ";
+      exception_str << ", ";
     }
   }
   if (arg_tuple_elements.size() > 1 && !IsPrimitiveCNode(input, prim::kPrimJoinedStr)) {
     if (is_tuple) {
-      exception_str += ")";
+      exception_str << ")";
     } else {
-      exception_str += "]";
+      exception_str << "]";
     }
   }
-  return exception_str;
+  return exception_str.str();
 }
 }  // namespace
 
@@ -564,14 +644,14 @@ std::string GetExceptionString(const AbstractBasePtr &arg, const AnfNodePtr &inp
     return GetTupleOrListString(arg, input, key_value, need_symbol, need_comma);
   } else if (arg->BuildValue() == kValueAny || arg->isa<abstract::AbstractTensor>() ||
              IsPrimitiveCNode(input, prim::kPrimGetAttr)) {
-    exception_str = GetVariable(input, need_symbol, key_value, exception_str);
+    exception_str = GetVariable(input, key_value, exception_str, need_symbol);
   } else if (arg->isa<abstract::AbstractDictionary>()) {
     MS_LOG(EXCEPTION) << "Dictionary type is currently not supporting";
   } else if (arg->isa<abstract::AbstractScalar>()) {
     // Process raise ValueError
     exception_str += GetScalarStringValue(arg);
   } else {
-    MS_LOG(EXCEPTION) << "Unexpected abstract: " << arg->ToString();
+    MS_LOG(INTERNAL_EXCEPTION) << "Unexpected abstract: " << arg->ToString();
   }
   return exception_str;
 }
@@ -582,7 +662,7 @@ bool CheckHasVariable(const AbstractBasePtr &arg) {
     MS_EXCEPTION_IF_NULL(arg_tuple);
     const auto &arg_tuple_elements = arg_tuple->elements();
     if (arg_tuple_elements.size() == 0) {
-      MS_LOG(EXCEPTION) << "The arg_tuple_elements can't be empty.";
+      MS_LOG(INTERNAL_EXCEPTION) << "The arg_tuple_elements can't be empty.";
     }
     for (size_t index = 0; index < arg_tuple_elements.size(); ++index) {
       auto &element = arg_tuple_elements[index];
@@ -625,7 +705,7 @@ std::string GetExceptionType(const AbstractBasePtr &abs, const AnfNodePtr &node,
   MS_LOG(EXCEPTION) << "The abstract of exception type is not scalar: " << abs->ToString();
 }
 
-bool HasVariableCondition(FuncGraphPtr cur_graph, FuncGraphPtr prev_graph) {
+bool HasVariableCondition(const FuncGraphPtr &cur_graph, const FuncGraphPtr &prev_graph) {
   if (cur_graph == nullptr) {
     return false;
   }

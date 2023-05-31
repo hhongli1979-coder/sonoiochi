@@ -122,6 +122,31 @@ _fallback_unsupported_python_builtin_type = (
     memoryview, property,
 )
 
+_modules_from_mindspore = (
+    "mindspore",           # https://gitee.com/mindspore/mindspore
+    "msadapter",           # https://openi.pcl.ac.cn/OpenI/MSAdapter
+    "mindinsight",         # https://gitee.com/mindspore/mindinsight
+    "mindelec",            # https://gitee.com/mindspore/mindscience/tree/master/MindElec
+    "mindflow",            # https://gitee.com/mindspore/mindscience/tree/master/MindFlow
+    "mindsponge",          # https://gitee.com/mindspore/mindscience/tree/master/MindSPONGE
+    "mindquantum",         # https://gitee.com/mindspore/mindquantum
+    "mindearth",           # https://gitee.com/mindspore/mindsciencetmp/tree/master/MindEarth
+    "mindformers",         # https://gitee.com/mindspore/mindformers
+    "mindarmour",          # https://gitee.com/mindspore/mindarmour
+    "mindpandas",          # https://gitee.com/mindspore/mindpandas
+    "mindtext",            # https://gitee.com/mindspore/mindnlp
+    "mindvision",          # https://gitee.com/mindspore/vision
+    "mindspore_gl",        # https://gitee.com/mindspore/graphlearning
+    "mindspore_federated", # https://gitee.com/mindspore/federated
+    "mindspore_gs",        # https://gitee.com/mindspore/golden-stick
+    "mindspore_serving",   # https://gitee.com/mindspore/serving
+    "mindspore_xai",       # https://gitee.com/mindspore/xai
+    "mindspore_hub",       # https://gitee.com/mindspore/hub
+    "mindspore_rl",        # https://gitee.com/mindspore/reinforcement
+    "mindspore_rec",       # https://gitee.com/mindspore/recommender
+    "ringmo_framework",    # https://gitee.com/mindspore/ringmo-framework
+)
+
 _global_params = {}
 _local_value_nodes = {}
 
@@ -187,11 +212,6 @@ def get_bprop_method_of_class(obj, parse_method=None):
     return method
 
 
-# The fallback feature is enabled in default.
-# Not support change the flag during the process is alive.
-support_fallback_ = os.getenv('MS_DEV_ENABLE_FALLBACK')
-
-
 def resolve_symbol(namespace, symbol):
     """
     Resolve a symbol.
@@ -215,14 +235,6 @@ def resolve_symbol(namespace, symbol):
             return resolve_
         if getattr(resolve_, "__hash__") is None:
             return resolve_
-
-        # Raise a proper error if not using JIT Fallback feature.
-        if support_fallback_ == '0':
-            # Raise NotImplementedError when parsing the numpy methods, but not the numpy constant.
-            if namespace.name == "numpy" and \
-                isinstance(resolve_, (types.FunctionType, types.MethodType, types.ModuleType)):
-                raise NotImplementedError("Mindspore does not support to use the numpy methods " \
-                                          "within the construct() or @jit decorated function in graph mode.")
 
         # If need trope the obj
         convert_map = _convert_map()
@@ -340,14 +352,7 @@ def get_obj_type(obj):
     elif _is_numpy_bool_number(obj):
         obj_type = RESOLVE_TYPE_NUMPY_BOOL_NUMBER
     else:
-        # Raise a proper error if not using Fallback feature.
-        if support_fallback_ != '0':
-            obj_type = RESOLVE_TYPE_INVALID
-        else:
-            # Here for ndarray, just print its shape (in case of the array to large and print many data in screen)
-            is_ndarray = type(obj).__name__ == 'ndarray' and hasattr(obj, 'shape')
-            raise TypeError(f"Not support for this object with type '{type(obj)}' and "
-                            f"{'shape' if is_ndarray else 'value'} '{obj.shape if is_ndarray else obj}'.")
+        obj_type = RESOLVE_TYPE_INVALID
     return obj_type
 
 
@@ -779,8 +784,7 @@ def eval_script(exp_str, params):
         res = eval(exp_str, global_params, local_params)
         res = _convert_stub_tensor(res)
     except Exception as e:
-        error_info = f"When eval '{exp_str}' by using JIT Fallback feature, an error occurred: " + str(e) + \
-            ". You can try to turn off JIT Fallback feature by 'export MS_DEV_ENABLE_FALLBACK=0'."
+        error_info = f"When eval '{exp_str}' by using JIT Fallback feature, an error occurred: " + str(e)
         logger.debug(error_info)
         raise e
 
@@ -830,6 +834,13 @@ def get_local_variable(name):
     return _local_value_nodes.get(name)
 
 
+def _jit_fallback_generate_list(key_name, list_value):
+    "Generate list object."
+    list_obj = get_local_variable(key_name)
+    list_obj.extend(list_value)
+    return list_obj
+
+
 def get_dtype(name: str):
     """get mstype from name"""
     if not hasattr(mstype, name):
@@ -852,6 +863,7 @@ def get_user_workspace_root_dir(module_path):
 
 
 user_workspace_dir_ = get_user_workspace_root_dir(os.getcwd())
+python_builtin_dir_ = os.path.abspath(os.path.dirname(os.__file__))
 
 
 def get_jit_dir():
@@ -889,29 +901,29 @@ def _in_user_workspace(module):
     # A modules without __file__ attribute is considered to be in user workspace.
     if not hasattr(module, '__file__'):
         return True
-    # Check if module path is not under jit_ignore_dir_ but under jit_dir_.
     module_path = os.path.abspath(module.__file__)
     if module_path.startswith(user_workspace_dir_):
         return True
+    if module_path.startswith(python_builtin_dir_):
+        return False
+    # Check if module path is not under jit_ignore_dir_ but under jit_dir_.
     for path in jit_ignore_dir_:
         if module_path.startswith(path):
             return False
     for path in jit_dir_:
         if module_path.startswith(path):
             return True
-    # If a module is not under sys.path, it means that the module has not been imported.
-    # It cannot be a third-party library, so it is considered to be in user workspace.
-    if not _in_sys_path(module_path):
-        return True
-    return False
+    # Check if module path is under site-packages.
+    split_path = module_path.split(os.path.sep)
+    return "site-packages" not in split_path
 
 
 def get_module_source_location(module):
     """Get the source location of the module."""
     module_leftmost_name = module.__name__.split('.')[0]
-    if module_leftmost_name in ["mindspore", "msadapter"]:
+    if module_leftmost_name in _modules_from_mindspore:
         return MODULE_FROM_MINDSPORE
-    if _in_user_workspace(module):
+    if module_leftmost_name not in sys.builtin_module_names and _in_user_workspace(module):
         return MODULE_FROM_USER_WORKSPACE
     return MODULE_FROM_THIRDPARTY
 
@@ -921,6 +933,8 @@ def is_from_third_party_library(value):
     if inspect.ismodule(value):
         module = value
     elif inspect.isfunction(value) or inspect.ismethod(value):
+        if value in _convert_map():
+            return False
         module = inspect.getmodule(value)
     else:
         return False

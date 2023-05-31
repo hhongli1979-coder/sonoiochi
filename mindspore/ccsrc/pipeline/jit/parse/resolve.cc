@@ -115,10 +115,7 @@ abstract::AbstractBasePtr ClassType::ToAbstract() {
   auto abs_scalar =
     std::make_shared<abstract::AbstractScalar>(shared_from_base<ClassType>(), std::make_shared<TypeType>());
 
-  // The fallback feature is enabled in default.
-  // Not support change the flag during the process is alive.
-  static const auto use_fallback = (common::GetEnv("MS_DEV_ENABLE_FALLBACK") != "0");
-  if (use_fallback && !IsSupportedCreateInstanceType(obj())) {
+  if (!IsSupportedCreateInstanceType(obj())) {
     return abs_scalar;
   }
   AbstractBasePtrList args_abs_list = {abs_scalar};
@@ -133,7 +130,7 @@ namespace {
 std::string GetPyObjId(const py::object &obj) {
   py::object out = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_MOD_GET_OBJ_ID, obj);
   if (py::isinstance<py::none>(out)) {
-    MS_LOG(EXCEPTION) << "Get pyobj failed";
+    MS_LOG(INTERNAL_EXCEPTION) << "Get pyobj failed";
   }
   return out.cast<std::string>();
 }
@@ -310,6 +307,35 @@ void UpdateRecomputeScope(const FuncGraphPtr &func_graph) {
   }
 }
 
+bool ContainsParameterConstants(const ValuePtr &value) {
+  auto value_seq = dyn_cast<ValueSequence>(value);
+  if (value_seq != nullptr) {
+    return std::any_of(value_seq->value().begin(), value_seq->value().end(),
+                       [](const auto &v) { return ContainsParameterConstants(v); });
+  }
+  auto value_dict = dyn_cast<ValueDictionary>(value);
+  if (value_dict != nullptr) {
+    return std::any_of(value_dict->value().begin(), value_dict->value().end(),
+                       [](const auto &v) { return ContainsParameterConstants(v.second); });
+  }
+  auto abs = value->ToAbstract();
+  MS_EXCEPTION_IF_NULL(abs);
+  return abs->isa<abstract::AbstractRefTensor>();
+}
+
+bool LoadedFromMindir(const AnfNodePtr &origin_node, const py::object &obj, const ValuePtr &convert_result) {
+  if (common::GetEnv("MS_DEV_EXPORT_BPROP_MINDIR") == "1" && IsPrimitiveCNode(origin_node, prim::kPrimResolve)) {
+    auto name_space = GetValueNode<NameSpacePtr>(origin_node->cast<CNodePtr>()->input(1));
+    MS_EXCEPTION_IF_NULL(name_space);
+    auto obj_type = data_converter::GetObjType(obj);
+    if (obj_type == RESOLVE_TYPE_FUNCTION && convert_result->isa<FuncGraph>() &&
+        name_space->module() != RESOLVE_NAMESPACE_NAME_COMMON_OPS) {
+      return true;
+    }
+  }
+  return false;
+}
+
 AnfNodePtr ConvertObjectToNode(const AnfNodePtr &origin_node, const py::object &obj, const FuncGraphPtr &func_graph) {
   // When the cell is set recomputed, it should not use old scope from cache.
   MS_EXCEPTION_IF_NULL(origin_node);
@@ -322,15 +348,15 @@ AnfNodePtr ConvertObjectToNode(const AnfNodePtr &origin_node, const py::object &
     MS_LOG(ERROR) << "Convert data failed";
     return nullptr;
   }
+  if (ContainsParameterConstants(convert_result)) {
+    MS_LOG(WARNING)
+      << "The Parameter in obj '" << py::str(obj)
+      << "' with nested structure is resolved to a constant because we only support single Parameter or tuple/list "
+         "Parameters. Or do you want to use Tensor instead?";
+  }
   // For the bprop which is loaded from mindir file, the sub function should be resolved after loading.
-  if (common::GetEnv("MS_DEV_EXPORT_BPROP_MINDIR") == "1" && IsPrimitiveCNode(origin_node, prim::kPrimResolve)) {
-    auto name_space = GetValueNode<NameSpacePtr>(origin_node->cast<CNodePtr>()->input(1));
-    MS_EXCEPTION_IF_NULL(name_space);
-    auto obj_type = data_converter::GetObjType(obj);
-    if (obj_type == RESOLVE_TYPE_FUNCTION && convert_result->isa<FuncGraph>() &&
-        name_space->module() != RESOLVE_NAMESPACE_NAME_COMMON_OPS) {
-      return origin_node;
-    }
+  if (LoadedFromMindir(origin_node, obj, convert_result)) {
+    return origin_node;
   }
 
   bool interpret_without_internal =
@@ -483,7 +509,7 @@ AnfNodePtr ResolveObjectAndAddToManager(const FuncGraphManagerPtr &manager, cons
   AnfNodePtr resolved_node = nullptr;
   bool success = ResolveObjectToNode(node, obj, &resolved_node);
   if (!success) {
-    MS_LOG(EXCEPTION) << "Parse Resolve covert failed.";
+    MS_LOG(INTERNAL_EXCEPTION) << "Parse Resolve covert failed.";
   }
   if (IsValueNode<FuncGraph>(resolved_node)) {
     auto new_fg = GetValueNode<FuncGraphPtr>(resolved_node);
@@ -518,13 +544,13 @@ std::pair<NameSpacePtr, SymbolPtr> GetNamespaceAndSymbol(const AnfNodePtr &node)
     return {name_space, symbol};
   }
   constexpr auto recursive_level = 2;
-  MS_LOG(EXCEPTION) << "It's not prim::Resolve CNode, node: " << node->DebugString(recursive_level);
+  MS_LOG(INTERNAL_EXCEPTION) << "It's not prim::Resolve CNode, node: " << node->DebugString(recursive_level);
 }
 
 py::object GetSymbolObject(const NameSpacePtr &name_space, const SymbolPtr &symbol, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (node->func_graph() == nullptr) {
-    MS_LOG(EXCEPTION) << "Node " << node->DebugString() << " graph is nullptr.";
+    MS_LOG(INTERNAL_EXCEPTION) << "Node " << node->DebugString() << " graph is nullptr.";
   }
   py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
   auto &obj = name_space->namespace_obj();
@@ -538,7 +564,7 @@ AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr 
                          const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (manager == nullptr) {
-    MS_LOG(EXCEPTION) << "Manager is nullptr.";
+    MS_LOG(INTERNAL_EXCEPTION) << "Manager is nullptr.";
   }
   TraceGuard trace_guard(std::make_shared<TraceResolve>(node->debug_info()));
   auto obj = GetSymbolObject(name_space, symbol, node);

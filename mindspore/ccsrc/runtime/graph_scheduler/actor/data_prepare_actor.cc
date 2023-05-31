@@ -41,6 +41,7 @@ constexpr size_t kMapTensorNum = 3;
 constexpr size_t kMapTensorKeyIndex = 0;
 constexpr size_t kMapTensorValueIndex = 1;
 constexpr size_t kMapTensorStatusIndex = 2;
+constexpr size_t kPinMemThreshold = 1024 << 10;
 
 bool IsDataTakenOverByMemOffload(const DeviceContext *device_context) {
   if (device_context->GetDeviceType() == device::DeviceType::kCPU) {
@@ -55,21 +56,22 @@ device::StorageInfo GetStorageInfo(const TensorPtr &host_tensor, const DeviceTen
                                    const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(host_tensor);
   MS_EXCEPTION_IF_NULL(device_tensor);
+  MS_EXCEPTION_IF_NULL(device_context);
+  auto swap_manager = device_context->device_res_manager_->swap_manager();
+  MS_EXCEPTION_IF_NULL(swap_manager);
   if (host_tensor->data_type() == device_tensor->type_id()) {
     const auto &offload_file = host_tensor->GetOffloadFilePath();
     if (!offload_file.empty()) {
       return {nullptr, offload_file};
-    } else {
-      return {host_tensor->data_c(), ""};
+    } else if (host_tensor->Size() > kPinMemThreshold) {
+      host_tensor->PinMemory(swap_manager->GetPinMemPool());
     }
+    return {host_tensor->data_c(), ""};
   }
   const auto shape_size = abstract::ShapeSize(host_tensor->shape());
   const auto data_size = host_tensor->Size();
   const trans::TypeIdArgs type_args{host_tensor->data_c(), shape_size, host_tensor->data_type(),
                                     device_tensor->type_id(), data_size};
-  MS_EXCEPTION_IF_NULL(device_context);
-  auto swap_manager = device_context->device_res_manager_->swap_manager();
-  MS_EXCEPTION_IF_NULL(swap_manager);
   auto offload_ptr = swap_manager->AllocHostMemory(device_tensor->GetSize());
   MS_EXCEPTION_IF_NULL(offload_ptr);
   bool trans_ret = trans::TransDataType(type_args, offload_ptr);
@@ -396,9 +398,7 @@ bool IsEmptySequenceTensor(const TensorPtr &tensor) {
 }  // namespace
 
 void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_node, const TensorPtr &input_tensor,
-                                                      const KernelGraphPtr &graph,
-                                                      const DeviceContext *device_context) {
-  MS_EXCEPTION_IF_NULL(device_context);
+                                                      const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(input_tensor);
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(input_node);
@@ -596,9 +596,11 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
       const auto &input_node = input_nodes[j];
       const auto &input_tensor = tensors[j];
       MS_EXCEPTION_IF_NULL(input_node);
+      const auto &real_device_context = device::FetchRealDeviceContext(input_node, device_context);
+      MS_EXCEPTION_IF_NULL(real_device_context);
       const auto &front_node = AnfAlgo::FetchFrontNodeByBackendNode(input_node, *graph);
       if (IsPersistentDeviceTensor(input_node) && parser->IsRootGraphPersistentDeviceTensor(front_node)) {
-        PrepareDataForWeightNode(input_node, front_node, input_tensor, device_context, context);
+        PrepareDataForWeightNode(input_node, front_node, input_tensor, real_device_context, context);
       }
     }
   }
@@ -624,8 +626,6 @@ void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vect
   for (size_t i = 0; i < graph_compiler_info_->graphs_.size(); ++i) {
     const auto &graph = graph_compiler_info_->graphs_[i];
     MS_EXCEPTION_IF_NULL(graph);
-    const auto device_context = graph_compiler_info_->device_contexts_[i];
-    MS_EXCEPTION_IF_NULL(device_context);
 
     const auto &input_nodes = graph->input_nodes();
     const auto &tensors = input_tensors[i];
@@ -654,7 +654,7 @@ void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vect
       MS_LOG(DEBUG) << "Set tensor position:" << tensor_position << " for input data.";
       host_tensors[tensor_position] = input_tensor;
 
-      UpdateDeviceAddressForDataNode(input_node, input_tensor, graph, device_context);
+      UpdateDeviceAddressForDataNode(input_node, input_tensor, graph);
     }
   }
 

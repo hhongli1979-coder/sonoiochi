@@ -21,6 +21,7 @@
 #include <memory>
 #include <map>
 #include <string>
+#include <unordered_map>
 #include "utils/ms_utils.h"
 #include "include/backend/kernel_graph.h"
 #include "backend/common/session/session_basic.h"
@@ -34,23 +35,29 @@ struct ExecuteKernelInfo {
   std::vector<device::DeviceAddressPtr> inputs_device_address_;
   std::vector<device::DeviceAddressPtr> outputs_device_address_;
   CNodePtr kernel_;
+  PrimitivePtr primitive_;
 };
 using ExecuteKernelInfoList = std::vector<ExecuteKernelInfo>;
 
 struct OpCompilerInfo {
   OpCompilerInfo(GraphInfo graph_info, GraphId graph_id, KernelGraphPtr graph,
-                 std::vector<KernelWithIndex> graph_output_nodes, DeviceContext *device_context, bool need_erase)
+                 std::vector<KernelWithIndex> graph_output_nodes, std::vector<size_t> graph_outputs_tensor_num,
+                 std::vector<std::string> graph_outputs_padding_type, DeviceContext *device_context, bool need_erase)
       : graph_info_(std::move(graph_info)),
         graph_id_(graph_id),
         graph_(std::move(graph)),
         graph_output_nodes_(std::move(graph_output_nodes)),
+        graph_outputs_tensor_num_(std::move(graph_outputs_tensor_num)),
+        graph_outputs_padding_type_(std::move(graph_outputs_padding_type)),
         device_context_(device_context),
         need_erase_(need_erase) {}
   ~OpCompilerInfo() = default;
-  GraphInfo graph_info_;
+  mindspore::GraphInfo graph_info_;
   GraphId graph_id_;
   KernelGraphPtr graph_;
   std::vector<KernelWithIndex> graph_output_nodes_;
+  std::vector<size_t> graph_outputs_tensor_num_;
+  std::vector<std::string> graph_outputs_padding_type_;
   DeviceContext *device_context_;
   bool need_erase_;
   std::vector<device::DeviceAddressPtr> inputs_;
@@ -71,11 +78,11 @@ class BACKEND_EXPORT OpCompiler {
 
   // Compile RunOpInfo into a KernelGraph.
   OpCompilerInfoPtr Compile(const session::BackendOpRunInfoPtr &op_run_info, bool *single_op_cache_hit,
-                            device::DeviceContext *device_context);
+                            const std::string &device_name, const uint32_t &device_id);
 
   // Clear op cache in dynamic scenes.
   // Otherwise, the operator cache will keep growing, resulting in insufficient memory.
-  void ClearOpCache(const GraphInfo &graph_info);
+  void ClearOpCache(const mindspore::GraphInfo &graph_info);
 
   // Accumulate a certain number of operators,
   // and then compile the operators in parallel to improve compilation efficiency.
@@ -97,7 +104,7 @@ class BACKEND_EXPORT OpCompiler {
   void ConvertGraphToExecuteInfo(const OpCompilerInfoPtr &op_compiler_info);
   // All operators shared the same session.
   session::SessionPtr session_;
-  mindspore::HashMap<GraphInfo, OpCompilerInfoPtr> op_compiler_infos_;
+  mindspore::HashMap<mindspore::GraphInfo, OpCompilerInfoPtr> op_compiler_infos_;
 };
 }  // namespace pynative
 using OpCompilerInfoPtr = pynative::OpCompilerInfoPtr;

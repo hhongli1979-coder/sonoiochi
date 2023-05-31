@@ -69,7 +69,7 @@ class DataConverter {
 
   virtual ValuePtr ConvertPyObject(const py::object &obj, bool use_sig, const TypePtr &dtype) {
     if (convert_func_ == nullptr) {
-      MS_LOG(EXCEPTION) << "convert func is null";
+      MS_LOG(INTERNAL_EXCEPTION) << "convert func is null";
     }
     return convert_func_(obj, use_sig, dtype);
   }
@@ -461,7 +461,7 @@ ValuePtr ConvertCellObjToFuncGraph(const py::object &obj) {
   return func_graph;
 }
 
-ValuePtr ConvertConstantNumpyNumber(const py::object &obj, ResolveTypeDef obj_type) {
+ValuePtr ConvertConstantNumpyNumber(const py::object &obj, ResolveType obj_type) {
   if (obj_type == RESOLVE_TYPE_NUMPY_INT_NUMBER) {
     MS_LOG(INFO) << "Convert constant numpy int64_t number:" << (std::string)py::str(obj);
     return MakeValue(py::cast<int64_t>(obj));
@@ -545,24 +545,17 @@ ValuePtr ConvertOtherObj(const py::object &obj, bool forbid_reuse = false) {
     return func_graph;
   }
   if (obj_type == RESOLVE_TYPE_CLASS_INSTANCE) {
-    MS_LOG(EXCEPTION) << "Fail to convert class instance: " << py::str(obj);
+    MS_LOG(INTERNAL_EXCEPTION) << "Fail to convert class instance: " << py::str(obj);
   }
-  // Start RESOLVE_TYPE_INVALID...
-  // The fallback feature is enabled in default.
-  // Not support change the flag during the process is alive.
-  static const auto use_fallback = (common::GetEnv("MS_DEV_ENABLE_FALLBACK") != "0");
-  if (use_fallback) {
-    if (obj_type == RESOLVE_TYPE_NUMPY_INT_NUMBER || obj_type == RESOLVE_TYPE_NUMPY_FLOAT_NUMBER ||
-        obj_type == RESOLVE_TYPE_NUMPY_BOOL_NUMBER) {
-      return ConvertConstantNumpyNumber(obj, obj_type);
-    }
-    auto res = std::make_shared<InterpretedObject>(obj, py::str(obj));
-    MS_EXCEPTION_IF_NULL(res);
-    MS_LOG(DEBUG) << "Get interpreted object: " << res->ToString();
-    return res;
+  // Start RESOLVE_TYPE_INVALID.
+  if (obj_type == RESOLVE_TYPE_NUMPY_INT_NUMBER || obj_type == RESOLVE_TYPE_NUMPY_FLOAT_NUMBER ||
+      obj_type == RESOLVE_TYPE_NUMPY_BOOL_NUMBER) {
+    return ConvertConstantNumpyNumber(obj, obj_type);
   }
-  MS_LOG(ERROR) << "Resolve type is invalid, obj: " << py::str(obj);
-  return nullptr;
+  auto res = std::make_shared<InterpretedObject>(obj, py::str(obj));
+  MS_EXCEPTION_IF_NULL(res);
+  MS_LOG(DEBUG) << "Get interpreted object: " << res->ToString();
+  return res;
 }
 
 template <typename T>
@@ -834,17 +827,16 @@ std::vector<std::string> GetObjKey(const py::object &obj) {
   py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
   py::tuple obj_tuple = python_adapter::CallPyModFn(mod, PYTHON_MOD_RESOLVE_GET_OBJ_KEY, obj);
   if (obj_tuple.size() != 2) {
-    MS_LOG(EXCEPTION) << "The function of \'get_obj_key()\' must return 2 elements";
+    MS_LOG(INTERNAL_EXCEPTION) << "The function of \'get_obj_key()\' must return 2 elements";
   }
   return {py::cast<std::string>(obj_tuple[0]), py::cast<std::string>(obj_tuple[1])};
 }
 
 // Get obj detail type
-ResolveTypeDef GetObjType(const py::object &obj) {
+ResolveType GetObjType(const py::object &obj) {
   try {
     py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
-    auto obj_type =
-      ResolveTypeDef(python_adapter::CallPyModFn(mod, PYTHON_MOD_RESOLVE_GET_OBJ_TYPE, obj).cast<int32_t>());
+    auto obj_type = ResolveType(python_adapter::CallPyModFn(mod, PYTHON_MOD_RESOLVE_GET_OBJ_TYPE, obj).cast<int32_t>());
     return obj_type;
   } catch (const py::error_already_set &ex) {
     MS_LOG(ERROR) << "Meet a exception from Python when get the type of \'" << py::str(obj) << "\'.\n" << ex.what();
@@ -856,10 +848,10 @@ ResolveTypeDef GetObjType(const py::object &obj) {
 }
 
 // Get class instance detail type.
-ClassInstanceTypeDef GetClassInstanceType(const py::object &obj) {
+ClassInstanceType GetClassInstanceType(const py::object &obj) {
   py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
   auto class_type =
-    ClassInstanceTypeDef(python_adapter::CallPyModFn(mod, PYTHON_MOD_GET_CLASS_INSTANCE_TYPE, obj).cast<int32_t>());
+    ClassInstanceType(python_adapter::CallPyModFn(mod, PYTHON_MOD_GET_CLASS_INSTANCE_TYPE, obj).cast<int32_t>());
   return class_type;
 }
 

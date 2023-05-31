@@ -22,12 +22,6 @@
 #include "nnacl/kernel.h"
 #include "nnacl/conv_parameter.h"
 #include "nnacl/kernel/convolution_base.h"
-#include "nnacl/matmul_parameter.h"
-
-typedef struct ConvolutionSWAVXStruct {
-  ConvolutionBaseStruct conv_;
-  MatMulParameter *matmul_param_;
-} ConvolutionSWAVXStruct;
 
 ConvolutionBaseStruct *CreateConvolutionSWAVX(ConvParameter *conv_param);
 #endif

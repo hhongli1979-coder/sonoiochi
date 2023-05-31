@@ -28,6 +28,7 @@
 #include "pipeline/jit/static_analysis/async_eval_result.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "frontend/expander/bprop/bprop_meta_func_graph.h"
+#include "frontend/operator/composite/unpack_call.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 
 namespace mindspore {
@@ -66,6 +67,132 @@ bool ContainsAnyType(const AbstractBasePtrList &args_abs_list) {
   // We suppose all sequential types are reserved.
   return std::any_of(args_abs_list.cbegin(), args_abs_list.cend(),
                      [](const AbstractBasePtr &item) { return item->isa<AbstractAny>(); });
+}
+
+TypePtr GetArgsUniqueDtype(const AbstractBasePtrList &args_abs_list) {
+  TypePtr res = nullptr;
+  for (const auto &arg : args_abs_list) {
+    if (!arg->isa<AbstractTensor>()) {
+      continue;
+    }
+    // Check default dtype if it's AbstractAny(AbstractTensor)
+    if (arg->isa<abstract::AbstractAny>() && !arg->cast_ptr<abstract::AbstractAny>()->supposed_tensor_dtype()) {
+      continue;
+    }
+    // Fetch the dtype from item of tensor.
+    auto tensor_abs = arg->cast_ptr<AbstractTensor>();
+    MS_EXCEPTION_IF_NULL(tensor_abs);
+    MS_EXCEPTION_IF_NULL(tensor_abs->element());
+    const auto dtype = tensor_abs->element()->BuildType();
+    MS_EXCEPTION_IF_NULL(dtype);
+    if (res == nullptr) {
+      res = dtype;
+      continue;
+    }
+    if (dtype != res) {
+      return nullptr;
+    }
+  }
+  return res;
+}
+
+FuncGraphPtr GetCloneBpropGraph(const MetaFuncGraphPtr &meta_func_graph, const FuncGraphPtr &generated_func_graph,
+                                const AnfNodePtr &bound_node, const ScopePtr &scope) {
+  auto bound_cnode = dyn_cast_ptr<CNode>(bound_node);
+  if (bound_cnode == nullptr) {
+    MS_LOG(INTERNAL_EXCEPTION) << "For BpropMetaFuncGraph '" << meta_func_graph->ToString()
+                               << "', the evaluator should have the bound cnode.";
+  }
+  PrimalAttrGuard primal_attr_guard(bound_cnode->primal_attrs());
+  const auto &primal_debug_infos = bound_cnode->primal_debug_infos();
+  std::vector<NodeDebugInfoPtr> primal_debug_infos_vec;
+  (void)std::copy(primal_debug_infos.begin(), primal_debug_infos.end(), std::back_inserter(primal_debug_infos_vec));
+  PrimalDebugInfoGuard primal_debug_info_guard(primal_debug_infos_vec);
+  FuncGraphPtr cloned_func_graph =
+    BasicClone(generated_func_graph, false, std::make_shared<UpdateInfo>(scope, bound_cnode->debug_info()));
+  return cloned_func_graph;
+}
+
+bool IsSideEffectCNode(const AnfNodePtr &node) {
+  const auto &primitive = GetCNodePrimitiveWithoutDoSignature(node);
+  if (primitive != nullptr) {
+    auto effect_info = GetPrimEffectInfo(primitive);
+    if (effect_info.memory || effect_info.io) {
+      MS_LOG(DEBUG) << "Side Effect Primitive CNode: " << node->DebugString();
+      return true;
+    }
+  }
+  return false;
+}
+
+bool HasIsolatedSideEffectNode(const FuncGraphPtr &func_graph) {
+  const auto node = func_graph->output();
+  if (!IsPrimitiveCNode(node, prim::kPrimDepend)) {
+    return false;
+  }
+  auto cnode = dyn_cast<CNode>(node);
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto attr_sort_rhs_first = cnode->GetAttr(kAttrTopoSortRhsFirst);
+  auto sort_rhs_first =
+    attr_sort_rhs_first != nullptr && attr_sort_rhs_first->isa<BoolImm>() && GetValue<bool>(attr_sort_rhs_first);
+  if (!sort_rhs_first) {
+    // Return false if it's definitely not side-effect Depend CNode.
+    return false;
+  }
+
+  // To check side-effect nodes in {Depend -> StopGradient -> MakeTuple(...)}.
+  constexpr size_t stop_gradient_pos = 2;
+  auto stop_gradient_node = cnode->input(stop_gradient_pos);
+  auto stop_gradient_cnode = dyn_cast<CNode>(stop_gradient_node);
+  MS_EXCEPTION_IF_NULL(stop_gradient_cnode);
+  constexpr size_t isolated_node_pos = 1;
+  auto isolated_node = stop_gradient_cnode->input(isolated_node_pos);
+  if (IsPrimitiveCNode(isolated_node, prim::kPrimMakeTuple)) {
+    auto isolated_cnode = dyn_cast<CNode>(isolated_node);
+    MS_EXCEPTION_IF_NULL(isolated_cnode);
+    for (size_t i = 1; i < isolated_cnode->size(); ++i) {
+      if (IsSideEffectCNode(isolated_cnode->input(i))) {
+        MS_LOG(DEBUG) << "Multiple side-effect node[" << i << "]: " << isolated_cnode->input(i)->DebugString();
+        return true;
+      }
+    }
+  } else {
+    // Process call function
+    if (isolated_node->isa<CNode>()) {
+      auto fn_input = isolated_node->cast<CNodePtr>()->input(0);
+      if (IsValueNode<prim::UnpackCall>(fn_input)) {
+        fn_input = isolated_node->cast<CNodePtr>()->input(1);
+      }
+      if (IsValueNode<FuncGraph>(fn_input)) {
+        auto func = GetValueNode<FuncGraphPtr>(fn_input);
+        if (IsSideEffectCNode(func->output()) || HasIsolatedSideEffectNode(func)) {
+          MS_LOG(DEBUG) << "Single nested side-effect node: " << isolated_node->DebugString();
+          return true;
+        }
+      }
+    }
+    if (IsSideEffectCNode(isolated_node)) {
+      MS_LOG(DEBUG) << "Single side-effect node: " << isolated_node->DebugString();
+      return true;
+    }
+  }
+  return false;
+}
+
+// Mark the side effect at output and func graph for later constant folding.
+void PresetCertainSideEffect(const FuncGraphPtr &func_graph) {
+  if (!HasIsolatedSideEffectNode(func_graph)) {
+    return;
+  }
+
+  auto new_return = func_graph->get_return();
+  new_return->set_has_side_effect_node(true);
+  func_graph->set_has_side_effect_node(true);
+  auto output_cnode = dyn_cast<CNode>(func_graph->output());
+  if (output_cnode != nullptr) {
+    output_cnode->set_has_side_effect_node(true);
+  }
+  MS_LOG(DEBUG) << "Set isolated side-effect node flag for " << func_graph->ToString();
 }
 }  // namespace
 
@@ -237,8 +364,7 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
           const auto &cnode = node->cast<CNodePtr>();
           MS_EXCEPTION_IF_NULL(cnode);
           const auto &maybe_func = engine->GetCNodeOperatorAbstract(cnode, context, fg);
-          if (maybe_func->isa<abstract::MetaFuncGraphAbstractClosure>() ||
-              maybe_func->isa<abstract::FuncGraphAbstractClosure>()) {
+          if (maybe_func->isa<MetaFuncGraphAbstractClosure>() || maybe_func->isa<FuncGraphAbstractClosure>()) {
             const auto &abs_func_graph = maybe_func->cast<AbstractFunctionPtr>();
             SynchronizeSequenceElementsUseFlagsForFuncGraphArgs(engine, fg, cnode, abs_func_graph, context);
           }
@@ -376,7 +502,8 @@ void BroadenArgs(const AbstractBasePtrList &args_abs_list, AbstractBasePtrList *
       auto arg_sequence = arg->cast<AbstractSequencePtr>();
       if (arg_sequence != nullptr && !arg_sequence->dynamic_len() && !arg->isa<AbstractSparseTensor>()) {
         MS_LOG(DEBUG) << "set as arg of dyn len param, arg:" << arg->ToString();
-        return broaden_scalar ? AbstractBroaden(arg) : arg->Broaden();
+        auto dyn_len_arg = arg_sequence->BroadenToDynamicLenSequence();
+        return broaden_scalar ? AbstractBroaden(dyn_len_arg) : dyn_len_arg->Broaden();
       }
       if (arg->GetValueTrack() != kValueAny) {
         return broaden_scalar ? AbstractBroaden(arg) : arg->Broaden();
@@ -425,13 +552,16 @@ FuncGraphPtr FuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, const Ab
   if (iter == func_graph_cache_.end()) {
     auto fg = func_graph();
     MS_EXCEPTION_IF_NULL(fg);
-    FuncGraphPtr generated_graph = fg->GenerateGraph(args_abs_list);
+    FuncGraphPtr generated_graph = fg->GenerateFuncGraph(args_abs_list);
     func_graph_cache_[args_abs_list] = generated_graph;
     MS_LOG(DEBUG) << "Generate special instance of function graph: " << ToString()
                   << ", special function: " << generated_graph->ToString() << ", args: " << ArgsToString(args_abs_list);
 
     MS_EXCEPTION_IF_NULL(engine);
     engine->func_graph_manager()->AddFuncGraph(generated_graph);
+    if (engine->check_side_effect()) {
+      PresetCertainSideEffect(generated_graph);
+    }
     res = generated_graph;
   } else {
     res = iter->second;
@@ -446,24 +576,6 @@ FuncGraphPtr FuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, const Ab
   return res;
 }
 
-namespace {
-FuncGraphPtr GetCloneBpropGraph(const MetaFuncGraphPtr &meta_func_graph, const FuncGraphPtr &generated_func_graph,
-                                const AnfNodePtr &bound_node, const ScopePtr &scope) {
-  auto bound_cnode = dyn_cast_ptr<CNode>(bound_node);
-  if (bound_cnode == nullptr) {
-    MS_LOG(EXCEPTION) << "For BpropMetaFuncGraph '" << meta_func_graph->ToString()
-                      << "', the evaluator should have the bound cnode.";
-  }
-  PrimalAttrGuard primal_attr_guard(bound_cnode->primal_attrs());
-  const auto &primal_debug_infos = bound_cnode->primal_debug_infos();
-  std::vector<NodeDebugInfoPtr> primal_debug_infos_vec;
-  (void)std::copy(primal_debug_infos.begin(), primal_debug_infos.end(), std::back_inserter(primal_debug_infos_vec));
-  PrimalDebugInfoGuard primal_debug_info_guard(primal_debug_infos_vec);
-  FuncGraphPtr cloned_func_graph =
-    BasicClone(generated_func_graph, false, std::make_shared<UpdateInfo>(scope, bound_cnode->debug_info()));
-  return cloned_func_graph;
-}
-}  // namespace
 FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, const AbstractBasePtrList &args_abs_list) {
   auto iter = func_graph_cache_.find(args_abs_list);
   if (iter != func_graph_cache_.end()) {
@@ -497,10 +609,12 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
   } else {
     cloned_func_graph = BasicClone(generated_func_graph, false, std::make_shared<UpdateInfo>(scope_, debug_info));
   }
-  cloned_func_graph->set_has_side_effect_node(generated_func_graph->has_side_effect_node());
   func_graph_cache_[args_abs_list] = cloned_func_graph;
   MS_EXCEPTION_IF_NULL(engine);
   engine->func_graph_manager()->AddFuncGraph(cloned_func_graph);
+  if (engine->check_side_effect()) {
+    PresetCertainSideEffect(cloned_func_graph);
+  }
   return cloned_func_graph;
 }
 
@@ -521,7 +635,7 @@ EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args
     MS_EXCEPTION_IF_NULL(eval_result);
     if (eval_result->abstract() == nullptr) {
       EvalFailLogging(shared_from_base<Evaluator>(), args_abs_list, out_conf);
-      MS_LOG(EXCEPTION) << "Evaluator " << evaluator_name << " result is nullptr.";
+      MS_LOG(INTERNAL_EXCEPTION) << "Evaluator " << evaluator_name << " result is nullptr.";
     }
     MS_LOG(DEBUG) << "[" << this << "/" << evaluator_name
                   << "] set cache. result: " << eval_result->abstract()->ToString();
@@ -565,7 +679,13 @@ EvalResultPtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
      ignore_any_type_checking_prims.find(standard_prim_eval->prim()) != ignore_any_type_checking_prims.end());
   if (!ignore_any_type_checking && ContainsAnyType(args_abs_list)) {
     MS_LOG(INFO) << ToString() << " receives arguments that contain Any.";
-    res = std::make_shared<EvalResult>(std::make_shared<AbstractAny>(), std::make_shared<AttrValueMap>());
+    auto any_abstract = std::make_shared<AbstractAny>();
+    const auto &dtype = GetArgsUniqueDtype(args_abs_list);
+    if (dtype != nullptr) {
+      any_abstract->element()->set_type(dtype);
+      any_abstract->set_supposed_tensor_dtype(true);
+    }
+    res = std::make_shared<EvalResult>(any_abstract, std::make_shared<AttrValueMap>());
   } else {
     res = EvalPrim(engine, args_abs_list);
   }
@@ -582,7 +702,7 @@ EvalResultPtr TransitionPrimEvaluator::Run(AnalysisEnginePtr engine, const Confi
                                            const AnfNodeConfigPtr &out_conf) {
   if (args_conf_list.empty() && identifier_ != "MakeTupleEvaluator" && identifier_ != "MakeListEvaluator" &&
       identifier_ != "RaiseEvaluator" && identifier_ != "ConstexprEvaluator") {
-    MS_LOG(EXCEPTION) << "Size should be greater than 0, during running " << identifier_;
+    MS_LOG(INTERNAL_EXCEPTION) << "Size should be greater than 0, during running " << identifier_;
   }
   AbstractBasePtrList args_abs_list = EvaluateArguments(args_conf_list);
   EvalResultPtr res = EvalPrim(engine, args_abs_list, args_conf_list[0], out_conf);
@@ -727,11 +847,11 @@ AbstractBasePtr ReduceDim(int *axis, const AbstractBasePtr &orig_abs, int *axis_
   MS_EXCEPTION_IF_NULL(axis);
   MS_EXCEPTION_IF_NULL(orig_abs);
   MS_EXCEPTION_IF_NULL(axis_size);
-  if (!orig_abs->isa<abstract::AbstractTensor>()) {
+  if (!orig_abs->isa<AbstractTensor>()) {
     MS_LOG(EXCEPTION) << "The orig_abs should be AbstractTensor when axis is " << *axis << ", but got a "
                       << orig_abs->ToString() << ".";
   }
-  auto orig_abs_shape = dyn_cast_ptr<abstract::Shape>(orig_abs->BuildShape());
+  auto orig_abs_shape = dyn_cast_ptr<Shape>(orig_abs->BuildShape());
   MS_EXCEPTION_IF_NULL(orig_abs_shape);
   ShapeVector orig_shape = orig_abs_shape->shape();
   int shape_len = SizeToInt(orig_shape.size());
@@ -748,7 +868,7 @@ AbstractBasePtr ReduceDim(int *axis, const AbstractBasePtr &orig_abs, int *axis_
                       << *axis_size << " and " << temp_axes_size << ".";
   }
   (void)orig_shape.erase(orig_shape.begin() + *axis);
-  BaseShapePtr new_shape = std::make_shared<abstract::Shape>(orig_shape);
+  BaseShapePtr new_shape = std::make_shared<Shape>(orig_shape);
   AbstractBasePtr abs_clone = orig_abs->Clone()->Broaden();
   abs_clone->set_shape(new_shape);
   return abs_clone;
@@ -757,7 +877,7 @@ AbstractBasePtr ReduceDim(int *axis, const AbstractBasePtr &orig_abs, int *axis_
 AbstractBasePtr GetLogicalViewAbs(const AbstractBasePtr &physical_view_abs, const ValuePtr &in_axes, int *axis_size) {
   MS_EXCEPTION_IF_NULL(physical_view_abs);
   MS_EXCEPTION_IF_NULL(in_axes);
-  auto physical_view_abs_sequence = dyn_cast_ptr<abstract::AbstractSequence>(physical_view_abs);
+  auto physical_view_abs_sequence = dyn_cast_ptr<AbstractSequence>(physical_view_abs);
   if (physical_view_abs_sequence != nullptr) {
     AbstractBasePtrList abs_list = physical_view_abs_sequence->elements();
     AbstractBasePtrList logical_view_abs_list;
@@ -796,8 +916,8 @@ AbstractBasePtr ExtendDim(int *axis, const AbstractBasePtr &orig_abs, int axis_s
   MS_EXCEPTION_IF_NULL(axis);
   AbstractBasePtr out_abs = nullptr;
   ShapeVector orig_shape;
-  if (orig_abs->isa<abstract::AbstractTensor>()) {
-    auto shape = dyn_cast_ptr<abstract::Shape>(orig_abs->BuildShape());
+  if (orig_abs->isa<AbstractTensor>()) {
+    auto shape = dyn_cast_ptr<Shape>(orig_abs->BuildShape());
     if (shape != nullptr) {
       orig_shape = shape->shape();
     }
@@ -813,15 +933,15 @@ AbstractBasePtr ExtendDim(int *axis, const AbstractBasePtr &orig_abs, int axis_s
   }
   *axis = *axis < 0 ? shape_len + *axis : *axis;
   (void)orig_shape.insert(orig_shape.begin() + *axis, axis_size);
-  BaseShapePtr new_shape = std::make_shared<abstract::Shape>(orig_shape);
-  if (orig_abs->isa<abstract::AbstractTensor>()) {
+  BaseShapePtr new_shape = std::make_shared<Shape>(orig_shape);
+  if (orig_abs->isa<AbstractTensor>()) {
     auto tmp_abs = orig_abs->Clone();
     MS_EXCEPTION_IF_NULL(tmp_abs);
     out_abs = tmp_abs->Broaden();
     MS_EXCEPTION_IF_NULL(out_abs);
     out_abs->set_shape(new_shape);
   } else if (orig_abs->isa<AbstractScalar>()) {
-    out_abs = std::make_shared<abstract::AbstractTensor>(orig_abs, new_shape);
+    out_abs = std::make_shared<AbstractTensor>(orig_abs, new_shape);
   } else {
     MS_LOG(EXCEPTION) << "The outputs of vmap's 'fn' should be consisting of tensors or constants, but got "
                       << orig_abs->ToString() << ".";
@@ -832,7 +952,7 @@ AbstractBasePtr ExtendDim(int *axis, const AbstractBasePtr &orig_abs, int axis_s
 AbstractBasePtr GetPhysicalViewAbs(const AbstractBasePtr &logical_view_abs, const ValuePtr &out_axes, int axis_size) {
   MS_EXCEPTION_IF_NULL(logical_view_abs);
   MS_EXCEPTION_IF_NULL(out_axes);
-  auto logical_view_abs_sequence = dyn_cast_ptr<abstract::AbstractSequence>(logical_view_abs);
+  auto logical_view_abs_sequence = dyn_cast_ptr<AbstractSequence>(logical_view_abs);
   if (logical_view_abs_sequence != nullptr) {
     AbstractBasePtrList logical_view_abs_list = logical_view_abs_sequence->elements();
     AbstractBasePtrList physical_view_abs_list;
@@ -960,8 +1080,8 @@ EvalResultPtr VmapEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &
 EvalResultPtr VirtualEvaluator::Eval(AnalysisEnginePtr, const AbstractBasePtrList &args_abs_list,
                                      const AnfNodeConfigPtr &out_conf) {
   if (args_abs_list.size() != args_abs_list_.size()) {
-    MS_LOG(EXCEPTION) << "Arguments mismatch, parameters no: " << args_abs_list_.size()
-                      << ", arguments no: " << args_abs_list.size();
+    MS_LOG(INTERNAL_EXCEPTION) << "Arguments mismatch, parameters no: " << args_abs_list_.size()
+                               << ", arguments no: " << args_abs_list.size();
   }
   const auto args_abs_list_size = args_abs_list.size() - 1;
   bool sense_param_flag = false;
@@ -973,7 +1093,7 @@ EvalResultPtr VirtualEvaluator::Eval(AnalysisEnginePtr, const AbstractBasePtrLis
   for (std::size_t i = 0; i < args_abs_list.size(); i++) {
     MS_EXCEPTION_IF_NULL(args_abs_list[i]);
     // For VirtualAbstractClosure, likely J's bprop, we just set its tuple arguments as used before really grad.
-    if (enable_eliminate_unused_element && args_abs_list[i]->isa<abstract::AbstractSequence>()) {
+    if (enable_eliminate_unused_element && args_abs_list[i]->isa<AbstractSequence>()) {
       MS_LOG(INFO) << "Notice: For VirtualAbstractClosure, update all use flags as true for arguments[" << i
                    << "]: " << args_abs_list[i]->ToString();
       SetSequenceElementsUseFlagsRecursively(args_abs_list[i], true);

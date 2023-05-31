@@ -538,6 +538,9 @@ def matrix_band_part(x, lower, upper):
     r"""
     Copy a tensor setting everything outside a central band in each innermost matrix to zero.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         x (Tensor): Input tensor. :math:`(*, m, n)` where :math:`*` means, any number of additional dimensions.
             The data type must be float16, float32, float64, int32 or int64.
@@ -900,7 +903,7 @@ def ones(shape, dtype=None):  # pylint: disable=redefined-outer-name
     Args:
         shape (Union[tuple[int], int, Tensor]): The specified shape of output tensor. Only positive integer or
             tuple or Tensor containing positive integers are allowed. If it is a Tensor,
-            it must be a 1-D Tensor with int32 or int64 dtypes.
+            it must be a 0-D or 1-D Tensor with int32 or int64 dtypes.
         dtype (:class:`mindspore.dtype`): The specified type of output tensor. If `dtype` is ``None`` ,
             `mindspore.float32` will be used. Default: ``None`` .
 
@@ -976,7 +979,7 @@ def zeros(size, dtype=None):  # pylint: disable=redefined-outer-name
     Args:
         size (Union[tuple[int], int, Tensor]): The specified shape of output tensor. Only positive integer or
             tuple or Tensor containing positive integers are allowed. If it is a Tensor,
-            it must be a 1-D Tensor with int32 or int64 dtypes.
+            it must be a 0-D or 1-D Tensor with int32 or int64 dtypes.
         dtype (:class:`mindspore.dtype`, optional): The specified type of output tensor. If `dtype` is ``None`` ,
             mindspore.float32 will be used. Default: ``None`` .
 
@@ -3776,6 +3779,9 @@ def tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none")
         If some values of the `indices` are out of bound, instead of raising an index error,
         the corresponding `updates` will not be updated to `input_x`.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         input_x (Tensor): The target tensor. The rank of `input` must be at least 1.
         indices (Tensor): The index to do add operation whose data type must be mindspore.int32 or
@@ -5369,8 +5375,11 @@ def triu(input, diagonal=0): # pylint: disable=redefined-outer-name
     Returns the upper triangle part of 'input' (elements that contain the diagonal and below),
     and set the other elements to zeros.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
-        input (Tensor): The input tensor with shape :math:`(N,∗)` where ∗ means any number of additional dimensions.
+        input (Tensor): The input tensor with shape :math:`(M, N, *)` where * means any number of additional dimensions.
         diagonal (int, optional): An optional attribute indicates the diagonal to consider, default: 0,
             indicating the main diagonal.
 
@@ -5380,10 +5389,10 @@ def triu(input, diagonal=0): # pylint: disable=redefined-outer-name
     Raises:
         TypeError: If `diagonal` is not an int.
         TypeError: If `input` is not a Tensor.
-        ValueError: If length of shape of `input` is less than 1.
+        ValueError: If the dimension of `input` is less than 2.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[ 1,  2,  3,  4],
@@ -6306,6 +6315,9 @@ def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
         - In later versions, it is a 3-dimensional Tensor whose shape is
           :math:`(N, C \times \prod(\text{kernel_size}), L)` .
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         input (Tensor): 4-D Tensor, supported dtypes: float16, float32, float64, complex64 and complex128.
         kernel_size (Union[int, tuple[int], list[int]]): The size of the kernel, should be two int
@@ -6917,8 +6929,8 @@ def repeat_interleave(input, repeats, axis=None):
         input (Tensor): The tensor to repeat values for. Must be of type: float16,
             float32, int8, uint8, int16, int32, or int64.
         repeats (int): The number of times to repeat, must be positive.
-        axis (int, optional): The axis along which to repeat, default: None. if dims is None, the input Tensor will be
-            flattened and the output will alse be flattened.
+        axis (int, optional): The axis along which to repeat, Default: ``None``. if dims is None,
+            the input Tensor will be flattened and the output will alse be flattened.
 
     Returns:
         One tensor with values repeated along the specified axis. If input has shape

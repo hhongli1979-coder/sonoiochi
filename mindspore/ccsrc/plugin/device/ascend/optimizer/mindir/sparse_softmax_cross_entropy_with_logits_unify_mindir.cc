@@ -18,6 +18,7 @@
 #include <vector>
 #include <string>
 #include <algorithm>
+#include <functional>
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/optimizer/helper.h"
@@ -31,7 +32,6 @@ namespace mindspore {
 namespace opt {
 namespace {
 constexpr size_t kCastInputNum = 2;
-constexpr size_t kDependInputNum = 2;
 constexpr auto softmax_output_shape_size = 2;
 constexpr auto kAttrDepth = "depth";
 constexpr auto kAttrMultiples = "multiples";
@@ -69,6 +69,8 @@ CNodePtr CreateReshape(const FuncGraphPtr &graph, const AnfNodePtr &input_node, 
                        const PatternProcessPass &pass) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(input_node);
+  auto kernel_graph = graph->cast<KernelGraphPtr>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
 
   auto reshape_primitive = std::make_shared<Primitive>(kReshapeOpName);
   std::vector<std::string> input_names = {"x", "shape"};
@@ -76,7 +78,7 @@ CNodePtr CreateReshape(const FuncGraphPtr &graph, const AnfNodePtr &input_node, 
   reshape_primitive->set_attr(kAttrInputNames, MakeValue(input_names));
   reshape_primitive->set_attr(kAttrOutputNames, MakeValue(output_names));
 
-  auto shape_node = NewValueNode(shape);
+  auto shape_node = CreateTensorInput(kernel_graph, NewValueNode(shape));
   std::vector<AnfNodePtr> reshape_inputs = {NewValueNode(reshape_primitive), input_node, shape_node};
   auto reshape_node = pass.NewCNode(reshape_inputs, graph);
   MS_EXCEPTION_IF_NULL(reshape_node);
@@ -133,12 +135,8 @@ CNodePtr CreateOneHot(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_
   if (is_convert_const_to_attr) {
     one_hot_inputs = {NewValueNode(one_hot_primitive), reshape_node, value_on_node, value_off_node};
   } else {
-    auto depth_node = NewValueNode(depth);
+    auto depth_node = CreateTensorInput(kernel_graph, NewValueNode(depth));
     MS_EXCEPTION_IF_NULL(depth_node);
-    auto depth_abstract = std::make_shared<abstract::AbstractScalar>();
-    MS_EXCEPTION_IF_NULL(depth_abstract);
-    depth_abstract->set_type(kInt64);
-    depth_node->set_abstract(depth_abstract);
     one_hot_inputs = {NewValueNode(one_hot_primitive), reshape_node, depth_node, value_on_node, value_off_node};
   }
   auto one_hot_node = pass.NewCNode(one_hot_inputs, graph);
@@ -194,10 +192,14 @@ std::vector<int64_t> GetAxis(const AnfNodePtr &node) {
   return range;
 }
 
-ValueNodePtr GetAxisNode(const AnfNodePtr &node) {
+AnfNodePtr GetAxisNode(const FuncGraphPtr &graph, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(graph);
+  auto kernel_graph = graph->cast<KernelGraphPtr>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+
   auto range = GetAxis(node);
-  auto axis_node = CreateValueNode(MakeValue(range), kNumberTypeInt64);
+  auto axis_node = CreateTensorInput(kernel_graph, CreateValueNode(MakeValue(range), kNumberTypeInt64));
   MS_EXCEPTION_IF_NULL(axis_node);
   return axis_node;
 }
@@ -208,7 +210,7 @@ CNodePtr CreateReduceMean(const FuncGraphPtr &graph, const CNodePtr &sparse_soft
   MS_EXCEPTION_IF_NULL(sparse_softmax_node);
   MS_EXCEPTION_IF_NULL(softmax_output_node);
   CheckCNodeInputSize(sparse_softmax_node, kSparseSoftmaxCrossEntropyWithLogitsInputTensorNum);
-  auto axis_node = GetAxisNode(softmax_output_node);
+  auto axis_node = GetAxisNode(graph, softmax_output_node);
   MS_EXCEPTION_IF_NULL(axis_node);
 
   auto reduce_primitive = std::make_shared<Primitive>(kReduceMeanOpName);
@@ -218,10 +220,7 @@ CNodePtr CreateReduceMean(const FuncGraphPtr &graph, const CNodePtr &sparse_soft
   reduce_primitive->set_attr(kAttrOutputNames, MakeValue(output_names));
   reduce_primitive->set_attr(kAttrKeepDims, MakeValue(false));
 
-  auto kernel_graph = graph->cast<KernelGraphPtr>();
-  MS_EXCEPTION_IF_NULL(kernel_graph);
   std::vector<AnfNodePtr> inputs;
-  kernel_graph->AddValueNodeToGraph(axis_node);
   inputs = {NewValueNode(reduce_primitive), softmax_output_node, axis_node};
   auto reduce_node = pass.NewCNode(inputs, graph);
   MS_EXCEPTION_IF_NULL(reduce_node);
@@ -452,20 +451,6 @@ CNodePtr CreateCast(const FuncGraphPtr &graph, const CNodePtr &cast, const AnfNo
   new_cast_node->set_scope(cast->scope());
   new_cast_node->set_abstract(cast->abstract());
   return new_cast_node;
-}
-
-CNodePtr CreateDepend(const FuncGraphPtr &graph, const CNodePtr &depend, const AnfNodePtr &depend_input,
-                      const PatternProcessPass &pass) {
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(depend);
-  MS_EXCEPTION_IF_NULL(depend_input);
-
-  std::vector<AnfNodePtr> new_depend_inputs = {depend->input(kAnfPrimitiveIndex), depend_input, depend->input(kIndex2)};
-  auto new_depend_node = pass.NewCNode(new_depend_inputs, graph);
-  MS_EXCEPTION_IF_NULL(new_depend_node);
-  new_depend_node->set_scope(depend->scope());
-  new_depend_node->set_abstract(depend->abstract());
-  return new_depend_node;
 }
 
 bool IsSparseSoftmaxCrossEntropyWithLogitsGrad(const CNodePtr &sparse, const string &pass_name) {
@@ -791,59 +776,6 @@ const AnfNodePtr PynativeGradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIRV2::P
   }
   auto new_cast = CreateCast(graph, cast_cnode, softmax_node_outputs[1], *this);
   std::vector<AnfNodePtr> new_mul_inputs = {NewValueNode(std::make_shared<Primitive>(kMulOpName)), new_cast,
-                                            expand_dims_node};
-  auto new_mul_node = NewCNode(new_mul_inputs, graph);
-  MS_EXCEPTION_IF_NULL(new_mul_node);
-  new_mul_node->set_scope(mul_node->scope());
-  new_mul_node->set_abstract(mul_node->abstract());
-
-  int64_t batch_size;
-  int64_t depth;
-  GetDepthAndBatchSizeFromSparseSoftmaxNode(sparse_softmax_node, &batch_size, &depth);
-  ShapeVector shape = {batch_size, depth};
-  common::AnfAlgo::SetOutputInferTypeAndShape({kNumberTypeFloat32}, {shape}, new_mul_node.get());
-
-  // Reshape 1D result to multi-dim result.
-  auto logits_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(sparse_softmax_node, 0UL);
-  auto reshape_node = CreateReshape(graph, new_mul_node, logits_shape, *this);
-  return reshape_node;
-}
-
-const BaseRef PynativeGradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIRV3::DefinePattern() const {
-  VarPtr x1 = std::make_shared<Var>();
-  VarPtr x2 = std::make_shared<Var>();
-  VarPtr x3 = std::make_shared<Var>();
-  VarPtr x4 = std::make_shared<Var>();
-  VectorRef sparse_softmax_cross_entropy_with_logits({prim::kPrimSparseSoftmaxCrossEntropyWithLogits, x1, x2});
-  VectorRef depend({prim::kPrimDepend, sparse_softmax_cross_entropy_with_logits, x3});
-  return VectorRef({prim::kPrimMul, depend, x4});
-}
-
-const AnfNodePtr PynativeGradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIRV3::Process(const FuncGraphPtr &graph,
-                                                                                       const AnfNodePtr &node,
-                                                                                       const EquivPtr &) const {
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(node);
-
-  auto mul_node = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(mul_node);
-  CheckCNodeInputSize(mul_node, kMulInputTensorNum);
-
-  auto depend_node = mul_node->input(kIndex1);
-  auto depend_cnode = depend_node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(depend_cnode);
-  CheckCNodeInputSize(depend_cnode, kDependInputNum);
-
-  auto sparse_softmax_node = depend_cnode->input(kIndex1);
-  bool is_sp_grad_flag = true;
-  std::vector<AnfNodePtr> softmax_node_outputs;
-  auto expand_dims_node =
-    CreateMulInput(graph, mul_node, sparse_softmax_node, name(), *this, &softmax_node_outputs, &is_sp_grad_flag);
-  if (!is_sp_grad_flag) {
-    return nullptr;
-  }
-  auto new_depend = CreateDepend(graph, depend_cnode, softmax_node_outputs[1], *this);
-  std::vector<AnfNodePtr> new_mul_inputs = {NewValueNode(std::make_shared<Primitive>(kMulOpName)), new_depend,
                                             expand_dims_node};
   auto new_mul_node = NewCNode(new_mul_inputs, graph);
   MS_EXCEPTION_IF_NULL(new_mul_node);

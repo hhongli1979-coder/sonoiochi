@@ -27,8 +27,11 @@
 #include "frontend/operator/ops.h"
 #include "utils/info.h"
 #include "utils/hash_set.h"
+#include "pipeline/jit/fallback.h"
 #include "pipeline/jit/debug/trace.h"
+#include "pipeline/jit/parse/parse_base.h"
 #include "include/common/utils/utils.h"
+#include "include/common/utils/python_adapter.h"
 
 namespace mindspore {
 namespace py = pybind11;
@@ -70,9 +73,6 @@ void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr 
   MS_LOG(DEBUG) << (func_graph_ ? func_graph_->ToString() : "FG(Null)") << " write var `" << var_name << "` with node "
                 << node->DebugString();
   constexpr auto kRecursiveLevel = 2;
-  // The fallback feature is enabled in default.
-  // Not support change the flag during the process is alive.
-  static const auto use_fallback = (parser_.support_fallback() != "0");
   // a[::][::] = b will be translated to c = a[::] c[::] = b and the c is a no named variable.
   if (var_name.empty()) {
     MS_LOG(DEBUG) << "The node is " << node->DebugString(kRecursiveLevel)
@@ -104,10 +104,8 @@ void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr 
     }
     iter->second = std::make_pair(node, false);
   }
-  if (use_fallback) {
-    if (!HasGlobalPyParam(var_name)) {
-      UpdateLocalPyParam(var_name, node);
-    }
+  if (!HasGlobalPyParam(var_name)) {
+    UpdateLocalPyParam(var_name, node);
   }
 }
 
@@ -171,16 +169,11 @@ std::pair<AnfNodePtr, bool> FunctionBlock::FindPredInterpretNode(const std::stri
 // Read variable from predecessors
 AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
   MS_LOG(DEBUG) << "Read begin, var: " << var_name << ", block: " << ToString();
-  // The fallback feature is enabled in default.
-  // Not support change the flag during the process is alive.
-  static const auto use_fallback = (parser_.support_fallback() != "0");
   // Get var node if it is found
   auto node = ReadLocalVariable(var_name);
   if (node != nullptr) {
-    if (use_fallback) {
-      if (!HasGlobalPyParam(var_name)) {
-        UpdateLocalPyParam(var_name, node);
-      }
+    if (!HasGlobalPyParam(var_name)) {
+      UpdateLocalPyParam(var_name, node);
     }
     return node;
   }
@@ -192,15 +185,12 @@ AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
       auto block = prev_blocks_[0];
       MS_EXCEPTION_IF_NULL(block);
       auto res = block->ReadVariable(var_name);
-      if (use_fallback) {
-        MS_LOG(DEBUG) << "Update global params of block: " << ToString()
-                      << ", with previous block: " << block->ToString()
-                      << ",\nCurrent: " << py::str(const_cast<py::dict &>(global_py_params()))
-                      << "\nInsert: " << py::str(const_cast<py::dict &>(block->global_py_params()));
-        UpdateGlobalPyParam(block->global_py_params());
-        if (!HasGlobalPyParam(var_name)) {
-          UpdateLocalPyParam(var_name, res);
-        }
+      MS_LOG(DEBUG) << "Update global params of block: " << ToString() << ", with previous block: " << block->ToString()
+                    << ",\nCurrent: " << py::str(const_cast<py::dict &>(global_py_params()))
+                    << "\nInsert: " << py::str(const_cast<py::dict &>(block->global_py_params()));
+      UpdateGlobalPyParam(block->global_py_params());
+      if (!HasGlobalPyParam(var_name)) {
+        UpdateLocalPyParam(var_name, res);
       }
       return res;
     } else if (prev_blocks_.empty()) {
@@ -223,19 +213,17 @@ AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
   MS_LOG(DEBUG) << (func_graph_ ? func_graph_->ToString() : "FG(Null)") << " generate phi node "
                 << phi_param->ToString() << " for " << var_name;
 
-  if (use_fallback) {
-    auto [pred_node, has_found] = FindPredInterpretNode(var_name);
-    if (pred_node != nullptr) {
-      phi_param->set_interpret(true);
-    } else if (!has_found) {
-      // If the current node is created as a phi node at the first time.(the var_name has not be found in pre blocks)
-      // need resolve to determine whether it needs to be marked with interpret.
-      auto resolve_node = MakeResolveSymbol(var_name);
-      CheckUndefinedSymbol(var_name, resolve_node);
-      MS_EXCEPTION_IF_NULL(resolve_node);
-      phi_param->set_interpret(resolve_node->interpret());
-      phi_param->set_interpret_internal_type(resolve_node->interpret_internal_type());
-    }
+  auto [pred_node, has_found] = FindPredInterpretNode(var_name);
+  if (pred_node != nullptr) {
+    phi_param->set_interpret(true);
+  } else if (!has_found) {
+    // If the current node is created as a phi node at the first time.(the var_name has not be found in pre blocks)
+    // need resolve to determine whether it needs to be marked with interpret.
+    auto resolve_node = MakeResolveSymbol(var_name);
+    CheckUndefinedSymbol(var_name, resolve_node);
+    MS_EXCEPTION_IF_NULL(resolve_node);
+    phi_param->set_interpret(resolve_node->interpret());
+    phi_param->set_interpret_internal_type(resolve_node->interpret_internal_type());
   }
 
   func_graph()->add_parameter(phi_param);
@@ -262,7 +250,7 @@ std::pair<AnfNodePtr, std::string> FunctionBlock::MakeResolveAstOp(const py::obj
   py::tuple namespace_var = ast->CallParseModFunction(PYTHON_PARSE_GET_AST_NAMESPACE_SYMBOL, op);
   constexpr size_t namespace_size = 3;
   if (namespace_var.size() != namespace_size) {
-    MS_LOG(EXCEPTION) << "Resolve ast op failed, get namespace tuple size=" << namespace_var.size();
+    MS_LOG(INTERNAL_EXCEPTION) << "Resolve ast op failed, get namespace tuple size=" << namespace_var.size();
   }
   constexpr size_t namespace_index = 0;
   constexpr size_t symbol_index = 1;
@@ -279,10 +267,7 @@ std::pair<AnfNodePtr, std::string> FunctionBlock::MakeResolveAstOp(const py::obj
 AnfNodePtr FunctionBlock::MakeResolveClassMemberOrSelf(const std::string &attr_or_self) {
   auto ast = parser_.ast();
   MS_EXCEPTION_IF_NULL(ast);
-  // The fallback feature is enabled in default.
-  // Not support change the flag during the process is alive.
-  static const auto use_fallback = (parser_.support_fallback() != "0");
-  if (use_fallback && !global_py_params().contains("self")) {
+  if (!global_py_params().contains("self")) {
     py::object self_namespace = ast->CallParseModFunction(PYTHON_MOD_GET_ATTR_NAMESPACE_SYMBOL, ast->obj());
     AddGlobalPyParam("self", self_namespace);
   }
@@ -315,11 +300,13 @@ AnfNodePtr FunctionBlock::HandleNamespaceSymbol(const std::string &var_name) {
   constexpr size_t value_index = 2;
   constexpr size_t flag_index = 3;
   if (info.size() != closure_info_size && info.size() != global_info_size) {
-    MS_EXCEPTION(NameError) << "namespace info size should be 2 or 4, but got " << info.size();
+    MS_INTERNAL_EXCEPTION(NameError) << "The namespace info size should be 2 or 4, but got " << info.size();
   }
   // If namespace is None, the symbol is an undefined name.
   if (info[namespace_index].is_none()) {
     const auto undefined_symbol = std::make_shared<ValueProblem>(ValueProblemType::kUndefined);
+    MS_LOG(WARNING) << "Undefined symbol: " << var_name << ", during parsing " << py::str(ast->function()) << " of "
+                    << py::str(ast->obj());
     return NewValueNode(undefined_symbol);
   }
 
@@ -333,10 +320,6 @@ AnfNodePtr FunctionBlock::HandleNamespaceSymbol(const std::string &var_name) {
   }
 
   // Handle global namespace info.
-  static const auto use_fallback = (parser_.support_fallback() != "0");
-  if (!use_fallback) {
-    return resolved_node;
-  }
   auto syntax_support = info[flag_index].cast<int32_t>();
   if (syntax_support != SYNTAX_SUPPORTED && syntax_support != SYNTAX_HYBRID_TYPE) {
     resolved_node->set_interpret(true);
@@ -350,20 +333,26 @@ AnfNodePtr FunctionBlock::HandleNamespaceSymbol(const std::string &var_name) {
   AddGlobalPyParam(symbol_name, py_obj);
   MS_LOG(INFO) << "[" << func_graph()->ToString() << "] Added global python symbol: {" << symbol_name << " : "
                << py::str(py_obj) << "}";
+  // List object should be saved in user_data
+  if (py::isinstance<py::list>(py_obj)) {
+    MS_LOG(DEBUG) << "The global object is list, attach list object to node. The resolved node is: "
+                  << resolved_node->DebugString() << ", list python id: " << fallback::GetPyObjectPtrStr(py_obj);
+    fallback::SetPyListObject<AnfNode, py::list>(resolved_node, std::make_shared<py::list>(py::list(py_obj)));
+  }
   return resolved_node;
 }
 
 // Make a resolve node for symbol string
 AnfNodePtr FunctionBlock::MakeResolveSymbol(const std::string &var_name) {
-  MS_LOG(DEBUG) << "var_name: " << var_name;
-  // The fallback feature is enabled in default.
-  // Not support change the flag during the process is alive.
-  static const auto use_fallback = (parser_.support_fallback() != "0");
+  MS_LOG(DEBUG) << "var_name: " << var_name << ", ast object type: " << parser_.ast()->target_type();
 
   // Handle self. The prefix of var_name is "self".
   constexpr auto self_name = "self";
   const auto self_name_len = strlen(self_name);
-  if (var_name.compare(0, self_name_len, self_name) == 0) {
+  // For PARSE_TARGET_METHOD or PARSE_TARGET_OBJECT_INSTANCE, should deal with self here, exclude PARSE_TARGET_FUNCTION.
+  if ((parser_.ast()->target_type() == PARSE_TARGET_METHOD ||
+       parser_.ast()->target_type() == PARSE_TARGET_OBJECT_INSTANCE) &&
+      var_name.compare(0, self_name_len, self_name) == 0) {
     auto start = var_name.find_first_of('.');
     if (start != std::string::npos) {  // 'self.xxx'
       ++start;
@@ -373,18 +362,14 @@ AnfNodePtr FunctionBlock::MakeResolveSymbol(const std::string &var_name) {
       }
       auto bits_str = var_name.substr(start);
       auto resolve_node = MakeResolveClassMemberOrSelf(bits_str);
-      if (use_fallback) {
-        if (!HasGlobalPyParam(var_name)) {
-          UpdateLocalPyParam(var_name, resolve_node);
-        }
+      if (!HasGlobalPyParam(var_name)) {
+        UpdateLocalPyParam(var_name, resolve_node);
       }
       return resolve_node;
     } else if (var_name.size() == self_name_len) {  // 'self'
       auto resolve_node = MakeResolveClassMemberOrSelf(var_name);
-      if (use_fallback) {
-        if (!HasGlobalPyParam(var_name)) {
-          UpdateLocalPyParam(var_name, resolve_node);
-        }
+      if (!HasGlobalPyParam(var_name)) {
+        UpdateLocalPyParam(var_name, resolve_node);
       }
       return resolve_node;
     }
@@ -400,7 +385,7 @@ AnfNodePtr FunctionBlock::MakeResolveOperation(const std::string &value) {
   py::tuple namespace_var = ast->CallParseModFunction(PYTHON_PARSE_GET_OPERATION_NAMESPACE_SYMBOL, value);
   const size_t namespace_var_size = 2;
   if (namespace_var.size() < namespace_var_size) {
-    MS_EXCEPTION(NameError) << "namespace_var is less than 2";
+    MS_INTERNAL_EXCEPTION(NameError) << "namespace_var is less than 2";
   }
   NameSpacePtr name_space = std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_COMMON_OPS, namespace_var[0]);
   SymbolPtr symbol = std::make_shared<Symbol>(namespace_var[1].cast<std::string>());
@@ -535,15 +520,12 @@ void FunctionBlock::CollectRemovablePhi(const ParameterPtr &phi) {
                   << " can be replaced with " << arg_node->DebugString();
     // Replace var with new one. This equal to statement in TR "v0 is immediately replaced by v1."
     WriteVariable(var_name, arg_node);
-    static const auto use_fallback = (parser_.support_fallback() != "0");
-    if (use_fallback) {
-      bool interpret_without_internal =
-        IsPrimitiveCNode(arg_node, prim::kPrimPyInterpret) && !arg_node->interpret_internal_type();
-      if (arg_node->interpret() || interpret_without_internal) {
-        phi->set_interpret(true);
-        if (arg_node->interpret_internal_type()) {
-          phi->set_interpret_internal_type(true);
-        }
+    bool interpret_without_internal =
+      IsPrimitiveCNode(arg_node, prim::kPrimPyInterpret) && !arg_node->interpret_internal_type();
+    if (arg_node->interpret() || interpret_without_internal) {
+      phi->set_interpret(true);
+      if (arg_node->interpret_internal_type()) {
+        phi->set_interpret_internal_type(true);
       }
     }
   }
@@ -579,8 +561,8 @@ void FunctionBlock::Jump(const FunctionBlockPtr &target_block, const std::vector
     return;
   }
   if (func_graph_->get_return() != nullptr) {
-    MS_LOG(EXCEPTION) << "Failure: have return node! NodeInfo: "
-                      << trace::GetDebugInfo(func_graph_->get_return()->debug_info());
+    MS_LOG(INTERNAL_EXCEPTION) << "Failure: have return node! NodeInfo: "
+                               << trace::GetDebugInfo(func_graph_->get_return()->debug_info());
   }
   std::vector<AnfNodePtr> input_nodes;
   input_nodes.emplace_back(NewValueNode(target_block->func_graph()));
@@ -599,8 +581,8 @@ CNodePtr FunctionBlock::ConditionalJump(const AnfNodePtr &cond_node, const AnfNo
   MS_EXCEPTION_IF_NULL(true_block_call);
   MS_EXCEPTION_IF_NULL(false_block_call);
   if (func_graph_->get_return() != nullptr) {
-    MS_LOG(EXCEPTION) << "Failure: have return node! NodeInfo: "
-                      << trace::GetDebugInfo(func_graph_->get_return()->debug_info());
+    MS_LOG(INTERNAL_EXCEPTION) << "Failure: have return node! NodeInfo: "
+                               << trace::GetDebugInfo(func_graph_->get_return()->debug_info());
   }
   CNodePtr switch_app =
     func_graph_->NewCNodeInOrder({NewValueNode(prim::kPrimSwitch), cond_node, true_block_call, false_block_call});
@@ -706,7 +688,7 @@ void FunctionBlock::AttachIsolatedNodesBeforeReturn() {
   if (return_node != nullptr) {
     const size_t return_input_size = 2;
     if (return_node->inputs().size() < return_input_size) {
-      MS_LOG(EXCEPTION) << "Length of inputs of output node is less than 2";
+      MS_LOG(INTERNAL_EXCEPTION) << "Length of inputs of output node is less than 2";
     }
     old_output = return_node->input(1);
   } else {

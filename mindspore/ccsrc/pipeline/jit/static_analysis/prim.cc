@@ -69,9 +69,8 @@ std::pair<bool, bool> InterpretAbstractBoolChecker(const AbstractBasePtr &cond) 
     auto interpreted_obj = value->cast_ptr<parse::InterpretedObject>();
     MS_EXCEPTION_IF_NULL(interpreted_obj);
     py::object obj = interpreted_obj->obj();
-    constexpr char PYTHON_MOD_PARSE_MODULE[] = "mindspore._extends.parse";
     constexpr char PYTHON_MOD_CHECK_OBJ_BOOL[] = "check_obj_bool";
-    py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
+    py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
     bool res = python_adapter::CallPyModFn(mod, PYTHON_MOD_CHECK_OBJ_BOOL, obj).cast<bool>();
     // eval("np.array(1) >= 1")                            ---> obj: array([ True])
     // eval("(np.array([1, 2]) > np.array([1, 0])).any()") ---> obj: True
@@ -125,6 +124,17 @@ EvalResultPtr DoSignatureEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
   auto &func = do_signature->function();
   auto do_signature_func = dyn_cast_ptr<Primitive>(func);
   if (do_signature_func != nullptr) {
+    if (do_signature_func->name() == prim::kIsInstance) {
+      // Handle for DDE.
+      for (size_t i = 0; i < args_abs_list.size(); ++i) {
+        MS_EXCEPTION_IF_NULL(args_abs_list[i]);
+        if (args_abs_list[i]->isa<abstract::AbstractSequence>()) {
+          MS_LOG(DEBUG) << "Primitive \'IsInstance\' is consuming tuple/list arguments[" << i
+                        << "]: " << args_abs_list[i]->ToString();
+          SetSequenceElementsUseFlagsRecursively(args_abs_list[i], true);
+        }
+      }
+    }
     if (prims_to_skip_undetermined_infer.find(do_signature_func->name()) == prims_to_skip_undetermined_infer.end()) {
       auto res_abstract = EvalUndeterminedArgs(args_abs_list);
       if (res_abstract != nullptr) {
@@ -137,7 +147,7 @@ EvalResultPtr DoSignatureEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
 
   // Create new CNode with old CNode.
   if (out_conf->node() == nullptr || !out_conf->node()->isa<CNode>()) {
-    MS_LOG(EXCEPTION) << "Node of out_conf should be CNode";
+    MS_LOG(INTERNAL_EXCEPTION) << "Node of out_conf should be CNode";
   }
   auto out_cnode = dyn_cast<CNode>(out_conf->node());
   MS_EXCEPTION_IF_NULL(out_cnode);
@@ -189,8 +199,8 @@ static AbstractBasePtrList GetUnpackGraphSpecArgsList(AbstractBasePtrList args_a
                                  GetValue<std::string>(item.first->BuildValue()), item.second);
                              });
       } else {
-        MS_LOG(EXCEPTION) << "UnpackGraph require args should be tuple or dict, but got "
-                          << specialize_args_before_unpack[index]->ToString();
+        MS_LOG(INTERNAL_EXCEPTION) << "UnpackGraph require args should be tuple or dict, but got "
+                                   << specialize_args_before_unpack[index]->ToString();
       }
     }
   } else {
@@ -205,7 +215,7 @@ EvalResultPtr UnpackGraphEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
   MS_EXCEPTION_IF_NULL(out_conf);
   MS_EXCEPTION_IF_NULL(out_conf->node());
   if (out_conf->node() == nullptr || !out_conf->node()->isa<CNode>()) {
-    MS_LOG(EXCEPTION) << "Node of out_conf should be CNode";
+    MS_LOG(INTERNAL_EXCEPTION) << "Node of out_conf should be CNode";
   }
 
   auto unpack_graph = prim_->cast_ptr<prim::UnpackGraphPrimitive>();
@@ -228,12 +238,13 @@ EvalResultPtr UnpackGraphEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
                        });
   // get the forward graph
   if (args_abs_list.empty()) {
-    MS_LOG(EXCEPTION) << "args_abs_list can't be empty.";
+    MS_LOG(INTERNAL_EXCEPTION) << "args_abs_list can't be empty.";
   }
   MS_EXCEPTION_IF_NULL(args_abs_list[0]);
   auto fn = args_abs_list[0]->cast_ptr<AbstractFunction>();
   if (fn == nullptr) {
-    MS_LOG(EXCEPTION) << "UnpackGraphPrimitive arg0 must be AbstractFunction, but " << args_abs_list[0]->ToString();
+    MS_LOG(INTERNAL_EXCEPTION) << "UnpackGraphPrimitive arg0 must be AbstractFunction, but "
+                               << args_abs_list[0]->ToString();
   }
   auto real_fn = fn->cast_ptr<FuncGraphAbstractClosure>();
   MS_EXCEPTION_IF_NULL(real_fn);
@@ -248,7 +259,7 @@ EvalResultPtr UnpackGraphEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
   (void)std::transform(graph_specialize_args.begin(),
                        graph_specialize_args.end() - (unpack_graph->with_sens_in_args() ? 1 : 0),
                        std::back_inserter(graph_specialize_args_without_sens), [](AbstractBasePtr abs) { return abs; });
-  auto new_graph = forward_graph->GenerateGraph(graph_specialize_args_without_sens);
+  auto new_graph = forward_graph->GenerateFuncGraph(graph_specialize_args_without_sens);
   engine->func_graph_manager()->AddFuncGraph(new_graph);
   ScopePtr scope = kDefaultScope;
   if (out_conf != nullptr) {
@@ -325,7 +336,7 @@ EvalResultPtr MixedPrecisionCastEvaluator::Run(AnalysisEnginePtr engine, const C
   AbstractBasePtrList args_abs_list;
   MS_EXCEPTION_IF_NULL(out_conf);
   if (out_conf->node() == nullptr || !out_conf->node()->isa<CNode>()) {
-    MS_LOG(EXCEPTION) << "Node of out_conf should be CNode";
+    MS_LOG(INTERNAL_EXCEPTION) << "Node of out_conf should be CNode";
   }
   auto out_node = out_conf->node()->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(out_node);
@@ -349,7 +360,7 @@ EvalResultPtr MixedPrecisionCastEvaluator::Run(AnalysisEnginePtr engine, const C
   FuncGraphPtr func_graph = out_node->func_graph();
   constexpr size_t source_node_index = 2;
   if (out_node_inputs.size() <= source_node_index) {
-    MS_LOG(EXCEPTION) << "Input size:" << out_node_inputs.size() << " should bigger than 2.";
+    MS_LOG(EXCEPTION) << "Input size: " << out_node_inputs.size() << " should bigger than 2.";
   }
 
   AnfNodePtr new_node =
@@ -364,7 +375,7 @@ EvalResultPtr MixedPrecisionCastEvaluator::Run(AnalysisEnginePtr engine, const C
 }
 
 namespace {
-py::object BuildValue(const ValuePtr &value_ptr) {
+py::object BuildPyObject(const ValuePtr &value_ptr) {
   if (value_ptr == nullptr) {
     return py::none();
   } else {
@@ -397,7 +408,7 @@ tensor::TensorPtr GetShapeValue(const AbstractBasePtr &arg_element) {
     MS_EXCEPTION_IF_NULL(const_abstract_value);
     const_value = const_abstract_value->BuildValue();
   } else {
-    MS_LOG(EXCEPTION) << "Unsupported shape data:" << arg_element->ToString();
+    MS_LOG(INTERNAL_EXCEPTION) << "Unsupported shape data: " << arg_element->ToString();
   }
   MS_EXCEPTION_IF_NULL(const_value);
   return const_value->cast<tensor::TensorPtr>();
@@ -461,7 +472,7 @@ py::dict AbstractTupleToPython(const AbstractBasePtr &abs_base, bool only_conver
           return dic;
         }
         std::vector<int64_t> const_tensor_vector = TensorValueToVector<int64_t>(const_tensor);
-        shape_value_tuple[i] = BuildValue(MakeValue(const_tensor_vector));
+        shape_value_tuple[i] = BuildPyObject(MakeValue(const_tensor_vector));
       }
     }
     dic[ATTR_SHAPE_VALUE] = shape_value_tuple;
@@ -575,7 +586,7 @@ py::dict AbstractListToPython(const AbstractBasePtr &abs_base, bool only_convert
           return dic;
         }
         std::vector<int64_t> const_tensor_vector = TensorValueToVector<int64_t>(const_tensor);
-        shape_value_list[i] = BuildValue(MakeValue(const_tensor_vector));
+        shape_value_list[i] = BuildPyObject(MakeValue(const_tensor_vector));
       }
     }
     dic[ATTR_SHAPE_VALUE] = shape_value_list;
@@ -588,7 +599,7 @@ void ConvertAbstractTensorToPython(const AbstractBasePtr &abs_base, bool only_co
   MS_EXCEPTION_IF_NULL(dic);
   MS_EXCEPTION_IF_NULL(arg_tensor);
   if (only_convert_value) {
-    (*dic)[ATTR_VALUE] = BuildValue(arg_tensor->BuildValue());
+    (*dic)[ATTR_VALUE] = BuildPyObject(arg_tensor->BuildValue());
     return;
   }
   MS_EXCEPTION_IF_NULL(arg_tensor->shape());
@@ -600,10 +611,10 @@ void ConvertAbstractTensorToPython(const AbstractBasePtr &abs_base, bool only_co
 
   auto shape_value = arg_tensor->get_shape_value();
   if (shape_value != nullptr) {
-    (*dic)[ATTR_SHAPE_VALUE] = BuildValue(shape_value);
+    (*dic)[ATTR_SHAPE_VALUE] = BuildPyObject(shape_value);
   }
   (*dic)[ATTR_DTYPE] = arg_tensor->BuildType();
-  (*dic)[ATTR_VALUE] = BuildValue(arg_tensor->BuildValue());
+  (*dic)[ATTR_VALUE] = BuildPyObject(arg_tensor->BuildValue());
 }
 namespace {
 py::object GetPyObjForPrimitiveAbstract(const PrimitiveAbstractClosurePtr &prim_abs) {
@@ -682,7 +693,7 @@ bool CheckType(const TypePtr &expected_type, const TypePtr &x) {
 // Join all types in args_type_list;
 TypePtr TypeJoin(const TypePtrList &args_type_list) {
   if (args_type_list.empty()) {
-    MS_LOG(EXCEPTION) << "args_type_list is empty";
+    MS_LOG(INTERNAL_EXCEPTION) << "args_type_list is empty";
   }
 
   TypePtr type_tmp = args_type_list[0];
@@ -697,7 +708,7 @@ TypePtr CheckTypeList(const TypePtr &predicate, const TypePtrList &args_type_lis
   for (const auto &arg_type : args_type_list) {
     MS_EXCEPTION_IF_NULL(arg_type);
     if (!CheckType(predicate, arg_type)) {
-      MS_LOG(EXCEPTION) << "The expected is " << predicate->ToString() << ", not " << arg_type->ToString();
+      MS_LOG(INTERNAL_EXCEPTION) << "The expected is " << predicate->ToString() << ", not " << arg_type->ToString();
     }
   }
   return TypeJoin(args_type_list);
@@ -735,7 +746,7 @@ py::dict ConvertAbstractToPython(const AbstractBasePtr &abs_base, bool only_conv
     ShapeVector shape;
     dic[ATTR_SHAPE] = shape;
     dic[ATTR_DTYPE] = abs_base->BuildType();
-    dic[ATTR_VALUE] = BuildValue(abs_base->BuildValue());
+    dic[ATTR_VALUE] = BuildPyObject(abs_base->BuildValue());
   } else if (abs_base->isa<AbstractTuple>()) {
     return AbstractTupleToPython(abs_base, only_convert_value);
   } else if (abs_base->isa<AbstractList>()) {
@@ -747,12 +758,12 @@ py::dict ConvertAbstractToPython(const AbstractBasePtr &abs_base, bool only_conv
     ShapeVector shape;
     dic[ATTR_SHAPE] = shape;
     dic[ATTR_DTYPE] = arg_slice->BuildType();
-    dic[ATTR_VALUE] = BuildValue(arg_slice->BuildValue());
+    dic[ATTR_VALUE] = BuildPyObject(arg_slice->BuildValue());
   } else if (abs_base->isa<AbstractRowTensor>()) {
     auto arg = dyn_cast_ptr<AbstractRowTensor>(abs_base);
     dic[ATTR_SHAPE] = arg->shape()->shape();
     dic[ATTR_DTYPE] = arg->BuildType();
-    dic[ATTR_VALUE] = BuildValue(arg->BuildValue());
+    dic[ATTR_VALUE] = BuildPyObject(arg->BuildValue());
   } else if (abs_base->isa<AbstractCOOTensor>()) {
     auto arg = dyn_cast_ptr<AbstractCOOTensor>(abs_base);
     AbstractBasePtrList sparse_shape = arg->shape()->elements();
@@ -764,7 +775,7 @@ py::dict ConvertAbstractToPython(const AbstractBasePtr &abs_base, bool only_conv
                          });
     dic[ATTR_SHAPE] = sparse_shape_vector;
     dic[ATTR_DTYPE] = arg->BuildType();
-    dic[ATTR_VALUE] = BuildValue(arg->BuildValue());
+    dic[ATTR_VALUE] = BuildPyObject(arg->BuildValue());
   } else if (abs_base->isa<AbstractCSRTensor>()) {
     auto arg = dyn_cast_ptr<AbstractCSRTensor>(abs_base);
     AbstractBasePtrList sparse_shape = arg->shape()->elements();
@@ -776,7 +787,7 @@ py::dict ConvertAbstractToPython(const AbstractBasePtr &abs_base, bool only_conv
                          });
     dic[ATTR_SHAPE] = sparse_shape_vector;
     dic[ATTR_DTYPE] = arg->BuildType();
-    dic[ATTR_VALUE] = BuildValue(arg->BuildValue());
+    dic[ATTR_VALUE] = BuildPyObject(arg->BuildValue());
   } else if (abs_base->isa<AbstractEllipsis>()) {
     dic[ATTR_SHAPE] = py::none();
     dic[ATTR_DTYPE] = py::ellipsis();
@@ -817,12 +828,12 @@ void CheckCustomPrimOutputInferResult(const PrimitivePtr &prim, const AbstractBa
     int64_t output_num = GetValue<int64_t>(output_num_value);
     if (res_spec->isa<AbstractTensor>() && output_num != 1) {
       MS_LOG(EXCEPTION) << "Custom operator primitive[" << prim->ToString()
-                        << "]'s attribute[output_num]:" << output_num << " not matches the infer result "
+                        << "]'s attribute[output_num]: " << output_num << ", not matches the infer result "
                         << res_spec->ToString();
     } else if (res_spec->isa<AbstractTuple>() &&
                (res_spec->cast_ptr<AbstractTuple>()->size() != LongToSize(output_num))) {
       MS_LOG(EXCEPTION) << "Custom operator primitive[" << prim->ToString()
-                        << "]'s attribute[output_num]:" << output_num << " not matches the infer result "
+                        << "]'s attribute[output_num]: " << output_num << ", not matches the infer result "
                         << res_spec->ToString();
     }
   }
@@ -843,7 +854,7 @@ void SetShapeValue(const AbstractBasePtr &tensor, const py::object &output) {
   ValuePtr shape_value = nullptr;
   converted = parse::ConvertData(obj_shape_value, &shape_value);
   if (!converted) {
-    MS_LOG(EXCEPTION) << "Convert shape value data failed";
+    MS_LOG(INTERNAL_EXCEPTION) << "Convert shape value data failed";
   }
   auto abs_tensor = dyn_cast_ptr<abstract::AbstractTensor>(tensor);
   abs_tensor->set_shape_value(shape_value);
@@ -861,11 +872,11 @@ AbstractBasePtr ToMonadAbstract(const py::object &type_obj) {
   if (py::isinstance<Type>(type_obj)) {
     auto type = type_obj.cast<Type *>();
     if (!type->isa<MonadType>()) {
-      MS_LOG(EXCEPTION) << "Not a monad type object: " << py::str(type_obj);
+      MS_LOG(INTERNAL_EXCEPTION) << "Not a monad type object: " << py::str(type_obj);
     }
     return abstract::MakeMonadAbstract(type->cast<MonadTypePtr>());
   }
-  MS_LOG(EXCEPTION) << "Not a type object: " << py::str(type_obj);
+  MS_LOG(INTERNAL_EXCEPTION) << "Not a type object: " << py::str(type_obj);
 }
 
 py::object GetPyAbsItemOfTupleOut(const py::object &output, const size_t index) {
@@ -938,7 +949,7 @@ AbstractBasePtr MakePyInferRes2Abstract(const py::object &output) {
     // Return monad abstract if it is monad type.
     return ToMonadAbstract(type_obj);
   } else {
-    MS_LOG(EXCEPTION) << "Python evaluator return invalid shape or type. " << py::str(type_obj);
+    MS_LOG(INTERNAL_EXCEPTION) << "Python evaluator return invalid shape or type. " << py::str(type_obj);
   }
 }
 }  // namespace
@@ -964,7 +975,7 @@ AbstractBasePtr PyInferRes2Abstract(const PrimitivePyPtr &prim_py, const py::dic
   ValuePtr converted_ret = nullptr;
   bool converted = parse::ConvertData(output[ATTR_VALUE], &converted_ret, false, dtype);
   if (!converted) {
-    MS_LOG(EXCEPTION) << "Convert data failed";
+    MS_LOG(INTERNAL_EXCEPTION) << "Convert data failed";
   }
   auto res_spec = FromValue(converted_ret);
   MS_EXCEPTION_IF_NULL(res_spec);
@@ -982,7 +993,7 @@ EvalResultPtr StandardPrimEvaluator::RunPyInferValue(const AnalysisEnginePtr &, 
                                                      const AbstractBasePtrList &args) {
   auto prim_py = dyn_cast<PrimitivePy>(prim_);
   if (prim_py == nullptr) {
-    MS_LOG(EXCEPTION) << "The primitive with type 'kPrimTypePyCheck' should be a python primitive.";
+    MS_LOG(INTERNAL_EXCEPTION) << "The primitive with type 'kPrimTypePyCheck' should be a python primitive.";
   }
   // Call checking method 'infer_value' for python primitive
   MS_LOG(DEBUG) << "Begin input args checking for: " << prim_py->ToString();
@@ -1001,7 +1012,7 @@ EvalResultPtr StandardPrimEvaluator::RunPyInferValue(const AnalysisEnginePtr &, 
   TypePtr dtype = abs_base->BuildType();
   bool converted = parse::ConvertData(py_ret, &converted_ret, false, dtype);
   if (!converted) {
-    MS_LOG(EXCEPTION) << "Convert data failed";
+    MS_LOG(INTERNAL_EXCEPTION) << "Convert data failed";
   }
   auto res_spec = FromValue(converted_ret);
   MS_EXCEPTION_IF_NULL(res_spec);
@@ -1044,7 +1055,7 @@ EvalResultPtr StandardPrimEvaluator::EvalPyCheckPrim(const AnalysisEnginePtr &en
   // PrimitivePy is expected for EvalPyCheckPrim.
   auto prim_py = dyn_cast<PrimitivePy>(prim_);
   if (prim_py == nullptr) {
-    MS_LOG(EXCEPTION) << "The primitive with type 'kPrimTypePyCheck' should be a python primitive.";
+    MS_LOG(INTERNAL_EXCEPTION) << "The primitive with type 'kPrimTypePyCheck' should be a python primitive.";
   }
   // We should copy attributes before running check and infer,
   // since they may be changed during check and infer.
@@ -1091,7 +1102,7 @@ void CheckSequenceArgumentForCppPrimitive(const PrimitivePtr &prim, const Abstra
   // It's transparent pass primitive or using partial elements primitive.
   auto index_list = iter->second;
   if (index_list.empty()) {
-    MS_LOG(EXCEPTION) << "The primitive list should not be empty for " << prim->name();
+    MS_LOG(INTERNAL_EXCEPTION) << "The primitive list should not be empty for " << prim->name();
   }
   // Ignore all arguments, no need checking if AbstractSequence.
   if (index_list[0] == -1) {
@@ -1223,7 +1234,8 @@ EvalResultPtr UniformPrimEvaluator::EvalPrim(const AnalysisEnginePtr &, const Ab
   }
   // if func_desc_.retval type is super class of parameter type, then make the retval type as parameter type.
   if (nargs_ != args.size()) {
-    MS_LOG(EXCEPTION) << "UniformPrimEvaluator expect " << nargs_ << " args, but got " << args.size() << " inputs";
+    MS_LOG(INTERNAL_EXCEPTION) << "UniformPrimEvaluator expect " << nargs_ << " args, but got " << args.size()
+                               << " inputs";
   }
   TypePtr res_value_type = return_value_type_;
   ValuePtrList value_list;
@@ -1236,7 +1248,7 @@ EvalResultPtr UniformPrimEvaluator::EvalPrim(const AnalysisEnginePtr &, const Ab
       value_list.push_back(arg_value);
     } else {
       // Raise TypeError Expected Scalar.
-      MS_LOG(EXCEPTION) << "Expect scalar arguments for uniform primitives.";
+      MS_LOG(INTERNAL_EXCEPTION) << "Expect scalar arguments for uniform primitives.";
     }
   }
   for (const auto &item : type_map_) {
@@ -1348,17 +1360,17 @@ EvalResultPtr InterpretGetAttrNode(const AbstractBasePtrList &args_abs_list, con
     constexpr auto get_attr_expr = "getattr";
     pos = expr.find(get_attr_expr);
     if (pos == std::string::npos) {
-      MS_LOG(EXCEPTION) << "The expression is wrong: " << expr;
+      MS_LOG(INTERNAL_EXCEPTION) << "The expression is wrong: " << expr;
     }
     pos = expr.find(", ", pos);
     if (pos == std::string::npos) {
-      MS_LOG(EXCEPTION) << "The expression is wrong: " << expr;
+      MS_LOG(INTERNAL_EXCEPTION) << "The expression is wrong: " << expr;
     }
     constexpr auto get_attr_call_input_sep_num = 3;
     pos += get_attr_call_input_sep_num;
     auto end_pos = expr.find(")", pos);
     if (end_pos == std::string::npos) {
-      MS_LOG(EXCEPTION) << "The expression is wrong: " << expr;
+      MS_LOG(INTERNAL_EXCEPTION) << "The expression is wrong: " << expr;
     }
     script_buffer << "." << expr.substr(pos, end_pos - pos - 1);
   } else {
@@ -1494,7 +1506,7 @@ EvalResultPtr GetEvaluatedValueForNameSpaceString(const AbstractBasePtrList &arg
     item_value = std::make_shared<parse::Symbol>(string_value->value());
   }
   if (!item_value->isa<parse::Symbol>()) {
-    MS_LOG(EXCEPTION) << "The value of the attribute could not be inferred: " << item_value->ToString();
+    MS_LOG(INTERNAL_EXCEPTION) << "The value of the attribute could not be inferred: " << item_value->ToString();
   }
 
   // item_name to func addr from obj_map
@@ -1506,7 +1518,7 @@ EvalResultPtr GetEvaluatedValueForNameSpaceString(const AbstractBasePtrList &arg
   MS_EXCEPTION_IF_NULL(func_graph);
   auto new_node = parse::ResolveSymbol(func_graph->manager(), name_space, symbol, out_node);
   if (new_node == nullptr) {
-    MS_LOG(EXCEPTION) << "Resolve node failed";
+    MS_LOG(INTERNAL_EXCEPTION) << "Resolve node failed";
   }
 
   if (IsValueNode<TypeNull>(new_node)) {
@@ -1544,7 +1556,7 @@ EvalResultPtr GetEvaluatedValueForNameSpace(const AbstractBasePtrList &args_abs_
   // args_abs_list: same as StaticGetter
   constexpr size_t args_min_size = 2;
   if (args_abs_list.size() < args_min_size) {
-    MS_LOG(EXCEPTION) << "Size of args_abs_list is less than 2";
+    MS_LOG(INTERNAL_EXCEPTION) << "Size of args_abs_list is less than 2";
   }
   MS_EXCEPTION_IF_NULL(out_conf);
   // An external type.
@@ -1603,8 +1615,8 @@ EvalResultPtr GetEvaluatedValueForPrimitiveAttr(const AbstractBasePtrList &args_
   auto attr_name = GetValue<string>(item_arg->BuildValue());
   auto value = prim->GetAttr(attr_name);
   if (value == nullptr) {
-    MS_LOG(INFO) << "The Primitive :" << prim->ToString() << "has not attr " << attr_name;
-    MS_LOG(INFO) << "PrimAttr :" << prim->GetAttrsText();
+    MS_LOG(INFO) << "The Primitive: " << prim->ToString() << " has not attr " << attr_name;
+    MS_LOG(INFO) << "PrimAttr: " << prim->GetAttrsText();
     return nullptr;
   }
   return std::make_shared<EvalResult>(value->ToAbstract(), nullptr);
@@ -1839,7 +1851,7 @@ EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePt
   ScopeGuard scope_guard(scope);
   MS_EXCEPTION_IF_NULL(item_value);
   if (item_value->isa<ValueAny>()) {
-    MS_LOG(EXCEPTION) << "The value of the attribute could not be inferred: " << item_value->ToString();
+    MS_LOG(INTERNAL_EXCEPTION) << "The value of the attribute could not be inferred: " << item_value->ToString();
   }
 
   static const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() == kLax);
@@ -1898,8 +1910,8 @@ TypePtr GetAnnotationType(const AnfNodePtr &node, const AbstractBasePtrList &arg
     const auto &keys_tuple = keys_tuple_abs->BuildValue();
     const auto &keys = dyn_cast<ValueSequence>(keys_tuple);
     ValuePtr type_value = nullptr;
-    bool isPyExecute = (keys != nullptr);
-    if (isPyExecute) {  // PyExecute.
+    bool is_py_execute = (keys != nullptr);
+    if (is_py_execute) {  // PyExecute.
       bool found = false;
       size_t i = 0;
       for (; i < keys->value().size(); ++i) {
@@ -1954,21 +1966,93 @@ TypePtr GetAnnotationType(const AnfNodePtr &node, const AbstractBasePtrList &arg
     }
 
     if (type_value == nullptr) {
-      MS_LOG(INFO) << "Not valid " << (isPyExecute ? "PyExecute" : "PyInterpret")
+      MS_LOG(INFO) << "Not valid " << (is_py_execute ? "PyExecute" : "PyInterpret")
                    << " CNode. node: " << node->DebugString() << ", key: " << type_var_str << ", type value is null.";
       return nullptr;
     }
-    const auto &py_type = BuildValue(type_value);
+    const auto &py_type = BuildPyObject(type_value);
     MS_LOG(DEBUG) << "type_value: " << type_value->ToString() << ", py_type: " << py_type;
     if (!py::isinstance<py::none>(py_type)) {
       return py::cast<TypePtr>(py_type);
     }
-    MS_LOG(INFO) << "Not valid " << (isPyExecute ? "PyExecute" : "PyInterpret")
+    MS_LOG(INFO) << "Not valid " << (is_py_execute ? "PyExecute" : "PyInterpret")
                  << " CNode. node: " << node->DebugString() << ", key: " << type_var_str << ", type value is None.";
     return nullptr;
   };
   const auto &type = fallback::GetJitAnnotationTypeFromComment(node, func);
   return type;
+}
+
+TypePtr GetLocalArgsUniqueDtype(const AnfNodePtr &node, const AbstractBasePtrList &args_abs_list) {
+  // If force to use ANY.
+  static const auto force_any = (common::GetEnv("MS_DEV_FALLBACK_FORCE_ANY") == "1");
+  if (force_any) {
+    return nullptr;
+  }
+
+  TypePtr res = nullptr;
+  // Check the abstract, return true if continue, otherwise return false.
+  auto unique_dtype_check = [&node, &res](const AbstractBasePtr &element_value_abs) -> bool {
+    if (!element_value_abs->isa<abstract::AbstractTensor>()) {
+      return true;
+    }
+    // Fetch the dtype from element_value_abs of tensor.
+    auto element_abs_tensor = element_value_abs->cast_ptr<abstract::AbstractTensor>();
+    MS_EXCEPTION_IF_NULL(element_abs_tensor);
+    MS_EXCEPTION_IF_NULL(element_abs_tensor->element());
+    const auto dtype = element_abs_tensor->element()->BuildType();
+    MS_EXCEPTION_IF_NULL(dtype);
+    // Check default dtype if it's AbstractAny(AbstractTensor)
+    if (element_value_abs->isa<abstract::AbstractAny>() &&
+        !element_value_abs->cast_ptr<abstract::AbstractAny>()->supposed_tensor_dtype()) {
+      return true;
+    }
+    if (res == nullptr) {
+      MS_EXCEPTION_IF_NULL(node);
+      MS_LOG(INFO) << "Tensor dtype found, set as unique dtype: " << dtype->ToString()
+                   << ", node: " << node->DebugString() << "\n\n"
+                   << trace::GetDebugInfo(node->debug_info());
+      res = dtype;
+      return true;
+    }
+    if (res != dtype) {
+      MS_EXCEPTION_IF_NULL(node);
+      MS_LOG(INFO) << "More than one tensor dtype found, not set unique dtype. node: " << node->DebugString() << "\n\n"
+                   << trace::GetDebugInfo(node->debug_info());
+      return false;
+    }
+    return true;
+  };
+  constexpr auto values_index = 2;
+  if (args_abs_list.size() <= values_index) {
+    return nullptr;
+  }
+  const auto &values_tuple_abs = dyn_cast<AbstractSequence>(args_abs_list[values_index]);
+  bool is_py_execute = (values_tuple_abs != nullptr);
+  if (is_py_execute) {  // PyExecute CNode.
+    const auto &elements_abs = values_tuple_abs->elements();
+    for (const auto &element_abs : elements_abs) {
+      if (!unique_dtype_check(element_abs)) {
+        return nullptr;
+      }
+    }
+  } else {  // PyInterpret CNode.
+    const auto &local_dict_abs = dyn_cast<AbstractDictionary>(args_abs_list[values_index]);
+    MS_EXCEPTION_IF_NULL(local_dict_abs);
+    const auto &elements_abs = local_dict_abs->elements();
+    for (const auto &element_abs_pair : elements_abs) {
+      const auto &element_value_abs = element_abs_pair.second;
+      if (!unique_dtype_check(element_value_abs)) {
+        return nullptr;
+      }
+    }
+  }
+
+  if (res != nullptr) {
+    MS_LOG(INFO) << "Apply unique dtype: " << res->ToString() << " to node: " << node->DebugString() << "\n\n"
+                 << trace::GetDebugInfo(node->debug_info());
+  }
+  return res;
 }
 }  // namespace
 
@@ -2078,6 +2162,12 @@ EvalResultPtr MakeListEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abstr
     }
   }
   auto abs = std::make_shared<AbstractList>(args_abs_list, sequence_nodes);
+  auto val = abs->BuildValue();
+  if (val != kValueAny) {
+    MS_LOG(DEBUG) << "Generate python object for new value node.";
+    py::list py_list_obj = ValueToPyData(val);
+    fallback::AttachListObjToAbs(abs, py_list_obj);
+  }
   auto res = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>());
   evaluator_cache_mgr_->SetValue(args_abs_list, res);
   return res;
@@ -2086,7 +2176,7 @@ EvalResultPtr MakeListEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abstr
 EvalResultPtr PyExecuteEvaluator::EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args_abs_list,
                                            const ConfigPtr &, const AnfNodeConfigPtr &out_conf) {
   if (args_abs_list.empty()) {
-    MS_LOG(EXCEPTION) << "'args_abs_list' should not be empty";
+    MS_LOG(INTERNAL_EXCEPTION) << "'args_abs_list' should not be empty";
   }
 
   // Handle for DDE.
@@ -2099,16 +2189,16 @@ EvalResultPtr PyExecuteEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abst
     }
   }
 
-  auto current_interpret_node = out_conf->node();
-  MS_EXCEPTION_IF_NULL(current_interpret_node);
-  MS_LOG(DEBUG) << "The current interpret node: " << current_interpret_node->DebugString();
+  auto node = out_conf->node();
+  MS_EXCEPTION_IF_NULL(node);
+  MS_LOG(DEBUG) << "The current pyexecute node: " << node->DebugString();
   // Get the type parameter.
   MS_EXCEPTION_IF_NULL(args_abs_list[0]);
-  ValuePtr value_track = args_abs_list[0]->GetValueTrack();
-  MS_EXCEPTION_IF_NULL(value_track);
-  auto script_obj = dyn_cast_ptr<StringImm>(value_track);
+  ValuePtr script_value_track = args_abs_list[0]->GetValueTrack();
+  MS_EXCEPTION_IF_NULL(script_value_track);
+  auto script_obj = dyn_cast_ptr<StringImm>(script_value_track);
   if (script_obj == nullptr) {
-    MS_LOG(EXCEPTION) << "Cast value failed, not PyObjectWrapper:" << value_track->ToString() << ".";
+    MS_LOG(INTERNAL_EXCEPTION) << "Cast value failed, not PyObjectWrapper: " << script_value_track->ToString() << ".";
   }
 
   // Make global and local parameters.
@@ -2119,34 +2209,50 @@ EvalResultPtr PyExecuteEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abst
   AbstractBasePtr res = nullptr;
   // Support Tensor annotation type. Add list and tuple here later.
   TypePtr dtype = nullptr;
-  TypePtr type = GetAnnotationType(current_interpret_node, args_abs_list);
+  TypePtr type = GetAnnotationType(node, args_abs_list);
   if (type != nullptr && type->isa<TensorType>()) {
     dtype = type->cast<TensorTypePtr>()->element();
   }
+  // Create output abstract.
   if (dtype != nullptr) {
     res = std::make_shared<AbstractTensor>(dtype, std::make_shared<Shape>(ShapeVector({Shape::kShapeRankAny})));
-  } else if (fallback::HasRealType(current_interpret_node) && fallback::HasRealShape(current_interpret_node)) {
-    const auto &preset_type = fallback::GetRealType<AnfNode, Type>(current_interpret_node);
+  } else if (fallback::HasRealType(node) && fallback::HasRealShape(node)) {
+    const auto &preset_type = fallback::GetRealType<AnfNode, Type>(node);
     MS_LOG(DEBUG) << "preset_type: " << preset_type->ToString();
-    const auto &shape = fallback::GetRealShape<AnfNode, BaseShape>(current_interpret_node);
+    const auto &shape = fallback::GetRealShape<AnfNode, BaseShape>(node);
     MS_LOG(DEBUG) << "shape: " << shape->ToString();
-    res = std::make_shared<AbstractTensor>(preset_type, shape);
+    if (preset_type->isa<List>()) {
+      AbstractListPtr res_list = fallback::GenerateAbstractList(shape, preset_type, true);
+      if (fallback::HasPyListObject(node)) {
+        MS_LOG(DEBUG) << "Current Pyexecute node has python list object, attach it to the abstarct.";
+        auto list_obj = fallback::GetPyListObject<AnfNode, py::list>(node);
+        res_list->set_list_py_obj<py::list>(list_obj);
+      }
+      res = res_list;
+    } else {
+      res = std::make_shared<AbstractTensor>(preset_type, shape);
+    }
+  } else if (fallback::HasRealType(node) && fallback::GetRealType<AnfNode, Type>(node)->isa<NegligibleType>()) {
+    res = std::make_shared<AbstractNegligible>();
   } else {
-    res = std::make_shared<AbstractAny>();
-    // Set input type for caller.
-    if (fallback::HasRealType(current_interpret_node)) {
-      const auto &real_type = fallback::GetRealType<AnfNode, Type>(current_interpret_node);
-      fallback::SetRealType<AbstractBase, Type>(res, real_type);
+    const auto any_abstract = std::make_shared<AbstractAny>();
+    // If no annotation dtype, try to use unique tensor dtype.
+    dtype = GetLocalArgsUniqueDtype(node, args_abs_list);
+    if (dtype != nullptr) {
+      any_abstract->element()->set_type(dtype);
+      any_abstract->set_supposed_tensor_dtype(true);
     }
-    if (fallback::HasRealShape(current_interpret_node)) {
-      const auto &real_type = fallback::GetRealShape<AnfNode, BaseShape>(current_interpret_node);
-      fallback::SetRealShape<AbstractBase, BaseShape>(res, real_type);
-    }
+    res = any_abstract;
   }
 
-  auto prim = GetCNodePrimitive(current_interpret_node);
-  if (prim->HasAttr("is_raise_prim")) {
-    res->set_user_data("__raise_flag__", MakeValue(true));
+  // Set input real type and shape for caller.
+  if (fallback::HasRealType(node)) {
+    const auto &real_type = fallback::GetRealType<AnfNode, Type>(node);
+    fallback::SetRealType<AbstractBase, Type>(res, real_type);
+  }
+  if (fallback::HasRealShape(node)) {
+    const auto &real_shape = fallback::GetRealShape<AnfNode, BaseShape>(node);
+    fallback::SetRealShape<AbstractBase, BaseShape>(res, real_shape);
   }
 
   auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
@@ -2163,12 +2269,12 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
   EvalResultPtr EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
                          const AnfNodeConfigPtr &out_conf) override {
     if (args_abs_list.empty()) {
-      MS_LOG(EXCEPTION) << "'args_abs_list' should not be empty";
+      MS_LOG(INTERNAL_EXCEPTION) << "'args_abs_list' should not be empty";
     }
 
-    auto current_interpret_node = out_conf->node();
-    MS_EXCEPTION_IF_NULL(current_interpret_node);
-    MS_LOG(DEBUG) << "The current interpret node: " << current_interpret_node->DebugString();
+    auto node = out_conf->node();
+    MS_EXCEPTION_IF_NULL(node);
+    MS_LOG(DEBUG) << "The current interpret node: " << node->DebugString();
     // Get the type parameter.
     MS_EXCEPTION_IF_NULL(args_abs_list[0]);
     ValuePtr value_track = args_abs_list[0]->GetValueTrack();
@@ -2176,7 +2282,7 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
 
     auto script_obj = dyn_cast_ptr<parse::Script>(value_track);
     if (script_obj == nullptr) {
-      MS_LOG(EXCEPTION) << "Cast value failed, not PyObjectWrapper:" << value_track->ToString() << ".";
+      MS_LOG(INTERNAL_EXCEPTION) << "Cast value failed, not PyObjectWrapper: " << value_track->ToString() << ".";
     }
 
     // Make global and local parameters.
@@ -2188,14 +2294,22 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
       AbstractBasePtr res = nullptr;
       // Support Tensor annotation type. Add list and tuple here later.
       TypePtr dtype = nullptr;
-      TypePtr type = GetAnnotationType(current_interpret_node, args_abs_list);
+      TypePtr type = GetAnnotationType(node, args_abs_list);
       if (type != nullptr && type->isa<TensorType>()) {
         dtype = type->cast<TensorTypePtr>()->element();
       }
+      // Create output abstract.
       if (dtype != nullptr) {
         res = std::make_shared<AbstractTensor>(dtype, std::make_shared<Shape>(ShapeVector({Shape::kShapeRankAny})));
       } else {
-        res = std::make_shared<AbstractAny>();
+        const auto any_abstract = std::make_shared<AbstractAny>();
+        // If no annotation dtype, try to use unique tensor dtype.
+        dtype = GetLocalArgsUniqueDtype(node, args_abs_list);
+        if (dtype != nullptr) {
+          any_abstract->element()->set_type(dtype);
+          any_abstract->set_supposed_tensor_dtype(true);
+        }
+        res = any_abstract;
       }
       auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
       evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
@@ -2216,7 +2330,7 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     // converted_val could be a InterpretedObject.
     bool converted = parse::ConvertData(obj, &converted_val, true);
     if (!converted) {
-      MS_LOG(EXCEPTION) << "Convert the python object failed";
+      MS_LOG(INTERNAL_EXCEPTION) << "Convert the python object failed";
     }
     MS_EXCEPTION_IF_NULL(converted_val);
     if (converted_val->isa<tensor::Tensor>() && HasConstArgAttr(obj)) {
@@ -2283,8 +2397,8 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
   py::tuple MakeParameters(const AbstractBasePtrList &args_abs_list, const std::string &script) const {
     constexpr int params_size = 3;
     if (params_size != args_abs_list.size()) {
-      MS_LOG(EXCEPTION) << "Unexpected params_size: " << params_size
-                        << ", not equal to arguments.size:" << args_abs_list.size();
+      MS_LOG(INTERNAL_EXCEPTION) << "Unexpected params_size: " << params_size
+                                 << ", not equal to arguments.size: " << args_abs_list.size();
     }
     // The first argument is script string, ignore it.
     auto params = py::tuple(params_size - 1);
@@ -2292,7 +2406,8 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     // Make the global parameters.
     auto global_dict = dyn_cast<AbstractDictionary>(args_abs_list[1]);  // Global parameters dict.
     if (global_dict == nullptr) {
-      MS_LOG(EXCEPTION) << "The second argument should be a dictionary, but got " << args_abs_list[1]->ToString();
+      MS_LOG(INTERNAL_EXCEPTION) << "The second argument should be a dictionary, but got "
+                                 << args_abs_list[1]->ToString();
     }
     auto filtered_global_dict = FilterParameters(global_dict);
     MS_LOG(DEBUG) << "arg_1, global_dict: " << global_dict->ToString()
@@ -2310,8 +2425,8 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     constexpr size_t local_index = 2;
     auto local_dict = dyn_cast<AbstractDictionary>(args_abs_list[local_index]);  // Local parameters dict.
     if (local_dict == nullptr) {
-      MS_LOG(EXCEPTION) << "The third argument should be a dictionary, but got "
-                        << args_abs_list[local_index]->ToString();
+      MS_LOG(INTERNAL_EXCEPTION) << "The third argument should be a dictionary, but got "
+                                 << args_abs_list[local_index]->ToString();
     }
     auto filtered_local_dict = FilterParameters(local_dict);
     MS_LOG(DEBUG) << "arg_2, local_dict: " << local_dict->ToString()
@@ -2369,7 +2484,7 @@ class EmbedEvaluator : public SymbolicPrimEvaluator {
   EvalResultPtr EvalPrim(const ConfigPtrList &args_conf_list) override {
     // arg: free variable to be embedded
     if (args_conf_list.size() != 1) {
-      MS_LOG(EXCEPTION) << "EmbedEvaluator requires 1 parameter, but got " << args_conf_list.size();
+      MS_LOG(INTERNAL_EXCEPTION) << "EmbedEvaluator requires 1 parameter, but got " << args_conf_list.size();
     }
     auto node_conf = dyn_cast_ptr<AnfNodeConfig>(args_conf_list[0]);
     MS_EXCEPTION_IF_NULL(node_conf);
@@ -2445,7 +2560,7 @@ class RefToEmbedEvaluator : public SymbolicPrimEvaluator {
     std::string name = refkey->value();
     MS_EXCEPTION_IF_NULL(node_conf->node());
     if (node_conf->node()->func_graph() == nullptr) {
-      MS_LOG(EXCEPTION) << "Should not evaluate a ValueNode, node: " << node_conf->node()->DebugString();
+      MS_LOG(INTERNAL_EXCEPTION) << "Should not evaluate a ValueNode, node: " << node_conf->node()->DebugString();
     }
     const auto &manager = node_conf->node()->func_graph()->manager();
     auto node = FindParameterNodeByString(manager, name);
@@ -2472,7 +2587,7 @@ class GetAttrEvaluator : public TransitionPrimEvaluator {
     const auto args_size = args_abs_list.size();
     if (args_size != args_min_size && args_size != args_max_size) {
       MS_LOG(EXCEPTION) << "For Primitive GetAttr, the input size should be " << args_min_size << " or "
-                        << args_max_size << ", but got size:" << args_size;
+                        << args_max_size << ", but got size: " << args_size;
     }
     auto res_abstract = EvalUndeterminedArgs(args_abs_list);
     if (res_abstract != nullptr) {
@@ -2532,7 +2647,7 @@ class ResolveEvaluator : public TransitionPrimEvaluator {
     constexpr auto resolve_args_size = 2;
     // Inputs: namespace, symbol
     if (args_abs_list.size() != resolve_args_size) {
-      MS_LOG(EXCEPTION) << "Expected args_abs_list size = 2, but has size:" << args_abs_list.size();
+      MS_LOG(EXCEPTION) << "Expected args_abs_list size = 2, but has size: " << args_abs_list.size();
     }
     EvalResultPtr res = nullptr;
     if (bound_node() != nullptr) {
@@ -2569,7 +2684,7 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
                          const AnfNodeConfigPtr &out_conf) override {
     // Check the type parameter.
     if (args_abs_list.empty()) {
-      MS_LOG(EXCEPTION) << "'args_abs_list' should not be empty";
+      MS_LOG(INTERNAL_EXCEPTION) << "'args_abs_list' should not be empty";
     }
     constexpr size_t type_index = 0;
     auto arg_class_type = args_abs_list[type_index];
@@ -2586,7 +2701,7 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
     MS_EXCEPTION_IF_NULL(value_track);
     auto type_obj = dyn_cast_ptr<parse::PyObjectWrapper>(value_track);
     if (type_obj == nullptr) {
-      MS_LOG(EXCEPTION) << "Cast value failed, not PyObjectWrapper:" << value_track->ToString() << ".";
+      MS_LOG(INTERNAL_EXCEPTION) << "Cast value failed, not PyObjectWrapper: " << value_track->ToString() << ".";
     }
     if (!type_obj->isa<parse::ClassType>() && !type_obj->isa<parse::MsClassObject>()) {
       MS_LOG(EXCEPTION)
@@ -2612,7 +2727,7 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
     ValuePtr converted_res = nullptr;
     bool converted = parse::ConvertData(obj, &converted_res, true);
     if (!converted) {
-      MS_LOG(EXCEPTION) << "Convert the python object failed";
+      MS_LOG(INTERNAL_EXCEPTION) << "Convert the python object failed";
     }
     MS_EXCEPTION_IF_NULL(converted_res);
 
@@ -2644,7 +2759,7 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
 
   py::tuple GetParameters(const AbstractBasePtrList &args_abs_list) const {
     if (args_abs_list.empty()) {
-      MS_LOG(EXCEPTION) << "Unexpected arguments num, the min arguments num must be 1, but got 0.";
+      MS_LOG(INTERNAL_EXCEPTION) << "Unexpected arguments num, the min arguments num must be 1, but got 0.";
     }
     // Exclude class type by minus 1;
     std::size_t params_size = args_abs_list.size() - 1;
@@ -2675,7 +2790,7 @@ class CallInstanceEvaluator : public TransitionPrimEvaluator {
   EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
                          const AnfNodeConfigPtr &out_conf) override {
     if (args_abs_list.empty()) {
-      MS_LOG(EXCEPTION) << "args_abs_list should not be empty.";
+      MS_LOG(INTERNAL_EXCEPTION) << "args_abs_list should not be empty.";
     }
     constexpr size_t cls_index = 0;
     auto arg_cls = args_abs_list[cls_index];
@@ -2702,7 +2817,7 @@ class CallInstanceEvaluator : public TransitionPrimEvaluator {
     py::object call_obj = py::getattr(cls_obj, common::SafeCStr(call_func));
     FuncGraphPtr call_func_graph = parse::ConvertToFuncGraph(call_obj);
     if (call_func_graph == nullptr) {
-      MS_LOG(EXCEPTION) << "Parse python object " << call_func << " failed.";
+      MS_LOG(INTERNAL_EXCEPTION) << "Parse python object " << call_func << " failed.";
     }
     FuncGraphManagerPtr manager = engine->func_graph_manager();
     manager->AddFuncGraph(call_func_graph);
@@ -2731,7 +2846,7 @@ class PartialEvaluator : public Evaluator {
   EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                     const AnfNodeConfigPtr &out_conf) override {
     if (args_conf_list.size() == 0) {
-      MS_LOG(EXCEPTION) << "Args size should be greater than 0";
+      MS_LOG(INTERNAL_EXCEPTION) << "Args size should be greater than 0";
     }
 
     MS_EXCEPTION_IF_NULL(out_conf);
@@ -2777,8 +2892,8 @@ class PartialEvaluator : public Evaluator {
     auto cnode = out_conf->node()->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     if (cnode->size() != (args_conf_list.size() + 1)) {
-      MS_LOG(EXCEPTION) << "Out_conf node: " << cnode->DebugString()
-                        << ", args_conf_list: " << mindspore::ToString(args_conf_list);
+      MS_LOG(INTERNAL_EXCEPTION) << "Out_conf node: " << cnode->DebugString()
+                                 << ", args_conf_list: " << mindspore::ToString(args_conf_list);
     }
     AbstractFuncAtomPtrList partial_funcs_list;
     auto build_partial = [args, cnode, &partial_funcs_list](const AbstractFuncAtomPtr &atom_func) {
@@ -2794,7 +2909,7 @@ class PartialEvaluator : public Evaluator {
   }
 
   EvalResultPtr Eval(AnalysisEnginePtr, const AbstractBasePtrList &, const AnfNodeConfigPtr &) override {
-    MS_LOG(EXCEPTION) << "Eval() should not be called, Run() method should be called";
+    MS_LOG(INTERNAL_EXCEPTION) << "Eval() should not be called, Run() method should be called";
   }
 
   EvalResultPtr HandleDoSignature(const AnalysisEnginePtr &engine, const ValuePtr &signature_value,
@@ -2803,9 +2918,7 @@ class PartialEvaluator : public Evaluator {
     MS_EXCEPTION_IF_NULL(out_conf);
     MS_EXCEPTION_IF_NULL(out_conf->node());
     auto cnode = out_conf->node()->cast_ptr<CNode>();
-    if (cnode == nullptr) {
-      MS_LOG(EXCEPTION) << "Cnode is nullptr";
-    }
+    MS_EXCEPTION_IF_NULL(cnode);
 
     ScopeGuard scope_guard(out_conf->node()->scope());
     TraceGuard trace_guard(std::make_shared<TraceDoSignature>(out_conf->node()->debug_info()));
@@ -2842,7 +2955,7 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
     MS_EXCEPTION_IF_NULL(cur_graph);
     if (args_abs_list.empty()) {
       // Process raise.
-      MS_LOG(EXCEPTION) << "No active exception to re-raise.";
+      MS_LOG(INTERNAL_EXCEPTION) << "No active exception to re-raise.";
     }
     const auto &cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
@@ -2850,7 +2963,7 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
     // Return Any directly if meet variable condition.
     bool is_variable_condition = raiseutils::HasVariableCondition(cur_graph);
     if (is_variable_condition) {
-      AbstractBasePtr res = std::make_shared<AbstractAny>();
+      AbstractBasePtr res = std::make_shared<AbstractNegligible>();
       auto prim = prim::kPrimRaise;
       (void)prim->AddAttr(GRAPH_FLAG_SIDE_EFFECT_IO, MakeValue(true));
       cnode->set_input(0, NewValueNode(prim));
@@ -2862,7 +2975,7 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
     }
 
     // Not accept if raise variable in variable condition.
-    auto inputs = cnode->inputs();
+    auto &inputs = cnode->inputs();
     bool has_variable = false;
     size_t index_begin = 2;
     size_t index_end = inputs.size() - 1;
@@ -2909,7 +3022,7 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
       exception_string = "(" + exception_string + ")";
     }
     RaiseConstant(exception_type, exception_string);
-    MS_LOG(EXCEPTION) << "constant raise is not raising exception correctly";
+    MS_LOG(EXCEPTION) << "Constant raise is not raising exception correctly";
   }
 
  private:
@@ -2942,14 +3055,14 @@ class WithEnterEvaluator : public TransitionPrimEvaluator {
     MS_EXCEPTION_IF_NULL(cur_graph);
 
     if (args_abs_list.size() != 1) {
-      MS_LOG(EXCEPTION) << "The enter node has wrong input." << node->debug_info();
+      MS_LOG(INTERNAL_EXCEPTION) << "The enter node has wrong input." << node->debug_info();
     }
 
     // Check class object
     auto partial_abs = args_abs_list[0]->cast<PartialAbstractClosurePtr>();
     MS_EXCEPTION_IF_NULL(partial_abs);
     if (!IsCallInstance(partial_abs)) {
-      MS_LOG(EXCEPTION) << "The enter node has wrong input." << node->debug_info();
+      MS_LOG(INTERNAL_EXCEPTION) << "The enter node has wrong input." << node->debug_info();
     }
 
     AbstractBasePtrList args = partial_abs->args();
@@ -2972,7 +3085,7 @@ class WithEnterEvaluator : public TransitionPrimEvaluator {
     py::object call_obj = py::getattr(cls_obj, common::SafeCStr(call_func));
     FuncGraphPtr call_func_graph = parse::ConvertToFuncGraph(call_obj);
     if (call_func_graph == nullptr) {
-      MS_LOG(EXCEPTION) << "Parse python object " << call_func << " failed.";
+      MS_LOG(INTERNAL_EXCEPTION) << "Parse python object " << call_func << " failed.";
     }
     FuncGraphManagerPtr manager = engine->func_graph_manager();
     manager->AddFuncGraph(call_func_graph);
@@ -2999,14 +3112,14 @@ class WithExitEvaluator : public TransitionPrimEvaluator {
     MS_EXCEPTION_IF_NULL(cur_graph);
 
     if (args_abs_list.size() != 1) {
-      MS_LOG(EXCEPTION) << "The exit node has wrong input." << node->debug_info();
+      MS_LOG(INTERNAL_EXCEPTION) << "The exit node has wrong input." << node->debug_info();
     }
 
     // Check class object
     auto partial_abs = args_abs_list[0]->cast<PartialAbstractClosurePtr>();
     MS_EXCEPTION_IF_NULL(partial_abs);
     if (!IsCallInstance(partial_abs)) {
-      MS_LOG(EXCEPTION) << "The exit node has wrong input." << node->debug_info();
+      MS_LOG(INTERNAL_EXCEPTION) << "The exit node has wrong input." << node->debug_info();
     }
 
     AbstractBasePtrList args = partial_abs->args();
@@ -3030,7 +3143,7 @@ class WithExitEvaluator : public TransitionPrimEvaluator {
     py::object call_obj = py::getattr(cls_obj, common::SafeCStr(call_func));
     FuncGraphPtr call_func_graph = parse::ConvertToFuncGraph(call_obj);
     if (call_func_graph == nullptr) {
-      MS_LOG(EXCEPTION) << "Parse python object " << call_func << " failed.";
+      MS_LOG(INTERNAL_EXCEPTION) << "Parse python object " << call_func << " failed.";
     }
     FuncGraphManagerPtr manager = engine->func_graph_manager();
     manager->AddFuncGraph(call_func_graph);
@@ -3048,49 +3161,6 @@ class WithExitEvaluator : public TransitionPrimEvaluator {
   }
 };
 
-class JoinedStrEvaluator : public TransitionPrimEvaluator {
- public:
-  JoinedStrEvaluator() : TransitionPrimEvaluator("JoinedStrEvaluator") {}
-  ~JoinedStrEvaluator() override = default;
-  MS_DECLARE_PARENT(JoinedStrEvaluator, TransitionPrimEvaluator);
-  EvalResultPtr EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
-                         const AnfNodeConfigPtr &out_conf) override {
-    auto node = out_conf->node()->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(node);
-    auto cur_graph = node->func_graph();
-    MS_EXCEPTION_IF_NULL(cur_graph);
-    bool exist_tensor = std::any_of(args_abs_list.begin(), args_abs_list.end(), [](const AbstractBasePtr &arg) {
-      auto arg_value = arg->BuildValue();
-      MS_EXCEPTION_IF_NULL(arg_value);
-      return arg_value->isa<ValueAny>();
-    });
-    AnfNodePtr new_node = nullptr;
-    if (exist_tensor) {
-      // This is a variable scenario, and the specific value cannot be obtained in the static analysis stage.
-      auto cnode = node->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(cnode);
-      auto cnode_inputs = cnode->inputs();
-      std::vector<AnfNodePtr> new_inputs{NewValueNode(prim::kPrimMakeTuple)};
-      (void)new_inputs.insert(new_inputs.end(), cnode_inputs.begin() + 1, cnode_inputs.end());
-      new_node = cur_graph->NewCNode(new_inputs);
-    } else {
-      std::string res;
-      for (const auto &arg : args_abs_list) {
-        auto arg_value = arg->BuildValue();
-        MS_EXCEPTION_IF_NULL(arg_value);
-        res += arg_value->ToString();
-      }
-      new_node = NewValueNode(res);
-    }
-
-    cur_graph->ReplaceInOrder(node, new_node);
-    AnalysisEnginePtr eng = out_conf->engine();
-    MS_EXCEPTION_IF_NULL(eng);
-    AnfNodeConfigPtr fn_conf = eng->MakeConfig(new_node, out_conf->context(), out_conf->func_graph());
-    return eng->ForwardConfig(out_conf, fn_conf);
-  }
-};
-
 class CondEvaluator : public TransitionPrimEvaluator {
  public:
   CondEvaluator() : TransitionPrimEvaluator("CondEvaluator") {}
@@ -3104,8 +3174,8 @@ class CondEvaluator : public TransitionPrimEvaluator {
     MS_EXCEPTION_IF_NULL(cur_graph);
     constexpr size_t input_size = 2;
     if (args_abs_list.size() != input_size) {
-      MS_LOG(EXCEPTION) << "The input size to cond node should be " << std::to_string(input_size) << ", but got "
-                        << std::to_string(args_abs_list.size());
+      MS_LOG(INTERNAL_EXCEPTION) << "The input size to cond node should be " << std::to_string(input_size)
+                                 << ", but got " << std::to_string(args_abs_list.size());
     }
 
     AnfNodePtr new_node = nullptr;
@@ -3237,7 +3307,6 @@ void InitPrimEvaluatorConstructors() {
   constructor[prim::kPrimRaise] = std::make_shared<RaiseEvaluator>();
   constructor[prim::kPrimWithEnter] = std::make_shared<WithEnterEvaluator>();
   constructor[prim::kPrimWithExit] = std::make_shared<WithExitEvaluator>();
-  constructor[prim::kPrimJoinedStr] = std::make_shared<JoinedStrEvaluator>();
   constructor[prim::kPrimCond] = std::make_shared<CondEvaluator>();
 }
 }  // namespace

@@ -75,7 +75,7 @@ inline static void CopyTensorData(const TensorDataPtr &dest, const TensorDataPtr
   auto err = common::huge_memcpy(static_cast<uint8_t *>(dest->data()), dest_bytes,
                                  static_cast<const uint8_t *>(src->const_data()), src_bytes);
   if (err != EOK) {
-    MS_LOG(EXCEPTION) << "Copy tensor data failed! bytes: " << dest_bytes << "/" << src_bytes << ".";
+    MS_LOG(INTERNAL_EXCEPTION) << "Copy tensor data failed! bytes: " << dest_bytes << "/" << src_bytes << ".";
   }
 }
 
@@ -647,7 +647,7 @@ TensorDataPtr MakeTensorData(TypeId data_type, Args &&... args) {
 
 TensorDataPtr MakeTensorSubData(const TensorPtr &owner, size_t offset, const TensorDataPtr &data) {
   if (data->nbytes() == 0) {
-    MS_LOG(EXCEPTION) << "Tensor data size is 0.";
+    MS_LOG(INTERNAL_EXCEPTION) << "Tensor data size is 0.";
   }
   auto sub_data = MakeTensorData<TensorSubDataImpl>(owner->data_type(), owner, offset, data->size(), data->ndim());
   // If tensor data is initialized, copy it.
@@ -675,6 +675,8 @@ Tensor::Tensor(const Tensor &tensor)
       padding_type_(tensor.padding_type()),
       device_event_(tensor.device_event_),
       lazy_callback_(tensor.lazy_callback_),
+      pin_mem_register_(tensor.pin_mem_register_),
+      auto_grad_meta_data_(tensor.auto_grad_meta_data_),
       compression_type_(tensor.compression_type_),
       tensor_name_(tensor.tensor_name_) {
   user_data_ = tensor.user_data_;
@@ -698,6 +700,8 @@ Tensor::Tensor(const Tensor &tensor, TypeId data_type)
       padding_type_(tensor.padding_type()),
       device_event_(tensor.device_event_),
       lazy_callback_(tensor.lazy_callback_),
+      pin_mem_register_(tensor.pin_mem_register_),
+      auto_grad_meta_data_(tensor.auto_grad_meta_data_),
       compression_type_(tensor.compression_type_),
       tensor_name_(tensor.tensor_name_) {
   user_data_ = tensor.user_data_;
@@ -798,6 +802,14 @@ Tensor::Tensor(TypeId origin_data_type, const ShapeVector &shape, size_t compres
                TensorCompressionType compression_type)
     : Tensor(origin_data_type, shape, MakeTensorData<CompressionTensorData>(kNumberTypeInt8, compression_data_size)) {
   compression_type_ = compression_type;
+}
+
+Tensor::~Tensor() {
+  try {
+    UnPinMemory();
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Exception when destruct tensor. Error info " << e.what();
+  }
 }
 
 bool Tensor::operator==(const Tensor &tensor) const {
@@ -927,11 +939,11 @@ void Tensor::data_sync(bool need_wait) const {
   }
 
   std::vector<size_t> shape_tmp;
-  (void)std::transform(shape().begin(), shape().end(), std::back_inserter(shape_tmp), IntToSize);
+  (void)std::transform(shape().begin(), shape().end(), std::back_inserter(shape_tmp), LongToSize);
   auto size = abstract::ShapeSize(shape_tmp) * abstract::TypeIdSize(data_type());
   auto address = device_sync_;
   if (size != 0 && !address->SyncDeviceToHost(shape(), size, data_type(), data_c())) {
-    MS_LOG(EXCEPTION) << "SyncDeviceToHost failed.";
+    MS_LOG(INTERNAL_EXCEPTION) << "SyncDeviceToHost failed.";
   }
   if (!data_->file_path().empty()) {
     device_sync_ = nullptr;
@@ -956,7 +968,7 @@ void Tensor::data_sync_directly(const DeviceSync *const device_sync, bool need_w
   (void)std::transform(shape().begin(), shape().end(), std::back_inserter(shape_tmp), IntToSize);
   auto size = abstract::ShapeSize(shape_tmp) * abstract::TypeIdSize(data_type());
   if (size != 0 && !device_sync->SyncDeviceToHost(shape(), size, data_type(), data_c())) {
-    MS_LOG(EXCEPTION) << "SyncDeviceToHost failed.";
+    MS_LOG(INTERNAL_EXCEPTION) << "SyncDeviceToHost failed.";
   }
   sync_status_ = kNeedSyncHostToDevice;
 }
@@ -1144,6 +1156,21 @@ size_t Tensor::GetFusionSize(const TensorPtrList &flat_tensors) {
 }
 
 bool Tensor::is_persistent_data() const { return this->data().is_persistent_data(); }
+
+void Tensor::PinMemory(PinnedMemRegister *pin_mem_register) {
+  if (pin_mem_register == nullptr) {
+    return;
+  }
+  pin_mem_register_ = pin_mem_register;
+  pin_mem_register_->RegisterPinnedMem(data_c(), data().nbytes());
+}
+
+void Tensor::UnPinMemory() {
+  if (pin_mem_register_ == nullptr) {
+    return;
+  }
+  pin_mem_register_->UnRegisterPinnedMem(data_c());
+}
 
 CSRTensor::CSRTensor(const TensorPtr indptr, const TensorPtr indices, const TensorPtr values, const ShapeVector &shape)
     : MetaSparseTensor(values->data_type(), shape), indptr_(indptr), indices_(indices), values_(values) {}

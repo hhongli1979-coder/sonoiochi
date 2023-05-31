@@ -97,36 +97,36 @@ std::string GetMetaFuncGraphText(const MetaFuncGraphPtr &meta_func_graph) {
                ->isa<prim::HyperMapPy>()) {  // This statement must before 'meta_graph->isa<prim::HyperMap>()'
     auto hyper_map = meta_func_graph->cast<prim::HyperMapPyPtr>();
     if (hyper_map->GetFnLeaf() != nullptr) {
-      oss << "{fn_leaf=" << GetMetaFuncGraphText(hyper_map->GetFnLeaf()) << "}";
+      oss << "{fn_leaf: " << GetMetaFuncGraphText(hyper_map->GetFnLeaf()) << "}";
     }
   } else if (meta_func_graph->isa<prim::HyperMap>()) {
     auto hyper_map = meta_func_graph->cast<prim::HyperMapPtr>();
     if (hyper_map->GetFnLeaf() != nullptr) {
-      oss << "{fn_leaf=" << GetMetaFuncGraphText(hyper_map->GetFnLeaf()) << "}";
+      oss << "{fn_leaf: " << GetMetaFuncGraphText(hyper_map->GetFnLeaf()) << "}";
     }
   } else if (meta_func_graph->isa<prim::MapPy>()) {  // This statement must before 'meta_graph->isa<prim::Map>()'
     auto map = meta_func_graph->cast<prim::MapPyPtr>();
     if (map->GetFnLeaf() != nullptr) {
-      oss << "{fn_leaf=" << GetMetaFuncGraphText(map->GetFnLeaf()) << "}";
+      oss << "{fn_leaf: " << GetMetaFuncGraphText(map->GetFnLeaf()) << "}";
     }
   } else if (meta_func_graph->isa<prim::Map>()) {
     auto map = meta_func_graph->cast<prim::MapPtr>();
     if (map->GetFnLeaf() != nullptr) {
-      oss << "{fn_leaf=" << GetMetaFuncGraphText(map->GetFnLeaf()) << "}";
+      oss << "{fn_leaf: " << GetMetaFuncGraphText(map->GetFnLeaf()) << "}";
     }
   } else if (meta_func_graph->isa<prim::GradOperation>()) {
     prim::GradOperationPtr grad_op = meta_func_graph->cast<prim::GradOperationPtr>();
-    oss << "{get_all=" << grad_op->get_all_ << ", get_by_list=" << grad_op->get_by_list_
-        << ", sens_param=" << grad_op->sens_param_ << "}";
+    oss << "{get_all: " << grad_op->get_all_ << ", get_by_list: " << grad_op->get_by_list_
+        << ", sens_param: " << grad_op->sens_param_ << "}";
   } else if (meta_func_graph->isa<prim::VmapGeneralRule>()) {
     prim::VmapGeneralRulePtr general_rule_fg = meta_func_graph->cast<prim::VmapGeneralRulePtr>();
-    oss << "{prim=" << general_rule_fg->prim_name() << ", axis_size=" << general_rule_fg->axis_size() << "}";
+    oss << "{prim: " << general_rule_fg->prim_name() << ", axis_size: " << general_rule_fg->axis_size() << "}";
   } else if (meta_func_graph->isa<expander::bprop::BpropMetaFuncGraph>()) {
     oss << "{" << meta_func_graph->name() << "}";
   } else if (Skip(meta_func_graph)) {
     // Do nothing.
   } else {
-    MS_LOG(EXCEPTION) << "Unknown MetaFuncGraph type " << meta_func_graph->type_name();
+    MS_LOG(INTERNAL_EXCEPTION) << "Unknown MetaFuncGraph type " << meta_func_graph->type_name();
   }
 
   return oss.str();
@@ -175,7 +175,7 @@ std::string GetSymbolicKeyInstanceText(const FuncGraphPtr &func_graph, const Sym
     if (idx < 0) {
       ParameterPtr p = dyn_cast<Parameter>(sym_node);
       if (p == nullptr) {
-        MS_LOG(EXCEPTION) << "Sym_inst's node could not cast to parameter";
+        MS_LOG(INTERNAL_EXCEPTION) << "Sym_inst's node could not cast to parameter";
       }
       MS_LOG(WARNING) << "Can not find SymbolicKeyInstance: " << p->name();
     }
@@ -444,7 +444,7 @@ int32_t DumpParams(const FuncGraphPtr &graph, std::ostringstream &buffer, Ordere
     }
     auto parameter_ptr = param->cast<ParameterPtr>();
     if (parameter_ptr == nullptr) {
-      MS_LOG(EXCEPTION) << "param cannot cast to ParameterPtr";
+      MS_LOG(INTERNAL_EXCEPTION) << "param cannot cast to ParameterPtr";
     }
     buffer << "%para" << para_num << "_" << parameter_ptr->name() << " : ";
     // Print parameters' type and shape
@@ -475,7 +475,7 @@ void DumpOperator(const AnfNodePtr &node, const std::shared_ptr<SubGraphIRInfo> 
   }
   auto cnode = dyn_cast<CNode>(node);
   if (cnode == nullptr) {
-    MS_LOG(EXCEPTION) << "Parameter \'node\' should be a CNode";
+    MS_LOG(INTERNAL_EXCEPTION) << "Parameter \'node\' should be a CNode";
   }
   AnfNodePtr op = cnode->input(0);
   MS_EXCEPTION_IF_NULL(op);
@@ -525,7 +525,7 @@ void DumpParamterInOperand(const AnfNodePtr &node, const AnfNodePtr &in,
   MS_EXCEPTION_IF_NULL(in);
   MS_EXCEPTION_IF_NULL(gsub);
   if (in->func_graph() == nullptr) {
-    MS_LOG(ERROR) << "Parameter should belong to a func graph. Check func graph: " << node->func_graph();
+    MS_LOG(INFO) << "Parameter should belong to a func graph. Check func graph: " << node->func_graph();
   }
   if (in->func_graph() != nullptr && in->func_graph() != node->func_graph()) {
     gsub->buffer << "$(@" << in->func_graph()->ToString() << ":";
@@ -814,7 +814,7 @@ void DumpCNode(const CNodePtr &node, const FuncGraphPtr &sub_graph, const Ordere
   }
 
   if (node->inputs().empty()) {
-    MS_LOG(EXCEPTION) << "Input of apply node is empty";
+    MS_LOG(INTERNAL_EXCEPTION) << "Input of CNode is empty";
   }
 
   // Print operator

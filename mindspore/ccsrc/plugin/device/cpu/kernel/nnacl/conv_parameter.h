@@ -14,18 +14,16 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_NNACL_CONV_PARAMETER_H_
-#define MINDSPORE_NNACL_CONV_PARAMETER_H_
+#ifndef NNACL_CONV_PARAMETER_H_
+#define NNACL_CONV_PARAMETER_H_
 
-#ifdef ENABLE_NEON
-#include <arm_neon.h>
-#endif
 #include "nnacl/op_base.h"
 #include "nnacl/int8/quantize.h"
 
 typedef struct ConvParameter {
   OpParameter op_parameter_;
   ConvQuantArg conv_quant_arg_;
+
   int kernel_h_;
   int kernel_w_;
   int stride_h_;
@@ -55,6 +53,8 @@ typedef struct ConvParameter {
   int output_padding_w_;
   int output_padding_h_;
   int out_format_;
+
+  bool dynamic_shape_;
 } ConvParameter;
 
 typedef struct SlidingWindowParam {
@@ -139,4 +139,4 @@ typedef struct DeConvParam {
   int out_tile_w_;
 } DeConvParam;
 
-#endif  // MINDSPORE_NNACL_CONV_PARAMETER_H_
+#endif  // NNACL_CONV_PARAMETER_H_

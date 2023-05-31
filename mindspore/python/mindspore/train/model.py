@@ -167,39 +167,20 @@ class Model:
             can obtain the same benefits.  It is recommended to enable this function on
             the Graph mode + Ascend platform, and for better acceleration, refer to the documentation to configure
             boost_config_dict.
+
     Examples:
         >>> from mindspore import nn
         >>> from mindspore.train import Model
         >>>
-        >>> class Net(nn.Cell):
-        ...     def __init__(self, num_class=10, num_channel=1):
-        ...         super(Net, self).__init__()
-        ...         self.conv1 = nn.Conv2d(num_channel, 6, 5, pad_mode='valid')
-        ...         self.conv2 = nn.Conv2d(6, 16, 5, pad_mode='valid')
-        ...         self.fc1 = nn.Dense(16*5*5, 120, weight_init='ones')
-        ...         self.fc2 = nn.Dense(120, 84, weight_init='ones')
-        ...         self.fc3 = nn.Dense(84, num_class, weight_init='ones')
-        ...         self.relu = nn.ReLU()
-        ...         self.max_pool2d = nn.MaxPool2d(kernel_size=2, stride=2)
-        ...         self.flatten = nn.Flatten()
-        ...
-        ...     def construct(self, x):
-        ...         x = self.max_pool2d(self.relu(self.conv1(x)))
-        ...         x = self.max_pool2d(self.relu(self.conv2(x)))
-        ...         x = self.flatten(x)
-        ...         x = self.relu(self.fc1(x))
-        ...         x = self.relu(self.fc2(x))
-        ...         x = self.fc3(x)
-        ...         return x
-        >>>
-        >>> net = Net()
+        >>> # Define the network structure of LeNet5. Refer to
+        >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
+        >>> net = LeNet5()
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
         >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
         >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None)
-        >>> # For details about how to build the dataset, please refer to the variable `train_dataset` in tutorial
-        >>> # document on the official website:
-        >>> # https://www.mindspore.cn/tutorials/zh-CN/master/beginner/quick_start.html
-        >>> dataset = create_custom_dataset()
+        >>> # Create the dataset taking MNIST as an example. Refer to
+        >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/mnist.py
+        >>> dataset = create_dataset()
         >>> model.train(2, dataset)
     """
 
@@ -462,7 +443,7 @@ class Model:
         Args:
             epoch (int): Total number of iterations on the data.
             train_dataset (Dataset): A training dataset iterator. If `train_dataset` is defined, training graphs will be
-                                     initialized. Default: None.
+                                     initialized. Default: ``None``.
             sink_size (int): Control the amount of data in each sink. Default: -1.
         """
         if sink_size == -1:
@@ -489,9 +470,9 @@ class Model:
 
         Args:
             train_dataset (Dataset): A training dataset iterator. If `train_dataset` is defined, training graphs will be
-                                     initialized. Default: None.
+                                     initialized. Default: ``None``.
             valid_dataset (Dataset): A evaluating dataset iterator. If `valid_dataset` is defined, evaluation graphs
-                                     will be initialized, and `metrics` in `Model` can not be None. Default: None.
+                                     will be initialized, and `metrics` in `Model` can not be None. Default: ``None``.
             sink_size (int): Control the amount of data in each sink. Default: -1.
             epoch (int): Total number of iterations on the data. Default: 1.
         """
@@ -566,9 +547,9 @@ class Model:
                                      returned and passed to the network. Otherwise, a tuple (data, label) will
                                      be returned. The data and label would be passed to the network and loss
                                      function respectively.
-            callbacks (list): List of callback objects which should be executed while training. Default: None.
+            callbacks (list): List of callback objects which should be executed while training. Default: ``None``.
             dataset_sink_mode (bool): Determine whether the data should be passed through the dataset channel.
-                                      Default: True.
+                                      Default: ``True``.
                                       Configure pynative mode or CPU, the training process will be performed with
                                       dataset not sink.
             sink_size (int): Control the amount of data in each sink. Default: -1.
@@ -634,8 +615,8 @@ class Model:
                                      returned and passed to the network. Otherwise, a tuple (data, label) should
                                      be returned. The data and label would be passed to the network and loss
                                      function respectively.
-            list_callback (Callback): Executor of callback list. Default: None.
-            cb_params (_InternalCallbackParam): Callback parameters. Default: None.
+            list_callback (Callback): Executor of callback list. Default: ``None``.
+            cb_params (_InternalCallbackParam): Callback parameters. Default: ``None``.
             sink_size (int): Control the amount of data in each sink. Default: -1.
             initial_epoch (int): Epoch at which to start train, it used for resuming a previous training run.
                                  Default: 0.
@@ -643,8 +624,8 @@ class Model:
         _set_dataset_mode_config('sink')
         is_graph = (context.get_context("mode") == context.GRAPH_MODE)
         dataset_size = train_dataset.get_dataset_size()
-        if dataset_size // sink_size != 0:
-            logger.warning("In dataset_sink mode (dataset_size // sink_size) should equal to 0, "
+        if dataset_size % sink_size != 0:
+            logger.warning("In dataset_sink mode (dataset_size % sink_size) should equal to 0, "
                            "it is suggested to pad/drop data or adjust sink_size. "
                            "But got 'dataset_size': {}, 'sink_size': {}.".format(dataset_size, sink_size))
         if sink_size == -1:
@@ -876,8 +857,8 @@ class Model:
                                      returned and passed to the network. Otherwise, a tuple (data, label) should
                                      be returned. The data and label would be passed to the network and loss
                                      function respectively.
-            list_callback (Callback): Executor of callback list. Default: None.
-            cb_params (_InternalCallbackParam): Callback parameters. Default: None.
+            list_callback (Callback): Executor of callback list. Default: ``None``.
+            cb_params (_InternalCallbackParam): Callback parameters. Default: ``None``.
             initial_epoch (int): Epoch at which to start train, it used for resuming a previous training run.
                                  Default: 0.
         """
@@ -987,10 +968,10 @@ class Model:
                                      passed to the `network`.
             callbacks (Optional[list[Callback], Callback]): List of callback objects or callback object,
                                                             which should be executed while training.
-                                                            Default: None.
+                                                            Default: ``None``.
             dataset_sink_mode (bool): Determines whether to pass the data through dataset channel.
                                       Configure pynative mode or CPU, the training process will be performed with
-                                      dataset not sink. Default: False.
+                                      dataset not sink. Default: ``False``.
             sink_size (int): Control the amount of data in each sink. `sink_size` is invalid if `dataset_sink_mode`
                              is False.
                              If sink_size = -1, sink the complete dataset for each epoch.
@@ -1003,11 +984,12 @@ class Model:
             >>> from mindspore import nn
             >>> from mindspore.train import Model
             >>>
-            >>> # For details about how to build the dataset, please refer to the variable `train_dataset` in tutorial
-            >>> # document on the official website:
-            >>> # https://www.mindspore.cn/tutorials/zh-CN/master/beginner/quick_start.html
-            >>> dataset = create_custom_dataset()
-            >>> net = Net()
+            >>> # Create the dataset taking MNIST as an example. Refer to
+            >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/mnist.py
+            >>> dataset = create_dataset()
+            >>> # Define the network structure of LeNet5. Refer to
+            >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
+            >>> net = LeNet5()
             >>> loss = nn.SoftmaxCrossEntropyWithLogits()
             >>> loss_scale_manager = ms.FixedLossScaleManager(1024., False)
             >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
@@ -1153,12 +1135,13 @@ class Model:
             >>> from mindspore import nn
             >>> from mindspore.train import Model
             >>>
-            >>> # For details about how to build the dataset, please refer to the variable `train_dataset` in tutorial
-            >>> # document on the official website:
-            >>> # https://www.mindspore.cn/tutorials/zh-CN/master/beginner/quick_start.html
-            >>> train_dataset = create_custom_dataset()
-            >>> valid_dataset = create_custom_dataset()
-            >>> net = Net()
+            >>> # Create the dataset taking MNIST as an example. Refer to
+            >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/mnist.py
+            >>> train_dataset = create_dataset("train")
+            >>> valid_dataset = create_dataset("test")
+            >>> # Define the network structure of LeNet5. Refer to
+            >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
+            >>> net = LeNet5()
             >>> loss = nn.SoftmaxCrossEntropyWithLogits()
             >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
             >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics={"accuracy"})
@@ -1245,11 +1228,12 @@ class Model:
             >>> from mindspore.train import Model
             >>> from mindspore.amp import FixedLossScaleManager
             >>>
-            >>> # For details about how to build the dataset, please refer to the variable `train_dataset` in tutorial
-            >>> # document on the official website:
-            >>> # https://www.mindspore.cn/tutorials/zh-CN/master/beginner/quick_start.html
-            >>> dataset = create_custom_dataset()
-            >>> net = Net()
+            >>> # Create the dataset taking MNIST as an example. Refer to
+            >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/mnist.py
+            >>> dataset = create_dataset()
+            >>> # Define the network structure of LeNet5. Refer to
+            >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
+            >>> net = LeNet5()
             >>> loss = nn.SoftmaxCrossEntropyWithLogits()
             >>> loss_scale_manager = FixedLossScaleManager()
             >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
@@ -1266,12 +1250,12 @@ class Model:
 
         Args:
             valid_dataset (Dataset): Dataset to evaluate the model. If `valid_dataset` is provided, evaluation process
-                                     will be performed on the end of training process. Default: None.
+                                     will be performed on the end of training process. Default: ``None``.
             callbacks (Optional[list[Callback], Callback]): List of callback objects or callback object, which should be
-                                     executed while evaluation. Default: None.
+                                     executed while evaluation. Default: ``None``.
             valid_dataset_sink_mode (bool): Determines whether to pass the validation data through dataset channel.
-                                     Default: True.
-            cb_params (_InternalCallbackParam): Callback parameters. Default: None.
+                                     Default: ``True``.
+            cb_params (_InternalCallbackParam): Callback parameters. Default: ``None``.
         """
         if isinstance(self._eval_network, nn.GraphCell) and dataset_sink_mode:
             raise ValueError("Sink mode is currently not supported when evaluating with a GraphCell.")
@@ -1300,8 +1284,8 @@ class Model:
 
         Args:
             valid_dataset (Dataset): Dataset to evaluate the model.
-            list_callback (Callback): Executor of callback list. Default: None.
-            cb_params (_InternalCallbackParam): Callback parameters. Default: None.
+            list_callback (Callback): Executor of callback list. Default: ``None``.
+            cb_params (_InternalCallbackParam): Callback parameters. Default: ``None``.
 
         Returns:
             Dict, which returns the loss value and metrics values for the model in the test mode.
@@ -1347,8 +1331,8 @@ class Model:
 
         Args:
             valid_dataset (Dataset): Dataset to evaluate the model.
-            list_callback (Callback): Executor of callback list. Default: None.
-            cb_params (_InternalCallbackParam): Callback parameters. Default: None.
+            list_callback (Callback): Executor of callback list. Default: ``None``.
+            cb_params (_InternalCallbackParam): Callback parameters. Default: ``None``.
 
         Returns:
             Dict, which returns the loss value and metrics values for the model in the test mode.
@@ -1418,11 +1402,12 @@ class Model:
             >>> from mindspore import nn
             >>> from mindspore.train import Model
             >>>
-            >>> # For details about how to build the dataset, please refer to the variable `train_dataset` in tutorial
-            >>> # document on the official website:
-            >>> # https://www.mindspore.cn/tutorials/zh-CN/master/beginner/quick_start.html
-            >>> dataset = create_custom_dataset()
-            >>> net = Net()
+            >>> # Create the dataset taking MNIST as an example. Refer to
+            >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/mnist.py
+            >>> dataset = create_dataset()
+            >>> # Define the network structure of LeNet5. Refer to
+            >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
+            >>> net = LeNet5()
             >>> loss = nn.SoftmaxCrossEntropyWithLogits()
             >>> model = Model(net, loss_fn=loss, optimizer=None, metrics={'acc'})
             >>> acc = model.eval(dataset, dataset_sink_mode=False)
@@ -1659,11 +1644,12 @@ class Model:
             >>> init()
             >>> ms.set_auto_parallel_context(parallel_mode=ms.ParallelMode.SEMI_AUTO_PARALLEL)
             >>>
-            >>> # For details about how to build the dataset, please refer to the variable `train_dataset` in tutorial
-            >>> # document on the official website:
-            >>> # https://www.mindspore.cn/tutorials/zh-CN/master/beginner/quick_start.html
-            >>> dataset = create_custom_dataset()
-            >>> net = Net()
+            >>> # Create the dataset taking MNIST as an example. Refer to
+            >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/mnist.py
+            >>> dataset = create_dataset()
+            >>> # Define the network structure of LeNet5. Refer to
+            >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
+            >>> net = LeNet5()
             >>> loss = nn.SoftmaxCrossEntropyWithLogits()
             >>> loss_scale_manager = ms.FixedLossScaleManager()
             >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)

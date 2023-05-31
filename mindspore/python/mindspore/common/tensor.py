@@ -181,35 +181,40 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             if input_data is not None:
                 Tensor_.__init__(self, input_data)
         else:
-            # If input data is numpy number, convert it to np array
-            if isinstance(input_data, np_types):
-                input_data = np.array(input_data)
-
-            if isinstance(shape, numbers.Number):
-                shape = (shape,)
-
-            _check_tensor_input(input_data, dtype, shape, init)
-
-            # If input_data is tuple/list/numpy.ndarray, it's support in check_type method.
-            if (isinstance(shape, (list, tuple)) and None in shape) or init is not None:
-                shape = _check_tensor_dynamic_shape(dtype, shape, init)
-                Tensor_.__init__(self, dtype, shape)
+            if input_data is None and shape is None and init is None and dtype is not None:
+                validator.check_type_name('dtype', dtype, mstype.number_type +
+                                          (mstype.bool_, mstype.string), "Tensor")
+                Tensor_.__init__(self, dtype, [-2])
             else:
-                _check_input_data_type(input_data)
-                if dtype is not None:
-                    validator.check_type_name('dtype', dtype, mstype.number_type +
-                                              (mstype.bool_, mstype.string), "Tensor")
-                else:
-                    dtype = self._set_default_dtype(input_data, dtype)
+                # If input data is numpy number, convert it to np array
+                if isinstance(input_data, np_types):
+                    input_data = np.array(input_data)
 
-                if isinstance(input_data, np.ndarray) and (not input_data.flags['FORC']):
-                    input_data = np.ascontiguousarray(input_data)
+                if isinstance(shape, numbers.Number):
+                    shape = (shape,)
 
-                if dtype is not None:
-                    Tensor_.__init__(self, input_data, dtype)
+                _check_tensor_input(input_data, dtype, shape, init)
+
+                # If input_data is tuple/list/numpy.ndarray, it's support in check_type method.
+                if (isinstance(shape, (list, tuple)) and None in shape) or init is not None:
+                    shape = _check_tensor_dynamic_shape(dtype, shape, init)
+                    Tensor_.__init__(self, dtype, shape)
                 else:
-                    Tensor_.__init__(self, input_data)
-                validator.check_value_type('const_arg', const_arg, bool, 'Tensor')
+                    _check_input_data_type(input_data)
+                    if dtype is not None:
+                        validator.check_type_name('dtype', dtype, mstype.number_type +
+                                                  (mstype.bool_, mstype.string), "Tensor")
+                    else:
+                        dtype = self._set_default_dtype(input_data, dtype)
+
+                    if isinstance(input_data, np.ndarray) and (not input_data.flags['FORC']):
+                        input_data = np.ascontiguousarray(input_data)
+
+                    if dtype is not None:
+                        Tensor_.__init__(self, input_data, dtype)
+                    else:
+                        Tensor_.__init__(self, input_data)
+                    validator.check_value_type('const_arg', const_arg, bool, 'Tensor')
 
         self.const_arg = const_arg
         self.virtual_flag = False
@@ -685,7 +690,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             Tensor.item returns a Tensor scalar instead of a Python scalar.
 
         Args:
-            index (Union[None, int, tuple(int)]): The index in Tensor. Default: None.
+            index (Union[None, int, tuple(int)]): The index in Tensor. Default: ``None``.
 
         Returns:
             A Tensor scalar, dtype is the same with the original Tensor.
@@ -901,6 +906,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def triu(self, diagonal=0):
         r"""
         For details, please refer to :func:`mindspore.ops.triu`.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
         """
         self._init_check()
         validator.check_value_type('diagonal', diagonal, [int], 'triu')
@@ -1972,7 +1981,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Args:
             axis (int): The dimension to reduce. Default: 0.
             keep_dims (bool): Whether to reduce dimension, if true the output will keep the same dimension as the input,
-                            the output will reduce dimension if false. Default: False.
+                            the output will reduce dimension if false. Default: ``False``.
 
         Returns:
             tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the minimum value of the input
@@ -2338,10 +2347,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         The input has at least 2 dimensions, and all dimensions of input must be equal in length
         when the dimension of input is greater than 2.
 
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
         Args:
             fill_value (float): The value to fill with the diagonal of `self`.
             wrap (bool, optional): Controls whether the diagonal elements continue onto the
-                remaining rows in case of a tall matrix(a matrix has more rows than columns). Default: False.
+                remaining rows in case of a tall matrix(a matrix has more rows than columns). Default: ``False``.
 
         Returns:
             - **y** (Tensor) - Tensor, has the same shape and data type as `self`.
@@ -2461,10 +2473,11 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Args:
             slice_index (int): Slice index of a parameter's slices.
                 It is used when initialize a slice of a parameter, it guarantees that devices
-                using the same slice can generate the same tensor. Default: None.
-            shape (list[int]): Shape of the slice, it is used when initialize a slice of the parameter. Default: None.
+                using the same slice can generate the same tensor. Default: ``None``.
+            shape (list[int]): Shape of the slice, it is used when initialize a slice of the parameter.
+                Default: ``None``.
             opt_shard_group(str): Optimizer shard group which is used in auto or semi auto parallel mode
-                to get one shard of a parameter's slice. Default: None.
+                to get one shard of a parameter's slice. Default: ``None``.
 
         Returns:
             Initialized Tensor.
@@ -3175,7 +3188,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             repeats (Union[int, tuple, list]): The number of repetitions for each element.
                 `repeats` is broadcasted to fit the shape of the given axis.
             axis (int, optional): The axis along which to repeat values. By default,
-                use the flattened input tensor, and return a flat output tensor. Default: None.
+                use the flattened input tensor, and return a flat output tensor. Default: ``None``.
 
         Returns:
             Tensor, has the same shape as input tensor except along the given axis.
@@ -3833,6 +3846,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def unfold(self, kernel_size, dilation=1, padding=0, stride=1):
         r"""
         For details, please refer to :func:`mindspore.ops.unfold`.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
         """
         self._init_check()
         return tensor_operator_registry.get('unfold')(self, kernel_size, dilation, padding, stride)
@@ -4088,6 +4105,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def matrix_power(self, n):
         r"""
         For details, please refer to :func:`mindspore.ops.matrix_power`.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
         """
         self._init_check()
         return tensor_operator_registry.get('matrix_power')(self, n)
@@ -4156,7 +4177,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
         Keyword Args:
             dtype (mindspore.dtype, optional): The desired dtype of the output tensor. If None, the returned tensor has
-                thesame dtype as `self`. Default: None.
+                thesame dtype as `self`. Default: ``None``.
 
         Returns:
             Tensor, the shape and dtype is defined above and filled with zeros.
@@ -4190,7 +4211,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
         Keyword Args:
             dtype (mindspore.dtype, optional): The desired dtype of the output tensor. If None, the returned
-                tensor has the same dtype as `self`. Default: None.
+                tensor has the same dtype as `self`. Default: ``None``.
 
         Returns:
             Tensor, the shape and dtype is defined above and filled with ones.
@@ -4354,6 +4375,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         r"""
         For details, please refer to :func:`mindspore.ops.ormqr`,
         Args `input2` and `input3` correspond to the args `tau` and `other` of :func:`mindspore.ops.ormqr`.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
         """
         self._init_check()
         return tensor_operator_registry.get('ormqr')(self, input2, input3, left, transpose)
@@ -4363,6 +4388,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         r"""
         Returns a Tensor. Updates the value in the "self Tensor" with the `tensor` value according to the mask.
         The shape of `mask` and the "self Tensor" must be the same or `mask` is broadcastable.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
 
         Args:
             mask (Tensor[bool]): A bool tensor with a shape broadcastable to the "self Tensor".
@@ -4381,7 +4409,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ValueError: If the number of elements in `x` is less than the number required for the updates.
 
         Supported Platforms:
-            ``CPU``
+            ``Ascend`` ``CPU``
 
         Examples:
             >>> x = Tensor(np.array([1., 2., 3., 4.]), mindspore.float32)
@@ -4407,7 +4435,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             values (Tensor): 1-D Tensor of the same type as "self Tensor". if size == 1 will be broadcast
             accumulate (bool): If `accumulate` is True, the elements in values are added to "self Tensor",
                 else the elements in `values` replace the corresponding element in the "self Tensor".
-                Default: False.
+                Default: ``False``.
 
         Returns:
             Tensor, with the same type and shape as the "self Tensor".
@@ -4428,7 +4456,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ValueError: If size(`indices`) > rank("self Tensor").
 
         Supported Platforms:
-            ``CPU``
+            ``Ascend`` ``CPU``
 
         Examples:
             >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6]]).astype(np.int32))

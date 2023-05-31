@@ -35,6 +35,8 @@
 #include "pipeline/jit/debug/trace.h"
 #include "include/common/fallback.h"
 #include "include/common/debug/anf_ir_dump.h"
+#include "include/common/utils/convert_utils_py.h"
+#include "include/common/utils/python_adapter.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
 #include "frontend/operator/ops_front_infer_function.h"
 
@@ -51,7 +53,7 @@ void IncreaseFunctionCallDepth() { (void)(++function_call_depth); }
 
 void DecreaseFunctionCallDepth() {
   if (function_call_depth == 0) {
-    MS_LOG(EXCEPTION) << "Current function call depth is already 0, can not decrease it.";
+    MS_LOG(INTERNAL_EXCEPTION) << "Current function call depth is already 0, can not decrease it.";
   }
   function_call_depth--;
 }
@@ -64,7 +66,7 @@ void IncreaseStackFrameDepth() { (void)(++stack_frame_depth); }
 
 void DecreaseStackFrameDepth() {
   if (stack_frame_depth == 0) {
-    MS_LOG(EXCEPTION) << "Current stack frame depth is already 0, can not decrease it.";
+    MS_LOG(INTERNAL_EXCEPTION) << "Current stack frame depth is already 0, can not decrease it.";
   }
   stack_frame_depth--;
 }
@@ -157,11 +159,11 @@ AbstractBasePtr BuildAsyncAbstractRecursively(const AbstractBasePtr &orig_abs,
       new_abs = std::make_shared<AbstractList>(
         new_elements, (enable_eliminate_unused_element ? sequence_abs->sequence_nodes() : nullptr));
     } else {
-      MS_LOG(EXCEPTION) << "FirstResult is not AbstractTuple or AbstractList, but: " << orig_abs->ToString();
+      MS_LOG(INTERNAL_EXCEPTION) << "FirstResult is not AbstractTuple or AbstractList, but: " << orig_abs->ToString();
     }
     return new_abs;
   }
-  MS_LOG(EXCEPTION) << "Orig abstract is not AbstractTuple or AbstractList, but: " << orig_abs->ToString();
+  MS_LOG(INTERNAL_EXCEPTION) << "Orig abstract is not AbstractTuple or AbstractList, but: " << orig_abs->ToString();
 }
 
 void BuildPossibleSpecs(const AbstractBasePtr &first_result,
@@ -453,7 +455,7 @@ EvalResultPtr AnalysisEngine::ObtainEvalResultWithoutCache(const AnfNodeConfigPt
   EvalResultPtr result = nullptr;
   result = Eval(conf);
   if (result == nullptr) {
-    MS_LOG(EXCEPTION) << "Evaluate for NodeConfig " << conf->ToString() << " get nullptr";
+    MS_LOG(INTERNAL_EXCEPTION) << "Evaluate for NodeConfig " << conf->ToString() << " get nullptr";
   }
   MS_LOG(DEBUG) << "Always Evaluate node for NodeConfig: " << conf->ToString()
                 << ", result: " << result->abstract().get() << "/" << result->abstract()->ToString();
@@ -489,17 +491,17 @@ EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
     eval_result = EvalCNode(cnode, conf);
     trace::TraceEvalCNodeLeave();
   } else {
-    MS_LOG(EXCEPTION) << "Illegal AnfNode for evaluating, node: " << node->DebugString()
-                      << "(type:" << node->type_name()
-                      << "), fg: " << (node->func_graph() != nullptr ? node->func_graph()->ToString() : "nullgraph")
-                      << " conf: " << conf->ToString();
+    MS_LOG(INTERNAL_EXCEPTION) << "Illegal AnfNode for evaluating, node: " << node->DebugString()
+                               << "(type:" << node->type_name() << "), fg: "
+                               << (node->func_graph() != nullptr ? node->func_graph()->ToString() : "nullgraph")
+                               << " conf: " << conf->ToString();
   }
 
 #ifdef DEBUG
   compute_conf_stack_.pop_back();
   if (eval_result == nullptr) {
-    MS_LOG(EXCEPTION) << "Compute Config failed, node: " << node->DebugString()
-                      << " NodeInfo: " << trace::GetDebugInfo(node->debug_info());
+    MS_LOG(INTERNAL_EXCEPTION) << "Compute Config failed, node: " << node->DebugString()
+                               << " NodeInfo: " << trace::GetDebugInfo(node->debug_info());
   }
 #endif
   MS_LOG(DEBUG) << "End Eval NodeConfig " << conf->ToString() << ", res: " << eval_result->abstract()->ToString();
@@ -537,7 +539,7 @@ EvalResultPtr AnalysisEngine::InterpretedNodeCall(const CNodePtr &cnode, const A
   MS_EXCEPTION_IF_NULL(cnode);
   auto &inputs = cnode->inputs();
   if (inputs.empty()) {
-    MS_LOG(EXCEPTION) << "CNode inputs should not be empty, CNode: " << cnode->DebugString();
+    MS_LOG(INTERNAL_EXCEPTION) << "CNode inputs should not be empty, CNode: " << cnode->DebugString();
   }
 
   // Check if the operator input is PyExecute CNode.
@@ -603,7 +605,7 @@ AbstractBasePtr AnalysisEngine::GetCNodeOperatorAbstract(const CNodePtr &cnode, 
   MS_EXCEPTION_IF_NULL(cnode);
   auto &inputs = cnode->inputs();
   if (inputs.empty()) {
-    MS_LOG(EXCEPTION) << "CNode inputs should not be empty, CNode: " << cnode->DebugString();
+    MS_LOG(INTERNAL_EXCEPTION) << "CNode inputs should not be empty, CNode: " << cnode->DebugString();
   }
   auto &func_node = inputs[0];
   MS_EXCEPTION_IF_NULL(func_node);
@@ -615,7 +617,7 @@ AbstractBasePtr AnalysisEngine::GetCNodeOperatorAbstract(const CNodePtr &cnode, 
   MS_EXCEPTION_IF_NULL(possible_func_eval_result);
   auto &possible_func = possible_func_eval_result->abstract();
   if (possible_func == nullptr) {
-    MS_LOG(EXCEPTION) << "No abstract, func_conf: " << func_conf->ToString();
+    MS_LOG(INTERNAL_EXCEPTION) << "No abstract, func_conf: " << func_conf->ToString();
   }
   return possible_func;
 }
@@ -691,8 +693,9 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
   if (check_side_effect()) {
     func->Visit([&contains_side_effect](const AbstractFuncAtomPtr &possible_func) {
       const auto &real_func_atom = GetRealFuncAtom(possible_func);
-      if (CheckFuncSideEffect(real_func_atom)) {
-        contains_side_effect = CheckFuncSideEffect(real_func_atom);
+      bool func_has_side_effect = CheckFuncSideEffect(real_func_atom);
+      if (func_has_side_effect) {
+        contains_side_effect = true;
       }
     });
     if (contains_side_effect) {
@@ -970,7 +973,7 @@ EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
     return _GetEvaluatorFor(std::static_pointer_cast<PartialAbstractClosure>(func));
   }
 
-  MS_LOG(EXCEPTION) << "Cannot GetEvaluator from " << func->type_name();
+  MS_LOG(INTERNAL_EXCEPTION) << "Cannot GetEvaluator from " << func->type_name();
 }
 
 EvalResultPtr AnalysisEngine::ForwardConfig(const AnfNodeConfigPtr &orig_conf, const AnfNodeConfigPtr new_conf,
@@ -989,8 +992,8 @@ EvalResultPtr AnalysisEngine::ForwardConfig(const AnfNodeConfigPtr &orig_conf, c
                     << ", as origin node should be in order list, origin_node: " << old_cnode->DebugString();
       old_cnode->func_graph()->EraseUnusedNodeInOrder(new_cnode);
     } else {
-      MS_LOG(EXCEPTION) << "Forward orig_node to different func_graph, old_node: " << old_cnode->DebugString()
-                        << ", new_node: " << new_cnode->DebugString();
+      MS_LOG(INTERNAL_EXCEPTION) << "Forward orig_node to different func_graph, old_node: " << old_cnode->DebugString()
+                                 << ", new_node: " << new_cnode->DebugString();
     }
   }
   (void)forward_count_++;
@@ -1126,7 +1129,7 @@ std::string JoinBranchesFailedInfo(const AbstractBasePtr &abs, const AbstractBas
 
 EvalResultPtr AnalysisEngine::ProcessEvalResults(const AbstractBasePtrList &out_abs_list, const AnfNodePtr &node) {
   if (out_abs_list.empty()) {
-    MS_LOG(EXCEPTION) << "There is an endless loop for evaluator.";
+    MS_LOG(INTERNAL_EXCEPTION) << "There is an endless loop for evaluator.";
   }
 
   if (out_abs_list.size() == 1) {
@@ -1137,20 +1140,35 @@ EvalResultPtr AnalysisEngine::ProcessEvalResults(const AbstractBasePtrList &out_
   MS_EXCEPTION_IF_NULL(node);
 
   // Return Any if some branch returns Any.
-  if (std::any_of(out_abs_list.cbegin(), out_abs_list.cend(),
-                  [](const AbstractBasePtr &abs) { return abs->isa<AbstractAny>(); })) {
+  if (std::any_of(out_abs_list.cbegin(), out_abs_list.cend(), [](const AbstractBasePtr &abs) {
+        return abs->isa<AbstractAny>() && !abs->isa<AbstractNegligible>();
+      })) {
     MS_LOG(INFO) << "The branches outputs contain Any output.\nJoin them to Any output.";
     return std::make_shared<EvalResult>(std::make_shared<AbstractAny>(), std::make_shared<AttrValueMap>());
   }
 
-  AbstractBasePtr last_out_abs = out_abs_list[0];
-  AbstractBasePtr joined_abs = out_abs_list[0];
-  for (size_t i = 1; i < out_abs_list.size(); ++i) {
-    const auto &abs = out_abs_list[i];
+  // Skip Negligible
+  AbstractBasePtrList skip_ignore_abs_list;
+  for (const auto &index : out_abs_list) {
+    if (!index->isa<AbstractNegligible>()) {
+      (void)skip_ignore_abs_list.emplace_back(index);
+    }
+  }
+
+  // If all abstracts is Negligible.
+  if (skip_ignore_abs_list.empty()) {
+    return std::make_shared<EvalResult>(out_abs_list[0], std::make_shared<AttrValueMap>());
+  }
+
+  AbstractBasePtr last_out_abs = skip_ignore_abs_list[0];
+  AbstractBasePtr joined_abs = skip_ignore_abs_list[0];
+  for (size_t i = 1; i < skip_ignore_abs_list.size(); ++i) {
+    const auto &abs = skip_ignore_abs_list[i];
     MS_EXCEPTION_IF_NULL(abs);
     try {
       MS_LOG(DEBUG) << "Join node: " << node->DebugString() << ", " << joined_abs->ToString() << ", and "
                     << abs->ToString();
+      MS_LOG_TRY_CATCH_SCOPE;
       joined_abs = joined_abs->Join(abs);
     } catch (const py::type_error &ex) {
       auto error_info = ExtractLoggingInfo(ex.what());
@@ -1285,7 +1303,7 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<Evalua
   AbstractBasePtrList out_abs_list;
   const size_t evaluators_size = 2;
   if (evaluators.size() < evaluators_size) {
-    MS_LOG(EXCEPTION) << "Evaluators size is less than 2.";
+    MS_LOG(INTERNAL_EXCEPTION) << "Evaluators size is less than 2.";
   }
   multi_poss_[evaluators[0]] = evaluators[1];
   multi_poss_[evaluators[1]] = evaluators[0];
@@ -1385,12 +1403,20 @@ AbstractBasePtr ToAbstract(const ValuePtr &value, const AnalysisContextPtr &cont
     auto meta_func_graph = value->cast<MetaFuncGraphPtr>();
     return MakeAbstractClosure(meta_func_graph, anf_node);
   }
-  static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
-  if (enable_eliminate_unused_element && value->isa<ValueSequence>()) {
+  if (value->isa<ValueSequence>() && anf_node != nullptr) {
     auto abs = value->ToAbstract();
-    auto sequence_abs = dyn_cast_ptr<AbstractSequence>(abs);
+    auto sequence_abs = abs->cast<AbstractSequencePtr>();
     MS_EXCEPTION_IF_NULL(sequence_abs);
-    if (anf_node != nullptr) {
+    // Attach corresponding python sequence object to AbstractSequence.
+    py::object py_list_obj = fallback::HasPyListObject(anf_node)
+                               ? *fallback::GetPyListObject<AnfNode, py::list>(anf_node)
+                               : ValueToPyData(value);
+    fallback::AttachListObjToAbs(sequence_abs, py_list_obj);
+    MS_LOG(DEBUG) << "Attach python list object " << fallback::GetPyObjectPtrStr(py_list_obj)
+                  << " to new abstract: " << abs->ToString();
+    // Set sequence node for new AbstractSequence.
+    static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
+    if (enable_eliminate_unused_element) {
       SetSequenceNodeElementsUseFlags(anf_node, std::make_shared<std::vector<bool>>(sequence_abs->elements().size()));
       std::shared_ptr<AnfNodeWeakPtrList> sequence_nodes = std::make_shared<AnfNodeWeakPtrList>();
       (void)sequence_nodes->emplace_back(AnfNodeWeakPtr(anf_node));

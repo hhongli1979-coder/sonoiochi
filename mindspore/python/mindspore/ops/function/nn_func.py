@@ -80,6 +80,9 @@ def adaptive_avg_pool2d(input, output_size):
         * (w_{end}- w_{start})}
         \end{align}
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         input (Tensor): The input of adaptive_avg_pool2d, which is a 3D or 4D tensor,
             with float16, float32 or float64 data type.
@@ -256,7 +259,7 @@ def avg_pool1d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
         padding (Union(int, tuple[int])): The pad value to be filled. If `padding` is an integer, the paddings of left
             and right are the same, equal to pad. If `padding` is a tuple of `2` integers, the padding of left and right
             equal to `padding[0]` and `padding[1]` correspondingly. Default: ``0`` .
-        ceil_mode (bool): If True, apply ceil instead of floor to compute the output shape. Default: False.
+        ceil_mode (bool): If True, apply ceil instead of floor to compute the output shape. Default: ``False``.
         count_include_pad (bool): If True, include the zero-padding in the averaging calculation. Default: ``True`` .
 
     Returns:
@@ -400,7 +403,7 @@ def avg_pool2d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
             paddings of top, bottom, left and right are the same, equal to pad. If `padding` is a tuple of `4` integers,
             the padding of top, bottom, left and right equal to `padding[0]`, `padding[1]`, `padding[2]` and
             `padding[3]` correspondingly. Default: ``0`` .
-        ceil_mode (bool): If True, apply ceil instead of floor to compute the output shape. Default: False.
+        ceil_mode (bool): If True, apply ceil instead of floor to compute the output shape. Default: ``False``.
         count_include_pad (bool): If True, include the zero-padding in the averaging calculation. Default: ``True`` .
         divisor_override (int): If specified, it will be used as divisor in the averaging calculation, otherwise
             `kernel_size` will be used. Default: ``0`` .
@@ -1208,7 +1211,7 @@ def dropout(input, p=0.5, training=True, seed=None):
         input (Tensor): The input of Dropout, a Tensor of any shape with data type of float16 or float32.
         p (float, optional): The dropping rate, between 0 and 1, e.g. p = 0.1,
             means dropping out 10% of input units. Default: ``0.5`` .
-        training (bool): Apply dropout if is True. Default: True.
+        training (bool): Apply dropout if is True. Default: ``True``.
         seed (int, optional): Seed is used as entropy source for Random number engines generating pseudo-random numbers.
             Default: ``None`` , which will be treated as ``0`` .
 
@@ -1248,6 +1251,9 @@ def celu(x, alpha=1.0):
         \text{CeLU}(x) = \max(0,x) + \min(0, \alpha * (\exp(x/\alpha) - 1))
 
     For more details, please refer to `celu <https://arxiv.org/abs/1704.07483>`_.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Args:
         x (Tensor): The input of celu with data type of float16 or float32.
@@ -1518,12 +1524,12 @@ def fractional_max_pool2d(input, kernel_size, output_size=None, output_ratio=Non
             is an int number that represents height and width, or a tuple
             of two int numbers that represent height and width respectively.
             The value must be a positive integer.
-            Default: None.
+            Default: ``None``.
         output_ratio (Union[float, tuple[float]], optional): The ratio of target output shape to input shape.
             Specifying the size of the output tensor by using a ratio of the input size.
             Data type: float16, float32, double, and value is between (0, 1).
-            Default: None.
-        return_indices (bool, optional): Whether to return the indices of max value. Default: False.
+            Default: ``None``.
+        return_indices (bool, optional): Whether to return the indices of max value. Default: ``False``.
         _random_samples (Tensor, optional): The random step of fractional_max_pool2d, which is a 3D tensor.
             Tensor of data type: float16, float32, double, and value is between [0, 1).
             Supported shape :math:`(N, C, 2)` or :math:`(1, C, 2)`.
@@ -1619,6 +1625,9 @@ def fractional_max_pool3d(input, kernel_size, output_size=None, output_ratio=Non
     The input and output data format can be "NCDHW". N is the batch size, C is the number of channels,
     D the feature depth, H is the feature height, and W is the feature width.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         input (Tensor): The input of FractionalMaxPool3d, which is a 4D or 5D tensor.
             Tensor of data type: float16, float32, double.
@@ -1668,7 +1677,7 @@ def fractional_max_pool3d(input, kernel_size, output_size=None, output_ratio=Non
         ValueError: If the third dimension size of `_random_samples` is not 3.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
@@ -1707,7 +1716,8 @@ def fractional_max_pool3d(input, kernel_size, output_size=None, output_ratio=Non
         output_size = (int(input.shape[-3] * output_ratio[0]), int(input.shape[-2] * output_ratio[1]),
                        int(input.shape[-1] * output_ratio[2]))
     if input.dtype != _random_samples.dtype:
-        raise TypeError("Expect _random_samples to have the same dtypes as input")
+        raise TypeError(f"For 'fractional_max_pool3d', 'input' and '_random_samples' must be same dtype, "
+                        f"but got Tensor[{input.dtype}] and Tensor[{_random_samples.dtype}].")
     fractional_max_pool = FractionalMaxPool3DWithFixedKsize(kernel_size, output_size)
     output = fractional_max_pool(input, _random_samples)
     if return_indices:
@@ -4454,13 +4464,14 @@ def gaussian_nll_loss(x, target, var, full=False, eps=1e-6, reduction='mean'):
     if reduction not in ('none', 'mean', 'sum'):
         raise ValueError(f"For 'gaussian_nll_loss', 'reduction' must be one of 'none', 'mean', or 'sum',\
         but got {reduction}.")
-    if x.shape[:-1] == var.shape:
-        var = var.unsqueeze(dim=-1)
-    # Heterosclerotic case
-    elif x.shape[:-1] == var.shape[:-1] and var.shape[-1] == 1:
-        pass
-    else:
-        raise ValueError(f"For 'gaussian_nll_loss', 'var' must be able to correctly broadcast to 'x' and 'target'.")
+    if not x.shape == var.shape:
+        if x.shape[:-1] == var.shape:
+            var = var.unsqueeze(dim=-1)
+        # Heterosclerotic case
+        elif x.shape[:-1] == var.shape[:-1] and var.shape[-1] == 1:
+            pass
+        else:
+            raise ValueError(f"For 'gaussian_nll_loss', 'var' must be able to correctly broadcast to 'x' and 'target'.")
     max_op = P.Maximum()
     log_op = P.Log()
     square_op = P.Square()
@@ -5053,9 +5064,10 @@ def hardtanh(input, min_val=-1.0, max_val=1.0):
     _check_is_tensor('input', input, "hardtanh")
     _check_value_type("min_val", min_val, [int, float], "hardtanh")
     _check_value_type("max_val", max_val, [int, float], "hardtanh")
+    input_dtype = input.dtype
     input = _get_cache_prim(P.Maximum)()(input, min_val)
     input = _get_cache_prim(P.Minimum)()(input, max_val)
-    return input
+    return input.astype(input_dtype)
 
 
 def huber_loss(input, target, reduction='mean', delta=1.0):

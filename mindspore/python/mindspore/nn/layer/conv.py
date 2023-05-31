@@ -15,14 +15,14 @@
 """conv"""
 from __future__ import absolute_import
 
+import math
 import numpy as np
 
-from mindspore import log as logger
 from mindspore import context
 from mindspore.ops import operations as P
 from mindspore.ops.primitive import _primexpr
 from mindspore.common.parameter import Parameter
-from mindspore.common.initializer import initializer
+from mindspore.common.initializer import initializer, HeUniform, Uniform, _calculate_fan_in_and_fan_out
 from mindspore.common.tensor import Tensor
 from mindspore import _checkparam as Validator
 from mindspore._checkparam import twice, _check_3d_int_or_tuple
@@ -59,7 +59,6 @@ class _Conv(Cell):
         self.stride = stride
         self.pad_mode = pad_mode
         self.weight_init = weight_init
-        self.bias_init = bias_init
         self.data_format = Validator.check_string(data_format, ['NCHW', 'NHWC', 'NCDHW'], 'format', self.cls_name)
         if context.get_context("device_target") != "GPU" and self.data_format == "NHWC":
             raise ValueError(f"For '{self.cls_name}', the \"NHWC\" format only support in GPU target, "
@@ -98,11 +97,18 @@ class _Conv(Cell):
                 [out_channels, in_channels // group, *kernel_size]
         self.weight = Parameter(initializer(self.weight_init, shape), name='weight')
 
+        self.bias_init = bias_init
         if Validator.check_bool(has_bias, "has_bias", self.cls_name):
+            if bias_init is None:
+                fan_in, _ = _calculate_fan_in_and_fan_out(shape)
+                if fan_in != 0:
+                    bound = 1 / math.sqrt(fan_in)
+                    bias_init = Uniform(bound)
+                else:
+                    bias_init = 'zeros'
+                self.bias_init = bias_init
             self.bias = Parameter(initializer(self.bias_init, [out_channels]), name='bias')
         else:
-            if self.bias_init != 'zeros':
-                logger.warning("Value of 'has_bias' is False, value of 'bias_init' will be ignored.")
             self.bias = None
 
     def construct(self, *inputs):
@@ -259,6 +265,9 @@ class Conv2d(_Conv):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, nn
+        >>> import numpy as np
         >>> net = nn.Conv2d(120, 240, 4, has_bias=False, weight_init='normal')
         >>> x = Tensor(np.ones([1, 120, 1024, 640]), mindspore.float32)
         >>> output = net(x).shape
@@ -277,8 +286,8 @@ class Conv2d(_Conv):
                  dilation=1,
                  group=1,
                  has_bias=False,
-                 weight_init='normal',
-                 bias_init='zeros',
+                 weight_init=HeUniform(math.sqrt(5)),
+                 bias_init=None,
                  data_format='NCHW'):
         """Initialize Conv2d."""
         kernel_size = twice(kernel_size)
@@ -416,6 +425,9 @@ class Conv1d(_Conv):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, nn
+        >>> import numpy as np
         >>> net = nn.Conv1d(120, 240, 4, has_bias=False, weight_init='normal')
         >>> x = Tensor(np.ones([1, 120, 640]), mindspore.float32)
         >>> output = net(x).shape
@@ -434,8 +446,8 @@ class Conv1d(_Conv):
                  dilation=1,
                  group=1,
                  has_bias=False,
-                 weight_init='normal',
-                 bias_init='zeros'):
+                 weight_init=HeUniform(math.sqrt(5)),
+                 bias_init=None):
         """Initialize Conv1d."""
         Validator.check_value_type("kernel_size", kernel_size, [int], self.cls_name)
         Validator.check_value_type("stride", stride, [int], self.cls_name)
@@ -578,7 +590,7 @@ class Conv3d(_Conv):
             ``'xavier_uniform'`` , ``'he_uniform'`` , ``'ones'`` and ``'zeros'`` are acceptable. Uppercase and
             lowercase are both acceptable. Refer to the values of Initializer for more details. Default: ``'normal'`` .
         bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of bias parameter.
-            Available initialization methods are the same as 'weight_init'. Refer to the values of
+            Available initialization methods are the same as `weight_init`. Refer to the values of
             Initializer for more details. Default: ``'zeros'`` .
         data_format (str): The optional value for data format. Currently only support ``'NCDHW'``.
 
@@ -637,6 +649,9 @@ class Conv3d(_Conv):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, nn
+        >>> import numpy as np
         >>> x = Tensor(np.ones([16, 3, 10, 32, 32]), mindspore.float32)
         >>> conv3d = nn.Conv3d(in_channels=3, out_channels=32, kernel_size=(4, 3, 3))
         >>> output = conv3d(x)
@@ -655,8 +670,8 @@ class Conv3d(_Conv):
                  dilation=1,
                  group=1,
                  has_bias=False,
-                 weight_init='normal',
-                 bias_init='zeros',
+                 weight_init=HeUniform(math.sqrt(5)),
+                 bias_init=None,
                  data_format='NCDHW'):
         """Initialize Conv3d."""
         if not in_channels % group == 0 and out_channels % group == 0:
@@ -847,6 +862,9 @@ class Conv3dTranspose(_Conv):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, nn
+        >>> import numpy as np
         >>> x = Tensor(np.ones([32, 16, 10, 32, 32]), mindspore.float32)
         >>> conv3d_transpose = nn.Conv3dTranspose(in_channels=16, out_channels=3, kernel_size=(4, 6, 2),
         ...                                       pad_mode='pad')
@@ -866,8 +884,8 @@ class Conv3dTranspose(_Conv):
                  group=1,
                  output_padding=0,
                  has_bias=False,
-                 weight_init='normal',
-                 bias_init='zeros',
+                 weight_init=HeUniform(math.sqrt(5)),
+                 bias_init=None,
                  data_format='NCDHW'):
         """Initialize Conv3dTranspose."""
         kernel_size = _check_3d_int_or_tuple("kernel_size", kernel_size, self.cls_name)
@@ -1048,6 +1066,9 @@ class Conv2dTranspose(_Conv):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, nn
+        >>> import numpy as np
         >>> net = nn.Conv2dTranspose(3, 64, 4, has_bias=False, weight_init='normal', pad_mode='pad')
         >>> x = Tensor(np.ones([1, 3, 16, 50]), mindspore.float32)
         >>> output = net(x).shape
@@ -1066,8 +1087,8 @@ class Conv2dTranspose(_Conv):
                  dilation=1,
                  group=1,
                  has_bias=False,
-                 weight_init='normal',
-                 bias_init='zeros'):
+                 weight_init=HeUniform(math.sqrt(5)),
+                 bias_init=None):
         """Initialize Conv2dTranspose."""
         kernel_size = twice(kernel_size)
         stride = twice(stride)
@@ -1103,8 +1124,6 @@ class Conv2dTranspose(_Conv):
         self.is_same = self.pad_mode == 'same'
         self.is_pad = self.pad_mode == 'pad'
         self.output_padding = output_padding
-        if Validator.check_bool(has_bias, "has_bias", self.cls_name):
-            self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
 
         # cause Conv2DTranspose's out_channel refers to Conv2D's out_channel.
         self.conv2d_transpose = P.Conv2DTranspose(out_channel=in_channels,
@@ -1233,6 +1252,9 @@ class Conv1dTranspose(_Conv):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, nn
+        >>> import numpy as np
         >>> net = nn.Conv1dTranspose(3, 64, 4, has_bias=False, weight_init='normal', pad_mode='pad')
         >>> x = Tensor(np.ones([1, 3, 50]), mindspore.float32)
         >>> output = net(x).shape
@@ -1250,8 +1272,8 @@ class Conv1dTranspose(_Conv):
                  dilation=1,
                  group=1,
                  has_bias=False,
-                 weight_init='normal',
-                 bias_init='zeros'):
+                 weight_init=HeUniform(math.sqrt(5)),
+                 bias_init=None):
         """Initialize Conv1dTranspose."""
         Validator.check_value_type("kernel_size", kernel_size, [int], self.cls_name)
         Validator.check_value_type("stride", stride, [int], self.cls_name)
@@ -1297,8 +1319,6 @@ class Conv1dTranspose(_Conv):
         self.is_valid = self.pad_mode == 'valid'
         self.is_same = self.pad_mode == 'same'
         self.is_pad = self.pad_mode == 'pad'
-        if Validator.check_bool(has_bias, "has_bias", self.cls_name):
-            self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
 
         # cause Conv2DBackpropInput's out_channel refers to Conv2D's out_channel.
         self.conv2d_transpose = P.Conv2DBackpropInput(out_channel=in_channels,

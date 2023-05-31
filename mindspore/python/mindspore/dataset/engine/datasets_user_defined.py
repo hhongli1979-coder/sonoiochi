@@ -557,10 +557,11 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
         ValueError: If `shard_id` is not in range of [0, `num_shards` ).
 
     Note:
-        - If you configure `python_multiprocessing=True (default: True)` and `num_parallel_workers>1 (default: 1)`
-          indicates that the multi-process mode is started for data load acceleration. At this time, as the dataset
-          iterates, the memory consumption of the subprocess will gradually increase, mainly because the subprocess
-          of the user-defined dataset obtains the member variables from the main process in the Copy On Write way.
+        - If you configure `python_multiprocessing=True` (Default: ``True`` ) and `num_parallel_workers>1`
+          (default: ``1`` ) indicates that the multi-process mode is started for data load acceleration.
+          At this time, as the datasetiterates, the memory consumption of the subprocess will gradually increase,
+          mainly because the subprocess of the user-defined dataset obtains the member variables from the main
+          process in the Copy On Write way.
           Example: If you define a dataset with `__ init__` function which contains a large number of member variable
           data (for example, a very large file name list is loaded during the dataset construction) and uses the
           multi-process mode, which may cause the problem of OOM (the estimated total memory usage is:
@@ -608,6 +609,7 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
          - not allowed
 
     Examples:
+        >>> import mindspore.dataset as ds
         >>> import numpy as np
         >>>
         >>> # 1) Multidimensional generator function as callable input.
@@ -743,13 +745,11 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
             except RuntimeError as e:
                 raise Exception(str(e))
         else:
-            try:
-                new_op.sampler = None
-                new_op.sample_fn = sample_fn
-                new_op.source_len = min(new_op.source_len,
-                                        new_op.num_samples) if new_op.num_samples != 0 else new_op.source_len
-                iter(self.source)
-            except TypeError:
+            new_op.sampler = None
+            new_op.sample_fn = sample_fn
+            new_op.source_len = min(new_op.source_len,
+                                    new_op.num_samples) if new_op.num_samples != 0 else new_op.source_len
+            if not hasattr(self.source, "__iter__"):
                 # Use generator function if input callable
                 new_op.prepared_source = (lambda: _generator_fn(self.source, new_op.num_samples))
             else:
@@ -802,11 +802,11 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
             # get process memory usage
             process = psutil.Process(os.getpid())
             process_memory = process.memory_info().rss
-            sys_memory_free = psutil.virtual_memory().free
+            sys_memory_available = psutil.virtual_memory().available
 
             total_memory_maybe_used = process_memory * self.num_parallel_workers * valid_num_shards
-            if total_memory_maybe_used / sys_memory_free > 0.85:
-                valid_num_worker = math.floor(sys_memory_free * 0.85 / valid_num_shards / process_memory)
+            if total_memory_maybe_used / sys_memory_available > 0.85:
+                valid_num_worker = math.floor(sys_memory_available * 0.85 / valid_num_shards / process_memory)
                 valid_num_worker = 1 if valid_num_worker <= 0 else valid_num_worker
                 info = "GeneratorDataset's num_parallel_workers: {} is too large which may cause a lot of memory " \
                        "occupation (>85%) or out of memory(OOM) during multiprocessing. Therefore, it is recommended " \
@@ -945,6 +945,7 @@ class NumpySlicesDataset(GeneratorDataset):
         ValueError: If `shard_id` is not in range of [0, `num_shards` ).
 
     Examples:
+        >>> import mindspore.dataset as ds
         >>> # 1) Input data can be a list
         >>> data = [1, 2, 3]
         >>> dataset = ds.NumpySlicesDataset(data=data, column_names=["column_1"])
@@ -1006,6 +1007,7 @@ class PaddedDataset(GeneratorDataset):
         ValueError: If the padded_samples is empty.
 
     Examples:
+        >>> import mindspore.dataset as ds
         >>> import numpy as np
         >>> data = [{'image': np.zeros(1, np.uint8)}, {'image': np.zeros(2, np.uint8)}]
         >>> dataset = ds.PaddedDataset(padded_samples=data)

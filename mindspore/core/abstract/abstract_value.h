@@ -30,6 +30,7 @@
 #include "utils/any.h"
 #include "utils/hash_map.h"
 #include "base/base.h"
+#include "base/user_data.h"
 #include "ir/dtype.h"
 #include "ir/value.h"
 #include "ir/tensor.h"
@@ -795,11 +796,60 @@ class MS_CORE_API AbstractAny : public AbstractTensor {
   ///
   /// \param[in] element The abstract to be wrapper as a abstract tensor.
   /// \param[in] shape The dimension of abstract tensor.
-  AbstractAny() : AbstractTensor(kFloat64, std::make_shared<Shape>(ShapeVector({Shape::kShapeRankAny}))) {}
+  AbstractAny() : AbstractTensor(DefaultDtype(), std::make_shared<Shape>(ShapeVector({Shape::kShapeRankAny}))) {}
 
   /// \brief Destructor of AbstractAny.
   ~AbstractAny() override = default;
   MS_DECLARE_PARENT(AbstractAny, AbstractTensor)
+
+  AbstractBasePtr Join(const AbstractBasePtr &other) override {
+    MS_EXCEPTION_IF_NULL(other);
+    return std::make_shared<AbstractAny>();
+  }
+
+  AbstractBasePtr Broaden() const override { return Clone(); }
+
+  AbstractBasePtr Clone() const override {
+    auto any_abstract = std::make_shared<AbstractAny>();
+    if (supposed_tensor_dtype()) {
+      MS_EXCEPTION_IF_NULL(element());
+      const auto &dtype = element()->BuildType();
+      any_abstract->element()->set_type(dtype);
+      any_abstract->set_supposed_tensor_dtype(true);
+    }
+    return any_abstract;
+  }
+
+  TypePtr BuildType() const override;
+
+  std::string ToString() const override { return type_name(); }
+
+  bool supposed_tensor_dtype() const { return supposed_tensor_dtype_; }
+  void set_supposed_tensor_dtype(bool flag) { supposed_tensor_dtype_ = flag; }
+
+  static TypePtr DefaultDtype() { return kFloat64; }
+
+ private:
+  bool supposed_tensor_dtype_{false};
+};
+using AbstractAnyPtr = std::shared_ptr<AbstractAny>;
+using AbstractAnyPtrList = std::vector<AbstractAnyPtr>;
+
+/// \brief Class AbstractNegligible describes a type, whose shape and value is unknown,
+/// and should choose other branch in control flow.
+///
+/// AbstractNegligible is even not a Tensor type, but any type.
+class MS_CORE_API AbstractNegligible : public AbstractAny {
+ public:
+  /// \brief Constructor of AbstractNegligible.
+  ///
+  /// \param[in] element The abstract to be wrapper as a abstract tensor.
+  /// \param[in] shape The dimension of abstract tensor.
+  AbstractNegligible() : AbstractAny() {}
+
+  /// \brief Destructor of AbstractNegligible.
+  ~AbstractNegligible() override = default;
+  MS_DECLARE_PARENT(AbstractNegligible, AbstractAny)
 
   AbstractBasePtr Join(const AbstractBasePtr &other) override {
     MS_EXCEPTION_IF_NULL(other);
@@ -808,14 +858,14 @@ class MS_CORE_API AbstractAny : public AbstractTensor {
 
   AbstractBasePtr Broaden() const override { return Clone(); }
 
-  AbstractBasePtr Clone() const override { return std::make_shared<AbstractAny>(); }
+  AbstractBasePtr Clone() const override { return std::make_shared<AbstractNegligible>(); }
 
   TypePtr BuildType() const override;
 
   std::string ToString() const override { return type_name(); }
 };
-using AbstractAnyPtr = std::shared_ptr<AbstractAny>;
-using AbstractAnyPtrList = std::vector<AbstractAnyPtr>;
+using AbstractNegligiblePtr = std::shared_ptr<AbstractNegligible>;
+using AbstractNegligiblePtrList = std::vector<AbstractNegligiblePtr>;
 
 /// \brief Class AbstractJoinedAny describes a type, whose shape and value is unknown.
 ///
@@ -1135,8 +1185,38 @@ class MS_CORE_API AbstractList final : public AbstractSequence {
   /// \return A boolean, which indicates whether the other abstract is same.
   bool operator==(const AbstractBase &other) const override;
 
+  /// \brief Set corresponding list user data.
+  ///
+  /// \param[in] value The corresponding user data.
+  template <typename T>
+  void set_list_py_obj(const std::shared_ptr<T> &list_user_data) {
+    list_user_data_->set<T>(py_obj_key, list_user_data);
+  }
+
+  /// \brief Get corresponding list user data.
+  ///
+  /// \return The corresponding list user data.
+  template <typename T>
+  std::shared_ptr<T> list_py_obj() const {
+    return list_user_data_->get<T>(py_obj_key);
+  }
+
+  /// \brief Check whether the AbstractList has list user data.
+  ///
+  /// \return True if it exists, otherwise false.
+  bool has_list_py_obj() const { return list_user_data_->has(py_obj_key); }
+
+  /// \brief Set corresponding list user data.
+  ///
+  /// \param[in] value The corresponding user data.
+  void set_list_user_data(const UserDataPtr &list_user_data) { list_user_data_ = list_user_data; }
+
  protected:
   ValuePtr RealBuildValue() const override;
+
+ private:
+  UserDataPtr list_user_data_ = std::make_shared<UserData>();
+  const std::string py_obj_key = "py_obj_key";
 };
 using AbstractListPtr = std::shared_ptr<AbstractList>;
 
@@ -1308,7 +1388,7 @@ class MS_CORE_API AbstractNone final : public AbstractBase {
 };
 using AbstractNonePtr = std::shared_ptr<AbstractNone>;
 
-/// \brief Class AbstractNone describes a Null node's abstract value.
+/// \brief Class AbstractNull describes a Null node's abstract value.
 ///
 /// The unassigned state value for variable,
 /// which means the variable is not assigned.

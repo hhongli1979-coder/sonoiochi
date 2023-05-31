@@ -342,6 +342,7 @@ constexpr const char kNameRange[] = "Range";
 constexpr const char kNameSquareSumAll[] = "SquareSumAll";
 constexpr const char kNameAscendQuant[] = "Quant";
 constexpr const char kNameAscendDequant[] = "Dequant";
+constexpr const char kNameAscendAntiQuant[] = "AscendAntiQuant";
 constexpr const char kNameCropAndResize[] = "CropAndResize";
 constexpr const char kNameReverseSequence[] = "ReverseSequence";
 constexpr const char kNameEditDistance[] = "EditDistance";
@@ -442,6 +443,7 @@ constexpr const char kNameLayerNormXBackpropV2[] = "LayerNormXBackpropV2";
 constexpr const char kNameLayerNormBetaGammaBackpropV2[] = "LayerNormBetaGammaBackpropV2";
 constexpr const char kNameGRUV2HiddenGradCell[] = "GRUV2HiddenGradCell";
 constexpr const char kNameTopKV2[] = "TopKV2";
+constexpr const char kNameGridSampler2D[] = "GridSampler2D";
 
 class OpAdapterDesc;
 

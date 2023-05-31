@@ -34,6 +34,7 @@
 #include "ir/device_event.h"
 #include "utils/os.h"
 #include "ir/quantization_param.h"
+#include "ir/meta_grad_data.h"
 
 // brief mindspore namespace.
 //
@@ -57,6 +58,29 @@ enum TensorCompressionType {
   kBitPacking = 4,
   kFSEInt = 5,
   kFSEInfer = 6
+};
+
+// Pinned memory register interface.
+class MS_CORE_API PinnedMemRegister {
+ public:
+  /// \brief Default constructor for register.
+  PinnedMemRegister() = default;
+
+  /// \brief Virtual destructor for register.
+  virtual ~PinnedMemRegister() = default;
+
+  /// \brief Register pinned memory.
+  ///
+  /// \param[in] addr The host address to pin.
+  /// \param[in] size The host data size.
+  /// \return Void.
+  virtual void RegisterPinnedMem(void *addr, size_t size) = 0;
+
+  /// \brief UnRegister pinned memory.
+  ///
+  /// \param[in] addr The host address to unpin.
+  /// \return Void.
+  virtual void UnRegisterPinnedMem(void *addr) = 0;
 };
 
 // A sub namespace in ME to support tensor related definition.
@@ -366,6 +390,7 @@ class MS_CORE_API Tensor : public MetaTensor {
     device_event_ = tensor.device_event_;
     lazy_callback_ = tensor.lazy_callback_;
     user_data_ = tensor.user_data_;
+    auto_grad_meta_data_ = tensor.auto_grad_meta_data_;
     compression_type_ = tensor.compression_type_;
     tensor_name_ = tensor.tensor_name_;
     adapter_flag_ = tensor.adapter_flag_;
@@ -377,7 +402,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   }
 
   /// Destructor of Tensor.
-  ~Tensor() override = default;
+  ~Tensor() override;
 
   MS_DECLARE_PARENT(Tensor, MetaTensor);
 
@@ -738,6 +763,16 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \return The memory chunk pointer and offset, nullptr and 0 if no memory chunk exists.
   std::pair<void *, size_t> GetChunkOffset() const;
 
+  /// @brief Get Pynative auto_grad meta data.
+  /// @return Auto grad meta data
+  const AutoGradMetaDataPtr auto_grad_meta_data() const { return auto_grad_meta_data_; }
+
+  /// @brief Set Pynative auto_grad meta data.
+  /// @param auto_grad_meta_data
+  void set_auto_grad_meta_data(const AutoGradMetaDataPtr &auto_grad_meta_data) {
+    auto_grad_meta_data_ = auto_grad_meta_data;
+  }
+
   /// \brief Reset tensors data so that they are using contiguous memory chunks grouped by data type.
   ///
   /// \param[in] tensors The tensors to be processed.
@@ -809,6 +844,14 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \return offload file path, or empty string if tensor has not offload.
   const std::string GetOffloadFilePath() const;
 
+  /// \brief pin tensor memory.
+  ///
+  /// \param[in] register to pin tensor data.
+  void PinMemory(PinnedMemRegister *pin_mem_register);
+
+  /// \brief unpin tensor memory.
+  void UnPinMemory();
+
  private:
   void ExecuteLazyTask() const;
 
@@ -834,6 +877,8 @@ class MS_CORE_API Tensor : public MetaTensor {
   TypePtr cast_dtype_{nullptr};
   std::shared_ptr<DeviceEvent> device_event_{nullptr};
   std::function<void(void)> lazy_callback_{nullptr};
+  PinnedMemRegister *pin_mem_register_{nullptr};
+  AutoGradMetaDataPtr auto_grad_meta_data_{nullptr};
   TensorCompressionType compression_type_{kNoCompression};
   std::vector<std::shared_ptr<QuantizationParam>> quant_params_;
   std::string tensor_name_;

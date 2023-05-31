@@ -80,7 +80,10 @@ def _convert_python_data(data):
     if isinstance(data, tuple):
         return tuple(_convert_python_data(x) for x in data)
     if isinstance(data, list):
-        return list(_convert_python_data(x) for x in data)
+        # Keep list object not change for inplace operation.
+        for i in range(len(data)):
+            data[i] = _convert_python_data(data[i])
+        return data
     if isinstance(data, dict):
         return dict((_convert_python_data(key), _convert_python_data(value)) for key, value in data.items())
     return data
@@ -301,9 +304,6 @@ class _MindsporeFunctionExecutor:
     """
 
     def __init__(self, fn, ms_create_time, input_signature=None, hash_args=None, jit_config=None):
-        if not isinstance(fn, (types.FunctionType, types.MethodType)):
-            raise RuntimeError('fn {} is not function or method'.format(fn))
-
         self.fn = fn
         self.input_signature = input_signature
         self.hash_args = hash_args
@@ -361,9 +361,8 @@ class _MindsporeFunctionExecutor:
     def __del__(self):
         if isinstance(jit_compile_cache, dict):
             jit_compile_cache.pop(id(self), None)
-        if hasattr(self, "compile_cache") and self.compile_cache:
-            logger.info(f"Recycle for Function <{self.fn.__name__}>, compile_cache = {self.compile_cache}")
-            _cell_graph_executor.del_net_res(self.fn, self.compile_cache)
+            if self.compile_cache:
+                self._graph_executor.del_net_res(self.fn, self.compile_cache)
 
     def compile(self, method_name, *args, **kwargs):
         """Returns pipeline for the given args."""
@@ -727,9 +726,9 @@ def _core(fn=None, **flags):
     set flag to a graph.
 
     Args:
-        fn (Function): Function to add flag. Default: None.
+        fn (Function): Function to add flag. Default: ``None``.
         flags (dict): The following flags can be set core, which indicates that this is a core function or
-                      other flag. Default: None.
+                      other flag. Default: ``None``.
 
     Returns:
         Function, the function with core flag.
@@ -761,8 +760,8 @@ def _add_flags(fn=None, **flags):
         Only supports bool value.
 
     Args:
-        fn (Function): Function or cell to add flag. Default: None.
-        flags (dict): Flags use kwargs. Default: None.
+        fn (Function): Function or cell to add flag. Default: ``None``.
+        flags (dict): Flags use kwargs. Default: ``None``.
 
     Returns:
         Function, the function with added flags.
@@ -1365,7 +1364,7 @@ class _CellGraphExecutor:
             obj (Function/Cell): The function or cell instance need compile.
             phase (str): The name of compile phase. Default: 'predict'.
             do_convert (bool): When set to True, convert ME graph to GE graph after compiling graph.
-            jit_config_dict (dict): Jit config for compile. Default: None.
+            jit_config_dict (dict): Jit config for compile. Default: ``None``.
             args (tuple): Args of the Cell object.
             kwargs (dict): Kwargs of the Cell object.
 

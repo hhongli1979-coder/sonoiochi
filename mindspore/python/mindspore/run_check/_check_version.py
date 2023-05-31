@@ -124,6 +124,9 @@ class GPUEnvChecker(EnvChecker):
         """Get cuda runtime version by libcudart.so."""
         for path in self.cuda_lib_path:
             real_path = glob.glob(path + "/lib*/libcudart.so.*.*.*")
+            # /usr/lib/x86_64-linux-gnu is a default dir for cuda10.1 on ubuntu.
+            if real_path == []:
+                real_path = glob.glob(path + "/x86_64-linux-gnu/libcudart.so.*.*.*")
             if real_path == []:
                 continue
             ls_cudart = subprocess.run(["ls", real_path[0]], timeout=10, text=True,
@@ -356,7 +359,7 @@ class AscendEnvChecker(EnvChecker):
         # DO NOT modify exception type to any other, you DO NOT know what kind of exceptions the te will throw.
         # pylint: disable=broad-except
         except Exception as e:
-            logger.error("CheckFailed:", e.args)
+            logger.error(f"CheckFailed: {e}")
             logger.error("MindSpore relies on whl packages of \"te\" and \"hccl\" in the \"latest\" "
                          "folder of the Ascend AI software package (Ascend Data Center Solution). Please check whether"
                          " they are installed correctly or not, refer to the match info on: "
