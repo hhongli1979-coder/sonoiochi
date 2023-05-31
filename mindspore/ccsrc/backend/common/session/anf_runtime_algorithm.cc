@@ -1397,7 +1397,7 @@ void AnfRuntimeAlgorithm::CacheAddrForGraph(const KernelGraphPtr &kernel_graph) 
     }
     auto kernel_mod = GetKernelMod(kernel);
     MS_EXCEPTION_IF_NULL(kernel_mod);
-    if (common::AnfAlgo::GetCNodeName(kernel) == kMemSetOpName) {
+    if (common::AnfAlgo::GetCNodeName(kernel) == kAtomicAddrCleanOpName) {
       CacheAddrForAtomicClean(kernel, kernel_mod);
       continue;
     }

@@ -258,18 +258,18 @@ bool IsAtomicNode(const CNodePtr &kernel_node) {
   kernel::AtomicInitInfo atomic_init_info;
   kernel_mod->GenAtomicInitInfo(&atomic_init_info);
   if (!atomic_init_info.dtype_list.empty()) {
-    std::vector<int64_t> dtype_list;
+    std::vector<size_t> dtype_list;
     std::transform(
       atomic_init_info.dtype_list.begin(), atomic_init_info.dtype_list.end(), std::back_inserter(dtype_list),
       [](const std::string &str_type) { return static_cast<int32_t>(transform::ge_str_dtype_map.at(str_type)); });
-    common::AnfAlgo::SetNodeAttr(kAttrTbeOpAtomicDtypes, MakeValue(dtype_list), kernel_node);
+    common::AnfAlgo::SetNodeAttr("tbe_op_atomic_dtypes", MakeValue(dtype_list), kernel_node);
   }
   if (!atomic_init_info.init_value_int64_list.empty()) {
-    common::AnfAlgo::SetNodeAttr(kAttrTbeOpAtomicInt64Values, MakeValue(atomic_init_info.init_value_int64_list),
+    common::AnfAlgo::SetNodeAttr("tbe_op_atomic_int64_values", MakeValue(atomic_init_info.init_value_int64_list),
                                  kernel_node);
   }
   if (!atomic_init_info.init_value_float_list.empty()) {
-    common::AnfAlgo::SetNodeAttr(kAttrTbeOpAtomicFloatValues, MakeValue(atomic_init_info.init_value_float_list),
+    common::AnfAlgo::SetNodeAttr("tbe_op_atomic_float_values", MakeValue(atomic_init_info.init_value_float_list),
                                  kernel_node);
   }
   return output_index_flag || workspace_atomic_flag;
@@ -325,7 +325,7 @@ CNodePtr NewAtomicOp(const CNodePtr &pre_node, const std::vector<AnfNodePtr> &fu
   if (is_dynamic) {
     clear_zero_prim = std::make_shared<Primitive>(kDynamicAtomicAddrCleanOpName);
   } else {
-    clear_zero_prim = std::make_shared<Primitive>(kMemSetOpName);
+    clear_zero_prim = std::make_shared<Primitive>(kAtomicAddrCleanOpName);
   }
   MS_EXCEPTION_IF_NULL(clear_zero_prim);
   auto new_value_node = NewValueNode(clear_zero_prim);
@@ -355,14 +355,7 @@ void InsertFusionAtomicOp(const CNodePtr &first_clear_node, const std::vector<An
   MS_EXCEPTION_IF_NULL(first_clear_node);
   MS_EXCEPTION_IF_NULL(clean_ops);
   auto clear_zero = NewAtomicOp(first_clear_node, fusion_clear_inputs);
-  if (common::AnfAlgo::GetCNodeName(clear_zero) == kMemSetOpName) {
-    common::AnfAlgo::SetNodeAttr(kAttrSizes, MakeValue(clean_size_list), clear_zero);
-  } else {
-    common::AnfAlgo::SetNodeAttr(kAttrAtomicAddMemSize, MakeValue(clean_size_list), clear_zero);
-  }
-  common::AnfAlgo::CopyNodeAttr(kAttrDtypes, first_clear_node, clear_zero);
-  common::AnfAlgo::CopyNodeAttr(kAttrValuesInt, first_clear_node, clear_zero);
-  common::AnfAlgo::CopyNodeAttr(kAttrValuesFloat, first_clear_node, clear_zero);
+  common::AnfAlgo::SetNodeAttr(kAttrAtomicAddMemSize, MakeValue(clean_size_list), clear_zero);
   AnfAlgo::SetStreamDistinctionLabel(AnfAlgo::GetStreamDistinctionLabel(first_clear_node.get()), clear_zero.get());
   (void)(*clean_ops)[first_clear_node].emplace_back(clear_zero);
 }
@@ -372,26 +365,7 @@ void InsertAtomicOpForNormalOp(const mindspore::CNodePtr &pre_node, CleanOpsMap 
   MS_EXCEPTION_IF_NULL(clean_ops);
   auto clear_zero = NewAtomicOp(pre_node, {pre_node});
   auto clean_size = GetClearSize(pre_node);
-  if (common::AnfAlgo::GetCNodeName(clear_zero) == kMemSetOpName) {
-    common::AnfAlgo::SetNodeAttr(kAttrSizes, MakeValue(clean_size), clear_zero);
-  } else {
-    common::AnfAlgo::SetNodeAttr(kAttrAtomicAddMemSize, MakeValue(clean_size), clear_zero);
-  }
-  if (common::AnfAlgo::HasNodeAttr(kAttrTbeOpAtomicDtypes, pre_node)) {
-    common::AnfAlgo::CopyNodeAttr(kAttrTbeOpAtomicDtypes, kAttrDtypes, pre_node, clear_zero);
-  } else {
-    common::AnfAlgo::SetNodeAttr(kAttrDtypes, MakeValue(std::vector<int64_t>{}), clear_zero);
-  }
-  if (common::AnfAlgo::HasNodeAttr(kAttrTbeOpAtomicInt64Values, pre_node)) {
-    common::AnfAlgo::CopyNodeAttr(kAttrTbeOpAtomicInt64Values, kAttrValuesInt, pre_node, clear_zero);
-  } else {
-    common::AnfAlgo::SetNodeAttr(kAttrValuesInt, MakeValue(std::vector<int64_t>{}), clear_zero);
-  }
-  if (common::AnfAlgo::HasNodeAttr(kAttrTbeOpAtomicFloatValues, pre_node)) {
-    common::AnfAlgo::CopyNodeAttr(kAttrTbeOpAtomicFloatValues, kAttrValuesFloat, pre_node, clear_zero);
-  } else {
-    common::AnfAlgo::SetNodeAttr(kAttrValuesFloat, MakeValue(std::vector<float>{}), clear_zero);
-  }
+  common::AnfAlgo::SetNodeAttr(kAttrAtomicAddMemSize, MakeValue(clean_size), clear_zero);
   AnfAlgo::SetStreamDistinctionLabel(AnfAlgo::GetStreamDistinctionLabel(pre_node.get()), clear_zero.get());
   (void)(*clean_ops)[pre_node].emplace_back(clear_zero);
 }
