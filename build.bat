@@ -103,12 +103,13 @@ IF NOT %errorlevel% == 0 (
     call :clean
     EXIT /b 1
 )
-
+ccache -z
 IF ON == %ENABLE_MSVC% (
     cmake --build . --config %BUILD_TYPE% --target package
 ) ELSE (
     cmake --build . --target package -- -j%threads%
 )
+ccache -s
 
 IF NOT %errorlevel% == 0 (
     echo "build fail."
