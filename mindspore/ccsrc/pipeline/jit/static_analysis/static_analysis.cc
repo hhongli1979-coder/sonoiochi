@@ -1148,22 +1148,33 @@ EvalResultPtr AnalysisEngine::ProcessEvalResults(const AbstractBasePtrList &out_
   }
 
   // Skip Negligible
-  AbstractBasePtrList skip_ignore_abs_list;
+  AbstractBasePtrList skip_negligible_abs_list;
+  bool has_const_branch = false;
   for (const auto &index : out_abs_list) {
+    ValuePtr val = index->BuildValue();
+    // If exist constant branch, do not use the abstract, it'll be replaced by a constant after BuildPossibleValueNode.
+    if (val != nullptr && !val->isa<ValueAny>()) {
+      has_const_branch = true;
+    }
     if (!index->isa<AbstractNegligible>()) {
-      (void)skip_ignore_abs_list.emplace_back(index);
+      (void)skip_negligible_abs_list.emplace_back(index);
     }
   }
 
-  // If all abstracts is Negligible.
-  if (skip_ignore_abs_list.empty()) {
-    return std::make_shared<EvalResult>(out_abs_list[0], std::make_shared<AttrValueMap>());
+  bool has_negligible_abs = (skip_negligible_abs_list.size() != out_abs_list.size());
+  if (has_const_branch && has_negligible_abs) {
+    return std::make_shared<EvalResult>(std::make_shared<AbstractAny>(), std::make_shared<AttrValueMap>());
   }
 
-  AbstractBasePtr last_out_abs = skip_ignore_abs_list[0];
-  AbstractBasePtr joined_abs = skip_ignore_abs_list[0];
-  for (size_t i = 1; i < skip_ignore_abs_list.size(); ++i) {
-    const auto &abs = skip_ignore_abs_list[i];
+  // If all abstracts is Negligible.
+  if (skip_negligible_abs_list.empty()) {
+    return std::make_shared<EvalResult>(out_abs_list[0], std::make_shared<AttrValueMap>());
+  }
+  AbstractBasePtrList abs_list = has_const_branch ? out_abs_list : skip_negligible_abs_list;
+  AbstractBasePtr last_out_abs = has_const_branch ? out_abs_list[0] : skip_negligible_abs_list[0];
+  AbstractBasePtr joined_abs = has_const_branch ? out_abs_list[0] : skip_negligible_abs_list[0];
+  for (size_t i = 1; i < abs_list.size(); ++i) {
+    const auto &abs = abs_list[i];
     MS_EXCEPTION_IF_NULL(abs);
     try {
       MS_LOG(DEBUG) << "Join node: " << node->DebugString() << ", " << joined_abs->ToString() << ", and "

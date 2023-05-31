@@ -1152,6 +1152,11 @@ class CellInList(nn.Cell):
         return self.cell_list[index](x)
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_cell_in_list():
     """
     Feature: graph raise.
@@ -1166,3 +1171,52 @@ def test_cell_in_list():
     true_value = relu_func(x)
     ret = np.allclose(out.asnumpy(), true_value.asnumpy())
     assert ret
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_raise_constant_folding():
+    """
+    Feature: graph raise.
+    Description: Test raise join in control flow.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(x):
+        if x > 10:
+            raise ValueError(f"The input can not be {x}.")
+        return 1.0
+
+    with pytest.raises(ValueError) as raise_info_constant:
+        x = Tensor(11)
+        res = foo(x)
+        print("res:", res)
+    assert "The input can not be 11." in str(raise_info_constant.value)
+
+
+@pytest.mark.skip(reason='Not support int64 yet')
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_raise_constant_folding_int64():
+    """
+    Feature: graph raise.
+    Description: Test raise join in control flow.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(x):
+        if x > 10:
+            raise ValueError(f"The input can not be {x}.")
+        return 1
+
+    with pytest.raises(ValueError) as raise_info_constant_int64:
+        x = Tensor(11)
+        res = foo(x)
+        print("res:", res)
+    assert "The input can not be 11." in str(raise_info_constant_int64.value)
