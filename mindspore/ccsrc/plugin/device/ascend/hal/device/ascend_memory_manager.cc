@@ -97,7 +97,7 @@ uint8_t *AscendMemoryManager::MallocDynamicMem(size_t size, bool communication_m
   } else {
     align_size = GetCommonAlignSize(size);
   }
-  MS_LOG(INFO) << "Malloc Memory for Dynamic: size[" << align_size << "] communication_mem: " << communication_mem;
+  MS_LOG(ERROR) << "Malloc Memory for Dynamic: size[" << align_size << "] communication_mem: " << communication_mem;
 
   uint8_t *alloc_address = reinterpret_cast<uint8_t *>(AscendMemAdapter::GetInstance().MallocDynamicDevMem(align_size));
   MS_EXCEPTION_IF_NULL(alloc_address);
