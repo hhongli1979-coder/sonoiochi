@@ -60,10 +60,8 @@ void CreateDeviceAddressWithoutWorkspace(const KernelGraphPtr &graph, const Devi
   DeviceAddressUtils::UpdateDeviceAddressForRefNode(graph);
 }
 
-device::DeviceAddressPtr GetGraphMapToCacheAddress(
-  const std::map<device::DeviceAddressPtr, device::DeviceAddressPtr> &graph_map_to_cache,
-  const device::DeviceAddressPtr &device_address) {
-  auto iter = graph_map_to_cache.find(device_address);
+XNodePtr GetGraphMapToXNode(const std::map<AnfNodePtr, XNodePtr> &graph_map_to_cache, const AnfNodePtr &node) {
+  auto iter = graph_map_to_cache.find(node);
   if (iter != graph_map_to_cache.end()) {
     return iter->second;
   }
@@ -71,50 +69,48 @@ device::DeviceAddressPtr GetGraphMapToCacheAddress(
 }
 
 void CacheForGraphInputs(const OpCompilerInfoPtr &op_compiler_info,
-                         std::map<device::DeviceAddressPtr, device::DeviceAddressPtr> *graph_map_to_cache) {
+                         std::map<AnfNodePtr, XNodePtr> *graph_map_to_cache) {
   MS_EXCEPTION_IF_NULL(graph_map_to_cache);
   auto &graph = op_compiler_info->graph_;
   MS_EXCEPTION_IF_NULL(graph);
-  auto device_context = op_compiler_info->device_context_;
   const auto &inputs = graph->inputs();
   for (size_t i = 0; i < inputs.size(); ++i) {
     auto &input = inputs[i];
     MS_EXCEPTION_IF_NULL(input);
-    auto node_address = AnfAlgo::GetMutableOutputAddr(input, 0);
-    MS_EXCEPTION_IF_NULL(node_address);
-    auto cached_address = GetGraphMapToCacheAddress(*graph_map_to_cache, node_address);
-    if (cached_address == nullptr) {
-      cached_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(node_address, device_context);
-      (*graph_map_to_cache)[node_address] = cached_address;
+    auto xnode = GetGraphMapToXNode(*graph_map_to_cache, input);
+    if (xnode == nullptr) {
+      XNodePtr new_xnode;
+      new_xnode->kernel_ = input;
+      auto node_address = AnfAlgo::GetMutableOutputAddr(input, 0);
+      MS_EXCEPTION_IF_NULL(node_address);
+      new_xnode->outputs_device_address_.emplace_back(node_address);
+      (*graph_map_to_cache)[input] = new_xnode;
+      xnode = new_xnode;
     }
-    op_compiler_info->inputs_.emplace_back(cached_address);
+    op_compiler_info->inputs_.emplace_back(xnode);
   }
 }
 
 void CacheForGraphOutputs(const OpCompilerInfoPtr &op_compiler_info,
-                          std::map<device::DeviceAddressPtr, device::DeviceAddressPtr> *graph_map_to_cache) {
+                          std::map<AnfNodePtr, XNodePtr> *graph_map_to_cache) {
   MS_EXCEPTION_IF_NULL(graph_map_to_cache);
   auto &graph = op_compiler_info->graph_;
   MS_EXCEPTION_IF_NULL(graph);
-  auto device_context = op_compiler_info->device_context_;
   const auto &output_nodes = op_compiler_info->graph_output_nodes_;
   for (auto &item_with_index : output_nodes) {
     MS_EXCEPTION_IF_NULL(item_with_index.first);
     if (AnfAlgo::GetOutputTensorNum(item_with_index.first) == 0) {
       continue;
     }
-    auto node_address = AnfAlgo::GetMutableOutputAddr(item_with_index.first, item_with_index.second, false);
-    auto cached_address = GetGraphMapToCacheAddress(*graph_map_to_cache, node_address);
-    if (cached_address == nullptr) {
-      cached_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(node_address, device_context);
-      (*graph_map_to_cache)[node_address] = cached_address;
-    }
-    op_compiler_info->outputs_.emplace_back(cached_address);
+
+    auto xnode = GetGraphMapToXNode(*graph_map_to_cache, item_with_index.first);
+    MS_EXCEPTION_IF_NULL(xnode);
+    op_compiler_info->outputs_.emplace_back(xnode, item_with_index.second);
   }
 }
 
 void CacheForGraphValueNodes(const OpCompilerInfoPtr &op_compiler_info,
-                             std::map<device::DeviceAddressPtr, device::DeviceAddressPtr> *graph_map_to_cache) {
+                             std::map<AnfNodePtr, XNodePtr> *graph_map_to_cache) {
   MS_EXCEPTION_IF_NULL(graph_map_to_cache);
   auto &graph = op_compiler_info->graph_;
   MS_EXCEPTION_IF_NULL(graph);
@@ -124,68 +120,63 @@ void CacheForGraphValueNodes(const OpCompilerInfoPtr &op_compiler_info,
       continue;
     }
     auto node_address = AnfAlgo::GetMutableOutputAddr(value_node, 0, false);
-    (*graph_map_to_cache)[node_address] = node_address;
+    XNodePtr xnode;
+    xnode->kernel_ = value_node;
+    xnode->outputs_device_address_.emplace_back(node_address);
+    (*graph_map_to_cache)[value_node] = xnode;
 
     const auto &node_value = value_node->value();
     MS_EXCEPTION_IF_NULL(node_value);
     if (node_value->isa<tensor::Tensor>()) {
       auto tensor = node_value->cast<tensor::TensorPtr>();
       MS_EXCEPTION_IF_NULL(tensor);
-      op_compiler_info->value_map_to_tensor_[node_address] = tensor;
+      op_compiler_info->value_map_to_tensor_[xnode] = tensor;
     } else {
-      op_compiler_info->value_map_to_tensor_[node_address] = nullptr;
+      op_compiler_info->value_map_to_tensor_[xnode] = nullptr;
     }
   }
 }
 
 void CacheForGraphExecuteList(const OpCompilerInfoPtr &op_compiler_info,
-                              std::map<device::DeviceAddressPtr, device::DeviceAddressPtr> *graph_map_to_cache) {
+                              std::map<AnfNodePtr, XNodePtr> *graph_map_to_cache) {
   MS_EXCEPTION_IF_NULL(graph_map_to_cache);
   MS_EXCEPTION_IF_NULL(op_compiler_info);
   auto &graph = op_compiler_info->graph_;
   MS_EXCEPTION_IF_NULL(graph);
-  auto device_context = op_compiler_info->device_context_;
   const auto &nodes = graph->execution_order();
   for (auto const &node : nodes) {
-    ExecuteKernelInfo exe_kernel_info;
-    exe_kernel_info.kernel_ = node;
+    XNodePtr xnode;
+    xnode->kernel_ = node;
 
     auto &inputs = node->inputs();
     if (inputs.empty()) {
       MS_LOG(EXCEPTION) << "Invalid inputs.";
     }
-    exe_kernel_info.primitive_ = common::AnfAlgo::GetCNodePrimitive(node);
+    xnode->primitive_ = common::AnfAlgo::GetCNodePrimitive(node);
 
     // Save inputs
     auto input_num = common::AnfAlgo::GetInputTensorNum(node);
     for (size_t i = 0; i < input_num; ++i) {
       if (common::AnfAlgo::IsNoneInput(node, i)) {
-        exe_kernel_info.inputs_device_address_.emplace_back(nullptr);
+        std::pair<XNodePtr, size_t> empty;
+        xnode->inputs_.emplace_back(empty);
         continue;
       }
       session::KernelWithIndex kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i, false);
-      auto node_address = AnfAlgo::GetMutableOutputAddr(kernel_with_index.first, kernel_with_index.second, false);
-      auto cached_address = GetGraphMapToCacheAddress(*graph_map_to_cache, node_address);
-      if (cached_address == nullptr) {
-        cached_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(node_address, device_context);
-        (*graph_map_to_cache)[node_address] = cached_address;
-      }
-      exe_kernel_info.inputs_device_address_.emplace_back(cached_address);
+      auto input_xnode = GetGraphMapToXNode(*graph_map_to_cache, kernel_with_index.first);
+      MS_EXCEPTION_IF_NULL(input_xnode);
+      xnode->inputs_.emplace_back(input_xnode, kernel_with_index.second);
     }
 
     // Save outputs
     auto output_num = AnfAlgo::GetOutputTensorNum(node);
     for (size_t i = 0; i < output_num; ++i) {
       auto node_address = AnfAlgo::GetMutableOutputAddr(node, i, false);
-      auto cached_address = GetGraphMapToCacheAddress(*graph_map_to_cache, node_address);
-      if (cached_address == nullptr) {
-        cached_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(node_address, device_context);
-        (*graph_map_to_cache)[node_address] = cached_address;
-      }
-      exe_kernel_info.outputs_device_address_.emplace_back(cached_address);
+      xnode->outputs_device_address_.emplace_back(node_address);
     }
 
-    op_compiler_info->execute_kernel_list_.emplace_back(exe_kernel_info);
+    op_compiler_info->xnode_list_.emplace_back(xnode);
+    (*graph_map_to_cache)[node] = xnode;
   }
 }
 }  // namespace
@@ -227,9 +218,9 @@ void OpCompiler::ConvertGraphToExecuteInfo(const OpCompilerInfoPtr &op_compiler_
   MS_EXCEPTION_IF_NULL(op_compiler_info);
   op_compiler_info->inputs_.clear();
   op_compiler_info->outputs_.clear();
-  op_compiler_info->execute_kernel_list_.clear();
+  op_compiler_info->xnode_list_.clear();
 
-  std::map<device::DeviceAddressPtr, device::DeviceAddressPtr> graph_map_to_cache;
+  std::map<AnfNodePtr, XNodePtr> graph_map_to_cache;
 
   // Save all value nodes
   CacheForGraphValueNodes(op_compiler_info, &graph_map_to_cache);
@@ -237,11 +228,11 @@ void OpCompiler::ConvertGraphToExecuteInfo(const OpCompilerInfoPtr &op_compiler_
   // Save all inputs
   CacheForGraphInputs(op_compiler_info, &graph_map_to_cache);
 
-  // Save all outputs
-  CacheForGraphOutputs(op_compiler_info, &graph_map_to_cache);
-
   // Save all kernels
   CacheForGraphExecuteList(op_compiler_info, &graph_map_to_cache);
+
+  // Save all outputs
+  CacheForGraphOutputs(op_compiler_info, &graph_map_to_cache);
 }
 
 OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run_info, bool *single_op_cache_hit,

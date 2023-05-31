@@ -598,20 +598,7 @@ device::DeviceAddressPtr CreateTensorDeviceAddressWithTensorAndCachedInfo(
                                             tensor->data_c(), tensor->device_info().host_format_)) {
     MS_LOG(EXCEPTION) << "SyncHostToDevice failed";
   }
-  cached_device_address->set_ptr(new_device_address->GetMutablePtr());
-  cached_device_address->set_host_shape(new_device_address->host_shape());
-  cached_device_address->SetSize(new_device_address->GetSize());
   return new_device_address;
-}
-
-void UpdateTensorCache(const device::DeviceAddressPtr &input_device_address,
-                       const device::DeviceAddressPtr &cached_device_address, const TensorPtr &tensor,
-                       const AnfNodePtr &node) {
-  auto format = cached_device_address->format();
-  auto size = GetTensorDeviceSize(node, tensor->shape(), format, cached_device_address->type_id(), 0);
-  cached_device_address->SetSize(size);
-  cached_device_address->set_host_shape(tensor->shape());
-  cached_device_address->set_ptr(input_device_address->GetMutablePtr());
 }
 
 void UpdateOutputDeviceInfo(const std::vector<device::DeviceAddressPtr> &device_addressess,
@@ -639,7 +626,7 @@ void UpdateOutputDeviceInfo(const std::vector<device::DeviceAddressPtr> &device_
 }
 
 void UpdateInputInCompileInfo(const OpCompilerInfoPtr &op_compiler_info, const std::vector<TensorPtr> &input_tensors,
-                              std::map<device::DeviceAddressPtr, tensor::TensorPtr> *address_map_to_tensor) {
+                              std::map<pynative::XNodePtr, tensor::TensorPtr> *address_map_to_tensor) {
   auto input_tensors_num = input_tensors.size();
   auto cached_input_num = op_compiler_info->inputs_.size();
   if (input_tensors_num != cached_input_num) {
@@ -657,16 +644,17 @@ void UpdateInputInCompileInfo(const OpCompilerInfoPtr &op_compiler_info, const s
     if (op_runtime_info != nullptr) {
       op_runtime_info->Resize(inputs[i]);
     }
+    auto const &input_xnode = op_compiler_info->inputs_[i];
     if (device_address != nullptr) {
       // Update cached input info by input tensor info
-      UpdateTensorCache(device_address, op_compiler_info->inputs_[i], input_tensor,
-                        op_compiler_info->graph_->inputs()[i]);
+      input_xnode->outputs_device_address_[0] = device_address;
     } else {
       // Create new device address using tensor and cached device address
       auto new_device_address = CreateTensorDeviceAddressWithTensorAndCachedInfo(
-        op_compiler_info, input_tensor, op_compiler_info->inputs_[i], op_compiler_info->graph_->inputs()[i]);
+        op_compiler_info, input_tensor, input_xnode->outputs_device_address_[0], op_compiler_info->graph_->inputs()[i]);
       input_tensor->set_device_address(new_device_address);
-      (*address_map_to_tensor)[op_compiler_info->inputs_[i]] = input_tensor;
+      input_xnode->outputs_device_address_[0] = new_device_address;
+      (*address_map_to_tensor)[input_xnode] = input_tensor;
     }
   }
 }
@@ -679,8 +667,10 @@ void SetOutputDeviceAddressFlag(const pynative::OpCompilerInfoPtr &op_compiler_i
   if (op_run_info->is_gradient_out) {
     for (auto &index : op_run_info->base_op_run_info.output_indexes) {
       if (index < output_size) {
-        MS_EXCEPTION_IF_NULL(op_compiler_info->outputs_[index]);
-        op_compiler_info->outputs_[index]->set_from_persistent_mem(true);
+        auto output = op_compiler_info->outputs_[index];
+        auto cache_output_address = output.first->outputs_device_address_[output.second];
+        MS_EXCEPTION_IF_NULL(cache_output_address);
+        cache_output_address->set_from_persistent_mem(true);
       }
     }
   }
@@ -788,7 +778,8 @@ void UpdateOutputAddressForRef(const OpCompilerInfoPtr &op_compiler_info,
     output_address->set_from_persistent_mem(input_address->from_persistent_mem());
     output_address->set_host_shape(input_address->host_shape());
     for (size_t index = 0; index < op_compiler_info->outputs_.size(); ++index) {
-      if (output_address == op_compiler_info->outputs_[index]) {
+      auto output = op_compiler_info->outputs_[index];
+      if (output_address == output.first->outputs_device_address_[output.second]) {
         if ((*device_address_list)[index] == nullptr) {
           (*device_address_list)[index] = input_address;
         }
@@ -801,18 +792,20 @@ void UpdateOutputAddressForRef(const OpCompilerInfoPtr &op_compiler_info,
 }
 
 std::vector<tensor::TensorPtr> GetAllInputTensor(
-  const std::vector<device::DeviceAddressPtr> &device_address_list,
-  const std::map<device::DeviceAddressPtr, tensor::TensorPtr> &address_map_to_tensor,
-  const std::map<device::DeviceAddressPtr, tensor::TensorPtr> &value_map_to_tensor) {
+  const std::vector<std::pair<pynative::XNodePtr, size_t>> &input_xnode_list,
+  const std::map<pynative::XNodePtr, tensor::TensorPtr> &address_map_to_tensor,
+  const std::map<pynative::XNodePtr, tensor::TensorPtr> &value_map_to_tensor) {
   std::vector<tensor::TensorPtr> ret;
-  for (auto &device_address : device_address_list) {
-    auto iter = address_map_to_tensor.find(device_address);
+  for (auto &node_with_index : input_xnode_list) {
+    auto input_xnode = node_with_index.first;
+    auto index = node_with_index.second;
+    auto iter = address_map_to_tensor.find(input_xnode);
     if (iter != address_map_to_tensor.end()) {
       ret.emplace_back(iter->second);
       continue;
     }
 
-    iter = value_map_to_tensor.find(device_address);
+    iter = value_map_to_tensor.find(input_xnode);
     if (iter != value_map_to_tensor.end()) {
       ret.emplace_back(iter->second);
       continue;
@@ -865,7 +858,7 @@ void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
   // Get input tensors without const value
   auto input_tensors = GetTensorWithoutValueMask(op_run_info);
   // Update input tensors to op compiler info cache
-  std::map<device::DeviceAddressPtr, tensor::TensorPtr> address_map_to_tensor;
+  std::map<pynative::XNodePtr, tensor::TensorPtr> address_map_to_tensor;
   UpdateInputInCompileInfo(op_compiler_info, input_tensors, &address_map_to_tensor);
   // Alloc const value memory
   MallocForConstValue(op_compiler_info);
@@ -879,8 +872,8 @@ void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
   std::vector<device::DeviceAddressPtr> ref_node;
   UpdateOutputAddressForRef(op_compiler_info, device_address_list, &ref_node);
   auto &device_context = op_compiler_info->device_context_;
-  auto execute_kernel_list = op_compiler_info->execute_kernel_list_;
-  size_t size = op_compiler_info->execute_kernel_list_.size();
+  auto execute_kernel_list = op_compiler_info->xnode_list_;
+  size_t size = op_compiler_info->xnode_list_.size();
 
   // Check if need to infer again
   bool is_need_infer = false;
@@ -895,11 +888,11 @@ void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
   // Execute all kernels
   for (size_t i = 0; i < size; ++i) {
     auto execute_kernel = execute_kernel_list[i];
-    const CNodePtr &kernel = execute_kernel.kernel_;
+    const AnfNodePtr &kernel = execute_kernel->kernel_;
 
     // Check if need infer shape
     std::vector<tensor::TensorPtr> tensors = GetAllInputTensor(
-      execute_kernel.inputs_device_address_, address_map_to_tensor, op_compiler_info->value_map_to_tensor_);
+      execute_kernel->inputs_, address_map_to_tensor, op_compiler_info->value_map_to_tensor_);
     if (is_need_infer) {
       InferNodeRealShape(kernel, execute_kernel, tensors);
     } else {

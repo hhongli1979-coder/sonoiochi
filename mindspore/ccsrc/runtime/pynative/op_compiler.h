@@ -31,13 +31,14 @@ namespace mindspore {
 using device::DeviceContext;
 using session::KernelWithIndex;
 namespace pynative {
-struct ExecuteKernelInfo {
-  std::vector<device::DeviceAddressPtr> inputs_device_address_;
+struct XNode {
+  std::vector<std::pair<std::shared_ptr<XNode>, size_t>> inputs_;
   std::vector<device::DeviceAddressPtr> outputs_device_address_;
-  CNodePtr kernel_;
+  AnfNodePtr kernel_;
   PrimitivePtr primitive_;
 };
-using ExecuteKernelInfoList = std::vector<ExecuteKernelInfo>;
+using XNodePtr = std::shared_ptr<XNode>;
+using XNodePtrList = std::vector<XNodePtr>;
 
 struct OpCompilerInfo {
   OpCompilerInfo(mindspore::GraphInfo graph_info, GraphId graph_id, KernelGraphPtr graph,
@@ -55,10 +56,10 @@ struct OpCompilerInfo {
   std::vector<KernelWithIndex> graph_output_nodes_;
   DeviceContext *device_context_;
   bool need_erase_;
-  std::vector<device::DeviceAddressPtr> inputs_;
-  std::vector<device::DeviceAddressPtr> outputs_;
-  std::map<device::DeviceAddressPtr, tensor::TensorPtr> value_map_to_tensor_;
-  ExecuteKernelInfoList execute_kernel_list_;
+  std::vector<XNodePtr> inputs_;
+  std::vector<std::pair<XNodePtr, size_t>> outputs_;
+  std::map<XNodePtr, tensor::TensorPtr> value_map_to_tensor_;
+  XNodePtrList xnode_list_;
 };
 using OpCompilerInfoPtr = std::shared_ptr<OpCompilerInfo>;
 
