@@ -382,6 +382,7 @@ from .math_func import (
     approximate_equal,
     frac,
     kron,
+    row_stack,
     rot90,
     remainder,
     iou,

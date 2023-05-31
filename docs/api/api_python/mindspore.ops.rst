@@ -282,6 +282,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.remainder
     mindspore.ops.rot90
     mindspore.ops.round
+    mindspore.ops.row_stack
     mindspore.ops.rsqrt
     mindspore.ops.sgn
     mindspore.ops.sign
