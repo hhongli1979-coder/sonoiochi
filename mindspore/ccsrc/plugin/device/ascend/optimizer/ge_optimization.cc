@@ -41,6 +41,7 @@
 #include "plugin/device/ascend/optimizer/ge/adam_weight_decay_fission.h"
 #include "plugin/device/ascend/optimizer/ge/add_depend_for_all_gather.h"
 #include "plugin/device/ascend/optimizer/ge/maketuple_depend_remover.h"
+#include "plugin/device/ascend/optimizer/ge/convert_condition_input_to_scalar.h"
 
 namespace mindspore {
 namespace opt {
@@ -85,6 +86,7 @@ void GeOptimization(const FuncGraphPtr &func_graph, const std::string &phase_pre
   pm->AddPass(std::make_shared<opt::ConvertDataDependToControlDepend>());
   pm->AddPass(std::make_shared<opt::MakeTupleDependRemoverGe>());
   pm->AddPass(std::make_shared<opt::DropoutGenMaskFusion>());
+  pm->AddPass(std::make_shared<opt::ConvertCondInputToScalar>());
   optimizer->AddPassManager(pm);
 
   (void)optimizer->Optimize(func_graph);
