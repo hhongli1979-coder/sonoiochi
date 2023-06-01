@@ -55,11 +55,11 @@ AclAllocator *AclAllocator::GetInstance() {
   return &instance;
 }
 
-std::pair<void *, size_t> AclAllocator::GetShareMem() {
+std::pair<void *, size_t> AclAllocator::GetShareMem(size_t shared_mem_size) {
   std::unique_lock<std::mutex> l(mtx_acl_allocator_);
   if (first_) {
     first_ = false;
-    work_size_ = kMaxSharedMem;
+    work_size_ = shared_mem_size;
     auto acl_ret = aclrtMalloc(&work_addr_, work_size_, ACL_MEM_MALLOC_NORMAL_ONLY);
     if (acl_ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "aclrtMalloc failed, error_ret = " << acl_ret;
@@ -497,8 +497,10 @@ bool ModelProcess::Load(const void *om_data, size_t om_data_size) {
   MS_LOG(INFO) << "Start load model model.";
   // model load model
   auto env = std::getenv("use_share");
-  if (env != nullptr && env[0] == '1') {
-    auto mem_pair = AclAllocator::GetInstance()->GetShareMem();
+  size_t shared_mem_size = options_->shared_work_memory_max_size;
+  if ((env != nullptr && env[0] == '1') || shared_mem_size != 0) {
+    auto all_size = shared_mem_size == 0 ? kMaxSharedMem : shared_mem_size;
+    auto mem_pair = AclAllocator::GetInstance()->GetShareMem(all_size);
     size_t work_size = 0;
     size_t weight_size = 0;
     auto acl_ret = aclmdlQuerySizeFromMem(om_data, om_data_size, &work_size, &weight_size);
@@ -510,14 +512,13 @@ bool ModelProcess::Load(const void *om_data, size_t om_data_size) {
       MS_LOG(ERROR) << "work size is wrong, work size: " << work_size << " | malloc size: " << mem_pair.second;
       return false;
     }
-    void *weight_addr = nullptr;
-    acl_ret = aclrtMalloc(&weight_addr, weight_size, ACL_MEM_MALLOC_NORMAL_ONLY);
+    acl_ret = aclrtMalloc(&weight_ptr_, weight_size, ACL_MEM_MALLOC_NORMAL_ONLY);
     if (acl_ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "aclrtMalloc failed, error_ret = " << acl_ret;
       return false;
     }
     acl_ret =
-      aclmdlLoadFromMemWithMem(om_data, om_data_size, &model_id_, mem_pair.first, work_size, weight_addr, weight_size);
+      aclmdlLoadFromMemWithMem(om_data, om_data_size, &model_id_, mem_pair.first, work_size, weight_ptr_, weight_size);
     if (acl_ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "aclmdlLoadFromMemWithMem failed, error_ret = " << acl_ret;
       return false;

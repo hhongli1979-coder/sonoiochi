@@ -41,6 +41,7 @@
 namespace mindspore {
 const size_t tensor_max_size = 0x1000000;
 constexpr auto kNameCustomAscend = "CustomAscend";
+constexpr size_t kMemByteSize = 1024;
 
 Status SingleOpInferSession::AscendInit(const std::shared_ptr<Context> &context) {
   auto device_list = context->MutableDeviceInfo();
@@ -109,6 +110,11 @@ void SingleOpInferSession::SetCustomAscendOpAttrs(const kernel::BaseOperatorPtr 
     }
     auto dump_path = ascend_context[lite::kDumpPathKey];
     dst_prim->AddAttr(lite::kDumpPathKey, MakeValue(dump_path));
+  }
+  if (ascend_context.find(lite::kSharedWorkMemoryMaxSize) != ascend_context.end()) {
+    auto mem_size_str = ascend_context[lite::kSharedWorkMemoryMaxSize];
+    auto shared_mem_size = std::atoi(mem_size_str.c_str()) * kMemByteSize * kMemByteSize;  // MB => byte
+    dst_prim->AddAttr(lite::kSharedWorkMemoryMaxSize, MakeValue(shared_mem_size));
   }
 }
 

@@ -48,9 +48,12 @@ struct AclTensorInfo {
 class AclAllocator {
  public:
   static AclAllocator *GetInstance();
-  ~AclAllocator() {}
+  ~AclAllocator() {
+    aclrtFree(work_addr_);
+    work_addr_ = nullptr;
+  }
 
-  std::pair<void *, size_t> GetShareMem();
+  std::pair<void *, size_t> GetShareMem(size_t shared_mem_size);
 
  private:
   bool first_ = true;
@@ -66,6 +69,8 @@ class ModelProcess {
       delete[] dynamic_dims_;
       dynamic_dims_ = nullptr;
     }
+    aclrtFree(weight_ptr_);
+    weight_ptr_ = nullptr;
   }
 
   bool Load(const void *om_data, size_t om_data_size);
@@ -133,6 +138,7 @@ class ModelProcess {
   bool is_dynamic_output_ = false;
   bool is_dynamic_input_ = false;
   aclmdlIODims *dynamic_dims_ = nullptr;
+  void *weight_ptr_ = nullptr;
 };
 }  // namespace acl
 }  // namespace mindspore::kernel
