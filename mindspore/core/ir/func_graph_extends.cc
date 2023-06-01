@@ -236,7 +236,7 @@ void FuncGraph::GenerateDefaultValue(const FuncGraphPtr &specialized_graph,
   }
 }
 
-FuncGraphPtr FuncGraph::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
+FuncGraphPtr FuncGraph::GenerateGraph(const AbstractBasePtrList &args_abs_list) {
   std::vector<abstract::AbstractKeywordArgPtr> kwarg_list;
   std::vector<size_t> pos_arg_indexes;
   size_t arguments_count = args_abs_list.size();
