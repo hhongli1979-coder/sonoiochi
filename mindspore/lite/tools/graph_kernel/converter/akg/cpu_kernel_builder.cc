@@ -17,6 +17,8 @@
 #include "tools/graph_kernel/converter/akg/cpu_kernel_builder.h"
 
 #include <sys/wait.h>
+#include <sys/stat.h>
+#include <sys/mman.h>
 #include <dirent.h>
 #include <unistd.h>
 #include <iostream>
@@ -37,16 +39,19 @@
 #include "utils/log_adapter.h"
 #include "utils/system/env.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
+#include "tools/common/tensor_util.h"
+#include "tools/graph_kernel/common/utils.h"
 
 namespace mindspore::graphkernel {
 bool CompileSingleJson(const std::string &json_name) {
   std::string attrs = "None";
   std::ostringstream py_cmd;
-  py_cmd << kAddAkgPath;
+  py_cmd << kAddMSLiteAkg;
   py_cmd << "from akg.ms import compilewithjsonname\n";
   py_cmd << "if not compilewithjsonname(\'" << json_name << "\', " << attrs << "):\n";
   py_cmd << "    raise RuntimeError(\'Compile fail for json: " << json_name << "\')";
   std::string cmd = "python -c \"" + py_cmd.str() + "\"";
+  MS_LOG(INFO) << "GraphKernel CPU backend CompileSingleJson content: \n" << cmd;
   auto ret = std::system(cmd.c_str());
   if (!WIFEXITED(ret)) {
     MS_LOG(ERROR) << "Python process start fail! process content is as follows:\n" << cmd;
@@ -292,11 +297,48 @@ bool CpuKernelBuilder::CompileJsonsInAnfnodes(const AnfNodePtrList &node_list) {
         objs << dir_path << "/" << iter.second << ".o ";
       }
     }
-    auto cmd = "g++ -fPIC -shared -o akgkernels.so " + objs.str();
-    if (std::system(cmd.c_str()) == 0) {
+    std::ostringstream cmd_str;
+    cmd_str << "g++ -fPIC -shared -o " << kAkgKernelSo << " " << objs.str();
+    if (std::system(cmd_str.str().c_str()) == 0) {
       return true;
     }
   }
   return false;
+}
+
+bool CpuKernelBuilder::GenerateAkgKernelNodes(const FuncGraphPtr &func_graph, ParameterPtr *param_ptr) {
+  MS_CHECK_TRUE_RET(func_graph != nullptr, false);
+  auto param_node = func_graph->add_parameter();
+  MS_CHECK_TRUE_RET(param_node != nullptr, false);
+  param_node->set_name(kAkgKernelSo);
+  auto akg_fd = open(kAkgKernelSo, O_RDONLY);
+  struct stat sb;
+  if (akg_fd < 0) {
+    MS_LOG(ERROR) << "open " << kAkgKernelSo << " failed.";
+    return false;
+  }
+  if (fstat(akg_fd, &sb) == -1) {
+    MS_LOG(ERROR) << "fstat " << kAkgKernelSo << " failed.";
+    return false;
+  }
+  auto akg_mmap = mmap(NULL, sb.st_size, PROT_READ, MAP_SHARED, akg_fd, 0);
+  if (akg_mmap == nullptr) {
+    MS_LOG(ERROR) << "mmap " << kAkgKernelSo << " failed.";
+    return false;
+  }
+  close(akg_fd);
+  auto tensor_info = lite::CreateTensorInfo(akg_mmap, sb.st_size, {sb.st_size}, kNumberTypeUInt8);
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "Create tensor info failed";
+    return false;
+  }
+  munmap(akg_mmap, sb.st_size);
+  auto status = lite::InitParameterFromTensorInfo(param_node, tensor_info);
+  if (status != lite::RET_OK) {
+    MS_LOG(ERROR) << "init parameter from tensor info failed";
+    return false;
+  }
+  *param_ptr = param_node;
+  return true;
 }
 }  // namespace mindspore::graphkernel
