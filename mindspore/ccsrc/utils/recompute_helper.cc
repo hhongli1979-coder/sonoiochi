@@ -296,6 +296,9 @@ std::vector<AnfNodePtr> GetFirstTargetInputs(const std::vector<CNodePtr> &origin
         }
         GetNewFirstTargetInputs(recompute_input_border_bprop_nodes, push_func, &first_target_inputs);
       }
+      if (first_target_inputs.empty()) {
+        (void)first_target_inputs.emplace_back(input);
+      }
     }
     if (!first_target_inputs.empty()) {
       break;
