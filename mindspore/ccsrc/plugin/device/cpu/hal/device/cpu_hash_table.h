@@ -18,18 +18,34 @@
 
 #include <shared_mutex>
 #include <unordered_map>
+#include <random>
+#include <vector>
+#include <string>
 
 #include "runtime/device/hash_table.h"
 #include "plugin/device/cpu/hal/hardware/cpu_memory_pool.h"
+#include "include/common/random.h"
 
 namespace mindspore {
 namespace device {
 namespace cpu {
+constexpr static size_t kImportTensorNum = 3;
+constexpr static char kNormalDistribution[] = "normal";
+constexpr static char kZerosDistribution[] = "zeros";
+constexpr static char kOnesDistribution[] = "ones";
+
+using DataType = float;
+using Generator = random::Philox;
+using NormalDistribution = random::NormalDistribution<double>;
+using ConstantDistribution = random::ConstantDistribution<DataType>;
+
 // A hash table base on the host side cpu.
 template <typename Key, typename Value>
 class CPUHashTable : public HashTable<Key, Value> {
  public:
   explicit CPUHashTable(size_t value_dim);
+  CPUHashTable(size_t value_dim, const std::string &initializer);
+  CPUHashTable(size_t value_dim, const Value &default_value);
   ~CPUHashTable() override;
 
   // Initialize the resources (e.g. device context) needed by this hash table.
@@ -68,6 +84,19 @@ class CPUHashTable : public HashTable<Key, Value> {
   // Free host memory to dynamic memory pool.
   void FreeMemory(void *ptr) const;
 
+  bool InsertDefaultValue(const Key *keys, size_t key_num, const Value *value, void *);
+
+  template <typename T, typename Generator, typename Distribution, typename... Args>
+  void GenerateRandoms(std::uint64_t seed, size_t skip, T *buf, size_t size, Args... args) {
+    MS_EXCEPTION_IF_NULL(buf);
+    Generator gen(seed);
+    gen.discard(skip);
+    Distribution dis{args...};
+    for (size_t i = 0; i < size; ++i) {
+      buf[i] = T(dis(gen));
+    }
+  }
+
   // The key-value style elements stored in this hash table.
   std::unordered_map<Key, Value *> values_;
 
@@ -79,6 +108,9 @@ class CPUHashTable : public HashTable<Key, Value> {
   size_t value_dim_;
   size_t value_size_;
 
+  // These two augments are set for padding the missing keys.
+  std::string initializer_;
+  Value default_value_;
   // The flag records whether the elements of the hash table have changed since the last export, true means that there
   // has been a change.
   bool is_dirty_{true};
