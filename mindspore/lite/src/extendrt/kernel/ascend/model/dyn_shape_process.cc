@@ -82,7 +82,6 @@ bool DynShapeProcess::CheckAndGetDynamicDims(const std::vector<ShapeVector> &new
     MS_LOG(ERROR) << "Input parameter dynamic dims cannot be nullptr";
     return false;
   }
-  MS_LOG(ERROR) << "new_shapes: " << new_shapes;
   if (!CheckDynamicDims(new_shapes)) {
     return false;
   }
@@ -244,7 +243,6 @@ bool DynShapeProcess::GetRealDynamicDims(const std::vector<ShapeVector> &new_sha
     MS_LOG(INFO) << "dynamic dim: " << dims[i];
     dynamic_dims->dims[i] = dims[i];
   }
-  MS_LOG(ERROR) << "== GetRealDynamicDims end ==";
   return true;
 }
 

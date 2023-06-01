@@ -22,6 +22,7 @@
 #include "common/log_adapter.h"
 #include "src/common/utils.h"
 #include "src/common/log_util.h"
+#include "extendrt/kernel/ascend/model/device_memory_allocator.h"
 
 namespace mindspore::kernel {
 namespace acl {
@@ -30,7 +31,7 @@ constexpr size_t kBatchSizeNum = 1;
 constexpr size_t kImageSizeHwNum = 2;
 constexpr size_t kMaxSharedMem = 10179869184;
 constexpr size_t kByteSize = 1024;
-std::mutex mtx_acl_allocator_;
+std::mutex mtx_share_work_mem_;
 }  // namespace
 static TypeId TransToDataType(aclDataType data_type) {
   static const std::map<aclDataType, enum TypeId> data_type_map = {
@@ -47,27 +48,6 @@ static TypeId TransToDataType(aclDataType data_type) {
   } else {
     return it->second;
   }
-}
-
-AclAllocator *AclAllocator::GetInstance() {
-  std::unique_lock<std::mutex> l(mtx_acl_allocator_);
-  static AclAllocator instance;
-  return &instance;
-}
-
-std::pair<void *, size_t> AclAllocator::GetShareMem(size_t shared_mem_size) {
-  std::unique_lock<std::mutex> l(mtx_acl_allocator_);
-  if (first_) {
-    first_ = false;
-    work_size_ = shared_mem_size;
-    auto acl_ret = aclrtMalloc(&work_addr_, work_size_, ACL_MEM_MALLOC_NORMAL_ONLY);
-    if (acl_ret != ACL_ERROR_NONE) {
-      MS_LOG(ERROR) << "aclrtMalloc failed, error_ret = " << acl_ret;
-      return std::make_pair(nullptr, 0);
-    }
-    return std::make_pair(work_addr_, work_size_);
-  }
-  return std::make_pair(work_addr_, work_size_);
 }
 
 static std::string ShapeToString(const std::vector<int64_t> &shape) {
@@ -414,7 +394,7 @@ bool ModelProcess::CreateDataBuffer(void **data_mem_buffer, size_t buffer_size, 
       return false;
     }
     if (!is_run_on_device_) {
-      ret = aclrtMalloc(data_mem_buffer, buffer_size, ACL_MEM_MALLOC_NORMAL_ONLY);
+      ret = aclrtMalloc(data_mem_buffer, buffer_size, ACL_MEM_MALLOC_HUGE_FIRST);
       if (ret != ACL_ERROR_NONE) {
         MS_LOG(ERROR) << "Malloc device buffer failed , buffer size " << buffer_size;
         return false;
@@ -512,7 +492,7 @@ bool ModelProcess::Load(const void *om_data, size_t om_data_size) {
       MS_LOG(ERROR) << "work size is wrong, work size: " << work_size << " | malloc size: " << mem_pair.second;
       return false;
     }
-    acl_ret = aclrtMalloc(&weight_ptr_, weight_size, ACL_MEM_MALLOC_NORMAL_ONLY);
+    acl_ret = aclrtMalloc(&weight_ptr_, weight_size, ACL_MEM_MALLOC_HUGE_FIRST);
     if (acl_ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "aclrtMalloc failed, error_ret = " << acl_ret;
       return false;
@@ -975,8 +955,7 @@ bool ModelProcess::PredictFromHost(const std::vector<KernelTensorPtr> &inputs,
     struct timeval start_time;
     struct timeval end_time;
     (void)gettimeofday(&start_time, nullptr);
-    std::unique_lock<std::mutex> l(mtx_acl_allocator_);
-    MS_LOG(ERROR) << "=== aclmdlExecute start ====";
+    std::unique_lock<std::mutex> l(mtx_share_work_mem_);
     acl_ret = aclmdlExecute(model_id_, inputs_, outputs_);
     (void)gettimeofday(&end_time, nullptr);
     constexpr uint64_t kUSecondInSecond = 1000000;
@@ -985,10 +964,8 @@ bool ModelProcess::PredictFromHost(const std::vector<KernelTensorPtr> &inputs,
       (kUSecondInSecond * static_cast<uint64_t>(start_time.tv_sec) + static_cast<uint64_t>(start_time.tv_usec));
     MS_LOG(INFO) << "Model execute in " << cost << " us";
   } else {
-    std::unique_lock<std::mutex> l(mtx_acl_allocator_);
-    MS_LOG(ERROR) << "=== aclmdlExecute start ====";
+    std::unique_lock<std::mutex> l(mtx_share_work_mem_);
     acl_ret = aclmdlExecute(model_id_, inputs_, outputs_);
-    MS_LOG(ERROR) << "=== aclmdlExecute end ====";
   }
   if (acl_ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Execute Model Failed, ret = " << acl_ret;

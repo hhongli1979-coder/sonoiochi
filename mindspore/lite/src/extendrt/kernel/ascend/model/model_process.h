@@ -45,22 +45,6 @@ struct AclTensorInfo {
   std::string name;
 };
 
-class AclAllocator {
- public:
-  static AclAllocator *GetInstance();
-  ~AclAllocator() {
-    aclrtFree(work_addr_);
-    work_addr_ = nullptr;
-  }
-
-  std::pair<void *, size_t> GetShareMem(size_t shared_mem_size);
-
- private:
-  bool first_ = true;
-  void *work_addr_ = nullptr;
-  size_t work_size_ = 0;
-};
-
 class ModelProcess {
  public:
   explicit ModelProcess(const AclModelOptionsPtr &options) : options_(options) {}
