@@ -125,18 +125,13 @@ static inline bool UseDynamicCluster() {
   return !common::GetEnv("MS_ROLE").empty();
 }
 
-static inline bool UseHcclOpSink() {
-  // If environment variable 'HCCL_OP_SINK' is set, we consider this process should use 'HcclCommInitRootInfo' type of
-  // methods, which could be used in kernel-by-kernel and pynative mode as well.
-  return !common::GetEnv("HCCL_OP_SINK").empty();
-}
-
 // UseDynamicCluster or UseMPI. If false, means use rank table file.
 static inline bool UseHostCollective() { return common::UseDynamicCluster() || common::UseMPI(); }
 
 static inline bool UseHcclCM() {
-  // When using dynamic cluster and 'HCCL_SINGLE_OP' env is not set, we use hccl's CM envs to initialize hccl.
-  return common::UseDynamicCluster() && common::UseHcclOpSink();
+  // If environment variable 'MS_HCCL_CM_INIT' is set, we consider this process should use 'HcclCommInitRootInfo' type
+  // of methods, which could be used in kernel-by-kernel and pynative mode as well.
+  return common::UseDynamicCluster() && common::GetEnv("MS_HCCL_CM_INIT") == "1";
 }
 
 template <typename T>
