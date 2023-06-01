@@ -223,6 +223,7 @@ class Profiler:
         self._sync_enable = True
         self._stop_time = 0
         self._dynamic_status = False
+        self._profile_framework = "all"
         self._msprof_enable = os.getenv("PROFILER_SAMPLECONFIG")
         if self._msprof_enable:
             return
@@ -516,7 +517,7 @@ class Profiler:
         self._profile_communication = options.get('profile_communication')
         self._op_time = options.get('op_time')
         self._device_target = context.get_context("device_target").lower()
-        self._profile_framework = options.get('profile_framework')
+        self._profile_framework = options.get('profile_framework', 'all')
         self._profiler_manager = c_expression.ProfilerManager.get_instance()
         self._cpu_profiler = c_expression.Profiler.get_instance("CPU")
         if self._data_process:
@@ -626,7 +627,7 @@ class Profiler:
             "l2_cache": self._l2_cache,
             "parallel_strategy": "on" if self._parallel_strategy else "off",
             "op_time": "on" if self._op_time else "off",
-            "profile_framework": self.profile_framework
+            "profile_framework": self._profile_framework
         }
 
         return profiling_options

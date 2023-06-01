@@ -247,7 +247,7 @@ bool ProfilerManager::NeedCollectHostMemory() const {
   return profile_framework_ == "memory" || profile_framework_ == "time";
 }
 
-bool CollectHostInfo(std::string module_name, std::string event, int stage, int level, int profile_framework, int start_end,
+bool CollectHostInfo(std::string module_name, std::string event, std::string stage, int level, int profile_framework, int start_end,
                      std::map<std::string, std::string> custom_info) {
   auto profiler_manager = profiler::ProfilerManager::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_manager);

@@ -191,7 +191,8 @@ def combine_profile_options(profiling_options):
         "data_process": profiling_options.get("data_process", True),
         "timeline_limit": profiling_options.get("timeline_limit", 500),
         "parallel_strategy": profiling_options.get("parallel_strategy", True),
-        'op_time': profiling_options.get("op_time", True)
+        'op_time': profiling_options.get("op_time", True),
+        'profile_framework': profiling_options.get("profile_framework", "all")
     }
     combine_options = parse_profiling_args(config_options)
     if combine_options.get("start"):

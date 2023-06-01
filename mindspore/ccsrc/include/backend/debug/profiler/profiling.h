@@ -155,10 +155,10 @@ class BACKEND_EXPORT Profiler {
   static std::map<std::string, std::shared_ptr<Profiler>> &GetInstanceMap();
 };
 
-bool CollectHostInfo(std::string module_name, std::string event, int stage, int level, int profile_framework,
+BACKEND_EXPORT bool CollectHostInfo(std::string module_name, std::string event, std::string stage, int level, int profile_framework,
                      int start_end, std::map<std::string, std::string> custom_info);
 
-void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::string &output_path);
+BACKEND_EXPORT void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::string &output_path);
 
 }  // namespace profiler
 }  // namespace mindspore
