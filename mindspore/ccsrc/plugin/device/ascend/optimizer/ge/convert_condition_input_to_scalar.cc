@@ -22,7 +22,7 @@
 
 namespace mindspore {
 namespace opt {
-constexpr auto cond_input_index = 1;
+constexpr auto kCondInputIndex = 1;
 
 const BaseRef ConvertCondInputToScalar::DefinePattern() const {
   VarPtr x1 = std::make_shared<Var>();
@@ -36,7 +36,7 @@ const AnfNodePtr ConvertCondInputToScalar::Process(const FuncGraphPtr &funcGraph
   MS_EXCEPTION_IF_NULL(nodePtr);
   auto cnode = nodePtr->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  auto cond_input = cnode->input(cond_input_index);
+  auto cond_input = cnode->input(kCondInputIndex);
   MS_EXCEPTION_IF_NULL(cond_input);
   auto shape = common::AnfAlgo::GetOutputInferShape(cond_input, 0);
   if (shape.empty()) {
@@ -64,7 +64,7 @@ const AnfNodePtr ConvertCondInputToScalar::Process(const FuncGraphPtr &funcGraph
   common::AnfAlgo::SetOutputInferTypeAndShape({type_id}, {std::vector<int64_t>()}, reduce_any_node.get());
   common::AnfAlgo::SetNodeAttr(kAttrKeepDims, MakeValue(false), reduce_any_node);
   reduce_any_node->set_scope(cond_input->scope());
-  common::AnfAlgo::SetNodeInput(cnode, reduce_any_node, cond_input_index - 1);
+  common::AnfAlgo::SetNodeInput(cnode, reduce_any_node, kCondInputIndex - 1);
   MS_LOG(DEBUG) << "Insert ReduceAny for not-scalar condition input, node: " << reduce_any_node->fullname_with_scope();
   return nodePtr;
 }
