@@ -526,7 +526,7 @@ FuncGraphPtr FuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, const Ab
   if (iter == func_graph_cache_.end()) {
     auto fg = func_graph();
     MS_EXCEPTION_IF_NULL(fg);
-    FuncGraphPtr generated_graph = fg->GenerateFuncGraph(args_abs_list);
+    FuncGraphPtr generated_graph = fg->GenerateGraph(args_abs_list);
     func_graph_cache_[args_abs_list] = generated_graph;
     MS_LOG(DEBUG) << "Generate special instance of function graph: " << ToString()
                   << ", special function: " << generated_graph->ToString() << ", args: " << ArgsToString(args_abs_list);
