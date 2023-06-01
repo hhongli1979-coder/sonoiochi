@@ -207,6 +207,7 @@
 #include "plugin/device/ascend/hal/hardware/ge_utils.h"
 #include "plugin/device/ascend/optimizer/ge/getnext_for_ge.h"
 #include "plugin/device/ascend/optimizer/ge/add_depend_for_all_gather.h"
+#include "plugin/device/ascend/optimizer/ge/convert_data_depend_to_control_depend.h"
 
 namespace mindspore {
 namespace opt {
@@ -812,6 +813,9 @@ PassManagerPtr GetAscendUnifyMindIRPassManager() {
   unify_mindir_pm->AddPass(std::make_shared<TensorScatterMinFission>());
   // just rename primitive name
   unify_mindir_pm->AddPass(std::make_shared<opt::AscendMindIROpAdapter>());
+
+  unify_mindir_pm->AddPass(std::make_shared<opt::ConvertDataDependToControlDepend>());
+  unify_mindir_pm->AddPass(std::make_shared<opt::DropoutGenMaskFusion>());
 
   return unify_mindir_pm;
 }
