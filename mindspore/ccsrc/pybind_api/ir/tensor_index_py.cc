@@ -1573,7 +1573,6 @@ py::object TensorIndex::SetItemByTensor(const ShapeVector &data_shape, bool is_p
   const TensorPtr &index = tensor_index.tensor();
   int64_t data_dims = SizeToLong(data_shape.size());
   MS_EXCEPTION_IF_NULL(index);
-  bool format_index_tensor = false;
   ValueTransferType tensor_update_type = ValueTransferType::kTensorScatterUpdate;
   py::array np_index;
   if (CheckTypeIsInstance(py_value_type, {TensorIndexType::Float, TensorIndexType::Integer, TensorIndexType::Boolean,
@@ -1593,44 +1592,9 @@ py::object TensorIndex::SetItemByTensor(const ShapeVector &data_shape, bool is_p
                               py::make_tuple(py::none()));
       }
     } else {
-      ShapeVector index_shape = index->shape();
-      np_index = TensorPy::SyncAsNumpy(*index);
-      if (index_shape.empty()) {
-        np_index = TensorIndex::np_module_.attr("expand_dims")(np_index, -1);
-        index_shape.emplace_back(1);
-      }
-      ShapeVector updates_shape = index_shape;
-      updates_shape.insert(updates_shape.end(), data_shape.begin() + 1, data_shape.end());
-      if (py_value_type != TensorIndexType::Tensor) {
-        value_transfer_types.emplace_back(static_cast<int>(ValueTransferType::kNumberToTensor));
-      } else {
-        value_transfer_types.emplace_back(static_cast<int>(ValueTransferType::kCast));
-      }
-      value_transfer_args.emplace_back(py::none());
-      value_transfer_types.emplace_back(static_cast<int>(ValueTransferType::kBroadCast));
-      value_transfer_args.emplace_back(VectorToPyTuple(updates_shape));
-      if (data_shape.empty()) {
-        MS_EXCEPTION(TypeError) << "Cannot iterate over a scalar tensor.";
-      }
-      int64_t index_shape_dim = std::accumulate(index_shape.begin(), index_shape.end(), 1, std::multiplies<>());
-      if (index_shape_dim <= 1) {
-        int64_t first_val = data_shape[0];
-        np_index = TensorIndex::np_module_.attr("select")(
-          TensorIndex::np_module_.attr("less")(np_index, 0),
-          TensorIndex::np_module_.attr("add")(np_index, py::int_(first_val)), np_index);
-      } else {
-        format_index_tensor = true;
-      }
-      np_index = TensorIndex::np_module_.attr("expand_dims")(np_index, -1);
-      index_shape.emplace_back(1);
-      constexpr int64_t min_index_shape_size = 2;
-      if (index_shape.size() < min_index_shape_size) {
-        auto np_expand_dims_method = TensorIndex::np_module_.attr("expand_dims");
-        np_index = np_expand_dims_method(np_index, 0);
-        value_transfer_types.emplace_back(static_cast<int>(ValueTransferType::kExpandDims));
-        value_transfer_args.emplace_back(py::int_(0));
-      }
-      tensor_update_type = is_parameter ? ValueTransferType::kScatterNdUpdate : ValueTransferType::kTensorScatterUpdate;
+      return py::make_tuple(
+        index, py::make_tuple(static_cast<int>(ValueTransferType::kByPass)), py::make_tuple(py::none()),
+        py::make_tuple(static_cast<int>(ValueTransferType::kSetitemByIntTensor)), py::make_tuple(py::none()));
     }
   } else if (py_value_type == TensorIndexType::Tuple || py_value_type == TensorIndexType::List) {
     value_transfer_types.emplace_back(static_cast<int>(ValueTransferType::kHandleSequenceValue));
@@ -1649,11 +1613,6 @@ py::object TensorIndex::SetItemByTensor(const ShapeVector &data_shape, bool is_p
   }
   std::vector<int> tensor_update_types{static_cast<int>(tensor_update_type)};
   std::vector<py::object> tensor_update_args{py::none()};
-  if (format_index_tensor) {
-    (void)tensor_update_types.insert(tensor_update_types.begin(),
-                                     static_cast<int>(ValueTransferType::kFormatIndexTensor));
-    (void)tensor_update_args.insert(tensor_update_args.begin(), py::make_tuple(0, data_shape[0]));
-  }
   return py::make_tuple(TensorPy::MakeTensor(TensorIndex::np_module_.attr("array")(np_index)),
                         VectorToPyTuple<int64_t>(value_transfer_types),
                         VectorToPyTuple<py::object>(value_transfer_args), VectorToPyTuple<int>(tensor_update_types),

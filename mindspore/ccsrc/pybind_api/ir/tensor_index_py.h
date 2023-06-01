@@ -64,6 +64,7 @@ enum class ValueTransferType {
   kFormatIndexTensor,
   kGetitemByBoolTensor,
   kSetitemByBoolTensor,
+  kSetitemByIntTensor,
   kRaiseIndexError
 };
 

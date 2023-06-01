@@ -77,7 +77,8 @@ class ValueTransferType(IntEnum):
     kFormatIndexTensor = 21
     kGetitemByBoolTensor = 22
     kSetitemByBoolTensor = 23
-    kRaiseIndexError = 24
+    kSetitemByIntTensor = 24
+    kRaiseIndexError = 25
 
 
 def data_update(transfer_types, args, data, new_index, value=None):
@@ -99,6 +100,8 @@ def data_update(transfer_types, args, data, new_index, value=None):
         if transfer_type == ValueTransferType.kReSetItemByIndex:
             data[new_index] = value
             return data
+        if transfer_type == ValueTransferType.kSetitemByIntTensor:
+            return _tensor_setitem_by_int_tensor_with_tensor(data, new_index, value)
         if transfer_type == ValueTransferType.kEmptyTensor:
             return handle_empty_tensor(arg, data)
         if transfer_type == ValueTransferType.kFormatIndexTensor:
