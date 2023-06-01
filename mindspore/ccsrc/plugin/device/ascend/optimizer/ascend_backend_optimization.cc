@@ -178,6 +178,7 @@
 #include "plugin/device/ascend/optimizer/mindir/quant_dtype_cast_adjust.h"
 #include "plugin/device/ascend/optimizer/mindir/fse_decode_adjust.h"
 #include "plugin/device/ascend/optimizer/mindir/trans_depend_value_to_int32.h"
+#include "plugin/device/ascend/optimizer/mindir/maketuple_depend_remover.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/padd_update_fusion.h"
 #include "backend/common/pass/adjust_depend_for_parallel_optimizer_recompute_all_gather.h"
 #include "backend/common/pass/gradients_allreduce_depend_last_send.h"
@@ -775,6 +776,7 @@ PassManagerPtr GetAscendUnifyMindIRPassManager() {
       unify_mindir_pm->AddPass(std::make_shared<opt::SparseSoftmaxCrossEntropyWithLogitsSplitInfer>());
     }
     unify_mindir_pm->AddPass(std::make_shared<opt::AddDependForAllGather>());
+    unify_mindir_pm->AddPass(std::make_shared<opt::MakeTupleDependRemover>());
   } else if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
     unify_mindir_pm->AddPass(std::make_shared<opt::MomentumUnifyOutput>());
     unify_mindir_pm->AddPass(std::make_shared<opt::DropoutAndDropoutGradUnifyMindIR>());
