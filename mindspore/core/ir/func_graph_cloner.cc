@@ -34,11 +34,6 @@
 // namespace to support intermediate representation definition
 namespace mindspore {
 namespace {
-NodeDebugInfoPtr CloneNodeDebugInfo(const DebugInfoPtr &debug_info) {
-  auto trace_info = std::make_shared<TraceCopy>(debug_info);
-  return std::make_shared<NodeDebugInfo>(std::move(trace_info));
-}
-
 GraphDebugInfoPtr CloneGraphDebugInfo(const GraphDebugInfoPtr &debug_info, const TraceInfoPtr &relation) {
   auto trace_info = relation->clone();
   trace_info->set_debug_info(debug_info);
@@ -84,10 +79,10 @@ void Cloner::CloneParameter(const AnfNodePtr &node, const FuncGraphPtr &target, 
   MS_EXCEPTION_IF_NULL(target);
   auto old_param = node->cast_ptr<Parameter>();
   MS_EXCEPTION_IF_NULL(old_param);
-  auto debug_info = CloneNodeDebugInfo(node->debug_info());
-  NodeReplaceGuard node_guard(std::make_shared<NodeCopyAction>(node));
-  auto new_param = (is_add ? target->add_parameter(std::move(debug_info))
-                           : std::make_shared<Parameter>(target, std::move(debug_info)));
+
+  NodeReplaceGuard node_guard(std::make_shared<NodeCopyAction>(node)->SetDebugInfoAction(
+    std::make_shared<NodeDebugInfoCopy>(node->debug_info())));
+  auto new_param = is_add ? target->add_parameter() : std::make_shared<Parameter>(target);
   new_param->set_abstract(old_param->abstract());
   new_param->set_name(old_param->name());
   if (old_param->has_default()) {
@@ -113,18 +108,18 @@ void Cloner::CloneCNode(const AnfNodePtr &node, const FuncGraphPtr &target) {
     debug_info = node->debug_info();
   }
 
+  NodeDebugInfoActionPtr debug_info_action = std::make_shared<NodeDebugInfoCopy>(node->debug_info());
   if (inline_call_node_debug_info_ != nullptr) {
     MS_LOG(DEBUG) << "Start move inlined node:" << node->DebugString();
-    debug_info = DebugInfo::UpdateInlineCNodeDebugInfo(inline_call_node_debug_info_, debug_info);
+    if (debug_info->isa<NodeDebugInfo>()) {
+      MS_LOG(INTERNAL_EXCEPTION) << "Unexpected debug info type, node:" << node->DebugString()
+                                 << ", debug info:" << debug_info->ToString();
+    }
+    debug_info_action =
+      std::make_shared<NodeDebugInfoInline>(debug_info->cast<NodeDebugInfoPtr>(), inline_call_node_debug_info_);
   }
-  auto cloned_debug_info = CloneNodeDebugInfo(debug_info);
-  NodeReplaceGuard node_guard(std::make_shared<NodeCopyAction>(node));
-  CNodePtr new_node = std::make_shared<CNode>(std::move(inputs), target, std::move(cloned_debug_info));
-  new_node->debug_info()->set_node(new_node);
-  auto node_debug_info = std::dynamic_pointer_cast<NodeDebugInfo>(debug_info);
-  if (node_debug_info != nullptr) {
-    node_debug_info->set_node(new_node);
-  }
+  NodeReplaceGuard node_guard(std::make_shared<NodeCopyAction>(node)->SetDebugInfoAction(debug_info_action));
+  CNodePtr new_node = std::make_shared<CNode>(std::move(inputs), target);
   new_node->CloneCNodeInfo(old_node);
   ScopePtr scope;
   if (this->update_info() != nullptr && this->update_info()->scope_ != nullptr) {
@@ -140,9 +135,9 @@ void Cloner::CloneValueNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto value_node = node->cast_ptr<ValueNode>();
   MS_EXCEPTION_IF_NULL(value_node);
-  auto debug_info = CloneNodeDebugInfo(node->debug_info());
-  NodeReplaceGuard node_guard(std::make_shared<NodeCopyAction>(node));
-  ValueNodePtr new_const = NewValueNode(GetValueNode(node), std::move(debug_info));
+  NodeReplaceGuard node_guard(std::make_shared<NodeCopyAction>(node)->SetDebugInfoAction(
+    std::make_shared<NodeDebugInfoCopy>(node->debug_info())));
+  ValueNodePtr new_const = NewValueNode(GetValueNode(node));
   ScopePtr scope = ((node->scope() == kDefaultScope) && (this->scope() != nullptr)) ? this->scope() : node->scope();
   new_const->set_scope(scope);
   new_const->set_abstract(node->abstract());
@@ -156,9 +151,9 @@ void Cloner::CloneFuncGraphValueNode(const AnfNodePtr &node, const FuncGraphPtr 
   auto value_node = node->cast_ptr<ValueNode>();
   MS_EXCEPTION_IF_NULL(value_node);
 
-  auto debug_info = CloneNodeDebugInfo(node->debug_info());
-  NodeReplaceGuard node_guard(std::make_shared<NodeCopyAction>(node));
-  ValueNodePtr new_const = NewValueNode(target, std::move(debug_info));
+  NodeReplaceGuard node_guard(std::make_shared<NodeCopyAction>(node)->SetDebugInfoAction(
+    std::make_shared<NodeDebugInfoCopy>(node->debug_info())));
+  ValueNodePtr new_const = NewValueNode(target);
   ScopePtr scope = ((node->scope() == kDefaultScope) && (this->scope() != nullptr)) ? this->scope() : node->scope();
   new_const->set_scope(scope);
   new_const->set_abstract(node->abstract());
@@ -355,9 +350,9 @@ void Cloner::CloneParameter(const ParameterPtr &param, const AnfNodePtr &node) c
 ParameterPtr Cloner::AddParameter(const FuncGraphPtr &func_graph, const AnfNodePtr &node, bool is_add) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
-  auto debug_info = CloneNodeDebugInfo(node->debug_info());
-  NodeReplaceGuard node_guard(std::make_shared<NodeCopyAction>(node));
-  ParameterPtr param = std::make_shared<Parameter>(func_graph, std::move(debug_info));
+  NodeReplaceGuard node_guard(std::make_shared<NodeCopyAction>(node)->SetDebugInfoAction(
+    std::make_shared<NodeDebugInfoCopy>(node->debug_info())));
+  ParameterPtr param = std::make_shared<Parameter>(func_graph);
   CloneParameter(param, node);
   if (is_add) {
     func_graph->add_parameter(param);
@@ -923,9 +918,9 @@ FuncGraphPtr TransformableClone(const FuncGraphPtr &func_graph, const TraceInfoP
   auto new_func_graph = std::make_shared<FuncGraph>(std::move(debug_info));
   for (auto &param : func_graph->parameters()) {
     MS_EXCEPTION_IF_NULL(param);
-    auto param_debug_info = CloneNodeDebugInfo(param->debug_info());
-    NodeReplaceGuard node_guard(std::make_shared<NodeCopyAction>(param));
-    auto new_param = new_func_graph->add_parameter(std::move(param_debug_info));
+    NodeReplaceGuard node_guard(std::make_shared<NodeCopyAction>(param)->SetDebugInfoAction(
+      std::make_shared<NodeDebugInfoCopy>(param->debug_info())));
+    auto new_param = new_func_graph->add_parameter();
     new_param->set_abstract(param->abstract());
   }
 

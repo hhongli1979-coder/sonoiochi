@@ -480,6 +480,8 @@ AutoGradCellImpl::AutoGradCellImpl(const std::vector<ValuePtr> &input_param_valu
     auto input_parameter = ad_param()->fg_->add_parameter();
     input_parameter->set_abstract(abs_list[i]);
     TraceGuard trace_guard(std::make_shared<TraceCopy>(input_parameter->debug_info()));
+    NodeReplaceGuard guard(std::make_shared<NodeCopyAction>(input_parameter)
+                             ->SetDebugInfoAction(std::make_shared<NodeDebugInfoCopy>(input_parameter->debug_info())));
     auto tape_parameter = ad_param()->tape_->add_parameter();
     tape_parameter->set_abstract(abs_list[i]);
 

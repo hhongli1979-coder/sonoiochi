@@ -696,10 +696,8 @@ void FuncGraphManager::MoveAllCNodeDropGraph(const FuncGraphPtr &source, const F
     }
     if (node->isa<CNode>()) {
       MS_LOG(DEBUG) << "Start move inlined node:" << node->DebugString();
-      auto new_debug_info = DebugInfo::UpdateInlineCNodeDebugInfo(call_node->debug_info(), node->debug_info());
-      auto node_new_debug_info = std::dynamic_pointer_cast<NodeDebugInfo>(new_debug_info);
-      node->set_debug_info(node_new_debug_info);
-      node_new_debug_info->set_node(node);
+      auto debug_info_action = std::make_shared<NodeDebugInfoInline>(node->debug_info(), call_node->debug_info());
+      node->set_debug_info(debug_info_action->DoAction());
     }
   }
 

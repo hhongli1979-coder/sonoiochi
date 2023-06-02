@@ -541,7 +541,8 @@ void Parser::GenerateArgsNodeForFunction(const FunctionBlockPtr &block, const py
         continue;
       }
     }
-    TraceGuard guard(GetLocation(args[i]));
+    NodeReplaceGuard guard(
+      std::make_shared<NodeAddAction>()->SetDebugInfoAction(std::make_shared<NodeDebugInfoNew>(GetLocation(args[i]))));
     auto para_node = std::make_shared<Parameter>(block_fg);
     MS_EXCEPTION_IF_NULL(para_node);
     para_node->set_name(arg_name);
@@ -749,8 +750,8 @@ FunctionBlockPtr Parser::ParseStatements(const FunctionBlockPtr &block, const py
     if (sub_block->func_graph()->get_return() != nullptr || sub_block->is_dead_block()) {
       // If break is not the last expr.
       if (i != count - 1) {
-        TraceGuard trace_guard(GetLocation(node_list[i + 1]));
-        MS_LOG(EXCEPTION) << "Dead code exist, please remove it.";
+        MS_LOG(EXCEPTION) << "Dead code exist, please remove it. Dead code is here:"
+                          << GetLocation(node_list[i + 1])->ToString();
       }
       // Skip statements after 'return' (or 'break', 'continue').
       break;

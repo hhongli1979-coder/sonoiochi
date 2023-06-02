@@ -64,6 +64,12 @@ void AnfNode::set_abstract(const AbstractBasePtr &abs) {
   abstract_ = abs;
 }
 
+void AnfNode::set_debug_info(const NodeDebugInfoPtr &debug_info) {
+  MS_EXCEPTION_IF_NULL(debug_info);
+  debug_info_ = debug_info;
+  debug_info_->set_node(shared_from_base<AnfNode>());
+}
+
 // namespace to support intermediate representation definition
 CNode::CNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph)
     : AnfNode(func_graph),

@@ -189,24 +189,12 @@ class MS_CORE_API AnfNode : public Base {
   /// \brief Obtain the debugging information of this AnfNode.
   ///
   /// \return The debugging information of this AnfNode.
-  NodeDebugInfoPtr debug_info() {
-    MS_EXCEPTION_IF_NULL(debug_info_);
-    if (debug_info_->get_node() == nullptr) {
-      debug_info_->set_node(shared_from_base<AnfNode>());
-    }
-    return debug_info_;
-  }
+  NodeDebugInfoPtr debug_info() { return debug_info_; }
 
   /// \brief Set the debugging information of this AnfNode.
   ///
   /// \return New debugging information.
-  void set_debug_info(const NodeDebugInfoPtr &debug_info) {
-    MS_EXCEPTION_IF_NULL(debug_info);
-    debug_info_ = debug_info;
-    if (debug_info_->get_node() == nullptr) {
-      debug_info_->set_node(shared_from_base<AnfNode>());
-    }
-  }
+  void set_debug_info(const NodeDebugInfoPtr &debug_info);
 
   /// \brief Obtain the type of the element in this AnfNode.
   ///
@@ -688,12 +676,6 @@ class MS_CORE_API Parameter final : public ANode {
   /// \param[in] func_graph The FuncGraph to which this Parameter belongs.
   explicit Parameter(const FuncGraphPtr &func_graph) : ANode(func_graph) {}
 
-  /// \brief Constructor.
-  ///
-  /// \param[in] func_graph The FuncGraph to which this Parameter belongs.
-  /// \param[in] debug_info The debug info to be used for this Parameter.
-  Parameter(const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info) : ANode(func_graph, std::move(debug_info)) {}
-
   /// \brief Destructor.
   ~Parameter() override = default;
   MS_DECLARE_PARENT(Parameter, ANode);
@@ -905,13 +887,6 @@ class MS_CORE_API ValueNode final : public ANode {
   ///
   /// \param[in] value The value of this ValueNode.
   explicit ValueNode(const ValuePtr &value) : value_(value) {}
-
-  /// \brief Constructor of ValueNode.
-  ///
-  /// \param[in] value The value of this ValueNode.
-  /// \param[in] debug_info The debug info to be used for this ValueNode.
-  ValueNode(const ValuePtr &value, NodeDebugInfoPtr &&debug_info)
-      : ANode(nullptr, std::move(debug_info)), value_(value) {}
 
   /// \brief Destructor.
   ~ValueNode() override = default;

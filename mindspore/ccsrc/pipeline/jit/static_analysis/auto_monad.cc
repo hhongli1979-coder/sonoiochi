@@ -1694,16 +1694,17 @@ class AutoMonadConverter {
 
   void AttachToOutput(const AnfNodePtr &node) const {
     auto output = GetGraphOutput();
-    TraceGuard guard(std::make_shared<TraceCopy>(output->debug_info()));
-    NodeReplaceGuard value_node_guard(std::make_shared<NodeAddAction>());
+    NodeReplaceGuard value_node_guard(
+      std::make_shared<NodeAddAction>()->SetDebugInfoAction(std::make_shared<NodeDebugInfoCopy>(output->debug_info())));
     auto depend = NewValueNode(prim::kPrimDepend);
-    NodeReplaceGuard cnode_guard(std::make_shared<NodeCopyAction>(output));
     // If isolated nodes dependencies exist.
     if (IsPrimitiveCNode(output, prim::kPrimDepend) &&
         IsPrimitiveCNode(output->cast<CNodePtr>()->input(kDependAttachNodeIndex), prim::kPrimStopGradient)) {
       // Insert new Depend node before isolated Depend node.
       auto isolated_depend = output->cast<CNodePtr>();
       auto &orig_output = isolated_depend->input(1);
+      NodeReplaceGuard cnode_guard(std::make_shared<NodeCopyAction>(output)->SetDebugInfoAction(
+        std::make_shared<NodeDebugInfoCopy>(output->debug_info())));
       auto state_depend = func_graph_->NewCNode({depend, orig_output, node});
       state_depend->set_abstract(orig_output->abstract());
       manager_->SetEdge(isolated_depend, 1, state_depend);

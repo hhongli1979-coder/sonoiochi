@@ -77,8 +77,8 @@ ParameterPtr CPUSession::CreateNewParameterFromParameter(const AnfNodePtr &anf, 
   auto graph_inputs = graph->MutableInputs();
   MS_EXCEPTION_IF_NULL(valid_inputs);
   MS_EXCEPTION_IF_NULL(graph_inputs);
-  TraceManager::DebugTrace(std::make_shared<TraceCopy>(anf->debug_info()));
-  NodeReplaceGuard node_guard(std::make_shared<NodeCopyAction>(anf));
+  NodeReplaceGuard node_guard(
+    std::make_shared<NodeCopyAction>(anf)->SetDebugInfoAction(std::make_shared<NodeDebugInfoCopy>(anf->debug_info())));
   ParameterPtr new_parameter = graph->NewParameter(anf->cast<ParameterPtr>());
   TraceManager::EndTrace();
   graph_inputs->push_back(new_parameter);

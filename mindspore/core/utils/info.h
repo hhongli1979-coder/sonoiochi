@@ -159,11 +159,83 @@ class MS_CORE_API TraceGuard {
   ~TraceGuard();
 };
 
-class MS_CORE_API NodeReplaceAction {
+class NodeDebugInfo;
+using NodeDebugInfoPtr = std::shared_ptr<NodeDebugInfo>;
+
+class MS_CORE_API NodeDebugInfoAction : public Base {
+ public:
+  NodeDebugInfoAction() = default;
+  ~NodeDebugInfoAction() = default;
+
+  virtual NodeDebugInfoPtr DoAction() {}
+  virtual std::string Dump() { return ""; }
+};
+
+class MS_CORE_API NodeDebugInfoNew : public NodeDebugInfoAction {
+ public:
+  explicit NodeDebugInfoNew(const LocationPtr &location);
+  ~NodeDebugInfoNew() = default;
+
+  NodeDebugInfoPtr DoAction() override;
+
+ private:
+  NodeDebugInfoPtr new_debug_info_
+};
+
+using NodeDebugInfoActionPtr = std::shared_ptr<NodeDebugInfoAction>;
+using NodeDebugInfoActionWeakPtr = std::weak_ptr<NodeDebugInfoAction>;
+
+class MS_CORE_API NodeDebugInfoCopy : public NodeDebugInfoAction {
+ public:
+  NodeDebugInfoCopy(const NodeDebugInfoPtr &old_debug_info) : old_debug_info_(old_debug_info){}
+  ~NodeDebugInfoCopy() = default;
+
+  NodeDebugInfoPtr DoAction() override;
+
+ private:
+  NodeDebugInfoPtr old_debug_info_;
+};
+
+class MS_CORE_API NodeDebugInfoMerge : public NodeDebugInfoAction {
+ public:
+  NodeDebugInfoMerge() = default;
+  ~NodeDebugInfoMerge() = default;
+
+  NodeDebugInfoPtr DoAction() override;
+};
+
+class MS_CORE_API NodeDebugInfoFusion : public NodeDebugInfoMerge {
+ public:
+  NodeDebugInfoFusion() = default;
+  ~NodeDebugInfoFusion() = default;
+};
+
+class MS_CORE_API NodeDebugInfoInline : public NodeDebugInfoMerge {
+ public:
+  NodeDebugInfoInline(const NodeDebugInfoPtr &inlined_node_debug_info, const NodeDebugInfoPtr &call_node_debug_info)
+      : inlined_node_debug_info_(inlined_node_debug_info), call_node_debug_info_(call_node_debug_info) {}
+  ~NodeDebugInfoInline() = default;
+  std::string Dump() override;
+  NodeDebugInfoPtr DoAction() override;
+
+ private:
+  NodeDebugInfoPtr inlined_node_debug_info_;
+  NodeDebugInfoPtr call_node_debug_info_;
+};
+
+class MS_CORE_API NodeReplaceAction : public Base {
  public:
   NodeReplaceAction() = default;
   ~NodeReplaceAction() = default;
+
   virtual void DoAction(AnfNode *new_node) {}
+  virtual std::shared_ptr<NodeReplaceAction> SetDebugInfoAction(const NodeDebugInfoActionPtr &debug_info_action) {
+    debug_info_action_ = debug_info_action;
+    return shared_from_base<NodeReplaceAction>();
+  }
+
+ protected:
+  NodeDebugInfoActionPtr debug_info_action_;
 };
 
 using NodeReplaceActionPtr = std::shared_ptr<NodeReplaceAction>;
@@ -183,6 +255,17 @@ class MS_CORE_API NodeCopyAction : public NodeReplaceAction {
  private:
   AnfNodePtr old_node_;
 };
+//
+// class MS_CORE_API NodeInlineAction : public NodeReplaceAction {
+// public:
+//  explicit NodeInlineAction(const AnfNodePtr &child_node, const AnfNodePtr &call_node);
+//  ~NodeInlineAction() = default;
+//  void DoAction(AnfNode *new_node) override;
+//
+// private:
+//  AnfNodePtr child_node_;
+//  AnfNodePtr call_node_;
+//};
 
 class MS_CORE_API NodeReplaceGuard {
  public:
@@ -194,7 +277,7 @@ class MS_CORE_API NodeReplaceGuard {
 };
 
 /// \brief DebugInfo defines information for debug trace.
-class MS_CORE_API DebugInfo {
+class MS_CORE_API DebugInfo : public Base {
  public:
   /// \brief Construct a default DebugInfo.
   DebugInfo() : DebugInfo("") {}
@@ -263,6 +346,7 @@ class MS_CORE_API DebugInfo {
   virtual std::string get_python_func_belonged() { return ""; }
 
   virtual DebugInfoPtr Copy() const;
+  virtual std::string DumpSourceLines() const { return ""; }
   static void DebugInfoCopy(const DebugInfo *src_debug_info, DebugInfo *dst_debug_info);
 
   bool inlined() const { return inlined_; }
@@ -288,6 +372,8 @@ class MS_CORE_API NodeDebugInfo : public DebugInfo {
     }
   }
 
+  explicit NodeDebugInfo(const LocationPtr &location);
+
   /// \brief Construct NodeDebugInfo with a given name.
   ///
   /// \param[in] name the name of the NodeDebugInfo.
@@ -297,6 +383,8 @@ class MS_CORE_API NodeDebugInfo : public DebugInfo {
       py_func_belonged_ = top->func_name();
     }
   }
+
+  explicit NodeDebugInfo(const NodeDebugInfoActionPtr &trans_action) : trans_action_(trans_action) {}
 
   /// \brief Construct NodeDebugInfo with the given trace info.
   ///
@@ -327,12 +415,13 @@ class MS_CORE_API NodeDebugInfo : public DebugInfo {
 
   DebugInfoPtr Copy() const override;
 
+  std::string DumpSourceLines() const override;
+
  private:
   AnfNodeWeakPtr node_;
   std::string py_func_belonged_;
+  NodeDebugInfoActionPtr trans_action_{nullptr};
 };
-
-using NodeDebugInfoPtr = std::shared_ptr<NodeDebugInfo>;
 
 class MS_CORE_API GraphDebugInfo : public DebugInfo {
  public:

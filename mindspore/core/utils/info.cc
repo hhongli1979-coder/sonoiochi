@@ -293,10 +293,24 @@ std::string NodeDebugInfo::debug_name() {
   return name_;
 }
 
+NodeDebugInfo::NodeDebugInfo(const LocationPtr &location) {
+  location_ = location;
+}
+
 DebugInfoPtr NodeDebugInfo::Copy() const {
   auto new_debug_info = std::make_shared<NodeDebugInfo>();
   DebugInfoCopy(this, new_debug_info.get());
   return new_debug_info;
+}
+
+std::string NodeDebugInfo::DumpSourceLines() const {
+  if (trans_action_ == nullptr) {
+    MS_EXCEPTION_IF_NULL(location_);
+    return {location_->ToString(kSourceLineTipDiscard)};
+  }
+  // If action exist, Dump action.
+  auto real_debug_info = trans_action_->Dump();
+  return real_debug_info;
 }
 
 std::string GraphDebugInfo::debug_name() {
@@ -378,9 +392,53 @@ TraceGuard::TraceGuard(const DebugInfoPtr &debug_info, const TraceInfoPtr &trace
   TraceManager::DebugTrace(debug_info, trace_info);
 }
 
+NodeDebugInfoNew::NodeDebugInfoNew(const LocationPtr &location) {
+  new_debug_info_ = std::make_shared<NodeDebugInfo>(location);
+}
+
+std::shared_ptr<NodeDebugInfo> NodeDebugInfoNew::DoAction() {
+  return new_debug_info_;
+}
+
+std::shared_ptr<NodeDebugInfo> NodeDebugInfoCopy::DoAction() {
+  auto new_debug_info = old_debug_info_->Copy();
+  return new_debug_info->cast<NodeDebugInfoPtr>();
+}
+
+std::shared_ptr<NodeDebugInfo> NodeDebugInfoMerge::DoAction() {
+  return std::make_shared<NodeDebugInfo>(shared_from_base<NodeDebugInfoMerge>());
+}
+
+std::shared_ptr<NodeDebugInfo> NodeDebugInfoInline::DoAction() {
+  auto new_debug_info = std::make_shared<NodeDebugInfo>(shared_from_base<NodeDebugInfoInline>());
+  new_debug_info->set_location(inlined_node_debug_info_->location());
+  new_debug_info->set_name(inlined_node_debug_info_->name());
+  return new_debug_info;
+}
+
+std::string NodeDebugInfoInline::Dump() {
+  std::ostringstream buffer;
+  // Print call node code line
+  buffer << call_node_debug_info_->DumpSourceLines() << "\n";
+  buffer << "inlined:" <<  inlined_node_debug_info_->DumpSourceLines() << "\n";
+  return buffer.str();
+}
+
 NodeCopyAction::NodeCopyAction(const AnfNodePtr &old_node) { old_node_ = old_node; }
 
-void NodeCopyAction::DoAction(AnfNode *new_node) { new_node->SetUniqueIdThroughCopy(old_node_->UniqueIdThroughCopy()); }
+void NodeCopyAction::DoAction(AnfNode *new_node) {
+  new_node->SetUniqueIdThroughCopy(old_node_->UniqueIdThroughCopy());
+  new_node->set_debug_info(debug_info_action_->DoAction());
+}
+//
+//NodeInlineAction::NodeInlineAction(const AnfNodePtr &child_node, const AnfNodePtr call_node) {
+//  child_node_ = child_node;
+//  call_node_ = call_node;
+//}
+//
+//void NodeInlineAction::DoAction(AnfNode *new_node) {
+//
+//}
 
 NodeReplaceGuard::NodeReplaceGuard(const NodeReplaceActionPtr &action) {
   (void)node_action_stack_.emplace_back(action);
