@@ -146,7 +146,7 @@ bool GkUtils::IsKeepBasicNode(const AnfNodePtr &node) {
   if (prim->HasAttr("primitive_target") && GetValue<std::string>(prim->GetAttr("primitive_target")) != target) {
     return true;
   }
-  if (GraphKernelFlags::GetInstance().kernel_generator != "Bisheng") {
+  if (GraphKernelFlags::GetInstance().kernel_generator != "MLIR") {
     // dynamic shape nodes is not supported yet.
     if (common::AnfAlgo::IsDynamicShape(node)) {
       return true;
