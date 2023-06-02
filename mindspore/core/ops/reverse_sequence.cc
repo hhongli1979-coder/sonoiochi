@@ -71,6 +71,10 @@ abstract::ShapePtr ReverseSequenceInferShape(const PrimitivePtr &primitive,
     return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
   }
   auto seq_lengths_shape = seq_lengths_shape_ptr->shape();
+  if (IsDynamicShape(seq_lengths_shape)) {
+    std::vector<int64_t> res(seq_lengths_shape.size(), abstract::Shape::kShapeDimAny);
+    return std::make_shared<abstract::Shape>(res);
+  }
 
   auto seq_dim_ptr = primitive->GetAttr("seq_dim");
   MS_EXCEPTION_IF_NULL(seq_dim_ptr);

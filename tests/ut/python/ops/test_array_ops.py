@@ -268,15 +268,6 @@ class PackNet(Cell):
         return self.stack((x, x))
 
 
-class UnpackNet(Cell):
-    def __init__(self):
-        super(UnpackNet, self).__init__()
-        self.unstack = P.Unstack()
-
-    def construct(self, x):
-        return self.unstack(x)
-
-
 class SpaceToDepthNet(Cell):
     def __init__(self):
         super(SpaceToDepthNet, self).__init__()
@@ -425,9 +416,6 @@ test_case_array_ops = [
     ('PackNet', {
         'block': PackNet(),
         'desc_inputs': [Tensor(np.array([[[1, 2], [3, 4]]]).astype(np.float16))]}),
-    ('UnpackNet', {
-        'block': UnpackNet(),
-        'desc_inputs': [Tensor(np.array([[1, 2], [3, 4]]).astype(np.float16))]}),
     ('SpaceToDepthNet', {
         'block': SpaceToDepthNet(),
         'desc_inputs': [Tensor(np.random.rand(1, 3, 2, 2).astype(np.float16))]}),

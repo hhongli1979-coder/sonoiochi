@@ -65,7 +65,15 @@ abstract::ShapePtr SoftShrinkGradInferShape(const PrimitivePtr &primitive,
   (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num,
                                            primitive->name());
   auto input_grad_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  if (IsDynamicShape(input_grad_shape)) {
+    std::vector<int64_t> res(input_grad_shape.size(), abstract::Shape::kShapeDimAny);
+    return std::make_shared<abstract::Shape>(res);
+  }
   auto input_x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
+  if (IsDynamicShape(input_x_shape)) {
+    std::vector<int64_t> res(input_x_shape.size(), abstract::Shape::kShapeDimAny);
+    return std::make_shared<abstract::Shape>(res);
+  }
   auto prim_name = primitive->name();
   CheckAndConvertUtils::Check("input_grad_shape", input_grad_shape, kEqual, input_x_shape, prim_name, TypeError);
   return std::make_shared<abstract::Shape>(input_grad_shape);
