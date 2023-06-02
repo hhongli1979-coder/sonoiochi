@@ -401,13 +401,16 @@ Status ModelImpl::Build(const std::vector<std::shared_ptr<ModelImpl>> &model_imp
       return ret;
     }
   }
-  // warm up
-  MS_LOG(INFO) << "Start to warm-up to compile graph, model paths: " << model_paths;
-  for (auto &model : model_impls) {
-    ret = model->Warmup();
-    if (ret != kSuccess) {
-      MS_LOG(ERROR) << "Failed to compile graph, model paths: " << model_paths;
-      return ret;
+  auto warmup_flag = common::GetEnv("GE_WARM_UP");
+  if (warmup_flag != "0") {
+    // warm up
+    MS_LOG(INFO) << "Start to warm-up to compile graph, model paths: " << model_paths;
+    for (auto &model : model_impls) {
+      ret = model->Warmup();
+      if (ret != kSuccess) {
+        MS_LOG(ERROR) << "Failed to compile graph, model paths: " << model_paths;
+        return ret;
+      }
     }
   }
   MS_LOG(INFO) << "Compile graph success, model paths: " << model_paths;

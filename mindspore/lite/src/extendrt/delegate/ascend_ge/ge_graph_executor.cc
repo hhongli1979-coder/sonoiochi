@@ -258,7 +258,15 @@ bool GeGraphExecutor::AddGraph(const transform::DfGraphPtr &graph, const std::ma
     return false;
   }
   auto graph_id = GetNextGraphIdx();
-  auto ge_status = ge_session_->AddGraph(static_cast<uint32_t>(graph_id), *(graph), options);
+  std::map<std::string, std::string> new_options = options;
+  auto option_it = config_infos_.find("ge_graph_options_" + std::to_string(graph_id));
+  if (option_it != config_infos_.end()) {
+    for (auto &item : option_it->second) {
+      new_options[item.first] = item.second;
+      MS_LOG(INFO) << "Update graph " << graph_id << " option " << item.first << " to " << item.second;
+    }
+  }
+  auto ge_status = ge_session_->AddGraph(static_cast<uint32_t>(graph_id), *(graph), new_options);
   if (ge_status != ge::GRAPH_SUCCESS) {
     MS_LOG(ERROR) << "Call GE AddGraph Failed, ret is: " << ge_status;
     return false;
