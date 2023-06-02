@@ -60,6 +60,7 @@ void UpdateDumpFlagAndDebugInfo(const CNodePtr &node, const std::vector<AnfNodeP
   }
 
   node->AddFusedDebugInfoList(orig_real_cnodes);
+
 }
 }  // namespace
 
