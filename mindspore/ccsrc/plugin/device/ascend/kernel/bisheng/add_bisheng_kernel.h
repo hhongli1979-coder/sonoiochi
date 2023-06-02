@@ -40,6 +40,10 @@ class AddBishengKernel : public BiShengKernelMod {
     return kernel_func_(this, inputs, workspace, outputs, stream_ptr);
   }
 
+  std::string FunctionName() override { return "_ZTSN9mindspore6kernel7bisheng9AddKernelIaEE"; }
+  std::string GetOpName() override { return bisheng_name_; };
+  TilingFunc GetTilingFunc() override { return tiling_func_; };
+
  private:
   template <typename T>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,

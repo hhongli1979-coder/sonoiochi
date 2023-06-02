@@ -10423,3 +10423,10 @@ class MaxPoolWithArgmaxV2(Primitive):
         self.add_prim_attr("pads", self.pads)
         self.add_prim_attr("dilation", self.dilation)
         self.add_prim_attr("ceil_mode", self.ceil_mode)
+    
+class WKV(Primitive):
+    @prim_attr_register
+    def __init__(self):
+        """Initialize WKV."""
+        self.init_prim_io_names(inputs=["time_first", "time_decay", "key", "value", "sp", "sq", "sm"],
+                                outputs=["output", "out_sp", "out_sq", "out_sm"])
