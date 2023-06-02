@@ -83,7 +83,7 @@ def test_data_formata_dim_map_vmap_gpu(data_type):
         """manually_batched_gpu"""
         output_gpu = []
         for i in range(xs.shape[0]):
-            output_gpu.append(data_formata_dim_map_fun_gpu(xs[i]))
+            output_gpu = output_gpu + [data_formata_dim_map_fun_gpu(xs[i]),]
         return F.stack(output_gpu)
 
     output_manually_gpu = manually_batched_gpu(x_gpu)

@@ -226,15 +226,15 @@ class TaylorOperation : public MetaFuncGraph {
 };
 using TaylorOperationPtr = std::shared_ptr<TaylorOperation>;
 
-class TupleAdd : public MetaFuncGraph {
+class SequenceAdd : public MetaFuncGraph {
  public:
-  explicit TupleAdd(const std::string &name) : MetaFuncGraph(name) {}
-  ~TupleAdd() override = default;
-  MS_DECLARE_PARENT(TupleAdd, MetaFuncGraph)
+  explicit SequenceAdd(const std::string &name) : MetaFuncGraph(name) {}
+  ~SequenceAdd() override = default;
+  MS_DECLARE_PARENT(SequenceAdd, MetaFuncGraph)
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) override;
-  friend bool operator==(const TupleAdd &lhs, const TupleAdd &rhs) { return lhs.name_ == rhs.name_; }
+  friend bool operator==(const SequenceAdd &lhs, const SequenceAdd &rhs) { return lhs.name_ == rhs.name_; }
 };
-using TupleAddPtr = std::shared_ptr<TupleAdd>;
+using SequenceAddPtr = std::shared_ptr<SequenceAdd>;
 
 class SequenceSlice : public MetaFuncGraph {
  public:

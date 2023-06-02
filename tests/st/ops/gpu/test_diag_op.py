@@ -206,7 +206,7 @@ def test_diag_vmap():
     def manually_batched(xs):
         output = []
         for i in range(xs.shape[0]):
-            output.append(cal_diag(xs[i]))
+            output = output + [cal_diag(xs[i]),]
         return F.stack(output)
 
     x = Tensor(np.array([[1, 2, 3],

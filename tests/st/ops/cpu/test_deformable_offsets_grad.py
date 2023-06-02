@@ -207,8 +207,8 @@ def test_vmap():
         output_d_offsets = []
         for i in range(x.shape[0]):
             dx, d_offsets = cal_deformable_offsets_grad(dout[i], x[i], offsets[i])
-            output_dx.append(dx)
-            output_d_offsets.append(d_offsets)
+            output_dx = output_dx + [dx,]
+            output_d_offsets = output_d_offsets + [d_offsets,]
 
         return F.stack(output_dx), F.stack(output_d_offsets)
 
