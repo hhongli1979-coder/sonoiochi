@@ -121,11 +121,11 @@ MetaFuncGraphPtr KPrim::KMetaFuncGraph(const PrimitivePtr &prim) {
 static void AddMonad(const FuncGraphPtr &bprop_fg, const CNodePtr &output, const AnfNodePtr &monad) {
   if (!IsPrimitiveCNode(output, prim::kPrimMakeTuple)) {
     constexpr char model_name[] = "mindspore.ops.composite.multitype_ops.add_impl";
-    constexpr char python_ops[] = "_tuple_add";
-    auto tuple_add_ops = NewValueNode(prim::GetPythonOps(python_ops, model_name));
+    constexpr char python_ops[] = "_sequence_add";
+    auto sequence_add_ops = NewValueNode(prim::GetPythonOps(python_ops, model_name));
     auto maketuple_monad = bprop_fg->NewCNode({NewValueNode(prim::kPrimMakeTuple), monad});
-    auto tuple_add_monad = bprop_fg->NewCNode({tuple_add_ops, output, maketuple_monad});
-    bprop_fg->set_output(tuple_add_monad);
+    auto sequence_add_monad = bprop_fg->NewCNode({sequence_add_ops, output, maketuple_monad});
+    bprop_fg->set_output(sequence_add_monad);
   } else {
     output->add_input(monad);
   }
@@ -333,8 +333,8 @@ AnfNodePtr KPrim::BuildOutput(const FuncGraphPtr &bprop_fg, const FuncGraphPtr &
 
   // Set bprop output as (env, dx)
   constexpr char model_name[] = "mindspore.ops.composite.multitype_ops.add_impl";
-  constexpr char python_ops[] = "_tuple_add";
-  auto bprop_tuple_add_check_func = std::make_shared<std::function<bool(const std::vector<AbstractBasePtr> &args)>>(
+  constexpr char python_ops[] = "_sequence_add";
+  auto bprop_sequence_add_check_func = std::make_shared<std::function<bool(const std::vector<AbstractBasePtr> &args)>>(
     [](const std::vector<AbstractBasePtr> &args) {
       for (const auto &arg : args) {
         if (!arg->isa<abstract::AbstractTuple>()) {
@@ -344,28 +344,28 @@ AnfNodePtr KPrim::BuildOutput(const FuncGraphPtr &bprop_fg, const FuncGraphPtr &
       return true;
     });
   auto tuple_env = NewCNode({NewValueNode(prim::kPrimMakeTuple), NewEnviron(bprop_fg)}, bprop_fg);
-  auto tuple_add_ops = NewValueNode(prim::GetPythonOps(python_ops, model_name));
-  if (IsValueNode<FuncGraphBase>(tuple_add_ops)) {
-    auto tuple_add_func_graph = GetValueNode<FuncGraphBasePtr>(tuple_add_ops);
-    MS_LOG(DEBUG) << "Get tuple add func successful. Tuple add fg: " << tuple_add_func_graph->ToString();
+  auto sequence_add_ops = NewValueNode(prim::GetPythonOps(python_ops, model_name));
+  if (IsValueNode<FuncGraphBase>(sequence_add_ops)) {
+    auto sequence_add_func_graph = GetValueNode<FuncGraphBasePtr>(sequence_add_ops);
+    MS_LOG(DEBUG) << "Get tuple add func successful. Tuple add fg: " << sequence_add_func_graph->ToString();
     auto checker = std::make_shared<FuncGraphChecker>();
-    checker->AddCheckFunc<const std::vector<AbstractBasePtr> &>(bprop_tuple_add_check_func);
-    tuple_add_func_graph->AddChecker("check_infer_inputs", checker);
+    checker->AddCheckFunc<const std::vector<AbstractBasePtr> &>(bprop_sequence_add_check_func);
+    sequence_add_func_graph->AddChecker("check_infer_inputs", checker);
   }
 
   if (!extra_lifted_args.empty()) {
     (void)extra_lifted_args.insert(extra_lifted_args.cbegin(), NewValueNode(prim::kPrimMakeTuple));
     auto extra_tuple = NewCNode(extra_lifted_args, bprop_fg);
-    tuple_env = NewCNode({tuple_add_ops, tuple_env, extra_tuple}, bprop_fg);
+    tuple_env = NewCNode({sequence_add_ops, tuple_env, extra_tuple}, bprop_fg);
   }
   if (!extra_monad_args.empty()) {
     (void)extra_monad_args.insert(extra_monad_args.cbegin(), NewValueNode(prim::kPrimMakeTuple));
     auto extra_tuple = NewCNode(extra_monad_args, bprop_fg);
-    auto old_output_extra = NewCNode({tuple_add_ops, bprop_fg->output(), extra_tuple}, bprop_fg);
-    return NewCNode({tuple_add_ops, tuple_env, old_output_extra}, bprop_fg);
+    auto old_output_extra = NewCNode({sequence_add_ops, bprop_fg->output(), extra_tuple}, bprop_fg);
+    return NewCNode({sequence_add_ops, tuple_env, old_output_extra}, bprop_fg);
   }
 
-  return NewCNode({tuple_add_ops, tuple_env, bprop_fg->output()}, bprop_fg);
+  return NewCNode({sequence_add_ops, tuple_env, bprop_fg->output()}, bprop_fg);
 }
 
 static void TransformNormalArgs(const FuncGraphManagerPtr &mng, const FuncGraphPtr &bprop_fg, const FuncGraphPtr &outer,

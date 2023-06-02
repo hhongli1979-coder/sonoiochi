@@ -175,8 +175,8 @@ def test_vmap_square_sum_all():
         out1_manual = []
         for i in range(inp0.shape[0]):
             out = op(inp0[i], inp1[i])
-            out0_manual.append(out[0])
-            out1_manual.append(out[1])
+            out0_manual = out0_manual + [out[0],]
+            out1_manual = out1_manual + [out[1],]
         return (F.stack(out0_manual), F.stack(out1_manual))
 
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")

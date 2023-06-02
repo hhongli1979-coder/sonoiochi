@@ -107,7 +107,7 @@ def test_fast_gelu_vmap(dtype, shape=(100, 2)):
         """manually_batched"""
         output = []
         for i in range(xs.shape[0]):
-            output.append(fast_gelu_fun(xs[i]))
+            output = output + [fast_gelu_fun(xs[i]),]
         return F.stack(output)
 
     output_manually = manually_batched(x)

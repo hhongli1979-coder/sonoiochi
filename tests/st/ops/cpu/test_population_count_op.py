@@ -71,7 +71,7 @@ def test_vmap_population_count():
         out_manual = []
         for i in range(inp.shape[0]):
             out = func(inp[i])
-            out_manual.append(out)
+            out_manual = out_manual + [out,]
         return F.stack(out_manual)
 
     x = Tensor(np.array([[13, 65], [2, 6]])).astype(np.int16)

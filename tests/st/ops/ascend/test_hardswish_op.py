@@ -154,7 +154,7 @@ def test_hswish_vmap(dtype, shape=(100, 2)):
         """manually_batched"""
         output = []
         for i in range(xs.shape[0]):
-            output.append(hswish_func(xs[i]))
+            output = output + [hswish_func(xs[i]),]
         return F.stack(output)
 
     output_manually = manually_batched(x)
@@ -194,7 +194,7 @@ def test_hswish_grad_vmap(dtype, shape=(100, 2)):
         """manually_batched"""
         output = []
         for i in range(dys.shape[0]):
-            output.append(hswish_grad_func(dys[i], xs[i]))
+            output = output + [hswish_grad_func(dys[i], xs[i]),]
         return F.stack(output)
 
     output_manually = manually_batched(dy, x)

@@ -147,8 +147,8 @@ def test_maxpool3d_grad_grad_vmap(axis):
     def manually_batched(x, y, grad):
         output = []
         for i in range(x.shape[-1]):
-            output.append(maxpool3d_grad_grad(Tensor(x[:, :, :, :, :, i]), Tensor(
-                y[:, :, :, :, :, i]), Tensor(grad[:, :, :, :, :, i])).asnumpy())
+            output = output + [maxpool3d_grad_grad(Tensor(x[:, :, :, :, :, i]), Tensor(
+                y[:, :, :, :, :, i]), Tensor(grad[:, :, :, :, :, i])).asnumpy(),]
         return np.stack(output)
 
     expect = manually_batched(x, y, grad)

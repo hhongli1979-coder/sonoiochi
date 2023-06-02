@@ -97,7 +97,7 @@ def test_ger_vmap(dtype):
         """manually_batched"""
         output = []
         for i in range(x1s.shape[0]):
-            output.append(ger_func(x1s[i], x2s[i]))
+            output = output + [ger_func(x1s[i], x2s[i]),]
         return F.stack(output)
 
     x1shape = (100, 3)
@@ -138,7 +138,7 @@ def test_ger_vmap_two(dtype):
         """manually_batched_two"""
         output = []
         for i in range(x1s.shape[0]):
-            output.append(ger_func_two(x1s[i], x2s[:, i]))
+            output = output + [ger_func_two(x1s[i], x2s[:, i]),]
         return F.stack(output)
 
     x1shape_2 = (100, 3)
