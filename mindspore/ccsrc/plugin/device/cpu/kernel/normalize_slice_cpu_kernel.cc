@@ -47,45 +47,48 @@ static inline void CheckCopy(void *dest, size_t destMax, const void *src, size_t
   }
 }
 
-template <typename T>
 bool NormalizeSliceInfoCpuKernelMod::LaunchKernel(const std::vector<KernelTensorPtr> &inputs,
                                                   const std::vector<KernelTensorPtr> &outputs,
                                                   const std::vector<AddressPtr> &) const {
   (void)std::for_each(input_shapes_.begin() + kIndex2, input_shapes_.end(), [](const ShapeVector &slice_shape) {
-    if (slice_shape.size() == 1 && slice_shape[0] != 1) {
-      MS_LOG(EXCEPTION) << "Number of elements in slice index be 1, but the shape of it is " << slice_shape;
-    }
     if (slice_shape.size() > 1) {
-      MS_LOG(EXCEPTION) << "Number of elements in slice index be 1, but the shape of it is " << slice_shape;
+      MS_LOG(EXCEPTION) << "Slice element in index must be 1 but got " << slice_shape;
     }
   });
-  if (input_shapes_[0].empty()) {
+
+  if (input_shapes_[kIndex0].empty()) {
     MS_LOG(EXCEPTION) << "Cannot iterate over a scalar tensor.";
   }
-  const auto data_shape_addr = reinterpret_cast<T *>(inputs[kIndex0]->GetData()->addr);
-  const auto init_by_none_addr = reinterpret_cast<T *>(inputs[kIndex1]->GetData()->addr);
-  const auto start_addr = reinterpret_cast<T *>(inputs[kIndex2]->GetData()->addr);
-  const auto stop_addr = reinterpret_cast<T *>(inputs[kIndex3]->GetData()->addr);
-  const auto step_addr = reinterpret_cast<T *>(inputs[kIndex4]->GetData()->addr);
+  const auto data_shape_addr = reinterpret_cast<int64_t *>(inputs[kIndex0]->GetData()->addr);
+  const auto init_by_none_addr = reinterpret_cast<int64_t *>(inputs[kIndex1]->GetData()->addr);
+  const auto start_addr = reinterpret_cast<int64_t *>(inputs[kIndex2]->GetData()->addr);
+  const auto stop_addr = reinterpret_cast<int64_t *>(inputs[kIndex3]->GetData()->addr);
+  const auto step_addr = reinterpret_cast<int64_t *>(inputs[kIndex4]->GetData()->addr);
 
-  auto output_start_attr = reinterpret_cast<T *>(outputs[kIndex0]->GetData()->addr);
-  auto output_stop_attr = reinterpret_cast<T *>(outputs[kIndex1]->GetData()->addr);
-  auto output_step_attr = reinterpret_cast<T *>(outputs[kIndex2]->GetData()->addr);
+  auto output_start_attr = reinterpret_cast<int64_t *>(outputs[kIndex0]->GetData()->addr);
+  auto output_stop_attr = reinterpret_cast<int64_t *>(outputs[kIndex1]->GetData()->addr);
+  auto output_step_attr = reinterpret_cast<int64_t *>(outputs[kIndex2]->GetData()->addr);
 
   auto output_arg_size = outputs[kIndex0]->GetData()->size;
-  T dim_size = data_shape_addr[0];
+  ShapeVector data_shape;
+  size_t data_shape_size = input_shapes_[kIndex0][kIndex0];
+  for (size_t i = 0; i < data_shape_size; i++) {
+    data_shape.emplace_back(data_shape_addr[i]);
+  }
+
+  int64_t dim_size = data_shape_addr[0];
   bool start_by_none_init = init_by_none_addr[0] == 1;
   bool stop_by_none_init = init_by_none_addr[1] == 1;
   bool step_by_none_init = init_by_none_addr[2] == 1;
 
-  T start = 0;
-  T stop = 0;
-  T step = step_by_none_init ? 1 : step_addr[0];
+  int64_t start = 0;
+  int64_t stop = 0;
+  int64_t step = step_by_none_init ? 1 : step_addr[0];
+  int64_t start_default;
+  int64_t stop_default;
   if (step == 0) {
     MS_LOG(EXCEPTION) << "For 'slice', 'strides' cannot contain 0";
   }
-  T start_default;
-  T stop_default;
   if (step < 0) {
     start_default = -1;
     stop_default = -(dim_size + 1);
@@ -95,8 +98,9 @@ bool NormalizeSliceInfoCpuKernelMod::LaunchKernel(const std::vector<KernelTensor
     stop_default = dim_size;
     stop = stop_by_none_init ? stop_default : std::min(stop_default, stop_addr[0]);
   }
+
   start = start_by_none_init ? start_default : start_addr[0];
-  if (start == stop) {
+  if ((start - stop) * step >= 0) {
     step = 1;
   }
   CheckCopy(output_start_attr, output_arg_size, &start, output_arg_size, kernel_name_);
@@ -122,7 +126,7 @@ std::vector<std::pair<KernelAttr, NormalizeSliceInfoCpuKernelMod::NormalizeSlice
        .AddOutputAttr(kNumberTypeInt64)
        .AddOutputAttr(kNumberTypeInt64)
        .AddOutputAttr(kNumberTypeInt64),
-     &NormalizeSliceInfoCpuKernelMod::LaunchKernel<int64_t>},
+     &NormalizeSliceInfoCpuKernelMod::LaunchKernel},
 };
 
 std::vector<KernelAttr> NormalizeSliceInfoCpuKernelMod::GetOpSupport() {
