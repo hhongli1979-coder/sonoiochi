@@ -28,7 +28,7 @@
 #include "tools/converter/quantizer/cluster_quantization.h"
 #include "tools/converter/quantizer/mixed_bit_weight_quantization_v1.h"
 #include "tools/converter/quantizer/fixed_bit_weight_quantization_v1.h"
-#include "tools/converter/quantizer/insert_quant_node_manager.h"
+#include "tools/converter/quantizer/insert_quant_node_manager_v1.h"
 #include "tools/common/node_util.h"
 #include "src/common/quant_utils.h"
 
@@ -322,7 +322,7 @@ int WeightQuantizerV1::DoMixBitQuant(const CNodePtr &cnode, const ParameterPtr &
 int WeightQuantizerV1::InsertAscendDequantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
                                                const ParameterPtr &parameter, int idx,
                                                const tensor::TensorPtr &tensor_info) {
-  InsertQuantNodeManager quant_manager;
+  InsertQuantNodeManagerV1 quant_manager;
   CHECK_NULL_RETURN(func_graph);
   TypeId type_id;
   auto tensor_name = parameter->fullname_with_scope();
@@ -355,7 +355,7 @@ int WeightQuantizerV1::InsertAscendDequantNode(const FuncGraphPtr &func_graph, c
 
 int WeightQuantizerV1::InsertDequantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
                                          const ParameterPtr &parameter, int idx, const tensor::TensorPtr &tensor_info) {
-  InsertQuantNodeManager quant_manager;
+  InsertQuantNodeManagerV1 quant_manager;
   CHECK_NULL_RETURN(func_graph);
   TypeId type_id;
   int status;

@@ -41,6 +41,30 @@ using std::vector;
 namespace mindspore::lite::quant {
 FullQuantQuantizer::~FullQuantQuantizer() {}
 
+std::vector<schema::QuantParamT> FullQuantQuantizer::GetQuantParam(
+  const AnfNodePtr &input_node, const std::unique_ptr<DataDistribution> &info) const {
+  std::vector<schema::QuantParamT> quant_params;
+  schema::QuantParamT quant_param;
+  TypeId type_id = kTypeUnknown;
+  if (opt::GetDataTypeFromAnfNode(input_node, &type_id) != RET_OK) {
+    MS_LOG(ERROR) << "Get data type failed.";
+    return quant_params;
+  }
+  if (type_id == kNumberTypeFloat32 && info != nullptr) {
+    quant_param.scale = info->GetScale();
+    quant_param.zeroPoint = info->GetZeroPoint();
+    quant_param.max = info->GetEncodeMax();
+    quant_param.min = info->GetEncodeMin();
+    quant_param.numBits = init_param_.bit_num_;
+    quant_param.narrowRange = true;
+    quant_param.inited = true;
+    quant_param.roundType = 1;
+    quant_param.multiplier = 1;
+    quant_params.push_back(quant_param);
+  }
+  return quant_params;
+}
+
 int FullQuantQuantizer::SetInOutQuantParam(const AnfNodePtr &input_node, const std::unique_ptr<DataDistribution> &info,
                                            const PrimitivePtr &primitive, size_t index, bool is_input) const {
   auto quant_param_holder = GetCNodeQuantHolder(primitive);
@@ -154,8 +178,10 @@ int FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const Parame
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   CHECK_NULL_RETURN(primitive);
   auto op_name = cnode->fullname_with_scope();
-  if (input_index == THIRD_INPUT + 1 && CheckNodeInSet(cnode, kHasBiasOperator)) {
-    ret = fixed_bit_quant_.QuantBias(input_node, primitive);
+  if (input_index == THIRD_INPUT + kPrimOffset && CheckNodeInSet(cnode, kHasBiasOperator)) {
+    auto weight_parameter = cnode->input(SECOND_INPUT + kPrimOffset)->cast<ParameterPtr>();
+    auto active_quant_params = quant::GetInputNodeQuantParam(cnode, FIRST_INPUT + kPrimOffset);
+    ret = fixed_bit_quant_.QuantBias(weight_parameter, input_node, active_quant_params);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << op_name << " Do bias quant failed.";
       return ret;
@@ -192,60 +218,94 @@ int FullQuantQuantizer::DoValueNodeQuant(const CNodePtr &cnode, const ValueNodeP
   return RET_OK;
 }
 
+int FullQuantQuantizer::QuantNodeGraphInput(const PrimitivePtr &primitive, const AnfNodePtr &input_node,
+                                            const std::unique_ptr<DataDistribution> &info) {
+  TypeId type_id = kTypeUnknown;
+  if (opt::GetDataTypeFromAnfNode(input_node, &type_id) != RET_OK) {
+    MS_LOG(ERROR) << "Get data type failed.";
+    return RET_ERROR;
+  }
+  if (type_id == kNumberTypeFloat32 && info != nullptr) {
+    schema::QuantParamT quant_param;
+    quant_param.scale = info->GetScale();
+    quant_param.zeroPoint = info->GetZeroPoint();
+    quant_param.max = info->GetEncodeMax();
+    quant_param.min = info->GetEncodeMin();
+    quant_param.numBits = init_param_.bit_num_;
+    quant_param.narrowRange = true;
+    quant_param.inited = true;
+    quant_param.roundType = 1;
+    quant_param.multiplier = 1;
+    auto quantization_param = quant::ConvertQuantParamTToQuantizationParam({quant_param});
+    primitive->AddAttr(quant::kGraphInputQuantParam, quantization_param);
+  }
+  return RET_OK;
+}
+
+int FullQuantQuantizer::QuantNodeCNode(const PrimitivePtr &input_cnode_primitive, const AnfNodePtr &input_node,
+                                       const std::unique_ptr<DataDistribution> &info) {
+  if (!input_cnode_primitive->HasAttr(quant::kQuantParam) ||
+      input_cnode_primitive->GetAttr(quant::kQuantParam) == nullptr) {
+    auto quant_params = GetQuantParam(input_node, info);
+    if (quant_params.empty()) {
+      MS_LOG(ERROR) << input_node->fullname_with_scope() << " quant param not exist.";
+      return RET_NO_CHANGE;
+    }
+    auto quantization_ptr = quant::ConvertQuantParamTToQuantizationParam(quant_params);
+    if (quantization_ptr != nullptr) {
+      std::vector<ValuePtr> quantization_list = {quantization_ptr};
+      input_cnode_primitive->AddAttr(quant::kQuantParam, std::make_shared<ValueList>(quantization_list));
+    }
+  } else {
+    MS_LOG(INFO) << input_node->fullname_with_scope() << " quant param already exist.";
+  }
+  return RET_OK;
+}
+
 int FullQuantQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
   MS_ASSERT(cnode != nullptr);
   auto inputs_diverg_info = calibrator_->GetInputDivergInfo();
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
-  if (primitive == nullptr) {
-    return RET_ERROR;
-  }
+  CHECK_NULL_RETURN(primitive);
   auto op_name = cnode->fullname_with_scope();
-  auto primitive_quant_holder = GetCNodeQuantHolder(primitive);
-  MS_CHECK_TRUE_MSG(primitive_quant_holder != nullptr, RET_NULL_PTR, "primitive_quant_holder is nullptr.");
   MS_ASSERT(cnode->inputs().size() - 1 <= (*inputs_diverg_info)[op_name].size());
   int ret;
   for (size_t i = 1; i < cnode->inputs().size(); i++) {
     auto input_node = cnode->input(i);
-    MS_ASSERT(input_node != nullptr);
+    CHECK_NULL_RETURN(input_node);
     bool is_graph_input = IsGraphInput(input_node);
     if (is_graph_input) {
       // do input quant
       auto &info = (*inputs_diverg_info)[op_name][i - 1];
-      ret = SetInOutQuantParam(input_node, info, primitive, i - 1, true);
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << input_node->fullname_with_scope() << " Set activation quant failed.";
-        return ret;
+      if (info == nullptr) {
+        MS_LOG(INFO) << input_node->fullname_with_scope() << " quant info not exist.";
+        continue;
+      }
+      if (QuantNodeGraphInput(primitive, input_node, info) != RET_OK) {
+        MS_LOG(ERROR) << input_node->fullname_with_scope() << " Do graph input node quant failed.";
+        return RET_ERROR;
       }
     } else if (input_node->isa<mindspore::CNode>()) {
       auto input_cnode = input_node->cast<mindspore::CNodePtr>();
       MS_CHECK_TRUE_MSG(input_cnode != nullptr, RET_NULL_PTR, "input_cnode is nullptr.");
       auto input_cnode_primitive = GetValueNode<PrimitivePtr>(input_cnode->input(0));
       if (input_cnode_primitive == nullptr) {
-        MS_LOG(DEBUG) << "input: " << i << " " << input_cnode->fullname_with_scope() << ": "
-                      << " Primitive is null";
+        MS_LOG(WARNING) << "input: " << i << " " << input_cnode->fullname_with_scope() << ": "
+                        << " Primitive is null";
         continue;
       }
-      auto input_primitive_quant_holder = GetCNodeQuantHolder(input_cnode_primitive);
-      MS_CHECK_TRUE_MSG(input_primitive_quant_holder != nullptr, RET_NULL_PTR,
-                        "input_primitive_quant_holder is nullptr.");
-      if (input_primitive_quant_holder->IsOutputQuantParamsInited()) {
-        auto quant_param = input_primitive_quant_holder->get_output_quant_params().front();
-        primitive_quant_holder->set_input_quant_param(i - 1, quant_param);
-      } else {
-        // do input quant
-        auto &info = (*inputs_diverg_info)[op_name][i - 1];
-        ret = SetInOutQuantParam(input_node, info, primitive, i - 1, true);
-        if (ret != RET_OK) {
-          MS_LOG(ERROR) << input_node->fullname_with_scope() << " Set activation quant failed.";
-          return ret;
-        }
+      auto &info = (*inputs_diverg_info)[op_name][i - 1];
+      if (QuantNodeCNode(input_cnode_primitive, input_node, info) != RET_OK) {
+        MS_LOG(ERROR) << input_node->fullname_with_scope() << " Do cnode quant failed.";
+        return RET_ERROR;
       }
     } else if (input_node->isa<mindspore::Parameter>()) {
       if (init_param_.weight_data_type_ == kTypeUnknown) {
         MS_LOG(INFO) << "weight parameters do not need to be quantified.";
         continue;
       }
-      ret = DoParameterNodeQuant(cnode, input_node->cast<ParameterPtr>(), i);
+      auto parameter_node = input_node->cast<ParameterPtr>();
+      ret = DoParameterNodeQuant(cnode, parameter_node, i);
       if (ret == RET_NO_CHANGE) {
         continue;
       } else if (ret != RET_OK) {
@@ -253,14 +313,19 @@ int FullQuantQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
         return ret;
       }
       // support shared weight
-      weight_quant_params_bak_[input_node->fullname_with_scope()] =
-        primitive_quant_holder->get_input_quant_params()[i - 1];
+      auto tensor_info = parameter_node->default_param()->cast<tensor::TensorPtr>();
+      if (tensor_info->quant_params().empty()) {
+        continue;
+      }
+      auto quant_params = quant::ConvertQuantizationParamToQuantParamT(tensor_info->quant_params().front());
+      weight_quant_params_bak_[input_node->fullname_with_scope()] = quant_params;
     } else if (input_node->isa<mindspore::ValueNode>()) {
       if (init_param_.weight_data_type_ == kTypeUnknown) {
         MS_LOG(INFO) << "weight parameters do not need to be quantified.";
         continue;
       }
-      ret = DoValueNodeQuant(cnode, input_node->cast<ValueNodePtr>(), i);
+      auto value_node = input_node->cast<ValueNodePtr>();
+      ret = DoValueNodeQuant(cnode, value_node, i);
       if (ret == RET_NO_CHANGE) {
         continue;
       } else if (ret != RET_OK) {
@@ -268,8 +333,12 @@ int FullQuantQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
         return ret;
       }
       // support shared weight
-      weight_quant_params_bak_[input_node->fullname_with_scope()] =
-        primitive_quant_holder->get_input_quant_params()[i - 1];
+      auto tensor_info = value_node->value()->cast<tensor::TensorPtr>();
+      if (tensor_info->quant_params().empty()) {
+        continue;
+      }
+      auto quant_params = quant::ConvertQuantizationParamToQuantParamT(tensor_info->quant_params().front());
+      weight_quant_params_bak_[input_node->fullname_with_scope()] = quant_params;
     } else {
       MS_LOG(ERROR) << input_node->fullname_with_scope() << ":" << input_node->type_name() << " is not support type";
       return RET_ERROR;
@@ -297,7 +366,7 @@ int FullQuantQuantizer::QuantNode(const FuncGraphPtr &func_graph) {
     MS_CHECK_TRUE_MSG(primitive_quant_holder != nullptr, RET_NULL_PTR, "primitive_quant_holder is nullptr.");
     if (inputs_diverg_info->find(op_name) == inputs_diverg_info->end()) {
       MS_LOG(INFO) << op_name << " can not do quant";
-      primitive_quant_holder->set_quant_type(quant::QUANT_NONE);
+      primitive->AddAttr(quant::kQuantType, MakeValue(static_cast<int>(quant::QUANT_NONE)));
       continue;
     }
 
@@ -330,6 +399,8 @@ int FullQuantQuantizer::QuantNode(const FuncGraphPtr &func_graph) {
         auto quant_param = input_primitive_quant_holder->get_output_quant_params()[index];
         primitive_quant_holder->set_input_quant_param(0, quant_param);
         primitive_quant_holder->set_output_quant_param(0, quant_param);
+        MS_LOG(WARNING) << "TupleGetItem input node: " << input_cnode->fullname_with_scope();
+        return RET_ERROR;
       } else {
         MS_LOG(WARNING) << "this TupleGetItem node's input node: " << input_cnode->fullname_with_scope()
                         << "'s output quant_params size: "
@@ -346,15 +417,15 @@ int FullQuantQuantizer::QuantNode(const FuncGraphPtr &func_graph) {
     }
     // do output quant, there may multi-output
     auto &infos = (*outputs_diverg_info)[op_name];
+    std::vector<ValuePtr> quantization_list;
     for (size_t index = 0; index < infos.size(); index++) {
-      auto &info = infos.at(index);
-      auto ret = SetInOutQuantParam(cnode, info, primitive, index, false);
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << "Set In/Out quant param failed.";
-        return ret;
-      }
-      primitive_quant_holder->set_quant_type(quant::QUANT_ALL);
+      auto &info = infos.at(0);
+      auto quant_params = GetQuantParam(cnode, info);
+      auto quantization_ptr = quant::ConvertQuantParamTToQuantizationParam(quant_params);
+      quantization_list.push_back(quantization_ptr);
     }
+    primitive->AddAttr(quant::kQuantParam, std::make_shared<ValueList>(quantization_list));
+    primitive->AddAttr(quant::kQuantType, MakeValue(static_cast<int>(quant::QUANT_ALL)));
   }
   return RET_OK;
 }
@@ -668,7 +739,7 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
     // add quant_cast
     for (auto &cnode : func_graph->GetOrderedCnodes()) {
       quant::QuantType curr_quant_type;
-      if (GetQuantType(cnode, &curr_quant_type) != RET_OK) {
+      if (GetQuantTypeNew(cnode, &curr_quant_type) != RET_OK) {
         MS_LOG(ERROR) << "Get quant type failed, cnode name: " << cnode->fullname_with_scope();
         return RET_ERROR;
       }

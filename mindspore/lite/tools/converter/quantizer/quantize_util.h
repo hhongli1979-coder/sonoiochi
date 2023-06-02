@@ -57,6 +57,8 @@ int DeQuantData(const mindspore::MSTensor *tensor, std::vector<double> *dequant_
 
 int GetQuantType(const CNodePtr &cnode, quant::QuantType *quant_type);
 
+int GetQuantTypeNew(const CNodePtr &cnode, quant::QuantType *quant_type);
+
 void GetFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *all_func_graphs);
 
 int UpdateDataType(const AnfNodePtr &node, TypeId new_data_type);
@@ -108,6 +110,8 @@ bool IsPerchannelWeight(const std::vector<schema::QuantParamT> &quant_params, co
 QuantizationParamPtr ConvertQuantParamTToQuantizationParam(const std::vector<schema::QuantParamT> &quant_params);
 
 std::vector<schema::QuantParamT> ConvertQuantizationParamToQuantParamT(const QuantizationParamPtr &quantization_param);
+
+std::vector<schema::QuantParamT> GetInputNodeQuantParam(const CNodePtr &cnode, size_t index);
 
 template <typename T>
 int DeQuantData(const int8_t *tensor_data, int64_t elements_num, std::vector<mindspore::QuantParam> quant_params,

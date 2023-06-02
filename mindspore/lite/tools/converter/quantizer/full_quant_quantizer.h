@@ -34,7 +34,7 @@
 #include "tools/converter/quantizer/data_distribution.h"
 #include "src/common/quant_utils.h"
 #include "tools/converter/quantizer/quant_strategy.h"
-#include "tools/converter/quantizer/fixed_bit_weight_quantization_v1.h"
+#include "tools/converter/quantizer/fixed_bit_weight_quantization.h"
 
 namespace mindspore::lite::quant {
 struct FullQuantInitParam {
@@ -76,8 +76,17 @@ class FullQuantQuantizer : public Quantizer {
 
   int QuantNode(const FuncGraphPtr &func_graph);
 
+  int QuantNodeGraphInput(const PrimitivePtr &primitive, const AnfNodePtr &input_node,
+                          const std::unique_ptr<DataDistribution> &info);
+
+  int QuantNodeCNode(const PrimitivePtr &input_cnode_primitive, const AnfNodePtr &input_node,
+                     const std::unique_ptr<DataDistribution> &info);
+
   int SetInOutQuantParam(const AnfNodePtr &input_node, const std::unique_ptr<DataDistribution> &info,
                          const PrimitivePtr &primitive, size_t index, bool is_input = true) const;
+
+  std::vector<schema::QuantParamT> GetQuantParam(const AnfNodePtr &input_node,
+                                                 const std::unique_ptr<DataDistribution> &info) const;
 
   int QuantWeight(const CNodePtr &cnode, const PrimitivePtr &primitive, const AnfNodePtr &weight, int input_index,
                   const tensor::TensorPtr &tensor_info, bool per_channel = true);
@@ -124,7 +133,7 @@ class FullQuantQuantizer : public Quantizer {
 
   // key is tensor_name
   std::map<std::string, std::vector<schema::QuantParamT>> weight_quant_params_bak_;
-  FixedBitWeightQuantizationV1 fixed_bit_quant_;
+  FixedBitWeightQuantization fixed_bit_quant_;
 };
 }  // namespace mindspore::lite::quant
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_FULL_QUANT_QUANTIZER_H_

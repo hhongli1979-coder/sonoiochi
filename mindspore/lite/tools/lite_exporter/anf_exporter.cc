@@ -253,17 +253,18 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
     auto output_tensor = meta_graph->allTensors[dst_node->outputIndex[i]].get();
     auto quantization_param_value = primitive->GetAttr(quant::kQuantParam);
     if (quantization_param_value == nullptr) {
-      MS_LOG(DEBUG) << "[output]node: " << dst_node->name << " output quant param Not exist.";
+      MS_LOG(ERROR) << "[output]node: " << dst_node->name << " output quant param Not exist.";
       continue;
     }
-    auto quantization_param = quantization_param_value->cast<mindspore::QuantizationParamPtr>();
-    if (quantization_param == nullptr) {
-      MS_LOG(DEBUG) << "[output]node: " << dst_node->name << " output quant param Not exist.";
+    auto quantization_param_list = GetValue<std::vector<QuantizationParamPtr>>(quantization_param_value);
+    if (quantization_param_list.empty()) {
+      MS_LOG(ERROR) << "[output]node: " << dst_node->name << " output quant param Not exist.";
       continue;
     }
     if (output_tensor->quantParams.empty() && dst_node->quantType != schema::QuantType_QUANT_WEIGHT) {
-      // set QuantParamT into meta_graph tensor
-      if (SetQuantizationParamToTensorT(output_tensor, quantization_param, dst_node) != RET_OK) {
+      // Set QuantParamT into meta_graph tensor
+      // Not support cnode with multi-output
+      if (SetQuantizationParamToTensorT(output_tensor, quantization_param_list.front(), dst_node) != RET_OK) {
         MS_LOG(ERROR) << "[output]node: " << dst_node->name << " SetQuantizationParamToTensorT failed.";
         return RET_ERROR;
       }

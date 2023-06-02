@@ -46,9 +46,17 @@ class FixedBitWeightQuantization {
                        TypeId quant_data_type, int index, int preferred_dim, bool symmetric = false,
                        bool narrow_range = false);
 
+  int QuantBias(const ParameterPtr &weight, const ParameterPtr &bias,
+                const std::vector<schema::QuantParamT> &active_quant_params);
+
   int QuantBias(const ParameterPtr &bias, const PrimitivePtr &primitive);
 
  private:
+  int ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales, const std::vector<double> &input_scales,
+                                   const float *raw_datas, std::vector<schema::QuantParamT> *weight_quant_params,
+                                   const tensor::TensorPtr &weight, std::vector<schema::QuantParamT> *bias_quant_params,
+                                   std::vector<int32_t> *quant_datas);
+
   int ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales, const std::vector<double> &input_scales,
                                    const float *raw_datas, const QuantParamHolderPtr &quant_param_holder,
                                    std::vector<schema::QuantParamT> *quant_params, std::vector<int32_t> *quant_datas);

@@ -62,6 +62,17 @@ int GetQuantType(const CNodePtr &cnode, quant::QuantType *quant_type) {
   return RET_OK;
 }
 
+int GetQuantTypeNew(const CNodePtr &cnode, quant::QuantType *quant_type) {
+  auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
+  if (primitive == nullptr) {
+    MS_LOG(ERROR) << "primitive is nullptr.";
+    return RET_NULL_PTR;
+  }
+  auto quant_type_attr = primitive->GetAttr(quant::kQuantType);
+  *quant_type = static_cast<quant::QuantType>(GetValue<int32_t>(quant_type_attr));
+  return RET_OK;
+}
+
 void GetFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *all_func_graphs) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(all_func_graphs != nullptr);
@@ -731,6 +742,9 @@ bool IsPerchannelWeight(const std::vector<schema::QuantParamT> &quant_params, co
 }
 
 QuantizationParamPtr ConvertQuantParamTToQuantizationParam(const std::vector<schema::QuantParamT> &quant_params) {
+  if (quant_params.empty()) {
+    return nullptr;
+  }
   QuantizationParam quantization(quant::kLinearQuant);
   std::vector<ValuePtr> scale_list;
   std::vector<ValuePtr> zeroPoint_list;
@@ -799,5 +813,39 @@ std::vector<schema::QuantParamT> ConvertQuantizationParamToQuantParamT(const Qua
     }
   }
   return quant_params;
+}
+
+std::vector<schema::QuantParamT> GetInputNodeQuantParam(const CNodePtr &cnode, size_t index) {
+  if (cnode->size() <= index) {
+    MS_LOG(WARNING) << "index out of range, cnode input size is: " << cnode->size() << ", but index: " << index;
+    return {};
+  }
+  auto input_node = cnode->input(index);
+  MS_CHECK_TRUE_MSG(input_node != nullptr, {}, "Anf node nullptr.");
+  auto cnode_primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
+  MS_CHECK_TRUE_MSG(cnode_primitive != nullptr, {}, "Primitive is nullptr.");
+  if (IsGraphInput(input_node)) {
+    auto quantization_param_value = cnode_primitive->GetAttr(quant::kGraphInputQuantParam);
+    auto quantization_param = quantization_param_value->cast<mindspore::QuantizationParamPtr>();
+    MS_CHECK_TRUE_MSG(quantization_param != nullptr, {}, "Graph input quant param Not exist.");
+    return quant::ConvertQuantizationParamToQuantParamT(quantization_param);
+  } else if (input_node->isa<mindspore::CNode>()) {
+    auto input_cnode = input_node->cast<mindspore::CNodePtr>();
+    auto input_cnode_primitive = GetValueNode<PrimitivePtr>(input_cnode->input(0));
+    MS_CHECK_TRUE_MSG(input_cnode_primitive != nullptr, {}, "Primitive is nullptr.");
+    auto quantization_param_value = input_cnode_primitive->GetAttr(quant::kQuantParam);
+    MS_CHECK_TRUE_MSG(quantization_param_value != nullptr, {}, "quantization_param_value is nullptr.");
+    auto quantization_param_list = GetValue<std::vector<QuantizationParamPtr>>(quantization_param_value);
+    if (quantization_param_list.empty()) {
+      MS_LOG(WARNING) << input_cnode->fullname_with_scope() << " quant param is empty";
+      return {};
+    }
+    // Not support input_node with multi-output
+    return quant::ConvertQuantizationParamToQuantParamT(quantization_param_list.front());
+  } else {
+    MS_LOG(ERROR) << cnode->fullname_with_scope() << " input node with index: " << index
+                  << " Not supported for quant param";
+  }
+  return {};
 }
 }  // namespace mindspore::lite::quant
