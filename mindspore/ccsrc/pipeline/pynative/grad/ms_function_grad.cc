@@ -405,14 +405,39 @@ void MsFunction::MakeAdjointForMsFunction(const FrontendOpRunInfoPtr &op_run_inf
   grad_param->is_not_support_by_expander = is_not_support_by_expander_;
   grad_param->is_ms_function_graph = true;
   grad_param->graph_cache_key = op_run_info->op_info;
+  auto auto_grad_cell_ptr = top_cell->auto_grad_cell_ptr();
+  if (is_not_support_by_expander_) {
+    top_cell->set_need_do_final_opt(true);
+  }
+  auto enable_async = PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->enable_async();
+  if (enable_async && !is_not_support_by_expander_) {
+    KPynativeWithFPropAsync(grad_executor, auto_grad_cell_ptr, grad_param);
+  } else {
+    KPynativeWithFProp(grad_executor, auto_grad_cell_ptr, grad_param);
+  }
+}
+
+void MsFunction::KPynativeWithFProp(const GradExecutor *grad_executor,
+                                    const autograd::AutoGradCellImplPtr &auto_grad_cell_ptr,
+                                    const autograd::GradParamPtr &grad_param) const {
   {
     py::gil_scoped_release gil_release;
     grad_executor->async_executor()->Wait();
   }
-  if (!top_cell->auto_grad_cell_ptr()->KPynativeWithFProp(grad_param)) {
-    MS_LOG(EXCEPTION) << "Failed to make adjoint for ms_function cnode, ms_function cnode info: ";
-  }
-  top_cell->set_need_do_final_opt(true);
+  (void)auto_grad_cell_ptr->KPynativeWithFProp(grad_param);
+}
+
+void MsFunction::KPynativeWithFPropAsync(const GradExecutor *grad_executor,
+                                         const autograd::AutoGradCellImplPtr &auto_grad_cell_ptr,
+                                         const autograd::GradParamPtr &grad_param) const {
+  MS_EXCEPTION_IF_NULL(grad_executor);
+  const auto fn = [grad_param, auto_grad_cell_ptr]() {
+    MS_EXCEPTION_IF_NULL(auto_grad_cell_ptr);
+    if (!auto_grad_cell_ptr->KPynativeWithFProp(grad_param)) {
+      MS_LOG(EXCEPTION) << "Failed to make adjoint for ms_function cnode";
+    }
+  };
+  grad_executor->async_executor()->Push(new (std::nothrow) BpropTask(std::move(fn)));
 }
 
 void MsFunction::RecordForwardGraphForMsFunction(const FrontendOpRunInfoPtr &op_run_info,
