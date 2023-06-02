@@ -171,7 +171,7 @@ def test_vmap_truncate_mod():
         out_manual = []
         for i in range(input0.shape[0]):
             out = func(input0[i], input1[i])
-            out_manual.append(out)
+            out_manual = out_manual + [out,]
         return F.stack(out_manual)
 
     x = Tensor(np.array([[2, 4, -1], [6, 2, 8]])).astype(np.int32)

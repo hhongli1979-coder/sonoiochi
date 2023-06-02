@@ -73,7 +73,7 @@ std::string GetMultitypeFuncGraphText(const prim::MultitypeFuncGraphPtr &mt_func
 inline bool Skip(const MetaFuncGraphPtr &meta_func_graph) {
   return meta_func_graph->isa<prim::Tail>() || meta_func_graph->isa<prim::MakeTupleGradient>() ||
          meta_func_graph->isa<prim::MakeListGradient>() || meta_func_graph->isa<prim::MakeDictGradient>() ||
-         meta_func_graph->isa<prim::TupleAdd>() || meta_func_graph->isa<prim::SequenceSliceGetItem>() ||
+         meta_func_graph->isa<prim::SequenceAdd>() || meta_func_graph->isa<prim::SequenceSliceGetItem>() ||
          meta_func_graph->isa<prim::ListSliceSetItem>() || meta_func_graph->isa<prim::UnpackCall>() ||
          meta_func_graph->isa<prim::ZipOperation>() || meta_func_graph->isa<prim::ListAppend>() ||
          meta_func_graph->isa<prim::ListInsert>() || meta_func_graph->isa<prim::DoSignatureMetaFuncGraph>() ||

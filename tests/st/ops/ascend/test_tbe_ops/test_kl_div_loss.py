@@ -112,8 +112,8 @@ def test_kl_div_loss_vmap(reduction):
         for i in range(xs.shape[-1]):
             inner_output = []
             for j in range(xs[:, :, i].shape[1]):
-                inner_output.append(cal_kl_div_loss(xs[:, j, i], targets[:, j, i]))
-            output.append(F.stack(inner_output))
+                inner_output = inner_output + [cal_kl_div_loss(xs[:, j, i], targets[:, j, i])]
+            output = output + [F.stack(inner_output)]
         return F.stack(output)
 
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")

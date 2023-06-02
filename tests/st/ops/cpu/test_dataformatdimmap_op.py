@@ -82,7 +82,7 @@ def test_data_formata_dim_map_vmap(data_type):
         """manually_batched"""
         output = []
         for i in range(xs.shape[0]):
-            output.append(data_formata_dim_map_fun(xs[i]))
+            output = output + [data_formata_dim_map_fun(xs[i]),]
         return F.stack(output)
 
     output_manually = manually_batched(x)

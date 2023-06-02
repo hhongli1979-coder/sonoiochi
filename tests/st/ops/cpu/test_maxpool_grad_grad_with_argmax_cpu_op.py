@@ -130,8 +130,8 @@ def test_maxpool_grad_grad_argmax_vmap(axis):
     def manually_batched(x, grad, argmax):
         output = []
         for i in range(x.shape[-1]):
-            output.append(maxpool_grad_grad_argmax(Tensor(x[:, :, :, :, i]), Tensor(
-                grad[:, :, :, :, i]), Tensor(argmax[:, :, :, :, i])).asnumpy())
+            output = output + [maxpool_grad_grad_argmax(Tensor(x[:, :, :, :, i]), Tensor(
+                grad[:, :, :, :, i]), Tensor(argmax[:, :, :, :, i])).asnumpy(),]
         return np.stack(output)
 
     expect = manually_batched(x, grad, argmax)

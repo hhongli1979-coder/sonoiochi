@@ -21,6 +21,7 @@
 
 #include "abstract/param_validator.h"
 #include "frontend/optimizer/opt.h"
+#include "pipeline/jit/fallback.h"
 #include "include/common/pybind_api/api_register.h"
 
 namespace mindspore {
@@ -39,8 +40,8 @@ FuncGraphPtr ListAppend::GenerateFuncGraph(const abstract::AbstractBasePtrList &
   ret->debug_info()->set_name("append");
   AnfNodePtr arg0_node = ret->add_parameter();
   AnfNodePtr arg1_node = ret->add_parameter();
-  static const auto allow_inplace_ops = common::GetEnv("MS_DEV_FALLBACK_SUPPORT_LIST") == "1";
-  if (allow_inplace_ops) {
+  static const auto allow_inplace_ops = common::GetEnv("MS_DEV_FALLBACK_SUPPORT_LIST") != "0";
+  if (allow_inplace_ops && fallback::HasPyListObject(arg0_list)) {
     MS_LOG(DEBUG) << "Enable inplace operation, convert list append to InplaceListAppend ops.";
     AnfNodePtrList list_inplace_append_inputs = {NewValueNode(prim::kPrimListInplaceAppend), arg0_node, arg1_node};
     auto list_inplace_append_node = ret->NewCNode(list_inplace_append_inputs);
