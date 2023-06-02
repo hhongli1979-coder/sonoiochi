@@ -37,7 +37,7 @@ namespace ops {
 AbstractBasePtr ListInplaceAppendInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
+  const auto &prim_name = primitive->name();
   constexpr size_t input_len = 2;
   constexpr size_t data_index = 0;
   constexpr size_t target_index = 1;

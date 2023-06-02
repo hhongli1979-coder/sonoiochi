@@ -186,7 +186,7 @@ def test_vmap():
     def manually_batched(xs, ys):
         output = []
         for i in range(xs.shape[0]):
-            output.append(cal_cdist(xs[i], ys[i]))
+            output = output + [cal_cdist(xs[i], ys[i]),]
         return F.stack(output)
 
     expect_m = manually_batched(x1, x2)

@@ -35,7 +35,7 @@ using ".register" decorator.
 """
 
 
-class _TupleAdd(base.TupleAdd_):
+class _SequenceAdd(base.SequenceAdd_):
     """
     Adding two tuples.
 
@@ -48,15 +48,15 @@ class _TupleAdd(base.TupleAdd_):
     """
 
     def __init__(self, name):
-        """Initialize _TupleAdd."""
-        base.TupleAdd_.__init__(self, name)
+        """Initialize _SequenceAdd."""
+        base.SequenceAdd_.__init__(self, name)
 
     def __call__(self, *args):
         pass
 
 
-_tuple_add = _TupleAdd('tuple_add')
-"""`_tuple_add` is an metafuncgraph object which will concatenate two tuples to form a tuple."""
+_sequence_add = _SequenceAdd('sequence_add')
+"""`_sequence_add` is an metafuncgraph object which will concatenate two tuples to form a tuple."""
 
 
 @add.register("Number", "Number")
@@ -121,7 +121,7 @@ def _tensor_add_scalar(x, y):
 
 
 @add.register("Tuple", "Tensor")
-def _tuple_add_tensor(x, y):
+def _sequence_add_tensor(x, y):
     """
     Tuple is added to tensor.
 
@@ -198,9 +198,7 @@ def _list_add_list(x, y):
     """
     if F.is_sequence_shape_unknown(x) or F.is_sequence_shape_unknown(y):
         return SequenceAdd()(x, y)
-    for i in y:
-        x.append(i)
-    return x
+    return _sequence_add(x, y)
 
 
 @add.register("Tensor", "Tensor")
@@ -277,7 +275,7 @@ def _add_tuple(x, y):
     """
     if F.is_sequence_shape_unknown(x) or F.is_sequence_shape_unknown(y):
         return SequenceAdd()(x, y)
-    return _tuple_add(x, y)
+    return _sequence_add(x, y)
 
 
 @add.register("CSRTensor", "CSRTensor")

@@ -414,7 +414,7 @@ def test_pynative_ms_function_with_tuple_inputs():
         def construct(self, grads):
             new_grads = []
             for grad in grads:
-                new_grads.append(grad + 1)
+                new_grads = new_grads + [grad + 1,]
             return new_grads
 
     x = Tensor(np.ones([2, 2]), dtype=ms.int32)

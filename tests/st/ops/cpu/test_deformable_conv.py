@@ -354,7 +354,7 @@ def test_vmap():
     def manually_batched(x, offsets):
         output = []
         for i in range(x.shape[0]):
-            output.append(cal_deformable_offsets(x[i], offsets[i]))
+            output = output + [cal_deformable_offsets(x[i], offsets[i]),]
         return F.stack(output)
 
     out2 = manually_batched(x, offsets)

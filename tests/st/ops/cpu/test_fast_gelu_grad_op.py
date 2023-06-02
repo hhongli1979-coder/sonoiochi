@@ -128,7 +128,7 @@ def test_fast_gelu_grad_vmap_cpu(dtype, shape=(100, 2)):
         """manually_batched_cpu"""
         output = []
         for i in range(dys_cpu.shape[0]):
-            output.append(fast_gelu_grad_func(dys_cpu[i], xs_cpu[i]))
+            output = output + [fast_gelu_grad_func(dys_cpu[i], xs_cpu[i]),]
         return F.stack(output)
 
     output_manually = manually_batched_cpu(dy_cpu, x_cpu)

@@ -149,7 +149,7 @@ def test_bitwise_vmap(op, dtype):
     def manually_batched(xs, ws):
         output = []
         for i in range(xs.shape[0]):
-            output.append(test_add(Tensor(xs[i]), Tensor(ws[i])).asnumpy())
+            output = output + [test_add(Tensor(xs[i]), Tensor(ws[i])).asnumpy(),]
         return np.stack(output)
 
     expect = manually_batched(x_manual, y_manual)

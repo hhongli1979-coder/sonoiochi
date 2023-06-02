@@ -111,7 +111,7 @@ def test_celu_vmap():
     def manually_batched(xs):
         output = []
         for i in range(xs.shape[0]):
-            output.append(cal_celu(xs[i]))
+            output = output + [cal_celu(xs[i]),]
         return F.stack(output)
 
     expect_m = manually_batched(x)

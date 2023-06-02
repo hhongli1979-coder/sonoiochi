@@ -2596,9 +2596,12 @@ AnfNodePtr Parser::ParseListCompIfs(const FunctionBlockPtr &list_body_block, con
   py::object elt_obj = python_adapter::GetPyObjAttr(node, "elt");
   AnfNodePtr elt_node = ParseExprNode(list_body_block, elt_obj);
   // Append the element.
-  MS_EXCEPTION_IF_NULL(list_body_block->func_graph());
-  auto new_list = list_body_block->func_graph()->NewCNodeInOrder(
-    {NewValueNode(std::make_shared<prim::ListAppend>("ListAppend")), list_param, elt_node});
+  auto list_body_fg = list_body_block->func_graph();
+  MS_EXCEPTION_IF_NULL(list_body_fg);
+  std::string add_module_name = "mindspore.ops.composite.multitype_ops.add_impl";
+  ValuePtr add_op = prim::GetPythonOps("add", add_module_name);
+  CNodePtr elt_node_list = list_body_fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeList), elt_node});
+  CNodePtr new_list = list_body_fg->NewCNodeInOrder({NewValueNode(add_op), list_param, elt_node_list});
   // Return new list in true branch graph.
   if_true_block->func_graph()->set_output(new_list);
 

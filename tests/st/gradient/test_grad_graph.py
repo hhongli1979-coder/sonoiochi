@@ -1121,7 +1121,7 @@ def test_get_grad_outer_list_weight():
             out_grad = grad_net(x, y)
             out = []
             for i in self.get:
-                out.append(get_grad(out_grad, i))
+                out = out + [get_grad(out_grad, i),]
             return out
 
     net = InnerNet()

@@ -109,7 +109,7 @@ def test_vmap_trunc():
         out_manual = []
         for i in range(inp.shape[0]):
             out = func(inp[i])
-            out_manual.append(out)
+            out_manual = out_manual + [out,]
         return F.stack(out_manual)
 
     inp = Tensor(np.arange(0, 5, 0.5).reshape(2, 5).astype(np.float32))
