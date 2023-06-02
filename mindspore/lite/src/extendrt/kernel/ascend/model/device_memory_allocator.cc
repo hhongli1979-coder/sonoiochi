@@ -49,5 +49,14 @@ std::pair<void *, size_t> AclAllocator::GetShareMem(size_t shared_mem_size) {
   return std::make_pair(work_ptr_, work_size_);
 }
 
+AclAllocator::~AclAllocator() {
+  std::unique_lock<std::mutex> l(mtx_acl_allocator_);
+  if (work_ptr_ != nullptr) {
+    aclrtFree(work_ptr_);
+    work_ptr_ = nullptr;
+  }
+  first_ = false;
+}
+
 }  // namespace acl
 }  // namespace mindspore::kernel

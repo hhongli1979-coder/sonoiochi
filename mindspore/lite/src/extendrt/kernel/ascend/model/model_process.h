@@ -48,14 +48,7 @@ struct AclTensorInfo {
 class ModelProcess {
  public:
   explicit ModelProcess(const AclModelOptionsPtr &options) : options_(options) {}
-  ~ModelProcess() {
-    if (dynamic_dims_ != nullptr) {
-      delete[] dynamic_dims_;
-      dynamic_dims_ = nullptr;
-    }
-    aclrtFree(weight_ptr_);
-    weight_ptr_ = nullptr;
-  }
+  ~ModelProcess();
 
   bool Load(const void *om_data, size_t om_data_size);
   bool UnLoad();

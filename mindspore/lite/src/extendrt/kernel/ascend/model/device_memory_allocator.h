@@ -27,13 +27,7 @@ namespace acl {
 class AclAllocator {
  public:
   static AclAllocator *GetInstance();
-  ~AclAllocator() {
-    if (work_ptr_ != nullptr) {
-      aclrtFree(work_ptr_);
-      work_ptr_ = nullptr;
-    }
-    first_ = false;
-  }
+  ~AclAllocator();
 
   std::pair<void *, size_t> GetShareMem(size_t shared_mem_size);
 
