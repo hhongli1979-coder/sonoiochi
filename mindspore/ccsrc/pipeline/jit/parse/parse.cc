@@ -631,14 +631,15 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
     function_name = cell_construct + cell_name_split + function_name;
     MS_LOG(DEBUG) << scope->name() << " func name:" << function_name;
   }
+  // Save the function node to block
   func_block->WriteVariable(function_name, NewValueNode(current_fg));
   MS_EXCEPTION_IF_NULL(current_fg->debug_info());
   current_fg->debug_info()->set_name(function_name);
-  MS_EXCEPTION_IF_NULL(ast_);
   py::list deco_list = node.attr("decorator_list");
   if (!deco_list.empty()) {
     current_fg->debug_info()->set_deco_location(GetLocation(deco_list));
   }
+  MS_EXCEPTION_IF_NULL(ast_);
   bool set_flag = UpdateFuncGraphFlags(ast_->function(), current_fg);
   if (!ast_->obj().is(ast_->function())) {
     set_flag = set_flag && UpdateFuncGraphFlags(ast_->obj(), current_fg);
@@ -655,7 +656,6 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
     UpdateTopFuncGraph(func_block->func_graph());
   }
 
-  // Save the function node to block
   py::object func_obj = python_adapter::GetPyObjAttr(node, "body");
   (void)ParseStatements(func_block, func_obj);
   if (current_fg->get_return() == nullptr) {
@@ -2597,8 +2597,14 @@ AnfNodePtr Parser::ParseListCompIfs(const FunctionBlockPtr &list_body_block, con
   AnfNodePtr elt_node = ParseExprNode(list_body_block, elt_obj);
   // Append the element.
   MS_EXCEPTION_IF_NULL(list_body_block->func_graph());
-  auto new_list = list_body_block->func_graph()->NewCNodeInOrder(
-    {NewValueNode(std::make_shared<prim::ListAppend>("ListAppend")), list_param, elt_node});
+  std::vector<AnfNodePtr> list_vec;
+  AnfNodePtr make_list_op = list_body_block->MakeResolveOperation(NAMED_PRIMITIVE_MAKELIST);
+  list_vec.emplace_back(make_list_op);
+  list_vec.emplace_back(elt_node);
+  CNodePtr list_app = list_body_block->func_graph()->NewCNodeInOrder(std::move(list_vec));
+  std::string add_module_name = "mindspore.ops.composite.multitype_ops.add_impl";
+  ValuePtr add_op = prim::GetPythonOps("add", add_module_name);
+  CNodePtr new_list = list_body_block->func_graph()->NewCNodeInOrder({NewValueNode(add_op), list_param, list_app});
   // Return new list in true branch graph.
   if_true_block->func_graph()->set_output(new_list);
 

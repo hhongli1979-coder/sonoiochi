@@ -3,6 +3,10 @@ mindspore.ops.primitive
 
 可用于Cell的构造函数的算子。
 
+算子级并行过程各算子的使用约束详见 `算子级并行使用约束 <https://www.mindspore.cn/docs/zh-CN/master/note/operator_list_parallel.html>`_ 。
+
+模块导入方法如下：
+
 .. code-block::
 
     import mindspore.ops as ops
@@ -80,6 +84,8 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     mindspore.ops.ResizeBilinear
     mindspore.ops.ResizeNearestNeighbor
     mindspore.ops.ResizeNearestNeighborV2
+    mindspore.ops.UpsampleNearest3D
+    mindspore.ops.UpsampleTrilinear3D
 
 损失函数
 ^^^^^^^^^^
