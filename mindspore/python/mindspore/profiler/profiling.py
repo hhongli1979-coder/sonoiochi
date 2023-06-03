@@ -591,6 +591,7 @@ class Profiler:
             self._md_profiler = cde.GlobalContext.profiling_manager()
             logger.warning("md_profiler init.")
             self._md_profiler.init()
+        self._profiler_manager.set_profile_framework(self._profile_framework)
         self._init_time = int(time.time() * 10000000)
         logger.info("Profiling: profiling init time: %d", self._init_time)
         self._parse_parameter_for_ascend(kwargs)

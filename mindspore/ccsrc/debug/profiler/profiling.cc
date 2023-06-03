@@ -26,7 +26,7 @@ namespace mindspore {
 namespace profiler {
 
 constexpr auto HostDataHeader =
-  "pid,parent_pid,module_name,event,stage,level,start_end,custom_info,memory_usage,time_stamp";
+  "pid,parent_pid,module_name,event,stage,level,start_end,custom_info,memory_usage,time_stamp\n";
 const auto kVmRSS = "VmRSS";
 
 std::map<std::string, std::shared_ptr<Profiler>> &Profiler::GetInstanceMap() {
@@ -244,14 +244,14 @@ void ProfilerManager::SetProfileFramework(std::string profile_framework) { profi
 bool ProfilerManager::NeedCollectHostTime() const { return profile_framework_ == "all" || profile_framework_ == "time"; }
 
 bool ProfilerManager::NeedCollectHostMemory() const {
-  return profile_framework_ == "memory" || profile_framework_ == "time";
+  return profile_framework_ == "memory" || profile_framework_ == "all";
 }
 
 bool CollectHostInfo(std::string module_name, std::string event, std::string stage, int level, int profile_framework, int start_end,
                      std::map<std::string, std::string> custom_info) {
   auto profiler_manager = profiler::ProfilerManager::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_manager);
-  if (profiler_manager->GetProfilingEnableFlag()) {
+  if (! profiler_manager->GetProfilingEnableFlag()) {
     MS_LOG(INFO) << "Profiler is not enabled, no need to record Host info.";
     return true;
   }
@@ -268,8 +268,8 @@ bool CollectHostInfo(std::string module_name, std::string event, std::string sta
   host_profile_data.start_end = start_end;
   host_profile_data.custom_info = custom_info;
   ProcessStatus process_status = ProcessStatus::GetInstance();
-  host_profile_data.pid = process_status.GetMemoryCost("Pid");
-  host_profile_data.parent_pid = process_status.GetMemoryCost("PPid");
+  host_profile_data.pid = process_status.GetKeyValue("Pid");
+  host_profile_data.parent_pid = process_status.GetKeyValue("PPid");
 
   // Collect Host info.
   if (profiler_manager->NeedCollectHostTime()) {
@@ -290,7 +290,7 @@ bool CollectHostInfo(std::string module_name, std::string event, std::string sta
 }
 
 void WriteHostDataToFile(const HostProfileData& host_profile_data, const std::string& output_path) {
-  std::string csv_file = output_path + "/host_info.csv";
+  std::string csv_file = output_path + "/host_info/host_info.csv";
   // try to open file
   CsvWriter &csv = CsvWriter::GetInstance();
   int retry = 2;
@@ -305,12 +305,22 @@ void WriteHostDataToFile(const HostProfileData& host_profile_data, const std::st
     return;
   }
   csv.WriteToCsv(host_profile_data.pid);
+  csv.WriteToCsv(host_profile_data.parent_pid);
   csv.WriteToCsv(host_profile_data.module_name);
   csv.WriteToCsv(host_profile_data.event);
   csv.WriteToCsv(host_profile_data.stage);
   csv.WriteToCsv(host_profile_data.level);
   csv.WriteToCsv(host_profile_data.start_end);
-  csv.WriteToCsv(host_profile_data.custom_info);
+  if (!host_profile_data.custom_info.empty()) {
+    std::string custom_info_str = "{";
+    for (auto it = host_profile_data.custom_info.cbegin(); it != host_profile_data.custom_info.cend(); ++it) {
+      custom_info_str += "{" + it->first + ":" + it->second + "}";
+    }
+    custom_info_str += "}";
+    csv.WriteToCsv(custom_info_str);
+  } else {
+    csv.WriteToCsv("");
+  }
   csv.WriteToCsv(host_profile_data.memory_usage);
   csv.WriteToCsv(host_profile_data.time_stamp, true);
   MS_LOG(INFO) << "Write file finished. File path is: " << csv_file;
