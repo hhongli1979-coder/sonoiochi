@@ -274,8 +274,23 @@ BackendOpRunInfoPtr CreateBackendOpRunInfo(const FrontendOpRunInfoPtr &op_run_in
   auto backend_op_run_info = std::make_shared<BackendOpRunInfo>(
     op_run_info->base_op_run_info, std::make_shared<Primitive>(*op_run_info->op_prim), true, false);
   backend_op_run_info->output_tensors = op_run_info->output_tensors;
+  // Need to update promise in backend task.
   backend_op_run_info->device_sync_promises = std::move(op_run_info->device_sync_promises);
   return backend_op_run_info;
+}
+
+void TransformOutputValues(const FrontendOpRunInfoPtr &op_run_info) {
+  std::vector<ValuePtr> output_values;
+  for (auto &output_tensor : op_run_info->output_tensors) {
+    output_values.emplace_back(output_tensor);
+  }
+  auto result_value = std::make_shared<ValueTuple>(output_values);
+  if (result_value->size() == 1 && op_run_info->base_op_run_info.abstract != nullptr &&
+      !op_run_info->base_op_run_info.abstract->isa<abstract::AbstractSequence>()) {
+    op_run_info->out_value = result_value->value().front();
+  } else {
+    op_run_info->out_value = result_value;
+  }
 }
 
 void ForwardExecutor::AsyncForwardSplit(const FrontendOpRunInfoPtr &op_run_info) {
@@ -300,25 +315,11 @@ void ForwardExecutor::AsyncForwardSplit(const FrontendOpRunInfoPtr &op_run_info)
     // Create fake tensor and async.
     CreateOutputTensor(op_run_info->base_op_run_info.abstract, &op_run_info->output_tensors,
                        &op_run_info->device_sync_promises);
-
-    VectorRef outputs;
-    for (auto &output_tensor : op_run_info->output_tensors) {
-      outputs.emplace_back(output_tensor);
-    }
-
-    auto result_v = PyNativeAlgo::DataConvert::VectorRefToValue(outputs);
-    if (result_v->isa<ValueSequence>()) {
-      const auto &result_v_list = result_v->cast<ValueSequencePtr>();
-      if (result_v_list->size() == 1 && op_run_info->base_op_run_info.abstract != nullptr &&
-          !op_run_info->base_op_run_info.abstract->isa<abstract::AbstractSequence>()) {
-        result_v = result_v_list->value().front();
-      }
-    }
-    op_run_info->out_value = result_v;
-    UpdateStubNodeValue(op_run_info, result_v);
+    TransformOutputValues(op_run_info);
+    UpdateStubNodeValue(op_run_info, op_run_info->out_value);
 
     // Avoid data contention.
-    PrepareInput(op_run_info);
+    PrepareOpInputs(op_run_info);
     const auto &backend_op_run_info = CreateBackendOpRunInfo(op_run_info);
 
     // Dispatch
@@ -326,9 +327,8 @@ void ForwardExecutor::AsyncForwardSplit(const FrontendOpRunInfoPtr &op_run_info)
     forward_split_queue_->Push(forward_split_task);
   } else {
     forward_split_queue_->Wait();
-
     // Avoid data contention.
-    PrepareInput(op_run_info);
+    PrepareOpInputs(op_run_info);
     const auto &backend_op_run_info = CreateBackendOpRunInfo(op_run_info);
     run_op_backend(op_run_info, backend_op_run_info);
     // output is dynamic shape. Need to update abstract and value.
@@ -649,7 +649,7 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info,
   return RunOpInMsInner(op_run_info, backend_op_run_info);
 }
 
-void ForwardExecutor::PrepareInput(const FrontendOpRunInfoPtr &op_run_info) {
+void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   CheckIfNeedSyncForHeterogeneous(op_run_info->base_op_run_info.device_target);
   PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, op_run_info->base_op_run_info.device_target,

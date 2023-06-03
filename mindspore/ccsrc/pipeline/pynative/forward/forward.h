@@ -124,7 +124,7 @@ class ForwardExecutor {
 
   void AsyncForwardSplit(const FrontendOpRunInfoPtr &op_run_info);
 
-  void PrepareInput(const FrontendOpRunInfoPtr &op_run_info);
+  void PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info);
 
  private:
   bool init_{false};
