@@ -28,6 +28,7 @@
 #include "frontend/parallel/parameter_manager.h"
 #include "frontend/parallel/step_parallel.h"
 #include "utils/log_adapter.h"
+#include "ops/core_ops.h"
 
 namespace mindspore {
 namespace parallel {
@@ -85,6 +86,8 @@ Status AllCommFusion::SetFusionBySize(const CNodePtr &ret, int64_t threshold, co
   std::string parameter_name;
   std::string name;
   std::unordered_map<std::string, CNodePtr> comm_node_map;
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  std::map<int64_t, std::vector<AnfNodePtr>> segmentnum_nodes;
   for (auto &node : todo) {
     auto cnode = node->cast<CNodePtr>();
     if (cnode->input(1)->Shape() == nullptr) {
@@ -118,15 +121,63 @@ Status AllCommFusion::SetFusionBySize(const CNodePtr &ret, int64_t threshold, co
       parameter_name = ParameterName(param_node_pair.first);
     }
 
-    if (init || input_size < temp) {
-      temp -= input_size;
-      init = false;
+    if (!parallel_context->enable_fold_pipeline()) {
+      if (init || input_size < temp) {
+        temp -= input_size;
+        init = false;
+      } else {
+        temp = threshold;
+        fusion++;
+      }
+      SetMirrorFusion(cnode, fusion, parameter_name);
     } else {
-      temp = threshold;
-      fusion++;
+      if (cnode->HasPrimalAttr(SEGMENT)) {
+        segmentnum_nodes[GetValue<int64_t>(cnode->GetPrimalAttr(SEGMENT))].push_back(node);
+      } else {
+        segmentnum_nodes[-1].push_back(node);
+      }
     }
-    SetMirrorFusion(cnode, fusion, parameter_name);
     comm_node_map[cnode->UniqueId()] = cnode;
+  }
+  if (parallel_context->enable_fold_pipeline()) {
+    std::string fold_parameter_name;
+    std::string fold_name;
+    for (auto &node_list : segmentnum_nodes) {
+      for (auto &node : node_list.second) {
+        auto cnode = node->cast<CNodePtr>();
+        if (cnode->input(1)->Shape() == nullptr) continue;
+        auto input_shapes = GetNodeShape(cnode->input(1));
+        int64_t input_size =
+                std::accumulate(input_shapes[0].begin(), input_shapes[0].end(), 1, std::multiplies<int64_t>());
+        FuncGraphPtr func_graph = cnode->func_graph();
+        if (IsPrimitiveEquals(primp, prim::kPrimMirror)) {
+          fold_name = ALL_REDUCE;
+          std::pair<AnfNodePtr, bool> param_node_pair = FindParameter(cnode->input(1), func_graph);
+          if (!param_node_pair.first) continue;
+          fold_parameter_name = ParameterName(param_node_pair.first);
+        }
+        if (IsPrimitiveEquals(primp, prim::kPrimMicroStepAllGather) || IsPrimitiveEquals(primp, prim::kPrimAllGather)) {
+          fold_name = ALL_GATHER;
+          if (!cnode->input(0) || !cnode->input(1)) continue;
+          PrimitivePtr primp = GetValueNode<PrimitivePtr>(cnode->input(0));
+          if (!primp->HasAttr(RECOMPUTE) || GetValue<bool>(primp->GetAttr(RECOMPUTE))) continue;
+          std::pair<AnfNodePtr, bool> param_node_pair = FindParameterWithAllgather(cnode->input(1), func_graph, fold_name);
+          if (!param_node_pair.first) continue;
+          fold_parameter_name = ParameterName(param_node_pair.first);
+        }
+        if (init || input_size < temp) {
+          temp -= input_size;
+          init = false;
+        } else {
+          temp = threshold;
+          fusion++;
+        }
+        MS_LOG(INFO) << "Set fusion " << cnode->fullname_with_scope() << " fusion " << fusion;
+        SetMirrorFusion(cnode, fusion, fold_parameter_name);
+      }
+      fusion++;
+      temp = threshold;
+    }
   }
   AdjustRelatedFusionNode(ret, comm_node_map);
   MS_LOG(INFO) << name << " fusion by size succeed.";

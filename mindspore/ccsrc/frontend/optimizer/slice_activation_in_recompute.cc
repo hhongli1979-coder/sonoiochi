@@ -304,7 +304,13 @@ void SliceRecomputedActivationNodes(const FuncGraphPtr &graph) {
         MS_LOG(EXCEPTION) << "In pipeline parallel mode, cannot find 'micro' attributes in node.";
       }
       int64_t micro = GetValue<int64_t>(slice_allgather_node->GetPrimalAttr(parallel::MICRO));
-      if (micro > current_micro) {
+      bool tmp_flag;
+      if (parallel::ParallelContext::GetInstance()->enable_fold_pipeline()) {
+        tmp_flag = (micro != current_micro);
+      } else {
+        tmp_flag = (micro > current_micro);
+      }
+      if (tmp_flag) {
         if (current_micro != -1) {
           MS_LOG(INFO) << "Insert allgather depends, micro is: " << current_micro;
           InsertAllGatherDependWithMicroInterleaved(graph, stage_slice_allgathers);
