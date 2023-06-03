@@ -46,7 +46,6 @@ void ReorderForParams(const PipelinePair &backward_params_pair, const PipelinePa
 int64_t GetMicroBatch(const AnfNodePtr &node);
 void InsertDepend(const AnfNodePtr &prior_node, const AnfNodePtr &post_node, const FuncGraphManagerPtr &manager,
                   const FuncGraphPtr &root, const std::string &attr_tag = "");
-PipelinePair Deduplicate(const std::vector<AnfNodePtr> &node_vector, const FuncGraphPtr &root, int64_t micro_max);
 AnfNodePtr GetActualOp(const AnfNodePtr &node);
 void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePtr> *forward_end,
                    std::vector<AnfNodePtr> *backward_start, std::vector<AnfNodePtr> *backward_end,
@@ -65,6 +64,12 @@ void ParameterStartNode(const std::vector<AnfNodePtr> &all_nodes, const FuncGrap
 ValuePtr Micro(const CNodePtr &cnode, NodeUsersMap *node_users_map, size_t max_depth);
 void CheckBorderNode(const PipelinePair &forward_start_pair, const PipelinePair &forward_end_pair,
                      const PipelinePair &backward_start_pair, const PipelinePair &backward_end_pair, size_t micro_size);
+void CommonDeduplicate(const std::vector<AnfNodePtr> &node_vector, std::vector<AnfNodePtr> *out_vec_begin,
+                       std::vector<AnfNodePtr> *out_vec_end, const FuncGraphPtr &root, int64_t micro_max,
+                       int64_t seg_max, int64_t h, bool is_train);
+PipelinePair GetForwardEndBeforePair(const PipelinePair& forward_end_pair);
+int64_t GetMicroMax(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &forward_end);
+int64_t GetSegment(const AnfNodePtr &node);
 }  // namespace parallel
 }  // namespace mindspore
 

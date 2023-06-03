@@ -20,6 +20,7 @@
 #include <queue>
 #include <algorithm>
 #include "frontend/parallel/graph_util/pipeline_split_utils.h"
+#include "frontend/parallel/graph_util/fold_pipeline_split_utils.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "ir/value.h"
@@ -612,26 +613,40 @@ int64_t GetMicroBatch(const AnfNodePtr &node) {
   return GetValue<int64_t>(micro_value);
 }
 
-PipelinePair Deduplicate(const std::vector<AnfNodePtr> &node_vector, const FuncGraphPtr &root, int64_t micro_max,
-                         bool is_train) {
+void CommonDeduplicate(const std::vector<AnfNodePtr> &node_vector, std::vector<AnfNodePtr> *out_vec_begin,
+                       std::vector<AnfNodePtr> *out_vec_end, const FuncGraphPtr &root, int64_t micro_max,
+                       int64_t seg_max, int64_t h, bool is_train) {
   std::vector<AnfNodePtr> temp_vec;
-  std::vector<AnfNodePtr> out_vec_begin;
-  std::vector<AnfNodePtr> out_vec_end;
   auto manager = root->manager();
   for (int64_t i = 0; i <= micro_max; ++i) {
     temp_vec.clear();
     if (!is_train) {
       temp_vec = node_vector;
     } else {
-      for (auto &node : node_vector) {
+      for (auto &node: node_vector) {
         auto node_micro = GetMicroBatch(node);
-        if (node_micro == i) {
-          temp_vec.push_back(node);
+        if (seg_max >= 1) {
+          auto node_seg = GetSegment(node);
+          if (node_micro == i && node_seg == h) {
+            temp_vec.push_back(node);
+          }
+        } else {
+          if (node_micro == i) {
+            temp_vec.push_back(node);
+          }
         }
       }
     }
-    if (temp_vec.size() <= 1) {
+    if (temp_vec.empty()) {
       MS_LOG(INFO) << "No Duplicate MicroBatch.";
+      continue;
+    }
+    if (temp_vec.size() == 1) {
+      if (seg_max >= 1) {
+        MS_LOG(WARNING) << "Single element, no need to deduplicate.";
+        out_vec_begin->push_back(temp_vec.front());
+        out_vec_end->push_back(temp_vec.back());
+      }
       continue;
     }
     std::sort(temp_vec.begin(), temp_vec.end(), CompFunc);
@@ -642,14 +657,53 @@ PipelinePair Deduplicate(const std::vector<AnfNodePtr> &node_vector, const FuncG
       InsertDepend(prior_node, post_node, manager, root);
     }
     if (!temp_vec.empty()) {
-      out_vec_begin.push_back(temp_vec.front());
-      out_vec_end.push_back(temp_vec.back());
+      out_vec_begin->push_back(temp_vec.front());
+      out_vec_end->push_back(temp_vec.back());
     }
   }
-  if (out_vec_begin.empty()) {
-    return std::make_pair(node_vector, node_vector);
+}
+
+PipelinePair GetForwardEndBeforePair(const PipelinePair& forward_end_pair) {
+  PipelinePair forward_end_before_pair;
+  if (!IsLastStage()) {
+    for (auto &node : forward_end_pair.first) {
+      auto cnode = node->cast<CNodePtr>();
+      auto temp_node = GetActualOp(cnode->input(1));
+      MS_EXCEPTION_IF_NULL(temp_node);
+      forward_end_before_pair.first.push_back(temp_node);
+    }
+    for (auto &node : forward_end_pair.second) {
+      auto cnode = node->cast<CNodePtr>();
+      auto temp_node = GetActualOp(cnode->input(1));
+      MS_EXCEPTION_IF_NULL(temp_node);
+      forward_end_before_pair.second.push_back(temp_node);
+    }
+  } else {
+    forward_end_before_pair = forward_end_pair;
   }
-  return std::make_pair(out_vec_begin, out_vec_end);
+  return forward_end_before_pair;
+}
+
+int64_t GetMicroMax(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &forward_end){
+  int64_t micro_max = 0;
+  if (forward_end.empty()) {
+    MS_LOG(EXCEPTION) << "can not find the end node of pipeline, you are advised to use 'PipelineCell' to fix it.";
+  } else {
+    auto forward_end_cnode = forward_end.back()->cast<CNodePtr>();
+    auto micro_size = forward_end_cnode->GetPrimalAttr(MICRO);
+    MS_EXCEPTION_IF_NULL(micro_size);
+    micro_max = GetValue<int64_t>(micro_size);
+  }
+  return micro_max;
+}
+
+int64_t GetSegment(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto seg_value = cnode->GetPrimalAttr(SEGMENT);
+  MS_EXCEPTION_IF_NULL(seg_value);
+  return GetValue<int64_t>(seg_value);
 }
 
 void BroadCastMicroBatch(const CNodePtr &node, NodeUsersMap *node_users_map, const ValuePtr &value, size_t max_depth) {
@@ -713,6 +767,8 @@ void InsertVirtualPipelineEndNode(const CNodePtr &cnode, const FuncGraphManagerP
   virtual_end->AddPrimalAttr(PIPELINE_END, pre_cnode->GetPrimalAttr(MICRO));
   virtual_end->AddPrimalAttr(MICRO, pre_cnode->GetPrimalAttr(MICRO));
   manager->SetEdge(cnode, SizeToInt(index), virtual_end);
+  auto seg =  ParallelContext::GetInstance()->pipeline_segment_split_num();
+  virtual_end->AddPrimalAttr(SEGMENT, MakeValue(seg-1));
 }
 
 void LastStageEndNode(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphManagerPtr &manager,
@@ -781,6 +837,8 @@ void ParameterStartNode(const std::vector<AnfNodePtr> &all_nodes, const FuncGrap
       MS_EXCEPTION_IF_NULL(micro);
       cnode->AddPrimalAttr(MICRO, micro);
       cnode->AddPrimalAttr(PARAMETER_START, micro);
+      int64_t seg = 0;
+      cnode->AddPrimalAttr(SEGMENT, MakeValue(seg));
     }
   }
 }
@@ -866,10 +924,10 @@ void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePt
       }
     }
   }
-  std::sort((*backward_start).begin(), (*backward_start).end(), CompFunc);
-  std::sort((*backward_end).begin(), (*backward_end).end(), CompFunc);
-  std::sort((*forward_start).begin(), (*forward_start).end(), CompFunc);
-  std::sort((*forward_end).begin(), (*forward_end).end(), CompFunc);
+  std::sort((*backward_start).begin(), (*backward_start).end(), CompFuncBySegDescending);
+  std::sort((*backward_end).begin(), (*backward_end).end(), CompFuncBySegDescending);
+  std::sort((*forward_start).begin(), (*forward_start).end(), CompFuncBySegAscending);
+  std::sort((*forward_end).begin(), (*forward_end).end(), CompFuncBySegAscending);
   std::sort((*backward_params).begin(), (*backward_params).end(), CompFunc);
   std::sort((*forward_params).begin(), (*forward_params).end(), CompFunc);
 }
@@ -907,40 +965,15 @@ void Reorder(const FuncGraphPtr &root) {
   SetParameterStartForCellShare(root);
   GetBorderNode(&forward_start, &forward_end, &backward_start, &backward_end, &forward_params, &backward_params,
                 &allreduce_params, root);
-  int64_t micro_max = 0;
-  if (forward_end.empty()) {
-    MS_LOG(EXCEPTION) << "can not find the end node of pipeline, you are advised to use 'PipelineCell' to fix it.";
-  } else {
-    auto forward_end_cnode = forward_end.back()->cast<CNodePtr>();
-    auto micro_size = forward_end_cnode->GetPrimalAttr(MICRO);
-    MS_EXCEPTION_IF_NULL(micro_size);
-    micro_max = GetValue<int64_t>(micro_size);
-  }
-
-  auto backward_start_pair = Deduplicate(backward_start, root, micro_max, true);
-  auto backward_end_pair = Deduplicate(backward_end, root, micro_max, true);
-  auto forward_start_pair = Deduplicate(forward_start, root, micro_max, true);
-  auto forward_end_pair = Deduplicate(forward_end, root, micro_max, true);
-  auto forward_params_pair = Deduplicate(forward_params, root, micro_max, true);
-  auto backward_params_pair = Deduplicate(backward_params, root, micro_max, true);
+  int64_t micro_max = GetMicroMax(root, forward_end);
+  auto backward_start_pair = Deduplicate(backward_start, root, micro_max, 0, true);
+  auto backward_end_pair = Deduplicate(backward_end, root, micro_max, 0, true);
+  auto forward_start_pair = Deduplicate(forward_start, root, micro_max, 0, true);
+  auto forward_end_pair = Deduplicate(forward_end, root, micro_max, 0, true);
+  auto forward_params_pair = Deduplicate(forward_params, root, micro_max, 0, true);
+  auto backward_params_pair = Deduplicate(backward_params, root, micro_max, 0, true);
   CheckBorderNode(forward_start_pair, forward_end_pair, backward_start_pair, backward_end_pair, LongToSize(micro_max));
-  PipelinePair forward_end_before_pair;
-  if (!IsLastStage()) {
-    for (auto &node : forward_end_pair.first) {
-      auto cnode = node->cast<CNodePtr>();
-      auto temp_node = GetActualOp(cnode->input(1));
-      MS_EXCEPTION_IF_NULL(temp_node);
-      forward_end_before_pair.first.push_back(temp_node);
-    }
-    for (auto &node : forward_end_pair.second) {
-      auto cnode = node->cast<CNodePtr>();
-      auto temp_node = GetActualOp(cnode->input(1));
-      MS_EXCEPTION_IF_NULL(temp_node);
-      forward_end_before_pair.second.push_back(temp_node);
-    }
-  } else {
-    forward_end_before_pair = forward_end_pair;
-  }
+  auto forward_end_before_pair = GetForwardEndBeforePair(forward_end_pair);
   auto ret_after = root->get_return();
   MS_EXCEPTION_IF_NULL(ret_after);
   auto all_nodes = DeepScopedGraphSearch(ret_after);
@@ -982,9 +1015,9 @@ void ReorderForPredict(const FuncGraphPtr &root, const FuncGraphManagerPtr &mana
   std::sort(forward_start.begin(), forward_start.end(), CompFunc);
   std::sort(forward_end.begin(), forward_end.end(), CompFunc);
   std::sort(forward_params.begin(), forward_params.end(), CompFunc);
-  auto forward_start_pair = Deduplicate(forward_start, root, 0, false);
-  auto forward_end_pair = Deduplicate(forward_end, root, 0, false);
-  auto forward_params_pair = Deduplicate(forward_params, root, 0, false);
+  auto forward_start_pair = Deduplicate(forward_start, root, 0, 0, false);
+  auto forward_end_pair = Deduplicate(forward_end, root, 0, 0, false);
+  auto forward_params_pair = Deduplicate(forward_params, root, 0, 0, false);
   if (!forward_end.empty() && !forward_params.empty()) {
     InsertDepend(forward_params_pair.second[0], forward_end_pair.first[0], manager, root);
   }
