@@ -45,6 +45,8 @@ constexpr size_t STRIDED_SLICE_BEGIN_INDEX = 1;
 constexpr size_t STRIDED_SLICE_END_INDEX = 2;
 constexpr size_t STRIDED_SLICE_STRIDES_INDEX = 3;
 constexpr size_t MATMUL_INPUTS_SIZE = 2;
+constexpr size_t FLASH_ATTENTION_INPUTS_SIZE = 7;
+constexpr size_t FLASH_ATTENTION_OUTPUTS_SIZE = 3;
 constexpr size_t MATMUL_OUTPUTS_SIZE = 1;
 constexpr size_t LAYERNORM_INPUTS_SIZE = 3;
 constexpr size_t ONEHOT_INPUTS_SIZE = 4;
@@ -141,7 +143,6 @@ constexpr char PARAM_NAME[] = "name";
 constexpr char RESHAPEINFO[] = "ReshapeInfo";
 constexpr char GETNEXTINFO[] = "GetNextInfo";
 constexpr char VIRTUALDATASETINFO[] = "VirtualDatasetInfo";
-constexpr char FUNC_PARAM[] = "func_param";
 
 constexpr char RELU_TYPE[] = "relu";
 constexpr char RELU6_TYPE[] = "relu6";
