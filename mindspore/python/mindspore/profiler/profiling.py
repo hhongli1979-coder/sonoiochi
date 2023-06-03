@@ -68,10 +68,12 @@ AICORE_METRICS_DICT = {
 
 class DeviceSupportParam(Enum):
     """The device target enum."""
-    CPU = ['start', 'start_profile', 'output_path', 'timeline_limit']
-    GPU = ['start', 'start_profile', 'output_path', 'data_process', 'timeline_limit', 'sync_enable', 'op_time']
+    CPU = ['start', 'start_profile', 'output_path', 'timeline_limit', 'profile_framework']
+    GPU = ['start', 'start_profile', 'output_path', 'data_process', 'timeline_limit', 'sync_enable', 'op_time',
+           'profile_framework']
     ASCEND = ['start', 'start_profile', 'output_path', 'data_process', 'timeline_limit', 'profile_memory',
-              'parallel_strategy', 'profile_communication', 'aicore_metrics', 'l2_cache', 'op_time', 'ascend_job_id']
+              'parallel_strategy', 'profile_communication', 'aicore_metrics', 'l2_cache', 'op_time', 'ascend_job_id',
+              'profile_framework']
 
 
 ALWAYS_VALID_PARAM = ['start', 'start_profile', 'output_path', 'data_process', 'parallel_strategy', 'l2_cache',
@@ -506,6 +508,7 @@ class Profiler:
 
     def _profiler_init(self, kwargs):
         """Initialize variables when profiler is enabled by environment variables."""
+        logger.warning("Profiler init.")
         options = kwargs.get("env_enable")
         self._has_started = True
         self._start_time = options.get("start_time")
@@ -527,6 +530,7 @@ class Profiler:
 
         if self._device_target == DeviceTarget.ASCEND.value:
             self._ascend_profiler = c_expression.Profiler.get_instance("Ascend")
+            logger.warning("Got ascend_profiler.")
         self._get_devid_rankid_and_devtarget()
 
     def _init_profiler_info(self):
@@ -553,6 +557,7 @@ class Profiler:
             self._gpu_profiler_init(kwargs)
 
         elif self._device_target and self._device_target == DeviceTarget.ASCEND.value:
+            logger.warning("ascend_profiler init.")
             self._ascend_profiler_init(kwargs)
 
     def _cpu_profiler_init(self, kwargs):
@@ -584,6 +589,7 @@ class Profiler:
         # Setup and start MindData Profiling
         if self._data_process:
             self._md_profiler = cde.GlobalContext.profiling_manager()
+            logger.warning("md_profiler init.")
             self._md_profiler.init()
         self._init_time = int(time.time() * 10000000)
         logger.info("Profiling: profiling init time: %d", self._init_time)
@@ -599,6 +605,7 @@ class Profiler:
             raise ValueError(msg)
         # use context interface to open profiling, for the new mindspore version(after 2020.5.21)
         self._ascend_profiler = c_expression.Profiler.get_instance("Ascend")
+        logger.warning("ascend_profiler init.")
         self._ascend_profiler.init(self._output_path, int(self._dev_id), self._ascend_profiling_options)
         base_profiling_container_path = os.path.join(self._output_path, "container")
         container_path = os.path.join(base_profiling_container_path, self._dev_id)
@@ -1390,6 +1397,11 @@ class Profiler:
                 "[Profiler]The 'timeline_limit' parameter must be greater than 0, it will be set to 500.")
             timeline_limit = 500
         self._timeline_size_limit_byte = timeline_limit * 1024 * 1024
+        self._profile_framework = kwargs.pop("profile_framework", "all")
+        if not isinstance(self._profile_framework, str) or self._profile_framework not in ["memory", "time", "all"]:
+            raise RuntimeError(
+                f"For '{self.__class__.__name__}', the parameter data_process must be str, and be one of ['memory', 'time', 'all']"
+                f"but got type {self._profile_framework}.")
 
     def _analyse_hccl_info(self):
         """Analyse hccl info."""
