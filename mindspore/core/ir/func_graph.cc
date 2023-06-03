@@ -51,6 +51,7 @@ FuncGraph::FuncGraph(GraphDebugInfoPtr &&debug_info)
       switch_input_(std::make_shared<bool>(false)),
       switch_layer_input_(std::make_shared<bool>(false)),
       stage_(-1),
+      segment_(2012),
       phase_(PhaseManager::GetInstance().phase()) {}
 
 void FuncGraph::DoBreakLoop() {
