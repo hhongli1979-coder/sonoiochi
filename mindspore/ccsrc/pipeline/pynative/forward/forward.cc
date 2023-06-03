@@ -373,12 +373,11 @@ ValuePtr ForwardExecutor::RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_
 ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) const {
   MS_LOG(DEBUG) << "RunOpInVM start";
   MS_EXCEPTION_IF_NULL(op_run_info);
-  MS_EXCEPTION_IF_NULL(op_run_info->op_prim);
   op_run_info->run_in_vm = true;
   if (IsVmOp(op_run_info->base_op_run_info.op_name)) {
     std::vector<ValuePtr> result(op_run_info->input_size);
     for (size_t i = 0; i < op_run_info->input_size; i++) {
-      bool input_is_tensor = op_run_info->input_value[i]->isa<tensor::Tensor>();
+      bool input_is_tensor = PyNativeAlgo::Common::IsTensor(op_run_info->input_value[i]);
       if (input_is_tensor && op_run_info->base_op_run_info.op_name != prim::kPrimHookBackward->name() &&
           op_run_info->base_op_run_info.op_name != prim::kPrimCellBackwardHook->name()) {
         auto tensor = op_run_info->input_value[i]->cast<tensor::TensorPtr>();
@@ -392,7 +391,13 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
         result[i] = op_run_info->input_value[i];
       }
     }
-    auto result_v = std::make_shared<ValueTuple>(result);
+    // If input is tuple or list, just return origin input format of tuple or list
+    ValuePtr result_v;
+    if (op_run_info->input_size == 1 && !PyNativeAlgo::Common::IsTensor(op_run_info->input_value[kIndex0])) {
+      result_v = result[kIndex0];
+    } else {
+      result_v = std::make_shared<ValueTuple>(result);
+    }
     MS_LOG(DEBUG) << "RunOpInVM end";
     return result_v;
   }

@@ -52,6 +52,12 @@
 
 namespace mindspore {
 namespace opt {
+PassManagerPtr GetMsFuncCallGraphOptimizationPassManagerPtr() {
+  auto common_pm = std::make_shared<PassManager>("ms_func_call_graph");
+  common_pm->AddPass(std::make_shared<ConvertConstInputToAttr>());
+  return common_pm;
+}
+
 PassManagerPtr GetBackendCommonOptimizationPassManagerPtr(const FuncGraphPtr &graph) {
   auto common_pm = std::make_shared<PassManager>("common_pm");
   common_pm->AddPass(std::make_shared<AddDynamicShapeAttr>());

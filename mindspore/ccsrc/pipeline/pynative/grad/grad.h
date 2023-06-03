@@ -97,7 +97,6 @@ class GradExecutor {
     return top_input_args_info_;
   }
 
-  inline bool need_renormalize() const { return need_renormalize_; }
   inline void set_top_cell(TopCellInfoPtr top_cell) { top_cell_ = std::move(top_cell); }
   inline bool grad_flag() const { return grad_flag_; }
   inline void set_grad_flag(bool flag) { grad_flag_ = flag; }
@@ -128,8 +127,7 @@ class GradExecutor {
   void ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) const;
   AnfNodePtr GetInput(const ValuePtr &v, const string &obj_id) const;
   AnfNodePtr GetParamInput(const ValuePtr &v, const std::string &id) const;
-  void UpdateForwardTensorInfoInBpropGraph(const std::string &op_info, const ValuePtr &v) const;
-  void UpdatePreTensorInfo(const tensor::TensorPtr &new_tensor, const tensor::TensorPtr &old_tensor) const;
+  void UpdateTopCellForwardTensorInfoInBpropGraph(const std::string &op_info, const ValuePtr &v) const;
   void ClearRes();
   void AsyncClearTopCell();
   void AsyncClearAutoGradCell(const TopCellInfoPtr &top_cell);
@@ -226,8 +224,6 @@ class GradExecutor {
                               const abstract::AbstractBasePtr &ir_abs) const;
   void UpdateParamAbsByArgs(const std::vector<ValuePtr> &input_args, const FuncGraphPtr &bprop_graph);
   std::vector<size_t> GetGradPositionArgs(const py::object &grad_position, bool get_by_position) const;
-  void SaveForwardTensorForReplace(const ValuePtr &value) const;
-  void SaveForwardTensorInfoInBpropGraph(const pipeline::ResourcePtr &resource) const;
   // Manage resource for construct forward graph.
   AnfNodePtr GetOutputNodeAsInput(const std::string &obj_id) const;
   AnfNodePtr GetValueSequenceInput(const ValuePtr &v, const std::string &obj_id) const;
@@ -241,7 +237,6 @@ class GradExecutor {
   bool init_{false};
   bool grad_flag_{false};
   bool grad_is_running_{false};
-  bool need_renormalize_{false};
   bool eliminate_forward_{true};
   mutable bool is_cell_id_in_dynamic_detect_nodes_map_{false};
   size_t custom_bprop_cell_count_{0};

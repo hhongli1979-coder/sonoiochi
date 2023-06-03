@@ -852,7 +852,7 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
                                                                                 : kParameterDataTensorMask);
     } else if (real_input->isa<CNode>()) {
       tensor = GetCNodeOutputTensor(kernel_with_index, op_output);
-      if (common::AnfAlgo::IsControlOpExecInBackend(real_input)) {
+      if (common::AnfAlgo::IsBpropCutOpExecInBackend(real_input)) {
         CheckInputTensorShape(tensor, cnode, i - 1);
       }
       input_tensor_info->input_kernel.insert(kernel_with_index);
@@ -862,7 +862,7 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
       MS_LOG(EXCEPTION) << "Invalid input node, node = " << real_input->DebugString();
     }
     MS_EXCEPTION_IF_NULL(tensor);
-    MS_LOG(DEBUG) << "Get" << i << "th input tensor of " << cnode->fullname_with_scope() << " from "
+    MS_LOG(DEBUG) << "Get " << i << "th input tensor of " << cnode->fullname_with_scope() << " from "
                   << real_input->fullname_with_scope() << "-" << kernel_with_index.second;
     BaseShapePtr base_shape = nullptr;
     auto real_input_abs = real_input->abstract();
@@ -904,7 +904,7 @@ tensor::TensorPtr SessionBasic::GetOpInputTensorByIndex(const CNodePtr &cnode,
     return GetParameterOutputTensor(real_input, parameter_index, graph_inputs);
   } else if (real_input->isa<CNode>()) {
     tensor::TensorPtr tensor = GetCNodeOutputTensor(kernel_with_index, op_output);
-    if (common::AnfAlgo::IsControlOpExecInBackend(real_input)) {
+    if (common::AnfAlgo::IsBpropCutOpExecInBackend(real_input)) {
       CheckInputTensorShape(tensor, cnode, input_index);
     }
     input_tensor_info->input_kernel.insert(kernel_with_index);
