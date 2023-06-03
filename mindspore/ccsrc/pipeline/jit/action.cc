@@ -1003,6 +1003,30 @@ void ReplaceWithReusingGraph(const FuncGraphPtr &reusing_graph, const FuncGraphP
   origin_graph->erase_flag(FUNC_GRAPH_FLAG_NO_INLINE);
   origin_graph->erase_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE);
 }
+
+void SetCalledSubFuncGraphMixedPrecisionFlag(const FuncGraphPtr &func_graph) {
+  std::set<FuncGraphPtr> has_mix_precision_fp16_flag_set;
+  std::set<FuncGraphPtr> has_mix_precision_fp32_flag_set;
+  for (auto fg : func_graph->func_graphs_used_total()) {
+    if (fg->has_flag(GRAPH_FLAG_MIX_PRECISION_FP16)) {
+      (void)has_mix_precision_fp16_flag_set.insert(fg);
+    }
+    if (fg->has_flag(GRAPH_FLAG_MIX_PRECISION_FP32)) {
+      (void)has_mix_precision_fp32_flag_set.insert(fg);
+    }
+  }
+
+  for (auto &item : has_mix_precision_fp16_flag_set) {
+    for (auto item_fg : item->func_graphs_used_total()) {
+      item_fg->set_flag(GRAPH_FLAG_MIX_PRECISION_FP16, true);
+    }
+  }
+  for (auto &item : has_mix_precision_fp32_flag_set) {
+    for (auto item_fg : item->func_graphs_used_total()) {
+      item_fg->set_flag(GRAPH_FLAG_MIX_PRECISION_FP32, true);
+    }
+  }
+}
 }  // namespace
 
 // Make the reusable cell to be the reusable function graph.
@@ -1046,6 +1070,7 @@ bool SymbolResolveAction(const ResourcePtr &resource) {
   // and check isolated side-effect nodes.
   if (func_graph != nullptr) {
     func_graph->EraseUnusedNodeInOrder();
+    SetCalledSubFuncGraphMixedPrecisionFlag(func_graph);
     for (auto fg : func_graph->func_graphs_used_total()) {
       if (fg != nullptr) {
         fg->EraseUnusedNodeInOrder();
