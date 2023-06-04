@@ -754,6 +754,9 @@ QuantizationParamPtr ConvertQuantParamTToQuantizationParam(const std::vector<sch
   std::vector<ValuePtr> meanCorr_list;
   std::vector<ValuePtr> numBits_list;
   std::vector<ValuePtr> narrowRange_list;
+  std::vector<ValuePtr> dstDtype_list;
+  std::vector<ValuePtr> roundType_list;
+  std::vector<ValuePtr> multiplier_list;
   for (auto quant_param : quant_params) {
     scale_list.push_back(MakeValue(quant_param.scale));
     zeroPoint_list.push_back(MakeValue(quant_param.zeroPoint));
@@ -763,6 +766,9 @@ QuantizationParamPtr ConvertQuantParamTToQuantizationParam(const std::vector<sch
     meanCorr_list.push_back(MakeValue(quant_param.meanCorr));
     numBits_list.push_back(MakeValue(quant_param.numBits));
     narrowRange_list.push_back(MakeValue(quant_param.narrowRange));
+    dstDtype_list.push_back(MakeValue(quant_param.dstDtype));
+    roundType_list.push_back(MakeValue(quant_param.roundType));
+    multiplier_list.push_back(MakeValue(quant_param.multiplier));
   }
   quantization.AddAttr(quant::kScaleList, std::make_shared<ValueList>(scale_list));
   quantization.AddAttr(quant::kZeroPointList, std::make_shared<ValueList>(zeroPoint_list));
@@ -772,6 +778,9 @@ QuantizationParamPtr ConvertQuantParamTToQuantizationParam(const std::vector<sch
   quantization.AddAttr(quant::kMeanCorrList, std::make_shared<ValueList>(meanCorr_list));
   quantization.AddAttr(quant::kNumBitList, std::make_shared<ValueList>(numBits_list));
   quantization.AddAttr(quant::kNarrowRangeList, std::make_shared<ValueList>(narrowRange_list));
+  quantization.AddAttr(quant::kDstDtypeList, std::make_shared<ValueList>(dstDtype_list));
+  quantization.AddAttr(quant::kRoundTypeList, std::make_shared<ValueList>(roundType_list));
+  quantization.AddAttr(quant::kMultiplierList, std::make_shared<ValueList>(multiplier_list));
   return std::make_shared<mindspore::QuantizationParam>(quantization);
 }
 
@@ -788,6 +797,9 @@ std::vector<schema::QuantParamT> ConvertQuantizationParamToQuantParamT(const Qua
   auto mean_corr_list_attr = quantization_param->GetAttr(quant::kMeanCorrList);
   auto num_bits_list_attr = quantization_param->GetAttr(quant::kNumBitList);
   auto narrow_range_list_attr = quantization_param->GetAttr(quant::kNarrowRangeList);
+  auto dst_dtype_list_attr = quantization_param->GetAttr(quant::kDstDtypeList);
+  auto round_type_list_attr = quantization_param->GetAttr(quant::kRoundTypeList);
+  auto multiplier_list_attr = quantization_param->GetAttr(quant::kMultiplierList);
   if (scale_list_attr != nullptr && zero_point_list_attr != nullptr && min_list_attr != nullptr &&
       max_list_attr != nullptr && var_corr_list_attr != nullptr && mean_corr_list_attr != nullptr &&
       num_bits_list_attr != nullptr && narrow_range_list_attr != nullptr) {
@@ -799,6 +811,9 @@ std::vector<schema::QuantParamT> ConvertQuantizationParamToQuantParamT(const Qua
     auto mean_corrs = GetValue<std::vector<float>>(mean_corr_list_attr);
     auto num_bits_list = GetValue<std::vector<int32_t>>(num_bits_list_attr);
     auto narrow_range_list = GetValue<std::vector<bool>>(narrow_range_list_attr);
+    auto dst_dtype_list = GetValue<std::vector<int32_t>>(dst_dtype_list_attr);
+    auto round_type_list = GetValue<std::vector<int32_t>>(round_type_list_attr);
+    auto multiplier_list = GetValue<std::vector<int32_t>>(multiplier_list_attr);
     for (size_t index = 0; index < scales.size(); ++index) {
       schema::QuantParamT quant_param;
       quant_param.scale = scales.at(index);
@@ -809,6 +824,10 @@ std::vector<schema::QuantParamT> ConvertQuantizationParamToQuantParamT(const Qua
       quant_param.meanCorr = mean_corrs.at(index);
       quant_param.numBits = num_bits_list.at(index);
       quant_param.narrowRange = narrow_range_list.at(index);
+      quant_param.dstDtype = dst_dtype_list.at(index);
+      quant_param.roundType = round_type_list.at(index);
+      quant_param.multiplier = multiplier_list.at(index);
+      quant_param.inited = true;
       quant_params.push_back(quant_param);
     }
   }
@@ -826,6 +845,7 @@ std::vector<schema::QuantParamT> GetInputNodeQuantParam(const CNodePtr &cnode, s
   MS_CHECK_TRUE_MSG(cnode_primitive != nullptr, {}, "Primitive is nullptr.");
   if (IsGraphInput(input_node)) {
     auto quantization_param_value = cnode_primitive->GetAttr(quant::kGraphInputQuantParam);
+    MS_CHECK_TRUE_MSG(quantization_param_value != nullptr, {}, "Graph input quant param Not exist.");
     auto quantization_param = quantization_param_value->cast<mindspore::QuantizationParamPtr>();
     MS_CHECK_TRUE_MSG(quantization_param != nullptr, {}, "Graph input quant param Not exist.");
     return quant::ConvertQuantizationParamToQuantParamT(quantization_param);

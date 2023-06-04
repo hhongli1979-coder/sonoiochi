@@ -60,6 +60,9 @@ constexpr auto kVarCorrList = "var_corr_list";
 constexpr auto kMeanCorrList = "mean_corr_list";
 constexpr auto kNumBitList = "num_bit_list";
 constexpr auto kNarrowRangeList = "narrow_range_list";
+constexpr auto kDstDtypeList = "dst_dtype_list";
+constexpr auto kRoundTypeList = "round_type_list";
+constexpr auto kMultiplierList = "multiplier_list";
 constexpr float kBinarySearchStep = 2.0;
 
 const std::set<PrimitivePtr> kHasBiasOperator = {prim::kPrimConv2DFusion,    prim::kPrimConv2dTransposeFusion,
