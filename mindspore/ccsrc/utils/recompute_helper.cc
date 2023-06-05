@@ -331,7 +331,7 @@ std::vector<AnfNodePtr> GetFirstTargetInputs(const std::vector<CNodePtr> &origin
         }
         GetNewFirstTargetInputs(recompute_input_border_bprop_nodes, push_func, &first_target_inputs);
       }
-      if (first_target_inputs.empty()){
+      if (first_target_inputs.empty()) {
         (void)first_target_inputs.emplace_back(input);
       }
     }
@@ -470,7 +470,7 @@ CNodePtr CreateNewRecomputedNode(const FuncGraphPtr &graph, const CNodePtr &orig
                                  const std::vector<AnfNodePtr> &new_inputs) {
   auto recomputed_node = graph->NewCNode(new_inputs);
   MS_EXCEPTION_IF_NULL(recomputed_node);
-  recomputed_node->AddAttr("kAttrDuplicated", MakeValue(true));
+  recomputed_node->AddAttr(kAttrDuplicated, MakeValue(true));
   recomputed_node->AddAttr("in_grad", MakeValue(true));
   origin_node->AddAttr(kAttrRecomputed, MakeValue(true));
   recomputed_node->AddAttr(kAttrNeedCseAfterRecompute, MakeValue(true));
