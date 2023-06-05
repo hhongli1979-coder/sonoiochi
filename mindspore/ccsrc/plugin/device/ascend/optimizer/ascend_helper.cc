@@ -563,7 +563,7 @@ CNodePtr InsertCastForInput(const FuncGraphPtr &func_graph, const CNodePtr &cnod
       auto cast =
         AddCastOpNodeToGraph(func_graph, cur_input, cnode, dev_fmt, origin_type, device_type, origin_shape, infer_type);
       MS_EXCEPTION_IF_NULL(cast);
-      cast->set_scope(cnode->scope());
+      cast->set_scope(cur_input->scope());
       common::AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), cast);
       new_inputs.push_back(cast);
     } else {
@@ -676,10 +676,7 @@ void SelectCallInlineKernelInfo(const CNodePtr &node) {
   }
   for (size_t i = 0; i < AnfUtils::GetOutputTensorNum(node); ++i) {
     output_formats.push_back(AnfAlgo::GetOutputFormat(sub_ret, i));
-    TypeId type_id = AnfAlgo::GetOutputDeviceDataType(sub_ret, i);
-    if (type_id == kTypeUnknown) {
-      type_id = common::AnfAlgo::GetOutputInferDataType(sub_ret, i);
-    }
+    TypeId type_id = common::AnfAlgo::GetOutputInferDataType(sub_ret, i);
     output_types.push_back(type_id);
     output_object_types.push_back(kernel::KernelObjectType::TENSOR);
   }

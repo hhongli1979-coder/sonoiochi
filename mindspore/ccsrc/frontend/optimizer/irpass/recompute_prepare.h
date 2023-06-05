@@ -30,9 +30,9 @@ namespace irpass {
 class SetCellOutputNoRecompute : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    static const auto graph_reuse_env = common::GetEnv("MS_DEV_GRAPH_REUSE");
-    static const auto graph_reuse = (graph_reuse_env == "1" || graph_reuse_env == "2");
-    if (graph_reuse) {
+    static const auto cell_reuse_env = common::GetEnv("MS_DEV_CELL_REUSE");
+    static const auto cell_reuse = (cell_reuse_env == "1" || cell_reuse_env == "2");
+    if (cell_reuse) {
       return nullptr;
     }
     if (!IsValueNode<FuncGraph>(node)) {
@@ -58,7 +58,10 @@ class SetCellOutputNoRecompute : public AnfVisitor {
       }
       for (const auto &real_output : real_outputs) {
         // Set the attr of cnode in case of shared primitives.
-        real_output->AddAttr(kAttrRecompute, MakeValue(false));
+        if (!cell_reuse) {
+          real_output->AddAttr(kAttrRecompute, MakeValue(false));
+        }
+
         if (parallel::ParallelContext::GetInstance()->parallel_mode() == parallel::kSemiAutoParallel ||
             parallel::ParallelContext::GetInstance()->parallel_mode() == parallel::kAutoParallel) {
           auto prim = GetCNodePrimitive(real_output);
@@ -68,7 +71,9 @@ class SetCellOutputNoRecompute : public AnfVisitor {
         }
       }
     }
-    fg->erase_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE);
+    if (!cell_reuse) {
+      fg->erase_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE);
+    }
     return nullptr;
   }
 

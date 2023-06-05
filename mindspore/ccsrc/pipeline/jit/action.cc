@@ -566,7 +566,7 @@ FuncGraphPtr GenerateReusingGraph(const FuncGraphPtr &fg) {
     }
   }
   MS_LOG(DEBUG) << "The reusable graph parameter size: " << reusing_graph->parameters().size();
-  if (common::GetEnv("MS_DEV_GRAPH_REUSE") == "2") {
+  if (common::GetEnv("MS_DEV_CELL_REUSE") == "2") {
     reusing_graph->set_flag(FUNC_GRAPH_FLAG_NEED_BACKEND_INLINE, true);
   }
   return reusing_graph;
@@ -1222,8 +1222,9 @@ void SetRunMode(const ResourcePtr &resource) {
   auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
   auto is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   auto enable_hccl = context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL);
-  if (!is_task_sink && mode == kGraphMode && enable_hccl && !common::UseHostCollective()) {
-    MS_LOG(EXCEPTION) << "Current execute mode is kernelbykernel, the processes must be launched with OpenMPI or MS";
+  if (!is_task_sink && mode == kGraphMode && enable_hccl && (!common::UseHostCollective() || common::UseHcclCM())) {
+    MS_LOG(EXCEPTION)
+      << "Current execute mode is kernelbykernel, the processes must be launched with OpenMPI or Dynamic Cluster.";
   }
 }
 
@@ -1496,7 +1497,7 @@ static std::vector<ActionItem> CommonPipeline() {
 
   // Make the reusable cell to be the reusable function graph
   static bool enable_graph_reusing =
-    (common::GetEnv("MS_DEV_GRAPH_REUSE") == "1" || common::GetEnv("MS_DEV_GRAPH_REUSE") == "2");
+    (common::GetEnv("MS_DEV_CELL_REUSE") == "1" || common::GetEnv("MS_DEV_CELL_REUSE") == "2");
   if (enable_graph_reusing) {
     (void)actions.emplace_back(std::make_pair("graph_reusing", GraphReusingAction));
   }

@@ -388,6 +388,7 @@ set(BACKEND_SUB_COMP
         backend/common/session
         backend/common/somas
         common/graph_kernel
+        backend/common/recompute
         backend/graph_compiler
         backend/operator
         runtime/collective

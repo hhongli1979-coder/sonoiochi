@@ -45,6 +45,8 @@ constexpr size_t STRIDED_SLICE_BEGIN_INDEX = 1;
 constexpr size_t STRIDED_SLICE_END_INDEX = 2;
 constexpr size_t STRIDED_SLICE_STRIDES_INDEX = 3;
 constexpr size_t MATMUL_INPUTS_SIZE = 2;
+constexpr size_t FLASH_ATTENTION_INPUTS_SIZE = 7;
+constexpr size_t FLASH_ATTENTION_OUTPUTS_SIZE = 3;
 constexpr size_t MATMUL_OUTPUTS_SIZE = 1;
 constexpr size_t LAYERNORM_INPUTS_SIZE = 3;
 constexpr size_t ONEHOT_INPUTS_SIZE = 4;
@@ -141,6 +143,7 @@ constexpr char PARAM_NAME[] = "name";
 constexpr char RESHAPEINFO[] = "ReshapeInfo";
 constexpr char GETNEXTINFO[] = "GetNextInfo";
 constexpr char VIRTUALDATASETINFO[] = "VirtualDatasetInfo";
+constexpr char FUNC_PARAM[] = "func_param";
 
 constexpr char RELU_TYPE[] = "relu";
 constexpr char RELU6_TYPE[] = "relu6";
@@ -567,6 +570,9 @@ constexpr char SPLITV[] = "SplitV";
 constexpr char GAMMA[] = "Gamma";
 constexpr char KLDIV_LOSS[] = "KLDivLoss";
 constexpr char LIN_SPACE[] = "LinSpace";
+constexpr char ZEROS[] = "Zeros";
+constexpr char ONES[] = "Ones";
+constexpr char FILLV2[] = "FillV2";
 
 // pipeline
 constexpr size_t PIPELINE_FUSTION_OFFSET = 100;
@@ -588,6 +594,7 @@ constexpr char VIRTUAL_ASSIGN_ADD[] = "_VirtualAssignAdd";
 constexpr char VIRTUAL_ACCU_GRAD[] = "_VirtualAccuGrad";
 constexpr char ACCU_GRAD[] = "accu_grad";
 constexpr char PARAMETER_START[] = "parameter_start";
+constexpr char PARAMETER_START_SHARE_CELL[] = "parameter_start_share_cell";
 constexpr char PARAM_INDEX[] = "param_index";
 constexpr char PARAMETER[] = "parameter";
 constexpr char FUNC_GRAPH_FLAG_STRIDED_SLICE[] = "strided_slice_flag";
@@ -595,6 +602,13 @@ constexpr char INTERLEAVED_NUM[] = "interleave_num";
 constexpr char MICRO_INTERLEAVED_INDEX[] = "micro_interleaved_index";
 constexpr char MICRO_INTERLEAVED_FORWARD_COMM_ORDER[] = "micro_interleaved_forward_comm_order";
 constexpr char SEND_REC_DEPEND[] = "send_receive_depend";
+constexpr char USER_NODE_STAGE[] = "user_node_stage";
+constexpr char NODE_STAGE[] = "node_stage";
+constexpr char SLICE_SHAPE[] = "slice_shape";
+constexpr char SLICE_DTYPE[] = "slice_dtype";
+constexpr char INPUT_PARAM[] = "input_param";
+constexpr char ORIGIN_INPUT_IS_PARAM[] = "origin_input_is_param";
+constexpr char CALL_BACKWARD_END_NEXT[] = "call_backward_end_next";
 
 // Parallel don't care
 constexpr char MAKE_TUPLE[] = "MakeTuple";

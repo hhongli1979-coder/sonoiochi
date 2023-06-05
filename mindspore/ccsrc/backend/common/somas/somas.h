@@ -80,7 +80,12 @@ class BACKEND_EXPORT Somas {
   Somas &operator=(const Somas &) = delete;
   virtual ~Somas() = default;
 
+
   bool IsSupportSomas(const session::KernelGraph &graph);
+  void GetGraphInfoForRecompute(const session::KernelGraph &graph, std::vector<SomasNodePtr> &nodes_list,
+                                std::vector<SomasTensorPtr> &tensors_list);
+  size_t MockPeakForRecompute(const session::KernelGraph &graph);
+  size_t CalcPeak(const session::KernelGraph &graph);
   bool Assign(const session::KernelGraph &graph);
   bool Assign(const KernelGraphPtr &graph_ptr);
   std::string SomasInfo(bool calc_hash = false) const;
@@ -153,6 +158,7 @@ class BACKEND_EXPORT Somas {
 
   // somas model
   void InitSomasModel(const session::KernelGraph &graph);
+  void InitMockSomasModel(const session::KernelGraph &graph);
   bool InitBasicInfoFromGraph(const session::KernelGraph &graph);
   void InitSomasStreamAndNode(const session::KernelGraph &graph);
   void InitSomasOutputAndWorkspaceTensors(const session::KernelGraph &graph);
@@ -227,6 +233,37 @@ class BACKEND_EXPORT Somas {
   std::vector<std::pair<size_t, size_t>> GetNodeOutputSomasResult(const AnfNodePtr &node) const;
   std::vector<std::pair<size_t, size_t>> GetNodeWorkSpaceSomasResult(const AnfNodePtr &node) const;
   void UpdateSomasResultToGraph(const session::KernelGraph &graph);
+  void ClearSomasState() {
+    communication_gap_size_ = 0;
+    un_reuse_node_type_.clear();
+    un_reuse_node_name_.clear();
+    reuse_matrix_.clear();
+    hash_id_ = "";
+    streams_groups_.clear();
+    solver_tensor_desc_map_.clear();
+    ref_overlap_constraints_.clear();
+    upper_bound_ = 0;
+    lower_bound_ = 0;
+    workspace_total_size_ = 0;
+    comm_input_total_size_ = 0;
+    comm_output_total_size_ = 0;
+    lifelong_all_total_size_ = 0;
+    lifelong_start_total_size_ = 0;
+    lifelong_end_total_size_ = 0;
+    processed_contiguous_tensors_list_.clear();
+    contiguous_list_with_ref_index_map_.clear();
+    parameters_list_.clear();
+    control_tensors_list_.clear();
+    tensors_list_.clear();
+    nodes_list_.clear();
+    streams_map_.clear();
+    parameters_map_.clear();
+    nodes_map_.clear();
+    union_tensors_list_.clear();
+    contiguous_tensors_list_.clear();
+    reused_memory_size_ = 0;
+    dump_merged_blocks_.clear();
+  }
 
  protected:
   std::vector<SomasParameterPtr> parameters_list_;
