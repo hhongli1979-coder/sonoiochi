@@ -248,7 +248,7 @@ int FullQuantQuantizer::QuantNodeCNode(const PrimitivePtr &input_cnode_primitive
       input_cnode_primitive->GetAttr(quant::kQuantParam) == nullptr) {
     auto quant_params = GetQuantParam(input_node, info);
     if (quant_params.empty()) {
-      MS_LOG(ERROR) << input_node->fullname_with_scope() << " quant param not exist.";
+      MS_LOG(WARNING) << input_node->fullname_with_scope() << " quant param not exist.";
       return RET_NO_CHANGE;
     }
     auto quantization_ptr = quant::ConvertQuantParamTToQuantizationParam(quant_params);
@@ -295,7 +295,8 @@ int FullQuantQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
         continue;
       }
       auto &info = (*inputs_diverg_info)[op_name][i - 1];
-      if (QuantNodeCNode(input_cnode_primitive, input_node, info) != RET_OK) {
+      ret = QuantNodeCNode(input_cnode_primitive, input_node, info);
+      if (ret != RET_NO_CHANGE && ret != RET_OK) {
         MS_LOG(ERROR) << input_node->fullname_with_scope() << " Do cnode quant failed.";
         return RET_ERROR;
       }
@@ -362,8 +363,6 @@ int FullQuantQuantizer::QuantNode(const FuncGraphPtr &func_graph) {
       MS_LOG(ERROR) << "primitive is nullptr";
       return RET_ERROR;
     }
-    auto primitive_quant_holder = GetCNodeQuantHolder(primitive);
-    MS_CHECK_TRUE_MSG(primitive_quant_holder != nullptr, RET_NULL_PTR, "primitive_quant_holder is nullptr.");
     if (inputs_diverg_info->find(op_name) == inputs_diverg_info->end()) {
       MS_LOG(INFO) << op_name << " can not do quant";
       primitive->AddAttr(quant::kQuantType, MakeValue(static_cast<int>(quant::QUANT_NONE)));
@@ -371,8 +370,8 @@ int FullQuantQuantizer::QuantNode(const FuncGraphPtr &func_graph) {
     }
 
     auto op_type = primitive->name();
-    MS_LOG(DEBUG) << "OpName: " << op_name;
     if (op_type == mindspore::ops::kNameTupleGetItem) {
+      MS_LOG(INFO) << ">>>>> kNameTupleGetItem OpName: " << op_name;
       constexpr int tuple_get_item_input_size = 3;
       MS_CHECK_TRUE_MSG(cnode->size() == tuple_get_item_input_size, RET_ERROR, "cnode->size() != 3");
       auto index_node = cnode->input(THIRD_INPUT);
@@ -391,22 +390,20 @@ int FullQuantQuantizer::QuantNode(const FuncGraphPtr &func_graph) {
         MS_LOG(WARNING) << "input_cnode_primitive is null";
         continue;
       }
-      auto input_primitive_quant_holder = GetCNodeQuantHolder(input_cnode_primitive);
-      MS_CHECK_TRUE_MSG(input_primitive_quant_holder != nullptr, RET_NULL_PTR,
-                        "input_primitive_quant_holder is nullptr.");
-
-      if (input_primitive_quant_holder->get_output_quant_params().size() > index) {
-        auto quant_param = input_primitive_quant_holder->get_output_quant_params()[index];
-        primitive_quant_holder->set_input_quant_param(0, quant_param);
-        primitive_quant_holder->set_output_quant_param(0, quant_param);
-        MS_LOG(WARNING) << "TupleGetItem input node: " << input_cnode->fullname_with_scope();
-        return RET_ERROR;
+      auto input_node_quant_params = quant::GetInputNodeQuantParam(cnode, FIRST_INPUT + kPrimOffset);
+      if (input_node_quant_params.size() > index) {
+        auto quant_param = input_node_quant_params[index];
+        std::vector<ValuePtr> quantization_list;
+        auto quantization_ptr = quant::ConvertQuantParamTToQuantizationParam(quant_param);
+        if (quantization_ptr != nullptr) {
+          quantization_list.push_back(quantization_ptr);
+        }
       } else {
         MS_LOG(WARNING) << "this TupleGetItem node's input node: " << input_cnode->fullname_with_scope()
-                        << "'s output quant_params size: "
-                        << input_primitive_quant_holder->get_output_quant_params().size() << ", but index: " << index;
+                        << "'s output quant_params size: " << input_node_quant_params.size()
+                        << ", but index: " << index;
       }
-      primitive_quant_holder->set_quant_type(quant::QUANT_ALL);
+      primitive->AddAttr(quant::kQuantType, MakeValue(static_cast<int>(quant::QUANT_ALL)));
       continue;
     } else {  // do simple op quant
       auto status = QuantNodeSimpleOp(cnode);
@@ -419,10 +416,12 @@ int FullQuantQuantizer::QuantNode(const FuncGraphPtr &func_graph) {
     auto &infos = (*outputs_diverg_info)[op_name];
     std::vector<ValuePtr> quantization_list;
     for (size_t index = 0; index < infos.size(); index++) {
-      auto &info = infos.at(0);
+      auto &info = infos.at(index);
       auto quant_params = GetQuantParam(cnode, info);
       auto quantization_ptr = quant::ConvertQuantParamTToQuantizationParam(quant_params);
-      quantization_list.push_back(quantization_ptr);
+      if (quantization_ptr != nullptr) {
+        quantization_list.push_back(quantization_ptr);
+      }
     }
     primitive->AddAttr(quant::kQuantParam, std::make_shared<ValueList>(quantization_list));
     primitive->AddAttr(quant::kQuantType, MakeValue(static_cast<int>(quant::QUANT_ALL)));

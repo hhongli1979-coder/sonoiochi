@@ -238,7 +238,7 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
     }
     auto quantization_param_list = GetValue<std::vector<QuantizationParamPtr>>(quantization_param_value);
     if (quantization_param_list.empty()) {
-      MS_LOG(ERROR) << "[output]node: " << dst_node->name << " output quant param Not exist.";
+      MS_LOG(INFO) << "[output]node: " << dst_node->name << " output quant param Not exist.";
       continue;
     }
     if (output_tensor->quantParams.empty() && dst_node->quantType != schema::QuantType_QUANT_WEIGHT) {
@@ -322,7 +322,7 @@ int AnfExporter::SetInputQuantParamToTensorT(const std::shared_ptr<mindspore::Pr
     }
   } else if (input_node->isa<mindspore::Parameter>() || input_node->isa<mindspore::ValueNode>()) {
     tensor::TensorPtr input_tensor = GetInputTensor(input_node);
-    CHECK_NULL_RETURN(input_tensor);
+    MS_CHECK_TRUE_RET(input_tensor != nullptr, RET_NO_CHANGE);
     auto quantization_params = input_tensor->quant_params();
     if (quantization_params.empty()) {
       MS_LOG(DEBUG) << input_node->fullname_with_scope() << " quantization param is empty.";
