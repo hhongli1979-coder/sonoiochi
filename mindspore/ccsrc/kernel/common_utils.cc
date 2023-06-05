@@ -81,6 +81,18 @@ abstract::AbstractBasePtr GetChildAbstract(const abstract::AbstractBasePtr &cur_
   return child_abs;
 }
 
+KernelTensorPtr CreateKernelTensorDynamic(const TypeId &real_type, const ShapeVector &device_shape_adaptively,
+                                          const std::string &format_str, const ShapeVector &shape) {
+  TypePtr tag_type_ptr = TypeIdToType(real_type);
+  KernelTensorPtr res_tensor = std::make_shared<KernelTensor>();
+  // Tensor
+  auto new_abstract = std::make_shared<abstract::AbstractTensor>(tag_type_ptr, shape);
+  TensorInfo tensor_info{GetFormatFromStrToEnum(format_str), new_abstract, device_shape_adaptively};
+  res_tensor->SetTensorInfo(tensor_info);
+  res_tensor->SetMetaType(kObjectTypeTensorType);
+  return res_tensor;
+}
+
 KernelTensorPtr CreateKernelTensor(const abstract::AbstractBasePtr &cur_abstract, const TypeId &real_type, size_t idx,
                                    const ShapeVector &device_shape_adaptively, const std::string &format_str,
                                    bool prev_node_has_getitem = false) {
@@ -216,6 +228,36 @@ inline InOutKernelTensors AbstractInOutFromCNode(const CNodePtr &cnode) {
     auto format_str = AnfAlgo::GetOutputFormat(cnode, output_idx);
     auto output_tensor = CreateKernelTensor(cur_abstract, real_output_type, output_idx, device_shape_adaptively,
                                             format_str, is_real_tuple_output);
+    output_tensors.push_back(output_tensor);
+  }
+  return std::make_pair(input_tensors, output_tensors);
+}
+inline InOutKernelTensors AbstractInOutFromExecuteKernel(
+  const std::vector<device::DeviceAddressPtr> &inputs_device_address,
+  const std::vector<device::DeviceAddressPtr> &outputs_device_address) {
+  // Makeup input KernelTensors, meta_types can be tensor, scalar, tuple, list.
+  std::vector<KernelTensorPtr> input_tensors;
+  size_t input_num = inputs_device_address.size();
+  for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
+    auto input_device_address = inputs_device_address[input_idx];
+    auto real_input_type = input_device_address->type_id();
+    auto shape = input_device_address->host_shape();
+    auto device_shape_adaptively = AnfAlgo::GetDeviceShapeAdaptively(shape);
+    auto format_str = input_device_address->format();
+    auto input_tensor = CreateKernelTensorDynamic(real_input_type, device_shape_adaptively, format_str, shape);
+    input_tensors.push_back(input_tensor);
+  }
+
+  // Makeup output tensors.
+  std::vector<KernelTensorPtr> output_tensors;
+  size_t output_num = outputs_device_address.size();
+  for (size_t output_idx = 0; output_idx < output_num; ++output_idx) {
+    auto output_device_address = outputs_device_address[output_idx];
+    auto real_output_type = output_device_address->type_id();
+    auto shape = output_device_address->host_shape();
+    auto device_shape_adaptively = AnfAlgo::GetDeviceShapeAdaptively(shape);
+    auto format_str = output_device_address->format();
+    auto output_tensor = CreateKernelTensorDynamic(real_output_type, device_shape_adaptively, format_str, shape);
     output_tensors.push_back(output_tensor);
   }
   return std::make_pair(input_tensors, output_tensors);
@@ -1924,6 +1966,16 @@ KernelArgs AbstractArgsFromCNode(const CNodePtr &cnode, bool is_without_operator
   MS_EXCEPTION_IF_NULL(cnode);
   BaseOperatorPtr base_operator = is_without_operator ? nullptr : CreateOperatorByCNode(cnode);
   auto [input_tensors, output_tensors] = AbstractInOutFromCNode(cnode);
+  KernelArgs args = {base_operator, input_tensors, output_tensors};
+  return args;
+}
+
+KernelArgs AbstractArgsFromExecuteKernel(const std::vector<device::DeviceAddressPtr> &inputs_device_address,
+                                         const std::vector<device::DeviceAddressPtr> &outputs_device_address,
+                                         const CNodePtr &cnode, bool is_without_operator) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  BaseOperatorPtr base_operator = is_without_operator ? nullptr : CreateOperatorByCNode(cnode);
+  auto [input_tensors, output_tensors] = AbstractInOutFromExecuteKernel(inputs_device_address, outputs_device_address);
   KernelArgs args = {base_operator, input_tensors, output_tensors};
   return args;
 }

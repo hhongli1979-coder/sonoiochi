@@ -37,6 +37,7 @@
 #include "kernel/kernel_build_info.h"
 #include "ops/base_operator.h"
 #include "ops/strided_slice.h"
+#include "include/backend/device_address.h"
 
 namespace mindspore {
 namespace kernel {
@@ -444,6 +445,9 @@ struct KernelArgs {
   constexpr static char key[] = "KernelArgs";
 };
 BACKEND_EXPORT KernelArgs AbstractArgsFromCNode(const CNodePtr &cnode, bool is_without_operator = false);
+BACKEND_EXPORT KernelArgs AbstractArgsFromExecuteKernel(
+  const std::vector<device::DeviceAddressPtr> &inputs_device_address,
+  const std::vector<device::DeviceAddressPtr> &outputs_device_address, const CNodePtr &cnode, bool is_without_operator);
 
 BACKEND_EXPORT KernelAttr GetKernelAttrFromTensors(const std::vector<KernelTensorPtr> &inputs,
                                                    const std::vector<KernelTensorPtr> &outputs);

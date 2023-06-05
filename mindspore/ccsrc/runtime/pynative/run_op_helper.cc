@@ -908,7 +908,7 @@ void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
       InferNodeRealShape(kernel, execute_kernel, tensors);
     } else {
       kernel->set_abstract(op_run_info->base_op_run_info.abstract);
-      opt::dynamic_shape::SetOpArgs(kernel, execute_kernel.inputs_device_address_, tensors);
+      opt::dynamic_shape::SetOpArgs(kernel, execute_kernel, tensors);
     }
 
     // Resize
