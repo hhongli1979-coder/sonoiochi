@@ -834,7 +834,7 @@ std::vector<schema::QuantParamT> ConvertQuantizationParamToQuantParamT(const Qua
   return quant_params;
 }
 
-std::vector<schema::QuantParamT> GetInputNodeQuantParam(const CNodePtr &cnode, size_t index) {
+std::vector<schema::QuantParamT> GetInputNodeQuantParam(const CNodePtr &cnode, size_t index, size_t multi_ouput_index) {
   if (cnode->size() <= index) {
     MS_LOG(WARNING) << "index out of range, cnode input size is: " << cnode->size() << ", but index: " << index;
     return {};
@@ -856,12 +856,15 @@ std::vector<schema::QuantParamT> GetInputNodeQuantParam(const CNodePtr &cnode, s
     auto quantization_param_value = input_cnode_primitive->GetAttr(quant::kQuantParam);
     MS_CHECK_TRUE_MSG(quantization_param_value != nullptr, {}, "quantization_param_value is nullptr.");
     auto quantization_param_list = GetValue<std::vector<QuantizationParamPtr>>(quantization_param_value);
-    if (quantization_param_list.empty()) {
+    if (quantization_param_list.size() <= multi_ouput_index) {
       MS_LOG(WARNING) << input_cnode->fullname_with_scope() << " quant param is empty";
+      MS_LOG(WARNING) << "this node's input node: " << input_cnode->fullname_with_scope()
+                      << "'s output quant_params size: " << quantization_param_list.size()
+                      << ", but index: " << multi_ouput_index;
       return {};
     }
-    // Not support input_node with multi-output
-    return quant::ConvertQuantizationParamToQuantParamT(quantization_param_list.front());
+    // multi-output
+    return quant::ConvertQuantizationParamToQuantParamT(quantization_param_list.at(multi_ouput_index));
   } else {
     MS_LOG(ERROR) << cnode->fullname_with_scope() << " input node with index: " << index
                   << " Not supported for quant param";

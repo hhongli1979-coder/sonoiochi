@@ -381,29 +381,16 @@ int FullQuantQuantizer::QuantNode(const FuncGraphPtr &func_graph) {
         continue;
       }
       size_t index = static_cast<size_t>(opt::CastToInt(index_value_node->value()).front());
-      auto input_node = cnode->input(SECOND_INPUT);
-      MS_CHECK_TRUE_MSG(input_node != nullptr, RET_ERROR, "input_node == nullptr");
-      auto input_cnode = input_node->cast<mindspore::CNodePtr>();
-      MS_CHECK_TRUE_MSG(input_cnode != nullptr, RET_ERROR, "input_cnode == nullptr");
-      auto input_cnode_primitive = GetValueNode<PrimitivePtr>(input_cnode->input(0));
-      if (input_cnode_primitive == nullptr) {
-        MS_LOG(WARNING) << "input_cnode_primitive is null";
-        continue;
-      }
-      auto input_node_quant_params = quant::GetInputNodeQuantParam(cnode, FIRST_INPUT + kPrimOffset);
-      if (input_node_quant_params.size() > index) {
-        auto quant_param = input_node_quant_params[index];
-        std::vector<ValuePtr> quantization_list;
-        auto quantization_ptr = quant::ConvertQuantParamTToQuantizationParam(quant_param);
-        if (quantization_ptr != nullptr) {
-          quantization_list.push_back(quantization_ptr);
-        }
+      auto input_node_quant_params = quant::GetInputNodeQuantParam(cnode, FIRST_INPUT + kPrimOffset, index);
+      std::vector<ValuePtr> quantization_list;
+      auto quantization_ptr = quant::ConvertQuantParamTToQuantizationParam(input_node_quant_params);
+      if (quantization_ptr != nullptr) {
+        quantization_list.push_back(quantization_ptr);
+        primitive->AddAttr(quant::kQuantParam, std::make_shared<ValueList>(quantization_list));
+        primitive->AddAttr(quant::kQuantType, MakeValue(static_cast<int>(quant::QUANT_ALL)));
       } else {
-        MS_LOG(WARNING) << "this TupleGetItem node's input node: " << input_cnode->fullname_with_scope()
-                        << "'s output quant_params size: " << input_node_quant_params.size()
-                        << ", but index: " << index;
+        MS_LOG(WARNING) << cnode->fullname_with_scope() << "this TupleGetItem node's input_node_quant_params is empty.";
       }
-      primitive->AddAttr(quant::kQuantType, MakeValue(static_cast<int>(quant::QUANT_ALL)));
       continue;
     } else {  // do simple op quant
       auto status = QuantNodeSimpleOp(cnode);
