@@ -173,19 +173,18 @@ void AicpuOpKernelMod::SetExtInfo(const std::string &ext_info) {
   }
 }
 
-void AicpuOpKernelMod::AllocateExtInfoDeviceAddr(const CNodePtr &cnode) {
+void AicpuOpKernelMod::AllocateExtInfoDeviceAddr(const CNodePtr &cnode, const std::vector<AddressPtr> &workspace) {
   MS_EXCEPTION_IF_NULL(cnode);
   if (ext_info_addr_dev_ != nullptr) {
     return;
   }
-  // Allocate ext info addr in device
+  // Get ext info addr in device
   if (!ext_info_.empty()) {
-    auto mem_manager = std::make_shared<device::ascend::AscendMemoryManager>();
-    ext_info_addr_dev_ = mem_manager->MallocMemFromMemPool(ext_info_.size(), false);
-    if (ext_info_addr_dev_ == nullptr) {
-      MS_LOG(EXCEPTION) << "Call MemoryPool to allocate ext_info_addr_dev_ failed. Op name: "
-                        << cnode->fullname_with_scope();
+    if (workspace.empty()) {
+      MS_LOG(EXCEPTION) << "Current node's ext_info must be no none.";
     }
+    ext_info_addr_dev_ = const_cast<void *>(workspace.at(0)->addr);
+    MS_EXCEPTION_IF_NULL(ext_info_addr_dev_);
   }
   ext_info_size_ = ext_info_.size();
 }
@@ -274,7 +273,7 @@ void AicpuOpKernelMod::CreateCpuKernelInfo(const std::vector<AddressPtr> &inputs
   MS_LOG(DEBUG) << "CreateCpuKernelInfoOffline end";
 }
 
-bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                               const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   if (stream_ptr == nullptr) {
     MS_LOG(ERROR) << "stream_ptr should not be nullptr.";
@@ -309,7 +308,7 @@ bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
   CreateAsyncWaitEventAndUpdateEventInfo(cnode);
 
   // alloc extinfo device address memory
-  AllocateExtInfoDeviceAddr(cnode);
+  AllocateExtInfoDeviceAddr(cnode, workspace);
 
   // copy extinfo to device
   if (ext_info_handler_ != nullptr) {
@@ -373,9 +372,6 @@ bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
     }
   }
 
-  if (unknow_type_ != ::ge::UnknowShapeOpType::DEPEND_COMPUTE) {
-    FreeExtInfoDeviceAddr();
-  }
   return true;
 }
 
