@@ -129,8 +129,8 @@ class BACKEND_EXPORT MindRTBackend : public MindRTBackendBase {
   void UpdateOutput(const session::BackendOpRunInfoPtr &op_run_info,
                     const std::vector<session::KernelWithIndex> &output_nodes, VectorRef *const outputs) const;
 
-  void UpdateOutputDynamic(const OpCompilerInfoPtr &op_compiler_info, VectorRef *const outputs,
-                           const vector<device::DeviceAddressPtr> &device_address_list) const;
+  void UpdateOutputDynamic(const session::BackendOpRunInfoPtr &op_run_info, const OpCompilerInfoPtr &op_compiler_info,
+                           VectorRef *const outputs, const vector<device::DeviceAddressPtr> &device_address_list) const;
 
   void ReleaseForwardOutput(const std::vector<TensorPtr> &input_tensors);
 

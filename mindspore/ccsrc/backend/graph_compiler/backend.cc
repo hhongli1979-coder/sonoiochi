@@ -209,6 +209,53 @@ bool EnablePyNativeSyncRunning() {
   MS_EXCEPTION_IF_NULL(ms_context);
   return ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
 }
+
+void UpdateTensorAddress(const session::BackendOpRunInfoPtr &op_run_info,
+                         const std::vector<session::KernelWithIndex> &output_nodes, VectorRef *const outputs) {
+  auto &output_tensors = op_run_info->output_tensors;
+  auto &output_promises = op_run_info->device_sync_promises;
+  if (output_tensors.size() != output_nodes.size() || output_tensors.size() != output_promises.size()) {
+    MS_LOG(EXCEPTION) << "Output tensors " << output_tensors.size() << " output promises " << output_promises.size()
+                      << " output nodes " << output_nodes.size();
+  }
+
+  for (size_t i = 0; i < output_nodes.size(); ++i) {
+    auto &node_index = output_nodes[i];
+    if (AnfAlgo::GetOutputTensorNum(node_index.first) == 0) {
+      continue;
+    }
+    auto &output_tensor = output_tensors[i];
+    auto &output_promise = output_promises[i];
+    const auto &device_address = AnfAlgo::GetMutableOutputAddr(node_index.first, node_index.second, false);
+    output_promise.set_value(device_address);
+    outputs->emplace_back(output_tensor);
+  }
+}
+
+void UpdateTensorAddressDynamic(const session::BackendOpRunInfoPtr &op_run_info,
+                                const OpCompilerInfoPtr &op_compiler_info,
+                                const vector<device::DeviceAddressPtr> &device_address_list, VectorRef *const outputs) {
+  MS_EXCEPTION_IF_NULL(op_compiler_info);
+  auto &output_tensors = op_run_info->output_tensors;
+  auto &output_promises = op_run_info->device_sync_promises;
+  auto &output_nodes = op_compiler_info->graph_output_nodes_;
+  if (output_tensors.size() != output_nodes.size() || output_tensors.size() != output_promises.size()) {
+    MS_LOG(EXCEPTION) << "Output tensors " << output_tensors.size() << " output promises " << output_promises.size()
+                      << " output nodes " << output_nodes.size();
+  }
+
+  for (size_t i = 0; i < output_nodes.size(); ++i) {
+    auto item_with_index = output_nodes[i];
+    MS_EXCEPTION_IF_NULL(item_with_index.first);
+    if (op_compiler_info->graph_outputs_tensor_num_[i] == 0) {
+      continue;
+    }
+    auto &output_tensor = output_tensors[i];
+    auto &output_promise = output_promises[i];
+    output_promise.set_value(device_address_list[i]);
+    outputs->emplace_back(output_tensor);
+  }
+}
 }  // namespace
 
 VectorRef MsBackend::MsRunGraph(const GraphId &g, const VectorRef &args, const std::string &target) {
@@ -1105,7 +1152,7 @@ void MindRTBackend::RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerI
     auto device_address_list = runtime::DeviceAddressUtils::CreateGraphOutputDeviceAddress(
       op_compiler_info, op_run_info->base_op_run_info.abstract);
     // Create output tensor
-    UpdateOutputDynamic(op_compiler_info, outputs, device_address_list);
+    UpdateOutputDynamic(op_run_info, op_compiler_info, outputs, device_address_list);
     DispatchOpTaskDynamic(single_op_cache_hit, outputs, op_compiler_info, op_run_info, device_address_list);
     return;
   }
@@ -1123,7 +1170,7 @@ void MindRTBackend::RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerI
   }
 
   // Create output tensor
-  UpdateOutputDynamic(op_compiler_info, outputs, device_address_list);
+  UpdateOutputDynamic(op_run_info, op_compiler_info, outputs, device_address_list);
   ClearInputDeviceAddressDynamic(graph, device_context);
   UpdateOutputAbstract(*outputs, op_run_info);
 }
@@ -1177,45 +1224,32 @@ void MindRTBackend::UpdateOutput(const session::BackendOpRunInfoPtr &op_run_info
                                  const std::vector<session::KernelWithIndex> &output_nodes,
                                  VectorRef *const outputs) const {
   MS_EXCEPTION_IF_NULL(outputs);
-  auto &output_tensors = op_run_info->output_tensors;
-  auto &output_promises = op_run_info->device_sync_promises;
-
-  if (output_promises.empty()) {
-    for (auto &item_with_index : output_nodes) {
-      MS_EXCEPTION_IF_NULL(item_with_index.first);
-      if (AnfAlgo::GetOutputTensorNum(item_with_index.first) == 0) {
-        continue;
-      }
-      auto output_tensor = CreateOutputTensor(item_with_index.first, item_with_index.second);
-      MS_EXCEPTION_IF_NULL(output_tensor);
-      output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
-      outputs->emplace_back(output_tensor);
-    }
+  if (!op_run_info->device_sync_promises.empty()) {
+    UpdateTensorAddress(op_run_info, output_nodes, outputs);
     return;
   }
 
-  /// New process.
-  if (output_tensors.size() != output_nodes.size() || output_tensors.size() != output_promises.size()) {
-    MS_LOG(EXCEPTION) << "Output tensors " << output_tensors.size() << " output promises " << output_promises.size()
-                      << " output nodes " << output_nodes.size();
-  }
-
-  for (size_t i = 0; i < output_nodes.size(); ++i) {
-    auto &node_index = output_nodes[i];
-    if (AnfAlgo::GetOutputTensorNum(node_index.first) == 0) {
+  for (auto &item_with_index : output_nodes) {
+    MS_EXCEPTION_IF_NULL(item_with_index.first);
+    if (AnfAlgo::GetOutputTensorNum(item_with_index.first) == 0) {
       continue;
     }
-    auto &output_tensor = output_tensors[i];
-    auto &output_promise = output_promises[i];
-    const auto &device_address = AnfAlgo::GetMutableOutputAddr(node_index.first, node_index.second, false);
-    output_promise.set_value(device_address);
+    auto output_tensor = CreateOutputTensor(item_with_index.first, item_with_index.second);
+    MS_EXCEPTION_IF_NULL(output_tensor);
+    output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
     outputs->emplace_back(output_tensor);
   }
 }
 
-void MindRTBackend::UpdateOutputDynamic(const OpCompilerInfoPtr &op_compiler_info, VectorRef *const outputs,
+void MindRTBackend::UpdateOutputDynamic(const session::BackendOpRunInfoPtr &op_run_info,
+                                        const OpCompilerInfoPtr &op_compiler_info, VectorRef *const outputs,
                                         const vector<device::DeviceAddressPtr> &device_address_list) const {
-  MS_LOG(DEBUG) << "UpdateOutputDynamic";
+  if (!op_run_info->device_sync_promises.empty()) {
+    MS_LOG(DEBUG) << "Has promise and update tensor address, op " << op_run_info->base_op_run_info.op_name;
+    UpdateTensorAddressDynamic(op_run_info, op_compiler_info, device_address_list, outputs);
+    return;
+  }
+  MS_LOG(DEBUG) << "No promise, just create tensor and address, op " << op_run_info->base_op_run_info.op_name;
   MS_EXCEPTION_IF_NULL(op_compiler_info);
   auto output_nodes = op_compiler_info->graph_output_nodes_;
   auto outputs_size = output_nodes.size();
