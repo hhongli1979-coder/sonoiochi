@@ -154,95 +154,6 @@ void UpdateRefNodeOutputDeviceAddress(const KernelGraphPtr &graph) {
   }
 }
 
-void CopyTensorDataToDevice(const tensor::TensorPtr &tensor, const AnfNodePtr &node,
-                            const device::DeviceContext *device_context) {
-  MS_EXCEPTION_IF_NULL(tensor);
-  MS_EXCEPTION_IF_NULL(device_context);
-  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
-  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-  MS_EXCEPTION_IF_CHECK_FAIL(device_address != nullptr, "Tensor device address is nullptr, id is " + tensor->id());
-  if ((device_address->GetPtr() == nullptr) &&
-      (!device_context->device_res_manager_->AllocateMemory(device_address.get()))) {
-    MS_LOG(EXCEPTION) << "Allocate memory failed";
-  }
-  // Copy data from host tensor to device.
-  auto tensor_size = LongToSize(tensor->data().nbytes());
-  auto tensor_type = tensor->data_type();
-  MS_LOG(DEBUG) << "Copy to device, node:" << common::AnfAlgo::GetNodeDebugString(node);
-  if (!device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(node, 0), tensor_size, tensor_type,
-                                        tensor->data_c(), tensor->device_info().host_format_)) {
-    MS_LOG(EXCEPTION) << "SyncHostToDevice failed";
-  }
-}
-
-void CopyValueNodeTensorToDevice(const ValueNodePtr &node, const device::DeviceContext *device_context) {
-  MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(device_context);
-
-  auto &node_value = node->value();
-  MS_EXCEPTION_IF_NULL(node_value);
-
-  std::vector<tensor::TensorPtr> tensors;
-  TensorValueToTensor(node_value, &tensors);
-  for (size_t i = 0; i < tensors.size(); i++) {
-    const auto &tensor = tensors[i];
-    MS_EXCEPTION_IF_NULL(tensor);
-
-    const auto &node_address = AnfAlgo::GetMutableOutputAddr(node, i, false);
-    MS_EXCEPTION_IF_NULL(node_address);
-    node_address->SetNodeIndex(node, i);
-    if (node_address->GetPtr() != nullptr) {
-      return;
-    }
-    tensor->set_device_address(node_address);
-    CopyTensorDataToDevice(tensor, node, device_context);
-  }
-}
-
-void CopyValueNodeStringToDevice(const ValueNodePtr &node, const device::DeviceContext *device_context) {
-  MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(device_context);
-  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
-  const auto &node_address = AnfAlgo::GetMutableOutputAddr(node, 0, false);
-  MS_EXCEPTION_IF_NULL(node_address);
-  if (node_address->GetPtr() != nullptr) {
-    return;
-  }
-
-  if (!device_context->device_res_manager_->AllocateMemory(node_address.get())) {
-    MS_LOG(EXCEPTION) << "Allocate memory failed";
-  }
-
-  auto &node_value = node->value();
-  MS_EXCEPTION_IF_NULL(node_value);
-  // Copy data to device.
-  auto value = GetValue<std::string>(node_value);
-  size_t tensor_size = value.size();
-  ShapeVector shape = {1, SizeToLong(tensor_size)};
-  if (!node_address->SyncHostToDevice(shape, tensor_size, kNumberTypeUInt8, value.data())) {
-    MS_LOG(EXCEPTION) << "SyncHostToDevice failed";
-  }
-}
-
-void CopyValueNodeDataToDevice(const KernelGraphPtr &graph, const device::DeviceContext *device_context) {
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_LOG(DEBUG) << "Start";
-  const auto &value_nodes = graph->graph_value_nodes();
-  for (const auto &value_node : value_nodes) {
-    MS_EXCEPTION_IF_NULL(value_node);
-    auto &node_value = value_node->value();
-    MS_EXCEPTION_IF_NULL(node_value);
-    if (node_value->isa<tensor::Tensor>() || node_value->isa<ValueTuple>()) {
-      CopyValueNodeTensorToDevice(value_node, device_context);
-    } else if (node_value->isa<StringImm>()) {
-      CopyValueNodeStringToDevice(value_node, device_context);
-    } else {
-      MS_LOG(INFO) << "Unknown value node type:" << value_node->DebugString();
-    }
-  }
-  MS_LOG(DEBUG) << "End";
-}
-
 void UpdateAddressSizeForDynamicShapeTensor(const tensor::TensorPtr &input_tensor) {
   if (input_tensor->base_shape_ptr() != nullptr) {
     auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
@@ -260,17 +171,17 @@ void CopyMapTensorDataToDevice(const tensor::MapTensorPtr &map_tensor, const Anf
   auto key_tensor = map_tensor->key_tensor();
   MS_EXCEPTION_IF_NULL(key_tensor);
   UpdateAddressSizeForDynamicShapeTensor(key_tensor);
-  CopyTensorDataToDevice(key_tensor, input_node, device_context);
+  pynative::CopyTensorDataToDevice(key_tensor, input_node, device_context);
   key_tensor->set_sync_status(kNoNeedSync);
   auto value_tensor = map_tensor->value_tensor();
   MS_EXCEPTION_IF_NULL(value_tensor);
   UpdateAddressSizeForDynamicShapeTensor(value_tensor);
-  CopyTensorDataToDevice(value_tensor, input_node, device_context);
+  pynative::CopyTensorDataToDevice(value_tensor, input_node, device_context);
   value_tensor->set_sync_status(kNoNeedSync);
   auto status_tensor = map_tensor->status_tensor();
   MS_EXCEPTION_IF_NULL(status_tensor);
   UpdateAddressSizeForDynamicShapeTensor(status_tensor);
-  CopyTensorDataToDevice(status_tensor, input_node, device_context);
+  pynative::CopyTensorDataToDevice(status_tensor, input_node, device_context);
   status_tensor->set_sync_status(kNoNeedSync);
 }
 
@@ -292,7 +203,7 @@ void CopyParameterDataToDevice(const std::vector<AnfNodePtr> &input_nodes,
         CopyMapTensorDataToDevice(map_tensor, input_nodes[i], device_context);
       } else {
         UpdateAddressSizeForDynamicShapeTensor(input_tensors[i]);
-        CopyTensorDataToDevice(input_tensors[i], input_nodes[i], device_context);
+        pynative::CopyTensorDataToDevice(input_tensors[i], input_nodes[i], device_context);
         input_tensors[i]->set_sync_status(kNoNeedSync);
       }
     }
@@ -505,7 +416,6 @@ kernel::AddressPtrList CreateKernelOutputAddress(const std::shared_ptr<OpRuntime
 void CopyDataToDevice(const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &input_tensors,
                       const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(graph);
-  CopyValueNodeDataToDevice(graph, device_context);
   CopyParameterDataToDevice(graph->input_nodes(), input_tensors, device_context);
 }
 
@@ -579,9 +489,9 @@ device::DeviceAddressPtr CreateTensorDeviceAddressWithTensorAndCachedInfo(
   const OpCompilerInfoPtr &op_compiler_info, const TensorPtr &tensor,
   const device::DeviceAddressPtr &cached_device_address, const AnfNodePtr &node) {
   auto &device_context = op_compiler_info->device_context_;
-  auto format = cached_device_address->format();
+  auto &format = cached_device_address->format();
   auto dtype = cached_device_address->type_id();
-  auto shape = tensor->shape();
+  auto &shape = tensor->shape();
   size_t tensor_size = GetTensorDeviceSize(device_context, node, shape, format, dtype, 0);
 
   auto new_device_address =
@@ -611,7 +521,7 @@ device::DeviceAddressPtr CreateTensorDeviceAddressWithTensorAndCachedInfo(
 void UpdateTensorCache(const DeviceContext *device_context, const device::DeviceAddressPtr &input_device_address,
                        const device::DeviceAddressPtr &cached_device_address, const TensorPtr &tensor,
                        const AnfNodePtr &node) {
-  auto format = cached_device_address->format();
+  auto &format = cached_device_address->format();
   auto size = GetTensorDeviceSize(device_context, node, tensor->shape(), format, cached_device_address->type_id(), 0);
   cached_device_address->SetSize(size);
   cached_device_address->set_host_shape(tensor->shape());
@@ -693,9 +603,9 @@ void SetOutputDeviceAddressFlag(const pynative::OpCompilerInfoPtr &op_compiler_i
 void ClearAllocOutputDeviceAddress(const std::vector<device::DeviceAddressPtr> &device_address_list,
                                    const std::vector<device::DeviceAddressPtr> &alloc_output_device_address) {
   MS_LOG(DEBUG) << "Clear Alloc-OutputDeviceAddress Start";
-  for (auto alloc_output_address : alloc_output_device_address) {
+  for (auto &alloc_output_address : alloc_output_device_address) {
     auto skip_clear = false;
-    for (auto device_address : device_address_list) {
+    for (auto &device_address : device_address_list) {
       if (device_address->GetPtr() == alloc_output_address->GetPtr()) {
         skip_clear = true;
         break;
@@ -711,9 +621,9 @@ void ClearAllocOutputDeviceAddress(const std::vector<device::DeviceAddressPtr> &
 void ReleaseCacheInfo(const pynative::OpCompilerInfoPtr &op_compiler_info,
                       const std::vector<device::DeviceAddressPtr> &ref_node) {
   MS_LOG(DEBUG) << "Release CacheInfo Start";
-  for (auto execute_kernel : op_compiler_info->execute_kernel_list_) {
+  for (auto &execute_kernel : op_compiler_info->execute_kernel_list_) {
     auto kernel = execute_kernel.kernel_;
-    for (auto input_address : execute_kernel.inputs_device_address_) {
+    for (auto &input_address : execute_kernel.inputs_device_address_) {
       auto iter = std::find(ref_node.begin(), ref_node.end(), input_address);
       if (!input_address || iter != ref_node.end()) {
         continue;
@@ -722,7 +632,7 @@ void ReleaseCacheInfo(const pynative::OpCompilerInfoPtr &op_compiler_info,
         input_address->set_ptr(nullptr);
       }
     }
-    for (auto output_address : execute_kernel.outputs_device_address_) {
+    for (auto &output_address : execute_kernel.outputs_device_address_) {
       auto iter = std::find(ref_node.begin(), ref_node.end(), output_address);
       if (iter != ref_node.end()) {
         continue;
@@ -736,14 +646,14 @@ void ReleaseCacheInfo(const pynative::OpCompilerInfoPtr &op_compiler_info,
 void SyncCacheInfoToOutput(const pynative::OpCompilerInfoPtr &op_compiler_info,
                            vector<device::DeviceAddressPtr> *device_address_list) {
   auto outputs_num = device_address_list->size();
-  auto device_context = op_compiler_info->device_context_;
+  auto &device_context = op_compiler_info->device_context_;
   auto cached_output_num = op_compiler_info->outputs_.size();
   if (outputs_num != cached_output_num) {
     MS_LOG(EXCEPTION) << "Real output tensor's number " << outputs_num << " is not equal cached output tensor's number "
                       << cached_output_num << " !";
   }
   for (size_t j = 0; j < outputs_num; ++j) {
-    auto output_address = (*device_address_list)[j];
+    auto &output_address = (*device_address_list)[j];
     if (output_address == nullptr) {
       output_address =
         runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(op_compiler_info->outputs_[j], device_context);
@@ -761,13 +671,6 @@ void SyncCacheInfoToOutput(const pynative::OpCompilerInfoPtr &op_compiler_info,
       }
     }
   }
-}
-
-void MallocForConstValue(const pynative::OpCompilerInfoPtr &op_compiler_info) {
-  MS_EXCEPTION_IF_NULL(op_compiler_info);
-  const auto &device_context = op_compiler_info->device_context_;
-  const auto &graph = op_compiler_info->graph_;
-  CopyValueNodeDataToDevice(graph, device_context);
 }
 
 void UpdateOutputAddressForRef(const OpCompilerInfoPtr &op_compiler_info,
@@ -871,8 +774,6 @@ void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
   // Update input tensors to op compiler info cache
   std::map<device::DeviceAddressPtr, tensor::TensorPtr> address_map_to_tensor;
   UpdateInputInCompileInfo(op_compiler_info, input_tensors, &address_map_to_tensor);
-  // Alloc const value memory
-  MallocForConstValue(op_compiler_info);
 
   // Ref
   if (device_address_list->empty()) {
@@ -883,7 +784,7 @@ void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
   std::vector<device::DeviceAddressPtr> ref_node;
   UpdateOutputAddressForRef(op_compiler_info, device_address_list, &ref_node);
   auto &device_context = op_compiler_info->device_context_;
-  auto execute_kernel_list = op_compiler_info->execute_kernel_list_;
+  auto &execute_kernel_list = op_compiler_info->execute_kernel_list_;
   size_t size = op_compiler_info->execute_kernel_list_.size();
 
   // Check if need to infer again
@@ -898,7 +799,7 @@ void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
   std::vector<device::DeviceAddressPtr> alloc_output_device_address;
   // Execute all kernels
   for (size_t i = 0; i < size; ++i) {
-    auto execute_kernel = execute_kernel_list[i];
+    auto &execute_kernel = execute_kernel_list[i];
     const CNodePtr &kernel = execute_kernel.kernel_;
 
     // Check if need infer shape

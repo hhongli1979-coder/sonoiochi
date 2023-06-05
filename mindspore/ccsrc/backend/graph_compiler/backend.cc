@@ -1192,7 +1192,7 @@ void MindRTBackend::UpdateOutputDynamic(const OpCompilerInfoPtr &op_compiler_inf
                                         const vector<device::DeviceAddressPtr> &device_address_list) const {
   MS_LOG(DEBUG) << "UpdateOutputDynamic";
   MS_EXCEPTION_IF_NULL(op_compiler_info);
-  auto output_nodes = op_compiler_info->graph_output_nodes_;
+  auto &output_nodes = op_compiler_info->graph_output_nodes_;
   auto outputs_size = output_nodes.size();
   if (op_compiler_info->graph_outputs_tensor_num_.size() != outputs_size) {
     MS_LOG(EXCEPTION) << "The size of graph_outputs_tensor_num_:" << op_compiler_info->graph_outputs_tensor_num_.size()
@@ -1205,7 +1205,7 @@ void MindRTBackend::UpdateOutputDynamic(const OpCompilerInfoPtr &op_compiler_inf
     if (op_compiler_info->graph_outputs_tensor_num_[i] == 0) {
       continue;
     }
-    auto output_address = device_address_list[i];
+    auto &output_address = device_address_list[i];
     MS_EXCEPTION_IF_NULL(output_address);
     TensorPtr output_tensor =
       CreateOutputTensorDynamic(op_compiler_info, item_with_index.first, item_with_index.second, output_address, i);
