@@ -15,6 +15,7 @@
  */
 
 #include "pipeline/pynative/forward/forward_task.h"
+#include "include/common/utils/future_tensor.h"
 
 namespace mindspore {
 namespace pynative {
@@ -24,6 +25,12 @@ void ForwardTask::SetException(const std::exception_ptr &e) { op_run_info_->stub
 
 void ForwardSplitTask::Run() { run_func_(op_run_info_, backend_op_run_info_); }
 
-void ForwardSplitTask::SetException(const std::exception_ptr &e) { op_run_info_->stub_output->SetException(e); }
+void ForwardSplitTask::SetException(const std::exception_ptr &e) {
+  if (backend_op_run_info_ != nullptr) {
+    for (auto &promise : backend_op_run_info_->device_sync_promises) {
+      promise.set_value(std::make_shared<pynative::DeviceAddressFutureData>(nullptr, e));
+    }
+  }
+}
 }  // namespace pynative
 }  // namespace mindspore

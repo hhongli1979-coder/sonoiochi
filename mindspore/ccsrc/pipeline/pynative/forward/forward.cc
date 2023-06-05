@@ -32,6 +32,7 @@
 #include "include/backend/debug/profiler/profiling.h"
 using mindspore::profiler::ProfilerManager;
 #endif
+#include "include/common/utils/future_tensor.h"
 
 namespace mindspore {
 namespace pynative {
@@ -207,7 +208,7 @@ void ForwardExecutor::Init() {
 
 // Todo value tuple.
 void CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs,
-                        std::vector<std::promise<DeviceSyncPtr>> *device_sync_promises) {
+                        std::vector<std::promise<DeviceAddressFutureDataPtr>> *device_sync_promises) {
   MS_EXCEPTION_IF_NULL(abstract);
   if (abstract->isa<abstract::AbstractSequence>()) {
     auto seq = abstract->cast<abstract::AbstractSequencePtr>();
@@ -224,14 +225,14 @@ void CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::Ten
       MS_LOG(EXCEPTION) << "AbstractTensor shape is valid " << shape->ToString();
     }
     auto shape_vector = shape->cast<abstract::ShapePtr>()->shape();
-    auto output_tensor = std::make_shared<tensor::Tensor>(type->type_id(), shape_vector);
+    auto output_tensor = std::make_shared<pynative::FutureTensor>(type->type_id(), shape_vector);
     output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
     outputs->emplace_back(output_tensor);
 
-    std::promise<DeviceSyncPtr> promise;
+    std::promise<DeviceAddressFutureDataPtr> promise;
     auto future = promise.get_future();
-    auto device_sync_wrapper = std::make_shared<DeviceSyncWrapper>(std::move(future));
-    output_tensor->set_device_sync_wrapper(device_sync_wrapper);
+    auto device_address_future = std::make_shared<DeviceAddressFuture>(std::move(future));
+    output_tensor->SetFuture(device_address_future);
     (void)device_sync_promises->emplace_back(std::move(promise));
   } else {
     MS_LOG(EXCEPTION) << "Not support abstract " << abstract->ToString();

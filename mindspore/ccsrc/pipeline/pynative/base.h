@@ -30,6 +30,7 @@
 #include "pipeline/jit/parse/parse.h"
 #include "abstract/abstract_value.h"
 #include "include/common/utils/stub_tensor.h"
+#include "include/common/utils/future_tensor.h"
 
 namespace mindspore {
 namespace pynative {
@@ -87,7 +88,7 @@ struct FrontendOpRunInfo {
   AsyncStatus async_status;
   mindspore::HashSet<size_t> input_to_attr;
   std::vector<tensor::TensorPtr> output_tensors;
-  std::vector<std::promise<DeviceSyncPtr>> device_sync_promises;
+  std::vector<std::promise<DeviceAddressFutureDataPtr>> device_sync_promises;
 };
 using FrontendOpRunInfoPtr = std::shared_ptr<FrontendOpRunInfo>;
 
