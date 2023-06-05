@@ -282,6 +282,10 @@ BackendOpRunInfoPtr CreateBackendOpRunInfo(const FrontendOpRunInfoPtr &op_run_in
 void TransformOutputValues(const FrontendOpRunInfoPtr &op_run_info) {
   std::vector<ValuePtr> output_values;
   for (auto &output_tensor : op_run_info->output_tensors) {
+    if (op_run_info->grad_flag) {
+      output_tensor->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>());
+      output_tensor->auto_grad_meta_data()->set_grad_type(TensorGradType::kOpOutput);
+    }
     output_values.emplace_back(output_tensor);
   }
   auto result_value = std::make_shared<ValueTuple>(output_values);
