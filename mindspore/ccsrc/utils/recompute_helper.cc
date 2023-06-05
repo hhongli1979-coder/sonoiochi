@@ -186,7 +186,38 @@ void GetOriginRecomputeAndTargetNodes(const FuncGraphManagerPtr &mng,
   }
 }
 
+std::vector<AnfNodePtr> GetInputNodesWithFilter(const CNodePtr &node, std::function<bool(const AnfNodePtr &)> filter) {
+  auto func_graph = node->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  std::vector<AnfNodePtr> res;
+  std::queue<CNodePtr> cnode_queue;
+  cnode_queue.push(node);
+  while (!cnode_queue.empty()) {
+    auto queue_end = cnode_queue.front();
+    cnode_queue.pop();
+    auto input_nodes = queue_end->inputs();
+    bool is_filtered = false;
+    for (size_t i = 1; i < input_nodes.size(); ++i) {
+      if (filter(input_nodes[i])) {
+        res.push_back(queue_end);
+        is_filtered = true;
+        break;
+      }
+    }
+    if (!is_filtered) {
+      for (size_t i = 1; i < input_nodes.size(); ++i) {
+        if (!input_nodes[i]->isa<CNode>()) {
+          continue;
+        }
+        cnode_queue.push(input_nodes[i]->cast<CNodePtr>());
+      }
+    }
+  }
+  return res;
+}
+
 std::vector<AnfNodePtr> GetFirstTargetInputs(const std::vector<CNodePtr> &origin_nodes_topological,
+                                             const mindspore::HashSet<CNodePtr> &max_recomputed_sub_graph,
                                              const mindspore::HashSet<CNodePtr> &recomputed_origin_nodes,
                                              const mindspore::HashSet<CNodePtr> &target_nodes) {
   std::vector<AnfNodePtr> first_target_inputs;
@@ -199,12 +230,57 @@ std::vector<AnfNodePtr> GetFirstTargetInputs(const std::vector<CNodePtr> &origin
         if (!input->isa<CNode>()) {
           continue;
         }
+        if (target_nodes.find(input->cast<CNodePtr>()) != target_nodes.end()) {
+          continue;
+        }
         if (recomputed_origin_nodes.find(input->cast<CNodePtr>()) != recomputed_origin_nodes.end()) {
           continue;
         }
-        (void)first_target_inputs.emplace_back(input);
+        auto input_cnode = input->cast<CNodePtr>();
+        auto filt_func = [&](const AnfNodePtr &anode) {
+          if (!anode->isa<CNode>() || !IsBpropNode(anode)) {
+            return true;
+          }
+          auto c_node = anode->cast<CNodePtr>();
+          if (!c_node->HasPrimalAttr(kPrimalAttrForwardUniqueId)) {
+            return true;
+          }
+          auto forward_unique_id = GetValue<std::string>(c_node->GetPrimalAttr(kPrimalAttrForwardUniqueId));
+          return std::find_if(max_recomputed_sub_graph.begin(), max_recomputed_sub_graph.end(), [&](CNodePtr r_cnode) {
+                   return r_cnode->HasPrimalAttr(kPrimalAttrUniqueId) &&
+                          GetValue<std::string>(r_cnode->GetPrimalAttr(kPrimalAttrUniqueId)) == forward_unique_id;
+                 }) == max_recomputed_sub_graph.end();
+        };
+        for (size_t j = 1; j < input_cnode->size(); ++j) {
+          if (filt_func(input_cnode->input(j))) {
+            continue;
+          }
+          auto select_node = input_cnode->input(j)->cast<CNodePtr>();
+          auto recompute_input_border_bprop_nodes = GetInputNodesWithFilter(select_node, filt_func);
+          if (recompute_input_border_bprop_nodes.empty()) {
+            (void)first_target_inputs.emplace_back(input);
+          } else {
+            for (const auto &input_border_bprop_node : recompute_input_border_bprop_nodes) {
+              MS_LOG(INFO) << "input_border_bprop_node:" << input_border_bprop_node->DebugString()
+                           << ", the fullname:" << input_border_bprop_node->fullname_with_scope();
+              if (!input_border_bprop_node->isa<CNode>()) {
+                (void)first_target_inputs.emplace_back(input_border_bprop_node);
+                continue;
+              }
+              auto input_border_bprop_cnode = input_border_bprop_node->cast<CNodePtr>();
+              for (size_t k = 1; k < input_border_bprop_cnode->size(); ++k) {
+                if (!filt_func(input_border_bprop_cnode->input(k))) {
+                  continue;
+                }
+                (void)first_target_inputs.emplace_back(input_border_bprop_cnode->input(k));
+              }
+            }
+          }
+        }
       }
-      break;
+      if (!first_target_inputs.empty()) {
+        break;
+      }
     }
   }
   return first_target_inputs;
@@ -325,7 +401,7 @@ CNodePtr CreateNewRecomputedNode(const FuncGraphPtr &graph, const CNodePtr &orig
                                  const std::vector<AnfNodePtr> &new_inputs) {
   auto recomputed_node = graph->NewCNode(new_inputs);
   MS_EXCEPTION_IF_NULL(recomputed_node);
-  recomputed_node->AddAttr("duplicated", MakeValue(true));
+  recomputed_node->AddAttr(kAttrDuplicated, MakeValue(true));
   recomputed_node->AddAttr(kAttrNeedCseAfterRecompute, MakeValue(true));
   recomputed_node->set_abstract(origin_node->abstract());
   recomputed_node->set_scope(origin_node->scope());
@@ -333,7 +409,11 @@ CNodePtr CreateNewRecomputedNode(const FuncGraphPtr &graph, const CNodePtr &orig
     recomputed_node->AddPrimalAttr(kAttrMicro, origin_node->GetPrimalAttr(kAttrMicro));
   }
   if (origin_node->HasPrimalAttr(kPrimalAttrForwardCommNodeUniqueId)) {
-    recomputed_node->AddPrimalAttr(kAttrMicro, origin_node->GetPrimalAttr(kPrimalAttrForwardCommNodeUniqueId));
+    recomputed_node->AddPrimalAttr(kPrimalAttrForwardCommNodeUniqueId,
+                                   origin_node->GetPrimalAttr(kPrimalAttrForwardCommNodeUniqueId));
+  }
+  if (origin_node->HasAttr(kAttrRecomputeSubGraph)) {
+    recomputed_node->AddAttr(kAttrRecomputeSubGraph, origin_node->GetAttr(kAttrRecomputeSubGraph));
   }
   static int64_t recompute_id = 0;
   ++recompute_id;
