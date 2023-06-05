@@ -371,7 +371,6 @@ int FullQuantQuantizer::QuantNode(const FuncGraphPtr &func_graph) {
 
     auto op_type = primitive->name();
     if (op_type == mindspore::ops::kNameTupleGetItem) {
-      MS_LOG(INFO) << ">>>>> kNameTupleGetItem OpName: " << op_name;
       constexpr int tuple_get_item_input_size = 3;
       MS_CHECK_TRUE_MSG(cnode->size() == tuple_get_item_input_size, RET_ERROR, "cnode->size() != 3");
       auto index_node = cnode->input(THIRD_INPUT);

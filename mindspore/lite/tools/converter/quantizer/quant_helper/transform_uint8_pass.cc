@@ -231,24 +231,30 @@ int TransformUint8Pass::CopyQuantParam(const CNodePtr &cnode) {
   }
   auto input_quant_params = quant_param_holder->get_input_quant_params();
   auto output_quant_params = quant_param_holder->get_output_quant_params();
-  if (!output_quant_params.empty()) {
+  if (quant_param_holder->IsOutputExistInited()) {
     std::vector<ValuePtr> quantization_list;
     for (size_t index = 0; index < output_quant_params.size(); index++) {
       auto quantization_ptr = ConvertQuantParamTToQuantizationParam(output_quant_params[index]);
-      quantization_list.push_back(quantization_ptr);
+      if (quantization_ptr != nullptr) {
+        quantization_list.push_back(quantization_ptr);
+      }
     }
     cnode_primitve->AddAttr(quant::kQuantParam, std::make_unique<ValueList>(quantization_list));
   } else {
     MS_LOG(WARNING) << cnode->fullname_with_scope() << " output quant params empty.";
   }
 
-  if (!input_quant_params.empty()) {
+  if (quant_param_holder->IsInputExistInited()) {
     for (size_t index = 1; index < cnode->size(); index++) {
       auto input_node = cnode->input(index);
       CHECK_NULL_RETURN(input_node);
       MS_CHECK_TRUE_MSG((static_cast<int>(index) - kPrimOffset) < static_cast<int>(input_quant_params.size()),
                         RET_ERROR, "Access quant param holder out of range.");
       auto input_quant_param = input_quant_params.at(static_cast<int>(index) - kPrimOffset);
+      if (input_quant_param.empty()) {
+        MS_LOG(DEBUG) << cnode->fullname_with_scope() << " input node index: " << index << " quant param is empty.";
+        continue;
+      }
       if (IsGraphInput(input_node)) {
         auto quantization_param = quant::ConvertQuantParamTToQuantizationParam(input_quant_param);
         cnode_primitve->AddAttr(quant::kGraphInputQuantParam, quantization_param);
