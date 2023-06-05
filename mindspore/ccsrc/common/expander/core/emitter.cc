@@ -350,7 +350,7 @@ NodePtrList Emitter::ShapeCalc(const ShapeCalcFunctorPtr &functor, const NodePtr
   ShapeArray const_args(inputs.size());
   for (size_t i = 0; i < inputs.size(); ++i) {
     MS_EXCEPTION_IF_NULL(inputs[i]);
-    if (std::find(value_depend.begin(), value_depend.end(), static_cast<int64_t>(i)) == value_depend.end()) {
+    if (std::find(value_depend.begin(), value_depend.end(), SizeToLong(i)) == value_depend.end()) {
       // input[i]'s shape is used
       auto input_shape = inputs[i]->shape();
       auto input_valid = valid_func ? valid_func(i, input_shape) : !IsDynamic(input_shape);
@@ -382,8 +382,6 @@ NodePtrList Emitter::ShapeCalc(const ShapeCalcFunctorPtr &functor, const NodePtr
   for (size_t i = 0; i < inputs.size(); ++i) {
     if (const_args_indices.count(i) != 0) {
       args[i] = Value(const_args[i]);
-    } else if (std::find(value_depend.begin(), value_depend.end(), static_cast<int64_t>(i)) == value_depend.end()) {
-      args[i] = Emit("TensorShape", {inputs[i]});
     } else {
       args[i] = inputs[i];
     }

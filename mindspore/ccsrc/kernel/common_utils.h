@@ -379,6 +379,7 @@ struct DataType {
   TypeId object_type;
 };
 
+enum ApplyTarget { kNoneTgt = 0, kInTgt, kOutTgt, kInOutTgt };
 class BACKEND_EXPORT KernelAttr {
  public:
   KernelAttr() = default;
@@ -392,6 +393,7 @@ class BACKEND_EXPORT KernelAttr {
                             const std::string &formatt = kOpFormat_DEFAULT);
   KernelAttr &AddAllSameAttr(const bool &all_same);
   KernelAttr &AddSkipCheckAttr(const bool &skip_check);
+  KernelAttr &AddKeepTuple(const ApplyTarget &is_keep_tuple);
   KernelAttr &AddOutInRef(size_t output_index, size_t input_index);
   KernelAttr &AddAllOutInRef(const bool &all_out_in_ref);
 
@@ -399,6 +401,7 @@ class BACKEND_EXPORT KernelAttr {
   const DataType &GetOutputAttr(const size_t index) const { return output_type_[index]; }
   const bool &GetAllSame() const { return all_same_; }
   const bool &GetSkipCheck() const { return skip_check_; }
+  const ApplyTarget &GetKeepTuple() const { return keep_tuple_target_; }
 
   size_t GetInputSize() const { return input_type_.size(); }
   size_t GetOutputSize() const { return output_type_.size(); }
@@ -418,6 +421,7 @@ class BACKEND_EXPORT KernelAttr {
   std::vector<DataType> output_type_;
   bool all_same_{false};
   bool skip_check_{false};
+  ApplyTarget keep_tuple_target_{ApplyTarget::kNoneTgt};
 
   // The map between kernel's output and input ref relationship.
   OutputInputRefMap out_in_ref_map_;
@@ -471,6 +475,7 @@ inline std::map<uint32_t, tensor::TensorPtr> GetKernelDepends(const CNodePtr &cn
 
 BACKEND_EXPORT std::string FetchPrintInfoByKernelAttr(KernelAttr selected_kernel_attr);
 // The related interfaces of kernel object type.
+BACKEND_EXPORT void SetKernelObjectTypeBuildInfoForSkipCheckNode(const KernelAttr &attr, const AnfNodePtr &kernel_node);
 BACKEND_EXPORT void SetKernelObjectTypeBuildInfo(const AnfNodePtr &kernel_node,
                                                  const std::vector<KernelObjectType> &input_kernel_object_types,
                                                  const std::vector<KernelObjectType> &output_kernel_object_types);
