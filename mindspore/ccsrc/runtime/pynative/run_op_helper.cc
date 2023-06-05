@@ -654,13 +654,8 @@ void UpdateInputInCompileInfo(const OpCompilerInfoPtr &op_compiler_info, const s
   for (size_t i = 0; i < input_tensors_num; ++i) {
     auto &input_tensor = input_tensors[i];
     MS_EXCEPTION_IF_NULL(input_tensor);
-    inputs[i]->set_abstract(std::make_shared<abstract::AbstractTensor>(input_tensor->Dtype(), input_tensor->shape()));
     auto device_sync = input_tensor->device_address();
     auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
-    auto op_runtime_info = inputs[i]->user_data<runtime::OpRuntimeInfo>();
-    if (op_runtime_info != nullptr) {
-      op_runtime_info->Resize(inputs[i]);
-    }
     if (device_address != nullptr) {
       // Update cached input info by input tensor info
       UpdateTensorCache(op_compiler_info->device_context_, device_address, op_compiler_info->inputs_[i], input_tensor,
