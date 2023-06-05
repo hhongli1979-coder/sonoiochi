@@ -75,7 +75,7 @@ int MatmulBaseFP16CPUKernel::InitBias() {
       max_bias_data = in_tensors().at(THIRD_INPUT)->ElementsNum();
     }
   } else {
-    max_bias_data = UP_ROUND(params_->col_, C8NUM);
+    max_bias_data = UP_ROUND(params_->col_, C16NUM);
   }
   if (max_bias_data > bias_count_) {
     auto bias_ptr_bak = bias_ptr_;
@@ -112,8 +112,8 @@ int MatmulBaseFP16CPUKernel::ReSize() {
     free(src_b_);
     src_b_ = nullptr;
   }
-  thread_count_ = MSMIN(op_parameter_->thread_num_, UP_DIV(params_->col_, C8NUM));
-  thread_stride_ = UP_DIV(UP_DIV(params_->col_, C8NUM), thread_count_) * C8NUM;
+  thread_count_ = MSMIN(op_parameter_->thread_num_, UP_DIV(params_->col_, C16NUM));
+  thread_stride_ = UP_DIV(UP_DIV(params_->col_, C16NUM), thread_count_) * C16NUM;
   auto ret = InitBias();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "InitBias failed";
@@ -132,13 +132,13 @@ void MatmulBaseFP16CPUKernel::ResizeParameter() {
   if (vec_matmul_) {
     params_->row_align_ = 1;
 #ifdef ENABLE_ARM64
-    params_->col_align_ = UP_ROUND(params_->col_, C8NUM);
+    params_->col_align_ = UP_ROUND(params_->col_, C16NUM);
 #else
     params_->col_align_ = params_->col_;
 #endif
   } else {
     params_->row_align_ = UP_ROUND(params_->row_, row_tile_);
-    params_->col_align_ = UP_ROUND(params_->col_, C8NUM);
+    params_->col_align_ = UP_ROUND(params_->col_, C16NUM);
   }
 }
 
@@ -229,9 +229,9 @@ void MatmulBaseFP16CPUKernel::InitMatrixB(const void *src_ptr, TypeId src_data_t
     const int8_t *src = int8_src + i * params_->deep_ * params_->col_ * lite::DataTypeSize(src_data_type);
     float16_t *dst = b_pack_ptr_ + i * params_->deep_ * params_->col_align_;
     if (params_->b_transpose_) {
-      RowMajor2Col8MajorFp16(src, dst, params_->col_, params_->deep_, src_data_type == kNumberTypeFloat32);
+      RowMajor2Col16MajorFp16(src, dst, params_->col_, params_->deep_, src_data_type == kNumberTypeFloat32);
     } else {
-      RowMajor2Row8MajorFp16(src, dst, params_->deep_, params_->col_, src_data_type == kNumberTypeFloat32);
+      RowMajor2Row16MajorFp16(src, dst, params_->deep_, params_->col_, src_data_type == kNumberTypeFloat32);
     }
   }
   return;
@@ -300,13 +300,13 @@ int MatmulBaseFP16CPUKernel::RunImpl(int task_id) {
     return RET_OK;
   }
 
-  auto bias = bias_ptr_ + thread_stride_ * task_id;
+  auto bias = in_tensors_.size() == C3NUM ? bias_ptr_ + thread_stride_ * task_id : nullptr;
   auto b = batch_b_ptr_ + task_id * thread_stride_ * params_->deep_;
   auto c = batch_c_ptr_ + task_id * thread_stride_;
 
   if (vec_matmul_) {
 #ifdef ENABLE_ARM64
-    VecMatmulFp16(batch_a_ptr_, b, c, bias, params_->act_type_, params_->deep_, cur_oc);
+    VecMatmulFp16Neon64(batch_a_ptr_, b, c, bias, params_->act_type_, params_->deep_, cur_oc);
 #else
     MatVecMulFp16(batch_a_ptr_, b, c, bias, params_->act_type_, params_->deep_, cur_oc);
 #endif
