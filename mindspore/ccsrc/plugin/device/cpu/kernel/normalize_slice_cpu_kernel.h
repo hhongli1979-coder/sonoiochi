@@ -36,7 +36,6 @@ class NormalizeSliceInfoCpuKernelMod : public NativeCpuKernelMod {
   bool Launch(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
               const std::vector<AddressPtr> &workspace) override;
 
-  template <typename T>
   bool LaunchKernel(const std::vector<kernel::KernelTensorPtr> &inputs,
                     const std::vector<kernel::KernelTensorPtr> &outputs,
                     const std::vector<kernel::AddressPtr> &workspace) const;
