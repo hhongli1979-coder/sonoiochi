@@ -25,7 +25,6 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
 #include "plugin/device/ascend/kernel/akg/akg_ascend_kernel_build.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_build.h"
-#include "plugin/device/ascend/kernel/host/host_kernel_build.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_build.h"
 #include "plugin/device/ascend/kernel/bisheng/bisheng_kernel_build.h"
 #include "plugin/device/ascend/kernel/rts/rt_kernel_build.h"
@@ -48,10 +47,6 @@ static kernel::KernelModPtr SerialCompileImpl(const AnfNodePtr &anf_node) {
   switch (kernel_type) {
     case KernelType::AICPU_KERNEL: {
       kernel_mod_ptr = kernel::AicpuOpBuild(anf_node);
-      break;
-    }
-    case KernelType::HOST_KERNEL: {
-      kernel_mod_ptr = kernel::HostOpBuild(anf_node);
       break;
     }
     case KernelType::RT_KERNEL: {

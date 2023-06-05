@@ -51,7 +51,6 @@ enum KernelType : int {
   RT_KERNEL,
   HCCL_KERNEL,
   TBE_KERNEL,
-  HOST_KERNEL,
   CPU_KERNEL,
   GPU_KERNEL,
   BISHENG_KERNEL,

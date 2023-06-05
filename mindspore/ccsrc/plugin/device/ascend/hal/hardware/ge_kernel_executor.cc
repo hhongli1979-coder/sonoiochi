@@ -35,8 +35,6 @@
 #include "kernel/acl/acl_kernel_build.h"
 #include "kernel/aicpu/aicpu_kernel_build.h"
 #include "kernel/aicpu/aicpu_kernel_metadata.h"
-#include "kernel/host/host_kernel_build.h"
-#include "kernel/host/host_kernel_metadata.h"
 #include "kernel/kernel_build_info.h"
 #include "transform/acl_ir/acl_helper.h"
 #include "include/common/debug/anf_ir_dump.h"
@@ -62,10 +60,6 @@ std::pair<KernelType, std::vector<std::shared_ptr<kernel::KernelBuildInfo>>> Que
   kernel::AicpuMetadataInfo(cnode, &kernel_info_list);
   if (!kernel_info_list.empty()) {
     return {KernelType::AICPU_KERNEL, kernel_info_list};
-  }
-  kernel::HostMetadataInfo(cnode, &kernel_info_list);
-  if (!kernel_info_list.empty()) {
-    return {KernelType::HOST_KERNEL, kernel_info_list};
   }
   return {KernelType::UNKNOWN_KERNEL_TYPE, {}};
 }
@@ -198,8 +192,6 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
       kernel_mod_ptr = kernel::AclOpBuild(kernel);
     } else if (AnfAlgo::GetKernelType(kernel) == KernelType::AICPU_KERNEL) {
       kernel_mod_ptr = kernel::AicpuOpBuild(kernel);
-    } else if (AnfAlgo::GetKernelType(kernel) == KernelType::HOST_KERNEL) {
-      kernel_mod_ptr = kernel::HostOpBuild(kernel);
     } else {
       MS_LOG(EXCEPTION) << "The kernel: " << kernel->fullname_with_scope() << " kernel build failed, kernel type: "
                         << kernel::KernelTypeLabel(AnfAlgo::GetKernelType(kernel));

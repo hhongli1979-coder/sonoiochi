@@ -19,7 +19,6 @@
 #include <string>
 #include "plugin/device/ascend/kernel/bisheng/bisheng_kernel_metadata.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_metadata.h"
-#include "plugin/device/ascend/kernel/host/host_kernel_metadata.h"
 #include "plugin/device/ascend/kernel/rts/rt_kernel_info.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_metadata.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_kernel_select.h"
@@ -255,10 +254,6 @@ void KernelQueryAllDetail(const CNodePtr &select_cnode,
     return;
   }
   if (kernel_info_list->empty()) {
-    HostMetadataInfo(select_cnode, kernel_info_list);
-    CheckKernelInfoListEmpty(kernel_info_list, "HOST_Kernel");
-  }
-  if (kernel_info_list->empty()) {
     BiShengMetadataInfo(select_cnode, kernel_info_list);
     CheckKernelInfoListEmpty(kernel_info_list, "BISHENG_Kernel");
   }
@@ -302,7 +297,6 @@ void KernelQueryAll(const CNodePtr &kernel_node,
     }
     KernelQueryAllDetail(select_cnode, kernel_info_list);
   }
-
   if (!kernel_info_list->empty()) {
     common::AnfAlgo::CopyNodeAttrs(select_cnode, kernel_node);
   }
