@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -494,8 +494,8 @@ void GetTraceStackInfo(std::ostringstream &oss, bool add_title) {
   GetEvalStackInfo(trace_info);
   if (trace_info.str().empty()) {
     DebugInfoPtr debug_info = TraceManager::record_debug_info();
-    if (debug_info != nullptr && TraceManager::record_debug_info_flag() == true) {
-      auto debug_str = trace::GetDebugInfo(debug_info);
+    if (debug_info != nullptr && TraceManager::record_debug_info_flag()) {
+      auto debug_str = trace::GetDebugInfo(debug_info, kSourceLineTipDetail);
       if (!debug_str.empty()) {
         std::ostringstream content;
         content << "\n\n# " << debug_str;
