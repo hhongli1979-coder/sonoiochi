@@ -1765,7 +1765,8 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
                        "the checkpoint file, please check whether 'checkpoint_filenames' is correct."
                        .format(param_not_in_ckpt))
 
-    load_param_into_net(network, param_dict, strict_load=strict_load)
+    return param_dict
+    # load_param_into_net(network, param_dict, strict_load=strict_load)
 
 
 def async_ckpt_thread_status():

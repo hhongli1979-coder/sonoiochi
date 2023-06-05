@@ -14,6 +14,7 @@
 # ============================================================================
 
 """image_ops"""
+import math
 from ... import context
 from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
@@ -551,7 +552,7 @@ class ResizeLinear1D(Primitive):
 
     Inputs:
         - **x** (Tensor) - A 3-D tensor which to resize, with shape [batch, channel, width]. Must be one of the
-            following types: uint8, int8, int16, int32, int64, float16, float32, double.
+          following types: uint8, int8, int16, int32, int64, float16, float32, double.
         - **size** (Tensor) - A 1-D int64 Tensor, describes the size of the output tensor.
 
     Outputs:
@@ -586,6 +587,115 @@ class ResizeLinear1D(Primitive):
                                "coordinate_transformation_mode", self.name)
 
 
+class ResizeBicubic(PrimitiveWithInfer):
+    r"""
+    Resize images to size using bicubic interpolation.
+
+    .. warning::
+        The max output length is 1000000.
+
+    Args:
+        align_corners (bool, optional):If true, the centers of the 4 corner pixels of the input
+            and output tensors are aligned, preserving the values at the corner pixels.Default: False.
+        half_pixel_centers (bool, optional): Whether to use half-pixel center alignment. If set to True,
+            `align_corners` should be False. Default: False.
+
+
+    Inputs:
+        - **images** (Tensor) - The input image must be a 4-D tensor of shape :math:`(batch, height, width, channels)`.
+          The format must be NHWC.
+          Types allowed: int8, int16, int32, int64, float16, float32, float64, uint8, uint16.
+        - **size** (Tensor) - A 1-D tensor of shape [2], with 2 elements: new_height, new_width.
+          Types allowed: int32.
+
+    Outputs:
+        A 4-D tensor of shape :math:`(batch, new\_height, new\_width, channels)` with type float32.
+
+    Raises:
+        TypeError: If `images` type is not allowed.
+        TypeError: If `size` type is not int32.
+        TypeError: If `align_corners` type is not bool.
+        TypeError: If `half_pixel_centers` type is not bool.
+        ValueError: If `images` dim is not 4.
+        ValueError: If `size` dim is not 1.
+        ValueError: If `size` size is not 2.
+        ValueError: If any `size` value is not positive.
+        ValueError: If `align_corners` and `half_pixel_centers` value are both True.
+
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> class NetResizeBicubic(nn.Cell):
+        ...     def __init__(self):
+        ...         super(NetResizeBicubic, self).__init__()
+        ...         align_corners = False
+        ...         half_pixel_centers = False
+        ...         self.resize = ops.ResizeBicubic(align_corners, half_pixel_centers)
+        ...
+        ...     def construct(self, images, size):
+        ...         return self.resize(images, size)
+        ...
+        >>> images = Tensor(np.array([1, 2, 3, 4]).reshape(1, 2, 2, 1).astype(np.float32))
+        >>> size = Tensor([1, 4], mindspore.int32)
+        >>> resizebicubic = NetResizeBicubic()
+        >>> output = resizebicubic(images, size)
+        >>> print(output)
+            [[[[1.     ]
+            [1.5    ]
+            [2.     ]
+            [2.09375]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, align_corners=False, half_pixel_centers=False):
+        """Initialize"""
+        self.add_prim_attr("max_length", 1000000)
+        validator.check_value_type('align_corners', align_corners, bool, self.name)
+        validator.check_value_type('half_pixel_centers', half_pixel_centers, bool, self.name)
+        self.init_prim_io_names(inputs=['images', 'scales'], outputs=['y'])
+        self.sizes = []
+        self.ori_sizes = []
+
+    def __infer__(self, images, scales):
+        # get shape
+        images_shape = list(images['shape'])
+        # get value
+        if scales['value'] is None:
+            raise ValueError(f"For '{self.name}', the 'scales' cannot be None, but got {scales['value']}.")
+        scale_value = list(scales['value'])
+        scale_len = len(scale_value)
+        if scale_len < 1 or scale_len > 2:
+            raise ValueError(f"For '{self.name}', the 'scales' value {scale_value} is invalid.")
+        # get dtype
+        images_dtype = images['dtype']
+        # check dytpe
+        validator.check_tensor_dtype_valid("images", images_dtype,
+                                           [mstype.int8, mstype.int16, mstype.int32, mstype.int64, mstype.float16,
+                                            mstype.float32, mstype.uint8, mstype.uint16, mstype.double], self.name)
+        # check input shape rank
+        validator.check("images rank", len(images_shape), "expected", 4, Rel.EQ, self.name)
+        # check size_value
+        height = math.floor(images_shape[2] * scale_value[0])
+        width = math.floor(images_shape[3] * scale_value[0])
+        if scale_len == 2:
+            width = math.floor(images_shape[3] * scale_value[1])
+        validator.check("height", height, "minimum", 0, Rel.GT, self.name)
+        validator.check("height", width, "minimum", 0, Rel.GT, self.name)
+        batch_size = images_shape[0]
+        channel = images_shape[1]
+        out_shape = (batch_size, channel, height, width)
+
+        self.sizes = [height, width]
+        self.ori_sizes = images_shape
+        self.add_prim_attr("sizes", self.sizes)
+        self.add_prim_attr("scales", scale_value)
+        return {'shape': out_shape,
+                'dtype': images_dtype,
+                'value': None}
+
+
 class ResizeBilinearV2(Primitive):
     r"""
     Resizes an image to a certain size using the bilinear interpolation.
@@ -601,9 +711,9 @@ class ResizeBilinearV2(Primitive):
 
     Inputs:
         - **x** (Tensor): Image to be resized. Input images must be a 4-D tensor with shape
-            :math:`(batch, channels, height, width)`, with data type of float32 or float16.
+          :math:`(batch, channels, height, width)`, with data type of float32 or float16.
         - **size** (Union[tuple[int], list[int], Tensor]): The new size of the images.
-            A tuple or list or Tensor of 2 int elements :math:`(new\_height, new\_width)`.
+          A tuple or list or Tensor of 2 int elements :math:`(new\_height, new\_width)`.
 
     Outputs:
         Tensor, resized image. 4-D with shape :math:`(batch, channels, new\_height, new\_width)`,

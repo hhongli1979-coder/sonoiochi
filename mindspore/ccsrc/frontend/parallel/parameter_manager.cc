@@ -383,7 +383,7 @@ void HandleFullySplitParameters(const FuncGraphPtr &root) {
   }
 
   auto parameters = root->parameters();
-  auto node_users_map = root->manager()->node_users();
+  auto &node_users_map = root->manager()->node_users();
   for (auto &parameter : parameters) {
     auto param_ptr = parameter->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(param_ptr);

@@ -22,6 +22,7 @@ from .. import functional as F
 from .. import operations as P
 from ...common import dtype as mstype
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
+from ..operations import image_ops
 from ..operations import _grad_ops as G
 from ..operations import _inner_ops as inner
 from ..operations import _rl_inner_ops as rl_ops
@@ -902,6 +903,19 @@ def get_bprop_resize_bilinear(self):
         dx = resize_grad(dout, x)
         return (dx,)
 
+    return bprop
+
+
+@bprop_getters.register(image_ops.ResizeBicubic)
+def get_bprop_resize_bicubic(self):
+    """Get backprop for resize bicubic."""
+    resize_grad = G.ResizeGradD(self.ori_sizes)
+    resize_grad.add_prim_attr("mode", "cubic")
+    resize_grad.add_prim_attr("scales", self.scales)
+
+    def bprop(x, scales, out, dout):
+        res = resize_grad(dout)
+        return res, zeros_like(scales)
     return bprop
 
 

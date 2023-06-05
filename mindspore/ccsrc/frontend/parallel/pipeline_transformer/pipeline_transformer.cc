@@ -154,7 +154,7 @@ void PipelineTransformer::LabelMicroBatch() {
     MS_LOG(EXCEPTION) << "Stage 0 should has at least 1 parameter. but got none.";
   }
   MS_EXCEPTION_IF_NULL(virtual_dataset_);
-  auto node_user_map = manager_->node_users();
+  auto &node_user_map = manager_->node_users();
   auto node_users = node_user_map[virtual_dataset_];
   for (auto &node_user : node_users) {
     if (IsPrimitiveCNode(node_user.first, prim::kPrimTupleGetItem)) {
@@ -265,7 +265,7 @@ void PipelineTransformer::BroadCastColoring() {
   while (need_coloring) {
     need_coloring = false;
     auto all_nodes = main_graph_->nodes();
-    auto node_users = manager_->node_users();
+    auto &node_users = manager_->node_users();
     for (auto node = all_nodes.cbegin(); node != all_nodes.cend(); ++node) {
       auto stage_info = (*node)->user_data<NodeStageInfo>();
       if (!(*node)->isa<CNode>() || stage_info == nullptr || stage_info->stage() == -1 ||
@@ -439,7 +439,7 @@ AnfNodeIndexSet PipelineTransformer::GetActualOpUsers(const std::pair<AnfNodePtr
 
 std::pair<OperatorInfoPtr, int> PipelineTransformer::GetParameterPair(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  auto node_users_map = manager_->node_users();
+  auto &node_users_map = manager_->node_users();
   auto node_users = node_users_map[node];
   for (auto &node_user : node_users) {
     auto load_users = GetActualOpUsers(node_user, &node_users_map);
@@ -515,7 +515,7 @@ std::vector<AnfNodePtr> PipelineTransformer::HandleSharedParameter() {
 
 void PipelineTransformer::ParameterColoring() {
   auto parameters = root_->parameters();
-  auto node_users_map = manager_->node_users();
+  auto &node_users_map = manager_->node_users();
   for (auto &parameter : parameters) {
     auto loads = GetLoadNodeByParam(parameter);
     std::set<int64_t> parameter_stage;
@@ -554,7 +554,7 @@ void PipelineTransformer::ParameterColoring() {
 
 void PipelineTransformer::RemoveMonadNode() {
   auto all_nodes = DeepScopedGraphSearch(main_graph_->get_return());
-  auto node_users_map = manager_->node_users();
+  auto &node_users_map = manager_->node_users();
   for (auto &node : all_nodes) {
     if (!IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
       continue;
