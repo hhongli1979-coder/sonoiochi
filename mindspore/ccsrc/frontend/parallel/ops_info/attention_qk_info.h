@@ -1,0 +1,8 @@
+//
+// Created by Liu Luobin on 2023/5/10.
+//
+
+#ifndef MINDSPORE_ATTENTION_QK_INFO_H
+#define MINDSPORE_ATTENTION_QK_INFO_H
+
+#endif  // MINDSPORE_ATTENTION_QK_INFO_H

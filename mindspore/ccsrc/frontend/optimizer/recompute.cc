@@ -77,6 +77,7 @@ void InsertRecomputedNodes(const FuncGraphPtr &graph) {
   // Get candidate origin recomputed nodes which have no grad inputs and output to at least one grad node directly.
   std::vector<CNodePtr> candidate_recomputed_nodes = FindCandidateRecomputedNodes(mng, origin_nodes_topological);
   mindspore::HashSet<CNodePtr> visited_nodes;
+  std::vector<CNodePtr> toporder_with_recompute(origin_nodes_topological.begin(), origin_nodes_topological.end());
   size_t recompute_sub_graph_id = 0;
   for (const auto &candidate_recomputed_node : candidate_recomputed_nodes) {
     if (visited_nodes.find(candidate_recomputed_node) != visited_nodes.end()) {
@@ -100,10 +101,10 @@ void InsertRecomputedNodes(const FuncGraphPtr &graph) {
     // Get the inputs of the first target node in the topological sequence. The duplicated recomputed nodes should
     // not be executed until these inputs are ready.
     std::vector<AnfNodePtr> first_target_inputs =
-      GetFirstTargetInputs(origin_nodes_topological, max_recomputed_sub_graph, origin_recomputed_nodes, target_nodes);
+      GetFirstTargetInputs(toporder_with_recompute, max_recomputed_sub_graph, origin_recomputed_nodes, target_nodes);
     mindspore::HashMap<CNodePtr, CNodePtr> origin_to_recomputed_nodes;
     // Begin duplicate origin recomputed nodes with each target node.
-    DuplicateRecomputedNodes(graph, target_nodes, origin_recomputed_nodes, first_target_inputs,
+    DuplicateRecomputedNodes(graph, target_nodes, origin_recomputed_nodes, first_target_inputs, toporder_with_recompute,
                              &origin_to_recomputed_nodes);
   }
   // Set need cse attr for doing cse after recompute.
