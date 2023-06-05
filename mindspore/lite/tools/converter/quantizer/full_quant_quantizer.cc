@@ -65,38 +65,6 @@ std::vector<schema::QuantParamT> FullQuantQuantizer::GetQuantParam(
   return quant_params;
 }
 
-int FullQuantQuantizer::SetInOutQuantParam(const AnfNodePtr &input_node, const std::unique_ptr<DataDistribution> &info,
-                                           const PrimitivePtr &primitive, size_t index, bool is_input) const {
-  auto quant_param_holder = GetCNodeQuantHolder(primitive);
-  MS_CHECK_TRUE_MSG(quant_param_holder != nullptr, RET_NULL_PTR, "quant_param_holder is nullptr.");
-  schema::QuantParamT quant_param;
-  TypeId type_id = kTypeUnknown;
-  if (opt::GetDataTypeFromAnfNode(input_node, &type_id) != RET_OK) {
-    MS_LOG(ERROR) << "Get data type failed.";
-    return RET_ERROR;
-  }
-  if (type_id == kNumberTypeFloat32 && info != nullptr) {
-    quant_param.scale = info->GetScale();
-    quant_param.zeroPoint = info->GetZeroPoint();
-    quant_param.max = info->GetEncodeMax();
-    quant_param.min = info->GetEncodeMin();
-    quant_param.numBits = init_param_.bit_num_;
-    quant_param.narrowRange = true;
-    quant_param.inited = true;
-    quant_param.roundType = 1;
-    quant_param.multiplier = 1;
-  } else {
-    quant_param.inited = false;
-  }
-  std::vector<schema::QuantParamT> quant_params = {quant_param};
-  if (is_input) {
-    quant_param_holder->set_input_quant_param(index, quant_params);
-  } else {
-    quant_param_holder->set_output_quant_param(index, quant_params);
-  }
-  return RET_OK;
-}
-
 int FullQuantQuantizer::QuantWeight(const CNodePtr &cnode, const PrimitivePtr &primitive, const AnfNodePtr &weight,
                                     int input_index, const tensor::TensorPtr &tensor_info, bool per_channel) {
   int preferred_dim = GetPreferredDim(cnode, input_index - 1, ConvertShapeVectorToInt32(tensor_info->shape()));
@@ -134,12 +102,7 @@ int FullQuantQuantizer::DoValueNodeWeightQuant(const CNodePtr &cnode, const Valu
   return QuantWeight(cnode, primitive, weight, input_index, tensor_info, per_channel);
 }
 
-int FullQuantQuantizer::IsSupportWeightQuant(const CNodePtr &cnode, const AnfNodePtr &input_node, size_t input_index) {
-  auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
-  if (primitive == nullptr) {
-    return RET_ERROR;
-  }
-  auto op_name = cnode->fullname_with_scope();
+int FullQuantQuantizer::IsSupportWeightQuant(const AnfNodePtr &input_node) {
   TypeId type_id = kTypeUnknown;
   if (opt::GetDataTypeFromAnfNode(input_node, &type_id) != RET_OK) {
     MS_LOG(ERROR) << "Get data type failed.";
@@ -151,27 +114,15 @@ int FullQuantQuantizer::IsSupportWeightQuant(const CNodePtr &cnode, const AnfNod
     if (iter == weight_quant_params_bak_.end()) {
       return RET_ERROR;
     } else {
-      auto quant_param_holder = GetCNodeQuantHolder(primitive);
-      MS_CHECK_TRUE_MSG(quant_param_holder != nullptr, RET_NULL_PTR, "quant_param_holder is nullptr.");
-      quant_param_holder->set_input_quant_param(input_index - 1, iter->second);
       return RET_NO_CHANGE;
     }
-  }
-  // Only data the data type is fp32 can be quant.
-  if (type_id != kNumberTypeFloat32) {
-    auto ret = SetInOutQuantParam(input_node, nullptr, primitive, input_index - 1, true);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << op_name << " Set In/Out quant param failed.";
-      return ret;
-    }
-    return RET_NO_CHANGE;
   }
   return RET_OK;
 }
 
 int FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const ParameterPtr &input_node,
                                              size_t input_index) {
-  auto ret = IsSupportWeightQuant(cnode, input_node, input_index);
+  auto ret = IsSupportWeightQuant(input_node);
   if (ret != RET_OK) {
     return ret;
   }
@@ -203,7 +154,7 @@ int FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const Parame
 }
 
 int FullQuantQuantizer::DoValueNodeQuant(const CNodePtr &cnode, const ValueNodePtr &input_node, size_t input_index) {
-  auto ret = IsSupportWeightQuant(cnode, input_node, input_index);
+  auto ret = IsSupportWeightQuant(input_node);
   if (ret != RET_OK) {
     return ret;
   }

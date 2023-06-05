@@ -82,9 +82,6 @@ class FullQuantQuantizer : public Quantizer {
   int QuantNodeCNode(const PrimitivePtr &input_cnode_primitive, const AnfNodePtr &input_node,
                      const std::unique_ptr<DataDistribution> &info);
 
-  int SetInOutQuantParam(const AnfNodePtr &input_node, const std::unique_ptr<DataDistribution> &info,
-                         const PrimitivePtr &primitive, size_t index, bool is_input = true) const;
-
   std::vector<schema::QuantParamT> GetQuantParam(const AnfNodePtr &input_node,
                                                  const std::unique_ptr<DataDistribution> &info) const;
 
@@ -101,7 +98,7 @@ class FullQuantQuantizer : public Quantizer {
 
   int DoValueNodeQuant(const CNodePtr &cnode, const ValueNodePtr &input_node, size_t input_index);
 
-  int IsSupportWeightQuant(const CNodePtr &cnode, const AnfNodePtr &input_node, size_t input_index);
+  int IsSupportWeightQuant(const AnfNodePtr &input_node);
 
   void InitQMinMax();
 
