@@ -364,6 +364,7 @@ void ForwardExecutor::AsyncForwardSplit(const FrontendOpRunInfoPtr &op_run_info)
     GetOutput(op_run_info, backend_op_run_info);
     if (!op_run_info->grad_flag) {
       MS_LOG(DEBUG) << "Grad flag is false";
+      UpdateStubTensor(op_run_info);
       return;
     }
     // 4. Do op grad and record op info
