@@ -390,6 +390,9 @@ CNodePtr NewRecomputedNode(const FuncGraphPtr &graph, const CNodePtr &origin_nod
       continue;
     }
     auto input_cnode = input->cast<CNodePtr>();
+    if(!IsBpropNode(input_cnode)){
+      continue;
+    }
     if (recomputed_origin_nodes.find(input_cnode) == recomputed_origin_nodes.end()) {
       if (IsPrimitiveCNode(input_cnode, prim::kPrimUpdateState)) {
         auto u = NewValueNode(kUMonad);
