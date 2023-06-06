@@ -66,7 +66,6 @@ abstract::TupleShapePtr Infer(const PrimitivePtr &primitive, const std::vector<A
   (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
   auto x_shape0 = CheckInputsAndGetShape(input_args[0], prim_name);
   auto y_shape0 = CheckInputsAndGetShape(input_args[1], prim_name);
-
   ShapeVector shape{abstract::Shape::kShapeDimAny};
   ShapeVector max_shape;
   // DynamicBroadcastGradientArgs is a compute depend op
@@ -80,8 +79,6 @@ abstract::TupleShapePtr Infer(const PrimitivePtr &primitive, const std::vector<A
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{out_shape, out_shape});
 }
 }  // namespace
-
-MIND_API_OPERATOR_IMPL(DynamicBroadcastGradientArgs, BaseOperator);
 
 class MIND_API DynamicBroadcastGradientArgsInfer : public abstract::OpInferBase {
  public:
@@ -97,6 +94,7 @@ class MIND_API DynamicBroadcastGradientArgsInfer : public abstract::OpInferBase 
   }
 };
 
+MIND_API_OPERATOR_IMPL(DynamicBroadcastGradientArgs, BaseOperator);
 REGISTER_PRIMITIVE_OP_INFER_IMPL(DynamicBroadcastGradientArgs, prim::kPrimDynamicBroadcastGradientArgs,
                                  DynamicBroadcastGradientArgsInfer, false);
 }  // namespace ops

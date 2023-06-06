@@ -1224,6 +1224,105 @@ class DynamicBroadcastGradientArgs(Primitive):
         """Init BroadcastGradientArgs"""
 
 
+    def __call__(self, x, y):
+        """run in PyNative mode"""
+        input = []
+        input.append(x)
+        input.append(y)
+        res = self.calculate_output(input)
+        return res
+
+
+    def update_pre_is_one(self, prev_is_one, current_is_one):
+        """update pre is one"""
+        input_num = 2
+        for i in range(input_num):
+            prev_is_one[i] = current_is_one[i]
+
+
+    def add_element_to_grad_reduce_idx(self, grad_reduce_idx, current_is_one, none_is_one, largest_rank, j):
+        """add element to grad reduce idx"""
+        input_num = 2
+        one = 1
+        for i in range(input_num):
+            if current_is_one[i] and not none_is_one:
+                grad_reduce_idx[i].append((largest_rank - one - j))
+
+
+    def get_gradient_indices(self, reverse_shape, largest_rank):
+        """get gradient indices"""
+        grad_reduce_idx = [[], []]
+        prev_is_one = np.array([False, False])
+        current_is_one = np.array([False, False])
+        input_num = 2
+        for i in range(input_num):
+            prev_is_one[i] = False
+            current_is_one[i] = False
+
+        set_one = False
+        for j in range(largest_rank):
+            output_dim = -1
+            output_dim_set = False
+            none_is_one = True
+            for i in range(input_num):
+                if reverse_shape[i][j] == 1:
+                    current_is_one[i] = True
+                    none_is_one = False
+                else:
+                    current_is_one[i] = False
+                    if (not output_dim_set or reverse_shape[i][j] == output_dim):
+                        output_dim = reverse_shape[i][j]
+                        output_dim_set = True
+                    else:
+                        logger.error("Input[0] and input[1] Cannot broadcast!")
+
+            if not output_dim_set:
+                for i in range(input_num):
+                    grad_reduce_idx[i].append(largest_rank - one - j)
+                continue
+            elif current_is_one.all() == prev_is_one.all() and set_one:
+                self.add_element_to_grad_reduce_idx(grad_reduce_idx, current_is_one, none_is_one, largest_rank, j)
+            else:
+                self.add_element_to_grad_reduce_idx(grad_reduce_idx, current_is_one, none_is_one, largest_rank, j)
+            set_one = True
+            self.update_pre_is_one(prev_is_one, current_is_one)
+        return grad_reduce_idx
+
+
+    def calculate_output(self, x):
+        """calculate output"""
+        all_equal = True
+        largest_rank = 0
+        input_num = 2
+        one = 1
+        for i in range(input_num):
+            if x[i] != x[0]:
+                all_equal = False
+
+            if len(x[i]) > largest_rank:
+                largest_rank = len(x[i])
+
+        if all_equal:
+            return (Tensor([], dtype=mstype.int64), Tensor([], dtype=mstype.int64))
+
+        reverse_shape = [[], []]
+        for i in range(input_num):
+            for item in x[i]:
+                reverse_shape[i].append(item)
+            reverse_shape[i].reverse()
+
+        for i in range(input_num):
+            if len(reverse_shape[i]) < largest_rank:
+                for _ in range(largest_rank - len(reverse_shape[i])):
+                    reverse_shape[i].append(one)
+
+        grad_reduce_idx = self.get_gradient_indices(reverse_shape, largest_rank)
+        grad_reduce_tensor_idx = []
+        grad_reduce_tensor_idx.append(Tensor(grad_reduce_idx[0], dtype=mstype.int64))
+        grad_reduce_tensor_idx.append(Tensor(grad_reduce_idx[1], dtype=mstype.int64))
+        return grad_reduce_tensor_idx
+
+
 class TensorCopySlices(Primitive):
     """
     Copy continues memory.
