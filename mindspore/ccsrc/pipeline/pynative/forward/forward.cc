@@ -206,6 +206,14 @@ void ForwardExecutor::Init() {
   });
 }
 
+bool ForwardExecutor::EnablePipeline(const std::string &op_name) const {
+#if defined(ENABLE_TEST) || defined(__APPLE__)
+  return false;
+#else
+  return !IsVmOp(op_name) && op_name != "Custom" && !ScopedFallbackRunning::on() && enable_async();
+#endif
+}
+
 // Todo value tuple.
 void CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs,
                         std::vector<std::promise<DeviceAddressFutureDataPtr>> *device_sync_promises) {
@@ -316,7 +324,7 @@ void ForwardExecutor::AsyncForwardSplit(const FrontendOpRunInfoPtr &op_run_info)
   };
 
   // async
-  if (!op_run_info->base_op_run_info.has_dynamic_output) {
+  if (!op_run_info->base_op_run_info.has_dynamic_output && EnablePipeline(op_run_info->base_op_run_info.op_name)) {
     // Create fake tensor and async.
     CreateOutputTensor(op_run_info->base_op_run_info.abstract, &op_run_info->output_tensors,
                        &op_run_info->device_sync_promises);
