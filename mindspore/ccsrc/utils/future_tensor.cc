@@ -3,6 +3,7 @@
 //
 
 #include "include/common/utils/future_tensor.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
 namespace pynative {
@@ -11,28 +12,20 @@ DeviceAddressFuture::~DeviceAddressFuture() {
     (void)future_.get();
   }
 }
-
-std::shared_ptr<DeviceAddressFutureData> DeviceAddressFuture::Wait() {
+std::shared_ptr<DeviceSync> DeviceAddressFuture::Get() {
   if (future_.valid()) {
+    GilReleaseWithCheck gil_release;
     auto future_data = future_.get();
     if (future_data->GetException() != nullptr) {
       std::rethrow_exception(future_data->GetException());
     }
     future_data_ = future_data;
   }
-  return future_data_;
-}
-
-void FutureTensor::FutureGet() const {
-  if (device_address_future_ != nullptr) {
-    auto future_data = device_address_future_->Wait();
-    device_sync_ = future_data->GetData();
-    device_address_future_ = nullptr;
+  if (future_data_ != nullptr) {
+    return future_data_->GetData();
+  } else {
+    return nullptr;
   }
-}
-
-void FutureTensor::SetFuture(const std::shared_ptr<DeviceAddressFuture> &future) {
-  device_address_future_ = future;
 }
 }  // namespace pynative
 }  // namespace mindspore
