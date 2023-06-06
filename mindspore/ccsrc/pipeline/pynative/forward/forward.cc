@@ -319,8 +319,8 @@ void TransformOutputValues(const FrontendOpRunInfoPtr &op_run_info) {
 void ForwardExecutor::AsyncForwardSplit(const FrontendOpRunInfoPtr &op_run_info) {
   auto run_op_backend = [this](const FrontendOpRunInfoPtr &op_run_info,
                                const session::BackendOpRunInfoPtr &backend_op_run_info) {
-    // 3.Run op with selected backend
-    GetOutput(op_run_info, backend_op_run_info);
+    // Update tensor device address in backend.
+    RunOpBackend(op_run_info, backend_op_run_info);
 
     if (!op_run_info->grad_flag) {
       MS_LOG(DEBUG) << "Grad flag is false";
@@ -345,6 +345,13 @@ void ForwardExecutor::AsyncForwardSplit(const FrontendOpRunInfoPtr &op_run_info)
     PrepareOpInputs(op_run_info);
     const auto &backend_op_run_info = CreateBackendOpRunInfo(op_run_info);
 
+    // Not use GetNext abs
+    if (op_run_info->base_op_run_info.op_name != kGetNextOpName) {
+      op_run_info->out_value_id = PyNativeAlgo::Common::GetIdByValue(op_run_info->out_value);
+      // save abs for next infer
+      SetNodeAbsMapByValue(op_run_info);
+    }
+
     // Dispatch
     auto forward_split_task = std::make_shared<ForwardSplitTask>(run_op_backend, op_run_info, backend_op_run_info);
     forward_split_queue_->Push(forward_split_task);
@@ -353,7 +360,18 @@ void ForwardExecutor::AsyncForwardSplit(const FrontendOpRunInfoPtr &op_run_info)
     // Avoid data contention.
     PrepareOpInputs(op_run_info);
     const auto &backend_op_run_info = CreateBackendOpRunInfo(op_run_info);
-    run_op_backend(op_run_info, backend_op_run_info);
+    ///run_op_backend(op_run_info, backend_op_run_info);
+    // 3.Run op with selected backend
+    GetOutput(op_run_info, backend_op_run_info);
+    if (!op_run_info->grad_flag) {
+      MS_LOG(DEBUG) << "Grad flag is false";
+      return;
+    }
+    // 4. Do op grad and record op info
+    // If ms function is compile, op info will not be find in second training step
+    if (!op_run_info->async_status.is_ms_function_compiling && op_run_info->async_status.custom_bprop_cell_count <= 0) {
+      grad()->ProcessOpGradInfo(op_run_info);
+    }
     // output is dynamic shape. Need to update abstract and value.
     UpdateStubTensor(op_run_info);
   }
@@ -440,6 +458,41 @@ AbstractBasePtr ForwardExecutor::GetNodeAbsById(const std::string &id) const {
 
 void ForwardExecutor::InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info) const {
   infer_operation()->DoInfer(op_run_info);
+}
+
+void ForwardExecutor::RunOpBackend(const FrontendOpRunInfoPtr &op_run_info,
+                                   const BackendOpRunInfoPtr &backend_op_run_info) {
+  MS_LOG(DEBUG) << "RunOpInMs start";
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  device_id_ = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, true);
+  // GetInputTensor move to another thread!!!
+  // get graph info for checking it whether existing in the cache
+  backend_op_run_info->base_op_run_info.graph_info = pynative::OpCompiler::GetInstance().GetSingleOpGraphInfo(
+    backend_op_run_info->base_op_run_info, backend_op_run_info->op_prim);
+
+#if defined(__APPLE__)
+  backend_op_run_info->base_op_run_info.lazy_build = false;
+#endif
+
+  VectorRef outputs;
+  const auto &cur_mind_rt_backend = GetMindRtBackend(op_run_info->base_op_run_info.device_target);
+  MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
+  bool use_dynamic_shape_process = op_run_info->base_op_run_info.use_dynamic_shape_process;
+  if (use_dynamic_shape_process) {
+    AnfAlgo::SetDynamicAttrToPrim(backend_op_run_info->op_prim);
+    cur_mind_rt_backend->RunOpDynamic(backend_op_run_info, &outputs);
+  } else {
+    cur_mind_rt_backend->RunOp(backend_op_run_info, &outputs);
+  }
+
+  if (op_run_info->base_op_run_info.has_dynamic_output) {
+    op_run_info->base_op_run_info.abstract = backend_op_run_info->base_op_run_info.abstract;
+  }
+  ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
+  MS_LOG(DEBUG) << "RunOpInMs end";
 }
 
 void ForwardExecutor::GetOutput(const FrontendOpRunInfoPtr &op_run_info,
