@@ -34,8 +34,6 @@ void GeDeviceResManager::Initialize() {
   }
   mem_manager_ = runtime_instance_->GetMemoryManager();
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  stream_ = runtime_instance_->compute_stream();
-  MS_EXCEPTION_IF_NULL(stream_);
 }
 
 void GeDeviceResManager::Destroy() {

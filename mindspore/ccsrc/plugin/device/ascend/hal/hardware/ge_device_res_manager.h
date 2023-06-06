@@ -52,7 +52,7 @@ class GeDeviceResManager : public DeviceResManager {
   }
 
   bool BindDeviceToCurrentThread(bool /* force_bind */) const override;
-  void *GetStream() const { return stream_; }
+  void *GetStream() const { return runtime_instance_->compute_stream(); }
 
   // Relevant function to allocate and free device memory of raw ptr.
   void *AllocateMemory(size_t size) const override;
@@ -62,7 +62,6 @@ class GeDeviceResManager : public DeviceResManager {
   static void GeSetContextOptions(const std::shared_ptr<MsContext> &ms_context_ptr, transform::SessionOptions *options);
   std::shared_ptr<MemoryManager> mem_manager_ = nullptr;
   AscendKernelRuntime *runtime_instance_ = nullptr;
-  void *stream_ = nullptr;
 };
 }  // namespace ascend
 }  // namespace device
