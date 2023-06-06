@@ -17,16 +17,19 @@
 #include "include/backend/debug/profiler/profiling.h"
 #include <chrono>
 #include <cmath>
+#include "sys/syscall.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/profile.h"
 #include "include/backend/debug/common/csv_writer.h"
 
+#define GetTid() syscall(SYS_gettid)
+
 namespace mindspore {
 namespace profiler {
 
 constexpr auto HostDataHeader =
-  "pid,parent_pid,module_name,event,stage,level,start_end,custom_info,memory_usage,time_stamp\n";
+  "tid,pid,parent_pid,module_name,event,stage,level,start_end,custom_info,memory_usage,time_stamp\n";
 const auto kVmRSS = "VmRSS";
 
 std::map<std::string, std::shared_ptr<Profiler>> &Profiler::GetInstanceMap() {
@@ -267,6 +270,8 @@ bool CollectHostInfo(std::string module_name, std::string event, std::string sta
   host_profile_data.level = level;
   host_profile_data.start_end = start_end;
   host_profile_data.custom_info = custom_info;
+  auto tid = GetTid();
+  host_profile_data.tid = tid;
   ProcessStatus process_status = ProcessStatus::GetInstance();
   host_profile_data.pid = process_status.GetKeyValue("Pid");
   host_profile_data.parent_pid = process_status.GetKeyValue("PPid");
@@ -304,6 +309,7 @@ void WriteHostDataToFile(const HostProfileData& host_profile_data, const std::st
     MS_LOG(WARNING) << "Open csv file failed, skipping saving host info to file.";
     return;
   }
+  csv.WriteToCsv(host_profile_data.tid);
   csv.WriteToCsv(host_profile_data.pid);
   csv.WriteToCsv(host_profile_data.parent_pid);
   csv.WriteToCsv(host_profile_data.module_name);

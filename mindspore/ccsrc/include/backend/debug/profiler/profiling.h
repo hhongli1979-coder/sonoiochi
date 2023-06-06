@@ -58,6 +58,7 @@ struct OpInfo {
 };
 
 struct HostProfileData {
+  int tid = 0;
   int pid = 0;
   int parent_pid = 0;
   std::string module_name = "";
