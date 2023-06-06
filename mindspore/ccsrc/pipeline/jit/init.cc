@@ -92,7 +92,12 @@ void RegProfilerManager(const py::module *m) {
   (void)py::class_<ProfilerManager, std::shared_ptr<ProfilerManager>>(*m, "ProfilerManager")
     .def_static("get_instance", &ProfilerManager::GetInstance, "ProfilerManager get_instance.")
     .def("dynamic_status", &ProfilerManager::GetNetDynamicShapeStatus, "dynamic_status")
-    .def("set_profile_framework",  &ProfilerManager::SetProfileFramework, py::arg("profile_framework"));
+    .def("set_profile_framework", &ProfilerManager::SetProfileFramework, py::arg("profile_framework"));
+}
+
+void RegHostProfile(py::module *m) {
+  m->def("_collect_host_info", &CollectHostInfo, py::arg("moddule_name"), py::arg("event"), py::arg("stage"),
+         py::arg("level"), py::arg("profile_framework"), py::arg("start_end"), py::arg("custom_info"));
 }
 }  // namespace profiler
 }  // namespace mindspore
@@ -123,6 +128,7 @@ void RegModule(py::module *m) {
 #ifndef ENABLE_SECURITY
   mindspore::profiler::RegProfilerManager(m);
   mindspore::profiler::RegProfiler(m);
+  mindspore::profiler::RegHostProfile(m);
 #endif
 #ifdef _MSC_VER
   mindspore::abstract::RegPrimitiveFrontEval();

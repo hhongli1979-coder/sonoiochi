@@ -244,17 +244,19 @@ std::string ProfilerManager::ProfileDataPath() const {
 
 void ProfilerManager::SetProfileFramework(std::string profile_framework) { profile_framework_ = profile_framework; }
 
-bool ProfilerManager::NeedCollectHostTime() const { return profile_framework_ == "all" || profile_framework_ == "time"; }
+bool ProfilerManager::NeedCollectHostTime() const {
+  return profile_framework_ == "all" || profile_framework_ == "time";
+}
 
 bool ProfilerManager::NeedCollectHostMemory() const {
   return profile_framework_ == "memory" || profile_framework_ == "all";
 }
 
-bool CollectHostInfo(std::string module_name, std::string event, std::string stage, int level, int profile_framework, int start_end,
-                     std::map<std::string, std::string> custom_info) {
+bool CollectHostInfo(const std::string &module_name, const std::string &event, const std::string &stage, int level,
+                     int profile_framework, int start_end, const std::map<std::string, std::string> &custom_info) {
   auto profiler_manager = profiler::ProfilerManager::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_manager);
-  if (! profiler_manager->GetProfilingEnableFlag()) {
+  if (!profiler_manager->GetProfilingEnableFlag()) {
     MS_LOG(INFO) << "Profiler is not enabled, no need to record Host info.";
     return true;
   }
@@ -294,7 +296,7 @@ bool CollectHostInfo(std::string module_name, std::string event, std::string sta
   return true;
 }
 
-void WriteHostDataToFile(const HostProfileData& host_profile_data, const std::string& output_path) {
+void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::string &output_path) {
   std::string csv_file = output_path + "/host_info/host_info.csv";
   // try to open file
   CsvWriter &csv = CsvWriter::GetInstance();

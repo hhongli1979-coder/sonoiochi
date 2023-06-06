@@ -156,8 +156,9 @@ class BACKEND_EXPORT Profiler {
   static std::map<std::string, std::shared_ptr<Profiler>> &GetInstanceMap();
 };
 
-BACKEND_EXPORT bool CollectHostInfo(std::string module_name, std::string event, std::string stage, int level, int profile_framework,
-                     int start_end, std::map<std::string, std::string> custom_info);
+BACKEND_EXPORT bool CollectHostInfo(const std::string &module_name, const std::string &event, const std::string &stage,
+                                    int level, int profile_framework, int start_end,
+                                    const std::map<std::string, std::string> &custom_info);
 
 BACKEND_EXPORT void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::string &output_path);
 
