@@ -487,6 +487,7 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86_parallel_sp
     fi
 fi
 
+cat ${run_x86_log_file}
 echo "Run_x86 and Run_x86_sse and Run_x86_avx and Run_x86-avx512 is ended"
 Print_Benchmark_Result $run_benchmark_result_file
 exit ${isFailed}
