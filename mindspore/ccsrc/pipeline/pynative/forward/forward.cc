@@ -360,7 +360,6 @@ void ForwardExecutor::AsyncForwardSplit(const FrontendOpRunInfoPtr &op_run_info)
     // Avoid data contention.
     PrepareOpInputs(op_run_info);
     const auto &backend_op_run_info = CreateBackendOpRunInfo(op_run_info);
-    ///run_op_backend(op_run_info, backend_op_run_info);
     // 3.Run op with selected backend
     GetOutput(op_run_info, backend_op_run_info);
     if (!op_run_info->grad_flag) {
@@ -460,9 +459,9 @@ void ForwardExecutor::InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_inf
   infer_operation()->DoInfer(op_run_info);
 }
 
-void ForwardExecutor::RunOpBackend(const FrontendOpRunInfoPtr &op_run_info,
+VectorRef ForwardExecutor::RunOpBackend(const FrontendOpRunInfoPtr &op_run_info,
                                    const BackendOpRunInfoPtr &backend_op_run_info) {
-  MS_LOG(DEBUG) << "RunOpInMs start";
+  MS_LOG(DEBUG) << "RunOpBackend start";
   MS_EXCEPTION_IF_NULL(op_run_info);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -492,7 +491,8 @@ void ForwardExecutor::RunOpBackend(const FrontendOpRunInfoPtr &op_run_info,
     op_run_info->base_op_run_info.abstract = backend_op_run_info->base_op_run_info.abstract;
   }
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
-  MS_LOG(DEBUG) << "RunOpInMs end";
+  MS_LOG(DEBUG) << "RunOpBackend end";
+  return outputs;
 }
 
 void ForwardExecutor::GetOutput(const FrontendOpRunInfoPtr &op_run_info,
@@ -734,37 +734,8 @@ void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
 
 ValuePtr ForwardExecutor::RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info,
                                          const BackendOpRunInfoPtr &backend_op_run_info) {
-  MS_LOG(DEBUG) << "RunOpInMs start";
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  device_id_ = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, true);
-  // GetInputTensor move to another thread!!!
-  // get graph info for checking it whether existing in the cache
-  backend_op_run_info->base_op_run_info.graph_info = pynative::OpCompiler::GetInstance().GetSingleOpGraphInfo(
-    backend_op_run_info->base_op_run_info, backend_op_run_info->op_prim);
-
-#if defined(__APPLE__)
-  backend_op_run_info->base_op_run_info.lazy_build = false;
-#endif
-
-  VectorRef outputs;
-  const auto &cur_mind_rt_backend = GetMindRtBackend(op_run_info->base_op_run_info.device_target);
-  MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
-  bool use_dynamic_shape_process = op_run_info->base_op_run_info.use_dynamic_shape_process;
-  if (use_dynamic_shape_process) {
-    AnfAlgo::SetDynamicAttrToPrim(backend_op_run_info->op_prim);
-    cur_mind_rt_backend->RunOpDynamic(backend_op_run_info, &outputs);
-  } else {
-    cur_mind_rt_backend->RunOp(backend_op_run_info, &outputs);
-  }
-
-  if (op_run_info->base_op_run_info.has_dynamic_output) {
-    op_run_info->base_op_run_info.abstract = backend_op_run_info->base_op_run_info.abstract;
-  }
+  const auto &outputs = RunOpBackend(op_run_info, backend_op_run_info);
   const auto &result_v = PyNativeAlgo::DataConvert::VectorRefToValue(outputs, op_run_info->grad_flag);
-  ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
   MS_LOG(DEBUG) << "RunOpInMs end";
   return result_v;
 }
