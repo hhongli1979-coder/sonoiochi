@@ -9,7 +9,11 @@ namespace mindspore {
 namespace pynative {
 DeviceAddressFuture::~DeviceAddressFuture() {
   if (future_.valid()) {
-    (void)future_.get();
+    try {
+      (void)future_.get();
+    } catch (...) {
+      MS_LOG(INFO) << "Find error and ignore when destroy future";
+    }
   }
 }
 std::shared_ptr<DeviceSync> DeviceAddressFuture::Get() {
@@ -29,4 +33,3 @@ std::shared_ptr<DeviceSync> DeviceAddressFuture::Get() {
 }
 }  // namespace pynative
 }  // namespace mindspore
-
