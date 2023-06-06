@@ -217,6 +217,19 @@ bool ForwardExecutor::EnablePipeline(const std::string &op_name) const {
 // Todo value tuple.
 void CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs,
                         std::vector<std::promise<DeviceAddressFutureDataPtr>> *device_sync_promises) {
+  auto create_tensor = [&outputs, &device_sync_promises](const TypePtr &type, const ShapeVector &shape_vector) {
+    auto output_tensor = std::make_shared<tensor::Tensor>(type->type_id(), shape_vector);
+    output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
+    outputs->emplace_back(output_tensor);
+    MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString();
+
+    std::promise<DeviceAddressFutureDataPtr> promise;
+    auto future = promise.get_future();
+    auto device_address_future = std::make_shared<DeviceAddressFuture>(std::move(future));
+    output_tensor->set_address_future(device_address_future);
+    (void)device_sync_promises->emplace_back(std::move(promise));
+  };
+
   MS_EXCEPTION_IF_NULL(abstract);
   if (abstract->isa<abstract::AbstractSequence>()) {
     auto seq = abstract->cast<abstract::AbstractSequencePtr>();
@@ -233,15 +246,12 @@ void CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::Ten
       MS_LOG(EXCEPTION) << "AbstractTensor shape is valid " << shape->ToString();
     }
     auto shape_vector = shape->cast<abstract::ShapePtr>()->shape();
-    auto output_tensor = std::make_shared<tensor::Tensor>(type->type_id(), shape_vector);
-    output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
-    outputs->emplace_back(output_tensor);
-
-    std::promise<DeviceAddressFutureDataPtr> promise;
-    auto future = promise.get_future();
-    auto device_address_future = std::make_shared<DeviceAddressFuture>(std::move(future));
-    output_tensor->set_address_future(device_address_future);
-    (void)device_sync_promises->emplace_back(std::move(promise));
+    create_tensor(type, shape_vector);
+  } else if (abstract->isa<abstract::AbstractScalar>()) {
+    auto scalar = abstract->cast<abstract::AbstractScalarPtr>();
+    const auto &type = scalar->BuildType();
+    MS_LOG(DEBUG) << "Create scalar tensor type " << type->ToString();
+    create_tensor(type, {});
   } else {
     MS_LOG(EXCEPTION) << "Not support abstract " << abstract->ToString();
   }
