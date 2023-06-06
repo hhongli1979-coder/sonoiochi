@@ -101,7 +101,7 @@ void GenerateDistributionParallel(size_t size, T *output, Args... args) {
   std::random_device rd;
   const std::uint64_t seed = rd();
 
-  // 1. Compute total thread number need to parallelly generate distribution and the size of new numbers that each
+  // 1. Compute total thread number need to parallel generate distribution and the size of new numbers that each
   // thread need to generate.
   // Once calculation of the normal distribution may produce two random values, so each thread should be responsible for
   // producing an even number of random numbers, except for the last thread.
@@ -218,6 +218,7 @@ void EmbeddingCachePrefetchActor::IncreaseGraphStep(const std::string &channel_n
         !error_info_.empty() ? error_info_ : "Embedding cache prefetch actor is finalized abnormally.";
       MS_LOG(EXCEPTION) << error_info;
     }
+    host_cache_initialized_ = distributed::EmbeddingCacheTableManager::GetInstance().WaitForWarmUpHostCacheComplete();
     MS_LOG(INFO) << "Graph running waiting embedding table init end.";
   }
   graph_step_++;

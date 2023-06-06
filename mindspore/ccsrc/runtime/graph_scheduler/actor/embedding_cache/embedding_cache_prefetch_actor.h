@@ -118,6 +118,10 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   bool LookupLocalHostCache(size_t embedding_size, size_t indices_num, const float *hash_table_addr,
                             const int *indices_addr, float *output_addr);
 
+  void set_host_cache_initialized(bool host_cache_initialized) { host_cache_initialized_ = host_cache_initialized; }
+
+  bool host_cache_initialized() { return host_cache_initialized_; }
+
  private:
   // Perform Local and Device Cache hit/miss analysis and prefetch cache for missing embeddings.
   bool PrefetchCache();
@@ -269,6 +273,9 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   size_t graph_running_step_{0};
   // The current global step of cache prefetching operation.
   size_t data_step_{0};
+
+  // Status of host cache warm up.
+  bool host_cache_initialized_{false};
 
   // Dataset channel name, used in dataset switching scenarios.
   std::string channel_name_{""};
