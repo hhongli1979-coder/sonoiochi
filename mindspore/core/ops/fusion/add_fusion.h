@@ -47,9 +47,6 @@ class MIND_API AddFusion : public Add {
   /// \return activation type.
   ActivationType get_activation_type() const;
 };
-
-abstract::AbstractBasePtr AddFusionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                         const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 

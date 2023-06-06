@@ -26,32 +26,17 @@
 #include "mindspore/core/ops/math_ops.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "ops/arithmetic_infer.h"
 
 namespace mindspore {
 namespace ops {
-namespace {
-abstract::ShapePtr SubInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  auto prim_name = primitive->name();
-  return BroadCastInferShape(prim_name, input_args);
-}
-
-TypePtr SubInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  std::map<std::string, TypePtr> types;
-  const std::set<TypePtr> valid_types = {kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,    kUInt32,
-                                         kUInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
-  (void)types.emplace("x", input_args[0]->BuildType());
-  (void)types.emplace("y", input_args[1]->BuildType());
-  return CheckAndConvertUtils::CheckMathBinaryOpTensorType(types, valid_types, prim->name());
-}
-}  // namespace
-
 AbstractBasePtr SubInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t kInputsNum = 2;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputsNum, primitive->name());
-  auto type = SubInferType(primitive, input_args);
-  auto shape = SubInferShape(primitive, input_args);
+  auto type = ArithmeticInferType(primitive, input_args, common_valid_types_with_complex);
+  auto shape = ArithmeticInferShape(primitive, input_args);
   if (shape->IsDimZero()) {
     type = input_args[0]->BuildType();
   }
@@ -63,11 +48,11 @@ class MIND_API AGSubInfer : public abstract::OpInferBase {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) const override {
-    return SubInferShape(primitive, input_args);
+    return ArithmeticInferShape(primitive, input_args);
   }
 
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
-    return SubInferType(primitive, input_args);
+    return ArithmeticInferType(primitive, input_args, common_valid_types_with_complex);
   }
 
   AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,

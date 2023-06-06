@@ -15,14 +15,18 @@
  */
 
 #include "ops/fusion/div_fusion.h"
-
+#include <vector>
+#include "ops/lite_ops.h"
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/ir/value.h"
 #include "mindapi/src/helper.h"
 #include "ops/base_operator.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "ops/op_utils.h"
 #include "utils/log_adapter.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "ops/arithmetic_infer.h"
 
 namespace mindspore {
 namespace ops {
@@ -39,6 +43,19 @@ ActivationType DivFusion::get_activation_type() const {
   MS_EXCEPTION_IF_NULL(value_ptr);
   return ActivationType(GetValue<int64_t>(value_ptr));
 }
-REGISTER_PRIMITIVE_C(kNameDivFusion, DivFusion);
+
+class DivFusionInfer : public abstract::OpInferBase {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    return ArithmeticInferShape(primitive, input_args);
+  }
+
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    return ArithmeticFusionInferType(primitive, input_args, common_valid_types);
+  }
+};
+
+REGISTER_PRIMITIVE_OP_INFER_IMPL(DivFusion, prim::kPrimDivFusion, DivFusionInfer, false);
 }  // namespace ops
 }  // namespace mindspore
