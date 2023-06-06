@@ -34,7 +34,6 @@
 #include "ops/make_tuple.h"
 #include "ops/return.h"
 #include "ops/tuple_get_item.h"
-#include "tools/converter/quantizer/quant_param_holder.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/converter/quantizer/bitpacking.h"
 #include "src/common/utils.h"
@@ -124,78 +123,6 @@ std::unique_ptr<schema::TensorT> CreateTensorFromDataInfo(const lite::DataInfo &
 }
 }  // namespace
 
-int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &meta_graph,
-                                   const std::shared_ptr<mindspore::Primitive> &primitive,
-                                   const std::unique_ptr<schema::CNodeT> &dst_node) {
-  MS_ASSERT(meta_graph != nullptr);
-  MS_ASSERT(primitive != nullptr);
-  MS_ASSERT(dst_node != nullptr);
-  // add quant param
-  MS_LOG(DEBUG) << "node: " << dst_node->name << " add QuantParam";
-  // activation
-  QuantParamsVector input_quant_params;
-  QuantParamsVector output_quant_params;
-  dst_node->quantType = schema::QuantType_QUANT_NONE;
-  auto quant_tensor_info_ptr = primitive->GetAttr("quant_params");
-  if (quant_tensor_info_ptr == nullptr) {
-    return RET_OK;
-  }
-  auto quant_param_holder = quant_tensor_info_ptr->cast<QuantParamHolderPtr>();
-  CHECK_NULL_RETURN(quant_param_holder);
-  input_quant_params = quant_param_holder->get_input_quant_params();
-  output_quant_params = quant_param_holder->get_output_quant_params();
-  dst_node->quantType = static_cast<schema::QuantType>(static_cast<int>(quant_param_holder->quant_type()));
-
-  // convert input quant param
-  for (size_t i = 0; i < dst_node->inputIndex.size(); i++) {
-    if (i >= input_quant_params.size()) {
-      MS_LOG(INFO) << "node: " << dst_node->name << " has " << dst_node->inputIndex.size() << " input, but only has "
-                   << input_quant_params.size() << " quant params";
-      break;
-    }
-    auto activate_index = dst_node->inputIndex[i];
-    MS_CHECK_TRUE_MSG(GetAllTensorSize(meta_graph) > activate_index, RET_ERROR, "allTensors size is wrong.");
-    auto tensor_input = GetTensorFromAllTensor(meta_graph, activate_index);
-    CHECK_NULL_RETURN(tensor_input);
-
-    tensor_input->quantClusters = quant_param_holder->GetQuantClusters(i);
-
-    if (!TensorQuantParamsInited(*tensor_input)) {
-      tensor_input->quantParams.clear();
-      for (auto input_quant_param : input_quant_params[i]) {
-        auto input_quant_param_ptr = std::make_unique<schema::QuantParamT>(input_quant_param);
-        MS_CHECK_TRUE_MSG(input_quant_param_ptr != nullptr, RET_ERROR, "input_quant_param_ptr is nullptr");
-        MS_LOG(DEBUG) << "[input][" << i << "]node: " << dst_node->name << " scale: " << input_quant_param_ptr->scale
-                      << " zp: " << input_quant_param_ptr->zeroPoint;
-        tensor_input->quantParams.emplace_back(std::move(input_quant_param_ptr));
-      }
-    }
-  }
-
-  // output_quant_params
-  for (size_t index = 0; index < dst_node->outputIndex.size(); ++index) {
-    if (index >= output_quant_params.size()) {
-      MS_LOG(INFO) << "node: " << dst_node->name << " has " << dst_node->outputIndex.size() << " output, but only has"
-                   << output_quant_params.size() << " quant params";
-      break;
-    }
-    auto output_tensor = GetTensorFromAllTensor(meta_graph, dst_node->outputIndex[index]);
-    auto &output_quant_param = output_quant_params[index];
-    for (const auto &channel_quant_param : output_quant_param) {
-      if (output_tensor->quantParams.empty() && dst_node->quantType != schema::QuantType_QUANT_WEIGHT) {
-        std::unique_ptr<schema::QuantParamT> output_quant_param_ptr =
-          std::make_unique<schema::QuantParamT>(channel_quant_param);
-        CHECK_NULL_RETURN(output_quant_param_ptr);
-        MS_LOG(DEBUG) << "[output]node: " << dst_node->name << " scale: " << output_quant_param_ptr->scale
-                      << " zp: " << output_quant_param_ptr->zeroPoint;
-        output_tensor->quantParams.emplace_back(std::move(output_quant_param_ptr));
-      }
-    }
-  }
-
-  return RET_OK;
-}
-
 int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &meta_graph, const CNodePtr &cnode,
                                    const std::shared_ptr<mindspore::Primitive> &primitive,
                                    const std::unique_ptr<schema::CNodeT> &dst_node) {
@@ -208,7 +135,7 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
     if (quant_type_attr != nullptr) {
       dst_node->quantType = static_cast<schema::QuantType>(GetValue<int32_t>(quant_type_attr));
     } else {
-      MS_LOG(DEBUG) << "quant_type not exist in cnode, node name: " << dst_node->name;
+      MS_LOG(WARNING) << "quant_type not exist in cnode, node name: " << dst_node->name;
       return RET_OK;
     }
   } else {
@@ -727,12 +654,6 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
     ret = ExportPartialNode(meta_graphT, keep_graph, copy_primitive, cnode, node);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "ExportPartialNode failed.";
-      break;
-    }
-
-    ret = ConvertQuantParam(meta_graphT, prim, node);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "ConvertQuantParam failed";
       break;
     }
 

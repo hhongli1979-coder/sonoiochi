@@ -228,6 +228,9 @@ int TransformUint8Pass::CopyQuantParam(const CNodePtr &cnode) {
   CHECK_NULL_RETURN(quant_param_holder);
   if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
     cnode_primitve->AddAttr(quant::kQuantType, MakeValue(static_cast<int>(quant::QUANT_NONE)));
+  } else {
+    auto quant_type = quant_param_holder->quant_type();
+    cnode_primitve->AddAttr(quant::kQuantType, MakeValue(static_cast<int>(quant_type)));
   }
   auto input_quant_params = quant_param_holder->get_input_quant_params();
   auto output_quant_params = quant_param_holder->get_output_quant_params();
@@ -260,13 +263,7 @@ int TransformUint8Pass::CopyQuantParam(const CNodePtr &cnode) {
         cnode_primitve->AddAttr(quant::kGraphInputQuantParam, quantization_param);
       } else if (input_node->isa<mindspore::CNode>()) {
         // input node has single output
-        auto input_cnode = input_node->cast<mindspore::CNodePtr>();
-        auto input_primitive = GetValueNode<PrimitivePtr>(input_cnode->input(0));
-        CHECK_NULL_RETURN(input_primitive);
-        std::vector<ValuePtr> quantization_list;
-        auto quantization_ptr = ConvertQuantParamTToQuantizationParam(input_quant_param);
-        quantization_list.push_back(quantization_ptr);
-        cnode_primitve->AddAttr(quant::kQuantParam, std::make_unique<ValueList>(quantization_list));
+        continue;
       } else if (input_node->isa<mindspore::Parameter>()) {
         auto parameter_node = input_node->cast<ParameterPtr>();
         CHECK_NULL_RETURN(parameter_node);
