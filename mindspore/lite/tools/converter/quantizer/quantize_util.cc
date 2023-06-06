@@ -865,10 +865,33 @@ std::vector<schema::QuantParamT> GetInputNodeQuantParam(const CNodePtr &cnode, s
     }
     // multi-output
     return quant::ConvertQuantizationParamToQuantParamT(quantization_param_list.at(multi_ouput_index));
+  } else if (input_node->isa<mindspore::Parameter>() || input_node->isa<mindspore::ValueNode>()) {
+    tensor::TensorPtr input_tensor = quant::GetNodeTensor(input_node);
+    MS_CHECK_TRUE_MSG(input_tensor != nullptr, {}, "Get node tensor failed.");
+    auto quantization_params = input_tensor->quant_params();
+    if (quantization_params.empty()) {
+      MS_LOG(WARNING) << input_node->fullname_with_scope() << " quantization param is empty.";
+      return {};
+    }
+    auto quantization_param = quantization_params.front();
+    return quant::ConvertQuantizationParamToQuantParamT(quantization_param);
   } else {
     MS_LOG(ERROR) << cnode->fullname_with_scope() << " input node with index: " << index
                   << " Not supported for quant param";
   }
   return {};
+}
+
+tensor::TensorPtr GetNodeTensor(const AnfNodePtr &node) {
+  // Only Parameter or ValueNode Node has tensor
+  if (node->isa<Parameter>()) {
+    auto parameter = node->cast<ParameterPtr>();
+    if (parameter->default_param() != nullptr) {
+      return parameter->default_param()->cast<tensor::TensorPtr>();
+    }
+  } else if (node->isa<ValueNode>()) {
+    return node->cast<ValueNodePtr>()->value()->cast<tensor::TensorPtr>();
+  }
+  return nullptr;
 }
 }  // namespace mindspore::lite::quant

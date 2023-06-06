@@ -29,7 +29,7 @@
 #include "src/common/log_util.h"
 #include "tools/optimizer/graph/redundant_op_remove_pass.h"
 #include "tools/converter/quantizer/quant_helper/qat_transform.h"
-#include "tools/converter/quantizer/quant_helper/quant_node_pass.h"
+#include "tools/converter/quantizer/quant_helper/quant_node_pass_v1.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
 #include "tools/optimizer/fusion/matmul_add_fusion.h"
 #include "include/backend/optimizer/graph_optimizer.h"
@@ -360,7 +360,7 @@ int AscendDistributeFakeQuantTransform::DoSingleGraphAscendDistributeFakeQuantTr
     return RET_ERROR;
   }
 
-  auto quant_node_pass = QuantNodePass(func_graph);
+  auto quant_node_pass = QuantNodePassV1(func_graph);
   ret = quant_node_pass.Quant();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Run quant node pass failed.";

@@ -117,6 +117,10 @@ int FullQuantQuantizer::IsSupportWeightQuant(const AnfNodePtr &input_node) {
       return RET_NO_CHANGE;
     }
   }
+  // Only data the data type is fp32 can be quant.
+  if (type_id != kNumberTypeFloat32) {
+    return RET_NO_CHANGE;
+  }
   return RET_OK;
 }
 

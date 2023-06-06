@@ -30,6 +30,11 @@ namespace mindspore::lite::quant {
 int TransformUint8Pass::Transform() {
   auto cnodes = func_graph_->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
+    // Copy quant params before transform
+    if (CopyQuantParam(cnode) != RET_OK) {
+      MS_LOG(ERROR) << "CopyQuantParam failed, cnode name: " << cnode->fullname_with_scope();
+      return RET_ERROR;
+    }
     if (!CheckNeedDTypeTrans(cnode)) {
       MS_LOG(DEBUG) << "CheckNeedDTypeTrans invalid cnode, cnode name: " << cnode->fullname_with_scope();
       continue;
@@ -41,6 +46,7 @@ int TransformUint8Pass::Transform() {
       MS_LOG(ERROR) << "DoNodeDTypeTrans failed, cnode name: " << cnode->fullname_with_scope();
       return status;
     }
+    // Copy quant params after transform
     if (CopyQuantParam(cnode) != RET_OK) {
       MS_LOG(ERROR) << "CopyQuantParam failed, cnode name: " << cnode->fullname_with_scope();
       return RET_ERROR;
@@ -251,8 +257,10 @@ int TransformUint8Pass::CopyQuantParam(const CNodePtr &cnode) {
     for (size_t index = 1; index < cnode->size(); index++) {
       auto input_node = cnode->input(index);
       CHECK_NULL_RETURN(input_node);
-      MS_CHECK_TRUE_MSG((static_cast<int>(index) - kPrimOffset) < static_cast<int>(input_quant_params.size()),
-                        RET_ERROR, "Access quant param holder out of range.");
+      // If quant_param not exist, skip
+      if ((static_cast<int>(index) - kPrimOffset) >= static_cast<int>(input_quant_params.size())) {
+        continue;
+      }
       auto input_quant_param = input_quant_params.at(static_cast<int>(index) - kPrimOffset);
       if (input_quant_param.empty()) {
         MS_LOG(DEBUG) << cnode->fullname_with_scope() << " input node index: " << index << " quant param is empty.";

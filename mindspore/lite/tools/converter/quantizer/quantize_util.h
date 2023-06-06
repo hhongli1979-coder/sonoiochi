@@ -113,6 +113,7 @@ std::vector<schema::QuantParamT> ConvertQuantizationParamToQuantParamT(const Qua
 
 std::vector<schema::QuantParamT> GetInputNodeQuantParam(const CNodePtr &cnode, size_t index,
                                                         size_t multi_ouput_index = 0);
+tensor::TensorPtr GetNodeTensor(const AnfNodePtr &node);
 
 template <typename T>
 int DeQuantData(const int8_t *tensor_data, int64_t elements_num, std::vector<mindspore::QuantParam> quant_params,

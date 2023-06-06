@@ -184,19 +184,6 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
   return RET_OK;
 }
 
-tensor::TensorPtr AnfExporter::GetInputTensor(const AnfNodePtr &node) {
-  // Only Parameter or ValueNode Node has tensor
-  if (node->isa<Parameter>()) {
-    auto parameter = node->cast<ParameterPtr>();
-    if (parameter->default_param() != nullptr) {
-      return parameter->default_param()->cast<tensor::TensorPtr>();
-    }
-  } else if (node->isa<ValueNode>()) {
-    return node->cast<ValueNodePtr>()->value()->cast<tensor::TensorPtr>();
-  }
-  return nullptr;
-}
-
 int AnfExporter::SetInputQuantParamToTensorT(const std::shared_ptr<mindspore::Primitive> &primitive,
                                              const AnfNodePtr &input_node, mindspore::schema::TensorT *tensor_input) {
   CHECK_NULL_RETURN(primitive);
@@ -248,7 +235,7 @@ int AnfExporter::SetInputQuantParamToTensorT(const std::shared_ptr<mindspore::Pr
       tensor_input->quantParams.emplace_back(std::move(quant_param_ptr));
     }
   } else if (input_node->isa<mindspore::Parameter>() || input_node->isa<mindspore::ValueNode>()) {
-    tensor::TensorPtr input_tensor = GetInputTensor(input_node);
+    tensor::TensorPtr input_tensor = quant::GetNodeTensor(input_node);
     MS_CHECK_TRUE_RET(input_tensor != nullptr, RET_NO_CHANGE);
     auto quantization_params = input_tensor->quant_params();
     if (quantization_params.empty()) {
