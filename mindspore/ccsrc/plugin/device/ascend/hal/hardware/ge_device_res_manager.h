@@ -44,7 +44,7 @@ class GeDeviceResManager : public DeviceResManager {
   DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format, TypeId type_id,
                                        const ShapeVector &shape, const UserDataPtr &user_data = nullptr) const override;
 
-  static void CreateSessionAndGraphRunner(bool is_training);
+  static void CreateSessionAndGraphRunner(bool is_training, size_t input_num = 0, size_t output_num = 0);
 
   bool LoadCollectiveCommLib() override {
     collective_comm_lib_ = &AscendCollectiveCommLib::GetInstance();
@@ -60,6 +60,7 @@ class GeDeviceResManager : public DeviceResManager {
 
  private:
   static void GeSetContextOptions(const std::shared_ptr<MsContext> &ms_context_ptr, transform::SessionOptions *options);
+  static void GeSetReuseOptions(const std::string &key, size_t num, transform::SessionOptions *options);
   std::shared_ptr<MemoryManager> mem_manager_ = nullptr;
   AscendKernelRuntime *runtime_instance_ = nullptr;
 };

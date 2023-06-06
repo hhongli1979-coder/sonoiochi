@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/ascend/hal/hardware/ge_device_res_manager.h"
+#include <utility>
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "include/transform/graph_ir/utils.h"
@@ -81,7 +82,20 @@ void GeDeviceResManager::GeSetContextOptions(const std::shared_ptr<MsContext> &m
   }
 }
 
-void GeDeviceResManager::CreateSessionAndGraphRunner(bool is_training) {
+void GeDeviceResManager::GeSetReuseOptions(const std::string &key, size_t num, transform::SessionOptions *options) {
+  if (num < 1U) {
+    return;
+  }
+  std::string value = "";
+  for (size_t i = 0U; i < num - 1U; ++i) {
+    value.append(std::to_string(i));
+    value.append(",");
+  }
+  value.append(std::to_string(num - 1U));
+  options->insert(std::make_pair(key, value));
+}
+
+void GeDeviceResManager::CreateSessionAndGraphRunner(bool is_training, size_t input_num, size_t output_num) {
   std::shared_ptr<::ge::Session> sess = transform::GetGeSession();
   if (sess == nullptr) {
     transform::SessionOptions options;
@@ -101,6 +115,11 @@ void GeDeviceResManager::CreateSessionAndGraphRunner(bool is_training) {
     // todo:
     options["ge.featureBaseRefreshable"] = "1";
     options["ge.constLifecycle"] = "graph";
+
+    if (ConfigManager::GetInstance().dataset_mode() != DS_SINK_MODE) {
+      GeSetReuseOptions("ge.exec.inputReuseMemIndexes", input_num, &options);
+    }
+    GeSetReuseOptions("ge.exec.outputReuseMemIndexes", output_num, &options);
 
     sess = transform::NewSession(options);
     transform::SetGeSession(sess);

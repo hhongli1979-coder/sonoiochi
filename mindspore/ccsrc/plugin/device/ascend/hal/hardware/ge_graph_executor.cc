@@ -467,7 +467,9 @@ FuncGraphPtr GeGraphExecutor::BuildDFGraph(const FuncGraphPtr &anf_graph,
     return nullptr;
   }
 
-  GeDeviceResManager::CreateSessionAndGraphRunner(IsGeTrain());
+  auto inputs = anf_graph->get_inputs();
+  auto outputs = common::AnfAlgo::GetAllOutputWithIndex(anf_graph->output());
+  GeDeviceResManager::CreateSessionAndGraphRunner(IsGeTrain(), inputs.size(), outputs.size());
   auto graph_runner = transform::GetGraphRunner();
   if (graph_runner == nullptr) {
     MS_LOG(ERROR) << "Can not found GraphRunner";
