@@ -31,6 +31,10 @@ bool GradientsAllReduceDependLastSend::Run(const FuncGraphPtr &graph) {
   if (split_stage_num <= 1) {
     return false;
   }
+  auto enable_fold_pipeline = parallel::ParallelContext::GetInstance()->enable_fold_pipeline();
+  if (enable_fold_pipeline) {
+    return false;
+  }
   std::vector<AnfNodePtr> node_list = TopoSort(graph->get_return());
   std::vector<CNodePtr> addn_list;
   CNodePtr last_send;

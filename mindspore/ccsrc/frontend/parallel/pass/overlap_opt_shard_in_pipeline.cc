@@ -75,6 +75,9 @@ void OverlapOptShardInPipeline(const FuncGraphPtr &graph) {
       parallel::ParallelContext::GetInstance()->grad_accumulation_shard()) {
     return;
   }
+  if (parallel::ParallelContext::GetInstance()->enable_fold_pipeline()) {
+    return;
+  }
   std::list<CNodePtr> orders = graph->GetOrderedCnodes();
   std::vector<CNodePtr> origin_nodes_topological(orders.cbegin(), orders.cend());
   CNodePtr first_receive_cnode = nullptr;

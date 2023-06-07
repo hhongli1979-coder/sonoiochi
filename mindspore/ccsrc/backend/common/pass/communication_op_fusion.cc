@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "backend/common/pass/communication_op_fusion.h"
-
+#include "frontend/parallel/ops_info/ops_utils.h"
 #include <vector>
 #include <set>
 #include <memory>
@@ -28,7 +28,7 @@
 #include "kernel/kernel_build_info.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/common/utils/parallel_context.h"
-
+ 
 namespace mindspore {
 namespace opt {
 namespace {
@@ -36,7 +36,7 @@ constexpr auto kAttrDefaultGroup = "default_group";
 constexpr auto kAttrDefaultOp = "default_op";
 constexpr size_t kAlignSize = 2 << 9;
 constexpr int64_t kDefaultThresholdMb2Byte = 262144;
-
+ 
 kernel::KernelBuildInfoPtr GenerateKernelBuildInfo(const CommunicationOpInfo &communication_op_info, size_t start_index,
                                                    size_t end_index) {
   if (end_index >= communication_op_info.communication_op_nodes.size()) {
@@ -80,7 +80,7 @@ kernel::KernelBuildInfoPtr GenerateKernelBuildInfo(const CommunicationOpInfo &co
   builder.SetOutputsDeviceType(outputs_device_type);
   return builder.Build();
 }
-
+ 
 std::string GetFusionGroupKey(const AnfNodePtr &node) {
   auto primitive = common::AnfAlgo::GetCNodePrimitive(node);
   MS_EXCEPTION_IF_NULL(primitive);
@@ -92,6 +92,34 @@ std::string GetFusionGroupKey(const AnfNodePtr &node) {
   if (fusion == 0) {
     return "";
   }
+  auto cnode = node->cast<CNodePtr>();
+  auto cnode_name = common::AnfAlgo::GetCNodeName(cnode);
+  auto prim = GetCNodePrimitive(node);
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  if (parallel_context->enable_fold_pipeline()) {
+    if (cnode_name == kAllReduceOpName) {
+      if (prim->HasAttr(kAttrSegment)) {
+        auto segment_info = GetValue<int64_t>(prim->GetAttr(kAttrSegment));
+        MS_LOG(WARNING) << "cnode : " << cnode->fullname_with_scope() << ", instance_name: " << prim->instance_name() << ", segment: " << segment_info;
+        fusion = segment_info + 2;
+        prim->AddAttr(kAttrFusion, MakeValue(std::make_shared<Int64Imm>(fusion)));
+        MS_LOG(WARNING) << "now cnode : " << cnode->fullname_with_scope() << ", fusion: " << GetValue<int64_t>(prim->GetAttr(kAttrFusion));
+       }
+    }
+    if (cnode_name == kAllGatherOpName) {
+      if (prim->HasAttr(kAttrSegment)) {
+        auto segment_info = GetValue<int64_t>(prim->GetAttr(kAttrSegment));
+        MS_LOG(WARNING) << "cnode : " << cnode->fullname_with_scope() << ", instance_name: " << prim->instance_name() << ", segment: " << segment_info;
+        // skip seg 0
+        if (segment_info != 0) {
+          fusion = segment_info + 100; // add segment 0 fusion max
+          prim->AddAttr(kAttrFusion, MakeValue(std::make_shared<Int64Imm>(fusion)));
+        }
+        MS_LOG(WARNING) << "cnode : " << cnode->fullname_with_scope() << ", fusion: " << GetValue<int64_t>(prim->GetAttr(kAttrFusion));
+      }
+    }
+  }
+ 
   std::string group = kAttrDefaultGroup;
   ValuePtr attr_group = primitive->GetAttr(kAttrGroup);
   if (attr_group != nullptr) {
@@ -105,14 +133,14 @@ std::string GetFusionGroupKey(const AnfNodePtr &node) {
   auto dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, 0);
   return group + op + std::to_string(fusion) + TypeIdLabel(dtype);
 }
-
+ 
 void CheckInputs(const std::vector<AnfNodePtr> &fusion_inputs) {
   std::set<AnfNodePtr> inputs_set(fusion_inputs.begin(), fusion_inputs.end());
   if (inputs_set.size() < fusion_inputs.size()) {
     MS_LOG(EXCEPTION) << "Different communication op in one segment cannot share the same input";
   }
 }
-
+ 
 bool CheckSegments(size_t communication_op_node_size, const std::vector<size_t> *segment_index) {
   MS_EXCEPTION_IF_NULL(segment_index);
   auto segments = segment_index->size();
@@ -128,13 +156,13 @@ bool CheckSegments(size_t communication_op_node_size, const std::vector<size_t> 
   return true;
 }
 }  // namespace
-
+ 
 bool CommunicationOpFusion::GetSplitSegments(const CommunicationOpInfo &communication_op_info,
                                              std::vector<size_t> *segment_index, const std::string &group) const {
   MS_EXCEPTION_IF_NULL(segment_index);
   size_t communication_op_node_size = communication_op_info.communication_op_nodes.size();
   MS_LOG(INFO) << "graph " << op_name_ << " node size " << communication_op_node_size;
-
+ 
   if (op_name_ == kHcomSendOpName || op_name_ == kReceiveOpName) {
     if (communication_op_node_size == 0) {
       return false;
@@ -142,14 +170,14 @@ bool CommunicationOpFusion::GetSplitSegments(const CommunicationOpInfo &communic
     (void)segment_index->emplace_back(communication_op_node_size - 1);
     return true;
   }
-
+ 
   auto parallel_context = parallel::ParallelContext::GetInstance();
   MS_EXCEPTION_IF_NULL(parallel_context);
   std::vector<uint32_t> split_indices;
   if (!parallel_context->enable_parallel_optimizer()) {
     split_indices = parallel_context->GetAllReduceFusionSplitIndices(group);
   }
-
+ 
   if (!split_indices.empty()) {
     uint32_t last_index = 0;
     for (size_t i = 0; i < split_indices.size(); ++i) {
@@ -183,7 +211,7 @@ bool CommunicationOpFusion::GetSplitSegments(const CommunicationOpInfo &communic
   }
   return CheckSegments(communication_op_node_size, segment_index);
 }
-
+ 
 void CommunicationOpFusion::GetAllReduceSplitSegment(const std::vector<CNodePtr> &nodes, int64_t threshold,
                                                      std::vector<size_t> *segment_index) const {
   MS_EXCEPTION_IF_NULL(segment_index);
@@ -216,7 +244,7 @@ void CommunicationOpFusion::GetAllReduceSplitSegment(const std::vector<CNodePtr>
   }
   *segment_index = std::move(real_segment_index);
 }
-
+ 
 // Hard coded Load(%paraxxx, cnode()) to Load(%paraxxx, U) to prevent
 // cycle after AllReduce fused. It's a workaround.
 // case 1:
@@ -331,7 +359,7 @@ static void AdjustAllReduceInputWithLoad(const CNodePtr &cnode) {
     }
   }
 }
-
+ 
 AnfNodePtr CommunicationOpFusion::CreateFusedCommunicationOp(const FuncGraphPtr &func_graph,
                                                              const CommunicationOpInfo &communication_op_info,
                                                              size_t start_index, size_t end_index) const {
@@ -366,7 +394,7 @@ AnfNodePtr CommunicationOpFusion::CreateFusedCommunicationOp(const FuncGraphPtr 
       common::AnfAlgo::GetCNodeName(final_node) == kAllGatherOpName) {
     rank_size = common::AnfAlgo::GetNodeAttr<int64_t>(final_node, kAttrRankSize);
   }
-
+ 
   if (rank_size == 0) {
     MS_LOG(EXCEPTION) << "Rank size should not be zero.";
   }
@@ -398,7 +426,7 @@ AnfNodePtr CommunicationOpFusion::CreateFusedCommunicationOp(const FuncGraphPtr 
   AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info, fused_node.get());
   const std::vector<std::string> kHcclFusionAttrs = {
     kAttrFusion, kAttrGroup, kAttrGroupBack, kAttrSrTag,        kAttrDestRank,          kAttrSrcRank,
-    kAttrDType,  kAttrOp,    kAttrRankSize,  kAttrGroupRankIds, kAttrReuseCommunication};
+    kAttrDType,  kAttrOp,    kAttrRankSize,  kAttrGroupRankIds, kAttrReuseCommunication, kAttrSegment};
   for (const auto &attr : kHcclFusionAttrs) {
     if (common::AnfAlgo::HasNodeAttr(attr, final_node)) {
       common::AnfAlgo::CopyNodeAttr(attr, final_node, fused_node);
@@ -422,9 +450,10 @@ AnfNodePtr CommunicationOpFusion::CreateFusedCommunicationOp(const FuncGraphPtr 
   }
   return fused_node;
 }
-
+ 
 bool CommunicationOpFusion::DoFusion(const FuncGraphPtr &func_graph, const CommunicationOpInfo &communication_op_info,
                                      const std::vector<size_t> &segment_index) const {
+  MS_LOG(INFO) << "enter run communication";
   MS_EXCEPTION_IF_NULL(func_graph);
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
@@ -441,6 +470,7 @@ bool CommunicationOpFusion::DoFusion(const FuncGraphPtr &func_graph, const Commu
     auto graph_id = kernel_graph->graph_id();
     AnfNodePtr new_communication_op =
       CreateFusedCommunicationOp(func_graph, communication_op_info, start_index, end_index);
+    auto new_communication_cnode = new_communication_op->cast<CNodePtr>();
     AnfAlgo::SetGraphId(graph_id, new_communication_op.get());
     // replace old communication op with new communication op
     for (auto idx = start_index; idx <= end_index; ++idx) {
@@ -473,9 +503,10 @@ bool CommunicationOpFusion::DoFusion(const FuncGraphPtr &func_graph, const Commu
   }
   return changed;
 }
-
+ 
 bool CommunicationOpFusion::Run(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
+  MS_LOG(INFO) << "enter run communication";
   auto parallel_context = parallel::ParallelContext::GetInstance();
   MS_EXCEPTION_IF_NULL(parallel_context);
   auto threshold = parallel_context->dp_fusion_threshold_mb();
