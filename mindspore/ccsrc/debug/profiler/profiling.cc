@@ -17,20 +17,25 @@
 #include "include/backend/debug/profiler/profiling.h"
 #include <chrono>
 #include <cmath>
+#ifdef __linux__
 #include "sys/syscall.h"
+#endif
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
+#ifdef __linux__
 #include "utils/profile.h"
 #include "include/backend/debug/common/csv_writer.h"
-
 #define GetTid() syscall(SYS_gettid)
+#endif
 
 namespace mindspore {
 namespace profiler {
+#ifdef __linux__
 constexpr auto HostDataHeader =
   "tid,pid,parent_pid,module_name,event,stage,level,start_end,custom_info,memory_usage,time_stamp\n";
 const auto kVmRSS = "VmRSS";
 std::mutex file_line_mutex;
+#endif
 std::map<std::string, std::shared_ptr<Profiler>> &Profiler::GetInstanceMap() {
   static std::map<std::string, std::shared_ptr<Profiler>> instance_map = {};
   return instance_map;
@@ -253,6 +258,9 @@ bool ProfilerManager::NeedCollectHostMemory() const {
 
 bool CollectHostInfo(const std::string &module_name, const std::string &event, const std::string &stage, int level,
                      int profile_framework, int start_end, const std::map<std::string, std::string> &custom_info) {
+#ifndef __linux__
+    return true;
+#else
   auto profiler_manager = profiler::ProfilerManager::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_manager);
   if (!profiler_manager->GetProfilingEnableFlag()) {
@@ -291,8 +299,9 @@ bool CollectHostInfo(const std::string &module_name, const std::string &event, c
   std::lock_guard<std::mutex> lock(file_line_mutex);
   WriteHostDataToFile(host_profile_data, output_path);
   return true;
+#endif
 }
-
+#ifdef __linux__
 void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::string &output_path) {
   std::string csv_file = output_path + "/host_info/host_info.csv";
   // try to open file
@@ -330,5 +339,6 @@ void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::st
   csv.WriteToCsv(host_profile_data.time_stamp, true);
   MS_LOG(INFO) << "Write file finished. File path is: " << csv_file;
 }
+#endif
 }  // namespace profiler
 }  // namespace mindspore
