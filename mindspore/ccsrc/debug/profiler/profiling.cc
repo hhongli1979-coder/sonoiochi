@@ -27,11 +27,10 @@
 
 namespace mindspore {
 namespace profiler {
-
 constexpr auto HostDataHeader =
   "tid,pid,parent_pid,module_name,event,stage,level,start_end,custom_info,memory_usage,time_stamp\n";
 const auto kVmRSS = "VmRSS";
-
+std::mutex file_line_mutex;
 std::map<std::string, std::shared_ptr<Profiler>> &Profiler::GetInstanceMap() {
   static std::map<std::string, std::shared_ptr<Profiler>> instance_map = {};
   return instance_map;
@@ -280,18 +279,16 @@ bool CollectHostInfo(const std::string &module_name, const std::string &event, c
 
   // Collect Host info.
   if (profiler_manager->NeedCollectHostTime()) {
-    // TODO. Collect time.
     auto now = std::chrono::steady_clock::now();
     int64_t ns = std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count();
     uint64_t time_stamp = static_cast<uint64_t>(ns);
     host_profile_data.time_stamp = time_stamp;
   }
   if (profiler_manager->NeedCollectHostMemory()) {
-    // TODO. Collect Memory.
     uint64_t memory_usage = process_status.GetMemoryCost(kVmRSS);
     host_profile_data.memory_usage = memory_usage;
   }
-  // TODO. Write host_profile_data to disk.
+  std::lock_guard<std::mutex> lock(file_line_mutex);
   WriteHostDataToFile(host_profile_data, output_path);
   return true;
 }
