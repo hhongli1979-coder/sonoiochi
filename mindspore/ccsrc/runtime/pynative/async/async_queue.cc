@@ -84,7 +84,6 @@ void AsyncQueue::WorkerLoop() {
         MsException::Instance().SetException();
         // MsException is unreliable because it gets modified everywhere.
         auto e_ptr = std::current_exception();
-        task->SetException(e_ptr);
         while (!tasks_.empty()) {
           auto &t = tasks_.front();
           if (t->task_type() == kExitTask) {
