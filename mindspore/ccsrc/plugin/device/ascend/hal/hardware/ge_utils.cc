@@ -112,9 +112,10 @@ bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &
   const auto options = GetComputeGraphOptions(converter->input_shapes(), converter->dynamic_shape_inputs());
   MS_LOG(INFO) << "Set options of compute graph: " << graph_name << " to " << MapToString(options);
   (void)transform::AddGraph(graph_name, transform::GetComputeGraph(converter), options);
-  (void)transform::AddGraph(init_graph, transform::GetInitGraph(converter));
+  (void)transform::AddGraph(init_graph, converter->GetInitGraph());
+  // todo: delete
   (void)transform::AddGraph(BROADCAST_GRAPH_NAME, transform::GetBroadcastGraph(converter));
-
+  // todo: delete
   transform::Status ret = transform::AddGraph(checkpoint_name, transform::GetSaveCheckpointGraph(converter));
   if (ret == transform::Status::SUCCESS) {
     transform::SetAnfGraph(checkpoint_name, anf_graph);
