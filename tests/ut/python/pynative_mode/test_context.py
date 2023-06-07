@@ -121,7 +121,12 @@ def test_ascend_config():
         context.set_context(ascend_config={"jit_compile": 2})
     with pytest.raises(ValueError):
         context.set_context(ascend_config={"precision_mode": 2})
+    with pytest.raises(ValueError):
+        context.set_context(ascend_config={"matmul_allow_hf32": 2})
+    with pytest.raises(ValueError):
+        context.set_context(ascend_config={"conv_allow_hf32": 2})
     context.set_context.__wrapped__(ascend_config={"precision_mode": "force_fp16", "jit_compile": True})
+    context.set_context.__wrapped__(ascend_config={"matmul_allow_hf32": False, "conv_allow_hf32": True})
 
 
 def test_print_file_path():
