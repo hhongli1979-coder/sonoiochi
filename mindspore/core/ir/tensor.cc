@@ -888,6 +888,7 @@ void Tensor::set_device_address(const DeviceSyncPtr &device_sync, bool need_upda
 // Assign value to this tensor.
 Tensor &Tensor::AssignValue(const Tensor &tensor) {
   if (this != &tensor) {
+    address_future_ = nullptr;
     lazy_callback_ = tensor.lazy_callback_;
     ExecuteLazyTask();
     MetaTensor::operator=(tensor);

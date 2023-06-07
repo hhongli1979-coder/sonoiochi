@@ -219,6 +219,7 @@ void UpdateTensorAddress(const session::BackendOpRunInfoPtr &op_run_info,
                       << " output nodes " << output_nodes.size();
   }
 
+  auto exec_mode = GetExecutionMode();
   for (size_t i = 0; i < output_nodes.size(); ++i) {
     auto &node_index = output_nodes[i];
     if (AnfAlgo::GetOutputTensorNum(node_index.first) == 0) {
@@ -229,6 +230,10 @@ void UpdateTensorAddress(const session::BackendOpRunInfoPtr &op_run_info,
     const auto &device_address = AnfAlgo::GetMutableOutputAddr(node_index.first, node_index.second, false);
     output_promise.set_value(std::make_shared<pynative::DeviceAddressFutureData>(device_address, nullptr));
     outputs->emplace_back(output_tensor);
+
+    if (exec_mode != kPynativeMode) {
+      output_tensor->data_sync(true);
+    }
   }
 }
 
