@@ -218,8 +218,8 @@ def multinomial_with_replacement(x, seed, offset, numsamples, replacement=False)
             raise TypeError("For multinomial_with_replacement,",
                             "the input[offset] must be int, but got {}.".format(type(offset)))
         offset = Tensor(offset, dtype=mstype.int64)
-    multinomial_with_replacement_ = P.MultinomialWithReplacement(numsamples=numsamples,
-                                                                 replacement=replacement)
+    multinomial_with_replacement_ = _get_cache_prim(P.MultinomialWithReplacement)(numsamples=numsamples,
+                                                                                  replacement=replacement)
     multinomial_with_replacement_ = _set_prim_op_user_data(multinomial_with_replacement_, "random_cache", False)
     return multinomial_with_replacement_(x, seed, offset)
 
@@ -1312,7 +1312,7 @@ def multinomial(input, num_samples, replacement=True, seed=None):
         vals = real_div(log(random_uniform), input + 1e-6)
         _, indices = top_k(vals, num_samples)
         return indices
-    random_nomial = P.Multinomial(seed1, seed2)
+    random_nomial = _get_cache_prim(P.Multinomial)(seed1, seed2)
     random_nomial = _set_prim_op_user_data(random_nomial, "random_cache", False)
     return random_nomial(input, num_samples)
 
