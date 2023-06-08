@@ -163,10 +163,45 @@ void UniformRealInfo::ReplaceNodeInputOrAttrs() {
 void UniformRealInfo::ResetInputsShape() {
   ValueTuplePtr shape_value = input_value_[0]->cast<ValueTuplePtr>();
   MS_EXCEPTION_IF_NULL(shape_value);
-  inputs_shape_.push_back(GetValue<Shape>(shape_value));
-  is_parameter_.push_back(false);
+  inputs_shape_.insert(inputs_shape_.cbegin(), GetValue<Shape>(shape_value));
+  is_parameter_.insert(is_parameter_.cbegin(), false);
+}
+
+Status UniformIntInfo::CheckStrategy(const mindspore::parallel::StrategyPtr &strategy) {
+  MS_EXCEPTION_IF_NULL(strategy);
+  if (CheckStrategyValue(strategy, inputs_shape_) != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": Invalid strategy";
+    return FAILED;
+  }
+
+  std::vector<Dimensions> stra = strategy->GetInputDim();
+  if (stra.size() != 3) {
+    MS_LOG(ERROR) << name_ << ": The size of strategy must be 3, but got " << stra.size();
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
+Status UniformIntInfo::InferTensorMap() {
+  TensorMap input_tensor_map;
+  TensorMap output_tensor_map;
+  std::vector<Dimensions> stra = strategy_->GetInputDim();
+  size_t size = stra[0].size();
+
+  for (size_t i = 0; i < size; ++i) {
+    input_tensor_map.push_back(SizeToLong(size - i - 1));
+    output_tensor_map.push_back(SizeToLong(size - i - 1));
+  }
+
+  (void)inputs_tensor_map_.emplace_back(std::move(input_tensor_map));
+  (void)inputs_tensor_map_.push_back({});
+  (void)inputs_tensor_map_.push_back({});
+  (void)outputs_tensor_map_.emplace_back(std::move(output_tensor_map));
+  return SUCCESS;
 }
 
 REGISTER(UniformRealInfo);
+REGISTER(StandardNormalInfo);
+REGISTER(UniformIntInfo);
 }  // namespace parallel
 }  // namespace mindspore

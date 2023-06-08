@@ -400,6 +400,14 @@ class SeLUInfo : public ActivationOther {
   ~SeLUInfo() = default;
 };
 
+class SiLUInfo : public ActivationOther {
+ public:
+  SiLUInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+           const PrimitiveAttrs &attrs)
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<SeLUCost>()) {}
+  ~SiLUInfo() = default;
+};
+
 class SoftShrinkInfo : public ActivationOther {
  public:
   SoftShrinkInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,

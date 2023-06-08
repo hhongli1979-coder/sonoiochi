@@ -714,6 +714,7 @@ REGISTER(IsFiniteInfo);
 REGISTER(MishInfo);
 REGISTER(RintInfo);
 REGISTER(SeLUInfo);
+REGISTER(SiLUInfo);
 REGISTER(SoftShrinkInfo);
 REGISTER(L2LossInfo);
 REGISTER(ErfinvInfo);
