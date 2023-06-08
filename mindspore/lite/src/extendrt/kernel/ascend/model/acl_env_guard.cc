@@ -78,7 +78,7 @@ AclEnvGuard::~AclEnvGuard() {
   if (errno_ != ACL_ERROR_NONE && errno_ != ACL_ERROR_REPEAT_FINALIZE) {
     MS_LOG(ERROR) << "Finalize acl failed.";
   }
-  MS_LOG(INFO) << "Acl finalize success.";
+  MS_LOG(ERROR) << "Acl finalize success.";
 }
 
 std::shared_ptr<AclEnvGuard> AclEnvGuard::GetAclEnv() {

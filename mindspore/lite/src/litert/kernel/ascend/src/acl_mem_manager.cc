@@ -71,16 +71,19 @@ STATUS AclMemManager::GetModelWeightMem(AclModelMemInfo *acl_weight_mem_info) {
 }
 
 AclMemManager::~AclMemManager() {
+  MS_LOG(ERROR) << "~AclMemManager() start.";
   if (work_mem_info_.mem_addr != nullptr) {
     (void)aclrtFree(work_mem_info_.mem_addr);
     work_mem_info_.mem_addr = nullptr;
     work_mem_info_.mem_size = 0;
   }
+  MS_LOG(ERROR) << "~AclMemManager() start.";
   if (weight_mem_info_.mem_addr != nullptr) {
     (void)aclrtFree(weight_mem_info_.mem_addr);
     weight_mem_info_.mem_addr = nullptr;
     weight_mem_info_.mem_size = 0;
   }
+  MS_LOG(ERROR) << "~AclMemManager() end.";
 }
 }  // namespace acl
 }  // namespace mindspore::kernel
