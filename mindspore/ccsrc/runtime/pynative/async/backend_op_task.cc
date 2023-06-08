@@ -31,6 +31,11 @@ void BackendOpBuildTask::SetBuildReady(bool build_success) {
 
 void BackendOpRunTask::Run() {
   MS_LOG(DEBUG) << "Wait for build";
+  if (compile_finish_) {
+    MS_EXCEPTION_IF_NULL(run_func_);
+    run_func_(context_);
+    return;
+  }
   auto build_status = future_.get();
   if (!build_status) {
     MS_LOG(WARNING) << "Op build failed, no need to launch.";

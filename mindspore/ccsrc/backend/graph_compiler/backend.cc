@@ -1018,7 +1018,7 @@ void MindRTBackend::DispatchOpTaskDynamic(bool single_op_cache_hit, VectorRef *o
   start = GetTime();
   op_executor.PushOpRunTask(std::make_shared<pynative::BackendOpRunTask>(
     run_op_context, [this](const std::shared_ptr<pynative::OpTaskContext> &ctx) { OpRunCallbackDynamic(ctx); },
-    std::move(future)));
+    std::move(future), true));
   MsProfile::StatTime("PushOpRunTask",GetTime()-start);
   start = GetTime();
 
