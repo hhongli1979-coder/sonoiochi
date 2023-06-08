@@ -73,8 +73,8 @@ int FullQuantQuantizer::QuantWeight(const CNodePtr &cnode, const PrimitivePtr &p
   auto weight_q_max = per_channel ? init_param_.weight_channel_q_max_ : init_param_.weight_layer_q_max_;
   auto symmetric = per_channel ? init_param_.weight_channel_symmetric_ : init_param_.weight_layer_symmetric_;
   return fixed_bit_quant_.QuantFilter(weight, tensor_info, primitive, quant::QUANT_ALL, weight_q_max, weight_q_min,
-                                      init_param_.bit_num_, weight_quant_type, kNumberTypeInt8, input_index - 1,
-                                      preferred_dim, symmetric);
+                                      init_param_.bit_num_, weight_quant_type, kNumberTypeInt8, preferred_dim,
+                                      symmetric);
 }
 
 int FullQuantQuantizer::DoParameterWeightQuant(const CNodePtr &cnode, const ParameterPtr &weight,

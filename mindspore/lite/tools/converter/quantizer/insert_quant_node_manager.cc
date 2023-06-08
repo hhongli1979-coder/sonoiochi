@@ -596,13 +596,13 @@ int InsertQuantNodeManager::InsertCastNodeForFullQuant(const FuncGraphPtr &graph
       }
     }
     if (pre_quant_type == quant::QUANT_NONE && curr_quant_type == quant::QUANT_ALL) {
-      auto status = InsertQuantDtypeCastNode(graph, cnode, FORWARD, cast_dtype, kQuant, index, nullptr);
+      auto status = InsertQuantDtypeCastNodeNew(graph, cnode, FORWARD, cast_dtype, kQuant, index, nullptr);
       if (status != RET_OK && status != RET_NO_CHANGE) {
         MS_LOG(ERROR) << "InsertQuantDtypeCastNode kQuant failed, cnode name: " << cnode->fullname_with_scope();
         return status;
       }
     } else if (pre_quant_type == quant::QUANT_ALL && curr_quant_type == quant::QUANT_NONE) {
-      auto status = InsertQuantDtypeCastNode(graph, cnode, FORWARD, cast_dtype, kDeQuant, index, nullptr);
+      auto status = InsertQuantDtypeCastNodeNew(graph, cnode, FORWARD, cast_dtype, kDeQuant, index, nullptr);
       if (status != RET_OK && status != RET_NO_CHANGE) {
         MS_LOG(ERROR) << "InsertQuantDtypeCastNode kDeQuant failed, cnode name: " << cnode->fullname_with_scope();
         return status;
@@ -772,7 +772,7 @@ int InsertQuantNodeManager::InsertAscendAntiQuantNode(const FuncGraphPtr &func_g
     }
     std::vector<int64_t> shape_vector = {};
     for (size_t i = 0; i < shape.size(); i++) {
-      if (i == (size_t)axis) {
+      if (i == static_cast<size_t>(axis)) {
         shape_vector.push_back((int64_t)input_quant_params.size());
       } else {
         shape_vector.push_back(1);

@@ -196,9 +196,9 @@ int WeightQuantizer::LinearQuant(const FuncGraphPtr &func_graph, const CNodePtr 
       status = DoMixBitQuant(cnode, parameter, idx, tensor_info, preferred_dim, tmp_weight_quant_type, symmetric);
     } else {
       FixedBitWeightQuantization fixed_bit_quant;
-      status = fixed_bit_quant.QuantFilter(parameter, tensor_info, primitive, quant_type_, q_max, q_min, bit_num_,
-                                           tmp_weight_quant_type, type_id_, idx - 1, preferred_dim, symmetric, false,
-                                           bias_correction_);
+      status =
+        fixed_bit_quant.QuantFilter(parameter, tensor_info, primitive, quant_type_, q_max, q_min, bit_num_,
+                                    tmp_weight_quant_type, type_id_, preferred_dim, symmetric, false, bias_correction_);
     }
     if (status == RET_NO_CHANGE) {
       continue;
@@ -311,7 +311,7 @@ int WeightQuantizer::DoMixBitQuant(const CNodePtr &cnode, const ParameterPtr &pa
       << " mixed bit quantization search failed, the current layer rolls back to 8 bit fixed quantization.";
     FixedBitWeightQuantization fixed_bit_quant;
     status = fixed_bit_quant.QuantFilter(parameter, tensor_info, primitive, quant_type_, quant_max, quant_min, bit_num_,
-                                         weight_quant_type, kNumberTypeInt8, idx - 1, preferred_dim, symmetric);
+                                         weight_quant_type, kNumberTypeInt8, preferred_dim, symmetric);
   }
   return status;
 }
