@@ -47,7 +47,9 @@ aclError AclInitAdapter::AclFinalize() {
 
   MS_LOG(INFO) << "Begin acl finalize.";
   init_flag_ = false;
-  return aclFinalize();
+  auto ret = aclFinalize();
+  MS_LOG(ERROR) << "end acl finalize.";
+  return ret;
 }
 
 aclError AclInitAdapter::ForceFinalize() {

@@ -40,6 +40,7 @@ CustomAscendKernelMod::~CustomAscendKernelMod() {
       MS_LOG(ERROR) << "Model finalize failed.";
     }
   }
+  MS_LOG(ERROR) << "~CustomAscendKernelMod.";
 }
 
 void CustomAscendKernelMod::RecordInputDataIndex(const std::vector<KernelTensorPtr> &inputs) {

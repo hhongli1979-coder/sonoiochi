@@ -65,10 +65,6 @@ ModelProcess::~ModelProcess() {
     delete[] dynamic_dims_;
     dynamic_dims_ = nullptr;
   }
-  if (weight_ptr_ != nullptr) {
-    aclrtFree(weight_ptr_);
-    weight_ptr_ = nullptr;
-  }
   MS_LOG(ERROR) << "~ModelProcess";
 }
 
@@ -564,6 +560,10 @@ bool ModelProcess::UnLoad() {
   }
   DestroyInputsBuffer();
   DestroyOutputsBuffer();
+  if (weight_ptr_ != nullptr) {
+    aclrtFree(weight_ptr_);
+    weight_ptr_ = nullptr;
+  }
   MS_LOG(INFO) << "End unload model " << model_id_;
   return true;
 }
