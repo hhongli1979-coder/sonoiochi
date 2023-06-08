@@ -96,7 +96,18 @@ using distributed::DataQueueManager;
 using distributed::cluster::ClusterContext;
 using mindspore::session::KernelGraph;
 constexpr size_t kDefaultQueueCapacity = 128;
-constexpr size_t multi_batch_threshold = 10;  // lzylog
+
+size_t GetBigBatchNum() {
+  auto env_str = "LzyBigBatchNum";
+  auto env = std::getenv(env_str);
+  if (env == nullptr) {
+    MS_LOG(EXCEPTION) << "lzy_log not export :" << env_str;
+  }
+  auto ret = std::stoul(env);
+  MS_LOG(WARNING) << "lzylog LzyBigBatchNum: " << ret;
+  return ret;
+}
+size_t multi_batch_threshold = GetBigBatchNum();  // lzylog
 size_t tmp_send_cnt = 0;
 
 namespace {
@@ -826,13 +837,13 @@ void EmbeddingCachePrefetchActor::UpdateCacheTask(const std::string &channel_nam
       };
 
       std::thread threads[8];
-      // int i = 0;
+      int i = 0;
       for (const auto &item : embedding_cache_table_manager.hash_tables_) {
         const auto &hash_info = item.second;
         // const auto &param_key = item.second.param_key_;
 
-        // threads[i++] = std::thread(task, hash_info, cache_analysis);
-        task(hash_info, cache_analysis);
+        threads[i++] = std::thread(task, hash_info, cache_analysis);
+        // task(hash_info, cache_analysis);
       }
 
       for (size_t j = 0; j < embedding_cache_table_manager.hash_tables_.size(); ++j) {

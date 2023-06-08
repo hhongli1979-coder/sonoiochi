@@ -292,7 +292,8 @@ bool DeviceDenseEmbeddingOperation::PushCacheFromDeviceToLocalHost(const HashTab
   auto host_hash_table_addr = hash_info.host_address;
   auto embedding_size = hash_info.embedding_size;
   auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
-  if (swap_indices_size > embedding_cache_table_manager.batch_ids_num_) {
+  if (swap_indices_size >
+      embedding_cache_table_manager.batch_ids_num_ * embedding_cache_table_manager.multi_batch_threshold) {
     MS_LOG(EXCEPTION) << "The swap size is greater than the size of batch id buffer.";
   }
   PROFILE_TIME_COST(
@@ -418,7 +419,8 @@ bool DeviceDenseEmbeddingOperation::PullCacheFromLocalHostToDevice(const HashTab
 
   // MS_LOG(WARNING) << "lzylog begin memcpy1 for param key: " << hash_info.param_key_
   //                 << ", stream id: " << hash_info.stream_id_;
-  if (swap_indices_size * embedding_size > embedding_size * embedding_cache_table_manager.batch_ids_num_) {
+  if (swap_indices_size >
+      embedding_cache_table_manager.batch_ids_num_ * embedding_cache_table_manager.multi_batch_threshold) {
     MS_LOG(EXCEPTION) << "The swap size is greater than the size of batch value buffer.";
   }
   PROFILE_TIME_COST(
@@ -430,9 +432,9 @@ bool DeviceDenseEmbeddingOperation::PullCacheFromLocalHostToDevice(const HashTab
                              "lzylog Synchronize stream failed."),
     "lzylog step 4.2 memcpy value to device for param key: " + std::to_string(hash_info.param_key_));
 
-  if (swap_indices_size > embedding_cache_table_manager.batch_ids_num_) {
-    MS_LOG(EXCEPTION) << "The swap size is greater than the size of batch id buffer.";
-  }
+  // if (swap_indices_size > embedding_cache_table_manager.batch_ids_num_) {
+  //   MS_LOG(EXCEPTION) << "The swap size is greater than the size of batch id buffer.";
+  // }
   // MS_LOG(WARNING) << "lzylog begin memcpy2 for param key: " << hash_info.param_key_
   //                 << ", stream id: " << hash_info.stream_id_;
   PROFILE_TIME_COST(RETURN_IF_FALSE_WITH_LOG(

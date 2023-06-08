@@ -292,6 +292,8 @@ class BACKEND_EXPORT EmbeddingCacheTableManager {
 
   void DumpHashTables() const;
 
+  size_t multi_batch_threshold;
+
  private:
   EmbeddingCacheTableManager() = default;
   ~EmbeddingCacheTableManager() = default;

@@ -28,8 +28,6 @@
 
 namespace mindspore {
 namespace distributed {
-constexpr size_t multi_batch_threshold =
-  10 / 10;  // lzylog, total tmp ids and values buffer don't need 10 bei after unique.
 
 namespace {
 
@@ -43,6 +41,19 @@ size_t GetHostScale() {
   MS_LOG(WARNING) << "lzylog host scale: " << ret;
   return ret;
 }
+
+size_t GetTmpBufferBatchNum() {
+  auto env_str = "LzyTmpBufferBatchNum";
+  auto env = std::getenv(env_str);
+  if (env == nullptr) {
+    MS_LOG(EXCEPTION) << "lzy_log not export :" << env_str;
+  }
+  auto ret = std::stoul(env);
+  MS_LOG(WARNING) << "lzylog LzyTmpBufferBatchNum: " << ret;
+  return ret;
+}
+
+// 10 / 10;  // lzylog, total tmp ids and values buffer don't need 10 bei after unique.
 }  // namespace
 
 EmbeddingCacheTableManager &EmbeddingCacheTableManager::GetInstance() {
@@ -51,6 +62,7 @@ EmbeddingCacheTableManager &EmbeddingCacheTableManager::GetInstance() {
 }
 
 void EmbeddingCacheTableManager::Initialize() {
+  multi_batch_threshold = GetTmpBufferBatchNum();  // lzylog
   GetEmbeddingTableSliceBound();
 
   device::DeviceContextKey host_key = {"CPU", 0};
