@@ -72,16 +72,6 @@ void TopCellInfo::RecordCellBackwardHookOp(const std::string &cell_order, const 
   }
 }
 
-void TopCellInfo::GetOpInfo(const FrontendOpRunInfoPtr &op_run_info) const {
-  // Dynamic shape no need do value node replace
-  if (use_dynamic_shape_process()) {
-    return;
-  }
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  op_run_info->op_info.clear();
-  op_run_info->op_info += op_run_info->base_op_run_info.op_name + "-" + std::to_string(op_index_);
-}
-
 void TopCellInfo::UpdateTopCellInfo(bool forward_already_run, bool need_compile_graph, bool vm_compile) {
   need_compile_graph_ = need_compile_graph;
   forward_already_run_ = forward_already_run;
