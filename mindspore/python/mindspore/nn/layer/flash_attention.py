@@ -21,6 +21,7 @@ from mindspore.common.tensor import Tensor
 from mindspore.common import dtype as mstype
 from mindspore import ops
 from mindspore.nn.cell import Cell
+import mindspore.numpy as mnp
 from mindspore.ops.operations.flash_attention_ops import FlashAttentionPrimitive
 
 __all__ = ['FlashAttention']
@@ -162,7 +163,7 @@ class FlashAttention(Cell):
             k = mnp.pad(k, ((0, 0), (0, 0), (0, 0), (0, padding_size)), constant_values=0)
             v = mnp.pad(v, ((0, 0), (0, 0), (0, 0), (0, padding_size)), constant_values=0)
             o, _, _ = self.flash_attention(q, k, v, self.dim_mask, attn_mask, drop_mask, alibi_mask)
-            o = ops.slice(o, [0, 0, 0, 0], [batch_size, self.head_num, Nq, d])
+            o = ops.slice(o, [0, 0, 0, 0], [bsz, head_num, seq_len, head_dim])
         else:
             o, _, _ = self.flash_attention(q, k, v, self.dim_mask, attn_mask, drop_mask, alibi_mask)
         return o
