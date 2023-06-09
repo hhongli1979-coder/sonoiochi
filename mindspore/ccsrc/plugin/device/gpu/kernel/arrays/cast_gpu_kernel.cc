@@ -37,13 +37,7 @@ bool CastGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vec
 int CastGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                              const std::vector<KernelTensorPtr> &outputs,
                              const std::map<uint32_t, tensor::TensorPtr> &) {
-  workspace_size_list_.clear();
-  input_size_list_.clear();
-  output_size_list_.clear();
-  input_shapes_.clear();
   input_size_ = 0;
-  output_shapes_.clear();
-
   auto input_shape = inputs[kIndex0]->GetShapeVector();
   auto output_shape = outputs[kIndex0]->GetShapeVector();
   is_null_input_ =
@@ -74,7 +68,7 @@ bool CastGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const
   if (input_addr == nullptr && output_addr == nullptr) {
     return true;
   } else if (input_addr != nullptr && output_addr != nullptr) {
-    Cast(input_size_, input_addr, output_addr, reinterpret_cast<cudaStream_t>(stream_ptr), GET_CTX_DEVICE_ID);
+    Cast(input_size_, input_addr, output_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', the input and output device addresses must be both null or both not null";

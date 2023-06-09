@@ -54,7 +54,8 @@ FuncGraphPtr ParsePythonCode(const py::object &obj, const std::string &python_mo
   auto ast = std::make_shared<ParseFunctionAst>(obj);
   bool success = ast->InitParseAstInfo(python_mod_get_parse_method);
   if (!success) {
-    MS_LOG(ERROR) << "Parse code to ast tree failed.";
+    MS_LOG(ERROR) << "Parse code to ast tree failed. obj: " << py::str(obj)
+                  << ", python_mod_get_parse_method: " << python_mod_get_parse_method;
     return nullptr;
   }
 
@@ -71,10 +72,7 @@ FuncGraphPtr ParsePythonCode(const py::object &obj, const std::string &python_mo
 
 FuncGraphWeakPtr Parser::top_func_graph_ = FuncGraphWeakPtr();
 
-Parser::Parser(const std::shared_ptr<ParseFunctionAst> &ast)
-    : ast_(ast), errcode_(PARSE_SUCCESS), support_fallback_(common::GetEnv("MS_DEV_ENABLE_FALLBACK")) {
-  BuildMethodMap();
-}
+Parser::Parser(const std::shared_ptr<ParseFunctionAst> &ast) : ast_(ast), errcode_(PARSE_SUCCESS) { BuildMethodMap(); }
 
 void Parser::BuildMethodMap() {
   stmt_method_map_["Return"] = &Parser::ParseReturn;
@@ -634,14 +632,15 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
     function_name = cell_construct + cell_name_split + function_name;
     MS_LOG(DEBUG) << scope->name() << " func name:" << function_name;
   }
+  // Save the function node to block
   func_block->WriteVariable(function_name, NewValueNode(current_fg));
   MS_EXCEPTION_IF_NULL(current_fg->debug_info());
   current_fg->debug_info()->set_name(function_name);
-  MS_EXCEPTION_IF_NULL(ast_);
   py::list deco_list = node.attr("decorator_list");
   if (!deco_list.empty()) {
     current_fg->debug_info()->set_deco_location(GetLocation(deco_list));
   }
+  MS_EXCEPTION_IF_NULL(ast_);
   bool set_flag = UpdateFuncGraphFlags(ast_->function(), current_fg);
   if (!ast_->obj().is(ast_->function())) {
     set_flag = set_flag && UpdateFuncGraphFlags(ast_->obj(), current_fg);
@@ -658,7 +657,6 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
     UpdateTopFuncGraph(func_block->func_graph());
   }
 
-  // Save the function node to block
   py::object func_obj = python_adapter::GetPyObjAttr(node, "body");
   (void)ParseStatements(func_block, func_obj);
   if (current_fg->get_return() == nullptr) {
@@ -753,7 +751,7 @@ FunctionBlockPtr Parser::ParseStatements(const FunctionBlockPtr &block, const py
       // If break is not the last expr.
       if (i != count - 1) {
         TraceGuard trace_guard(GetLocation(node_list[i + 1]));
-        MS_LOG(EXCEPTION) << "Dead code exist, please remove it.";
+        MS_LOG(ERROR) << "Dead code exist, please remove it.";
       }
       // Skip statements after 'return' (or 'break', 'continue').
       break;
@@ -930,22 +928,13 @@ void Parser::MakeConditionBlocks(const FunctionBlockPtr &pre_block, const Functi
   false_block->AddPrevBlock(pre_block);
   false_block->Mature();
 
-  static const auto use_fallback = (support_fallback() != "0");
-  if (use_fallback) {
-    true_block->UpdateGlobalPyParam(pre_block->global_py_params());
-    false_block->UpdateGlobalPyParam(pre_block->global_py_params());
-  }
+  true_block->UpdateGlobalPyParam(pre_block->global_py_params());
+  false_block->UpdateGlobalPyParam(pre_block->global_py_params());
 }
 
 AnfNodePtr Parser::HandelReturnExprNode(const FunctionBlockPtr &block, const AnfNodePtr &return_expr_node,
                                         const py::object &value_object) {
   MS_EXCEPTION_IF_NULL(return_expr_node);
-  // The fallback feature is enabled in default.
-  static const auto use_fallback = (support_fallback() != "0");
-  if (!use_fallback) {
-    return return_expr_node;
-  }
-
   // Handle the case of returning tuple.
   py::object obj = python_adapter::GetPyObjAttr(value_object, "elts");
   if (!py::isinstance<py::none>(obj)) {
@@ -1019,36 +1008,33 @@ AnfNodePtr Parser::ParseBinOp(const FunctionBlockPtr &block, const py::object &n
   // Handling % symbol in formatted string values by JIT Fallback.
   // The string AnfNode may be created by ParseJoinedStr or ParseStr.
   // For example, string % var, f"The string is: %s." % str  or "The number is: %d." % num
-  static const auto use_fallback = (support_fallback() != "0");
-  if (use_fallback) {
-    auto op_cnode = op_node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(op_cnode);
-    const size_t symbol_index = 2;
-    if (op_cnode->inputs().size() <= symbol_index) {
-      MS_LOG(EXCEPTION) << "Unexpected symbol node:" << op_node->DebugString();
-    }
-    auto mod_node = op_cnode->input(symbol_index);
-    auto symbol = GetValueNode<parse::SymbolPtr>(mod_node);
-    // Only support the pattern (string % xxx) by fallback.
-    if (symbol != nullptr && symbol->symbol() == "mod") {
-      if (IsPrimitiveCNode(left_node, prim::kPrimJoinedStr)) {
-        // left_node created by ParseJoinedStr
-        auto inputs = left_node->cast<CNodePtr>()->inputs();
-        if (inputs.size() <= 1) {
-          MS_LOG(INTERNAL_EXCEPTION) << "Unexpected maketuple node:" << left_node->DebugString();
-        }
-        auto str_node = inputs[1];
-        if (IsValueNode<StringImm>(str_node)) {
-          new_node->set_interpret(true);
-          auto new_interpret_node = HandleInterpret(block, new_node, node);
-          return new_interpret_node;
-        }
-      } else if (IsValueNode<StringImm>(left_node)) {
-        // left_node created by ParseStr
+  auto op_cnode = op_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(op_cnode);
+  const size_t symbol_index = 2;
+  if (op_cnode->inputs().size() <= symbol_index) {
+    MS_LOG(EXCEPTION) << "Unexpected symbol node:" << op_node->DebugString();
+  }
+  auto mod_node = op_cnode->input(symbol_index);
+  auto symbol = GetValueNode<parse::SymbolPtr>(mod_node);
+  // Only support the pattern (string % xxx) by fallback.
+  if (symbol != nullptr && symbol->symbol() == "mod") {
+    if (IsPrimitiveCNode(left_node, prim::kPrimJoinedStr)) {
+      // left_node created by ParseJoinedStr
+      auto inputs = left_node->cast<CNodePtr>()->inputs();
+      if (inputs.size() <= 1) {
+        MS_LOG(INTERNAL_EXCEPTION) << "Unexpected maketuple node:" << left_node->DebugString();
+      }
+      auto str_node = inputs[1];
+      if (IsValueNode<StringImm>(str_node)) {
         new_node->set_interpret(true);
         auto new_interpret_node = HandleInterpret(block, new_node, node);
         return new_interpret_node;
       }
+    } else if (IsValueNode<StringImm>(left_node)) {
+      // left_node created by ParseStr
+      new_node->set_interpret(true);
+      auto new_interpret_node = HandleInterpret(block, new_node, node);
+      return new_interpret_node;
     }
   }
 
@@ -1066,9 +1052,8 @@ AnfNodePtr Parser::ParseName(const FunctionBlockPtr &block, const py::object &no
   auto name_id = py::cast<std::string>(python_adapter::GetPyObjAttr(node, "id"));
   MS_LOG(DEBUG) << "The Name id is " << name_id;
   MS_EXCEPTION_IF_NULL(block);
-  static const auto use_fallback = (support_fallback() != "0");
   // The Tensor object will be parsed into an Interpret node. For example, Tensor(0).astype("int32")
-  if (block->IsGlobalVar(name_id) || (use_fallback && name_id == "Tensor")) {
+  if (block->IsGlobalVar(name_id) || name_id == "Tensor") {
     MS_LOG(DEBUG) << "name_id: " << name_id;
     AnfNodePtr res = block->MakeResolveSymbol(name_id);
     block->CheckUndefinedSymbol(name_id, res);
@@ -1230,7 +1215,7 @@ std::vector<AnfNodePtr> Parser::ParseRaiseCall(const FunctionBlockPtr &block, co
   if (py::isinstance<py::none>(function_ast_node)) {
     auto name = python_adapter::GetPyObjAttr(node, "id");
     auto name_id = py::cast<std::string>(name);
-    if (support_fallback() != "0" && block->CheckhasVariable(name_id)) {
+    if (block->CheckhasVariable(name_id)) {
       auto error_node = block->ReadVariable(name_id);
       block->CheckUndefinedSymbol(name_id, error_node);
       error_node = HandleInterpret(block, error_node, name);
@@ -1254,7 +1239,7 @@ std::vector<AnfNodePtr> Parser::ParseRaiseCall(const FunctionBlockPtr &block, co
     auto name_id = py::cast<std::string>(name);
     MS_LOG(DEBUG) << "The name of call node is: " << name_id;
     auto node_list = ParseException(block, args, name_id);
-    if (support_fallback() != "0" && block->CheckhasVariable(name_id)) {
+    if (block->CheckhasVariable(name_id)) {
       auto error_node = block->ReadVariable(name_id);
       block->CheckUndefinedSymbol(name_id, error_node);
       error_node = HandleInterpret(block, error_node, name);
@@ -1271,6 +1256,191 @@ std::vector<AnfNodePtr> Parser::ParseRaiseCall(const FunctionBlockPtr &block, co
     }
   }
   return {};
+}
+
+// cells_or_function maybe a cell list, cell, or method.
+AnfNodePtr Parser::ParseRecursiveMethodOrCellObj(const FunctionBlockPtr &block, const py::object &cells_or_function) {
+  MS_LOG(DEBUG) << "cells_or_function: " << py::str(cells_or_function);
+  if (py::isinstance<py::none>(cells_or_function)) {
+    return nullptr;
+  }
+  AnfNodePtr call_function_node = nullptr;
+  auto obj_type = data_converter::GetObjType(cells_or_function);
+  MS_LOG(DEBUG) << "obj_type: " << obj_type << ", function: " << py::str(cells_or_function);
+  if (obj_type == RESOLVE_TYPE_METHOD || obj_type == RESOLVE_TYPE_CLASS_INSTANCE) {
+    py::object function;
+    if (obj_type == RESOLVE_TYPE_METHOD) {
+      function = cells_or_function;
+    } else {  // RESOLVE_TYPE_CLASS_INSTANCE
+      function = python_adapter::CallPyModFn(ast_->module(), PYTHON_MOD_GET_PARSE_METHOD, cells_or_function);
+    }
+    if (py::isinstance<py::none>(function)) {
+      MS_LOG(INFO) << "Get obj method failed. obj: " << py::str(cells_or_function);
+      return nullptr;
+    }
+    const auto &method_func_graph = ParsePythonCode(function);
+    if (method_func_graph == nullptr) {
+      MS_LOG(INFO) << "Parse python code failed. " << py::str(function);
+    } else {
+      MS_LOG(DEBUG) << "method_func_graph: " << method_func_graph->ToString();
+      call_function_node = NewValueNode(method_func_graph);
+    }
+  } else if (obj_type == RESOLVE_TYPE_LIST || obj_type == RESOLVE_TYPE_TUPLE) {
+    if (obj_type == RESOLVE_TYPE_LIST) {
+      auto cell_list = py::cast<py::list>(cells_or_function);
+      MS_LOG(DEBUG) << "cell_list: " << py::str(cell_list);
+      std::vector<AnfNodePtr> inputs;
+      (void)inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
+      for (size_t i = 0; i < cell_list.size(); ++i) {
+        const py::object &cell = cell_list[i];
+        const auto &cell_func_node = ParseRecursiveMethodOrCellObj(block, cell);
+        if (cell_func_node == nullptr) {
+          MS_LOG(INFO) << "cell_list_cnode is nullptr, cell: " << py::str(cell);
+          return nullptr;
+        }
+        (void)inputs.emplace_back(cell_func_node);
+      }
+      const auto &cell_list_cnode = block->func_graph()->NewCNodeInOrder(std::move(inputs));
+      MS_LOG(DEBUG) << "cell_list_cnode: " << cell_list_cnode->DebugString();
+      return cell_list_cnode;
+    } else {
+      auto cell_list = py::cast<py::tuple>(cells_or_function);
+      MS_LOG(DEBUG) << "cell_list: " << py::str(cell_list);
+      std::vector<AnfNodePtr> inputs;
+      (void)inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
+      for (size_t i = 0; i < cell_list.size(); ++i) {
+        const py::object &cell = cell_list[i];
+        const auto &cell_func_node = ParseRecursiveMethodOrCellObj(block, cell);
+        if (cell_func_node == nullptr) {
+          MS_LOG(INFO) << "cell_list_cnode is nullptr, cell: " << py::str(cell);
+          return nullptr;
+        }
+        (void)inputs.emplace_back(cell_func_node);
+      }
+      const auto &cell_list_cnode = block->func_graph()->NewCNodeInOrder(std::move(inputs));
+      MS_LOG(DEBUG) << "cell_list_cnode: " << cell_list_cnode->DebugString();
+      return cell_list_cnode;
+    }
+  }
+  return call_function_node;
+}
+
+bool Parser::GetBoolObjForAstCompare(const py::object &node, bool *bool_res) {
+  MS_EXCEPTION_IF_NULL(bool_res);
+  py::list ops = python_adapter::GetPyObjAttr(node, "ops");
+  if (ops.size() != 1) {
+    return false;
+  }
+  py::object op = ops[0];
+  py::tuple namespace_var = ast()->CallParseModFunction(PYTHON_PARSE_GET_AST_NAMESPACE_SYMBOL, op);
+  constexpr size_t namespace_size = 3;
+  if (namespace_var.size() != namespace_size) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Resolve ast op failed, get namespace tuple size=" << namespace_var.size();
+  }
+  constexpr size_t op_str_index = 2;
+  std::string op_str = py::str(namespace_var[op_str_index]);
+  MS_LOG(DEBUG) << "op: " << py::str(op) << ", " << op_str;
+
+  py::object left = python_adapter::GetPyObjAttr(node, "left");
+  const auto left_obj = GetPyObjForAstAttr(left);
+  MS_LOG(DEBUG) << "left_obj: " << py::str(left_obj);
+
+  py::list comparators = python_adapter::GetPyObjAttr(node, "comparators");
+  if (comparators.size() != 1) {
+    return false;
+  }
+  // Must be NameConstant.
+  py::object comparator;
+  py::object comparator_obj = python_adapter::GetPyObjAttr(comparators[0], "value");
+  MS_LOG(DEBUG) << "comparator_obj: " << py::str(comparator_obj);
+
+  // Compare with None.
+  if (py::isinstance<py::none>(comparator_obj)) {
+    if (op_str == "is") {
+      *bool_res = py::isinstance<py::none>(left_obj);
+      return true;
+    }
+    if (op_str == "is not") {
+      *bool_res = !py::isinstance<py::none>(left_obj);
+      return true;
+    }
+  }
+  // Add more compare here.
+  return false;
+}
+
+py::object Parser::GetPyObjForAstAttr(const py::object &attr_ast_node) {
+  auto arg_type = AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, attr_ast_node)));
+  if (arg_type != AST_SUB_TYPE_ATTRIBUTE) {
+    MS_LOG(DEBUG) << "Not attribute, attr_ast_node: " << py::str(attr_ast_node);
+    return py::none();
+  }
+
+  auto attr_value = python_adapter::GetPyObjAttr(attr_ast_node, "value");
+  auto attr_value_type =
+    AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, attr_value)));
+  if (attr_value_type != AST_SUB_TYPE_NAME) {
+    MS_LOG(DEBUG) << "attr_value: " << py::str(attr_value);
+    return py::none();
+  }
+
+  auto value_name = py::cast<std::string>(python_adapter::GetPyObjAttr(attr_value, "id"));
+  auto attr_name = py::cast<std::string>(python_adapter::GetPyObjAttr(attr_ast_node, "attr"));
+  MS_LOG(DEBUG) << "attr name: " << value_name << "." << attr_name;
+  py::object py_obj_attr_value = py::none();
+  if (value_name != "self") {
+    py::tuple attr_namespace_info = ast_->CallParserObjMethod(PYTHON_PARSE_GET_NAMESPACE_SYMBOL, value_name);
+    constexpr size_t global_info_size = 4;
+    // Handle nested function def.
+    if (attr_namespace_info.size() == global_info_size) {
+      constexpr size_t value_index = 2;
+      py_obj_attr_value = attr_namespace_info[value_index];
+    }
+  } else {
+    py_obj_attr_value = ast_->obj();
+  }
+  if (!py::isinstance<py::none>(py_obj_attr_value)) {
+    auto attr_obj =
+      python_adapter::CallPyModFn(ast_->module(), PYTHON_MOD_GET_ATTR_FROM_OBJ, py_obj_attr_value, py::str(attr_name));
+    if (!py::isinstance<py::none>(attr_obj)) {
+      return attr_obj;
+    }
+  }
+  MS_LOG(DEBUG) << "Not found object for attribute, attr_ast_node: " << py::str(attr_ast_node);
+  return py::none();
+}
+
+AnfNodePtr Parser::ParseRecursiveFuncDef(const FunctionBlockPtr &block, const py::object &function_ast_node,
+                                         bool only_attr) {
+  static auto boost_parse = common::GetEnv("MS_DEV_BOOST_PARSE");
+  if (boost_parse != "2" && boost_parse != "3") {
+    return nullptr;
+  }
+  AnfNodePtr call_function_node = nullptr;
+  auto arg_type =
+    AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, function_ast_node)));
+  if (arg_type == AST_SUB_TYPE_ATTRIBUTE) {
+    py::object py_obj_attr_value = GetPyObjForAstAttr(function_ast_node);
+    call_function_node = ParseRecursiveMethodOrCellObj(block, py_obj_attr_value);
+  } else if (!only_attr && arg_type == AST_SUB_TYPE_NAME) {
+    const auto &name_id = py::cast<std::string>(python_adapter::GetPyObjAttr(function_ast_node, "id"));
+    py::tuple namespace_info = ast_->CallParserObjMethod(PYTHON_PARSE_GET_NAMESPACE_SYMBOL, name_id);
+    constexpr size_t global_info_size = 4;
+    // Handle nested function def.
+    if (namespace_info.size() == global_info_size) {
+      constexpr size_t value_index = 2;
+      py::object function = namespace_info[value_index];
+      MS_LOG(DEBUG) << "func name: " << name_id << ", function: " << py::str(function);
+      const auto &function_func_graph = ParsePythonCode(function);
+      if (function_func_graph == nullptr) {
+        MS_LOG(DEBUG) << "Parse python code failed. " << py::str(function);
+      } else {
+        MS_LOG(DEBUG) << "function_func_graph: " << function_func_graph->ToString();
+        call_function_node = NewValueNode(function_func_graph);
+      }
+    }
+  }
+  return call_function_node;
 }
 
 // Process function call, eg : f1(x, y) ...
@@ -1290,18 +1460,16 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
       return ParseSuper(block, args);
     }
   }
-
-  AnfNodePtr call_function_node = ParseExprNode(block, function_ast_node);
+  auto call_function_node = ParseRecursiveFuncDef(block, function_ast_node);
+  if (call_function_node == nullptr) {
+    call_function_node = ParseExprNode(block, function_ast_node);
+  }
   // Function call arguments should be passed in as groups and unpacked later using unpack call
   ArgsContext args_context = ArgsContext();
   ParseArgsInCall(block, args, &args_context);
   ParseKeywordsInCall(block, node, &args_context);
 
   auto call_cnode = GenerateAnfNodeForCall(block, call_function_node, args_context);
-  static const auto use_fallback = (support_fallback() != "0");
-  if (!use_fallback) {
-    return call_cnode;
-  }
   UpdateInterpretForUserNode(call_cnode, call_function_node);
   MS_EXCEPTION_IF_NULL(call_cnode);
   MS_LOG(DEBUG) << "call_cnode: " << call_cnode->DebugString()
@@ -1309,9 +1477,9 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
 
   // Process bulitin function, for example, sum(np.array(xx))
   py::tuple namespace_info = ast_->CallParserObjMethod(PYTHON_PARSE_GET_NAMESPACE_SYMBOL, name_id);
-  constexpr size_t namespace_info_size = 4;
-  constexpr size_t flag_index = 3;
-  if (namespace_info.size() == namespace_info_size) {
+  constexpr size_t global_info_size = 4;
+  if (namespace_info.size() == global_info_size) {
+    constexpr size_t flag_index = 3;
     auto syntax_support = namespace_info[flag_index].cast<int32_t>();
     if (syntax_support == SYNTAX_HYBRID_TYPE) {
       // For hybrid type function, such as print, the inputs to the function determine whether the call_cnode is
@@ -1356,9 +1524,8 @@ AnfNodePtr Parser::GenerateAnfNodeForCall(const FunctionBlockPtr &block, const A
     return MakeUnpackCall(block->func_graph(), call_function_node, args_context.packed_arguments);
   }
   // else there is no keyword arguments and starred, parsed as normal arguments without unpack
-  static const auto use_fallback = (support_fallback() != "0");
   const auto &group_arguments = args_context.group_arguments;
-  if (use_fallback && group_arguments.size() == 0 && IsPrimitiveCNode(call_function_node, prim::kPrimPyInterpret)) {
+  if (group_arguments.size() == 0 && IsPrimitiveCNode(call_function_node, prim::kPrimPyInterpret)) {
     // call Interpret node is invalid. Do not new call Interpret node.
     // %1 = Interpret_node
     // %2 = %1()
@@ -1386,7 +1553,12 @@ void Parser::ParseArgsInCall(const FunctionBlockPtr &block, const py::list &args
       args_context->group_arguments.clear();
       args_context->need_unpack = true;
     } else {
-      auto node = ParseExprNode(block, args[i]);
+      MS_LOG(DEBUG) << "args[" << i << "]: " << py::str(args[i]);
+      const auto &function_ast_node = args[i];
+      AnfNodePtr node = ParseRecursiveFuncDef(block, function_ast_node, true);
+      if (node == nullptr) {
+        node = ParseExprNode(block, args[i]);
+      }
       node = HandleInterpret(block, node, args[i]);
       auto internal = node->interpret_internal_type();
       auto interpret_without_internal =
@@ -1455,9 +1627,7 @@ AnfNodePtr Parser::ProcessAttributeWithClassMember(const FunctionBlockPtr &block
   auto var_node = block->ReadVariable(var_name);
   block->CheckUndefinedSymbol(var_name, var_node);
   // Process numpy array, eg: self.x = np.array([1, 2])
-  // The fallback feature is enabled in default.
-  static const auto use_fallback = (support_fallback() != "0");
-  if (use_fallback && py::hasattr(ast()->obj(), attr_name.c_str()) && data_converter::IsNumpyArrayInstance(attr_obj)) {
+  if (py::hasattr(ast()->obj(), attr_name.c_str()) && data_converter::IsNumpyArrayInstance(attr_obj)) {
     var_node->set_interpret(true);
   }
   return var_node;
@@ -1502,8 +1672,6 @@ AnfNodePtr Parser::ParseNull(const FunctionBlockPtr &block, const py::object &va
 // Process call attributes of class type define, eg: x.y()
 AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Attribute";
-  // The fallback feature is enabled in default.
-  static const auto use_fallback = (support_fallback() != "0");
   MS_EXCEPTION_IF_NULL(block->func_graph());
 
   // Process the get attr
@@ -1542,7 +1710,7 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
     MS_LOG(INTERNAL_EXCEPTION) << "Parse attribute failed";
   }
   // Process xxx.Tensor() and xxx is mindspore.
-  if (use_fallback && attr_str == "Tensor") {
+  if (attr_str == "Tensor") {
     auto res = ParseMsTensor(block, node, value_body, value_node);
     if (res != nullptr) {
       return res;
@@ -1557,15 +1725,13 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
   }
   // Create the apply node
   auto attr_cnode = block->func_graph()->NewCNodeInOrder({op_node, value_node, attr_node});
-  if (use_fallback) {
-    // Check whether it is constant, constant does not need interpret.
-    auto value_str = py::cast<std::string>(ast()->GetAstNodeText(value_body));
-    py::bool_ is_jit_supported_attr =
-      ast()->CallParserObjMethod(PYTHON_PARSE_IS_JIT_SUPPORTED_ATTRIBUTE, value_str, common::SafeCStr(attr_str));
-    auto is_supported = py::cast<bool>(is_jit_supported_attr);
-    if (!is_supported) {
-      UpdateInterpretForUserNode(attr_cnode, value_node);
-    }
+  // Check whether it is constant, constant does not need interpret.
+  auto value_str = py::cast<std::string>(ast()->GetAstNodeText(value_body));
+  py::bool_ is_jit_supported_attr =
+    ast()->CallParserObjMethod(PYTHON_PARSE_IS_JIT_SUPPORTED_ATTRIBUTE, value_str, common::SafeCStr(attr_str));
+  auto is_supported = py::cast<bool>(is_jit_supported_attr);
+  if (!is_supported) {
+    UpdateInterpretForUserNode(attr_cnode, value_node);
   }
   if (attr_str == "pop") {
     list_pop_target_obj_ = value_body;
@@ -1575,6 +1741,10 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
 
 // Process comparison expression : a == b. a > b  etc.
 AnfNodePtr Parser::ParseCompare(const FunctionBlockPtr &block, const py::object &node) {
+  return ParseCompareInner(block, node);
+}
+
+AnfNodePtr Parser::ParseCompareInner(const FunctionBlockPtr &block, const py::object &node, bool force_interpret) {
   MS_LOG(DEBUG) << "Process ast Compare";
 
   // For python comparison ,there may be if x>y>5 ,
@@ -1591,9 +1761,9 @@ AnfNodePtr Parser::ParseCompare(const FunctionBlockPtr &block, const py::object 
     MS_EXCEPTION(ValueError) << "Comparators can't be empty.";
   }
   AnfNodePtr left_node = ParseExprNode(block, left);
-  left_node = HandleInterpret(block, left_node, left);
+  left_node = HandleInterpret(block, left_node, left, force_interpret);
   AnfNodePtr right_node = ParseExprNode(block, comparators[0]);
-  right_node = HandleInterpret(block, right_node, comparators[0]);
+  right_node = HandleInterpret(block, right_node, comparators[0], force_interpret);
 
   MS_EXCEPTION_IF_NULL(block);
   auto op_node_pair = block->MakeResolveAstOp(ops[0]);
@@ -1601,7 +1771,7 @@ AnfNodePtr Parser::ParseCompare(const FunctionBlockPtr &block, const py::object 
   MS_EXCEPTION_IF_NULL(block->func_graph());
   AnfNodePtr new_node = block->func_graph()->NewCNodeInOrder({op_node, left_node, right_node});
   UpdateInterpretForUserNode(new_node, {left_node, right_node});
-  new_node = HandleInterpret(block, new_node, node);
+  new_node = HandleInterpret(block, new_node, node, force_interpret);
 
   // Generate expression script for binary operation node.
   std::string left_str = GetExprStr(left_node, left);
@@ -1886,9 +2056,7 @@ AnfNodePtr Parser::HandleInterpretForAugassign(const FunctionBlockPtr &block, co
                                                const py::object &op_object, const py::object &target_object,
                                                const py::object &value_object) {
   MS_EXCEPTION_IF_NULL(augassign_node);
-  // The fallback feature is enabled in default.
-  static const auto use_fallback = (support_fallback() != "0");
-  if (!use_fallback || !augassign_node->interpret()) {
+  if (!augassign_node->interpret()) {
     return augassign_node;
   }
 
@@ -1951,6 +2119,12 @@ FunctionBlockPtr Parser::ParseAugAssign(const FunctionBlockPtr &block, const py:
   augassign_app = HandleInterpretForAugassign(block, augassign_app, op_object, target_object, value_object);
 
   WriteAssignVars(block, target_object, augassign_app);
+
+  // Generate expression script for binary operation node.
+  std::string left_str = GetExprStr(target_node, target_object);
+  std::string right_str = GetExprStr(value_node, value_object);
+  auto new_expr_src = fallback::GeneratePyExecuteScriptForBinOrComp(left_str, right_str, op_node_pair.second);
+  fallback::SetNodeExprSrc(augassign_app, new_expr_src);
   return block;
 }
 
@@ -1995,102 +2169,160 @@ void Parser::CheckControlFlowAlterationInIf(std::pair<FunctionBlockPtr, Function
   }
 }
 
+// Return true if it's constant condition and the condition value returned by is_true_cond, otherwise return false.
+bool Parser::CheckConstantCondition(const py::object &test_node, bool *is_true_cond) {
+  static auto boost_parse = common::GetEnv("MS_DEV_BOOST_PARSE");
+  if (boost_parse != "1" && boost_parse != "3") {
+    return false;
+  }
+  MS_EXCEPTION_IF_NULL(is_true_cond);
+
+  // Check bool constant attr, such as:
+  //   if self.has_bias
+  auto attr_cond = GetPyObjForAstAttr(test_node);
+  if (py::isinstance<py::bool_>(attr_cond)) {
+    *is_true_cond = py::cast<bool>(attr_cond);
+    MS_LOG(DEBUG) << "Has constant condition, is_true_cond: " << is_true_cond;
+    return true;
+  }
+
+  // Check constant None compare result, such as:
+  //   if self.has_bias is None
+  auto node_type = ast()->GetNodeType(test_node);
+  const std::string &node_type_name = node_type->node_name();
+  if (node_type_name == "Compare" && GetBoolObjForAstCompare(test_node, is_true_cond)) {
+    MS_LOG(DEBUG) << "Has constant condition, is_true_cond: " << is_true_cond;
+    return true;
+  }
+  // Add more constant condition check here.
+
+  MS_LOG(DEBUG) << "Has no constant condition, test_node: " << py::str(test_node);
+  return false;
+}
+
 // Process a if statement
 FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast If";
   MS_EXCEPTION_IF_NULL(block);
   py::object test_node = python_adapter::GetPyObjAttr(node, "test");
-  AnfNodePtr condition_node = ParseExprNode(block, test_node);
-  condition_node = HandleInterpret(block, condition_node, test_node);
+  bool is_true_cond = false;
+  bool is_bool_const_cond = CheckConstantCondition(test_node, &is_true_cond);
 
-  AnfNodePtr bool_node = block->ForceToCondNode(condition_node);
-  UpdateInterpretForUserNode(bool_node, condition_node);
-  bool_node = HandleInterpret(block, bool_node, test_node);
+  // Make condition node.
+  AnfNodePtr bool_node = nullptr;
+  if (!is_bool_const_cond) {
+    AnfNodePtr condition_node = ParseExprNode(block, test_node);
+    condition_node = HandleInterpret(block, condition_node, test_node);
+    bool_node = block->ForceToCondNode(condition_node);
+    UpdateInterpretForUserNode(bool_node, condition_node);
+    bool_node = HandleInterpret(block, bool_node, test_node);
+  }
 
-  FunctionBlockPtr true_block = nullptr, false_block = nullptr, after_block = nullptr;
+  FunctionBlockPtr true_block = nullptr;
+  FunctionBlockPtr false_block = nullptr;
+  FunctionBlockPtr after_block = nullptr;
   auto block_fg = block->func_graph();
   MS_EXCEPTION_IF_NULL(block_fg);
-  {
+  if (!is_bool_const_cond || is_true_cond) {
     TraceGuard guard(std::make_shared<TraceIfStmtTrueBranch>(block_fg->debug_info()));
     true_block = MakeFunctionBlock(*this);
+    MS_LOG(DEBUG) << "Make true branch, " << true_block->ToString();
   }
-  {
+  if (!is_bool_const_cond || !is_true_cond) {
     TraceGuard guard(std::make_shared<TraceIfStmtFalseBranch>(block_fg->debug_info()));
     false_block = MakeFunctionBlock(*this);
+    MS_LOG(DEBUG) << "Make false branch, " << false_block->ToString();
   }
 
-  MakeConditionBlocks(block, true_block, false_block);
+  if (!is_bool_const_cond) {
+    MakeConditionBlocks(block, true_block, false_block);
+  } else if (is_true_cond) {
+    MS_LOG(DEBUG) << "Connect true branch, " << true_block->ToString();
+    block->Jump(true_block, {});
+    true_block->Mature();
+    true_block->UpdateGlobalPyParam(block->global_py_params());
+  } else {  // !is_true_cond
+    MS_LOG(DEBUG) << "Connect false branch, " << false_block->ToString();
+    block->Jump(false_block, {});
+    false_block->Mature();
+    false_block->UpdateGlobalPyParam(block->global_py_params());
+  }
 
   {
     TraceGuard guard(std::make_shared<TraceIfStmtAfterBranch>(block_fg->debug_info()));
     after_block = MakeFunctionBlock(*this);
   }
 
-  if (MsContext::GetInstance()->backend_policy() != "ge") {
+  if (!is_bool_const_cond && MsContext::GetInstance()->backend_policy() != "ge") {
     // For backends excludes 'ge', it can handle multi graph call, use this flag to
     // generate call not inline `after_block` graph to reduce if by if switch expansion.
     MS_EXCEPTION_IF_NULL(after_block->func_graph());
     after_block->func_graph()->set_flag(FUNC_GRAPH_FLAG_AFTER_BLOCK, true);
   }
-  static const auto use_fallback = (support_fallback() != "0");
+
   // Process the if-true branch
   std::pair<FunctionBlockPtr, FunctionBlockPtr> true_branch_graphs;
-  py::object bodyNode = python_adapter::GetPyObjAttr(node, "body");
-  FunctionBlockPtr true_end = ParseStatements(true_block, bodyNode);
-  std::string true_branch_name = "true branch";
-  true_end->set_block_name(true_branch_name);
-  MS_EXCEPTION_IF_NULL(true_end->func_graph());
-  CheckControlFlowAlterationInIf(&true_branch_graphs, true_block, true_end, after_block, block);
-  // If the return_ is set, it has its own continuation block
-  if (true_end->func_graph()->get_return() == nullptr) {
-    true_end->Jump(after_block, {});
-    MS_LOG(DEBUG) << "The true_end block jump to after, true_block: " << true_block->ToString()
-                  << ", true_end: " << true_end->ToString() << ", after: " << after_block->ToString();
-    if (use_fallback) {
+  if (!is_bool_const_cond || is_true_cond) {
+    py::object bodyNode = python_adapter::GetPyObjAttr(node, "body");
+    FunctionBlockPtr true_end = ParseStatements(true_block, bodyNode);
+    std::string true_branch_name = "true branch";
+    true_end->set_block_name(true_branch_name);
+    MS_EXCEPTION_IF_NULL(true_end->func_graph());
+    CheckControlFlowAlterationInIf(&true_branch_graphs, true_block, true_end, after_block, block);
+    // If the return_ is set, it has its own continuation block
+    if (true_end->func_graph()->get_return() == nullptr) {
+      true_end->Jump(after_block, {});
+      MS_LOG(DEBUG) << "The true_end block jump to after, true_block: " << true_block->ToString()
+                    << ", true_end: " << true_end->ToString() << ", after: " << after_block->ToString();
       after_block->UpdateGlobalPyParam(true_end->global_py_params());
     }
   }
+
   // Process the orelse branch
   std::pair<FunctionBlockPtr, FunctionBlockPtr> false_branch_graphs;
-  py::object orelseNode = python_adapter::GetPyObjAttr(node, "orelse");
-  FunctionBlockPtr false_end = ParseStatements(false_block, orelseNode);
-  std::string false_branch_name = "false branch";
-  false_end->set_block_name(false_branch_name);
-  MS_EXCEPTION_IF_NULL(false_end->func_graph());
-  CheckControlFlowAlterationInIf(&false_branch_graphs, false_block, false_end, after_block, block);
-  // If the return_ is set, it has its own continuation block
-  if (false_end->func_graph()->get_return() == nullptr) {
-    false_end->Jump(after_block, {});
-    MS_LOG(DEBUG) << "The false_end block jump to after, false_block: " << false_block->ToString()
-                  << ", false_end: " << false_end->ToString() << ", after: " << after_block->ToString();
-    if (use_fallback) {
+  if (!is_bool_const_cond || !is_true_cond) {
+    py::object orelseNode = python_adapter::GetPyObjAttr(node, "orelse");
+    FunctionBlockPtr false_end = ParseStatements(false_block, orelseNode);
+    std::string false_branch_name = "false branch";
+    false_end->set_block_name(false_branch_name);
+    MS_EXCEPTION_IF_NULL(false_end->func_graph());
+    CheckControlFlowAlterationInIf(&false_branch_graphs, false_block, false_end, after_block, block);
+    // If the return_ is set, it has its own continuation block
+    if (false_end->func_graph()->get_return() == nullptr) {
+      false_end->Jump(after_block, {});
+      MS_LOG(DEBUG) << "The false_end block jump to after, false_block: " << false_block->ToString()
+                    << ", false_end: " << false_end->ToString() << ", after: " << after_block->ToString();
       after_block->UpdateGlobalPyParam(false_end->global_py_params());
     }
   }
 
-  auto switch_app = block->ConditionalJump(bool_node, true_block, false_block);
+  if (!is_bool_const_cond) {
+    MS_EXCEPTION_IF_NULL(bool_node);
+    auto switch_app = block->ConditionalJump(bool_node, true_block, false_block);
 
-  // Record the former, middle, latter graphs info.
-  static const auto transform_tail_call_to_parallel_call = (common::GetEnv("MS_DEV_IF_PARALLEL_CALL") != "0");
-  if (transform_tail_call_to_parallel_call && true_branch_graphs.second != nullptr &&
-      false_branch_graphs.second != nullptr) {
-    true_branch_graphs.first = block;
-    false_branch_graphs.first = block;
-    MS_LOG(DEBUG) << "Record tail call {former: " << block->func_graph()->ToString()
-                  << ", true middle: " << true_branch_graphs.second->func_graph()->ToString()
-                  << ", false middle: " << false_branch_graphs.second->func_graph()->ToString() << "}";
-    std::vector<std::pair<FunctionBlockPtr, FunctionBlockPtr>> branch_graphs_vec{true_branch_graphs,
-                                                                                 false_branch_graphs};
-    (void)parallel_call_graphs_.emplace_back(branch_graphs_vec);
-  }
+    // Record the former, middle, latter graphs info.
+    static const auto transform_tail_call_to_parallel_call = (common::GetEnv("MS_DEV_IF_PARALLEL_CALL") != "0");
+    if (transform_tail_call_to_parallel_call && true_branch_graphs.second != nullptr &&
+        false_branch_graphs.second != nullptr) {
+      true_branch_graphs.first = block;
+      false_branch_graphs.first = block;
+      MS_LOG(DEBUG) << "Record tail call {former: " << block->func_graph()->ToString()
+                    << ", true middle: " << true_branch_graphs.second->func_graph()->ToString()
+                    << ", false middle: " << false_branch_graphs.second->func_graph()->ToString() << "}";
+      std::vector<std::pair<FunctionBlockPtr, FunctionBlockPtr>> branch_graphs_vec{true_branch_graphs,
+                                                                                   false_branch_graphs};
+      (void)parallel_call_graphs_.emplace_back(branch_graphs_vec);
+    }
 
-  static const auto transform_for_half_unroll_call = (common::GetEnv("MS_DEV_FOR_HALF_UNROLL") == "1");
-  if (transform_for_half_unroll_call) {
-    // Lift the if branches in for statement.
-    (void)if_branch_calls_.emplace_back(std::make_tuple(switch_app, true_block, false_block));
+    static const auto transform_for_half_unroll_call = (common::GetEnv("MS_DEV_FOR_HALF_UNROLL") == "1");
+    if (transform_for_half_unroll_call) {
+      // Lift the if branches in for statement.
+      (void)if_branch_calls_.emplace_back(std::make_tuple(switch_app, true_block, false_block));
+    }
   }
 
   if (after_block->prev_blocks().empty()) {
+    MS_LOG(ERROR) << "After block's previous block is null";
     after_block->SetAsDeadBlock();
   }
   after_block->Mature();
@@ -2138,12 +2370,9 @@ FunctionBlockPtr Parser::ParseWhile(const FunctionBlockPtr &block, const py::obj
   block->Jump(header_block, {});
 
   py::object test_node = python_adapter::GetPyObjAttr(node, "test");
-  static const auto use_fallback = (support_fallback() != "0");
-  if (use_fallback) {
-    header_block->UpdateGlobalPyParam(block->global_py_params());
-    body_block->UpdateGlobalPyParam(block->global_py_params());
-    after_block->UpdateGlobalPyParam(block->global_py_params());
-  }
+  header_block->UpdateGlobalPyParam(block->global_py_params());
+  body_block->UpdateGlobalPyParam(block->global_py_params());
+  after_block->UpdateGlobalPyParam(block->global_py_params());
   AnfNodePtr condition_node = ParseExprNode(header_block, test_node);
   condition_node = HandleInterpret(header_block, condition_node, test_node);
   AnfNodePtr while_condition_node = nullptr;
@@ -2274,7 +2503,13 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
 
   // Create statement 'len(xs)'
   py::object iter_obj = python_adapter::GetPyObjAttr(node, "iter");
-  AnfNodePtr iter_node = ParseExprNode(block, iter_obj);
+  MS_LOG(DEBUG) << "Parse Recursive Iter, iter_obj: " << py::str(iter_obj);
+  AnfNodePtr iter_node = ParseRecursiveFuncDef(block, iter_obj);
+  if (iter_node == nullptr) {
+    iter_node = ParseExprNode(block, iter_obj);
+  } else {
+    MS_LOG(INFO) << "Parse Recursive, " << iter_node->DebugString();
+  }
   MS_EXCEPTION_IF_NULL(iter_node);
   // Generate node for loop count and convert it to tensor, to make the loop not unroll
   if (iter_node->interpret() && !IsPrimitiveCNode(iter_node, prim::kPrimPyInterpret)) {
@@ -2305,11 +2540,8 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
     CNodePtr iterated_node = body_func_graph->NewCNodeInOrder({op_iter, iter_node});
     target_var = body_func_graph->NewCNodeInOrder({op_getitem, iterated_node, loop_var});
   }
-  static const auto use_fallback = (support_fallback() != "0");
-  if (use_fallback) {
-    header_block->UpdateGlobalPyParam(block->global_py_params());
-    body_block->UpdateGlobalPyParam(block->global_py_params());
-  }
+  header_block->UpdateGlobalPyParam(block->global_py_params());
+  body_block->UpdateGlobalPyParam(block->global_py_params());
   WriteAssignVars(body_block, target_node, target_var);
 
   // Create 'i = i + 1'
@@ -2332,9 +2564,7 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
   after_block->AddPrevBlock(header_block);
   block->Jump(header_block, {NewValueNode(static_cast<int64_t>(0))});
   body_block->Mature();
-  if (use_fallback) {
-    after_block->UpdateGlobalPyParam(block->global_py_params());
-  }
+  after_block->UpdateGlobalPyParam(block->global_py_params());
 
   (void)header_block->ConditionalJump(cond_node, body_block, after_block);
 
@@ -2342,9 +2572,7 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
   LoopContext loop_context{&loops_, header_block, loop_var_inc};
   py::object body_node = python_adapter::GetPyObjAttr(node, "body");
   FunctionBlockPtr after_body_block = ParseStatements(body_block, body_node);
-  if (use_fallback) {
-    after_body_block->UpdateGlobalPyParam(block->global_py_params());
-  }
+  after_body_block->UpdateGlobalPyParam(block->global_py_params());
   if (after_body_block->func_graph()->get_return() == nullptr) {
     after_body_block->Jump(header_block, {loop_var_inc});
   }
@@ -2398,11 +2626,8 @@ FunctionBlockPtr Parser::ParseForRepeat(const FunctionBlockPtr &block, const py:
   AnfNodePtr body_getitem = body_block->MakeResolveOperation(NAMED_PRIMITIVE_GETITEM);
   CNodePtr target_var = body_func_graph->NewCNodeInOrder({body_getitem, header_iter_param, loop_var});
 
-  static const auto use_fallback = (support_fallback() != "0");
-  if (use_fallback) {
-    header_block->UpdateGlobalPyParam(block->global_py_params());
-    body_block->UpdateGlobalPyParam(block->global_py_params());
-  }
+  header_block->UpdateGlobalPyParam(block->global_py_params());
+  body_block->UpdateGlobalPyParam(block->global_py_params());
 
   // Get variable name of 'x' in statement 'for x in xs'
   py::object target_node = python_adapter::GetPyObjAttr(node, "target");
@@ -2428,9 +2653,7 @@ FunctionBlockPtr Parser::ParseForRepeat(const FunctionBlockPtr &block, const py:
   after_block->AddPrevBlock(header_block);
   block->Jump(header_block, {iter_node, NewValueNode(static_cast<int64_t>(0))});
   body_block->Mature();
-  if (use_fallback) {
-    after_block->UpdateGlobalPyParam(block->global_py_params());
-  }
+  after_block->UpdateGlobalPyParam(block->global_py_params());
   (void)header_block->ConditionalJump(cond_node, body_block, after_block);
 
   // Generate the body of the for statement
@@ -2441,17 +2664,13 @@ FunctionBlockPtr Parser::ParseForRepeat(const FunctionBlockPtr &block, const py:
   rolled_body_block->Mature();
   body_block->Jump(rolled_body_block, {});
   auto rolled_body_call = dyn_cast<CNode>(body_block->func_graph()->output());
-  if (use_fallback) {
-    rolled_body_block->UpdateGlobalPyParam(block->global_py_params());
-  }
+  rolled_body_block->UpdateGlobalPyParam(block->global_py_params());
 
   // Parse loop body statements with loop context.
   LoopContext loop_context{&loops_, header_block, loop_var_inc};
   py::object body_node = python_adapter::GetPyObjAttr(node, "body");
   FunctionBlockPtr after_body_block = ParseStatements(rolled_body_block, body_node);
-  if (use_fallback) {
-    after_body_block->UpdateGlobalPyParam(block->global_py_params());
-  }
+  after_body_block->UpdateGlobalPyParam(block->global_py_params());
   MS_LOG(DEBUG) << "Finish rolled block, after_body_block: " << after_body_block->ToString()
                 << ", rolled_body_block: " << rolled_body_block->ToString();
   if (after_body_block->func_graph()->get_return() == nullptr) {
@@ -2644,8 +2863,14 @@ AnfNodePtr Parser::ParseListCompIfs(const FunctionBlockPtr &list_body_block, con
   AnfNodePtr elt_node = ParseExprNode(list_body_block, elt_obj);
   // Append the element.
   MS_EXCEPTION_IF_NULL(list_body_block->func_graph());
-  auto new_list = list_body_block->func_graph()->NewCNodeInOrder(
-    {NewValueNode(std::make_shared<prim::ListAppend>("ListAppend")), list_param, elt_node});
+  std::vector<AnfNodePtr> list_vec;
+  AnfNodePtr make_list_op = list_body_block->MakeResolveOperation(NAMED_PRIMITIVE_MAKELIST);
+  list_vec.emplace_back(make_list_op);
+  list_vec.emplace_back(elt_node);
+  CNodePtr list_app = list_body_block->func_graph()->NewCNodeInOrder(std::move(list_vec));
+  std::string add_module_name = "mindspore.ops.composite.multitype_ops.add_impl";
+  ValuePtr add_op = prim::GetPythonOps("add", add_module_name);
+  CNodePtr new_list = list_body_block->func_graph()->NewCNodeInOrder({NewValueNode(add_op), list_param, list_app});
   // Return new list in true branch graph.
   if_true_block->func_graph()->set_output(new_list);
 
@@ -2965,12 +3190,6 @@ void Parser::WriteAssignVars(const FunctionBlockPtr &block, const py::object &ta
 }
 
 void Parser::UpdateInterpretForUserNode(const AnfNodePtr &user_node, const AnfNodePtr &node) const {
-  // The fallback feature is enabled in default.
-  static const auto use_fallback = (support_fallback() != "0");
-  if (!use_fallback) {
-    return;
-  }
-
   MS_EXCEPTION_IF_NULL(user_node);
   MS_EXCEPTION_IF_NULL(node);
   // Do not handle user node with internal type such as Tensor.abs().
@@ -3008,12 +3227,9 @@ bool Parser::IsScriptInParams(const std::string &script_text, const py::dict &gl
 }
 
 AnfNodePtr Parser::HandleInterpret(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
-                                   const py::object &value_object) {
-  // The fallback feature is enabled in default.
-  // Not support change the flag during the process is alive.
-  static const auto use_fallback = (support_fallback() != "0");
+                                   const py::object &value_object, bool force_interpret) {
   MS_EXCEPTION_IF_NULL(value_node);
-  if (!use_fallback || !value_node->interpret()) {
+  if (!value_node->interpret() && !force_interpret) {
     return value_node;
   }
   const auto script_text = py::cast<std::string>(ast()->GetAstNodeText(value_object));

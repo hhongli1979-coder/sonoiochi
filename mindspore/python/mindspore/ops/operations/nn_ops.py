@@ -150,6 +150,9 @@ class Flatten(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input_x = Tensor(np.ones(shape=[1, 2, 3, 4]), mindspore.float32)
         >>> flatten = ops.Flatten()
         >>> output = flatten(input_x)
@@ -1294,6 +1297,9 @@ class BatchNorm(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input_x = Tensor(np.ones([2, 2]), mindspore.float32)
         >>> scale = Tensor(np.ones([2]), mindspore.float32)
         >>> bias = Tensor(np.ones([2]), mindspore.float32)
@@ -1446,6 +1452,9 @@ class Conv2D(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.ones([10, 32, 32, 32]), mindspore.float32)
         >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
         >>> conv2d = ops.Conv2D(out_channel=32, kernel_size=3)
@@ -1797,6 +1806,9 @@ class MaxPool(_Pool):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.arange(1 * 3 * 3 * 4).reshape((1, 3, 3, 4)), mindspore.float32)
         >>> maxpool_op = ops.MaxPool(pad_mode="VALID", kernel_size=2, strides=1)
         >>> output = maxpool_op(x)
@@ -1915,6 +1927,9 @@ class MaxPoolWithArgmax(Primitive):
         Deprecated
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.arange(1 * 3 * 3 * 4).reshape((1, 3, 3, 4)), mindspore.float32)
         >>> maxpool_arg_op = ops.MaxPoolWithArgmax(pad_mode="VALID", kernel_size=2, strides=1)
         >>> output_tensor, argmax = maxpool_arg_op(x)
@@ -2017,6 +2032,9 @@ class MaxPool3D(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.arange(1 * 2 * 2 * 2 * 3).reshape((1, 2, 2, 2, 3)), mindspore.float32)
         >>> max_pool3d = ops.MaxPool3D(kernel_size=2, strides=1, pad_mode="VALID")
         >>> output = max_pool3d(x)
@@ -2139,6 +2157,8 @@ class MaxUnpool2D(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[[[0, 1], [8, 9]]]]).astype(np.float32))
         >>> argmax = Tensor(np.array([[[[0, 1], [2, 3]]]]).astype(np.int64))
         >>> maxunpool2d = ops.MaxUnpool2D(ksize=1, strides=1, pads=0)
@@ -2241,6 +2261,8 @@ class MaxUnpool3D(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[[[[0, 1], [8, 9]]]]]).astype(np.float32))
         >>> argmax = Tensor(np.array([[[[[0, 1], [2, 3]]]]]).astype(np.int64))
         >>> maxunpool3d = ops.MaxUnpool3D(ksize=1, strides=1, pads=0)
@@ -2314,6 +2336,9 @@ class AvgPool(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops, nn
         >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super(Net, self).__init__()
@@ -2591,6 +2616,9 @@ class MaxPool3DWithArgmax(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.arange(2 * 1 * 2 * 2 * 2).reshape((2, 1, 2, 2, 2)), mindspore.float32)
         >>> max_pool3d_with_arg_op = ops.MaxPool3DWithArgmax(ksize=2, strides=1, pads=1)
         >>> output_tensor, argmax = max_pool3d_with_arg_op(x)
@@ -2679,6 +2707,9 @@ class Conv2DTranspose(Conv2DBackpropInput):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> dout = Tensor(np.ones([10, 32, 30, 30]), mindspore.float32)
         >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
         >>> x = Tensor(np.ones([10, 32, 32, 32]))
@@ -3230,6 +3261,9 @@ class L2Loss(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.float16)
         >>> l2_loss = ops.L2Loss()
         >>> output = l2_loss(input_x)
@@ -3659,6 +3693,9 @@ class LayerNorm(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input_x = Tensor(np.array([[1, 2, 3], [1, 2, 3]]), mindspore.float32)
         >>> gamma = Tensor(np.ones([3]), mindspore.float32)
         >>> beta = Tensor(np.ones([3]), mindspore.float32)
@@ -3825,59 +3862,61 @@ class UpsampleTrilinear3D(Primitive):
     using trilinear upscaling algorithm.
 
     Note:
-        One of `scales` and `output_size` MUST be specified and it is an error if both are specified.
+        One of `scales` and `output_size` must be specified. And it is an error if both are specified.
 
     Args:
-        output_size (Union[tuple[int], list[int]], optional):  A tuple or list of 3 int
-            elements :math:`(output\_depth, output\_height, output\_width)`.
-            Default: ``None`` . Only one of `scales` and `output_size` can be specified.
-        scales (Union[tuple[float], list[float]], optional): A tuple or list of 3 float
-           elements :math:`(scale\_depth, scale\_height, scale\_width)`. Default: ``None`` .
-        align_corners (bool, optional): An optional bool. Defaults to ``False``.
-            If ``True`` , the input and output tensors are aligned by the center points of their corner pixels,
+        align_corners (bool, optional): An optional bool. Default: ``False``.
+            If ``True``, the input and output tensors are aligned by the center points of their corner pixels,
             preserving the values at the corner pixels.
             If ``False`` , the input and output tensors are aligned by the corner points of their corner pixels,
             and the interpolation use edge value padding for out of boundary values.
 
     Inputs:
-        - **x** (Tensor) - A 5-D input tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`.
-          Must be one of the following types: float16, float32, float64.
+        - **x** (Tensor) - 5D tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`. Supporting types:
+          [float16, float32, float64].
+        - **output_size** (Union[tuple[int], list[int]]):  A tuple or list of 3 int elements
+          :math:`(output\_depth, output\_height, output\_width)`. Default: ``None``.
+        - **scales** (Union[tuple[float], list[float]]): A tuple or list of 3 float
+          elements :math:`(scale\_depth, scale\_height, scale\_width)`. Default: ``None``.
 
     Outputs:
-        - **y** (Tensor) - Upsampled output with the same data type as `x`.
-          Tensor of shape :math:`(N, C, D_{out}, H_{out}, W_{out})`.
+        - **y** (Tensor) - Upsampled output with the same data type as `x`, whose shape is
+          :math:`(N, C, D_{out}, H_{out}, W_{out})`.
 
     Raises:
-        TypeError: When `output_size` is not None and `output_size` is not list[int] or tuple[int].
-        TypeError: When `scales` is not None and `scales` is not list[float] or tuple[float].
+        TypeError: When `output_size` is not ``None`` and `output_size` is not list[int] or tuple[int].
+        TypeError: When `scales` is not ``None`` and `scales` is not list[float] or tuple[float].
         TypeError: If dtype of `x` is not in [float16, float32, float64].
         TypeError: If type of `align_corners` is not bool.
-        ValueError: If any value of `output_size` is negative or zero when `output_size` is not empty.
-        ValueError: If any value of `scales` is negative or zero when `scales` is not empty.
+        ValueError: If any value of `output_size` is negative when `output_size` is not ``None``.
+        ValueError: If any value of `scales` is negative when `scales` is not ``None``.
         ValueError: If shape of `x` is not 5D.
         ValueError: If none of `scales` and `output_size` is specified or both specified.
         ValueError: If size of `scales` is not equal 3 when `scales` is specified.
         ValueError: If size of `output_size` is not equal 3 when `output_size` is specified.
 
     Supported Platforms:
-
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> net = ops.UpsampleTrilinear3D(output_size=[4, 64, 48])
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> net = ops.UpsampleTrilinear3D()
         >>> in_x = Tensor(input_data=np.random.randn(2, 3, 4, 512, 256))
-        >>> out = net(in_x)
+        >>> output_size=[4, 64, 48]
+        >>> out = net(in_x, output_size, None)
         >>> print(out.shape)
         (2, 3, 4, 64, 48)
         >>>
-        >>> net = ops.UpsampleTrilinear3D(output_size=[2, 4, 4])
+        >>> net = ops.UpsampleTrilinear3D()
         >>> in_x = Tensor(np.arange(1, 5, dtype=np.float32).reshape((1, 1, 1, 2, 2)))
-        >>> out = net(in_x)
+        >>> output_size=[2, 4, 4]
+        >>> out = net(in_x, output_size, None)
         >>> print(out)
         [[[[[1.   1.25 1.75 2.  ]
             [1.5  1.75 2.25 2.5 ]
             [2.5  2.75 3.25 3.5 ]
             [3.   3.25 3.75 4.  ]]
-
            [[1.   1.25 1.75 2.  ]
             [1.5  1.75 2.25 2.5 ]
             [2.5  2.75 3.25 3.5 ]
@@ -3885,23 +3924,11 @@ class UpsampleTrilinear3D(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, output_size=None, scales=None, align_corners=False):
+    def __init__(self, align_corners=False):
         """Initialize UpsampleTrilinear3D."""
-        self.init_prim_io_names(inputs=['x'], outputs=['y'])
-        self.output_size = [] if output_size is None else output_size
-        self.scales = [] if scales is None else scales
+        self.init_prim_io_names(inputs=['x', 'output_size', 'scales'], outputs=['y'])
         self.align_corners = align_corners
-
-        validator.check_value_type("output_size", self.output_size, [list, tuple], self.name)
-        validator.check_value_type("scales", self.scales, [list, tuple], self.name)
         validator.check_bool(self.align_corners, "align_corners", self.name)
-        if len(self.output_size) == 3:
-            validator.check_positive_int_sequence(self.output_size, "output_size", self.name)
-        if len(self.scales) == 3:
-            validator.check_positive_float_sequence(self.scales, "scales", self.name)
-
-        self.add_prim_attr('output_size', self.output_size)
-        self.add_prim_attr('scales', self.scales)
         self.add_prim_attr('align_corners', self.align_corners)
 
 
@@ -4215,6 +4242,8 @@ class LSTM(Primitive):
         ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input_size = 10
         >>> hidden_size = 2
         >>> num_layers = 1
@@ -4378,6 +4407,9 @@ class BCEWithLogitsLoss(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> logits = Tensor(np.array([[-0.8, 1.2, 0.7], [-0.1, -0.4, 0.7]]), mindspore.float32)
         >>> label = Tensor(np.array([[0.3, 0.8, 1.2], [-0.6, 0.1, 2.2]]), mindspore.float32)
         >>> weight = Tensor(np.array([1.0, 1.0, 1.0]), mindspore.float32)
@@ -4425,6 +4457,9 @@ class Pad(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
         >>> pad_op = ops.Pad(((1, 2), (2, 1)))
         >>> output = pad_op(input_x)
@@ -5571,6 +5606,9 @@ class KLDivLoss(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, nn, ops
         >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super(Net, self).__init__()
@@ -5653,6 +5691,9 @@ class BinaryCrossEntropy(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, nn, ops
         >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super(Net, self).__init__()
@@ -7020,6 +7061,9 @@ class Dropout(PrimitiveWithCheck):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> dropout = ops.Dropout(keep_prob=0.5)
         >>> x = Tensor(np.ones([1, 2, 3, 4, 5]), mindspore.float32)
         >>> output, mask = dropout(x)
@@ -7078,6 +7122,9 @@ class Dropout2D(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> dropout = ops.Dropout2D(keep_prob=0.5)
         >>> x = Tensor(np.ones([2, 1, 2, 3]), mindspore.float32)
         >>> output, mask = dropout(x)
@@ -7127,6 +7174,9 @@ class Dropout3D(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> dropout = ops.Dropout3D(keep_prob=0.5)
         >>> x = Tensor(np.ones([2, 1, 2, 1, 2]), mindspore.float32)
         >>> output, mask = dropout(x)
@@ -7194,6 +7244,9 @@ class CTCLoss(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[[0.3, 0.6, 0.6],
         ...                       [0.4, 0.3, 0.9]],
         ...
@@ -7259,6 +7312,9 @@ class CTCGreedyDecoder(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> inputs = Tensor(np.array([[[0.6, 0.4, 0.2], [0.8, 0.6, 0.3]],
         ...                           [[0.0, 0.6, 0.0], [0.5, 0.4, 0.5]]]), mindspore.float32)
         >>> sequence_length = Tensor(np.array([2, 2]), mindspore.int32)
@@ -7420,6 +7476,8 @@ class DynamicRNN(Primitive):
         ``Ascend``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.random.rand(2, 16, 64).astype(np.float16))
         >>> w = Tensor(np.random.rand(96, 128).astype(np.float16))
         >>> b = Tensor(np.random.rand(128).astype(np.float16))
@@ -7559,6 +7617,8 @@ class DynamicGRUV2(Primitive):
         ``Ascend``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.random.rand(2, 8, 64).astype(np.float16))
         >>> weight_i = Tensor(np.random.rand(64, 48).astype(np.float16))
         >>> weight_h = Tensor(np.random.rand(16, 48).astype(np.float16))
@@ -7679,6 +7739,9 @@ class LRN(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[[[0.1], [0.2]],
         ...                       [[0.3], [0.4]]]]), mindspore.float32)
         >>> lrn = ops.LRN()
@@ -7778,6 +7841,9 @@ class AvgPool3D(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
+        >>> import numpy as np
         >>> x = Tensor(np.arange(1 * 2 * 2 * 2 * 3).reshape((1, 2, 2, 2, 3)), mindspore.float16)
         >>> avg_pool3d = ops.AvgPool3D(kernel_size=2, strides=1, pad_mode="valid")
         >>> output = avg_pool3d(x)
@@ -7950,6 +8016,9 @@ class Conv3D(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.ones([16, 3, 10, 32, 32]), mindspore.float16)
         >>> weight = Tensor(np.ones([32, 3, 4, 3, 3]), mindspore.float16)
         >>> conv3d = ops.Conv3D(out_channel=32, kernel_size=(4, 3, 3))
@@ -8287,6 +8356,9 @@ class CTCLossV2(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> from mindspore import dtype as mstype
         >>> log_probs = Tensor(np.array([[[0.3, 0.6, 0.6]],
         ...                              [[0.9, 0.4, 0.2]]]).astype(np.float32))
         >>> targets = Tensor(np.array([[0, 1]]), mstype.int32)
@@ -8464,6 +8536,9 @@ class Conv3DTranspose(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> dout = Tensor(np.ones([32, 16, 10, 32, 32]), mindspore.float16)
         >>> weight = Tensor(np.ones([16, 3, 4, 6, 2]), mindspore.float16)
         >>> conv3d_transpose = ops.Conv3DTranspose(in_channel=16, out_channel=3, kernel_size=(4, 6, 2))
@@ -9335,6 +9410,129 @@ class ApplyAdamWithAmsgrad(Primitive):
         self.add_prim_attr("side_effect_mem", True)
 
 
+class ApplyAdamWithAmsgradV2(Primitive):
+    r"""
+    Update var according to the Adam algorithm.
+
+    .. math::
+        \begin{array}{l1} \\
+            lr_t:=learning\_rate*\sqrt{1-\beta_2^t}/(1-\beta_1^t) \\
+            m_t:=\beta_1*m_{t-1}+(1-\beta_1)*g \\
+            v_t:=\beta_2*v_{t-1}+(1-\beta_2)*g*g \\
+            \hat v_t:=\max(\hat v_{t-1}, v_t) \\
+            var:=var-lr_t*m_t/(\sqrt{\hat v_t}+\epsilon) \\
+        \end{array}
+
+    The inputs `var`, `m`, `v`, `vhat`, and `grad` are consistent with implicit type conversion rules,
+    which ensure that the data types are the same. If they have different data types, the lower precision data type
+    will be converted to the data type with relatively higher precision.
+
+    The inputs `beta1_power`, `beta1`, `beta2`, and `epsilon` are consistent with implicit type conversion rules,
+    which ensure that the data types are the same. If they have different data types, the lower precision data type
+    will be converted to the data type with relatively higher precision.
+
+    There is no implicit type conversion rule between `var` and `beta1_power`. The type conversion rules
+    for `var` and `beta1_power` are independent of each other.
+
+    Args:
+        use_locking (bool): If ``True`` , updating of the `var`, `m`, and `v` tensors will
+            be protected by a lock; Otherwise the behavior is undefined, but may exhibit less contention.
+            Default: ``False`` .
+
+    Inputs:
+        - **var** (Parameter) - Variable to be updated. The data type can be float16 or float32.
+        - **m** (Parameter) - The 1st moment vector in the updating formula,
+          the shape and data type value should be the same as `var`.
+        - **v** (Parameter) - The 2nd moment vector in the updating formula,
+          the shape and data type value should be the same as `var`.
+        - **vhat** (Parameter) - :math:`\hat v_t` in the updating formula,
+          the shape and data type value should be the same as `var`.
+        - **beta1_power** (Union[float, Tensor]) - :math:`beta_1^t(\beta_1^{t})` in the updating formula,
+          with float16 or float32 data type.
+        - **beta2_power** (Union[float, Tensor]) - :math:`beta_2^t(\beta_2^{t})` in the updating formula,
+          with float16 or float32 data type.
+        - **lr** (Union[float, Tensor]) - Learning rate, with float16 or float32 data type.
+        - **beta1** (Union[float, Tensor]) - Exponential decay rate of the first moment.
+          The data type can be float16 or float32.
+        - **beta2** (Union[float, Tensor]) - Exponential decay rate of the second moment.
+          The data type can be float16 or float32.
+        - **epsilon (Union[float, Tensor]) - A value added to the denominator to ensure numerical stability.
+          The data type can be float16 or float32.
+        - **grad** (Tensor) - The gradient, has the same shape and data type as `var`.
+
+    Outputs:
+        Tuple of 4 Tensors, the updated parameters.
+
+        - **var** (Tensor) - The same shape and data type as `var`.
+        - **m** (Tensor) - The same shape and data type as `m`.
+        - **v** (Tensor) - The same shape and data type as `v`.
+        - **vhat** (Tensor) - The same shape and data type as `vhat`.
+
+    Raises:
+        TypeError: If `var`, `m`, `v`, `vhat` is not a Parameter.
+        TypeError: If dtype of `var`, `m`, `v`, `vhat`, `beta1_power`, `beta2_power`,
+            `lr`, `beta1` , `beta2` , `epsilon` or `grad` is not float32 or float16.
+        RuntimeError: If the data type of `var`, `m`, `v` , `vhat` and `grad` conversion of Parameter is not supported.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+    >>> import mindspore as ms
+    >>> import mindspore.ops as ops
+    >>> import mindspore.nn as nn
+    >>> from mindspore import dtype as mstype
+    >>> from mindspore import Tensor, Parameter
+    >>> import numpy as np
+    >>> class ApplyAdamWithAmsgradNet(nn.Cell):
+    ...     def __init__(self, use_locking=False):
+    ...         super(ApplyAdamWithAmsgradNet, self).__init__()
+    ...         self.apply_adam_with_amsgrad = ops.ApplyAdamWithAmsgradV2(use_locking)
+    ...         self.var = Parameter(Tensor(np.array([[0.2, 0.2], [0.2, 0.2]]).astype(np.float32)), name="var")
+    ...         self.m = Parameter(Tensor(np.array([[0.1, 0.2], [0.4, 0.3]]).astype(np.float32)), name="m")
+    ...         self.v = Parameter(Tensor(np.array([[0.2, 0.1], [0.3, 0.4]]).astype(np.float32)), name="v")
+    ...         self.vhat = Parameter(Tensor(np.array([[0.1, 0.2], [0.6, 0.2]]).astype(np.float32)), name="vhat")
+    ...         self.beta1 = 0.8
+    ...         self.beta2 = 0.999
+    ...         self.epsilon = 1e-8
+    ...         self.beta1_power = 0.9
+    ...         self.beta2_power = 0.999
+    ...         self.lr = 0.01
+    ...
+    ...     def construct(self, grad):
+    ...         out = self.apply_adam_with_amsgrad(self.var, self.m, self.v, self.vhat,
+    ...                                            self.beta1_power, self.beta2_power, self.lr, self.beta1, self.beta2,
+    ...                                            self.epsilon, grad)
+    ...         return out
+    >>> net = ApplyAdamWithAmsgradNet()
+    >>> grad = Tensor(np.array([[0.4, 0.2], [0.2, 0.3]]).astype(np.float32))
+    >>> output = net(grad)
+    >>> print(net.var.asnumpy())
+    [[0.19908068 0.1985858 ]
+    [0.19844867 0.19849943]]
+    """
+
+    __mindspore_signature__ = (
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('m', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('v', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('vhat', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('beta1_power', dtype=sig.sig_dtype.T1),
+        sig.make_sig('beta2_power', dtype=sig.sig_dtype.T2),
+        sig.make_sig('lr', dtype=sig.sig_dtype.T3),
+        sig.make_sig('beta1', dtype=sig.sig_dtype.T1),
+        sig.make_sig('beta2', dtype=sig.sig_dtype.T1),
+        sig.make_sig('epsilon', dtype=sig.sig_dtype.T1),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T)
+    )
+
+    @prim_attr_register
+    def __init__(self, use_locking=False):
+        """Initialize ApplyAdamWithAmsgradv2"""
+        validator.check_value_type("use_locking", use_locking, [bool], self.name)
+        self.add_prim_attr("side_effect_mem", True)
+
+
 class GridSampler3D(Primitive):
     """
     Given an input and a grid, the output is calculated using the input values
@@ -9369,6 +9567,8 @@ class GridSampler3D(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> gridsampler = ops.GridSampler3D(interpolation_mode='bilinear', padding_mode='zeros', align_corners=True)
         >>> input_x = Tensor(np.arange(32).reshape((2, 2, 2, 2, 2)).astype(np.float32))
         >>> grid = Tensor(np.arange(-0.2, 1, 0.1).reshape((2, 2, 1, 1, 3)).astype(np.float32))
@@ -9989,6 +10189,8 @@ class GridSampler2D(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> gridsampler = ops.GridSampler2D(interpolation_mode='bilinear', padding_mode='zeros', align_corners=True)
         >>> input_x = Tensor(np.arange(16).reshape((2, 2, 2, 2)).astype(np.float32))
         >>> grid = Tensor(np.arange(-9, 9, 0.5).reshape((2, 3, 3, 2)).astype(np.float32))
@@ -10065,44 +10267,43 @@ class UpsampleNearest3D(Primitive):
     This operator scale up the volumetric input with specified `output_size` or `scales` factors, using nearest
     neighbor algorithm.
 
-    One of `output_size` or `scales` must be given, and cannot specify both.
-
-    Args:
-        output_size (Union[tuple[int], list[int]], optional): A tuple or list of int
-            specifying the output volumetric size.
-            Default: ``None`` .
-        scales (Union[tuple[float], list[float]], optional): A tuple or list of float
-            specifying the upsampling factors.
-            Default: ``None`` .
+    One of `output_size` or `scales` must be given, and can not be specified both.
 
     Inputs:
-        - **x** (Tensor) - 5D tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`. Must be one of the
-          following types: [float16, float32, float64].
+        - **x** (Tensor) - 5D tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`.
+          Supporting types: [float16, float32, float64].
+        - **output_size** (Union[tuple[int], list[int]]): A tuple or list of int specifying the output volumetric size.
+          Default: ``None``.
+        - **scales** (Union[tuple[float], list[float]]): A tuple or list of float specifying the upsampling factors.
+          Default: ``None``.
 
     Outputs:
-        - **y** (Tensor) - Upsampled output with the same data type as `x`.
-          Tensor of shape :math:`(N, C, D_{out}, H_{out}, W_{out})`.
+        - **y** (Tensor) - Upsampled output with the same type as `x` , whose shape is
+          :math:`(N, C, D_{out}, H_{out}, W_{out})`.
 
     Raises:
-        TypeError: When `output_size` is not None and `output_size` is not list[int] or tuple[int].
-        TypeError: When `scales` is not None and `scales` is not list[float] or tuple[float].
-        TypeError: If dtype of `x` is not int [float16, float32, float64].
-        ValueError: If any value of `output_size` is negative or zero when `output_size` is not empty.
-        ValueError: If any value of `scales` is negative or zero when `scales` is not empty.
+        TypeError: When `output_size` is not ``None`` and `output_size` is not list[int] or tuple[int].
+        TypeError: When `scales` is not ``None`` and `scales` is not list[float] or tuple[float].
+        TypeError: If dtype of `x` is not int [uint8, float16, float32, float64].
+        ValueError: If any value of `output_size` is negative when `output_size` is not ``None``.
+        ValueError: If any value of `scales` is negative when `scales` is not ``None``.
         ValueError: If shape of `x` is not 5D.
         ValueError: If none of `scales` and `output_size` is specified or both specified.
         ValueError: If size of `scales` is not equal 3 when `scales` is specified.
         ValueError: If size of `output_size` is not equal 3 when `output_size` is specified.
 
     Supported Platforms:
-
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> from mindspore import dtype as mstype
         >>> x = Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
         ...       .reshape([1, 1, 2, 2, 4]), mstype.float32)
         >>> output_size = [3, 4, 5]
-        >>> net = ops.UpsampleNearest3D(output_size = output_size)
-        >>> output = net(x)
+        >>> net = ops.UpsampleNearest3D()
+        >>> output = net(x, output_size, None)
         >>> print(output)
         [[[[[ 1.  1.  2.  3.  4.]
             [ 1.  1.  2.  3.  4.]
@@ -10119,21 +10320,9 @@ class UpsampleNearest3D(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, output_size=None, scales=None):
+    def __init__(self):
         """Initialize UpsampleNearest3D."""
-        self.init_prim_io_names(inputs=['x'], outputs=['y'])
-        if output_size is None:
-            output_size = []
-        if scales is None:
-            scales = []
-        validator.check_value_type('output_size', output_size, [tuple, list], self.name)
-        for item in output_size:
-            validator.check_int(item, 0, validator.GT, 'output_size_item', self.name)
-        validator.check_value_type('scales', scales, [tuple, list], self.name)
-        for item in scales:
-            validator.check_float(item, 0, validator.GT, 'scales_item', self.name)
-        self.add_prim_attr('output_size', output_size)
-        self.add_prim_attr('scales', scales)
+        self.init_prim_io_names(inputs=['x', 'output_size', 'scales'], outputs=['y'])
 
 
 class SparseApplyAdagradDA(Primitive):
@@ -10732,12 +10921,15 @@ class MaxPoolWithArgmaxV2(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.arange(20 * 16 * 50 * 32).reshape((20, 16, 50, 32)), mindspore.float32)
         >>> maxpool_arg_v2_op = ops.MaxPoolWithArgmaxV2(kernel_size=(3, 2), strides=(2, 1))
         >>> output_tensor, argmax = maxpool_arg_v2_op(x)
         >>> print(output_tensor.shape)
         (20, 16, 24, 31)
-        >>> pirnt(argmax.shape)
+        >>> print(argmax.shape)
         (20, 16, 24, 31)
     """
 
@@ -10768,3 +10960,52 @@ class MaxPoolWithArgmaxV2(Primitive):
         self.add_prim_attr("pads", self.pads)
         self.add_prim_attr("dilation", self.dilation)
         self.add_prim_attr("ceil_mode", self.ceil_mode)
+
+
+class Dense(Primitive):
+    r"""
+    The dense connected fusion operator.
+
+    Applies dense connected operator for the input. The implement of the operation is as:
+
+    .. math::
+        \text{output} = \text{x} * \text{w} + \text{b},
+
+    where :math:`x` is the input tensor, :math:`\text{w}` is a weight matrix with the same data type as the :math:`x` ,
+    and :math:`\text{b}` is a bias vector with the same data type as the :math:`x` (only if has_bias is True).
+
+    Args:
+        has_bias (bool): Specifies whether the layer uses a bias vector :math:`\text{b}`. Default: True.
+
+    Inputs:
+        - **x** (Union[Tensor, Parameter]) - The input tensor with data type of float16, float32 or float64.
+        - **w** (Union[Tensor, Parameter]) - The weight tensor with data type of float16, float32 or float64.
+        - **b** (Union[Tensor, Parameter]) - The bias tensor with data type of float16, float32 or float64.
+
+    Outputs:
+        Tensor of shape :math:`(*x.shape[:-1], w.shape[0])`.
+
+    Raises:
+        TypeError: If `has_bias` is not a bool.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> from mindspore.ops.operations import nn_ops
+        >>> x = Tensor(np.random.random((4, 5, 6, 7)).astype(np.float32))
+        >>> weight = Parameter(np.random.random((6, 7)).astype(np.float32))
+        >>> bias = Parameter(np.random.random((6,)).astype(np.float32))
+        >>> dense = nn_ops.Dense()
+        >>> output = dense(x, weight, bias)
+        >>> print(output.shape)
+        (4, 5, 6, 6)
+    """
+
+    @prim_attr_register
+    def __init__(self, has_bias=True):
+        """Initialize Dense."""
+        self.init_prim_io_names(inputs=['x', 'w', 'b'], outputs=["output"])
+        self.has_bias = has_bias
+        self.has_bias = validator.check_bool(has_bias, "has_bias", "Dense")
+        self.add_prim_attr("has_bias", self.has_bias)

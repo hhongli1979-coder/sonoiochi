@@ -46,13 +46,13 @@ using TensorIdWithOpInfo = mindspore::HashMap<std::string, std::pair<std::string
 using OpInfoWithTensorObject = std::map<std::string, std::vector<std::pair<size_t, tensor::TensorPtr>>>;
 using CellIdWithBackwardHookOp = mindspore::HashMap<std::string, std::vector<AnfNodePtr>>;
 
-struct GraphInfo {
+struct PyNGraphInfo {
   OrderedMap<std::string, ParameterPtr> input_params;   // Hold input parameters
   OrderedMap<std::string, ParameterPtr> weight_params;  // Hold weights parameters
   // Hold op op output or combination of output
   mindspore::HashMap<std::string, std::pair<AnfNodePtr, std::vector<int64_t>>> node_map;
 };
-using GraphInfoPtr = std::shared_ptr<GraphInfo>;
+using GraphInfoPtr = std::shared_ptr<PyNGraphInfo>;
 
 class TopCellInfo {
  public:
@@ -114,8 +114,8 @@ class TopCellInfo {
     MS_EXCEPTION_IF_NULL(auto_grad_cell_ptr_);
     return auto_grad_cell_ptr_;
   }
-  void set_auto_grad_cell_ptr(const autograd::AutoGradCellImplPtr &auto_grad_cell_ptr) {
-    auto_grad_cell_ptr_ = auto_grad_cell_ptr;
+  void set_auto_grad_cell_ptr(autograd::AutoGradCellImplPtr &&auto_grad_cell_ptr) {
+    auto_grad_cell_ptr_ = std::move(auto_grad_cell_ptr);
   }
   inline const TensorIdWithOpInfo &id_with_op_info() const { return id_with_op_info_; }
   void SetIdWithOpInfo(const ValuePtr &v, const std::string &op_info, size_t out_index);
@@ -146,7 +146,13 @@ class TopCellInfo {
   void UpdateTopCellInfo(bool forward_already_run, bool need_compile_graph, bool vm_compile);
   void ClearDeviceMemory() const;
   void Clear();
-
+  inline void AddParamGradInfo(const tensor::TensorPtr &param, const AutoGradMetaDataPtr &auto_grad_meta_data) {
+    param_grad_info_[param->id()] = std::make_pair(param, auto_grad_meta_data);
+  }
+  void ClearParamGradInfo() { param_grad_info_.clear(); }
+  const OrderedMap<std::string, std::pair<tensor::TensorPtr, AutoGradMetaDataPtr>> &param_grad_info() const {
+    return param_grad_info_;
+  }
   inline bool use_dynamic_shape_process() const { return use_dynamic_shape_process_; }
   inline void set_use_dynamic_shape_process(bool use_dynamic_shape_process) {
     use_dynamic_shape_process_ = use_dynamic_shape_process;
@@ -188,6 +194,7 @@ class TopCellInfo {
   TensorIdWithOpInfo id_with_op_info_;
   OpInfoWithTensorObject op_info_with_tensor_object_;
   mindspore::HashMap<size_t, size_t> cnode_hash_with_op_index_;
+  OrderedMap<std::string, std::pair<tensor::TensorPtr, AutoGradMetaDataPtr>> param_grad_info_;
   bool use_dynamic_shape_process_{false};
 };
 using TopCellInfoPtr = std::shared_ptr<TopCellInfo>;

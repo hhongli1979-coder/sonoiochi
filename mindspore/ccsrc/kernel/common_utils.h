@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_KERNEL_COMMON_UTILS_H_
 
 #include <dirent.h>
+#include <sstream>
 #include <limits>
 #include <functional>
 #include <memory>
@@ -25,7 +26,6 @@
 #include <map>
 #include <set>
 #include <string>
-#include <sstream>
 #include <algorithm>
 #include <vector>
 #include <utility>
@@ -41,7 +41,6 @@
 namespace mindspore {
 namespace kernel {
 constexpr auto kAkgKernelMeta = "akg_kernel_meta/";
-constexpr auto kBishengKernelMeta = "bisheng_kernel_meta/";
 constexpr auto kProcessorAiCore = "aicore";
 constexpr auto kProcessorAiCpu = "aicpu";
 constexpr auto kProcessorCuda = "cuda";
@@ -229,6 +228,16 @@ inline T ComputeScales(const double &scale, const size_t &input_size, const size
   return 0;
 }
 
+template <typename T>
+inline T ComputeScalesBackward(const double scale, const int64_t src_size, const int64_t dst_size) {
+  if (scale > 0.) {
+    return static_cast<T>(scale);
+  } else if (dst_size > 0) {
+    return static_cast<T>(src_size) / dst_size;
+  }
+  return 0;
+}
+
 inline size_t NearestNeighborSourceIndex(const float &scale, const size_t &dst_index, const size_t &input_size) {
   size_t src_index = std::min(static_cast<size_t>(floorf(dst_index * scale)), input_size - 1);
   return src_index;
@@ -271,6 +280,29 @@ inline T AreaPixelComputeSourceIndex(T scale, int64_t dst_index, bool align_corn
     T src_idx = scale * (dst_index + 0.5) - 0.5;
     return src_idx < zero ? zero : src_idx;
   }
+}
+
+template <typename T>
+inline T DataIndexInit(const T *offset) {
+  return *offset;
+}
+
+template <typename T, typename... Args>
+inline T DataIndexInit(T *offset, T *x, const T *X, Args &&... args) {
+  auto off = DataIndexInit(offset, std::forward<Args>(args)...);
+  *x = off % *X;
+  return off / *X;
+}
+
+inline bool DataIndexStep() { return true; }
+
+template <typename T, typename... Args>
+inline bool DataIndexStep(T *x, const T *X, Args &&... args) {
+  if (DataIndexStep(std::forward<Args>(args)...)) {
+    *x = ((*x + 1) == *X) ? 0 : (*x + 1);
+    return *x == 0;
+  }
+  return false;
 }
 
 template <typename T>
@@ -404,7 +436,6 @@ BACKEND_EXPORT KernelAttr GetKernelAttrFromNode(const AnfNodePtr &kernel_node);
 BACKEND_EXPORT bool IsFoldKernelBuildInfo(const KernelBuildInfoPtr &kernel_build_info);
 
 struct KernelArgs {
-  BaseOperatorPtr op;
   std::vector<KernelTensorPtr> inputs;
   std::vector<KernelTensorPtr> outputs;
   std::map<uint32_t, tensor::TensorPtr> depend_tensor_map;  // dynamic shape kernel may need this map
@@ -412,7 +443,7 @@ struct KernelArgs {
   constexpr static char key[] = "KernelArgs";
 };
 BACKEND_EXPORT KernelArgs AbstractArgsFromCNode(const CNodePtr &cnode, bool is_without_operator = false);
-
+BACKEND_EXPORT BaseOperatorPtr CreateOperatorByCNode(const CNodePtr &cnode);
 BACKEND_EXPORT KernelAttr GetKernelAttrFromTensors(const std::vector<KernelTensorPtr> &inputs,
                                                    const std::vector<KernelTensorPtr> &outputs);
 void SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel, const std::vector<KernelAttr> &apply_kernel_attrs);

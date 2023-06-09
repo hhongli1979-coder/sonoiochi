@@ -60,7 +60,7 @@ abstract::BaseShapePtr GetValidShapeFromAbstract(const abstract::AbstractBasePtr
   } else if (abs->isa<abstract::AbstractScalar>()) {
     res_shape = std::make_shared<abstract::Shape>(ShapeVector{});
   } else {
-    MS_EXCEPTION(TypeError) << "The abstract must be a Scalar or Tensor, but got " << abs->ToString();
+    MS_INTERNAL_EXCEPTION(TypeError) << "The abstract must be a Scalar or Tensor, but got " << abs->ToString();
   }
   return res_shape;
 }
@@ -129,41 +129,6 @@ void AdditionalAttrProcess(const ops::PrimitiveCPtr &primc, const CNodePtr &cnod
   (void)primc->SetAttrs(additional_attrs);
 }
 
-inline BaseOperatorPtr CreateOperatorByCNode(const CNodePtr &cnode) {
-  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  MS_EXCEPTION_IF_NULL(prim);
-  auto kernel_name = prim->name();
-  auto ori_kernel_name = kernel_name;
-  if (prim->HasAttr(kAttrMeOpName)) {
-    ori_kernel_name = GetValue<std::string>(prim->GetAttr(kAttrMeOpName));
-  }
-  // Create PrimtiveC from map and create BaseOperator.
-  ops::PrimitiveCPtr primc_ptr = nullptr;
-  static auto primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
-  if (primc_fns.find(ori_kernel_name) != primc_fns.end()) {
-    primc_ptr = primc_fns[ori_kernel_name]();
-    (void)primc_ptr->SetAttrs(prim->attrs());
-    AdditionalAttrProcess(primc_ptr, cnode);
-  }
-
-  if (!primc_ptr) {
-    MS_LOG(ERROR) << "Get primtive c failed, node name: " << cnode->DebugString() << ", ori name: " << ori_kernel_name
-                  << ", key name: " << kernel_name;
-  }
-  MS_EXCEPTION_IF_NULL(primc_ptr);
-
-  static auto operator_fns = ops::OperatorRegister::GetInstance().GetOperatorMap();
-  if (operator_fns.find(ori_kernel_name) == operator_fns.end()) {
-    MS_LOG(EXCEPTION) << "Cannot create BaseOperator for " << ori_kernel_name;
-  }
-  auto base_operator = operator_fns[ori_kernel_name](primc_ptr);
-  MS_EXCEPTION_IF_NULL(base_operator);
-  if (ori_kernel_name != kernel_name) {
-    base_operator->GetPrim()->set_name(kernel_name);
-  }
-  return base_operator;
-}
-
 bool CheckRealTupleFromCNode(const std::vector<mindspore::kernel::KernelObjectType> &input_obj_types,
                              const size_t input_idx) {
   // if input_obj_types is empty, regard it as a Tensor by default.
@@ -230,8 +195,8 @@ std::pair<MatrixDiag::Alignment, MatrixDiag::Alignment> GetAlignments(const std:
 
   auto alignment_iter = AlignmentMap.find(alignment);
   if (alignment_iter == AlignmentMap.end()) {
-    MS_LOG(EXCEPTION) << "For  current kernel, input alignment is invalid: " << alignment
-                      << ". please limit it to {RIGHT_LEFT, LEFT_RIGHT, RIGHT_RIGHT, LEFT_LEFT}";
+    MS_LOG(INTERNAL_EXCEPTION) << "For  current kernel, input alignment is invalid: " << alignment
+                               << ". please limit it to {RIGHT_LEFT, LEFT_RIGHT, RIGHT_RIGHT, LEFT_LEFT}";
   }
   return alignment_iter->second;
 }
@@ -560,7 +525,7 @@ bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const OpIn
   }
   if (inputs.size() > 0) {
     if (inputs[0] == nullptr) {
-      MS_LOG(EXCEPTION) << "Inputs[0] is nullptr. Op name: " << op_name;
+      MS_LOG(INTERNAL_EXCEPTION) << "Inputs[0] is nullptr. Op name: " << op_name;
     }
     size_t kernel_info_cnt = inputs[0]->dtypes().size();
     for (size_t j = 0; j < kernel_info_cnt; j++) {
@@ -584,7 +549,7 @@ bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const OpIn
     }
   } else if (outputs.size() > 0) {
     if (outputs[0] == nullptr) {
-      MS_LOG(EXCEPTION) << "Outputs[0] is nullptr. Op name: " << op_name;
+      MS_LOG(INTERNAL_EXCEPTION) << "Outputs[0] is nullptr. Op name: " << op_name;
     }
     size_t kernel_info_cnt = outputs[0]->dtypes().size();
     for (size_t j = 0; j < kernel_info_cnt; j++) {
@@ -772,8 +737,8 @@ bool IsWeightBoundary(const AnfNodePtr &node) {
 
 std::vector<int64_t> GetReduceAttrAxis(const CNodePtr &cnode) {
   if (common::AnfAlgo::GetInputTensorNum(cnode) != 1 || AnfAlgo::GetOutputElementNum(cnode) != 1) {
-    MS_LOG(EXCEPTION) << "The reduce node [" << cnode->DebugString() << "] is not single input or single output."
-                      << trace::DumpSourceLines(cnode);
+    MS_LOG(INTERNAL_EXCEPTION) << "The reduce node [" << cnode->DebugString()
+                               << "] is not single input or single output." << trace::DumpSourceLines(cnode);
   }
   auto primitive = common::AnfAlgo::GetCNodePrimitive(cnode);
   MS_EXCEPTION_IF_NULL(primitive);
@@ -1922,10 +1887,32 @@ std::string GetFormatFromEnumToStr(Format format) {
 
 KernelArgs AbstractArgsFromCNode(const CNodePtr &cnode, bool is_without_operator) {
   MS_EXCEPTION_IF_NULL(cnode);
-  BaseOperatorPtr base_operator = is_without_operator ? nullptr : CreateOperatorByCNode(cnode);
   auto [input_tensors, output_tensors] = AbstractInOutFromCNode(cnode);
-  KernelArgs args = {base_operator, input_tensors, output_tensors};
+  KernelArgs args = {input_tensors, output_tensors};
   return args;
+}
+
+BaseOperatorPtr CreateOperatorByCNode(const CNodePtr &cnode) {
+  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+  if (prim == nullptr) {
+    return nullptr;
+  }
+  auto kernel_name = prim->name();
+  MS_LOG(INFO) << "Create operator " << kernel_name;
+  auto ori_kernel_name = kernel_name;
+  if (prim->HasAttr(kAttrMeOpName)) {
+    ori_kernel_name = GetValue<std::string>(prim->GetAttr(kAttrMeOpName));
+  }
+  AdditionalAttrProcess(prim, cnode);
+
+  static auto operator_fns = ops::OperatorRegister::GetInstance().GetOperatorMap();
+  auto it = operator_fns.find(ori_kernel_name);
+  if (it == operator_fns.end()) {
+    MS_LOG(INFO) << "Cannot create BaseOperator for " << ori_kernel_name;
+    return nullptr;
+  }
+  auto base_operator = it->second(prim);
+  return base_operator;
 }
 
 KernelAttr GetKernelAttrFromTensors(const std::vector<KernelTensorPtr> &inputs,
@@ -2019,7 +2006,7 @@ void SetInputsByConstInputs(const CNodePtr &node, std::map<uint32_t, tensor::Ten
       MS_EXCEPTION_IF_NULL(inputs_tensor_map);
       auto ret2 = inputs_tensor_map->try_emplace(i, out_tensor);
       if (!ret2.second) {
-        MS_LOG(EXCEPTION) << "Insert map failed.";
+        MS_LOG(INTERNAL_EXCEPTION) << "Insert map failed.";
       }
     }
   }
@@ -2054,7 +2041,6 @@ void SetArgsToCNode(const CNodePtr &cnode, const KernelArgs &args) {
   }
   dst->inputs = args.inputs;
   dst->outputs = args.outputs;
-  dst->op = args.op;
   dst->depend_tensor_map = args.depend_tensor_map;
 }
 
@@ -2076,6 +2062,10 @@ void UpdateNodeShape(const CNodePtr &cnode) {
   for (size_t i = 0; i < output_num; ++i) {
     MS_EXCEPTION_IF_NULL(output_tensor[i]);
     auto out_shape = output_tensor[i]->GetShapeVector();
+    if (std::any_of(out_shape.begin(), out_shape.end(), [](int64_t dim) { return dim < 0; })) {
+      MS_LOG(ERROR) << "Retrieve invalid output shape " << out_shape;
+      return;
+    }
     (void)shapes.emplace_back(std::move(out_shape));
     (void)type_ids.emplace_back(output_tensor[i]->GetDtype());
   }

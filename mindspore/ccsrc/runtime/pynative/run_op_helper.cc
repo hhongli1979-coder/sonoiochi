@@ -160,7 +160,7 @@ void CopyTensorDataToDevice(const tensor::TensorPtr &tensor, const AnfNodePtr &n
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-  MS_EXCEPTION_IF_NULL(device_address);
+  MS_EXCEPTION_IF_CHECK_FAIL(device_address != nullptr, "Tensor device address is nullptr, id is " + tensor->id());
   if ((device_address->GetPtr() == nullptr) &&
       (!device_context->device_res_manager_->AllocateMemory(device_address.get()))) {
     MS_LOG(EXCEPTION) << "Allocate memory failed";
@@ -532,7 +532,7 @@ void ResizeNodeInput(const CNodePtr &kernel) {
   MS_EXCEPTION_IF_NULL(kernel_mod);
   auto args = kernel::GetArgsFromCNode(kernel);
   MS_EXCEPTION_IF_NULL(args);
-  if (kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map) ==
+  if (kernel_mod->Resize(args->inputs, args->outputs, args->depend_tensor_map) ==
       static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
     MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
   }
@@ -582,7 +582,7 @@ device::DeviceAddressPtr CreateTensorDeviceAddressWithTensorAndCachedInfo(
   auto format = cached_device_address->format();
   auto dtype = cached_device_address->type_id();
   auto shape = tensor->shape();
-  size_t tensor_size = GetTensorDeviceSize(node, shape, format, dtype, 0);
+  size_t tensor_size = GetTensorDeviceSize(device_context, node, shape, format, dtype, 0);
 
   auto new_device_address =
     device_context->device_res_manager_->CreateDeviceAddress(nullptr, tensor_size, format, dtype, tensor->shape());
@@ -594,21 +594,25 @@ device::DeviceAddressPtr CreateTensorDeviceAddressWithTensorAndCachedInfo(
                       << ", alloc size: " << new_device_address->GetSize() << "B.";
   }
 
-  if (!new_device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(node, 0), tensor_size, dtype,
-                                            tensor->data_c(), tensor->device_info().host_format_)) {
-    MS_LOG(EXCEPTION) << "SyncHostToDevice failed";
+  auto &ignore_list = op_compiler_info->ignore_host_to_device_inputs_;
+  if (ignore_list.empty() || ignore_list.find(cached_device_address) == ignore_list.end()) {
+    if (!new_device_address->SyncHostToDevice(shape, tensor_size, dtype, tensor->data_c(),
+                                              tensor->device_info().host_format_)) {
+      MS_LOG(EXCEPTION) << "SyncHostToDevice failed";
+    }
   }
+
   cached_device_address->set_ptr(new_device_address->GetMutablePtr());
   cached_device_address->set_host_shape(new_device_address->host_shape());
   cached_device_address->SetSize(new_device_address->GetSize());
   return new_device_address;
 }
 
-void UpdateTensorCache(const device::DeviceAddressPtr &input_device_address,
+void UpdateTensorCache(const DeviceContext *device_context, const device::DeviceAddressPtr &input_device_address,
                        const device::DeviceAddressPtr &cached_device_address, const TensorPtr &tensor,
                        const AnfNodePtr &node) {
   auto format = cached_device_address->format();
-  auto size = GetTensorDeviceSize(node, tensor->shape(), format, cached_device_address->type_id(), 0);
+  auto size = GetTensorDeviceSize(device_context, node, tensor->shape(), format, cached_device_address->type_id(), 0);
   cached_device_address->SetSize(size);
   cached_device_address->set_host_shape(tensor->shape());
   cached_device_address->set_ptr(input_device_address->GetMutablePtr());
@@ -659,7 +663,7 @@ void UpdateInputInCompileInfo(const OpCompilerInfoPtr &op_compiler_info, const s
     }
     if (device_address != nullptr) {
       // Update cached input info by input tensor info
-      UpdateTensorCache(device_address, op_compiler_info->inputs_[i], input_tensor,
+      UpdateTensorCache(op_compiler_info->device_context_, device_address, op_compiler_info->inputs_[i], input_tensor,
                         op_compiler_info->graph_->inputs()[i]);
     } else {
       // Create new device address using tensor and cached device address

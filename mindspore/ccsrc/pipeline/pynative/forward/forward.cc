@@ -103,6 +103,37 @@ void UpdateStubNodeAbs(const FrontendOpRunInfoPtr &op_run_info) {
   }
   MS_LOG(DEBUG) << "Update StubNode abstract " << abs->ToString();
 }
+
+void ClonePrim(const FrontendOpRunInfoPtr &op_run_info) {
+  // Clone a new prim
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  auto prim_py = op_run_info->op_prim->cast<PrimitivePyPtr>();
+  MS_EXCEPTION_IF_NULL(prim_py);
+  auto new_adapter = std::make_shared<PrimitivePyAdapter>(*prim_py->adapter());
+  auto new_prim = std::make_shared<PrimitivePy>(*(op_run_info->op_prim->cast<PrimitivePyPtr>()));
+  op_run_info->op_prim = new_prim;
+  MS_EXCEPTION_IF_NULL(new_adapter);
+  new_adapter->set_attached_primitive(new_prim);
+}
+
+bool IsDynamicInputs(const FrontendOpRunInfoPtr &op_run_info) {
+  for (const auto &value : op_run_info->input_value) {
+    if (!value->isa<ValueSequence>()) {
+      continue;
+    }
+    auto value_seq = value->cast<ValueSequencePtr>();
+    MS_EXCEPTION_IF_NULL(value_seq);
+
+    const auto &tuple_inputs = value_seq->value();
+    if (tuple_inputs.empty()) {
+      continue;
+    }
+    if (tuple_inputs[0]->isa<tensor::Tensor>()) {
+      return true;
+    }
+  }
+  return false;
+}
 }  // namespace
 
 void ForwardExecutor::ClearForwardTask() {
@@ -173,25 +204,25 @@ void ForwardExecutor::RunOpForwardAsyncImpl(const FrontendOpRunInfoPtr &op_run_i
   // 3.Run op with selected backend
   if (!op_run_info->output_get_by_infer_value) {
     GetOutput(op_run_info);
-  } else {
+  }
+
+  if (!op_run_info->grad_flag || op_run_info->output_get_by_infer_value) {
     if (op_run_info->stub_output != nullptr) {
       op_run_info->stub_output->SetValue(op_run_info->out_value);
     }
-  }
-
-  if (!op_run_info->grad_flag) {
-    MS_LOG(DEBUG) << "Grad flag is false";
+    MS_LOG(DEBUG) << "Grad flag: " << op_run_info->grad_flag
+                  << " output_get_by_infer_value: " << op_run_info->output_get_by_infer_value;
     return;
   }
 
-  // Const value no need do op grad
-  if (op_run_info->output_get_by_infer_value) {
-    return;
-  }
   // 4. Do op grad and record op info
   // If ms function is compile, op info will not be find in second training step
   if (!op_run_info->async_status.is_ms_function_compiling && op_run_info->async_status.custom_bprop_cell_count <= 0) {
     grad()->ProcessOpGradInfo(op_run_info);
+  } else {
+    if (op_run_info->stub_output != nullptr) {
+      op_run_info->stub_output->SetValue(op_run_info->out_value);
+    }
   }
 }
 
@@ -215,12 +246,9 @@ void ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
   if (!op_run_info->output_get_by_infer_value) {
     GetOutput(op_run_info);
   }
-  if (!op_run_info->grad_flag) {
-    MS_LOG(DEBUG) << "Grad flag is false";
-    return;
-  }
-  // Const value no need do op grad
-  if (op_run_info->output_get_by_infer_value) {
+  if (!op_run_info->grad_flag || op_run_info->output_get_by_infer_value) {
+    MS_LOG(DEBUG) << "Grad flag: " << op_run_info->grad_flag
+                  << " output_get_by_infer_value: " << op_run_info->output_get_by_infer_value;
     return;
   }
 
@@ -248,6 +276,15 @@ FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args, bo
   PyNativeAlgo::PyParser::SetPrim(op_run_info, args[static_cast<size_t>(RunOpArgsEnum::PY_PRIM)]);
   PyNativeAlgo::PyParser::ParseOpInputByPythonObj(op_run_info, args[static_cast<size_t>(RunOpArgsEnum::PY_INPUTS)],
                                                   stub);
+  op_run_info->base_op_run_info.device_target = GetCurrentDeviceTarget(op_run_info->op_prim);
+  PyNativeAlgo::Common::GetConstInputToAttr(op_run_info);
+  bool is_dynamic_inputs = IsDynamicInputs(op_run_info);
+  if (!op_run_info->input_to_attr.empty() || is_dynamic_inputs) {
+    MS_LOG(DEBUG) << "Op_prim need clone:" << op_run_info->base_op_run_info.op_name
+                  << ", is_dynamic_inputs:" << is_dynamic_inputs
+                  << ", input_to_attr is not empty:" << (!op_run_info->input_to_attr.empty());
+    ClonePrim(op_run_info);
+  }
   op_run_info->cell_obj_id = GetCurrentCellObjId();
   return op_run_info;
 }
@@ -294,7 +331,6 @@ void ForwardExecutor::GetOutput(const FrontendOpRunInfoPtr &op_run_info) {
     if (op_run_info->base_op_run_info.has_dynamic_output) {
       UpdateStubNodeAbs(op_run_info);
     }
-    op_run_info->stub_output->SetValue(op_run_info->out_value);
   }
   // Not use GetNext abs
   if (op_run_info->base_op_run_info.op_name != kGetNextOpName) {
@@ -339,13 +375,21 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(op_run_info->op_prim);
   op_run_info->run_in_vm = true;
+  if (op_run_info->grad_flag) {
+    for (size_t i = 0; i < op_run_info->input_size; i++) {
+      op_run_info->input_value_grad_type[i] =
+        PyNativeAlgo::Common::SetValueGradInfo(op_run_info->input_value[i], nullptr, TensorGradType::kConstant);
+      (void)op_run_info->base_op_run_info.input_tensor.emplace_back(
+        op_run_info->input_value[i]->cast<tensor::TensorPtr>());
+    }
+  }
   if (IsVmOp(op_run_info->base_op_run_info.op_name)) {
     std::vector<ValuePtr> result(op_run_info->input_size);
     for (size_t i = 0; i < op_run_info->input_size; i++) {
       bool input_is_tensor = op_run_info->input_value[i]->isa<tensor::Tensor>();
       if (input_is_tensor && op_run_info->base_op_run_info.op_name != prim::kPrimHookBackward->name() &&
           op_run_info->base_op_run_info.op_name != prim::kPrimCellBackwardHook->name()) {
-        auto tensor = op_run_info->input_value[i]->cast<tensor::TensorPtr>();
+        const auto &tensor = op_run_info->input_value[i]->cast<tensor::TensorPtr>();
         // Just get new tensor id
         auto new_tensor = std::make_shared<tensor::Tensor>(tensor->data_type(), tensor->shape(), tensor->data_ptr());
         new_tensor->set_device_address(tensor->device_address());
@@ -357,6 +401,9 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
       }
     }
     auto result_v = std::make_shared<ValueTuple>(result);
+    if (op_run_info->grad_flag) {
+      (void)PyNativeAlgo::Common::SetValueGradInfo(result_v, nullptr, TensorGradType::kOpOutput);
+    }
     MS_LOG(DEBUG) << "RunOpInVM end";
     return result_v;
   }
@@ -374,11 +421,14 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
     MS_LOG(EXCEPTION) << "VM op " << op_run_info->base_op_run_info.op_name << " run failed!";
   }
   ValuePtr result_v = PyNativeAlgo::DataConvert::PyObjToValue(result);
-  MS_LOG(DEBUG) << "RunOpInVM end";
-  if (result_v->isa<ValueSequence>()) {
-    return result_v;
+  if (!result_v->isa<ValueSequence>()) {
+    result_v = std::make_shared<ValueTuple>(std::vector{result_v});
   }
-  return std::make_shared<ValueTuple>(std::vector{result_v});
+  if (op_run_info->grad_flag) {
+    (void)PyNativeAlgo::Common::SetValueGradInfo(result_v, nullptr, TensorGradType::kOpOutput);
+  }
+  MS_LOG(DEBUG) << "RunOpInVM end";
+  return result_v;
 }
 
 void ForwardExecutor::CheckIfNeedSyncForHeterogeneous(const std::string &cur_target) {
@@ -504,10 +554,9 @@ ValuePtr ForwardExecutor::RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info
   MS_EXCEPTION_IF_NULL(ms_context);
   device_id_ = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, true);
-  const auto &cur_target = GetCurrentDeviceTarget(op_run_info->op_prim);
-  op_run_info->base_op_run_info.device_target = cur_target;
-  CheckIfNeedSyncForHeterogeneous(cur_target);
-  PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, cur_target);
+  CheckIfNeedSyncForHeterogeneous(op_run_info->base_op_run_info.device_target);
+  PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, op_run_info->base_op_run_info.device_target,
+                                            op_run_info->grad_flag ? grad()->top_cell() : nullptr);
   // get graph info for checking it whether existing in the cache
   op_run_info->base_op_run_info.graph_info =
     pynative::OpCompiler::GetInstance().GetSingleOpGraphInfo(op_run_info->base_op_run_info, op_run_info->op_prim);
@@ -519,7 +568,7 @@ ValuePtr ForwardExecutor::RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info
 #endif
 
   VectorRef outputs;
-  const auto &cur_mind_rt_backend = GetMindRtBackend(cur_target);
+  const auto &cur_mind_rt_backend = GetMindRtBackend(op_run_info->base_op_run_info.device_target);
   MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
   bool use_dynamic_shape_process = op_run_info->base_op_run_info.use_dynamic_shape_process;
   if (use_dynamic_shape_process) {
@@ -532,7 +581,7 @@ ValuePtr ForwardExecutor::RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info
   if (op_run_info->base_op_run_info.has_dynamic_output) {
     op_run_info->base_op_run_info.abstract = backend_op_run_info->base_op_run_info.abstract;
   }
-  const auto &result_v = PyNativeAlgo::DataConvert::VectorRefToValue(outputs);
+  const auto &result_v = PyNativeAlgo::DataConvert::VectorRefToValue(outputs, op_run_info->grad_flag);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
   MS_LOG(DEBUG) << "RunOpInMs end";
   return result_v;

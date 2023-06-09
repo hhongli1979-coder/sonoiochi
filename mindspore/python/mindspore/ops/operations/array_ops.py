@@ -1151,6 +1151,9 @@ class Padding(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[8], [10]]), mindspore.float32)
         >>> pad_dim_size = 4
         >>> output = ops.Padding(pad_dim_size)(x)
@@ -4249,6 +4252,9 @@ class ResizeNearestNeighborV2(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> from mindspore import dtype as mstype
         >>> input_tensor = Tensor(np.ones((1, 4, 4, 1)), mstype.float32)
         >>> size = Tensor([2, 2], mstype.int32)
         >>> resize = ops.ResizeNearestNeighborV2()
@@ -6316,7 +6322,8 @@ class Sort(Primitive):
         Using Float32 might cause loss of accuracy.
 
     Args:
-        axis (int): The dimension to sort along. Default: ``-1`` .
+        axis (int): The dimension to sort along. Default: ``-1``, means the last dimension.
+            The Ascend backend only supports sorting the last dimension.
         descending (bool): Controls the sort order. If descending is ``True`` then the elements
             are sorted in descending order by value. Default: ``False`` .
 
@@ -6387,6 +6394,9 @@ class EmbeddingLookup(PrimitiveWithCheck):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input_params = Tensor(np.array([[8, 9], [10, 11], [12, 13], [14, 15]]), mindspore.float32)
         >>> input_indices = Tensor(np.array([[5, 2], [8, 5]]), mindspore.int32)
         >>> offset = 4
@@ -7374,7 +7384,7 @@ class TensorScatterElements(Primitive):
         - **data** (Tensor) - The target tensor. Its rank must be at least 1.
         - **indices** (Tensor) - The index to do scatter operation whose data type must be int32 or
           int64. It has the same rank as `data`. And accepted range is [-s, s) where s is the size along axis.
-        - **update** (Tensor) - The tensor doing the scatter operation with `data`,
+        - **updates** (Tensor) - The tensor doing the scatter operation with `data`,
           it has the same shape and type as `data`.
 
     Outputs:

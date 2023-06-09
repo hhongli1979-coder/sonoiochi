@@ -155,6 +155,10 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   // If enable compile cache, get the compile cache resource.
   void InitCompileCacheInfo(const ResourcePtr &resource, const std::string &phase);
 
+#ifdef WITH_BACKEND
+  void GeFirstInitParams();
+#endif
+
   bool CompileInner(const py::object &source, const py::tuple &args, const py::dict &kwargs, const py::object &phase,
                     bool use_vm);
   py::object RunInner(const py::tuple &args, const py::object &phase);
@@ -202,6 +206,8 @@ void BindDeviceCtx();
 FuncGraphPtr LoadMindIR(const std::string &file_name, const char *dec_key, const size_t key_len,
                         const std::string &dec_mode, const py::object decrypt = py::none(),
                         const bool obfuscated = false);
+
+FuncGraphPtr SplitMindIR(const std::string &file_name);
 
 // init and exec dataset sub graph
 bool ME_EXPORT InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t batch_size,

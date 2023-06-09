@@ -26,6 +26,7 @@
 #include "include/common/utils/python_adapter.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "utils/log_adapter.h"
+#include "utils/ms_context.h"
 #include "utils/interpret_node_recorder.h"
 #include "ops/core_ops.h"
 #include "pipeline/jit/debug/trace.h"
@@ -75,7 +76,15 @@ std::string ConvertUnicodeStrToRealStr(const std::string &target) {
       break;
     }
     if (cur_str.substr(0, std::strlen(kHexPrefix)) == kHexPrefix) {
-      script_buffer << char(std::stoi(cur_str, nullptr, base_16));
+      try {
+        script_buffer << char(std::stol(cur_str, nullptr, base_16));
+      } catch (std::invalid_argument &) {
+        MS_LOG(EXCEPTION) << "Invalid argument";
+      } catch (std::out_of_range const &) {
+        MS_LOG(EXCEPTION) << "Out of range";
+      } catch (...) {
+        MS_LOG(EXCEPTION) << "Other unexpected error";
+      }
     } else {
       script_buffer << cur_str;
     }
@@ -187,6 +196,14 @@ AnfNodePtr ConvertInterpretedObjectToPyExecute(const FuncGraphPtr &fg, const Val
     return nullptr;
   }
   return ConvertPyObjectToPyExecute(fg, interpreted_value->name(), interpreted_value->obj(), node, true);
+}
+
+AnfNodePtr ConvertMsClassObjectToPyExecute(const FuncGraphPtr &fg, const ValuePtr &value, const AnfNodePtr &node) {
+  const auto &ms_class_value = dyn_cast<parse::MsClassObject>(value);
+  if (ms_class_value == nullptr) {
+    return nullptr;
+  }
+  return ConvertPyObjectToPyExecute(fg, ms_class_value->name(), ms_class_value->obj(), node, true);
 }
 
 TypePtr GetJitAnnotationTypeFromComment(const AnfNodePtr &node, const FormatedVariableTypeFunc &format_type_func) {
@@ -349,12 +366,14 @@ AnfNodePtr GeneratePyExecuteNodeWithScriptSrc(const FuncGraphPtr &func_graph, co
   // Pack local parameters keys.
   auto input_str_list = GetPyExecuteInputFromUnicodeStr(script_str);
   if (input_str_list.empty()) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Not found PyExecute input. script: " << script_str;
+    MS_LOG(ERROR) << "Not found PyExecute input. script: " << script_str;
+    return nullptr;
   }
   if (input_str_list.size() != node_inputs.size()) {
     if (script_str.find(kPyExecuteSlice) == string::npos) {
-      MS_LOG(EXCEPTION) << "Input string size is " << input_str_list.size()
-                        << " and input node size is: " << node_inputs.size() << ". Size not match.";
+      MS_LOG(ERROR) << "Input string size is " << input_str_list.size()
+                    << " and input node size is: " << node_inputs.size() << ". Size not match.";
+      return nullptr;
     }
     if (input_str_list.size() == 1 && types.size() > 1 && types[1]->isa<AnyType>()) {
       // The script is subscript, and slice input is PyExecute node.
@@ -511,6 +530,12 @@ std::string GetPyObjectPtrStr(const py::object &obj) {
   std::stringstream ss;
   ss << obj.ptr();
   return ss.str();
+}
+
+bool EnableFallbackList() {
+  static const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
+  static const auto allow_inplace_ops = common::GetEnv("MS_DEV_FALLBACK_SUPPORT_LIST") != "0";
+  return allow_fallback_runtime && allow_inplace_ops;
 }
 }  // namespace fallback
 
@@ -695,7 +720,7 @@ std::string GetExceptionType(const AbstractBasePtr &abs, const AnfNodePtr &node,
   MS_LOG(EXCEPTION) << "The abstract of exception type is not scalar: " << abs->ToString();
 }
 
-bool HasVariableCondition(const FuncGraphPtr &cur_graph, const FuncGraphPtr &prev_graph) {
+bool HasVariableCondition(const FuncGraphPtr &cur_graph, std::vector<FuncGraphPtr> *prev_graph) {
   if (cur_graph == nullptr) {
     return false;
   }
@@ -706,14 +731,15 @@ bool HasVariableCondition(const FuncGraphPtr &cur_graph, const FuncGraphPtr &pre
   for (auto &cur_fg_use : cur_fg_map) {
     auto temp_node = cur_fg_use.first->first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(temp_node);
-    if (prev_graph != nullptr && temp_node->func_graph() == prev_graph) {
-      return false;
+    if (std::find(prev_graph->begin(), prev_graph->end(), cur_graph) != prev_graph->end()) {
+      continue;
     }
-    if (HasVariableCondition(temp_node->func_graph(), cur_graph)) {
+    prev_graph->push_back(cur_graph);
+    if (HasVariableCondition(temp_node->func_graph(), prev_graph)) {
       return true;
     }
   }
-  if (HasVariableCondition(cur_graph->parent())) {
+  if (HasVariableCondition(cur_graph->parent(), prev_graph)) {
     return true;
   }
   return false;

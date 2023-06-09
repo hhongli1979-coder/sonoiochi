@@ -262,7 +262,7 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
   MS_EXCEPTION_IF_NULL(graph);
   KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
   MS_EXCEPTION_IF_NULL(kg);
-  AscendGraphOptimization::GetInstance().OptimizeACLGraph(kg);
+  AscendGraphOptimization::GetInstance().OptimizeGEGraph(kg);
   (void)BuildDFGraph(kg, GetParams(kg), false);
   SetDynamicShapeAttr(kg);
   AllocInputHostMemory(kg);
@@ -374,6 +374,12 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
 
     auto actual_shapes = tensor->GetTensorDesc().GetShape().GetDims();
     UpdateOutputNodeShape(output_node, idx, me_types[i], actual_shapes);
+  }
+
+  if (graph->has_flag(transform::kGraphFlagHasGetNext)) {
+    MS_LOG(DEBUG) << "Reset ConfigManager, graph: " << graph_name;
+    ConfigManager::GetInstance().ResetConfig();
+    ConfigManager::GetInstance().ResetIterNum();
   }
 
   MS_LOG(DEBUG) << "GE run graph end.";

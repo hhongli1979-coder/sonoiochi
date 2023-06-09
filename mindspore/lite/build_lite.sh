@@ -234,18 +234,26 @@ build_akg() {
     cd ${BUILD_DIR}/akg
     mkdir -pv build
     cd build
-    CMAKE_ARGS="-DUSE_LLVM=ON -DUSE_RPC=ON -DENABLE_AKG=off"
-    if [[ "${DEBUG_MODE}" == "on" ]]; then
-        CMAKE_ARGS="${CMAKE_ARGS}  -DCMAKE_BUILD_TYPE=Debug -DUSE_AKG_LOG=1"
+    if [[ "X${DEBUG_MODE}" == "Xon" ]]; then
+        AKG_CMAKE_ARGS="${AKG_CMAKE_ARGS}  -DCMAKE_BUILD_TYPE=Debug -DUSE_AKG_LOG=1"
     fi
-    if [[ ("${MSLITE_ENABLE_ACL}" == "on") ]]; then
-        CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_D=ON"
+    # check llvm version for akg
+    AKG_CMAKE_ARGS="${AKG_CMAKE_ARGS} -DUSE_RPC=ON "
+    USE_LLVM=`bash ${BASEPATH}/scripts/build/akg_find_llvm.sh`
+    if [[ "X$USE_LLVM" == "Xon" ]]; then
+        graph_kernel_cfg="-DAKG_USE_LLVM=ON ${graph_kernel_cfg}"
+        AKG_CMAKE_ARGS="${AKG_CMAKE_ARGS} -DUSE_LLVM=ON"
+        if [[ ("X${MSLITE_GPU_BACKEND}" == "Xtensorrt") && $1 == "x86_64" ]]; then
+            AKG_CMAKE_ARGS="${AKG_CMAKE_ARGS} -DUSE_CUDA=ON"
+            graph_kernel_cfg="-DAKG_USE_CUDA=ON ${graph_kernel_cfg}"
+        fi
     fi
-    if [[ ( ${MS_ENABLE_CUDA_DISTRIBUTION} == "on" ) && $1 == "x86_64" ]]; then
-        CMAKE_ARGS="${CMAKE_ARGS} -DUSE_CUDA=ON"
+    if [[ ("X${MSLITE_ENABLE_ACL}" == "Xon") ]]; then
+        AKG_CMAKE_ARGS="${AKG_CMAKE_ARGS} -DENABLE_D=ON"
+        graph_kernel_cfg="-DAKG_ENABLE_D=ON ${graph_kernel_cfg}"
     fi
-    echo "cmake ${CMAKE_ARGS}"
-    cmake -S ${AKG_DIR} ${CMAKE_ARGS} -B .
+    echo "cmake ${AKG_CMAKE_ARGS}"
+    cmake -S ${AKG_DIR} ${AKG_CMAKE_ARGS} -B .
     cmake --build . -j$THREAD_NUM
     cmake --install .
     cd ${BUILD_DIR}/akg
@@ -284,12 +292,12 @@ build_python_wheel_package() {
       local pkg_name=mindspore-lite-${VERSION_STR}-linux-x64
     fi
     if [[ ("${MSLITE_ENABLE_CLOUD_FUSION_INFERENCE}" == "on") || ("${MSLITE_ENABLE_CLOUD_INFERENCE}" == "on") ]]; then
-      cp src/extendrt/*_python.so package/mindspore_lite/lib/
-      find src/extendrt/delegate/graph_executor/litert/ -name "*_python.so" -exec cp '{}' package/mindspore_lite/lib/ \;
+      cp src/extendrt/*.so package/mindspore_lite/lib/
+      find src/extendrt/delegate/graph_executor/litert/ -name "*.so" -exec cp '{}' package/mindspore_lite/lib/ \;
       find src/extendrt/unified_executor/ -name "*.so" -exec cp '{}' package/mindspore_lite/lib/ \;
-      find src/extendrt/convert/ -name "*_python.so" -exec cp '{}' package/mindspore_lite/lib/ \;
+      find src/extendrt/convert/ -name "*.so" -exec cp '{}' package/mindspore_lite/lib/ \;
       if [[ "X${MSLITE_ENABLE_ACL}" == "Xon" ]]; then
-        cp src/extendrt/kernel/ascend/*_python.so package/mindspore_lite/lib/
+        cp src/extendrt/kernel/ascend/*.so package/mindspore_lite/lib/
         local dvpp_utils=minddata/kernels-dvpp-image/utils/libdvpp_utils.so
         if [ -f ${dvpp_utils} ]; then
           cp ${dvpp_utils} package/mindspore_lite/lib/
@@ -298,11 +306,11 @@ build_python_wheel_package() {
       if [ -f "${INSTALL_PREFIX}/${pkg_name}/runtime/lib/libtransformer-shared.so" ]; then
         cp ${INSTALL_PREFIX}/${pkg_name}/runtime/lib/libtransformer-shared.so package/mindspore_lite/lib/
       fi
-      if [ -f "src/extendrt/delegate/tensorrt/libtensorrt_plugin_python.so" ]; then
-        cp src/extendrt/delegate/tensorrt/libtensorrt_plugin_python.so package/mindspore_lite/lib/
+      if [ -f "${INSTALL_PREFIX}/${pkg_name}/runtime/lib/libtensorrt_plugin.so" ]; then
+        cp ${INSTALL_PREFIX}/${pkg_name}/runtime/lib/libtensorrt_plugin.so package/mindspore_lite/lib/
       fi
-      if [ -f "src/extendrt/delegate/ascend_ge/libascend_ge_plugin_python.so" ]; then
-        cp src/extendrt/delegate/ascend_ge/libascend_ge_plugin_python.so package/mindspore_lite/lib/
+      if [ -f "${INSTALL_PREFIX}/${pkg_name}/runtime/lib/libascend_ge_plugin.so" ]; then
+        cp ${INSTALL_PREFIX}/${pkg_name}/runtime/lib/libascend_ge_plugin.so package/mindspore_lite/lib/
       fi
     else
       if [[ "X${MSLITE_ENABLE_ACL}" == "Xon" ]]; then
@@ -382,7 +390,7 @@ build_lite() {
       CMAKE_TOOLCHAIN_FILE=${BASEPATH}/cmake/lite_ios.cmake
     fi
 
-    BRANCH_NAME=nnie_3516_master_dev1
+    BRANCH_NAME=nnie_3516_master_dev
     if [[ ("${MSLITE_REGISTRY_DEVICE}" == "Hi3516D" || "${TOOLCHAIN_NAME}" == "himix200") && "${local_lite_platform}" == "arm32" ]]; then
       TOOLCHAIN_NAME="himix200"
       MSLITE_REGISTRY_DEVICE=Hi3516D
@@ -537,8 +545,9 @@ build_lite() {
     fi
     if [[ ( ("${local_lite_platform}" == "x86_64" && "${machine}" == "x86_64") || ("${local_lite_platform}" == "arm64" && ${machine} == "aarch64") ) && ("${ENABLE_AKG}" == "on") ]]; then
       akg_package_path=""
+      graph_kernel_cfg=""
       build_akg ${machine}
-      LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DAKG_PKG_PATH=${akg_package_path}"
+      LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} ${graph_kernel_cfg} -DAKG_PKG_PATH=${akg_package_path}"
     fi
     echo "cmake ${LITE_CMAKE_ARGS} ${BASEPATH}/mindspore/lite"
     cmake ${LITE_CMAKE_ARGS} "${BASEPATH}/mindspore/lite"
@@ -803,7 +812,7 @@ update_submodule()
   cd "${BASEPATH}/graphengine"
   git submodule update --init 910/metadef
   cd "${BASEPATH}"
-  if [[ ("X$ENABLE_AKG" = "Xon" && ("${MSLITE_ENABLE_CLOUD_FUSION_INFERENCE}" == "on") || ("${MSLITE_ENABLE_CLOUD_INFERENCE}" == "on") ) ]]; then
+  if [[ ("X$ENABLE_AKG" == "Xon" && ("${MSLITE_ENABLE_CLOUD_FUSION_INFERENCE}" == "on") || ("${MSLITE_ENABLE_CLOUD_INFERENCE}" == "on")) ]]; then
     if [[ ("${MSLITE_ENABLE_ACL}" == "on") ]]; then
       git submodule update --init akg
     else

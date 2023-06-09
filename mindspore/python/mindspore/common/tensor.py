@@ -78,10 +78,34 @@ def tensor(input_data=None, dtype=None, shape=None, init=None, internal=False, c
     """
     Create a new Tensor in Cell.construct() or function decorated by @jit.
 
-    In graph mode, different from the Tensor class, MindSpore would create a new Tensor object at runtime dynamically,
+    In graph mode, MindSpore would create a new Tensor object at runtime dynamically,
     based on the `dtype` argument.
 
+    Please refer to `Creating and Using Tensor
+    <https://www.mindspore.cn/docs/en/master/design/dynamic_graph_and_static_graph.html#creating-and-using-tensor>`_ .
+
+    The difference between it and the Tensor class is that it adds
+    `Annotation
+    <https://www.mindspore.cn/docs/en/master/design/dynamic_graph_and_static_graph.html?#annotation-marking>`_
+    which can prevent the generation of AnyType compared to the Tensor class.
+
     The arguments and return values are the same as the Tensor class. Also see: :class:`mindspore.Tensor`.
+    internally to indicate the type of the Tensor currently being created,
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore as ms
+        >>> from mindspore import jit, tensor
+        >>> @jit
+        ... def func(x):
+        ...    return tensor(x.asnumpy(), dtype=ms.float32)
+        >>> x = tensor([1, 2, 3])
+        >>> y = func(x)
+        >>> print(y)
+        [1. 2. 3.]
     """
     return Tensor(input_data, dtype, shape, init, internal, const_arg)  # @jit.typing: () -> tensor_type[{dtype}]
 
@@ -489,6 +513,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Returns a view of a matrix (2-D tensor) conjugated and transposed.
         x.H is equivalent to `mindspore.Tensor.swapaxes(0, 1).conj()` for complex matrices and
         `mindspore.Tensor.swapaxes(0, 1)` for real matrices.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
         """
         if self.ndim != 2:
             raise ValueError(f"For tensor.H only support 2-D Tensor, but got {self.ndim}-D.")
@@ -3529,6 +3556,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.xlogy`.
         """
         return tensor_operator_registry.get("xlogy")()(self, y)
+
+    def eigvals(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.eigvals`.
+        """
+        return tensor_operator_registry.get("eigvals")()(self)
 
     def erf(self):
         r"""

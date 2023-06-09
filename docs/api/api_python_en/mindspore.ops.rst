@@ -398,6 +398,7 @@ Linear Algebraic Functions
     mindspore.ops.batch_dot
     mindspore.ops.dot
     mindspore.ops.eig
+    mindspore.ops.eigvals
     mindspore.ops.inner
     mindspore.ops.inverse
     mindspore.ops.geqrf
@@ -422,6 +423,7 @@ Linear Algebraic Functions
     mindspore.ops.pinv
     mindspore.ops.svd
     mindspore.ops.tensor_dot
+    mindspore.ops.vecdot
     mindspore.ops.logdet
     mindspore.ops.slogdet
     mindspore.ops.qr

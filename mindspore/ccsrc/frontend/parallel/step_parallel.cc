@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -41,6 +41,7 @@
 #include "frontend/parallel/node_check.h"
 #include "frontend/parallel/parameter_manager.h"
 #include "frontend/parallel/ops_info/matmul_info.h"
+#include "frontend/parallel/tensor_layout/tensor_transform.h"
 #include "ir/param_info.h"
 #include "ir/tensor.h"
 #include "utils/trace_base.h"
@@ -109,6 +110,7 @@ std::vector<AnfNodePtr> CreateInput(const Operator &op, const AnfNodePtr &node, 
     for (auto &param : params) {
       AnfNodePtr val = NewValueNode(param.first.second);
       MS_EXCEPTION_IF_NULL(val);
+      val->set_abstract(param.first.second->ToAbstract());
       int64_t position = param.second;
       (void)new_node_input.insert(new_node_input.cbegin() + position, val);
     }
@@ -462,6 +464,8 @@ static void Redistribution(const std::pair<AnfNodePtr, int64_t> &node_pair, cons
     MS_LOG(EXCEPTION) << "Failure:tensor_redistribution init failed";
   }
   RedistributionOpListPtr redistribution_oplist_ptr = tensor_redistribution.InferTensorRedistributionOperatorList();
+  redistribution_oplist_ptr =
+    TensorTransform::GetInstance()->OptimizeTensorRedistributionOperatorList(redistribution_oplist_ptr);
   if (redistribution_oplist_ptr == nullptr) {
     MS_LOG(EXCEPTION) << "Failure:InferTensorRedistribution failed";
   }
@@ -508,7 +512,9 @@ static void SplitTensor(const AnfNodePtr &node, const CNodePtr &next_node, int64
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(next_node);
   OperatorInfoPtr op_info = next_node->user_data<OperatorInfo>();
-  MS_EXCEPTION_IF_NULL(op_info);
+  if (!op_info) {
+    return;
+  }
 
   // If the shape of tensor is [] or [1], no need to split it.
   Shapes shapes = GetNodeShape(node);
@@ -1429,6 +1435,13 @@ static std::string SetParallelShape(const AnfNodePtr &parameter, const std::pair
   ParameterPtr parameter_ptr = parameter->cast<ParameterPtr>();
   MS_EXCEPTION_IF_NULL(parameter_ptr);
   parameter_ptr->set_user_data<TensorLayout>(std::make_shared<TensorLayout>(tensor_layout));
+  if (ParallelContext::GetInstance()->direct_split() && parameter_ptr->has_default()) {
+    auto layout = parameter_ptr->user_data<TensorLayout>();
+    MS_LOG(INFO) << "parameter: " << parameter->ToString() << parameter->Shape()->ToString()
+                 << "parameter_ptr->default_param()" << parameter_ptr->default_param() << "LAYOUT"
+                 << layout->ToString();
+    SliceTensorObj(parameter_ptr, layout);
+  }
   return opt_shard_group;
 }
 
@@ -1887,6 +1900,9 @@ static TensorLayouts GetLossNodeGradOutputLayout(const LossNodeInfo &node_info) 
   }
 
   OperatorInfoPtr operator_info = loss_cnode->user_data<OperatorInfo>();
+  if (!operator_info) {
+    return ret;
+  }
   MS_EXCEPTION_IF_NULL(operator_info);
   TensorInfo loss_grad_tensor_info;
   size_t op_output_size = operator_info->outputs_tensor_info().size();
@@ -2684,13 +2700,21 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   }
 #endif
   MS_EXCEPTION_IF_NULL(root);
-  MS_EXCEPTION_IF_NULL(optimizer);
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
   HandleDataParallel();
-  pipeline::ResourceBasePtr res = optimizer->resource();
-  MS_EXCEPTION_IF_NULL(res);
-  FuncGraphManagerPtr manager = res->manager();
+  FuncGraphManagerPtr manager;
+  pipeline::ResourceBasePtr res;
+  if (optimizer == nullptr) {
+    manager = root->manager();
+    res = std::make_shared<pipeline::Resource>();
+    res->set_manager(manager);
+  } else {
+    res = optimizer->resource();
+    MS_EXCEPTION_IF_NULL(res);
+    manager = res->manager();
+  }
+
   MS_EXCEPTION_IF_NULL(manager);
   auto pipeline_stages = ParallelContext::GetInstance()->pipeline_stage_split_num();
   if (IsTraining(manager)) {

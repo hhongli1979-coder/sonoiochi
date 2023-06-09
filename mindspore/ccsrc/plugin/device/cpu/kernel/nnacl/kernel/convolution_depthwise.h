@@ -25,8 +25,12 @@
 
 typedef struct ConvolutionDepthwiseStruct {
   ConvolutionBaseStruct conv_;
+  ConvDwCalcParam dw_param_;
+  float *input_ptr_;
+  float *output_ptr_;
 } ConvolutionDepthwiseStruct;
 
-KernelBase *CreateConvolutionDepthwise(ConvParameter *conv_param);
+int convolution_depthwise_release(KernelBase *self);
+KernelBase *CreateConvDw(ConvParameter *conv);
 
 #endif  // NNACL_KERNEL_CONVOLLUTION_DEPTHWISE_H_

@@ -131,6 +131,25 @@ void UseOpDebugConfig(std::map<std::string, std::string> *ge_options) {
     MS_LOG(INFO) << "Use MS_COMPILER_OP_DEBUG_CONFIG:" << ge_op_debug_config;
   }
 }
+
+// ge.exec.allow_hf32 default value is "10"(enable Conv, disable Matmul) set by CANN
+void SetAscendHF32Config(const std::shared_ptr<MsContext> &ms_context_ptr,
+                         std::map<std::string, std::string> *ge_options) {
+  std::string allow_matmul_hf32 = ms_context_ptr->get_param<std::string>(MS_CTX_MATMUL_ALLOW_HF32);
+  std::string allow_conv_hf32 = ms_context_ptr->get_param<std::string>(MS_CTX_CONV_ALLOW_HF32);
+  if (allow_matmul_hf32.empty() && allow_conv_hf32.empty()) {
+    MS_LOG(INFO) << "The default value of allow_matmul_hf32 and allow_conv_hf32 are set by CANN.";
+  } else if (allow_matmul_hf32.empty() && !allow_conv_hf32.empty()) {
+    (*ge_options)["ge.exec.allow_hf32"] = allow_conv_hf32 + std::string("0");
+  } else if (!allow_matmul_hf32.empty() && allow_conv_hf32.empty()) {
+    (*ge_options)["ge.exec.allow_hf32"] = std::string("1") + allow_matmul_hf32;
+  } else {
+    (*ge_options)["ge.exec.allow_hf32"] = allow_conv_hf32 + allow_matmul_hf32;
+  }
+
+  MS_LOG(INFO) << "allow_matmul_hf32: " << allow_matmul_hf32 << ", allow_conv_hf32: " << allow_conv_hf32;
+}
+
 void GeDeviceContext::SetAscendConfig(const std::shared_ptr<MsContext> &ms_context_ptr,
                                       std::map<std::string, std::string> *ge_options) const {
   MS_EXCEPTION_IF_NULL(ms_context_ptr);
@@ -156,6 +175,14 @@ void GeDeviceContext::SetAscendConfig(const std::shared_ptr<MsContext> &ms_conte
   } else {
     MS_LOG(INFO) << "The default value of jit_compile is set by CANN.";
   }
+
+  if (auto atomic_clean_policy = ms_context_ptr->get_param<std::string>(MS_CTX_ATOMIC_CLEAN_POLICY);
+      !atomic_clean_policy.empty()) {
+    (*ge_options)["ge.exec.atomicCleanPolicy"] = atomic_clean_policy;
+    MS_LOG(INFO) << "Set GE atomic clean policy to " << atomic_clean_policy << ".";
+  }
+
+  SetAscendHF32Config(ms_context_ptr, ge_options);
 }
 
 void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_ptr,
@@ -164,10 +191,6 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   MS_EXCEPTION_IF_NULL(ge_options);
 
   (*ge_options)["device_id"] = "0";
-  auto env_atomic_clean_policy = common::GetEnv("MS_GE_ATOMIC_CLEAN_POLICY");
-  if (!env_atomic_clean_policy.empty()) {
-    (*ge_options)["ge.exec.atomicCleanPolicy"] = env_atomic_clean_policy;
-  }
   // set up dump options
   auto dump_env = common::GetEnv(kMindsporeDumpConfig);
   if (!dump_env.empty()) {

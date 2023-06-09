@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -59,9 +59,13 @@ void UpdateCallerAbstract(const AnfNodePtr &call_node, const FuncGraphPtr &call_
       continue;
     }
     auto idx = common::AnfAlgo::GetTupleGetItemOutIndex(used_node->cast<CNodePtr>());
-    std::vector<TypeId> types = {common::AnfAlgo::GetOutputInferDataType(call_node, idx)};
-    auto shapes = {common::AnfAlgo::GetOutputInferShape(call_node, idx)};
-    common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, used_node.get());
+    auto call_abstract = call_node->abstract();
+    MS_EXCEPTION_IF_NULL(call_abstract);
+    auto tuple_abstract = call_abstract->cast<abstract::AbstractSequencePtr>();
+    MS_EXCEPTION_IF_NULL(tuple_abstract);
+    auto cur_abstract = tuple_abstract->elements().at(idx);
+    MS_EXCEPTION_IF_NULL(cur_abstract);
+    used_node->set_abstract(cur_abstract->Clone());
   }
 }
 
@@ -248,7 +252,7 @@ bool NodePass::ProcessFastPass(const FuncGraphPtr &func_graph, const FuncGraphIn
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(func_graph_index);
   if (!func_graph_index->has_gen_index()) {
-    MS_LOG(EXCEPTION) << "ProcessFastPass Error, func graph has not gen index, pass name: " << name();
+    MS_LOG(INTERNAL_EXCEPTION) << "ProcessFastPass Error, func graph has not gen index, pass name: " << name();
   }
   auto src_pattern_root_name = GetPatternRootPrimitiveName();
   FuncGraphManagerPtr manager = func_graph->manager();

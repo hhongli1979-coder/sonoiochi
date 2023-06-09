@@ -55,7 +55,9 @@ RESOLVE_TYPE_CLASS_INSTANCE = 4         # Resolve the class instance of common c
 RESOLVE_TYPE_NAMESPACE_INSTANCE = 5     # Resolve the namespace instance.
 RESOLVE_TYPE_NUMPY_INT_NUMBER = 6       # Resolve numpy int number.
 RESOLVE_TYPE_NUMPY_FLOAT_NUMBER = 7     # Resolve numpy float number.
-RESOLVE_TYPE_NUMPY_BOOL_NUMBER = 8     # Resolve numpy bool number.
+RESOLVE_TYPE_NUMPY_BOOL_NUMBER = 8      # Resolve numpy bool number.
+RESOLVE_TYPE_TUPLE = 9                  # Resolve builtin tuple type.
+RESOLVE_TYPE_LIST = 10                  # Resolve builtin list type.
 RESOLVE_TYPE_INVALID = 0xFF             # Resolve invalid.
 
 # Define the class instance detail type
@@ -167,6 +169,22 @@ def parse_cb(func, parse_method=None):
     return Parser(func, parse_method)
 
 
+def get_attr_from_object(obj, attr_name=None):
+    """
+    Get attr from object.
+
+    Args:
+        obj(Object): Instance of class or module.
+        attr_name(str): Attribute name to check.
+
+    Returns:
+        Object, obj's attr.
+    """
+    if obj is not None and attr_name is not None and hasattr(obj, attr_name):
+        return getattr(obj, attr_name)
+    return None
+
+
 def get_parse_method_of_class(obj, parse_method=None):
     """
     Get parse method of class.
@@ -178,7 +196,6 @@ def get_parse_method_of_class(obj, parse_method=None):
     Returns:
         Function, obj's method.
     """
-    method = None
     method_name = None
     if parse_method is not None:
         method_name = parse_method
@@ -187,10 +204,8 @@ def get_parse_method_of_class(obj, parse_method=None):
             method_name = "_backward_hook_construct"
         else:
             method_name = "construct"
-    if method_name is not None:
-        if hasattr(obj, method_name):
-            method = getattr(obj, method_name)
-    return method
+
+    return get_attr_from_object(obj, method_name)
 
 
 def get_bprop_method_of_class(obj, parse_method=None):
@@ -204,17 +219,10 @@ def get_bprop_method_of_class(obj, parse_method=None):
     Returns:
         Function, obj's method.
     """
-    method = None
     if isinstance(obj, nn.Cell):
         method_name = "bprop"
-        if hasattr(obj, method_name):
-            method = getattr(obj, method_name)
-    return method
-
-
-# The fallback feature is enabled in default.
-# Not support change the flag during the process is alive.
-support_fallback_ = os.getenv('MS_DEV_ENABLE_FALLBACK')
+        return get_attr_from_object(obj, method_name)
+    return None
 
 
 def resolve_symbol(namespace, symbol):
@@ -240,14 +248,6 @@ def resolve_symbol(namespace, symbol):
             return resolve_
         if getattr(resolve_, "__hash__") is None:
             return resolve_
-
-        # Raise a proper error if not using JIT Fallback feature.
-        if support_fallback_ == '0':
-            # Raise NotImplementedError when parsing the numpy methods, but not the numpy constant.
-            if namespace.name == "numpy" and \
-                isinstance(resolve_, (types.FunctionType, types.MethodType, types.ModuleType)):
-                raise NotImplementedError("Mindspore does not support to use the numpy methods " \
-                                          "within the construct() or @jit decorated function in graph mode.")
 
         # If need trope the obj
         convert_map = _convert_map()
@@ -356,6 +356,10 @@ def get_obj_type(obj):
         obj_type = RESOLVE_TYPE_CLASS_TYPE
     elif isinstance(obj, Namespace):
         obj_type = RESOLVE_TYPE_NAMESPACE_INSTANCE
+    elif isinstance(obj, tuple):
+        obj_type = RESOLVE_TYPE_TUPLE
+    elif isinstance(obj, list):
+        obj_type = RESOLVE_TYPE_LIST
     elif _is_class_instance(obj):
         obj_type = RESOLVE_TYPE_CLASS_INSTANCE
     elif _is_numpy_int_number(obj):
@@ -365,14 +369,7 @@ def get_obj_type(obj):
     elif _is_numpy_bool_number(obj):
         obj_type = RESOLVE_TYPE_NUMPY_BOOL_NUMBER
     else:
-        # Raise a proper error if not using Fallback feature.
-        if support_fallback_ != '0':
-            obj_type = RESOLVE_TYPE_INVALID
-        else:
-            # Here for ndarray, just print its shape (in case of the array to large and print many data in screen)
-            is_ndarray = type(obj).__name__ == 'ndarray' and hasattr(obj, 'shape')
-            raise TypeError(f"Not support for this object with type '{type(obj)}' and "
-                            f"{'shape' if is_ndarray else 'value'} '{obj.shape if is_ndarray else obj}'.")
+        obj_type = RESOLVE_TYPE_INVALID
     return obj_type
 
 
@@ -804,8 +801,7 @@ def eval_script(exp_str, params):
         res = eval(exp_str, global_params, local_params)
         res = _convert_stub_tensor(res)
     except Exception as e:
-        error_info = f"When eval '{exp_str}' by using JIT Fallback feature, an error occurred: " + str(e) + \
-            ". You can try to turn off JIT Fallback feature by 'export MS_DEV_ENABLE_FALLBACK=0'."
+        error_info = f"When eval '{exp_str}' by using JIT Fallback feature, an error occurred: " + str(e)
         logger.debug(error_info)
         raise e
 
@@ -858,15 +854,15 @@ def get_local_variable(name):
 def _jit_fallback_generate_list(key_name, list_value):
     "Generate list object."
     list_obj = get_local_variable(key_name)
+    # Need to clear current object, in case the same make_list is called multiple times.
+    list_obj.clear()
     list_obj.extend(list_value)
     return list_obj
 
 
 def get_dtype(name: str):
     """get mstype from name"""
-    if not hasattr(mstype, name):
-        return None
-    return getattr(mstype, name)
+    return get_attr_from_object(mstype, name)
 
 
 def get_user_workspace_root_dir(module_path):

@@ -3,6 +3,10 @@ mindspore.ops.primitive
 
 可用于Cell的构造函数的算子。
 
+算子级并行过程各算子的使用约束详见 `算子级并行使用约束 <https://www.mindspore.cn/docs/zh-CN/master/note/operator_list_parallel.html>`_ 。
+
+模块导入方法如下：
+
 .. code-block::
 
     import mindspore.ops as ops
@@ -80,6 +84,8 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     mindspore.ops.ResizeBilinear
     mindspore.ops.ResizeNearestNeighbor
     mindspore.ops.ResizeNearestNeighborV2
+    mindspore.ops.UpsampleNearest3D
+    mindspore.ops.UpsampleTrilinear3D
 
 损失函数
 ^^^^^^^^^^
@@ -152,6 +158,7 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     mindspore.ops.ApplyAdagradDA
     mindspore.ops.ApplyAdagradV2
     mindspore.ops.ApplyAdaMax
+    mindspore.ops.ApplyAdamWithAmsgradV2
     mindspore.ops.ApplyAddSign
     mindspore.ops.ApplyCenteredRMSProp
     mindspore.ops.ApplyFtrl
@@ -610,6 +617,8 @@ Parameter操作算子
 
 通信算子
 ----------------
+
+在分布式训练中进行数据传输涉及通信操作，详情请参考 `分布式集合通信原语 <https://www.mindspore.cn/docs/zh-CN/master/api_python/samples/ops/communicate_ops.html>`_ 。
 
 注意，以下列表中的接口需要先配置好通信环境变量。
 

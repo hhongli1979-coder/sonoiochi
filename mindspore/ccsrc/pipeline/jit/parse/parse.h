@@ -124,7 +124,6 @@ class Parser {
   FuncGraphPtr func_graph() const { return func_graph_; }
   ParseStatusCode errcode() const { return errcode_; }
   std::shared_ptr<ParseFunctionAst> ast() const { return ast_; }
-  const std::string &support_fallback() const { return support_fallback_; }
   // Get location info from the ast node.
   LocationPtr GetLocation(const py::object &node) const;
   static void InitParserEnvironment(const py::object &obj);
@@ -199,6 +198,7 @@ class Parser {
   AnfNodePtr ParseNull(const FunctionBlockPtr &block, const py::object &value_body) const;
   // Process a compare expression.
   AnfNodePtr ParseCompare(const FunctionBlockPtr &block, const py::object &node);
+  AnfNodePtr ParseCompareInner(const FunctionBlockPtr &block, const py::object &node, bool force_interpret = false);
   // Process a bool operation.
   AnfNodePtr ParseBoolOp(const FunctionBlockPtr &block, const py::object &node);
   // Process a lambda operation.
@@ -232,6 +232,13 @@ class Parser {
   std::vector<AnfNodePtr> ParseException(const FunctionBlockPtr &block, const py::list &args, const std::string &name);
   std::vector<AnfNodePtr> ParseRaiseCall(const FunctionBlockPtr &block, const py::object &node);
   void ParseStrInError(const FunctionBlockPtr &block, const py::list &args, std::vector<AnfNodePtr> *str_nodes);
+  AnfNodePtr ParseRecursiveMethodOrCellObj(const FunctionBlockPtr &block, const py::object &cell_or_method);
+  AnfNodePtr ParseRecursiveFuncDef(const FunctionBlockPtr &block, const py::object &node, bool only_attr = false);
+
+  bool GetBoolObjForAstCompare(const py::object &node, bool *bool_res);
+  py::object GetPyObjForAstAttr(const py::object &attr_ast_node);
+  bool CheckConstantCondition(const py::object &test_node, bool *is_true_cond);
+
   FunctionBlockPtr MakeAssertErrorBlock(const FunctionBlockPtr &block, const py::object &node);
   AnfNodePtr ProcessAttributeWithClassMember(const FunctionBlockPtr &block, const py::object &node) const;
 
@@ -253,7 +260,7 @@ class Parser {
                                             const py::object &iter_obj);
   // Check if the node need interpreting.
   AnfNodePtr HandleInterpret(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
-                             const py::object &value_object);
+                             const py::object &value_object, bool force_interpret = false);
   bool CheckNeedConvertInterpret(const FunctionBlockPtr &block, const AnfNodePtr &node,
                                  const string &script_text) const;
   // Handle interpret for augassign expression.
@@ -385,7 +392,6 @@ class Parser {
   std::map<std::string, ExprFunc> expr_method_map_;
   // Save current loops to support 'continue', 'break' statement.
   std::stack<Loop> loops_;
-  string support_fallback_;
 
   // The func graphs to transform tail call ir to independent call ir.
   // Contains: {former_graph, middle_graph}, latter_graph is no need.

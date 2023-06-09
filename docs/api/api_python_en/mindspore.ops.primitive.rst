@@ -3,11 +3,17 @@ mindspore.ops.primitive
 
 operators that can be used for constructor function of Cell
 
+For the details about the usage constraints of each operator in the operator parallel process,
+refer to `Usage Constraints During Operator Parallel <https://www.mindspore.cn/docs/en/master/note/operator_list_parallel.html>`_ .
+
+The module import method is as follows:
+
 .. code-block::
 
     import mindspore.ops as ops
 
 Compared with the previous version, the added, deleted and supported platforms change information of `mindspore.ops.primitive` operators in MindSpore, please refer to the link `mindspore.ops.primitive API Interface Change <https://gitee.com/mindspore/docs/blob/master/resource/api_updates/ops_api_updates_en.md>`_ .
+
 
 Operator Primitives
 -------------------
@@ -152,6 +158,7 @@ Optimizer
     mindspore.ops.ApplyAdagradDA
     mindspore.ops.ApplyAdagradV2
     mindspore.ops.ApplyAdaMax
+    mindspore.ops.ApplyAdamWithAmsgradV2
     mindspore.ops.ApplyAddSign
     mindspore.ops.ApplyCenteredRMSProp
     mindspore.ops.ApplyFtrl
@@ -211,6 +218,8 @@ Image Processing
     mindspore.ops.NMSWithMask
     mindspore.ops.ResizeBilinearV2
     mindspore.ops.ROIAlign
+    mindspore.ops.UpsampleNearest3D
+    mindspore.ops.UpsampleTrilinear3D
 
 Text Processing
 ^^^^^^^^^^^^^^^
@@ -610,6 +619,8 @@ Data Operation Operator
 
 Communication Operator
 ----------------------
+
+Distributed training involves communication operations for data transfer. For more details, refer to `Distributed Set Communication Primitives <https://www.mindspore.cn/docs/en/master/api_python/samples/ops/communicate_ops.html>`_ .
 
 Note that the APIs in the following list need to preset communication environment variables. For
 the Ascend devices, users need to prepare the rank table, set rank_id and device_id. Please see the `Ascend tutorial \

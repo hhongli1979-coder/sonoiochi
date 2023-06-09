@@ -2243,7 +2243,10 @@ def xlogy(input, other):
 
 def arccosh(input):
     r"""
-    For details, please refer to :func:`mindspore.ops.acosh`.
+    Alias for :func:`mindspore.ops.acosh`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
     """
     return acosh_(input)
 
@@ -2260,14 +2263,20 @@ def arcsin(x):
 
 def arctan(input):
     r"""
-    For details, please refer to :func:`mindspore.ops.atan`.
+    Alias for :func:`mindspore.ops.atan`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
     """
     return atan_(input)
 
 
 def arctan2(input, other):
     r"""
-    For details, please refer to :func:`mindspore.ops.atan2`.
+    Alias for :func:`mindspore.ops.atan2`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
     """
     _atan2 = _get_cache_prim(P.Atan2)()
     return _atan2(input, other)
@@ -2641,17 +2650,13 @@ def atan2(input, other):
         - Arg `input` and `other` comply with the implicit type conversion rules to make the data types consistent.
           If they have different data types, the lower precision data type will be converted to relatively the
           highest precision data type.
-        - The inputs must be two tensors or one tensor and one scalar.
-        - When the inputs are one tensor and one scalar, the scalar could only be a constant.
+        - At least one of the `input` and `other` args is Tensor.
 
     Args:
         input (Tensor, Number.number): The input tensor or scalar.
             :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
             The data type should be one of the following types: float16, float32, float64
         other (Tensor, Number.number): The input tensor or scalar. It has the same shape with `input`.
-
-    Note:
-        At least one of the input args should be Tensor.
 
     Returns:
         Tensor or scalar, the shape is the same as the one after broadcasting,and the data type is same as `input`.
@@ -2974,7 +2979,7 @@ def inverse(input):
         ValueError: If the dimension of `input` is less than 2.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor([[1., 2.], [3., 4.]], mstype.float32)
@@ -4706,6 +4711,9 @@ def ormqr(input, tau, other, left=True, transpose=False):
     Calculates the product of a matrix C(given by `other`) with dimensions (m, n) and a matrix Q which is represented
     using Householder reflectors (`input`, `tau`). Returns a Tensor.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         input (Tensor): Tensor of shape :math:`(*, mn, k)`, when `left` is True, mn equals to m,
             otherwise, mn equals to n. And `*` is zero or more batch dimensions.
@@ -5844,12 +5852,16 @@ def cdist(x1, x2, p=2.0):
     """
     Computes p-norm distance between each pair of row vectors of two input Tensors.
 
+    Note:
+        On Ascend, the supported dtypes are float16 and float32.
+        On CPU, the supported dtypes are float16 and float32.
+        On GPU, the supported dtypes are float32 and float64.
+
     Args:
         x1 (Tensor): Input tensor of shape :math:`(B, P, M)`.
           Letter :math:`B` represents 0 or positive int number.
           When :math:`B` is equal to 0, it means this dimension can be ignored,
-          i.e. shape of the tensor is :math:`(P, M)`. The supported dtype is
-          [float32, float64] on GPU, or [float32] on CPU.
+          i.e. shape of the tensor is :math:`(P, M)`.
         x2 (Tensor): Input tensor of shape :math:`(B, R, M)`, has the same dtype as `x1`.
         p (float, optional): P value for the p-norm distance to calculate between each
           vector pair, P ∈ [0,∞]. Default: ``2.0`` .
@@ -5859,7 +5871,7 @@ def cdist(x1, x2, p=2.0):
 
     Raises:
         TypeError: If `x1` or `x2` is not Tensor.
-        TypeError: If dtype of `x1` or `x2` is not in [float32, float64] on GPU, or is not in [float32] on CPU.
+        TypeError: If dtype of `x1` or `x2` is not listed in the "Note" above.
         TypeError: If `p` is not float32.
         ValueError: If `p` is negative.
         ValueError: If dimension of `x1` is not the same as `x2`.
@@ -7885,7 +7897,7 @@ def norm(A, ord=None, dim=None, keepdim=False, *, dtype=None):
         ValueError: If any elements of `dim` is out of range.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore as ms
@@ -10956,7 +10968,7 @@ def matrix_power(input, n):
         ValueError: If `n` is negative but got input `input` has singular matrices.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``CPU``
 
     Examples:
         >>> input = Tensor([[[0, 1], [-1, 0]], [[1, 0], [0, -1]]], dtype=ms.float32)

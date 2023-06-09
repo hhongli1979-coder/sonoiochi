@@ -274,6 +274,8 @@ constexpr auto kCumulativeLogsumexpOpName = "CumulativeLogsumexp";
 constexpr auto kCumulativeLogsumexpDOpName = "CumulativeLogsumexpD";
 constexpr auto kDataFormatVecPermuteOpName = "DataFormatVecPermute";
 constexpr auto kDeadNodeName = "DeadNode";
+constexpr auto kDenseOpName = "Dense";
+constexpr auto kDenseGradOpName = "DenseGrad";
 constexpr auto kDenseToCSRSparseMatrixOpName = "DenseToCSRSparseMatrix";
 constexpr auto kDenseToDenseSetOperation = "DenseToDenseSetOperation";
 constexpr auto kDenseToSparseSetOperation = "DenseToSparseSetOperation";
@@ -930,6 +932,7 @@ constexpr auto kReduceScatterOpName = "ReduceScatter";
 constexpr auto kAllToAllvOpName = "AllToAllv";
 
 // attr key name
+constexpr auto kAttrNoneList = "none_list";
 constexpr auto kAttrAlignCorners = "align_corners";
 constexpr auto kAttrHalfPixelCenters = "half_pixel_centers";
 constexpr auto kAttrInputNames = "input_names";
@@ -991,6 +994,7 @@ constexpr auto kAttrNodeName = "node_name";
 constexpr auto kAttrDynInput = "dynamic";
 constexpr auto kAttrDynInputSizes = "dyn_input_sizes";
 constexpr auto kAttrTupleInputStructural = "tuple_input_structural";
+constexpr auto kAttrListStartIndex = "list_start_index";
 constexpr auto kAttrSrcFormat = "src_format";
 constexpr auto kAttrDstFormat = "dst_format";
 constexpr auto kAttrMultiples = "multiples";

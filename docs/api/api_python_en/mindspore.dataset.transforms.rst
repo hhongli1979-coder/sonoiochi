@@ -43,6 +43,12 @@ Vision
 
 .. automodule:: mindspore.dataset.vision
 
+Example Gallery
+^^^^^^^^^^^^^^^^
+
+Example gallery of using vision transform APIs, jump to `Load & Process Data With Dataset Pipeline <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_.
+This guide presents various transforms and input/output results.
+
 Transforms
 ^^^^^^^^^^^
 
@@ -160,6 +166,12 @@ Text
 
 .. automodule:: mindspore.dataset.text
 
+Example Gallery
+^^^^^^^^^^^^^^^^
+
+Example gallery of using vision transform APIs, jump to `Illustration of text transforms <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/text_gallery.html>`_.
+This guide presents various transforms and input/output results.
+
 Transforms
 ^^^^^^^^^^^
 
@@ -218,6 +230,12 @@ Audio
 ------
 
 .. automodule:: mindspore.dataset.audio
+
+Example Gallery
+^^^^^^^^^^^^^^^^
+
+Example gallery of using vision transform APIs, jump to `Illustration of audio transforms <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_.
+This guide presents various transforms and input/output results.
 
 Transforms
 ^^^^^^^^^^^

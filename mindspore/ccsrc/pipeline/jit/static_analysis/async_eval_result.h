@@ -99,8 +99,7 @@ class AnalysisSchedule {
   void Schedule();
   void SetNextReady();
   void Start() {
-    auto thread = std::thread([this] { Schedule(); });
-    thread.detach();
+    dispatcher_ = std::make_shared<std::thread>([this] { Schedule(); });
   }
   AnalysisSchedule() { Start(); }
   std::atomic<int> infer_thread_count_{0};
@@ -111,8 +110,8 @@ class AnalysisSchedule {
   std::condition_variable activate_thread_cv_;
   std::list<AsyncInferTaskPtr> schedule_list_;
   std::set<std::string> activate_threads_;
-  const std::string kStateStop = "Stop";
   static thread_local std::string thread_id_;
+  std::shared_ptr<std::thread> dispatcher_;
 };
 
 template <typename KeyType, typename ValueType, typename CacheType>
@@ -335,7 +334,7 @@ class AsyncInferTask {
     std::lock_guard<std::mutex> lock(lock_);
     return SizeToInt(ready_);
   }
-  std::string thread_id() const { return thread_id_; }
+  const std::string &thread_id() const { return thread_id_; }
 
   AbstractBasePtr GetResult() {
     StaticAnalysisException::Instance().CheckException();

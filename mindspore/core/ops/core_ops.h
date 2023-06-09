@@ -304,6 +304,14 @@ constexpr auto kInSequence = "InSequence";
 constexpr auto kSequenceAddN = "SequenceAddN";
 constexpr auto kSequenceConcat = "SequenceConcat";
 
+// Sequence inplace operation
+constexpr auto kListInplaceAppend = "ListInplaceAppend";
+constexpr auto kListInplaceClear = "ListInplaceClear";
+constexpr auto kListInplaceReverse = "ListInplaceReverse";
+constexpr auto kListInplaceExtend = "ListInplaceExtend";
+constexpr auto kListInplaceInsert = "ListInplaceInsert";
+constexpr auto kListInplacePop = "ListInplacePop";
+
 // NN
 constexpr auto kFractionalMaxPoolWithFixedKsize = "FractionalMaxPoolWithFixedKsize";
 constexpr auto kFractionalMaxPoolGradWithFixedKsize = "FractionalMaxPoolGradWithFixedKsize";
@@ -513,6 +521,8 @@ constexpr auto kListGreaterEqual = "list_greater_equal";
 constexpr auto kCond = "Cond";
 constexpr auto kPackFunc = "PackFunc";
 constexpr auto kIsInstance = "isinstance";
+
+constexpr auto kBufferAppend = "BufferAppend";
 
 GVAR_DEF(PrimitivePtr, kPrimExtractGlimpse, std::make_shared<Primitive>(kExtractGlimpse));
 //
@@ -1149,6 +1159,7 @@ GVAR_DEF(PrimitivePtr, kPrimApplyAdagradD, std::make_shared<Primitive>("ApplyAda
 GVAR_DEF(PrimitivePtr, kPrimApplyAdadelta, std::make_shared<Primitive>("ApplyAdadelta"));
 GVAR_DEF(PrimitivePtr, kPrimApplyAdadeltaD, std::make_shared<Primitive>("ApplyAdadeltaD"));
 GVAR_DEF(PrimitivePtr, kPrimApplyAdamWithAmsgrad, std::make_shared<Primitive>("ApplyAdamWithAmsgrad"));
+GVAR_DEF(PrimitivePtr, kPrimApplyAdamWithAmsgradV2, std::make_shared<Primitive>("ApplyAdamWithAmsgradV2"));
 GVAR_DEF(PrimitivePtr, kPrimBNTrainingUpdate, std::make_shared<Primitive>("BNTrainingUpdate"));
 GVAR_DEF(PrimitivePtr, kPrimBNTrainingUpdateGrad, std::make_shared<Primitive>("BNTrainingUpdateGrad"));
 GVAR_DEF(PrimitivePtr, kPrimFractionalMaxPool, std::make_shared<Primitive>("FractionalMaxPool"));
@@ -1185,6 +1196,8 @@ GVAR_DEF(PrimitivePtr, kPrimSparseApplyProximalGradientDescent,
          std::make_shared<Primitive>(kSparseApplyProximalGradientDescent));
 GVAR_DEF(PrimitivePtr, kPrimAdaptiveMaxPool3DGrad, std::make_shared<Primitive>("AdaptiveMaxPool3DGrad"));
 GVAR_DEF(PrimitivePtr, kPrimChannelShuffle, std::make_shared<Primitive>(kChannelShuffle));
+GVAR_DEF(PrimitivePtr, kPrimDense, std::make_shared<Primitive>("Dense"));
+GVAR_DEF(PrimitivePtr, kPrimDenseGrad, std::make_shared<Primitive>("DenseGrad"));
 
 // Comm ops
 GVAR_DEF(PrimitivePtr, kPrimMirror, std::make_shared<Primitive>("_MirrorOperator"));
@@ -1551,7 +1564,9 @@ GVAR_DEF(PrimitivePtr, kPrimVmapStackAssign, std::make_shared<Primitive>(kVmapSt
 GVAR_DEF(PrimitivePtr, kPrimVmapUnstackAssign, std::make_shared<Primitive>(kVmapUnstackAssign));
 GVAR_DEF(PrimitivePtr, kPrimSelect, std::make_shared<Primitive>(kSelect));
 GVAR_DEF(PrimitivePtr, kPrimCall, std::make_shared<Primitive>("call"));
-GVAR_DEF(PrimitivePtr, kPrimRaise, std::make_shared<Primitive>("raise"));
+GVAR_DEF(PrimitivePtr, kPrimRaise,
+         std::make_shared<Primitive>("raise", mindspore::HashMap<std::string, ValuePtr>(
+                                                {{std::string(GRAPH_FLAG_SIDE_EFFECT_IO), MakeValue(true)}})));
 GVAR_DEF(PrimitivePtr, kPrimJoinedStr, std::make_shared<Primitive>("JoinedStr"));
 GVAR_DEF(PrimitivePtr, kPrimCallInline, std::make_shared<Primitive>("call_inline"));
 
@@ -1673,6 +1688,28 @@ GVAR_DEF(PrimitivePtr, kPrimSequenceMin, std::make_shared<Primitive>(kSequenceMi
 GVAR_DEF(PrimitivePtr, kPrimInSequence, std::make_shared<Primitive>(kInSequence));
 GVAR_DEF(PrimitivePtr, kPrimSequenceAddN, std::make_shared<Primitive>(kSequenceAddN));
 GVAR_DEF(PrimitivePtr, kPrimSequenceConcat, std::make_shared<Primitive>(kSequenceConcat));
+
+// List inplace operation
+GVAR_DEF(PrimitivePtr, kPrimListInplaceAppend, std::make_shared<Primitive>(kListInplaceAppend));
+GVAR_DEF(PrimitivePtr, kPrimListInplaceClear,
+         std::make_shared<Primitive>(kListInplaceClear,
+                                     mindspore::HashMap<std::string, ValuePtr>({{std::string(GRAPH_FLAG_SIDE_EFFECT_IO),
+                                                                                 MakeValue(true)}})));
+GVAR_DEF(PrimitivePtr, kPrimListInplaceReverse,
+         std::make_shared<Primitive>(kListInplaceReverse,
+                                     mindspore::HashMap<std::string, ValuePtr>({{std::string(GRAPH_FLAG_SIDE_EFFECT_IO),
+                                                                                 MakeValue(true)}})));
+GVAR_DEF(PrimitivePtr, kPrimListInplaceExtend,
+         std::make_shared<Primitive>(kListInplaceExtend,
+                                     mindspore::HashMap<std::string, ValuePtr>({{std::string(GRAPH_FLAG_SIDE_EFFECT_IO),
+                                                                                 MakeValue(true)}})));
+GVAR_DEF(PrimitivePtr, kPrimListInplaceInsert,
+         std::make_shared<Primitive>(kListInplaceInsert,
+                                     mindspore::HashMap<std::string, ValuePtr>({{std::string(GRAPH_FLAG_SIDE_EFFECT_IO),
+                                                                                 MakeValue(true)}})));
+GVAR_DEF(PrimitivePtr, kPrimListInplacePop,
+         std::make_shared<Primitive>(kListInplacePop, mindspore::HashMap<std::string, ValuePtr>(
+                                                        {{std::string(GRAPH_FLAG_SIDE_EFFECT_IO), MakeValue(true)}})));
 
 // Other miscellaneous
 GVAR_DEF(PrimitivePtr, kPrimSampleDistortedBoundingBoxV2, std::make_shared<Primitive>(kSampleDistortedBoundingBoxV2));
@@ -1849,6 +1886,7 @@ GVAR_DEF(PrimitivePtr, kPrimReservoirReplayBufferPush, std::make_shared<Primitiv
 GVAR_DEF(PrimitivePtr, kPrimReservoirReplayBufferSample, std::make_shared<Primitive>("ReservoirReplayBufferSample"));
 GVAR_DEF(PrimitivePtr, kPrimReservoirReplayBufferDestroy, std::make_shared<Primitive>("ReservoirReplayBufferDestroy"));
 GVAR_DEF(PrimitivePtr, kPrimOCRDetectionPreHandle, std::make_shared<Primitive>("OCRDetectionPreHandle"));
+GVAR_DEF(PrimitivePtr, kPrimBufferAppend, std::make_shared<Primitive>(kBufferAppend));
 
 // Real tuple and list ops.
 GVAR_DEF(PrimitivePtr, kPrimTupleToTensor, std::make_shared<Primitive>(kTupleToTensor));

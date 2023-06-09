@@ -57,6 +57,9 @@ void SetPyObjectToLocalVariable(const std::string &key, const py::object &value)
 AnfNodePtr ConvertPyObjectToPyExecute(const FuncGraphPtr &fg, const std::string &key, const py::object value,
                                       const AnfNodePtr &node, bool replace);
 AnfNodePtr ConvertInterpretedObjectToPyExecute(const FuncGraphPtr &fg, const ValuePtr &value, const AnfNodePtr &node);
+
+AnfNodePtr ConvertMsClassObjectToPyExecute(const FuncGraphPtr &fg, const ValuePtr &value, const AnfNodePtr &node);
+
 using FormatedVariableTypeFunc = std::function<TypePtr(const std::string &)>;
 
 TypePtr GetJitAnnotationTypeFromComment(const AnfNodePtr &node,
@@ -137,6 +140,8 @@ std::shared_ptr<U> GetPyListObject(const std::shared_ptr<T> &owner) {
 }
 
 std::string GetPyObjectPtrStr(const py::object &obj);
+
+bool EnableFallbackList();
 }  // namespace fallback
 
 namespace raiseutils {
@@ -161,7 +166,7 @@ bool CheckNeedSymbol(const AbstractBasePtr &abs);
 
 std::string MakeRaiseKey(int index);
 
-bool HasVariableCondition(const FuncGraphPtr &cur_graph, const FuncGraphPtr &prev_graph = nullptr);
+bool HasVariableCondition(const FuncGraphPtr &cur_graph, std::vector<FuncGraphPtr> *prev_graph);
 }  // namespace raiseutils
 }  // namespace mindspore
 
