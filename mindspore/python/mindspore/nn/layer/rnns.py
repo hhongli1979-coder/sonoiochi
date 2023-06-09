@@ -373,9 +373,10 @@ class _RNNBase(Cell):
     '''Basic class for RNN operators'''
 
     def __init__(self, mode, input_size, hidden_size, num_layers=1, has_bias=True,
-                 batch_first=False, dropout=0., bidirectional=False):
+                 batch_first=False, dropout=0., bidirectional=False, proj_size=0):
         super().__init__()
         validator.check_positive_int(hidden_size, "hidden_size", self.cls_name)
+        validator.check_non_negative_int(proj_size, "proj_size", self.cls_name)
         validator.check_positive_int(input_size, "input_size", self.cls_name)
         validator.check_positive_int(num_layers, "num_layers", self.cls_name)
         validator.check_is_float(dropout, "dropout", self.cls_name)
@@ -392,6 +393,10 @@ class _RNNBase(Cell):
                            "recurrent layer, so non-zero dropout expects "
                            "num_layers greater than 1, but got dropout={} and "
                            "num_layers={}".format(dropout, num_layers))
+
+        if proj_size >= hidden_size:
+            raise ValueError(f"The 'proj_size' has to be smaller than 'hidden_size', "
+                             f"but got proj_size {proj_size}, hidden_size {hidden_size}.")
 
         is_ascend = context.get_context("device_target") == "Ascend"
         if mode == "LSTM":
@@ -421,6 +426,7 @@ class _RNNBase(Cell):
         self.dropout = dropout
         self.dropout_op = nn.Dropout(p=float(dropout))
         self.bidirectional = bidirectional
+        self.proj_size = proj_size
         self.has_bias = has_bias
         num_directions = 2 if bidirectional else 1
         self.is_lstm = mode == "LSTM"
@@ -429,17 +435,19 @@ class _RNNBase(Cell):
         self.w_hh_list = []
         self.b_ih_list = []
         self.b_hh_list = []
+        self.w_hr_list = []
         stdv = 1 / math.sqrt(self.hidden_size)
         for layer in range(num_layers):
             for direction in range(num_directions):
-                layer_input_size = input_size if layer == 0 else hidden_size * num_directions
+                real_hidden_size = proj_size if proj_size > 0 else hidden_size
+                layer_input_size = input_size if layer == 0 else real_hidden_size * num_directions
                 suffix = '_reverse' if direction == 1 else ''
 
                 self.w_ih_list.append(Parameter(
                     Tensor(np.random.uniform(-stdv, stdv, (gate_size, layer_input_size)).astype(np.float32)),
                     name='weight_ih_l{}{}'.format(layer, suffix)))
                 self.w_hh_list.append(Parameter(
-                    Tensor(np.random.uniform(-stdv, stdv, (gate_size, hidden_size)).astype(np.float32)),
+                    Tensor(np.random.uniform(-stdv, stdv, (gate_size, real_hidden_size)).astype(np.float32)),
                     name='weight_hh_l{}{}'.format(layer, suffix)))
                 if has_bias:
                     self.b_ih_list.append(Parameter(
@@ -448,8 +456,13 @@ class _RNNBase(Cell):
                     self.b_hh_list.append(Parameter(
                         Tensor(np.random.uniform(-stdv, stdv, (gate_size)).astype(np.float32)),
                         name='bias_hh_l{}{}'.format(layer, suffix)))
+                if self.proj_size != 0:
+                    self.w_hr_list.append(Parameter(
+                        Tensor(np.random.uniform(-stdv, stdv, (proj_size, hidden_size)).astype(np.float32)),
+                        name='weight_hr_l{}{}'.format(layer, suffix)))
         self.w_ih_list = ParameterTuple(self.w_ih_list)
         self.w_hh_list = ParameterTuple(self.w_hh_list)
+        self.w_hr_list = ParameterTuple(self.w_hr_list)
         self.b_ih_list = ParameterTuple(self.b_ih_list)
         self.b_hh_list = ParameterTuple(self.b_hh_list)
 
@@ -523,6 +536,13 @@ class _RNNBase(Cell):
             else:
                 h_i = h[i]
             output, h_t = self.rnn(pre_layer, h_i, seq_length, w_ih, w_hh, b_ih, b_hh)
+            if self.proj_size != 0:
+                w_hr = self.w_hr_list[i]
+                out_shape = output.shape
+                output = output.reshape(-1, output.shape[2])
+                matmul_ = P.MatMul(transpose_b=True)
+                output = matmul_(output, w_hr)
+                output = output.reshape(out_shape[0:2] + (w_hr.shape[1], ))
             pre_layer = self.dropout_op(output) if (self.dropout != 0 and i < self.num_layers - 1) else output
             if self.is_lstm:
                 h_n += (h_t[0],)
