@@ -98,4 +98,14 @@ fi
 echo "Run_x86_mindir_cloud is ended"
 Print_Benchmark_Result $run_benchmark_result_file
 
+echo "default session testcases"
+cd ${basepath}
+bash ./scripts/cloud_infer/run_benchmark_x86_renew_cloud_cpu.sh -r ${release_path} -m ${models_path}
+Run_x86_renew_status=$?
+# Check renew benchmark result and return value
+if [[ ${Run_x86_renew_status} != 0 ]];then
+    echo "Run_renew_x86_mindir_cloud failed"
+    isFailed=1
+fi
+
 exit ${isFailed}
