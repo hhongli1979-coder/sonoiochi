@@ -15,4 +15,117 @@
  */
 
 #include "base/base.h"
-// This file is kept to make cmake happy.
+
+namespace mindspore {
+Base::Base(const Base &other) : std::enable_shared_from_this<Base>(other) {}
+
+bool Base::operator==(const Base &rhs) {
+  if (this == &rhs) {
+    return true;
+  }
+  return false;
+}
+
+Base &Base::operator=(const Base &other) {
+  if (this == &other) {
+    return *this;
+  }
+  user_data_ = other.user_data_;
+  return *this;
+}
+
+std::size_t Base::hash() const { return tid(); }
+
+std::string Base::ToString() const { return type_name(); }
+
+void Base::dump() const { std::cout << ToString() << std::endl; }
+
+std::string Base::DumpText() const { return ToString(); }
+
+bool Base::IsFromTypeId(uint32_t tid) const { return Base::IsDerivedFrom(tid); }
+
+bool Base::IsSameTypeId(uint32_t tid) const { return tid == Base::kTypeId; }
+
+std::string Base::type_name() const { return "Base"; }
+
+uint32_t Base::tid() const { return Base::kTypeId; }
+
+bool Base::IsDerivedFrom(uint32_t tid) { return tid == Base::kTypeId; }
+
+template <typename T,
+          typename std::enable_if<!is_shared_ptr<T>::value && std::is_base_of<Base, T>::value, T>::type * = nullptr>
+bool Base::isa() const {
+  if constexpr (std::is_final<T>::value) {
+    return this->IsSameTypeId(T::kTypeId);
+  } else {
+    return this->IsFromTypeId(T::kTypeId);
+  }
+}
+
+template <typename T, typename U = typename std::enable_if<is_shared_ptr<T>::value, typename T::element_type>::type>
+T Base::cast() {
+  if (isa<U>()) {
+    return std::static_pointer_cast<U>(shared_from_this());
+  }
+  return nullptr;
+}
+
+template <typename T, typename U = typename std::enable_if<std::is_base_of<Base, T>::value>::type>
+T *Base::cast_ptr() {
+  if (isa<T>()) {
+    return static_cast<T *>(this);
+  }
+  return nullptr;
+}
+
+template <typename T>
+void Base::set_user_data(const std::string &key, const std::shared_ptr<T> &value) {
+  user_data_.set<T>(key, value);
+}
+
+template <typename T>
+std::shared_ptr<T> Base::user_data(const std::string &key) const {
+  return user_data_.get<T>(key);
+}
+
+bool Base::has_user_data(const std::string &key) const { return user_data_.has(key); }
+
+void Base::CloneUserData(const std::shared_ptr<Base> &other) { user_data_ = other->user_data_; }
+
+void Base::CloneUserData(const UserData &other) { user_data_ = other; }
+
+const UserData &Base::GetUserData() const { return user_data_; }
+
+template <typename Derived>
+std::shared_ptr<Derived> Base::shared_from_base() {
+  return std::static_pointer_cast<Derived>(shared_from_this());
+}
+
+template <typename T, typename U>
+T *cast(U *source) {
+  if (source != nullptr && source->template isa<T>()) {
+    return static_cast<T *>(source);
+  }
+  return nullptr;
+}
+
+template <
+  typename T, typename U,
+  typename std::enable_if<std::is_base_of<Base, T>::value && std::is_base_of<Base, U>::value, T>::type * = nullptr>
+std::shared_ptr<T> dyn_cast(const std::shared_ptr<U> &r) {
+  if (r != nullptr && r->template isa<T>()) {
+    return std::static_pointer_cast<T>(r);
+  }
+  return std::shared_ptr<T>();
+}
+
+template <
+  typename T, typename U,
+  typename std::enable_if<std::is_base_of<Base, T>::value && std::is_base_of<Base, U>::value, T>::type * = nullptr>
+T *dyn_cast_ptr(const std::shared_ptr<U> &r) {
+  if (r != nullptr && r->template isa<T>()) {
+    return static_cast<T *>(r.get());
+  }
+  return nullptr;
+}
+}  // namespace mindspore
