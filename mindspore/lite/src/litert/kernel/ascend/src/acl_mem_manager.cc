@@ -25,6 +25,7 @@
 namespace mindspore::kernel {
 namespace acl {
 void AclMemManager::UpdateWorkspace(size_t work_size, size_t weight_size) {
+  std::unique_lock<std::mutex> acl_mtx(acl_mem_alloc_mutex_);
   if (work_size > work_mem_info_.mem_size) {
     work_mem_info_.mem_size = work_size;
     MS_LOG(DEBUG) << "Update work_size = " << work_size << " successful.";
@@ -71,16 +72,20 @@ STATUS AclMemManager::GetModelWeightMem(AclModelMemInfo *acl_weight_mem_info) {
 }
 
 AclMemManager::~AclMemManager() {
+  std::unique_lock<std::mutex> acl_mtx(acl_mem_alloc_mutex_);
+  MS_LOG(ERROR) << "~AclMemManager() start.";
   if (work_mem_info_.mem_addr != nullptr) {
     (void)aclrtFree(work_mem_info_.mem_addr);
     work_mem_info_.mem_addr = nullptr;
     work_mem_info_.mem_size = 0;
   }
+  MS_LOG(ERROR) << "~AclMemManager() start.";
   if (weight_mem_info_.mem_addr != nullptr) {
     (void)aclrtFree(weight_mem_info_.mem_addr);
     weight_mem_info_.mem_addr = nullptr;
     weight_mem_info_.mem_size = 0;
   }
+  MS_LOG(ERROR) << "~AclMemManager() end.";
 }
 }  // namespace acl
 }  // namespace mindspore::kernel

@@ -47,7 +47,9 @@ aclError AclInitAdapter::AclFinalize() {
 
   MS_LOG(INFO) << "Begin acl finalize.";
   init_flag_ = false;
-  return aclFinalize();
+  auto ret = aclFinalize();
+  MS_LOG(ERROR) << "end acl finalize.";
+  return ret;
 }
 
 aclError AclInitAdapter::ForceFinalize() {
@@ -78,7 +80,7 @@ AclEnvGuard::~AclEnvGuard() {
   if (errno_ != ACL_ERROR_NONE && errno_ != ACL_ERROR_REPEAT_FINALIZE) {
     MS_LOG(ERROR) << "Finalize acl failed.";
   }
-  MS_LOG(INFO) << "Acl finalize success.";
+  MS_LOG(ERROR) << "Acl finalize success.";
 }
 
 std::shared_ptr<AclEnvGuard> AclEnvGuard::GetAclEnv() {

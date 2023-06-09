@@ -60,12 +60,12 @@ static std::string ShapeToString(const std::vector<int64_t> &shape) {
 }
 
 ModelProcess::~ModelProcess() {
+  MS_LOG(ERROR) << "~ModelProcess";
   if (dynamic_dims_ != nullptr) {
     delete[] dynamic_dims_;
     dynamic_dims_ = nullptr;
   }
-  aclrtFree(weight_ptr_);
-  weight_ptr_ = nullptr;
+  MS_LOG(ERROR) << "~ModelProcess";
 }
 
 bool ModelProcess::PreInitModelResource() {
@@ -560,6 +560,10 @@ bool ModelProcess::UnLoad() {
   }
   DestroyInputsBuffer();
   DestroyOutputsBuffer();
+  if (weight_ptr_ != nullptr) {
+    aclrtFree(weight_ptr_);
+    weight_ptr_ = nullptr;
+  }
   MS_LOG(INFO) << "End unload model " << model_id_;
   return true;
 }

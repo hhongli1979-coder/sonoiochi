@@ -74,8 +74,8 @@ bool RemoveUnusedAddNodePass::Run(const FuncGraphPtr &func_graph) {
           continue;
         }
         auto node_index = i == 1 ? kAddInputIndex2 : 1;
-        MS_LOG(INFO) << "remove node name: " << node->fullname_with_scope()
-                     << "remove node input index: " << node_index;
+        MS_LOG(ERROR) << "[add0 pass] remove node name: " << node->fullname_with_scope()
+                      << " remove node input index: " << node_index;
         manager->Replace(node, node->cast<CNodePtr>()->input(node_index));
       }
     }
