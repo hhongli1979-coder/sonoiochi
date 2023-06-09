@@ -173,8 +173,7 @@ class TikOpsUtils:
                     (N1 - 1) * N0 * dtype_size // 32,
                 )
             # data_move out
-            self.cont_data_mv_1_bust(dst=N1MN0_input, src=tmp_ub, burst=M * N1 * N0 * dtype_size[
-                dtype] // 32)
+            self.cont_data_mv_1_bust(dst=N1MN0_input, src=tmp_ub, burst=M * N1 * N0 * dtype_size // 32)
         return N1MN0_input.reshape((M, N1 * N0))
 
     def broadcast(self, vec_ub, shape):
@@ -361,7 +360,7 @@ class TikOpsUtils:
         N = self.up_align_to_K0(n)
         C_ub = self.tik_instance.Tensor(FP16, (N // 16, M, 16), name="C_ub", scope=UB)
         try:
-            dtype_size = DTYPE_SIZE[dtype]
+            dtype_size = DTYPE_SIZE[FP32]
         except KeyError:
             raise ValueError("The argument 'dtype' is not valid.")
         with self.tik_instance.new_stmt_scope(disable_sync=False):
