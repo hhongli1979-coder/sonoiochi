@@ -68,6 +68,7 @@ ADD_CONVERTER_TBE_OP(SelectV2)
 ADD_CONVERTER_TBE_OP(ScatterNdUpdate)
 ADD_CONVERTER_TBE_OP(Triu)
 ADD_CONVERTER_TBE_OP(AscendAntiQuant)
+ADD_CONVERTER_TBE_OP(DeformableConv2D)
 }  // namespace acl
 }  // namespace lite
 }  // namespace mindspore
