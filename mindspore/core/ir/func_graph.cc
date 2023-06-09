@@ -104,13 +104,6 @@ ParameterPtr FuncGraph::add_parameter() {
   return param;
 }
 
-ParameterPtr FuncGraph::add_parameter(NodeDebugInfoPtr &&debug_info) {
-  FuncGraphPtr this_func_graph = shared_from_base<FuncGraph>();
-  ParameterPtr param = std::make_shared<Parameter>(this_func_graph, std::move(debug_info));
-  add_parameter(param);
-  return param;
-}
-
 void FuncGraph::add_parameter(const ParameterPtr &param) {
   if (manager_.lock()) {
     manager_.lock()->AddParameter(shared_from_base<FuncGraph>(), param);

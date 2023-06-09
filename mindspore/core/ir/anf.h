@@ -107,6 +107,10 @@ using ParamInfoPtr = std::shared_ptr<ParamInfo>;
 /// \brief AnfNode is the basic class of the IR definition derived from Base.
 class MS_CORE_API AnfNode : public Base {
  public:
+  void Init();
+
+  AnfNode();
+
   /// \brief Constructor.
   ///
   /// \param[in] func_graph The FuncGraph to which this AnfNode belongs.
@@ -116,12 +120,14 @@ class MS_CORE_API AnfNode : public Base {
         abstract_(nullptr),
         debug_info_(std::move(debug_info)),
         fullname_with_scope_(""),
-        scope_(ScopeManager::GetInstance().GetCurrentScope()) {}
+        scope_(ScopeManager::GetInstance().GetCurrentScope()) {
+    Init();
+  }
 
   /// \brief Constructor.
   ///
   /// \param[in] func_graph The FuncGraph to which this AnfNode belongs.
-  explicit AnfNode(const FuncGraphPtr &func_graph) : AnfNode(func_graph, std::make_shared<NodeDebugInfo>()) {}
+  explicit AnfNode(const FuncGraphPtr &func_graph) : AnfNode(func_graph, std::make_shared<NodeDebugInfo>()) { Init(); }
 
   /// \brief Destructor.
   ~AnfNode() override = default;
@@ -183,24 +189,12 @@ class MS_CORE_API AnfNode : public Base {
   /// \brief Obtain the debugging information of this AnfNode.
   ///
   /// \return The debugging information of this AnfNode.
-  NodeDebugInfoPtr debug_info() {
-    MS_EXCEPTION_IF_NULL(debug_info_);
-    if (debug_info_->get_node() == nullptr) {
-      debug_info_->set_node(shared_from_base<AnfNode>());
-    }
-    return debug_info_;
-  }
+  NodeDebugInfoPtr debug_info() { return debug_info_; }
 
   /// \brief Set the debugging information of this AnfNode.
   ///
   /// \return New debugging information.
-  void set_debug_info(const NodeDebugInfoPtr &debug_info) {
-    MS_EXCEPTION_IF_NULL(debug_info);
-    debug_info_ = debug_info;
-    if (debug_info_->get_node() == nullptr) {
-      debug_info_->set_node(shared_from_base<AnfNode>());
-    }
-  }
+  void set_debug_info(const NodeDebugInfoPtr &debug_info);
 
   /// \brief Obtain the type of the element in this AnfNode.
   ///
@@ -222,7 +216,7 @@ class MS_CORE_API AnfNode : public Base {
   /// \brief Obtain the unique name of this AnfNode.
   ///
   /// \return The unique name of this AnfNode.
-  std::string UniqueName() { return fullname_with_scope() + "_" + UniqueId(); }
+  std::string UniqueName() { return fullname_with_scope() + "_" + std::to_string(UniqueId()); }
 
   /// \brief Obtain the display information of this AnfNode.
   ///
@@ -243,12 +237,14 @@ class MS_CORE_API AnfNode : public Base {
   /// \brief Obtain the unique id of the debug information of this AnfNode.
   ///
   /// \return Unique id.
-  std::string UniqueId() { return std::to_string(debug_info()->unique_id()); }
+  size_t UniqueId() const { return unique_id_; }
 
   /// \brief Obtain the unique id through copied traced information.
   ///
   /// \return Unique id.
-  std::string UniqueIdThroughCopy() { return std::to_string(debug_info()->unique_id_through_copy()); }
+  size_t UniqueIdThroughCopy() const { return unique_id_through_copy_; }
+
+  void SetUniqueIdThroughCopy(size_t unique_id_through_copy) { unique_id_through_copy_ = unique_id_through_copy; }
 
   /// \brief Determine whether two AnfNodes are the same.
   ///
@@ -300,6 +296,11 @@ class MS_CORE_API AnfNode : public Base {
   std::string fullname_with_scope_;
 
  private:
+  static size_t gen_unique_id();
+
+  size_t unique_id_ = 0;
+  size_t unique_id_through_copy_ = 0;
+
   static constexpr size_t kInterpret = 0;
   static constexpr size_t kInterpretInternalType = 1;
   static constexpr size_t kNumInterpretFlags = 2;
@@ -675,12 +676,6 @@ class MS_CORE_API Parameter final : public ANode {
   /// \param[in] func_graph The FuncGraph to which this Parameter belongs.
   explicit Parameter(const FuncGraphPtr &func_graph) : ANode(func_graph) {}
 
-  /// \brief Constructor.
-  ///
-  /// \param[in] func_graph The FuncGraph to which this Parameter belongs.
-  /// \param[in] debug_info The debug info to be used for this Parameter.
-  Parameter(const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info) : ANode(func_graph, std::move(debug_info)) {}
-
   /// \brief Destructor.
   ~Parameter() override = default;
   MS_DECLARE_PARENT(Parameter, ANode);
@@ -892,13 +887,6 @@ class MS_CORE_API ValueNode final : public ANode {
   ///
   /// \param[in] value The value of this ValueNode.
   explicit ValueNode(const ValuePtr &value) : value_(value) {}
-
-  /// \brief Constructor of ValueNode.
-  ///
-  /// \param[in] value The value of this ValueNode.
-  /// \param[in] debug_info The debug info to be used for this ValueNode.
-  ValueNode(const ValuePtr &value, NodeDebugInfoPtr &&debug_info)
-      : ANode(nullptr, std::move(debug_info)), value_(value) {}
 
   /// \brief Destructor.
   ~ValueNode() override = default;

@@ -222,7 +222,8 @@ void Validate(const FuncGraphPtr &func_graph) {
   ValidateTopGraphOutput(func_graph->output());
   const AnfNodeSet &all_nodes = mgr->all_nodes();
   for (auto node : all_nodes) {
-    TraceGuard guard(std::make_shared<TraceCopy>(node->debug_info()));
+    NodeReplaceGuard node_guard(std::make_shared<NodeCopyAction>(node)->SetDebugInfoAction(
+      std::make_shared<NodeDebugInfoCopy>(node->debug_info())));
     CheckAssignReturnValue(node);
     while (IsPrimitiveCNode(node, prim::kPrimReturn) || IsPrimitiveCNode(node, prim::kPrimDepend)) {
       node = node->cast_ptr<CNode>()->input(1);

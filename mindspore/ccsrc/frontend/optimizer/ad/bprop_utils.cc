@@ -224,7 +224,8 @@ FuncGraphPtr LiftParameter(const FuncGraphPtr &func_graph) {
   auto bprop_fg = GetValueNode<FuncGraphPtr>(func_graph->output());
   MS_EXCEPTION_IF_NULL(bprop_fg);
   for (auto &p : bprop_fg->parameters()) {
-    TraceGuard trace_guard(std::make_shared<TraceCopy>(p->debug_info()));
+    NodeReplaceGuard node_guard(
+      std::make_shared<NodeCopyAction>(p)->SetDebugInfoAction(std::make_shared<NodeDebugInfoCopy>(p->debug_info())));
     auto new_p = func_graph->add_parameter();
     (void)mng->Replace(p, new_p);
   }

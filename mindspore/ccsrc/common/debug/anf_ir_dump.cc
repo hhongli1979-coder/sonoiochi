@@ -700,24 +700,15 @@ void DumpShape(const AnfNodePtr &node, const FuncGraphPtr &sub_graph, const std:
 
 void DumpLocationInCurrentScope(const DebugInfoPtr &debug_info, const std::shared_ptr<SubGraphIRInfo> &gsub) {
   auto dump_debug_info = debug_info;
-  std::list<DebugInfoPtr> need_dump_debug_infos;
   while (dump_debug_info != nullptr) {
-    need_dump_debug_infos.push_front(dump_debug_info);
     if (dump_debug_info->trace_info() == nullptr) {
       break;
     }
-    dump_debug_info = dump_debug_info->trace_info()->debug_info();
-  }
-  HashSet<std::string> visited_locations;
-  for (const auto &cur_debug_info : need_dump_debug_infos) {
-    if (cur_debug_info->location() != nullptr) {
-      auto prefix = cur_debug_info->inlined() ? "      # inlined:" : "      # ";
-      auto debug_info_str = trace::GetDebugInfo(cur_debug_info, "", kSourceLineTipDiscard);
-      if (visited_locations.find(debug_info_str) == visited_locations.cend()) {
-        gsub->buffer << prefix << debug_info_str << "\n";
-        (void)visited_locations.insert(debug_info_str);
-      }
+    if(dump_debug_info->location() != nullptr) {
+      gsub->buffer << dump_debug_info->DumpSourceLines();
+      return;
     }
+    dump_debug_info = dump_debug_info->trace_info()->debug_info();
   }
 }
 
