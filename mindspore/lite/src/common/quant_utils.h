@@ -75,6 +75,7 @@ void EncodeMinMax(float min_value, float max_value, int quant_min, int quant_max
                   float *encode_max);
 template <typename T>
 T QuantizeData(float origin_data, const schema::QuantParamT *quant_param, int quant_max, int quant_min) {
+  MS_CHECK_TRUE_RET(quant_param != nullptr, nullptr);
   const auto scale = quant_param->scale;
   const int zero_point = quant_param->zeroPoint;
   if (scale <= SCALE_THREASHOLD) {

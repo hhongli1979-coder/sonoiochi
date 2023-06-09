@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_FIXED_BIT_WEIGHT_QUANTIZATION_V1_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_FIXED_BIT_WEIGHT_QUANTIZATION_V1_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_FIXED_BIT_WEIGHT_QUANTIZATION_WITH_HOLDER_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_FIXED_BIT_WEIGHT_QUANTIZATION_WITH_HOLDER_H
 
 #include <vector>
 #include "ir/tensor.h"
@@ -26,11 +26,11 @@
 #include "tools/converter/quantizer/quantize_util.h"
 
 namespace mindspore::lite::quant {
-class FixedBitWeightQuantizationV1 {
+class FixedBitWeightQuantizationWithHolder {
  public:
-  FixedBitWeightQuantizationV1() = default;
+  FixedBitWeightQuantizationWithHolder() = default;
 
-  ~FixedBitWeightQuantizationV1() = default;
+  ~FixedBitWeightQuantizationWithHolder() = default;
 
   int QuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight, const PrimitivePtr &primitive,
                   quant::QuantType quant_type, int quant_max, int quant_min, size_t bit_num,
@@ -138,4 +138,4 @@ class FixedBitWeightQuantizationV1 {
   }
 };
 }  // namespace mindspore::lite::quant
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_FIXED_BIT_WEIGHT_QUANTIZATION_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_FIXED_BIT_WEIGHT_QUANTIZATION_WITH_HOLDER_H

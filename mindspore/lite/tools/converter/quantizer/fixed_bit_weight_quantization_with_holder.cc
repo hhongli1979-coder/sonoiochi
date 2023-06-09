@@ -14,17 +14,18 @@
  * limitations under the License.
  */
 
-#include "tools/converter/quantizer/fixed_bit_weight_quantization_v1.h"
+#include "tools/converter/quantizer/fixed_bit_weight_quantization_with_holder.h"
 #include <algorithm>
 #include "tools/common/tensor_util.h"
 #include "abstract/abstract_value.h"
 
 namespace mindspore::lite::quant {
-int FixedBitWeightQuantizationV1::QuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight,
-                                              const PrimitivePtr &primitive, quant::QuantType quant_type, int quant_max,
-                                              int quant_min, size_t bit_num, WeightQuantType weight_quant_type,
-                                              TypeId quant_data_type, int index, int preferred_dim, bool symmetric,
-                                              bool narrow_range, bool bias_correction) {
+int FixedBitWeightQuantizationWithHolder::QuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight,
+                                                      const PrimitivePtr &primitive, quant::QuantType quant_type,
+                                                      int quant_max, int quant_min, size_t bit_num,
+                                                      WeightQuantType weight_quant_type, TypeId quant_data_type,
+                                                      int index, int preferred_dim, bool symmetric, bool narrow_range,
+                                                      bool bias_correction) {
   if (quant_data_type == kNumberTypeInt8) {
     return FixedBitQuantFilter<int8_t>(parameter_node, weight, primitive, quant_type, quant_max, quant_min, bit_num,
                                        weight_quant_type, quant_data_type, index, preferred_dim, symmetric,
@@ -39,11 +40,12 @@ int FixedBitWeightQuantizationV1::QuantFilter(const AnfNodePtr &parameter_node, 
   }
 }
 
-int FixedBitWeightQuantizationV1::StatisticsFilter(const tensor::TensorPtr &weight, const PrimitivePtr &primitive,
-                                                   quant::QuantType quant_type, int quant_max, int quant_min,
-                                                   size_t bit_num, WeightQuantType weight_quant_type,
-                                                   TypeId quant_data_type, int index, int preferred_dim, bool symmetric,
-                                                   bool narrow_range) {
+int FixedBitWeightQuantizationWithHolder::StatisticsFilter(const tensor::TensorPtr &weight,
+                                                           const PrimitivePtr &primitive, quant::QuantType quant_type,
+                                                           int quant_max, int quant_min, size_t bit_num,
+                                                           WeightQuantType weight_quant_type, TypeId quant_data_type,
+                                                           int index, int preferred_dim, bool symmetric,
+                                                           bool narrow_range) {
   size_t elem_count = weight->DataSize();
   if (quant_data_type == kNumberTypeInt8) {
     std::vector<int8_t> quant_data(elem_count);
@@ -61,7 +63,7 @@ int FixedBitWeightQuantizationV1::StatisticsFilter(const tensor::TensorPtr &weig
   }
 }
 
-int FixedBitWeightQuantizationV1::QuantBias(const ParameterPtr &bias, const PrimitivePtr &primitive) {
+int FixedBitWeightQuantizationWithHolder::QuantBias(const ParameterPtr &bias, const PrimitivePtr &primitive) {
   CHECK_NULL_RETURN(bias);
   CHECK_NULL_RETURN(primitive);
   auto bias_default_param = bias->default_param();
@@ -134,12 +136,12 @@ int FixedBitWeightQuantizationV1::QuantBias(const ParameterPtr &bias, const Prim
   return RET_OK;
 }
 
-int FixedBitWeightQuantizationV1::ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales,
-                                                               const std::vector<double> &input_scales,
-                                                               const float *raw_datas,
-                                                               const QuantParamHolderPtr &quant_param_holder,
-                                                               std::vector<schema::QuantParamT> *quant_params,
-                                                               std::vector<int32_t> *quant_datas) {
+int FixedBitWeightQuantizationWithHolder::ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales,
+                                                                       const std::vector<double> &input_scales,
+                                                                       const float *raw_datas,
+                                                                       const QuantParamHolderPtr &quant_param_holder,
+                                                                       std::vector<schema::QuantParamT> *quant_params,
+                                                                       std::vector<int32_t> *quant_datas) {
   MS_ASSERT(raw_datas != nullptr && quant_param_holder != nullptr);
   MS_ASSERT(quant_params != nullptr && quant_datas != nullptr);
   double bias_scale_tmp;

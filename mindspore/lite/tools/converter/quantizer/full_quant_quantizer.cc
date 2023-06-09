@@ -203,7 +203,7 @@ int FullQuantQuantizer::QuantNodeCNode(const PrimitivePtr &input_cnode_primitive
       input_cnode_primitive->GetAttr(quant::kQuantParam) == nullptr) {
     auto quant_params = GetQuantParam(input_node, info);
     if (quant_params.empty()) {
-      MS_LOG(WARNING) << input_node->fullname_with_scope() << " quant param not exist.";
+      MS_LOG(INFO) << input_node->fullname_with_scope() << " quant param not exist.";
       return RET_NO_CHANGE;
     }
     auto quantization_ptr = quant::ConvertQuantParamTToQuantizationParam(quant_params);
@@ -212,7 +212,7 @@ int FullQuantQuantizer::QuantNodeCNode(const PrimitivePtr &input_cnode_primitive
       input_cnode_primitive->AddAttr(quant::kQuantParam, std::make_shared<ValueList>(quantization_list));
     }
   } else {
-    MS_LOG(INFO) << input_node->fullname_with_scope() << " quant param already exist.";
+    MS_LOG(WARNING) << input_node->fullname_with_scope() << " quant param already exist.";
   }
   return RET_OK;
 }
