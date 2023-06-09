@@ -19,6 +19,7 @@ import time
 import json
 import glob
 import subprocess
+import csv
 from enum import Enum
 
 from mindspore import log as logger, context
@@ -340,6 +341,34 @@ class Profiler:
                 return message
         return op_info
 
+    def _host_info_analyse(self):
+        """
+        Read data from the csv file, and write it into timeline file, so the timeline can be show on tracing tool.
+        """
+        logger.info("Profiling HostInfo start.")
+        host_info_file = os.path.join(self._output_path, 'host_info/host_info.csv')
+        time_line = []
+        with open(host_info_file) as f:
+            for row in csv.DictReader(f):
+                event = {'name': row['stage'], 'cat': row['module_name']}
+                ts_ns = row['time_stamp']
+                ts = int(ts_ns)/1000
+                event['ts'] = ts
+                if row['start_end'] == '0':
+                    event['ph'] = 'B'
+                elif row['start_end'] == '1':
+                    event['ph'] = 'E'
+                else:
+                    event['ph'] = 'C'
+                event['pid'] = row['pid']
+                event['tid'] = row['tid']
+                event['args'] = {'event': row['event']}
+                time_line.append(event)
+        timeline_file = os.path.join(self._output_path, 'host_info/timeline.json')
+        with open(timeline_file, 'w') as json_file:
+            json.dump(time_line, json_file)
+        logger.info("Profile HostInfo finished.")
+
     def analyse(self):
         """
         Collect and analyze training performance data, support calls during and after training. The example shows above.
@@ -368,6 +397,7 @@ class Profiler:
 
         elif self._device_target and self._device_target == DeviceTarget.ASCEND.value:
             self._ascend_analyse()
+        self._host_info_analyse()
         logger.info("Profiling: all the data have been analyzed.")
         self._init_profiler_info()
 
