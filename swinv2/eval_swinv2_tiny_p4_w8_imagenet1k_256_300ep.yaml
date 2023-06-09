@@ -1,0 +1,162 @@
+enable_modelarts: True
+
+model:
+    backbone: 'swinv2'
+    patch_size: 4
+    in_chans: 3
+    embed_dim: 96
+    depth: [2, 2, 6, 2]
+    num_heads: [3, 6, 12, 24]
+    window_size: 8
+    mlp_ratio: 4
+    qkv_bias: True
+    qk_scale:
+    drop_rate: 0.
+    drop_path_rate: 0.2
+    ape: False
+    patch_norm: True
+    patch_type: 'conv'
+    mask_ratio: 0.6
+    mask_patch_size: 32
+    pretrained_window_sizes: [0, 0, 0, 0]
+
+
+callback:
+    # ckpt callback
+    ckpt_config:
+        save_ckpt_epochs: 1
+        keep_checkpoint_max: 800
+        integrated_save: True
+        async_save: False
+        prefix: "swin_finetune_imagenet1k"
+    # summary callback
+    summary_config:  # loss \ net parameter
+        collect_freq: 10
+        collect_tensor_freq: 20
+        keep_default_action: True
+        collect_specified_data:
+            collect_metric: False
+            collect_graph: True
+            collect_dataset_graph: False
+            collect_landscape:
+
+
+context:
+    mode: 0 #0--Graph Mode; 1--Pynative Mode
+    device_target: "GPU"
+    enable_graph_kernel: False
+    graph_kernel_flags: "--opt_level=0"
+    max_call_depth: 10000
+    save_graphs: False
+    device_id: 0
+
+
+parallel:
+    parallel_mode: 0 # 0-data, 1-semi, 2-auto, 3-hybrid
+    gradients_mean: True
+    enable_alltoall: False
+    full_batch: False
+    search_mode: "sharding_propagation"
+    enable_parallel_optimizer: False
+    strategy_ckpt_save_file: "./ckpt_strategy.ckpt"
+
+
+
+
+
+
+arch: "simmim"
+use_parallel: False
+profile: False
+# auto_tune: True  # dataset performance
+auto_tune: False
+seed: 2022
+# performance optimization
+filepath_prefix: "./autotune"
+autotune_per_step: 10
+device_num: 1
+
+
+
+
+finetune_dataset:
+    train_path: "/cache/data/train"
+    eval_path: "/cache/data/val"
+    eval_interval: 1
+    eval_offset: -1
+    input_columns: [ "image", "label" ]
+    output_columns: [ "image", "label" ]
+    column_order: [ "image", "label" ]
+    samples_num: 50000 # 50000 for imagenet, 25200 for nwpu， 5000 for aid_test.
+    num_workers: 8
+    prefetch_size: 30
+    numa_enable: True
+    interpolation: "BICUBIC"
+    auto_augment: "rand-m9-mstd0.5-inc1"
+    crop_min: 0.08
+    hflip: 0.5
+    mixup: 0.8
+    cutmix: 1.0
+    mixup_prob: 1.0
+    switch_prob: 0.5
+    re_prop: 0.25
+    re_mode: 'pixel'
+    re_count: 1
+    label_smoothing: 0.1
+    color_jitter: 0.4  # not used in simmim default settings.
+    shuffle: True
+    repeat: 1
+    python_multiprocessing: True
+
+
+
+train_config:
+    epoch: 5
+    batch_size: 64
+    image_size: 256
+    per_epoch_size: 0
+    num_classes: 1000
+    # resume_ckpt: "/cache/checkpoint_81.ckpt"
+    sink_mode: True
+    initial_epoch: 0
+    has_trained_epoches: 0
+    has_trained_steps: 0
+
+
+
+loss_type: "soft_ce"
+
+# optimizer
+optimizer:
+  optim_name: "AdamW"
+  beta1: 0.9
+  beta2: 0.999
+  eps: 0.00000001 # 1e-8
+  weight_decay: 0.05
+
+
+# lr sechdule
+lr_schedule:
+  lr_type: "warmup_cosine_decay"
+  # base_lr: 0.00015
+  base_lr: 0.001
+  min_lr: 0.
+  warmup_lr: 0.
+  warmup_epochs: 20
+
+
+# no clip norm in fine-tuning
+train_wrapper:
+    use_clip_grad: True
+    wrapper_type:
+    use_dynamic_loss_scale: False
+    loss_scale: 1024
+    use_ema: False
+    ema_decay: 0.9999
+    use_clip_grad: True
+    clip_norm: 5.0
+
+aicc_config:
+  obs_path: "Input your obs path if code is running on modelarts else invalid."
+  upload_frequence: 1
+  keep_last: False
