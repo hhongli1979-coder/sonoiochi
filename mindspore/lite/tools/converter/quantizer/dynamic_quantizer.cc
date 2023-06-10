@@ -16,7 +16,7 @@
 
 #include "tools/converter/quantizer/dynamic_quantizer.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
-#include "tools/converter/quantizer/insert_quant_node_manager.h"
+#include "tools/converter/quantizer/insert_quant_node_manager_v1.h"
 
 namespace mindspore::lite::quant {
 int DynamicQuantizer::DoQuantize(FuncGraphPtr func_graph) {
@@ -39,7 +39,7 @@ int DynamicQuantizer::DoQuantize(FuncGraphPtr func_graph) {
     MS_LOG(ERROR) << "Weight Quant failed.";
     return ret;
   }
-  InsertQuantNodeManager manager;
+  InsertQuantNodeManagerV1 manager;
   const std::set<PrimitivePtr> support_dynamic_quant_ops = {
     prim::kPrimMatMulFusion,
   };
