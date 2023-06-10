@@ -86,6 +86,40 @@ def _environment_check():
         raise RuntimeError("Profiler is not supported when MindSpore is compiled with \'-s on\'.")
 
 
+def parse_host_info(input_file, output_file, is_develop_user=False):
+    r"""
+    Parse the host info into timeline file, so as to show on UI.
+
+    Args:
+        input_file: the original host_info file, in csv format.
+        output_file: the output timeline file, in json format.
+        is_develop_user: some data only shown to develop users, other users no need to analyse it.
+    """
+    input_file = validate_and_normalize_path(input_file)
+    time_line = []
+    with open(input_file) as f:
+        for row in csv.DictReader(f):
+            level = row['level']
+            if level == '0' and not is_develop_user:
+                continue
+            event = {'name': row['stage'], 'cat': row['module_name']}
+            ts = int(row['time_stamp'])
+            event['ts'] = ts
+            if row['start_end'] == '0':
+                event['ph'] = 'B'
+            elif row['start_end'] == '1':
+                event['ph'] = 'E'
+            else:
+                event['ph'] = 'i'
+            event['pid'] = row['pid']
+            event['tid'] = row['tid']
+            event['args'] = {'event': row['event']}
+            time_line.append(event)
+    timeline_file = validate_and_normalize_path(output_file)
+    with open(timeline_file, 'w') as json_file:
+        json.dump(time_line, json_file)
+
+
 class Profiler:
     r"""
     This class to enable the profiling of MindSpore neural networks.
@@ -346,27 +380,11 @@ class Profiler:
         Read data from the csv file, and write it into timeline file, so the timeline can be show on tracing tool.
         """
         logger.info("Profiling HostInfo start.")
-        host_info_file = os.path.join(self._output_path, 'host_info/host_info.csv')
-        time_line = []
-        with open(host_info_file) as f:
-            for row in csv.DictReader(f):
-                event = {'name': row['stage'], 'cat': row['module_name']}
-                ts_ns = row['time_stamp']
-                ts = int(ts_ns)/1000
-                event['ts'] = ts
-                if row['start_end'] == '0':
-                    event['ph'] = 'B'
-                elif row['start_end'] == '1':
-                    event['ph'] = 'E'
-                else:
-                    event['ph'] = 'C'
-                event['pid'] = row['pid']
-                event['tid'] = row['tid']
-                event['args'] = {'event': row['event']}
-                time_line.append(event)
-        timeline_file = os.path.join(self._output_path, 'host_info/timeline.json')
-        with open(timeline_file, 'w') as json_file:
-            json.dump(time_line, json_file)
+        csv_file_name = 'host_info_' + str(self._rank_id) + '.csv'
+        json_file_name = 'timeline_' + str(self._rank_id) + '.json'
+        host_info_file = os.path.join(self._output_path, 'host_info', csv_file_name)
+        timeline_file = os.path.join(self._output_path, 'host_info', json_file_name)
+        parse_host_info(host_info_file, timeline_file)
         logger.info("Profile HostInfo finished.")
 
     def analyse(self):
