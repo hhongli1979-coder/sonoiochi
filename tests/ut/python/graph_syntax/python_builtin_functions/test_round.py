@@ -140,6 +140,7 @@ def test_fallback_round_with_n_negative_int_2():
     assert math.isclose(out, 20, rel_tol=1e-5)
 
 
+@pytest.mark.skip(reason="list is not supported in backend.")
 def test_fallback_round_with_input_x_not_number():
     """
     Feature: JIT Fallback

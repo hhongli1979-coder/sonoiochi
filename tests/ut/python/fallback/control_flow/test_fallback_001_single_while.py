@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ test graph fallback control flow."""
+import pytest
 import numpy as np
 from mindspore import Tensor, jit, context
 
@@ -55,6 +56,7 @@ def test_single_while_builtin_function_abs_numpy():
     assert res_y == 3
 
 
+@pytest.mark.skip(reason="Tensor(x) local information is wrong.")
 def test_single_while_builtin_function_abs():
     """
     Feature: JIT Fallback

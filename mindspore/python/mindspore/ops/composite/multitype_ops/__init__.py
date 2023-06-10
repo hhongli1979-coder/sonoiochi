@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,6 +15,7 @@
 
 """Multitype ops"""
 
+from mindspore.ops.composite.multitype_ops.abs_impl import abs
 from mindspore.ops.composite.multitype_ops.add_impl import add
 from mindspore.ops.composite.multitype_ops.sub_impl import sub
 from mindspore.ops.composite.multitype_ops.mul_impl import mul
@@ -41,10 +42,12 @@ from mindspore.ops.composite.multitype_ops.bitwise_or_impl import bitwise_or
 from mindspore.ops.composite.multitype_ops.bitwise_xor_impl import bitwise_xor
 from mindspore.ops.composite.multitype_ops.left_shift_impl import left_shift
 from mindspore.ops.composite.multitype_ops.right_shift_impl import right_shift
+from mindspore.ops.composite.multitype_ops.round_impl import round
 from mindspore.ops.composite.multitype_ops.uadd_impl import uadd
 from mindspore.ops.composite.multitype_ops.in_impl import in_
 from mindspore.ops.composite.multitype_ops.not_in_impl import not_in_
 __all__ = [
+    'abs',
     'add',
     'sub',
     'mul',
@@ -72,6 +75,7 @@ __all__ = [
     'bitwise_xor',
     'left_shift',
     'right_shift',
+    'round',
     'in_',
     'not_in_'
 ]
