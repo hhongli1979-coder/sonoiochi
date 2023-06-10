@@ -470,9 +470,9 @@ mindspore::PrimitivePtr DynamicObfuscator::get_random_prim(const std::string &ob
   mindspore::PrimitivePtr poolptr = nullptr;
   if (prim_name_ori == kMaxPoolOpName || prim_name_ori == kAvgPoolOpName) {
     if (prim_name_ori == kMaxPoolOpName) {
-      poolptr = std::make_shared<Primitive>("AvgPool");
+      poolptr = std::make_shared<Primitive>(kAvgPoolOpName);
     } else {
-      poolptr = std::make_shared<Primitive>("MaxPool");
+      poolptr = std::make_shared<Primitive>(kMaxPoolOpName);
     }
     auto primitive = GetCNodePrimitive(node);
     MS_EXCEPTION_IF_NULL(primitive);
