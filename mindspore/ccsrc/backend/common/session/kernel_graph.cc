@@ -1089,15 +1089,15 @@ kernel::KernelObjectType GetTupleGetItemOutputKernelObjectType(const AnfNodePtr 
   auto tuple_get_item = node->cast<CNodePtr>();
   auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(tuple_get_item, 0);
   auto input_node = kernel_with_index.first;
-  auto input_idx = kernel_with_index.second;
+  auto output_idx = kernel_with_index.second;
   auto kernel_info = dynamic_cast<device::KernelInfo *>(input_node->kernel_info());
   if (kernel_info != nullptr && kernel_info->has_build_info()) {
     auto build_info = kernel_info->select_kernel_build_info();
-    const auto &input_kernel_obj_types = build_info->GetAllInputKernelObjectTypes();
     const auto &output_kernel_obj_types = build_info->GetAllOutputKernelObjectTypes();
-    if (input_idx < input_kernel_obj_types.size() && output_kernel_obj_types.size() > 0 &&
+    const auto &output_elements_kernel_obj_types = build_info->GetAllOutputElementsKernelObjectTypes();
+    if (output_idx < output_elements_kernel_obj_types.size() && output_kernel_obj_types.size() == 1 &&
         output_kernel_obj_types[0] == kernel::KernelObjectType::TUPLE_UNFOLD) {
-      return input_kernel_obj_types[input_idx];
+      return output_elements_kernel_obj_types[output_idx];
     }
   }
   return kernel::TypeIdToKernelObjectTypeForTupleUnfold(AnfAlgo::GetAbstractObjectType(node->abstract()));
