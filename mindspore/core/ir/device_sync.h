@@ -20,6 +20,7 @@
 #include <vector>
 #include <memory>
 #include <string>
+#include <future>
 
 #include "ir/dtype/type.h"
 #include "utils/shape_utils.h"
@@ -78,5 +79,27 @@ class DeviceSync {
   UserDataPtr user_data_{nullptr};
 };
 using DeviceSyncPtr = std::shared_ptr<DeviceSync>;
+
+class DeviceSyncWrapper {
+ public:
+  DeviceSyncWrapper(std::future<DeviceSyncPtr> future) : future_(std::move(future)) {}
+  ~DeviceSyncWrapper() {
+    if (future_.valid()) {
+      (void)future_.get();
+    }
+  }
+
+  DeviceSyncPtr WaitDeviceSyncPtr() const {
+    if (future_.valid()) {
+      device_sync_ = future_.get();
+    }
+    return device_sync_;
+  }
+
+ private:
+  mutable std::future<DeviceSyncPtr> future_;
+  mutable DeviceSyncPtr device_sync_;
+};
+using DeviceSyncWrapperPtr = std::shared_ptr<DeviceSyncWrapper>;
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_IR_DEVICE_SYNC_H_
