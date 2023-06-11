@@ -24,15 +24,9 @@ typedef struct ScaleParameter {
   OpParameter op_parameter_;
   int axis_;
   int activation_type_;
+} ScaleParameter;
 
-  // shape correlative
-  int outer_size_;
-  int axis_size_;
-  int inner_size_;
-
-  // other parameter
-  bool const_scale_;
-  bool const_offset_;
+typedef struct ScaleQuantParameter {
   QuantMulArg scale_mul_arg_;
   QuantMulArg offset_mul_arg_;
   int input_zp_;
@@ -41,6 +35,6 @@ typedef struct ScaleParameter {
   int output_zp_;
   int output_activation_min_;
   int output_activation_max_;
-} ScaleParameter;
+} ScaleQuantParameter;
 
 #endif  // NNACL_SCALE_H_
