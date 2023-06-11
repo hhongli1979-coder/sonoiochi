@@ -254,7 +254,7 @@ bool DfsMatchGraph(const inner::NodePtr &tmp_node, const PatternNodePtr &tmp_pat
   }
   std::vector<PatternNodePtr> tmp_pattern_inputs = tmp_pattern->inputs();
   auto tmp_node_inputs = tmp_node->inputs();
-  // check if a node meets requiremnet，and DFS check its inputs
+  // check if a node meets requirement，and DFS check its inputs
   if (tmp_pattern_inputs.size() != 0 && tmp_node_inputs.size() != tmp_pattern_inputs.size()) {
     return false;
   }
