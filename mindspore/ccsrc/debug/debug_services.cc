@@ -228,7 +228,7 @@ DebugServices::TensorStat DebugServices::GetTensorStatistics(const std::shared_p
  * Feature group: Offline debugger.
  * Target device group: Ascend, GPU.
  * Runtime category: Old runtime, MindRT.
- * Description: Returns previous_tensor_ptr if graph hisotry file is found and the current iteration is not the first
+ * Description: Returns previous_tensor_ptr if graph history file is found and the current iteration is not the first
  * run iteration for tensor's graph.
  */
 const void *DebugServices::GetPrevTensor(const std::shared_ptr<TensorData> &tensor, bool previous_iter_tensor_needed,
@@ -1546,7 +1546,7 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std:
  * Target device group: Ascend, GPU.
  * Runtime category: Old runtime, MindRT.
  * Description: For both sync and async dump, gets the newest matched file path and reads the npy file and add the
- * tenosr_data object to tensor_list_map_. If there is no matched file, an empty tensor_data object is created with
+ * tensor_data object to tensor_list_map_. If there is no matched file, an empty tensor_data object is created with
  * data_size = 0, empty shape and nullptr buffer.
  */
 void DebugServices::ReadFileAndAddToTensor(const bool found, const std::vector<std::string> &matched_paths,
