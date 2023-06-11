@@ -38,15 +38,6 @@ constexpr double y2 = (857. - 58. * sqrt_177) / 630.;
 
 template <typename T, int ROW, int COL>
 using array2d = std::array<std::array<T, COL>, ROW>;
-
-// Coefficients for computing taylor approximant of order 12.
-constexpr int num_prods_12 = 4;
-array2d<double, num_prods_12, num_prods_12> b12 = {
-  {{9.0198e-16, 0.46932117595418237389, -0.20099424927047284052, -0.04623946134063071740},
-   {5.31597895759871264183, 1.19926790417132231573, 0.01179296240992997031, 0.01108844528519167989},
-   {0.18188869982170434744, 0.05502798439925399070, 0.09351590770535414968, 0.00610700528898058230},
-   {-2.0861320e-13, -0.13181061013830184015, -0.02027855540589259079, -0.00675951846863086359}}};
-
 // Coefficients for computing taylor approximant of order 18.
 constexpr int num_prods_18 = 5;
 array2d<double, num_prods_18, num_prods_18> b18 = {
@@ -58,16 +49,6 @@ array2d<double, num_prods_18, num_prods_18> b18 = {
    {-9.04316832390810593223e-02, -6.76404519071381882256e-02, 6.75961301770459654925e-02, 2.95552570429315521194e-02,
     -1.39180257516060693404e-05},
    {0., 0., -9.23364619367118555360e-02, -1.69364939002081722752e-02, -1.40086798182036094347e-05}}};
-
-// Threshold for different order of taylor approximant.
-constexpr std::array<float, total_n_degs> thetas_float = {1.192092800768788e-07, 5.978858893805233e-04,
-                                                          5.116619363445086e-02, 5.800524627688768e-01,
-                                                          1.461661507209034e+00, 3.010066362817634e+00};
-
-// Threshold for different order of taylor approximant.
-constexpr std::array<double, total_n_degs> thetas_double = {2.220446049250313e-16, 2.580956802971767e-08,
-                                                            3.397168839976962e-04, 4.991228871115323e-02,
-                                                            2.996158913811580e-01, 1.090863719290036e+00};
 
 #define MATRIX_EXP_COMPUTE_CASE(DTYPE, TYPE, CTX)           \
   case (DTYPE): {                                           \
@@ -123,91 +104,66 @@ uint32_t MatrixExpCpuKernel::MatrixExpCheck(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-template <typename Derived1, typename Derived2, typename Derived3>
-void MatrixExpCpuKernel::MTaylorApproximant(Eigen::MatrixBase<Derived1> &A, Eigen::MatrixBase<Derived2> &I, int order,
-                                            Eigen::MatrixBase<Derived3> &E) {
-  constexpr int expension_order_1 = 1;
-  constexpr int expension_order_2 = 2;
-  constexpr int expension_order_4 = 4;
-  constexpr int expension_order_8 = 8;
-  constexpr int expension_order_12 = 12;
+template <typename Derived>
+void MatrixExpCpuKernel::MTaylorApproximantLow(const Eigen::MatrixBase<Derived> &A, const Eigen::MatrixBase<Derived> &I,
+                                               int order, Eigen::MatrixBase<Derived> *matrix_y) const {
+  constexpr int exp_order_1 = 1, exp_order_2 = 2, exp_order_4 = 4;
   auto A2 = A * A;
-  auto A3 = A * A2;
-  if (order == expension_order_1) {
-    E = I + A;
-  } else if (order == expension_order_2) {
+  if (order == exp_order_1) {
+    *matrix_y = I + A;
+  } else if (order == exp_order_2) {
     constexpr int A2_divisor = 2;
-    E = I + A + A2 / A2_divisor;
-  } else if (order == expension_order_4) {
-    constexpr int I_divisor = 2;
-    constexpr int A_divisor = 6;
-    constexpr int A2_divisor = 24;
-    E = I + A + A2 * (I / I_divisor + A / A_divisor + A2 / A2_divisor);
-  } else if (order == expension_order_8) {
+    *matrix_y = I + A + A2 / A2_divisor;
+  } else if (order == exp_order_4) {
+    constexpr int I_divisor = 2, A_divisor = 6, A2_divisor = 24;
+    *matrix_y = I + A + A2 * (I / I_divisor + A / A_divisor + A2 / A2_divisor);
+  } else {
     auto A4 = A2 * (x1 * A + x2 * A2);
     auto A8 = (x3 * A2 + A4) * (x4 * I + x5 * A + x6 * A2 + x7 * A4);
-    E = I + A + y2 * A2 + A8;
-  } else if (order == expension_order_12) {
-    auto q31 = b12[0][0] * I + b12[0][1] * A + b12[0][2] * A2 + b12[0][3] * A3;
-    auto q32 = b12[1][0] * I + b12[1][1] * A + b12[1][2] * A2 + b12[1][3] * A3;
-    auto q33 = b12[2][0] * I + b12[2][1] * A + b12[2][2] * A2 + b12[2][3] * A3;
-    auto q34 = b12[3][0] * I + b12[3][1] * A + b12[3][2] * A2 + b12[3][3] * A3;
-    auto q61 = q33 + q34 * q34;
-    E = q31 + (q32 + q61) * q61;
-  } else {
-    auto A6 = A3 * A3;
-    auto q31 = b18[0][0] * I + b18[0][1] * A + b18[0][2] * A2 + b18[0][3] * A3 + b18[0][4] * A6;
-    auto q61 = b18[1][0] * I + b18[1][1] * A + b18[1][2] * A2 + b18[1][3] * A3 + b18[1][4] * A6;
-    auto q62 = b18[2][0] * I + b18[2][1] * A + b18[2][2] * A2 + b18[2][3] * A3 + b18[2][4] * A6;
-    auto q63 = b18[3][0] * I + b18[3][1] * A + b18[3][2] * A2 + b18[3][3] * A3 + b18[3][4] * A6;
-    auto q64 = b18[4][0] * I + b18[4][1] * A + b18[4][2] * A2 + b18[4][3] * A3 + b18[4][4] * A6;
-    auto q91 = q31 * q64 + q63;
-    E = q61 + (q62 + q91) * q91;
+    *matrix_y = I + A + y2 * A2 + A8;
   }
 }
 
-template <typename Derived1, typename Derived2>
-void MatrixExpCpuKernel::MexpImpl(Eigen::MatrixBase<Derived1> &A, Eigen::MatrixBase<Derived2> &I,
-                                  Eigen::MatrixBase<Derived1> &mexp, CpuKernelContext &ctx) {
+template <typename Derived, typename Derived1>
+void MatrixExpCpuKernel::MTaylorApproximantHigh(const Eigen::MatrixBase<Derived1> &A_scaled,
+                                                const Eigen::MatrixBase<Derived> &I,
+                                                Eigen::MatrixBase<Derived> *matrix_y) const {
+  auto A2 = A_scaled * A_scaled;
+  auto A3 = A_scaled * A2;
+  auto A6 = A3 * A3;
+  auto q31 = b18[0][0] * I + b18[0][1] * A_scaled + b18[0][2] * A2 + b18[0][3] * A3 + b18[0][4] * A6;
+  auto q61 = b18[1][0] * I + b18[1][1] * A_scaled + b18[1][2] * A2 + b18[1][3] * A3 + b18[1][4] * A6;
+  auto q62 = b18[2][0] * I + b18[2][1] * A_scaled + b18[2][2] * A2 + b18[2][3] * A3 + b18[2][4] * A6;
+  auto q63 = b18[3][0] * I + b18[3][1] * A_scaled + b18[3][2] * A2 + b18[3][3] * A3 + b18[3][4] * A6;
+  auto q64 = b18[4][0] * I + b18[4][1] * A_scaled + b18[4][2] * A2 + b18[4][3] * A3 + b18[4][4] * A6;
+  auto q91 = q31 * q64 + q63;
+  *matrix_y = q61 + (q62 + q91) * q91;
+}
+template <typename Derived>
+void MatrixExpCpuKernel::MexpImpl(const Eigen::MatrixBase<Derived> &A, const Eigen::MatrixBase<Derived> &I,
+                                  Eigen::MatrixBase<Derived> *matrix_y) const {
   const auto norm = A.cwiseAbs().colwise().sum().maxCoeff();
-  constexpr std::array<int, total_n_degs> m_vals = {1, 2, 4, 8, 12, 18};
-  constexpr int cut_deg = 2;
-  int64_t s = -1;
-  auto data_type = ctx.Input(0)->GetDataType();
-  if (data_type == DT_FLOAT16 || data_type == DT_FLOAT || data_type == DT_COMPLEX64) {
-    for (int i = 0; i < total_n_degs - 1; i++) {
-      if (norm <= thetas_float[i]) {
-        MTaylorApproximant(A, I, m_vals[i], mexp);
-        break;
-      }
-    }
-    if (norm >= thetas_float[total_n_degs - cut_deg]) {
-      s = ceil(log2(norm / thetas_float[total_n_degs - 1]));
-      if (s <= 0) {
-        s = 0;
-      }
-    }
+  std::vector<int> m_vals = {1, 2, 4, 8};
+  std::vector<double> thetas;
+  if (data_type_ == kNumberTypeFloat16 || data_type_ == kNumberTypeFloat || data_type_ == kNumberTypeComplex64) {
+    thetas = {1.192092800768788e-07, 5.978858893805233e-04, 5.116619363445086e-02, 5.800524627688768e-01,
+              3.010066362817634e+00};
   } else {
-    for (int i = 0; i < total_n_degs - 1; i++) {
-      if (norm <= thetas_double[i]) {
-        MTaylorApproximant(A, I, m_vals[i], mexp);
-        break;
-      }
-    }
-    if (norm >= thetas_double[total_n_degs - cut_deg]) {
-      s = ceil(log2(norm / thetas_double[total_n_degs - 1]));
-      if (s <= 0) {
-        s = 0;
-      }
+    thetas = {2.220446049250313e-16, 2.580956802971767e-08, 3.397168839976962e-04, 4.991228871115323e-02,
+              1.090863719290036e+00};
+  }
+  for (size_t i = 0; i < thetas.size() - 1; i++) {
+    if (norm <= thetas[i]) {
+      MTaylorApproximantLow(A, I, m_vals[i], matrix_y);
+      return;
     }
   }
-  if (s >= 0) {
-    const auto pow2s = pow(2, s);
-    A /= pow2s;
-    MTaylorApproximant(A, I, m_vals[total_n_degs - 1], mexp);
-    for (int k = 0; k < s; k++) {
-      mexp = mexp * mexp;
-    }
+  int64_t s = ceil(log2(norm / thetas.back())) > 0 ? ceil(log2(norm / thetas.back())) : 0;
+  const auto pow2s = pow(2, s);
+  const auto A_scaled = A / pow2s;
+  MTaylorApproximantHigh(A_scaled, I, matrix_y);
+  for (int k = 0; k < s; k++) {
+    *matrix_y *= (*matrix_y);
   }
 }
 

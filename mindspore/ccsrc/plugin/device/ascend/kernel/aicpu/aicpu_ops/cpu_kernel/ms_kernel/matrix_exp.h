@@ -30,13 +30,15 @@ class MatrixExpCpuKernel : public CpuKernel {
  private:
   uint32_t MatrixExpCheck(CpuKernelContext &ctx);
 
-  template <typename Derived1, typename Derived2, typename Derived3>
-  void MTaylorApproximant(Eigen::MatrixBase<Derived1> &A, Eigen::MatrixBase<Derived2> &I, int order,
-                          Eigen::MatrixBase<Derived3> &E);
-
-  template <typename Derived1, typename Derived2>
-  void MexpImpl(Eigen::MatrixBase<Derived1> &A, Eigen::MatrixBase<Derived2> &I, Eigen::MatrixBase<Derived1> &mexp,
-                CpuKernelContext &ctx);
+  template <typename Derived>
+  void MTaylorApproximantLow(const Eigen::MatrixBase<Derived> &A, const Eigen::MatrixBase<Derived> &I, int order,
+                             Eigen::MatrixBase<Derived> *matrix_y) const;
+  template <typename Derived, typename Derived1>
+  void MTaylorApproximantHigh(const Eigen::MatrixBase<Derived1> &A_scaled, const Eigen::MatrixBase<Derived> &I,
+                              Eigen::MatrixBase<Derived> *matrix_y) const;
+  template <typename Derived>
+  void MexpImpl(const Eigen::MatrixBase<Derived> &A, const Eigen::MatrixBase<Derived> &I,
+                Eigen::MatrixBase<Derived> *matrix_y) const;
 
   template <typename T>
   uint32_t MatrixExpCompute(CpuKernelContext &ctx);
