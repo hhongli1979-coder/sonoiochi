@@ -46,6 +46,7 @@ class AclEnvGuard {
   aclError GetErrno() const { return errno_; }
   static std::shared_ptr<AclEnvGuard> GetAclEnv();
   static std::shared_ptr<AclEnvGuard> GetAclEnv(std::string_view cfg_file);
+  static void FinalizeAclEnv();
 
  private:
   static std::shared_ptr<AclEnvGuard> global_acl_env_;

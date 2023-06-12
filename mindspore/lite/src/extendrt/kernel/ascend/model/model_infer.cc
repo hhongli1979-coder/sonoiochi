@@ -108,6 +108,7 @@ bool ModelInfer::Finalize() {
   }
   MS_LOG(INFO) << "End to reset device " << options_->device_id;
   init_flag_ = false;
+  AclEnvGuard::FinalizeAclEnv();
   return true;
 }
 

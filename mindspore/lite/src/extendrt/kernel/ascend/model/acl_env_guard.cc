@@ -123,5 +123,7 @@ std::shared_ptr<AclEnvGuard> AclEnvGuard::GetAclEnv(std::string_view cfg_file) {
   }
   return acl_env;
 }
+
+void AclEnvGuard::FinalizeAclEnv() { global_acl_env_ = nullptr; }
 }  // namespace acl
 }  // namespace mindspore::kernel
