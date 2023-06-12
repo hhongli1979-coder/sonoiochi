@@ -281,16 +281,19 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_MSTensor_setFloatData(J
     MS_LOG(ERROR) << "data_len(" << data_len << ") not equal to Size of ms_tensor(" << ms_tensor_ptr->DataSize() << ")";
     return static_cast<jboolean>(false);
   }
-  auto *local_data = reinterpret_cast<jfloat *>(ms_tensor_ptr->MutableData());
-  if (local_data == nullptr) {
-    MS_LOG(ERROR) << "malloc memory failed.";
-    return static_cast<jboolean>(false);
-  }
   if (data == nullptr) {
     MS_LOG(ERROR) << "data from java is nullptr";
     return static_cast<jboolean>(false);
   }
-  env->GetFloatArrayRegion(data, 0, static_cast<jsize>(data_len), local_data);
+  jfloat *local_data = env->GetFloatArrayElements(data, JNI_FALSE);
+  MS_LOG(INFO) << "BILL: Zero copy get jfloat";
+  if (local_data == nullptr) {
+      MS_LOG(ERROR) << "get data from java is nullptr";
+      return static_cast<jboolean>(false);
+  }
+  ms_tensor_ptr->SetData(local_data, false);
+  MS_LOG(INFO) << "BILL: Zero copy done";
+
   return static_cast<jboolean>(true);
 }
 
