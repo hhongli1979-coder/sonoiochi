@@ -19,35 +19,11 @@
 #include "nnacl/common_func.h"
 #include "nnacl/fp32/triu_tril_fp32.h"
 
-int TriuGetKValue(TriuStruct *triu) {
-  if (triu->base_.in_size_ <= 1) {
-    triu->k_ = 0;
-    return NNACL_OK;
-  }
-
-  TensorC *k_tensor = triu->base_.in_[SECOND_INPUT];
-  NNACL_CHECK_NULL_RETURN_ERR(k_tensor);
-  NNACL_CHECK_NULL_RETURN_ERR(k_tensor->data_);
-
-  switch (k_tensor->data_type_) {
-    case kNumberTypeInt:
-    case kNumberTypeInt32:
-      triu->k_ = *((int *)k_tensor->data_);
-      break;
-    case kNumberTypeInt64:
-      triu->k_ = *((int64_t *)k_tensor->data_);
-      break;
-    default:
-      return NNACL_TRIU_K_TENSOR_DATA_TYPE_INVALID;
-  }
-  return NNACL_OK;
-}
-
 int triu_compute(KernelBase *self) {
   TriuStruct *triu = (TriuStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(triu);
 
-  int ret = TriuGetKValue(triu);
+  int ret = TriuTrilGetKValue(self, &triu->k_);
   if (ret != NNACL_OK) {
     return ret;
   }

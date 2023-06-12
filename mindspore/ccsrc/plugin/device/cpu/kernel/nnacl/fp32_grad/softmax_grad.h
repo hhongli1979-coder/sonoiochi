@@ -25,7 +25,7 @@ extern "C" {
 #endif
 
 void SoftmaxGrad(const float *input_ptr, const float *yt_ptr, float *output_ptr, float *sum_data, float *sum_mul,
-                 const SoftmaxParameter *parameter);
+                 const int *input_shape, int n_dim, int ele_size, int32_t axis);
 #ifdef __cplusplus
 }
 #endif
