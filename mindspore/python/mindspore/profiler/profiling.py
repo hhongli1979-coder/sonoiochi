@@ -86,6 +86,69 @@ def _environment_check():
         raise RuntimeError("Profiler is not supported when MindSpore is compiled with \'-s on\'.")
 
 
+class ExecutionCalculator:
+    """Calculate the average execution time and counts for each stage."""
+
+    def __init__(self, event, stage):
+        self.event = event
+        self.stage = stage
+        self.average_execution = 0
+        self.count = 0
+
+
+def calulate_dataset_execution_time(input_file, output_file):
+    r"""
+    Parse the host info into timeline file, so as to show on UI.
+
+    Args:
+        input_file: the original host_info file, in csv format.
+        output_file: the output file, in csv format.
+    """
+    input_file = validate_and_normalize_path(input_file)
+    # execution_time_map is used to store the ExecutionCalculator for each stage.
+    execution_time_map = {}
+    # ts_map is used to store the start time of each event_stage_tid_pid.
+    ts_map = {}
+    with open(input_file, 'r') as f:
+        for row in csv.DictReader(f):
+            module_name = row['module_name']
+            if module_name != 'dataset':
+                continue
+            start_end = row['start_end']
+            stage = row['stage']
+            event = row['event']
+            event_stage_tid_pid = event + '_' + stage + '_' + row['tid'] + '_' + row['pid']
+            if start_end == '1' and event_stage_tid_pid in ts_map:
+                title = row['event'] + '::' + row['stage']
+                ts_end = int(row['time_stamp'])
+                ts = ts_map[event_stage_tid_pid]
+                dur = ts_end - ts
+                if title not in execution_time_map:
+                    execution_time_map[title] = ExecutionCalculator(event=event, stage=stage)
+                execution_time_map[title].count += 1
+                execution_time_map[title].average_execution += (dur - execution_time_map[title].average_execution) / \
+                                                               execution_time_map[title].count
+                del ts_map[event_stage_tid_pid]
+            elif start_end == '0':
+                ts = int(row['time_stamp'])
+                ts_map[event_stage_tid_pid] = ts
+            elif start_end == '2':
+                logger.info("It is a instant event, skip to calculate execution time. item: %s.", row)
+            else:
+                logger.warning("Can not map the start time for item: %s.", row)
+    if ts_map:
+        logger.warning("Only start time is record for these items:")
+        for k, v in ts_map.items():
+            logger.warning("event_stage_tid_pid: %s, time: %d us.", k, v)
+    output_file = validate_and_normalize_path(output_file)
+    with open(output_file, 'w') as f:
+        csv_writer = csv.writer(f)
+        csv_writer.writerow(['event', 'stage', 'average_time', 'count'])
+        for _, v in execution_time_map.items():
+            csv_writer.writerow([v.event, v.stage, v.average_execution, v.count])
+    logger.info('Successfully calculate the execution time and write it to file: %s.', output_file)
+
+
 def parse_host_info(input_file, output_file, is_develop_user=False):
     r"""
     Parse the host info into timeline file, so as to show on UI.
@@ -400,9 +463,12 @@ class Profiler:
         logger.info("Profiling HostInfo start.")
         csv_file_name = 'host_info_' + str(self._rank_id) + '.csv'
         json_file_name = 'timeline_' + str(self._rank_id) + '.json'
+        dataset_file_name = 'dataset_' + str(self._rank_id) + '.csv'
         host_info_file = os.path.join(self._output_path, 'host_info', csv_file_name)
         timeline_file = os.path.join(self._output_path, 'host_info', json_file_name)
+        dataset_execution_file = os.path.join(self._output_path, 'host_info', dataset_file_name)
         parse_host_info(host_info_file, timeline_file)
+        calulate_dataset_execution_time(host_info_file, dataset_execution_file)
         logger.info("Profile HostInfo finished.")
 
     def analyse(self):
