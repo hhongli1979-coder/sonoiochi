@@ -206,8 +206,8 @@ STATUS PrimitiveMapper::AddFloatAttrToInput(const FuncGraphPtr &func_graph, cons
   return lite::RET_OK;
 }
 
-STATUS PrimitiveMapper::AddIntVecAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
-                                             const PrimitivePtr &dst_prim, const std::string &attr_name) const {
+STATUS PrimitiveMapper::AddIntVec2DAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
+                                               const PrimitivePtr &dst_prim, const std::string &attr_name) const {
   MS_CHECK_TRUE_MSG(dst_prim != nullptr, lite::RET_ERROR, "dst_prim is nullptr.");
   auto attr_val = dst_prim->GetAttr(attr_name);
   if (attr_val == nullptr) {
@@ -218,6 +218,30 @@ STATUS PrimitiveMapper::AddIntVecAttrToInput(const FuncGraphPtr &func_graph, con
   auto inputs = cnode->inputs();
   auto value_data = opt::CastToVec2DInt(attr_val);
   auto param_node = opt::BuildIntVec2DParameterNode(func_graph, value_data, param_name);
+
+  MS_CHECK_TRUE_MSG(param_node != nullptr, lite::RET_ERROR, "param_node is nullptr.");
+  param_node->set_debug_info(std::make_shared<NodeDebugInfo>(param_name));
+  inputs.push_back(param_node);
+  cnode->set_inputs(inputs);
+  return lite::RET_OK;
+}
+
+STATUS PrimitiveMapper::AddIntVecAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
+                                             const PrimitivePtr &dst_prim, const std::string &attr_name) const {
+  MS_CHECK_TRUE_MSG(dst_prim != nullptr, lite::RET_ERROR, "dst_prim is nullptr.");
+  auto attr_val = dst_prim->GetAttr(attr_name);
+  if (attr_val == nullptr) {
+    MS_LOG(INFO) << "There is no attr: " << attr_name;
+    return lite::RET_OK;
+  }
+  auto param_name = cnode->fullname_with_scope() + "_" + attr_name;
+  auto inputs = cnode->inputs();
+  auto value_data = opt::CastToInt(attr_val);
+  if (value_data.size() == 0) {
+    MS_LOG(ERROR) << "Invalid size: " << value_data.size() << ", it should be greater than 0";
+    return lite::RET_ERROR;
+  }
+  auto param_node = opt::BuildIntVecParameterNode(func_graph, value_data, param_name);
 
   MS_CHECK_TRUE_MSG(param_node != nullptr, lite::RET_ERROR, "param_node is nullptr.");
   param_node->set_debug_info(std::make_shared<NodeDebugInfo>(param_name));
@@ -238,8 +262,8 @@ STATUS PrimitiveMapper::AddIntAttrToInput(const FuncGraphPtr &func_graph, const 
   auto param_name = cnode->fullname_with_scope() + "_" + attr_name;
   auto inputs = cnode->inputs();
   auto value_data = opt::CastToInt(attr_val);
-  if (value_data.size() < 1) {
-    MS_LOG(ERROR) << "Invalid size: " << value_data.size();
+  if (value_data.size() != 1) {
+    MS_LOG(ERROR) << "Invalid size: " << value_data.size() << ", it should be 1";
     return lite::RET_ERROR;
   }
   auto param_node = opt::BuildIntValueParameterNode(func_graph, value_data[0], param_name, empty_shape);

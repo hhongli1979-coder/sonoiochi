@@ -23,28 +23,29 @@
 
 namespace mindspore {
 namespace lite {
+namespace {
+constexpr int max_supported_opset_version = 18;
+}
+
 PrimitiveCPtr OnnxSplitParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto opset_version = OnnxNodeParser::opset_version();
+  if (opset_version >= max_supported_opset_version) {
+    MS_LOG(ERROR) << "unsupported split for opset version >=18, current version is " << opset_version;
+  }
   auto prim = std::make_unique<ops::Split>();
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
-  prim->set_axis(0);
-  std::vector<int64_t> size_splits;
-  int64_t split_num = 0;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
-    if (attribute_name == "axis") {
+    if (attribute_name == kAttrAxis || attribute_name == kAttrSplitDim) {
       prim->set_axis(onnx_node_attr.i());
-    } else if (attribute_name == "split") {
+    } else if (attribute_name == kAttrSplit) {
+      std::vector<int64_t> size_splits;
       size_splits.resize(onnx_node_attr.ints_size());
       std::copy(onnx_node_attr.ints().begin(), onnx_node_attr.ints().end(), size_splits.begin());
       prim->set_size_splits(size_splits);
-      split_num = onnx_node_attr.ints_size();
+      prim->set_output_num(onnx_node_attr.ints_size());
     }
   }
-  if (split_num == 0) {
-    split_num = onnx_node.output_size();
-  }
-  prim->set_output_num(split_num);
-
   return prim->GetPrim();
 }
 
