@@ -347,6 +347,7 @@ void ControlActor::EraseInput(const OpContext<DeviceTensor> *context) {
   const auto &sequential_num = context->sequential_num_;
   AbstractActor::EraseInput(context);
 
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kEraseInput, GetAID().Name());
   if (input_partials_num_ != 0) {
     auto ret = input_op_partials_.erase(sequential_num);
     if (ret == 0) {
@@ -448,6 +449,7 @@ void ControlActor::SendOutput(OpContext<DeviceTensor> *const context) {
   // Send data in base class.
   AbstractActor::SendOutput(context);
 
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kSendOutput, GetAID().Name());
   // Send Partial.
   for (const auto &partial_arrow : output_partial_arrows_) {
     MS_EXCEPTION_IF_NULL(partial_arrow);

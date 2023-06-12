@@ -103,6 +103,7 @@ bool AbstractActor::CheckRunningCondition(const OpContext<DeviceTensor> *context
 }
 
 void AbstractActor::EraseInput(const OpContext<DeviceTensor> *context) {
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kEraseInput, GetAID().Name());
   MS_EXCEPTION_IF_NULL(context);
   if ((input_datas_num_ != 0) && (!input_op_datas_.empty())) {
     auto ret = input_op_datas_.erase(context->sequential_num_);
@@ -195,6 +196,7 @@ void AbstractActor::InitOutputData() {
 }
 
 void AbstractActor::SendOutput(OpContext<DeviceTensor> *const context) {
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kSendOutput, GetAID().Name());
   MS_EXCEPTION_IF_NULL(context);
   // Must be the execution order: send data --> send control, avoid the illegal timing problem.
   // 1.Send output data.
