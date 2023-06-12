@@ -80,7 +80,7 @@ inline cudaError_t GetCurrentConfig(CudaConfig *config) {
 // Get best blocks basing on parallel data size for current hardware, adaptively.
 inline uint GetBestBlocks(uint n, const CudaConfig &config) {
   uint best_blocks =
-    std::max<uint>(1, std::min<uint>((n + kThreadsPerBlock - 1) / kThreadsPerBlock,
+    ::std::max<uint>(1, ::std::min<uint>((n + kThreadsPerBlock - 1) / kThreadsPerBlock,
                                      config.sm_nums_ * config.max_threads_ / kThreadsPerBlock * kWaves));
   return best_blocks;
 }
