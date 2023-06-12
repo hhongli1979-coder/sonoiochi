@@ -105,6 +105,57 @@ public class ModelParallelRunner {
      * @param outputs outputs Which is a pointer to a vector. The model outputs are filled in the container in sequence.
      * @return init status.
      */
+    public boolean predict(List<MSTensor> inputs, List<MSTensor> outputs, float [] buffer) {
+        signal.incrementAndGet();
+        rwLock.readLock().lock();
+        try {
+            if (this.modelParallelRunnerPtr == 0L) {
+                return false;
+            }
+            if (inputs == null || outputs == null || inputs.size() == 0) {
+                return false;
+            }
+            long[] inputsPtrArray = new long[inputs.size()];
+            for (int i = 0; i < inputs.size(); i++) {
+                inputsPtrArray[i] = inputs.get(i).getMSTensorPtr();
+            }
+            if(outputs.size() != 0){
+                long[] outputsPtrArray = new long[outputs.size()];
+                for (int i = 0; i < outputs.size(); i++) {
+                    if(outputs.get(i) == null){
+                        return false;
+                    }
+                    outputsPtrArray[i] = outputs.get(i).getMSTensorPtr();
+                }
+                boolean ret = predictWithOutput(modelParallelRunnerPtr, inputsPtrArray, outputsPtrArray);
+                if (!ret) {
+                    return false;
+                }
+                return true;
+            }
+            List<Long> outputPtrs = predictZeroCopy(modelParallelRunnerPtr, inputsPtrArray, buffer);
+            if (outputPtrs.isEmpty()) {
+                return false;
+            }
+            for (int i = 0; i < outputPtrs.size(); i++) {
+                if (outputPtrs.get(i) == 0L) {
+                    return false;
+                }
+                MSTensor msTensor = new MSTensor(outputPtrs.get(i));
+                outputs.add(msTensor);
+            }
+            return true;
+        } finally {
+            rwLock.readLock().unlock();
+        }
+    }
+    /**
+     * Build a model runner from model path so that it can run on a device.
+     *
+     * @param inputs  inputs A vector where model inputs are arranged in sequence.
+     * @param outputs outputs Which is a pointer to a vector. The model outputs are filled in the container in sequence.
+     * @return init status.
+     */
     public boolean predict(List<MSTensor> inputs, List<MSTensor> outputs) {
         signal.incrementAndGet();
         rwLock.readLock().lock();
@@ -222,6 +273,7 @@ public class ModelParallelRunner {
     private native long init(String modelPath, long runnerConfigPtr);
 
     private native List<Long> predict(long modelParallelRunnerPtr, long[] inputs);
+    private native List<Long> predictZeroCopy(long modelParallelRunnerPtr, long[] inputs, float [] buffer);
 
     private native boolean predictWithOutput(long modelParallelRunnerPtr, long[] inputs, long[] outputs);
 
