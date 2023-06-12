@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,6 +26,7 @@
 
 namespace mindspore {
 namespace {
+constexpr int kDisplayFrontLineNum = 3;
 /// \brief Trace context stack for current thread.
 thread_local std::vector<TraceContext> trace_context_stack_;
 
@@ -55,6 +56,8 @@ std::string HighLightLine(const std::string &line, int col_begin, int col_end, S
       temp_line = start + "<" + trimmed + ">" + end;
     } else if (tip == kSourceLineTipNextLine) {
       tip_ss << start_spaces << "^";
+    } else if (tip == kSourceLineTipDetail) {
+      tip_ss << start_spaces << std::string(trimmed.size(), '~') << " <-- HERE";
     }
     oss << temp_line << "\n" << tip_ss.str();
     return oss.str();
@@ -62,9 +65,9 @@ std::string HighLightLine(const std::string &line, int col_begin, int col_end, S
   return temp_line;
 }
 
-// Generate debug information for the location node .
-// print the file name, line no and column no, and part of the content
-std::string Location::ToString(SourceLineTip tip) const {
+// Generate debug information for the location node.
+// Print the file name, line number and column number and part of the content.
+std::string Location::ToString(const SourceLineTip &tip) const {
   std::stringstream debug_info_ss;
   debug_info_ss << "In file " << file_name_ << ":" << line_ << std::endl;
   if (line_ <= 0) {
@@ -79,14 +82,23 @@ std::string Location::ToString(SourceLineTip tip) const {
     return debug_info_ss.str();
   }
 
-  int line_num = 0;
+  std::vector<std::string> front_lines;
+  int line_index = 1;
   std::string line;
-  (void)getline(file, line);
-  while (line_num != line_ - 1) {
+  while (line_index <= line_) {
     (void)getline(file, line);
-    line_num++;
+    if (tip == kSourceLineTipDetail && (line_ - line_index < kDisplayFrontLineNum) && line_ != line_index) {
+      front_lines.push_back(line);
+    }
+    line_index++;
   }
   file.close();
+
+  if (tip == kSourceLineTipDetail) {
+    for (const auto &item : front_lines) {
+      debug_info_ss << item << std::endl;
+    }
+  }
 
   debug_info_ss << HighLightLine(line, column_, column_end_, tip) << std::endl;
   return debug_info_ss.str();
