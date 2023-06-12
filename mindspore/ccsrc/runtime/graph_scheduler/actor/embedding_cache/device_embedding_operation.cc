@@ -37,10 +37,12 @@ bool DeviceEmbeddingOperation::ParseHostDataHostToDevice(int id, size_t data_ste
   auto &host_hash_map = embedding_cache_table_manager.host_hash_map_;
   MS_ERROR_IF_NULL(host_hash_map);
 
-  const auto &hash_id_to_index = host_hash_map->hash_id_to_index();
-  const auto &iter = hash_id_to_index.find(id);
-  if (iter != hash_id_to_index.end()) {
-    auto index = iter->second;
+  // const auto &hash_id_to_index = host_hash_map->hash_id_to_index();
+  // const auto &iter = hash_id_to_index.find(id);
+  // if (iter != hash_id_to_index.end()) {
+  // auto index = iter->second;
+  int index;
+  if (host_hash_map->GetIndex(id, &index)) {
     if (host_hash_map->hash_step(index) != data_step) {
       host_hash_map->set_hash_step(index, data_step);
     }
@@ -51,9 +53,9 @@ bool DeviceEmbeddingOperation::ParseHostDataHostToDevice(int id, size_t data_ste
     auto tmp_host_to_server_size = statistics_info_->host_to_server_size_;
     while (true) {
       // Calculate the mapping of id to index.
-      auto index = host_hash_map->ParseData(id, host_to_server_index, host_to_server_ids, data_step, graph_running_step,
-                                            &(statistics_info_->host_to_server_size_), host_cache_need_wait_graph);
-      if (index == INVALID_INDEX_VALUE) {
+      index = host_hash_map->ParseData(id, host_to_server_index, host_to_server_ids, data_step, graph_running_step,
+                                       &(statistics_info_->host_to_server_size_), host_cache_need_wait_graph);
+      if (index == kInvalidIndexValue) {
         RETURN_IF_FALSE_WITH_LOG(actor_->WaitGraphRun(), "Wait graph run failed.");
         continue;
       }
@@ -88,10 +90,13 @@ bool DeviceEmbeddingOperation::ParseHostDataHostToDevice(int id, size_t data_ste
   return true;
 }
 
-bool DeviceEmbeddingOperation::ParseHostDataHostToDevice(int id, size_t data_step, size_t graph_running_step,
+bool DeviceEmbeddingOperation::ParseHostDataHostToDevice(int id, size_t data_step, size_t *cur_graph_running_step,
+                                                         const std::atomic_ulong *latest_graph_running_step,
                                                          bool *host_cache_need_wait_graph,
                                                          EmbeddingHostCache *embedding_host_cache,
                                                          EmbeddingCacheStatisticsInfo *statistics_info) {
+  MS_ERROR_IF_NULL(cur_graph_running_step);
+  MS_ERROR_IF_NULL(latest_graph_running_step);
   MS_ERROR_IF_NULL(embedding_host_cache);
   MS_ERROR_IF_NULL(statistics_info);
   int *host_to_device_index = embedding_host_cache->host_to_device_index.get();
@@ -99,10 +104,12 @@ bool DeviceEmbeddingOperation::ParseHostDataHostToDevice(int id, size_t data_ste
   auto &host_hash_map = embedding_cache_table_manager.host_hash_map_;
   MS_ERROR_IF_NULL(host_hash_map);
 
-  const auto &hash_id_to_index = host_hash_map->hash_id_to_index();
-  const auto &iter = hash_id_to_index.find(id);
-  if (iter != hash_id_to_index.end()) {
-    auto index = iter->second;
+  // const auto &hash_id_to_index = host_hash_map->hash_id_to_index();
+  // const auto &iter = hash_id_to_index.find(id);
+  // if (iter != hash_id_to_index.end()) {
+  //   auto index = iter->second;
+  int index;
+  if (host_hash_map->GetIndex(id, &index)) {
     if (host_hash_map->hash_step(index) != data_step) {
       host_hash_map->set_hash_step(index, data_step);
     }
@@ -112,10 +119,15 @@ bool DeviceEmbeddingOperation::ParseHostDataHostToDevice(int id, size_t data_ste
     int *host_to_server_ids = embedding_host_cache->host_to_server_ids.get();
     while (true) {
       // Calculate the mapping of id to index.
-      auto index = host_hash_map->ParseData(id, host_to_server_index, host_to_server_ids, data_step, graph_running_step,
-                                            &(statistics_info->host_to_server_size_), host_cache_need_wait_graph);
-      if (index == INVALID_INDEX_VALUE) {
-        RETURN_IF_FALSE_WITH_LOG(actor_->WaitGraphRun(), "Wait graph run failed.");
+      index = host_hash_map->ParseData(id, host_to_server_index, host_to_server_ids, data_step, *cur_graph_running_step,
+                                       &(statistics_info->host_to_server_size_), host_cache_need_wait_graph);
+      if (index == kInvalidIndexValue) {
+        // RETURN_IF_FALSE_WITH_LOG(actor_->WaitGraphRun(), "Wait graph run failed.");
+        const int64_t wait_interval = 10000;
+        *cur_graph_running_step = latest_graph_running_step->load();
+        std::this_thread::sleep_for(std::chrono::microseconds(wait_interval));
+        MS_LOG(WARNING) << "There is no space in local host cache, wait and retrying, current graph running step: "
+                        << *cur_graph_running_step << ", data step: " << data_step;
         continue;
       }
       host_to_device_index[statistics_info->host_to_device_size_ - 1] = index;
@@ -154,10 +166,12 @@ bool DeviceEmbeddingOperation::ParseHostDataDeviceToHost(size_t data_step, size_
   auto &host_hash_map = embedding_cache_table_manager.host_hash_map_;
   MS_ERROR_IF_NULL(host_hash_map);
   int swap_device_to_host_id = device_to_host_ids[statistics_info_->device_to_host_size_ - 1];
-  const auto &hash_id_to_index = host_hash_map->hash_id_to_index();
-  const auto &iter = hash_id_to_index.find(swap_device_to_host_id);
-  if (iter != hash_id_to_index.end()) {
-    auto index = iter->second;
+  // const auto &hash_id_to_index = host_hash_map->hash_id_to_index();
+  // const auto &iter = hash_id_to_index.find(swap_device_to_host_id);
+  // if (iter != hash_id_to_index.end()) {
+  //   auto index = iter->second;
+  int index;
+  if (host_hash_map->GetIndex(swap_device_to_host_id, &index)) {
     if (host_hash_map->hash_step(index) != data_step) {
       host_hash_map->set_hash_step(index, data_step);
     }
@@ -168,10 +182,10 @@ bool DeviceEmbeddingOperation::ParseHostDataDeviceToHost(size_t data_step, size_
     auto tmp_host_to_server_size = statistics_info_->host_to_server_size_;
     while (true) {
       // Calculate the mapping of id to index.
-      auto index = host_hash_map->ParseData(swap_device_to_host_id, host_to_server_index, host_to_server_ids, data_step,
-                                            graph_running_step, &statistics_info_->host_to_server_size_,
-                                            host_cache_need_wait_graph);
-      if (index == INVALID_INDEX_VALUE) {
+      index = host_hash_map->ParseData(swap_device_to_host_id, host_to_server_index, host_to_server_ids, data_step,
+                                       graph_running_step, &statistics_info_->host_to_server_size_,
+                                       host_cache_need_wait_graph);
+      if (index == kInvalidIndexValue) {
         RETURN_IF_FALSE_WITH_LOG(actor_->WaitGraphRun(), "Wait graph run");
         continue;
       }
@@ -191,11 +205,14 @@ bool DeviceEmbeddingOperation::ParseHostDataDeviceToHost(size_t data_step, size_
   return true;
 }
 
-bool DeviceEmbeddingOperation::ParseHostDataDeviceToHost(size_t data_step, size_t graph_running_step,
+bool DeviceEmbeddingOperation::ParseHostDataDeviceToHost(size_t data_step, size_t *cur_graph_running_step,
+                                                         const std::atomic_ulong *latest_graph_running_step,
                                                          bool *host_cache_need_wait_graph,
                                                          EmbeddingDeviceCache *embedding_device_cache,
                                                          EmbeddingHostCache *embedding_host_cache,
                                                          EmbeddingCacheStatisticsInfo *statistics_info) {
+  MS_ERROR_IF_NULL(cur_graph_running_step);
+  MS_ERROR_IF_NULL(latest_graph_running_step);
   MS_ERROR_IF_NULL(embedding_device_cache);
   MS_ERROR_IF_NULL(embedding_host_cache);
   MS_ERROR_IF_NULL(statistics_info);
@@ -208,10 +225,12 @@ bool DeviceEmbeddingOperation::ParseHostDataDeviceToHost(size_t data_step, size_
   auto &host_hash_map = embedding_cache_table_manager.host_hash_map_;
   MS_ERROR_IF_NULL(host_hash_map);
   int swap_device_to_host_id = device_to_host_ids[statistics_info->device_to_host_size_ - 1];
-  const auto &hash_id_to_index = host_hash_map->hash_id_to_index();
-  const auto &iter = hash_id_to_index.find(swap_device_to_host_id);
-  if (iter != hash_id_to_index.end()) {
-    auto index = iter->second;
+  // const auto &hash_id_to_index = host_hash_map->hash_id_to_index();
+  // const auto &iter = hash_id_to_index.find(swap_device_to_host_id);
+  // if (iter != hash_id_to_index.end()) {
+  //   auto index = iter->second;
+  int index;
+  if (host_hash_map->GetIndex(swap_device_to_host_id, &index)) {
     if (host_hash_map->hash_step(index) != data_step) {
       host_hash_map->set_hash_step(index, data_step);
     }
@@ -221,11 +240,16 @@ bool DeviceEmbeddingOperation::ParseHostDataDeviceToHost(size_t data_step, size_
     int *host_to_server_ids = embedding_host_cache->host_to_server_ids.get();
     while (true) {
       // Calculate the mapping of id to index.
-      auto index = host_hash_map->ParseData(swap_device_to_host_id, host_to_server_index, host_to_server_ids, data_step,
-                                            graph_running_step, &statistics_info->host_to_server_size_,
-                                            host_cache_need_wait_graph);
-      if (index == INVALID_INDEX_VALUE) {
-        RETURN_IF_FALSE_WITH_LOG(actor_->WaitGraphRun(), "Wait graph run");
+      index = host_hash_map->ParseData(swap_device_to_host_id, host_to_server_index, host_to_server_ids, data_step,
+                                       *cur_graph_running_step, &statistics_info->host_to_server_size_,
+                                       host_cache_need_wait_graph);
+      if (index == kInvalidIndexValue) {
+        // RETURN_IF_FALSE_WITH_LOG(actor_->WaitGraphRun(), "Wait graph run");
+        const int64_t wait_interval = 10000;
+        *cur_graph_running_step = latest_graph_running_step->load();
+        std::this_thread::sleep_for(std::chrono::microseconds(wait_interval));
+        MS_LOG(WARNING) << "There is no space in local host cache, wait and retrying, current graph running step: "
+                        << *cur_graph_running_step << ", data step: " << data_step;
         continue;
       }
       device_to_host_index[statistics_info->device_to_host_size_ - 1] = index;

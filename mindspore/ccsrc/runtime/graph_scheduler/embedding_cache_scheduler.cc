@@ -35,7 +35,8 @@ bool CheckEnableEmbeddingCache() {
 }
 
 bool CheckEmbeddingCacheServer() {
-  return ps::PSContext::instance()->cache_enable() && ps::PSContext::instance()->is_server();
+  return ps::PSContext::instance()->cache_enable() && distributed::cluster::ClusterContext::instance()->initialized() &&
+         ps::PSContext::instance()->is_server();
 }
 
 // Whether device address exist.

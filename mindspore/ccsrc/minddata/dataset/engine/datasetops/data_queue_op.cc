@@ -42,6 +42,8 @@ namespace dataset {
 using distributed::DataQueueManager;
 using distributed::IdDataInfo;
 using distributed::IndexDataInfo;
+// int32_t max_index_lzy = 0;
+// int32_t max_ids_lzy = 0;
 
 namespace {
 std::vector<DataQueueItem> ConvertTensorRowToDataQueueItem(const TensorRow &row) {
@@ -315,6 +317,12 @@ Status DataQueueOp::PushDataToAscend() {
       MS_LOG(WARNING) << "lzylog begin really push data to ascend for batch: " << lzylog_cnt
                       << ", data->data_(id_): " << data->data_
                       << ", item 0 data ptr [0]: " << data->items_->at(0).data_ptr;
+      // int32_t *ids = static_cast<int32_t *>(data->items_->at(0).data_ptr);
+      // size_t ids_num = data->items_->at(0).data_len / sizeof(int);
+      // for (size_t i = 0; i < ids_num; ++i) {
+      //   max_index_lzy = std::max(ids[i], max_index_lzy);
+      // }
+      // MS_LOG(WARNING) << "lzylog max_index in step: " << lzylog_cnt << " is : " << max_index_lzy;
       status = ascend_data_queue_->Push(*(data->items_));
       // TODO free
       MS_LOG(WARNING) << "lzylog delete data->items_";
@@ -379,7 +387,15 @@ Status DataQueueOp::PushDataToCacheQueue(const TensorRow &curr_row) {
                   << ", for step: " << cnt;
   IdDataInfo *data =
     new IdDataInfo(items->at(0).data_ptr, items->at(0).data_len, items, curr_row.eoe(), curr_row.eof());
+
   MS_LOG(WARNING) << "lzylog begin push data for step: " << cnt;
+  // int32_t *ids = static_cast<int32_t *>(items->at(0).data_ptr);
+  // size_t ids_num = items->at(0).data_len / sizeof(int);
+  // for (size_t i = 0; i < ids_num; ++i) {
+  //   max_ids_lzy = std::max(ids[i], max_ids_lzy);
+  // }
+  // MS_LOG(WARNING) << "lzylog max_id in step: " << cnt << " is : " << max_ids_lzy;
+
   MS_EXCEPTION_IF_NULL(data);
   id_data_queue->Push(data);
   MS_LOG(WARNING) << "lzylog end push data for step: " << cnt;

@@ -235,11 +235,11 @@ void EmbeddingCacheTableManager::AllocMemForEmbedding(const device::DeviceContex
 
   embedding_device_cache_ = std::make_shared<EmbeddingDeviceCache>(batch_ids_num_);
   MS_EXCEPTION_IF_NULL(embedding_device_cache_);
-  device_hash_map_ = std::make_shared<EmbeddingHashMap>(0, device_cache_size_);
+  device_hash_map_ = std::make_shared<EmbeddingHashMap>(device_cache_size_);
   MS_EXCEPTION_IF_NULL(device_hash_map_);
   embedding_host_cache_ = std::make_shared<EmbeddingHostCache>(batch_ids_num_);
   MS_EXCEPTION_IF_NULL(embedding_host_cache_);
-  host_hash_map_ = std::make_shared<EmbeddingHashMap>(0, host_cache_size_);
+  host_hash_map_ = std::make_shared<EmbeddingHashMap>(host_cache_size_);
   MS_EXCEPTION_IF_NULL(host_hash_map_);
 
   hash_swap_index_addr_ =
@@ -263,7 +263,12 @@ void EmbeddingCacheTableManager::GetEmbeddingTableSliceBound() {
   rank_id = node->rank_id();
 #endif
 
-  auto local_shard_size = FloatToInt(std::ceil(SizeToFloat(vocab_size_) / worker_num));
+  // auto local_shard_size = FloatToInt(std::ceil(SizeToFloat(vocab_size_) / worker_num));
+  int local_shard_size = vocab_size_ / worker_num;
+  if (vocab_size_ % worker_num != 0) {
+    local_shard_size += 1;
+  }
+
   local_embedding_slice_bounds_.first = local_shard_size * UintToInt(rank_id);
   local_embedding_slice_bounds_.second =
     std::min(local_embedding_slice_bounds_.first + local_shard_size, SizeToInt(vocab_size_));
@@ -273,7 +278,9 @@ void EmbeddingCacheTableManager::GetEmbeddingTableSliceBound() {
                << ", id begin:" << local_embedding_slice_bounds_.first
                << ", id end:" << local_embedding_slice_bounds_.second
                << ", cache indices begin: " << local_device_cache_bounds_.first
-               << ", cache indices end: " << local_device_cache_bounds_.second;
+               << ", cache indices end: " << local_device_cache_bounds_.second
+               << ", local_shard_size: " << local_shard_size << ", vocab_size: " << vocab_size_
+               << ", device cache size: " << device_cache_size_;
 }
 
 int EmbeddingCacheTableManager::cache_indices_lower_bound() const { return local_device_cache_bounds_.first; }

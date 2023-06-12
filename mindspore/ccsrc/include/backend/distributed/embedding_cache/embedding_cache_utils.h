@@ -160,6 +160,11 @@ struct IndexDataInfo {
 // };
 
 struct UniqueIds {
+  UniqueIds() = default;
+  // UniqueIds(size_t data_step) : data_step_(data_step) {}
+
+  size_t data_step_{0};
+
   std::vector<void *> multi_batch_data_;
   std::vector<size_t> multi_batch_size_;
   std::vector<std::vector<device::DataQueueItem> *> multi_batch_items_;

@@ -63,8 +63,7 @@ using distributed::EmbeddingCacheStatisticsInfo;
 using distributed::EmbeddingDeviceCache;
 using distributed::EmbeddingHostCache;
 using distributed::HashTableInfo;
-using distributed::INVALID_INDEX_VALUE;
-using distributed::INVALID_STEP_VALUE;
+using distributed::kInvalidIndexValue;
 
 using distributed::BlockingQueue;
 using distributed::CacheAnalysis;
@@ -143,7 +142,7 @@ class EmbeddingCachePrefetchActor : public ActorBase {
 
   // Update the current computed graph's step to real global step at the time when this actor starts to prefetch cache
   // for a batch ids.
-  void set_current_graph_step() { graph_running_step_ = graph_step_; }
+  void set_current_graph_step() { graph_running_step_ = graph_step_.load(); }
 
   // Push non-hotspot embeddings on local host cache to remote.
   bool PushCacheFromLocalHostToRemote(const HashTableInfo &hash_info);
@@ -303,7 +302,7 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   // The current global step of the computed graph.
   std::atomic_ulong graph_step_{0};
   // The computed graph's global step at the time when this actor starts to prefetch cache for a batch ids.
-  size_t graph_running_step_{0};
+  std::atomic_ulong graph_running_step_{0};
   // The current global step of cache prefetching operation.
   size_t data_step_{0};
 

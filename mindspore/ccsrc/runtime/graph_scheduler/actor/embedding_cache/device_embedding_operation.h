@@ -70,8 +70,9 @@ class DeviceEmbeddingOperation {
                                  size_t graph_running_step, bool *device_cache_need_wait_graph,
                                  bool *host_cache_need_wait_graph) = 0;
 
-  virtual bool AnalyseCache(int *batch_ids, const size_t batch_ids_num, size_t data_step, size_t graph_running_step,
-                            bool *device_cache_need_wait_graph, bool *host_cache_need_wait_graph, int *indices,
+  virtual bool AnalyseCache(int *batch_ids, const size_t batch_ids_num, size_t data_step,
+                            const std::atomic_ulong *graph_running_step, bool *device_cache_need_wait_graph,
+                            bool *host_cache_need_wait_graph, int *indices,
                             EmbeddingDeviceCache *embedding_device_cache, EmbeddingHostCache *embedding_host_cache,
                             EmbeddingCacheStatisticsInfo *statistics_info) {
     return true;
@@ -104,14 +105,16 @@ class DeviceEmbeddingOperation {
   // Parse the hit and swap out to device cache information of the currently preprocessed id of the local host cache.
   bool ParseHostDataHostToDevice(int id, size_t data_step, size_t graph_running_step, bool *host_cache_need_wait_graph);
 
-  bool ParseHostDataHostToDevice(int id, size_t data_step, size_t graph_running_step, bool *host_cache_need_wait_graph,
+  bool ParseHostDataHostToDevice(int id, size_t data_step, size_t *cur_graph_running_step,
+                                 const std::atomic_ulong *latest_graph_running_step, bool *host_cache_need_wait_graph,
                                  EmbeddingHostCache *embedding_host_cache,
                                  EmbeddingCacheStatisticsInfo *statistics_info);
 
   // Parse the swap in information from device cache of the currently preprocessed id of the local host cache.
   bool ParseHostDataDeviceToHost(size_t data_step, size_t graph_running_step, bool *host_cache_need_wait_graph);
 
-  bool ParseHostDataDeviceToHost(size_t data_step, size_t graph_running_step, bool *host_cache_need_wait_graph,
+  bool ParseHostDataDeviceToHost(size_t data_step, size_t *cur_graph_running_step,
+                                 const std::atomic_ulong *latest_graph_running_step, bool *host_cache_need_wait_graph,
                                  EmbeddingDeviceCache *embedding_device_cache, EmbeddingHostCache *embedding_host_cache,
                                  EmbeddingCacheStatisticsInfo *statistics_info);
 
