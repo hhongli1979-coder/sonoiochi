@@ -303,7 +303,12 @@ bool CollectHostInfo(const std::string &module_name, const std::string &event, c
 }
 #ifdef __linux__
 void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::string &output_path) {
-  std::string csv_file = output_path + "/host_info/host_info.csv";
+  std::string file_name = "host_info_0.csv";
+  std::string rank_id = common::GetEnv("RANK_ID");
+  if (!rank_id.empty()) {
+    file_name = "host_info_" + rank_id + ".csv";
+  }
+  std::string csv_file = output_path + "/host_info/" + file_name;
   // try to open file
   CsvWriter &csv = CsvWriter::GetInstance();
   int retry = 2;
