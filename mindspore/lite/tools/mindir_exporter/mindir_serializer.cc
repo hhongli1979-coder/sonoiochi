@@ -140,12 +140,6 @@ int MindIRSerializer::PreProcSaveTogether(const FuncGraphPtr &func_graph) {
     return ret;
   }
 
-  ret = ConvertQuantHolderToQuantizationParam(func_graph);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "add quant parameter holder failed.";
-    return ret;
-  }
-
   ret = RemoveQuantParameterHolder(func_graph);
   if (ret != RET_OK && ret != RET_NO_CHANGE) {
     MS_LOG(ERROR) << "remove quant parameter holder failed.";
