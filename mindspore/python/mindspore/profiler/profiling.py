@@ -97,25 +97,42 @@ def parse_host_info(input_file, output_file, is_develop_user=False):
     """
     input_file = validate_and_normalize_path(input_file)
     time_line = []
-    with open(input_file) as f:
+    # ts_map is used to store the start time of each event_stage_tid_pid
+    ts_map = {}
+    with open(input_file, 'r') as f:
         for row in csv.DictReader(f):
             level = row['level']
             if level == '0' and not is_develop_user:
                 continue
-            title = row['event'] + '::' + row['stage']
-            event = {'name': title, 'cat': row['module_name']}
-            ts = int(row['time_stamp'])
-            event['ts'] = ts
-            if row['start_end'] == '0':
-                event['ph'] = 'B'
-            elif row['start_end'] == '1':
-                event['ph'] = 'E'
+            start_end = row['start_end']
+            event_stage_tid_pid = row['event'] + '_' + row['stage'] + '_' + row['tid'] + '_' + row['pid']
+            if start_end == '1' and event_stage_tid_pid in ts_map:
+                title = row['event'] + '::' + row['stage']
+                event = {'name': title, 'cat': row['module_name']}
+                ts_end = int(row['time_stamp'])
+                ts = ts_map[event_stage_tid_pid]
+                event['ts'] = ts
+                event['dur'] = ts_end - ts
+                event['ph'] = 'X'
+                event['pid'] = row['pid']
+                event['tid'] = row['tid']
+                event['args'] = {'parent_pid': row['parent_pid']}
+                time_line.append(event)
+                del ts_map[event_stage_tid_pid]
+            elif start_end == '0':
+                ts = int(row['time_stamp'])
+                ts_map[event_stage_tid_pid] = ts
+            elif start_end == '2':
+                title = row['event'] + '::' + row['stage']
+                event = {'name': title, 'cat': row['module_name'], 'ts': int(row['time_stamp']), 'ph': 'i',
+                         'pid': row['pid'], 'tid': row['tid'], 'args': {'parent_pid': row['parent_pid']}}
+                time_line.append(event)
             else:
-                event['ph'] = 'i'
-            event['pid'] = row['pid']
-            event['tid'] = row['tid']
-            event['args'] = {'parent_pid': row['parent_pid']}
-            time_line.append(event)
+                logger.warning("Can not map the start time for item: %s.", row)
+    if ts_map:
+        logger.warning("Only start time is record for these items:")
+        for k, v in ts_map.items():
+            logger.warning("event_stage_tid_pid: %s, time: %d us.", k, v)
     timeline_file = validate_and_normalize_path(output_file)
     with open(timeline_file, 'w') as json_file:
         json.dump(time_line, json_file)
