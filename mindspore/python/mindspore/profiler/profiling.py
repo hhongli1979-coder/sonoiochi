@@ -102,7 +102,8 @@ def parse_host_info(input_file, output_file, is_develop_user=False):
             level = row['level']
             if level == '0' and not is_develop_user:
                 continue
-            event = {'name': row['stage'], 'cat': row['module_name']}
+            title = row['event'] + '::' + row['stage']
+            event = {'name': title, 'cat': row['module_name']}
             ts = int(row['time_stamp'])
             event['ts'] = ts
             if row['start_end'] == '0':
@@ -113,7 +114,7 @@ def parse_host_info(input_file, output_file, is_develop_user=False):
                 event['ph'] = 'i'
             event['pid'] = row['pid']
             event['tid'] = row['tid']
-            event['args'] = {'event': row['event']}
+            event['args'] = {'parent_pid': row['parent_pid']}
             time_line.append(event)
     timeline_file = validate_and_normalize_path(output_file)
     with open(timeline_file, 'w') as json_file:
