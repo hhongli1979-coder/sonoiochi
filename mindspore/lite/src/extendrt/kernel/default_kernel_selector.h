@@ -27,8 +27,6 @@
 namespace mindspore::kernel {
 class DefaultKernelSelector : public KernelSelector {
  public:
-  explicit DefaultKernelSelector(const infer::abstract::CompileOption *compile_option)
-      : KernelSelector(compile_option) {}
   ~DefaultKernelSelector() override = default;
 
   LiteKernel *CreateKernel(const KernelSpec &spec, const std::vector<InferTensor *> &inputs,
@@ -45,9 +43,12 @@ class DefaultKernelSelector : public KernelSelector {
     // 2. if not, select only by priority
     // but now, we just ignore whether the operator has a preference or not, just select kernel by format firstly and
     // by priority secondly
-    auto candidates = Candidates(spec.op_type, spec.attr, true);
+
+    auto match_ks = spec;
+    auto candidates = Candidates(match_ks.op_type, match_ks.attr, match_ks.backend, match_ks.format);
     if (candidates.empty()) {
-      candidates = Candidates(spec.op_type, spec.attr);
+      match_ks.format = DEFAULT_FORMAT;
+      candidates = Candidates(match_ks.op_type, match_ks.attr, match_ks.backend, match_ks.format);
     }
     if (candidates.empty()) {
       MS_LOG(ERROR) << "Can not find suitable kernellib, op_type: " << spec.op_type << ", kernel attr: " << spec.attr;
@@ -63,10 +64,10 @@ class DefaultKernelSelector : public KernelSelector {
       }
     }
     MS_ASSERT(selected != nullptr);
-    auto kernel = selected->CreateKernel(spec, inputs, outputs, ctx);
+    auto kernel = selected->CreateKernel(match_ks, inputs, outputs, ctx);
     if (kernel == nullptr) {
-      MS_LOG(ERROR) << "Create kernel from " << selected->Name() << " failed, op_type: " << spec.op_type
-                    << ", kernel attr: " << spec.attr;
+      MS_LOG(ERROR) << "Create kernel from " << selected->Name() << " failed, op_type: " << match_ks.op_type
+                    << ", kernel attr: " << match_ks.attr;
     }
     return kernel;
   }

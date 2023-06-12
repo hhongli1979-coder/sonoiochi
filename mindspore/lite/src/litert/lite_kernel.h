@@ -61,7 +61,11 @@ class MS_API LiteKernel : public Abstractkernel {
   }
 
   int Execute() override;
-  virtual int InferShape() { return mindspore::lite::RET_ERROR; }
+
+  virtual int InferShape() {
+    return lite::KernelInferShape(in_tensors_, out_tensors_, op_parameter_, ms_context_->allocator);
+  }
+
   virtual int Run() { return mindspore::lite::RET_ERROR; }
   int ReSize() override { return mindspore::lite::RET_ERROR; }
 

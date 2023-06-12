@@ -52,7 +52,7 @@ int DefaultThreadUpdate(int32_t type, int64_t load, int64_t store, int64_t unit,
   return thread > 0 ? thread : 1;
 }
 
-int NnaclKernelInferShape(struct KernelBase *self) { return NNACL_OK; }
+int NnaclKernelInferShape(struct KernelBase *self) { return NNACL_ERR; }
 
 KernelBase *CreateKernel(OpParameter *param, TensorC **ins, size_t in_size, TensorC **outs, size_t out_size,
                          int data_type, ExecEnv *env) {

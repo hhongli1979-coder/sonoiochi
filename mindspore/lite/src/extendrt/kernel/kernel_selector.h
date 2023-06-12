@@ -27,27 +27,23 @@
 namespace mindspore::kernel {
 class KernelSelector {
  public:
-  explicit KernelSelector(const infer::abstract::CompileOption *compile_option) : compile_option_(compile_option) {}
+  KernelSelector() = default;
   virtual ~KernelSelector() = default;
   virtual LiteKernel *CreateKernel(const KernelSpec &spec, const std::vector<InferTensor *> &inputs,
                                    const std::vector<InferTensor *> &outputs, const InferContext *ctx) = 0;
 
  protected:
-  std::vector<const KernelLib *> Candidates(const PrimitiveType &op_type, const KernelAttr &require,
-                                            bool match_format = false) {
+  static std::vector<const KernelLib *> Candidates(const PrimitiveType &op_type, const KernelAttr &require,
+                                                   const std::string &backend, Format format = DEFAULT_FORMAT) {
     std::vector<const KernelLib *> results;
     for (const auto &iter : KernelLibRegister::Instance().GetAllLibs()) {
       const auto *kernel_lib = iter.second;
-      Format select_format = match_format ? compile_option_->format : Format::DEFAULT_FORMAT;
-      if (kernel_lib->Support(op_type, require, select_format, compile_option_->backend)) {
+      if (kernel_lib->Support(op_type, require, format, backend)) {
         results.emplace_back(kernel_lib);
       }
     }
     return results;
   }
-
- protected:
-  const infer::abstract::CompileOption *compile_option_{nullptr};
 };
 }  // namespace mindspore::kernel
 

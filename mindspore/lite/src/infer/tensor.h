@@ -23,8 +23,11 @@
 #include "core/type_id.h"
 #include "src/tensor.h"
 
-namespace mindspore::infer::abstract {
+namespace mindspore {
+namespace infer::abstract {
 using Tensor = mindspore::lite::Tensor;
-}  // namespace mindspore::infer::abstract
+}
+using InferTensor = mindspore::infer::abstract::Tensor;
+}  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_INFER_TENSOR_H_

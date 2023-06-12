@@ -35,16 +35,13 @@
 #include "src/executor/kernel_exec.h"
 
 namespace mindspore::kernel {
-using InferTensor = mindspore::infer::abstract::Tensor;
-using InferContext = mindspore::infer::abstract::Context;
-
 struct KernelSpec {
   PrimitiveType op_type;
   KernelAttr attr;
   Format format;
+  std::string backend;
   BaseOperatorPtr primitive;
   CNodePtr cnode;
-  std::string backend;
 };
 
 class KernelLib {

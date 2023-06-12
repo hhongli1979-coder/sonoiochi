@@ -51,6 +51,7 @@ class DefaultGraphCompiler : public abstract::GraphCompiler {
   Status GetDTAndShapeFromParameter(const ParameterPtr &parameter, TypeId *data_type, ShapeVector *shape_vector);
   Status GetDTAndShapeFromAbTensor(const mindspore::abstract::AbstractTensorPtr &abstract, TypeId *data_type,
                                    ShapeVector *shape_vector);
+  std::vector<AnfNodePtr> GetGraphOutput(AnfNodePtr origin_output);
 
  private:
   mindspore::HashMap<AnfNodePtr, infer::abstract::Tensor *> anf_tensor_map_;
