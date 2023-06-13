@@ -334,10 +334,11 @@ void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::st
     std::string custom_info_str = "{";
     for (auto it = host_profile_data.custom_info.cbegin(); it != host_profile_data.custom_info.cend(); ++it) {
       std::string temp_value = it->second;
-      if (temp_value.contains(",")) {
+      if (temp_value.find(",")!= std::string::npos) {
         // To avoid error for multi double quotes.
-        if (temp_value.contains("\"")) {
-          temp_value = temp_value.replace("\"", "\"\"");
+        auto quato_pos = temp_value.find("\"");
+        if (quato_pos != std::string::npos) {
+          temp_value.replace(quato_pos, 1, "\"\"");
         }
         temp_value = "\"" + temp_value + "\"";
       }
