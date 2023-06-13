@@ -157,8 +157,8 @@ class BACKEND_EXPORT Profiler {
 };
 
 BACKEND_EXPORT bool CollectHostInfo(const std::string &module_name, const std::string &event, const std::string &stage,
-                                    int level, int profile_framework, int start_end,
-                                    const std::map<std::string, std::string> &custom_info);
+                                    int level = 0, int profile_framework = 0, int start_end = 2,
+                                    const std::map <std::string, std::string> &custom_info = std::map<std::string, std::string>());
 #ifdef __linux__
 BACKEND_EXPORT void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::string &output_path);
 #endif

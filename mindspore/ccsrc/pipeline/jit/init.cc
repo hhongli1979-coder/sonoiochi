@@ -97,7 +97,8 @@ void RegProfilerManager(const py::module *m) {
 
 void RegHostProfile(py::module *m) {
   m->def("_collect_host_info", &CollectHostInfo, py::arg("moddule_name"), py::arg("event"), py::arg("stage"),
-         py::arg("level"), py::arg("profile_framework"), py::arg("start_end"), py::arg("custom_info"));
+         py::arg("level") = py::int_(0), py::arg("profile_framework") = py::int_(0), py::arg("start_end") = py::int_(2),
+         py::arg("custom_info") = py::dict());
 }
 }  // namespace profiler
 }  // namespace mindspore
