@@ -73,7 +73,7 @@ T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Arg
 
 // Tensor may be used before the execution of the asynchronous task.
 void SetCallbackForInputTensor(const FrontendOpRunInfoPtr &op_run_info) {
-  for (auto &input : op_run_info->input_value) {
+  for (auto &input : op_run_info->op_grad_info->input_value) {
     MS_EXCEPTION_IF_NULL(input);
     if (input->isa<tensor::Tensor>()) {
       auto tensor = input->cast<tensor::TensorPtr>();
@@ -88,7 +88,7 @@ bool PyNativeExecutor::DisablePyTraceAsync(const FrontendOpRunInfoPtr &op_run_in
 #if defined(ENABLE_TEST) || defined(__APPLE__)
   return true;
 #else
-  const auto &op_prim = op_run_info->op_prim;
+  const auto &op_prim = op_run_info->op_grad_info->op_prim;
   return forward_executor()->IsVmOp(op_run_info->base_op_run_info.op_name) || op_prim->name() == "Custom" ||
          ScopedFallbackRunning::on() || !forward_executor()->enable_async();
 #endif
@@ -115,7 +115,7 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
     PyNativeAlgo::Common::StubNodeToValue(op_run_info);
     // RunOp sync
     PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
-    return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->out_value);
+    return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->real_out);
   }
   // 3. create top stub node
   auto node = stub::MakeTopNode(top_type);
@@ -134,9 +134,9 @@ py::object PyNativeExecutor::RealRunOp(const py::args &args) const {
   PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
   if (PyGILState_Check() == 0) {
     py::gil_scoped_acquire acquire;
-    return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->out_value);
+    return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->real_out);
   } else {
-    return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->out_value);
+    return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->real_out);
   }
 }
 

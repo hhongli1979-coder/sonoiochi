@@ -124,26 +124,24 @@ void UpdatePreTensorInfo(const tensor::TensorPtr &new_tensor, const tensor::Tens
 }
 }  // namespace
 
-void SetIdWithOpInfo(const ValuePtr &v, const std::string &op_info, size_t out_index,
-                     TensorIdWithOpInfo *id_with_op_info) {
+void SetIdWithOpInfo(const ValuePtr &v, size_t op_index, size_t out_index, TensorIdWithOpInfo *id_with_op_info) {
   MS_EXCEPTION_IF_NULL(v);
   MS_EXCEPTION_IF_NULL(id_with_op_info);
   if (v->isa<tensor::Tensor>()) {
     // Only one output, index will be 0
     const auto t = v->cast<tensor::TensorPtr>();
-    (*id_with_op_info)[t->id()] = std::make_pair(op_info, out_index);
+    (*id_with_op_info)[t->id()] = std::make_pair(op_index, out_index);
   } else if (v->isa<ValueSequence>()) {
     const auto &v_seq = v->cast<ValueSequencePtr>();
     // Multi output, index will increase from 1
     for (const auto &item : v_seq->value()) {
-      SetIdWithOpInfo(item, op_info, ++out_index, id_with_op_info);
+      SetIdWithOpInfo(item, op_index, ++out_index, id_with_op_info);
     }
   }
 }
 
-void UpdateForwardOutputTensorInfo(const std::string &op_info, const ValuePtr &v,
-                                   const TensorReplaceInfo &replace_info) {
-  const auto it = replace_info.op_info_with_tensor_object.find(op_info);
+void UpdateForwardOutputTensorInfo(size_t op_index, const ValuePtr &v, const TensorReplaceInfo &replace_info) {
+  const auto it = replace_info.op_info_with_tensor_object.find(op_index);
   if (it == replace_info.op_info_with_tensor_object.end()) {
     return;
   }

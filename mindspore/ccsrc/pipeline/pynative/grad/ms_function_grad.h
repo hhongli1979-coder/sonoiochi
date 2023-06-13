@@ -30,7 +30,7 @@
 namespace mindspore {
 namespace pynative {
 class GradExecutor;
-const char kAddedValue[] = "added_value";
+constexpr size_t AddedValue = SIZE_MAX / 2;
 
 struct MsFunctionCompileInfo {
   bool is_control_flow_{false};
@@ -65,7 +65,7 @@ class MsFunction {
                                 const FuncGraphPtr &ms_func_graph, const FuncGraphPtr &grad_graph) const;
   void RecordForwardGraphForMsFunction(const FrontendOpRunInfoPtr &op_run_info, const GradExecutor *grad_executor,
                                        const FuncGraphPtr &ms_func_graph) const;
-  void UpdateMsFunctionlForwardTensorInfoInBpropGraph(const std::string &op_info, const ValuePtr &v);
+  void UpdateMsFunctionlForwardTensorInfoInBpropGraph(size_t op_index, const ValuePtr &v);
   void Reset();
   // The graph phase is used to obtain backend graph that is complied by ms_function
   std::string graph_phase_;
