@@ -23,6 +23,7 @@
 
 int base_kernel_prepare_one_input(KernelBase *self);
 int base_kernel_prepare_two_input(KernelBase *self);
+int base_kernel_prepare_1in_2out(KernelBase *self);
 int base_kernel_resize(KernelBase *self);
 int base_kernel_release(KernelBase *self);
 
