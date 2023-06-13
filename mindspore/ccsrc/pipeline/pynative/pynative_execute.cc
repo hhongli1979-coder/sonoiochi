@@ -34,6 +34,7 @@
 #include "frontend/operator/ops_front_infer_function.h"
 #include "backend/operator/ops_backend_infer_function.h"
 #include "include/common/utils/python_fallback_running.h"
+#include "runtime/profiler/profiler.h"
 
 namespace mindspore::pynative {
 std::shared_ptr<PyNativeExecutor> PyNativeExecutor::executor_ = nullptr;
@@ -102,6 +103,7 @@ void PyNativeExecutor::StoreAsyncStatus(const FrontendOpRunInfoPtr &op_run_info)
 }
 
 py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
+  ProfilerRecorder profiler(ProfilerModule::kPynative, ProfilerEvent::kRunOpPy, kDefaultOpName);
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(args, true);
   SetCallbackForInputTensor(op_run_info);
 

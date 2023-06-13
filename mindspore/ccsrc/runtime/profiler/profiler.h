@@ -55,6 +55,19 @@ enum class ProfilerEvent {
   kMemoryAlloc,
   kMemoryFree,
   kCopyData,
+
+  // PyNative Events
+  kRunOpPy,
+  kRunOpForwardTask,
+  kRunOpBackendTask,
+  kRunOpGradTask,
+  kRunOpDoCast,
+  kRunOpInfer,
+  kRunOpGetInputTensor,
+  kRunOpGetGraphInfo,
+  kRunOpCopyInput,
+  kRunOpLaunch,
+  kRunOpDoOpGrad,
 };
 
 // Record the profiler data by the constructor and destructor of this class.

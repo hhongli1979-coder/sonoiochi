@@ -24,6 +24,7 @@
 #include "runtime/pynative/op_runtime_info.h"
 #include "runtime/device/device_address_utils.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
+#include "runtime/profiler/profiler.h"
 
 namespace mindspore {
 using runtime::DeviceAddressUtils;
@@ -340,6 +341,7 @@ void OpCompiler::BatchBuild(const std::vector<KernelGraphPtr> &graphs, const Dev
 }
 
 std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_info, const PrimitivePtr &op_prim) {
+  ProfilerRecorder profiler(ProfilerModule::kPynative, ProfilerEvent::kRunOpGetGraphInfo, kDefaultOpName);
   MS_EXCEPTION_IF_NULL(op_prim);
   if (op_info.input_tensor.size() != op_info.input_mask.size()) {
     MS_LOG(EXCEPTION) << "Input tensors size " << op_info.input_tensor.size()

@@ -20,6 +20,7 @@
 #include <algorithm>
 #include "pipeline/pynative/pynative_utils.h"
 #include "include/common/utils/stub_tensor.h"
+#include "runtime/profiler/profiler.h"
 
 namespace mindspore {
 namespace pynative {
@@ -89,6 +90,7 @@ ValuePtr ScalarToDstDtypeValue(const ValuePtr &src_value, const TypeId &dst_type
 const char kOpsFunctionModelName[] = "mindspore.ops.functional";
 
 void CastOperation::DoCast(const FrontendOpRunInfoPtr &op_run_info) {
+  ProfilerRecorder profiler(ProfilerModule::kPynative, ProfilerEvent::kRunOpDoCast, kDefaultOpName);
   // Mixed precision conversion tensors which has cast dtype
   SetTensorMixPrecisionCast(op_run_info);
   // Implicit transform

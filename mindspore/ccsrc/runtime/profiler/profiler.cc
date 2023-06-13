@@ -63,6 +63,16 @@ static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
   {ProfilerEvent::kMemoryAlloc, "MemoryAlloc"},
   {ProfilerEvent::kMemoryFree, "MemoryFree"},
   {ProfilerEvent::kCopyData, "CopyData"},
+  {ProfilerEvent::kRunOpPy, "RunOpPy"},
+  {ProfilerEvent::kRunOpForwardTask, "ForwardTask"},
+  {ProfilerEvent::kRunOpBackendTask, "BackendTask"} {ProfilerEvent::kRunOpGradTask, "GradTask"},
+  {ProfilerEvent::kRunOpDoCast, "DoCast"},
+  {ProfilerEvent::kRunOpInfer, "RunOpInfer"},
+  {ProfilerEvent::kRunOpGetInputTensor, "GetInputTensor"},
+  {ProfilerEvent::kRunOpGetGraphInfo, "GetGraphInfo"},
+  {ProfilerEvent::kRunOpCopyInput, "CopyInput"},
+  {ProfilerEvent::kRunOpLaunch, "RunOpLaunch"},
+  {ProfilerEvent::kRunOpDoOpGrad, "DoOpGrad"},
 };
 
 namespace {
