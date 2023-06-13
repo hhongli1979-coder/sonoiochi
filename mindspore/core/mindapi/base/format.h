@@ -21,6 +21,7 @@
 #include <map>
 #include <vector>
 #include <string>
+#include <unordered_map>
 
 namespace mindspore {
 enum Format : int64_t {
@@ -60,5 +61,27 @@ inline std::string FormatEnumToString(mindspore::Format format) {
   }
   return names[format];
 }
+
+std::unordered_map<std::string, mindspore::Format> kStr2FormatMap{{"DEFAULT_FORMAT", mindspore::Format::DEFAULT_FORMAT},
+                                                                  {"NCHW", mindspore::Format::NCHW},
+                                                                  {"NHWC", mindspore::Format::NHWC},
+                                                                  {"NHWC4", mindspore::Format::NHWC4},
+                                                                  {"HWKC", mindspore::Format::HWKC},
+                                                                  {"HWCK", mindspore::Format::HWCK},
+                                                                  {"KCHW", mindspore::Format::KCHW},
+                                                                  {"CKHW", mindspore::Format::CKHW},
+                                                                  {"KHWC", mindspore::Format::KHWC},
+                                                                  {"CHWK", mindspore::Format::CHWK},
+                                                                  {"HW", mindspore::Format::HW},
+                                                                  {"HW4", mindspore::Format::HW4},
+                                                                  {"NC", mindspore::Format::NC},
+                                                                  {"NC4", mindspore::Format::NC4},
+                                                                  {"NC4HW4", mindspore::Format::NC4HW4},
+                                                                  {"NUM_OF_FORMAT", mindspore::Format::NUM_OF_FORMAT},
+                                                                  {"NCDHW", mindspore::Format::NCDHW},
+                                                                  {"NWC", mindspore::Format::NWC},
+                                                                  {"NCW", mindspore::Format::NCW},
+                                                                  {"NDHWC", mindspore::Format::NDHWC},
+                                                                  {"NC8HW8", mindspore::Format::NC8HW8}};
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_MINDAPI_BASE_FORMAT_H_
