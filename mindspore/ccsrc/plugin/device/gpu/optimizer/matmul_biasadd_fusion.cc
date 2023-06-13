@@ -61,7 +61,7 @@ const BaseRef MatMulBiasAddFusion::DefinePattern() const {
 }
 
 const AnfNodePtr MatMulBiasAddFusion::Process(const FuncGraphPtr &graph, const AnfNodePtr &node,
-                                              const EquivPtr &equiv) const {
+                                              const EquivPtr &equiv  ) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(equiv);
