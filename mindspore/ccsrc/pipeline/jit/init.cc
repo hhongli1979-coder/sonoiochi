@@ -95,6 +95,7 @@ void RegProfilerManager(const py::module *m) {
     .def("set_profile_framework", &ProfilerManager::SetProfileFramework, py::arg("profile_framework"));
 }
 
+// Default parameter for host profile meaning: for developer user, collect both time and memory, record timestamp.
 void RegHostProfile(py::module *m) {
   m->def("_collect_host_info", &CollectHostInfo, py::arg("moddule_name"), py::arg("event"), py::arg("stage"),
          py::arg("level") = py::int_(0), py::arg("profile_framework") = py::int_(0), py::arg("start_end") = py::int_(2),

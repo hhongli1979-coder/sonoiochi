@@ -111,37 +111,43 @@ def calulate_dataset_execution_time(input_file, output_file):
     ts_map = {}
     with open(input_file, 'r') as f:
         for row in csv.DictReader(f):
-            module_name = row['module_name']
-            if module_name != 'dataset':
+            try:
+                module_name = row['module_name']
+                if module_name != 'dataset':
+                    continue
+                start_end = row['start_end']
+                stage = row['stage']
+                event = row['event']
+                event_stage_tid_pid = event + '_' + stage + '_' + row['tid'] + '_' + row['pid']
+                if start_end == '1' and event_stage_tid_pid in ts_map:
+                    title = row['event'] + '::' + row['stage']
+                    ts_end = int(row['time_stamp'])
+                    ts = ts_map[event_stage_tid_pid]
+                    dur = ts_end - ts
+                    if title not in execution_time_map:
+                        execution_time_map[title] = ExecutionCalculator(event=event, stage=stage)
+                    execution_time_map[title].count += 1
+                    execution_time_map[title].average_execution += (dur - execution_time_map[title].average_execution) / \
+                                                                   execution_time_map[title].count
+                    del ts_map[event_stage_tid_pid]
+                elif start_end == '0':
+                    ts = int(row['time_stamp'])
+                    ts_map[event_stage_tid_pid] = ts
+                elif start_end == '2':
+                    logger.info("It is a instant event, skip to calculate execution time. item: %s.", row)
+                else:
+                    logger.warning("Can not map the start time for item: %s.", row)
+            except KeyError as e:
+                logger.error("Error occur when analyse line: %s, Details is: %s", row, e)
                 continue
-            start_end = row['start_end']
-            stage = row['stage']
-            event = row['event']
-            event_stage_tid_pid = event + '_' + stage + '_' + row['tid'] + '_' + row['pid']
-            if start_end == '1' and event_stage_tid_pid in ts_map:
-                title = row['event'] + '::' + row['stage']
-                ts_end = int(row['time_stamp'])
-                ts = ts_map[event_stage_tid_pid]
-                dur = ts_end - ts
-                if title not in execution_time_map:
-                    execution_time_map[title] = ExecutionCalculator(event=event, stage=stage)
-                execution_time_map[title].count += 1
-                execution_time_map[title].average_execution += (dur - execution_time_map[title].average_execution) / \
-                                                               execution_time_map[title].count
-                del ts_map[event_stage_tid_pid]
-            elif start_end == '0':
-                ts = int(row['time_stamp'])
-                ts_map[event_stage_tid_pid] = ts
-            elif start_end == '2':
-                logger.info("It is a instant event, skip to calculate execution time. item: %s.", row)
-            else:
-                logger.warning("Can not map the start time for item: %s.", row)
     if ts_map:
         logger.warning("Only start time is record for these items:")
         for k, v in ts_map.items():
             logger.warning("event_stage_tid_pid: %s, time: %d us.", k, v)
     output_file = validate_and_normalize_path(output_file)
-    with open(output_file, 'w') as f:
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    modes = stat.S_IWUSR | stat.S_IRUSR
+    with os.fdopen(os.open(output_file, flags, modes), 'w') as f:
         csv_writer = csv.writer(f)
         csv_writer.writerow(['event', 'stage', 'average_time', 'count'])
         for _, v in execution_time_map.items():
@@ -164,40 +170,46 @@ def parse_host_info(input_file, output_file, is_develop_user=False):
     ts_map = {}
     with open(input_file, 'r') as f:
         for row in csv.DictReader(f):
-            level = row['level']
-            if level == '0' and not is_develop_user:
+            try:
+                level = row['level']
+                if level == '0' and not is_develop_user:
+                    continue
+                start_end = row['start_end']
+                event_stage_tid_pid = row['event'] + '_' + row['stage'] + '_' + row['tid'] + '_' + row['pid']
+                if start_end == '1' and event_stage_tid_pid in ts_map:
+                    title = row['event'] + '::' + row['stage']
+                    event = {'name': title, 'cat': row['module_name']}
+                    ts_end = int(row['time_stamp'])
+                    ts = ts_map[event_stage_tid_pid]
+                    event['ts'] = ts
+                    event['dur'] = ts_end - ts
+                    event['ph'] = 'X'
+                    event['pid'] = row['pid']
+                    event['tid'] = row['tid']
+                    event['args'] = {'parent_pid': row['parent_pid']}
+                    time_line.append(event)
+                    del ts_map[event_stage_tid_pid]
+                elif start_end == '0':
+                    ts = int(row['time_stamp'])
+                    ts_map[event_stage_tid_pid] = ts
+                elif start_end == '2':
+                    title = row['event'] + '::' + row['stage']
+                    event = {'name': title, 'cat': row['module_name'], 'ts': int(row['time_stamp']), 'ph': 'i',
+                             'pid': row['pid'], 'tid': row['tid'], 'args': {'parent_pid': row['parent_pid']}}
+                    time_line.append(event)
+                else:
+                    logger.warning("Can not map the start time for item: %s.", row)
+            except KeyError as e:
+                logger.error("Error occur when analyse line: %s, Details is: %s", row, e)
                 continue
-            start_end = row['start_end']
-            event_stage_tid_pid = row['event'] + '_' + row['stage'] + '_' + row['tid'] + '_' + row['pid']
-            if start_end == '1' and event_stage_tid_pid in ts_map:
-                title = row['event'] + '::' + row['stage']
-                event = {'name': title, 'cat': row['module_name']}
-                ts_end = int(row['time_stamp'])
-                ts = ts_map[event_stage_tid_pid]
-                event['ts'] = ts
-                event['dur'] = ts_end - ts
-                event['ph'] = 'X'
-                event['pid'] = row['pid']
-                event['tid'] = row['tid']
-                event['args'] = {'parent_pid': row['parent_pid']}
-                time_line.append(event)
-                del ts_map[event_stage_tid_pid]
-            elif start_end == '0':
-                ts = int(row['time_stamp'])
-                ts_map[event_stage_tid_pid] = ts
-            elif start_end == '2':
-                title = row['event'] + '::' + row['stage']
-                event = {'name': title, 'cat': row['module_name'], 'ts': int(row['time_stamp']), 'ph': 'i',
-                         'pid': row['pid'], 'tid': row['tid'], 'args': {'parent_pid': row['parent_pid']}}
-                time_line.append(event)
-            else:
-                logger.warning("Can not map the start time for item: %s.", row)
     if ts_map:
         logger.warning("Only start time is record for these items:")
         for k, v in ts_map.items():
             logger.warning("event_stage_tid_pid: %s, time: %d us.", k, v)
     timeline_file = validate_and_normalize_path(output_file)
-    with open(timeline_file, 'w') as json_file:
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    modes = stat.S_IWUSR | stat.S_IRUSR
+    with os.fdopen(os.open(timeline_file, flags, modes), 'w') as json_file:
         json.dump(time_line, json_file)
 
 
@@ -455,21 +467,6 @@ class Profiler:
                           f"current device id is {online_device_id}, so no operator performance information is queried."
                 return message
         return op_info
-
-    def _host_info_analyse(self):
-        """
-        Read data from the csv file, and write it into timeline file, so the timeline can be show on tracing tool.
-        """
-        logger.info("Profiling HostInfo start.")
-        csv_file_name = 'host_info_' + str(self._rank_id) + '.csv'
-        json_file_name = 'timeline_' + str(self._rank_id) + '.json'
-        dataset_file_name = 'dataset_' + str(self._rank_id) + '.csv'
-        host_info_file = os.path.join(self._output_path, 'host_info', csv_file_name)
-        timeline_file = os.path.join(self._output_path, 'host_info', json_file_name)
-        dataset_execution_file = os.path.join(self._output_path, 'host_info', dataset_file_name)
-        parse_host_info(host_info_file, timeline_file)
-        calulate_dataset_execution_time(host_info_file, dataset_execution_file)
-        logger.info("Profile HostInfo finished.")
 
     def analyse(self):
         """
@@ -1560,3 +1557,23 @@ class Profiler:
         hccl_parse = HcclParser(hccl_path, self._dev_id, self._rank_id, self._output_path)
         hccl_parse.parse()
         logger.info("Analyse hccl info successfully.")
+
+    def _host_info_analyse(self):
+        """
+        Read data from the csv file, and write it into timeline file, so the timeline can be show on tracing tool.
+        """
+        logger.info("Profiling HostInfo start.")
+        host_dir = os.path.join(self._output_path, 'host_info')
+        host_dir = validate_and_normalize_path(host_dir)
+        if not os.path.exists(host_dir):
+            logger.error("Host info directory: %s not exist.", host_dir)
+            return
+        csv_file_name = 'host_info_' + str(self._rank_id) + '.csv'
+        json_file_name = 'timeline_' + str(self._rank_id) + '.json'
+        dataset_file_name = 'dataset_' + str(self._rank_id) + '.csv'
+        host_info_file = os.path.join(self._output_path, 'host_info', csv_file_name)
+        timeline_file = os.path.join(self._output_path, 'host_info', json_file_name)
+        dataset_execution_file = os.path.join(self._output_path, 'host_info', dataset_file_name)
+        parse_host_info(host_info_file, timeline_file)
+        calulate_dataset_execution_time(host_info_file, dataset_execution_file)
+        logger.info("Profile HostInfo finished.")

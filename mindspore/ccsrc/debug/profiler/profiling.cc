@@ -333,18 +333,12 @@ void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::st
   if (!host_profile_data.custom_info.empty()) {
     std::string custom_info_str = "{";
     for (auto it = host_profile_data.custom_info.cbegin(); it != host_profile_data.custom_info.cend(); ++it) {
-      std::string temp_value = it->second;
-      if (temp_value.find(",")!= std::string::npos) {
-        // To avoid error for multi double quotes.
-        auto quato_pos = temp_value.find("\"");
-        if (quato_pos != std::string::npos) {
-          temp_value.replace(quato_pos, 1, "\"\"");
-        }
-        temp_value = "\"" + temp_value + "\"";
-      }
-      custom_info_str += "{" + it->first + ":" + temp_value + "}";
+      custom_info_str += "{" + it->first + ":" + it->second + "}";
     }
     custom_info_str += "}";
+    if (custom_info_str.find(",") != std::string::npos) {
+      custom_info_str = "\"" + custom_info_str + "\"";
+    }
     csv.WriteToCsv(custom_info_str);
   } else {
     csv.WriteToCsv("");
