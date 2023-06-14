@@ -57,6 +57,7 @@ Status ModelGroupImpl::AddModel(const std::vector<std::pair<const void *, size_t
 
 Status ModelGroupImpl::CalMaxSizeOfWorkspace(ModelType model_type, const std::shared_ptr<Context> &ms_context) {
   for (auto &model_path : model_path_list_) {
+    MS_LOG(INFO) << "init by model path.";
     Model model;
     std::string sharing_workspace_section = "inner_common";
     std::string calc_workspace_key = "inner_calc_workspace_size";
@@ -72,6 +73,7 @@ Status ModelGroupImpl::CalMaxSizeOfWorkspace(ModelType model_type, const std::sh
   }
 
   for (auto &model_buff : model_buff_list_) {
+    MS_LOG(INFO) << "init by model buf.";
     Model model;
     std::string sharing_workspace_section = "inner_common";
     std::string calc_workspace_key = "inner_calc_workspace_size";
