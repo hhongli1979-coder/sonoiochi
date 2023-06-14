@@ -14,9 +14,6 @@
  * limitations under the License.
  */
 #include "sspaddmm.h"
-#include <complex>
-#include <iostream>
-#include "utils/eigen_tensor.h"
 
 namespace aicpu {
 
@@ -34,55 +31,7 @@ const char *SSPADDMM = "Sspaddmm";
 // scalar * sparse matrix for beta * input alpha * mat1
 template <typename T>
 T *SspaddmmCpuKernel::ScalarSparseMul(CpuKernelContext &ctx, Tensor *vals, Tensor *scalar) {
-  T scalar_val;
-  auto scalar_val_addr = scalar->GetData();
-  switch (scalar->GetDataType()) {
-    case DT_UINT8:
-      scalar_val = static_cast<T>(reinterpret_cast<uint8_t *>(scalar_val_addr)[0]);
-      break;
-    case DT_UINT16:
-      scalar_val = static_cast<T>(reinterpret_cast<uint16_t *>(scalar_val_addr)[0]);
-      break;
-    case DT_UINT32:
-      scalar_val = static_cast<T>(reinterpret_cast<uint32_t *>(scalar_val_addr)[0]);
-      break;
-    case DT_UINT64:
-      scalar_val = static_cast<T>(reinterpret_cast<uint64_t *>(scalar_val_addr)[0]);
-      break;
-    case DT_INT8:
-      scalar_val = static_cast<T>(reinterpret_cast<int8_t *>(scalar_val_addr)[0]);
-      break;
-    case DT_INT16:
-      scalar_val = static_cast<T>(reinterpret_cast<int16_t *>(scalar_val_addr)[0]);
-      break;
-    case DT_INT32:
-      scalar_val = static_cast<T>(reinterpret_cast<int32_t *>(scalar_val_addr)[0]);
-      break;
-    case DT_INT64:
-      scalar_val = static_cast<T>(reinterpret_cast<int64_t *>(scalar_val_addr)[0]);
-      break;
-    case DT_FLOAT16:
-      scalar_val = static_cast<T>(reinterpret_cast<Eigen::half *>(scalar_val_addr)[0]);
-      break;
-    case DT_FLOAT:
-      scalar_val = static_cast<T>(reinterpret_cast<float *>(scalar_val_addr)[0]);
-      break;
-    case DT_DOUBLE:
-      scalar_val = static_cast<T>(reinterpret_cast<double *>(scalar_val_addr)[0]);
-      break;
-    case DT_BOOL:
-      scalar_val = static_cast<T>(reinterpret_cast<bool *>(scalar_val_addr)[0]);
-      break;
-    case DT_COMPLEX64:
-      scalar_val = static_cast<T>(reinterpret_cast<std::complex<float> *>(scalar_val_addr)[0].real());
-      break;
-    case DT_COMPLEX128:
-      scalar_val = static_cast<T>(reinterpret_cast<std::complex<double> *>(scalar_val_addr)[0].real());
-      break;
-    default:
-      KERNEL_LOG_ERROR("For Sspaddm, scalar dtype %s not support", DTypeStr(scalar->GetDataType()).c_str());
-      return nullptr;
-  }
+  T scalar_val = static_cast<T>(reinterpret_cast<T *>(scalar->GetData())[0]);
   T *val_addr = reinterpret_cast<T *>(vals->GetData());
   uint32_t data_num = vals->GetTensorShape()->GetDimSize(0);
   T *val_addr_bak = new T[data_num];
@@ -103,7 +52,7 @@ T *SspaddmmCpuKernel::ScalarSparseMul(CpuKernelContext &ctx, Tensor *vals, Tenso
     max_core_num = max_core_num == 0 ? 1 : max_core_num;
     CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, multi);
   } else {
-    // no match for ‘operator*=’ (operand types are ‘Eigen::half’ and ‘float’)
+    // no match for ‘operator*=’ (operand types is ‘float’)
     for (uint32_t idx = 0; idx < data_num; idx++) {
       val_addr_bak[idx] = val_addr[idx] * scalar_val;
     }
@@ -132,7 +81,7 @@ void SspaddmmCpuKernel::Clear(Tensor *tensor, CpuKernelContext &ctx) {
     max_core_num = max_core_num == 0 ? 1 : max_core_num;
     CpuKernelUtils::ParallelFor(ctx, num, num / max_core_num, multi);
   } else {
-    // no match for ‘operator*=’ (operand types are ‘Eigen::half’ and ‘float’)
+    // no match for ‘operator*=’ (operand types is ‘float’)
     for (uint32_t idx = 0; idx < num; idx++) {
       addr[idx] = static_cast<T>(0);
     }
@@ -160,7 +109,7 @@ void SspaddmmCpuKernel::ClearIndices(Tensor *tensor, CpuKernelContext &ctx) {
     max_core_num = max_core_num == 0 ? 1 : max_core_num;
     CpuKernelUtils::ParallelFor(ctx, num, num / max_core_num, multi);
   } else {
-    // no match for ‘operator*=’ (operand types are ‘Eigen::half’ and ‘float’)
+    // no match for ‘operator*=’ (operand types is ‘float’)
     for (uint32_t idx = 0; idx < num; idx++) {
       addr[idx] = static_cast<T>(0);
     }
@@ -246,29 +195,28 @@ uint32_t SspaddmmCpuKernel::SparseMulDense(CpuKernelContext &ctx, Tensor *mat1_i
   int out_num = output_indices_tensor->GetTensorShape()->GetDimSize(1);
   std::unordered_map<T_idx, std::unordered_map<int64_t, uint32_t>> idx_map_cnt;
   std::unordered_map<T_idx, std::vector<T_idx>> unrepeated;
-  std::unordered_map<T_idx, std::unordered_map<T_idx, std::vector<T>>> co_map_idx;
+  std::unordered_map<T_idx, std::unordered_map<T_idx, std::vector<int64_t>>> co_map_idx;
 
-  // unrepeated : [1 -> [0], 2 -> [1, 2]]
-  // co_map_idx : [1][0] -> 0.3
-  for (int64_t i = 0; i < mat1_vals_num; i++) {
-    T_idx _row = mat1_idx_addr[i];
-    T_idx _col = mat1_idx_addr[i + mat1_vals_num];
-    unrepeated[_row].push_back(_col);
-    co_map_idx[_row][_col].push_back(mat1_val_addr[i]);
+  // unrepeated : [1 -> [0], 2 -> [1, 2]]           // mat1是稀疏矩阵、mat2是dense矩阵
+  // co_map_idx : [1][0] -> 0.3                     // mat1_idx_addr [[x1, x2, x3], [y1, y2, y3]]
+  for (int64_t i = 0; i < mat1_vals_num; i++) {     // mat1_val_addr  [0,  1,  2]
+    T_idx _row = mat1_idx_addr[i];                  // 得到行号
+    T_idx _col = mat1_idx_addr[i + mat1_vals_num];  // 得到列号
+    unrepeated[_row].push_back(_col);               // 使用hashmap去重得到稀疏矩阵每一行的元素个数
+    co_map_idx[_row][_col].push_back(i);            // hashmap[row][col] = mat1_val_addr
     for (uint32_t j = 0; j < mat2_col; j++) {
       if (idx_map_cnt[_row][j] == 0) {
-        idx_map_cnt[_row][j] = this->cnt_;
+        idx_map_cnt[_row][j] = this->cnt_;          // 输出val的对应index
         this->cnt_++;
       }
     }
   }
 
-  std::vector<T_idx> res;
+  std::vector<T_idx> res;                            // 存储稀疏矩阵有数值的行号
   for (auto it = unrepeated.begin(); it != unrepeated.end(); it++) {
     res.push_back(it->first);
   }
-
-  uint32_t n_unreapeat = unrepeated.size();
+  uint32_t n_unreapeat = unrepeated.size();          // 得到稀疏矩阵有几行是有数值的
   if (n_unreapeat * mat2_col > kParallelDataNumSameShape_) {
     uint32_t min_core_num = 1;
     uint32_t max_core_num = std::max(min_core_num, CpuKernelUtils::GetCPUNum(ctx));
@@ -283,7 +231,7 @@ uint32_t SspaddmmCpuKernel::SparseMulDense(CpuKernelContext &ctx, Tensor *mat1_i
         // get val
         auto row_mat1 = res[i];
         for (auto row_mat2 : unrepeated[row_mat1]) {
-          T val = co_map_idx[row_mat1][row_mat2].back();
+          T val = mat1_val_addr[co_map_idx[row_mat1][row_mat2].back()];
           co_map_idx[row_mat1][row_mat2].pop_back();
           for (int64_t j = 0; j < mat2_col; j++) {
             // get val
@@ -300,16 +248,16 @@ uint32_t SspaddmmCpuKernel::SparseMulDense(CpuKernelContext &ctx, Tensor *mat1_i
   } else {
     for (uint32_t i = 0; i < n_unreapeat; i++) {
       // get val
-      auto row_mat1 = res[i];
-      for (auto row_mat2 : unrepeated[row_mat1]) {
-        T val = co_map_idx[row_mat1][row_mat2].back();
-        co_map_idx[row_mat1][row_mat2].pop_back();
-        for (int64_t j = 0; j < mat2_col; j++) {
+      auto row_mat1 = res[i];                          // 遍历稀疏矩阵中有数值的行
+      for (auto row_mat2 : unrepeated[row_mat1]) {     // 对于稀疏矩阵中每个有数值的行
+        T val = mat1_val_addr[co_map_idx[row_mat1][row_mat2].back()]; // 稀疏矩阵每一行倒着遍历
+        co_map_idx[row_mat1][row_mat2].pop_back();     // 用完就丢掉
+        for (int64_t j = 0; j < mat2_col; j++) {       // 遍历dense矩阵的每一列
           // get val
-          T_idx idx = idx_map_cnt[row_mat1][j];
-          *(out_val_addr + idx) += val * mat2_val_addr[row_mat2 * mat2_col + j];
-          out_idx_addr[idx] = static_cast<int64_t>(row_mat1);
-          out_idx_addr[idx + out_num] = j;
+          T_idx idx = idx_map_cnt[row_mat1][j];        // 得到输出val的对应index
+          *(out_val_addr + idx) += val * mat2_val_addr[row_mat2 * mat2_col + j]; // 输出对应位置累加稀疏矩阵行值乘以dense矩阵列值
+          out_idx_addr[idx] = static_cast<int64_t>(row_mat1);                    // 输出对应位置存放x
+          out_idx_addr[idx + out_num] = j;                                       // 输出对应位置存放y
         }
       }
     }
@@ -436,6 +384,7 @@ uint32_t SspaddmmCpuKernel::ValidParam(CpuKernelContext &ctx) {
   Tensor *mat1_indices_tensor = ctx.Input(3);
   Tensor *mat1_values_tensor = ctx.Input(4);
   Tensor *mat1_shapes_tensor = ctx.Input(5);
+
   Tensor *mat2_tensor = ctx.Input(6);
   Tensor *alpha_tensor = ctx.Input(7);
   Tensor *beta_tensor = ctx.Input(8);
@@ -445,32 +394,36 @@ uint32_t SspaddmmCpuKernel::ValidParam(CpuKernelContext &ctx) {
   Tensor *output_shapes_tensor = ctx.Output(2);
 
   // valid shape nullptr
+  auto input_values_shape = input_values_tensor->GetTensorShape();
+  auto input_indices_shape = input_indices_tensor->GetTensorShape();
+  auto input_shapes_shape = input_shapes_tensor->GetTensorShape();
+
+  auto mat1_indices_shape = mat1_indices_tensor->GetTensorShape();
   auto mat1_values_shape = mat1_values_tensor->GetTensorShape();
   auto mat1_shapes_shape = mat1_shapes_tensor->GetTensorShape();
-  auto mat1_indices_shape = mat1_indices_tensor->GetTensorShape();
+
   auto mat2_shapes_shape = mat2_tensor->GetTensorShape();
-  auto input_values_shape = input_values_tensor->GetTensorShape();
-  auto input_shapes_shape = input_shapes_tensor->GetTensorShape();
-  auto input_indices_shape = input_indices_tensor->GetTensorShape();
-  auto output_values_shape = output_values_tensor->GetTensorShape();
-  auto output_shapes_shape = output_shapes_tensor->GetTensorShape();
-  auto output_indices_shape = output_indices_tensor->GetTensorShape();
   auto alpha_shape = alpha_tensor->GetTensorShape();
   auto beta_shape = beta_tensor->GetTensorShape();
+
+  auto output_indices_shape = output_indices_tensor->GetTensorShape();
+  auto output_values_shape = output_values_tensor->GetTensorShape();
+  auto output_shapes_shape = output_shapes_tensor->GetTensorShape();
+
   // sparse_indices
   // GetDims() will return dims number, uint32_t
-  if (mat1_indices_shape->GetDims() != 2) {
-    KERNEL_LOG_ERROR(
-      "Mat1 sparse_indices should be 2D, got dim "
-      "size [%d].",
-      mat1_indices_shape->GetDims());
-    return KERNEL_STATUS_PARAM_INVALID;
-  }
   if (input_indices_shape->GetDims() != 2) {
     KERNEL_LOG_ERROR(
       "Input sparse_indices should be 2D, got dim "
       "size [%d].",
       input_indices_shape->GetDims());
+    return KERNEL_STATUS_PARAM_INVALID;
+  }
+  if (mat1_indices_shape->GetDims() != 2) {
+    KERNEL_LOG_ERROR(
+      "Mat1 sparse_indices should be 2D, got dim "
+      "size [%d].",
+      mat1_indices_shape->GetDims());
     return KERNEL_STATUS_PARAM_INVALID;
   }
   if (output_indices_shape->GetDims() != 2) {
@@ -482,36 +435,28 @@ uint32_t SspaddmmCpuKernel::ValidParam(CpuKernelContext &ctx) {
   }
 
   // valid data type
-  int32_t mat1_IndiceType = mat1_indices_tensor->GetDataType();
   int32_t input_IndiceType = input_indices_tensor->GetDataType();
-  int32_t output_IndiceType = output_indices_tensor->GetDataType();
-  int32_t mat1_ShapeType = mat1_shapes_tensor->GetDataType();
   int32_t input_ShapeType = input_shapes_tensor->GetDataType();
+  int32_t mat1_IndiceType = mat1_indices_tensor->GetDataType();
+  int32_t mat1_ShapeType = mat1_shapes_tensor->GetDataType();
+  int32_t output_IndiceType = output_indices_tensor->GetDataType();
   int32_t output_ShapeType = output_shapes_tensor->GetDataType();
 
-  bool validIndiceType = ((mat1_IndiceType == DT_INT32) || (mat1_IndiceType == DT_INT64)) &&
-                         ((output_IndiceType == DT_INT32) || (output_IndiceType == DT_INT64)) &&
-                         ((input_IndiceType == DT_INT32) || (input_IndiceType == DT_INT64));
-  bool validShapeType = ((mat1_ShapeType == DT_INT32) || (mat1_ShapeType == DT_INT64)) &&
-                        ((output_ShapeType == DT_INT32) || (output_ShapeType == DT_INT64)) &&
-                        ((input_ShapeType == DT_INT32) || (input_ShapeType == DT_INT64));
-  if (!validShapeType || !validIndiceType) {
+  bool validIndiceType = ((input_IndiceType == DT_INT32) || (input_IndiceType == DT_INT64)) &&
+                         ((mat1_IndiceType == DT_INT32) || (mat1_IndiceType == DT_INT64)) &&
+                         ((output_IndiceType == DT_INT32) || (output_IndiceType == DT_INT64));
+  bool validShapeType = ((input_ShapeType == DT_INT32) || (input_ShapeType == DT_INT64)) &&
+                        ((mat1_ShapeType == DT_INT32) || (mat1_ShapeType == DT_INT64)) &&
+                        ((output_ShapeType == DT_INT32) || (output_ShapeType == DT_INT64));
+  if (!validIndiceType || !validShapeType) {
     KERNEL_LOG_ERROR(
       "Valid indice and shape data type failed, "
       "indiceType and shapeType should be INT32 or INT64");
     return KERNEL_STATUS_PARAM_INVALID;
   }
   // sparse_values' number check
-  int32_t mat1_values_dims_size = mat1_values_shape->GetDims();
   int32_t input_values_dims_size = input_values_shape->GetDims();
-
-  if ((mat1_values_dims_size != 0) && (mat1_values_dims_size != 1)) {
-    KERNEL_LOG_ERROR(
-      "mat1 values_shape should be a scalar or a vector, "
-      "got dim size [%d].",
-      mat1_values_shape->GetDims());
-    return KERNEL_STATUS_PARAM_INVALID;
-  }
+  int32_t mat1_values_dims_size = mat1_values_shape->GetDims();
 
   if ((input_values_dims_size != 0) && (input_values_dims_size != 1)) {
     KERNEL_LOG_ERROR(
@@ -520,21 +465,29 @@ uint32_t SspaddmmCpuKernel::ValidParam(CpuKernelContext &ctx) {
       input_values_shape->GetDims());
     return KERNEL_STATUS_PARAM_INVALID;
   }
-  int64_t mat1_elems_num = mat1_indices_shape->GetDims() > 0 ? mat1_indices_shape->GetDimSize(1) : 1;
-  int64_t input_elems_num = input_indices_shape->GetDims() > 0 ? input_indices_shape->GetDimSize(1) : 1;
-
-  if ((mat1_values_dims_size == 1) && (mat1_values_tensor->NumElements() != mat1_elems_num)) {
+  if ((mat1_values_dims_size != 0) && (mat1_values_dims_size != 1)) {
     KERNEL_LOG_ERROR(
-      "mat1 values_shape has incorrect number of elements [%lld], "
-      "should be [%lld]",
-      mat1_values_tensor->NumElements(), mat1_elems_num);
+      "mat1 values_shape should be a scalar or a vector, "
+      "got dim size [%d].",
+      mat1_values_shape->GetDims());
     return KERNEL_STATUS_PARAM_INVALID;
   }
+
+  int64_t input_elems_num = input_indices_shape->GetDims() > 0 ? input_indices_shape->GetDimSize(1) : 1;
+  int64_t mat1_elems_num = mat1_indices_shape->GetDims() > 0 ? mat1_indices_shape->GetDimSize(1) : 1;
+
   if ((input_values_dims_size == 1) && (input_values_tensor->NumElements() != input_elems_num)) {
     KERNEL_LOG_ERROR(
       "input values_shape has incorrect number of elements [%lld], "
       "should be [%lld]",
       input_values_tensor->NumElements(), input_elems_num);
+    return KERNEL_STATUS_PARAM_INVALID;
+  }
+  if ((mat1_values_dims_size == 1) && (mat1_values_tensor->NumElements() != mat1_elems_num)) {
+    KERNEL_LOG_ERROR(
+      "mat1 values_shape has incorrect number of elements [%lld], "
+      "should be [%lld]",
+      mat1_values_tensor->NumElements(), mat1_elems_num);
     return KERNEL_STATUS_PARAM_INVALID;
   }
   if (alpha_shape->GetDims() > 1) {

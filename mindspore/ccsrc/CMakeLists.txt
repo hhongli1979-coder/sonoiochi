@@ -9,7 +9,8 @@ include_directories(${CMAKE_SOURCE_DIR}/mindspore/core/mindrt/src)
 include(${CMAKE_SOURCE_DIR}/cmake/graphengine_variables.cmake)
 
 set(SERVER_FLATBUFFER_OUTPUT "${CMAKE_BINARY_DIR}/schema")
-
+set_property(GLOBAL PROPERTY RULE_LAUNCH_COMPILE "${CMAKE_COMMAND} -E time")
+set_property(GLOBAL PROPERTY RULE_LAUNCH_LINK "${CMAKE_COMMAND} -E time")
 ## Function for setting NVCC flag
 function(set_nvcc_flag CUDA_NVCC_FLAGS)
     # Detect gpu archs by cudaGetDeviceProperties.
