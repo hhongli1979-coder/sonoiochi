@@ -100,7 +100,7 @@ Print_Benchmark_Result $run_benchmark_result_file
 
 echo "default session testcases"
 cd ${basepath}
-export GLOG_v=0
+# export GLOG_v=0
 bash -x ./scripts/cloud_infer/run_benchmark_x86_renew_cloud_cpu.sh -r ${release_path} -m ${models_path}
 Run_x86_renew_status=$?
 # Check renew benchmark result and return value
