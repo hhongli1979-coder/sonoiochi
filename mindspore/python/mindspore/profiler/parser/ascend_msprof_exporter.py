@@ -3,8 +3,8 @@ import platform
 from subprocess import CalledProcessError
 from subprocess import Popen, PIPE
 import json
-import pandas as pd
 from json.decoder import JSONDecodeError
+import pandas as pd
 import mindspore as ms
 from mindspore import log as logger
 from mindspore.communication import get_rank
@@ -148,7 +148,7 @@ class AscendMsprofExporter:
                 step_trace_file = os.path.join(summary_path, loc_file)
         
         if step_trace_file is None:
-            msg = "Do not found step trace csv file in {}. Try enbale is_parse and make sure the model is" \
+            msg = "Do not found step trace csv file in {}. Try enable is_parse and make sure the model is" \
                   "trained in GRAPH_MODE.".format(self._output_path)
             raise FileNotFoundError(msg)
         
@@ -200,7 +200,7 @@ class AscendMsprofExporter:
                 logger.info("Add {} to PATH.".format(path))
                 find = True
         else:
-            msg = "Do not found msprof in CANN pacakge {}".format(path)
+            msg = "Do not found msprof in CANN package {}".format(path)
             logger.warning(msg)
         return find
     
@@ -209,7 +209,7 @@ class AscendMsprofExporter:
         self._prof_paths = []
         
         if not os.path.isdir(self.prof_root_dir):
-            msg = "Path {} is not a existing direcory.".format(self.prof_root_dir)
+            msg = "Path {} is not a existing directory.".format(self.prof_root_dir)
             raise RuntimeError(msg)
         
         for loc_root, loc_dirs, loc_files in os.walk(self.prof_root_dir):
@@ -235,7 +235,7 @@ class AscendMsprofExporter:
         device_paths = []
 
         if not os.path.isdir(prof_path):
-            msg = "Path {} is not a direcotry.".format(prof_path)
+            msg = "Path {} is not a directory.".format(prof_path)
             raise RuntimeError(msg)
         
         devices = os.listdir(prof_path)
@@ -325,7 +325,7 @@ class AscendMsprofExporter:
         arg_iter_id = "--iteration-id={}".format(iteration_id)
 
         export_cmd = ["msprof", "--export=on", arg_out, arg_mod_id, arg_iter_id]
-        outs, erros = self._run_msprof_cmd(export_cmd)
+        outs, errors = self._run_msprof_cmd(export_cmd)
         logger.info(outs)
-        if erros != self.NULL_INFO:
-            raise RuntimeError(erros)
+        if errors != self.NULL_INFO:
+            raise RuntimeError(errors)
