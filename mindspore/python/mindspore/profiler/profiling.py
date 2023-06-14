@@ -568,8 +568,7 @@ class Profiler:
             if self._data_process:
                 self._md_profiler.start()
                 self._gpu_profiler.data_process_enable(True)
-            if self._op_time:
-                self._gpu_profiler.step_profiling_enable(True)
+            self._gpu_profiler.step_profiling_enable(True)
         elif self._device_target and self._device_target == DeviceTarget.ASCEND.value:
             if self._data_process:
                 self._md_profiler.start()

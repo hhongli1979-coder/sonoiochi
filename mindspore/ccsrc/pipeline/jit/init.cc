@@ -72,6 +72,8 @@ using PSContext = mindspore::ps::PSContext;
 using CollectiveManager = mindspore::distributed::collective::CollectiveManager;
 using RecoveryContext = mindspore::distributed::recovery::RecoveryContext;
 
+constexpr int PROFILER_RECORD_STAMP = 2;
+
 #ifndef ENABLE_SECURITY
 namespace mindspore {
 namespace profiler {
@@ -97,8 +99,9 @@ void RegProfilerManager(const py::module *m) {
 
 // Default parameter for host profile meaning: for developer user, collect both time and memory, record timestamp.
 void RegHostProfile(py::module *m) {
-  m->def("_collect_host_info", &CollectHostInfo, py::arg("moddule_name"), py::arg("event"), py::arg("stage"),
-         py::arg("level") = py::int_(0), py::arg("profile_framework") = py::int_(0), py::arg("start_end") = py::int_(2),
+  m->def("_collect_host_info", &CollectHostInfo, py::arg("module_name"), py::arg("event"), py::arg("stage"),
+         py::arg("level") = py::int_(0), py::arg("profile_framework") = py::int_(0),
+         py::arg("start_end") = py::int_(PROFILER_RECORD_STAMP),
          py::arg("custom_info") = py::dict());
 }
 }  // namespace profiler
