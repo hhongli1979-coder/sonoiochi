@@ -50,6 +50,7 @@ bool ModelInfer::Init() {
   }
   std::lock_guard<std::mutex> lock(g_context_mutex);
   int32_t device_id = options_->device_id;
+  MS_LOG(INFO) << "Open device " << device_id << " start.";
   aclError ret = aclrtSetDevice(device_id);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Acl open device " << device_id << " failed.";
@@ -101,7 +102,7 @@ bool ModelInfer::Finalize() {
     context_ = nullptr;
   }
   MS_LOG(INFO) << "End to destroy context.";
-
+  MS_LOG(INFO) << "start to reset device " << options_->device_id;
   rt_ret = aclrtResetDevice(options_->device_id);
   if (rt_ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Reset device " << options_->device_id << " failed.";

@@ -50,8 +50,10 @@ bool RemoveUnusedAddNodePass::Run(const FuncGraphPtr &func_graph) {
     }
     for (size_t i = 1; i < add_inputs.size(); i++) {
       auto add_input = add_inputs[i];
-      if (!utils::isa<CNodePtr>(add_input) &&
-          (!CheckPrimitiveType(add_input, prim::kPrimMul) || !CheckPrimitiveType(add_input, prim::kPrimMulFusion))) {
+      if (!utils::isa<CNodePtr>(add_input)) {
+        continue;
+      }
+      if (!CheckPrimitiveType(add_input, prim::kPrimMul) || !CheckPrimitiveType(add_input, prim::kPrimMulFusion)) {
         continue;
       }
       auto mul_cnode = add_input->cast<CNodePtr>();

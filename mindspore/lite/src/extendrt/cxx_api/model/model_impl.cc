@@ -41,6 +41,7 @@ const char *const kExecutionPlan = "execution_plan";
 constexpr size_t kMaxSectionNum = 100;
 constexpr size_t kMaxConfigNumPerSection = 1000;
 std::shared_mutex g_model_converter_lock;
+std::mutex g_load_mindir_lock;
 }  // namespace
 
 void ModelImpl::SetMsContext() {
@@ -206,7 +207,10 @@ Status ModelImpl::BuildByBufferImpl(const void *model_buff, size_t model_size, M
   }
 
   MindIRLoader mindir_loader(true, nullptr, 0, kDecModeAesGcm, false);
-  func_graph = mindir_loader.LoadMindIR(model_buff, model_size, weight_path);
+  {
+    std::unique_lock<std::mutex> l(g_load_mindir_lock);
+    func_graph = mindir_loader.LoadMindIR(model_buff, model_size, weight_path);
+  }
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "Failed to load MindIR model, please check the validity of the model: " << base_path;
     return kLiteError;
