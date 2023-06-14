@@ -754,6 +754,10 @@ class Profiler:
             self.stop()
         else:
             logger.info("No need to stop profiler because profiler has been stopped.")
+        # export op data before analyse
+        from mindspore.profiler.parser.ascend_msprof_exporter import AscendMsprofExporter
+        self._ascend_msprof_exporter = AscendMsprofExporter(self._output_path)
+        self._ascend_msprof_exporter.export()
         self._ascend_graph_analyse()
 
     def _ascend_timeline_analyse(self, aicpu_data_parser, optime_parser, source_path):
