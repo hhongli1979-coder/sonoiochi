@@ -35,6 +35,7 @@
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/profiler/profiling.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#include "utils/profile.h"
 
 using mindspore::profiler::ProfilerManager;
 #endif

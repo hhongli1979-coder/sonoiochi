@@ -82,14 +82,16 @@ class BackendOpRunTask : public BackendOpTask {
  public:
   BackendOpRunTask(std::shared_ptr<OpTaskContext> context,
                    std::function<void(const std::shared_ptr<OpTaskContext> &context)> run_func,
-                   std::future<bool> future)
-      : BackendOpTask(std::move(context), kOpRunTask), run_func_(std::move(run_func)), future_(std::move(future)) {}
+                   std::future<bool> future, bool compile_finish = false)
+      : BackendOpTask(std::move(context), kOpRunTask), run_func_(std::move(run_func)), future_(std::move(future)),
+        compile_finish_(compile_finish) {}
   ~BackendOpRunTask() override = default;
   void Run() override;
 
  private:
   std::function<void(const std::shared_ptr<OpTaskContext> &context)> run_func_;
   std::future<bool> future_;
+  bool compile_finish_{false};
 };
 
 class BackendOpBuildTask : public BackendOpTask {
