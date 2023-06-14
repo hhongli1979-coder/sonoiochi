@@ -2595,6 +2595,9 @@ def intersect1d(ar1, ar2, assume_unique=False, return_indices=False):
         array2 = ar2.ravel()
 
     concat_array = concatenate((array1, array2))
+    if concat_array.dtype == mstype.bool_:
+        # Sort does not support bool on CPU
+        concat_array = F.cast(concat_array, mstype.int32)
     concat_array = concat_array.sort()[0]
 
     mask = concat_array[1:] == concat_array[:-1]
@@ -2612,7 +2615,7 @@ def intersect1d(ar1, ar2, assume_unique=False, return_indices=False):
         ar1_raveled = F.cast(ar1.ravel(), mstype.int32)
         ar2_raveled = F.cast(ar2.ravel(), mstype.int32)
         i = Tensor(0, dtype=mstype.int32)
-        for out in list(res):
+        for out in res:
             ar1_indices = F.index_fill(ar1_indices, 0, i, get_index(ar1_raveled, out))
             ar2_indices = F.index_fill(ar2_indices, 0, i, get_index(ar2_raveled, out))
             i += 1
