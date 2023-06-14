@@ -78,7 +78,7 @@ IFS="-" read -r -a file_name_array <<< "$file_name"
 version=${file_name_array[2]}
 cd -
 
-ms_models_path=${basepath}/ms_models
+ms_models_path=${basepath}/renew_ms_models
 
 # Set models config filepath
 config_folder="config_level0"
