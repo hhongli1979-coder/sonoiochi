@@ -61,8 +61,8 @@ using distributed::EmbeddingCacheStatisticsInfo;
 using distributed::EmbeddingDeviceCache;
 using distributed::EmbeddingHostCache;
 using distributed::HashTableInfo;
-using distributed::INVALID_INDEX_VALUE;
-using distributed::INVALID_STEP_VALUE;
+using distributed::kInvalidIndexValue;
+using distributed::kInvalidStepValue;
 
 using distributed::cluster::ActorRouteTableProxy;
 using distributed::cluster::ActorRouteTableProxyPtr;

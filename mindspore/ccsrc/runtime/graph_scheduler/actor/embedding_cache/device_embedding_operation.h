@@ -66,9 +66,9 @@ class DeviceEmbeddingOperation {
 
   // Analyze the hit/miss info of the local host cache and device cache, and calculate the swapping and
   // mapping information of the missing feature id that needs to be inserted into the cache.
-  virtual bool CountCacheMissIds(int *batch_ids, const size_t batch_ids_len, size_t data_step,
-                                 size_t graph_running_step, bool *device_cache_need_wait_graph,
-                                 bool *host_cache_need_wait_graph) = 0;
+  virtual bool CountCacheMissIds(int *origin_batch_ids, const size_t origin_batch_ids_num, int *unique_batch_ids,
+                                 const size_t unique_batch_ids_num, size_t data_step, size_t graph_running_step,
+                                 bool *device_cache_need_wait_graph, bool *host_cache_need_wait_graph) = 0;
 
   // Pull missing embeddings on the device cache from the local host.
   virtual bool PullCacheFromLocalHostToDevice(const HashTableInfo &hash_info) = 0;

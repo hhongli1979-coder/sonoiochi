@@ -37,10 +37,8 @@ bool DeviceEmbeddingOperation::ParseHostDataHostToDevice(int id, size_t data_ste
   auto &host_hash_map = embedding_cache_table_manager.embedding_host_cache_->host_hash_map_;
   MS_ERROR_IF_NULL(host_hash_map);
 
-  const auto &hash_id_to_index = host_hash_map->hash_id_to_index();
-  const auto &iter = hash_id_to_index.find(id);
-  if (iter != hash_id_to_index.end()) {
-    auto index = iter->second;
+  int index;
+  if (host_hash_map->GetIndex(id, &index)) {
     if (host_hash_map->hash_step(index) != data_step) {
       host_hash_map->set_hash_step(index, data_step);
     }
@@ -50,11 +48,11 @@ bool DeviceEmbeddingOperation::ParseHostDataHostToDevice(int id, size_t data_ste
     int *host_to_server_ids = embedding_cache_table_manager.embedding_host_cache_->host_to_server_ids.get();
     while (true) {
       // Calculate the mapping of id to index.
-      auto index = host_hash_map->ParseData(id, host_to_server_index, host_to_server_ids, data_step, graph_running_step,
-                                            &(statistics_info_->host_to_server_size_), host_cache_need_wait_graph);
-      if (index == INVALID_INDEX_VALUE) {
-        RETURN_IF_FALSE_WITH_LOG(actor_->WaitGraphRun(), "Wait graph run failed.");
-        continue;
+      index = host_hash_map->ParseData(id, host_to_server_index, host_to_server_ids, data_step, graph_running_step,
+                                       &(statistics_info_->host_to_server_size_), host_cache_need_wait_graph);
+      if (index == kInvalidIndexValue) {
+        MS_LOG(ERROR) << "There is no space in host cache, please enlarge the vocab cache size";
+        return false;
       }
       host_to_device_index[statistics_info_->host_to_device_size_ - 1] = index;
 
@@ -92,10 +90,8 @@ bool DeviceEmbeddingOperation::ParseHostDataDeviceToHost(size_t data_step, size_
   auto &host_hash_map = embedding_cache_table_manager.embedding_host_cache_->host_hash_map_;
   MS_ERROR_IF_NULL(host_hash_map);
   int swap_device_to_host_id = device_to_host_ids[statistics_info_->device_to_host_size_ - 1];
-  const auto &hash_id_to_index = host_hash_map->hash_id_to_index();
-  const auto &iter = hash_id_to_index.find(swap_device_to_host_id);
-  if (iter != hash_id_to_index.end()) {
-    auto index = iter->second;
+  int index;
+  if (host_hash_map->GetIndex(swap_device_to_host_id, &index)) {
     if (host_hash_map->hash_step(index) != data_step) {
       host_hash_map->set_hash_step(index, data_step);
     }
@@ -105,12 +101,12 @@ bool DeviceEmbeddingOperation::ParseHostDataDeviceToHost(size_t data_step, size_
     int *host_to_server_ids = embedding_cache_table_manager.embedding_host_cache_->host_to_server_ids.get();
     while (true) {
       // Calculate the mapping of id to index.
-      auto index = host_hash_map->ParseData(swap_device_to_host_id, host_to_server_index, host_to_server_ids, data_step,
-                                            graph_running_step, &statistics_info_->host_to_server_size_,
-                                            host_cache_need_wait_graph);
-      if (index == INVALID_INDEX_VALUE) {
-        RETURN_IF_FALSE_WITH_LOG(actor_->WaitGraphRun(), "Wait graph run");
-        continue;
+      index = host_hash_map->ParseData(swap_device_to_host_id, host_to_server_index, host_to_server_ids, data_step,
+                                       graph_running_step, &statistics_info_->host_to_server_size_,
+                                       host_cache_need_wait_graph);
+      if (index == kInvalidIndexValue) {
+        MS_LOG(ERROR) << "There is no space in host cache, please enlarge the vocab cache size";
+        return false;
       }
       device_to_host_index[statistics_info_->device_to_host_size_ - 1] = index;
       break;
