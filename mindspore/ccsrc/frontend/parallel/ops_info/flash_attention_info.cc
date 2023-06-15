@@ -118,9 +118,6 @@ Status FlashAttentionPrimitiveInfo::InferMirrorOps() {
   if (mirror_ops_.empty()) {
     return SUCCESS;
   }
-  if (!alibi_mask_valid) {
-    (void)mirror_ops_.emplace_back(OperatorVector());
-  }
   MS_LOG(INFO) << name_ << ": The strategy is empty, 2222 mirror_ops.size() = " << mirror_ops_.size();
   return SUCCESS;
 }
