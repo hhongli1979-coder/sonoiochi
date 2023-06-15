@@ -28,25 +28,28 @@
 extern "C" {
 #endif
 
-int PrepareResizeBilinearFp16(const int *input_shape, const int *output_shape, CalculateOriginalCoordinate calculate,
-                              int *y_bottoms, int *y_tops, int *x_lefts, int *x_rights, float16_t *y_bottom_weights,
+int PrepareResizeBilinearFp16(const int32_t *input_shape, const int32_t *output_shape,
+                              CalculateOriginalCoordinate calculate, int32_t *y_bottoms, int32_t *y_tops,
+                              int32_t *x_lefts, int32_t *x_rights, float16_t *y_bottom_weights,
                               float16_t *x_left_weights);
 
-int PrepareResizeBicubicFp16(const int *input_shape, const int *output_shape, CalculateOriginalCoordinate calculate,
-                             int *y_tops, int *x_lefts, float16_t *y_weights, float16_t *x_weights,
-                             float16_t cubic_coeff);
+int PrepareResizeBicubicFp16(const int32_t *input_shape, const int32_t *output_shape,
+                             CalculateOriginalCoordinate calculate, int32_t *y_tops, int32_t *x_lefts,
+                             float16_t *y_weights, float16_t *x_weights, float16_t cubic_coeff);
 
-int ResizeBilinearFp16(const float16_t *input_data, float16_t *output_data, const int *input_shape,
-                       const int *output_shape, const int *y_bottoms, const int *y_tops, const int *x_lefts,
-                       const int *x_rights, const float16_t *y_bottom_weights, const float16_t *x_left_weights,
-                       float16_t *line0, float16_t *line1, const int h_begin, const int h_end);
+int ResizeBilinearFp16(const float16_t *input_data, float16_t *output_data, const int32_t *input_shape,
+                       const int32_t *output_shape, const int32_t *y_bottoms, const int32_t *y_tops,
+                       const int32_t *x_lefts, const int32_t *x_rights, const float16_t *y_bottom_weights,
+                       const float16_t *x_left_weights, float16_t *line0, float16_t *line1, const int h_begin,
+                       const int h_end);
 
-int ResizeBicubicFp16(const float16_t *input_data, float16_t *output_data, const int *input_shape,
-                      const int *output_shape, const int *y_tops, const int *x_lefts, const float16_t *y_weights,
-                      const float16_t *x_weights, float16_t *line_buffer, const int h_begin, const int h_end);
+int ResizeBicubicFp16(const float16_t *input_data, float16_t *output_data, const int32_t *input_shape,
+                      const int32_t *output_shape, const int32_t *y_tops, const int32_t *x_lefts,
+                      const float16_t *y_weights, const float16_t *x_weights, float16_t *line_buffer, const int h_begin,
+                      const int h_end);
 
-int ResizeNearestNeighborFp16(const float16_t *input_data, float16_t *output_data, const int *input_shape,
-                              const int *output_shape, CalculateOriginalCoordinate calculate,
+int ResizeNearestNeighborFp16(const float16_t *input_data, float16_t *output_data, const int32_t *input_shape,
+                              const int32_t *output_shape, CalculateOriginalCoordinate calculate,
                               int coordinate_transform_mode, int tid, int thread_num);
 
 #ifdef __cplusplus

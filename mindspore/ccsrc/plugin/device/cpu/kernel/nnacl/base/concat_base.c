@@ -16,7 +16,7 @@
 
 #include "nnacl/base/concat_base.h"
 
-void Concat(void **input, int input_num, int axis, int **inputs_output_shape, size_t shape_size, void *output,
+void Concat(void **input, int input_num, int axis, int32_t **inputs_output_shape, size_t shape_size, void *output,
             int task_id, int thread_num, int data_size) {
   int before_axis_size = 1;
   for (int i = 0; i < axis; ++i) {

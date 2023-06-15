@@ -16,7 +16,7 @@
 
 #include "nnacl/fp16/one_hot_fp16.h"
 #include "nnacl/errorcode.h"
-int OneHotToFp16(const int *indices, float16_t on_value, float16_t off_value, float16_t *output,
+int OneHotToFp16(const int32_t *indices, float16_t on_value, float16_t off_value, float16_t *output,
                  const OneHotParameter *one_hot_param, const int tid, const int thread_num) {
   if (indices == NULL || one_hot_param == NULL || output == NULL) {
     return NNACL_NULL_PTR;
@@ -32,7 +32,7 @@ int OneHotToFp16(const int *indices, float16_t on_value, float16_t off_value, fl
   for (i = tid; i < outer_size; i += thread_num) {
     float16_t *output_ptr = output + i * depth * inner_size;
     for (k = 0; k < depth; k++) {  // output layout: outer_size * depth * inner_size
-      const int *indices_ptr = indices + i * inner_size;
+      const int32_t *indices_ptr = indices + i * inner_size;
       for (j = 0; j < inner_size; j++) {
         *output_ptr = off_value;
         int index = *(indices_ptr++);

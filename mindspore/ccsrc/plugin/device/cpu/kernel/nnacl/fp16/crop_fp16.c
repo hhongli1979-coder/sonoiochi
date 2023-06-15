@@ -20,7 +20,7 @@
 
 #include "nnacl/crop_parameter.h"
 
-void Fp16Crop1D(const float16_t *input, float16_t *output, int *out_shape, int64_t *in_offset, int task_id,
+void Fp16Crop1D(const float16_t *input, float16_t *output, int32_t *out_shape, int64_t *in_offset, int task_id,
                 int thread_count) {
   const int out_batch = out_shape[0];
   int64_t task_id_stride = thread_count > 1 ? UP_DIV(out_batch, thread_count) : out_batch;
@@ -37,7 +37,7 @@ void Fp16Crop1D(const float16_t *input, float16_t *output, int *out_shape, int64
   memcpy(out_ptr, in_ptr, sizeof(float16_t) * out_dist_stride);
 }
 
-void Fp16Crop2D(const float16_t *input, float16_t *output, int *in_shape, int *out_shape, int64_t *in_offset,
+void Fp16Crop2D(const float16_t *input, float16_t *output, int32_t *in_shape, int32_t *out_shape, int64_t *in_offset,
                 int task_id, int thread_count) {
   const int in_height = in_shape[1];
   const int out_batch = out_shape[0];
@@ -60,7 +60,7 @@ void Fp16Crop2D(const float16_t *input, float16_t *output, int *in_shape, int *o
   }
 }
 
-void Fp16Crop3D(const float16_t *input, float16_t *output, int *in_shape, int *out_shape, int64_t *in_offset,
+void Fp16Crop3D(const float16_t *input, float16_t *output, int32_t *in_shape, int32_t *out_shape, int64_t *in_offset,
                 int task_id, int thread_count) {
   const int in_height = in_shape[1];
   const int in_width = in_shape[2];
@@ -94,7 +94,7 @@ void Fp16Crop3D(const float16_t *input, float16_t *output, int *in_shape, int *o
   }
 }
 
-void Fp16Crop4D(const float16_t *input, float16_t *output, int *in_shape, int *out_shape, int64_t *in_offset,
+void Fp16Crop4D(const float16_t *input, float16_t *output, int32_t *in_shape, int32_t *out_shape, int64_t *in_offset,
                 int task_id, int thread_count) {
   const int in_height = in_shape[1];
   const int in_width = in_shape[2];
@@ -134,7 +134,7 @@ void Fp16Crop4D(const float16_t *input, float16_t *output, int *in_shape, int *o
   }
 }
 
-void Fp16Crop(const float16_t *input, float16_t *output, int *in_shape, int *out_shape, int64_t *in_offset,
+void Fp16Crop(const float16_t *input, float16_t *output, int32_t *in_shape, int32_t *out_shape, int64_t *in_offset,
               int input_dim, int task_id, int thread_num) {
   switch (input_dim) {
     case 1:

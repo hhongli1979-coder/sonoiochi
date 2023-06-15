@@ -31,7 +31,7 @@ extern "C" {
   return index;
 }
 
-static inline int ScatterNDAddInt32@SIMD_INSTRUCTION@(int index, const int *update, int size, int *output) {
+static inline int ScatterNDAddInt32@SIMD_INSTRUCTION@(int index, const int32_t *update, int size, int32_t *output) {
   for (int block_max_size = size - BLOCK_NUM + 1; index < block_max_size; index += BLOCK_NUM) {
     SIMD_ST_EPI32(output + index, SIMD_ADD_EPI32(SIMD_LD_EPI32(output + index), SIMD_LD_EPI32(update + index)));
   }

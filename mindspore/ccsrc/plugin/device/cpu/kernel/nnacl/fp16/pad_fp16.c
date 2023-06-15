@@ -17,8 +17,8 @@
 #include "nnacl/fp16/pad_fp16.h"
 #include "nnacl/common_func.h"
 
-void PadFp16(const float16_t *input_data, float16_t *output_data, const int *input_shape, const int *output_shape,
-             const int *paddings, int tid, int thread_num) {
+void PadFp16(const float16_t *input_data, float16_t *output_data, const int32_t *input_shape,
+             const int32_t *output_shape, const int32_t *paddings, int tid, int thread_num) {
   int in[DEFAULT_PAD_NDIMS], out[DEFAULT_PAD_NDIMS];
   for (in[0] = 0; in[0] < input_shape[0]; in[0]++) {
     out[0] = in[0] + paddings[0];
@@ -40,7 +40,7 @@ void PadFp16(const float16_t *input_data, float16_t *output_data, const int *inp
   }
 }
 
-void MirrorPadFp16(const float16_t *input_data, float16_t *output_data, const int *input_shape,
+void MirrorPadFp16(const float16_t *input_data, float16_t *output_data, const int32_t *input_shape,
                    const PadParameter *pad_param, int begin, int end) {
   for (int i = begin; i < end; ++i) {
     output_data[i] = input_data[GetInputFlattenIndex(i, input_shape, pad_param)];

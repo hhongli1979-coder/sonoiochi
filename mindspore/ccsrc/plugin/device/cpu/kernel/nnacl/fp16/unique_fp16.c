@@ -24,7 +24,7 @@ int FindFp16(const float16_t *array, int len, float16_t target) {
   return -1;
 }
 
-void UniqueFp16(const float16_t *input, int input_len, float16_t *output0, int *output0_len, int *output1) {
+void UniqueFp16(const float16_t *input, int input_len, float16_t *output0, int32_t *output0_len, int32_t *output1) {
   *output0_len = 0;
   for (int i = 0; i < input_len; i++) {
     int idx = FindFp16(output0, *output0_len, input[i]);

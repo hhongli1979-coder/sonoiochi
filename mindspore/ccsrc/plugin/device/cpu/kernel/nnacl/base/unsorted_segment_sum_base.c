@@ -39,7 +39,7 @@
     return NNACL_OK;                                                                                             \
   }
 
-UNSORTEDSEGMENTSUM(int, int)
-UNSORTEDSEGMENTSUM(float, int)
-UNSORTEDSEGMENTSUM(int, int64_t)
+UNSORTEDSEGMENTSUM(int32_t, int32_t)
+UNSORTEDSEGMENTSUM(float, int32_t)
+UNSORTEDSEGMENTSUM(int32_t, int64_t)
 UNSORTEDSEGMENTSUM(float, int64_t)

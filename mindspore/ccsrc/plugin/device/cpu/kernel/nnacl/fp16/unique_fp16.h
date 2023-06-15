@@ -21,7 +21,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-void UniqueFp16(const float16_t *input, int input_len, float16_t *output0, int *output0_len, int *output1);
+void UniqueFp16(const float16_t *input, int input_len, float16_t *output0, int32_t *output0_len, int32_t *output1);
 #ifdef __cplusplus
 }
 #endif

@@ -32,7 +32,7 @@ int FillFp32(float *output, int size, float data) {
   return NNACL_OK;
 }
 
-int FillInt32(int *output, int size, int data) {
+int FillInt32(int32_t *output, int size, int data) {
   if (output == NULL) {
     return NNACL_NULL_PTR;
   }

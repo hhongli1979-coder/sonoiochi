@@ -17,174 +17,174 @@
 #include "nnacl/base/transpose_base.h"
 #include "nnacl/errorcode.h"
 
-#define TRANSPOSE_TWO_DIMS(TYPE, NAME)                                                                      \
-  void TransposeDim2##NAME(const TYPE *in_data, TYPE *out_data, const int *strides, const int *out_strides, \
-                           const int *perm, const int *output_shape) {                                      \
-    const int stride0 = strides[perm[0]];                                                                   \
-    const int stride1 = strides[perm[1]];                                                                   \
-    const int output0 = output_shape[0];                                                                    \
-    const int output1 = output_shape[1];                                                                    \
-    for (int i = 0; i < output0; ++i) {                                                                     \
-      int out_stride0_i = i * output1;                                                                      \
-      int stride0_i = i * 1 * stride0;                                                                      \
-      for (int j = 0; j < output1; ++j) {                                                                   \
-        out_data[out_stride0_i + j] = in_data[stride0_i + j * stride1];                                     \
-      }                                                                                                     \
-    }                                                                                                       \
+#define TRANSPOSE_TWO_DIMS(TYPE, NAME)                                                                              \
+  void TransposeDim2##NAME(const TYPE *in_data, TYPE *out_data, const int32_t *strides, const int32_t *out_strides, \
+                           const int32_t *perm, const int32_t *output_shape) {                                      \
+    const int stride0 = strides[perm[0]];                                                                           \
+    const int stride1 = strides[perm[1]];                                                                           \
+    const int output0 = output_shape[0];                                                                            \
+    const int output1 = output_shape[1];                                                                            \
+    for (int i = 0; i < output0; ++i) {                                                                             \
+      int out_stride0_i = i * output1;                                                                              \
+      int stride0_i = i * 1 * stride0;                                                                              \
+      for (int j = 0; j < output1; ++j) {                                                                           \
+        out_data[out_stride0_i + j] = in_data[stride0_i + j * stride1];                                             \
+      }                                                                                                             \
+    }                                                                                                               \
   }
 
-#define TRANSPOSE_THREE_DIMS(TYPE, NAME)                                                                    \
-  void TransposeDim3##NAME(const TYPE *in_data, TYPE *out_data, const int *strides, const int *out_strides, \
-                           const int *perm, const int *output_shape) {                                      \
-    const int stride0 = strides[perm[0]];                                                                   \
-    const int stride1 = strides[perm[1]];                                                                   \
-    const int stride2 = strides[perm[2]];                                                                   \
-    const int out_stride0 = out_strides[0];                                                                 \
-    const int out_stride1 = out_strides[1];                                                                 \
-    const int output0 = output_shape[0];                                                                    \
-    const int output1 = output_shape[1];                                                                    \
-    const int output2 = output_shape[2];                                                                    \
-    for (int i = 0; i < output0; ++i) {                                                                     \
-      int out_stride0_i = i * out_stride0;                                                                  \
-      int stride0_i = i * stride0;                                                                          \
-      for (int j = 0; j < output1; ++j) {                                                                   \
-        int out_stride1_j = j * out_stride1;                                                                \
-        int stride1_j = j * stride1;                                                                        \
-        for (int k = 0; k < output2; ++k) {                                                                 \
-          out_data[out_stride0_i + out_stride1_j + k] = in_data[stride0_i + stride1_j + k * stride2];       \
-        }                                                                                                   \
-      }                                                                                                     \
-    }                                                                                                       \
+#define TRANSPOSE_THREE_DIMS(TYPE, NAME)                                                                            \
+  void TransposeDim3##NAME(const TYPE *in_data, TYPE *out_data, const int32_t *strides, const int32_t *out_strides, \
+                           const int32_t *perm, const int32_t *output_shape) {                                      \
+    const int stride0 = strides[perm[0]];                                                                           \
+    const int stride1 = strides[perm[1]];                                                                           \
+    const int stride2 = strides[perm[2]];                                                                           \
+    const int out_stride0 = out_strides[0];                                                                         \
+    const int out_stride1 = out_strides[1];                                                                         \
+    const int output0 = output_shape[0];                                                                            \
+    const int output1 = output_shape[1];                                                                            \
+    const int output2 = output_shape[2];                                                                            \
+    for (int i = 0; i < output0; ++i) {                                                                             \
+      int out_stride0_i = i * out_stride0;                                                                          \
+      int stride0_i = i * stride0;                                                                                  \
+      for (int j = 0; j < output1; ++j) {                                                                           \
+        int out_stride1_j = j * out_stride1;                                                                        \
+        int stride1_j = j * stride1;                                                                                \
+        for (int k = 0; k < output2; ++k) {                                                                         \
+          out_data[out_stride0_i + out_stride1_j + k] = in_data[stride0_i + stride1_j + k * stride2];               \
+        }                                                                                                           \
+      }                                                                                                             \
+    }                                                                                                               \
   }
 
-#define TRANSPOSE_FOUR_DIMS(TYPE, NAME)                                                                     \
-  void TransposeDim4##NAME(const TYPE *in_data, TYPE *out_data, const int *strides, const int *out_strides, \
-                           const int *perm, const int *output_shape) {                                      \
-    const int stride0 = strides[perm[0]];                                                                   \
-    const int stride1 = strides[perm[1]];                                                                   \
-    const int stride2 = strides[perm[2]];                                                                   \
-    const int stride3 = strides[perm[3]];                                                                   \
-    const int out_stride0 = out_strides[0];                                                                 \
-    const int out_stride1 = out_strides[1];                                                                 \
-    const int out_stride2 = out_strides[2];                                                                 \
-    const int output0 = output_shape[0];                                                                    \
-    const int output1 = output_shape[1];                                                                    \
-    const int output2 = output_shape[2];                                                                    \
-    const int output3 = output_shape[3];                                                                    \
-    for (int i = 0; i < output0; ++i) {                                                                     \
-      int out_stride0_i = i * out_stride0;                                                                  \
-      int stride0_i = i * stride0;                                                                          \
-      for (int j = 0; j < output1; ++j) {                                                                   \
-        int out_stride1_j = j * out_stride1;                                                                \
-        int stride1_j = j * stride1;                                                                        \
-        for (int k = 0; k < output2; ++k) {                                                                 \
-          int out_stride2_k = k * out_stride2;                                                              \
-          int stride2_k = k * stride2;                                                                      \
-          for (int m = 0; m < output3; ++m) {                                                               \
-            out_data[out_stride0_i + out_stride1_j + out_stride2_k + m] =                                   \
-              in_data[stride0_i + stride1_j + stride2_k + m * stride3];                                     \
-          }                                                                                                 \
-        }                                                                                                   \
-      }                                                                                                     \
-    }                                                                                                       \
+#define TRANSPOSE_FOUR_DIMS(TYPE, NAME)                                                                             \
+  void TransposeDim4##NAME(const TYPE *in_data, TYPE *out_data, const int32_t *strides, const int32_t *out_strides, \
+                           const int32_t *perm, const int32_t *output_shape) {                                      \
+    const int stride0 = strides[perm[0]];                                                                           \
+    const int stride1 = strides[perm[1]];                                                                           \
+    const int stride2 = strides[perm[2]];                                                                           \
+    const int stride3 = strides[perm[3]];                                                                           \
+    const int out_stride0 = out_strides[0];                                                                         \
+    const int out_stride1 = out_strides[1];                                                                         \
+    const int out_stride2 = out_strides[2];                                                                         \
+    const int output0 = output_shape[0];                                                                            \
+    const int output1 = output_shape[1];                                                                            \
+    const int output2 = output_shape[2];                                                                            \
+    const int output3 = output_shape[3];                                                                            \
+    for (int i = 0; i < output0; ++i) {                                                                             \
+      int out_stride0_i = i * out_stride0;                                                                          \
+      int stride0_i = i * stride0;                                                                                  \
+      for (int j = 0; j < output1; ++j) {                                                                           \
+        int out_stride1_j = j * out_stride1;                                                                        \
+        int stride1_j = j * stride1;                                                                                \
+        for (int k = 0; k < output2; ++k) {                                                                         \
+          int out_stride2_k = k * out_stride2;                                                                      \
+          int stride2_k = k * stride2;                                                                              \
+          for (int m = 0; m < output3; ++m) {                                                                       \
+            out_data[out_stride0_i + out_stride1_j + out_stride2_k + m] =                                           \
+              in_data[stride0_i + stride1_j + stride2_k + m * stride3];                                             \
+          }                                                                                                         \
+        }                                                                                                           \
+      }                                                                                                             \
+    }                                                                                                               \
   }
 
-#define TRANSPOSE_FIVE_DIMS(TYPE, NAME)                                                                     \
-  void TransposeDim5##NAME(const TYPE *in_data, TYPE *out_data, const int *strides, const int *out_strides, \
-                           const int *perm, const int *output_shape) {                                      \
-    const int stride0 = strides[perm[0]];                                                                   \
-    const int stride1 = strides[perm[1]];                                                                   \
-    const int stride2 = strides[perm[2]];                                                                   \
-    const int stride3 = strides[perm[3]];                                                                   \
-    const int stride4 = strides[perm[4]];                                                                   \
-    const int out_stride0 = out_strides[0];                                                                 \
-    const int out_stride1 = out_strides[1];                                                                 \
-    const int out_stride2 = out_strides[2];                                                                 \
-    const int out_stride3 = out_strides[3];                                                                 \
-    const int output0 = output_shape[0];                                                                    \
-    const int output1 = output_shape[1];                                                                    \
-    const int output2 = output_shape[2];                                                                    \
-    const int output3 = output_shape[3];                                                                    \
-    const int output4 = output_shape[4];                                                                    \
-    for (int i = 0; i < output0; ++i) {                                                                     \
-      int out_stride0_i = i * out_stride0;                                                                  \
-      int stride0_i = i * stride0;                                                                          \
-      for (int j = 0; j < output1; ++j) {                                                                   \
-        int out_stride1_j = j * out_stride1;                                                                \
-        int stride1_j = j * stride1;                                                                        \
-        for (int k = 0; k < output2; ++k) {                                                                 \
-          int out_stride2_k = k * out_stride2;                                                              \
-          int stride2_k = k * stride2;                                                                      \
-          for (int m = 0; m < output3; ++m) {                                                               \
-            int out_stride3_m = m * out_stride3;                                                            \
-            int stride3_m = m * stride3;                                                                    \
-            for (int n = 0; n < output4; ++n) {                                                             \
-              out_data[out_stride0_i + out_stride1_j + out_stride2_k + out_stride3_m + n] =                 \
-                in_data[stride0_i + stride1_j + stride2_k + stride3_m + n * stride4];                       \
-            }                                                                                               \
-          }                                                                                                 \
-        }                                                                                                   \
-      }                                                                                                     \
-    }                                                                                                       \
+#define TRANSPOSE_FIVE_DIMS(TYPE, NAME)                                                                             \
+  void TransposeDim5##NAME(const TYPE *in_data, TYPE *out_data, const int32_t *strides, const int32_t *out_strides, \
+                           const int32_t *perm, const int32_t *output_shape) {                                      \
+    const int stride0 = strides[perm[0]];                                                                           \
+    const int stride1 = strides[perm[1]];                                                                           \
+    const int stride2 = strides[perm[2]];                                                                           \
+    const int stride3 = strides[perm[3]];                                                                           \
+    const int stride4 = strides[perm[4]];                                                                           \
+    const int out_stride0 = out_strides[0];                                                                         \
+    const int out_stride1 = out_strides[1];                                                                         \
+    const int out_stride2 = out_strides[2];                                                                         \
+    const int out_stride3 = out_strides[3];                                                                         \
+    const int output0 = output_shape[0];                                                                            \
+    const int output1 = output_shape[1];                                                                            \
+    const int output2 = output_shape[2];                                                                            \
+    const int output3 = output_shape[3];                                                                            \
+    const int output4 = output_shape[4];                                                                            \
+    for (int i = 0; i < output0; ++i) {                                                                             \
+      int out_stride0_i = i * out_stride0;                                                                          \
+      int stride0_i = i * stride0;                                                                                  \
+      for (int j = 0; j < output1; ++j) {                                                                           \
+        int out_stride1_j = j * out_stride1;                                                                        \
+        int stride1_j = j * stride1;                                                                                \
+        for (int k = 0; k < output2; ++k) {                                                                         \
+          int out_stride2_k = k * out_stride2;                                                                      \
+          int stride2_k = k * stride2;                                                                              \
+          for (int m = 0; m < output3; ++m) {                                                                       \
+            int out_stride3_m = m * out_stride3;                                                                    \
+            int stride3_m = m * stride3;                                                                            \
+            for (int n = 0; n < output4; ++n) {                                                                     \
+              out_data[out_stride0_i + out_stride1_j + out_stride2_k + out_stride3_m + n] =                         \
+                in_data[stride0_i + stride1_j + stride2_k + stride3_m + n * stride4];                               \
+            }                                                                                                       \
+          }                                                                                                         \
+        }                                                                                                           \
+      }                                                                                                             \
+    }                                                                                                               \
   }
 
-#define TRANSPOSE_SIX_DIMS(TYPE, NAME)                                                                        \
-  void TransposeDim6##NAME(const TYPE *in_data, TYPE *out_data, const int *strides, const int *out_strides,   \
-                           const int *perm, const int *output_shape) {                                        \
-    const int stride0 = strides[perm[0]];                                                                     \
-    const int stride1 = strides[perm[1]];                                                                     \
-    const int stride2 = strides[perm[2]];                                                                     \
-    const int stride3 = strides[perm[3]];                                                                     \
-    const int stride4 = strides[perm[4]];                                                                     \
-    const int stride5 = strides[perm[5]];                                                                     \
-    const int out_stride0 = out_strides[0];                                                                   \
-    const int out_stride1 = out_strides[1];                                                                   \
-    const int out_stride2 = out_strides[2];                                                                   \
-    const int out_stride3 = out_strides[3];                                                                   \
-    const int out_stride4 = out_strides[4];                                                                   \
-    const int output0 = output_shape[0];                                                                      \
-    const int output1 = output_shape[1];                                                                      \
-    const int output2 = output_shape[2];                                                                      \
-    const int output3 = output_shape[3];                                                                      \
-    const int output4 = output_shape[4];                                                                      \
-    const int output5 = output_shape[5];                                                                      \
-    for (int i = 0; i < output0; ++i) {                                                                       \
-      int out_stride0_i = i * out_stride0;                                                                    \
-      int stride0_i = i * stride0;                                                                            \
-      for (int j = 0; j < output1; ++j) {                                                                     \
-        int out_stride1_j = j * out_stride1;                                                                  \
-        int stride1_j = j * stride1;                                                                          \
-        for (int k = 0; k < output2; ++k) {                                                                   \
-          int out_stride2_k = k * out_stride2;                                                                \
-          int stride2_k = k * stride2;                                                                        \
-          for (int m = 0; m < output3; ++m) {                                                                 \
-            int out_stride3_m = m * out_stride3;                                                              \
-            int stride3_m = m * stride3;                                                                      \
-            for (int n = 0; n < output4; ++n) {                                                               \
-              int out_stride4_n = n * out_stride4;                                                            \
-              int stride4_n = n * stride4;                                                                    \
-              for (int g = 0; g < output5; ++g) {                                                             \
-                out_data[out_stride0_i + out_stride1_j + out_stride2_k + out_stride3_m + out_stride4_n + g] = \
-                  in_data[stride0_i + stride1_j + stride2_k + stride3_m + stride4_n + g * stride5];           \
-              }                                                                                               \
-            }                                                                                                 \
-          }                                                                                                   \
-        }                                                                                                     \
-      }                                                                                                       \
-    }                                                                                                         \
+#define TRANSPOSE_SIX_DIMS(TYPE, NAME)                                                                              \
+  void TransposeDim6##NAME(const TYPE *in_data, TYPE *out_data, const int32_t *strides, const int32_t *out_strides, \
+                           const int32_t *perm, const int32_t *output_shape) {                                      \
+    const int stride0 = strides[perm[0]];                                                                           \
+    const int stride1 = strides[perm[1]];                                                                           \
+    const int stride2 = strides[perm[2]];                                                                           \
+    const int stride3 = strides[perm[3]];                                                                           \
+    const int stride4 = strides[perm[4]];                                                                           \
+    const int stride5 = strides[perm[5]];                                                                           \
+    const int out_stride0 = out_strides[0];                                                                         \
+    const int out_stride1 = out_strides[1];                                                                         \
+    const int out_stride2 = out_strides[2];                                                                         \
+    const int out_stride3 = out_strides[3];                                                                         \
+    const int out_stride4 = out_strides[4];                                                                         \
+    const int output0 = output_shape[0];                                                                            \
+    const int output1 = output_shape[1];                                                                            \
+    const int output2 = output_shape[2];                                                                            \
+    const int output3 = output_shape[3];                                                                            \
+    const int output4 = output_shape[4];                                                                            \
+    const int output5 = output_shape[5];                                                                            \
+    for (int i = 0; i < output0; ++i) {                                                                             \
+      int out_stride0_i = i * out_stride0;                                                                          \
+      int stride0_i = i * stride0;                                                                                  \
+      for (int j = 0; j < output1; ++j) {                                                                           \
+        int out_stride1_j = j * out_stride1;                                                                        \
+        int stride1_j = j * stride1;                                                                                \
+        for (int k = 0; k < output2; ++k) {                                                                         \
+          int out_stride2_k = k * out_stride2;                                                                      \
+          int stride2_k = k * stride2;                                                                              \
+          for (int m = 0; m < output3; ++m) {                                                                       \
+            int out_stride3_m = m * out_stride3;                                                                    \
+            int stride3_m = m * stride3;                                                                            \
+            for (int n = 0; n < output4; ++n) {                                                                     \
+              int out_stride4_n = n * out_stride4;                                                                  \
+              int stride4_n = n * stride4;                                                                          \
+              for (int g = 0; g < output5; ++g) {                                                                   \
+                out_data[out_stride0_i + out_stride1_j + out_stride2_k + out_stride3_m + out_stride4_n + g] =       \
+                  in_data[stride0_i + stride1_j + stride2_k + stride3_m + stride4_n + g * stride5];                 \
+              }                                                                                                     \
+            }                                                                                                       \
+          }                                                                                                         \
+        }                                                                                                           \
+      }                                                                                                             \
+    }                                                                                                               \
   }
 
 #define TRANSPOSE_DIMS(TYPE, NAME)                                                                   \
-  void TransposeDims##NAME(const TYPE *in_data, TYPE *out_data, const int *output_shape,             \
+  void TransposeDims##NAME(const TYPE *in_data, TYPE *out_data, const int32_t *output_shape,         \
                            const TransposeParameter *transpose_param, int task_id, int thread_num) { \
     NNACL_CHECK_NULL_RETURN_VOID(in_data);                                                           \
     NNACL_CHECK_NULL_RETURN_VOID(out_data);                                                          \
     NNACL_CHECK_NULL_RETURN_VOID(output_shape);                                                      \
     NNACL_CHECK_NULL_RETURN_VOID(transpose_param);                                                   \
     NNACL_CHECK_ZERO_RETURN(thread_num);                                                             \
-    const int *perm = transpose_param->perm_;                                                        \
-    const int *strides = transpose_param->strides_;                                                  \
-    const int *out_strides = transpose_param->out_strides_;                                          \
+    const int32_t *perm = transpose_param->perm_;                                                    \
+    const int32_t *strides = transpose_param->strides_;                                              \
+    const int32_t *out_strides = transpose_param->out_strides_;                                      \
     int num_axes = transpose_param->num_axes_;                                                       \
     size_t data_size = (*out_strides) * output_shape[0];                                             \
     size_t offset_size = UP_DIV(data_size, thread_num);                                              \
@@ -210,48 +210,48 @@
     }                                                                                                \
   }
 
-#define DOTRANSPOSE(TYPE, NAME)                                                         \
-  int DoTranspose##NAME(const TYPE *in_data, TYPE *out_data, const int *output_shape,   \
-                        const TransposeParameter *transpose_param) {                    \
-    NNACL_CHECK_NULL_RETURN_ERR(in_data);                                               \
-    NNACL_CHECK_NULL_RETURN_ERR(out_data);                                              \
-    NNACL_CHECK_NULL_RETURN_ERR(output_shape);                                          \
-    NNACL_CHECK_NULL_RETURN_ERR(transpose_param);                                       \
-    const int *perm = transpose_param->perm_;                                           \
-    const int *strides = transpose_param->strides_;                                     \
-    const int *out_strides = transpose_param->out_strides_;                             \
-    int data_size = transpose_param->data_num_ * sizeof(TYPE);                          \
-    int num_axes = transpose_param->num_axes_;                                          \
-    bool needTranspose = false;                                                         \
-    for (int i = 1; i < num_axes; ++i) {                                                \
-      if (perm[i] - perm[i - 1] != 1) {                                                 \
-        needTranspose = true;                                                           \
-        break;                                                                          \
-      }                                                                                 \
-    }                                                                                   \
-    if (!needTranspose) {                                                               \
-      (void)memcpy(out_data, in_data, data_size);                                       \
-      return NNACL_OK;                                                                  \
-    }                                                                                   \
-    for (int i = 0; i < num_axes; ++i) {                                                \
-      if (perm[i] < 0) {                                                                \
-        return NNACL_PARAM_INVALID;                                                     \
-      }                                                                                 \
-    }                                                                                   \
-    if (num_axes == 2) {                                                                \
-      TransposeDim2##NAME(in_data, out_data, strides, out_strides, perm, output_shape); \
-    } else if (num_axes == 3) {                                                         \
-      TransposeDim3##NAME(in_data, out_data, strides, out_strides, perm, output_shape); \
-    } else if (num_axes == 4) {                                                         \
-      TransposeDim4##NAME(in_data, out_data, strides, out_strides, perm, output_shape); \
-    } else if (num_axes == 5) {                                                         \
-      TransposeDim5##NAME(in_data, out_data, strides, out_strides, perm, output_shape); \
-    } else if (num_axes == 6) {                                                         \
-      TransposeDim6##NAME(in_data, out_data, strides, out_strides, perm, output_shape); \
-    } else {                                                                            \
-      return NNACL_ERR;                                                                 \
-    }                                                                                   \
-    return NNACL_OK;                                                                    \
+#define DOTRANSPOSE(TYPE, NAME)                                                           \
+  int DoTranspose##NAME(const TYPE *in_data, TYPE *out_data, const int32_t *output_shape, \
+                        const TransposeParameter *transpose_param) {                      \
+    NNACL_CHECK_NULL_RETURN_ERR(in_data);                                                 \
+    NNACL_CHECK_NULL_RETURN_ERR(out_data);                                                \
+    NNACL_CHECK_NULL_RETURN_ERR(output_shape);                                            \
+    NNACL_CHECK_NULL_RETURN_ERR(transpose_param);                                         \
+    const int32_t *perm = transpose_param->perm_;                                         \
+    const int32_t *strides = transpose_param->strides_;                                   \
+    const int32_t *out_strides = transpose_param->out_strides_;                           \
+    int data_size = transpose_param->data_num_ * sizeof(TYPE);                            \
+    int num_axes = transpose_param->num_axes_;                                            \
+    bool needTranspose = false;                                                           \
+    for (int i = 1; i < num_axes; ++i) {                                                  \
+      if (perm[i] - perm[i - 1] != 1) {                                                   \
+        needTranspose = true;                                                             \
+        break;                                                                            \
+      }                                                                                   \
+    }                                                                                     \
+    if (!needTranspose) {                                                                 \
+      (void)memcpy(out_data, in_data, data_size);                                         \
+      return NNACL_OK;                                                                    \
+    }                                                                                     \
+    for (int i = 0; i < num_axes; ++i) {                                                  \
+      if (perm[i] < 0) {                                                                  \
+        return NNACL_PARAM_INVALID;                                                       \
+      }                                                                                   \
+    }                                                                                     \
+    if (num_axes == 2) {                                                                  \
+      TransposeDim2##NAME(in_data, out_data, strides, out_strides, perm, output_shape);   \
+    } else if (num_axes == 3) {                                                           \
+      TransposeDim3##NAME(in_data, out_data, strides, out_strides, perm, output_shape);   \
+    } else if (num_axes == 4) {                                                           \
+      TransposeDim4##NAME(in_data, out_data, strides, out_strides, perm, output_shape);   \
+    } else if (num_axes == 5) {                                                           \
+      TransposeDim5##NAME(in_data, out_data, strides, out_strides, perm, output_shape);   \
+    } else if (num_axes == 6) {                                                           \
+      TransposeDim6##NAME(in_data, out_data, strides, out_strides, perm, output_shape);   \
+    } else {                                                                              \
+      return NNACL_ERR;                                                                   \
+    }                                                                                     \
+    return NNACL_OK;                                                                      \
   }
 
 #define TRANSPOSE_TEMPLATE(TYPE, NAME) \

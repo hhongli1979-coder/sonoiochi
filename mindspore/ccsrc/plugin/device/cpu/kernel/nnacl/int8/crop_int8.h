@@ -22,7 +22,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-void Int8Crop(const int8_t *input, int8_t *output, int *input_shape, int *output_shape, int64_t *in_offset,
+void Int8Crop(const int8_t *input, int8_t *output, int32_t *input_shape, int32_t *output_shape, int64_t *in_offset,
               int input_dim, int task_id, int thread_count, const CropQuantArg *quant);
 #ifdef __cplusplus
 }

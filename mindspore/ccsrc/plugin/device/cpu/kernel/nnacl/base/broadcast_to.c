@@ -19,7 +19,7 @@
 #include "nnacl/op_base.h"
 #include "nnacl/errorcode.h"
 
-size_t accumulate(const int *shape, int start, int end) {
+size_t accumulate(const int32_t *shape, int start, int end) {
   size_t product = 1;
   for (int i = start; i <= end; ++i) {
     product *= (size_t)shape[i];
@@ -27,7 +27,7 @@ size_t accumulate(const int *shape, int start, int end) {
   return product;
 }
 
-void pad_input_shape(int *input_shape, int input_shape_len, int output_shape_len) {
+void pad_input_shape(int32_t *input_shape, int input_shape_len, int output_shape_len) {
   if (input_shape_len < output_shape_len) {
     const int shape_gap = output_shape_len - input_shape_len;
     for (int i = input_shape_len - 1; i >= 0; --i) {
@@ -47,8 +47,8 @@ void pad_input_shape(int *input_shape, int input_shape_len, int output_shape_len
     if (shape_info->output_shape_size_ > MAX_SHAPE_SIZE) {                                                     \
       return NNACL_ERR;                                                                                        \
     }                                                                                                          \
-    int *input_shape = shape_info->input_shape_;                                                               \
-    const int *output_shape = shape_info->output_shape_;                                                       \
+    int32_t *input_shape = shape_info->input_shape_;                                                           \
+    const int32_t *output_shape = shape_info->output_shape_;                                                   \
     const int dim_max = shape_info->output_shape_size_ - 1;                                                    \
     const size_t temp_length = accumulate(output_shape, 0, dim_max);                                           \
     const size_t data_len = data_size / BYTE_SIZE;                                                             \

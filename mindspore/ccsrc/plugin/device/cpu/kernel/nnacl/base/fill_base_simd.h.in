@@ -31,7 +31,7 @@ static inline int FillFp32@SIMD_INSTRUCTION@(int index, float *output, int size,
   return index;
 }
 
-static inline int FillInt32@SIMD_INSTRUCTION@(int index, int *output, int size, int data) {
+static inline int FillInt32@SIMD_INSTRUCTION@(int index, int32_t *output, int size, int data) {
   for (int block_max_size = size - BLOCK_NUM + 1; index < block_max_size; index += BLOCK_NUM) {
     SIMD_ST_EPI32(output + index, SIMD_MOV_EPI32(data));
   }

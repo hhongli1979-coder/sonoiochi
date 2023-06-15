@@ -20,8 +20,8 @@
 #include "nnacl/errorcode.h"
 #include "nnacl/scatter_nd_binary_simd.h"
 
-int ScatterNDAdd(const void *update, void *output, int *output_unit_offsets, const ScatterNDParameter *param, int type,
-                 int task_id) {
+int ScatterNDAdd(const void *update, void *output, int32_t *output_unit_offsets, const ScatterNDParameter *param,
+                 int type, int task_id) {
   if (update == NULL || output == NULL || output_unit_offsets == NULL || param == NULL) {
     return NNACL_NULL_PTR;
   }
@@ -45,11 +45,11 @@ int ScatterNDAdd(const void *update, void *output, int *output_unit_offsets, con
       }
     }
   } else {
-    int *update_int32 = (int *)update;
-    int *output_int32 = (int *)output;
+    int32_t *update_int32 = (int32_t *)update;
+    int32_t *output_int32 = (int32_t *)output;
     for (int i = begin; i < end; i++) {
-      const int *update_data = update_int32 + i * param->unit_size;
-      int *output_data = output_int32 + output_unit_offsets[i];
+      const int32_t *update_data = update_int32 + i * param->unit_size;
+      int32_t *output_data = output_int32 + output_unit_offsets[i];
       int j = 0;
 
       SIMD_RUN_NO_SCALAR(ScatterNDAddInt32, j, update_data, param->unit_size, output_data);
@@ -61,7 +61,7 @@ int ScatterNDAdd(const void *update, void *output, int *output_unit_offsets, con
   return NNACL_OK;
 }
 
-int ScatterNDUpdate(void *output, const void *update, int *output_unit_offsets, const ScatterNDParameter *param,
+int ScatterNDUpdate(void *output, const void *update, int32_t *output_unit_offsets, const ScatterNDParameter *param,
                     int task_id) {
   if (param->op_parameter.thread_num_ == 0) {
     return NNACL_ERR;

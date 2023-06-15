@@ -3265,7 +3265,7 @@ int SelectOutputUnitFp16(const ConvParameter *conv_param) {
   return unit;
 }
 
-void CheckIfUseWinogradFp16(bool *use_winograd, int *output_unit, const ConvParameter *conv_param) {
+void CheckIfUseWinogradFp16(bool *use_winograd, int32_t *output_unit, const ConvParameter *conv_param) {
   if (conv_param->kernel_w_ == conv_param->kernel_h_ && conv_param->dilation_h_ == 1 && conv_param->dilation_w_ == 1 &&
       conv_param->stride_h_ == 1 && conv_param->stride_w_ == 1) {
     *output_unit = SelectOutputUnitFp16(conv_param);

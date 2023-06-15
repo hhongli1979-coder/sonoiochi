@@ -24,10 +24,10 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-void TransposeDimsFp16(const void *src, void *dst, const int *output_shape, int *perm, int *strides, int *out_strides,
-                       int num_axes, int task_id, int thread_num);
-int DoTransposeFp16(const void *src, void *dst, const int *output_shape, int *perm, int *strides, int *out_strides,
-                    int data_size, int num_axes);
+void TransposeDimsFp16(const void *src, void *dst, const int32_t *output_shape, int32_t *perm, int32_t *strides,
+                       int32_t *out_strides, int num_axes, int task_id, int thread_num);
+int DoTransposeFp16(const void *src, void *dst, const int32_t *output_shape, int32_t *perm, int32_t *strides,
+                    int32_t *out_strides, int data_size, int num_axes);
 #ifdef __cplusplus
 }
 #endif

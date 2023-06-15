@@ -20,7 +20,7 @@
 #include "nnacl/op_base.h"
 #include "nnacl/kernel/ragged_range.h"
 
-void RaggedRangeFp16(const float16_t *starts, const float16_t *limits, const float16_t *deltas, int *splits,
+void RaggedRangeFp16(const float16_t *starts, const float16_t *limits, const float16_t *deltas, int32_t *splits,
                      float16_t *value, const RaggedRangeStruct *param);
 
 #endif  //   NNACL_FP16_RAGGED_RANGE_FP16_H_

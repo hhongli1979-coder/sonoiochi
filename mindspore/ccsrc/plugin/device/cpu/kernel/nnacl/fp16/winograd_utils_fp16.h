@@ -563,7 +563,7 @@ void OutputTransform8x7Relu6UnitFp16(const float16_t *src_data, float16_t *dst_d
 
 int SelectOutputUnitFp16(const ConvParameter *conv_param);
 
-void CheckIfUseWinogradFp16(bool *use_winograd, int *output_unit, const ConvParameter *conv_param);
+void CheckIfUseWinogradFp16(bool *use_winograd, int32_t *output_unit, const ConvParameter *conv_param);
 #ifdef __cplusplus
 }
 #endif

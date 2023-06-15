@@ -21,7 +21,7 @@
 #include "nnacl/concat_parameter.h"
 
 void Int8Concat(int8_t **inputs, int8_t *output, const ConcatParameter *para, int axis, int64_t real_dst_count,
-                int task_id, int input_num, int64_t count_unit, int64_t after_axis_size, int **input_shapes,
+                int task_id, int input_num, int64_t count_unit, int64_t after_axis_size, int32_t **input_shapes,
                 const int32_t *output_shape) {
   float output_scale = para->quant_arg_.out_args_.scale_;
   const float output_inverse_scale = 1.f / output_scale;
