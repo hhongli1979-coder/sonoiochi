@@ -16,7 +16,7 @@
 
 #include "src/litert/pass/format_pass/insert_transpose.h"
 #include "src/litert/pass/format_pass/format_utils.h"
-#include "src/litert/kernel_exec_util.h"
+#include "src/executor/kernel_exec_util.h"
 #include "nnacl/base/format_transpose.h"
 
 namespace mindspore::lite::pass {

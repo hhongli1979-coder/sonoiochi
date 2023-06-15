@@ -19,7 +19,7 @@
 #include "extendrt/execution_plan.h"
 
 #include "litert/lite_kernel.h"
-#include "litert/kernel_exec_util.h"
+#include "executor/kernel_exec_util.h"
 #include "executor/sub_graph_kernel.h"
 
 namespace mindspore::infer {

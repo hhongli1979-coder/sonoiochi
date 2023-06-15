@@ -27,7 +27,7 @@
 #include <set>
 #include "include/errorcode.h"
 #include "src/litert/lite_model.h"
-#include "src/litert/kernel_exec_util.h"
+#include "src/executor/kernel_exec_util.h"
 #include "src/tensor.h"
 #include "src/litert/kernel_registry.h"
 #include "src/common/prim_util.h"

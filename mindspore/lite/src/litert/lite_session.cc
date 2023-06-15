@@ -35,7 +35,7 @@
 #include "src/litert/lite_model.h"
 #include "src/litert/weight_decoder.h"
 #include "src/litert/runtime_allocator.h"
-#include "src/litert/kernel_exec_util.h"
+#include "src/executor/kernel_exec_util.h"
 #include "src/litert/cpu_info.h"
 #ifndef CUSTOM_KERNEL_REGISTRY_CLIP
 #include "src/registry/register_kernel_impl.h"

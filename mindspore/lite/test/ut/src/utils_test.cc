@@ -21,7 +21,7 @@
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "mindspore/lite/src/executor/kernel_exec.h"
-#include "mindspore/lite/src/litert/kernel_exec_util.h"
+#include "mindspore/lite/src/executor/kernel_exec_util.h"
 
 namespace mindspore {
 class UtilsTest : public mindspore::CommonTest {
