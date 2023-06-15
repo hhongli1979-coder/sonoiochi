@@ -23,7 +23,6 @@
 #include "src/litert/inner_context.h"
 
 namespace mindspore::kernel {
-
 class MS_API KernelExecUtil {
  public:
   static std::vector<KernelExec *> SubgraphInputNodes(const std::vector<KernelExec *> &kernels);
@@ -63,7 +62,5 @@ class MS_API KernelExecUtil {
  private:
   static std::set<lite::Tensor *> AllOutTensor(const std::vector<KernelExec *> &kernels);
 };
-
 }  // namespace mindspore::kernel
-
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_EXEC_UTIL_H_

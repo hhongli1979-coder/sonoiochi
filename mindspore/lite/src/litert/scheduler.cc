@@ -30,7 +30,7 @@
 #ifndef CUSTOM_KERNEL_REGISTRY_CLIP
 #include "include/registry/register_kernel.h"
 #endif
-#include "src/litert/kernel_exec_util.h"
+#include "src/executor/kernel_exec_util.h"
 #include "src/executor/sub_graph_kernel.h"
 #include "src/common/ops/populate/populate_register.h"
 #include "src/common/version_manager.h"

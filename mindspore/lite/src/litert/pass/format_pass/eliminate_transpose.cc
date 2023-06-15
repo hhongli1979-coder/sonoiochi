@@ -16,7 +16,7 @@
 
 #include <queue>
 #include "src/litert/pass/format_pass/eliminate_transpose.h"
-#include "src/litert/kernel_exec_util.h"
+#include "src/executor/kernel_exec_util.h"
 
 namespace mindspore::lite::pass {
 int TransFullyFusion(kernel::SubGraphKernel *subgraph, kernel::KernelExec *trans_kernel0,
