@@ -657,7 +657,7 @@ bool AbstractSequence::PurifyElements() {
       MS_LOG(ERROR) << "Check if all sequence nodes are released, or none elements use flags in them. nodes size: "
                     << sequence_nodes_->size();
     } else {
-      MS_LOG(ERROR) << "Check if none elements use flags in sequence ndoes. one of node: "
+      MS_LOG(ERROR) << "Check if none elements use flags in sequence nodes. one of node: "
                     << not_free_node->DebugString();
     }
     return false;

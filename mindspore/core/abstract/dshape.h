@@ -247,7 +247,7 @@ class MS_CORE_API DynamicSequenceShape : public BaseShape {
 using DynamicSequenceShapePtr = std::shared_ptr<DynamicSequenceShape>;
 GVAR_DEF(std::shared_ptr<DynamicSequenceShape>, kDynamicSequenceShape, std::make_shared<DynamicSequenceShape>());
 
-/// \brief SequequeShape defines base class of multiple-shape classes.
+/// \brief SequenceShape defines base class of multiple-shape classes.
 class MS_CORE_API SequenceShape : public BaseShape {
  public:
   /// \brief Constructor of SequenceShape.

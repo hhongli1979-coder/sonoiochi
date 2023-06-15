@@ -1006,12 +1006,12 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
 
   /// \brief Insert a node into the sequence nodes.
   ///
-  /// \param[in] sequence_node The node to intert into sequence nodes.
+  /// \param[in] sequence_node The node to insert into sequence nodes.
   void InsertSequenceNode(const AnfNodePtr &sequence_node);
 
   /// \brief Insert nodes into the sequence nodes.
   ///
-  /// \param[in] sequence_nodes The nodes to intert into sequence nodes.
+  /// \param[in] sequence_nodes The nodes to insert into sequence nodes.
   void InsertSequenceNodes(const AnfNodeWeakPtrList &sequence_nodes);
 
   /// \brief Update the sequence nodes.
