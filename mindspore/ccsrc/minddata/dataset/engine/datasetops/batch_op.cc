@@ -24,6 +24,7 @@
 
 #include "minddata/dataset/kernels/data/data_utils.h"
 #include "minddata/dataset/util/status.h"
+#include "include/backend/debug/profiler/profiling.h"
 
 namespace mindspore {
 namespace dataset {
@@ -302,6 +303,7 @@ Status BatchOp::WorkerEntry(int32_t workerId) {
     python_mp_->set_thread_to_worker(workerId);
   }
   std::pair<std::unique_ptr<TensorQTable>, CBatchInfo> table_pair;
+  std::map<std::string, std::string> custom_info = {{"worker_id", std::to_string(workerId)}};
   RETURN_IF_NOT_OK(worker_in_queues_[workerId]->PopFront(&table_pair));
   while (table_pair.second.ctrl_ != batchCtrl::kQuit) {
     if (table_pair.second.ctrl_ == batchCtrl::kNoCtrl) {
@@ -316,8 +318,18 @@ Status BatchOp::WorkerEntry(int32_t workerId) {
       RETURN_IF_NOT_OK(worker_out_queues_[workerId]->EmplaceBack(TensorRow(TensorRow::TensorRowFlags::kFlagWait)));
       RETURN_IF_NOT_OK(TaskManager::FindMe()->Wait());  // wait for auto tune update workers successful
       TaskManager::FindMe()->Clear();
+    } else if (table_pair.second.ctrl_ == batchCtrl::kNoCtrl) {
+      TensorRow new_row;
+      profiler::CollectHostInfo("dataset", "batch", "MakeBatchRow", 0, 0, 0, custom_info);
+      RETURN_IF_NOT_OK(MakeBatchedRow(std::move(table_pair), &new_row));
+      profiler::CollectHostInfo("dataset", "batch", "MakeBatchRow", 0, 0, 1, custom_info);
+      profiler::CollectHostInfo("dataset", "batch", "push_data_to_next_queue", 0, 0, 0, custom_info);
+      RETURN_IF_NOT_OK(worker_out_queues_[workerId]->EmplaceBack(std::move(new_row)));
+      profiler::CollectHostInfo("dataset", "batch", "push_data_to_next_queue", 0, 0, 1, custom_info);
     }
+    profiler::CollectHostInfo("dataset", "batch", "data_from_queue", 0, 0, 0, custom_info);
     RETURN_IF_NOT_OK(worker_in_queues_[workerId]->PopFront(&table_pair));
+    profiler::CollectHostInfo("dataset", "batch", "data_from_queue", 0, 0, 1, custom_info);
   }
   return Status::OK();
 }
