@@ -658,6 +658,26 @@ static void StepSplitTensor(const AnfNodePtr &node, const FuncGraphManagerPtr &m
         NO_INPUT_TENSOR_OPS.find(use_cnode_prim->name()) != NO_INPUT_TENSOR_OPS.end()) {
       continue;
     }
+
+    // If this is depend node and the tensor is used as its output, that is to say, it's the first input.
+    if (use_cnode_prim->name() == DEPEND && node_pair.second == 1) {
+      AnfNodeIndexSet depend_user_node_set = manager->node_users()[use_cnode];
+      for (auto &p : depend_user_node_set) {
+        CNodePtr depend_user_cnode = p.first->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(depend_user_cnode);
+        SplitTensor(use_cnode, depend_user_cnode, node_pair.second);
+
+        auto tensor_slice_op = depend_user_cnode->input(1);
+        MS_EXCEPTION_IF_NULL(tensor_slice_op);
+        const auto &func_graph = depend_user_cnode->func_graph();
+
+        // Change the connection edge for the nodes.
+        func_graph->manager()->SetEdge(use_cnode, SizeToInt(node_pair.second), tensor_slice_op);
+        func_graph->manager()->SetEdge(depend_user_cnode, SizeToInt(p.second), use_cnode);
+        func_graph->manager()->SetEdge(tensor_slice_op, kIndex1, node);
+      }
+    }
+
     if (IsParallelCareNode(use_cnode)) {
       if (IsValueNode<ValueList>(node) || IsValueNode<ValueTuple>(node)) {
         SplitTensorList(node, use_cnode, node_pair.second);
@@ -1608,6 +1628,10 @@ static bool CheckExtractInformation(const CNodePtr &cnode) {
   if (!IsParallelCareNode(cnode)) {
     return false;
   }
+
+  if (cnode->abstract() != nullptr && cnode->abstract()->isa<abstract::AbstractMonad>()) {
+    return false;
+  }
   return true;
 }
 
@@ -1658,7 +1682,8 @@ void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
   SetStridedSliceSplitStrategy(all_nodes);
   for (auto &node : all_nodes) {
     auto cnode = node->cast<CNodePtr>();
-    if (!CheckExtractInformation(cnode) || IsPrimitiveCNode(node, prim::kPrimSend)) {
+    if (!CheckExtractInformation(cnode) || IsPrimitiveCNode(node, prim::kPrimSend) ||
+        IsPrimitiveCNode(node, prim::kPrimRpcSend)) {
       continue;
     }
 

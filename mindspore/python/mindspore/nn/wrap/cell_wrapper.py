@@ -628,17 +628,27 @@ class PipelineCell(Cell):
         >>> net = LeNet5()
         >>> net = nn.PipelineCell(net, 4)
     """
-    def __init__(self, network, micro_size):
+    def __init__(self, network, micro_size, with_loss_fn=True):
         super(PipelineCell, self).__init__(auto_prefix=False)
         self.network = network
         self.micro_inputs = nn.CellList()
         self.micro_size = micro_size
         self.add_list = []
-        for i in range(micro_size):
-            micro_input = _MicroBatch(micro_size)
-            self.micro_inputs.append(micro_input)
-            self.add = P.Add().add_prim_attr("pipeline_end", i)
-            self.add_list.append(self.add)
+        self.concat_list = []
+        self.with_loss_fn = with_loss_fn
+        if self.with_loss_fn:
+            for i in range(micro_size):
+                micro_input = _MicroBatch(micro_size)
+                self.micro_inputs.append(micro_input)
+                self.add = P.Add().add_prim_attr("pipeline_end", i)
+                self.add_list.append(self.add)
+        else:
+            # Gather the outputs on the first dimension.
+            for i in range(micro_size):
+                micro_input = _MicroBatch(micro_size)
+                self.micro_inputs.append(micro_input)
+                self.concat = P.Concat().add_prim_attr("pipeline_end", i)
+                self.concat_list.append(self.concat)
         self._jit_config_dict = network.jit_config_dict
 
     def construct(self, *inputs):
@@ -647,7 +657,10 @@ class PipelineCell(Cell):
             micro_input = self.micro_inputs[i](i, *inputs)
             output = self.network(*micro_input)
             if ret is not None:
-                ret = self.add_list[i](ret, output)
+                if self.with_loss_fn:
+                    ret = self.add_list[i](ret, output)
+                else:
+                    ret = self.concat_list[i]((ret, output))
             else:
                 ret = output
         return ret

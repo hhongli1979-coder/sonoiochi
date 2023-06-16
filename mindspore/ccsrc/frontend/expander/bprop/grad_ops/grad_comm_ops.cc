@@ -98,5 +98,49 @@ REG_BPROP_BUILDER("_MirrorOperator").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(
   }
   return {dx};
 });
+
+REG_BPROP_BUILDER(kRpcSendOpName).SetBody(BODYFUNC(ib) {
+  const NodePtrList &input_list = ib->GetInputs();
+  const auto &dout = ib->GetInput(input_list.size() - 1);
+  std::vector<std::string> forward_inter_process_edge =
+    GetValue<std::vector<std::string>>(ib->GetAttr(kAttrInterProcessEdgeNames));
+  // Add 'grad_' prefix to RpcSend's inter-process edge name for back propagation node's: RpcRecv's edge name.
+  std::transform(forward_inter_process_edge.begin(), forward_inter_process_edge.end(),
+                 forward_inter_process_edge.begin(), [](const auto &e) { return "grad_" + e; });
+  // Need to set attributes for RpcRecv node, they can be inherited from RpcSend node respectively.
+  auto dx = ib->Emit(kRpcRecvOpName, {dout},
+                     {{kAttrPrimitiveTarget, ib->GetAttr(kAttrPrimitiveTarget)},
+                      {kAttrRecvSrcRanks, ib->GetAttr(kAttrSendDstRanks)},
+                      {kAttrRecvSrcRoles, ib->GetAttr(kAttrSendDstRoles)},
+                      {kAttrRecvSrcNodeName, ib->GetAttr(kAttrSendDstNodeName)},
+                      {kAttrRecvDstNodeName, ib->GetAttr(kAttrSendSrcNodeName)},
+                      {kAttrInterProcessEdgeNames, MakeValue(forward_inter_process_edge)}});
+  const std::string &ins_name = ib->GetInstanceName();
+  auto primitive = GetCNodePrimitive(dx->get());
+  primitive->set_instance_name("grad_" + ins_name);
+  return {dx};
+});
+
+REG_BPROP_BUILDER(kRpcRecvOpName).SetBody(BODYFUNC(ib) {
+  const NodePtrList &input_list = ib->GetInputs();
+  const auto &dout = ib->GetInput(input_list.size() - 1);
+  std::vector<std::string> forward_inter_process_edge =
+    GetValue<std::vector<std::string>>(ib->GetAttr(kAttrInterProcessEdgeNames));
+  // Add 'grad_' prefix to RpcRecv's inter-process edge name for back propagation node's: RpcSend's edge name.
+  std::transform(forward_inter_process_edge.begin(), forward_inter_process_edge.end(),
+                 forward_inter_process_edge.begin(), [](const auto &e) { return "grad_" + e; });
+  // Need to set attributes for RpcSend node, they can be inherited from RpcRecv node respectively.
+  auto dx = ib->Emit(kRpcSendOpName, {dout},
+                     {{kAttrPrimitiveTarget, ib->GetAttr(kAttrPrimitiveTarget)},
+                      {kAttrSendDstRanks, ib->GetAttr(kAttrRecvSrcRanks)},
+                      {kAttrSendDstRoles, ib->GetAttr(kAttrRecvSrcRoles)},
+                      {kAttrSendSrcNodeName, ib->GetAttr(kAttrRecvDstNodeName)},
+                      {kAttrSendDstNodeName, ib->GetAttr(kAttrRecvSrcNodeName)},
+                      {kAttrInterProcessEdgeNames, MakeValue(forward_inter_process_edge)}});
+  const std::string &ins_name = ib->GetInstanceName();
+  auto primitive = GetCNodePrimitive(dx->get());
+  primitive->set_instance_name("grad_" + ins_name);
+  return {dx};
+});
 REG_BPROP_BUILDERS_END
 }  // namespace mindspore::expander::bprop

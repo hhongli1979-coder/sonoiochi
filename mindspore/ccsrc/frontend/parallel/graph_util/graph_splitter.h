@@ -45,6 +45,8 @@ using AnfNodePtrSet = std::set<AnfNodePtr>;
 
 constexpr char kEnvNeedFusion[] = "fusion";
 
+struct RankListLabel;
+
 // The distributed label of the operators(kernel) used to split graph with send/recv nodes.
 struct OperatorLabel {
   uint32_t rank_id;
@@ -54,11 +56,39 @@ struct OperatorLabel {
   bool operator==(const OperatorLabel &label) const;
   bool operator!=(const OperatorLabel &label) const;
 
+  bool operator==(const RankListLabel &label) const;
+
   // Judge whether the labels are equal but with looser conditions according to different modes. For example, this
   // method returns true when comparing the workers in PS mode.
   bool LooseEqual(const OperatorLabel &label, distributed::DistExecutionMode mode) const;
 
   std::string to_string() const;
+};
+
+struct RankListLabel {
+  std::vector<uint32_t> rank_list;
+  std::string ms_role;
+
+  bool operator<(const RankListLabel &label) const { return to_string() < label.to_string(); }
+  bool operator==(const RankListLabel &label) const { return to_string() == label.to_string(); }
+  bool operator==(const OperatorLabel &label) const {
+    uint32_t single_rank = label.rank_id;
+    if (single_rank >= rank_list[kIndex0] && single_rank <= rank_list[kIndex1]) {
+      return true;
+    }
+    return false;
+  }
+
+  bool operator!=(const RankListLabel &label) const { return to_string() != label.to_string(); }
+
+  std::string to_string() const {
+    std::string rank_list_label_str = "";
+    for (const uint32_t &rank : rank_list) {
+      rank_list_label_str += std::to_string(rank) + "_";
+    }
+    rank_list_label_str += ms_role;
+    return rank_list_label_str;
+  }
 };
 
 // The label for inter-process edges. This is used for classify the edges.
@@ -69,6 +99,8 @@ struct InterProcessEdgeLabel {
 
 // The map of all nodes in the graph to their distributed split label.
 using NodeLabels = std::map<AnfNodePtr, OperatorLabel>;
+using NodeRankListLabels = std::map<AnfNodePtr, RankListLabel>;
+using FuncGraphRankListLabels = std::map<FuncGraphPtr, RankListLabel>;
 
 // The list of data-sync node pairs.
 using DataSyncNodePairList = std::vector<std::pair<CNodePtr, CNodePtr>>;
@@ -99,7 +131,8 @@ inline bool MatchLabelForParallelMode(const OperatorLabel &label1, const Operato
 const std::map<distributed::DistExecutionMode, LabelMatchingFunc> kLabelMatchingFuncMap = {
   {distributed::DistExecutionMode::kPSMode, MatchLabelForPSMode},
   {distributed::DistExecutionMode::kEmbeddingCacheMode, MatchLabelForPSMode},
-  {distributed::DistExecutionMode::kParallelMode, MatchLabelForParallelMode}};
+  // {distributed::DistExecutionMode::kParallelMode, MatchLabelForParallelMode}
+};
 
 // Split graph segment which is generated according to the topo sort of the graph.
 struct SplitGraphSegment {
@@ -118,13 +151,22 @@ struct InterProcessOpEdge {
   // The label of this inter-process edge.
   InterProcessEdgeLabel edge_label;
 
+  RankListLabel src_rank_label;
+  RankListLabel dst_rank_label;
+
   bool operator==(const InterProcessOpEdge &e) const { return to_string() == e.to_string(); }
 
   bool operator<(const InterProcessOpEdge &e) const { return to_string() < e.to_string(); }
 
   std::string to_string() const {
-    return src_node->fullname_with_scope() + "_" + src_label.to_string() + "->" + dst_node->fullname_with_scope() +
-           "_" + dst_label.to_string();
+    std::string src_rank_list_str = "";
+    std::string dst_rank_list_str = "";
+    std::for_each(src_rank_label.rank_list.begin(), src_rank_label.rank_list.end(),
+                  [&src_rank_list_str](uint32_t rank) { src_rank_list_str += std::to_string(rank) + "_"; });
+    std::for_each(dst_rank_label.rank_list.begin(), dst_rank_label.rank_list.end(),
+                  [&dst_rank_list_str](uint32_t rank) { dst_rank_list_str += std::to_string(rank) + "_"; });
+    return src_node->fullname_with_scope() + "_" + src_label.to_string() + "_" + src_rank_list_str + "->" +
+           dst_node->fullname_with_scope() + "_" + dst_label.to_string() + "_" + dst_rank_list_str;
   }
 };
 
@@ -219,6 +261,9 @@ AnfNodePtr CreateReplacedOutputNode(const FuncGraphPtr &func_graph, const AnfNod
 void SetSendNodeAttr(const AnfNodePtr &send_node, const InterProcessOpEdge &inter_process_edge);
 void SetRecvNodeAttr(const AnfNodePtr &recv_node, const InterProcessOpEdge &inter_process_edge);
 
+void SetSendNodeAttrRankList(const AnfNodePtr &send_node, const InterProcessOpEdge &inter_process_edge);
+void SetRecvNodeAttrRankList(const AnfNodePtr &recv_node, const InterProcessOpEdge &inter_process_edge);
+
 // The inter-process edge between two nodes should be like this:
 // input-->Send-->Recv-->peer.
 // Send node takes 'input' node as one input, its output's abstract is the same as a scalar value tensor's to save
@@ -226,6 +271,10 @@ void SetRecvNodeAttr(const AnfNodePtr &recv_node, const InterProcessOpEdge &inte
 // node's.
 CNodePtr CreateSendNode(const FuncGraphPtr &func_graph, const InterProcessOpEdge &inter_process_edge);
 CNodePtr CreateRecvNode(const FuncGraphPtr &func_graph, const InterProcessOpEdge &inter_process_edge);
+
+// Create rpc nodes by rank list.
+CNodePtr CreateSendNodeByRankList(const FuncGraphPtr &func_graph, const InterProcessOpEdge &inter_process_edge);
+CNodePtr CreateRecvNodeByRankList(const FuncGraphPtr &func_graph, const InterProcessOpEdge &inter_process_edge);
 
 // Calculate the index to segment number map.
 std::map<size_t, size_t> GetRealIndexToSeg(const std::vector<size_t> &split_segment, size_t real_size);
@@ -299,6 +348,8 @@ CNodePtr CreateUpdateStateNode(const FuncGraphPtr &func_graph, const AnfNodePtrL
 // Filter out 'func_graph' nodes' dependency matrix to the specified target nodes set.
 std::map<AnfNodePtr, AnfNodePtrSet> FilterDependencyToTargetNode(const FuncGraphPtr &func_graph,
                                                                  const AnfNodePtrSet &target_nodes);
+std::map<AnfNodePtr, AnfNodePtrSet> FilterDependencyToTargetNodeWithMultipleGraphs(const FuncGraphPtr &func_graph,
+                                                                                   const AnfNodePtrSet &target_nodes);
 
 // After a new node is added, the depended set should be updated to keep the minimal dependencies.
 AnfNodePtrSet UpdateDependedSet(const AnfNodePtr &new_node, const AnfNodePtrSet &old_depended_set,
@@ -307,6 +358,10 @@ AnfNodePtrSet UpdateDependedSet(const AnfNodePtr &new_node, const AnfNodePtrSet 
 // Connect hung nodes to output in case they are optimized out.
 void HandleHungNodes(const FuncGraphPtr &func_graph, const NodeLabels &node_labels, OperatorLabel process_label,
                      const AnfNodePtrList &hung_nodes_list);
+void HandleHungNodesWithMultiGraphs(const NodeRankListLabels &node_rank_list_labels, const OperatorLabel &process_label,
+                                    const std::map<FuncGraphPtr, AnfNodePtrList> &hung_nodes_map);
+
+std::vector<uint32_t> GetFuncGraphRankList(const FuncGraphPtr &fg);
 
 // Base class for different execution modes. It builds distributed graphs, optimize execution performance, etc.
 class DistributedExecutionMode {
@@ -447,6 +502,9 @@ class ParallelMode : public DistributedExecutionMode {
                         const std::string &role)
       : DistributedExecutionMode(func_graph, node_labels, rank_id, role) {}
   ~ParallelMode() = default;
+
+  void PreBuildDistributedGraph() override;
+  void PostBuildDistributedGraph(const InterProcessOpEdgesInfo &comm_edges) override;
 };
 
 // The class is used as an action in pipeline. It will process the graph and split the nodes to each process in the
@@ -463,6 +521,8 @@ class GraphSplitter {
   // Dyeing the func_graph according to the split label passed by frontend. Only nodes with the same label will be dyed
   // with the same 'color'.
   void DyeGraph();
+
+  void DyeGraphByRankList();
 
   // Create the execution mode.
   void CreateExecutionMode();
@@ -505,6 +565,7 @@ class GraphSplitter {
 
   // Eliminate nodes which are on other machine's graphs and add control edges for nodes of this process's graph.
   void SplitGraph(const std::vector<SplitGraphSegment> &segments, const InterProcessOpEdgesInfo &comm_edges);
+  void SplitGraphByRankList(const InterProcessOpEdgesInfo &comm_edges);
   void SplitGraph(const FusedInterProcessOpPairMap &fused_inter_process_op_pairs);
 
   /**
@@ -582,6 +643,7 @@ class GraphSplitter {
   // Node-In-->Send-->Recv-->Node-X-->Send-->Recv-->Node-Out.
   // So method GenerateInterProcessOpsForNodeInputs is for generating Send-Recv pair between Node-In and Node-X.
   InterProcessOpEdgesInfo GenerateInterProcessOpsForNodeInputs(const AnfNodePtr &node);
+  InterProcessOpEdgesInfo GenerateInterProcessOpsForNodeInputsByRankList(const AnfNodePtr &node);
 
   InterProcessEdgeLabel GenerateEdgeLabel(const AnfNodePtr &src_node, const AnfNodePtr &dst_node) const;
 
@@ -599,11 +661,13 @@ class GraphSplitter {
   //  Must add extra dependency edge for RpcSend and RpcRecv nodes in case they are optimized out or lose explicit
   //  dependencies.
   void AddDependencyBetweenEdges(const InterProcessOpEdgesInfo &comm_edges);
+  void AddDependencyBetweenEdgesByRankList(const InterProcessOpEdgesInfo &comm_edges);
   // For the segments on this process, dependency edges should be created so that they won't be optimized out.
   void AddDependencyBetweenSegments(const InOutDegreeList &in_out_degree_list);
 
   // Replace nodes inputs with Recv nodes to eliminate extra nodes not on this process.
   void EliminateExtraNodes(const InterProcessOpEdgesInfo &comm_edges);
+  void EliminateExtraNodesByRankList(const InterProcessOpEdgesInfo &comm_edges);
 
   // Replace nodes inputs with Recv nodes.
   void ReplaceOriginNodesWithRecv(const FusedInterProcessOpPairMap &fused_inter_process_op_pairs);
@@ -618,6 +682,7 @@ class GraphSplitter {
 
   // Judge whether two nodes have the same distributed label.
   bool IsNodesWithSameLabel(const AnfNodePtr &node1, const AnfNodePtr &node2);
+  bool IsNodesWithSameRankListLabel(const AnfNodePtr &node1, const AnfNodePtr &node2);
 
   // Check whether need split distributed graph.
   bool NeedSplitGraph() const;
@@ -626,6 +691,8 @@ class GraphSplitter {
   bool NodeHasLabel(const AnfNodePtr &node);
 
   FuncGraphPtr func_graph_;
+  FuncGraphPtr root_graph_;
+  FuncGraphSet all_fgs_;
 
   // Rank id and node role of this process. They are used to dye graph with different labels, help build split graph,
   // etc.
@@ -638,6 +705,7 @@ class GraphSplitter {
 
   // The label of this process which consists of its rank and role.
   OperatorLabel this_process_label_;
+  RankListLabel this_process_rank_list_label_;
 
   // For each mode, there is a default label. Every node in the graph should be launched on the process with this label
   // defaultly unless it has a different split label.
@@ -645,6 +713,8 @@ class GraphSplitter {
 
   // The map of all nodes in the graph to their distributed split label.
   NodeLabels node_labels_;
+  NodeRankListLabels node_rank_list_labels_;
+  FuncGraphRankListLabels func_graph_rank_list_labels_;
 
   // All labels in the graph.
   std::set<OperatorLabel> all_labels_;

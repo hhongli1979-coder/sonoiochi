@@ -405,7 +405,7 @@ class Primitive(Primitive_):
         self.add_prim_attr("recompute", mode)
         return self
 
-    def place(self, role, rank_id):
+    def place(self, role="MS_WORKER", rank_id=None, rank_list=[]):
         """
         Set the label for this primitive.
         This label tells MindSpore compiler on which process this operator should be launched.
@@ -432,8 +432,8 @@ class Primitive(Primitive_):
         """
         if _is_role_sched():
             return
-
-        Validator.check_non_negative_int(rank_id, "rank_id", "Primitive.place")
+        if rank_id != None and len(rank_list) == 0:
+            Validator.check_non_negative_int(rank_id, "rank_id", "Primitive.place")
         Validator.check_string(role, "MS_WORKER", "role", "Primitive.place")
 
         if context.get_context("mode") == context.PYNATIVE_MODE:
@@ -449,14 +449,17 @@ class Primitive(Primitive_):
                 "You are calling Primitive.place mixed with Parameter Server training. "
                 "This case is not supported yet. "
                 "Please call Primitive.place without Parameter Server training.")
-        if _is_in_auto_parallel_mode() or _is_in_data_parallel_mode() or _is_in_hybrid_parallel_mode():
-            raise RuntimeError(
-                "You are calling Primitive.place mixed with other parallel features: "
-                "'auto_parallel', 'data_parallel' and 'hybrid_parallel'. "
-                "This case is still under development and not supported yet. "
-                "Please call Primitive.place without these features.")
+        # if _is_in_auto_parallel_mode() or _is_in_data_parallel_mode() or _is_in_hybrid_parallel_mode():
+        #     raise RuntimeError(
+        #         "You are calling Primitive.place mixed with other parallel features: "
+        #         "'auto_parallel', 'data_parallel' and 'hybrid_parallel'. "
+        #         "This case is still under development and not supported yet. "
+        #         "Please call Primitive.place without these features.")
         self.add_prim_attr("ms_role", role)
-        self.add_prim_attr("rank_id", rank_id)
+        if rank_id != None:
+            self.add_prim_attr("rank_id", rank_id)
+        if len(rank_list) > 0:
+            self.add_prim_attr("rank_list", rank_list)
 
 
 class PrimitiveWithCheck(Primitive):

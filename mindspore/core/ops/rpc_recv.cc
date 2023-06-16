@@ -33,10 +33,27 @@ AbstractBasePtr RpcRecvInfer(const abstract::AnalysisEnginePtr &, const Primitiv
   if (input_args.empty()) {
     MS_LOG(EXCEPTION) << "The input size of RpcRecv is 0.";
   }
-  if (input_args.size() == static_cast<size_t>(kDim1)) {
-    return input_args[kInputIndex0];
+  std::vector<AbstractBasePtr> tmp_input_args = input_args;
+  AbstractBasePtr last_input_arg = *(tmp_input_args.rbegin());
+  if (last_input_arg->isa<abstract::AbstractMonad>()) {
+    tmp_input_args.erase(tmp_input_args.end() - 1);
+  }
+  if (tmp_input_args.size() == 0) {
+    tmp_input_args = input_args;
+  }
+
+  if (tmp_input_args.size() == static_cast<size_t>(kDim1)) {
+    if (tmp_input_args[kInputIndex0]->isa<abstract::AbstractTensor>()) {
+      auto build_type = tmp_input_args[kInputIndex0]->cast<abstract::AbstractTensorPtr>()->element()->BuildType();
+      auto element = std::make_shared<abstract::AbstractScalar>(kValueAny, build_type);
+      auto tensor_it = std::make_shared<abstract::AbstractTensor>(element, tmp_input_args[kInputIndex0]->BuildShape());
+      MS_LOG(ERROR) << "Recv output abs origin is " << tmp_input_args[kInputIndex0]->ToString() << " but converted to "
+                    << tensor_it->ToString();
+      return tensor_it;
+    }
+    return tmp_input_args[kInputIndex0];
   } else {
-    abstract::AbstractTuplePtr rpc_recv_abs = std::make_shared<abstract::AbstractTuple>(input_args);
+    abstract::AbstractTuplePtr rpc_recv_abs = std::make_shared<abstract::AbstractTuple>(tmp_input_args);
     MS_EXCEPTION_IF_NULL(rpc_recv_abs);
     return rpc_recv_abs;
   }
