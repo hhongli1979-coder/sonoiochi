@@ -222,6 +222,95 @@ KernelGraphPtr OpCompiler::GenerateKernelGraph(const session::BackendOpRunInfoPt
   return graph;
 }
 
+void CopyValueNodeStringToDevice(const ValueNodePtr &node, const device::DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+  const auto &node_address = AnfAlgo::GetMutableOutputAddr(node, 0, false);
+  MS_EXCEPTION_IF_NULL(node_address);
+  if (node_address->GetPtr() != nullptr) {
+    return;
+  }
+
+  if (!device_context->device_res_manager_->AllocateMemory(node_address.get())) {
+    MS_LOG(EXCEPTION) << "Allocate memory failed";
+  }
+
+  auto &node_value = node->value();
+  MS_EXCEPTION_IF_NULL(node_value);
+  // Copy data to device.
+  auto value = GetValue<std::string>(node_value);
+  size_t tensor_size = value.size();
+  ShapeVector shape = {1, SizeToLong(tensor_size)};
+  if (!node_address->SyncHostToDevice(shape, tensor_size, kNumberTypeUInt8, value.data())) {
+    MS_LOG(EXCEPTION) << "SyncHostToDevice failed";
+  }
+}
+
+void CopyTensorDataToDevice(const tensor::TensorPtr &tensor, const AnfNodePtr &node,
+                            const device::DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  MS_EXCEPTION_IF_NULL(device_address);
+  if ((device_address->GetPtr() == nullptr) &&
+      (!device_context->device_res_manager_->AllocateMemory(device_address.get()))) {
+    MS_LOG(EXCEPTION) << "Allocate memory failed";
+  }
+  // Copy data from host tensor to device.
+  auto tensor_size = LongToSize(tensor->data().nbytes());
+  auto tensor_type = tensor->data_type();
+  MS_LOG(DEBUG) << "Copy to device, node:" << common::AnfAlgo::GetNodeDebugString(node);
+  if (!device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(node, 0), tensor_size, tensor_type,
+                                        tensor->data_c(), tensor->device_info().host_format_)) {
+    MS_LOG(EXCEPTION) << "SyncHostToDevice failed";
+  }
+}
+
+void CopyValueNodeTensorToDevice(const ValueNodePtr &node, const device::DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(device_context);
+
+  auto &node_value = node->value();
+  MS_EXCEPTION_IF_NULL(node_value);
+
+  std::vector<tensor::TensorPtr> tensors;
+  TensorValueToTensor(node_value, &tensors);
+  for (size_t i = 0; i < tensors.size(); i++) {
+    const auto &tensor = tensors[i];
+    MS_EXCEPTION_IF_NULL(tensor);
+
+    const auto &node_address = AnfAlgo::GetMutableOutputAddr(node, i, false);
+    MS_EXCEPTION_IF_NULL(node_address);
+    node_address->SetNodeIndex(node, i);
+    if (node_address->GetPtr() != nullptr) {
+      return;
+    }
+    tensor->set_device_address(node_address);
+    CopyTensorDataToDevice(tensor, node, device_context);
+  }
+}
+
+void CopyValueNodeDataToDevice(const KernelGraphPtr &graph, const device::DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(DEBUG) << "Start";
+  const auto &value_nodes = graph->graph_value_nodes();
+  for (const auto &value_node : value_nodes) {
+    MS_EXCEPTION_IF_NULL(value_node);
+    auto &node_value = value_node->value();
+    MS_EXCEPTION_IF_NULL(node_value);
+    if (node_value->isa<tensor::Tensor>() || node_value->isa<ValueTuple>()) {
+      CopyValueNodeTensorToDevice(value_node, device_context);
+    } else if (node_value->isa<StringImm>()) {
+      CopyValueNodeStringToDevice(value_node, device_context);
+    } else {
+      MS_LOG(INFO) << "Unknown value node type:" << value_node->DebugString();
+    }
+  }
+  MS_LOG(DEBUG) << "End";
+}
+
 void OpCompiler::ConvertGraphToExecuteInfo(const OpCompilerInfoPtr &op_compiler_info) {
   MS_LOG(DEBUG) << "ConvertGraphToExecuteInfo";
   MS_EXCEPTION_IF_NULL(op_compiler_info);
@@ -310,6 +399,8 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
 
   graph->set_graph_info(graph_info);
   ConvertGraphToExecuteInfo(op_compiler_info);
+  // Alloc const value memory
+  CopyValueNodeDataToDevice(graph, device_context);
   op_compiler_infos_[graph_info] = op_compiler_info;
   return op_compiler_info;
 }

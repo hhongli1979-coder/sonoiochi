@@ -108,6 +108,8 @@ class BACKEND_EXPORT OpCompiler {
   session::SessionPtr session_;
   mindspore::HashMap<mindspore::GraphInfo, OpCompilerInfoPtr> op_compiler_infos_;
 };
+void CopyTensorDataToDevice(const tensor::TensorPtr &tensor, const AnfNodePtr &node,
+                            const device::DeviceContext *device_context);
 }  // namespace pynative
 using OpCompilerInfoPtr = pynative::OpCompilerInfoPtr;
 }  // namespace mindspore
