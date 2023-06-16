@@ -530,6 +530,7 @@ void RunOpAscendBackendOptimization(const std::shared_ptr<session::KernelGraph> 
   other_pm->AddPass(std::make_shared<SetFraczGroupAttr>());
   other_pm->AddPass(std::make_shared<PaddUpdateFusion>());
   other_pm->AddPass(std::make_shared<opt::AICpuLibSelectPass>());
+  other_pm->AddPass(std::make_shared<ConverUnSupportNodeToAICPU>());
   optimizer->AddPassManager(other_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
@@ -647,6 +648,7 @@ void AscendBackendOptimization(const std::shared_ptr<session::KernelGraph> &kern
   other_pm->AddPass(std::make_shared<SetFraczGroupAttr>());
   other_pm->AddPass(std::make_shared<PaddUpdateFusion>());
   other_pm->AddPass(std::make_shared<opt::AICpuLibSelectPass>());
+  other_pm->AddPass(std::make_shared<ConverUnSupportNodeToAICPU>());
   optimizer->AddPassManager(other_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
