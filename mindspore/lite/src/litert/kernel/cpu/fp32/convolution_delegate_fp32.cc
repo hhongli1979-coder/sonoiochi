@@ -279,6 +279,7 @@ kernel::LiteKernel *ConvolutionDelegateCPUKernel::CpuConvFp32NHWCKernelSelect() 
     kernel = new (std::nothrow) kernel::ConvolutionSWAVXCPUKernel(
       op_parameter_, in_tensors_, out_tensors_, static_cast<const lite::InnerContext *>(this->ms_context_),
       origin_weight_, origin_bias_);
+    MS_LOG(ERROR) << "================ Find SW kernel ================";
   }
 #endif
 
