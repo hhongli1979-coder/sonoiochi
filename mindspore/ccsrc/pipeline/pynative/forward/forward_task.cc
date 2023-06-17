@@ -16,10 +16,23 @@
 
 #include "pipeline/pynative/forward/forward_task.h"
 
+#include <memory>
+#include "include/common/utils/tensor_future.h"
+
 namespace mindspore {
 namespace pynative {
-void ForwardTask::Run() { run_func_(op_run_info_); }
+void FrontendTask::Run() { run_func_(op_run_info_); }
 
-void ForwardTask::SetException(const std::exception_ptr &e) { op_run_info_->stub_output->SetException(e); }
+void FrontendTask::SetException(const std::exception_ptr &e) { op_run_info_->stub_output->SetException(e); }
+
+void BackendTask::Run() { run_func_(op_run_info_, backend_op_run_info_); }
+
+void BackendTask::SetException(const std::exception_ptr &e) {
+  if (backend_op_run_info_ != nullptr) {
+    for (auto &promise : backend_op_run_info_->device_sync_promises) {
+      promise.set_value(std::make_shared<pynative::DeviceAddressFutureData>(nullptr, e));
+    }
+  }
+}
 }  // namespace pynative
 }  // namespace mindspore
