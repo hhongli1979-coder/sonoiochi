@@ -24,6 +24,7 @@
 #include "mindspore/core/ops/array_ops.h"
 #include "ops/resize.h"
 #include "ops/random_normal.h"
+#include "ops/multinomial.h"
 #include "include/errorcode.h"
 #include "nnacl/op_base.h"
 #include "tools/common/tensor_util.h"
@@ -457,6 +458,31 @@ STATUS AdjustGatherD(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   cnode->set_inputs(new_inputs);
   return RET_OK;
 }
+
+STATUS AdjustMultinomial(const FuncGraphPtr &func_graph, const CNodePtr &cnode, bool *need_update_manager) {
+  MS_ASSERT(func_graph != nullptr && cnode != nullptr);
+  auto multinomial_node = ops::GetOperator<ops::Multinomial>(cnode->input(0));
+  MS_CHECK_TRUE_RET(multinomial_node != nullptr, RET_ERROR);
+
+  auto prim = multinomial_node->GetPrim();
+  MS_CHECK_TRUE_RET(prim != nullptr, RET_ERROR);
+
+  MS_CHECK_TRUE_RET(prim->GetAttr("sample_size") != nullptr, RET_ERROR);
+  int64_t sample_size = GetValue<int64_t>(prim->GetAttr("sample_size"));
+  auto num_samples_val = static_cast<int32_t>(sample_size);
+
+  auto sample_parameter_ptr = mindspore::opt::BuildIntValueParameterNode(func_graph, num_samples_val, "num_samples", true);
+  MS_CHECK_TRUE_RET(sample_parameter_ptr != nullptr, RET_ERROR);
+
+  std::vector<AnfNodePtr> new_inputs;
+  new_inputs.push_back(cnode->inputs()[FIRST_INPUT]);
+  new_inputs.push_back(cnode->inputs()[SECOND_INPUT]);
+  new_inputs.push_back(static_cast<AnfNodePtr>(sample_parameter_ptr));
+  cnode->set_inputs(new_inputs);
+  *need_update_manager = true;
+  opt::UpdateManager(func_graph);
+  return RET_OK;
+}
 }  // namespace
 
 bool OnnxInputAdjust::Adjust(const FuncGraphPtr &func_graph, const converter::ConverterParameters &flag) {
@@ -502,6 +528,8 @@ bool OnnxInputAdjust::Adjust(const FuncGraphPtr &func_graph, const converter::Co
       status = AdjustGatherD(func_graph, cnode);
     } else if (opt::CheckPrimitiveType(node, prim::kPrimUnsqueeze)) {
       status = AdjustUnsqueeze(&need_update_manager, cnode);
+    } else if (opt::CheckPrimitiveType(node, prim::kPrimMultinomial)) {
+      status = AdjustMultinomial(func_graph, cnode, &need_update_manager);
     } else {
       continue;
     }
