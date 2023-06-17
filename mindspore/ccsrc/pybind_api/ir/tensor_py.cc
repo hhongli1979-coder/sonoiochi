@@ -25,6 +25,7 @@
 #include "include/common/utils/python_adapter.h"
 #include "mindspore/ccsrc/include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 #include "pybind_api/ir/tensor_index_py.h"
+#include "runtime/pynative/async/thread_timeline.h"
 
 namespace mindspore {
 namespace tensor {
@@ -466,6 +467,7 @@ py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
 }
 
 py::array TensorPy::AsNumpy(const Tensor &tensor) {
+  pynative::TimelineGuard timeline_guard("", pynative::kTimelineType::kTypeAsnumpy);
   // Use TensorData as the owner to prevent use-after-free problem.
   // We can NOT use Tensor as the owner since its TensorData may change
   // by other operations such as AssignValue().

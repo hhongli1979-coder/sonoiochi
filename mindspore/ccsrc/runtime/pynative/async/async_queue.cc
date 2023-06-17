@@ -21,6 +21,7 @@
 #endif
 #include "utils/log_adapter.h"
 #include "utils/ms_exception.h"
+#include "runtime/pynative/async/thread_timeline.h"
 
 namespace mindspore {
 namespace pynative {
@@ -71,6 +72,7 @@ void AsyncQueue::WorkerLoop() {
     MS_EXCEPTION_IF_NULL(task);
     if (task->task_type() == kExitTask) {
       MS_LOG(DEBUG) << "Thread exit";
+      ThreadTimeline::GetInstance().Combine();
       return;
     }
 

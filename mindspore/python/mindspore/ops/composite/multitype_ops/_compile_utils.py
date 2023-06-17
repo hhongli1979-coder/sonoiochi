@@ -33,6 +33,8 @@ from mindspore.common import mutable
 from mindspore import ops
 from mindspore.ops.primitive import _primexpr
 
+from mindspore.common.api import record_time
+
 slice_get_item = SliceGetItem()
 hyper_map = base.HyperMap()
 stack = P.Stack(axis=-1)
@@ -181,7 +183,7 @@ def _tensor_getitem(self, index):
         self, index)
     return data_update(tensor_update_types, tensor_update_args, self, new_index)
 
-
+@record_time
 def _tensor_setitem(self, index, value):
     """Handle tensor setitem"""
     setitem_info = setitem_tensor_index_info(self, index, value)

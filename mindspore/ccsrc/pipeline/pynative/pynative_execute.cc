@@ -34,6 +34,7 @@
 #include "frontend/operator/ops_front_infer_function.h"
 #include "backend/operator/ops_backend_infer_function.h"
 #include "include/common/utils/python_fallback_running.h"
+#include "runtime/pynative/async/thread_timeline.h"
 
 namespace mindspore::pynative {
 std::shared_ptr<PyNativeExecutor> PyNativeExecutor::executor_ = nullptr;
@@ -103,6 +104,7 @@ void PyNativeExecutor::StoreAsyncStatus(const FrontendOpRunInfoPtr &op_run_info)
 
 py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(args, true);
+  pynative::TimelineGuard timeline_guard(op_run_info->base_op_run_info.op_name, kTimelineType::kTypePyTask);
   SetCallbackForInputTensor(op_run_info);
 
   StoreAsyncStatus(op_run_info);
@@ -193,6 +195,7 @@ void PyNativeExecutor::Init() {
   grad_executor_ = std::make_shared<GradExecutor>(forward_executor_);
   grad_executor_->Init();
   forward_executor_->set_grad_executor(grad_executor_);
+  pynative::ThreadTimeline::GetInstance().Init();
 }
 
 void PyNativeExecutor::Sync() const { forward_executor()->Sync(); }
@@ -275,6 +278,25 @@ void PyNativeExecutor::SetDynamicInput(const py::object &cell) const {
   MS_LOG(INFO) << "Set dynamic shape by set inputs";
 }
 
+void PyNativeExecutor::StartRecord(const std::string &fn_name) {
+  recorder_.Start(fn_name);
+}
+
+void PyNativeExecutor::EndRecord() {
+  recorder_.End();
+}
+
+void PyRecorder::Start(const std::string &fn_name) {
+  fn_name_ = fn_name;
+  start_time_ = ThreadTimeline::GetTime();
+}
+
+void PyRecorder::End() {
+  auto end_time = ThreadTimeline::GetTime();
+  auto &profile = ThreadTimeline::GetInstance();
+  profile.Record(TimelineObj(fn_name_, std::this_thread::get_id(), kTimelineType::kTypePyFn, start_time_, end_time));
+}
+
 void RegPyNativeExecutor(const py::module *m) {
   stub::RegStubNodes(m);
 
@@ -306,6 +328,8 @@ void RegPyNativeExecutor(const py::module *m) {
          "set ms_funciton compile status.")
     .def("real_run_op", &PyNativeExecutor::RealRunOp, "Run op pynatively.")
     .def("run_op_async", &PyNativeExecutor::RunOpAsync, "run op asynchronously")
+    .def("start_record", &PyNativeExecutor::StartRecord, "start record time")
+    .def("end_record", &PyNativeExecutor::EndRecord, "end record time")
     .def("constant_folding", &PyNativeExecutor::CallConstantFolding, "Call Constant Folding Primitive");
 }
 }  // namespace mindspore::pynative

@@ -26,6 +26,7 @@
 #include "pipeline/jit/parse/parse_base.h"
 #include "utils/hash_set.h"
 #include "utils/log_adapter.h"
+#include "runtime/pynative/async/thread_timeline.h"
 
 namespace mindspore::tensor {
 using tensor::TensorPy;
@@ -1459,6 +1460,7 @@ py::object TensorIndex::GetItemBySlice(const ShapeVector &data_shape, const Tens
 
 py::object TensorIndex::GetItemIndexInfo(const py::object &py_data, const py::object &py_index,
                                          const py::bool_ &is_ascend) {
+  pynative::TimelineGuard timeline_guard("", pynative::kTimelineType::kTypeGetItemIndex);
   ShapeVector data_shape;
   if (IsStubTensor(py_data)) {
     data_shape = GetStubTensorInfo(py_data).first;
@@ -1715,6 +1717,7 @@ py::object TensorIndex::SetItemBySlice(const ShapeVector &data_shape, const Type
 
 py::object TensorIndex::SetItemIndexInfo(const py::object &py_data, const py::object &py_index,
                                          const py::object &py_value, const py::bool_ &is_ascend) {
+  pynative::TimelineGuard timeline_guard("", pynative::kTimelineType::kTypeSetItemIndex);
   if (!py::isinstance<Tensor>(py_data) && !IsStubTensor(py_data)) {
     MS_EXCEPTION(TypeError) << "First input of Tensor index must be tensor but got " << py_data;
   }

@@ -103,6 +103,8 @@
 #include "pybind_api/ir/log_adapter_py.h"  // Only include one-time in the whole project.
 #include "pybind_api/ir/py_execute_py.h"   // Only include one-time in the whole project.
 
+#include "runtime/pynative/async/thread_timeline.h"
+
 namespace mindspore {
 // namespace to support intermediate representation definition
 namespace pipeline {
@@ -2044,6 +2046,10 @@ void ClearResPart1() {
   // When the python process exits, the kernels on the device may not have finished executing.
   device::KernelRuntimeManager::Instance().WaitTaskFinishOnDevice();
   device::DeviceContextManager::GetInstance().WaitTaskFinishOnDevice();
+
+  // Save pynative timeline
+  pynative::ThreadTimeline::GetInstance().Combine();
+  pynative::ThreadTimeline::GetInstance().Parse();
 
   RecordExitStatus();
 #ifdef ENABLE_DUMP_IR

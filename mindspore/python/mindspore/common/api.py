@@ -1311,6 +1311,12 @@ class _PyNativeExecutor:
         """
         return self._executor.constant_folding(*args)
 
+    def start_record(self, fn_name):
+        self._executor.start_record(fn_name)
+
+    def end_record(self):
+        self._executor.end_record()
+
 
 class _CellGraphExecutor:
     """
@@ -1645,5 +1651,14 @@ def _bind_device_context():
 
 _cell_graph_executor = _CellGraphExecutor()
 _pynative_executor = _PyNativeExecutor()
+
+def record_time(fn):
+    def fn_with_record(*args, **kwargs):
+        _pynative_executor.start_record(fn.__name__)
+        ret = fn(*args, *kwargs)
+        _pynative_executor.end_record()
+        return ret
+
+    return fn_with_record
 
 __all__ = ['ms_function', 'ms_memory_recycle', 'ms_class', 'jit', 'jit_class']

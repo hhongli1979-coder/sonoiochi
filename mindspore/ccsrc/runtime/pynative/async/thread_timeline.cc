@@ -47,7 +47,11 @@ std::string GetTypeString(kTimelineType type) {
                                                                {kTimelineType::kTypeDoCastTask, "DoCast_"},
                                                                {kTimelineType::kTypeInferTask, "Infer_"},
                                                                {kTimelineType::kTypeGetOutputTask, "GetOut_"},
-                                                               {kTimelineType::kTypeOpGradTask, "OpGrad_"}};
+                                                               {kTimelineType::kTypeOpGradTask, "OpGrad_"},
+                                                               {kTimelineType::kTypeAsnumpy, "Asnumpy"},
+                                                               {kTimelineType::kTypeGetItemIndex, "GetItemIndex"},
+                                                               {kTimelineType::kTypeSetItemIndex, "SetItemIndex"},
+                                                               {kTimelineType::kTypePyFn, "PyFn"}};
   return kTidMap.find(type)->second;
 }
 

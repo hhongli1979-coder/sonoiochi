@@ -31,6 +31,7 @@
 #include "pipeline/jit/pass.h"
 #include "frontend/expander/bprop/bprop.h"
 #include "pybind_api/gil_scoped_long_running.h"
+#include "runtime/pynative/async/thread_timeline.h"
 
 namespace mindspore {
 namespace pynative {
@@ -1727,6 +1728,7 @@ void GradExecutor::SetHookChanged(const py::object &cell) const {
 }
 
 void GradExecutor::ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) const {
+  pynative::TimelineGuard timeline_guard(op_run_info->base_op_run_info.op_name, pynative::kTimelineType::kTypeOpGradTask);
   MS_EXCEPTION_IF_NULL(op_run_info);
   RecordForwardGraph(op_run_info);
   DoOpGrad(op_run_info);

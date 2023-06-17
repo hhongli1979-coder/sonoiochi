@@ -29,6 +29,19 @@
 namespace mindspore::pynative {
 namespace py = pybind11;
 
+class PyRecorder {
+ public:
+  PyRecorder() = default;
+  ~PyRecorder() = default;
+
+  void Start(const std::string &fn_name);
+  void End();
+
+ private:
+  uint64_t start_time_;
+  std::string fn_name_;
+};
+
 class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
  public:
   static std::shared_ptr<PyNativeExecutor> GetInstance() {
@@ -81,6 +94,8 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
   bool IsFirstCell() const;
   void WorkerJoin();
   void SetMsFunctionCompileStatus(bool is_compiling, const std::string &phase) const;
+  void StartRecord(const std::string &fn_name);
+  void EndRecord();
 
  private:
   PyNativeExecutor() = default;
@@ -88,6 +103,7 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
   static std::mutex instance_lock_;
   static ForwardExecutorPtr forward_executor_;
   static GradExecutorPtr grad_executor_;
+  inline static PyRecorder recorder_;
 };
 }  // namespace mindspore::pynative
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_PYNATIVE_EXECUTE_H_

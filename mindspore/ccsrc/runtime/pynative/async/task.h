@@ -18,6 +18,7 @@
 #define MINDSPORE_MINDSPORE_CCSRC_RUNTIME_PYNATIVE_ASYNC_TASK_H_
 
 #include <exception>
+#include <string>
 
 namespace mindspore {
 namespace pynative {
@@ -31,9 +32,12 @@ class AsyncTask {
   virtual void SetException(const std::exception_ptr & /* e */) {}
 
   TaskType task_type() const { return task_type_; }
+  const std::string &name() const { return name_; }
+  void set_name(const std::string &name) { name_ = name; }
 
  private:
   TaskType task_type_;
+  std::string name_;
 };
 
 class ExitTask : public AsyncTask {
