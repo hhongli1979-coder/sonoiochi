@@ -17,14 +17,16 @@ A FlashAttention Layer.
 """
 import math
 
-import mindspore.nn as nn
-from mindspore import Tensor
-from mindspore import dtype as mstype
+from mindspore.common.tensor import Tensor
+from mindspore.common import dtype as mstype
 from mindspore import ops
+from mindspore.nn.cell import Cell
 from mindspore.ops.operations.flash_attention_ops import FlashAttentionPrimitive
 
+__all__ = ['FlashAttention']
 
-class FlashAttention(nn.Cell):
+
+class FlashAttention(Cell):
     """Flash Attention Layer.
 
     This function contains the flash attention primitives used in FlashAttention (see paper)
