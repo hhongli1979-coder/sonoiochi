@@ -19,6 +19,7 @@
 #include "frontend/operator/ops_front_infer_function.h"
 #include "backend/operator/ops_backend_infer_function.h"
 #include "pybind_api/gil_scoped_long_running.h"
+#include "runtime/profiler/profiler.h"
 
 namespace mindspore {
 namespace pynative {
@@ -130,6 +131,7 @@ void InferOperation::PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) cons
 }
 
 void InferOperation::DoInfer(const FrontendOpRunInfoPtr &op_run_info) {
+  ProfilerRecorder profiler(ProfilerModule::kPynative, ProfilerEvent::kRunOpInfer, kDefaultOpName);
   SetInputAbstract(op_run_info);
   InferOutputAbstract(op_run_info);
 }

@@ -189,6 +189,8 @@ void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &param
 
 std::vector<std::vector<tensor::TensorPtr>> GetRunGraphInputs(const GraphCompilerInfo &graph_compiler_info,
                                                               const VectorRef &args) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kInputProcess,
+                                     graph_compiler_info.name_);
   const auto &origin_parameters = graph_compiler_info.origin_parameters_order_;
   std::vector<std::vector<tensor::TensorPtr>> input_tensor_lists;
   std::map<size_t, ValuePtrList> flatten_values;
@@ -697,6 +699,12 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &graph_output, const Vec
 
 void MindRTBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *outputs,
                                          const FuncGraphPtr &root_graph) {
+  MS_EXCEPTION_IF_NULL(actor_set);
+  MS_EXCEPTION_IF_NULL(outputs);
+  MS_EXCEPTION_IF_NULL(root_graph);
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kOutputProcess,
+                                     actor_set->name_);
+
   bool need_contruct_output = !(distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
                                 distributed::recovery::RecoveryContext::GetInstance()->need_reset());
   bool is_embedding_cache_server = false;
@@ -763,6 +771,7 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   }
 
   auto input_tensors = GetRunGraphInputs(graph_compiler_info, args);
+
   // Release python gil.
   mindspore::ScopedLongRunning long_running;
   // Run actor DAG.

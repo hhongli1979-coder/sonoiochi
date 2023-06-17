@@ -202,6 +202,7 @@ bool EntranceActor::CheckRunningCondition(const OpContext<DeviceTensor> *context
 }
 
 void EntranceActor::EraseInput(const OpContext<DeviceTensor> *const context) {
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kEraseInput, GetAID().Name());
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
 

@@ -15,6 +15,7 @@
  */
 
 #include "runtime/pynative/async/backend_op_task.h"
+#include "runtime/profiler/profiler.h"
 
 namespace mindspore {
 namespace pynative {
@@ -30,6 +31,7 @@ void BackendOpBuildTask::SetBuildReady(bool build_success) {
 }
 
 void BackendOpRunTask::Run() {
+  ProfilerRecorder profiler(ProfilerModule::kPynative, ProfilerEvent::kRunOpBackendTask, kDefaultOpName);
   MS_LOG(DEBUG) << "Wait for build";
   auto build_status = future_.get();
   if (!build_status) {

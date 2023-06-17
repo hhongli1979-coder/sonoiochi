@@ -170,14 +170,17 @@ void KernelActor::Run(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
 
-  FetchInputDeviceTensor(context);
-  FetchOutputDeviceTensor(context);
-  if (is_dynamic_shape_) {
-    FetchWorkspaceDeviceTensor();
-  }
+  {
+    ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, GetAID().Name());
+    FetchInputDeviceTensor(context);
+    FetchOutputDeviceTensor(context);
+    if (is_dynamic_shape_) {
+      FetchWorkspaceDeviceTensor();
+    }
 
-  // Set the memory address for the tensors which use the somas.
-  SetSomasMemory(context);
+    // Set the memory address for the tensors which use the somas.
+    SetSomasMemory(context);
+  }
 
   // Allocate the memory address for other tensors which don't use the somas.
   if (!memory_alloc_list_.empty()) {
@@ -603,6 +606,7 @@ void KernelActor::FetchOutputDeviceTensor(OpContext<DeviceTensor> *const context
 }
 
 void KernelActor::PreLaunchKernel(OpContext<DeviceTensor> *) {
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, GetAID().Name());
   MS_EXCEPTION_IF_NULL(kernel_mod_);
   MS_EXCEPTION_IF_NULL(kernel_info_);
   for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
@@ -680,6 +684,7 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const) {
 
 void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *const context) {
   if (is_dynamic_shape_) {
+    ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kKernelUpdate, GetAID().Name());
     try {
       MS_EXCEPTION_IF_NULL(kernel_);
       kernel::UpdateNodeShape(kernel_);
@@ -718,6 +723,7 @@ void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *const context) {
 }
 
 void KernelActor::RefreshDeviceTensorCopyStore(OpContext<DeviceTensor> *const context) {
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPostLaunch, GetAID().Name());
   MS_EXCEPTION_IF_NULL(context);
   for (auto &ref_input_index : modifiable_ref_input_indexes_) {
     if (ref_input_index >= input_device_tensors_.size()) {

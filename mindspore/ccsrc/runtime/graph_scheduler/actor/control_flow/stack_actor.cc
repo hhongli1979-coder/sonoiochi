@@ -301,6 +301,7 @@ void StackActor::EraseInput(const OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   ControlActor::EraseInput(context);
 
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kEraseInput, GetAID().Name());
   if (input_stack_data_num_ != 0) {
     const auto &data_iter = input_stack_data_.find(context->sequential_num_);
     if (data_iter == input_stack_data_.end()) {

@@ -26,6 +26,7 @@
 #include "runtime/graph_scheduler/optimizer/batch_data_arrow_fusion.h"
 #include "runtime/graph_scheduler/optimizer/multi_actor_fusion.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "runtime/profiler/profiler.h"
 #include "mindrt/src/actor/actormgr.h"
 #include "mindrt/include/async/async.h"
 #include "include/backend/anf_runtime_algorithm.h"
@@ -357,6 +358,7 @@ void GraphScheduler::Clear() {
 
 void GraphScheduler::ClearActorData(const ActorSet *actor_set) {
   MS_EXCEPTION_IF_NULL(actor_set);
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kClearData, actor_set->name_);
 
   // Clear the member of DeviceTensorCopyStore.
   DeviceTensorCopyStore::GetInstance().Clear();

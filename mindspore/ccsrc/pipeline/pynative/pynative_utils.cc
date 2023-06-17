@@ -27,6 +27,7 @@
 #include "pipeline/jit/parse/data_converter.h"
 #include "include/common/utils/stub_tensor.h"
 #include "frontend/expander/bprop/bprop.h"
+#include "runtime/profiler/profiler.h"
 
 namespace mindspore {
 namespace pynative {
@@ -972,6 +973,7 @@ void ReplaceValueNodeWithParameter(const FrontendOpRunInfoPtr &op_run_info) {
 
 void DataConvert::GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const std::string &device_target,
                                  const TopCellInfoPtr &top_cell) {
+  ProfilerRecorder profiler(ProfilerModule::kPynative, ProfilerEvent::kRunOpGetInputTensor, kDefaultOpName);
   MS_EXCEPTION_IF_NULL(op_run_info);
 
   (void)op_run_info->base_op_run_info.input_tensor.reserve(op_run_info->input_size);

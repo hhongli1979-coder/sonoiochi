@@ -53,6 +53,7 @@
 #include "include/backend/distributed/ps/ps_context.h"
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
 #endif
+#include "runtime/profiler/profiler.h"
 
 namespace mindspore {
 namespace runtime {
@@ -687,6 +688,7 @@ void GraphCompiler::RegisterSummaryCallBackFunc(const CallBackFunc &callback) co
 }
 
 void GraphCompiler::Summary(const std::vector<KernelGraphPtr> &graphs) const {
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kSummaryProcess, kDefaultOpName);
   MS_EXCEPTION_IF_NULL(session_);
   for (const auto &graph : graphs) {
 #ifndef ENABLE_SECURITY

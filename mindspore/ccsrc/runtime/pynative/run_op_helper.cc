@@ -35,6 +35,7 @@
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/profiler/profiling.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#include "runtime/profiler/profiler.h"
 
 using mindspore::profiler::ProfilerManager;
 #endif
@@ -504,6 +505,7 @@ kernel::AddressPtrList CreateKernelOutputAddress(const std::shared_ptr<OpRuntime
 // Host to Device or Device to Host
 void CopyDataToDevice(const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &input_tensors,
                       const device::DeviceContext *device_context) {
+  ProfilerRecorder profiler(ProfilerModule::kPynative, ProfilerEvent::kRunOpCopyInput, kDefaultOpName);
   MS_EXCEPTION_IF_NULL(graph);
   CopyValueNodeDataToDevice(graph, device_context);
   CopyParameterDataToDevice(graph->input_nodes(), input_tensors, device_context);
@@ -859,6 +861,7 @@ void UpdateOutputShapeForCompileInfo(const std::vector<device::DeviceAddressPtr>
 void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
                           const session::BackendOpRunInfoPtr &op_run_info,
                           std::vector<device::DeviceAddressPtr> *device_address_list) {
+  ProfilerRecorder profiler(ProfilerModule::kPynative, ProfilerEvent::kRunOpLaunch, kDefaultOpName);
   MS_LOG(DEBUG) << "Start";
   // Get input tensors without const value
   auto input_tensors = GetTensorWithoutValueMask(op_run_info);
@@ -946,6 +949,7 @@ void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
 }
 
 void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *device_context) {
+  ProfilerRecorder profiler(ProfilerModule::kPynative, ProfilerEvent::kRunOpLaunch, kDefaultOpName);
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(DEBUG) << "Start";
