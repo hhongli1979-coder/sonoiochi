@@ -25,8 +25,6 @@ from mindspore.ops._op_impl._custom_op.flash_attention.constants import L1
 from mindspore.ops._op_impl._custom_op.flash_attention.constants import UB
 from mindspore.ops._op_impl._custom_op.flash_attention.tiling_strategy.strategy import TilingStrategy
 
-set_current_compile_soc_info("Ascend910")  # 默认310
-
 
 class FlashAttentionFwd(FlashAttention):
     """The implementation of flash attention forward
