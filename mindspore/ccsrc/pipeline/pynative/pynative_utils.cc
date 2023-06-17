@@ -127,7 +127,7 @@ AnfNodePtr Common::ConvertValueSequenceToMakeTuple(const ValueNodePtr &node, con
 std::string Common::GetIdByValue(const ValuePtr &v) {
   MS_EXCEPTION_IF_NULL(v);
   if (v->isa<tensor::Tensor>()) {
-    return v->cast<tensor::TensorPtr>()->id();
+    return std::to_string(v->cast<tensor::TensorPtr>()->id());
   } else if (v->isa<stub::StubNode>()) {
     return GetIdByValue(v->cast<stub::StubNodePtr>()->WaitValue());
   } else if (v->isa<Cell>()) {
@@ -393,11 +393,13 @@ ValueNodePtr Common::CreateValueNodeByValue(const ValuePtr &v, const abstract::A
 
 tensor::TensorPtr Common::CreateFakeTensorWithoutDeviceAddress(const tensor::TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
-  auto t = std::make_shared<tensor::Tensor>(*tensor);
+  auto t = ObjectPool::GetInstance().GetObj<tensor::Tensor>(ObjType::kTensor);
+  t->set_id(tensor->id());
+  t->MetaTensor::set_shape(tensor->shape());
+  t->set_auto_grad_meta_data(tensor->auto_grad_meta_data());
   if (tensor->is_parameter()) {
     t->set_param_info(tensor->param_info());
   }
-  t->set_device_address(nullptr);
   return t;
 }
 
@@ -515,9 +517,9 @@ void Common::SetGraphInputAndWeightsInfo(const FrontendOpRunInfoPtr &op_run_info
 
 std::string PyParser::GetIdByPyObj(const py::object &obj) {
   if (py::isinstance<tensor::Tensor>(obj)) {
-    return obj.cast<tensor::TensorPtr>()->id();
+    return std::to_string(obj.cast<tensor::TensorPtr>()->id());
   } else if (IsStubTensor(obj)) {
-    return ConvertStubTensor(obj)->id();
+    return std::to_string(ConvertStubTensor(obj)->id());
   } else if (py::isinstance<Cell>(obj)) {
     return obj.cast<CellPtr>()->id();
   } else if (py::isinstance<mindspore::Type>(obj)) {

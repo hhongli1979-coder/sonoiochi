@@ -29,7 +29,7 @@
 
 namespace mindspore {
 namespace pynative {
-using TensorIdWithOpInfo = mindspore::HashMap<std::string, std::pair<std::string, size_t>>;
+using TensorIdWithOpInfo = mindspore::HashMap<size_t, std::pair<std::string, size_t>>;
 using OpInfoWithTensorObject = std::map<std::string, std::vector<std::pair<size_t, tensor::TensorPtr>>>;
 
 struct TensorReplaceInfo {

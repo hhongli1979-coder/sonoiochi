@@ -18,6 +18,7 @@
 #include <algorithm>
 #include "pipeline/pynative/grad/top_cell.h"
 #include "pipeline/pynative/pynative_utils.h"
+#include "pipeline/pynative/pynative_cache.h"
 #include "pipeline/jit/pipeline.h"
 #include "ir/cell.h"
 #include "ir/func_graph_cloner.h"
@@ -1000,7 +1001,6 @@ TopCellInfoPtr GradExecutor::GetAlreadyRunTopCell(const std::string &already_run
 
 void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &weights,
                                 const py::object &grad_position, const py::args &args) {
-  forward()->WaitForwardTask();
   MS_EXCEPTION_IF_NULL(top_input_args_info_);
   MS_LOG(DEBUG) << "GradNetInner start " << args.size() << ", cell_id " << top_input_args_info_->cell_id
                 << ", input args info ptr " << top_input_args_info_.get();
@@ -1429,7 +1429,7 @@ void GradExecutor::DoParameterReplace(const FuncGraphPtr &first_grad_fg, const G
   for (const auto &param : fir_graph_parameters) {
     auto weight_tensor = PyNativeAlgo::Common::GetTensorFromParam(param);
     if (weight_tensor != nullptr) {
-      (void)inner_graph_used_weights_set.emplace(weight_tensor->id());
+      (void)inner_graph_used_weights_set.emplace(std::to_string(weight_tensor->id()));
     }
   }
   for (const auto &weight : inner_graph_info->weight_params) {
@@ -1489,6 +1489,7 @@ void GradExecutor::ClearGradRes() {
     }
   }
   top_input_args_info_ = nullptr;
+  ObjectPool::GetInstance().Reset();
   DecreaseGradOrder();
   ClearGlobalRes();
   grad_operation_.clear();
@@ -1512,6 +1513,7 @@ void GradExecutor::ClearRes() {
   std::stack<std::pair<std::string, bool>>().swap(bprop_grad_stack_);
   std::stack<TopCellInfoPtr>().swap(high_order_stack_);
   forward_use_dynamic_shape_process_ = false;
+  ObjectPool::GetInstance().Clear();
 }
 
 void GradExecutor::AsyncClearTopCell() {
