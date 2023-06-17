@@ -139,12 +139,19 @@ class FlashAttention(nn.Cell):
         :return: o          [bsz, head_num, seq_len, head_dim]
         """
         q = self.scale_mul(q, self.scale_factor)
-        bsz, head_num, seq_len, _ = q.shape
+        bsz, head_num, seq_len, head_dim = q.shape
 
         drop_mask_bits = self.drop_gen_mask((bsz, head_num, seq_len, seq_len), self.keep_prob)
         ones = self.fill_v2((bsz, head_num, seq_len, seq_len), self.tensor_one)
         ones = self.depend(ones, q)
         drop_mask = self.do_dropout(ones, drop_mask_bits, self.keep_prob)
-
-        o, _, _ = self.flash_attention(q, k, v, self.dim_mask, attn_mask, drop_mask, alibi_mask)
+        if head_dim % 16 != 0:
+            padding_size = 16 - head_dim % 16
+            q = mnp.pad(q, ((0, 0), (0, 0), (0, 0), (0, padding_size)), constant_values=0)
+            k = mnp.pad(k, ((0, 0), (0, 0), (0, 0), (0, padding_size)), constant_values=0)
+            v = mnp.pad(v, ((0, 0), (0, 0), (0, 0), (0, padding_size)), constant_values=0)
+            o, _, _ = self.flash_attention(q, k, v, self.dim_mask, attn_mask, drop_mask, alibi_mask)
+            o = ops.slice(o, [0, 0, 0, 0], [batch_size, self.head_num, Nq, d])
+        else:
+            o, _, _ = self.flash_attention(q, k, v, self.dim_mask, attn_mask, drop_mask, alibi_mask)
         return o
