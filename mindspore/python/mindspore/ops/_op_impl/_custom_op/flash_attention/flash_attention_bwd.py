@@ -14,7 +14,6 @@
 # ============================================================================
 """The backward tik ops of flash attention"""
 from tbe import tik
-from tbe.common.platform import set_current_compile_soc_info
 
 from mindspore.ops._op_impl._custom_op.flash_attention.tiling_strategy.strategy import TilingStrategy
 from mindspore.ops._op_impl._custom_op.flash_attention.attention import FlashAttention
@@ -24,8 +23,6 @@ from mindspore.ops._op_impl._custom_op.flash_attention.constants import INT32
 from mindspore.ops._op_impl._custom_op.flash_attention.constants import GM
 from mindspore.ops._op_impl._custom_op.flash_attention.constants import L1
 from mindspore.ops._op_impl._custom_op.flash_attention.constants import UB
-
-set_current_compile_soc_info("Ascend910")  # 默认310
 
 
 class FlashAttentionBwd(FlashAttention):

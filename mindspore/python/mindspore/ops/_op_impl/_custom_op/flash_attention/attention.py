@@ -20,7 +20,6 @@ from functools import partial
 import te.platform as tbe_platform
 from tbe import tik
 from tbe.common.platform import get_soc_spec
-from tbe.common.platform import set_current_compile_soc_info
 
 from mindspore.ops._op_impl._custom_op.flash_attention.constants import FP16
 from mindspore.ops._op_impl._custom_op.flash_attention.constants import GM
@@ -31,8 +30,6 @@ from mindspore.ops._op_impl._custom_op.flash_attention.tik_ops_utils import TikO
 from mindspore.ops._op_impl._custom_op.flash_attention.tiling_strategy.strategy import TilingPara
 from mindspore.ops._op_impl._custom_op.flash_attention.tiling_strategy.strategy import TilingStrategy
 from mindspore.ops._op_impl._custom_op.flash_attention.tiling_strategy.xunfei_tiling import XunfeiTiling
-
-set_current_compile_soc_info("Ascend910")  # 默认310
 
 
 class FlashAttention(metaclass=ABCMeta):
