@@ -17,12 +17,12 @@ A FlashAttention Layer.
 """
 import math
 
-from mindspore.common.tensor import Tensor
-from mindspore.common import dtype as mstype
-from mindspore import ops
-from mindspore.nn.cell import Cell
 import mindspore.numpy as mnp
-from mindspore.ops.operations.flash_attention_ops import FlashAttentionPrimitive
+from mindspore import ops
+from mindspore.common import dtype as mstype
+from mindspore.common.tensor import Tensor
+from mindspore.nn.cell import Cell
+from mindspore.ops._op_impl._custom_op.flash_attention.flash_attention_impl import get_flash_attention
 
 __all__ = ['FlashAttention']
 
@@ -93,7 +93,8 @@ class FlashAttention(Cell):
                  mp=1,
                  ):
         super(FlashAttention, self).__init__()
-        self.flash_attention = FlashAttentionPrimitive(
+
+        self.flash_attention = get_flash_attention(
             prev_block_num=prev_block_num,
             next_block_num=next_block_num,
             tiling_stgy_name=tiling_stgy_name
