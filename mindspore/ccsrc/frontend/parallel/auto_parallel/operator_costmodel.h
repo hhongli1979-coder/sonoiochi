@@ -222,6 +222,7 @@ using IsFiniteCost = CastCost;
 using RintCost = CastCost;
 using GammaCost = CastCost;
 using LinSpaceCost = CastCost;
+using PadCost = CastCost;
 
 class SqrtCost : public CastCost {
  public:
