@@ -15,11 +15,12 @@
 """The impl of flash attention"""
 from __future__ import absolute_import
 
+from mindspore.ops import Custom
 from mindspore.ops import DataType
 from mindspore.ops import TBERegOp
-from mindspore.ops import op_info_register
 from mindspore.ops._op_impl._custom_op.flash_attention.flash_attention_bwd import flash_attention_grad
 from mindspore.ops._op_impl._custom_op.flash_attention.flash_attention_fwd import flash_attention
+from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
 
 KERNEL_NAME = "flash_attention"
 
@@ -30,7 +31,7 @@ cus_flash_atten_op_info = TBERegOp("FlashAttentionPrimitive") \
     .binfile_name("flash_attention.so") \
     .compute_cost(10) \
     .kernel_name(KERNEL_NAME) \
-    .attr("prev_block_num", "required", "int", "all", "65536")\
+    .attr("prev_block_num", "required", "int", "all", "65536") \
     .attr("next_block_num", "required", "int", "all", "65536") \
     .attr("tiling_stgy_name", "required", "str", "all", "xunfei") \
     .input(0, "q", False, "required", "all") \
@@ -55,15 +56,14 @@ cus_flash_atten_op_info = TBERegOp("FlashAttentionPrimitive") \
                   DataType.F16_Default) \
     .get_op_info()
 
-
-# Binding kernel info with the kernel implementation.
-@op_info_register(cus_flash_atten_op_info)
-def flash_attention_impl(query, key, value, dim_mask, attn_mask, dropout_mask, alibi_mask, y, l,
-                         m, prev_block_num, next_block_num, tiling_stgy_name):
-    flash_attention(query, key, value, dim_mask, attn_mask, dropout_mask, alibi_mask,
-                    y, l, m, prev_block_num, next_block_num,
-                    kernel_name=KERNEL_NAME,
-                    tiling_stgy_name=tiling_stgy_name)
+# # Binding kernel info with the kernel implementation.
+# @op_info_register(cus_flash_atten_op_info)
+# def flash_attention_impl(query, key, value, dim_mask, attn_mask, dropout_mask, alibi_mask, y, l,
+#                          m, prev_block_num, next_block_num, tiling_stgy_name):
+#     flash_attention(query, key, value, dim_mask, attn_mask, dropout_mask, alibi_mask,
+#                     y, l, m, prev_block_num, next_block_num,
+#                     kernel_name=KERNEL_NAME,
+#                     tiling_stgy_name=tiling_stgy_name)
 
 
 GRAD_KERNEL_NAME = "flash_attention_grad"
@@ -75,9 +75,9 @@ cus_flash_atten_grad_op_info = TBERegOp("FlashAttentionGradPrimitive") \
     .binfile_name("flash_attention_grad.so") \
     .compute_cost(10) \
     .kernel_name(GRAD_KERNEL_NAME) \
-    .attr("prev_block_num", "required", "int", "all", "65536")\
-    .attr("next_block_num", "required", "int", "all", "65536")\
-    .attr("tiling_stgy_name", "required", "str", "all", "xunfei")\
+    .attr("prev_block_num", "required", "int", "all", "65536") \
+    .attr("next_block_num", "required", "int", "all", "65536") \
+    .attr("tiling_stgy_name", "required", "str", "all", "xunfei") \
     .input(0, "q", False, "required", "all") \
     .input(1, "k", False, "required", "all") \
     .input(2, "v", False, "required", "all") \
@@ -109,12 +109,73 @@ cus_flash_atten_grad_op_info = TBERegOp("FlashAttentionGradPrimitive") \
     .get_op_info()
 
 
-# Binding kernel info with the kernel implementation.
-@op_info_register(cus_flash_atten_grad_op_info)
-def flash_attention_grad_impl(q, k, v, o, dout, l, m, dim_mask, attn_mask, dropout_mask, alibi_mask,
-                              dq, dk, dv, prev_block_num,
-                              next_block_num, tiling_stgy_name="xunfei"):
-    flash_attention_grad(q, k, v, o, dout, l, m, dim_mask, attn_mask, dropout_mask, alibi_mask,
-                         dq, dk, dv, prev_block_num,
-                         next_block_num, kernel_name=GRAD_KERNEL_NAME,
-                         tiling_stgy_name=tiling_stgy_name)
+# # Binding kernel info with the kernel implementation.
+# @op_info_register(cus_flash_atten_grad_op_info)
+# def flash_attention_grad_impl(q, k, v, o, dout, l, m, dim_mask, attn_mask, dropout_mask, alibi_mask,
+#                               dq, dk, dv, prev_block_num,
+#                               next_block_num, tiling_stgy_name="xunfei"):
+#     flash_attention_grad(q, k, v, o, dout, l, m, dim_mask, attn_mask, dropout_mask, alibi_mask,
+#                          dq, dk, dv, prev_block_num,
+#                          next_block_num, kernel_name=GRAD_KERNEL_NAME,
+#                          tiling_stgy_name=tiling_stgy_name)
+
+
+def get_flash_attention_grad(prev_block_num=65536, next_block_num=65536, tiling_stgy_name='xunfei'):
+    """get flash attention grad"""
+    def infer_shape(q_shape, k_shape, v_shape, o_shape, do_shape, l_shape, m_shape,
+                    dim_mask_shape, att_mask_shape, dropout_mask_shape, alibi_mask_shape):
+        return q_shape, k_shape, v_shape
+
+    def infer_dtype(q_dtype, k_dtype, v_dtype, o_dytpe, do_dtype, l_dtype, m_dtype,
+                    dim_mask_dtype, attn_mask_dtype, dropout_mask_dtype, alibi_mask_type):
+        return q_dtype, k_dtype, v_dtype
+
+    fa_grad = Custom(flash_attention_grad, out_shape=infer_shape,
+                     out_dtype=infer_dtype, func_type="tbe", reg_info=cus_flash_atten_grad_op_info)
+    fa_grad.add_prim_attr("prev_block_num", prev_block_num)
+    fa_grad.add_prim_attr("next_block_num", next_block_num)
+    fa_grad.add_prim_attr("tiling_stgy_name", tiling_stgy_name)
+    fa_grad.init_prim_io_names(
+        inputs=["q", "k", "v", "o", "do", "l", "m", "dim_mask", "attn_mask", "dropout_mask", "alibi_mask"],
+        outputs=["dq", "dk", "dv"]
+    )
+
+    def bprop(q, k, v, dim_mask, attn_mask, dropout_mask, alibi_mask, out, douts):
+        o, l, m = out
+        dout, _, _ = douts
+        dq, dk, dv = fa_grad(q, k, v, o, dout, l, m, dim_mask, attn_mask, dropout_mask, alibi_mask)
+        return dq, dk, dv, zeros_like(dim_mask), zeros_like(attn_mask), \
+            zeros_like(dropout_mask), zeros_like(alibi_mask)
+
+    return bprop
+
+
+def get_flash_attention(prev_block_num=65536, next_block_num=65536, tiling_stgy_name='xunfei'):
+    """get_flash_attention"""
+
+    def infer_shape(q_shape, k_shape, v_shape, dim_mask_shape, attn_mask_shape=None,
+                    dropout_mask_shape=None, alibi_mask_shape=None):
+        """infer shape"""
+        b, h, N, _ = q_shape
+        l_shape = (b, h, N)
+        m_shape = (b, h, N)
+        return q_shape, l_shape, m_shape
+
+    def infer_dtype(q_dtype, k_dtype, v_dtype, dim_mask_dtype, attn_mask_dtype=None,
+                    dropout_mask_dtype=None, alibi_mask_type=None):
+        """infer type"""
+        return q_dtype, q_dtype, q_dtype
+
+    fa_grad = get_flash_attention_grad(prev_block_num, next_block_num, tiling_stgy_name)
+    fa_forward = Custom(flash_attention, out_shape=infer_shape,
+                        out_dtype=infer_dtype, func_type="tbe", bprop=fa_grad,
+                        reg_info=cus_flash_atten_op_info)
+    fa_forward.add_prim_attr("prev_block_num", prev_block_num)
+    fa_forward.add_prim_attr("next_block_num", next_block_num)
+    fa_forward.add_prim_attr("tiling_stgy_name", tiling_stgy_name)
+    fa_forward.init_prim_io_names(
+        inputs=["q", "k", "v", "dim_mask", "attn_mask", "dropout_mask", "alibi_mask"],
+        outputs=["y", "l", "m"]
+    )
+
+    return fa_forward

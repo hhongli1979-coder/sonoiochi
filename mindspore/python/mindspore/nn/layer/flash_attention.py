@@ -17,12 +17,12 @@ A FlashAttention Layer.
 """
 import math
 
-from mindspore.common.tensor import Tensor
-from mindspore.common import dtype as mstype
-from mindspore import ops
-from mindspore.nn.cell import Cell
 import mindspore.numpy as mnp
-from mindspore.ops.operations.flash_attention_ops import FlashAttentionPrimitive
+from mindspore import ops
+from mindspore.common import dtype as mstype
+from mindspore.common.tensor import Tensor
+from mindspore.nn.cell import Cell
+from mindspore.ops._op_impl._custom_op.flash_attention.flash_attention_impl import get_flash_attention
 
 __all__ = ['FlashAttention']
 
@@ -50,6 +50,11 @@ class FlashAttention(Cell):
             Default 1.
         mp(int): model parallel.
             Default 1.
+        have_attention_mask_batch(bool): indicates whether attention_mask contains the batch dimension.
+            Default True
+        alibi(bool): This parameter indicates whether the flashattention supports the Alibi.
+            Default: False
+
 
     Inputs:
       - **q** (Tensor) - Tensor query (:class:`mstype.fp16` [batch_size, head_num, seq_length, head_dim])
@@ -91,9 +96,12 @@ class FlashAttention(Cell):
                  tiling_stgy_name="xunfei",
                  dp=1,
                  mp=1,
+                 have_attention_mask_batch=False,
+                 alibi=False
                  ):
         super(FlashAttention, self).__init__()
-        self.flash_attention = FlashAttentionPrimitive(
+
+        self.flash_attention = get_flash_attention(
             prev_block_num=prev_block_num,
             next_block_num=next_block_num,
             tiling_stgy_name=tiling_stgy_name
@@ -104,6 +112,8 @@ class FlashAttention(Cell):
         self.dim_mask = Tensor([1 for _ in range(head_dim)], dtype=mstype.int8)
         self.scale_mul = ops.Mul().shard(((dp, mp, 1, 1), (1,)))
         self.dropout_rate = dropout_rate
+        self.have_attention_mask_batch = have_attention_mask_batch
+        self.alibi = alibi
         if self.dropout_rate > 1e-5:
             self.keep_prob = Tensor(1 - self.dropout_rate, dtype=mstype.float16)
             self.fill_v2 = ops.FillV2().shard(((dp, mp, 1, 1), ()))
@@ -132,6 +142,36 @@ class FlashAttention(Cell):
                 (1,),  # dim_mask
             )
         self.flash_attention.shard(shard_stgy)
+        dp = shard_stgy[0][0]
+        mp = shard_stgy[0][1]
+        self.flash_attention.add_prim_attr("dev_matrix_shape", [dp, mp, 1, 1])
+        inputs_tensor_map = [
+            [3, 2, 1, 0],
+            [3, 2, 1, 0],
+            [3, 2, 1, 0],
+            [-1, ]
+        ]
+        if self.have_attention_mask_batch:
+            inputs_tensor_map.append([3, 1, 0])
+        else:
+            inputs_tensor_map.append([-1, 1, 0])
+
+        # dropout_mask
+        if self.dropout_rate > 1e-5:
+            inputs_tensor_map.append([3, 2, 1, 0])
+
+        if self.alibi:
+            inputs_tensor_map.append([3, 2, 1, 0])
+
+        self.flash_attention.add_prim_attr("inputs_tensor_map", inputs_tensor_map)
+
+        self.flash_attention.add_prim_attr("out puts_tensor_map", [
+            [3, 2, 1, 0],  # 0
+            [3, 2, 1],  # L
+            [3, 2, 1]  # M
+        ])
+        self.flash_attention.add_prim_attr("as_loss_divisor", 0)    # TODO:
+        self.flash_attention.add_prim_attr("empty_mirror_ops", 1)
 
     def construct(self, q, k, v, attn_mask=None, alibi_mask=None):
         """FlashAttention forward
@@ -152,7 +192,8 @@ class FlashAttention(Cell):
                 "If different head_num are used, users need to change themselves to be same by tile.")
         if self.dropout_rate > 1e-5:
             drop_mask_bits = self.drop_gen_mask((bsz, head_num, seq_len, seq_len), self.keep_prob)
-            ones = self.fill_v2((bsz, head_num, seq_len, seq_len), self.tensor_one)
+            tensor_shape = Tensor((bsz, head_num, seq_len, seq_len), mstype.int32)
+            ones = self.fill_v2(tensor_shape, self.tensor_one)
             ones = self.depend(ones, q)
             drop_mask = self.do_dropout(ones, drop_mask_bits, self.keep_prob)
         else:
