@@ -85,8 +85,11 @@ static inline void PReluFp164x32(const float16_t *in, float16_t *out, const floa
 }
 #endif
 
-void PReluFp16(const float16_t *input, float16_t *output, const float16_t *slope, int start, int end, int channel) {
+void PReluFp16(const void *input_data, void *output_data, const void *slope_data, int start, int end, int channel) {
   int i = start;
+  const float16_t *input = (const float16_t *)input_data;
+  float16_t *output = (float16_t *)output_data;
+  const float16_t *slope = (const float16_t *)slope_data;
 #ifdef ENABLE_ARM64
   for (; i <= end - C4NUM; i += C4NUM) {
     const float16_t *cur_in = input + i * channel;
@@ -128,11 +131,13 @@ void PReluFp16(const float16_t *input, float16_t *output, const float16_t *slope
   }
 }
 
-void PReluShareChannelFp16(const float16_t *input, float16_t *output, float16_t slope, int start, int end) {
+void PReluShareChannelFp16(const void *input_data, void *output_data, float slope, int start, int end) {
   int i = start;
+  const float16_t *input = (const float16_t *)input_data;
+  float16_t *output = (float16_t *)output_data;
 #ifdef ENABLE_NEON
   float16x8_t zero_data = vdupq_n_f16(0);
-  float16x8_t slope_data = vdupq_n_f16(slope);
+  float16x8_t slope_data = vdupq_n_f16((float16_t)slope);
   for (; i <= end - C8NUM; i += C8NUM) {
     float16x8_t src_tmp = vld1q_f16(input + i);
     float16x8_t mul_tmp = vmulq_f16(src_tmp, slope_data);
@@ -141,6 +146,6 @@ void PReluShareChannelFp16(const float16_t *input, float16_t *output, float16_t 
   }
 #endif
   for (; i < end; i++) {
-    output[i] = input[i] > 0 ? input[i] : input[i] * slope;
+    output[i] = input[i] > 0 ? input[i] : input[i] * (float16_t)slope;
   }
 }
