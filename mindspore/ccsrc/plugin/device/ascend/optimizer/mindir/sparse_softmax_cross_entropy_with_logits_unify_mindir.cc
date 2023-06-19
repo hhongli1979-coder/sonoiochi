@@ -102,6 +102,16 @@ void GetDepthAndBatchSizeFromSparseSoftmaxNode(const AnfNodePtr &sparse_softmax_
   }
   *batch_size = std::accumulate(labels_shape.begin(), labels_shape.end(), 1, std::multiplies<int64_t>());
 }
+
+void SetNodeWithSparseSoftmaxNodeShape(const AnfNodePtr &sparse_softmax_node, const CNodePtr &new_node) {
+  int64_t batch_size;
+  int64_t depth;
+  GetDepthAndBatchSizeFromSparseSoftmaxNode(sparse_softmax_node, &batch_size, &depth);
+  auto is_dynamic = common::AnfAlgo::IsDynamicShape(sparse_softmax_node);
+  ShapeVector shape = is_dynamic ? ShapeVector{-1, depth} : ShapeVector{batch_size, depth};
+  common::AnfAlgo::SetOutputInferTypeAndShape({kNumberTypeFloat32}, {shape}, new_node.get());
+}
+
 CNodePtr CreateOneHot(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_node, const PatternProcessPass &pass,
                       bool is_convert_const_to_attr = false) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -606,12 +616,7 @@ const AnfNodePtr GradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIR::Process(con
   auto new_depend = graph->NewCNode(inputs);
   (void)manager->Replace(sparse_softmax_node_grad, new_depend);
 
-  int64_t batch_size;
-  int64_t depth;
-  GetDepthAndBatchSizeFromSparseSoftmaxNode(sparse_softmax_node, &batch_size, &depth);
-  auto is_dynamic = common::AnfAlgo::IsDynamicShape(sparse_softmax_node);
-  ShapeVector shape = is_dynamic ? ShapeVector{-1, depth} : ShapeVector{batch_size, depth};
-  common::AnfAlgo::SetOutputInferTypeAndShape({kNumberTypeFloat32}, {shape}, new_mul_node.get());
+  SetNodeWithSparseSoftmaxNodeShape(sparse_softmax_node, new_mul_node);
 
   auto logits_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(sparse_softmax_node, 0UL);
   // Reshape 1D result to multi-dim result.
@@ -790,12 +795,7 @@ const AnfNodePtr PynativeGradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIRV2::P
   new_mul_node->set_scope(mul_node->scope());
   new_mul_node->set_abstract(mul_node->abstract());
 
-  int64_t batch_size;
-  int64_t depth;
-  GetDepthAndBatchSizeFromSparseSoftmaxNode(sparse_softmax_node, &batch_size, &depth);
-  auto is_dynamic = common::AnfAlgo::IsDynamicShape(sparse_softmax_node);
-  ShapeVector shape = is_dynamic ? ShapeVector{-1, depth} : ShapeVector{batch_size, depth};
-  common::AnfAlgo::SetOutputInferTypeAndShape({kNumberTypeFloat32}, {shape}, new_mul_node.get());
+  SetNodeWithSparseSoftmaxNodeShape(sparse_softmax_node, new_mul_node);
 
   // Reshape 1D result to multi-dim result.
   auto logits_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(sparse_softmax_node, 0UL);
