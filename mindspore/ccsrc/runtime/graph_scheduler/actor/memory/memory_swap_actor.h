@@ -18,6 +18,7 @@
 #define MINDSPORE_SWAP_OUT_ACTOR_H
 
 #include <memory>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -46,18 +47,22 @@ class MemorySwapActor : public AbstractActor {
   }
   ~MemorySwapActor() override = default;
 
+  void AddDependencyStream(size_t dependency_stream_id);
+
  protected:
   void Run(OpContext<DeviceTensor> *context) override;
   void FetchRealParameters(OpContext<DeviceTensor> *context);
 
  private:
   void AllocDeviceContinuousMem(const std::vector<DeviceTensor *> &device_tensors);
-  static void Swap(device::StorageType to, const std::vector<DeviceTensor *> &device_tensors);
+  void Swap(device::StorageType to, const std::vector<DeviceTensor *> &device_tensors);
   void UpdateDeviceTensors(OpContext<DeviceTensor> *context);
   std::vector<DeviceTensor *> GetDeviceTensors(const std::vector<size_t> &indexes);
 
  protected:
   size_t stream_id_;
+  std::set<size_t> dependency_stream_id_;
+  std::vector<DeviceEventPtr> dependency_event_;
   std::vector<DeviceTensor *> device_tensors_to_swap_;
   std::vector<std::pair<device::SwapActionType, vector<size_t>>> swap_actions_;
   std::vector<DeviceTensor *> real_parameters_;

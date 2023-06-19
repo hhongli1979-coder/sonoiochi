@@ -88,6 +88,7 @@ class BACKEND_EXPORT SwapManager {
   // Swapping and swappable tensors
   void AddSwappableTensor(const DeviceAddressPtr &device_address);
   void AddSwappingTensor(const DeviceAddress *device_address);
+  size_t GetSwapStreamId() { return stream_id_; }
 
   void SetSwappableBeforeMemAllocate(const std::vector<DeviceAddress *> &inputs,
                                      const std::vector<DeviceAddress *> &outputs);
@@ -102,8 +103,8 @@ class BACKEND_EXPORT SwapManager {
   bool EnoughFileSpace(const size_t &size);
 
   template <class Input, class Output>
-  bool TryAllocate(std::queue<const DeviceAddress *> queue, const Input &input,
-                   Output (SwapManager::*allocate_func)(const Input &), const std::function<bool(Output)> &success,
+  bool TryAllocate(const Input &input, Output (SwapManager::*allocate_func)(const Input &),
+                   const std::function<bool(Output)> &success, std::queue<const DeviceAddress *> *queue,
                    Output *output);
   template <class Input, class Output>
   bool SwapOutTemp(const std::pair<DeviceAddressStatus, StorageType> &swap_type, size_t total_size, const Input &input,

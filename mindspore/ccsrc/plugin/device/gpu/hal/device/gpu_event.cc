@@ -16,6 +16,7 @@
 
 #include "plugin/device/gpu/hal/device/gpu_event.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
+#include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 
 namespace mindspore::device::gpu {
 GpuEvent::GpuEvent() {
@@ -40,11 +41,16 @@ void GpuEvent::RecordEvent() {
   MS_EXCEPTION_IF_NULL(record_stream_);
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaEventRecord(event_, record_stream_), "cudaEventRecord failed");
   need_wait_ = true;
+  need_sync_ = true;
 }
 
 void GpuEvent::SyncEvent() {
+  if (!need_sync_) {
+    return;
+  }
   MS_EXCEPTION_IF_NULL(event_);
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaEventSynchronize(event_), "cudaEventSynchronize failed");
+  need_sync_ = false;
 }
 
 void GpuEvent::ElapsedTime(float *cost_time, const DeviceEvent *other) {
@@ -56,5 +62,19 @@ void GpuEvent::ElapsedTime(float *cost_time, const DeviceEvent *other) {
                                      "cudaEventElapsedTime failed");
 }
 
+void GpuEvent::set_wait_stream(size_t stream_id) {
+  const auto stream = GPUDeviceManager::GetInstance().GetStream(stream_id);
+  MS_EXCEPTION_IF_NULL(stream);
+  wait_stream_ = reinterpret_cast<cudaStream_t>(stream);
+}
+
+void GpuEvent::set_record_stream(size_t stream_id) {
+  const auto stream = GPUDeviceManager::GetInstance().GetStream(stream_id);
+  MS_EXCEPTION_IF_NULL(stream);
+  record_stream_ = reinterpret_cast<cudaStream_t>(stream);
+}
+
 bool GpuEvent::NeedWait() { return need_wait_; }
+
+bool GpuEvent::NeedSync() { return need_sync_; }
 }  // namespace mindspore::device::gpu

@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_ASCEND_EVENT_H
 #define MINDSPORE_ASCEND_EVENT_H
 
+#include <cstdio>
 #include "runtime/base.h"
 #include "ir/device_event.h"
 
@@ -30,15 +31,19 @@ class AscendEvent : public DeviceEvent {
   void RecordEvent() override;
   bool NeedWait() override;
   void SyncEvent() override;
+  bool NeedSync() override;
   void ElapsedTime(float *cost_time, const DeviceEvent *other) override;
   void set_wait_stream(rtStream_t wait_stream) override { wait_stream_ = wait_stream; }
   void set_record_stream(rtStream_t record_stream) override { record_stream_ = record_stream; }
+  void set_wait_stream(size_t stream) override;
+  void set_record_stream(size_t stream) override;
 
  protected:
   rtEvent_t event_{nullptr};
   rtStream_t wait_stream_{nullptr};
   rtStream_t record_stream_{nullptr};
   bool need_wait_{false};
+  bool need_sync_{false};
 };
 
 class AscendTimeEvent : public AscendEvent {

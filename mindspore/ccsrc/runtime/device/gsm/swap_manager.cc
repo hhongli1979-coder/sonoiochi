@@ -155,26 +155,28 @@ SwapManager::SwapManager(size_t stream_id, mindspore::device::DynamicMemPoolBest
 }
 
 template <class Input, class Output>
-bool SwapManager::TryAllocate(std::queue<const DeviceAddress *> queue, const Input &input,
-                              Output (SwapManager::*allocate_func)(const Input &),
-                              const std::function<bool(Output)> &success, Output *output) {
+bool SwapManager::TryAllocate(const Input &input, Output (SwapManager::*allocate_func)(const Input &),
+                              const std::function<bool(Output)> &success, std::queue<const DeviceAddress *> *queue,
+                              Output *output) {
   MS_EXCEPTION_IF_NULL(allocate_func);
+  MS_EXCEPTION_IF_NULL(queue);
   MS_EXCEPTION_IF_NULL(output);
   (*output) = (this->*allocate_func)(input);
   if (success(*output)) {
     return true;
   }
   // Wait swapping tensors.
-  while (!queue.empty()) {
-    const auto &front = queue.front();
+  while (!queue->empty()) {
+    const auto &front = queue->front();
     MS_EXCEPTION_IF_NULL(front);
     if (front->Wait()) {
       (*output) = (this->*allocate_func)(input);
       if (success(*output)) {
+        queue->pop();
         return true;
       }
     }
-    queue.pop();
+    queue->pop();
   }
   return false;
 }
@@ -195,7 +197,7 @@ bool SwapManager::SwapOutTemp(const std::pair<DeviceAddressStatus, StorageType> 
     if (candidate->status() == DeviceAddressStatus::kInDevice && candidate->GetPtr() == nullptr) {
       return false;
     }
-    candidate->MoveTo(swap_out_to, false, kDefaultStreamIndex);
+    candidate->MoveTo(swap_out_to, false, stream_id_);
     (*output) = (this->*allocate_func)(input);
     return success(*output);
   };
@@ -222,7 +224,7 @@ void *SwapManager::AllocDeviceMemory(size_t size) {
   void *(SwapManager::*allocate_func)(const size_t &) = &SwapManager::AllocDeviceMemorySimply;
   std::function<bool(void *)> success = [](void *ptr) { return ptr != nullptr; };
   std::lock_guard<std::mutex> lock(swapping_tensors_device_mutex_);
-  if (!TryAllocate(swapping_tensors_device_, size, allocate_func, success, &ret) &&
+  if (!TryAllocate(size, allocate_func, success, &swapping_tensors_device_, &ret) &&
       !SwapOutTemp(std::make_pair(DeviceAddressStatus::kInDevice, StorageType::kHost), size, size, allocate_func,
                    success, &ret)) {
     MS_LOG(WARNING) << "Allocate device memory failed, size: " << size;
@@ -241,7 +243,7 @@ std::vector<void *> SwapManager::AllocDeviceContinuousMem(const std::vector<size
     &SwapManager::AllocDeviceContinuousMemSimply;
   std::function<bool(std::vector<void *>)> success = [](const std::vector<void *> &ptrs) { return !ptrs.empty(); };
   std::lock_guard<std::mutex> lock(swapping_tensors_device_mutex_);
-  if (!TryAllocate(swapping_tensors_device_, size_list, allocate_func, success, &ret)) {
+  if (!TryAllocate(size_list, allocate_func, success, &swapping_tensors_device_, &ret)) {
     const size_t total_size = std::accumulate(size_list.begin(), size_list.end(), size_t(1), std::multiplies<>());
     if (!SwapOutTemp(std::make_pair(DeviceAddressStatus::kInDevice, StorageType::kHost), total_size, size_list,
                      allocate_func, success, &ret)) {
@@ -266,7 +268,7 @@ void *SwapManager::AllocHostMemory(size_t size) {
   void *(SwapManager::*allocate_func)(const size_t &) = &SwapManager::AllocHostMemorySimply;
   std::function<bool(void *)> success = [](void *ptr) { return ptr != nullptr; };
   std::lock_guard<std::mutex> lock(swapping_tensors_host_mutex_);
-  if (!TryAllocate(swapping_tensors_host_, size, allocate_func, success, &ret) &&
+  if (!TryAllocate(size, allocate_func, success, &swapping_tensors_host_, &ret) &&
       !SwapOutTemp(std::make_pair(DeviceAddressStatus::kInHost, StorageType::kFile), size, size, allocate_func, success,
                    &ret)) {
     MS_LOG(WARNING) << "Allocate host memory failed, size: " << size;
@@ -286,7 +288,7 @@ bool SwapManager::CreateFile(const std::string &file_name, size_t file_size) {
   {
     std::lock_guard<std::mutex> lock(swapping_tensors_file_mutex_);
     bool enough = false;
-    if (!TryAllocate(swapping_tensors_file_, file_size, allocate_func, success, &enough)) {
+    if (!TryAllocate(file_size, allocate_func, success, &swapping_tensors_file_, &enough)) {
       MS_LOG(WARNING) << "There is no enough disk space for creating file, size: " << file_size;
       return false;
     }
@@ -359,11 +361,15 @@ void SwapManager::AddSwappingTensor(const mindspore::device::DeviceAddress *devi
 void SwapManager::SetSwappableBeforeMemAllocate(const std::vector<DeviceAddress *> &inputs,
                                                 const std::vector<DeviceAddress *> &outputs) {
   for (const auto &device_address : inputs) {
-    MS_EXCEPTION_IF_NULL(device_address);
+    if (device_address == nullptr) {
+      continue;
+    }
     device_address->set_swappable(false);
   }
   for (const auto &device_address : outputs) {
-    MS_EXCEPTION_IF_NULL(device_address);
+    if (device_address == nullptr) {
+      continue;
+    }
     device_address->set_swappable(false);
   }
 }
@@ -372,11 +378,15 @@ void SwapManager::SetSwappableBeforeMemFree(const std::vector<DeviceAddress *> &
                                             const std::vector<DeviceAddress *> &outputs,
                                             const mindspore::device::KernelInfo *kernel_info) {
   for (const auto &device_address : inputs) {
-    MS_EXCEPTION_IF_NULL(device_address);
+    if (device_address == nullptr) {
+      continue;
+    }
     device_address->set_swappable(true);
   }
   for (const auto &device_address : outputs) {
-    MS_EXCEPTION_IF_NULL(device_address);
+    if (device_address == nullptr) {
+      continue;
+    }
     device_address->set_swappable(true);
   }
   for (const auto &out_in : kernel_info->out_in_ref_map()) {

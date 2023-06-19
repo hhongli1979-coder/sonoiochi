@@ -279,6 +279,9 @@ void MemSwapScheduler::BuildSwapActorForGraph(const KernelGraphPtr &graph, const
   MS_LOG(INFO) << "Graph " << graph->graph_id() << ": " << swap_strategy->GetStatisticInfo();
   graph_strategy_map_[graph->graph_id()] = swap_strategy;
   AddSwappableTensors(device_context, swap_strategy, graph);
+  const auto &swap_manager = device_context->device_res_manager_->swap_manager();
+  MS_EXCEPTION_IF_NULL(swap_manager);
+  const auto swap_stream_id = swap_manager->GetSwapStreamId();
 
   if (swap_strategy->actions_.empty()) {
     return;
@@ -300,7 +303,7 @@ void MemSwapScheduler::BuildSwapActorForGraph(const KernelGraphPtr &graph, const
     GenActionIndexList(tensors_id_index_map, iter.second, swap_strategy, &actor_actions);
 
     const string swap_actor_name = kMemSwapActorNamePrefix + std::to_string(swap_actor_num++);
-    auto swap_actor = std::make_shared<MemorySwapActor>(swap_actor_name, recorder_aid_, kDefaultStreamIndex,
+    auto swap_actor = std::make_shared<MemorySwapActor>(swap_actor_name, recorder_aid_, swap_stream_id,
                                                         fixed_device_address, device_context, actor_actions);
     actors->emplace_back(swap_actor);
     // Link data arrow from EntranceActor to MemorySwapActor later in Link
@@ -389,6 +392,20 @@ void MemSwapScheduler::Link(const GraphCompilerInfo &graph_compiler_info, ActorS
       const auto to_actor = GetActorForLink(link->to_, strategy, graph, parser, actor_set);
       MS_EXCEPTION_IF_NULL(to_actor);
       SchedulerHelper::AddControlArrow(from_actor, to_actor);
+      const auto from_kernel_actor = dynamic_cast<KernelActor *>(from_actor);
+      const auto to_swap_actor = dynamic_cast<MemorySwapActor *>(to_actor);
+      if (from_kernel_actor == nullptr || to_swap_actor == nullptr) {
+        continue;
+      }
+      auto kernel = from_kernel_actor->kernel();
+      if (kernel == nullptr) {
+        continue;
+      }
+      auto kernel_info = dynamic_cast<KernelInfo *>(kernel->kernel_info());
+      if (kernel_info == nullptr) {
+        continue;
+      }
+      to_swap_actor->AddDependencyStream(kernel_info->stream_id());
     }
     ControlActor *source_actor = nullptr;
     if (parser->IsCallInputKernelGraph(graph.get())) {

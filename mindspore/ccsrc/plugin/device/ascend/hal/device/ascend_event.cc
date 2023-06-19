@@ -19,6 +19,7 @@
 #include "runtime/event.h"
 #include "runtime/stream.h"
 #include "utils/log_adapter.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 namespace mindspore::device::ascend {
 AscendEvent::AscendEvent() {
@@ -56,6 +57,7 @@ void AscendEvent::RecordEvent() {
     MS_LOG(EXCEPTION) << "rtEventRecord failed, ret:" << ret;
   }
   need_wait_ = true;
+  need_sync_ = true;
 }
 
 void AscendEvent::WaitEvent() {
@@ -73,11 +75,15 @@ void AscendEvent::WaitEvent() {
 }
 
 void AscendEvent::SyncEvent() {
+  if (!need_sync_) {
+    return;
+  }
   MS_EXCEPTION_IF_NULL(event_);
   auto ret = rtEventSynchronize(event_);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "rtEventSynchronize failed, ret:" << ret;
   }
+  need_sync_ = false;
 }
 
 void AscendEvent::ElapsedTime(float *cost_time, const DeviceEvent *other) {
@@ -91,5 +97,19 @@ void AscendEvent::ElapsedTime(float *cost_time, const DeviceEvent *other) {
   }
 }
 
+void AscendEvent::set_wait_stream(size_t stream_id) {
+  const auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
+  MS_EXCEPTION_IF_NULL(stream);
+  wait_stream_ = stream;
+}
+
+void AscendEvent::set_record_stream(size_t stream_id) {
+  const auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
+  MS_EXCEPTION_IF_NULL(stream);
+  record_stream_ = stream;
+}
+
 bool AscendEvent::NeedWait() { return need_wait_; }
+
+bool AscendEvent::NeedSync() { return need_sync_; }
 }  // namespace mindspore::device::ascend
