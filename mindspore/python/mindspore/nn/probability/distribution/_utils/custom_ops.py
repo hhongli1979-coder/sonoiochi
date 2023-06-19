@@ -21,7 +21,7 @@ from mindspore.common import dtype as mstype
 from .utils import CheckTensor
 
 
-@constexpr(check=False)
+@constexpr(constant_input_check=False)
 def _check_tensor(x, name):
     CheckTensor()(x, name)
     return x

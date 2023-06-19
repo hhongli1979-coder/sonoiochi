@@ -740,25 +740,25 @@ def prim_attr_register(fn):
     return deco
 
 
-def _check_contains_variable(item_dtype, item_value):
+def _check_contains_variable(item_value):
     """
     Check whether the item is or contains variable.
     """
     if isinstance(item_value, (list, tuple)):
-        for i, element in enumerate(item_value):
-            if _check_contains_variable(item_dtype[i], element):
+        for _, element in enumerate(item_value):
+            if _check_contains_variable(element):
                 return True
     elif isinstance(item_value, dict):
         for i in range(len(item_value)):
-            if _check_contains_variable(item_dtype[i], list(item_value.keys())[i]):
+            if _check_contains_variable(list(item_value.keys())[i]):
                 return True
         for i in range(len(item_value)):
-            if _check_contains_variable(item_dtype[i], list(item_value.values())[i]):
+            if _check_contains_variable(list(item_value.values())[i]):
                 return True
-    return item_dtype is not None and item_value is None
+    return item_value is None
 
 
-def constexpr(fn=None, get_instance=True, name=None, reuse_result=True, check=True):
+def constexpr(fn=None, get_instance=True, name=None, reuse_result=True, constant_input_check=True):
     """
     Creates a PrimitiveWithInfer operator that can infer the value at compile time. We can use it to define a function
     to compute constant value using the constants in the constructor.
@@ -771,8 +771,9 @@ def constexpr(fn=None, get_instance=True, name=None, reuse_result=True, check=Tr
                              Default: ``None`` .
         reuse_result (bool): If ``True`` , the operator will be executed once and reuse the result next time,
                              otherwise the operator will always be executed. Default: ``True`` .
-        check (bool): If ``True`` , the parameters will be checked
-            and the warning message will raised if the parameter is not const value. Default: ``True`` .
+        constant_input_check (bool): If ``True`` , the parameters will be checked.
+            The warning message would be raised and None would be returned,
+            if the parameter is not constant value. Default: ``True`` .
 
     Examples:
         >>> from mindspore.ops import constexpr
@@ -813,9 +814,10 @@ def constexpr(fn=None, get_instance=True, name=None, reuse_result=True, check=Tr
             def __infer__(self, *args):
                 value_args = []
                 for item in args:
-                    if _check_contains_variable(item["dtype"], item["value"]) and check:
-                        logger.warning("The \"" + self.name + "\" is a constexpr function." \
-                                                              " The input arguments must be all constant value.")
+                    if constant_input_check and _check_contains_variable(item["value"]):
+                        logger.warning("Return None for the constexpr function '" + self.name + "', " \
+                                       "since the input arguments contain non-constant value.")
+                        return {'dtype': None, 'shape': None, 'value': None}
                     value_args.append(item["value"])
                 return {'dtype': None, 'shape': None, 'value': fn(*value_args)}
 
@@ -867,7 +869,7 @@ def _primexpr(fn=None, get_instance=True, name=None, reuse_result=True):
             def __infer__(self, *args):
                 value_args = []
                 for item in args:
-                    if _check_contains_variable(item["dtype"], item["value"]):
+                    if _check_contains_variable(item["value"]):
                         return {'dtype': None, 'shape': None, 'value': None, 'fn': (fn,)}
                     value_args.append(item["value"])
                 return {'dtype': None, 'shape': None, 'value': fn(*value_args)}
