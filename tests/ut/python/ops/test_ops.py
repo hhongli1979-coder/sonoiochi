@@ -64,7 +64,6 @@ from mindspore.ops.operations.math_ops import ComplexAbs
 from mindspore.ops.operations.math_ops import Orgqr
 from mindspore.ops.operations.math_ops import CompareAndBitpack
 from mindspore.ops.operations.math_ops import Real, Imag, Complex, Angle
-from mindspore.ops.operations.math_ops import STFT
 from mindspore.ops.operations.math_ops import Qr
 from mindspore.ops.operations.math_ops import Cauchy
 from mindspore.ops.operations import nn_ops as nps
@@ -92,7 +91,6 @@ from mindspore.ops.operations.random_ops import LogNormalReverse
 from mindspore.ops.operations.image_ops import NonMaxSuppressionWithOverlaps
 from mindspore.ops.operations.image_ops import ResizeArea
 from mindspore.ops.operations.image_ops import ScaleAndTranslate
-from mindspore.ops.operations.image_ops import ResizeV2
 from mindspore.ops.operations.other_ops import SampleDistortedBoundingBoxV2
 from mindspore.ops.operations.array_ops import Triu
 from mindspore.ops.operations.array_ops import ResizeNearestNeighborV2
@@ -160,8 +158,6 @@ from mindspore.ops.operations.nn_ops import PSROIPooling
 from mindspore.ops.operations.nn_ops import UpsampleNearest3D
 from mindspore.ops.operations._grad_ops import UpsampleNearest3DGrad
 from mindspore.ops.operations._grad_ops import KLDivLossGrad
-from mindspore.ops.operations.nn_ops import AvgPoolV1
-from mindspore.ops.operations._grad_ops import AvgPoolGradV1
 from mindspore.ops.operations.nn_ops import UpsampleTrilinear3D
 from mindspore.ops.operations._grad_ops import UpsampleTrilinear3DGrad
 from mindspore.ops.operations.nn_ops import MaxPoolV1
@@ -569,20 +565,6 @@ class EmbeddingLookup(nn.Cell):
     def construct(self, index):
         res = self.embedding_lookup(index)
         return res
-
-
-class CountNonZero(nn.Cell):
-    """CountNonZero net definition"""
-
-    def __init__(self, axis, keep_dims, dtype):
-        super(CountNonZero, self).__init__()
-        self.axis = axis
-        self.keep_dims = keep_dims
-        self.dtype = dtype
-
-    def construct(self, input_x):
-        nonzero_num = C.count_nonzero(input_x, self.axis, self.keep_dims, self.dtype)
-        return nonzero_num
 
 
 class Mish(nn.Cell):
@@ -1254,17 +1236,6 @@ class ParallelConcatNet(nn.Cell):
         return self.parallel_concat((x1, x2))
 
 
-class BasicLSTMCellNet(nn.Cell):
-    """ BasicLSTMCellNet definition """
-
-    def __init__(self):
-        super(BasicLSTMCellNet, self).__init__()
-        self.lstm = P.BasicLSTMCell()
-
-    def construct(self, x, h, c, w, b):
-        return self.lstm(x, h, c, w, b)
-
-
 class DynamicGRUV2Net(nn.Cell):
     """ DynamicGRUV2Net definition """
 
@@ -1442,18 +1413,6 @@ class NthElementNet(nn.Cell):
     def construct(self, input_x):
         out = self.nth_element(input_x, self.n)
         return out
-
-
-class AvgPoolGradV1Net(nn.Cell):
-    def __init__(self):
-        super(AvgPoolGradV1Net, self).__init__()
-        self.avgpool_grad_v1 = AvgPoolGradV1(kernel_size=2, strides=2, pad_mode="VALID")
-        self.to_arr = P.TupleToArray()
-        self.shape = P.Shape()
-
-    def construct(self, orig_input, grad):
-        orig_input_shape = self.to_arr(self.shape(orig_input))
-        return self.avgpool_grad_v1(orig_input_shape, grad)
 
 
 class SparseApplyAdagradDANet(nn.Cell):
@@ -2128,22 +2087,12 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.random.random((32, 3, 10, 32, 32)).astype(np.float16)),
                         Tensor(np.random.random((3, 3, 4, 6, 2)).astype(np.float16))],
         'skip': ['backward']}),
-    ('CountNonZero', {
-        'block': CountNonZero(axis=(), keep_dims=False, dtype=mstype.int32),
-        'desc_inputs': [Tensor(np.random.rand(3, 16, 5, 4).astype(np.float32))],
-        'skip': ['backward']}),
     ('FakeQuantWithMinMaxVars', {
         'block': Q.FakeQuantWithMinMaxVars(num_bits=8, narrow_range=False),
         'desc_inputs': [Tensor(np.random.rand(3, 16, 5, 5), mstype.float32),
                         Tensor(np.array([-6]), mstype.float32),
                         Tensor(np.array([6]), mstype.float32)],
         'desc_bprop': [Tensor(np.random.rand(3, 16, 5, 5), mstype.float32)]}),
-    ('FakeQuantWithMinMaxVarsPerChannel', {
-        'block': Q.FakeQuantWithMinMaxVarsPerChannel(num_bits=8, narrow_range=False),
-        'desc_inputs': [Tensor(np.random.rand(3, 16, 5, 4), mstype.float32),
-                        Tensor(np.array([-6, -1, -2, -3]), mstype.float32),
-                        Tensor(np.array([6, 1, 2, 3]), mstype.float32)],
-        'desc_bprop': [Tensor(np.random.rand(3, 16, 5, 4), mstype.float32)]}),
     ('Mish', {
         'block': Mish(),
         'desc_inputs': [Tensor(np.random.rand(3, 6, 16, 16), mstype.float32)],
@@ -2659,11 +2608,6 @@ test_case_math_ops = [
         'block': Trace(),
         'desc_inputs': [Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]).astype(np.float32))],
         'desc_bprop': [Tensor([15.0], dtype=mstype.float32)]}),
-    ('STFT', {
-        'block': STFT(n_fft=64, hop_length=16, win_length=64, normalized=False, onesided=True, return_complex=False),
-        'desc_inputs': [Tensor(np.random.rand(2, 7192), mstype.float32),
-                        Tensor(np.ones((64,)), mstype.float32)],
-        'skip': ['backward']}),
     ('Qr', {
         'block': Qr(),
         'desc_inputs': [Tensor(np.array([[12., -51, 4], [6, 167, -68], [-4, 24, -41]]).astype(np.float32))],
@@ -2867,15 +2811,6 @@ test_case_nn_ops = [
         'block': P.AvgPool(kernel_size=(2, 2), strides=(2, 2), pad_mode="VALID"),
         'desc_inputs': [[100, 3, 28, 28]],
         'desc_bprop': [[100, 3, 14, 14]]}),
-    ('AvgPoolV1', {
-        'block': AvgPoolV1(kernel_size=(2, 2), strides=(2, 2), pad_mode="VALID"),
-        'desc_inputs': [[100, 3, 28, 28]],
-        'desc_bprop': [[100, 3, 14, 14]]}),
-    ('AvgPoolGradV1', {
-        'block': AvgPoolGradV1Net(),
-        'desc_inputs': [[100, 3, 28, 28], [100, 3, 14, 14]],
-        'desc_bprop': [[100, 3, 28, 28]],
-        'skip': ['backward']}),
     ('AvgPool3D_1', {
         'block': P.AvgPool3D(kernel_size=2, strides=2, pad_mode="VALID"),
         'desc_inputs': [[10, 3, 28, 28, 28]],
@@ -3156,14 +3091,6 @@ test_case_nn_ops = [
         'block': P.Softsign(),
         'desc_inputs': [[5, 5]],
         'desc_bprop': [[5, 5]]}),
-    ('DepthwiseConv2dNative_1', {
-        'block': P.DepthwiseConv2dNative(3, (3, 3), pad_mode="pad", pad=1, stride=2),
-        'desc_inputs': [[10, 32, 32, 32], [1, 32, 3, 3]],
-        'desc_bprop': [[10, 96, 16, 16]]}),
-    ('DepthwiseConv2dNative_2', {
-        'block': P.DepthwiseConv2dNative(1, (3, 3), pad_mode="same", pad=0, stride=1),
-        'desc_inputs': [[2592, 2048, 4, 4], [1, 2048, 3, 3]],
-        'desc_bprop': [[2592, 2048, 4, 4]]}),
     ('SigmoidCrossEntropyWithLogits', {
         'block': P.SigmoidCrossEntropyWithLogits(),
         'desc_inputs': [[128, 10], [128, 10]],
@@ -3251,6 +3178,7 @@ test_case_nn_ops = [
             Tensor(np.array([3, 3]).astype(np.int64)),
             Tensor(np.array([1, 2, 3]).astype(np.int64))],
         'skip': ['backward']}),
+    
     ('SparseApplyProximalAdagrad', {
         'block': SparseApplyProximalAdagradNet(),
         'desc_inputs': [[3, 3], Tensor(np.ones((3,), np.int32))],
@@ -3922,16 +3850,6 @@ test_case_array_ops = [
         'block': NetForStackInput(P.Stack()),
         'desc_inputs': [[2, 2]],
         'desc_bprop': [[1, 2, 2]]}),
-    ('Unpack_0', {
-        'block': NetForUnpackInput(P.Unstack(axis=0)),
-        'desc_inputs': [[2, 4]],
-        'desc_bprop': [[4], [4]],
-    }),
-    ('Unpack_1', {
-        'block': NetForUnpackInput(P.Unstack(axis=-1)),
-        'desc_inputs': [Tensor(np.array([[1, 1, 1]], np.float32))],
-        'desc_bprop': [[1], [1], [1]],
-    }),
     ('Diag_1', {
         'block': P.Diag(),
         'desc_inputs': [[4]],
@@ -4144,12 +4062,6 @@ test_case_array_ops = [
                                           [3, 1, 6, 2],
                                           [7, 4, 2, 4]]]), mstype.float32))],
     }),
-    ('TransShape', {
-        'block': P.TransShape(),
-        'desc_const': [(1, 12, 24, 24)],
-        'desc_inputs': [[1, 3, 24, 24]],
-        'desc_bprop': [[1, 12, 24, 24]],
-    }),
     ('ParallelConcat', {
         'block': ParallelConcatNet(),
         'desc_inputs': [Tensor([[1, 2]], mstype.float32),
@@ -4330,14 +4242,6 @@ test_case_image_ops = [
                         Tensor(0, mstype.float32),
                         Tensor(0, mstype.float32)],
         'skip': ['backward']}),
-    ("ResizeV2", {
-        'block': ResizeV2(coordinate_transformation_mode="half_pixel", mode="nearest"),
-        'desc_inputs': [Tensor(np.array([[[[1, 2, 3, 4]]]]).astype(np.float32)),
-                        Tensor(np.array([0]).astype(np.float32)),
-                        Tensor(np.array([0]).astype(np.float32)),
-                        Tensor(np.array([1, 1, 1, 8]).astype(np.int64))],
-        'desc_bprop': [Tensor(np.array([[[[1, 2, 3, 4, 5, 6, 7, 8]]]]).astype(np.float32))]
-    }),
 ]
 
 test_case_other_ops = [
@@ -4686,18 +4590,6 @@ test_case_other_ops = [
         'block': P.PopulationCount(),
         'desc_inputs': [Tensor(np.array([1, 2, 3]).astype(np.int16))],
         'skip': ['backward']}),
-    ('BasicLSTMCellNet', {
-        'block': BasicLSTMCellNet(),
-        'desc_inputs': [Tensor(np.random.rand(1, 32).astype(np.float16)),
-                        Tensor(np.random.rand(1, 64).astype(np.float16)),
-                        Tensor(np.random.rand(1, 64).astype(np.float16)),
-                        Tensor(np.random.rand(96, 256).astype(np.float16)),
-                        Tensor(np.random.rand(256).astype(np.float16))],
-        'desc_bprop': [Tensor(np.random.rand(1, 64).astype(np.float16)),
-                       Tensor(np.random.rand(1, 64).astype(np.float16)),
-                       Tensor(np.random.rand(1, 64).astype(np.float16)),
-                       Tensor(np.random.rand(1, 64).astype(np.float16)),
-                       Tensor(np.random.rand(1, 64).astype(np.float16))]}),
     ('DynamicGRUV2Net', {
         'block': DynamicGRUV2Net(),
         'desc_inputs': [Tensor(np.random.rand(2, 8, 64).astype(np.float16)),

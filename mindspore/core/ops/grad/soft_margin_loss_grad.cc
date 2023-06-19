@@ -49,6 +49,10 @@ abstract::ShapePtr SoftMarginLossGradInferShape(const PrimitivePtr &primitive,
   (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual,
                                            kSoftMarginLossGradInputSize, op_name);
   auto predict = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
+  if (IsDynamicShape(predict)) {
+    std::vector<int64_t> res(predict.size(), abstract::Shape::kShapeDimAny);
+    return std::make_shared<abstract::Shape>(res);
+  }
   auto label = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
   auto dout = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
   CheckAndConvertUtils::Check("logits shape", predict, kEqual, label, op_name, ValueError);

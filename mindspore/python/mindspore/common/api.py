@@ -53,6 +53,8 @@ from mindspore.common._register_for_adapter import ms_adapter_registry
 jit_compile_cache = {}
 # Store Cell compiled cache.
 cells_compile_cache = {}
+# store auto shape cache
+all_shape_cache = {}
 
 BROADCAST_PHASE = "_broadcast_"
 _PYNATIVE_PARALLEL_FUNC_NAME = "after_shard"
@@ -286,6 +288,136 @@ def _get_args_for_run(obj, args, kwargs):
     return new_args
 
 
+class _AutoIdentifyDynamicShape:
+    """
+    Represents a function auto identify dynamic shape.
+    """
+    def __init__(self):
+        pass
+
+
+    @staticmethod
+    def get_input_tensor_shape(args_list):
+        """get input tensor shape and type save as tensor, and make it value to 1"""
+        tensor_list = []
+        for arg in args_list:
+            if isinstance(arg, Tensor):
+                tmp_shape = arg.shape
+                tmp_type = arg.dtype
+                tensor_list.append(PythonTensor(np.ones(tmp_shape), dtype=tmp_type))
+            else:
+                tensor_list.append(arg)
+
+        return tuple(tensor_list)
+
+
+    @staticmethod
+    def check_input_args(args_list):
+        """check input args"""
+        if not args_list:
+            return False
+
+        for elem in args_list:
+            if elem is None:
+                return False
+
+            if isinstance(elem, ms.Parameter):
+                return False
+
+            if not isinstance(elem, Tensor):
+                return False
+
+            if elem.const_arg:
+                return False
+
+        return True
+
+
+    @staticmethod
+    def _is_tensor_equal(input_shape, cache_shape):
+        """check two tensor is equal"""
+        if input_shape.dtype != cache_shape.dtype:
+            return False
+
+        if input_shape.shape != cache_shape.shape:
+            return False
+
+        if len(input_shape.shape) != len(cache_shape.shape):
+            return False
+
+        return (isinstance(cache_shape.asnumpy() == input_shape.asnumpy(), bool)
+                and cache_shape.asnumpy() == input_shape.asnumpy()) or\
+               (isinstance((cache_shape.asnumpy() == input_shape.asnumpy()), np.ndarray)
+                and ((cache_shape.asnumpy() == input_shape.asnumpy()).all()))
+
+
+    def auto_dynamic_generate_compile_args(self, args_list):
+        """generate compile args in auto dynamic shape"""
+        args_len = len(args_list)
+        tensor_tuple = self.get_input_tensor_shape(args_list)
+        shape_cache = all_shape_cache.get(args_len)
+        if shape_cache is None:
+            real_and_generalize_shape_cache = set()
+            real_and_generalize_shape_cache.add(tensor_tuple)
+            all_shape_cache[args_len] = real_and_generalize_shape_cache
+            return tensor_tuple
+
+        for shape in shape_cache:
+            is_equal = self._is_real_tuple_tensor_equal(tensor_tuple, shape)
+            if is_equal:
+                return shape
+
+        for generalize_shape in shape_cache:
+            is_generalize_shape_exist = False
+            for i, elem in enumerate(generalize_shape):
+                if len(elem.shape) != len(tensor_tuple[i].shape) or elem.dtype != tensor_tuple[i].dtype:
+                    is_generalize_shape_exist = False
+                    break
+                if is_shape_unknown(elem.shape) or self._is_tensor_equal(tensor_tuple[i], elem):
+                    is_generalize_shape_exist = True
+                else:
+                    is_generalize_shape_exist = False
+                    break
+
+            if is_generalize_shape_exist:
+                return tuple(generalize_shape)
+
+        for shape in shape_cache.copy():
+            generalize_shape = []
+            for i, elem in enumerate(shape):
+                if len(elem.shape) != len(tensor_tuple[i].shape):
+                    generalize_shape.clear()
+                    break
+                if (not is_shape_unknown(elem.shape)) and self._is_tensor_equal(tensor_tuple[i], elem):
+                    generalize_shape.append(tensor_tuple[i])
+                else:
+                    shape_value = []
+                    for _ in range(len(elem.shape)):
+                        shape_value.append(-1)
+                    shape_tuple = tuple(shape_value)
+                    generalize_shape.append(PythonTensor(Tensor(shape=shape_tuple, dtype=tensor_tuple[i].dtype)))
+
+            if len(generalize_shape) == len(shape):
+                shape_cache.add(tuple(generalize_shape))
+                compile_args = tuple(generalize_shape)
+                generalize_shape.clear()
+                return compile_args
+
+        shape_cache.add(tensor_tuple)
+        return tensor_tuple
+
+
+    def _is_real_tuple_tensor_equal(self, input_shape_tuple, cache_shape_tuple):
+        """check two tuple is equal"""
+        for i, elem in enumerate(cache_shape_tuple):
+            if is_shape_unknown(elem.shape):
+                return False
+            res = self._is_tensor_equal(input_shape_tuple[i], elem)
+            if not res:
+                return False
+        return True
+
+
 class _MindsporeFunctionExecutor:
     """
     Represents a function compiled by graph compiler.
@@ -377,7 +509,6 @@ class _MindsporeFunctionExecutor:
         compile_args = self._generate_compile_args(args)
         # Restore the mutable attr for every arg.
         compile_args = _restore_mutable_attr(args, compile_args)
-
         generate_name = self.fn.__module__ + "." + self.fn.__name__ + "." + self.fn.__code__.co_filename + "." + \
                         str(self.fn.__code__.co_firstlineno)
         if _pynative_executor.grad_flag():
@@ -439,6 +570,7 @@ class _MindsporeFunctionExecutor:
             if opt_param.has_init and (prefix in prefix_list or opt_param.name == "global_step"):
                 opt_param.init_data()
 
+
     def _set_compile_cache_dep_files(self):
         # If enable compile cache, get the dependency files list
         enable_compile_cache = context.get_context("enable_compile_cache")
@@ -446,6 +578,7 @@ class _MindsporeFunctionExecutor:
             enable_compile_cache = os.getenv('MS_COMPILER_CACHE_ENABLE')
         if enable_compile_cache is True or enable_compile_cache == "1":
             self._graph_executor.set_compile_cache_dep_files(_get_compile_cache_dep_files())
+
 
     def _generate_compile_args(self, args_list):
         """Chose dynamic shape tensors or actual input tensors as compile args."""
@@ -483,6 +616,11 @@ class _MindsporeFunctionExecutor:
             else:
                 if not verify_inputs_signature(self.input_signature, args_list):
                     raise ValueError("The input args is incompatible with the args in `input_signature`!")
+        else:
+            if not _auto_identify_dynamic_shape.check_input_args(args_list):
+                return compile_args
+
+            compile_args = _auto_identify_dynamic_shape.auto_dynamic_generate_compile_args(args_list)
         return compile_args
 
     def _generate_run_args(self, args_list, kwargs):
@@ -1645,5 +1783,6 @@ def _bind_device_context():
 
 _cell_graph_executor = _CellGraphExecutor()
 _pynative_executor = _PyNativeExecutor()
+_auto_identify_dynamic_shape = _AutoIdentifyDynamicShape()
 
 __all__ = ['ms_function', 'ms_memory_recycle', 'ms_class', 'jit', 'jit_class']
