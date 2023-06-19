@@ -297,6 +297,15 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
     manager->AddFuncGraph(graph);
     graph->set_manager(manager);
   }
+  if (MsContext::GetInstance()->backend_policy() == "ge" && device_target == device::DeviceType::kAscend) {
+    MS_EXCEPTION_IF_NULL(device_context->graph_executor_);
+    if (!device_context->graph_executor_->CompileGraph(graph, {})) {
+      MS_LOG(EXCEPTION) << "Compile graph failed: " << graph->graph_id();
+    }
+    graph->CacheGraphOutputToFrontNodeWithIndex({graph->output()}, outputs);
+    graph->set_front_outputs(outputs);
+    return graph->graph_id();
+  }
   session_->SetInputNodeUsage(graph, manager);
   graph->SetOptimizerFlag();
 

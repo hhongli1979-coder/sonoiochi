@@ -1770,7 +1770,9 @@ void GraphScheduler::LinkDataArrowForCopyActor(AbstractActor *const from_actor, 
         pre_device_tensor->host_shape());
     }
     MS_EXCEPTION_IF_NULL(copy_actor->output_);
-    if (copy_actor->output_->GetDeviceType() != to_device_context->GetDeviceType()) {
+    ShapeVector res_shape;
+    auto device_type = to_device_context->device_res_manager_->CreateDeviceAddress(nullptr, 0, "DefaultFormat", TypeId{}, res_shape)->GetDeviceType();
+    if (copy_actor->output_->GetDeviceType() != device_type) {
       MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#The device type is not equal, output device type:"
                                  << copy_actor->output_->GetDeviceType()
                                  << ", to device context type:" << to_device_context->GetDeviceType();

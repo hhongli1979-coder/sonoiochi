@@ -1732,13 +1732,13 @@ bool TaskEmitAction(const ResourcePtr &resource) {
     return true;
   }
   // The graph compiling of control sink.
-  if (IsCtrlSink() && backend == kMsConvert) {
+  if (IsCtrlSink() && (backend == kMsConvert || backend == kGeVm)) {
     auto graph_id = bc_ptr->CompileGraph(NOT_NULL(func_graph));
     resource->SetResult(kOutput, graph_id);
     return true;
   }
   std::vector<PrimitivePtr> cut_list = compile::GetNonlinearOps();
-  if (bc_ptr->name() == kMsConvert) {
+  if (bc_ptr->name() == kMsConvert || bc_ptr->name() == kGeVm) {
     cut_list = compile::GetMsNonlinearOps();
   }
   std::shared_ptr<CompileGraphs> compile = std::make_shared<CompileGraphs>(bc_ptr, cut_list);
@@ -1764,7 +1764,7 @@ bool ExecuteAction(const ResourcePtr &resource) {
   }
 
   // The graph running of control sink.
-  if (IsCtrlSink() && backend == kMsConvert) {
+  if (IsCtrlSink() && (backend == kMsConvert || backend == kGeVm)) {
     auto graph_id = resource->GetResult(kOutput).cast<GraphId>();
     auto bc_ptr = resource->GetBackend();
     compile::MsBackend *msbc_ptr = std::dynamic_pointer_cast<compile::MsBackend>(bc_ptr).get();
