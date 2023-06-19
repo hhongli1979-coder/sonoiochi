@@ -49,7 +49,7 @@ int GenerateInputDataWithRandom(std::vector<mindspore::MSTensor> inputs) {
 
 int QuickStart(int argc, const char **argv) {
   if (argc < 5) {
-    std::cerr << "Model file must be provided.\n";
+    std::cerr << "Model path, device id, rank id and config file path must be provided.\n";
     return -1;
   }
   // Read model file.
@@ -119,7 +119,7 @@ int QuickStart(int argc, const char **argv) {
 
   // Get Input
   auto inputs = model.GetInputs();
-  // Generate all ones data as input data.
+  // Generate random data as input data.
   if (GenerateInputDataWithRandom(inputs) != 0) {
     std::cerr << "Generate Random Input Data failed." << std::endl;
     return -1;
@@ -134,7 +134,7 @@ int QuickStart(int argc, const char **argv) {
   }
 
   // Print Output Tensor Data.
-  constexpr int kNumPrintOfOutData = 50;
+  constexpr int kNumPrintOfOutData = 10;
   for (auto &tensor : outputs) {
     std::cout << "tensor name is:" << tensor.Name() << " tensor size is:" << tensor.DataSize()
               << " tensor elements num is:" << tensor.ElementNum() << std::endl;
