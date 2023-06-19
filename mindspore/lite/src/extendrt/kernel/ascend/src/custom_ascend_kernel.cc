@@ -81,6 +81,11 @@ AclModelOptionsPtr CustomAscendKernelMod::GenAclOptions(const BaseOperatorPtr &b
     auto val = GetValue<std::string>(dump_path_val);
     acl_options_ptr->dump_path = val;
   }
+  auto shared_work_memory_size_val = prim->GetAttr(lite::kSharedWorkMemoryMaxSize);
+  if (shared_work_memory_size_val != nullptr) {
+    auto val = GetValue<size_t>(shared_work_memory_size_val);
+    acl_options_ptr->shared_work_memory_max_size = val;
+  }
   // set device id
   uint32_t device_count;
   if (aclrtGetDeviceCount(&device_count) != ACL_ERROR_NONE) {

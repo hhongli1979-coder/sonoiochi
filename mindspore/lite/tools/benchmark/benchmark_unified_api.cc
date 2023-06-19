@@ -1195,6 +1195,57 @@ int BenchmarkUnifiedApi::ParallelInference(std::shared_ptr<mindspore::Context> c
 }
 #endif
 
+int BenchmarkUnifiedApi::TestShare(mindspore::ModelType model_type) {
+  auto env1 = std::getenv("path1");
+  if (env1 != nullptr) {
+    auto context1 = std::make_shared<mindspore::Context>();
+    InitMSContext(context1);
+    (void)model1_.Build(std::string(env1), model_type, context1);
+    std::vector<std::vector<int64_t>> resize_dims = {{1, 4, 120, 120}, {1}, {1, 154, 768}, {1, 3, 960, 960}};
+    (void)model1_.Resize(model1_.GetInputs(), resize_dims);
+    auto inputs = model1_.GetInputs();
+    for (auto tensor : inputs) {
+      tensor.MutableData();
+    }
+    std::vector<MSTensor> outputs;
+    model1_.Predict(inputs, &outputs);
+    MS_LOG(ERROR) << "========= model 1 predict end ==========";
+  }
+
+  auto env2 = std::getenv("path2");
+  if (env2 != nullptr) {
+    auto context2 = std::make_shared<mindspore::Context>();
+    InitMSContext(context2);
+    model2_.Build(std::string(env2), model_type, context2);
+    std::vector<std::vector<int64_t>> resize_dims = {{1, 4, 120, 120}, {1}, {1, 154, 768}, {1, 3, 960, 960}};
+    (void)model2_.Resize(model2_.GetInputs(), resize_dims);
+    auto inputs = model2_.GetInputs();
+    for (auto tensor : inputs) {
+      tensor.MutableData();
+    }
+    std::vector<MSTensor> outputs;
+    model2_.Predict(inputs, &outputs);
+    MS_LOG(ERROR) << "========= model 2 predict end ==========";
+  }
+
+  auto env3 = std::getenv("path3");
+  if (env3 != nullptr) {
+    auto context3 = std::make_shared<mindspore::Context>();
+    InitMSContext(context3);
+    model3_.Build(std::string(env3), model_type, context3);
+    std::vector<std::vector<int64_t>> resize_dims = {{1, 4, 120, 120}, {1}, {1, 154, 768}, {1, 3, 960, 960}};
+    model3_.Resize(model3_.GetInputs(), resize_dims);
+    auto inputs = model3_.GetInputs();
+    for (auto tensor : inputs) {
+      tensor.MutableData();
+    }
+    std::vector<MSTensor> outputs;
+    model3_.Predict(inputs, &outputs);
+    MS_LOG(ERROR) << "========= model 3 predict end ==========";
+  }
+  return RET_OK;
+}
+
 int BenchmarkUnifiedApi::CompileGraph(mindspore::ModelType model_type, const std::shared_ptr<Context> &context,
                                       const std::string &model_name) {
   Key dec_key;
@@ -1209,6 +1260,11 @@ int BenchmarkUnifiedApi::CompileGraph(mindspore::ModelType model_type, const std
   Status ret;
   if (flags_->crypto_lib_path_.empty()) {
     ret = ms_model_.Build(flags_->model_file_, model_type, context);
+    auto res = TestShare(model_type);
+    if (res != RET_OK) {
+      MS_LOG(ERROR) << "test failed.";
+      return RET_ERROR;
+    }
   } else {
     ret =
       ms_model_.Build(flags_->model_file_, model_type, context, dec_key, flags_->dec_mode_, flags_->crypto_lib_path_);

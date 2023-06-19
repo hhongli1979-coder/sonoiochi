@@ -31,6 +31,7 @@ struct AclModelOptions {
   int32_t device_id;
   std::string dump_path;
   std::string profiling_path;
+  size_t shared_work_memory_max_size = 0;
 
   AclModelOptions() : device_id(0) {}
 };

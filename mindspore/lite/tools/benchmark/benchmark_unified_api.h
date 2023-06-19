@@ -64,6 +64,8 @@ class MS_API BenchmarkUnifiedApi : public BenchmarkBase {
   int CompileGraph(mindspore::ModelType model_type, const std::shared_ptr<Context> &context,
                    const std::string &model_name);
 
+  int TestShare(mindspore::ModelType model_type);
+
   int GenerateGLTexture(std::map<std::string, GLuint> *inputGlTexture);
 
   int LoadAndBindGLTexture();
@@ -125,6 +127,10 @@ class MS_API BenchmarkUnifiedApi : public BenchmarkBase {
  private:
   mindspore::OpenGL::OpenGLRuntime gl_runtime_;
   mindspore::Model ms_model_;
+  mindspore::Model model1_;
+  mindspore::Model model2_;
+  mindspore::Model model3_;
+  mindspore::Model model4_;
   std::vector<mindspore::MSTensor> ms_inputs_for_api_;
   std::vector<mindspore::MSTensor> ms_outputs_for_api_;
 

@@ -22,12 +22,16 @@
 #include "common/log_adapter.h"
 #include "src/common/utils.h"
 #include "src/common/log_util.h"
+#include "extendrt/kernel/ascend/model/device_memory_allocator.h"
 
 namespace mindspore::kernel {
 namespace acl {
 namespace {
 constexpr size_t kBatchSizeNum = 1;
 constexpr size_t kImageSizeHwNum = 2;
+constexpr size_t kMaxSharedMem = 26843545600;  // 25G
+constexpr size_t kByteSize = 1024;
+std::mutex mtx_share_work_mem_;
 }  // namespace
 static TypeId TransToDataType(aclDataType data_type) {
   static const std::map<aclDataType, enum TypeId> data_type_map = {
@@ -56,6 +60,15 @@ static std::string ShapeToString(const std::vector<int64_t> &shape) {
   }
   result += "]";
   return result;
+}
+
+ModelProcess::~ModelProcess() {
+  if (dynamic_dims_ != nullptr) {
+    delete[] dynamic_dims_;
+    dynamic_dims_ = nullptr;
+  }
+  aclrtFree(weight_ptr_);
+  weight_ptr_ = nullptr;
 }
 
 bool ModelProcess::PreInitModelResource() {
@@ -390,7 +403,7 @@ bool ModelProcess::CreateDataBuffer(void **data_mem_buffer, size_t buffer_size, 
       return false;
     }
     if (!is_run_on_device_) {
-      ret = aclrtMalloc(data_mem_buffer, buffer_size, ACL_MEM_MALLOC_NORMAL_ONLY);
+      ret = aclrtMalloc(data_mem_buffer, buffer_size, ACL_MEM_MALLOC_HUGE_FIRST);
       if (ret != ACL_ERROR_NONE) {
         MS_LOG(ERROR) << "Malloc device buffer failed , buffer size " << buffer_size;
         return false;
@@ -474,10 +487,41 @@ bool ModelProcess::Load(const void *om_data, size_t om_data_size) {
   }
   MS_LOG(INFO) << "Start load model model.";
   // model load model
-  auto acl_ret = aclmdlLoadFromMem(om_data, om_data_size, &model_id_);
-  if (acl_ret != ACL_ERROR_NONE) {
-    MS_LOG(ERROR) << "Call aclmdlLoadFromMem failed, ret = " << acl_ret;
-    return false;
+  auto env = std::getenv("use_share");
+  size_t shared_mem_size = options_->shared_work_memory_max_size;
+  if ((env != nullptr && env[0] == '1') || shared_mem_size != 0) {
+    auto all_size = shared_mem_size == 0 ? kMaxSharedMem : shared_mem_size;
+    auto mem_pair = AclAllocator::GetInstance()->GetShareMem(all_size);
+    size_t work_size = 0;
+    size_t weight_size = 0;
+    auto acl_ret = aclmdlQuerySizeFromMem(om_data, om_data_size, &work_size, &weight_size);
+    if (acl_ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "Call aclmdlQuerySizeFromMem failed, ret = " << acl_ret;
+      return false;
+    }
+    MS_LOG(INFO) << "work size: " << work_size / kByteSize / kByteSize
+                 << " MB, weight size: " << weight_size / kByteSize / kByteSize << " MB";
+    if (mem_pair.second < work_size || mem_pair.first == nullptr) {
+      MS_LOG(ERROR) << "work size is wrong, work size: " << work_size << " | malloc size: " << mem_pair.second;
+      return false;
+    }
+    acl_ret = aclrtMalloc(&weight_ptr_, weight_size, ACL_MEM_MALLOC_HUGE_FIRST);
+    if (acl_ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "aclrtMalloc failed, error_ret = " << acl_ret;
+      return false;
+    }
+    acl_ret = aclmdlLoadFromMemWithMem(om_data, om_data_size, &model_id_, mem_pair.first, work_size, weight_ptr_,
+                                       weight_size);  // share work memory
+    if (acl_ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "aclmdlLoadFromMemWithMem failed, error_ret = " << acl_ret;
+      return false;
+    }
+  } else {
+    auto acl_ret = aclmdlLoadFromMem(om_data, om_data_size, &model_id_);
+    if (acl_ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "Call aclmdlLoadFromMem failed, ret = " << acl_ret;
+      return false;
+    }
   }
   // model init model resource
   if (!PreInitModelResource()) {
@@ -922,6 +966,7 @@ bool ModelProcess::ResetDynamicOutputTensor(const std::vector<KernelTensorPtr> &
 
 bool ModelProcess::PredictFromHost(const std::vector<KernelTensorPtr> &inputs,
                                    const std::vector<KernelTensorPtr> &outputs) {
+  MS_LOG(INFO) << "Execute model start..";
   if (!loaded_) {
     MS_LOG(ERROR) << "Model has not been loaded";
     return false;
@@ -934,13 +979,13 @@ bool ModelProcess::PredictFromHost(const std::vector<KernelTensorPtr> &inputs,
     MS_LOG(ERROR) << "Check output tensor failed";
     return false;
   }
-
   aclError acl_ret;
   auto env = std::getenv("GLOG_v");
   if (env != nullptr && env[0] == '1') {
     struct timeval start_time;
     struct timeval end_time;
     (void)gettimeofday(&start_time, nullptr);
+    std::unique_lock<std::mutex> l(mtx_share_work_mem_);
     acl_ret = aclmdlExecute(model_id_, inputs_, outputs_);
     (void)gettimeofday(&end_time, nullptr);
     constexpr uint64_t kUSecondInSecond = 1000000;
@@ -949,6 +994,7 @@ bool ModelProcess::PredictFromHost(const std::vector<KernelTensorPtr> &inputs,
       (kUSecondInSecond * static_cast<uint64_t>(start_time.tv_sec) + static_cast<uint64_t>(start_time.tv_usec));
     MS_LOG(INFO) << "Model execute in " << cost << " us";
   } else {
+    std::unique_lock<std::mutex> l(mtx_share_work_mem_);
     acl_ret = aclmdlExecute(model_id_, inputs_, outputs_);
   }
   if (acl_ret != ACL_ERROR_NONE) {
