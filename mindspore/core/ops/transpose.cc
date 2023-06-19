@@ -57,8 +57,13 @@ ShapeVector CheckAndGetPermValue(const std::vector<AbstractBasePtr> &input_args,
     }
   } else if (input_args[kInputIndex1]->isa<abstract::AbstractTensor>()) {
     if (input_value->isa<tensor::Tensor>()) {
-      return CheckAndConvertUtils::CheckTensorIntValue("perm", input_value, op_name);
+      auto input_tensor = input_value->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(input_tensor);
+      if (input_tensor->data().const_data() != nullptr) {
+        return CheckAndConvertUtils::CheckTensorIntValue("perm", input_value, op_name);
+      }
     }
+
     auto perm_shape = CheckAndConvertUtils::GetTensorInputShape("perm", input_args, 1);
     if (perm_shape->shape().size() != 1) {
       MS_EXCEPTION(ValueError) << "For 'transpose perm', " << op_name << " must be 1-D, but got"

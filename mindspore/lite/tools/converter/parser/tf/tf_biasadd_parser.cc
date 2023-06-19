@@ -34,6 +34,8 @@ PrimitiveCPtr TFBiasAddParser::Parse(const tensorflow::NodeDef &tf_op,
     return nullptr;
   }
 
+  auto format = TensorFlowUtils::ParseNodeFormat(tf_op);
+  prim->set_format(format);
   return prim->GetPrim();
 }
 

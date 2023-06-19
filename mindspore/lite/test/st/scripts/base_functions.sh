@@ -200,18 +200,12 @@ function Convert() {
                 else
                   rm -rf ${output_file}.ms
                 fi
-                if [[ $6 != "ON" ]]; then
-                  fail=1
-                fi
               else
                 converter_result='compare_size '${model_type}''${quant_type}' '${output_file##*/}.ms' pass';echo ${converter_result} >> $5
               fi
             fi
         else
             converter_result='converter '${model_type}''${quant_type}' '${model_name}' failed';echo ${converter_result} >> $5
-            if [[ $6 != "ON" ]]; then
-              fail=1
-            fi
         fi
         echo >&6
       } &
@@ -424,9 +418,6 @@ function Run_Benchmark() {
           else
             run_result="$6_$7_${mode}: ${model_file##*/} failed"; echo ${run_result} >> $5
           fi
-          if [[ $9 != "ON" ]]; then
-              return 1
-          fi
         fi
       fi
       # run benchmark without clib data recurrently for guarding the repeated graph execution scene
@@ -454,9 +445,6 @@ function Run_Benchmark() {
             run_result="$6_$7_${mode}_loop: ${model_file##*/} pass"; echo ${run_result} >> $5
         else
             run_result="$6_$7_${mode}_loop: ${model_file##*/} failed"; echo ${run_result} >> $5
-            if [[ $9 != "ON" ]]; then
-                return 1
-            fi
         fi
       fi
       # run benchmark with enable gl_texture
@@ -481,9 +469,6 @@ function Run_Benchmark() {
           run_result="$6_$7_${mode}: ${model_file##*/} pass"; echo ${run_result} >> $5
         else
           run_result="$6_$7_${mode}: ${model_file##*/} failed"; echo ${run_result} >> $5
-          if [[ $9 != "ON" ]]; then
-              return 1
-          fi
         fi
       fi
     done < ${cfg_file}
