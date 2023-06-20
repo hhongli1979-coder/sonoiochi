@@ -56,22 +56,33 @@ uint32_t MatrixBandPartCpuKernel::Compute(CpuKernelContext &ctx) {
   int64_t n = x->GetTensorShape()->GetDimSize(rank - 1);
   auto lower_shape = num_lower->GetTensorShape();
   auto upper_shape = num_upper->GetTensorShape();
+  auto lower_dim_sizes = lower_shape->GetDimSizes();
+  auto upper_dim_sizes = upper_shape->GetDimSizes();
+  KERNEL_LOG_WARN("lower and upper shape ============61============: ");
+  KERNEL_LOG_WARN("lower shape: [%s]", lower_dim_sizes);
+  KERNEL_LOG_WARN("upper shape: [%s]", upper_dim_sizes);
   KERNEL_CHECK_FALSE(
     (lower_shape->GetDimSizes().empty() || (lower_shape->GetDims() == 1 && lower_shape->GetDimSize(0) == 1)),
     KERNEL_STATUS_PARAM_INVALID, "num_lower must be scalar or a single 1-dimension number.");
+  KERNEL_LOG_WARN("lower and upper shape ============67============: ");
   KERNEL_CHECK_FALSE(
     (upper_shape->GetDimSizes().empty() || (upper_shape->GetDims() == 1 && upper_shape->GetDimSize(0) == 1)),
     KERNEL_STATUS_PARAM_INVALID, "num_upper must be scalar or a single 1-dimension number.");
   DataType lower_type = num_lower->GetDataType();
+  KERNEL_LOG_WARN("lower and upper shape ============72============: ");
   KERNEL_CHECK_FALSE((lower_type == DT_INT32 || lower_type == DT_INT64), KERNEL_STATUS_PARAM_INVALID,
                      "Unsupported num_lower data_type[%s], "
                      "only support DT_INT32 and DT_INT64.",
                      DTypeStr(lower_type).c_str());
   DataType upper_type = num_upper->GetDataType();
+  KERNEL_LOG_WARN("line ============78============: ");
   KERNEL_CHECK_FALSE((upper_type == DT_INT32 || upper_type == DT_INT64), KERNEL_STATUS_PARAM_INVALID,
                      "Unsupported num_upper data_type[%s], "
                      "only support DT_INT32 and DT_INT64.",
                      DTypeStr(upper_type).c_str());
+  KERNEL_LOG_WARN("line ============83============: ");
+  KERNEL_LOG_WARN("lower shape: [%s]", lower_dim_sizes);
+  KERNEL_LOG_WARN("upper shape: [%s]", upper_dim_sizes);
   int32_t *lower_data = reinterpret_cast<int32_t *>(num_lower->GetData());
   KERNEL_CHECK_NULLPTR(lower_data, KERNEL_STATUS_PARAM_INVALID, "Get num_lower data failed.");
   int32_t *upper_data = reinterpret_cast<int32_t *>(num_upper->GetData());
