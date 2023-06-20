@@ -120,7 +120,7 @@ void EltwiseCpuKernelFunc<T>::Sigmoid(const T *input, T *output) {
     };
     ParallelLaunchAutoSearch(task, input_element_num_, this, &parallel_search_info_);
   } else {
-    T one_scalar = static_cast<double>(1);
+    double one_scalar = static_cast<double>(1);
     auto task = [&input, &output, &one_scalar](size_t start, size_t end) {
       for (size_t i = start; i < end; i++) {
         output[i] = static_cast<T>(one_scalar / (one_scalar + exp(-static_cast<double>(input[i]))));
@@ -294,7 +294,7 @@ bool EltWiseCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &in
     std::vector<kernel::AddressPtr> workspace;
     additional_func_->RunFunc(inputs, workspace, outputs);
   }
-
+  std::cout << "============297==========result: " << reinterpret_cast<int64_t *>(outputs[0])[0] << ".";
   return true;
 }
 
