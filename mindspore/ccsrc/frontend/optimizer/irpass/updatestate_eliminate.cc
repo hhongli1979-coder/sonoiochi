@@ -791,6 +791,7 @@ AnfNodePtr UpdatestatePureNodeEliminater::operator()(const OptimizerPtr &, const
 // Eliminate redundant UpdateState/Depend pair nodes caused by inline.
 // Convert:
 //    x1 = Depend(x, u0)
+//    u' = UpdateState(u, y)   // if y only used by u', u' only used by u1. u1 should not eliminated.
 //    u1 = UpdateState(u', x1)
 //    out = x_user(x1)
 //    u2 = u_user(u1)
@@ -809,6 +810,16 @@ bool UpdatestateDependEliminater::operator()(const FuncGraphPtr &func_graph, con
       if (IsPrimitiveCNode(attach, prim::kPrimDepend)) {
         return false;
       }
+      // Recheck the inner monad input
+      const auto &inner_updatestate = update_state->input(kInputIndex);
+      if (IsPrimitiveCNode(inner_updatestate, prim::kPrimUpdateState) &&
+          OnlyUsedByOneNode(inner_updatestate, update_state)) {
+        auto inner_updatestate_cnode = inner_updatestate->cast<CNodePtr>();
+        auto inner_attach_node = inner_updatestate_cnode->input(kAttachIndex);
+        if (OnlyUsedByOneNode(inner_attach_node, inner_updatestate_cnode)) {
+          return false;
+        }
+      }
     }
     return true;
   };
@@ -820,9 +831,6 @@ bool UpdatestateDependEliminater::operator()(const FuncGraphPtr &func_graph, con
   auto todo = TopoSort(func_graph->get_return(), SuccDeeperSimple);
   for (auto &node : todo) {
     if (node == nullptr || !all_nodes.contains(node) || filter(node)) {
-      continue;
-    }
-    if (filter(node)) {
       continue;
     }
     auto new_node = EliminateUpdateStateWithDepend(node->cast<CNodePtr>());
@@ -860,9 +868,6 @@ bool UpdatestateAssignEliminater::operator()(const FuncGraphPtr &func_graph, con
     if (node == nullptr || !all_nodes.contains(node) || filter(node)) {
       continue;
     }
-    if (filter(node)) {
-      continue;
-    }
     auto new_node = EliminateUpdateStateForAssign(node->cast<CNodePtr>());
     if (new_node != nullptr) {
       (void)manager->Replace(node, new_node);
@@ -898,9 +903,6 @@ bool UpdatestateLoadsEliminater::operator()(const FuncGraphPtr &func_graph, cons
   std::vector<AnfNodePtr> todo = TopoSort(func_graph->get_return(), SuccDeeperSimple);
   for (auto &node : todo) {
     if (node == nullptr || !all_nodes.contains(node) || filter(node)) {
-      continue;
-    }
-    if (filter(node)) {
       continue;
     }
     std::vector<CNodePtr> update_states;
