@@ -41,4 +41,5 @@ install(DIRECTORY ${OUTPUT_DIR} DESTINATION ${INSTALL_LIBRARY_DIR})
 # copy libmindspore_cpu_kernels.so to ${OP_IMPL_PATH} and rename to libcust_aicpu_kernels.so
 set(IMPL_FILE ${CMAKE_CURRENT_BINARY_DIR}/../cpu_kernel/libmindspore_cpu_kernels.so)
 set(INPL_FILE_DIR ${INSTALL_LIBRARY_DIR}/custom_aicpu_ops/op_impl/cpu/aicpu_kernel/impl)
+set(ENV{CMAKE_INSTALL_MODE} REL_SYMLINK)
 install(FILES ${IMPL_FILE} RENAME "libcust_aicpu_kernels.so" DESTINATION ${INPL_FILE_DIR})
