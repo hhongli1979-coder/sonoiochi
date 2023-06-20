@@ -220,7 +220,7 @@ int DeConvolutionWinogradCPUKernel::InitComputeParam() {
 #endif
   auto weight_tensor = in_tensors_[1];
   auto shape = weight_tensor->shape();
-  if (std::find(shape.begin(), shape.end(), -1) != shape.end()) {
+  if (std::any_of(shape.begin(), shape.end(), [](const int &dim) { return dim < 0; })) {
     MS_LOG(WARNING) << "The shape of weight tensor is invalid.";
     valid_weight_shape_ = false;
     return RET_OK;
