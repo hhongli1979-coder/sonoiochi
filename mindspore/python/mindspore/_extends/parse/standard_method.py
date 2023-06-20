@@ -357,8 +357,8 @@ def log_normal(x, mean=1.0, std=2.0):
     Returns:
         Tensor. A Tensor with the same type and shape of input.
     """
-    log_normal = P.LogNormalReverse(mean, std)
-    return log_normal(x)
+    log_normal_func = P.LogNormalReverse(mean, std)
+    return log_normal_func(x)
 
 
 def chunk(x, chunks, axis=0):
