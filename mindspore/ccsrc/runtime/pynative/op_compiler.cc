@@ -71,7 +71,8 @@ device::DeviceAddressPtr GetGraphMapToCacheAddress(
 }
 
 void CacheForGraphInputs(const OpCompilerInfoPtr &op_compiler_info,
-                         std::map<device::DeviceAddressPtr, device::DeviceAddressPtr> *graph_map_to_cache) {
+                         std::map<device::DeviceAddressPtr, device::DeviceAddressPtr> *graph_map_to_cache,
+                         std::map<device::DeviceAddressPtr, device::DeviceAddressPtr> *parameter_map_to_cache) {
   MS_EXCEPTION_IF_NULL(graph_map_to_cache);
   auto &graph = op_compiler_info->graph_;
   MS_EXCEPTION_IF_NULL(graph);
@@ -82,6 +83,13 @@ void CacheForGraphInputs(const OpCompilerInfoPtr &op_compiler_info,
     MS_EXCEPTION_IF_NULL(input);
     auto node_address = AnfAlgo::GetMutableOutputAddr(input, 0);
     MS_EXCEPTION_IF_NULL(node_address);
+    if (input->isa<Parameter>()) {
+      auto cached_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(node_address, device_context);
+      MS_LOG(ERROR)<<"graph_input["<<i<<"]:"<<node_address<<":"<<cached_address;
+      (*parameter_map_to_cache)[node_address] = cached_address;
+      op_compiler_info->inputs_.emplace_back(cached_address);
+      continue;
+    }
     auto cached_address = GetGraphMapToCacheAddress(*graph_map_to_cache, node_address);
     if (cached_address == nullptr) {
       cached_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(node_address, device_context);
@@ -139,7 +147,8 @@ void CacheForGraphValueNodes(const OpCompilerInfoPtr &op_compiler_info,
 }
 
 void CacheForGraphExecuteList(const OpCompilerInfoPtr &op_compiler_info,
-                              std::map<device::DeviceAddressPtr, device::DeviceAddressPtr> *graph_map_to_cache) {
+                              std::map<device::DeviceAddressPtr, device::DeviceAddressPtr> *graph_map_to_cache,
+                              std::map<device::DeviceAddressPtr, device::DeviceAddressPtr> *parameter_map_to_cache) {
   MS_EXCEPTION_IF_NULL(graph_map_to_cache);
   MS_EXCEPTION_IF_NULL(op_compiler_info);
   auto &graph = op_compiler_info->graph_;
@@ -164,7 +173,16 @@ void CacheForGraphExecuteList(const OpCompilerInfoPtr &op_compiler_info,
         continue;
       }
       session::KernelWithIndex kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i, false);
-      auto node_address = AnfAlgo::GetMutableOutputAddr(kernel_with_index.first, kernel_with_index.second, false);
+      auto input = kernel_with_index.first;
+      auto node_address = AnfAlgo::GetMutableOutputAddr(input, kernel_with_index.second, false);
+      if (input->isa<Parameter>()) {
+        auto cached_address = (*parameter_map_to_cache)[node_address];
+        MS_LOG(ERROR)<<common::AnfAlgo::GetCNodeName(node)<<"["<<i<<"]";
+        MS_LOG(ERROR)<<node_address<<":"<<cached_address;
+        MS_LOG(ERROR)<<node_address<<":"<<(*parameter_map_to_cache)[node_address];
+        exe_kernel_info.inputs_device_address_.emplace_back(cached_address);
+        continue;
+      }
       auto cached_address = GetGraphMapToCacheAddress(*graph_map_to_cache, node_address);
       if (cached_address == nullptr) {
         cached_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(node_address, device_context);
@@ -230,18 +248,23 @@ void OpCompiler::ConvertGraphToExecuteInfo(const OpCompilerInfoPtr &op_compiler_
   op_compiler_info->execute_kernel_list_.clear();
 
   std::map<device::DeviceAddressPtr, device::DeviceAddressPtr> graph_map_to_cache;
+  std::map<device::DeviceAddressPtr, device::DeviceAddressPtr> parameter_map_to_cache;
 
   // Save all value nodes
   CacheForGraphValueNodes(op_compiler_info, &graph_map_to_cache);
 
   // Save all inputs
-  CacheForGraphInputs(op_compiler_info, &graph_map_to_cache);
+  CacheForGraphInputs(op_compiler_info, &graph_map_to_cache, &parameter_map_to_cache);
+  MS_LOG(ERROR)<<"parameter_map_to_cache:";
+  for (auto temp : parameter_map_to_cache) {
+    MS_LOG(ERROR)<<temp.first<<":"<<temp.second;
+  }
 
   // Save all outputs
   CacheForGraphOutputs(op_compiler_info, &graph_map_to_cache);
 
   // Save all kernels
-  CacheForGraphExecuteList(op_compiler_info, &graph_map_to_cache);
+  CacheForGraphExecuteList(op_compiler_info, &graph_map_to_cache, &parameter_map_to_cache);
 }
 
 OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run_info, bool *single_op_cache_hit,

@@ -999,6 +999,7 @@ void Tensor::data_sync(bool need_wait) const {
   (void)std::transform(shape().begin(), shape().end(), std::back_inserter(shape_tmp), LongToSize);
   auto size = abstract::ShapeSize(shape_tmp) * abstract::TypeIdSize(data_type());
   auto address = device_sync_;
+  MS_LOG(ERROR)<<address<<":"<<address->GetMutablePtr();
   if (size != 0 && !address->SyncDeviceToHost(shape(), size, data_type(), data_c())) {
     MS_LOG(INTERNAL_EXCEPTION) << "SyncDeviceToHost failed.";
   }
