@@ -22,6 +22,9 @@
 #include <memory>
 
 #include "src/extendrt/utils/func_graph_utils.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "include/common/utils/convert_utils.h"
 #include "mindspore/ccsrc/include/backend/optimizer/helper.h"
 
@@ -443,11 +446,7 @@ AnfNodePtr FuncGraphUtils::RefSubGraphNode(const FuncGraphPtr &fg, const AnfNode
   if (node->isa<ValueNode>() && !IsValueNode<FuncGraph>(node)) {
     eqv[node] = node;
   } else if (eqv.find(node) == eqv.end()) {
-    auto parameter = dyn_cast<Parameter>(node);
-    MS_EXCEPTION_IF_NULL(parameter);
-    if (!parameter->has_default()) {
-      inputs.push_back(node);
-    }
+    inputs.push_back(node);
     eqv[node] = fg->add_parameter();
     eqv[node]->set_abstract(node->abstract());
     eqv[node]->set_kernel_info(node->kernel_info_ptr());

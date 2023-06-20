@@ -24,6 +24,9 @@
 #include <sstream>
 #include <algorithm>
 #include <stack>
+#include "mindspore/core/ops/structure_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "utils/hash_map.h"
 #include "pipeline/jit/fallback.h"
 #include "pipeline/jit/parse/resolve.h"
@@ -1645,7 +1648,7 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
       }
     }
     if (setattr_node != nullptr) {  // If setattr before, should make the getattr call into PyExecute also.
-      const auto &interpreted_obj = std::make_shared<InterpretedObject>(ast()->obj(), py::str(ast()->obj()));
+      const auto &interpreted_obj = std::make_shared<InterpretedObject>(ast()->obj());
       AnfNodePtr value_node = NewValueNode(interpreted_obj);
       return block->func_graph()->NewCNodeInOrder({op_node, value_node, attr_node, setattr_node});
     } else {
@@ -2056,24 +2059,10 @@ FunctionBlockPtr Parser::ParseAugAssign(const FunctionBlockPtr &block, const py:
 
   AnfNodePtr value_node = ParseExprNode(block, value_object);
   value_node = HandleInterpret(block, value_node, value_object);
-  auto ast_type = AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, target_object)));
 
-  if (ast_type == AST_SUB_TYPE_NAME) {
-    target_node = ParseName(block, target_object);
-  } else if (ast_type == AST_SUB_TYPE_SUBSCRIPT) {
-    target_node = ParseSubscript(block, target_object);
-  } else if (ast_->IsClassMemberOfSelf(target_object)) {
-    target_node = ParseAttribute(block, target_object);
-  } else if (ast_type == AST_SUB_TYPE_ATTRIBUTE) {
+  {
     TraceGuard trace_guard(GetLocation(target_object));
-    MS_EXCEPTION(TypeError) << "Only support augassign to attribute of self, but got attribute of "
-                            << py::str(target_object.attr("value").attr("id")) << ".\n"
-                            << "More details please refer to syntax support at https://www.mindspore.cn";
-  } else {
-    TraceGuard trace_guard(GetLocation(target_object));
-    MS_EXCEPTION(TypeError) << "Only supported augassign to attribute of self, variable and index value, but got "
-                            << target_object.get_type()
-                            << ".\nMore details please refer to syntax support at https://www.mindspore.cn";
+    target_node = ParseExprNode(block, target_object);
   }
 
   if (target_node == nullptr) {
@@ -3061,7 +3050,7 @@ void Parser::HandleAssignClassMember(const FunctionBlockPtr &block, const py::ob
     const py::object id_obj = python_adapter::GetPyObjAttr(target_obj, "id");
     target_id_str = id_obj.cast<std::string>();
     if (ast()->target_type() == PARSE_TARGET_OBJECT_INSTANCE && target_id_str == "self") {
-      const auto &interpreted_obj = std::make_shared<InterpretedObject>(ast()->obj(), py::str(ast()->obj()));
+      const auto &interpreted_obj = std::make_shared<InterpretedObject>(ast()->obj());
       target_node = NewValueNode(interpreted_obj);
     } else {
       target_node = ParseExprNode(block, target_obj);

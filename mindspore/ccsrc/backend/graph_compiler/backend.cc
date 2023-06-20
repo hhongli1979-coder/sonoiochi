@@ -20,6 +20,7 @@
 #include <map>
 #include <stack>
 #include <unordered_map>
+#include "mindspore/core/ops/sequence_ops.h"
 #include "include/common/utils/parallel_context.h"
 #include "backend/graph_compiler/transform.h"
 #include "backend/common/session/session_factory.h"
@@ -225,7 +226,7 @@ void UpdateTensorAddress(const session::BackendOpRunInfoPtr &op_run_info,
     auto &output_tensor = output_tensors[i];
     auto &output_promise = output_promises[i];
     const auto &device_address = AnfAlgo::GetMutableOutputAddr(node_index.first, node_index.second, false);
-    output_promise.set_value(std::make_shared<pynative::DeviceAddressFutureData>(device_address, nullptr));
+    output_promise->SetValue(std::make_shared<pynative::DeviceAddressFutureData>(device_address, nullptr));
     (void)outputs->emplace_back(output_tensor);
 
     if (exec_mode != kPynativeMode) {
@@ -253,7 +254,7 @@ void UpdateTensorAddressDynamic(const session::BackendOpRunInfoPtr &op_run_info,
     }
     auto &output_tensor = output_tensors[i];
     auto &output_promise = output_promises[i];
-    output_promise.set_value(std::make_shared<pynative::DeviceAddressFutureData>(device_address_list[i], nullptr));
+    output_promise->SetValue(std::make_shared<pynative::DeviceAddressFutureData>(device_address_list[i], nullptr));
     (void)outputs->emplace_back(output_tensor);
     if (exec_mode != kPynativeMode) {
       output_tensor->data_sync(false);
@@ -790,7 +791,11 @@ void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const Graph
   MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
 }
 
-void MindRTBackend::WaitTaskFinish() const { runtime::OpExecutor::GetInstance().WaitAll(); }
+void MindRTBackend::WaitTaskFinish() const {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kWaitTaskFinish,
+                                     runtime::kDefaultOpName);
+  runtime::OpExecutor::GetInstance().WaitAll();
+}
 
 void MindRTBackend::ClearOpExecutorResource() const { runtime::OpExecutor::GetInstance().Reset(); }
 

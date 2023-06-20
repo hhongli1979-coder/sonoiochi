@@ -32,7 +32,8 @@ from mindspore import context
 from mindspore._c_expression import init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph, MixedPrecisionType
 from mindspore import _checkparam as Validator
 from mindspore.common import dtype as mstype
-from mindspore.common.api import _cell_graph_executor, _pynative_executor, _get_args_for_run, cells_compile_cache
+from mindspore.common.api import _cell_graph_executor, _pynative_executor, _get_args_for_run, cells_compile_cache, \
+    _AutoIdentifyDynamicShape
 from mindspore.common.api import _generate_branch_control_input
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.tensor import Tensor
@@ -159,6 +160,8 @@ class Cell(Cell_):
         self.ge_init = False
         self.ge_sync_data = False
         self.amp_converted = False
+        self.auto_identify_dynamic_shape = _AutoIdentifyDynamicShape()
+
 
     def __getstate__(self):
         base = Cell_.__getstate__(self)
@@ -929,8 +932,9 @@ class Cell(Cell_):
             kwargs (dict): Kwargs of the Cell object.
         """
         if self._dynamic_shape_inputs is None:
+            compile_args = self.auto_identify_dynamic_shape.auto_dynamic_generate_compile_args(args)
             _cell_graph_executor.compile(self, phase=self.phase,
-                                         jit_config_dict=self._jit_config_dict, *args, **kwargs)
+                                         jit_config_dict=self._jit_config_dict, *compile_args, **kwargs)
         else:
             self._check_compile_dynamic_shape(self._dynamic_shape_inputs, args)
             self.saved_dynamic_shape = self._dynamic_shape_inputs
@@ -1570,8 +1574,8 @@ class Cell(Cell_):
             padding=0, dilation=(1, 1), group=1, has_bias=False, weight_init=normal, bias_init=zeros, format=NCHW>
         """
         if dst_type not in (mstype.float16, mstype.float32):
-            raise ValueError("For 'to_float', the argument 'dst_type' must be float32 or float16, "
-                             "but got {}.".format(dst_type))
+            raise ValueError("For 'to_float', the argument 'dst_type' must be mstype.float32 or mstype.float16, "
+                             "but got type: {} and value: {}.".format(type(dst_type), dst_type))
         if dst_type == mstype.float16:
             self._set_mixed_precision_type_recursive(MixedPrecisionType.FP16)
             self.to_float_fp16 = True

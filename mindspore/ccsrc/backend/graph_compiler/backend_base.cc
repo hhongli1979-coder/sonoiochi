@@ -19,6 +19,9 @@
 #include <vector>
 #include <map>
 
+#include "mindspore/core/ops/sparse_tensor_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "backend/graph_compiler/transform.h"
 #include "ir/anf.h"
 #include "utils/log_adapter.h"
@@ -189,6 +192,8 @@ void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &param
 
 std::vector<std::vector<tensor::TensorPtr>> GetRunGraphInputs(const GraphCompilerInfo &graph_compiler_info,
                                                               const VectorRef &args) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kInputProcess,
+                                     graph_compiler_info.name_);
   const auto &origin_parameters = graph_compiler_info.origin_parameters_order_;
   std::vector<std::vector<tensor::TensorPtr>> input_tensor_lists;
   std::map<size_t, ValuePtrList> flatten_values;
@@ -697,6 +702,9 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &graph_output, const Vec
 
 void MindRTBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *outputs,
                                          const FuncGraphPtr &root_graph) {
+  MS_EXCEPTION_IF_NULL(actor_set);
+  MS_EXCEPTION_IF_NULL(outputs);
+  MS_EXCEPTION_IF_NULL(root_graph);
   bool need_contruct_output = !(distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
                                 distributed::recovery::RecoveryContext::GetInstance()->need_reset());
   bool is_embedding_cache_server = false;
@@ -763,6 +771,7 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   }
 
   auto input_tensors = GetRunGraphInputs(graph_compiler_info, args);
+
   // Release python gil.
   mindspore::ScopedLongRunning long_running;
   // Run actor DAG.
@@ -770,12 +779,16 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   MS_EXCEPTION_IF_NULL(actor_set);
   runtime::GraphScheduler::GetInstance().Run(actor_set, input_tensors);
 
-  MS_EXCEPTION_IF_NULL(graph_compiler_);
-  graph_compiler_->Summary(graph_compiler_info.graphs_);
+  {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kOutputProcess,
+                                       actor_set->name_);
+    MS_EXCEPTION_IF_NULL(graph_compiler_);
+    graph_compiler_->Summary(graph_compiler_info.graphs_);
 
-  ConstructOutputs(actor_set, outputs, root_graph_);
+    ConstructOutputs(actor_set, outputs, root_graph_);
 
-  runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
+    runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
+  }
   // Close abstract_lock for dynamic_shape
   AnfUtils::CloseAbstractLock();
   MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
@@ -1087,8 +1100,7 @@ std::shared_ptr<GraphCompilerInfo> MindRTBackendBase::ConstructGraphCompilerInfo
   auto strategy = runtime::GraphExecutionStrategy::kPipeline;
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0 ||
-      context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
+  if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
     strategy = runtime::GraphExecutionStrategy::kPipelineWithExecutionOrder;
   }
   return std::make_shared<GraphCompilerInfo>(graphs, device_contexts, tensors_mask, input_tensors, control_nodes_,

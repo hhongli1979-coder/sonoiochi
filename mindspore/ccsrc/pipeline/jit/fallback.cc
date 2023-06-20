@@ -23,12 +23,14 @@
 #include <string>
 #include <vector>
 
+#include "mindspore/core/ops/structure_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "include/common/utils/python_adapter.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/interpret_node_recorder.h"
-#include "ops/core_ops.h"
 #include "pipeline/jit/debug/trace.h"
 #include "pipeline/jit/parse/resolve.h"
 #include "abstract/abstract_value.h"
@@ -492,6 +494,31 @@ bool ContainsSequenceAnyType(const AbstractBasePtr &abs) {
     }
   }
   return abs->isa<abstract::AbstractAny>();
+}
+
+py::object GeneratePyObj(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<abstract::AbstractList>()) {
+    auto abs_list = abs->cast<abstract::AbstractListPtr>();
+    if (abs_list->has_list_py_obj()) {
+      return *abs_list->list_py_obj<py::list>();
+    }
+    py::list ret = py::list(abs_list->size());
+    const auto &elements = abs_list->elements();
+    for (size_t i = 0; i < elements.size(); ++i) {
+      ret[i] = GeneratePyObj(elements[i]);
+    }
+    return ret;
+  } else if (abs->isa<abstract::AbstractTuple>()) {
+    auto abs_tuple = abs->cast<abstract::AbstractTuplePtr>();
+    py::tuple ret = py::tuple(abs_tuple->size());
+    const auto &elements = abs_tuple->elements();
+    for (size_t i = 0; i < elements.size(); ++i) {
+      ret[i] = GeneratePyObj(elements[i]);
+    }
+    return ret;
+  }
+  return ValueToPyData(abs->BuildValue());
 }
 
 void AttachListObjToAbs(const AbstractBasePtr &abs, const py::object &obj) {

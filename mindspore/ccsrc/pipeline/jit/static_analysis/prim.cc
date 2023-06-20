@@ -24,37 +24,43 @@
 #include <string>
 #include <utility>
 
-#include "ir/anf.h"
-#include "ir/cell.h"
-#include "utils/hash_set.h"
-#include "frontend/operator/cc_implementations.h"
-#include "frontend/operator/ops.h"
-#include "frontend/operator/composite/do_signature.h"
-#include "frontend/operator/prim_to_function.h"
+#include "abstract/abstract_value.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "abstract/param_validator.h"
 #include "abstract/utils.h"
-#include "utils/log_adapter.h"
-#include "utils/symbolic.h"
-#include "pipeline/jit/debug/trace.h"
-#include "pipeline/jit/parse/data_converter.h"
-#include "pipeline/jit/parse/parse_base.h"
-#include "pipeline/jit/parse/resolve.h"
-#include "pipeline/jit/fallback.h"
-#include "pipeline/jit/pipeline.h"
-#include "pipeline/jit/resource.h"
-#include "pipeline/jit/static_analysis/static_analysis.h"
-#include "pipeline/jit/static_analysis/builtin_prim.h"
+#include "frontend/operator/cc_implementations.h"
+#include "frontend/operator/composite/do_signature.h"
+#include "frontend/operator/ops.h"
+#include "frontend/operator/ops_front_infer_function.h"
+#include "frontend/operator/prim_to_function.h"
 #include "include/common/fallback.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/convert_utils_py.h"
-#include "utils/ms_context.h"
-#include "abstract/ops/primitive_infer_map.h"
-#include "abstract/param_validator.h"
-#include "utils/ms_utils.h"
-#include "utils/shape_utils.h"
-#include "utils/parallel_node_check.h"
+#include "ir/anf.h"
+#include "ir/cell.h"
+#include "mindspore/core/ops/arithmetic_ops.h"
+#include "mindspore/core/ops/comparison_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/core/ops/other_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/structure_ops.h"
+#include "pipeline/jit/debug/trace.h"
+#include "pipeline/jit/fallback.h"
+#include "pipeline/jit/parse/data_converter.h"
+#include "pipeline/jit/parse/parse_base.h"
+#include "pipeline/jit/parse/resolve.h"
+#include "pipeline/jit/pipeline.h"
+#include "pipeline/jit/resource.h"
+#include "pipeline/jit/static_analysis/builtin_prim.h"
+#include "pipeline/jit/static_analysis/static_analysis.h"
 #include "utils/check_convert_utils.h"
-#include "frontend/operator/ops_front_infer_function.h"
-#include "abstract/abstract_value.h"
+#include "utils/hash_set.h"
+#include "utils/log_adapter.h"
+#include "utils/ms_context.h"
+#include "utils/ms_utils.h"
+#include "utils/parallel_node_check.h"
+#include "utils/shape_utils.h"
+#include "utils/symbolic.h"
 
 namespace mindspore {
 using ClassTypePtr = std::shared_ptr<parse::ClassType>;
@@ -2117,12 +2123,9 @@ EvalResultPtr MakeListEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abstr
     }
   }
   auto abs = std::make_shared<AbstractList>(args_abs_list, sequence_nodes);
-  auto val = abs->BuildValue();
-  if (val != kValueAny) {
-    MS_LOG(DEBUG) << "Generate python object for new value node.";
-    py::list py_list_obj = ValueToPyData(val);
-    fallback::AttachListObjToAbs(abs, py_list_obj);
-  }
+  MS_LOG(DEBUG) << "Generate python object for new value node.";
+  py::object py_list_obj = fallback::GeneratePyObj(abs);
+  fallback::AttachListObjToAbs(abs, py_list_obj);
   auto res = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>());
   evaluator_cache_mgr_->SetValue(args_abs_list, res);
   return res;
@@ -3094,6 +3097,9 @@ class CondEvaluator : public TransitionPrimEvaluator {
       const auto key_value_tuple = cur_graph->NewCNode(key_value_list);
       new_node =
         fallback::CreatePyExecuteCNodeInOrder(cnode, NewValueNode(script_str), key_value_name_tuple, key_value_tuple);
+      fallback::SetRealType(new_node, kBool);
+
+      fallback::SetRealShape(new_node, std::make_shared<abstract::Shape>(std::vector<int64_t>{Shape::kShapeDimAny}));
     } else if (cond_abs->isa<AbstractTensor>() && is_while_condition(flag_node)) {
       // When the condition of while is a tensor, do not use standard_method.tensor_bool
       // to avoid turning the tensor into scalar to cause a loop.

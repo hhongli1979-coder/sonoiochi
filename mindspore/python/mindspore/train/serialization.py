@@ -61,7 +61,7 @@ from mindspore.parallel._parallel_serialization import _convert_to_list, _conver
     _restore_group_info_list
 from mindspore.train._utils import read_proto
 from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file, dynamic_obfuscate_mindir, \
-    split_mindir
+    split_mindir, _set_dataset_mode_config
 from ..ops.operations._opaque_predicate_registry import add_opaque_predicate, clean_funcs
 
 tensor_to_ms_type = {"Int8": mstype.int8, "UInt8": mstype.uint8, "Int16": mstype.int16, "UInt16": mstype.uint16,
@@ -343,7 +343,7 @@ def _check_save_obj_and_ckpt_file_name(save_obj, ckpt_file_name):
 
 
 def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
-                    async_save=False, append_dict=None, enc_key=None, enc_mode="AES-GCM"):
+                    async_save=False, append_dict=None, enc_key=None, enc_mode="AES-GCM", choice_func=None):
     """
     Save checkpoint to a specified file.
 
@@ -362,6 +362,12 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
         enc_mode (str): This parameter is valid only when enc_key is not set to ``None`` . Specifies the encryption
                         mode, currently supports ``"AES-GCM"`` and ``"AES-CBC"`` and ``"SM4-CBC"`` .
                         Default: ``"AES-GCM"`` .
+        choice_func (function) : A function for saving custom selected parameters. The input value of `choice_func` is
+                                 a parameter name in string type, and the return value is a bool.
+                                 If returns ``True`` , the Parameter that matching the custom condition will be saved.
+                                 If returns ``False`` , the Parameter that not matching the custom condition will not
+                                 be saved. Default: ``None`` .
+
 
     Raises:
         TypeError: If the parameter `save_obj` is not `nn.Cell` or list type.
@@ -374,7 +380,11 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
         >>> # Define the network structure of LeNet5. Refer to
         >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
         >>> net = LeNet5()
-        >>> ms.save_checkpoint(net, "lenet.ckpt")
+        >>> ms.save_checkpoint(net, "./lenet.ckpt",
+        >>>                    choice_func=lambda x: x.startswith("conv") and not x.startswith("conv1"))
+        >>> param_dict = ms.load_checkpoint("./lenet.ckpt")
+        >>> print(param_dict)
+        {'conv2.weight': Parameter (name=conv2.weight, shape=(16, 6, 5, 5), dtype=Float32, requires_grad=True)}
 
     Tutorial Examples:
         - `Saving and Loading the Model - Saving and Loading the Model Weight
@@ -398,6 +408,8 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
         save_obj.init_parameters_data()
         param_dict = OrderedDict()
         for _, param in save_obj.parameters_and_names():
+            if choice_func is not None and not choice_func(param.name):
+                continue
             param_dict[param.name] = param
         param_list = []
         if append_dict and "random_op" in append_dict:
@@ -976,7 +988,8 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
             param_data_list.append(element_data)
             if (element_id == len(checkpoint_list.value) - 1) or \
                     (element.tag != checkpoint_list.value[element_id + 1].tag):
-                param_data = np.concatenate((param_data_list), axis=0)
+                new_data = b"".join(param_data_list)
+                param_data = np.frombuffer(new_data, np_type)
                 param_data_list.clear()
                 dims = element.tensor.dims
                 if dims == [0] and data_type == 'str':
@@ -1468,7 +1481,7 @@ def _export(net, file_name, file_format, *inputs, **kwargs):
     logger.info("exporting model file:%s format:%s.", file_name, file_format)
     if "obf_config" in kwargs and file_format != "MINDIR":
         raise ValueError(f"Dynamic obfuscation only support for MindIR format, but got {file_format} format.")
-
+    _set_dataset_mode_config('normal')
     if file_format == 'AIR':
         _save_air(net, file_name, *inputs, **kwargs)
     elif file_format == 'ONNX':
