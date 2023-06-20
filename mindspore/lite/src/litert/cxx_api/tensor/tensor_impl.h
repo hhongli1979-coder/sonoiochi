@@ -194,6 +194,14 @@ class LiteTensorImpl : public MutableTensorImpl {
     return lite_tensor_->IsConst();
   }
 
+  void SetCategory(lite::Category category) {
+    if (lite_tensor_ == nullptr) {
+      MS_LOG(ERROR) << "Invalid tensor.";
+      return;
+    }
+    lite_tensor_->set_category(category);
+  }
+
   size_t DataSize() const override {
     if (lite_tensor_ == nullptr) {
       MS_LOG(ERROR) << "Invalid tensor.";

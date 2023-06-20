@@ -84,9 +84,8 @@ Status DefaultInferSession::CompileGraph(FuncGraphPtr graph, const void *data, s
 
   return kSuccess;
 }
-
-Status DefaultInferSession::RunGraph(uint32_t, const std::vector<tensor::Tensor> &inputs,
-                                     std::vector<tensor::Tensor> *outputs, const MSKernelCallBack &before,
+Status DefaultInferSession::RunGraph(uint32_t graph_id, const std::vector<lite::Tensor *> &inputs,
+                                     std::vector<lite::Tensor *> *outputs, const MSKernelCallBack &before,
                                      const MSKernelCallBack &after) {
   MS_LOG(DEBUG) << "DefaultInferSession::RunGraph Execute ExecutionPlan Begin";
   auto runtime = this->GetGraphRuntime();
@@ -94,30 +93,17 @@ Status DefaultInferSession::RunGraph(uint32_t, const std::vector<tensor::Tensor>
     MS_LOG(ERROR) << "DefaultInferSession::RunGraph Runtime in Infer Session is null";
     return kLiteNullptr;
   }
-  // Convert tensor::Tensor to lite::Tensor, see litert cxx_api model
-  auto inner_inputs = runtime->GetInputs();
-  auto inner_outputs = runtime->GetOutputs();
-  auto status = CopyDataToInnerTensors(inputs, inner_inputs);
-  if (status != kSuccess) {
-    MS_LOG(ERROR) << "DefaultInferSession::RunGraph Copy Data Pointer to input tensors failed";
-    return status;
-  }
-  status = runtime->Execute(inner_inputs, inner_outputs);
+  auto status = runtime->Execute(inputs, *outputs);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "DefaultInferSession::RunGraph Execute Execution Plan Failed";
     return status;
-  }
-  *outputs = LiteTensorToTensor(inner_outputs);
-  if (outputs->size() != inner_outputs.size()) {
-    MS_LOG(ERROR) << "DefaultInferSession::RunGraph Convert output tensors failed";
-    return kLiteNullptr;
   }
   MS_LOG(DEBUG) << "DefaultInferSession::RunGraph Execute ExecutionPlan End";
   return kSuccess;
 }
 
-Status DefaultInferSession::RunGraph(uint32_t graph_id, const std::vector<tensor::Tensor> &inputs,
-                                     std::vector<tensor::Tensor> *outputs) {
+Status DefaultInferSession::RunGraph(uint32_t graph_id, const std::vector<lite::Tensor *> &inputs,
+                                     std::vector<lite::Tensor *> *outputs) {
   return RunGraph(graph_id, inputs, outputs, nullptr, nullptr);
 }
 
