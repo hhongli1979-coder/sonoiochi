@@ -455,7 +455,7 @@ class TensorDataImpl : public TensorData {
         if (!success) {
           MS_LOG(WARNING) << "Tensor load data from file: " << file_path_ << " failed!";
         }
-        file->Close();
+        (void)file->Close();
       } else {
         MS_LOG(WARNING) << "Invalid tensor file path: " << file_path_;
       }
