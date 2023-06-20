@@ -39,6 +39,7 @@
 #include "include/common/debug/dump_proto.h"
 #include "include/common/utils/parallel_context.h"
 #include "plugin/device/cpu/hal/hardware/cpu_device_context.h"
+#include "backend/common/recompute/recompute.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif
@@ -538,6 +539,12 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   DumpJsonParser::GetInstance().UpdateNeedDumpKernels(*graph.get());
 #endif
 
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_AUTO_RECOMPUTE)) {
+    auto_recompute::RecomputeV2 recompute;
+    // choose recompute node
+    recompute.Run(graph);
+    device_context->kernel_executor_->OptimizeExecutionOrder(graph);
+  }
   // dynamic shape pass of graphmode
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);

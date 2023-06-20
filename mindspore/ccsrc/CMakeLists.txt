@@ -405,6 +405,7 @@ set(BACKEND_SUB_COMP
         backend/common/somas
         backend/common/graph_kernel
         backend/graph_compiler
+        backend/common/recompute
         backend/operator
         runtime/collective
         runtime/device

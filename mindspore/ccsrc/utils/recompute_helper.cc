@@ -20,6 +20,8 @@
 #include <list>
 #include <string>
 #include <algorithm>
+#include "include/common/utils/anfalgo.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "include/common/utils/utils.h"
 
@@ -354,6 +356,18 @@ CNodePtr CreateNewRecomputedNode(const FuncGraphPtr &graph, const CNodePtr &orig
       }
     }
   }
+  auto kernel_info = std::make_shared<device::KernelInfo>();
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  recomputed_node->set_kernel_info(kernel_info);
+  auto origin_kernel_info = dynamic_cast<device::KernelInfo *>(origin_node->kernel_info());
+  if (origin_kernel_info != nullptr) {
+    auto kernel_info_ptr = origin_kernel_info->GetMutableSelectKernelBuildInfo();
+    AnfAlgo::SetSelectKernelBuildInfo(kernel_info_ptr, recomputed_node.get());
+  }
+
+  auto kernel_mod_ptr = origin_kernel_info->kernel_mod_ptr();
+  AnfAlgo::SetKernelMod(kernel_mod_ptr, recomputed_node.get());
+
   return recomputed_node;
 }
 
@@ -459,7 +473,48 @@ void DuplicateRecomputedNodes(const FuncGraphPtr &graph, const mindspore::HashSe
     new_target_node->CloneCNodeInfo(target_node);
     new_target_node->AddAttr("target_grad", MakeValue(true));
     new_target_node->set_scope(target_node->scope());
-    (void)mng->Replace(target_node, new_target_node);
+
+    auto kernel_info = dynamic_cast<device::KernelInfo *>(target_node->kernel_info());
+    auto kernel_mod_ptr = kernel_info->kernel_mod_ptr();
+    AnfAlgo::SetKernelMod(kernel_mod_ptr, new_target_node.get());
+
+    mng->Replace(target_node, new_target_node);
+  }
+}
+
+void InsertCommonRecomputedNodes(const FuncGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto mng = graph->manager();
+  MS_EXCEPTION_IF_NULL(mng);
+  std::list<CNodePtr> orders = graph->GetOrderedCnodes();
+  std::vector<CNodePtr> origin_nodes_topological(orders.cbegin(), orders.cend());
+  SetRecomputedAttr(graph, origin_nodes_topological);
+  // Get candidate origin recomputed nodes which have no grad inputs and output to at least one grad node directly.
+  std::vector<CNodePtr> candidate_recomputed_nodes = FindCandidateRecomputedNodes(mng, origin_nodes_topological);
+  mindspore::HashSet<CNodePtr> visited_nodes;
+  for (const auto &candidate_recomputed_node : candidate_recomputed_nodes) {
+    if (visited_nodes.find(candidate_recomputed_node) != visited_nodes.end()) {
+      continue;
+    }
+    mindspore::HashSet<CNodePtr> max_recomputed_sub_graph = {candidate_recomputed_node};
+    // Get max continuous recomputed sub-graph.
+    GetMaxSubGraph(mng, &max_recomputed_sub_graph, true, true);
+    visited_nodes.insert(max_recomputed_sub_graph.cbegin(), max_recomputed_sub_graph.cend());
+    // Get the origin recomputed nodes which directly output to the grad nodes.
+    mindspore::HashSet<CNodePtr> origin_recomputed_nodes;
+    mindspore::HashSet<CNodePtr> target_nodes;
+    GetOriginRecomputeAndTargetNodes(mng, max_recomputed_sub_graph, &origin_recomputed_nodes, &target_nodes);
+    // Also get the inputs of origin recomputed nodes which eventually output to the grad nodes.
+    GetMaxSubGraph(mng, &origin_recomputed_nodes, true, false);
+
+    // Get the inputs of the first target node in the topological sequence. The duplicated recomputed nodes should
+    // not be executed until these inputs are ready.
+    std::vector<AnfNodePtr> first_target_inputs =
+      GetFirstTargetInputs(origin_nodes_topological, origin_recomputed_nodes, target_nodes);
+    mindspore::HashMap<CNodePtr, CNodePtr> origin_to_recomputed_nodes;
+    // Begin duplicate origin recomputed nodes with each target node.
+    DuplicateRecomputedNodes(graph, target_nodes, origin_recomputed_nodes, first_target_inputs,
+                             &origin_to_recomputed_nodes);
   }
 }
 }  // namespace mindspore

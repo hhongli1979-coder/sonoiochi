@@ -73,6 +73,8 @@ const std::set<std::string> kTargetSet = {kCPUDevice, kGPUDevice, kAscendDevice,
 const float kDefaultMaxDeviceMemory = 1024;
 // The default memory pool block size is 1.0G.
 const float kDefaultMempoolBlockSize = 1.0;
+// The default recompute scale
+const float kDefaultRecomputeScale = 1.0;
 
 // enum definition for MindSpore Context Parameter
 enum MsCtxParam : unsigned {
@@ -94,6 +96,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_IS_PYNATIVE_GE_INIT,
   MS_CTX_PRECOMPILE_ONLY,
   MS_CTX_ENABLE_PROFILING,
+  MS_CTX_ENABLE_AUTO_RECOMPUTE,
   MS_CTX_ENABLE_PARALLEL_SPLIT,
   MS_CTX_ENABLE_INFER_OPT,
   MS_CTX_GRAD_FOR_SCALAR,
@@ -128,6 +131,7 @@ enum MsCtxParam : unsigned {
   // parameter of type float
   MS_CTX_TYPE_FLOAT_BEGIN = MS_CTX_TYPE_UINT32_END,
   MS_CTX_MAX_DEVICE_MEMORY = MS_CTX_TYPE_FLOAT_BEGIN,
+  MS_CTX_MEMORY_SCALE,
   MS_CTX_MEMPOOL_BLOCK_SIZE,
   MS_CTX_TYPE_FLOAT_END,
 

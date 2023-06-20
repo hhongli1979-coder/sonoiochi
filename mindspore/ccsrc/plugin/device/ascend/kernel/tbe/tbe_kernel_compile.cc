@@ -745,6 +745,16 @@ void TbeKernelCompileManager::DistributePreBuildTask(const std::vector<CNodePtr>
   }
 }
 
+void TbeKernelCompileManager::ReuseJsonNameForDuplicateNode(const std::string &origin_full_name,
+                                                            const std::string &duplicate_full_name) {
+  if (full_name_to_json_name_.find(origin_full_name) == full_name_to_json_name_.end()) {
+    MS_LOG(INFO) << "Reuse json name failed, " << origin_full_name << " has not created json name yet";
+    return;
+  }
+  auto json_name = full_name_to_json_name_[origin_full_name];
+  full_name_to_json_name_[duplicate_full_name] = json_name;
+}
+
 void TbeKernelCompileManager::DistributeCompileTask(const std::vector<CNodePtr> &node_list,
                                                     const std::string &job_type) {
   if (job_type == kPreCompile) {
