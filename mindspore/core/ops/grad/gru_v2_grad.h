@@ -17,11 +17,10 @@
 #ifndef MINDSPORE_CORE_OPS_GRAD_GRU_V2_GRAD_H_
 #define MINDSPORE_CORE_OPS_GRAD_GRU_V2_GRAD_H_
 #include <map>
-#include <vector>
-#include <string>
 #include <memory>
-#include "ops/base_operator.h"
+#include <string>
 #include "mindapi/base/types.h"
+#include "ops/base_operator.h"
 
 namespace mindspore {
 namespace ops {

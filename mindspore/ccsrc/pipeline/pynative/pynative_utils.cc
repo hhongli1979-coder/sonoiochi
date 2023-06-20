@@ -16,6 +16,9 @@
 #include "pipeline/pynative/pynative_utils.h"
 #include <algorithm>
 #include <vector>
+#include "mindspore/core/ops/sparse_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/optimizer/op_adaptation_info_factory.h"
 #include "pybind_api/ir/primitive_py.h"
@@ -24,6 +27,7 @@
 #include "include/common/utils/utils.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/debug/anf_ir_dump.h"
+#include "pipeline/jit/parse/resolve.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "include/common/utils/stub_tensor.h"
 #include "frontend/expander/bprop/bprop.h"
@@ -927,6 +931,8 @@ void DataConvert::ConvertValueToTensor(const FrontendOpRunInfoPtr &op_run_info, 
     return;
   } else if (v->isa<None>() || v->isa<Monad>()) {
     return;
+  } else if (v->isa<parse::InterpretedObject>()) {
+    MS_EXCEPTION(TypeError) << "Not support for " << v->ToString();
   } else {
     MS_LOG(EXCEPTION) << "Run op inputs type is invalid!";
   }

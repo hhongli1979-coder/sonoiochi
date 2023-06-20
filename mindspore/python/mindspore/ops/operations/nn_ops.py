@@ -1463,10 +1463,10 @@ class Conv2D(Primitive):
                     with four integers, the paddings of top, bottom, left and right will be equal to pad[0],
                     pad[1], pad[2], and pad[3] accordingly. Default: ``0`` .
         stride (Union(int, tuple[int])): The distance of kernel moving, an int number that represents
-            the height and width of movement are both strides, or a tuple of two int numbers that
+            the height and width of movement are both strides, or a tuple of two or four int numbers that
             represent height and width of movement respectively. Default: ``1`` .
-        dilation (Union(int, tuple[int])): The data type is int or a tuple of 2 integers. Specifies the dilation rate
-                                      to use for dilated convolution. If set to be :math:`k > 1`, there will
+        dilation (Union(int, tuple[int])): The data type is int or a tuple of 2 or 4 integers. Specifies the dilation
+                                      rate to use for dilated convolution. If set to be :math:`k > 1`, there will
                                       be :math:`k - 1` pixels skipped for each sampling location. Its value must
                                       be greater than or equal to 1 and bounded by the height and width of the
                                       input `x`. Default: ``1`` .
@@ -3410,7 +3410,7 @@ class RNNTLoss(PrimitiveWithInfer):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import ops
+        >>> from mindspore import ops, Tensor
         >>> B, T, U, V = 1, 2, 3, 5
         >>> blank = 0
         >>> acts = np.random.random((B, T, U, V)).astype(np.float32)
@@ -6937,8 +6937,7 @@ class ApplyFtrl(Primitive):
 
     Note:
         - Currently, only positive numbers are supported on the Ascend platform,
-         and the calculation results for other scenarios are not defined.
-
+          and the calculation results for other scenarios are not defined.
         - Inputs of `var`, `accum`, `linear` and `grad` comply with the implicit type conversion rules
           to make the data types consistent.
           If they have different data types, the lower priority data type will be converted to
@@ -6974,7 +6973,7 @@ class ApplyFtrl(Primitive):
         TypeError: If `grad` is not a Tensor.
         TypeError: If the parameter types of `var`, `accum` and `linear` are inconsistent.
         TypeError: If the parameter types of `grad`, `lr`, `l1`, `l2`, `lr_power` are inconsistent with `var`
-                      and the precision is greater than `var`.
+            and the precision is greater than `var`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -9904,8 +9903,8 @@ class FractionalMaxPool3DWithFixedKsize(Primitive):
         >>> net = ops.FractionalMaxPool3DWithFixedKsize(ksize = ksize, output_shape = output_shape)
         >>> output, argmax = net(x, random_samples)
         >>> print(output)
-        >>> print(argmax)
         [[[[[13. 16.]]]]]
+        >>> print(argmax)
         [[[[[12 15]]]]]
     """
 
@@ -11163,3 +11162,56 @@ class Dense(Primitive):
         self.has_bias = has_bias
         self.has_bias = validator.check_bool(has_bias, "has_bias", "Dense")
         self.add_prim_attr("has_bias", self.has_bias)
+
+
+class WKV(Primitive):
+    r"""
+    The WKV computation is similar to AFT(Zhai et al., 2021), but W is now a channel-wise vector multiplied
+    by relative position rather than a pairwise matrix in AFT. We also introduce a vector U for separately
+    attending to the current token in order to compensate for potential degeneration of W.
+
+    Inputs:
+        - **w** (Tensor) - The time_first tensor with data type of float32.
+          Input tensor of shape :math:`(hidden_size,)`.
+        - **u** (Tensor]) - The time_decay tensor with data type of float32.
+          Input tensor of shape :math:`(hidden_size,)`.
+        - **k** (Tensor) - The key tensor with data type of float32.
+          Input tensor of shape :math:`(batch_size, seq_length, hidden_size)`.
+        - **v** (Tensor) - The value tensor with data type of float32.
+          Input tensor of shape :math:`(batch_size, seq_length, hidden_size)`.
+        - **sp** (Tensor) - The states_p tensor with data type of float32.
+          Input tensor of shape :math:`(batch_size, seq_length, hidden_size)`.
+        - **sq** (Tensor) - The states_q tensor with data type of float32.
+          Input tensor of shape :math:`(batch_size, hidden_size)`.
+        - **sm** (Tensor) - The states_m tensor with data type of float32.
+          Input tensor of shape :math:`(batch_size, hidden_size)`.
+
+    Outputs:
+        Tensor of shape :math:`(batch_size, seq_length, hidden_size)`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> from mindspore.ops.operations import nn_ops
+        >>> b = 32
+        >>> t = 2
+        >>> c = 128
+        >>> w = Tensor(np.random.randn(c).astype(np.float32))
+        >>> u = Tensor(np.random.randn(c).astype(np.float32))
+        >>> k = Tensor(np.random.randn(b, t, c).astype(np.float32))
+        >>> v = Tensor(np.random.randn(b, t, c).astype(np.float32))
+        >>> sp = Tensor(np.random.randn(b, c).astype(np.float32))
+        >>> sq = Tensor(np.random.randn(b, c).astype(np.float32))
+        >>> sm = Tensor(np.random.randn(b, c).astype(np.float32))
+        >>> dense = nn_ops.WKV()
+        >>> output = dense(w, u, k, v, sp, sq, sm)
+        >>> print(output[0].shape)
+        (32, 2, 128)
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize WKV."""
+        self.init_prim_io_names(inputs=["time_first", "time_decay", "key", "value", "sp", "sq", "sm"],
+                                outputs=["output", "out_sp", "out_sq", "out_sm"])

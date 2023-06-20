@@ -114,8 +114,7 @@ void MapTensorGetGradCpuKernelMod::SyncOutputShape() {
 
 template <typename KeyType>
 bool MapTensorGetGradCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                                const std::vector<AddressPtr> &workspace,
-                                                const std::vector<AddressPtr> &outputs) {
+                                                const std::vector<AddressPtr> &workspace) {
   // The real hash table should be accessed by user data.
   if (output_user_data_.empty()) {
     MS_LOG(EXCEPTION) << "The hash table user data is not set yet.";

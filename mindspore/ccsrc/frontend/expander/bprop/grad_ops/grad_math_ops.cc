@@ -16,6 +16,7 @@
 #include <unordered_set>
 
 #include "frontend/expander/bprop/bprop_irbuilder.h"
+#include "mindspore/core/ops/math_ops.h"
 #include "include/common/utils/utils.h"
 #include "frontend/expander/bprop/grad_ops/common_utils.h"
 #include "utils/ms_context.h"
@@ -474,6 +475,10 @@ REG_BPROP_BUILDER("ScalarCast").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(i
   auto x = ib->GetInput(kIndex0);
   auto t = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
+  if (x->abstract()->isa<abstract::AbstractTensor>()) {
+    auto dx = ib->Emit("ScalarToTensor", {dout, ib->Value(ib->GetDtype(x))});
+    return {dx, ib->ZerosLike(t)};
+  }
   auto dx = ib->Emit("ScalarCast", {dout, ib->Value(ib->GetDtype(x))});
   return {dx, ib->ZerosLike(t)};
 });

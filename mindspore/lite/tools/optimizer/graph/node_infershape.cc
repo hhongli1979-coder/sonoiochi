@@ -20,6 +20,8 @@
 #include <vector>
 #include <algorithm>
 #include <unordered_set>
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "src/common/primitive_t_utils.h"
 #include "tools/common/node_util.h"
 #include "tools/common/tensor_util.h"
@@ -39,8 +41,11 @@
 
 namespace mindspore {
 namespace opt {
-static const std::unordered_set<schema::PrimitiveType> kNNACLToOpsInfer = {schema::PrimitiveType_Abs,
-                                                                           schema::PrimitiveType_Resize};
+static const std::unordered_set<schema::PrimitiveType> kNNACLToOpsInfer = {
+  schema::PrimitiveType_Abs,          schema::PrimitiveType_Activation,   schema::PrimitiveType_ActivationGrad,
+  schema::PrimitiveType_ArgMaxFusion, schema::PrimitiveType_ArgMinFusion, schema::PrimitiveType_Resize,
+};
+
 namespace {
 constexpr int kInputChannal = 3;
 constexpr size_t INITIAL_SIZE = 1024;

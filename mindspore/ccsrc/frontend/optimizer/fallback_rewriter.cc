@@ -24,9 +24,14 @@
 #include <utility>
 #include <memory>
 #include <unordered_map>
+#include "mindspore/core/ops/structure_ops.h"
+#include "mindspore/core/ops/sparse_tensor_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/arithmetic_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "abstract/abstract_value.h"
 #include "base/base.h"
-#include "mindspore/core/ops/core_ops.h"
 #include "pipeline/jit/debug/trace.h"
 #include "pipeline/jit/action.h"
 #include "pipeline/jit/parse/parse_base.h"
@@ -985,7 +990,10 @@ class AfterOptARewriter : public BaseRewriter {
 
     auto list_node_input = GenerateTupleInput(node);
 
-    py::list list_object = py::list();
+    if (!fallback::HasPyListObject(node->abstract())) {
+      MS_LOG(EXCEPTION) << "MakeList node: " << node->DebugString() << " do not have python list object.";
+    }
+    py::list list_object = *fallback::GetPyListObject<AbstractBase, py::list>(node->abstract());
     const std::string list_obj_str_prefix = "__list_py_object_";
     auto list_obj_id = fallback::GetPyObjectPtrStr(list_object);
     MS_LOG(DEBUG) << "Current python object id: " << list_obj_id;
@@ -1060,7 +1068,7 @@ class AfterOptARewriter : public BaseRewriter {
     constexpr size_t node_list_index = 1;
     constexpr size_t node_target_index = 2;
     auto list_input_node = node_inputs[node_list_index];
-    if (!list_abs->has_list_py_obj() && IsPrimitiveCNode(list_input_node, prim::kPrimMakeList)) {
+    if (IsPrimitiveCNode(list_input_node, prim::kPrimMakeList)) {
       TraceGuard trace_guard(std::make_shared<TraceCopy>(list_input_node->debug_info()));
       auto new_node = ConvertMakeList(list_input_node->cast<CNodePtr>());
       (void)manager_->Replace(list_input_node, new_node);
@@ -1128,7 +1136,7 @@ class AfterOptARewriter : public BaseRewriter {
     constexpr size_t node_index_index = 2;
     constexpr size_t node_target_index = 3;
     auto list_input_node = node_inputs[node_list_index];
-    if (!list_abs->has_list_py_obj() && IsPrimitiveCNode(list_input_node, prim::kPrimMakeList)) {
+    if (IsPrimitiveCNode(list_input_node, prim::kPrimMakeList)) {
       TraceGuard trace_guard(std::make_shared<TraceCopy>(list_input_node->debug_info()));
       auto new_node = ConvertMakeList(list_input_node->cast<CNodePtr>());
       (void)manager_->Replace(list_input_node, new_node);
@@ -1195,7 +1203,7 @@ class AfterOptARewriter : public BaseRewriter {
     constexpr size_t node_list_index = 1;
     constexpr size_t node_index_index = 2;
     auto list_input_node = node_inputs[node_list_index];
-    if (!list_abs->has_list_py_obj() && IsPrimitiveCNode(list_input_node, prim::kPrimMakeList)) {
+    if (IsPrimitiveCNode(list_input_node, prim::kPrimMakeList)) {
       TraceGuard trace_guard(std::make_shared<TraceCopy>(list_input_node->debug_info()));
       auto new_node = ConvertMakeList(list_input_node->cast<CNodePtr>());
       (void)manager_->Replace(list_input_node, new_node);
@@ -1257,7 +1265,7 @@ class AfterOptARewriter : public BaseRewriter {
     }
     constexpr size_t node_list_index = 1;
     auto list_input_node = node_inputs[node_list_index];
-    if (!list_abs->has_list_py_obj() && IsPrimitiveCNode(list_input_node, prim::kPrimMakeList)) {
+    if (IsPrimitiveCNode(list_input_node, prim::kPrimMakeList)) {
       TraceGuard trace_guard(std::make_shared<TraceCopy>(list_input_node->debug_info()));
       auto new_node = ConvertMakeList(list_input_node->cast<CNodePtr>());
       (void)manager_->Replace(list_input_node, new_node);
@@ -1711,6 +1719,10 @@ class AfterOptARewriter : public BaseRewriter {
     MS_EXCEPTION_IF_NULL(value_node);
     MS_EXCEPTION_IF_NULL(value);
     if (value->isa<None>()) {
+      constexpr auto vmap_prefix = "VmapRule";
+      if (value_node->scope() != nullptr && value_node->scope()->name().rfind(vmap_prefix) == 0) {
+        return value_node;
+      }
       return ConvertNoneToPyExecute(fg);
     }
     if (vm_pipeline_ && MsContext::GetInstance()->GetJitSyntaxLevel() == kLax) {

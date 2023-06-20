@@ -14,14 +14,16 @@
  * limitations under the License.
  */
 #include "ops/reshape.h"
-#include <string>
-#include <memory>
-#include <functional>
-#include <set>
 #include <algorithm>
+#include <functional>
+#include <memory>
+#include <set>
+#include <string>
+#include "abstract/ops/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/array_ops.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -29,7 +31,7 @@ namespace {
 constexpr auto kShapeFromTensor = "shape_from_tensor";
 constexpr size_t kSize2 = 2;
 
-ShapeVector UpdateOutputShape(const ShapeVector &x_shape, const ShapeVector &y_shape, const ShapeVector &output_shape) {
+ShapeVector UpdateOutputShape(const ShapeVector &x_shape, const ShapeVector &y_shape) {
   if (IsDynamicShape(y_shape)) {
     ShapeVector ret = ShapeVector{std::accumulate(x_shape.begin(), x_shape.end(), 1, std::multiplies<int64_t>())};
     if (y_shape.size() == kSize2) {
@@ -112,7 +114,7 @@ class ReshapeInfer : public abstract::OpInferBase {
       if (primitive->HasAttr(kShapeFromTensor) && GetValue<bool>(primitive->GetAttr(kShapeFromTensor))) {
         if (input_y->isa<abstract::AbstractTensor>() && value->isa<tensor::Tensor>()) {
           auto y_shape = CheckAndConvertUtils::CheckTensorIntValue("y_shape", value, prim_name);
-          output_shape = UpdateOutputShape(x_shape, y_shape, output_shape);
+          output_shape = UpdateOutputShape(x_shape, y_shape);
         }
       }
 

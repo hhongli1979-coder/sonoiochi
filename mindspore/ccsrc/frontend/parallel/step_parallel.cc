@@ -25,8 +25,11 @@
 #include <string>
 #include <queue>
 
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/other_ops.h"
+#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "utils/hash_map.h"
-#include "mindspore/core/ops/core_ops.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
@@ -568,8 +571,12 @@ static void SplitTensor(const AnfNodePtr &node, const CNodePtr &next_node, int64
 
   // extract tensor layout
   if (LongToSize(index - 1) >= op_info->inputs_tensor_info().size()) {
-    MS_LOG(EXCEPTION) << "The index is out of range, index is  " << (index - 1) << ", vector size is  "
-                      << op_info->inputs_tensor_info().size();
+    if (IsIgnoreSplitTensor(next_node, index - 1)) {
+      MS_LOG(INFO) << op_info->name() << ": no need to split tensor for index " << (index - 1);
+      return;
+    }
+    MS_LOG(EXCEPTION) << op_info->name() << ": The index is out of range, index is  " << (index - 1)
+                      << ", vector size is  " << op_info->inputs_tensor_info().size();
   }
   TensorInfo tensor_info = op_info->inputs_tensor_info()[LongToSize(index - 1)];
   TensorLayout tensor_layout = tensor_info.tensor_layout();
@@ -1704,7 +1711,7 @@ static std::shared_ptr<TensorLayout> FindNextLayout(const AnfNodePtr &cnode, boo
       *next_is_reshape = true;
       continue;
     }
-    if (IsPrimitiveCNode(use_apply, prim::kPrimDepend) && node_pair.second != 1) {
+    if (IsOneOfPrimitiveCNode(use_apply, {prim::kPrimDepend, prim::kPrimUpdateState}) && node_pair.second != 1) {
       continue;
     }
     if (IsPrimitiveCNode(use_apply, prim::kPrimMakeTuple)) {

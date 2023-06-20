@@ -22,6 +22,11 @@
 #include <mutex>
 #include <string>
 
+#include "mindspore/core/ops/structure_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/other_ops.h"
+#include "mindspore/core/ops/nn_optimizer_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "ir/manager.h"
 #include "ir/dtype.h"
 #include "pipeline/jit/static_analysis/prim.h"
@@ -226,6 +231,14 @@ void Validate(const FuncGraphPtr &func_graph) {
     CheckAssignReturnValue(node);
     while (IsPrimitiveCNode(node, prim::kPrimReturn) || IsPrimitiveCNode(node, prim::kPrimDepend)) {
       node = node->cast_ptr<CNode>()->input(1);
+    }
+    if (IsPrimitiveCNode(node, prim::kPrimMakeList)) {
+      auto abs = node->abstract();
+      if (abs != nullptr && abs->isa<abstract::AbstractList>()) {
+        MS_LOG(DEBUG) << "Clear python object for make list node: " << node->DebugString();
+        auto abs_list = abs->cast<abstract::AbstractListPtr>();
+        abs_list->set_list_py_obj<py::list>(nullptr);
+      }
     }
     if (IsValueNode<ValueTuple>(node)) {
       CheckValueTuple(node);

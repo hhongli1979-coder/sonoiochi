@@ -20,6 +20,8 @@
 #include <utility>
 #include <functional>
 #include <unordered_map>
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
@@ -119,10 +121,7 @@ ParamInfoPtr GetParamDefaultValue(const AnfNodePtr &node) {
 #ifndef ENABLE_SECURITY
 bool ExistSummaryNode(const KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  auto ret = graph->get_return();
-  MS_EXCEPTION_IF_NULL(ret);
-  auto all_nodes = DeepLinkedGraphSearch(ret);
-  for (auto &n : all_nodes) {
+  for (auto &n : TopoSort(graph->get_return())) {
     if (AnfAlgo::IsSummaryNode(n)) {
       return true;
     }

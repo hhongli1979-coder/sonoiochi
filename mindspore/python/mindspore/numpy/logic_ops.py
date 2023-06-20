@@ -905,7 +905,7 @@ def setdiff1d(ar1, ar2, assume_unique=False):
 
     Returns:
         1D Tensor of values in `ar1` that are not in `ar2`.
-        The result is sorted when `assume_unique`=``False``, but otherwise only sorted if the input is sorted.
+        The result is sorted when `assume_unique` = ``False`` , but otherwise only sorted if the input is sorted.
 
     Raises:
         TypeError: If input `ar1` or `ar2` is not array_like.
@@ -919,7 +919,7 @@ def setdiff1d(ar1, ar2, assume_unique=False):
         >>> a = np.array([1, 2, 3, 2, 4, 1])
         >>> b = np.array([3, 4, 5, 6])
         >>> np.setdiff1d(a, b)
-        Tensor([1, 2])
+        Tensor(shape=[2], dtype=Int32, value=[1, 2])
     """
     if not isinstance(assume_unique, bool):
         _raise_type_error("assume_unique is not bool type.")

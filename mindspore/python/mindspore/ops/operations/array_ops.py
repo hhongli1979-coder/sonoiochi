@@ -476,6 +476,9 @@ class Im2Col(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> from mindspore import dtype as mstype
         >>> x = Tensor(input_data=np.random.rand(4, 4, 32, 32), dtype=mstype.float64)
         >>> im2col = ops.Im2Col(ksizes=3, strides=1, dilations=1)
         >>> y = im2col(x)
@@ -2052,6 +2055,7 @@ class InvertPermutation(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore import ops
         >>> invert = ops.InvertPermutation()
         >>> input_data = (3, 4, 0, 2, 1)
         >>> output = invert(input_data)
@@ -5531,6 +5535,10 @@ class ScatterNdMin(_ScatterNdOp):
 
 class ScatterNonAliasingAdd(Primitive):
     """
+    The ScatterNonAliasingAdd Interface is deprecated from version 2.1.
+    Please use :class:`mindspore.ops.TensorScatterAdd` instead.
+    This interface may has precision error on Ascend and will be removed in a future version.
+
     Applies sparse addition to the input using individual values or slices.
 
     Using given values to update tensor value through the add operation, along with the input indices.
@@ -5557,7 +5565,7 @@ class ScatterNonAliasingAdd(Primitive):
                       is required when data type conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend``
+            Deprecated
 
     Examples:
         >>> input_x = Parameter(Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8]), mindspore.float32), name="x")
@@ -5575,6 +5583,7 @@ class ScatterNonAliasingAdd(Primitive):
         sig.make_sig('updates', dtype=sig.sig_dtype.T)
     )
 
+    @deprecated("2.1", "ops.ScatterNonAliasingAdd", False)
     @prim_attr_register
     def __init__(self):
         """Initialize ScatterNonAliasingAdd"""
@@ -7939,6 +7948,8 @@ class LogSpace(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore import Tensor, ops
+        >>> from mindspore import dtype as mstype
         >>> logspace = ops.LogSpace(steps = 10, base = 10, dtype=mstype.float32)
         >>> start = Tensor(1, mstype.float32)
         >>> end = Tensor(10, mstype.float32)
@@ -8096,6 +8107,9 @@ class IndexFill(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> index_fill = ops.IndexFill()
         >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]).astype(np.float32))
         >>> index = Tensor([0, 2], mindspore.int32)
@@ -8149,6 +8163,9 @@ class IndexPut(Primitive):
         ``Ascend`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x1 = Tensor(np.array([[1, 2, 3], [4, 5, 6]]).astype(np.int32))
         >>> x2 = Tensor(np.array([3]).astype(np.int32))
         >>> indices = [Tensor(np.array([0, 0]).astype(np.int32)), Tensor(np.array([0, 1]).astype(np.int32))]
@@ -8366,12 +8383,14 @@ class LeftShift(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> left_shift = ops.LeftShift()
         >>> x1 = Tensor(np.array([1, 2, 3]).astype(np.int8))
         >>> x2 = Tensor(np.array([0, 1, -1]).astype(np.int8))
         >>> output = left_shift(x1, x2)
         >>> print(output)
-        [1 4 3]
+        [1 4 0]
     """
 
     @prim_attr_register
@@ -8755,17 +8774,18 @@ class TopK(Primitive):
 
     If the two compared elements are the same, the one with the smaller index value is returned first.
 
-    Note:
-        Currently, Ascend/CPU supported all common data types except bool and complex type,
-        but GPU only supports float16, float32 currently.
-
     Args:
         sorted (bool, optional): If ``True`` , the obtained elements will be sorted by the values in descending order.
             If ``False`` , the obtained elements will not be sorted. Default: ``True`` .
 
     Inputs:
-        - **input_x** (Tensor) - Input to be computed, data type can be Number on Ascend/CPU,
-          and float16 or float32 on GPU.
+        - **input_x** (Tensor) - Input to be computed, 0-D input is supported on GPU, but not on Ascend or CPU.
+          supported dtypes:
+
+          - Ascend: int8, uint8, int32, int64, float16, float32.
+          - GPU: float16, float32.
+          - CPU: all numeric types.
+
         - **k** (int) - The number of top elements to be computed along the last dimension, constant input is needed.
 
     Outputs:

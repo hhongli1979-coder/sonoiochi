@@ -747,7 +747,6 @@ def test_list_inplace_reverse_with_variable():
     assert np.all(out[1].asnumpy() == np.array([1, 2, 3]))
 
 
-@pytest.mark.skip(reason="mutable list should convert to cnode")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
@@ -768,7 +767,6 @@ def test_list_inplace_reverse_with_variable_2():
     assert out == [3, 2, 1]
 
 
-@pytest.mark.skip(reason="mutable list should convert to cnode")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
@@ -780,35 +778,32 @@ def test_list_inplace_reverse_with_variable_3():
     Expectation: No exception.
     """
     @jit
-    def foo():
-        m = mutable([[1, 2], 3, 4])
-        x = m[0]
+    def foo(x):
         x.reverse()
-        return m
+        return x
 
-    out = foo()
-    assert out == [[2, 1], 3, 4]
+    x = mutable([1, 2, 3])
+    out = foo(x)
+    assert out == [3, 2, 1]
 
 
-@pytest.mark.skip(reason="mutable list should convert to cnode")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_list_inplace_reverse_with_variable_4():
+def test_list_dynamic_len_list_inplace_op():
     """
-    Feature: list inplace ops.
+    Feature: dynamic length list do not run inplace operation.
     Description: support list inplace ops.
     Expectation: No exception.
     """
     @jit
     def foo():
-        m = mutable([[1, 2, 3], 3, 4])
-        x = m[0]
-        x.reverse()
-        y = m[0]
-        y.pop()
-        return m
+        x = [2, 5, 6, 7]
+        y = mutable(2)
+        x = mutable(x, True)
+        x[y] = 1
+        return x
 
     out = foo()
-    assert out == [[3, 2], 3, 4]
+    assert out == [2, 5, 1, 7]

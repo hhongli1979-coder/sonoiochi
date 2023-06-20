@@ -24,6 +24,9 @@
 #include <unordered_set>
 #include <utility>
 #include <atomic>
+#include "mindspore/core/ops/structure_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "abstract/abstract_value.h"
 #include "pipeline/jit/fallback.h"
 #include "pipeline/jit/parse/resolve.h"
@@ -806,7 +809,6 @@ void AnalysisEngine::Clear() {
   prim_py_evaluators_.clear();
   constructors_app_.clear();
   continued_evals_.clear();
-  root_func_graph_ = nullptr;
   root_context_ = nullptr;
 }
 

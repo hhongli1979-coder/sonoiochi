@@ -177,7 +177,7 @@ class Conv2d(_Conv):
             and width of the convolution kernel. A tuple of two integers represents the height
             and width of the convolution kernel respectively.
         stride (Union[int, tuple[int]]): The movement stride of the 2D convolution kernel.
-            The data type is an integer or a tuple of two integers. An integer represents the movement step size
+            The data type is an integer or a tuple of two or four integers. An integer represents the movement step size
             in both height and width directions. A tuple of two integers represents the movement step size in the height
             and width directions respectively. Default: ``1`` .
         pad_mode (str): Specifies padding mode. The optional values are
@@ -199,7 +199,7 @@ class Conv2d(_Conv):
             is equal to `padding[0]`, `padding[1]`, `padding[2]`, and `padding[3]` respectively.
             The value should be greater than or equal to 0. Default: ``0`` .
         dilation (Union[int, tuple[int]]): Dilation size of 2D convolution kernel.
-            The data type is an integer or a tuple of two integers. If :math:`k > 1`, the kernel is sampled
+            The data type is an integer or a tuple of two or four integers. If :math:`k > 1`, the kernel is sampled
             every `k` elements. The value of `k` on the height and width directions is in range of [1, H]
             and [1, W] respectively. Default: ``1`` .
         group (int): Splits filter into groups, `in_channels` and `out_channels` must be
@@ -1157,10 +1157,9 @@ class Conv2dTranspose(_Conv):
                                       self.stride[0], self.dilation[0], self.padding_top + self.padding_bottom)
         w_out = _deconv_output_length(self.is_valid, self.is_same, self.is_pad, w, self.kernel_size[1],
                                       self.stride[1], self.dilation[1], self.padding_left + self.padding_right)
-        if self.has_bias:
-            return self.bias_add(self.conv2d_transpose(x, self.weight, (n, self.out_channels, h_out, w_out)),
-                                 self.bias)
         conv2d_trans_ret = self.conv2d_transpose(x, self.weight, (n, self.out_channels, h_out, w_out))
+        if self.has_bias:
+            conv2d_trans_ret = self.bias_add(conv2d_trans_ret, self.bias)
         if isinstance(self.output_padding, tuple):
             if self.output_padding[0] < 0 or self.output_padding[0] >= max(self.dilation[0], self.stride[0]):
                 raise ValueError("output_padding[0] must be in range of [0, max(stride_h, dilation_h)).")
