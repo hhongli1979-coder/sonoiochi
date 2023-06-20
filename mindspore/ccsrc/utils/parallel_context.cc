@@ -288,5 +288,9 @@ void ParallelContext::set_stra_file_only_trainable_params(const bool stra_file_o
   stra_file_only_trainable_params_ = stra_file_only_trainable_params;
 }
 
+void ParallelContext::set_speedup_config(const std::unordered_map<std::string, bool> speedup_config) {
+  speedup_config_ = speedup_config;
+}
+
 void ParallelContext::set_sharding_propagation(const bool stra_pto) { sharding_propagation_ = stra_pto; }
 }  // namespace mindspore::parallel
