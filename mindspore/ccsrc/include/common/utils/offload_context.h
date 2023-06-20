@@ -68,7 +68,7 @@ class COMMON_EXPORT OffloadContext {
   float ddr_ratio() { return ddr_ratio_; }
 
   void set_hbm_ratio(float hbm_ratio);
-  float hbm_ratio() { return hbm_ratio_; }
+  float hbm_ratio() const { return hbm_ratio_; }
 
  private:
   OffloadContext();

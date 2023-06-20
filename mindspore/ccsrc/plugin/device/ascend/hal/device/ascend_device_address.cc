@@ -215,7 +215,7 @@ bool AscendDeviceAddress::SyncHostToDevice(size_t size, const void *host_ptr) co
   MS_EXCEPTION_IF_NULL(host_ptr);
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   BindDevice();
-  MoveToDevice(false);
+  (void)MoveToDevice(false);
   CopyHostToDevice(host_ptr, size);
   return true;
 }
@@ -412,7 +412,7 @@ bool AscendDeviceAddress::SyncHostToDevice(const ShapeVector &shape, size_t size
     return true;
   }
   BindDevice();
-  MoveToDevice(false);
+  (void)MoveToDevice(false);
   bool sync_ok = false;
   ShapeVector host_shape = shape;
   if (host_shape.empty()) {

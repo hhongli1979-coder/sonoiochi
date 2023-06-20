@@ -45,10 +45,6 @@ enum CollectiveOpReduceType : int64_t {
 // MsCollectiveCommLib which uses the host-side communication library developed by MindSpore.
 class CollectiveCommunicationLib {
  public:
-  CollectiveCommunicationLib()
-      : initialized_(false), finalized_(false), global_rank_id_(0), local_rank_id_(0), global_rank_size_(0) {}
-  virtual ~CollectiveCommunicationLib() { groups_.clear(); }
-
   // Initialize collecitve communication library.
   // Inputs 'global_rank' and 'global_rank_size' represents this process's global rank and the group size of the world
   // group.
@@ -172,6 +168,10 @@ class CollectiveCommunicationLib {
 
   // This map stores the groups which will be accessed and used by the caller.
   std::map<std::string, std::shared_ptr<CommunicationGroup>> groups_;
+ private:
+  CollectiveCommunicationLib()
+      : initialized_(false), finalized_(false), global_rank_id_(0), local_rank_id_(0), global_rank_size_(0) {}
+  virtual ~CollectiveCommunicationLib() { groups_.clear(); }
 };
 using CollectiveCommunicationLibPtr = CollectiveCommunicationLib *;
 }  // namespace device
