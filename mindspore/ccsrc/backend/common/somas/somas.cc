@@ -122,6 +122,65 @@ bool Somas::IsSupportSomas(const session::KernelGraph &graph) {
   return true;
 }
 
+void Somas::GetGraphInfoForRecompute(const session::KernelGraph &graph, std::vector<SomasNodePtr> &nodes_list,
+                                     std::vector<SomasTensorPtr> &tensors_list) {
+  if (!IsSupportSomas(graph)) {
+    return;
+  }
+  auto ret = ConfigSomas(graph);
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Config Somas Failed.";
+  }
+  InitMockSomasModel(graph);
+  nodes_list = std::move(nodes_list_);
+  tensors_list = std::move(tensors_list_);
+}
+
+size_t Somas::MockPeakForRecompute(const session::KernelGraph &graph) {
+  if (!IsSupportSomas(graph)) {
+    return 0;
+  }
+  auto ret = ConfigSomas(graph);
+  if (!ret) {
+    return 0;
+  }
+  InitMockSomasModel(graph);
+  if (tensors_list_.empty()) {
+    return 0;
+  }
+  ComputeConflictMatrix();
+  size_t peak = CalcPeak(graph);
+  ClearSomasState();
+  return peak;
+}
+
+size_t Somas::CalcPeak(const session::KernelGraph &graph) {
+  if (tensors_list_.empty()) {
+    return 0;
+  }
+
+  // Compute number of constraints for each tensor which will used in solver
+  auto tensors_num = tensors_list_.size();
+  for (const auto &tensor : tensors_list_) {
+    auto ones_num = reuse_matrix_[tensor->GetId()].CountOnesNum();
+    tensor->num_constraints_ = tensors_num - ones_num;
+  }
+
+  // Prepare solver info
+  for (const auto &tensor : tensors_list_) {
+    MS_EXCEPTION_IF_NULL(tensor);
+    if (tensor->GetSolverTensorDesc() != nullptr) {
+      SomasSolverTensorDescPtr pSolverTensor = tensor->GetSolverTensorDesc();
+      (void)solver_tensor_desc_map_.emplace(pSolverTensor->index_, pSolverTensor);
+    }
+  }
+  if (solver_tensor_desc_map_.empty()) {
+    return 0;
+  }
+  somas_solver_ = std::make_shared<SomasSolverPre>();
+  return somas_solver_->CalcPeak(&solver_tensor_desc_map_, &reuse_matrix_, processed_contiguous_tensors_list_, false);
+}
+
 bool Somas::Assign(const session::KernelGraph &graph) {
   MS_LOG(INFO) << "Start Somas Assign for graph " << graph.graph_id();
   if (!IsSupportSomas(graph)) {
@@ -505,6 +564,19 @@ bool Somas::UpdateTensorsOffset(const std::vector<nlohmann::json> &tensors_json)
     tensor->aligned_size_ = size;
   }
   return ret;
+}
+
+void Somas::InitMockSomasModel(const session::KernelGraph &graph) {
+  MS_EXCEPTION_IF_CHECK_FAIL(InitBasicInfoFromGraph(graph), "Init SOMAS basic info from graph failed.");
+
+  MS_EXCEPTION_IF_CHECK_FAIL(InitDevSpecControlTensors(graph), "Init device special control tensors failed.");
+
+  MS_EXCEPTION_IF_CHECK_FAIL(CommonSpecNodeProcess(graph), "Common special node process failed.");
+
+  MS_EXCEPTION_IF_CHECK_FAIL(DevSpecNodeProcess(graph), "Device specify special node process failed.");
+
+  UnReuseNodeProcess(graph);
+  UpdateContiguousTensorList();
 }
 
 void Somas::InitSomasModel(const session::KernelGraph &graph) {

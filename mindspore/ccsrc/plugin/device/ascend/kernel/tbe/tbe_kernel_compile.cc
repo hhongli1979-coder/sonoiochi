@@ -810,7 +810,9 @@ std::pair<std::vector<CNodePtr>, std::vector<CNodePtr>> TbeKernelCompileManager:
   DistributeCompileTask(node_list, job_type);
   Query(job_type);
   auto ret = GenKernelMod(node_list);
-  ClearOldTask();
+  if (ret.second.size() != 0) {
+    ClearOldTask();
+  }
   MS_LOG(INFO) << "TBE Single op parallel build result: all:" << node_list.size() << " success:" << ret.first.size()
                << " failed:" << ret.second.size() << ".";
   return ret;

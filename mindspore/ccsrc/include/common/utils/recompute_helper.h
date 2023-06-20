@@ -25,11 +25,15 @@
 #include "include/common/visible.h"
 
 namespace mindspore {
-bool CanNotRecomputed(const CNodePtr &node);
+bool COMMON_EXPORT CanNotRecomputed(const CNodePtr &node);
 
-bool IsBpropNode(const AnfNodePtr &node);
+bool COMMON_EXPORT IsBpropNode(const AnfNodePtr &node);
 
 ValuePtr GetRecomputeCNodeAttr(const AnfNodePtr &node);
+
+ValuePtr GetRecomputedCNodeAttr(const AnfNodePtr &node);
+
+bool IsNoSetRecomputedCNodeAttr(const AnfNodePtr &node);
 
 bool IsSetNoRecomputeCNodeAttr(const AnfNodePtr &node);
 
@@ -77,6 +81,9 @@ COMMON_EXPORT std::vector<AnfNodePtr> GetFirstTargetInputs(const std::vector<CNo
 COMMON_EXPORT void DuplicateRecomputedNodes(const FuncGraphPtr &graph, const mindspore::HashSet<CNodePtr> &target_nodes,
                                             const mindspore::HashSet<CNodePtr> &origin_recomputed_nodes,
                                             const std::vector<AnfNodePtr> &first_target_inputs,
+                                            std::vector<CNodePtr> &toporder_with_recompute,
                                             mindspore::HashMap<CNodePtr, CNodePtr> *origin_to_recomputed_nodes);
+COMMON_EXPORT void InsertCommonRecomputedNodes(const FuncGraphPtr &graph,
+                                               std::vector<CNodePtr> &origin_nodes_topological);
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_RECOMPUTE_HELPER_H
