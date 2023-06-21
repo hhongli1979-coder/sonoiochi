@@ -207,8 +207,8 @@ def get_bprop_tuple_to_tensor(self):
     """Generate bprop for TupleToTensor"""
 
     def bprop(x, dtype, out, dout):
-        tuple_type = F.typeof(x)
-        dout = P.Cast()(dout, tuple_type)
+        tuple_dtype = F.dtype(x)
+        dout = P.Cast()(dout, tuple_dtype)
         d_x = seq.TensorToTuple()(dout)
         return (d_x, zeros_like(dtype))
 

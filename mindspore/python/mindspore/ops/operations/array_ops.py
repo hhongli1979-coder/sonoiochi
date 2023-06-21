@@ -6895,13 +6895,17 @@ class _TensorScatterOp(PrimitiveWithInfer):
             raise ValueError(f"For '{self.name}', the dimension of 'indices' cannot be less than 2,"
                              f" but got {len(indices_shape)}.")
         if indices_shape[-1] > 0:
-            if indices_shape[-1] > len(input_x_shape):
+            if len(input_x_shape) == 1 and input_x_shape[0] == -2:
+                pass
+            elif indices_shape[-1] > len(input_x_shape):
                 raise ValueError(f"For '{self.name}', the last dimension of 'indices' must be less than or equal to "
                                  f"the dimension of 'input_x', but got the "
                                  f"last dimension of 'indices': {indices_shape[-1]} and the dimension of 'input_x': "
                                  f"{len(input_x_shape)}.")
             updates_shape_check = indices_shape[:-1] + input_x_shape[indices_shape[-1]:]
-            if self._check_shape(updates_shape_check, updates_shape) is False:
+            if len(input_x_shape) == 1 and input_x_shape[0] == -2:
+                pass
+            elif self._check_shape(updates_shape_check, updates_shape) is False:
                 raise ValueError(f"For '{self.name}', the shape of 'update' must be equal to updates_shape_check, "
                                  f"where updates_shape_check = indices_shape[:-1] + input_x_shape[indices_shape[-1]:] "
                                  f"but got the shape of 'update': {updates_shape}, "

@@ -25,6 +25,8 @@ from mindspore.common import dtype as mstype
 from mindspore.ops.primitive import constexpr
 from mindspore import _checkparam as Validator
 from mindspore.ops._primitive_cache import _get_cache_prim
+from mindspore import ops
+import mindspore as ms
 
 __all__ = [
     'clip_by_value',
@@ -138,10 +140,14 @@ def clip_by_value(x, clip_value_min=None, clip_value_max=None):
     if not isinstance(clip_value_max, (type(None), Tensor, float, int)):
         raise TypeError("For 'clip_by_value', the type of argument 'clip_value_max' must be "
                         "not one of None, Tensor, float, int")
-    if isinstance(clip_value_min, (float, int)):
-        clip_value_min = scalar2tensor_op(clip_value_min)
-    if isinstance(clip_value_max, (float, int)):
-        clip_value_max = scalar2tensor_op(clip_value_max)
+    if isinstance(clip_value_min, float):
+        clip_value_min = ops.cast(clip_value_min, ms.float32)
+    if isinstance(clip_value_min, int):
+        clip_value_min = ops.cast(clip_value_min, ms.int32)
+    if isinstance(clip_value_max, float):
+        clip_value_max = ops.cast(clip_value_max, ms.float32)
+    if isinstance(clip_value_max, int):
+        clip_value_max = ops.cast(clip_value_max, ms.int32)
 
     if isinstance(x, Tensor):
         return _clip_by_value(clip_value_min, clip_value_max, x)

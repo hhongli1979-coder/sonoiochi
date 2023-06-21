@@ -34,7 +34,36 @@ abstract::ShapePtr ConcatInferShape(const PrimitivePtr &primitive, const std::ve
     if (!input_args[0]->isa<abstract::AbstractSequence>()) {
       MS_EXCEPTION(TypeError) << "For '" << prim_name << "', the input data type must be list or tuple of tensors.";
     }
-    elements = input_args[0]->cast<abstract::AbstractSequencePtr>()->elements();
+    auto abs_sequence = input_args[0]->cast<abstract::AbstractSequencePtr>();
+    if (abs_sequence->dynamic_len()) {
+      auto element_abs = abs_sequence->dynamic_len_element_abs();
+      if (!element_abs->isa<abstract::AbstractTensor>()) {
+        MS_LOG(EXCEPTION) << "For op 'Concat', input list/tuple element should be a Tensor, but got "
+                          << element_abs->ToString();
+      }
+      MS_EXCEPTION_IF_NULL(element_abs);
+      if (element_abs != nullptr) {
+        auto elem_shape = element_abs->BuildShape()->cast<abstract::ShapePtr>();
+        MS_EXCEPTION_IF_NULL(elem_shape);
+        auto element0_shape = elem_shape->shape();
+        if (IsDynamicRank(element0_shape)) {
+          return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
+        }
+        auto element0_rank = element0_shape.size();
+        auto axis_temp = GetValue<int64_t>(primitive->GetAttr(kAxis));
+        CheckAndConvertUtils::CheckInRange<int64_t>("Concat axis", axis_temp, kIncludeBoth,
+                                                    {-SizeToLong(element0_rank), SizeToLong(element0_rank) - kOneNum},
+                                                    prim_name);
+        auto axis = axis_temp < 0 ? LongToSize(axis_temp + SizeToLong(element0_rank)) : LongToSize(axis_temp);
+        if (axis < 0 || axis >= element0_rank) {
+          MS_LOG(EXCEPTION) << "Index[" << axis << "] out of range:" << element0_rank;
+        }
+        element0_shape[axis] = -1;
+        return std::make_shared<abstract::Shape>(element0_shape);
+      }
+    } else {
+      elements = input_args[0]->cast<abstract::AbstractSequencePtr>()->elements();
+    }
   }
   (void)CheckAndConvertUtils::CheckInteger("concat element num", SizeToLong(elements.size()), kGreaterEqual, kOneNum,
                                            prim_name);
@@ -85,6 +114,13 @@ TypePtr ConcatInferType(const PrimitivePtr &primitive, const std::vector<Abstrac
   if (input_args.size() == 1) {
     if (!input_args[0]->isa<abstract::AbstractSequence>()) {
       MS_EXCEPTION(TypeError) << "For '" << prim_name << "', the input data type must be list or tuple of tensors.";
+    }
+    auto abs_sequence = input_args[0]->cast<abstract::AbstractSequencePtr>();
+    if (abs_sequence->dynamic_len()) {
+      auto element_abs = abs_sequence->dynamic_len_element_abs();
+      if (element_abs != nullptr) {
+        return element_abs->BuildType();
+      }
     }
     elements = input_args[0]->cast<abstract::AbstractSequencePtr>()->elements();
   }

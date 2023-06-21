@@ -72,6 +72,15 @@ class MIND_API DTypeInfer : public abstract::OpInferBase {
     if (type->isa<Number>()) {
       return type;
     }
+    if (input_args[0]->isa<abstract::AbstractSequence>()) {
+      auto abs_sequence = input_args[0]->cast<abstract::AbstractSequencePtr>();
+      if (abs_sequence->dynamic_len()) {
+        return InferValue(primitive, {abs_sequence->dynamic_len_element_abs()});
+      }
+      if (!abs_sequence->elements().empty()) {
+        return InferValue(primitive, {abs_sequence->elements()[0]});
+      }
+    }
     MS_EXCEPTION(TypeError) << "For Primitive[" << op_name << "], the input argument[input_x] "
                             << "must be a Tensor, CSRTensor or COOTensor, but got " << type->ToString() << ".";
   }
