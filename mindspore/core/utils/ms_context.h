@@ -145,6 +145,8 @@ enum MsCtxParam : unsigned {
   MS_CTX_KERNEL_BUILD_SERVER_DIR,
   MS_CTX_ENV_CONFIG_PATH,
   MS_CTX_TUNE_MODE,
+  MS_CTX_AOE_TUNE_MODE,
+
   MS_CTX_GRAPH_KERNEL_FLAGS,
   MS_CTX_INFER_PRECISION_MODE,  // GPU inference precision mode configured by Serving or Unify API.
   MS_CTX_DETERMINISTIC,
@@ -193,6 +195,8 @@ class MS_CORE_API MsContext {
 
   void SetEnv(const std::string &device);
   void CheckEnv(const std::string &device);
+
+  bool EnableAoeOnline();
 
   static void device_seter(const DeviceSeter &device) { seter_ = device; }
   static void RegisterInitFunc(const std::string &name, InitDeviceTargetAndPolicy func);

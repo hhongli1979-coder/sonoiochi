@@ -67,10 +67,11 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<std::string>(MS_CTX_ENABLE_JIT_COMPILE, "");
   set_param<std::string>(MS_CTX_ENV_CONFIG_PATH, "");
   set_param<std::string>(MS_CTX_TUNE_MODE, "NO_TUNE");
+  set_param<std::string>(MS_CTX_AOE_TUNE_MODE, "");
   set_param<std::string>(MS_CTX_GRAPH_KERNEL_FLAGS, "");
   set_param<uint32_t>(MS_CTX_TSD_REF, 0);
   set_param<uint32_t>(MS_CTX_GE_REF, 0);
-
+  
   set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
   set_param<bool>(MS_CTX_IS_PYNATIVE_GE_INIT, false);
   set_param<bool>(MS_CTX_ENABLE_REDUCE_PRECISION, true);
@@ -437,6 +438,15 @@ void MsContext::CheckReadStatus(MsCtxParam param, const T &value) const {
   }
 #endif
 }
+
+bool MsContext::EnableAoeOnline() {
+  std::string aoe_tune_mode = MsContext::GetInstance()->get_param<std::string>(MS_CTX_AOE_TUNE_MODE);
+  if (!aoe_tune_mode.compare("online")) {
+    return true;
+  }
+  return false;
+}
+
 template MS_CORE_API void MsContext::CheckReadStatus<bool>(MsCtxParam, const bool &) const;
 template MS_CORE_API void MsContext::CheckReadStatus<uint32_t>(MsCtxParam, const uint32_t &) const;
 template MS_CORE_API void MsContext::CheckReadStatus<int>(MsCtxParam, const int &) const;

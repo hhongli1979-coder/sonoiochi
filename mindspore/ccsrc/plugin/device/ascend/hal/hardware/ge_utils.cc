@@ -119,6 +119,7 @@ bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &
   if (ret == transform::Status::SUCCESS) {
     transform::SetAnfGraph(checkpoint_name, anf_graph);
   }
+  transform::AddOptimizeGraph(graph_name);
 
   return true;
 }

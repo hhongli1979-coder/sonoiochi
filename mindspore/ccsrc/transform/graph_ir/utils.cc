@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "include/transform/graph_ir/utils.h"
+#include "transform/graph_ir/aoe_util.h"
 #include "transform/graph_ir/convert.h"
 #include "transform/graph_ir/op_adapter_map.h"
 #include "transform/graph_ir/op_adapter_util.h"
@@ -213,6 +214,12 @@ bool IsInitDataSetQueueNode(const AnfNodePtr &node) {
   }
   return false;
 }
+
+void AddOptimizeGraph(const std::string &name) { AoeUtil::GetInstance().AddOptimizeGraph(name); }
+
+void InitializeAoeUtil() { AoeUtil::GetInstance().Initialize(); }
+
+void DestroyAoeUtil() { AoeUtil::GetInstance().Destroy(); }
 
 std::string GetCNodeTargetFuncName(const CNodePtr cnode) {
   if (IsCaseNode(cnode)) {

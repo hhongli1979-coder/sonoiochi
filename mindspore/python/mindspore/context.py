@@ -380,6 +380,14 @@ class _Context:
             raise ValueError("For 'context.set_context', the argument 'max_device_memory' should not be \"0GB\".")
         self.set_param(ms_ctx_param.max_device_memory, max_device_memory_value)
 
+    def set_aoe_tune_mode(self, tune_mode):
+        candidate = ["online", "offline"]
+        if tune_mode in candidate:
+            self.set_param(ms_ctx_param.aoe_tune_mode, tune_mode)
+        else:
+            raise ValueError(f"For 'context.set_context', the argument 'aoe_tune_mode' must be in "
+                             f"['online', 'offline'], but got {tune_mode}.")
+
     def set_mempool_block_size(self, mempool_block_size):
         """Set the block size of memory pool."""
         if _get_mode() == GRAPH_MODE:
@@ -455,6 +463,7 @@ class _Context:
         'device_target': set_device_target,
         'device_id': set_device_id,
         'auto_tune_mode': set_auto_tune_mode,
+        'aoe_tune_mode': set_aoe_tune_mode,
         'max_call_depth': set_max_call_depth,
         'profiling_options': set_profiling_options,
         'variable_memory_max_size': set_variable_memory_max_size,
@@ -836,7 +845,7 @@ def _check_target_specific_cfgs(device, arg_key):
 
 
 @args_type_check(mode=int, precompile_only=bool, device_target=str, device_id=int, save_graphs=(bool, int),
-                 save_graphs_path=str, enable_dump=bool, auto_tune_mode=str,
+                 save_graphs_path=str, enable_dump=bool, auto_tune_mode=str, aoe_tune_mode=str,
                  save_dump_path=str, enable_reduce_precision=bool, variable_memory_max_size=str,
                  enable_auto_mixed_precision=bool, inter_op_parallel_num=int,
                  enable_graph_kernel=bool, reserve_class_name_in_scope=bool, check_bprop=bool,

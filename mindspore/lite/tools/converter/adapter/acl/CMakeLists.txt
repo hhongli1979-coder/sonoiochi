@@ -8,6 +8,7 @@ include_directories(${TOP_DIR}/graphengine/910/inc/framework)
 include_directories(${TOP_DIR}/graphengine/910/third_party/fwkacllib/inc)
 include_directories(${TOP_DIR}/graphengine/910/third_party/fwkacllib/inc/aicpu)
 include_directories(${TOP_DIR}/graphengine/910/third_party/fwkacllib/inc/toolchain)
+include_directories(${TOP_DIR}/graphengine/910/third_party/fwkacllib/inc/aoe)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wl,-rpath,$ORIGIN/")

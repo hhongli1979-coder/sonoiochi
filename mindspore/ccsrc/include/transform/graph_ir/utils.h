@@ -44,6 +44,8 @@ bool IsCaseNode(const AnfNodePtr &node);
 std::string GetCNodeTargetFuncName(const CNodePtr cnode);
 bool IsPartialCNode(const AnfNodePtr node);
 bool IsInitDataSetQueueNode(const AnfNodePtr &node);
+void InitializeAoeUtil();
+void DestroyAoeUtil();
 
 void ClearGeSessionAndRunner();
 // convert_type
@@ -65,7 +67,7 @@ BACKEND_EXPORT void ClearGraph();
 BACKEND_EXPORT Status AddGraph(const std::string &name, const DfGraphPtr &graph, const OptionMap &options = {});
 BACKEND_EXPORT void SetAnfGraph(const std::string &name, const AnfGraphPtr &anf_graph_ptr);
 BACKEND_EXPORT DfGraphWrapperPtr GetGraphByName(const std::string &name);
-
+BACKEND_EXPORT void AddOptimizeGraph(const std::string &name);
 FuncGraphPtr GetAnfGraph(uint32_t graph_id);
 
 // convert

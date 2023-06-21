@@ -105,6 +105,7 @@ void RegMsContext(const py::module *m) {
     .value("graph_kernel_flags", MsCtxParam::MS_CTX_GRAPH_KERNEL_FLAGS)
     .value("grad_for_scalar", MsCtxParam::MS_CTX_GRAD_FOR_SCALAR)
     .value("pynative_synchronize", MsCtxParam::MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE)
+    .value("aoe_tune_mode", MsCtxParam::MS_CTX_AOE_TUNE_MODE)
     .value("disable_format_transform", MsCtxParam::MS_CTX_DISABLE_FORMAT_TRANSFORM)
     .value("memory_offload", MsCtxParam::MS_CTX_ENABLE_MEM_OFFLOAD)
     .value("memory_optimize_level", MsCtxParam::MS_CTX_MEMORY_OPTIMIZE_LEVEL)
