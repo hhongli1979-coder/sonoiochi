@@ -252,7 +252,7 @@ class PosixWriteFile : public WriteFile {
         r = pread(fd, buff_p, length, SizeToLong(offset + buff_offset));
       } else if (write_buf != nullptr) {
         auto buff_p = static_cast<const uint8_t *>(write_buf) + buff_offset;
-        r = pwrite(fd, buff_p, length, SizeToLong(offset + buff_offset));
+        r = static_cast<size_t>(pwrite(fd, buff_p, length, SizeToLong(offset + buff_offset)));
       }
       if (r != length) {
         MS_LOG(ERROR) << "File(" << file_name_ << ") IO ERROR. " << ErrnoToString(errno);
