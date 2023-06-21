@@ -73,15 +73,6 @@ elseif(NOT MSVC)
     endif()
 endif()
 
-if(MSLITE_ENABLE_MULTI_LAYOUT)
-    add_compile_definitions(ENABLE_MULTI_LAYOUT)
-    add_compile_definitions(ENABLE_BOLT)
-    set(BOLT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/litert/kernel/cpu/bolt/)
-    include_directories(${BOLT_DIR}/bolt/common/uni/include)
-    include_directories(${BOLT_DIR}/bolt/common/memory/include)
-    include_directories(${BOLT_DIR}/bolt/compute/tensor/include)
-endif()
-
 file(GLOB CXX_API_SRCS
         ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/model/*.cc
