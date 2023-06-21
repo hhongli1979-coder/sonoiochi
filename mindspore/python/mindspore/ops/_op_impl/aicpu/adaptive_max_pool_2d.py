@@ -21,6 +21,7 @@ adaptive_max_pool_2d_op_info = AiCPURegOp("AdaptiveMaxPool2D")                  
     .input(0, "x", "required")                                                                            \
     .output(0, "y", "required")                                                                           \
     .output(1, "argmax", "required")                                                                      \
+    .attr("output_size", "listInt")                                                                       \
     .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.I32_Default) \
     .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.I32_Default) \
     .dtype_format(DataType.F64_Default, DataType.F64_Default, DataType.I32_Default) \
