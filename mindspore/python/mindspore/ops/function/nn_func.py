@@ -4994,6 +4994,11 @@ def conv1d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
         padding = (0, 0, padding[0], padding[0])
     else:
         raise ValueError(f"For 'conv1d', padding must be a tuple, list or int, but got {type(padding)}.")
+    input_shape = input.shape
+    in_channel = input_shape[1]
+    if not (in_channel % groups == 0 and out_channel % groups == 0):
+        raise ValueError("The argument 'groups' should be divisible by 'in_channel' " \
+                        "and 'out_channel'")
     dilation = _manipulate_dilation(dilation)
     conv = _get_cache_prim(P.Conv2D)(out_channel, kernel_size, 1, pad_mode, padding, stride, dilation, groups, "NCHW")
     conv_res = conv(expanded_input, expanded_weight)
@@ -5108,6 +5113,11 @@ def conv2d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
     weight_shape = weight.shape
     out_channel = weight_shape[0]
     kernel_size = weight_shape[2:4]
+    input_shape = input.shape
+    in_channel = input_shape[1]
+    if not (in_channel % groups == 0 and out_channel % groups == 0):
+        raise ValueError("The argument 'groups' should be divisible by 'in_channel' " \
+                        "and 'out_channel'")
     conv = _get_cache_prim(P.Conv2D)(out_channel, kernel_size, 1, pad_mode, padding, stride, dilation, groups, "NCHW")
     if bias is None:
         return conv(input, weight)
