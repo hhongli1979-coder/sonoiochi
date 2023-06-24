@@ -61,8 +61,6 @@ class BACKEND_EXPORT IOHandle {
 
  private:
   bool IsAligned(const void *data, size_t byte_num) const;
-
- private:
   AsyncIO *aio_{nullptr};
 };
 using IOHandlePtr = std::shared_ptr<IOHandle>;
