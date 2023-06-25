@@ -594,7 +594,6 @@ AnfNodePtr ConvertCNodeToPyExecuteForPrim(const CNodePtr &cnode, string name) {
   auto pyexecute_node =
     fallback::CreatePyExecuteCNodeInOrder(fg, script_node, keys_tuple_node, values_tuple_node, cnode->debug_info());
   MS_LOG(DEBUG) << "Convert: " << cnode->DebugString() << " -> " << pyexecute_node->DebugString();
-  pyexecute_node->set_debug_info(cnode->debug_info());
   return pyexecute_node;
 }
 }  // namespace fallback
