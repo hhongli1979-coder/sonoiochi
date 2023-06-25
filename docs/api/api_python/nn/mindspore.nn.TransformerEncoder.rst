@@ -5,6 +5,9 @@ mindspore.nn.TransformerEncoder
 
     Transformer编码器模块，多层 `TransformerEncoderLayer` 的堆叠，包括MultiheadAttention层和FeedForward层。可以使用此模块构造BERT(https://arxiv.org/abs/1810.04805)模型。
 
+    .. Warning::
+        这是一个实验性API，后续可能修改或删除。
+
     参数：
         - **encoder_layer** (Cell) - TransformerEncoderLayer()的实例。
         - **num_layers** (int) - 编码器层数。

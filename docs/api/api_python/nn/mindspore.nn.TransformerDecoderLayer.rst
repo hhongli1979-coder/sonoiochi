@@ -5,6 +5,9 @@ mindspore.nn.TransformerDecoderLayer
 
     Transformer的解码器层。Transformer解码器的单层实现，包括Self Attention层、MultiheadAttention层和FeedForward层。
 
+    .. Warning::
+        这是一个实验性API，后续可能修改或删除。
+
     参数：
         - **d_model** (int) - 输入的特征数。
         - **nhead** (int) - 注意力头的数量。
