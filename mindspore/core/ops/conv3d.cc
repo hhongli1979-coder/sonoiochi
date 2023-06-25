@@ -226,6 +226,9 @@ class Conv3DInfer : public abstract::OpInferBase {
     if (IsDynamicRank(x_shape) || IsDynamicRank(w_shape)) {
       return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
     }
+    if (IsDynamicShape(x_shape) || IsDynamicShape(w_shape)) {
+      return std::make_shared<abstract::Shape>(std::vector<int64_t>{-1, -1, -1, -1, -1});
+    }
     const int64_t shape_size = 5;
     (void)CheckAndConvertUtils::CheckInteger("x shape size", SizeToLong(x_shape.size()), kEqual, shape_size, prim_name);
     (void)CheckAndConvertUtils::CheckInteger("w shape size", SizeToLong(w_shape.size()), kEqual, shape_size, prim_name);
@@ -297,14 +300,14 @@ class Conv3DInfer : public abstract::OpInferBase {
 
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
     auto prim_name = primitive->name();
-    const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+    const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
     auto x_dtype = input_args[0]->BuildType();
     (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_dtype, valid_types, primitive->name());
 
     std::map<std::string, TypePtr> types;
     (void)types.emplace("x", input_args[kIndex0]->BuildType());
     (void)types.emplace("w", input_args[kIndex1]->BuildType());
-    std::set<TypePtr> check_list = {kFloat16, kFloat32};
+    std::set<TypePtr> check_list = {kFloat16, kFloat32, kFloat64};
     (void)CheckAndConvertUtils::CheckTensorTypeSame(types, check_list, prim_name);
     return x_dtype;
   }

@@ -166,6 +166,7 @@ class Conv3dGpuKernelMod : public NativeGpuKernelMod, public MatchKernelHelper<C
         cudnnGetTensorSizeInBytes(padded_desc_, reinterpret_cast<size_t *>(&padded_size_)),
         "cudnnGetTensorSizeInBytes failed");
     }
+
     if (use_pad_ && !is_null_input_) {
       CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
         cudnnGetConvolutionForwardWorkspaceSize(cudnn_handle_, padded_desc_, filter_desc_, conv_desc_, output_desc_,

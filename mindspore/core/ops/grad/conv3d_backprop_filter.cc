@@ -265,6 +265,9 @@ class Conv3DBackpropFilterInfer : public abstract::OpInferBase {
       std::vector<int64_t> out_shape = {abstract::Shape::kShapeRankAny};
       return std::make_shared<abstract::Shape>(out_shape);
     }
+    if (IsDynamicShape(filter_size_v) || IsDynamicShape(input_shape) || IsDynamicShape(dout_shape)) {
+      return std::make_shared<abstract::Shape>(std::vector<int64_t>{-1, -1, -1, -1, -1});
+    }
     SetConv3DBackpropPadList(primitive, dout_shape, input_shape);
     return std::make_shared<abstract::Shape>(filter_size_v);
   }
@@ -274,11 +277,17 @@ class Conv3DBackpropFilterInfer : public abstract::OpInferBase {
     auto prim_name = prim->name();
     // check
     std::map<std::string, TypePtr> types;
+    auto doutput_type = input_args[kConv3DBackpropFilterDoutIndex]->BuildType();
     (void)types.emplace("x", input_args[kConv3DBackpropFilterInputIndex]->BuildType());
-    (void)types.emplace("doutput", input_args[kConv3DBackpropFilterDoutIndex]->BuildType());
-    std::set<TypePtr> valid_x_type = {kFloat16, kFloat32};
+    (void)types.emplace("doutput", doutput_type);
+    std::set<TypePtr> valid_x_type = {kFloat16, kFloat32, kFloat64};
     (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_x_type, prim_name);
-    return kFloat32;
+    auto input_tensor = doutput_type->cast<TensorTypePtr>();
+    TypeId input_tensor_id = input_tensor->element()->type_id();
+    if (input_tensor_id == kNumberTypeFloat16) {
+      return std::make_shared<TensorType>(kFloat32);
+    }
+    return doutput_type;
   }
   std::set<int64_t> GetValueDependArgIndices() const override { return {kConv3DBackpropFilterFilterSizeIndex}; }
 };

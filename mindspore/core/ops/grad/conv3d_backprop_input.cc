@@ -193,6 +193,9 @@ class Conv3DBackpropInputInfer : public abstract::OpInferBase {
       forward_input_shape = {abstract::Shape::kShapeRankAny};
       return std::make_shared<abstract::Shape>(forward_input_shape);
     }
+    if (IsDynamicShape(forward_input_shape) || IsDynamicShape(dout_shape) || IsDynamicShape(filter_shape)) {
+      return std::make_shared<abstract::Shape>(std::vector<int64_t>{-1, -1, -1, -1, -1});
+    }
     SetConv3DBackpropPadList(primitive, dout_shape, forward_input_shape);
     return std::make_shared<abstract::Shape>(forward_input_shape);
   }
@@ -205,7 +208,7 @@ class Conv3DBackpropInputInfer : public abstract::OpInferBase {
     auto doutput_type = input_args[kConv3DBackpropInputDoutIndex]->BuildType();
     (void)types.emplace("filter", input_args[kConv3DBackpropInputFilterIndex]->BuildType());
     (void)types.emplace("doutput", doutput_type);
-    std::set<TypePtr> valid_x_type = {kFloat16, kFloat32};
+    std::set<TypePtr> valid_x_type = {kFloat16, kFloat32, kFloat64};
     (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_x_type, prim_name);
     return doutput_type;
   }
