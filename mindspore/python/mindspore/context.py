@@ -1227,7 +1227,9 @@ def set_context(**kwargs):
                 When the memory of the network exceeds the limit, you may try this cleaning policy, but it may cause
                 performance loss.
             - matmul_allow_hf32 (bool): Whether to convert FP32 to HF32 for Matmul operators. Default value: ``False``.
+              For detailed information, please refer to <https://www.hiascend.com/>.
             - conv_allow_hf32 (bool): Whether to convert FP32 to HF32 for Conv operators. Default value: ``True``.
+              For detailed information, please refer to <https://www.hiascend.com/>.
             - op_precision_mode (str): Path to config file of op precision mode. For detailed information, please refer
               to <https://www.hiascend.com/>.
             - parallel_speed_up_json_path(Union[str, None]): The path to the parallel speed up json file, configuration

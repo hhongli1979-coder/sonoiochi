@@ -1548,6 +1548,8 @@ class Conv2D(Primitive):
                              f"and platform is {context.get_context('device_target')}.")
         self.add_prim_attr('data_format', self.format)
         self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
+        if out_channel % group != 0:
+            raise ValueError("The argument 'group' should be divisible by 'out_channel' ")
         self.group = validator.check_positive_int(group, 'group', self.name)
         self.add_prim_attr('groups', self.group)
 
