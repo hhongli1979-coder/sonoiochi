@@ -22,11 +22,11 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-int ScatterNDUpdate(void *output, const void *update, int *output_unit_offsets, const ScatterNDParameter *param,
+int ScatterNDUpdate(void *output, const void *update, int32_t *output_unit_offsets, const ScatterNDParameter *param,
                     int task_id);
 
-int ScatterNDAdd(const void *update, void *output, int *output_unit_offsets, const ScatterNDParameter *param, int type,
-                 int task_id);
+int ScatterNDAdd(const void *update, void *output, int32_t *output_unit_offsets, const ScatterNDParameter *param,
+                 int type, int task_id);
 #ifdef __cplusplus
 }
 #endif

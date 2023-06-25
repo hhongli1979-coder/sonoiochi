@@ -18,7 +18,7 @@
 #include "nnacl/common_func.h"
 #include "nnacl/errorcode.h"
 
-void CalculateCoordinateFp16(float16_t out, int in, int *bottom, int *top, float16_t *bottom_weight) {
+void CalculateCoordinateFp16(float16_t out, int in, int32_t *bottom, int32_t *top, float16_t *bottom_weight) {
   *bottom = (int)(floorf(out));
   *bottom = *bottom >= 0 ? *bottom : 0;  // extrapolate may generate neg value
   *top = *bottom + 1 < in ? (*bottom + 1) : (in - 1);
@@ -43,7 +43,7 @@ static void BicubicBaseFuncFp16(float16_t a, float16_t x, float16_t *weight) {
 //        { 0,                                                             otherwise
 // the value of 'a' depends on if is half_pixel_center(the scheme is the same as tf).
 // If is half pixel mode, a equals to -0.5, otherwise -0.75.
-void CalculateWeightForBicubicFp16(float16_t out, int in, int *index, float16_t *weights, float16_t a) {
+void CalculateWeightForBicubicFp16(float16_t out, int in, int32_t *index, float16_t *weights, float16_t a) {
   int floor_index = (int)(floorf(out));
   index[0] = (floor_index - 1) < 0 ? 0 : (floor_index - 1);
   index[1] = floor_index;
@@ -63,8 +63,9 @@ void CalculateWeightForBicubicFp16(float16_t out, int in, int *index, float16_t 
   }
 }
 
-int PrepareResizeBilinearFp16(const int *input_shape, const int *output_shape, CalculateOriginalCoordinate calculate,
-                              int *y_bottoms, int *y_tops, int *x_lefts, int *x_rights, float16_t *y_bottom_weights,
+int PrepareResizeBilinearFp16(const int32_t *input_shape, const int32_t *output_shape,
+                              CalculateOriginalCoordinate calculate, int32_t *y_bottoms, int32_t *y_tops,
+                              int32_t *x_lefts, int32_t *x_rights, float16_t *y_bottom_weights,
                               float16_t *x_left_weights) {
   if (input_shape == NULL || output_shape == NULL || y_bottoms == NULL || y_tops == NULL || x_lefts == NULL ||
       x_rights == NULL || y_bottom_weights == NULL || x_left_weights == NULL) {
@@ -88,9 +89,9 @@ int PrepareResizeBilinearFp16(const int *input_shape, const int *output_shape, C
   return NNACL_OK;
 }
 
-int PrepareResizeBicubicFp16(const int *input_shape, const int *output_shape, CalculateOriginalCoordinate calculate,
-                             int *y_tops, int *x_lefts, float16_t *y_weights, float16_t *x_weights,
-                             float16_t cubic_coeff) {
+int PrepareResizeBicubicFp16(const int32_t *input_shape, const int32_t *output_shape,
+                             CalculateOriginalCoordinate calculate, int32_t *y_tops, int32_t *x_lefts,
+                             float16_t *y_weights, float16_t *x_weights, float16_t cubic_coeff) {
   if (input_shape == NULL || output_shape == NULL || y_tops == NULL || x_lefts == NULL || y_weights == NULL ||
       x_weights == NULL) {
     return NNACL_NULL_PTR;
@@ -113,7 +114,7 @@ int PrepareResizeBicubicFp16(const int *input_shape, const int *output_shape, Ca
 }
 
 int InterpRowFp16(const float16_t *src_line, float16_t *linear_output, int new_width, const float16_t *x_left_weights,
-                  const int *x_lefts, const int *x_rights, int in_c) {
+                  const int32_t *x_lefts, const int32_t *x_rights, int in_c) {
   int w;
   for (w = 0; w < new_width; w++) {
     int c = 0;
@@ -162,10 +163,10 @@ int InterpColFp16(const float16_t *bottom_line, const float16_t *top_line, float
   return 0;
 }
 
-void BilinearFp16(const float16_t *input_data, float16_t *output_data, const int *input_shape, const int *output_shape,
-                  const int *y_bottom, const int *y_top, const int *x_left, const int *x_right,
-                  const float16_t *y_bottom_weight, const float16_t *x_left_weight, float16_t *line0, float16_t *line1,
-                  const int h_begin, const int h_end) {
+void BilinearFp16(const float16_t *input_data, float16_t *output_data, const int32_t *input_shape,
+                  const int32_t *output_shape, const int32_t *y_bottom, const int32_t *y_top, const int32_t *x_left,
+                  const int32_t *x_right, const float16_t *y_bottom_weight, const float16_t *x_left_weight,
+                  float16_t *line0, float16_t *line1, const int h_begin, const int h_end) {
   int in_w = input_shape[2];
   int in_c = input_shape[3];
   int new_width = output_shape[2];
@@ -215,10 +216,11 @@ void BilinearFp16(const float16_t *input_data, float16_t *output_data, const int
   }
 }
 
-int ResizeBilinearFp16(const float16_t *input_data, float16_t *output_data, const int *input_shape,
-                       const int *output_shape, const int *y_bottoms, const int *y_tops, const int *x_lefts,
-                       const int *x_rights, const float16_t *y_bottom_weights, const float16_t *x_left_weights,
-                       float16_t *line0, float16_t *line1, const int h_begin, const int h_end) {
+int ResizeBilinearFp16(const float16_t *input_data, float16_t *output_data, const int32_t *input_shape,
+                       const int32_t *output_shape, const int32_t *y_bottoms, const int32_t *y_tops,
+                       const int32_t *x_lefts, const int32_t *x_rights, const float16_t *y_bottom_weights,
+                       const float16_t *x_left_weights, float16_t *line0, float16_t *line1, const int h_begin,
+                       const int h_end) {
   if (input_data == NULL || output_data == NULL || input_shape == NULL || output_shape == NULL || y_bottoms == NULL ||
       y_tops == NULL || x_lefts == NULL || x_rights == NULL || y_bottom_weights == NULL || x_left_weights == NULL) {
     return NNACL_NULL_PTR;
@@ -240,8 +242,8 @@ int ResizeBilinearFp16(const float16_t *input_data, float16_t *output_data, cons
   return NNACL_OK;
 }
 
-void BicubicInterpRowFp16(const float16_t *src, float16_t *dst, const float16_t *weights, const int *lefts, int width,
-                          int channel) {
+void BicubicInterpRowFp16(const float16_t *src, float16_t *dst, const float16_t *weights, const int32_t *lefts,
+                          int width, int channel) {
   for (int w = 0; w < width; w++) {
     const float16_t *weight = weights + 4 * w;
     float16_t *dst_w = dst + w * channel;
@@ -310,9 +312,9 @@ void BicubicInterpColFp16(const float16_t *src, float16_t *dst, const float16_t 
   }
 }
 
-void BicubicFp16(const float16_t *input_data, float16_t *output_data, const int *input_shape, const int *output_shape,
-                 const int *y_tops, const int *x_lefts, const float16_t *y_weights, const float16_t *x_weights,
-                 float16_t *line_buffer, const int h_begin, const int h_end) {
+void BicubicFp16(const float16_t *input_data, float16_t *output_data, const int32_t *input_shape,
+                 const int32_t *output_shape, const int32_t *y_tops, const int32_t *x_lefts, const float16_t *y_weights,
+                 const float16_t *x_weights, float16_t *line_buffer, const int h_begin, const int h_end) {
   int in_w = input_shape[2];
   int in_c = input_shape[3];
   int new_width = output_shape[2];
@@ -327,9 +329,10 @@ void BicubicFp16(const float16_t *input_data, float16_t *output_data, const int 
   }
 }
 
-int ResizeBicubicFp16(const float16_t *input_data, float16_t *output_data, const int *input_shape,
-                      const int *output_shape, const int *y_tops, const int *x_lefts, const float16_t *y_weights,
-                      const float16_t *x_weights, float16_t *line_buffer, const int h_begin, const int h_end) {
+int ResizeBicubicFp16(const float16_t *input_data, float16_t *output_data, const int32_t *input_shape,
+                      const int32_t *output_shape, const int32_t *y_tops, const int32_t *x_lefts,
+                      const float16_t *y_weights, const float16_t *x_weights, float16_t *line_buffer, const int h_begin,
+                      const int h_end) {
   if (input_data == NULL || output_data == NULL || input_shape == NULL || output_shape == NULL || y_tops == NULL ||
       x_lefts == NULL || y_weights == NULL || x_weights == NULL) {
     return NNACL_NULL_PTR;
@@ -345,8 +348,8 @@ int ResizeBicubicFp16(const float16_t *input_data, float16_t *output_data, const
   return NNACL_OK;
 }
 
-int ResizeNearestNeighborFp16(const float16_t *input_data, float16_t *output_data, const int *input_shape,
-                              const int *output_shape, CalculateOriginalCoordinate calculate,
+int ResizeNearestNeighborFp16(const float16_t *input_data, float16_t *output_data, const int32_t *input_shape,
+                              const int32_t *output_shape, CalculateOriginalCoordinate calculate,
                               int coordinate_transform_mode, int tid, int thread_num) {
   if (thread_num == 0) {
     return NNACL_PARAM_INVALID;

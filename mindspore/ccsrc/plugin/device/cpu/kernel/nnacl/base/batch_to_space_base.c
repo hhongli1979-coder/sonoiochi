@@ -16,8 +16,8 @@
 
 #include "nnacl/base/batch_to_space_base.h"
 
-void BatchToSpaceNoCropForNHWC(const void *input, void *output, const int *in_shape, int out_n, const int *block,
-                               int data_size) {
+void BatchToSpaceNoCropForNHWC(const void *input, void *output, const int32_t *in_shape, int out_n,
+                               const int32_t *block, int data_size) {
   int block_h = block[0];
   int block_w = block[1];
   int in_h = in_shape[1];
@@ -45,8 +45,8 @@ void BatchToSpaceNoCropForNHWC(const void *input, void *output, const int *in_sh
   }
 }
 
-void BatchToSpaceForNHWC(const void *input, void *output, const int *in_shape, int out_n, const int *block,
-                         const int *crops, int data_size) {
+void BatchToSpaceForNHWC(const void *input, void *output, const int32_t *in_shape, int out_n, const int32_t *block,
+                         const int32_t *crops, int data_size) {
   int block_h = block[0];
   int block_w = block[1];
   if (block_h == 0 || block_w == 0) {

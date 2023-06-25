@@ -20,7 +20,7 @@
 #include <float.h>
 #include "nnacl/int8/crop_int8.h"
 
-void Int8Crop1D(const int8_t *input, int8_t *output, int *output_shape, int64_t *in_offset, int task_id,
+void Int8Crop1D(const int8_t *input, int8_t *output, int32_t *output_shape, int64_t *in_offset, int task_id,
                 int thread_count, const CropQuantArg *quant) {
   const int out_batch = output_shape[0];
   int64_t task_id_stride = thread_count > 1 ? UP_DIV(out_batch, thread_count) : out_batch;
@@ -59,7 +59,7 @@ void Int8Crop1D(const int8_t *input, int8_t *output, int *output_shape, int64_t 
   return;
 }
 
-void Int8Crop2D(const int8_t *input, int8_t *output, int *input_shape, int *output_shape, int64_t *in_offset,
+void Int8Crop2D(const int8_t *input, int8_t *output, int32_t *input_shape, int32_t *output_shape, int64_t *in_offset,
                 int task_id, int thread_count, const CropQuantArg *quant) {
   const int in_height = input_shape[1];
   const int out_batch = output_shape[0];
@@ -102,7 +102,7 @@ void Int8Crop2D(const int8_t *input, int8_t *output, int *input_shape, int *outp
   return;
 }
 
-void Int8Crop3D(const int8_t *input, int8_t *output, int *input_shape, int *output_shape, int64_t *in_offset,
+void Int8Crop3D(const int8_t *input, int8_t *output, int32_t *input_shape, int32_t *output_shape, int64_t *in_offset,
                 int task_id, int thread_count, const CropQuantArg *quant) {
   const int in_height = input_shape[1];
   const int in_width = input_shape[2];
@@ -156,7 +156,7 @@ void Int8Crop3D(const int8_t *input, int8_t *output, int *input_shape, int *outp
   return;
 }
 
-void Int8Crop4D(const int8_t *input, int8_t *output, int *input_shape, int *output_shape, int64_t *in_offset,
+void Int8Crop4D(const int8_t *input, int8_t *output, int32_t *input_shape, int32_t *output_shape, int64_t *in_offset,
                 int task_id, int thread_count, const CropQuantArg *quant) {
   const int in_height = input_shape[1];
   const int in_width = input_shape[2];
@@ -217,7 +217,7 @@ void Int8Crop4D(const int8_t *input, int8_t *output, int *input_shape, int *outp
   return;
 }
 
-void Int8Crop(const int8_t *input, int8_t *output, int *input_shape, int *output_shape, int64_t *in_offset,
+void Int8Crop(const int8_t *input, int8_t *output, int32_t *input_shape, int32_t *output_shape, int64_t *in_offset,
               int input_dim, int task_id, int thread_count, const CropQuantArg *quant) {
   switch (input_dim) {
     case 1:

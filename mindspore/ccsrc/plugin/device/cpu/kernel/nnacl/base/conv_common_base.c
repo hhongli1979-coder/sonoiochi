@@ -82,7 +82,7 @@ int SelectOutputUnit(const ConvParameter *conv_param) {
   return unit;
 }
 
-bool CheckIfUseWinograd(int *output_unit, const ConvParameter *conv_param) {
+bool CheckIfUseWinograd(int32_t *output_unit, const ConvParameter *conv_param) {
   if (conv_param->kernel_h_ == 1 && conv_param->kernel_w_ == 1) {
     return false;
   }

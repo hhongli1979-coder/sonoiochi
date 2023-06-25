@@ -46,7 +46,7 @@ void ArgMaxTopK1Fp16(const float16_t *input, void *output, float16_t *output_val
                      int pre_axis_count, int axis_count, int after_axis_count) {
   bool out_value = param->out_value_;
   float16_t *outputfp16 = (float16_t *)output;
-  int *outputint = (int *)output;
+  int32_t *outputint = (int32_t *)output;
   for (int i = 0; i < pre_axis_count; ++i) {
     size_t output_offset = i * after_axis_count;
     size_t input_offset = output_offset * axis_count;
@@ -76,7 +76,7 @@ void ArgMinTopK1Fp16(const float16_t *input, void *output, float16_t *output_val
                      int pre_axis_count, int axis_count, int after_axis_count) {
   bool out_value = param->out_value_;
   float16_t *outputfp16 = (float16_t *)output;
-  int *outputint = (int *)output;
+  int32_t *outputint = (int32_t *)output;
   for (int i = 0; i < pre_axis_count; ++i) {
     size_t output_offset = i * after_axis_count;
     size_t input_offset = output_offset * axis_count;
@@ -102,10 +102,10 @@ void ArgMinTopK1Fp16(const float16_t *input, void *output, float16_t *output_val
   }
 }
 
-void ArgMinMaxDim0Fp16(const float16_t *input, void *output, float16_t *output_value, const int *in_shape,
+void ArgMinMaxDim0Fp16(const float16_t *input, void *output, float16_t *output_value, const int32_t *in_shape,
                        const ArgMinMaxParameter *param, COMPARE_FUNCTION compare_func) {
   float16_t *outputfp16 = (float16_t *)output;
-  int *outputint = (int *)output;
+  int32_t *outputint = (int32_t *)output;
   for (int32_t i = 0; i < param->in_strides_[0]; ++i) {
     for (int j = 0; j < in_shape[0]; ++j) {
       size_t offset = param->in_strides_[0] * j + i;
@@ -128,11 +128,11 @@ void ArgMinMaxDim0Fp16(const float16_t *input, void *output, float16_t *output_v
   return;
 }
 
-void ArgMinMaxDim1Fp16(const float16_t *input, void *output, float16_t *output_value, const int *in_shape,
+void ArgMinMaxDim1Fp16(const float16_t *input, void *output, float16_t *output_value, const int32_t *in_shape,
                        const ArgMinMaxParameter *param, COMPARE_FUNCTION compare_func) {
   int in_shape1 = in_shape[1];
   float16_t *outputfp16 = (float16_t *)output;
-  int *outputint = (int *)output;
+  int32_t *outputint = (int32_t *)output;
   for (int i = 0; i < in_shape[0]; ++i) {
     size_t in_dim0_offset = i * param->in_strides_[0];
     size_t out_dim0_offset = i * param->out_strides_[0];
@@ -159,12 +159,12 @@ void ArgMinMaxDim1Fp16(const float16_t *input, void *output, float16_t *output_v
   return;
 }
 
-void ArgMinMaxDim2Fp16(const float16_t *input, float16_t *output, float16_t *output_value, const int *in_shape,
+void ArgMinMaxDim2Fp16(const float16_t *input, float16_t *output, float16_t *output_value, const int32_t *in_shape,
                        const ArgMinMaxParameter *param, COMPARE_FUNCTION compare_func) {
   int in_shape1 = in_shape[1];
   int in_shape2 = in_shape[2];
   float *outputfp16 = (float *)output;
-  int *outputint = (int *)output;
+  int32_t *outputint = (int32_t *)output;
   for (int i = 0; i < in_shape[0]; ++i) {
     size_t in_dim0_offset = i * param->in_strides_[0];
     size_t out_dim0_offset = i * param->out_strides_[0];
@@ -194,13 +194,13 @@ void ArgMinMaxDim2Fp16(const float16_t *input, float16_t *output, float16_t *out
   }
 }
 
-void ArgMinMaxDim3Fp16(const float16_t *input, float16_t *output, float16_t *output_value, const int *in_shape,
+void ArgMinMaxDim3Fp16(const float16_t *input, float16_t *output, float16_t *output_value, const int32_t *in_shape,
                        const ArgMinMaxParameter *param, COMPARE_FUNCTION compare_func) {
   int in_shape1 = in_shape[1];
   int in_shape2 = in_shape[2];
   int in_shape3 = in_shape[3];
   float *outputfp16 = (float *)output;
-  int *outputint = (int *)output;
+  int32_t *outputint = (int32_t *)output;
   for (int i = 0; i < in_shape[0]; ++i) {
     size_t in_dim0_offset = i * param->in_strides_[0];
     size_t out_dim0_offset = i * param->out_strides_[0];
@@ -232,7 +232,7 @@ void ArgMinMaxDim3Fp16(const float16_t *input, float16_t *output, float16_t *out
   }
 }
 
-void ArgMinMaxFp16(const float16_t *input, void *output, float16_t *output_value, const int *in_shape,
+void ArgMinMaxFp16(const float16_t *input, void *output, float16_t *output_value, const int32_t *in_shape,
                    const ArgMinMaxParameter *param) {
   if (param->topk_ == 1) {
     int pre_axis_count = 1;

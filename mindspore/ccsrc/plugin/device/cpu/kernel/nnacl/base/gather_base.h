@@ -23,7 +23,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-int Gather(const void *input, int64_t outer_size, int64_t byte_inner_size, int64_t limit, const int *indices,
+int Gather(const void *input, int64_t outer_size, int64_t byte_inner_size, int64_t limit, const int32_t *indices,
            int64_t index_num, void *output, int64_t byte_out_stride);
 #ifdef __cplusplus
 }

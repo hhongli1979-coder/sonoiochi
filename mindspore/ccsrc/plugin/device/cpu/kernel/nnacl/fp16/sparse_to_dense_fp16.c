@@ -30,7 +30,7 @@ int SparseToDenseSetDefaultFp16(float16_t *output, float16_t default_value, Spar
   return NNACL_OK;
 }
 
-int SparseToDenseFp16(int *indices_vec, const float16_t *sparse_values, float16_t default_value, float16_t *output,
+int SparseToDenseFp16(int32_t *indices_vec, const float16_t *sparse_values, float16_t default_value, float16_t *output,
                       SparseToDenseParameter *param, int task_id) {
   if (param->op_parameter_.thread_num_) {
     return NNACL_ERR;
@@ -46,7 +46,7 @@ int SparseToDenseFp16(int *indices_vec, const float16_t *sparse_values, float16_
   if (param->validate_indices_ == true) {
     int index_before = -1;
     for (int i = begin; i < end; i++) {
-      int *indices = indices_vec + i * DIMENSION_4D;
+      int32_t *indices = indices_vec + i * DIMENSION_4D;
       int index = stride0 * indices[0] + stride1 * indices[1] + stride2 * indices[2] + indices[3];
       if (index <= index_before) {
         return NNACL_ERR;
@@ -57,13 +57,13 @@ int SparseToDenseFp16(int *indices_vec, const float16_t *sparse_values, float16_
 
   if (param->is_scalar == true) {
     for (int i = begin; i < end; i++) {
-      int *indices = indices_vec + i * DIMENSION_4D;
+      int32_t *indices = indices_vec + i * DIMENSION_4D;
       int index = stride0 * indices[0] + stride1 * indices[1] + stride2 * indices[2] + indices[3];
       output[index] = sparse_values[0];
     }
   } else {
     for (int i = begin; i < end; i++) {
-      int *indices = indices_vec + i * DIMENSION_4D;
+      int32_t *indices = indices_vec + i * DIMENSION_4D;
       int index = stride0 * indices[0] + stride1 * indices[1] + stride2 * indices[2] + indices[3];
       output[index] = sparse_values[i];
     }

@@ -26,7 +26,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-int OneHotToFp16(const int *indices, float16_t on_value, float16_t off_value, float16_t *output,
+int OneHotToFp16(const int32_t *indices, float16_t on_value, float16_t off_value, float16_t *output,
                  const OneHotParameter *one_hot_param, const int tid, const int thread_num);
 #ifdef __cplusplus
 }

@@ -19,13 +19,13 @@
 #include <string.h>
 #include "nnacl/errorcode.h"
 
-int DoSplit(const void *in_data, void **out_data, const int *input_shape, int offset, int num_unit,
+int DoSplit(const void *in_data, void **out_data, const int32_t *input_shape, int offset, int num_unit,
             const SplitParameter *split_param, int data_size) {
   const int8_t *int8_in = (int8_t *)in_data;
 
   const int num_split = split_param->num_split_;
-  const int *split_sizes = split_param->split_sizes_;
-  const int *strides = split_param->strides_;
+  const int32_t *split_sizes = split_param->split_sizes_;
+  const int32_t *strides = split_param->strides_;
   const int split_dim = split_param->split_dim_;
   int in_stride = strides[split_dim];
 

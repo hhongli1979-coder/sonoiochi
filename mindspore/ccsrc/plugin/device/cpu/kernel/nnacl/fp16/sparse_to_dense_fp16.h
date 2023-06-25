@@ -22,7 +22,7 @@
 extern "C" {
 #endif
 int SparseToDenseSetDefaultFp16(float16_t *output, float16_t default_value, SparseToDenseParameter *param, int task_id);
-int SparseToDenseFp16(int *indices_vec, const float16_t *sparse_values, float16_t default_value, float16_t *output,
+int SparseToDenseFp16(int32_t *indices_vec, const float16_t *sparse_values, float16_t default_value, float16_t *output,
                       SparseToDenseParameter *param, int task_id);
 #ifdef __cplusplus
 }

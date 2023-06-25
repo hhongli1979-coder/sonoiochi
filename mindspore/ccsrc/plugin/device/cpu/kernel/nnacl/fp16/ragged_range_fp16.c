@@ -15,7 +15,7 @@
  */
 #include "nnacl/fp16/ragged_range_fp16.h"
 
-void RaggedRangeFp16(const float16_t *starts, const float16_t *limits, const float16_t *deltas, int *splits,
+void RaggedRangeFp16(const float16_t *starts, const float16_t *limits, const float16_t *deltas, int32_t *splits,
                      float16_t *value, const RaggedRangeStruct *param) {
   splits[0] = 0;
   for (int i = 0; i < param->rows_; i++) {

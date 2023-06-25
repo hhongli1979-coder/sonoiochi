@@ -18,8 +18,8 @@
 #include "nnacl/common_func.h"
 #include "nnacl/errorcode.h"
 
-int SpaceToDepthForNHWC(const void *input, void *output, const int *in_shape, const int *out_shape, int shape_size,
-                        SpaceToDepthParameter *param, int task_id) {
+int SpaceToDepthForNHWC(const void *input, void *output, const int32_t *in_shape, const int32_t *out_shape,
+                        int shape_size, SpaceToDepthParameter *param, int task_id) {
   if (param->op_parameter_.thread_num_ == 0) {
     return NNACL_ERR;
   }

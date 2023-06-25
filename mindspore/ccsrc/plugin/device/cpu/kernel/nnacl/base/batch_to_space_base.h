@@ -22,10 +22,10 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-void BatchToSpaceNoCropForNHWC(const void *input, void *output, const int *in_shape, int out_n, const int *block,
-                               int data_size);
-void BatchToSpaceForNHWC(const void *input, void *output, const int *in_shape, int out_n, const int *block,
-                         const int *crops, int data_size);
+void BatchToSpaceNoCropForNHWC(const void *input, void *output, const int32_t *in_shape, int out_n,
+                               const int32_t *block, int data_size);
+void BatchToSpaceForNHWC(const void *input, void *output, const int32_t *in_shape, int out_n, const int32_t *block,
+                         const int32_t *crops, int data_size);
 #ifdef __cplusplus
 }
 #endif

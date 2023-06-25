@@ -32,7 +32,7 @@ bool CheckConvDw1DWinograd(const ConvParameter *conv_param, int thread_num);
 
 bool CheckWinogradInputOutputUnit(int input_unit, int output_unit);
 
-bool CheckIfUseWinograd(int *output_unit, const ConvParameter *conv_param);
+bool CheckIfUseWinograd(int32_t *output_unit, const ConvParameter *conv_param);
 
 #ifdef __cplusplus
 }

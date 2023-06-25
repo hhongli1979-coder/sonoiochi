@@ -19,8 +19,8 @@
 #include "nnacl/errorcode.h"
 
 int DoSplitWithOverlapParallel(const char *in_data, char **out_data, int slice_idx,
-                               const SplitWithOverlapParameter *param, const int *start_indices,
-                               const int *end_indices) {
+                               const SplitWithOverlapParameter *param, const int32_t *start_indices,
+                               const int32_t *end_indices) {
   int start_index = start_indices[slice_idx];
   int end_index = end_indices[slice_idx];
 

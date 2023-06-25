@@ -25,8 +25,8 @@ int BroadcastAddFp16(const float16_t *in0, const float16_t *in1, float16_t *tile
   return ElementAddFp16(tile_in0, tile_in1, out, size);
 }
 
-void TileOneDimensionFp16(const void *input, void *output, int dim, size_t ndim, const int *inShape,
-                          const int *inStrides, const int *outStrides, const int *multiple) {
+void TileOneDimensionFp16(const void *input, void *output, int dim, size_t ndim, const int32_t *inShape,
+                          const int32_t *inStrides, const int32_t *outStrides, const int32_t *multiple) {
   const float16_t *inData = (const float16_t *)input;
   float16_t *outData = (float16_t *)output;
 

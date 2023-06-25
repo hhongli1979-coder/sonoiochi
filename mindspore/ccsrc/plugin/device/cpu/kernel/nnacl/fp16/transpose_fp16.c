@@ -18,8 +18,8 @@
 #include <string.h>
 #include "nnacl/errorcode.h"
 
-void Fp16TransposeDim2(const float16_t *in_data, float16_t *out_data, const int *strides, const int *out_strides,
-                       const int *perm, const int *output_shape) {
+void Fp16TransposeDim2(const float16_t *in_data, float16_t *out_data, const int32_t *strides,
+                       const int32_t *out_strides, const int32_t *perm, const int32_t *output_shape) {
   const int stride0 = strides[perm[0]];
   const int stride1 = strides[perm[1]];
   const int output0 = output_shape[0];
@@ -33,8 +33,8 @@ void Fp16TransposeDim2(const float16_t *in_data, float16_t *out_data, const int 
   }
 }
 
-void Fp16TransposeDim3(const float16_t *in_data, float16_t *out_data, const int *strides, const int *out_strides,
-                       const int *perm, const int *output_shape) {
+void Fp16TransposeDim3(const float16_t *in_data, float16_t *out_data, const int32_t *strides,
+                       const int32_t *out_strides, const int32_t *perm, const int32_t *output_shape) {
   const int stride0 = strides[perm[0]];
   const int stride1 = strides[perm[1]];
   const int stride2 = strides[perm[2]];
@@ -56,8 +56,8 @@ void Fp16TransposeDim3(const float16_t *in_data, float16_t *out_data, const int 
   }
 }
 
-void Fp16TransposeDim4(const float16_t *in_data, float16_t *out_data, const int *strides, const int *out_strides,
-                       const int *perm, const int *output_shape) {
+void Fp16TransposeDim4(const float16_t *in_data, float16_t *out_data, const int32_t *strides,
+                       const int32_t *out_strides, const int32_t *perm, const int32_t *output_shape) {
   const int stride0 = strides[perm[0]];
   const int stride1 = strides[perm[1]];
   const int stride2 = strides[perm[2]];
@@ -88,8 +88,8 @@ void Fp16TransposeDim4(const float16_t *in_data, float16_t *out_data, const int 
   }
 }
 
-void Fp16TransposeDim5(const float16_t *in_data, float16_t *out_data, const int *strides, const int *out_strides,
-                       const int *perm, const int *output_shape) {
+void Fp16TransposeDim5(const float16_t *in_data, float16_t *out_data, const int32_t *strides,
+                       const int32_t *out_strides, const int32_t *perm, const int32_t *output_shape) {
   const int stride0 = strides[perm[0]];
   const int stride1 = strides[perm[1]];
   const int stride2 = strides[perm[2]];
@@ -127,8 +127,8 @@ void Fp16TransposeDim5(const float16_t *in_data, float16_t *out_data, const int 
   }
 }
 
-void Fp16TransposeDim6(const float16_t *in_data, float16_t *out_data, const int *strides, const int *out_strides,
-                       const int *perm, const int *output_shape) {
+void Fp16TransposeDim6(const float16_t *in_data, float16_t *out_data, const int32_t *strides,
+                       const int32_t *out_strides, const int32_t *perm, const int32_t *output_shape) {
   const int stride0 = strides[perm[0]];
   const int stride1 = strides[perm[1]];
   const int stride2 = strides[perm[2]];
@@ -173,8 +173,8 @@ void Fp16TransposeDim6(const float16_t *in_data, float16_t *out_data, const int 
   }
 }
 
-void TransposeDimsFp16(const void *in, void *out, const int *output_shape, int *perm, int *strides, int *out_strides,
-                       int num_axes, int task_id, int thread_num) {
+void TransposeDimsFp16(const void *in, void *out, const int32_t *output_shape, int32_t *perm, int32_t *strides,
+                       int32_t *out_strides, int num_axes, int task_id, int thread_num) {
   const float16_t *in_data = (const float16_t *)in;
   float16_t *out_data = (float16_t *)out;
 
@@ -210,8 +210,8 @@ void TransposeDimsFp16(const void *in, void *out, const int *output_shape, int *
   }
 }
 
-int DoTransposeFp16(const void *in, void *out, const int *output_shape, int *perm, int *strides, int *out_strides,
-                    int data_size, int num_axes) {
+int DoTransposeFp16(const void *in, void *out, const int32_t *output_shape, int32_t *perm, int32_t *strides,
+                    int32_t *out_strides, int data_size, int num_axes) {
   const float16_t *in_data = (const float16_t *)in;
   float16_t *out_data = (float16_t *)out;
 
