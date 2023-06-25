@@ -27,58 +27,9 @@
 namespace mindspore {
 namespace opt {
 namespace {
-bool InsertDependForAllGatherParallel(const FuncGraphPtr &graph, const std::vector<AnfNodePtr> &all_gather_node,
-                                      const std::vector<AnfNodePtr> &allgather_succ_nodes,
-                                      const std::vector<AnfNodePtr> &allgather_second_succ_nodes) {
-  if (parallel::ParallelContext::GetInstance()->pipeline_stage_split_num() > 1) {
-    MS_LOG(DEBUG) << "AllGather parallel optimization is not required in pipeline parallel mode.";
-    return false;
-  }
-  bool changed = false;
-  for (size_t i = 1; i < all_gather_node.size(); i++) {
-    MS_EXCEPTION_IF_NULL(all_gather_node[i]);
-    if (allgather_second_succ_nodes[i] == nullptr || allgather_succ_nodes[i] == nullptr) {
-      MS_LOG(DEBUG) << "AllGather has no successor node or second successor node, AllGather name: "
-                    << all_gather_node[i]->fullname_with_scope();
-      continue;
-    }
-    if (!IsPrimitiveCNode(allgather_succ_nodes[i], prim::kPrimLoad)) {
-      MS_LOG(DEBUG) << "AllGather successor node it not Load, but is: "
-                    << allgather_succ_nodes[i]->fullname_with_scope()
-                    << ", AllGather node:" << all_gather_node[i]->fullname_with_scope();
-      continue;
-    }
-    AnfNodePtr another_input = nullptr;
-    auto second_succ_cnode = allgather_second_succ_nodes[i]->cast<CNodePtr>();
-    auto succ_cnode = allgather_succ_nodes[i]->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(second_succ_cnode);
-    MS_EXCEPTION_IF_NULL(succ_cnode);
-    for (size_t j = 1; j < second_succ_cnode->inputs().size(); j++) {
-      auto succ_input = second_succ_cnode->input(j);
-      if (succ_input != allgather_succ_nodes[i]) {
-        another_input = succ_input;
-        break;
-      }
-    }
-    if (another_input == nullptr) {
-      MS_LOG(DEBUG) << "AllGather second successor node has no other input, AllGather name: "
-                    << all_gather_node[i]->fullname_with_scope()
-                    << ", second successor node: " << second_succ_cnode->fullname_with_scope();
-      continue;
-    }
-
-    std::vector<AnfNodePtr> new_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name())),
-                                          common::AnfAlgo::GetInputNode(succ_cnode, 0), another_input};
-    auto new_input_depend = graph->NewCNode(new_inputs);
-    new_input_depend->set_abstract(succ_cnode->abstract());
-    common::AnfAlgo::SetNodeInput(succ_cnode, new_input_depend, 0);
-    changed = true;
-  }
-  return changed;
-}
-
 AnfNodePtr GetFirstNextUsers(const FuncGraphPtr &graph, const AnfNodePtr &input,
-                             std::map<AnfNodePtr, size_t> node_index_map, std::vector<AnfNodePtr> all_nodes) {
+                             const std::vector<AnfNodePtr> &all_nodes,
+                             const std::map<AnfNodePtr, size_t> &node_index_map) {
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   auto &node_users = manager->node_users();
@@ -97,8 +48,9 @@ AnfNodePtr GetFirstNextUsers(const FuncGraphPtr &graph, const AnfNodePtr &input,
     if (node_index_map.find(node) == node_index_map.end()) {
       MS_LOG(EXCEPTION) << "Can not find node in node_index_map, node: " << node->fullname_with_scope();
     }
-    if (min_index > node_index_map[node]) {
-      min_index = node_index_map[node];
+    auto node_index = node_index_map.find(node)->second;
+    if (min_index > node_index) {
+      min_index = node_index;
     }
   }
 
@@ -114,23 +66,68 @@ AnfNodePtr GetFirstNextUsers(const FuncGraphPtr &graph, const AnfNodePtr &input,
 }
 }  // namespace
 
-bool AddDependForAllGather::Run(const FuncGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  bool changed = false;
-  static const bool is_cell_reuse =
-    (common::GetEnv("MS_DEV_CELL_REUSE") == "1" || common::GetEnv("MS_DEV_CELL_REUSE") == "2");
-  if (is_cell_reuse) {
+bool InsertDependForAllGatherParallel(const FuncGraphPtr &graph, const std::map<int64_t, AnfNodePtr> &all_gather_node,
+                                      const std::vector<AnfNodePtr> &allgather_succ_nodes,
+                                      const std::vector<AnfNodePtr> &node_list,
+                                      const std::map<AnfNodePtr, size_t> &node_index_map) {
+  if (parallel::ParallelContext::GetInstance()->pipeline_stage_split_num() > 1) {
+    MS_LOG(DEBUG) << "AllGather parallel optimization is not required in pipeline parallel mode.";
     return false;
   }
-  const auto &node_list = TopoSort(graph->get_return());
+  bool changed = false;
+  auto iter = all_gather_node.begin();
+  for (size_t i = 1; i < all_gather_node.size(); i++) {
+    auto node = (++iter)->second;
+    MS_EXCEPTION_IF_NULL(node);
+    auto allgather_second_succ_node = GetFirstNextUsers(graph, allgather_succ_nodes[i], node_list, node_index_map);
+    if (allgather_second_succ_node == nullptr || allgather_succ_nodes[i] == nullptr) {
+      MS_LOG(DEBUG) << "AllGather has no successor node or second successor node, AllGather name: "
+                    << node->fullname_with_scope();
+      continue;
+    }
+    if (!IsPrimitiveCNode(allgather_succ_nodes[i], prim::kPrimLoad)) {
+      MS_LOG(DEBUG) << "AllGather successor node it not Load, but is: " << node->fullname_with_scope()
+                    << ", AllGather node:" << node->fullname_with_scope();
+      continue;
+    }
+    AnfNodePtr another_input = nullptr;
+    auto second_succ_cnode = allgather_second_succ_node->cast<CNodePtr>();
+    auto succ_cnode = allgather_succ_nodes[i]->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(second_succ_cnode);
+    MS_EXCEPTION_IF_NULL(succ_cnode);
+    for (size_t j = 1; j < second_succ_cnode->inputs().size(); j++) {
+      auto succ_input = second_succ_cnode->input(j);
+      if (succ_input != allgather_succ_nodes[i]) {
+        another_input = succ_input;
+        break;
+      }
+    }
+    if (another_input == nullptr) {
+      MS_LOG(DEBUG) << "AllGather second successor node has no other input, AllGather name: "
+                    << node->fullname_with_scope()
+                    << ", second successor node: " << second_succ_cnode->fullname_with_scope();
+      continue;
+    }
+
+    std::vector<AnfNodePtr> new_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name())),
+                                          common::AnfAlgo::GetInputNode(succ_cnode, 0), another_input};
+    auto new_input_depend = graph->NewCNode(new_inputs);
+    new_input_depend->set_abstract(succ_cnode->abstract());
+    common::AnfAlgo::SetNodeInput(succ_cnode, new_input_depend, 0);
+    changed = true;
+  }
+  return changed;
+}
+
+void AddDependForAllGatherNoFusion(const FuncGraphPtr &graph) {
+  bool changed = false;
+  std::vector<AnfNodePtr> &node_list = TopoSort(graph->get_return());
   std::vector<AnfNodePtr> all_gather_node;
   std::vector<AnfNodePtr> allgather_succ_nodes;
-  std::vector<AnfNodePtr> allgather_second_succ_nodes;
   std::map<AnfNodePtr, size_t> node_index_map;
   for (size_t i = 0; i < node_list.size(); i++) {
     node_index_map.insert(std::pair<AnfNodePtr, int64_t>(node_list[i], i));
   }
-
   for (auto &node : node_list) {
     MS_EXCEPTION_IF_NULL(node);
     if (!node->cast<CNodePtr>() || !AnfUtils::IsRealKernel(node)) {
@@ -138,21 +135,17 @@ bool AddDependForAllGather::Run(const FuncGraphPtr &graph) {
     }
     auto cnode = node->cast<CNodePtr>();
     bool is_recompute = cnode->GetAttr(kAttrDuplicated) != nullptr && GetValue<bool>(cnode->GetAttr(kAttrDuplicated));
-    if (common::AnfAlgo::GetCNodeName(cnode) == kAllGatherOpName && common::AnfAlgo::HasNodeAttr(kAttrFusion, cnode) &&
-        common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrFusion) > 0 && !is_recompute) {
-      auto allgather_first_succ = GetFirstNextUsers(graph, node, node_index_map, node_list);
+    if (common::AnfAlgo::GetCNodeName(cnode) == kAllGatherOpName && !is_recompute) {
+      all_gather_node.push_back(node);
+      auto allgather_first_succ = GetFirstNextUsers(graph, node, node_list, &node_index_map);
       if (allgather_first_succ == nullptr) {
+        MS_LOG(DEBUG) << "allgather node " << node->fullname_with_scope() << "has no outputs.";
         continue;
       }
-      all_gather_node.push_back(node);
       allgather_succ_nodes.push_back(allgather_first_succ);
-      allgather_second_succ_nodes.push_back(GetFirstNextUsers(graph, allgather_first_succ, node_index_map, node_list));
     }
   }
   for (int64_t i = 0; i < SizeToInt(all_gather_node.size()) - 1; ++i) {
-    if (allgather_succ_nodes[i] == nullptr) {
-      continue;
-    }
     auto next_node = all_gather_node[i + 1];
     MS_EXCEPTION_IF_NULL(next_node);
     auto next_cnode = next_node->cast<CNodePtr>();
@@ -163,8 +156,76 @@ bool AddDependForAllGather::Run(const FuncGraphPtr &graph) {
     common::AnfAlgo::SetNodeInput(next_cnode, new_input, 0);
     changed = true;
   }
+  return changed
+}
+
+bool AddDependForAllGather::Run(const FuncGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  bool changed = false;
+  static const bool is_cell_reuse =
+    (common::GetEnv("MS_DEV_CELL_REUSE") == "1" || common::GetEnv("MS_DEV_CELL_REUSE") == "2");
+  if (is_cell_reuse) {
+    return AddDependForAllGatherNoFusion(graph);
+  }
+  const auto &node_list = TopoSort(graph->get_return());
+  std::map<int64_t, AnfNodePtr> all_gather_node;
+  std::map<int64_t, std::vector<AnfNodePtr>> fusion_allgather_nodes;
+  std::vector<AnfNodePtr> allgather_succ_nodes;
+  std::map<AnfNodePtr, size_t> node_index_map;
+  for (size_t i = 0; i < node_list.size(); i++) {
+    node_index_map.insert(std::pair<AnfNodePtr, int64_t>(node_list[i], i));
+  }
+  for (auto &node : node_list) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (!node->cast<CNodePtr>() || !AnfUtils::IsRealKernel(node)) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    bool is_recompute = cnode->GetAttr(kAttrDuplicated) != nullptr && GetValue<bool>(cnode->GetAttr(kAttrDuplicated));
+    if (common::AnfAlgo::GetCNodeName(cnode) == kAllGatherOpName && common::AnfAlgo::HasNodeAttr(kAttrFusion, cnode) &&
+        common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrFusion) > 0 && !is_recompute) {
+      fusion_allgather_nodes[common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrFusion)].push_back(node);
+      all_gather_node[common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrFusion)] = node;
+    }
+  }
+  auto next_iter = all_gather_node.begin();
+  auto iter = fusion_allgather_nodes.begin();
+  auto fusion_size = SizeToInt(all_gather_node.size());
+  for (int64_t i = 0; i < fusion_size - 1; ++i) {
+    auto next_node = (++next_iter)->second;
+    MS_EXCEPTION_IF_NULL(next_node);
+    auto next_cnode = next_node->cast<CNodePtr>();
+    auto fusion_nodes = (iter++)->second;
+    for (auto &node : fusion_nodes) {
+      MS_EXCEPTION_IF_NULL(node);
+      auto succ_node = GetFirstNextUsers(graph, node, node_list, node_index_map);
+      if (succ_node == nullptr) {
+        MS_LOG(DEBUG) << "allgather node " << node->fullname_with_scope() << "has no outputs.";
+        continue;
+      }
+      std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name())),
+                                        common::AnfAlgo::GetInputNode(next_cnode, 0), succ_node};
+      MS_LOG(DEBUG) << "Add Depend between node: " << succ_node->fullname_with_scope()
+                    << " and node: " << next_node->fullname_with_scope();
+      auto new_input = graph->NewCNode(inputs);
+      new_input->set_abstract(common::AnfAlgo::GetInputNode(next_cnode, 0)->abstract());
+      common::AnfAlgo::SetNodeInput(next_cnode, new_input, 0);
+    }
+    changed = true;
+  }
+  auto node_iter = all_gather_node.begin();
+  for (int64_t i = 0; i < fusion_size; ++i) {
+    auto node = (node_iter++)->second;
+    auto allgather_first_succ = GetFirstNextUsers(graph, node, node_list, node_index_map);
+    if (allgather_first_succ == nullptr) {
+      MS_LOG(DEBUG) << "allgather node " << node->fullname_with_scope() << "has no outputs.";
+      continue;
+    }
+    allgather_succ_nodes.push_back(allgather_first_succ);
+  }
+
   changed = changed ||
-            InsertDependForAllGatherParallel(graph, all_gather_node, allgather_succ_nodes, allgather_second_succ_nodes);
+            InsertDependForAllGatherParallel(graph, all_gather_node, allgather_succ_nodes, node_list, node_index_map);
 
   return changed;
 }
