@@ -367,7 +367,7 @@ kernel::LiteKernel *CpuConvDwFp32KernelCreator(const std::vector<lite::Tensor *>
   }
   kernel::LiteKernel *kernel = nullptr;
   auto shape = outputs.front()->shape();
-  if (std::find(shape.begin(), shape.end(), -1) == shape.end()) {
+  if (std::any_of(shape.begin(), shape.end(), [](const int &dim) { return dim < 0; })) {
 #ifdef ENABLE_AVX
     kernel = new (std::nothrow) kernel::ConvolutionDepthwiseSWCPUKernelX86(opParameter, inputs, outputs, ctx);
 #else

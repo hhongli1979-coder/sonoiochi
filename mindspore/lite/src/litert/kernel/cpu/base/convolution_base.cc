@@ -159,7 +159,7 @@ int ConvolutionBaseCPUKernel::InitConvWeightBias() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
   CHECK_NULL_RETURN(weight_tensor);
   auto shape = weight_tensor->shape();
-  if (std::find(shape.begin(), shape.end(), -1) != shape.end()) {
+  if (std::any_of(shape.begin(), shape.end(), [](const int &dim) { return dim < 0; })) {
     MS_LOG(WARNING) << "The shape of weight tensor is not ready, the weight and bias would be inited in runtime.";
     return RET_OK;
   }
