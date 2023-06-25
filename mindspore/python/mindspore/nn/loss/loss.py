@@ -185,7 +185,7 @@ class _Loss(LossBase):
         raise NotImplementedError
 
 
-@constexpr(check=False)
+@constexpr(constant_input_check=False)
 def _check_is_tensor(param_name, input_data, cls_name):
     """Internal function, used to check whether the input data is Tensor."""
     if input_data is not None and not isinstance(F.typeof(input_data), mstype.TensorType):

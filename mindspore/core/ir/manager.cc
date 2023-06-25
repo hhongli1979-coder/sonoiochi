@@ -923,6 +923,8 @@ FuncGraphSetPtr FuncGraphParentsTotalComputer::SeekParents(
       continue;
     }
     parents->add(fv_func_graph);
+    MS_LOG(ERROR) << "Found FV " << fv_node->DebugString(2) << " of func graph: " << fv_func_graph->ToString()
+                  << " for " << fg->ToString();
   }
 
   // Search the fv in fg's child func graph.
