@@ -133,10 +133,10 @@ void GenActionIndexList(const std::map<size_t, size_t> &tensors_id_index_map,
       std::vector<size_t> indexes;
       std::transform(tensor_info->fused_tensor_ids_.begin(), tensor_info->fused_tensor_ids_.end(),
                      std::back_inserter(indexes), [&](size_t tensor_id) { return tensors_id_index_map.at(tensor_id); });
-      alloc_action_map.emplace_back(indexes);
+      (void)alloc_action_map.emplace_back(indexes);
     } else if (tensor_action->action_ != device::SwapActionType::kUnDefined) {
       const auto tensor_id = tensor_info->tensor_id_;
-      move_action_map[tensor_action->action_].emplace_back(tensors_id_index_map.at(tensor_id));
+      (void)move_action_map[tensor_action->action_].emplace_back(tensors_id_index_map.at(tensor_id));
     } else {
       MS_LOG(EXCEPTION) << "Undefined swap action type.";
     }

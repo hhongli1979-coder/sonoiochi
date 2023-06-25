@@ -262,7 +262,7 @@ bool CPUHashTable<Key, Value>::Import(const DataLenPair &input_data) {
   // status_tensor}
   static std::vector<DataLenPair> input_data_list;
   if (input_data_list.size() < kImportTensorNum) {
-    input_data_list.emplace_back(input_data);
+    (void)input_data_list.emplace_back(input_data);
   }
   if (input_data_list.size() != kImportTensorNum) {
     return true;
