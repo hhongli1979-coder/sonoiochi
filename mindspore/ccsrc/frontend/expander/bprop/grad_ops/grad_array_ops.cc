@@ -1879,6 +1879,11 @@ REG_BPROP_BUILDER("ScatterAddWithAxis").SetUnusedInputs({i0, i2, i3}).SetBody(BO
   return {dout, ib->OutZeros(indices), update_grad};
 });
 
+REG_BPROP_BUILDER("CopyWithSlice").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
+  auto dout = ib->GetInput(kIndex3);
+  return {ib->OutZeros(dout), dout};
+});
+
 REG_BPROP_BUILDER("Expand").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto shape = ib->GetInput(kIndex1);

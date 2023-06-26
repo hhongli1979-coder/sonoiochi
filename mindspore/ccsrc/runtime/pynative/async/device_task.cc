@@ -42,5 +42,11 @@ void DeviceOpRunTask::Run() {
   MS_EXCEPTION_IF_NULL(run_func_);
   run_func_(context_);
 }
+
+void AllocViewMemDeviceTask::Run() { run_func_(device_context_, tensor_); }
+
+void KernelDeviceTask::Run() {
+  run_func_(task_type_, device_context_, input_addr_list_, input_storage_list_, output_addr_list_);
+}
 }  // namespace pynative
 }  // namespace mindspore

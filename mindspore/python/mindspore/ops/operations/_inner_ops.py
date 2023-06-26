@@ -2709,3 +2709,40 @@ class IsConstant(Primitive):
 
     def __call__(self, x):
         return True
+
+
+class SelectView(Primitive):
+    """
+    Slices the tensor along the selected dimension at the given index.
+    Only for view.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> select_view = ops.SelectView()
+        >>> input_tensor = Tensor(np.array([[1, 2, 3], [4, 5, 6]]), mindspore.int32)
+        >>> input_indices = Tensor(np.array([1]), mindspore.int64)
+        >>> output = select_view(input_tensor, input_indices, 0)
+        >>> print(output)
+        [4, 5, 6]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['input_tensor', 'input_indices', 'axis'], outputs=['output'])
+        self.gather = ops.Gather()
+
+    def __call__(self, x, index, dim):
+        self.gather.add_attr("is_view", True)
+        return self.gather(x, index, dim)
+
+
+class CopyWithSlice(Primitive):
+    r"""
+        Copy data to discontinuous tensor
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr('side_effect_mem', True)
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['x'])

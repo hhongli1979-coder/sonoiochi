@@ -52,5 +52,18 @@ void BackendTask::SetException(const std::exception_ptr &e) {
     }
   }
 }
+
+void AllocViewMemBackendTask::Run() { run_func_(op_run_info_, input_tensor_, input_idx_); }
+
+void AllocViewMemBackendTask::SetException(const std::exception_ptr &e) {
+  if (op_run_info_ == nullptr) {
+    return;
+  }
+  op_run_info_->stub_output->SetException(e);
+}
+
+void ContiguousBackendTask::Run() { run_func_(tensor_); }
+
+void ViewKernelBackendTask::Run() { run_func_(op_run_info_, task_type_); }
 }  // namespace pynative
 }  // namespace mindspore
