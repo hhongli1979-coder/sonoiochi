@@ -25,17 +25,17 @@ int NNAPIPooling::SetPoolingParams(const flatbuffers::Vector<int64_t> *pads,
                                    const flatbuffers::Vector<int64_t> *strides,
                                    const flatbuffers::Vector<int64_t> *kernel_size, bool is_global) {
   MS_ASSERT(pads != nullptr && strides != nullptr && kernel_size != nullptr);
-  MS_CHECK_TRUE_RET(pads->size() == DIMENSION_4D, RET_ERROR);
+  MS_CHECK_TRUE(pads->size() == DIMENSION_4D, RET_ERROR);
   pad_list_.push_back(static_cast<int>(*(pads->begin() + PAD_LEFT)));
   pad_list_.push_back(static_cast<int>(*(pads->begin() + PAD_RIGHT)));
   pad_list_.push_back(static_cast<int>(*(pads->begin() + PAD_UP)));
   pad_list_.push_back(static_cast<int>(*(pads->begin() + PAD_DOWN)));
 
-  MS_CHECK_TRUE_RET(strides->size() == DIMENSION_2D, RET_ERROR);
+  MS_CHECK_TRUE(strides->size() == DIMENSION_2D, RET_ERROR);
   strides_.push_back(static_cast<int>(*(strides->begin() + 1)));
   strides_.push_back(static_cast<int>(*(strides->begin())));
   if (is_global) {
-    MS_CHECK_TRUE_RET(in_tensors_.at(0).Shape().size() == DIMENSION_4D, RET_ERROR);
+    MS_CHECK_TRUE(in_tensors_.at(0).Shape().size() == DIMENSION_4D, RET_ERROR);
     kernel_size_.at(0) = in_tensors_.at(0).Shape().at(2);
     kernel_size_.at(1) = in_tensors_.at(0).Shape().at(1);
   } else if (kernel_size != nullptr && kernel_size->size() == DIMENSION_2D) {

@@ -79,7 +79,7 @@ int ResetTransposeStatus(TransposeStruct *transpose) {
       transpose->num_axes_ = (int)in_tensor->shape_size_;
     }
   } else {
-    NNACL_CHECK_TRUE_RET(transpose->base_.in_size_ == TWO_TENSOR, NNACL_TRANSPOSE_INPUT_TENSOR_NUM_INVALID);
+    NNACL_CHECK_TRUE(transpose->base_.in_size_ == TWO_TENSOR, NNACL_TRANSPOSE_INPUT_TENSOR_NUM_INVALID);
     TensorC *perm_tensor = transpose->base_.in_[SECOND_INPUT];
     if (perm_tensor->data_type_ != kNumberTypeInt32) {
       return NNACL_TRANSPOSE_PERM_TENSOR_INVALID;
@@ -99,7 +99,7 @@ int ResetTransposeStatus(TransposeStruct *transpose) {
     }
   }
 
-  NNACL_CHECK_TRUE_RET(transpose->num_axes_ <= MAX_TRANSPOSE_DIM_SIZE, NNACL_TRANSPOSE_PERM_DIMS_INVALID);
+  NNACL_CHECK_TRUE(transpose->num_axes_ <= MAX_TRANSPOSE_DIM_SIZE, NNACL_TRANSPOSE_PERM_DIMS_INVALID);
   for (int i = 0; i < transpose->num_axes_; ++i) {
     transpose->perm_[i] = perm_data[i];
   }
@@ -141,7 +141,7 @@ int TransposeOptimizeShape(TransposeStruct *transpose) {
     perm_temp[perm_temp_size++] = diff;
   }
 
-  NNACL_CHECK_TRUE_RET(in_shape_temp_size == perm_temp_size, NNACL_TRANSPOSE_PERM_DELETE_DIMENSION_FAILED);
+  NNACL_CHECK_TRUE(in_shape_temp_size == perm_temp_size, NNACL_TRANSPOSE_PERM_DELETE_DIMENSION_FAILED);
 
   // second step, fuse continuous dimension.;
   int axis_num = in_shape_temp_size;
@@ -219,7 +219,7 @@ bool TransposeOpt(TransposeStruct *transpose) {
 
 int TransposeComputeOfflineInfo(TransposeStruct *transpose) {
   transpose->num_axes_ = transpose->in_shape_size_;
-  NNACL_CHECK_TRUE_RET(transpose->num_axes_ >= DIMENSION_3D, NNACL_TRANSPOSE_INSHAPE_OUT_OF_RANGE);
+  NNACL_CHECK_TRUE(transpose->num_axes_ >= DIMENSION_3D, NNACL_TRANSPOSE_INSHAPE_OUT_OF_RANGE);
 
   for (int i = 0; i < transpose->num_axes_; ++i) {
     transpose->out_shape_[i] = transpose->in_shape_[transpose->perm_[i]];

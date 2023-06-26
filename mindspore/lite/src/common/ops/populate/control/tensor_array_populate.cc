@@ -24,11 +24,11 @@ using mindspore::schema::PrimitiveType_TensorArrayWrite;
 namespace mindspore {
 namespace lite {
 OpParameter *PopulateTensorArrayParameter(const void *prim) {
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_TensorArray();
-  MS_CHECK_TRUE_RET(value != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(value->element_shape() != nullptr, nullptr);
+  MS_CHECK_TRUE(value != nullptr, nullptr);
+  MS_CHECK_TRUE(value->element_shape() != nullptr, nullptr);
 
   auto param = reinterpret_cast<TensorArrayParameter *>(malloc(sizeof(TensorArrayParameter)));
   if (param == nullptr) {
@@ -53,7 +53,7 @@ OpParameter *PopulateTensorArrayParameter(const void *prim) {
 }
 
 OpParameter *PopulateTACommonParameter(const void *prim) {
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto primitive = static_cast<const schema::Primitive *>(prim);
 
   auto *param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));

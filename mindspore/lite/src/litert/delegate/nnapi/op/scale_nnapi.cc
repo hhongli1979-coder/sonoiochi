@@ -31,7 +31,7 @@ bool NNAPIScale::IsSupport() {
 int NNAPIScale::InitParams() {
   has_bias_ = in_tensors_.size() == kInputSize2;
   auto scale = op_primitive_->value_as_ScaleFusion();
-  MS_CHECK_TRUE_RET(scale != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(scale != nullptr, RET_ERROR);
   act_type_ = scale->activation_type();
   return RET_OK;
 }
@@ -47,7 +47,7 @@ int NNAPIScale::AddOpToNNAPIModel(ANeuralNetworksModel *nnapi_model, std::vector
     in_tensors_ = {inputs.at(0), inputs.at(1)};
     auto tensor =
       MSTensor::CreateTensor("mul_out", in_tensors_.front().DataType(), in_tensors_.front().Shape(), nullptr, 0);
-    MS_CHECK_TRUE_RET(tensor != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(tensor != nullptr, RET_ERROR);
     if (AddNNAPIOperand(nnapi_model, *tensor, static_cast<int>(all_tensors->size())) != RET_OK) {
       MS_LOG(ERROR) << "Add temporary output for scale failed.";
       delete tensor;

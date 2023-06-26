@@ -55,7 +55,7 @@ class OperatorPopulateRegistry {
   ParameterPtrGen GetParameterPtrCreator(const std::string &name) { return CreatePopulatePtr; }
 
   OpParameter *CreatePopulateByOp(const BaseOperatorPtr &base_operator) {
-    MS_CHECK_TRUE_RET(base_operator != nullptr, nullptr);
+    MS_CHECK_TRUE(base_operator != nullptr, nullptr);
     auto iter = op_parameters_.find(base_operator->name());
     if (iter == op_parameters_.end()) {
       MS_LOG(DEBUG) << "Unsupported op in creator " << base_operator->name();

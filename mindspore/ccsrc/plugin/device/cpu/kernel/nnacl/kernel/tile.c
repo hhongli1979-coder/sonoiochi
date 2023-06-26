@@ -111,7 +111,7 @@ int tile_resize(struct KernelBase *self) {
   NNACL_CHECK_NULL_RETURN_ERR(output);
 
   tile->in_dim_ = (int)input->shape_size_;
-  NNACL_CHECK_TRUE_RET(tile->in_dim_ > 0 && tile->in_dim_ <= MAX_SHAPE_SIZE, NNACL_TILE_INPUT_SHAPE_INVALID);
+  NNACL_CHECK_TRUE(tile->in_dim_ > 0 && tile->in_dim_ <= MAX_SHAPE_SIZE, NNACL_TILE_INPUT_SHAPE_INVALID);
   NNACL_CHECK_FALSE((int)output->shape_size_ < tile->in_dim_, NNACL_TILE_INPUT_SHAPE_INVALID);
 
   for (int i = 0; i < tile->in_dim_; ++i) {
@@ -153,7 +153,7 @@ int tile_compute(struct KernelBase *self) {
   }
 
   tile->data_size_ = DataTypeCSize(self->in_[FIRST_INPUT]->data_type_);
-  NNACL_CHECK_TRUE_RET(tile->data_size_ > 0, NNACL_UNSUPPORTED_DATA_TYPE);
+  NNACL_CHECK_TRUE(tile->data_size_ > 0, NNACL_UNSUPPORTED_DATA_TYPE);
 
   if (tile->one_dim_tile_) {
     return self->env_->parallel_launch(self->env_->thread_pool_, SimpleTile, self, self->thread_nr_);

@@ -71,8 +71,8 @@ int InitSoftmaxParam(SoftmaxStruct *softmax) {
   int origin_axis = ((SoftmaxParameter *)softmax->base_.param_)->axis_;
   softmax->axis_ = origin_axis == -1 ? origin_axis + softmax->n_dim_ : origin_axis;
 
-  NNACL_CHECK_TRUE_RET(softmax->axis_ >= 0, NNACL_SOFTMAX_AXIS_INVALID);
-  NNACL_CHECK_TRUE_RET(softmax->axis_ < (int)in_tensor->shape_size_, NNACL_SOFTMAX_AXIS_INVALID);
+  NNACL_CHECK_TRUE(softmax->axis_ >= 0, NNACL_SOFTMAX_AXIS_INVALID);
+  NNACL_CHECK_TRUE(softmax->axis_ < (int)in_tensor->shape_size_, NNACL_SOFTMAX_AXIS_INVALID);
 
   int out_plane_size = 1;
   for (int i = 0; i < softmax->axis_; ++i) {

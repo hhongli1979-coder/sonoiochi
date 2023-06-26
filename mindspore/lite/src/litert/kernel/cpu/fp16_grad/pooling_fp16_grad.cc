@@ -45,16 +45,16 @@ int PoolingGradCPUKernelFp16::ReSize() {
 
   auto in_shape = in_tensors_.at(0)->shape();
   auto out_shape = in_tensors_.at(1)->shape();
-  MS_CHECK_TRUE_RET(in_shape.size() == COMM_SHAPE_SIZE, RET_ERROR);
-  MS_CHECK_TRUE_RET(out_shape.size() == COMM_SHAPE_SIZE, RET_ERROR);
+  MS_CHECK_TRUE(in_shape.size() == COMM_SHAPE_SIZE, RET_ERROR);
+  MS_CHECK_TRUE(out_shape.size() == COMM_SHAPE_SIZE, RET_ERROR);
 
   if (pool_param->pool_mode_ == PoolMode_AvgPool) {
     out_shape = in_tensors_.at(kNumInputDim_2)->shape();
   }
   int input_h = in_shape.at(1);
   int input_w = in_shape.at(kNumShapeDim_2);
-  MS_CHECK_TRUE_RET(input_h > 0, RET_ERROR);
-  MS_CHECK_TRUE_RET(input_w > 0, RET_ERROR);
+  MS_CHECK_TRUE(input_h > 0, RET_ERROR);
+  MS_CHECK_TRUE(input_w > 0, RET_ERROR);
 
   compute_.window_w_ = pool_param->window_w_;
   compute_.window_h_ = pool_param->window_h_;
@@ -82,7 +82,7 @@ int PoolingGradCPUKernelFp16::DoExecute(int task_id) {
   CHECK_NULL_RETURN(input_ptr);
   auto output_ptr = reinterpret_cast<float16_t *>(out_tensors_.at(0)->data());
   CHECK_NULL_RETURN(output_ptr);
-  MS_CHECK_TRUE_RET(thread_num_ > 0, RET_ERROR);
+  MS_CHECK_TRUE(thread_num_ > 0, RET_ERROR);
   int stride = UP_DIV(compute_.output_batch_, thread_num_);
   int count = MSMIN(stride, compute_.output_batch_ - stride * task_id);
   if (count > 0) {

@@ -111,4 +111,12 @@
       return false;                       \
     }                                     \
   } while (0)
+
+#define MS_CHECK_LT(value1, value2, errcode)                                         \
+  do {                                                                               \
+    if ((value1) >= (value2)) {                                                      \
+      MS_LOG(ERROR) << "check ge fail, value1: " << value1 << " value2: " << value2; \
+      return errcode;                                                                \
+    }                                                                                \
+  } while (0)
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_LOG_H_

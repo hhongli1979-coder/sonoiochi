@@ -145,7 +145,7 @@ int ResizeCPUKernel::MallocTmpBuffer() {
     MS_CHECK_LE((static_cast<int64_t>(DataTypeLen()) * x_len * in_tensors_.at(0)->Channel() * kResizeSizeDouble *
                  op_parameter_->thread_num_),
                 MAX_MALLOC_SIZE, RET_ERROR);
-    MS_CHECK_TRUE_RET(in_tensors_.at(0)->Channel() > 0, RET_ERROR);
+    MS_CHECK_TRUE(in_tensors_.at(0)->Channel() > 0, RET_ERROR);
     line_buffer_ =
       malloc(DataTypeLen() * x_len * in_tensors_.at(0)->Channel() * kResizeSizeDouble * op_parameter_->thread_num_);
     CHECK_MALLOC_RES(line_buffer_, RET_NULL_PTR);

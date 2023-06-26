@@ -32,7 +32,7 @@ int SkipGramCPUKernel::Prepare() {
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   CHECK_NULL_RETURN(in_tensors_[0]);
   CHECK_NULL_RETURN(out_tensors_[0]);
-  MS_CHECK_TRUE_RET(in_tensors_[0]->data_type() == kObjectTypeString, RET_ERROR);
+  MS_CHECK_TRUE(in_tensors_[0]->data_type() == kObjectTypeString, RET_ERROR);
   if (!InferShapeDone()) {
     return RET_OK;
   }

@@ -33,7 +33,7 @@ bool NNAPISplit::IsSupport() {
     return false;
   }
   int axis = axis_ < 0 ? axis_ + static_cast<int>(shape.size()) : axis_;
-  MS_CHECK_TRUE_RET(axis < shape.size(), RET_ERROR);
+  MS_CHECK_TRUE(axis < shape.size(), RET_ERROR);
   if (size_splits_.front() <= 0 || shape.at(axis) % size_splits_.front() != 0) {
     return false;
   }
@@ -43,7 +43,7 @@ bool NNAPISplit::IsSupport() {
 
 int NNAPISplit::InitParams() {
   auto split = op_primitive_->value_as_Split();
-  MS_CHECK_TRUE_RET(split != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(split != nullptr, RET_ERROR);
   axis_ = split->axis();
   split_num_ = split->output_num();
   auto split_sizes_vector = split->size_splits();

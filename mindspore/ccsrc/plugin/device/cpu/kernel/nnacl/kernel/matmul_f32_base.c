@@ -150,9 +150,9 @@ int MatmulFp32Base_PackMatrixAImpl(MatmulFp32Struct *matmul) {
   MatMulParameter *param = (MatMulParameter *)(matmul->base_.param_);
   float *src_ptr = (matmul->matrix_a_.has_origin_) ? (matmul->matrix_a_.origin_ptr_)
                                                    : (float *)(matmul->base_.in_[FIRST_INPUT]->data_);
-  NNACL_CHECK_TRUE_RET(src_ptr != NULL, NNACL_ERR);
-  NNACL_CHECK_TRUE_RET(matmul->matrix_a_.pack_ptr_ != NULL, NNACL_ERR);
-  NNACL_CHECK_TRUE_RET(matmul->matrix_a_pack_fun_ != NULL, NNACL_ERR);
+  NNACL_CHECK_TRUE(src_ptr != NULL, NNACL_ERR);
+  NNACL_CHECK_TRUE(matmul->matrix_a_.pack_ptr_ != NULL, NNACL_ERR);
+  NNACL_CHECK_TRUE(matmul->matrix_a_pack_fun_ != NULL, NNACL_ERR);
   for (int i = 0; i < matmul->a_batch_; i++) {
     const float *src = src_ptr + i * matmul->compute_.deep_ * matmul->compute_.row_;
     float *dst = matmul->matrix_a_.pack_ptr_ + i * matmul->compute_.deep_ * matmul->compute_.row_align_;
@@ -170,9 +170,9 @@ int MatmulFp32Base_PackMatrixBImpl(MatmulFp32Struct *matmul) {
 
   float *src_ptr =
     matmul->matrix_b_.has_origin_ ? matmul->matrix_b_.origin_ptr_ : (float *)matmul->base_.in_[SECOND_INPUT]->data_;
-  NNACL_CHECK_TRUE_RET(src_ptr != NULL, NNACL_ERR);
-  NNACL_CHECK_TRUE_RET(matmul->matrix_b_.pack_ptr_ != NULL, NNACL_ERR);
-  NNACL_CHECK_TRUE_RET(matmul->matrix_b_pack_fun_ != NULL, NNACL_ERR);
+  NNACL_CHECK_TRUE(src_ptr != NULL, NNACL_ERR);
+  NNACL_CHECK_TRUE(matmul->matrix_b_.pack_ptr_ != NULL, NNACL_ERR);
+  NNACL_CHECK_TRUE(matmul->matrix_b_pack_fun_ != NULL, NNACL_ERR);
 
   for (int i = 0; i < matmul->b_batch_; i++) {
     if (param->b_transpose_) {
@@ -262,9 +262,9 @@ int MatmulFp32Base_PackMatrixB(MatmulFp32Struct *matmul) {
 }
 
 int MatmulFp32Base_BackupConstMatrix(MatmulFp32Struct *matmul, MatrixInfo *matrix_info, int index) {
-  NNACL_CHECK_TRUE_RET(index < (int)matmul->base_.in_size_, NNACL_ERR);
+  NNACL_CHECK_TRUE(index < (int)matmul->base_.in_size_, NNACL_ERR);
   size_t backup_size = (size_t)GetElementNum(matmul->base_.in_[index]) * sizeof(float);
-  NNACL_CHECK_TRUE_RET(backup_size > 0, NNACL_ERR);
+  NNACL_CHECK_TRUE(backup_size > 0, NNACL_ERR);
   matrix_info->origin_ptr_ = (float *)(matmul->base_.env_->alloc(matmul->base_.env_->allocator_, backup_size));
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(matrix_info->origin_ptr_);
   void *src_ptr = matmul->base_.in_[index]->data_;
@@ -439,7 +439,7 @@ int MatmulFp32Base_PackBiasMatrix(MatmulFp32Struct *matmul) {
   NNACL_CHECK_NULL_RETURN_ERR(bias_src);
 
   int bias_num = GetElementNum(bias_tensor);
-  NNACL_CHECK_TRUE_RET(bias_num > 0 && matmul->compute_.col_align_ >= bias_num, NNACL_ERR);
+  NNACL_CHECK_TRUE(bias_num > 0 && matmul->compute_.col_align_ >= bias_num, NNACL_ERR);
 
   matmul->matrix_c_.pack_size_ = matmul->compute_.col_align_;
   matmul->matrix_c_.pack_ptr_ = (float *)(malloc(matmul->matrix_c_.pack_size_ * sizeof(float)));

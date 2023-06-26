@@ -93,7 +93,7 @@ int StackRun(void *cdata, int task_id, float l, float r) {
   StackStruct *stack = (StackStruct *)cdata;
   NNACL_CHECK_NULL_RETURN_ERR(stack);
 
-  NNACL_CHECK_TRUE_RET(stack->base_.thread_nr_ != 0, NNACL_ERR);
+  NNACL_CHECK_TRUE(stack->base_.thread_nr_ != 0, NNACL_ERR);
   int step = UP_DIV(stack->outer_size_, stack->base_.thread_nr_);
   NNACL_CHECK_INT_MUL_NOT_OVERFLOW(task_id, step, NNACL_ERR);
   int start = task_id * step;

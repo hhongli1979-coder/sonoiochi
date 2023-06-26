@@ -492,7 +492,7 @@ int WeightDecoder::DequantNode(const OpParameter *op_parameter, const std::vecto
   }
   int index = 0;
   for (auto &tensor : in_tensors) {
-    MS_CHECK_TRUE_RET(tensor != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(tensor != nullptr, RET_ERROR);
     auto preferred_dim = GetPreferredDim(in_tensors, op_parameter, index++, tensor->shape(), model_version);
     auto ret = WeightDecoder::DequantTensor(tensor, preferred_dim, dst_data_type);
     if (ret != RET_OK && ret != RET_NO_CHANGE) {

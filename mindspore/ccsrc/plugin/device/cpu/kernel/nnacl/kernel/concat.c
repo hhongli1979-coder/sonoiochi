@@ -115,7 +115,7 @@ int InitConcatDynamicStatus(ConcatStruct *concat) {
       outer_size *= t->shape_[j];
     }
     int inner_size = DataTypeCSize(concat->data_type_);
-    NNACL_CHECK_TRUE_RET(inner_size > 0, NNACL_UNSUPPORTED_DATA_TYPE);
+    NNACL_CHECK_TRUE(inner_size > 0, NNACL_UNSUPPORTED_DATA_TYPE);
 
     for (int j = param->axis_; j < t->shape_size_; ++j) {
       NNACL_CHECK_INT_MUL_NOT_OVERFLOW(inner_size, t->shape_[j], NNACL_CONCAT_SHAPE_INVALID);
@@ -124,7 +124,7 @@ int InitConcatDynamicStatus(ConcatStruct *concat) {
     if (i == 0) {
       concat->outer_size_ = outer_size;
     } else {
-      NNACL_CHECK_TRUE_RET(concat->outer_size_ == outer_size, NNACL_CONCAT_SHAPE_INVALID);
+      NNACL_CHECK_TRUE(concat->outer_size_ == outer_size, NNACL_CONCAT_SHAPE_INVALID);
     }
     if (inner_size == 0) {
       concat->is_with_data_[i] = false;
@@ -151,7 +151,7 @@ void ComputeConcatUnitBoundary(ConcatStruct *concat, int64_t *pre_sum, int offse
 }
 
 int ChooseConcatThreadCuttingStrategy(ConcatStruct *concat) {
-  NNACL_CHECK_TRUE_RET(concat->base_.thread_nr_ > 0, NNACL_ERR);
+  NNACL_CHECK_TRUE(concat->base_.thread_nr_ > 0, NNACL_ERR);
 
   int all_bytes = GetSize(concat->base_.out_[FIRST_INPUT]);
   int64_t thread_count = MSMAX(1, MSMIN(all_bytes / kConcatMinCostPerThread, concat->base_.thread_nr_));

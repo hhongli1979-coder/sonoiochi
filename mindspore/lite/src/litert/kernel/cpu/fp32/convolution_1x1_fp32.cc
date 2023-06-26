@@ -341,7 +341,7 @@ int Convolution1x1CPUKernel::MallocWeightBiasData() {
   auto filter_tensor = in_tensors_.at(kWeightIndex);
   auto input_channel = filter_tensor->Channel();
   auto output_channel = filter_tensor->Batch();
-  MS_CHECK_TRUE_RET(input_channel > 0 && output_channel > 0, RET_ERROR);
+  MS_CHECK_TRUE(input_channel > 0 && output_channel > 0, RET_ERROR);
   MS_CHECK_INT_MUL_NOT_OVERFLOW(input_channel, UP_ROUND(output_channel, col_tile_), RET_ERROR);
   size_t size = static_cast<size_t>(input_channel * UP_ROUND(output_channel, col_tile_)) * sizeof(float);
   if (!op_parameter_->is_train_session_) {

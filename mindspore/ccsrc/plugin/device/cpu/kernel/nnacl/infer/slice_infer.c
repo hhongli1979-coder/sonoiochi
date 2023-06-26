@@ -99,7 +99,7 @@ int SliceInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
       NNACL_CHECK_INT_ADD_NOT_OVERFLOW(param->axis_[i], (int)input->shape_size_, NNACL_PARAM_INVALID);
       param->axis_[i] += (int)input->shape_size_;
     }
-    NNACL_CHECK_TRUE_RET(param->axis_[i] >= 0 && param->axis_[i] < param->param_length_, NNACL_PARAM_INVALID);
+    NNACL_CHECK_TRUE(param->axis_[i] >= 0 && param->axis_[i] < param->param_length_, NNACL_PARAM_INVALID);
     begin[param->axis_[i]] = param->begin_[i];
     size[param->axis_[i]] = param->size_[i];
   }

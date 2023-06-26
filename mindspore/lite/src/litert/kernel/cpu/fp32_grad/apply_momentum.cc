@@ -58,7 +58,7 @@ int ApplyMomentumCPUKernel::DoExecute(int task_id) {
   float moment = reinterpret_cast<float *>(in_tensors_.at(FIFTH_INPUT)->data())[0];
   int length = in_tensors_.at(FIRST_INPUT)->ElementsNum();
 
-  MS_CHECK_TRUE_RET(thread_count_ > 0, RET_ERROR);
+  MS_CHECK_TRUE(thread_count_ > 0, RET_ERROR);
   int stride = UP_DIV(length, thread_count_);
   int count = MSMIN(stride, length - stride * task_id);
   count = (count < 0) ? 0 : count;

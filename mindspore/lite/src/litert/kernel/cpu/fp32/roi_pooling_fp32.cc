@@ -29,8 +29,8 @@ using mindspore::schema::PrimitiveType_ROIPooling;
 
 namespace mindspore::kernel {
 int ROIPoolingCPUKernel::Prepare() {
-  MS_CHECK_TRUE_RET(in_tensors_.size() == kInputSize1, RET_ERROR);
-  MS_CHECK_TRUE_RET(out_tensors_.size() == 1, RET_ERROR);
+  MS_CHECK_TRUE(in_tensors_.size() == kInputSize1, RET_ERROR);
+  MS_CHECK_TRUE(out_tensors_.size() == 1, RET_ERROR);
   CHECK_NULL_RETURN(in_tensors_[0]);
   CHECK_NULL_RETURN(in_tensors_[1]);
   CHECK_NULL_RETURN(out_tensors_[0]);

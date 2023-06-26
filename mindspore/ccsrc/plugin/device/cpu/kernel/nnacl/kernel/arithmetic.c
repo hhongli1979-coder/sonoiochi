@@ -256,15 +256,15 @@ void ResetArithmeticMatric(KernelBase *base, ArithmeticMatrixInfo *matrix) {
 }
 
 int UpdateArithmeticParameter(ArithmeticStruct *arithmetic) {
-  NNACL_CHECK_TRUE_RET(arithmetic->a_matrix_.shape_size_ == arithmetic->b_matrix_.shape_size_,
-                       NNACL_ARITHMETIC_SHAPE_INVALID);
+  NNACL_CHECK_TRUE(arithmetic->a_matrix_.shape_size_ == arithmetic->b_matrix_.shape_size_,
+                   NNACL_ARITHMETIC_SHAPE_INVALID);
 
   arithmetic->ndim_ = arithmetic->a_matrix_.shape_size_;
   ResetArithmeticMatric(&arithmetic->base_, &arithmetic->c_matrix_);
 
   for (size_t i = 0; i < arithmetic->ndim_; ++i) {
-    NNACL_CHECK_TRUE_RET(arithmetic->a_matrix_.shape_[i] <= INT_MAX, NNACL_ARITHMETIC_SHAPE_INVALID);
-    NNACL_CHECK_TRUE_RET(arithmetic->b_matrix_.shape_[i] <= INT_MAX, NNACL_ARITHMETIC_SHAPE_INVALID);
+    NNACL_CHECK_TRUE(arithmetic->a_matrix_.shape_[i] <= INT_MAX, NNACL_ARITHMETIC_SHAPE_INVALID);
+    NNACL_CHECK_TRUE(arithmetic->b_matrix_.shape_[i] <= INT_MAX, NNACL_ARITHMETIC_SHAPE_INVALID);
     arithmetic->in_shape0_[i] = arithmetic->a_matrix_.shape_[i];
     arithmetic->in_shape1_[i] = arithmetic->b_matrix_.shape_[i];
     arithmetic->out_shape_[i] = MSMAX(arithmetic->in_shape0_[i], arithmetic->in_shape1_[i]);
@@ -557,8 +557,8 @@ int arithmetic_resize(struct KernelBase *self) {
 
   arithmetic_release(&arithmetic->base_);
 
-  NNACL_CHECK_TRUE_RET(arithmetic->in_data_size_ != 0, NNACL_UNSUPPORTED_DATA_TYPE);
-  NNACL_CHECK_TRUE_RET(arithmetic->out_data_size_ != 0, NNACL_UNSUPPORTED_DATA_TYPE);
+  NNACL_CHECK_TRUE(arithmetic->in_data_size_ != 0, NNACL_UNSUPPORTED_DATA_TYPE);
+  NNACL_CHECK_TRUE(arithmetic->out_data_size_ != 0, NNACL_UNSUPPORTED_DATA_TYPE);
   arithmetic->in_elements_num0_ = GetElementNum(self->in_[FIRST_INPUT]);
   arithmetic->in_elements_num1_ = GetElementNum(self->in_[SECOND_INPUT]);
   arithmetic->out_elements_num_ = GetElementNum(self->in_[OUTPUT_INDEX]);

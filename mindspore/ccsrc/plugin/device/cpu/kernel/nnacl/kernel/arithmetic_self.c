@@ -76,7 +76,7 @@ void ArithmeticSelfGetArithmeticSelfF16Function(ArithmeticSelfStruct *arithmetic
 
 int ArithmeticSelfExecute(ArithmeticSelfStruct *arithmetic_self, int task_id) {
   int elements_num = GetElementNum(arithmetic_self->base_.in_[FIRST_INPUT]);
-  NNACL_CHECK_TRUE_RET(arithmetic_self->base_.thread_nr_, NNACL_ERR);
+  NNACL_CHECK_TRUE(arithmetic_self->base_.thread_nr_, NNACL_ERR);
   int stride = UP_DIV(elements_num, arithmetic_self->base_.thread_nr_);
   NNACL_CHECK_INT_MUL_NOT_OVERFLOW(task_id, stride, NNACL_ERR);
   int offset = task_id * stride;

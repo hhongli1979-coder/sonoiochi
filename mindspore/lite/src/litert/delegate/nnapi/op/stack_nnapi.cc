@@ -31,7 +31,7 @@ bool NNAPIStack::IsSupport() {
 
 int NNAPIStack::InitParams() {
   auto stack = op_primitive_->value_as_Stack();
-  MS_CHECK_TRUE_RET(stack != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(stack != nullptr, RET_ERROR);
   axis_ = stack->axis();
   return RET_OK;
 }
@@ -42,7 +42,7 @@ int NNAPIStack::AddOpToNNAPIModel(ANeuralNetworksModel *nnapi_model, std::vector
   auto outputs = out_tensors_;
   auto output_shape = out_tensors_.front().Shape();
   axis_ = axis_ < 0 ? axis_ + static_cast<int>(output_shape.size()) : axis_;
-  MS_CHECK_TRUE_RET(axis_ >= 0 && axis_ < static_cast<int>(output_shape.size()), RET_ERROR);
+  MS_CHECK_TRUE(axis_ >= 0 && axis_ < static_cast<int>(output_shape.size()), RET_ERROR);
   std::vector<MSTensor> concat_inputs;
   for (auto input : in_tensors_) {
     OperationCode node_type = ANEURALNETWORKS_RESHAPE;
@@ -51,7 +51,7 @@ int NNAPIStack::AddOpToNNAPIModel(ANeuralNetworksModel *nnapi_model, std::vector
     reshape_out_shape.insert(reshape_out_shape.begin() + axis_, 1);
     auto reshape_output =
       MSTensor::CreateTensor(input.Name() + "_reshape", input.DataType(), reshape_out_shape, nullptr, 0);
-    MS_CHECK_TRUE_RET(reshape_output != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(reshape_output != nullptr, RET_ERROR);
     if (AddNNAPIOperand(nnapi_model, *reshape_output, static_cast<int>(all_tensors->size())) != RET_OK) {
       MS_LOG(ERROR) << "Add temporary output for stack failed.";
       delete reshape_output;
@@ -87,7 +87,7 @@ int NNAPIStack::AddOpToNNAPIModel(ANeuralNetworksModel *nnapi_model, std::vector
   }
   OperationCode node_type = ANEURALNETWORKS_CONCATENATION;
   // input shape size is equal to output size minus 1.
-  MS_CHECK_TRUE_RET(axis_ != 0, RET_ERROR);
+  MS_CHECK_TRUE(axis_ != 0, RET_ERROR);
   in_tensors_ = concat_inputs;
   out_tensors_ = outputs;
   if (InitNNAPIOpInOut(*all_tensors) != RET_OK) {

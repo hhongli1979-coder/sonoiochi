@@ -25,7 +25,7 @@ bool NNAPITopk::IsSupport() { return axis_ != -1 && axis_ != static_cast<int>(in
 
 int NNAPITopk::InitParams() {
   auto topk = op_primitive_->value_as_TopKFusion();
-  MS_CHECK_TRUE_RET(topk != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(topk != nullptr, RET_ERROR);
   axis_ = topk->axis();
   return RET_OK;
 }

@@ -44,18 +44,18 @@ namespace lite {
  */
 STATUS ReshapeGatherReshapeFusionPass::DefinePattern() {
   auto reshape_op1 = std::make_shared<PatternOp>();
-  MS_CHECK_TRUE_RET(reshape_op1 != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE(reshape_op1 != nullptr, RET_NULL_PTR);
   reshape_op1->id = Reshape1Name;
   reshape_op1->types = {schema::PrimitiveType_Reshape};
 
   auto gather_op = std::make_shared<PatternOp>();
-  MS_CHECK_TRUE_RET(gather_op != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE(gather_op != nullptr, RET_NULL_PTR);
   gather_op->id = GatherName;
   gather_op->types = {schema::PrimitiveType_Gather};
   gather_op->left = reshape_op1;
 
   auto reshape_op2 = std::make_shared<PatternOp>();
-  MS_CHECK_TRUE_RET(reshape_op2 != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE(reshape_op2 != nullptr, RET_NULL_PTR);
   reshape_op2->id = Reshape2Name;
   reshape_op2->types = {schema::PrimitiveType_Reshape};
   reshape_op2->left = gather_op;
@@ -73,7 +73,7 @@ STATUS ReshapeGatherReshapeFusionPass::DefinePattern() {
 STATUS ReshapeGatherReshapeFusionPass::DoFusion(
   MetaGraphT *graph, const std::string &pattern_name,
   const std::unordered_map<std::string, std::shared_ptr<Path>> &matched_path) {
-  MS_CHECK_TRUE_RET(graph != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE(graph != nullptr, RET_NULL_PTR);
   if (matched_path.size() != opt::kMatchPathLenThree) {
     MS_LOG(ERROR) << "Reshape-Gather-Reshape-Fusion should have three NodeIndex in matchedPair";
     return RET_PARAM_INVALID;

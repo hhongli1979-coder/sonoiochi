@@ -29,7 +29,7 @@ bool NNAPIConcat::IsSupport() {
 
 int NNAPIConcat::InitParams() {
   auto concat = op_primitive_->value_as_Concat();
-  MS_CHECK_TRUE_RET(concat != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(concat != nullptr, RET_ERROR);
   axis_ = concat->axis();
   if (axis_ < 0) {
     axis_ += static_cast<int>(in_tensors_.front().Shape().size());

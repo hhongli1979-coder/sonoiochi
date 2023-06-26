@@ -127,7 +127,7 @@ int convolution_depthwise_prepare(KernelBase *self) {
   if (self->train_session_) {
     TensorC *weight_tensor = self->in_[SECOND_INPUT];
     NNACL_CHECK_NULL_RETURN_ERR(weight_tensor);
-    NNACL_CHECK_TRUE_RET(weight_tensor->shape_size_ == DIMENSION_4D, NNACL_CONVOLUTION_WEIGHT_SHAPE_INVALID);
+    NNACL_CHECK_TRUE(weight_tensor->shape_size_ == DIMENSION_4D, NNACL_CONVOLUTION_WEIGHT_SHAPE_INVALID);
 
     int weight_size_hw = GetHeight(weight_tensor) * GetWidth(weight_tensor);
     NNACL_CHECK_INT_MUL_NOT_OVERFLOW(GetBatch(weight_tensor), weight_size_hw, NNACL_ERR);

@@ -46,12 +46,12 @@ int NNAPIOp::InitNNAPIOpInOut(const std::vector<mindspore::MSTensor> &all_tensor
   output_indices_.clear();
   for (auto input : in_tensors_) {
     auto itr = std::find(all_tensors.begin(), all_tensors.end(), input);
-    MS_CHECK_TRUE_RET(itr != all_tensors.end(), RET_ERROR);
+    MS_CHECK_TRUE(itr != all_tensors.end(), RET_ERROR);
     input_indices_.push_back(itr - all_tensors.begin());
   }
   for (auto output : out_tensors_) {
     auto itr = std::find(all_tensors.begin(), all_tensors.end(), output);
-    MS_CHECK_TRUE_RET(itr != all_tensors.end(), RET_ERROR);
+    MS_CHECK_TRUE(itr != all_tensors.end(), RET_ERROR);
     output_indices_.push_back(itr - all_tensors.begin());
   }
   return RET_OK;
@@ -78,7 +78,7 @@ int NNAPIOp::AddTensorToNNAPIModel(ANeuralNetworksModel *nnapi_model, std::vecto
 
 int NNAPICommon::AddOpToNNAPIModel(ANeuralNetworksModel *nnapi_model, std::vector<mindspore::MSTensor> *all_tensors) {
   MS_ASSERT(nnapi_model != nullptr && all_tensors != nullptr);
-  MS_CHECK_TRUE_RET(common_op_type.find(type_) != common_op_type.end(), RET_ERROR);
+  MS_CHECK_TRUE(common_op_type.find(type_) != common_op_type.end(), RET_ERROR);
   OperationCode node_type = common_op_type.at(type_);
   if (InitNNAPIOpInOut(*all_tensors) != RET_OK) {
     MS_LOG(ERROR) << "InitNNAPINodeInfo failed.";

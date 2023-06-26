@@ -44,11 +44,11 @@ int NNAPIConv::InitParams() {
     pad_list_.push_back(static_cast<int>(*(conv->pad_list()->begin() + PAD_UP)));
     pad_list_.push_back(static_cast<int>(*(conv->pad_list()->begin() + PAD_DOWN)));
   }
-  MS_CHECK_TRUE_RET(conv->stride() != nullptr && conv->stride()->size() == DIMENSION_2D, RET_ERROR);
+  MS_CHECK_TRUE(conv->stride() != nullptr && conv->stride()->size() == DIMENSION_2D, RET_ERROR);
   strides_.push_back(static_cast<int>(*(conv->stride()->begin() + 1)));
   strides_.push_back(static_cast<int>(*(conv->stride()->begin())));
 
-  MS_CHECK_TRUE_RET(conv->dilation() != nullptr && conv->dilation()->size() == DIMENSION_2D, RET_ERROR);
+  MS_CHECK_TRUE(conv->dilation() != nullptr && conv->dilation()->size() == DIMENSION_2D, RET_ERROR);
   dilations_.push_back(static_cast<int>(*(conv->dilation()->begin() + 1)));
   dilations_.push_back(static_cast<int>(*(conv->dilation()->begin())));
   act_type_ = conv->activation_type();
@@ -64,7 +64,7 @@ int NNAPIConv::AddAttributesForConv(ANeuralNetworksModel *nnapi_model, std::vect
   }
   if (pad_list_.empty()) {
     // Use the implicit pad mode for NNAPI model.
-    MS_CHECK_TRUE_RET(pad_mode_ != PadType::Pad_pad, RET_ERROR);
+    MS_CHECK_TRUE(pad_mode_ != PadType::Pad_pad, RET_ERROR);
     auto pad_mode = pad_mode_ - 1;  // the enum pad scheme of NNAPI is PAD_SAME and PAD_VALID.
     if (AddScalarToNNAPIModel<int>(nnapi_model, all_tensors, "pad_mode", DataType::kNumberTypeInt32, pad_mode) !=
         RET_OK) {
@@ -160,7 +160,7 @@ int NNAPIConv::TransConvWeightFromKHWCToCHWK(ANeuralNetworksModel *nnapi_model,
   }
   auto shape = weight.Shape();
   auto new_weight = weight.Clone();
-  MS_CHECK_TRUE_RET(new_weight != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(new_weight != nullptr, RET_ERROR);
   new_weight->SetQuantParams(weight.QuantParams());
   // transpose weight from KHWC to CHWK.
   std::vector<int64_t> new_shape = {shape.at(kNHWC_C), shape.at(kNHWC_H), shape.at(kNHWC_W), shape.at(kNHWC_N)};
