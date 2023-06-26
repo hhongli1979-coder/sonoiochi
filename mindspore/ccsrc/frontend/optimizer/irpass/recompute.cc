@@ -305,6 +305,24 @@ FuncGraphPtr GetRecomputeGradGraph(const FuncGraphPtr &k_fg) {
   return grad_fg;
 }
 
+void ReplaceFinalForwardGetter(const FuncGraphManagerPtr &manager, const FuncGraphPtr &fg,
+                               const AnfNodePtr &origin_forward_getter, const AnfNodePtr &new_forward_getter) {
+  auto node_users = manager->node_users()[origin_forward_getter];
+  for (auto &node_and_idx : node_users) {
+    auto user = node_and_idx.first;
+    MS_EXCEPTION_IF_NULL(user);
+    // The forward part may have multiple outputs.
+    if (IsPrimitiveCNode(user, prim::kPrimTupleGetItem)) {
+      // Make new tuple_getitem to get corresponding output.
+      auto new_getitem = fg->NewCNode({NewValueNode(prim::kPrimTupleGetItem), new_forward_getter,
+                                       user->cast_ptr<CNode>()->input(kInputNodeOutputIndexInTupleGetItem)});
+      ReplaceFinalForwardGetter(manager, fg, user, new_getitem);
+      continue;
+    }
+    manager->SetEdge(user, node_and_idx.second, new_forward_getter);
+  }
+}
+
 void AddDependNodes(const FuncGraphManagerPtr &manager, const FuncGraphPtr &fg, const CNodePtr &k_fg_caller_cnode) {
   // Get the nodes which the recomputed part should depend on;
   std::vector<std::pair<CNodePtr, AnfNodePtr>> dependencies;
@@ -345,7 +363,7 @@ void AddDependNodes(const FuncGraphManagerPtr &manager, const FuncGraphPtr &fg, 
     } else {
       auto new_forward_getter = bprop_fg->NewCNode(
         {NewValueNode(prim::kPrimTupleGetItem), new_k_fg_caller, NewValueNode(static_cast<int64_t>(0))});
-      manager->Replace(forward_getter, new_forward_getter);
+      ReplaceFinalForwardGetter(manager, bprop_fg, forward_getter, new_forward_getter);
     }
   }
 }
