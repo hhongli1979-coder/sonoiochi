@@ -295,6 +295,7 @@ GVAR_DEF(PrimitivePtr, kPrimAffineGridGrad, std::make_shared<Primitive>(kAffineG
 GVAR_DEF(PrimitivePtr, kPrimSegmentMean, std::make_shared<Primitive>(kSegmentMean));
 GVAR_DEF(PrimitivePtr, kPrimSegmentProd, std::make_shared<Primitive>(kSegmentProd));
 GVAR_DEF(PrimitivePtr, kPrimBincount, std::make_shared<Primitive>(kBincount));
+GVAR_DEF(PrimitivePtr, kPrimPermute, std::make_shared<Primitive>("Permute"));
 }  // namespace prim
 }  // namespace mindspore
 

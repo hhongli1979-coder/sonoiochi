@@ -84,6 +84,7 @@ struct FrontendOpRunInfo {
   bool output_get_by_infer_value = false;
   bool should_be_cache = false;
   bool is_ms_function_input = false;
+  bool is_view_oper = false;
   int mix_type{0};
   size_t input_size = 0;
   // real_out return to python; out_value in OpGradInfo may be fake value;

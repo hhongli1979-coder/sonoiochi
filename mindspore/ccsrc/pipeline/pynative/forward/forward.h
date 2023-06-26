@@ -28,6 +28,7 @@
 #include "backend/graph_compiler/backend.h"
 #include "ir/cell.h"
 #include "runtime/pynative/async/async_queue.h"
+#include "pipeline/pynative/view/view_strides_calculator.h"
 
 namespace mindspore {
 namespace pynative {
@@ -125,6 +126,11 @@ class ForwardExecutor {
   void CheckIfNeedSyncForHeterogeneous(const std::string &cur_target);
   void PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info);
   void PrepareOpOutputs(const FrontendOpRunInfoPtr &op_run_info);
+  void CreateInputAddressForViewOp(const FrontendOpRunInfoPtr &op_run_info);
+  void PrepareViewOpOutputs(const FrontendOpRunInfoPtr &op_run_info, const TensorStorageInfoPtr &storage_info);
+  void DispatchOpGradTask(const FrontendOpRunInfoPtr &op_run_info);
+  void ForwardOpGradImpl(const FrontendOpRunInfoPtr &op_run_info);
+  void ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info, const TensorStorageInfoPtr &storage_info);
 
  private:
   bool init_{false};

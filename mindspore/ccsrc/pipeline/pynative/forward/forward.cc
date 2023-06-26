@@ -201,6 +201,7 @@ void TransformOutputValues(const FrontendOpRunInfoPtr &op_run_info) {
     }
     output_values.emplace_back(output_tensor);
   }
+
   auto result_value = std::make_shared<ValueTuple>(output_values);
   if (result_value->size() == 1 && op_run_info->base_op_run_info.abstract != nullptr &&
       !op_run_info->base_op_run_info.abstract->isa<abstract::AbstractSequence>()) {
@@ -248,6 +249,38 @@ void CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::Ten
     const auto &type = scalar->BuildType();
     MS_LOG(DEBUG) << "Create scalar tensor type " << type->ToString();
     create_tensor(type, {});
+  } else {
+    MS_LOG(EXCEPTION) << "Not support abstract " << abstract->ToString();
+  }
+}
+
+void CreateViewOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs,
+                            const DeviceSyncPtr &input_address, const TensorStorageInfoPtr &storage_info) {
+  auto create_tensor = [&outputs, &input_address, &storage_info](const TypePtr &type, const ShapeVector &shape_vector) {
+    auto output_tensor = std::make_shared<tensor::Tensor>(type->type_id(), shape_vector);
+    output_tensor->set_storage_info(storage_info);
+    output_tensor->set_lazy_callback([&output_tensor]() {
+      if (output_tensor->storage_info() != nullptr) {
+        // TODO下发一个AsStrided算子
+      }
+      runtime::OpExecutor::GetInstance().WaitAll();
+    });
+    output_tensor->set_device_address(input_address);
+    outputs->emplace_back(output_tensor);
+    MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString();
+  };
+
+  MS_EXCEPTION_IF_NULL(abstract);
+  if (abstract->isa<abstract::AbstractTensor>()) {
+    auto abstract_tensor = abstract->cast<abstract::AbstractTensorPtr>();
+    auto shape = abstract_tensor->BuildShape();
+    auto type = abstract_tensor->element()->BuildType();
+    MS_LOG(DEBUG) << "get abstract tensor shape " << shape->ToString() << " type " << type->ToString();
+    if (!shape->isa<abstract::Shape>()) {
+      MS_LOG(EXCEPTION) << "AbstractTensor shape is valid " << shape->ToString();
+    }
+    auto shape_vector = shape->cast<abstract::ShapePtr>()->shape();
+    create_tensor(type, shape_vector);
   } else {
     MS_LOG(EXCEPTION) << "Not support abstract " << abstract->ToString();
   }
@@ -346,26 +379,49 @@ void ForwardExecutor::DispatchFrontendTask(const FrontendOpRunInfoPtr &op_run_in
   frontend_queue_->Push(forward_task);
 }
 
+void ForwardExecutor::ForwardOpGradImpl(const FrontendOpRunInfoPtr &op_run_info) {
+  if (!op_run_info->requires_grad) {
+    MS_LOG(DEBUG) << "Grad flag is false";
+    return;
+  }
+  // 4. Do op grad and record op info
+  // If ms function is compile, op info will not be find in second training step
+  if (!op_run_info->async_status.is_ms_function_compiling && op_run_info->async_status.custom_bprop_cell_count <= 0) {
+    grad()->ProcessOpGradInfo(op_run_info);
+  }
+}
+
+void ForwardExecutor::DispatchOpGradTask(const FrontendOpRunInfoPtr &op_run_info) {
+  static auto run_backend_with_grad = [this](const FrontendOpRunInfoPtr &op_run_info,
+                                             const session::BackendOpRunInfoPtr &backend_op_run_info) {
+    ForwardOpGradImpl(op_run_info);
+  };
+
+  auto backend_task = std::make_shared<BackendTask>(run_backend_with_grad, op_run_info, nullptr);
+  backend_queue_->Push(backend_task);
+}
+
 void ForwardExecutor::DispatchBackendTask(const FrontendOpRunInfoPtr &op_run_info,
                                           const session::BackendOpRunInfoPtr &backend_op_run_info) {
   static auto run_backend_with_grad = [this](const FrontendOpRunInfoPtr &op_run_info,
                                              const session::BackendOpRunInfoPtr &backend_op_run_info) {
     // Update tensor device address in backend.
     RunOpBackendInner(op_run_info, backend_op_run_info);
-
-    if (!op_run_info->requires_grad) {
-      MS_LOG(DEBUG) << "Grad flag is false";
-      return;
-    }
-    // 4. Do op grad and record op info
-    // If ms function is compile, op info will not be find in second training step
-    if (!op_run_info->async_status.is_ms_function_compiling && op_run_info->async_status.custom_bprop_cell_count <= 0) {
-      grad()->ProcessOpGradInfo(op_run_info);
-    }
+    ForwardOpGradImpl(op_run_info);
   };
 
   auto backend_task = std::make_shared<BackendTask>(run_backend_with_grad, op_run_info, backend_op_run_info);
   backend_queue_->Push(backend_task);
+}
+
+void ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info, const TensorStorageInfoPtr &storage_info) {
+  CreateInputAddressForViewOp(op_run_info);
+  PrepareViewOpOutputs(op_run_info, storage_info);
+  if (EnablePipeline(op_run_info->base_op_run_info.op_name)) {
+    DispatchOpGradTask(op_run_info);
+  } else {
+    ForwardOpGradImpl(op_run_info);
+  }
 }
 
 void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
@@ -375,8 +431,12 @@ void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
   PyNativeAlgo::Common::StubNodeToValue(op_run_info);
   // 1.Set cast for inputs
   SetCastForInputs(op_run_info);
+
   // 2.Infer output abstract
   InferOutputAbstract(op_run_info);
+  auto strides_calc_fun =
+    ViewStridesCalcFactory::GetInstance().GetStridesCalcFun(op_run_info->base_op_run_info.op_name);
+  op_run_info->is_view_oper = strides_calc_fun.has_value();
 
   if (!op_run_info->base_op_run_info.has_dynamic_output) {
     // Output is dynamic shape, need to SetAbstract after RunOp.
@@ -391,6 +451,13 @@ void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
   }
 
   PrepareOpInputs(op_run_info);
+  if (op_run_info->is_view_oper) {
+    const auto &func = strides_calc_fun.value();
+    auto storage_info = func(op_run_info->op_grad_info->op_prim, op_run_info->op_grad_info->input_value);
+    ProcessViewOp(op_run_info, storage_info);
+    return;
+  }
+
   if (!op_run_info->base_op_run_info.has_dynamic_output && EnablePipeline(op_run_info->base_op_run_info.op_name)) {
     PrepareOpOutputs(op_run_info);
     const auto &backend_op_run_info = CreateBackendOpRunInfo(op_run_info);
@@ -410,10 +477,8 @@ void ForwardExecutor::RunOpBackendSync(const FrontendOpRunInfoPtr &op_run_info) 
     return;
   }
   // 4. Do op grad and record op info
-  // If ms function is compile, op info will not be find in second training step
-  if (!op_run_info->async_status.is_ms_function_compiling && op_run_info->async_status.custom_bprop_cell_count <= 0) {
-    grad()->ProcessOpGradInfo(op_run_info);
-  }
+  ForwardOpGradImpl(op_run_info);
+
   // output is dynamic shape. Need to update abstract and value.
   UpdateStubTensor(op_run_info);
 }
@@ -736,11 +801,54 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info,
   return RunOpInMsInner(op_run_info, backend_op_run_info);
 }
 
+void ForwardExecutor::CreateInputAddressForViewOp(const FrontendOpRunInfoPtr &op_run_info) {
+  if (!op_run_info->is_view_oper) {
+    return;
+  }
+
+  if (op_run_info->base_op_run_info.input_tensor.empty()) {
+    MS_LOG(EXCEPTION) << "input_tensor is nullptr";
+  }
+
+  auto view_tensor = op_run_info->base_op_run_info.input_tensor[0];
+  MS_EXCEPTION_IF_NULL(view_tensor);
+
+  if (view_tensor->device_address() != nullptr) {
+    return;
+  }
+  auto ms_context = MsContext::GetInstance();
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {op_run_info->base_op_run_info.device_target, device_id});
+
+  auto address_size = GetTypeByte(TypeIdToType(view_tensor->data_type())) * SizeOf(view_tensor->shape());
+
+  // TODO可能有多线程写问题
+  // TODO Ascend的format
+  auto new_address = device_context->device_res_manager_->CreateDeviceAddress(
+    nullptr, address_size, "DefaultFormat", view_tensor->data_type(), view_tensor->shape());
+  view_tensor->set_device_address(new_address);
+}
+
 void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   CheckIfNeedSyncForHeterogeneous(op_run_info->base_op_run_info.device_target);
   PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, op_run_info->base_op_run_info.device_target,
                                             op_run_info->requires_grad ? grad()->top_cell() : nullptr);
+}
+
+void ForwardExecutor::PrepareViewOpOutputs(const FrontendOpRunInfoPtr &op_run_info,
+                                           const TensorStorageInfoPtr &storage_info) {
+  if (op_run_info->base_op_run_info.input_tensor.empty()) {
+    MS_LOG(EXCEPTION) << "input_tensor is nullptr";
+  }
+
+  auto view_tensor = op_run_info->base_op_run_info.input_tensor[0];
+  MS_EXCEPTION_IF_NULL(view_tensor);
+  auto input_address = view_tensor->device_address();
+  CreateViewOutputTensor(op_run_info->base_op_run_info.abstract, &op_run_info->output_tensors, input_address,
+                         storage_info);
+  TransformOutputValues(op_run_info);
 }
 
 void ForwardExecutor::PrepareOpOutputs(const FrontendOpRunInfoPtr &op_run_info) {

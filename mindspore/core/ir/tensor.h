@@ -83,6 +83,22 @@ class MS_CORE_API PinnedMemRegister {
   virtual void UnRegisterPinnedMem(void *addr) = 0;
 };
 
+struct TensorStorageInfo {
+  TensorStorageInfo(ShapeVector new_shape, std::vector<int64_t> new_strides, bool new_is_contiguous)
+      : shape(std::move(new_shape)), strides(std::move(new_strides)), is_contiguous(new_is_contiguous) {}
+  TensorStorageInfo(ShapeVector new_shape, std::vector<int64_t> new_strides, size_t new_storage_offset,
+                    bool new_is_contiguous)
+      : shape(std::move(new_shape)),
+        strides(std::move(new_strides)),
+        storage_offset(std::move(new_storage_offset)),
+        is_contiguous(new_is_contiguous) {}
+  ShapeVector shape;
+  std::vector<int64_t> strides;
+  size_t storage_offset{0};
+  bool is_contiguous{false};
+};
+using TensorStorageInfoPtr = std::shared_ptr<TensorStorageInfo>;
+
 // A sub namespace in ME to support tensor related definition.
 namespace tensor {
 // Tensor data interface.
@@ -839,6 +855,16 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \return offload file path, or empty string if tensor has not offload.
   const std::string GetOffloadFilePath() const;
 
+  /// \brief Set tensor storage info.
+  ///
+  /// \param[in] tensors The tensors to be processed.
+  void set_storage_info(const TensorStorageInfoPtr &storage_info) { storage_info_ = storage_info; }
+
+  /// \brief Get tensor storage info.
+  ///
+  /// \return Tensor storage info, the value is nullptr default.
+  const TensorStorageInfoPtr storage_info() const { return storage_info_; }
+
   /// \brief pin tensor memory.
   ///
   /// \param[in] register to pin tensor data.
@@ -878,6 +904,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   std::vector<std::shared_ptr<QuantizationParam>> quant_params_;
   std::string tensor_name_;
   std::shared_ptr<FutureBase<DeviceSync>> address_future_{};
+  TensorStorageInfoPtr storage_info_;
 };
 
 // CSRTensor entity class
