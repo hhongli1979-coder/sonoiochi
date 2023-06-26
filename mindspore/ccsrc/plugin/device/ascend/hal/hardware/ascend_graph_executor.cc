@@ -363,14 +363,14 @@ void AscendGraphExecutor::AllocateGraphMemory(const NotNull<KernelGraphPtr> &roo
 
   PROF_END(graph_memory_alloc);
   profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "AscendPreprocess_AllocateGraphMemory", 0, 0, 1);
-  MS_LOG(INFO) << "Status record: end memory alloc. graph id: " << root_graph->graph_id()
-               << ", Memory Statistics: " << device::ascend::AscendMemAdapter::GetInstance().DevMemStatistics();
-  MS_LOG(INFO) << "The dynamic memory pool total size is: "
-               << device::ascend::AscendMemoryPool::GetInstance().TotalMemStatistics() / kMBToByte
-               << "M, total used size is "
-               << device::ascend::AscendMemoryPool::GetInstance().TotalUsedMemStatistics() / kMBToByte
-               << "M, used peak size is "
-               << device::ascend::AscendMemoryPool::GetInstance().UsedMemPeakStatistics() / kMBToByte << "M.";
+  MS_LOG(WARNING) << "Status record: end memory alloc. graph id: " << root_graph->graph_id()
+                  << ", Memory Statistics: " << device::ascend::AscendMemAdapter::GetInstance().DevMemStatistics();
+  MS_LOG(WARNING) << "The dynamic memory pool total size is: "
+                  << device::ascend::AscendMemoryPool::GetInstance().TotalMemStatistics() / kMBToByte
+                  << "M, total used size is "
+                  << device::ascend::AscendMemoryPool::GetInstance().TotalUsedMemStatistics() / kMBToByte
+                  << "M, used peak size is "
+                  << device::ascend::AscendMemoryPool::GetInstance().UsedMemPeakStatistics() / kMBToByte << "M.";
 
 #ifndef ENABLE_SECURITY
   if (MemoryProfiling::GetInstance().IsMemoryProfilingInitialized()) {
