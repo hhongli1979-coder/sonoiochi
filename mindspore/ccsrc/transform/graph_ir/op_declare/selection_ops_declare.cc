@@ -296,4 +296,22 @@ ATTR_MAP(UnsortedSegmentMax) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(UnsortedSegmentMax) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(UnsortedSegmentMax, kUnsortedSegmentMaxOpName, ADPT_DESC(UnsortedSegmentMax))
 REG_ADPT_DESC(UnsortedSegmentMaxD, kUnsortedSegmentMaxDOpName, ADPT_DESC(UnsortedSegmentMax))
+
+// SliceGrad
+CUST_INPUT_MAP(SliceGrad) = {
+  {1, INPUT_DESC(dy)}, {2, INPUT_DESC(x)}, {3, INPUT_DESC(begin)}, {4, INPUT_DESC(size)}, {5, INPUT_DESC(dx)}};
+CUST_ATTR_MAP(SliceGrad) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(SliceGrad) = {{0, OUTPUT_DESC(dx)}};
+REG_ADPT_DESC(SliceGrad, prim::kPrimSliceGrad->name(), CUST_ADPT_DESC(SliceGrad))
+
+// StridedSliceV2Grad
+CUST_INPUT_MAP(StridedSliceV2Grad) = {
+  {1, INPUT_DESC(shapex)}, {2, INPUT_DESC(begin)}, {3, INPUT_DESC(end)}, {4, INPUT_DESC(strides)}, {5, INPUT_DESC(dy)}};
+CUST_ATTR_MAP(StridedSliceV2Grad) = {{"begin_mask", ATTR_DESC(begin_mask, AnyTraits<int64_t>())},
+                                     {"end_mask", ATTR_DESC(begin_mask, AnyTraits<int64_t>())},
+                                     {"ellipsis_mask", ATTR_DESC(begin_mask, AnyTraits<int64_t>())},
+                                     {"new_axis_mask", ATTR_DESC(begin_mask, AnyTraits<int64_t>())},
+                                     {"shrink_axis_mask", ATTR_DESC(begin_mask, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(StridedSliceV2Grad) = {{0, OUTPUT_DESC(output)}};
+REG_ADPT_DESC(StridedSliceV2Grad, prim::kPrimSliceGrad->name(), CUST_ADPT_DESC(StridedSliceV2Grad))
 }  // namespace mindspore::transform
