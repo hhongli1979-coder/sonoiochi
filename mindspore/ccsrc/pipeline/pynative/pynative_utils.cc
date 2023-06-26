@@ -16,6 +16,7 @@
 #include "pipeline/pynative/pynative_utils.h"
 #include <algorithm>
 #include <vector>
+#include <utility>
 #include "mindspore/core/ops/sparse_ops.h"
 #include "mindspore/core/ops/sequence_ops.h"
 #include "mindspore/core/ops/framework_ops.h"
@@ -31,6 +32,8 @@
 #include "pipeline/jit/parse/data_converter.h"
 #include "include/common/utils/stub_tensor.h"
 #include "frontend/expander/bprop/bprop.h"
+#include "pipeline/pynative/grad/ms_function_grad.h"
+#include "ir/func_graph_cloner.h"
 
 namespace mindspore {
 namespace pynative {
@@ -114,6 +117,23 @@ ValuePtr CreateNonTensorByAbstract(const abstract::AbstractBasePtr &abs) {
     MS_LOG(EXCEPTION) << "Get unsupported type " << type_id;
   }
 }
+
+const mindspore::HashSet<std::string> kNotRealOP{
+  kMakeTupleOpName,
+  kMakeListNewOpName,
+  kTupleGetItemOpName,
+  kStopGradientOpName,
+  kUpdateStateOpName,
+  kLoadOPName,
+  kDependOpName,
+  kReturnOpName,
+  kNPUAllocFloatStatusOpName,
+  kNPUGetFloatStatusOpName,
+  kNPUClearFloatStatusOpName,
+  kMirrorOperatorOpName,
+  kSequenceSliceOpName,
+  kSequenceMulOpName,
+};
 }  // namespace
 
 AbstractBasePtr Common::SetAbstractValueToAnyValue(const AbstractBasePtr &abs) {
@@ -535,10 +555,13 @@ void Common::SetGraphInputAndWeightsInfo(const FrontendOpRunInfoPtr &op_run_info
   size_t params_size = original_params.size();
   MS_EXCEPTION_IF_NULL(op_run_info);
   bool need_add_input_abs = op_run_info->op_grad_info->input_abs.empty();
+  bool is_pack_func = PackFunc::IsPackFunc(op_run_info->op_grad_info->op_prim);
   for (size_t i = 0; i < params_size; ++i) {
     if (i < op_run_info->input_size) {  // non-weights node.
-      op_run_info->op_grad_info->input_value_grad_type[i] =
-        SetValueGradInfo(op_run_info->op_grad_info->input_value[i], nullptr, TensorGradType::kConstant);
+      if (op_run_info->requires_grad) {
+        op_run_info->op_grad_info->input_value_grad_type[i] =
+          SetValueGradInfo(op_run_info->op_grad_info->input_value[i], nullptr, TensorGradType::kConstant);
+      }
       if (need_add_input_abs) {
         (void)op_run_info->op_grad_info->input_abs.emplace_back(original_params[i]->abstract());
       }
@@ -549,11 +572,39 @@ void Common::SetGraphInputAndWeightsInfo(const FrontendOpRunInfoPtr &op_run_info
     const auto tensor_value = PyNativeAlgo::Common::GetTensorFromParam(original_params[i]);
     MS_EXCEPTION_IF_NULL(tensor_value);
     (void)op_run_info->op_grad_info->input_value.emplace_back(tensor_value);
-    (void)op_run_info->op_grad_info->input_value_grad_type.emplace_back(
-      PyNativeAlgo::Common::SetTensorGradInfo(tensor_value, nullptr));
+    if (is_pack_func) {
+      op_run_info->input_value_id.push_back(GetIdByValue(tensor_value));
+    }
+    if (op_run_info->requires_grad) {
+      (void)op_run_info->op_grad_info->input_value_grad_type.emplace_back(
+        PyNativeAlgo::Common::SetTensorGradInfo(tensor_value, nullptr));
+    }
     (void)op_run_info->op_grad_info->input_abs.emplace_back(param->abstract());
     MS_LOG(DEBUG) << "Set graph weight parameter " << param->DebugString() << ". Its default value is "
                   << tensor_value->ToString() << ". Its name is: " << param->name();
+  }
+}
+
+bool Common::IsRealOp(const PrimitivePtr &prim) {
+  MS_EXCEPTION_IF_NULL(prim);
+  return kNotRealOP.find(prim->name()) == kNotRealOP.end();
+}
+
+bool Common::IsRealOp(const AnfNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  const auto &prim = GetCNodePrimitive(cnode);
+  if (prim == nullptr) {
+    return false;
+  }
+  return IsRealOp(prim);
+}
+
+void Common::SetForward(const AnfNodePtrList &node_list) {
+  for (const auto &cn : node_list) {
+    auto out = CreatOutputTensorValueByAbstract(cn->abstract());
+    const auto &c_node = cn->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(c_node);
+    c_node->set_forward(CreateValueNodeByValue(out, cn->abstract()), "");
   }
 }
 
@@ -1041,6 +1092,117 @@ void DataConvert::GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const 
   ReplaceValueNodeWithParameter(op_run_info);
   ReplaceReduceAxis(op_run_info);
   AddDynInputsSizesAttr(op_run_info);
+}
+
+static void GetUsedForwardNodesInBprop(const FuncGraphPtr &func_graph, AnfNodePtrList *node_list) {
+  const auto &order = TopoSort(func_graph->output());
+  for (const auto &node : order) {
+    if (node == nullptr || !node->isa<CNode>()) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    const auto &prim = GetCNodePrimitive(cnode);
+    if (prim == nullptr) {
+      MS_LOG(EXCEPTION) << "Should be primitive, but: " << node->DebugString();
+    }
+    if (!Common::IsRealOp(prim)) {
+      continue;
+    }
+    MS_LOG(DEBUG) << "Get cnode " << cnode->DebugString();
+    const auto &unused_inputs = BpropExpander().GetUnusedInputs(prim->name());
+    MsFunction::GetUsedCNodeInBpropGraph(cnode, unused_inputs, node_list);
+  }
+}
+
+static std::vector<AnfNodePtr> GetNodesFromTuple(const FuncGraphPtr &graph, const AnfNodePtr &tuple_output,
+                                                 const size_t output_size) {
+  std::vector<AnfNodePtr> nodes;
+  for (size_t index = 0; index < output_size; ++index) {
+    nodes.push_back(opt::CreatTupleGetItemNode(graph, tuple_output, index));
+  }
+  return nodes;
+}
+
+// Modify the output node of func_graph to add forward nodes used in bprop graph.
+static void ModifyOutputNode(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  // Get used forward nodes and abstract.
+  abstract::AbstractBasePtrList added_abs_list;
+  std::vector<AnfNodePtr> added_node_list;
+  const auto &used_forward_nodes = func_graph->used_forward_nodes();
+  for (const auto &node : used_forward_nodes) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (auto abs = node->abstract()->cast<abstract::AbstractTuplePtr>()) {
+      auto nodes = GetNodesFromTuple(func_graph, node, abs->size());
+      added_node_list.insert(added_node_list.end(), nodes.begin(), nodes.end());
+      std::transform(nodes.begin(), nodes.end(), std::back_inserter(added_abs_list),
+                     [](const AnfNodePtr node_) { return node_->abstract(); });
+    } else {
+      (void)added_node_list.emplace_back(node);
+      (void)added_abs_list.emplace_back(node->abstract());
+    }
+  }
+  // Get original output node and abstract.
+  auto original_output_node = func_graph->output();
+  MS_EXCEPTION_IF_NULL(original_output_node);
+  auto original_output_abs = original_output_node->abstract();
+  MS_EXCEPTION_IF_NULL(original_output_abs);
+  std::vector<AnfNodePtr> original_output_nodes;
+  abstract::AbstractBasePtrList original_output_abs_list;
+  if (IsPrimitiveCNode(original_output_node, prim::kPrimMakeTuple)) {
+    auto &inputs = original_output_node->cast<CNodePtr>()->inputs();
+    for (size_t i = 1; i < inputs.size(); ++i) {
+      original_output_nodes.push_back(inputs[i]);
+      original_output_abs_list.push_back(inputs[i]->abstract());
+    }
+  } else {
+    original_output_nodes.push_back(original_output_node);
+    original_output_abs_list.push_back(original_output_abs);
+  }
+  // merge original output node and used forward nodes to return node
+  std::vector<AnfNodePtr> new_output_nodes{NewValueNode(prim::kPrimMakeTuple)};
+  new_output_nodes.insert(new_output_nodes.end(), original_output_nodes.begin(), original_output_nodes.end());
+  new_output_nodes.insert(new_output_nodes.end(), added_node_list.begin(), added_node_list.end());
+  auto merge_node = func_graph->NewCNode(std::move(new_output_nodes));
+  abstract::AbstractBasePtrList new_output_abs(original_output_abs_list.begin(), original_output_abs_list.end());
+  new_output_abs.insert(new_output_abs.end(), added_abs_list.begin(), added_abs_list.end());
+  merge_node->set_abstract(std::make_shared<abstract::AbstractTuple>(new_output_abs));
+  func_graph->set_output(merge_node);
+  // Clear
+  func_graph->set_modify_output(true);
+  func_graph->ClearUsedForwardNodes();
+}
+
+FuncGraphPtr PackFunc::GetFuncGraphAddedOutput(const FuncGraphPtr &func_graph) {
+  if (func_graph->has_attr(kAddedOutputGraph)) {
+    auto graph_added_output_v = func_graph->get_attr(kAddedOutputGraph);
+    if (graph_added_output_v->isa<Null>()) {
+      return nullptr;
+    }
+    auto graph_added_output = graph_added_output_v->cast<FuncGraphPtr>();
+    MS_EXCEPTION_IF_NULL(graph_added_output);
+    return graph_added_output;
+  }
+  auto func_graph_added_output = BasicClone(func_graph);
+  AnfNodePtrList node_list;
+  GetUsedForwardNodesInBprop(func_graph_added_output, &node_list);
+  if (node_list.empty()) {
+    func_graph->set_attr(kAddedOutputGraph, std::make_shared<Null>());
+    return nullptr;
+  }
+  pynative::PyNativeAlgo::Common::SetForward(node_list);
+  auto grad_graph = BasicClone(func_graph_added_output);
+  grad_graph->set_used_forward_nodes(node_list);
+  func_graph->set_attr(kGradGraph, grad_graph);
+  func_graph_added_output->set_used_forward_nodes(node_list);
+  ModifyOutputNode(func_graph_added_output);
+  static bool dump_result = (common::GetEnv("MS_DEV_DUMP_PACK") == "on");
+  if (dump_result) {
+    PyNativeAlgo::Common::DumpGraphIR("pack_func_added_output_graph.ir", func_graph_added_output);
+  }
+  func_graph->set_attr(kAddedOutputGraph, func_graph_added_output);
+  return func_graph_added_output;
 }
 }  // namespace PyNativeAlgo
 }  // namespace pynative

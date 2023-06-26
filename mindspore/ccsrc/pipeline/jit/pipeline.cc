@@ -827,7 +827,7 @@ void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
   FuncGraphLoopBreaker::Inst().CleanMetaFuncGraphCache();
   (void)profiler::CollectHostInfo(kGraphCompile, kPipelineClean, "", 1, 0, 1);
   ProcessStatus::GetInstance().RecordEnd();
-  expander::ClearAllCache();
+  expander::CompileClearAllCache();
   MS_LOG(INFO) << "Clean compile resource end";
 }
 

@@ -34,6 +34,7 @@
 #include "pipeline/jit/pass.h"
 #include "frontend/expander/bprop/bprop.h"
 #include "pybind_api/gil_scoped_long_running.h"
+#include "pipeline/pynative/grad/ms_function_grad.h"
 
 namespace mindspore {
 namespace pynative {
@@ -487,6 +488,25 @@ autograd::GradParamPtr CreateOpGradParam(const FrontendOpRunInfoPtr &op_run_info
   auto grad_param = std::make_shared<autograd::GradParam>(
     op_run_info->op_grad_info, !top_cell->is_high_order_top_cell(), top_cell->use_dynamic_shape_process());
   grad_param->out_used_in_bporp_graph = out_used_in_bporp_graph;
+  return grad_param;
+}
+
+autograd::GradParamPtr CreatePackFuncGradParam(const FrontendOpRunInfoPtr &op_run_info, const TopCellInfoPtr &top_cell,
+                                               const FuncGraphPtr &grad_graph, const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  op_run_info->op_grad_info->out_value = op_run_info->real_out;
+  // As output that used in bprop is in the added_out_value, free all out_value
+  op_run_info->op_grad_info->out_value =
+    PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(op_run_info->op_grad_info->out_value);
+  op_run_info->op_grad_info->out_abs = op_run_info->base_op_run_info.abstract;
+  auto grad_param = std::make_shared<autograd::GradParam>(
+    op_run_info->op_grad_info, !top_cell->is_high_order_top_cell(), top_cell->use_dynamic_shape_process());
+  // Temporarily use the `is_ms_function_graph`, represented as func_graph,
+  // and modify this to `is_pack_function_graph` in the future
+  grad_param->is_ms_function_graph = true;
+  grad_param->graph_cache_key = op_run_info->op_info;
+  grad_param->fg = grad_graph;
+  grad_param->source_fg = func_graph;
   return grad_param;
 }
 }  // namespace
@@ -1716,6 +1736,9 @@ void GradExecutor::SetHookChanged(const py::object &cell) const {
 
 void GradExecutor::ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) const {
   MS_EXCEPTION_IF_NULL(op_run_info);
+  if (PyNativeAlgo::PackFunc::IsPackFunc(op_run_info->op_grad_info->op_prim)) {
+    return ProcessPackFuncGradInfo(op_run_info);
+  }
   RecordForwardGraph(op_run_info);
   DoOpGrad(op_run_info);
   if (op_run_info->stub_output != nullptr) {
@@ -1723,6 +1746,48 @@ void GradExecutor::ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) co
   }
   top_cell()->GetOpInfo(op_run_info);
   UpdateTopCellForwardTensorInfoInBpropGraph(op_run_info->op_info, op_run_info->real_out);
+  auto node_info = std::make_shared<DynamicDetectNodeInfo>(
+    op_run_info->op_grad_info->op_prim, op_run_info->op_grad_info->input_abs, op_run_info->op_grad_info->out_abs);
+  CheckGraphDynamic(op_run_info->op_grad_info->input_value, node_info);
+}
+
+void GradExecutor::ProcessPackFuncGradInfo(const FrontendOpRunInfoPtr &op_run_info) const {
+  // ProcessPackFuncGradInfo is similar to MsFunction::GradMsFunctionInner
+  RecordForwardGraph(op_run_info);
+  auto recent_graph = op_run_info->op_grad_info->op_prim->GetAttr("recent_graph");
+  MS_EXCEPTION_IF_NULL(recent_graph);
+  auto func_graph = recent_graph->cast<FuncGraphPtr>();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto grad_graph_v = func_graph->get_attr(PyNativeAlgo::PackFunc::kGradGraph);
+  FuncGraphPtr grad_graph;
+  if (grad_graph_v != nullptr) {
+    grad_graph = grad_graph_v->cast<FuncGraphPtr>();
+    MS_EXCEPTION_IF_NULL(grad_graph);
+  } else {
+    grad_graph = func_graph;
+  }
+  top_cell()->GetOpInfo(op_run_info);
+  const auto added_out_v = op_run_info->op_grad_info->added_out_value;
+  ValuePtr flatten_v = added_out_v;
+  if (added_out_v != nullptr) {
+    ValuePtrList total_output_tensors;
+    PyNativeAlgo::DataConvert::FlattenValueSeqArg(added_out_v, &total_output_tensors);
+    flatten_v = std::make_shared<ValueTuple>(total_output_tensors);
+    std::vector<AnfNodePtr> added_out_nodes(grad_graph->used_forward_nodes().begin(),
+                                            grad_graph->used_forward_nodes().end());
+    MsFunction::RunReplace(added_out_nodes, total_output_tensors);
+  }
+  DoPackFuncGrad(op_run_info, grad_graph, func_graph);
+  if (op_run_info->stub_output != nullptr) {
+    op_run_info->stub_output->SetValue(op_run_info->real_out);
+  }
+  UpdateTopCellForwardTensorInfoInBpropGraph(op_run_info->op_info, op_run_info->real_out);
+  if (flatten_v != nullptr) {
+    UpdateTopCellForwardTensorInfoInBpropGraph(op_run_info->op_info + "added_value", flatten_v);
+  }
+
+  // Because the ad_graph is a subgraph, inline optimization is necessary
+  top_cell()->set_need_do_final_opt(true);
   auto node_info = std::make_shared<DynamicDetectNodeInfo>(
     op_run_info->op_grad_info->op_prim, op_run_info->op_grad_info->input_abs, op_run_info->op_grad_info->out_abs);
   CheckGraphDynamic(op_run_info->op_grad_info->input_value, node_info);
@@ -1757,6 +1822,20 @@ void GradExecutor::DoOpGrad(const FrontendOpRunInfoPtr &op_run_info) const {
     async_executor_->Push(new (std::nothrow) BpropTask(std::move(fn)));
   } else {
     top_cell()->auto_grad_cell_ptr()->KPynativeOp(grad_param);
+  }
+}
+
+// Run ad grad for curr pack func and connect grad graph with previous op
+void GradExecutor::DoPackFuncGrad(const FrontendOpRunInfoPtr &op_run_info, const FuncGraphPtr &grad_graph,
+                                  const FuncGraphPtr &func_graph) const {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  auto &&grad_param = CreatePackFuncGradParam(op_run_info, top_cell(), grad_graph, func_graph);
+  if (forward()->enable_async()) {
+    auto auto_grad_cell_ptr = top_cell()->auto_grad_cell_ptr();
+    auto fn = [auto_grad_cell_ptr, grad_param]() { auto_grad_cell_ptr->KPynativeWithFProp(grad_param); };
+    async_executor_->Push(new (std::nothrow) BpropTask(std::move(fn)));
+  } else {
+    top_cell()->auto_grad_cell_ptr()->KPynativeWithFProp(grad_param);
   }
 }
 
