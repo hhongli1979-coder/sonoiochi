@@ -28,7 +28,7 @@ PrimitiveCPtr TfliteReluParser::Parse(const std::unique_ptr<tflite::OperatorT> &
                                       const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                       const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto prim = std::make_unique<ops::Activation>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_activation_type(mindspore::ActivationType::RELU);
   prim->set_min_val(0);
   prim->set_max_val(FLT_MAX);
@@ -40,7 +40,7 @@ PrimitiveCPtr TfliteRelu6Parser::Parse(const std::unique_ptr<tflite::OperatorT> 
                                        const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto prim = std::make_unique<ops::Activation>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_activation_type(mindspore::ActivationType::RELU6);
   prim->set_min_val(0);
   prim->set_max_val(kValueThreshold6);
@@ -52,7 +52,7 @@ PrimitiveCPtr TfliteLeakyReluParser::Parse(const std::unique_ptr<tflite::Operato
                                            const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                            const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto prim = std::make_unique<ops::Activation>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_activation_type(mindspore::ActivationType::LEAKY_RELU);
 
   const auto &tflite_attr = tflite_op->builtin_options.AsLeakyReluOptions();
@@ -66,7 +66,7 @@ PrimitiveCPtr TflitePReLUParser::Parse(const std::unique_ptr<tflite::OperatorT> 
                                        const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto prim = std::make_unique<ops::PReLUFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_channel_shared(true);
 
   return prim->GetPrim();
@@ -76,7 +76,7 @@ PrimitiveCPtr TfliteTanhParser::Parse(const std::unique_ptr<tflite::OperatorT> &
                                       const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                       const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto prim = std::make_unique<ops::Activation>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_activation_type(mindspore::ActivationType::TANH);
 
   return prim->GetPrim();
@@ -86,7 +86,7 @@ PrimitiveCPtr TfliteHardSwishParser::Parse(const std::unique_ptr<tflite::Operato
                                            const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                            const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto prim = std::make_unique<ops::Activation>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_activation_type(mindspore::ActivationType::HSWISH);
 
   return prim->GetPrim();
@@ -96,7 +96,7 @@ PrimitiveCPtr TfliteLogisticParser::Parse(const std::unique_ptr<tflite::Operator
                                           const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                           const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto prim = std::make_unique<ops::Activation>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_activation_type(mindspore::ActivationType::SIGMOID);
 
   return prim->GetPrim();

@@ -125,7 +125,7 @@ bool SpecialNodePostProcess::CheckInstanceNorm(const FuncGraphPtr &func_graph, c
 int SpecialNodePostProcess::HandleInstanceNorm(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   MS_ASSERT(func_graph != nullptr && cnode != nullptr);
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  MS_CHECK_TRUE_RET(prim != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(prim != nullptr, lite::RET_ERROR);
   if (prim->GetAttr(ops::kFormat) == nullptr) {
     MS_LOG(ERROR) << "The node should have format attribute.";
     return lite::RET_ERROR;
@@ -142,9 +142,9 @@ int SpecialNodePostProcess::HandleInstanceNorm(const FuncGraphPtr &func_graph, c
   MS_ASSERT(manager != nullptr);
   auto pre_transpose =
     GenTransposeNode(func_graph, cnode->input(1), kNH2NC, cnode->fullname_with_scope() + "_pre_nh2nc");
-  MS_CHECK_TRUE_RET(pre_transpose != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(pre_transpose != nullptr, lite::RET_ERROR);
   auto pre_trans_prim = GetValueNode<PrimitivePtr>(pre_transpose->input(0));
-  MS_CHECK_TRUE_RET(pre_trans_prim != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(pre_trans_prim != nullptr, lite::RET_ERROR);
   (void)pre_trans_prim->AddAttr(ops::kFormat, MakeValue<int64_t>(mindspore::NHWC));
   auto abstract = GetCNodeInputAbstract(cnode, 1);
   if (abstract != nullptr) {
@@ -155,9 +155,9 @@ int SpecialNodePostProcess::HandleInstanceNorm(const FuncGraphPtr &func_graph, c
   }
   manager->SetEdge(cnode, 1, pre_transpose);
   auto post_transpose = GenTransposeNode(func_graph, cnode, kNC2NH, cnode->fullname_with_scope() + "_post_nc2nh");
-  MS_CHECK_TRUE_RET(post_transpose != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(post_transpose != nullptr, lite::RET_ERROR);
   auto post_trans_prim = GetValueNode<PrimitivePtr>(post_transpose->input(0));
-  MS_CHECK_TRUE_RET(post_trans_prim != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(post_trans_prim != nullptr, lite::RET_ERROR);
   (void)post_trans_prim->AddAttr(ops::kFormat, MakeValue<int64_t>(mindspore::NCHW));
   (void)prim->AddAttr(ops::kFormat, MakeValue<int64_t>(mindspore::NCHW));
   abstract = cnode->abstract();

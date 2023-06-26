@@ -66,11 +66,11 @@ int OperatorInfo::SetCNodeBackend() {
     std::string type = strategy_.dev_types[i];
     MS_CHECK_LT(i, parallel_output_nodes_.size(), lite::RET_ERROR);
     auto post_node = parallel_output_nodes_[i];
-    MS_CHECK_TRUE_RET(post_node != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(post_node != nullptr, lite::RET_ERROR);
     auto post_cnode = post_node->cast<CNodePtr>();
-    MS_CHECK_TRUE_RET(post_cnode != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(post_cnode != nullptr, lite::RET_ERROR);
     auto cnode = post_cnode->input(1)->cast<CNodePtr>();
-    MS_CHECK_TRUE_RET(cnode != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(cnode != nullptr, lite::RET_ERROR);
     auto type_iter = kSupportSplitedDevices.find(type);
     if (type_iter == kSupportSplitedDevices.end()) {
       MS_LOG(ERROR) << "SetCnodeBackend: unknown device type.";
@@ -117,9 +117,9 @@ int OperatorInfo::CreateMultipleOutputsOfAnfNode(const AnfNodePtr &node, size_t 
   for (size_t i = 0; i < output_num; ++i) {
     auto idx = NewValueNode(SizeToInt(i));
     auto index = std::make_shared<Int32Imm>(SizeToInt(i));
-    MS_CHECK_TRUE_RET(index != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(index != nullptr, lite::RET_ERROR);
     auto abstract_scalar = std::make_shared<abstract::AbstractScalar>(index);
-    MS_CHECK_TRUE_RET(abstract_scalar != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(abstract_scalar != nullptr, lite::RET_ERROR);
     idx->set_abstract(abstract_scalar);
     auto tuple_node = std::make_shared<ops::TupleGetItem>();
     if (tuple_node == nullptr) {
@@ -153,12 +153,12 @@ AnfNodePtr OperatorInfo::CreateConcateNode(const CNodePtr &orig_node, const std:
     return nullptr;
   }
   auto concat_prim = std::make_shared<ops::Concat>();
-  MS_CHECK_TRUE_RET(concat_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(concat_prim != nullptr, nullptr);
   auto concat_prim_c = concat_prim->GetPrim();
-  MS_CHECK_TRUE_RET(concat_prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(concat_prim_c != nullptr, nullptr);
   concat_prim->set_axis(concat_dim);
   auto value_node = NewValueNode(concat_prim_c);
-  MS_CHECK_TRUE_RET(value_node != nullptr, nullptr);
+  MS_CHECK_TRUE(value_node != nullptr, nullptr);
   std::vector<AnfNodePtr> concat_inputs = {value_node};
   (void)std::transform(input_nodes.begin(), input_nodes.end(), std::back_inserter(concat_inputs),
                        [](const AnfNodePtr &p) { return p->cast<CNodePtr>()->input(1); });
@@ -183,11 +183,11 @@ AnfNodePtr OperatorInfo::CreateReduceNode(const CNodePtr &orig_node, const std::
   }
   // addup inputs element-wise
   auto addn_prim = std::make_shared<ops::AddN>();
-  MS_CHECK_TRUE_RET(addn_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(addn_prim != nullptr, nullptr);
   auto addn_prim_c = addn_prim->GetPrim();
-  MS_CHECK_TRUE_RET(addn_prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(addn_prim_c != nullptr, nullptr);
   auto value_node = NewValueNode(addn_prim_c);
-  MS_CHECK_TRUE_RET(value_node != nullptr, nullptr);
+  MS_CHECK_TRUE(value_node != nullptr, nullptr);
   std::vector<AnfNodePtr> addn_inputs = {value_node};
   (void)std::transform(input_nodes.begin(), input_nodes.end(), std::back_inserter(addn_inputs),
                        [](const AnfNodePtr &p) { return p->cast<CNodePtr>()->input(1); });

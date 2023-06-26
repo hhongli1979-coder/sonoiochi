@@ -25,17 +25,17 @@ constexpr size_t kCastInputNum = 3;
 bool GetInOutDataTypeValue(const CNodePtr &cast_cnode, int *output_type_value, int *input_type_value) {
   MS_ASSERT(cast_cnode != nullptr);
   auto input_node = cast_cnode->input(1);
-  MS_CHECK_TRUE_RET(input_node != nullptr, false);
+  MS_CHECK_TRUE(input_node != nullptr, false);
   auto abstract_base = input_node->abstract();
-  MS_CHECK_TRUE_RET(abstract_base != nullptr, false);
+  MS_CHECK_TRUE(abstract_base != nullptr, false);
   if (!utils::isa<abstract::AbstractTensorPtr>(abstract_base)) {
     MS_LOG(ERROR) << "Abstract of parameter should be abstract tensor, " << input_node->fullname_with_scope();
     return false;
   }
   auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract_base);
-  MS_CHECK_TRUE_RET(abstract_tensor != nullptr && abstract_tensor->element() != nullptr, false);
+  MS_CHECK_TRUE(abstract_tensor != nullptr && abstract_tensor->element() != nullptr, false);
   auto input_type = abstract_tensor->element()->GetTypeTrack();
-  MS_CHECK_TRUE_RET(input_type != nullptr, false);
+  MS_CHECK_TRUE(input_type != nullptr, false);
   *input_type_value = input_type->type_id();
 
   lite::DataInfo data_info;
@@ -111,7 +111,7 @@ bool IsControlFlow(const std::vector<AnfNodePtr> &node_list) {
     auto cnode = node->cast<CNodePtr>();
     for (size_t i = 0; i < cnode->size(); ++i) {
       auto in_node = cnode->input(i);
-      MS_CHECK_TRUE_RET(in_node != nullptr, false);
+      MS_CHECK_TRUE(in_node != nullptr, false);
       auto sub_func = GetValueNode<FuncGraphPtr>(in_node);
       if (sub_func != nullptr) {
         control_flow_flag = true;
@@ -139,7 +139,7 @@ bool CastOpAdjust::Run(const FuncGraphPtr &func_graph, bool strict_mode_flag) {
     }
     auto cast_cnode = node->cast<CNodePtr>();
     MS_ASSERT(cast_node != nullptr);
-    MS_CHECK_TRUE_RET(cast_cnode->inputs().size() == kCastInputNum, false);
+    MS_CHECK_TRUE(cast_cnode->inputs().size() == kCastInputNum, false);
     int input_type_value;
     int output_type_value;
     if (!GetInOutDataTypeValue(cast_cnode, &output_type_value, &input_type_value)) {

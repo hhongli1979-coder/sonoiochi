@@ -44,7 +44,7 @@ void While::set_cond_subgraph_index(const int64_t cond_subgraph_index) {
 
 int64_t While::get_cond_subgraph_index() const {
   auto value_ptr = this->GetAttr(kCondSubgraphIndex);
-  MS_CHECK_TRUE_RET(value_ptr != nullptr, -1);
+  MS_CHECK_TRUE(value_ptr != nullptr, -1);
   return GetValue<int64_t>(value_ptr);
 }
 
@@ -59,25 +59,25 @@ void While::set_body_subgraph_index(const int64_t body_subgraph_index) {
 
 int64_t While::get_body_subgraph_index() const {
   auto value_ptr = this->GetAttr(kBodySubgraphIndex);
-  MS_CHECK_TRUE_RET(value_ptr != nullptr, -1);
+  MS_CHECK_TRUE(value_ptr != nullptr, -1);
   return GetValue<int64_t>(value_ptr);
 }
 
 AbstractBasePtr WhileInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args) {
-  MS_CHECK_TRUE_RET(primitive != nullptr, nullptr);
+  MS_CHECK_TRUE(primitive != nullptr, nullptr);
   auto while_prim = primitive->cast<PrimWhilePtr>();
-  MS_CHECK_TRUE_RET(while_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(while_prim != nullptr, nullptr);
   AbstractBasePtrList output;
   for (size_t i = 0; i < input_args.size(); i++) {
-    MS_CHECK_TRUE_RET(input_args[i] != nullptr, nullptr);
+    MS_CHECK_TRUE(input_args[i] != nullptr, nullptr);
     auto build_shape_ptr = input_args[i]->BuildShape();
-    MS_CHECK_TRUE_RET(build_shape_ptr != nullptr, nullptr);
+    MS_CHECK_TRUE(build_shape_ptr != nullptr, nullptr);
     auto shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(build_shape_ptr)[kShape];
     auto build_type_ptr = input_args[i]->BuildType();
-    MS_CHECK_TRUE_RET(build_type_ptr != nullptr, nullptr);
+    MS_CHECK_TRUE(build_type_ptr != nullptr, nullptr);
     auto abstract_tensor = lite::CreateTensorAbstract(shape, build_type_ptr->type_id());
-    MS_CHECK_TRUE_RET(abstract_tensor != nullptr, nullptr);
+    MS_CHECK_TRUE(abstract_tensor != nullptr, nullptr);
     output.push_back(abstract_tensor);
   }
   return std::make_shared<abstract::AbstractTuple>(output);

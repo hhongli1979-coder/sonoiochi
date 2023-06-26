@@ -27,25 +27,25 @@
 namespace mindspore::opt {
 VectorRef SigmoidMulFusion::DefineSigmoidMulFirstPattern() const {
   auto is_activation = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimActivation>);
-  MS_CHECK_TRUE_RET(is_activation != nullptr, {});
+  MS_CHECK_TRUE(is_activation != nullptr, {});
   auto is_var = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var != nullptr, {});
+  MS_CHECK_TRUE(is_var != nullptr, {});
   auto activation_input = VectorRef({is_activation, is_var});
   auto is_mul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul != nullptr, {});
+  MS_CHECK_TRUE(is_mul != nullptr, {});
   auto is_const = std::make_shared<CondVar>(IsParamOrValueNodeWithData);
-  MS_CHECK_TRUE_RET(is_const != nullptr, {});
+  MS_CHECK_TRUE(is_const != nullptr, {});
   return VectorRef({is_mul, activation_input, is_const});
 }
 
 VectorRef SigmoidMulFusion::DefineSigmoidMulSecondPattern() const {
   auto is_activation = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimActivation>);
-  MS_CHECK_TRUE_RET(is_activation != nullptr, {});
+  MS_CHECK_TRUE(is_activation != nullptr, {});
   auto is_var = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var != nullptr, {});
+  MS_CHECK_TRUE(is_var != nullptr, {});
   auto activation_input = VectorRef({is_activation, is_var});
   auto is_mul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul != nullptr, {});
+  MS_CHECK_TRUE(is_mul != nullptr, {});
   return VectorRef({is_mul, is_var, activation_input});
 }
 
@@ -63,12 +63,12 @@ AnfNodePtr SigmoidMulFusion::Process(const std::string &pattern_name, const mind
     return nullptr;
   }
   auto mul_cnode = node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(mul_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(mul_cnode != nullptr, nullptr);
   if (IsMarkedTrainOp(mul_cnode)) {
     return nullptr;
   }
   auto activation_cnode = mul_cnode->input(kInputIndexTwo)->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(activation_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(activation_cnode != nullptr, nullptr);
   if (IsMarkedTrainOp(activation_cnode)) {
     return nullptr;
   }
@@ -77,7 +77,7 @@ AnfNodePtr SigmoidMulFusion::Process(const std::string &pattern_name, const mind
     return nullptr;
   }
   auto activation_prim = ops::GetOperator<mindspore::ops::Activation>(activation_cnode->input(0));
-  MS_CHECK_TRUE_RET(activation_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(activation_prim != nullptr, nullptr);
   activation_prim->set_activation_type(mindspore::SWISH);
   return activation_cnode;
 }
@@ -86,17 +86,17 @@ bool SigmoidMulFusion::CheckPattern(const std::string &pattern_name, const FuncG
                                     const CNodePtr &act_cnode, const CNodePtr &mul_cnode) const {
   // activation must sigmoid
   auto activation_prim = ops::GetOperator<mindspore::ops::Activation>(act_cnode->input(0));
-  MS_CHECK_TRUE_RET(activation_prim != nullptr, false);
+  MS_CHECK_TRUE(activation_prim != nullptr, false);
   if (activation_prim == nullptr || (activation_prim->GetAttr(ops::kActivationType) != nullptr &&
                                      activation_prim->get_activation_type() != mindspore::SIGMOID)) {
     MS_LOG(ERROR) << "activation type is not sigmoid.";
     return false;
   }
-  MS_CHECK_TRUE_RET(mul_cnode->input(kInputIndexOne) != nullptr, false);
+  MS_CHECK_TRUE(mul_cnode->input(kInputIndexOne) != nullptr, false);
   if (pattern_name == "SigmoidMulFirstPatternName") {
     return true;
   } else {
-    MS_CHECK_TRUE_RET(act_cnode->input(kInputIndexOne) != nullptr, false);
+    MS_CHECK_TRUE(act_cnode->input(kInputIndexOne) != nullptr, false);
     if (act_cnode->input(kInputIndexOne) != mul_cnode->input(kInputIndexOne)) {
       return false;
     }

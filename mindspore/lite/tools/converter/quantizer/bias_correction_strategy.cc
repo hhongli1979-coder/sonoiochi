@@ -166,14 +166,14 @@ MSKernelCallBack BiasCorrectionStrategy::GetCPUFloatBeforeCallBack() {
   auto before_call_back = [this](const std::vector<mindspore::MSTensor> &before_inputs,
                                  const std::vector<mindspore::MSTensor> &before_outputs,
                                  const MSCallBackParam &call_param) -> bool {
-    MS_CHECK_TRUE_RET(quant_strategy_ != nullptr, false);
+    MS_CHECK_TRUE(quant_strategy_ != nullptr, false);
     auto is_skip_op = quant_strategy_->IsSkipOp(call_param.node_name);
     if (kSupportBiasCorrectionNode.find(call_param.node_type) == kSupportBiasCorrectionNode.end() || is_skip_op) {
       return true;
     }
-    MS_CHECK_TRUE_RET(!before_inputs.empty(), false);
+    MS_CHECK_TRUE(!before_inputs.empty(), false);
     auto tensor = before_inputs[0];
-    MS_CHECK_TRUE_RET(tensor != nullptr, false);
+    MS_CHECK_TRUE(tensor != nullptr, false);
     // op can be skipped.
     if (tensor.DataType() != DataType::kNumberTypeFloat32) {
       MS_LOG(INFO) << "tensor type is " << tensor.DataType();
@@ -200,14 +200,14 @@ MSKernelCallBack BiasCorrectionStrategy::GetCPUInt8BeforeCallBack() {
   auto before_call_back = [this](const std::vector<mindspore::MSTensor> &before_inputs,
                                  const std::vector<mindspore::MSTensor> &before_outputs,
                                  const MSCallBackParam &call_param) -> bool {
-    MS_CHECK_TRUE_RET(quant_strategy_ != nullptr, false);
+    MS_CHECK_TRUE(quant_strategy_ != nullptr, false);
     auto is_skip_op = quant_strategy_->IsSkipOp(call_param.node_name);
     if (kSupportBiasCorrectionNode.find(call_param.node_type) == kSupportBiasCorrectionNode.end() || is_skip_op) {
       return true;
     }
-    MS_CHECK_TRUE_RET(!before_inputs.empty(), false);
+    MS_CHECK_TRUE(!before_inputs.empty(), false);
     auto tensor = before_inputs[0];
-    MS_CHECK_TRUE_RET(tensor != nullptr, false);
+    MS_CHECK_TRUE(tensor != nullptr, false);
     // op can be skipped.
     if (tensor.DataType() != DataType::kNumberTypeInt8) {
       MS_LOG(INFO) << "tensor type is " << tensor.DataType();
@@ -242,14 +242,14 @@ MSKernelCallBack BiasCorrectionStrategy::GetCPUInt8AfterCallBack() {
   auto after_call_back = [this](const std::vector<mindspore::MSTensor> &after_inputs,
                                 const std::vector<mindspore::MSTensor> &after_outputs,
                                 const MSCallBackParam &call_param) -> bool {
-    MS_CHECK_TRUE_RET(quant_strategy_ != nullptr, false);
+    MS_CHECK_TRUE(quant_strategy_ != nullptr, false);
     auto is_skip_op = quant_strategy_->IsSkipOp(call_param.node_name);
     if (kSupportBiasCorrectionNode.find(call_param.node_type) == kSupportBiasCorrectionNode.end() || is_skip_op) {
       return true;
     }
-    MS_CHECK_TRUE_RET(!after_outputs.empty(), false);
+    MS_CHECK_TRUE(!after_outputs.empty(), false);
     auto tensor = after_outputs[0];
-    MS_CHECK_TRUE_RET(tensor != nullptr, false);
+    MS_CHECK_TRUE(tensor != nullptr, false);
     // op can be skipped.
     if (tensor.DataType() != DataType::kNumberTypeInt8) {
       MS_LOG(INFO) << "tensor type is " << tensor.DataType();
@@ -287,14 +287,14 @@ MSKernelCallBack BiasCorrectionStrategy::GetCPUFloatAfterCallBack() {
   auto after_call_back = [this](const std::vector<mindspore::MSTensor> &after_inputs,
                                 const std::vector<mindspore::MSTensor> &after_outputs,
                                 const MSCallBackParam &call_param) -> bool {
-    MS_CHECK_TRUE_RET(quant_strategy_ != nullptr, false);
+    MS_CHECK_TRUE(quant_strategy_ != nullptr, false);
     auto is_skip_op = quant_strategy_->IsSkipOp(call_param.node_name);
     if (kSupportBiasCorrectionNode.find(call_param.node_type) == kSupportBiasCorrectionNode.end() || is_skip_op) {
       return true;
     }
-    MS_CHECK_TRUE_RET(!after_outputs.empty(), false);
+    MS_CHECK_TRUE(!after_outputs.empty(), false);
     auto tensor = after_outputs[0];
-    MS_CHECK_TRUE_RET(tensor != nullptr, false);
+    MS_CHECK_TRUE(tensor != nullptr, false);
     // op can be skipped.
     if (tensor.DataType() != DataType::kNumberTypeFloat32) {
       MS_LOG(INFO) << "tensor type is " << tensor.DataType();
@@ -416,7 +416,7 @@ int BiasCorrectionStrategy::DoBiasCorrection(const FuncGraphPtr &quant_func_grap
   }
   // Calculate the mean of the error.
   for (auto &key_value : op_bias_diff_sum_map_) {
-    MS_CHECK_TRUE_RET(calibrator_->GetBatchNum() != 0, RET_ERROR);
+    MS_CHECK_TRUE(calibrator_->GetBatchNum() != 0, RET_ERROR);
     std::for_each(key_value.second.begin(), key_value.second.end(),
                   [this](float &data) { data = data / calibrator_->GetBatchNum(); });
   }
@@ -465,7 +465,7 @@ int BiasCorrectionStrategy::AddBiasToInt32Tensor(const CNodePtr &cnode, const te
                                                  const std::vector<float> &bias_diff) {
   auto op_name = cnode->fullname_with_scope();
   int *bias_datas = static_cast<int *>(bias_tensor->data_c());
-  MS_CHECK_TRUE_RET(bias_datas != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(bias_datas != nullptr, RET_ERROR);
   if (static_cast<size_t>(bias_tensor->DataSize()) != bias_diff.size()) {
     MS_LOG(ERROR) << op_name << " unexpected bias data count: " << bias_tensor->DataSize()
                   << " not the same as bias_diff: " << bias_diff.size();
@@ -474,7 +474,7 @@ int BiasCorrectionStrategy::AddBiasToInt32Tensor(const CNodePtr &cnode, const te
   bool per_tensor = bias_quant_params.size() != bias_diff.size();
   for (size_t i = 0; i < bias_tensor->DataSize(); i++) {
     auto bias_quant_param_index = per_tensor ? 0 : i;
-    MS_CHECK_TRUE_RET(bias_quant_params.size() > bias_quant_param_index, RET_ERROR);
+    MS_CHECK_TRUE(bias_quant_params.size() > bias_quant_param_index, RET_ERROR);
     auto scale = bias_quant_params[bias_quant_param_index].scale;
     if (fabs(scale) <= 0.0f) {
       MS_LOG(ERROR) << op_name << " divisor 'scale' cannot be 0.";
@@ -500,7 +500,7 @@ int BiasCorrectionStrategy::AddBiasToFp32Tensor(const CNodePtr &cnode, const ten
                                                 const std::vector<float> &bias_diff) {
   auto op_name = cnode->fullname_with_scope();
   auto bias_datas = static_cast<float *>(bias_tensor->data_c());
-  MS_CHECK_TRUE_RET(bias_datas != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(bias_datas != nullptr, RET_ERROR);
   if (static_cast<size_t>(bias_tensor->DataSize()) != bias_diff.size()) {
     MS_LOG(ERROR) << op_name << " unexpected bias data count: " << bias_tensor->DataSize()
                   << " not the same as bias_diff: " << bias_diff.size();
@@ -573,14 +573,14 @@ MSKernelCallBack BiasCorrectionStrategy::GetNVGPUInt8BeforeCallBack() {
   auto before_call_back = [this](const std::vector<mindspore::MSTensor> &before_inputs,
                                  const std::vector<mindspore::MSTensor> &before_outputs,
                                  const MSCallBackParam &call_param) -> bool {
-    MS_CHECK_TRUE_RET(quant_strategy_ != nullptr, false);
+    MS_CHECK_TRUE(quant_strategy_ != nullptr, false);
     auto is_skip_op = quant_strategy_->IsSkipOp(call_param.node_name);
     if (kSupportBiasCorrectionNode.find(call_param.node_type) == kSupportBiasCorrectionNode.end() || is_skip_op) {
       return true;
     }
-    MS_CHECK_TRUE_RET(!before_inputs.empty(), false);
+    MS_CHECK_TRUE(!before_inputs.empty(), false);
     auto feature_map_tensor = before_inputs[0];
-    MS_CHECK_TRUE_RET(feature_map_tensor != nullptr, false);
+    MS_CHECK_TRUE(feature_map_tensor != nullptr, false);
     // op can be skipped.
     if (feature_map_tensor.DataType() != DataType::kNumberTypeFloat32) {
       MS_LOG(INFO) << "feature_map_tensor type is " << feature_map_tensor.DataType();
@@ -622,14 +622,14 @@ MSKernelCallBack BiasCorrectionStrategy::GetNVGPUInt8AfterCallBack() {
   auto after_call_back = [this](const std::vector<mindspore::MSTensor> &after_inputs,
                                 const std::vector<mindspore::MSTensor> &after_outputs,
                                 const MSCallBackParam &call_param) -> bool {
-    MS_CHECK_TRUE_RET(quant_strategy_ != nullptr, false);
+    MS_CHECK_TRUE(quant_strategy_ != nullptr, false);
     auto is_skip_op = quant_strategy_->IsSkipOp(call_param.node_name);
     if (kSupportBiasCorrectionNode.find(call_param.node_type) == kSupportBiasCorrectionNode.end() || is_skip_op) {
       return true;
     }
-    MS_CHECK_TRUE_RET(!after_outputs.empty(), false);
+    MS_CHECK_TRUE(!after_outputs.empty(), false);
     auto tensor = after_outputs[0];
-    MS_CHECK_TRUE_RET(tensor != nullptr, false);
+    MS_CHECK_TRUE(tensor != nullptr, false);
     // op can be skipped.
     if (tensor.DataType() != DataType::kNumberTypeFloat32) {
       MS_LOG(INFO) << "tensor type is " << tensor.DataType();

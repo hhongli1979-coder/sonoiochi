@@ -75,10 +75,10 @@ int SetAttrsForPool(const torch::jit::Node *torch_node, PrimitiveCPtr prim_c) {
 PrimitiveCPtr PytorchAvgPoolParser::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices) {
   MS_ASSERT(torch_node != nullptr && input_indices != nullptr);
   auto prim = std::make_unique<ops::AvgPoolFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   input_indices->push_back(0);
   auto prim_c = prim->GetPrim();
-  MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(prim_c != nullptr, nullptr);
   if (SetAttrsForPool(torch_node, prim_c) != lite::RET_OK) {
     MS_LOG(ERROR) << "Set attributes for pooling failed.";
     return nullptr;
@@ -89,10 +89,10 @@ PrimitiveCPtr PytorchAvgPoolParser::Parse(const torch::jit::Node *torch_node, st
 PrimitiveCPtr PytorchMaxPoolParser::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices) {
   MS_ASSERT(torch_node != nullptr && input_indices != nullptr);
   auto prim = std::make_unique<ops::MaxPoolFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   input_indices->push_back(0);
   auto prim_c = prim->GetPrim();
-  MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(prim_c != nullptr, nullptr);
   if (SetAttrsForPool(torch_node, prim_c) != lite::RET_OK) {
     MS_LOG(ERROR) << "Set attributes for pooling failed.";
     return nullptr;

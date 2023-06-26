@@ -63,67 +63,67 @@ STATUS GetIndexValue(const CNodePtr &cnode, std::vector<int> *index, int node_in
 const BaseRef TensorDotFusion::DefinePattern() const {
   // match tf tensordot operator
   auto is_var = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var != nullptr, {});
+  MS_CHECK_TRUE(is_var != nullptr, {});
   auto is_shape = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimShape>);
-  MS_CHECK_TRUE_RET(is_shape != nullptr, {});
+  MS_CHECK_TRUE(is_shape != nullptr, {});
   auto shape = VectorRef({is_shape, is_var});
 
   auto is_gather_1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimGather>);
-  MS_CHECK_TRUE_RET(is_gather_1 != nullptr, {});
+  MS_CHECK_TRUE(is_gather_1 != nullptr, {});
   auto is_param_1 = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_param_1 != nullptr, {});
+  MS_CHECK_TRUE(is_param_1 != nullptr, {});
   auto is_param_2 = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_param_2 != nullptr, {});
+  MS_CHECK_TRUE(is_param_2 != nullptr, {});
   auto gather_1 = VectorRef({is_gather_1, shape, is_param_1, is_param_2});
 
   auto is_gather_2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimGather>);
-  MS_CHECK_TRUE_RET(is_gather_2 != nullptr, {});
+  MS_CHECK_TRUE(is_gather_2 != nullptr, {});
   auto is_param_3 = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_param_3 != nullptr, {});
+  MS_CHECK_TRUE(is_param_3 != nullptr, {});
   auto is_param_4 = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_param_4 != nullptr, {});
+  MS_CHECK_TRUE(is_param_4 != nullptr, {});
   auto gather_2 = VectorRef({is_gather_2, shape, is_param_3, is_param_4});
 
   auto is_reduce_1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimReduceFusion>);
-  MS_CHECK_TRUE_RET(is_reduce_1 != nullptr, {});
+  MS_CHECK_TRUE(is_reduce_1 != nullptr, {});
   auto is_param_5 = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_param_5 != nullptr, {});
+  MS_CHECK_TRUE(is_param_5 != nullptr, {});
   auto reduce_1 = VectorRef({is_reduce_1, gather_2, is_param_5});
 
   auto is_reduce_2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimReduceFusion>);
-  MS_CHECK_TRUE_RET(is_reduce_2 != nullptr, {});
+  MS_CHECK_TRUE(is_reduce_2 != nullptr, {});
   auto is_param_6 = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_param_6 != nullptr, {});
+  MS_CHECK_TRUE(is_param_6 != nullptr, {});
   auto reduce_2 = VectorRef({is_reduce_2, gather_1, is_param_6});
 
   auto is_statck = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimStack>);
-  MS_CHECK_TRUE_RET(is_statck != nullptr, {});
+  MS_CHECK_TRUE(is_statck != nullptr, {});
   auto stack = VectorRef({is_statck, reduce_2, reduce_1});
 
   auto is_trans = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
-  MS_CHECK_TRUE_RET(is_trans != nullptr, {});
+  MS_CHECK_TRUE(is_trans != nullptr, {});
   auto is_param_7 = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_param_7 != nullptr, {});
+  MS_CHECK_TRUE(is_param_7 != nullptr, {});
   auto trans = VectorRef({is_trans, is_var, is_param_7});
 
   auto is_reshape_1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimReshape>);
-  MS_CHECK_TRUE_RET(is_reshape_1 != nullptr, {});
+  MS_CHECK_TRUE(is_reshape_1 != nullptr, {});
   auto reshape_1 = VectorRef({is_reshape_1, trans, stack});
 
   auto is_matmul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMatMulFusion>);
-  MS_CHECK_TRUE_RET(is_matmul != nullptr, {});
+  MS_CHECK_TRUE(is_matmul != nullptr, {});
   auto is_param_8 = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_param_8 != nullptr, {});
+  MS_CHECK_TRUE(is_param_8 != nullptr, {});
   auto matmul = VectorRef({is_matmul, reshape_1, is_param_8});
 
   auto is_concat = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimConcat>);
-  MS_CHECK_TRUE_RET(is_concat != nullptr, {});
+  MS_CHECK_TRUE(is_concat != nullptr, {});
   auto is_param_9 = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_param_9 != nullptr, {});
+  MS_CHECK_TRUE(is_param_9 != nullptr, {});
   auto concat = VectorRef({is_concat, gather_1, is_param_9});
 
   auto is_reshape_2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimReshape>);
-  MS_CHECK_TRUE_RET(is_reshape_2 != nullptr, {});
+  MS_CHECK_TRUE(is_reshape_2 != nullptr, {});
   auto reshape_2 = VectorRef({is_reshape_2, matmul, concat});
   return reshape_2;
 }
@@ -134,37 +134,37 @@ const AnfNodePtr TensorDotFusion::Process(const FuncGraphPtr &func_graph, const 
     return nullptr;
   }
   auto reshape_1_cnode = node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(reshape_1_cnode != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(reshape_1_cnode->input(1) != nullptr, nullptr);
+  MS_CHECK_TRUE(reshape_1_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(reshape_1_cnode->input(1) != nullptr, nullptr);
   auto matmul_cnode = reshape_1_cnode->input(1)->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(matmul_cnode != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(reshape_1_cnode->input(kInputIndexTwo) != nullptr, nullptr);
+  MS_CHECK_TRUE(matmul_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(reshape_1_cnode->input(kInputIndexTwo) != nullptr, nullptr);
   auto concat_cnode = reshape_1_cnode->input(kInputIndexTwo)->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(matmul_cnode != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(matmul_cnode->input(1) != nullptr, nullptr);
+  MS_CHECK_TRUE(matmul_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(matmul_cnode->input(1) != nullptr, nullptr);
   auto reshape_2_cnode = matmul_cnode->input(1)->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(reshape_2_cnode != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(reshape_2_cnode->input(kInputIndexTwo) != nullptr, nullptr);
+  MS_CHECK_TRUE(reshape_2_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(reshape_2_cnode->input(kInputIndexTwo) != nullptr, nullptr);
   auto stack_cnode = reshape_2_cnode->input(kInputIndexTwo)->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(stack_cnode != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(reshape_2_cnode->input(1) != nullptr, nullptr);
+  MS_CHECK_TRUE(stack_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(reshape_2_cnode->input(1) != nullptr, nullptr);
   auto trans_cnode = reshape_2_cnode->input(1)->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(trans_cnode != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(stack_cnode->input(kInputIndexTwo) != nullptr, nullptr);
+  MS_CHECK_TRUE(trans_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(stack_cnode->input(kInputIndexTwo) != nullptr, nullptr);
   auto reduce_1_cnode = stack_cnode->input(kInputIndexTwo)->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(reduce_1_cnode != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(stack_cnode->input(1) != nullptr, nullptr);
+  MS_CHECK_TRUE(reduce_1_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(stack_cnode->input(1) != nullptr, nullptr);
   auto reduce_2_cnode = stack_cnode->input(1)->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(reduce_2_cnode != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(reduce_1_cnode->input(1) != nullptr, nullptr);
+  MS_CHECK_TRUE(reduce_2_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(reduce_1_cnode->input(1) != nullptr, nullptr);
   auto gather_2_cnode = reduce_1_cnode->input(1)->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(gather_2_cnode != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(reduce_2_cnode->input(1) != nullptr, nullptr);
+  MS_CHECK_TRUE(gather_2_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(reduce_2_cnode->input(1) != nullptr, nullptr);
   auto gather_1_cnode = reduce_2_cnode->input(1)->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(gather_1_cnode != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(gather_1_cnode->input(1) != nullptr, nullptr);
+  MS_CHECK_TRUE(gather_1_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(gather_1_cnode->input(1) != nullptr, nullptr);
   auto shape_cnode = gather_1_cnode->input(1)->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(shape_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(shape_cnode != nullptr, nullptr);
 
   std::vector<int> gather_1_index;
   std::vector<int> gather_2_index;
@@ -189,7 +189,7 @@ const AnfNodePtr TensorDotFusion::Process(const FuncGraphPtr &func_graph, const 
     return nullptr;
   }
   auto manage = Manage(func_graph);
-  MS_CHECK_TRUE_RET(manage != nullptr, nullptr);
+  MS_CHECK_TRUE(manage != nullptr, nullptr);
   // For special shapes, it can be directly converted into matmul operator and reshape operator.
   if (gather_1_index.size() == 1 && gather_2_index.size() == 1 && concat_value.size() == 0) {
     manage->SetEdge(matmul_cnode, 1, shape_cnode->input(1));

@@ -22,7 +22,7 @@ namespace mindspore {
 namespace lite {
 OpParameter *PopulateAttentionParameter(const void *prim) {
   auto primitive = static_cast<const schema::Primitive *>(prim);
-  MS_CHECK_TRUE_RET(primitive != nullptr, nullptr);
+  MS_CHECK_TRUE(primitive != nullptr, nullptr);
   auto value = primitive->value_as_Attention();
   MS_CHECK_TRUE_MSG(value != nullptr, nullptr, "value is nullptr.");
   auto *param = reinterpret_cast<AttentionParameter *>(malloc(sizeof(AttentionParameter)));

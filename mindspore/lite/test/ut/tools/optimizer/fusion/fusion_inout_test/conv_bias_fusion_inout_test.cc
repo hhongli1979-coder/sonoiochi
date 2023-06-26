@@ -62,7 +62,7 @@ class ConvBiasFusionInoutTest : public ConvFusionInoutTest {
     MS_CHECK_TRUE_MSG(prim_c != nullptr, nullptr, "prim_c is nullptr");
     prim->Init();
     auto bias_primitive = NewValueNode(prim_c);
-    MS_CHECK_TRUE_RET(bias_primitive != nullptr, nullptr);
+    MS_CHECK_TRUE(bias_primitive != nullptr, nullptr);
     auto bias = AddParameter(graph, oc_ * sizeof(float), {oc_}, kNumberTypeFloat32, name + "_bias");
     auto bias_add = graph->NewCNode({bias_primitive, input, bias});
     MS_CHECK_TRUE_MSG(bias_add != nullptr, nullptr, "create BiasAdd failed");

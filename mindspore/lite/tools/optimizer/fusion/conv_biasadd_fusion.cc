@@ -84,11 +84,11 @@ bool FuseBias(const lite::DataInfo &add_bias, const lite::DataInfo &conv_bias, s
 }  // namespace
 const BaseRef ConvBiasaddFusion::DefinePattern() const {
   auto is_conv = std::make_shared<CondVar>(IsConvExtendNode);
-  MS_CHECK_TRUE_RET(is_conv != nullptr, {});
+  MS_CHECK_TRUE(is_conv != nullptr, {});
   auto is_add = std::make_shared<CondVar>(IsAddNode);
-  MS_CHECK_TRUE_RET(is_add != nullptr, {});
+  MS_CHECK_TRUE(is_add != nullptr, {});
   auto is_const = std::make_shared<CondVar>(IsParamOrValueNodeWithData);
-  MS_CHECK_TRUE_RET(is_const != nullptr, {});
+  MS_CHECK_TRUE(is_const != nullptr, {});
   return VectorRef({is_add, is_conv, is_const});
 }
 
@@ -107,13 +107,13 @@ CNodePtr ConvBiasaddFusion::GetAddCnode(const AnfNodePtr &node) const {
 bool ConvBiasaddFusion::CheckCanFusion(const FuncGraphPtr &func_graph, const AnfNodePtr &node) const {
   MS_ASSERT(func_graph != nullptr);
   auto add_cnode = GetAddCnode(node);
-  MS_CHECK_TRUE_RET(add_cnode != nullptr, false);
+  MS_CHECK_TRUE(add_cnode != nullptr, false);
   auto prim_add = GetValueNode<PrimitivePtr>(add_cnode->input(0));
   MS_ASSERT(prim_add != nullptr);
   auto add_act_ptr = prim_add->GetAttr(ops::kActivationType);
   auto add_act = add_act_ptr == nullptr ? mindspore::NO_ACTIVATION
                                         : static_cast<mindspore::ActivationType>(GetValue<int64_t>(add_act_ptr));
-  MS_CHECK_TRUE_RET(add_cnode->size() == kInputSizeThree && add_cnode->input(1) != nullptr, false);
+  MS_CHECK_TRUE(add_cnode->size() == kInputSizeThree && add_cnode->input(1) != nullptr, false);
   auto conv_cnode = add_cnode->input(1)->cast<CNodePtr>();
   if (conv_cnode == nullptr || IsMarkedTrainOp(conv_cnode)) {
     return false;
@@ -205,7 +205,7 @@ int ConvBiasaddFusion::DoFuison(const FuncGraphPtr &func_graph, const AnfNodePtr
   }
   auto conv_new_bias =
     AddNewBiasNode(fusion_data.data(), func_graph, out_channel, static_cast<TypeId>(add_bias_info.data_type_));
-  MS_CHECK_TRUE_RET(conv_new_bias != nullptr, lite::RET_NULL_PTR);
+  MS_CHECK_TRUE(conv_new_bias != nullptr, lite::RET_NULL_PTR);
   conv_new_bias->set_name(add_cnode->input(kAddWeightIndex)->fullname_with_scope());
   auto manager = func_graph->manager();
   MS_ASSERT(manager != nullptr);

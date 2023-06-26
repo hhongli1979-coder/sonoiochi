@@ -24,9 +24,9 @@ namespace mindspore {
 namespace lite {
 PrimitiveCPtr CaffePowerParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
   auto prim = std::make_unique<ops::PowFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
-  MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(prim_c != nullptr, nullptr);
 
   const caffe::PowerParameter &powerParam = proto.power_param();
   float power = 1.0;
@@ -44,7 +44,7 @@ PrimitiveCPtr CaffePowerParser::Parse(const caffe::LayerParameter &proto, const 
     }
   }
   auto value_ptr = MakeValue(power);
-  MS_CHECK_TRUE_RET(value_ptr != nullptr, nullptr);
+  MS_CHECK_TRUE(value_ptr != nullptr, nullptr);
   (void)prim_c->AddAttr("power", value_ptr);
   prim->set_scale(scale);
   prim->set_shift(shift);

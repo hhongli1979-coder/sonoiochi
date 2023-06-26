@@ -308,12 +308,12 @@ int PropagateQuantParamPass::Propagate() {
 }
 
 int PropagateQuantParamPass::BackwardPerNode(const CNodePtr &post_cnode, const CNodePtr &cnode, size_t curr_index) {
-  MS_CHECK_TRUE_RET(post_cnode != nullptr, RET_ERROR);
-  MS_CHECK_TRUE_RET(cnode != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(post_cnode != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(cnode != nullptr, RET_ERROR);
   auto curr_quant_holder = GetCNodeQuantHolder(cnode);
-  MS_CHECK_TRUE_RET(curr_quant_holder != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(curr_quant_holder != nullptr, RET_ERROR);
   auto curr_output_quant_param = curr_quant_holder->get_output_quant_params();
-  MS_CHECK_TRUE_RET(!curr_output_quant_param.empty(), RET_ERROR);
+  MS_CHECK_TRUE(!curr_output_quant_param.empty(), RET_ERROR);
   if (CheckValidQuantParams(curr_output_quant_param.at(curr_index))) {
     return RET_OK;
   }
@@ -328,7 +328,7 @@ int PropagateQuantParamPass::BackwardPerNode(const CNodePtr &post_cnode, const C
   }
 
   auto post_quant_holder = GetCNodeQuantHolder(post_cnode);
-  MS_CHECK_TRUE_RET(post_quant_holder != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(post_quant_holder != nullptr, RET_ERROR);
   auto input_quant_params = post_quant_holder->get_input_quant_params();
   if (input_quant_params.size() <= input_index || !CheckValidQuantParams(input_quant_params.at(input_index))) {
     return RET_NOT_SUPPORT;

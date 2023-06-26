@@ -29,15 +29,15 @@ CNodePtr GeLUFusion::CreateGeLUNode(const FuncGraphPtr &func_graph, const AnfNod
                                     const EquivPtr &equiv) const {
   MS_ASSERT(func_graph != nullptr && node != nullptr && equiv != nullptr);
   auto gelu_prim = std::make_shared<ops::Activation>();
-  MS_CHECK_TRUE_RET(gelu_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(gelu_prim != nullptr, nullptr);
   auto gelu_prim_c = gelu_prim->GetPrim();
-  MS_CHECK_TRUE_RET(gelu_prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(gelu_prim_c != nullptr, nullptr);
   gelu_prim->set_activation_type(mindspore::GELU);
   gelu_prim->set_approximate(approximate_);
   auto input_node = utils::cast<AnfNodePtr>((*equiv)[input_]);
-  MS_CHECK_TRUE_RET(input_node != nullptr, nullptr);
+  MS_CHECK_TRUE(input_node != nullptr, nullptr);
   auto gelu_cnode = func_graph->NewCNode(gelu_prim_c, {input_node});
-  MS_CHECK_TRUE_RET(gelu_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(gelu_cnode != nullptr, nullptr);
   gelu_cnode->set_fullname_with_scope(node->fullname_with_scope() + "_gelu");
   if (node->abstract() != nullptr) {
     gelu_cnode->set_abstract(node->abstract()->Clone());

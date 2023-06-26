@@ -51,7 +51,7 @@ int SplitInt8CPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_quant_args.size(), 1);
   param->quant_arg_.in_args_.scale_ = static_cast<float>(in_quant_args.front().scale);
   param->quant_arg_.in_args_.zp_ = in_quant_args.front().zeroPoint;
-  MS_CHECK_TRUE_RET(static_cast<size_t>(param->num_split_) == this->out_tensors_.size(), RET_ERROR);
+  MS_CHECK_TRUE(static_cast<size_t>(param->num_split_) == this->out_tensors_.size(), RET_ERROR);
   for (int i = 0; i < param->num_split_; i++) {
     auto *out_tensor = out_tensors_.at(i);
     auto out_quant_args = out_tensor->quant_params();
@@ -104,7 +104,7 @@ int SplitInt8Run(void *cdata, int task_id, float, float) {
 int SplitInt8CPUKernel::Run() {
   auto in_tensor = in_tensors_.at(kInputIndex);
   input_ptr_ = reinterpret_cast<int8_t *>(in_tensor->MutableData());
-  MS_CHECK_TRUE_RET(static_cast<size_t>(param->num_split_) == this->out_tensors_.size(), RET_ERROR);
+  MS_CHECK_TRUE(static_cast<size_t>(param->num_split_) == this->out_tensors_.size(), RET_ERROR);
   CHECK_LESS_RETURN(static_cast<int>(output_ptr_.size()), param->num_split_);
   for (int i = 0; i < param->num_split_; i++) {
     CHECK_NULL_RETURN(out_tensors_.at(i)->data());

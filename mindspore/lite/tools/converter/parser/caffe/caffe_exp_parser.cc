@@ -25,7 +25,7 @@ namespace lite {
 PrimitiveCPtr CaffeExpParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
   auto prim = std::make_unique<ops::ExpFusion>();
 
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   const caffe::ExpParameter &exp_param = proto.exp_param();
   if (exp_param.has_base()) {
     prim->set_base(exp_param.base());

@@ -84,8 +84,8 @@ bool GroupDepthwiseOpConvertPass::Run(const FuncGraphPtr &graph) {
       MS_LOG(DEBUG) << "the weight's shape is dynamic.";
       return true;
     }
-    MS_CHECK_TRUE_RET(data_shape.size() == DIMENSION_4D, false);
-    MS_CHECK_TRUE_RET(weight_shape.size() == DIMENSION_4D, false);
+    MS_CHECK_TRUE(data_shape.size() == DIMENSION_4D, false);
+    MS_CHECK_TRUE(weight_shape.size() == DIMENSION_4D, false);
     if (data_shape[kNHWC_C] == 1 || data_shape[kNHWC_C] != weight_shape[kNHWC_C]) {
       conv2d_fusion->EraseAttr(ops::kIsDepthWise);
       conv2d_fusion->set_group(static_cast<int64_t>(data_shape[kNHWC_C]));

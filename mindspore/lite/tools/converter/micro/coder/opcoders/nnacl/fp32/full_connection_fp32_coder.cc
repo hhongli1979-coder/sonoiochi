@@ -38,7 +38,7 @@ int FullConnectionFP32Coder::Init() {
   params_.act_type_ = matmul_param->act_type_;
   params_.thread_num_ = matmul_param->op_parameter_.thread_num_;
 
-  MS_CHECK_TRUE_RET(input_tensors_.size() >= kBiasIndex, RET_ERROR);
+  MS_CHECK_TRUE(input_tensors_.size() >= kBiasIndex, "input size is invalid.");
   filter_tensor_ = input_tensors_.at(kWeightIndex);
   MS_CHECK_PTR(filter_tensor_);
   if (input_tensors_.size() == kInputSize2) {

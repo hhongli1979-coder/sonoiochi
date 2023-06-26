@@ -24,9 +24,9 @@ namespace mindspore {
 namespace lite {
 PrimitiveCPtr CaffeReduceParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
   auto prim = std::make_unique<ops::ReduceFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
-  MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(prim_c != nullptr, nullptr);
   prim->set_keep_dims(false);
   prim->set_reduce_to_end(true);
 
@@ -55,7 +55,7 @@ PrimitiveCPtr CaffeReduceParser::Parse(const caffe::LayerParameter &proto, const
     axes = std::vector<int>(1, 0);
   }
   auto value_ptr = MakeValue(axes);
-  MS_CHECK_TRUE_RET(value_ptr != nullptr, nullptr);
+  MS_CHECK_TRUE(value_ptr != nullptr, nullptr);
   (void)prim_c->AddAttr("axes", value_ptr);
 
   return prim->GetPrim();

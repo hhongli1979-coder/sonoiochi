@@ -22,13 +22,13 @@ namespace mindspore {
 namespace opt {
 const BaseRef QuantDtypeCastFusion::DefinePattern() const {
   input_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(input_ != nullptr, {});
+  MS_CHECK_TRUE(input_ != nullptr, {});
   auto is_dtype_cast_first = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimQuantDTypeCast>);
-  MS_CHECK_TRUE_RET(is_dtype_cast_first != nullptr, {});
+  MS_CHECK_TRUE(is_dtype_cast_first != nullptr, {});
   VectorRef first_cast_ref = VectorRef({is_dtype_cast_first, input_});
 
   auto is_dtype_cast_second = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimQuantDTypeCast>);
-  MS_CHECK_TRUE_RET(is_dtype_cast_second != nullptr, {});
+  MS_CHECK_TRUE(is_dtype_cast_second != nullptr, {});
   return VectorRef({is_dtype_cast_second, first_cast_ref});
 }
 
@@ -53,7 +53,7 @@ const AnfNodePtr QuantDtypeCastFusion::Process(const FuncGraphPtr &func_graph, c
   if (manager == nullptr) {
     manager = Manage(func_graph, true);
   }
-  MS_CHECK_TRUE_RET(manager != nullptr, nullptr);
+  MS_CHECK_TRUE(manager != nullptr, nullptr);
   auto node_users = manager->node_users()[cnode];
   auto input_node = utils::cast<AnfNodePtr>((*equiv)[input_]);
   for (auto &node_user : node_users) {
@@ -65,9 +65,9 @@ const AnfNodePtr QuantDtypeCastFusion::Process(const FuncGraphPtr &func_graph, c
 bool QuantDtypeCastFusion::CheckPattern(const FuncGraphPtr &func_graph, const EquivPtr &equiv,
                                         const AnfNodePtr &node) const {
   auto cnode = node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(cnode != nullptr, false);
+  MS_CHECK_TRUE(cnode != nullptr, false);
   auto first_cast_cnode = cnode->input(kInputIndexOne)->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(first_cast_cnode != nullptr, false);
+  MS_CHECK_TRUE(first_cast_cnode != nullptr, false);
   int first_src_dtype = kTypeUnknown;
   int first_dst_dtype = kTypeUnknown;
   int second_dst_dtype = kTypeUnknown;
@@ -75,16 +75,16 @@ bool QuantDtypeCastFusion::CheckPattern(const FuncGraphPtr &func_graph, const Eq
   // first cast node
   auto first_cast_primitive = GetValueNode<PrimitivePtr>(first_cast_cnode->input(0));
   auto src_dtype_value = first_cast_primitive->GetAttr("src_t");
-  MS_CHECK_TRUE_RET(src_dtype_value != nullptr, false);
+  MS_CHECK_TRUE(src_dtype_value != nullptr, false);
   auto dst_dtype_value = first_cast_primitive->GetAttr("dst_t");
-  MS_CHECK_TRUE_RET(dst_dtype_value != nullptr, false);
+  MS_CHECK_TRUE(dst_dtype_value != nullptr, false);
   first_src_dtype = GetValue<int64_t>(src_dtype_value);
   first_dst_dtype = GetValue<int64_t>(dst_dtype_value);
 
   // second cast node
   auto second_cast_primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   dst_dtype_value = second_cast_primitive->GetAttr("dst_t");
-  MS_CHECK_TRUE_RET(dst_dtype_value != nullptr, false);
+  MS_CHECK_TRUE(dst_dtype_value != nullptr, false);
   second_dst_dtype = GetValue<int64_t>(dst_dtype_value);
 
   bool check_dtype_matched = (first_src_dtype != kTypeUnknown && first_dst_dtype != kTypeUnknown &&

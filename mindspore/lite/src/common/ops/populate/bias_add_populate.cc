@@ -20,7 +20,7 @@ using mindspore::schema::PrimitiveType_BiasAdd;
 namespace mindspore {
 namespace lite {
 OpParameter *PopulateBiasAddParameter(const void *prim) {
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto *primitive = static_cast<const schema::Primitive *>(prim);
   auto *param = reinterpret_cast<ArithmeticParameter *>(malloc(sizeof(ArithmeticParameter)));
   if (param == nullptr) {

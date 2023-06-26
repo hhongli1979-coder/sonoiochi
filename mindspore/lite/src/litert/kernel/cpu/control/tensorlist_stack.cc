@@ -29,8 +29,8 @@ using mindspore::schema::PrimitiveType_TensorListStack;
 
 namespace mindspore::kernel {
 int TensorListStackCPUKernel::CheckParam() {
-  MS_CHECK_TRUE_RET(input0_ != nullptr, RET_NULL_PTR);
-  MS_CHECK_TRUE_RET(output0_ != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE(input0_ != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE(output0_ != nullptr, RET_NULL_PTR);
   if (num_element_ != -1 && input0_->ElementsNum() != num_element_) {
     MS_LOG(ERROR) << "in_tensors_.at(0).ElementsNum():[" << input0_->ElementsNum() << "] must be equal "
                   << "param.elements_num:[" << num_element_ << "]";
@@ -53,8 +53,8 @@ int TensorListStackCPUKernel::CheckParam() {
 int TensorListStackCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), DIMENSION_2D);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
-  MS_CHECK_TRUE_RET(in_tensors_.at(0) != nullptr, RET_NULL_PTR);
-  MS_CHECK_TRUE_RET(out_tensors_.at(0) != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE(in_tensors_.at(0) != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE(out_tensors_.at(0) != nullptr, RET_NULL_PTR);
   input0_ = reinterpret_cast<lite::TensorList *>(in_tensors_.at(0));
   output0_ = out_tensors_.at(0);
   return RET_OK;
@@ -70,14 +70,14 @@ bool TensorListStackCPUKernel::IsFullyDefined(const std::vector<int> &shape) con
 }
 
 int TensorListStackCPUKernel::MergeElementShape() {
-  MS_CHECK_TRUE_RET(input0_ != nullptr, RET_NULL_PTR);
-  MS_CHECK_TRUE_RET(in_tensors_.at(1) != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE(input0_ != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE(in_tensors_.at(1) != nullptr, RET_NULL_PTR);
   if (in_tensors_.at(1)->data_type() != kNumberTypeInt && in_tensors_.at(1)->data_type() != kNumberTypeInt32) {
     MS_LOG(ERROR) << "in_tensors_.at(1)->data_type():" << in_tensors_.at(1)->data_type() << " must be int";
     return RET_ERROR;
   }
   auto ele_shape_data = reinterpret_cast<int *>(in_tensors_.at(1)->data());
-  MS_CHECK_TRUE_RET(ele_shape_data != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE(ele_shape_data != nullptr, RET_NULL_PTR);
   output_shape_.clear();
   for (int i = 0; i < in_tensors_.at(1)->ElementsNum(); ++i) {
     output_shape_.push_back(ele_shape_data[i]);
@@ -95,7 +95,7 @@ int TensorListStackCPUKernel::MergeElementShape() {
   if (!IsFullyDefined(input0_->element_shape())) {
     for (int i = 0; i < input0_->ElementsNum(); ++i) {  // get tensorlist every tensor
       auto tensor_ele = input0_->GetTensor(i);
-      MS_CHECK_TRUE_RET(tensor_ele != nullptr, RET_NULL_PTR);
+      MS_CHECK_TRUE(tensor_ele != nullptr, RET_NULL_PTR);
       if (tensor_ele->data_type() != kTypeUnknown) {
         status = MergeSubShape(tensor_ele->shape());
         if (status == RET_ERROR) {
@@ -162,7 +162,7 @@ int TensorListStackCPUKernel::Run() {
     return RET_ERROR;
   }
   auto out_data = reinterpret_cast<char *>(output0_->data());
-  MS_CHECK_TRUE_RET(out_data != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE(out_data != nullptr, RET_NULL_PTR);
   dtype_ = input0_->tensors_data_type();
   auto unknown_type_offset = TypeUnknownSize * lite::DataTypeSize(dtype_);
 
@@ -175,7 +175,7 @@ int TensorListStackCPUKernel::Run() {
     if (in_ptr->data_type() != kTypeUnknown) {
       int data_size = in_ptr->ElementsNum() * lite::DataTypeSize(dtype_);
       auto in_data = in_ptr->data();
-      MS_CHECK_TRUE_RET(in_data != nullptr, RET_NULL_PTR);
+      MS_CHECK_TRUE(in_data != nullptr, RET_NULL_PTR);
       memcpy(out_data, in_data, data_size);
       out_data += data_size;
     } else {

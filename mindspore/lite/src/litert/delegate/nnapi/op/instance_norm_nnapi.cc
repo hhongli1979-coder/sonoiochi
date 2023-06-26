@@ -25,17 +25,17 @@ namespace lite {
 bool NNAPIInstanceNorm::IsSupport() { return true; }
 
 int NNAPIInstanceNorm::InitParams() {
-  MS_CHECK_TRUE_RET(in_tensors_.size() == kInputSize2, RET_ERROR);
+  MS_CHECK_TRUE(in_tensors_.size() == kInputSize2, RET_ERROR);
   auto scale_tensor = in_tensors_.at(1);
   auto bias_tensor = in_tensors_.at(2);
-  MS_CHECK_TRUE_RET(scale_tensor.IsConst() && bias_tensor.IsConst(), RET_ERROR);
-  MS_CHECK_TRUE_RET(
+  MS_CHECK_TRUE(scale_tensor.IsConst() && bias_tensor.IsConst(), RET_ERROR);
+  MS_CHECK_TRUE(
     scale_tensor.DataType() == DataType::kNumberTypeFloat32 && bias_tensor.DataType() == DataType::kNumberTypeFloat32,
     RET_ERROR);
   scale_ = *(reinterpret_cast<float *>(scale_tensor.MutableData()));
   bias_ = *(reinterpret_cast<float *>(bias_tensor.MutableData()));
   auto instance_norm = op_primitive_->value_as_InstanceNorm();
-  MS_CHECK_TRUE_RET(instance_norm != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(instance_norm != nullptr, RET_ERROR);
   epsilon_ = instance_norm->epsilon();
   return RET_OK;
 }

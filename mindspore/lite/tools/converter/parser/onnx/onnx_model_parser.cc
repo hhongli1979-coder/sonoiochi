@@ -69,7 +69,7 @@ int InsertConcatForMMCVModulatedDeformConv2d(const FuncGraphPtr &func_graph) {
     auto concat_prim = std::make_shared<ops::Concat>();
     concat_prim->set_axis(c_axis);
     auto concat_prim_c = concat_prim->GetPrim();
-    MS_CHECK_TRUE_RET(concat_prim_c != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(concat_prim_c != nullptr, RET_ERROR);
 
     auto concat_op = func_graph->NewCNode(concat_prim_c, {cnode->input(2), cnode->input(3)});
     // features, filter, offsets, bias(optional)
@@ -128,7 +128,7 @@ int Onnx2AnfAdjust(const std::set<FuncGraphPtr> &all_func_graphs, const converte
 ParameterPtr CreateConstParamter(const FuncGraphPtr &anf_graph, int val) {
   MS_ASSERT(anf_graph != nullptr);
   auto const_node = anf_graph->add_parameter();
-  MS_CHECK_TRUE_RET(const_node != nullptr, nullptr);
+  MS_CHECK_TRUE(const_node != nullptr, nullptr);
   auto const_abstract = CreateTensorAbstract({}, kNumberTypeInt32);
   if (const_abstract == nullptr) {
     MS_LOG(ERROR) << "Create tensor abstarct failed";
@@ -596,7 +596,7 @@ FuncGraphPtr OnnxModelParser::BuildBodyGraph(const onnx::NodeProto &loop_node, c
   return_tuple_cnode->set_inputs(return_new_inputs);
   auto body_graph_name = loop_node_name + "_body_graph";
   for (size_t j = 0; j < body_graph_inputs.size(); j++) {
-    MS_CHECK_TRUE_RET(body_graph_inputs[j] != nullptr, nullptr);
+    MS_CHECK_TRUE(body_graph_inputs[j] != nullptr, nullptr);
     auto body_input = body_graph_inputs[j]->cast<ParameterPtr>();
     MS_ASSERT(body_input != nullptr);
     body_input->set_name(body_graph_name + "_input_" + std::to_string(j) + "_parameter");
@@ -1334,7 +1334,7 @@ STATUS OnnxModelParser::AddTensorListStackNode(const AnfNodePtr &root_while_node
     }
     tensor_list_stack_prim->set_num_elements(-1);
     auto prim_c = tensor_list_stack_prim->GetPrim();
-    MS_CHECK_TRUE_RET(prim_c != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(prim_c != nullptr, RET_ERROR);
     auto stack_value_node = NewValueNode(prim_c);
     MS_CHECK_TRUE_MSG(stack_value_node != nullptr, RET_NULL_PTR, "create stack_value_node return nullptr");
     std::vector<AnfNodePtr> stack_inputs = {stack_value_node, while_output_node, stack_elem_node};

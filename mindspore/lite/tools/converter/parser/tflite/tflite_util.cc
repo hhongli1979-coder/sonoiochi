@@ -109,7 +109,7 @@ STATUS getPaddingParam(const std::unique_ptr<tflite::TensorT> &tensor, mindspore
   int padRight = 0;
   if (pad_mode == mindspore::PadMode::SAME) {
     auto shape = tensor->shape;
-    MS_CHECK_TRUE_RET(shape.size() == DIMENSION_4D, RET_ERROR);
+    MS_CHECK_TRUE(shape.size() == DIMENSION_4D, RET_ERROR);
     int H_input = shape.at(kNHWC_H);
     int W_input = shape.at(kNHWC_W);
     if (strideH == 0) {

@@ -29,7 +29,7 @@ constexpr auto kParallelNum = "parallel_num";
 
 PrimitiveCPtr OnnxMegatronAllReduceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<lite::MegatronAllReduce>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     if (onnx_node_attr.name() == kParallelNum) {
       prim->AddAttr(kParallelNum, MakeValue(onnx_node_attr.i()));
@@ -41,7 +41,7 @@ PrimitiveCPtr OnnxMegatronAllReduceParser::Parse(const onnx::GraphProto &onnx_gr
 PrimitiveCPtr OnnxMegatronLinearAllGatherParser::Parse(const onnx::GraphProto &onnx_graph,
                                                        const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<lite::MegatronLinearAllGather>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     if (onnx_node_attr.name() == kParallel) {
       bool parallel = onnx_node_attr.i() == 1;
@@ -54,14 +54,14 @@ PrimitiveCPtr OnnxMegatronLinearAllGatherParser::Parse(const onnx::GraphProto &o
 PrimitiveCPtr OnnxMegatronMakeViewlessTensorParser::Parse(const onnx::GraphProto &onnx_graph,
                                                           const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<lite::MegatronMakeViewlessTensor>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   return prim;
 }
 
 PrimitiveCPtr OnnxMegatronScaledMaskedSoftmaxParser::Parse(const onnx::GraphProto &onnx_graph,
                                                            const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<lite::MegatronScaledMaskedSoftmax>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     if (onnx_node_attr.name() == "scale") {
       prim->AddAttr(kAttrScales, MakeValue(onnx_node_attr.f()));
@@ -73,7 +73,7 @@ PrimitiveCPtr OnnxMegatronScaledMaskedSoftmaxParser::Parse(const onnx::GraphProt
 PrimitiveCPtr OnnxMegatronFusedLayerNormAffineParser::Parse(const onnx::GraphProto &onnx_graph,
                                                             const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::LayerNormFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "eps") {

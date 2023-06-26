@@ -214,7 +214,7 @@ int ConvolutionIm2ColBaseCPUKernel::MallocWeightBiasData() {
   auto filter_tensor = in_tensors_.at(kWeightIndex);
   int32_t in_channel = filter_tensor->Channel();
   int32_t out_channel = filter_tensor->Batch();
-  MS_CHECK_TRUE_RET(in_channel > 0 && out_channel > 0, RET_ERROR);
+  MS_CHECK_TRUE(in_channel > 0 && out_channel > 0, RET_ERROR);
   conv_param_->input_channel_ = in_channel;
   conv_param_->output_channel_ = out_channel;
   size_t oc_block_num = UP_ROUND(out_channel, oc_tile_);

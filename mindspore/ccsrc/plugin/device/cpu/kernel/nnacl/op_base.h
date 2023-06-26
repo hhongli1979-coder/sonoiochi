@@ -240,8 +240,8 @@
   } while (0)
 
 #if ENABLE_HIGH_PERFORMANCE
-#define NNACL_CHECK_TRUE_RET(value, errcode)
-#define NNACL_CHECK_TRUE_RET_VOID(value)
+#define NNACL_CHECK_TRUE(value, errcode)
+#define NNACL_CHECK_TRUE_RETURN_VOID(value)
 #define NNACL_CHECK_FALSE(value, errcode)
 #define NNACL_CHECK_INT_MUL_NOT_OVERFLOW(value1, value2, errcode)
 #define NNACL_CHECK_INT_ADD_NOT_OVERFLOW(value1, value2, errcode)
@@ -253,18 +253,18 @@
 #define NNACL_CHECK_NULL_RETURN_NULL(ptr)
 #define NNACL_CHECK_MALLOC_SIZE(val)
 #else
-#define NNACL_CHECK_TRUE_RET(value, errcode) \
-  do {                                       \
-    if (!(value)) {                          \
-      return errcode;                        \
-    }                                        \
-  } while (0)
-
-#define NNACL_CHECK_TRUE_RET_VOID(value) \
+#define NNACL_CHECK_TRUE(value, errcode) \
   do {                                   \
     if (!(value)) {                      \
-      return;                            \
+      return errcode;                    \
     }                                    \
+  } while (0)
+
+#define NNACL_CHECK_TRUE_RETURN_VOID(value) \
+  do {                                      \
+    if (!(value)) {                         \
+      return;                               \
+    }                                       \
   } while (0)
 
 // Check whether value is false, if not return 'errcode'
@@ -276,9 +276,9 @@
   } while (0)
 
 #define NNACL_CHECK_INT_MUL_NOT_OVERFLOW(value1, value2, errcode) \
-  NNACL_CHECK_TRUE_RET(!(INT_MUL_OVERFLOW(value1, value2)), errcode)
+  NNACL_CHECK_TRUE(!(INT_MUL_OVERFLOW(value1, value2)), errcode)
 #define NNACL_CHECK_INT_ADD_NOT_OVERFLOW(value1, value2, errcode) \
-  NNACL_CHECK_TRUE_RET(!(INT_ADD_OVERFLOW(value1, value2)), errcode)
+  NNACL_CHECK_TRUE(!(INT_ADD_OVERFLOW(value1, value2)), errcode)
 #define NNACL_CHECK_MALLOC_SIZE(malloc_size) \
   NNACL_CHECK_FALSE((malloc_size) > MALLOC_MAX_SIZE, NNACL_MALLOC_SIZE_INVALID)
 

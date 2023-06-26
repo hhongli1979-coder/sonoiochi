@@ -77,7 +77,7 @@ bool IsReduceSumNode(const EquivPtr &equiv, const VarPtr &input_prim, const VarP
   auto reduce_value = utils::cast<AnfNodePtr>((*equiv)[input_prim]);
   MS_ASSERT(reduce_value != nullptr);
   auto mean2_primitive = ops::GetOperator<ops::ReduceFusion>(reduce_value);
-  MS_CHECK_TRUE_RET(mean2_primitive != nullptr, false);
+  MS_CHECK_TRUE(mean2_primitive != nullptr, false);
   auto mean2_primitive_c = mean2_primitive->GetPrim();
   if (mean2_primitive_c->GetAttr(ops::kMode) == nullptr || mean2_primitive->get_mode() != mindspore::Reduce_Sum) {
     return false;
@@ -94,7 +94,7 @@ bool IsReduceMeanNode(const EquivPtr &equiv, const VarPtr &input_prim, const Var
   auto reduce_value = utils::cast<AnfNodePtr>((*equiv)[input_prim]);
   MS_ASSERT(reduce_value != nullptr);
   auto mean2_primitive = ops::GetOperator<ops::ReduceFusion>(reduce_value);
-  MS_CHECK_TRUE_RET(mean2_primitive != nullptr, false);
+  MS_CHECK_TRUE(mean2_primitive != nullptr, false);
   auto mean2_primitive_c = mean2_primitive->GetPrim();
   if (mean2_primitive_c->GetAttr(ops::kMode) == nullptr || mean2_primitive->get_mode() != mindspore::Reduce_Mean) {
     return false;
@@ -108,27 +108,27 @@ bool IsReduceMeanNode(const EquivPtr &equiv, const VarPtr &input_prim, const Var
 
 bool GroupNormFusion::Init() const {
   input_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(input_ != nullptr, false);
+  MS_CHECK_TRUE(input_ != nullptr, false);
   mean1_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(mean1_ != nullptr, false);
+  MS_CHECK_TRUE(mean1_ != nullptr, false);
   mean1_axis_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(mean1_axis_ != nullptr, false);
+  MS_CHECK_TRUE(mean1_axis_ != nullptr, false);
   sum1_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(sum1_ != nullptr, false);
+  MS_CHECK_TRUE(sum1_ != nullptr, false);
   sum1_axis_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(sum1_axis_ != nullptr, false);
+  MS_CHECK_TRUE(sum1_axis_ != nullptr, false);
   reshape1_axis_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(reshape1_axis_ != nullptr, false);
+  MS_CHECK_TRUE(reshape1_axis_ != nullptr, false);
   reshape2_axis_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(reshape2_axis_ != nullptr, false);
+  MS_CHECK_TRUE(reshape2_axis_ != nullptr, false);
   gamma_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(gamma_ != nullptr, false);
+  MS_CHECK_TRUE(gamma_ != nullptr, false);
   beta_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(beta_ != nullptr, false);
+  MS_CHECK_TRUE(beta_ != nullptr, false);
   epsilon_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(epsilon_ != nullptr, false);
+  MS_CHECK_TRUE(epsilon_ != nullptr, false);
   real_div_divider_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(real_div_divider_ != nullptr, false);
+  MS_CHECK_TRUE(real_div_divider_ != nullptr, false);
 
   return true;
 }
@@ -148,9 +148,9 @@ bool GroupNormFusion::CheckPattern(const FuncGraphPtr &func_graph, const EquivPt
     return false;
   }
   auto beta_param = beta_node->cast<ParameterPtr>()->default_param();
-  MS_CHECK_TRUE_RET(beta_param != nullptr, false);
+  MS_CHECK_TRUE(beta_param != nullptr, false);
   auto beta_tensor = beta_param->cast<tensor::TensorPtr>();
-  MS_CHECK_TRUE_RET(beta_tensor != nullptr, false);
+  MS_CHECK_TRUE(beta_tensor != nullptr, false);
   std::vector<int> beta_shape;
   (void)std::transform(beta_tensor->shape().begin(), beta_tensor->shape().end(), std::back_inserter(beta_shape),
                        [](int64_t val) { return static_cast<int>(val); });
@@ -161,9 +161,9 @@ bool GroupNormFusion::CheckPattern(const FuncGraphPtr &func_graph, const EquivPt
     return false;
   }
   auto gamma_param = gamma_node->cast<ParameterPtr>()->default_param();
-  MS_CHECK_TRUE_RET(gamma_param != nullptr, false);
+  MS_CHECK_TRUE(gamma_param != nullptr, false);
   auto gamma_tensor = gamma_param->cast<tensor::TensorPtr>();
-  MS_CHECK_TRUE_RET(gamma_tensor != nullptr, false);
+  MS_CHECK_TRUE(gamma_tensor != nullptr, false);
   std::vector<int> gamma_shape;
   (void)std::transform(gamma_tensor->shape().begin(), gamma_tensor->shape().end(), std::back_inserter(gamma_shape),
                        [](int64_t val) { return static_cast<int>(val); });
@@ -174,15 +174,15 @@ bool GroupNormFusion::CheckPattern(const FuncGraphPtr &func_graph, const EquivPt
     return false;
   }
   auto epsilon_value_node = epsilon_node->cast<ValueNodePtr>();
-  MS_CHECK_TRUE_RET(epsilon_value_node != nullptr, false);
+  MS_CHECK_TRUE(epsilon_value_node != nullptr, false);
   auto epsilon_value = epsilon_value_node->value();
-  MS_CHECK_TRUE_RET(epsilon_value != nullptr, false);
+  MS_CHECK_TRUE(epsilon_value != nullptr, false);
   if (!epsilon_value->isa<tensor::Tensor>()) {
     std::cout << "CheckPattern:epsilon_value_node not tensor" << std::endl;
     return false;
   }
   auto epsilon_tensor = epsilon_value->cast<tensor::TensorPtr>();
-  MS_CHECK_TRUE_RET(epsilon_tensor != nullptr, false);
+  MS_CHECK_TRUE(epsilon_tensor != nullptr, false);
   TypeId tensor_type = epsilon_tensor->Dtype()->type_id();
   if (!(tensor_type == TypeId::kNumberTypeFloat32) || (tensor_type == TypeId::kNumberTypeFloat)) {
     std::cout << "CheckPattern:epsilon_value_node not float" << std::endl;
@@ -212,7 +212,7 @@ bool GroupNormFusion::CheckPattern(const FuncGraphPtr &func_graph, const EquivPt
     return false;
   }
   if (lite::JudgeDynamicShape(epsilon_shape)) {
-    MS_CHECK_TRUE_RET(epsilon_tensor->data_c() != nullptr, false);
+    MS_CHECK_TRUE(epsilon_tensor->data_c() != nullptr, false);
     auto epsilon_data = reinterpret_cast<float *>(epsilon_tensor->data_c());
     *epsilon = epsilon_data[0];
   } else {
@@ -237,14 +237,14 @@ CNodePtr GroupNormFusion::CreateGroupNormNode(const FuncGraphPtr &func_graph, co
   PrimitiveCPtr primitive_c = nullptr;
 
   auto layer_norm_primitive = std::make_shared<ops::GroupNormFusion>();
-  MS_CHECK_TRUE_RET(layer_norm_primitive != nullptr, nullptr);
+  MS_CHECK_TRUE(layer_norm_primitive != nullptr, nullptr);
   layer_norm_primitive->Init(num_groups, epsilon, true);
   auto layer_norm_primitive_c = layer_norm_primitive->GetPrim();
-  MS_CHECK_TRUE_RET(layer_norm_primitive_c != nullptr, nullptr);
+  MS_CHECK_TRUE(layer_norm_primitive_c != nullptr, nullptr);
   primitive_c = layer_norm_primitive_c;
 
   auto value_node = NewValueNode(primitive_c);
-  MS_CHECK_TRUE_RET(value_node != nullptr, nullptr);
+  MS_CHECK_TRUE(value_node != nullptr, nullptr);
   std::vector<AnfNodePtr> new_node_inputs = {value_node};
   auto input_node = utils::cast<AnfNodePtr>((*equiv)[input_]);
   MS_ASSERT(input_node != nullptr);
@@ -283,7 +283,7 @@ const AnfNodePtr GroupNormFusion::Process(const FuncGraphPtr &func_graph, const 
     MS_LOG(DEBUG) << "create norm cnode failed";
     return nullptr;
   }
-  MS_CHECK_TRUE_RET(add2_cnode->abstract() != nullptr, nullptr);
+  MS_CHECK_TRUE(add2_cnode->abstract() != nullptr, nullptr);
   norm_cnode->set_abstract(add2_cnode->abstract()->Clone());
   norm_cnode->set_fullname_with_scope("group_norm_" + add2_cnode->fullname_with_scope());
   MS_LOG(DEBUG) << "group_norm_ node:" << norm_cnode->fullname_with_scope() << " fusion success";
@@ -297,38 +297,38 @@ const BaseRef GroupNormFusion::DefinePattern() const {
   }
 
   auto is_reshape1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimReshape>);
-  MS_CHECK_TRUE_RET(is_reshape1 != nullptr, {});
+  MS_CHECK_TRUE(is_reshape1 != nullptr, {});
   VectorRef reshape_ref1 = VectorRef({is_reshape1, input_, reshape1_axis_});
   VectorRef mean1_ref = VectorRef({mean1_, reshape_ref1, mean1_axis_});
   auto is_sub1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSubFusion>);
-  MS_CHECK_TRUE_RET(is_sub1 != nullptr, {});
+  MS_CHECK_TRUE(is_sub1 != nullptr, {});
   VectorRef sub1_ref = VectorRef({is_sub1, reshape_ref1, mean1_ref});
 
   auto is_sqare = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSquare>);
-  MS_CHECK_TRUE_RET(is_sqare != nullptr, {});
+  MS_CHECK_TRUE(is_sqare != nullptr, {});
   VectorRef square_ref = VectorRef({is_sqare, sub1_ref});
   VectorRef sum1_ref = VectorRef({sum1_, square_ref, sum1_axis_});
   auto is_realdiv1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimRealDiv>);
-  MS_CHECK_TRUE_RET(is_realdiv1 != nullptr, {});
+  MS_CHECK_TRUE(is_realdiv1 != nullptr, {});
   VectorRef realdiv1_ref = VectorRef({is_realdiv1, sum1_ref, real_div_divider_});
   auto is_add1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add1 != nullptr, {});
+  MS_CHECK_TRUE(is_add1 != nullptr, {});
   VectorRef add1_ref = VectorRef({is_add1, realdiv1_ref, epsilon_});
   auto is_sqrt = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSqrt>);
-  MS_CHECK_TRUE_RET(is_sqrt != nullptr, {});
+  MS_CHECK_TRUE(is_sqrt != nullptr, {});
   VectorRef sqrt_ref = VectorRef({is_sqrt, add1_ref});
   auto is_realdiv2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimRealDiv>);
-  MS_CHECK_TRUE_RET(is_realdiv2 != nullptr, {});
+  MS_CHECK_TRUE(is_realdiv2 != nullptr, {});
   VectorRef realdiv2_ref = VectorRef({is_realdiv2, sub1_ref, sqrt_ref});
 
   auto is_reshape2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimReshape>);
-  MS_CHECK_TRUE_RET(is_reshape2 != nullptr, {});
+  MS_CHECK_TRUE(is_reshape2 != nullptr, {});
   VectorRef reshape_ref2 = VectorRef({is_reshape2, realdiv2_ref, reshape2_axis_});
   auto is_mul1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul1 != nullptr, {});
+  MS_CHECK_TRUE(is_mul1 != nullptr, {});
   VectorRef mul1_ref = VectorRef({is_mul1, reshape_ref2, gamma_});
   auto is_add2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add2 != nullptr, {});
+  MS_CHECK_TRUE(is_add2 != nullptr, {});
   VectorRef add2_ref = VectorRef({is_add2, mul1_ref, beta_});
   return add2_ref;
 }

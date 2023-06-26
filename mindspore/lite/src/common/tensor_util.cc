@@ -74,7 +74,7 @@ void FreeOutTensorC(std::vector<TensorC *> *tensors_out, const std::shared_ptr<A
 }
 
 int Tensor2TensorC(const Tensor *src, TensorC *dst) {
-  MS_CHECK_TRUE_RET(src != nullptr && dst != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(src != nullptr && dst != nullptr, RET_ERROR);
   dst->format_ = static_cast<int>(src->format());
   dst->data_ = src->data();
   dst->data_type_ = src->data_type();
@@ -90,13 +90,13 @@ int Tensor2TensorC(const Tensor *src, TensorC *dst) {
 }
 
 int TensorC2Tensor(TensorC *src, Tensor *dst, std::shared_ptr<Allocator> allocator) {
-  MS_CHECK_TRUE_RET(src != nullptr && dst != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(src != nullptr && dst != nullptr, RET_ERROR);
   dst->set_format(static_cast<mindspore::Format>(src->format_));
   dst->set_data_type(static_cast<TypeId>(src->data_type_));  // get data during the runtime period
   dst->set_shape(std::vector<int>(src->shape_, src->shape_ + src->shape_size_));
   if (src->data_ != nullptr) {
     auto data = dst->MutableData();
-    MS_CHECK_TRUE_RET(data != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(data != nullptr, RET_ERROR);
     if (data == src->data_) {  // tensor
       dst->set_own_data(true);
       dst->set_category(CONST_TENSOR);
@@ -110,13 +110,13 @@ int TensorC2Tensor(TensorC *src, Tensor *dst, std::shared_ptr<Allocator> allocat
 
 int GenerateOutTensorC(const OpParameter *const parameter, const std::vector<lite::Tensor *> &outputs,
                        std::vector<TensorC *> *out_tensor_c) {
-  MS_CHECK_TRUE_RET(out_tensor_c != nullptr && parameter != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(out_tensor_c != nullptr && parameter != nullptr, RET_ERROR);
   if (parameter->type_ == mindspore::schema::PrimitiveType_TensorListFromTensor ||
       parameter->type_ == mindspore::schema::PrimitiveType_TensorListReserve ||
       parameter->type_ == mindspore::schema::PrimitiveType_TensorListSetItem) {
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
     // TensorListC ->TensorC
-    MS_CHECK_TRUE_RET(!outputs.empty() && outputs.front()->data_type() == TypeId::kObjectTypeTensorType, RET_ERROR);
+    MS_CHECK_TRUE(!outputs.empty() && outputs.front()->data_type() == TypeId::kObjectTypeTensorType, RET_ERROR);
     auto output = static_cast<TensorList *>(outputs[0]);
     TensorListC *tensor_list_c = output->ConvertToTensorListC();
     tensor_list_c->element_num_ = 0;
@@ -133,7 +133,7 @@ int GenerateOutTensorC(const OpParameter *const parameter, const std::vector<lit
 
 int GenerateInTensorC(const std::vector<lite::Tensor *> &inputs, std::vector<TensorC *> *in_tensor_c,
                       const std::shared_ptr<Allocator> &allocator) {
-  MS_CHECK_TRUE_RET(in_tensor_c != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(in_tensor_c != nullptr, RET_ERROR);
   int ret = RET_OK;
   for (auto input : inputs) {
     if (input->data_type() == kObjectTypeTensorType) {
@@ -374,21 +374,21 @@ bool NeedCastData(Tensor *dst_tensor, Tensor *src_tensor) {
 
 // support_fp16: current device and package support float16
 int CastConstTensorData(Tensor *tensor, TypeId dst_data_type, bool support_fp16) {
-  MS_CHECK_TRUE_RET(tensor != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE(tensor != nullptr, RET_NULL_PTR);
   if (tensor->data_type() != kNumberTypeFloat32 && tensor->data_type() != kNumberTypeFloat16) {
     return RET_OK;
   }
   if (dst_data_type != kNumberTypeFloat32 && dst_data_type != kNumberTypeFloat16) {
     return RET_OK;
   }
-  MS_CHECK_TRUE_RET(tensor->IsConst(), RET_ERROR);
+  MS_CHECK_TRUE(tensor->IsConst(), RET_ERROR);
   if (tensor->data_type() == dst_data_type) {
     return RET_OK;
   }
   auto origin_own_data = tensor->own_data();
   auto origin_dt = tensor->data_type();
   auto origin_data = tensor->data();
-  MS_CHECK_TRUE_RET(origin_data != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(origin_data != nullptr, RET_ERROR);
   tensor->set_data(nullptr);
   tensor->set_data_type(dst_data_type);
   auto ret = tensor->MallocData();
@@ -550,7 +550,7 @@ int SetTensorListTensorData(TensorList *dst_tensor_list, TensorList *src_tensor_
 }
 
 int TensorListC2TensorList(const TensorListC *src, TensorList *dst) {
-  MS_CHECK_TRUE_RET(src != nullptr && dst != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(src != nullptr && dst != nullptr, RET_ERROR);
   dst->set_data_type(static_cast<TypeId>(src->data_type_));
   dst->set_format(static_cast<mindspore::Format>(src->format_));
   dst->set_shape(std::vector<int>(1, src->element_num_));
@@ -603,7 +603,7 @@ Tensor *CreateTensorList(const std::vector<int> &shape, const Category &src_cate
   auto dst_tensor = new (std::nothrow) TensorList(shape, std::vector<int>(), src_category);
   // set tensor list datatype
   auto tensor_list = reinterpret_cast<TensorList *>(dst_tensor);
-  MS_CHECK_TRUE_RET(tensor_list != nullptr, nullptr);
+  MS_CHECK_TRUE(tensor_list != nullptr, nullptr);
   if (src_data != nullptr) {
     auto tensor_data_type = TypeId(reinterpret_cast<const int *>(src_data)[0]);
     tensor_list->set_tensors_data_type(tensor_data_type);

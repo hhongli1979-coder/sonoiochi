@@ -24,7 +24,7 @@ using mindspore::schema::PrimitiveType_MatMulFusion;
 namespace mindspore::lite::micro::nnacl {
 int MatMulFP16Coder::InitAShape() {
   std::vector<int> a_shape = input_tensor_->shape();
-  MS_CHECK_TRUE_MSG(a_shape.size() >= DIMENSION_2D, RET_ERROR, "A-metric tensor's shape is invalid.");
+  MS_CHECK_TRUE(a_shape.size() >= DIMENSION_2D, "A-metric tensor's shape is invalid.");
   int batch = 1;
   for (size_t i = 0; i < a_shape.size() - DIMENSION_2D; ++i) {
     batch *= a_shape.at(i);
@@ -39,7 +39,7 @@ int MatMulFP16Coder::InitAShape() {
 
 int MatMulFP16Coder::InitBShape() {
   std::vector<int> b_shape = filter_tensor_->shape();
-  MS_CHECK_TRUE_MSG(b_shape.size() >= DIMENSION_2D, RET_ERROR, "B-metric tensor's shape is invalid.");
+  MS_CHECK_TRUE(b_shape.size() >= DIMENSION_2D, "B-metric tensor's shape is invalid.");
   int batch = 1;
   for (size_t i = 0; i < b_shape.size() - DIMENSION_2D; ++i) {
     batch *= b_shape[i];
@@ -62,7 +62,7 @@ int MatMulFP16Coder::Prepare(CoderContext *const context) {
   params_.thread_num_ = matmul_param->op_parameter_.thread_num_;
   params_.a_transpose_ = matmul_param->a_transpose_;
   params_.b_transpose_ = matmul_param->b_transpose_;
-  MS_CHECK_TRUE_RET(input_tensors_.size() >= kBiasIndex, RET_ERROR);
+  MS_CHECK_TRUE(input_tensors_.size() >= kBiasIndex, "input size is invalid.");
   filter_tensor_ = input_tensors_.at(kWeightIndex);
   MS_CHECK_PTR(filter_tensor_);
   if (input_tensors_.size() == kInputSize2) {

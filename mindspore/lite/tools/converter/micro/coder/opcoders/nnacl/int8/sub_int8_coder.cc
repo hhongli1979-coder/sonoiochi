@@ -27,7 +27,7 @@ using mindspore::schema::PrimitiveType_SubFusion;
 
 namespace mindspore::lite::micro::nnacl {
 int SubInt8Coder::Prepare(CoderContext *const context) {
-  MS_CHECK_TRUE_RET(input_tensors_.size() == DIMENSION_2D, RET_ERROR);
+  MS_CHECK_TRUE(input_tensors_.size() == DIMENSION_2D, "input size is invalid.");
   input0 = input_tensors_.at(0);
   input1 = input_tensors_.at(1);
   MS_CHECK_PTR(input0);

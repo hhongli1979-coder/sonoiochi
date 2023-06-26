@@ -26,7 +26,7 @@ int MatMulNPUOp::IsSupport(const schema::Primitive *primitive, const std::vector
                            const std::vector<mindspore::MSTensor> &out_tensors) {
   CHECK_LESS_RETURN(in_tensors.size(), MATMUL_INPUT_SIZE - 1);
 
-  MS_CHECK_TRUE_RET(in_tensors.size() >= MATMUL_COMMON_DIM, RET_ERROR);
+  MS_CHECK_TRUE(in_tensors.size() >= MATMUL_COMMON_DIM, RET_ERROR);
   if (in_tensors.front().Shape().size() > MATMUL_COMMON_DIM || in_tensors.at(1).Shape().size() > MATMUL_COMMON_DIM) {
     // The size of each input dim should be less than 1024 in batchmatmul, whose input dim exceeds 2.
     bool is_exceed_dim = std::any_of(in_tensors.begin(), in_tensors.begin() + 1, [](const MSTensor &input) {

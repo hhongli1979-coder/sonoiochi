@@ -29,6 +29,7 @@
 #include "src/expression/expr.h"
 #include "src/tensor.h"
 #include "nnacl/op_base.h"
+#include "src/common/log_adapter.h"
 
 namespace mindspore {
 class NodeImpl;

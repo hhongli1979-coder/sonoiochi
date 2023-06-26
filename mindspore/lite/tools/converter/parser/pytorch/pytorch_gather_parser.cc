@@ -24,7 +24,7 @@ namespace lite {
 PrimitiveCPtr PytorchGatherParser::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices) {
   MS_ASSERT(torch_node != nullptr && input_indices != nullptr);
   auto prim = std::make_unique<ops::GatherD>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
 
   input_indices->resize(kInputSize1);

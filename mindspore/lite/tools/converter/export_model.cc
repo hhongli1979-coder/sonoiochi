@@ -48,7 +48,7 @@ void CloneGraphInputs(const FuncGraphPtr &origin, const FuncGraphPtr &mirror, No
   auto origin_inputs = origin->get_inputs();
   for (auto &input : origin_inputs) {
     auto mirror_input = mirror->add_parameter();
-    MS_CHECK_TRUE_RET_VOID(mirror_input != nullptr);
+    MS_CHECK_TRUE_RETURN_VOID(mirror_input != nullptr);
     if (input->abstract() != nullptr) {
       mirror_input->set_abstract(input->abstract()->Clone());
     }
@@ -77,7 +77,7 @@ bool CheckTupleGetItemSharedWeight(const AnfNodePtr &node, const FuncGraphManage
 AnfNodePtr CloneParameterAndValueNode(const CNodePtr &cnode, size_t index, const FuncGraphPtr &mirror_graph,
                                       const FuncGraphManagerPtr &manager, const std::shared_ptr<ConverterPara> &param) {
   MS_ASSERT(cnode != nullptr && mirror_graph != nullptr);
-  MS_CHECK_TRUE_RET(index < cnode->size(), nullptr);
+  MS_CHECK_TRUE(index < cnode->size(), nullptr);
   auto node = cnode->input(index);
   if (node == nullptr || utils::isa<mindspore::CNode>(node)) {
     MS_LOG(ERROR) << "this func cannot copy cnode.";
@@ -85,9 +85,9 @@ AnfNodePtr CloneParameterAndValueNode(const CNodePtr &cnode, size_t index, const
   }
   if (utils::isa<ValueNode>(node)) {
     auto value_node = node->cast<ValueNodePtr>();
-    MS_CHECK_TRUE_RET(value_node != nullptr, nullptr);
+    MS_CHECK_TRUE(value_node != nullptr, nullptr);
     auto value_ptr = value_node->value();
-    MS_CHECK_TRUE_RET(value_ptr != nullptr, nullptr);
+    MS_CHECK_TRUE(value_ptr != nullptr, nullptr);
     if (utils::isa<Monad>(value_ptr)) {
       std::shared_ptr<Monad> mirror_monad;
       if (utils::isa<UMonad>(value_ptr)) {
@@ -95,11 +95,11 @@ AnfNodePtr CloneParameterAndValueNode(const CNodePtr &cnode, size_t index, const
       } else {
         mirror_monad = std::make_shared<IOMonad>();
       }
-      MS_CHECK_TRUE_RET(mirror_monad != nullptr, nullptr);
+      MS_CHECK_TRUE(mirror_monad != nullptr, nullptr);
       auto monad_abs = mirror_monad->ToAbstract();
-      MS_CHECK_TRUE_RET(monad_abs != nullptr, nullptr);
+      MS_CHECK_TRUE(monad_abs != nullptr, nullptr);
       auto mirror_value_node = NewValueNode(mirror_monad);
-      MS_CHECK_TRUE_RET(mirror_value_node != nullptr, nullptr);
+      MS_CHECK_TRUE(mirror_value_node != nullptr, nullptr);
       mirror_value_node->set_abstract(monad_abs);
       return mirror_value_node;
     }
@@ -130,7 +130,7 @@ AnfNodePtr CloneParameterAndValueNode(const CNodePtr &cnode, size_t index, const
       std::make_shared<tensor::Tensor>(static_cast<TypeId>(data_info.data_type_), shape_vec, data_info.data_.size(),
                                        static_cast<TensorCompressionType>(data_info.compress_type_));
   }
-  MS_CHECK_TRUE_RET(tensor_info != nullptr, nullptr);
+  MS_CHECK_TRUE(tensor_info != nullptr, nullptr);
   if (!data_info.data_.empty()) {
     auto tensor_data = reinterpret_cast<uint8_t *>(tensor_info->data_c());
     if (tensor_data == nullptr || tensor_info->data().nbytes() < 0) {
@@ -144,7 +144,7 @@ AnfNodePtr CloneParameterAndValueNode(const CNodePtr &cnode, size_t index, const
   }
   tensor_info->set_quant_param(data_info.quant_params_);
   auto mirror_parameter = mirror_graph->add_parameter();
-  MS_CHECK_TRUE_RET(mirror_parameter != nullptr, nullptr);
+  MS_CHECK_TRUE(mirror_parameter != nullptr, nullptr);
 
   mirror_parameter->set_name(node->fullname_with_scope());
   mirror_parameter->set_default_param(tensor_info);
@@ -162,10 +162,10 @@ PrimitivePtr ClonePrimitive(const CNodePtr &cnode) {
   auto op_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
   if (op_primc_fns.find(origin_prim->name()) != op_primc_fns.end()) {
     prim = op_primc_fns[origin_prim->name()]();
-    MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+    MS_CHECK_TRUE(prim != nullptr, nullptr);
   } else {
     prim = std::make_shared<PrimitiveC>(origin_prim->name());
-    MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+    MS_CHECK_TRUE(prim != nullptr, nullptr);
     prim->set_instance_name(origin_prim->name());
   }
   prim->SetAttrs(origin_prim->attrs());
@@ -187,7 +187,7 @@ FuncGraphPtr CloneFuncGraph(const FuncGraphPtr &graph, const std::shared_ptr<Con
     return cloned_func_graph_iter->second;
   }
   auto mirror_graph = std::make_shared<FuncGraph>();
-  MS_CHECK_TRUE_RET(mirror_graph != nullptr, nullptr);
+  MS_CHECK_TRUE(mirror_graph != nullptr, nullptr);
   auto ret = cloned_func_graph->emplace(graph, mirror_graph);
   if (!ret.second) {
     MS_LOG(ERROR) << "emplace mirror graph into map failed.";
@@ -199,7 +199,7 @@ FuncGraphPtr CloneFuncGraph(const FuncGraphPtr &graph, const std::shared_ptr<Con
   CloneGraphInputs(graph, mirror_graph, &origin_nodes, &mirror_nodes);
   auto node_list = TopoSort(graph->get_return());
   auto manager = graph->manager();
-  MS_CHECK_TRUE_RET(manager != nullptr, nullptr);
+  MS_CHECK_TRUE(manager != nullptr, nullptr);
   for (auto &node : node_list) {
     if (!utils::isa<mindspore::CNode>(node)) {
       continue;
@@ -213,7 +213,7 @@ FuncGraphPtr CloneFuncGraph(const FuncGraphPtr &graph, const std::shared_ptr<Con
     }
     for (size_t i = begin_index; i < cnode->size(); ++i) {
       auto origin_input = cnode->input(i);
-      MS_CHECK_TRUE_RET(origin_input != nullptr, nullptr);
+      MS_CHECK_TRUE(origin_input != nullptr, nullptr);
       AnfNodePtr mirror_input = nullptr;
       auto value = origin_nodes[origin_input->fullname_with_scope()];
       auto iter = std::find(value.begin(), value.end(), origin_input);
@@ -223,7 +223,7 @@ FuncGraphPtr CloneFuncGraph(const FuncGraphPtr &graph, const std::shared_ptr<Con
       if (mirror_input == nullptr) {
         if (IsValueNode<FuncGraph>(origin_input)) {
           auto sub_func_graph = GetValueNode<FuncGraphPtr>(origin_input);
-          MS_CHECK_TRUE_RET(sub_func_graph != nullptr, nullptr);
+          MS_CHECK_TRUE(sub_func_graph != nullptr, nullptr);
           auto mirror_sub_graph = CloneFuncGraph(sub_func_graph, param, cloned_func_graph);
           mirror_input = NewValueNode(mirror_sub_graph);
         } else {
@@ -240,10 +240,10 @@ FuncGraphPtr CloneFuncGraph(const FuncGraphPtr &graph, const std::shared_ptr<Con
     }
     auto mirror_cnode =
       mirror_prim == nullptr ? mirror_graph->NewCNode(node_inputs) : mirror_graph->NewCNode(mirror_prim, node_inputs);
-    MS_CHECK_TRUE_RET(mirror_cnode != nullptr, nullptr);
+    MS_CHECK_TRUE(mirror_cnode != nullptr, nullptr);
     mirror_cnode->set_fullname_with_scope(cnode->fullname_with_scope());
     auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
-    MS_CHECK_TRUE_RET(primitive != nullptr, nullptr);
+    MS_CHECK_TRUE(primitive != nullptr, nullptr);
     auto quant_type_valueptr = primitive->GetAttr(quant::kQuantType);
     if (quant_type_valueptr != nullptr) {
       mirror_cnode->AddAttr(quant::kQuantType, quant_type_valueptr);
@@ -270,7 +270,7 @@ STATUS ExportModel(const FuncGraphPtr &graph, const std::shared_ptr<ConverterPar
     return RET_ERROR;
   }
   auto manager = Manage(mirror_graph, true);
-  MS_CHECK_TRUE_RET(manager != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(manager != nullptr, RET_ERROR);
   std::set<FuncGraphPtr> all_func_graphs;
   GetAllFuncGraph(mirror_graph, &all_func_graphs);
   for (auto &func_graph : all_func_graphs) {

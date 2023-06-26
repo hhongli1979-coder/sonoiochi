@@ -31,21 +31,21 @@
 namespace mindspore::opt {
 VectorRef MulAddFusion::DefineMulFirstPattern() const {
   auto is_mul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul != nullptr, {});
+  MS_CHECK_TRUE(is_mul != nullptr, {});
   auto is_add = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add != nullptr, {});
+  MS_CHECK_TRUE(is_add != nullptr, {});
   auto is_const = std::make_shared<CondVar>(IsParamOrValueNodeWithData);
-  MS_CHECK_TRUE_RET(is_const != nullptr, {});
+  MS_CHECK_TRUE(is_const != nullptr, {});
   return VectorRef({is_add, is_mul, is_const});
 }
 
 VectorRef MulAddFusion::DefineMulSecondPattern() const {
   auto is_mul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul != nullptr, {});
+  MS_CHECK_TRUE(is_mul != nullptr, {});
   auto is_const = std::make_shared<CondVar>(IsParamOrValueNodeWithData);
-  MS_CHECK_TRUE_RET(is_const != nullptr, {});
+  MS_CHECK_TRUE(is_const != nullptr, {});
   auto is_add = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add != nullptr, {});
+  MS_CHECK_TRUE(is_add != nullptr, {});
   return VectorRef({is_add, is_const, is_mul});
 }
 
@@ -57,7 +57,7 @@ std::unordered_map<std::string, VectorRef> MulAddFusion::DefinePatterns() const 
 }
 
 bool MulAddFusion::CheckAddNode(const mindspore::CNodePtr &cnode) const {
-  MS_CHECK_TRUE_RET(cnode != nullptr, false);
+  MS_CHECK_TRUE(cnode != nullptr, false);
   if (cnode->size() != kInputSizeThree) {
     MS_LOG(DEBUG) << "Add op is null or has error input size";
     return false;
@@ -66,13 +66,13 @@ bool MulAddFusion::CheckAddNode(const mindspore::CNodePtr &cnode) const {
     return false;
   }
   auto add_primitive = ops::GetOperator<ops::AddFusion>(cnode->input(0));
-  MS_CHECK_TRUE_RET(add_primitive != nullptr, false);
+  MS_CHECK_TRUE(add_primitive != nullptr, false);
   auto add_primitive_c = add_primitive->GetPrim();
-  MS_CHECK_TRUE_RET(add_primitive_c != nullptr, false);
+  MS_CHECK_TRUE(add_primitive_c != nullptr, false);
   auto quant_attr = add_primitive_c->GetAttr("quant_params");
   if (quant_attr != nullptr) {
     auto quant_param_holder = quant_attr->cast<lite::QuantParamHolderPtr>();
-    MS_CHECK_TRUE_RET(quant_param_holder != nullptr, false);
+    MS_CHECK_TRUE(quant_param_holder != nullptr, false);
     auto quant_params = quant_param_holder->get_input_quant_params();
     bool is_quant = std::any_of(quant_params.begin(), quant_params.end(), [](std::vector<schema::QuantParamT> &params) {
       return !params.empty() && params.front().inited;
@@ -97,7 +97,7 @@ bool MulAddFusion::CheckAddNode(const mindspore::CNodePtr &cnode) const {
 
 bool MulAddFusion::CheckMulNode(const mindspore::FuncGraphPtr &func_graph, const mindspore::CNodePtr &cnode) const {
   MS_ASSERT(func_graph != nullptr);
-  MS_CHECK_TRUE_RET(cnode != nullptr, false);
+  MS_CHECK_TRUE(cnode != nullptr, false);
   if (IsMultiOutputTensors(func_graph, cnode)) {
     MS_LOG(DEBUG) << "Mul op has multi-output";
     return false;
@@ -106,13 +106,13 @@ bool MulAddFusion::CheckMulNode(const mindspore::FuncGraphPtr &func_graph, const
     return false;
   }
   auto mul_primitive = ops::GetOperator<ops::MulFusion>(cnode->input(0));
-  MS_CHECK_TRUE_RET(mul_primitive != nullptr, false);
+  MS_CHECK_TRUE(mul_primitive != nullptr, false);
   auto mul_primitive_c = mul_primitive->GetPrim();
-  MS_CHECK_TRUE_RET(mul_primitive_c != nullptr, false);
+  MS_CHECK_TRUE(mul_primitive_c != nullptr, false);
   auto quant_attr = mul_primitive_c->GetAttr("quant_params");
   if (quant_attr != nullptr) {
     auto quant_param_holder = quant_attr->cast<lite::QuantParamHolderPtr>();
-    MS_CHECK_TRUE_RET(quant_param_holder != nullptr, false);
+    MS_CHECK_TRUE(quant_param_holder != nullptr, false);
     auto quant_params = quant_param_holder->get_input_quant_params();
     bool is_quant = std::any_of(quant_params.begin(), quant_params.end(), [](std::vector<schema::QuantParamT> &params) {
       return !params.empty() && params.front().inited;
@@ -135,7 +135,7 @@ bool MulAddFusion::CheckMulNode(const mindspore::FuncGraphPtr &func_graph, const
 }
 
 bool MulAddFusion::AdjustScaleBiasTensorShape(size_t *axis_offset) const {
-  MS_CHECK_TRUE_RET(axis_offset != nullptr, false);
+  MS_CHECK_TRUE(axis_offset != nullptr, false);
   auto scale_shape = scale_tensor_->shape_c();
   if (mul_input_shape_ == scale_shape) {
     return true;
@@ -159,15 +159,15 @@ bool MulAddFusion::AdjustScaleBiasTensorShape(size_t *axis_offset) const {
 
   // set shape for abstract
   auto mul_abstract = mul_const_anode_->abstract();
-  MS_CHECK_TRUE_RET(mul_abstract != nullptr, false);
+  MS_CHECK_TRUE(mul_abstract != nullptr, false);
   auto new_shape = std::make_shared<abstract::Shape>(scale_shape);
-  MS_CHECK_TRUE_RET(new_shape != nullptr, false);
+  MS_CHECK_TRUE(new_shape != nullptr, false);
   mul_abstract->set_shape(new_shape);
 
   auto add_abstract = add_const_anode_->abstract();
-  MS_CHECK_TRUE_RET(add_abstract != nullptr, false);
+  MS_CHECK_TRUE(add_abstract != nullptr, false);
   auto new_add_shape = std::make_shared<abstract::Shape>(scale_shape);
-  MS_CHECK_TRUE_RET(new_add_shape != nullptr, false);
+  MS_CHECK_TRUE(new_add_shape != nullptr, false);
   add_abstract->set_shape(new_add_shape);
   return true;
 }
@@ -203,7 +203,7 @@ bool MulAddFusion::MulInputAnodeIsInferred(const AnfNodePtr &mul_input_anode) co
   auto mul_input_cnode = mul_input_anode->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(mul_input_cnode);
   auto prim = GetValueNode<PrimitivePtr>(mul_input_cnode->input(0));
-  MS_CHECK_TRUE_RET(prim != nullptr, false);
+  MS_CHECK_TRUE(prim != nullptr, false);
   auto is_inferred = prim->GetAttr(kInferDone) != nullptr && GetValue<bool>(prim->GetAttr(kInferDone));
   return is_inferred;
 }
@@ -234,7 +234,7 @@ AnfNodePtr MulAddFusion::Process(const std::string &pattern_name, const mindspor
 
   auto mul_node = utils::isa<CNodePtr>(add_cnode->input(SECOND_INPUT)) ? add_cnode->input(SECOND_INPUT)
                                                                        : add_cnode->input(THIRD_INPUT);
-  MS_CHECK_TRUE_RET(mul_node != nullptr, nullptr);
+  MS_CHECK_TRUE(mul_node != nullptr, nullptr);
   auto mul_cnode = mul_node->cast<CNodePtr>();
   if (!CheckMulNode(func_graph, mul_cnode)) {
     MS_LOG(DEBUG) << "Mul op is not suit for mul-add-fusion: " << mul_cnode->fullname_with_scope();
@@ -244,7 +244,7 @@ AnfNodePtr MulAddFusion::Process(const std::string &pattern_name, const mindspor
   auto mul_input_anode = mul_cnode->input(SECOND_INPUT);
   if (utils::isa<ParameterPtr>(mul_input_anode)) {
     auto param_node = mul_input_anode->cast<ParameterPtr>();
-    MS_CHECK_TRUE_RET(param_node != nullptr, nullptr);
+    MS_CHECK_TRUE(param_node != nullptr, nullptr);
     mul_const_anode_ = param_node->has_default() ? mul_input_anode : mul_cnode->input(THIRD_INPUT);
     mul_input_anode = param_node->has_default() ? mul_cnode->input(THIRD_INPUT) : mul_input_anode;
   } else if (utils::isa<CNodePtr>(mul_input_anode)) {
@@ -252,12 +252,12 @@ AnfNodePtr MulAddFusion::Process(const std::string &pattern_name, const mindspor
   }
   size_t add_const_idx = utils::isa<CNodePtr>(add_cnode->input(SECOND_INPUT)) ? THIRD_INPUT : SECOND_INPUT;
   add_const_anode_ = add_cnode->input(add_const_idx);
-  MS_CHECK_TRUE_RET(mul_const_anode_ != nullptr && add_const_anode_ != nullptr, nullptr);
+  MS_CHECK_TRUE(mul_const_anode_ != nullptr && add_const_anode_ != nullptr, nullptr);
   bias_tensor_ = GetTensorInfo(add_const_anode_);
   scale_tensor_ = GetTensorInfo(mul_const_anode_);
-  MS_CHECK_TRUE_RET(bias_tensor_ != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(scale_tensor_ != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(mul_input_anode != nullptr, nullptr);
+  MS_CHECK_TRUE(bias_tensor_ != nullptr, nullptr);
+  MS_CHECK_TRUE(scale_tensor_ != nullptr, nullptr);
+  MS_CHECK_TRUE(mul_input_anode != nullptr, nullptr);
   if (mul_input_anode->isa<CNode>()) {
     if (!MulInputAnodeIsInferred(mul_input_anode)) {
       MS_LOG(DEBUG) << "mul_input_anode is not inferred, don't perform the ScaleInputShapeValid method.";
@@ -281,7 +281,7 @@ AnfNodePtr MulAddFusion::Process(const std::string &pattern_name, const mindspor
   }
   scale_primitive->set_activation_type(scale_act_type_);
   auto scale_primitive_c = scale_primitive->GetPrim();
-  MS_CHECK_TRUE_RET(scale_primitive_c != nullptr, nullptr);
+  MS_CHECK_TRUE(scale_primitive_c != nullptr, nullptr);
   if (INT_ADD_OVERFLOW_THRESHOLD(bias_tensor_->shape_c().size(), axis_offset, SIZE_MAX)) {
     MS_LOG(ERROR) << "Add overflow: " << bias_tensor_->shape_c().size() << " + " << axis_offset;
     return nullptr;

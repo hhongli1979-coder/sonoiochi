@@ -77,7 +77,7 @@ bool IsReduceNode(const EquivPtr &equiv, const VarPtr &input_prim, const VarPtr 
   auto reduce_value = utils::cast<AnfNodePtr>((*equiv)[input_prim]);
   MS_ASSERT(reduce_value != nullptr);
   auto mean2_primitive = ops::GetOperator<ops::ReduceFusion>(reduce_value);
-  MS_CHECK_TRUE_RET(mean2_primitive != nullptr, false);
+  MS_CHECK_TRUE(mean2_primitive != nullptr, false);
   auto mean2_primitive_c = mean2_primitive->GetPrim();
   if (mean2_primitive_c->GetAttr(ops::kMode) == nullptr || mean2_primitive->get_mode() != mindspore::Reduce_Mean) {
     return false;
@@ -91,21 +91,21 @@ bool IsReduceNode(const EquivPtr &equiv, const VarPtr &input_prim, const VarPtr 
 
 bool NormFusion::Init() const {
   input_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(input_ != nullptr, false);
+  MS_CHECK_TRUE(input_ != nullptr, false);
   mean1_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(mean1_ != nullptr, false);
+  MS_CHECK_TRUE(mean1_ != nullptr, false);
   mean1_axes_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(mean1_axes_ != nullptr, false);
+  MS_CHECK_TRUE(mean1_axes_ != nullptr, false);
   mean2_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(mean2_ != nullptr, false);
+  MS_CHECK_TRUE(mean2_ != nullptr, false);
   mean2_axes_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(mean2_axes_ != nullptr, false);
+  MS_CHECK_TRUE(mean2_axes_ != nullptr, false);
   gamma_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(gamma_ != nullptr, false);
+  MS_CHECK_TRUE(gamma_ != nullptr, false);
   beta_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(beta_ != nullptr, false);
+  MS_CHECK_TRUE(beta_ != nullptr, false);
   epsilon_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(epsilon_ != nullptr, false);
+  MS_CHECK_TRUE(epsilon_ != nullptr, false);
   return true;
 }
 
@@ -117,23 +117,23 @@ CNodePtr NormFusion::CreateNormNode(const FuncGraphPtr &func_graph, const EquivP
   PrimitiveCPtr primitive_c = nullptr;
   if (type == schema::PrimitiveType_LayerNormFusion) {
     auto layer_norm_primitive = std::make_shared<ops::LayerNormFusion>();
-    MS_CHECK_TRUE_RET(layer_norm_primitive != nullptr, nullptr);
+    MS_CHECK_TRUE(layer_norm_primitive != nullptr, nullptr);
     layer_norm_primitive->Init(begin_norm_axis, begin_params_axis, epsilon, true);
     auto layer_norm_primitive_c = layer_norm_primitive->GetPrim();
-    MS_CHECK_TRUE_RET(layer_norm_primitive_c != nullptr, nullptr);
+    MS_CHECK_TRUE(layer_norm_primitive_c != nullptr, nullptr);
     primitive_c = layer_norm_primitive_c;
   } else if (type == schema::PrimitiveType_InstanceNorm) {
     auto instance_norm_primitive = std::make_shared<ops::InstanceNorm>();
-    MS_CHECK_TRUE_RET(instance_norm_primitive != nullptr, nullptr);
+    MS_CHECK_TRUE(instance_norm_primitive != nullptr, nullptr);
     auto instance_norm_primitive_c = instance_norm_primitive->GetPrim();
-    MS_CHECK_TRUE_RET(instance_norm_primitive_c != nullptr, nullptr);
+    MS_CHECK_TRUE(instance_norm_primitive_c != nullptr, nullptr);
     instance_norm_primitive->Init(epsilon);
     primitive_c = instance_norm_primitive_c;
   } else {
     return nullptr;
   }
   auto value_node = NewValueNode(primitive_c);
-  MS_CHECK_TRUE_RET(value_node != nullptr, nullptr);
+  MS_CHECK_TRUE(value_node != nullptr, nullptr);
   std::vector<AnfNodePtr> new_node_inputs = {value_node};
   auto input_node = utils::cast<AnfNodePtr>((*equiv)[input_]);
   MS_ASSERT(input_node != nullptr);
@@ -222,9 +222,9 @@ bool NormFusion::CheckPattern(const FuncGraphPtr &func_graph, const EquivPtr &eq
     return false;
   }
   auto beta_param = beta_node->cast<ParameterPtr>()->default_param();
-  MS_CHECK_TRUE_RET(beta_param != nullptr, false);
+  MS_CHECK_TRUE(beta_param != nullptr, false);
   auto beta_tensor = beta_param->cast<tensor::TensorPtr>();
-  MS_CHECK_TRUE_RET(beta_tensor != nullptr, false);
+  MS_CHECK_TRUE(beta_tensor != nullptr, false);
   std::vector<int> beta_shape;
   std::transform(beta_tensor->shape().begin(), beta_tensor->shape().end(), std::back_inserter(beta_shape),
                  [](int64_t val) { return static_cast<int>(val); });
@@ -235,9 +235,9 @@ bool NormFusion::CheckPattern(const FuncGraphPtr &func_graph, const EquivPtr &eq
     return false;
   }
   auto gamma_param = gamma_node->cast<ParameterPtr>()->default_param();
-  MS_CHECK_TRUE_RET(gamma_param != nullptr, false);
+  MS_CHECK_TRUE(gamma_param != nullptr, false);
   auto gamma_tensor = gamma_param->cast<tensor::TensorPtr>();
-  MS_CHECK_TRUE_RET(gamma_tensor != nullptr, false);
+  MS_CHECK_TRUE(gamma_tensor != nullptr, false);
   std::vector<int> gamma_shape;
   std::transform(gamma_tensor->shape().begin(), gamma_tensor->shape().end(), std::back_inserter(gamma_shape),
                  [](int64_t val) { return static_cast<int>(val); });
@@ -248,9 +248,9 @@ bool NormFusion::CheckPattern(const FuncGraphPtr &func_graph, const EquivPtr &eq
     return false;
   }
   auto epsilon_param = epsilon_node->cast<ParameterPtr>()->default_param();
-  MS_CHECK_TRUE_RET(epsilon_param != nullptr, false);
+  MS_CHECK_TRUE(epsilon_param != nullptr, false);
   auto epsilon_tensor = epsilon_param->cast<tensor::TensorPtr>();
-  MS_CHECK_TRUE_RET(epsilon_tensor != nullptr, false);
+  MS_CHECK_TRUE(epsilon_tensor != nullptr, false);
   auto epsilon_shape = epsilon_tensor->shape();
   // mean2
   std::vector<int> mean2_axes;
@@ -275,7 +275,7 @@ bool NormFusion::CheckPattern(const FuncGraphPtr &func_graph, const EquivPtr &eq
     return false;
   }
   if (lite::JudgeDynamicShape(epsilon_shape)) {
-    MS_CHECK_TRUE_RET(epsilon_tensor->data_c() != nullptr, false);
+    MS_CHECK_TRUE(epsilon_tensor->data_c() != nullptr, false);
     auto epsilon_data = reinterpret_cast<float *>(epsilon_tensor->data_c());
     *epsilon = epsilon_data[0];
   } else {
@@ -481,7 +481,7 @@ const AnfNodePtr NormFusion::Process(const FuncGraphPtr &func_graph, const AnfNo
     MS_LOG(DEBUG) << "create norm cnode failed";
     return nullptr;
   }
-  MS_CHECK_TRUE_RET(add2_cnode->abstract() != nullptr, nullptr);
+  MS_CHECK_TRUE(add2_cnode->abstract() != nullptr, nullptr);
   norm_cnode->set_abstract(add2_cnode->abstract()->Clone());
   if (type == schema::PrimitiveType_LayerNormFusion) {
     norm_cnode->set_fullname_with_scope("layer_norm_" + add2_cnode->fullname_with_scope());
@@ -500,29 +500,29 @@ const BaseRef TfNormFusion::DefinePattern() const {
   }
   VectorRef mean1_ref = VectorRef({mean1_, input_, mean1_axes_});
   auto is_squared_diffference = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSquaredDifference>);
-  MS_CHECK_TRUE_RET(is_squared_diffference != nullptr, {});
+  MS_CHECK_TRUE(is_squared_diffference != nullptr, {});
   VectorRef squared_diffference1_ref = VectorRef({is_squared_diffference, input_, mean1_ref});
   VectorRef mean2_ref = VectorRef({mean2_, squared_diffference1_ref, mean2_axes_});
   auto is_add1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add1 != nullptr, {});
+  MS_CHECK_TRUE(is_add1 != nullptr, {});
   VectorRef add1_ref = VectorRef({is_add1, mean2_ref, epsilon_});
   auto is_rsqrt = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimRsqrt>);
-  MS_CHECK_TRUE_RET(is_rsqrt != nullptr, {});
+  MS_CHECK_TRUE(is_rsqrt != nullptr, {});
   VectorRef rsqrt1_ref = VectorRef({is_rsqrt, add1_ref});
   auto is_mul2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul2 != nullptr, {});
+  MS_CHECK_TRUE(is_mul2 != nullptr, {});
   VectorRef mul2_ref = VectorRef({is_mul2, rsqrt1_ref, gamma_});
   auto is_mul1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul1 != nullptr, {});
+  MS_CHECK_TRUE(is_mul1 != nullptr, {});
   VectorRef mul1_ref = VectorRef({is_mul1, input_, mul2_ref});
   auto is_mul3 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul3 != nullptr, {});
+  MS_CHECK_TRUE(is_mul3 != nullptr, {});
   VectorRef mul3_ref = VectorRef({is_mul3, mean1_ref, mul2_ref});
   auto is_sub = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSubFusion>);
-  MS_CHECK_TRUE_RET(is_sub != nullptr, {});
+  MS_CHECK_TRUE(is_sub != nullptr, {});
   VectorRef sub1_ref = VectorRef({is_sub, beta_, mul3_ref});
   auto is_add2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add2 != nullptr, {});
+  MS_CHECK_TRUE(is_add2 != nullptr, {});
   VectorRef add2_ref = VectorRef({is_add2, mul1_ref, sub1_ref});
   return add2_ref;
 }
@@ -534,31 +534,31 @@ const BaseRef OnnxLayerNormFusion::DefinePattern() const {
   }
   VectorRef mean1_ref = VectorRef({mean1_, input_, mean1_axes_});
   auto is_sub1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSubFusion>);
-  MS_CHECK_TRUE_RET(is_sub1 != nullptr, {});
+  MS_CHECK_TRUE(is_sub1 != nullptr, {});
   VectorRef sub1_ref = VectorRef({is_sub1, input_, mean1_ref});
   auto is_sub2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSubFusion>);
-  MS_CHECK_TRUE_RET(is_sub2 != nullptr, {});
+  MS_CHECK_TRUE(is_sub2 != nullptr, {});
   VectorRef sub2_ref = VectorRef({is_sub2, input_, mean1_ref});
   auto is_pow = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimPowFusion>);
-  MS_CHECK_TRUE_RET(is_pow != nullptr, {});
+  MS_CHECK_TRUE(is_pow != nullptr, {});
   auto is_var = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var != nullptr, {});
+  MS_CHECK_TRUE(is_var != nullptr, {});
   VectorRef pow_ref = VectorRef({is_pow, sub2_ref, is_var});
   VectorRef mean2_ref = VectorRef({mean2_, pow_ref, mean2_axes_});
   auto is_add1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add1 != nullptr, {});
+  MS_CHECK_TRUE(is_add1 != nullptr, {});
   VectorRef add1_ref = VectorRef({is_add1, mean2_ref, epsilon_});
   auto is_sqrt = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSqrt>);
-  MS_CHECK_TRUE_RET(is_sqrt != nullptr, {});
+  MS_CHECK_TRUE(is_sqrt != nullptr, {});
   VectorRef sqrt_ref = VectorRef({is_sqrt, add1_ref});
   auto is_div = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimDivFusion>);
-  MS_CHECK_TRUE_RET(is_div != nullptr, {});
+  MS_CHECK_TRUE(is_div != nullptr, {});
   VectorRef div_ref = VectorRef({is_div, sub1_ref, sqrt_ref});
   auto is_mul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul != nullptr, {});
+  MS_CHECK_TRUE(is_mul != nullptr, {});
   VectorRef mul_ref = VectorRef({is_mul, gamma_, div_ref});
   auto is_add2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add2 != nullptr, {});
+  MS_CHECK_TRUE(is_add2 != nullptr, {});
   VectorRef add2_ref = VectorRef({is_add2, mul_ref, beta_});
   return add2_ref;
 }
@@ -571,31 +571,31 @@ const BaseRef OnnxLayerNormFusion2::DefinePattern() const {
   }
   VectorRef mean1_ref = VectorRef({mean1_, input_, mean1_axes_});
   auto is_sub1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSubFusion>);
-  MS_CHECK_TRUE_RET(is_sub1 != nullptr, {});
+  MS_CHECK_TRUE(is_sub1 != nullptr, {});
   VectorRef sub1_ref = VectorRef({is_sub1, input_, mean1_ref});
   auto is_sub2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSubFusion>);
-  MS_CHECK_TRUE_RET(is_sub2 != nullptr, {});
+  MS_CHECK_TRUE(is_sub2 != nullptr, {});
   VectorRef sub2_ref = VectorRef({is_sub2, input_, mean1_ref});
   auto is_pow = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimPowFusion>);
-  MS_CHECK_TRUE_RET(is_pow != nullptr, {});
+  MS_CHECK_TRUE(is_pow != nullptr, {});
   auto is_var = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var != nullptr, {});
+  MS_CHECK_TRUE(is_var != nullptr, {});
   VectorRef pow_ref = VectorRef({is_pow, sub2_ref, is_var});
   VectorRef mean2_ref = VectorRef({mean2_, pow_ref, mean2_axes_});
   auto is_add1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add1 != nullptr, {});
+  MS_CHECK_TRUE(is_add1 != nullptr, {});
   VectorRef add1_ref = VectorRef({is_add1, mean2_ref, epsilon_});
   auto is_sqrt = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSqrt>);
-  MS_CHECK_TRUE_RET(is_sqrt != nullptr, {});
+  MS_CHECK_TRUE(is_sqrt != nullptr, {});
   VectorRef sqrt_ref = VectorRef({is_sqrt, add1_ref});
   auto is_div = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimDivFusion>);
-  MS_CHECK_TRUE_RET(is_div != nullptr, {});
+  MS_CHECK_TRUE(is_div != nullptr, {});
   VectorRef div_ref = VectorRef({is_div, sub1_ref, sqrt_ref});
   auto is_mul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul != nullptr, {});
+  MS_CHECK_TRUE(is_mul != nullptr, {});
   VectorRef mul_ref = VectorRef({is_mul, div_ref, gamma_});
   auto is_add2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add2 != nullptr, {});
+  MS_CHECK_TRUE(is_add2 != nullptr, {});
   VectorRef add2_ref = VectorRef({is_add2, mul_ref, beta_});
   return add2_ref;
 }

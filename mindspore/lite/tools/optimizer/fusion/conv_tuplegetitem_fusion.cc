@@ -24,11 +24,11 @@
 namespace mindspore::opt {
 const BaseRef ConvTupleGetItemFusion::DefinePattern() const {
   auto is_tuple_getitem = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTupleGetItem>);
-  MS_CHECK_TRUE_RET(is_tuple_getitem != nullptr, {});
+  MS_CHECK_TRUE(is_tuple_getitem != nullptr, {});
   auto is_conv = std::make_shared<CondVar>(IsConvNode);
-  MS_CHECK_TRUE_RET(is_conv != nullptr, {});
+  MS_CHECK_TRUE(is_conv != nullptr, {});
   auto is_var = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var != nullptr, {});
+  MS_CHECK_TRUE(is_var != nullptr, {});
   return VectorRef({is_tuple_getitem, is_conv, is_var});
 }
 

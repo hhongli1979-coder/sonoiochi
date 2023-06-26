@@ -157,7 +157,7 @@ int Scheduler::HandleBuildinCpuKernelWeight(const kernel::SubGraphType &belong_s
   }
   if (!(reinterpret_cast<LiteModel *>(src_model_)->keep_model_buf())) {
     // we don't need to restore tensor for copy data
-    MS_CHECK_TRUE_RET(kernel->op_parameter() != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(kernel->op_parameter() != nullptr, RET_ERROR);
     ret = CopyConstTensorData(kernel->in_tensors(), kernel->op_parameter()->type_);
     if (ret != RET_OK) {
       MS_LOG(DEBUG) << "CopyConstTensorsData failed: " << ret;
@@ -372,7 +372,7 @@ int Scheduler::Schedule(std::vector<kernel::KernelExec *> *dst_kernels) {
 
   shape_fusion_pass_ =
     std::make_shared<ShapeFusionPass>(context_, reinterpret_cast<LiteModel *>(src_model_), src_tensors_);
-  MS_CHECK_TRUE_RET(shape_fusion_pass_ != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(shape_fusion_pass_ != nullptr, RET_ERROR);
   int ret = SchedulePreProcess();
   if (ret != RET_OK) {
     return ret;
@@ -854,7 +854,7 @@ int Scheduler::InferSubGraphShape(size_t subgraph_index) {
     }
     if (node->node_type_ == schema::PrimitiveType_Shape) {
       // convert shape to built-in shape
-      MS_CHECK_TRUE_RET(node->input_indices_.size() == 1, RET_ERROR);
+      MS_CHECK_TRUE(node->input_indices_.size() == 1, RET_ERROR);
       shape_fusion_pass_->Run(node, subgraph_index);
     }
     auto ret = InferNodeShape(node);

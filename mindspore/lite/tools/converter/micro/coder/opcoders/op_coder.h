@@ -27,7 +27,7 @@
 #include "src/common/version_manager.h"
 #include "securec/include/securec.h"
 #include "tools/converter/micro/coder/opcoders/op_coder_register.h"
-#include "tools/converter/micro/coder/log.h"
+#include "src/common/log_adapter.h"
 
 namespace mindspore::lite::micro {
 constexpr int kPrecision = 19;

@@ -39,7 +39,7 @@ using mindspore::schema::PrimitiveType_SquaredDifference;
 
 namespace mindspore {
 ArithmeticParameter *PopulateArithmeticCommonPara(void *base_operator) {
-  MS_CHECK_TRUE_RET(base_operator != nullptr, nullptr);
+  MS_CHECK_TRUE(base_operator != nullptr, nullptr);
   auto base_operator_ptr = static_cast<ops::BaseOperator *>(base_operator);
   if (base_operator_ptr == nullptr) {
     MS_LOG(ERROR) << "cast to BaseOperator failed";

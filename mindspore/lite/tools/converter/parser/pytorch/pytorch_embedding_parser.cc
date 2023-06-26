@@ -24,12 +24,12 @@ namespace lite {
 PrimitiveCPtr PytorchEmbeddingParser::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices) {
   MS_ASSERT(torch_node != nullptr && input_indices != nullptr);
   auto prim = std::make_unique<ops::Gather>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   input_indices->resize(kInputSize1);
   std::iota(input_indices->begin(), input_indices->end(), 0);
 
   auto prim_c = prim->GetPrim();
-  MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(prim_c != nullptr, nullptr);
   int32_t axis = 0;
   prim_c->AddAttr("axis", MakeValue(axis));
 

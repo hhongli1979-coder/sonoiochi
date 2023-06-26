@@ -45,7 +45,7 @@ PrimitiveCPtr PytorchUnaryOpParser<OPTy>::Parse(const torch::jit::Node *torch_no
                                                 std::vector<size_t> *input_indices) {
   MS_ASSERT(torch_node != nullptr && input_indices != nullptr);
   auto prim = std::make_unique<OPTy>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   input_indices->push_back(0);
   return prim->GetPrim();
 }

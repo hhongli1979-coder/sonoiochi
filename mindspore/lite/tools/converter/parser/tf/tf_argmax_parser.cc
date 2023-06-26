@@ -27,12 +27,12 @@ PrimitiveCPtr TFArgMaxParser::Parse(const tensorflow::NodeDef &tf_op,
                                     const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
                                     std::vector<std::string> *inputs, int *output_size) {
   auto prim = std::make_unique<ops::ArgMaxFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   tensorflow::AttrValue attr_value;
   auto tf_axis_input_name = tf_op.input(tf_op.input_size() - 1);
   if (tf_node_map.find(tf_axis_input_name) != tf_node_map.end()) {
     auto axis_node = tf_node_map.at(tf_axis_input_name);
-    MS_CHECK_TRUE_RET(axis_node != nullptr, nullptr);
+    MS_CHECK_TRUE(axis_node != nullptr, nullptr);
     if (!TensorFlowUtils::FindAttrValue(*axis_node, "value", &attr_value)) {
       MS_LOG(ERROR) << "The attr value should be specified.";
       return nullptr;

@@ -84,7 +84,7 @@ int Convolution1x1FP16CPUKernel::MallocWeightBiasData() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
   auto input_channel = weight_tensor->Channel();
   auto output_channel = weight_tensor->Batch();
-  MS_CHECK_TRUE_RET(input_channel > 0 && output_channel > 0, RET_ERROR);
+  MS_CHECK_TRUE(input_channel > 0 && output_channel > 0, RET_ERROR);
   size_t size = input_channel * UP_ROUND(output_channel, col_tile_) * sizeof(float16_t);
   if (!op_parameter_->is_train_session_) {
     if (packed_weight_ == nullptr) {

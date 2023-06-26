@@ -42,8 +42,8 @@ int DeConvolutionGradFilterCPUKernel::Prepare() {
 
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
   CHECK_NULL_RETURN(conv_param);
-  MS_CHECK_TRUE_RET(dy_tensor->shape().size() == COMM_SHAPE_SIZE, RET_ERROR);
-  MS_CHECK_TRUE_RET(x_tensor->shape().size() == COMM_SHAPE_SIZE, RET_ERROR);
+  MS_CHECK_TRUE(dy_tensor->shape().size() == COMM_SHAPE_SIZE, RET_ERROR);
+  MS_CHECK_TRUE(x_tensor->shape().size() == COMM_SHAPE_SIZE, RET_ERROR);
   MS_CHECK_GT(conv_param->group_, 0, RET_ERROR);
   conv_param->output_batch_ = dy_tensor->shape().at(kNHWC_N);
   conv_param->input_batch_ = x_tensor->shape().at(kNHWC_N);

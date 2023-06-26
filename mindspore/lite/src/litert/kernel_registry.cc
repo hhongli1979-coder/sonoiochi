@@ -84,7 +84,7 @@ kernel::KernelCreator KernelRegistry::GetCreator(const KernelKey &desc) {
         return creator_arrays_[index];
       }
     } else if (desc.type >= PrimType_InnerOpMin && desc.type < PrimType_InnerOpMax) {
-      MS_CHECK_TRUE_RET(index >= 0 && index < inner_op_array_size_, nullptr);
+      MS_CHECK_TRUE(index >= 0 && index < inner_op_array_size_, nullptr);
       if (inner_op_creator_arrays_ != nullptr) {
         return inner_op_creator_arrays_[index];
       }
@@ -120,7 +120,7 @@ void KernelRegistry::RegKernel(const KernelKey desc, const kernel::KernelCreator
       creator_arrays_[index] = creator;
     }
   } else if (desc.type >= PrimType_InnerOpMin && desc.type < PrimType_InnerOpMax) {
-    MS_CHECK_TRUE_RET_VOID(index >= 0 && index < inner_op_array_size_);
+    MS_CHECK_TRUE_RETURN_VOID(index >= 0 && index < inner_op_array_size_);
     if (inner_op_creator_arrays_ != nullptr) {
       inner_op_creator_arrays_[index] = creator;
     }
@@ -141,7 +141,7 @@ void KernelRegistry::RegKernel(KERNEL_ARCH arch, TypeId data_type, int op_type, 
       creator_arrays_[index] = creator;
     }
   } else if (desc.type >= PrimType_InnerOpMin && desc.type < PrimType_InnerOpMax) {
-    MS_CHECK_TRUE_RET_VOID(index >= 0 && index < inner_op_array_size_);
+    MS_CHECK_TRUE_RETURN_VOID(index >= 0 && index < inner_op_array_size_);
     if (inner_op_creator_arrays_ != nullptr) {
       inner_op_creator_arrays_[index] = creator;
     }

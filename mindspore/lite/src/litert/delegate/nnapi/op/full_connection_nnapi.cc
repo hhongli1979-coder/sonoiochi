@@ -30,7 +30,7 @@ bool NNAPIFullConnection::IsSupport() {
 int NNAPIFullConnection::InitParams() {
   has_bias_ = in_tensors_.size() == kInputSize2;
   auto full_connection = op_primitive_->value_as_FullConnection();
-  MS_CHECK_TRUE_RET(full_connection != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(full_connection != nullptr, RET_ERROR);
   act_type_ = full_connection->activation_type();
   return RET_OK;
 }

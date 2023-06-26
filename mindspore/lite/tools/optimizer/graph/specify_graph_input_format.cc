@@ -104,7 +104,7 @@ bool CheckInputsFormatNHWC(const FuncGraphPtr &func_graph) {
   auto manager = func_graph->manager();
   if (manager == nullptr) {
     manager = Manage(func_graph, true);
-    MS_CHECK_TRUE_RET(manager != nullptr, {});
+    MS_CHECK_TRUE(manager != nullptr, {});
     std::set<FuncGraphPtr> all_func_graphs;
     lite::GetAllFuncGraph(func_graph, &all_func_graphs);
     for (auto &graph : all_func_graphs) {
@@ -124,7 +124,7 @@ bool CheckInputsFormatNHWC(const FuncGraphPtr &func_graph) {
     auto itr = node_users.find(input);
     for (auto pair : itr->second) {
       auto used_node = pair.first;
-      MS_CHECK_TRUE_RET(used_node != nullptr && used_node->isa<CNode>(), false);
+      MS_CHECK_TRUE(used_node != nullptr && used_node->isa<CNode>(), false);
       if (!opt::CheckPrimitiveType(used_node, prim::kPrimTranspose)) {
         return false;
       }
@@ -144,7 +144,7 @@ bool CheckInputsFormatNHWC(const FuncGraphPtr &func_graph) {
 std::vector<AnfNodePtr> GetTracedCnodes(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
   auto manager = func_graph->manager();
-  MS_CHECK_TRUE_RET(manager != nullptr, {});
+  MS_CHECK_TRUE(manager != nullptr, {});
   auto node_users = manager->node_users();
   auto nhwc_ops = GetNHWCOpMap();
   std::stack<AnfNodePtr> nodes;
@@ -165,8 +165,8 @@ std::vector<AnfNodePtr> GetTracedCnodes(const FuncGraphPtr &func_graph) {
     }
     if (node->isa<CNode>()) {
       auto cnode = node->cast<CNodePtr>();
-      MS_CHECK_TRUE_RET(cnode != nullptr, {});
-      MS_CHECK_TRUE_RET(cnode->size() > 0, {});
+      MS_CHECK_TRUE(cnode != nullptr, {});
+      MS_CHECK_TRUE(cnode->size() > 0, {});
       if (cnode->size() > 1) {
         auto input_node = cnode->input(1);
         auto itr = std::find(traced_nodes.begin(), traced_nodes.end(), input_node);
@@ -181,7 +181,7 @@ std::vector<AnfNodePtr> GetTracedCnodes(const FuncGraphPtr &func_graph) {
       traced_nodes.push_back(node);
     }
     auto itr = node_users.find(node);
-    MS_CHECK_TRUE_RET(itr != node_users.end(), {});
+    MS_CHECK_TRUE(itr != node_users.end(), {});
     for (auto &pair : itr->second) {
       nodes.push(pair.first);
     }
@@ -208,7 +208,7 @@ bool SpecifyGraphInputFormat::GetCurGraphInputFormat(const FuncGraphPtr &func_gr
   for (auto node : traced_nodes) {
     if (opt::CheckPrimitiveType(node, prim::kPrimTranspose)) {
       auto cnode = node->cast<CNodePtr>();
-      MS_CHECK_TRUE_RET(cnode != nullptr, false);
+      MS_CHECK_TRUE(cnode != nullptr, false);
       std::vector<int> perm;
       if (GetTransposePerm(cnode, &perm) != RET_OK) {
         MS_LOG(ERROR) << "fetch transpose perm failed.";

@@ -27,7 +27,7 @@ PrimitiveCPtr TFRangeParser::Parse(const tensorflow::NodeDef &tf_op,
                                    const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
                                    std::vector<std::string> *inputs, int *output_size) {
   auto prim = std::make_unique<ops::Range>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   tensorflow::AttrValue attr_value;
   if (TensorFlowUtils::FindAttrValue(tf_op, "starts", &attr_value)) {
     prim->set_start(attr_value.i());
@@ -35,7 +35,7 @@ PrimitiveCPtr TFRangeParser::Parse(const tensorflow::NodeDef &tf_op,
     auto input_0_name = TensorFlowUtils::GetFlattenNodeName(tf_op.input(FIRST_INPUT));
     if (tf_node_map.find(input_0_name) != tf_node_map.end()) {
       auto start_node = tf_node_map.at(input_0_name);
-      MS_CHECK_TRUE_RET(start_node != nullptr, nullptr);
+      MS_CHECK_TRUE(start_node != nullptr, nullptr);
       if (TensorFlowUtils::FindAttrValue(*start_node, "value", &attr_value)) {
         MS_LOG(INFO) << "Found raggedrange start node value attr, means it has default value";
         prim->set_start(attr_value.i());
@@ -49,7 +49,7 @@ PrimitiveCPtr TFRangeParser::Parse(const tensorflow::NodeDef &tf_op,
     auto input_1_name = TensorFlowUtils::GetFlattenNodeName(tf_op.input(SECOND_INPUT));
     if (tf_node_map.find(input_1_name) != tf_node_map.end()) {
       auto limit_node = tf_node_map.at(input_1_name);
-      MS_CHECK_TRUE_RET(limit_node != nullptr, nullptr);
+      MS_CHECK_TRUE(limit_node != nullptr, nullptr);
       if (TensorFlowUtils::FindAttrValue(*limit_node, "value", &attr_value)) {
         MS_LOG(INFO) << "Found raggedrange limit node value attr, means it has default value";
         prim->set_limit(attr_value.i());
@@ -66,7 +66,7 @@ PrimitiveCPtr TFRangeParser::Parse(const tensorflow::NodeDef &tf_op,
       return nullptr;
     }
     auto delta_node = tf_node_map.at(input_2_name);
-    MS_CHECK_TRUE_RET(delta_node != nullptr, nullptr);
+    MS_CHECK_TRUE(delta_node != nullptr, nullptr);
     if (TensorFlowUtils::FindAttrValue(*delta_node, "value", &attr_value)) {
       MS_LOG(INFO) << "Found raggedrange delta node value attr, means it has default value";
     }

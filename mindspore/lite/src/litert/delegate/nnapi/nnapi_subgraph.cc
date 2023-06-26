@@ -53,12 +53,12 @@ int NNAPISubGraph::Init() {
 
   for (auto input : inputs_) {
     auto itr = std::find(all_tensors_.begin(), all_tensors_.end(), input);
-    MS_CHECK_TRUE_RET(itr != all_tensors_.end(), RET_ERROR);
+    MS_CHECK_TRUE(itr != all_tensors_.end(), RET_ERROR);
     input_indices_.push_back(itr - all_tensors_.begin());
   }
   for (auto input : outputs_) {
     auto itr = std::find(all_tensors_.begin(), all_tensors_.end(), input);
-    MS_CHECK_TRUE_RET(itr != all_tensors_.end(), RET_ERROR);
+    MS_CHECK_TRUE(itr != all_tensors_.end(), RET_ERROR);
     output_indices_.push_back(itr - all_tensors_.begin());
   }
 
@@ -130,18 +130,18 @@ int NNAPISubGraph::CompileNNAPIModel() {
 int NNAPISubGraph::Prepare() {
   MS_ASSERT(nnapi_compilation_ != nullptr);
   nnapi_->ANeuralNetworksExecution_create(nnapi_compilation_, &nnapi_execution_);
-  MS_CHECK_TRUE_RET(nnapi_execution_ != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(nnapi_execution_ != nullptr, RET_ERROR);
   return RET_OK;
 }
 
 int NNAPISubGraph::PreProcess() {
   if (nnapi_execution_ == nullptr) {
     nnapi_->ANeuralNetworksExecution_create(nnapi_compilation_, &nnapi_execution_);
-    MS_CHECK_TRUE_RET(nnapi_execution_ != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(nnapi_execution_ != nullptr, RET_ERROR);
   }
   // set input data.
   for (int idx = 0; idx < static_cast<int>(input_indices_.size()); idx++) {
-    MS_CHECK_TRUE_RET(idx < static_cast<int>(inputs_.size()), RET_ERROR);
+    MS_CHECK_TRUE(idx < static_cast<int>(inputs_.size()), RET_ERROR);
     auto tensor = inputs_.at(idx);
     if (nnapi_->ANeuralNetworksExecution_setInput(nnapi_execution_, idx, nullptr, tensor.MutableData(),
                                                   tensor.DataSize()) != ANEURALNETWORKS_NO_ERROR) {
@@ -150,7 +150,7 @@ int NNAPISubGraph::PreProcess() {
     }
   }
   for (int idx = 0; idx < static_cast<int>(output_indices_.size()); idx++) {
-    MS_CHECK_TRUE_RET(idx < static_cast<int>(outputs_.size()), RET_ERROR);
+    MS_CHECK_TRUE(idx < static_cast<int>(outputs_.size()), RET_ERROR);
     auto tensor = outputs_.at(idx);
     if (nnapi_->ANeuralNetworksExecution_setOutput(nnapi_execution_, idx, nullptr, tensor.MutableData(),
                                                    tensor.DataSize()) != ANEURALNETWORKS_NO_ERROR) {

@@ -71,7 +71,7 @@ int MatMulFP32Coder::Prepare(CoderContext *const context) {
   params_.a_transpose_ = matmul_param->a_transpose_;
   params_.b_transpose_ = matmul_param->b_transpose_;
 
-  MS_CHECK_TRUE_RET(input_tensors_.size() >= kBiasIndex, RET_ERROR);
+  MS_CHECK_TRUE(input_tensors_.size() >= kBiasIndex, "input size is invalid.");
   filter_tensor_ = input_tensors_.at(kWeightIndex);
   MS_CHECK_PTR(filter_tensor_);
   if (input_tensors_.size() == kInputSize2) {

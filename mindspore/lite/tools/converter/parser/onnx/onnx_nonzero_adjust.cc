@@ -27,7 +27,7 @@ bool OnnxNonZeroAdjust::Adjust(const FuncGraphPtr &func_graph) {
       continue;
     }
     auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-    MS_CHECK_TRUE_RET(prim != nullptr, false);
+    MS_CHECK_TRUE(prim != nullptr, false);
     if (prim->GetAttr("is_nonzero") == nullptr) {  // where operator does not have this attribute
       continue;
     }

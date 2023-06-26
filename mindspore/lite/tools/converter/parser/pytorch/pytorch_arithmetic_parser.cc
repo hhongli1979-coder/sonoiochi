@@ -27,7 +27,7 @@ namespace lite {
 PrimitiveCPtr PytorchAddParser::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices) {
   MS_ASSERT(torch_node != nullptr && input_indices != nullptr);
   auto prim = std::make_unique<ops::AddFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   input_indices->push_back(0);
   input_indices->push_back(1);
   int64_t alpha = PytorchNodeParser::GetValueFromConstNode<int64_t>(torch_node->input(THIRD_INPUT));
@@ -41,21 +41,21 @@ PrimitiveCPtr PytorchAddParser::Parse(const torch::jit::Node *torch_node, std::v
 PrimitiveCPtr PytorchSubParser::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices) {
   MS_ASSERT(torch_node != nullptr && input_indices != nullptr);
   auto prim = std::make_unique<ops::SubFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   return prim->GetPrim();
 }
 
 PrimitiveCPtr PytorchMulParser::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices) {
   MS_ASSERT(torch_node != nullptr && input_indices != nullptr);
   auto prim = std::make_unique<ops::MulFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   return prim->GetPrim();
 }
 
 PrimitiveCPtr PytorchDivParser::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices) {
   MS_ASSERT(torch_node != nullptr && input_indices != nullptr);
   auto prim = std::make_unique<ops::DivFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   return prim->GetPrim();
 }
 

@@ -34,11 +34,11 @@ PrimitiveCPtr OnnxTriluParser::Parse(const onnx::GraphProto &onnx_graph, const o
   }
   if (upper) {
     auto prim = std::make_unique<ops::Triu>();
-    MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+    MS_CHECK_TRUE(prim != nullptr, nullptr);
     return prim->GetPrim();
   } else {
     auto prim = std::make_unique<ops::Tril>();
-    MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+    MS_CHECK_TRUE(prim != nullptr, nullptr);
     return prim->GetPrim();
   }
 }

@@ -53,20 +53,20 @@ const AnfNodePtr AddActivationFusion::Process(const FuncGraphPtr &func_graph, co
   }
 
   auto add_cnode = act_cnode->input(1)->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(add_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(add_cnode != nullptr, nullptr);
   auto act_prim = ops::GetOperator<mindspore::ops::Activation>(act_cnode->input(0));
-  MS_CHECK_TRUE_RET(act_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(act_prim != nullptr, nullptr);
   auto type = act_prim->get_activation_type();
 
   auto add_prim = ops::GetOperator<ops::AddFusion>(add_cnode->input(0));
-  MS_CHECK_TRUE_RET(add_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(add_prim != nullptr, nullptr);
   (void)add_prim->AddAttr(ops::kActivationType, api::MakeValue<int64_t>(static_cast<int64_t>(type)));
 
   // copy the output quant params of activation to add node
   auto add_primitive = GetValueNode<PrimitivePtr>(add_cnode->input(0));
   auto act_primitive = GetValueNode<PrimitivePtr>(act_cnode->input(0));
-  MS_CHECK_TRUE_RET(add_primitive != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(act_primitive != nullptr, nullptr);
+  MS_CHECK_TRUE(add_primitive != nullptr, nullptr);
+  MS_CHECK_TRUE(act_primitive != nullptr, nullptr);
   auto act_quant_params_valueptr = act_primitive->GetAttr("quant_params");
   if (act_quant_params_valueptr != nullptr) {
     auto act_quant_param_holder = act_quant_params_valueptr->cast<lite::QuantParamHolderPtr>();
@@ -88,7 +88,7 @@ const AnfNodePtr AddActivationFusion::Process(const FuncGraphPtr &func_graph, co
 
 bool AddActivationFusion::CheckPattern(const FuncGraphPtr &func_graph, const CNodePtr &act_cnode,
                                        const std::set<int64_t> support_act_types) const {
-  MS_CHECK_TRUE_RET(act_cnode->input(1) != nullptr, false);
+  MS_CHECK_TRUE(act_cnode->input(1) != nullptr, false);
   if (!utils::isa<CNodePtr>(act_cnode->input(1))) {
     MS_LOG(ERROR) << "add is not cnode.";
     return false;

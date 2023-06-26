@@ -466,7 +466,7 @@ void MatmulFp32BaseCPUKernel::InitShapeA() {
     params_->deep_ = a_shape[Index0];
     return;
   }
-  MS_CHECK_TRUE_RET_VOID(a_shape.size() >= C2NUM);
+  MS_CHECK_TRUE_RETURN_VOID(a_shape.size() >= C2NUM);
   for (size_t i = 0; i < a_shape.size() - C2NUM; ++i) {
     batch *= a_shape[i];
   }
@@ -478,7 +478,7 @@ void MatmulFp32BaseCPUKernel::InitShapeA() {
 void MatmulFp32BaseCPUKernel::InitShapeB() {
   auto b_shape = in_tensors_[kWeightIndex]->shape();
   int batch = 1;
-  MS_CHECK_TRUE_RET_VOID(b_shape.size() >= C2NUM);
+  MS_CHECK_TRUE_RETURN_VOID(b_shape.size() >= C2NUM);
   for (size_t i = 0; i < b_shape.size() - C2NUM; ++i) {
     batch *= b_shape[i];
   }

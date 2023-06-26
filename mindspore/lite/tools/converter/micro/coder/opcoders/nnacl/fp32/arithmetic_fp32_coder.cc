@@ -152,7 +152,7 @@ bool ArithmeticFP32Coder::IsBatchScalarCalc() {
     return false;
   }
   size_t break_axis = 0;
-  MS_CHECK_TRUE_RET(arithmetic_parameter_->ndim_ <= max_dims_, false);
+  MS_CHECK_TRUE_RET_BOOL(arithmetic_parameter_->ndim_ <= max_dims_, "the ndim is invalid.");
   for (size_t i = 0; i < arithmetic_parameter_->ndim_; i++) {
     if (arithmetic_parameter_->in_shape0_[i] != arithmetic_parameter_->in_shape1_[i]) {
       break_axis = i;
@@ -392,7 +392,7 @@ int ArithmeticFP32Coder::BatchScalarCalc(int task_id, CoderContext *const contex
 }
 
 int ArithmeticFP32Coder::BiasCalc(int task_id, CoderContext *const context, NNaclFp32Serializer *const code) {
-  MS_CHECK_TRUE_RET(arithmetic_parameter_->ndim_ - 1 >= 0 && arithmetic_parameter_->ndim_ - 1 < 10, RET_ERROR);
+  MS_CHECK_TRUE(arithmetic_parameter_->ndim_ - 1 >= 0 && arithmetic_parameter_->ndim_ - 1 < 10, "the ndim is invalid.");
   if (support_parallel_) {
     thread_num_ = 1;
   }

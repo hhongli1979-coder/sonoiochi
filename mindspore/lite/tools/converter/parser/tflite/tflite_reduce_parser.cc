@@ -26,7 +26,7 @@ PrimitiveCPtr TfliteReduceParser::Parse(const std::unique_ptr<tflite::OperatorT>
                                         const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                         const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto prim = std::make_unique<ops::ReduceFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   const auto &tflite_attr = tflite_op->builtin_options.AsReducerOptions();
   if (tflite_attr == nullptr) {
@@ -36,7 +36,7 @@ PrimitiveCPtr TfliteReduceParser::Parse(const std::unique_ptr<tflite::OperatorT>
   prim->set_keep_dims(tflite_attr->keep_dims);
 
   auto &opcode = tflite_model->operator_codes[tflite_op->opcode_index];
-  MS_CHECK_TRUE_RET(opcode != nullptr, nullptr);
+  MS_CHECK_TRUE(opcode != nullptr, nullptr);
   auto tflite_op_type = opcode->builtin_code;
   if (tflite_op_type == tflite::BuiltinOperator_REDUCE_MAX) {
     prim->set_mode(mindspore::ReduceMode::Reduce_Max);

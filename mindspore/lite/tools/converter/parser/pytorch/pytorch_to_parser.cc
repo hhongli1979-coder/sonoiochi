@@ -25,7 +25,7 @@ namespace lite {
 PrimitiveCPtr PytorchToParser::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices) {
   MS_ASSERT(torch_node != nullptr && input_indices != nullptr);
   auto prim = std::make_unique<ops::Cast>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   input_indices->push_back(0);
 
@@ -38,7 +38,7 @@ PrimitiveCPtr PytorchToParser::Parse(const torch::jit::Node *torch_node, std::ve
     dst_type = kNumberTypeFloat32;
   }
   auto prim_c = prim->GetPrim();
-  MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(prim_c != nullptr, nullptr);
   prim_c->AddAttr("to", MakeValue(static_cast<int32_t>(dst_type)));
 
   return prim->GetPrim();

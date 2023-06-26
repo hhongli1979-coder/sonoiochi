@@ -27,9 +27,9 @@
 namespace mindspore::opt {
 const BaseRef AffineActivationFusion::DefinePattern() const {
   auto is_activation = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimActivation>);
-  MS_CHECK_TRUE_RET(is_activation != nullptr, {});
+  MS_CHECK_TRUE(is_activation != nullptr, {});
   auto is_affine = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAffine>);
-  MS_CHECK_TRUE_RET(is_affine != nullptr, {});
+  MS_CHECK_TRUE(is_affine != nullptr, {});
   return VectorRef({is_activation, is_affine});
 }
 

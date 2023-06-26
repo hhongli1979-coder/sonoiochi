@@ -76,7 +76,7 @@ AnfNodePtr Helper::HandleSexpVector(const BaseRef &sexp, const BaseRef &graph, P
   if (multigraph && utils::isa<VarPtr>(graph)) {
     for (auto &x : tuple) {
       auto is_var = std::make_shared<Var>("G");
-      MS_CHECK_TRUE_RET(is_var != nullptr, nullptr);
+      MS_CHECK_TRUE(is_var != nullptr, nullptr);
       AnfNodePtr node = SexpToNode(x, is_var, primitive_vars, true);
       input_nodes.push_back(node);
     }
@@ -173,7 +173,7 @@ std::shared_ptr<std::vector<std::pair<AnfNodePtr, int>>> Helper::GetRealNodeUsed
     return nullptr;
   }
   auto output_node_list = std::make_shared<std::vector<std::pair<AnfNodePtr, int>>>();
-  MS_CHECK_TRUE_RET(output_node_list != nullptr, nullptr);
+  MS_CHECK_TRUE(output_node_list != nullptr, nullptr);
   auto manager = graph->manager();
   if (manager == nullptr) {
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
@@ -197,9 +197,9 @@ std::shared_ptr<std::vector<std::pair<AnfNodePtr, int>>> Helper::GetRealNodeUsed
     return nullptr;
   }
   auto output_node_list = std::make_shared<std::vector<std::pair<AnfNodePtr, int>>>();
-  MS_CHECK_TRUE_RET(output_node_list != nullptr, nullptr);
+  MS_CHECK_TRUE(output_node_list != nullptr, nullptr);
   auto manager = graph->manager();
-  MS_CHECK_TRUE_RET(manager != nullptr, nullptr);
+  MS_CHECK_TRUE(manager != nullptr, nullptr);
   auto iter = manager->node_users().find(node);
   if (iter == manager->node_users().end()) {
     MS_LOG(ERROR) << "node has no output in manager";

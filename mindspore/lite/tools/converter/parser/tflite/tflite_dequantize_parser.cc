@@ -25,8 +25,8 @@ namespace lite {
 PrimitiveCPtr TfliteDequantizeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                             const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                             const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  MS_CHECK_TRUE_RET(!tflite_op->inputs.empty(), nullptr);
-  MS_CHECK_TRUE_RET(!tflite_op->outputs.empty(), nullptr);
+  MS_CHECK_TRUE(!tflite_op->inputs.empty(), nullptr);
+  MS_CHECK_TRUE(!tflite_op->outputs.empty(), nullptr);
   const auto &in_tensor = tflite_subgraph->tensors[tflite_op->inputs.at(FIRST_INPUT)];
   if (in_tensor == nullptr) {
     MS_LOG(ERROR) << "input tensor is null";
@@ -40,18 +40,18 @@ PrimitiveCPtr TfliteDequantizeParser::Parse(const std::unique_ptr<tflite::Operat
   if ((GetTfliteDataType(in_tensor->type) == kNumberTypeInt8 ||
        GetTfliteDataType(in_tensor->type) == kNumberTypeUInt8)) {
     auto prim = std::make_unique<ops::QuantDTypeCast>();
-    MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+    MS_CHECK_TRUE(prim != nullptr, nullptr);
     prim->set_src_t(GetTfliteDataType(in_tensor->type));
     prim->set_dst_t(GetTfliteDataType(out_tensor->type));
     return prim->GetPrim();
   } else {
     auto prim = std::make_unique<ops::Cast>();
-    MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+    MS_CHECK_TRUE(prim != nullptr, nullptr);
     auto prim_c = prim->GetPrim();
-    MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+    MS_CHECK_TRUE(prim_c != nullptr, nullptr);
     auto dstT = GetTfliteDataType(out_tensor->type);
     auto value_dst = MakeValue(static_cast<int32_t>(dstT));
-    MS_CHECK_TRUE_RET(value_dst != nullptr, nullptr);
+    MS_CHECK_TRUE(value_dst != nullptr, nullptr);
     (void)prim_c->AddAttr("to", value_dst);
     return prim->GetPrim();
   }

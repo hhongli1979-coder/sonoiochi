@@ -29,7 +29,7 @@ constexpr size_t kBatchNormEpsilonIndex = 7;
 PrimitiveCPtr PytorchBatchNormParser::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices) {
   MS_ASSERT(torch_node != nullptr && input_indices != nullptr);
   auto prim = std::make_unique<ops::FusedBatchNorm>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   input_indices->resize(kBatchNormInputSize);
   std::iota(input_indices->begin(), input_indices->end(), 0);
   auto momentum = PytorchNodeParser::GetValueFromConstNode<float>(torch_node->input(kBatchNormMonmentumIndex));

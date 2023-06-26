@@ -78,7 +78,7 @@ int NPUExecutor::Run(const std::vector<mindspore::MSTensor> &in_tensors,
                      const std::vector<mindspore::MSTensor> &all_out_tensors, const std::vector<NPUOp *> &out_ops) {
   hiai::AiContext context;
   for (size_t i = 0; i < npu_input_tensors_.size(); ++i) {
-    MS_CHECK_TRUE_RET(i < input_relationship_.size() && input_relationship_.at(i) < in_tensors.size(), RET_ERROR);
+    MS_CHECK_TRUE(i < input_relationship_.size() && input_relationship_.at(i) < in_tensors.size(), RET_ERROR);
     auto inx = input_relationship_.at(i);
     auto data = in_tensors[inx].Data();
     if (data == nullptr) {

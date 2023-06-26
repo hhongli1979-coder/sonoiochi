@@ -23,7 +23,7 @@ namespace mindspore {
 namespace lite {
 PrimitiveCPtr CaffePReluParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
   auto prim = std::make_unique<ops::PReLUFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   const caffe::PReLUParameter &prelu_param = proto.prelu_param();
   if (prelu_param.has_channel_shared()) {

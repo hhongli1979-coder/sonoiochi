@@ -44,7 +44,7 @@ tensor::TensorPtr OnnxQuantizeLinearParser::GetConstData(const onnx::GraphProto 
 
 PrimitiveCPtr OnnxQuantizeLinearParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<QuantizeLinear>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   MS_CHECK_GE(onnx_node.input_size(), kInputSize2, nullptr);
   const auto &onnx_quantize_scale = onnx_node.input(SECOND_INPUT);

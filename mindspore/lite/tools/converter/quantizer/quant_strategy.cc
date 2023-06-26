@@ -146,7 +146,7 @@ bool QuantStrategy::CheckAscendSpec(const FuncGraphManagerPtr &manager, const CN
   if (CheckNodeInSet(cnode, check_channel_ops) && cnode->size() >= min_rank) {
     auto weight = cnode->input(kWeightIndex + kPrimOffset);
     auto abstract = weight->abstract();
-    MS_CHECK_TRUE_RET(abstract != nullptr, false);
+    MS_CHECK_TRUE(abstract != nullptr, false);
     std::vector<int64_t> weight_shape;
     ret = opt::FetchShapeFromAbstract(abstract, &weight_shape);
     if (ret != RET_OK) {
@@ -166,8 +166,8 @@ bool QuantStrategy::CanOpFullQuantized(const FuncGraphManagerPtr &manager, const
                                        const std::set<PrimitivePtr> &support_int8_ops,
                                        const std::set<PrimitivePtr> &skip_check_dtype_ops,
                                        const std::set<mindspore::ActivationType> &support_activation) {
-  MS_CHECK_TRUE_RET(cnode != nullptr, false);
-  MS_CHECK_TRUE_RET(manager != nullptr, false);
+  MS_CHECK_TRUE(cnode != nullptr, false);
+  MS_CHECK_TRUE(manager != nullptr, false);
   // The return node does not need to be quantified.
   if (opt::CheckPrimitiveType(cnode, prim::kPrimReturn) || opt::CheckPrimitiveType(cnode, prim::kPrimMakeTuple)) {
     return false;

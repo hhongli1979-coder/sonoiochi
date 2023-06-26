@@ -23,13 +23,13 @@ namespace mindspore {
 namespace lite {
 PrimitiveCPtr CaffeConvolutionParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
   auto prim = std::make_unique<ops::Conv2DFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
-  MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(prim_c != nullptr, nullptr);
   prim->set_pad({0, 0, 0, 0});
   prim->set_pad_mode(mindspore::PadMode::PAD);
   auto value_ptr = MakeValue<int64_t>(mindspore::Format::NCHW);
-  MS_CHECK_TRUE_RET(value_ptr != nullptr, nullptr);
+  MS_CHECK_TRUE(value_ptr != nullptr, nullptr);
   (void)prim_c->AddAttr(mindspore::ops::kOriginalFormat, value_ptr);
   prim->set_activation_type(mindspore::NO_ACTIVATION);
 
@@ -84,7 +84,7 @@ PrimitiveCPtr CaffeConvolutionParser::Parse(const caffe::LayerParameter &proto, 
 
   if (group != 1 && group == channel_out) {
     auto bool_ptr = MakeValue<bool>(true);
-    MS_CHECK_TRUE_RET(bool_ptr != nullptr, nullptr);
+    MS_CHECK_TRUE(bool_ptr != nullptr, nullptr);
     (void)prim_c->AddAttr(ops::kIsDepthWise, bool_ptr);
   }
 

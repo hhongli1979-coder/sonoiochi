@@ -31,7 +31,7 @@ PrimitiveCPtr TflitePadParser::Parse(const std::unique_ptr<tflite::OperatorT> &t
                                      const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                      const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto prim = std::make_unique<ops::PadFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   auto &opcode = tflite_model->operator_codes.at(tflite_op->opcode_index);
   if (opcode == nullptr) {

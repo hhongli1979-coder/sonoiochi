@@ -24,9 +24,9 @@ namespace mindspore {
 namespace opt {
 bool PReluFusion::Init() const {
   input_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(input_ != nullptr, false);
+  MS_CHECK_TRUE(input_ != nullptr, false);
   mul_const_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(mul_const_ != nullptr, false);
+  MS_CHECK_TRUE(mul_const_ != nullptr, false);
   return true;
 }
 
@@ -37,11 +37,11 @@ const BaseRef PReluFusion::DefinePattern() const {
   }
 
   auto is_mul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul != nullptr, {});
+  MS_CHECK_TRUE(is_mul != nullptr, {});
   VectorRef mul_ref = VectorRef({is_mul, mul_const_, input_});
 
   auto is_maximum = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMaximum>);
-  MS_CHECK_TRUE_RET(is_maximum != nullptr, {});
+  MS_CHECK_TRUE(is_maximum != nullptr, {});
   VectorRef maximum_ref = VectorRef({is_maximum, mul_ref, input_});
 
   return maximum_ref;
@@ -67,7 +67,7 @@ const AnfNodePtr PReluFusion::Process(const FuncGraphPtr &func_graph, const AnfN
 
   // create new node
   auto prelu_primitive = std::make_shared<ops::PReLUFusion>();
-  MS_CHECK_TRUE_RET(prelu_primitive != nullptr, nullptr);
+  MS_CHECK_TRUE(prelu_primitive != nullptr, nullptr);
   if (slope.size() == 1) {
     prelu_primitive->Init(true, slope);
   } else if (slope.size() > 1) {
@@ -77,21 +77,21 @@ const AnfNodePtr PReluFusion::Process(const FuncGraphPtr &func_graph, const AnfN
     return nullptr;
   }
   auto prelu_primitive_c = prelu_primitive->GetPrim();
-  MS_CHECK_TRUE_RET(prelu_primitive_c != nullptr, nullptr);
+  MS_CHECK_TRUE(prelu_primitive_c != nullptr, nullptr);
   auto value_node = NewValueNode(prelu_primitive_c);
-  MS_CHECK_TRUE_RET(value_node != nullptr, nullptr);
+  MS_CHECK_TRUE(value_node != nullptr, nullptr);
   std::vector<AnfNodePtr> new_node_inputs = {value_node};
   auto input_node = utils::cast<AnfNodePtr>((*equiv)[input_]);
-  MS_CHECK_TRUE_RET(input_node != nullptr, nullptr);
+  MS_CHECK_TRUE(input_node != nullptr, nullptr);
   new_node_inputs.push_back(input_node);
 
   auto mul_node = node->cast<CNodePtr>()->input(kInputIndexOne);
-  MS_CHECK_TRUE_RET(mul_node != nullptr, nullptr);
+  MS_CHECK_TRUE(mul_node != nullptr, nullptr);
   auto bias_node = mul_node->cast<CNodePtr>()->input(kInputIndexOne);
-  MS_CHECK_TRUE_RET(bias_node != nullptr, nullptr);
+  MS_CHECK_TRUE(bias_node != nullptr, nullptr);
   new_node_inputs.push_back(bias_node);
   auto new_node = func_graph->NewCNode(new_node_inputs);
-  MS_CHECK_TRUE_RET(new_node != nullptr, nullptr);
+  MS_CHECK_TRUE(new_node != nullptr, nullptr);
 
   new_node->set_abstract(maximum_cnode->abstract()->Clone());
   new_node->set_fullname_with_scope("prelu_" + maximum_cnode->fullname_with_scope());
@@ -101,16 +101,16 @@ const AnfNodePtr PReluFusion::Process(const FuncGraphPtr &func_graph, const AnfN
 bool PReluFusion::CheckPattern(const FuncGraphPtr &func_graph, const EquivPtr &equiv, std::vector<float> *slope) const {
   // mul const
   auto mul_const_cnode = utils::cast<AnfNodePtr>((*equiv)[mul_const_]);
-  MS_CHECK_TRUE_RET(mul_const_cnode != nullptr, false);
+  MS_CHECK_TRUE(mul_const_cnode != nullptr, false);
   if (!mul_const_cnode->isa<Parameter>()) {
     return false;
   }
   auto mul_const_param = mul_const_cnode->cast<ParameterPtr>()->default_param();
-  MS_CHECK_TRUE_RET(mul_const_param != nullptr, false);
+  MS_CHECK_TRUE(mul_const_param != nullptr, false);
   auto mul_const_tensor = mul_const_param->cast<tensor::TensorPtr>();
-  MS_CHECK_TRUE_RET(mul_const_tensor != nullptr, false);
+  MS_CHECK_TRUE(mul_const_tensor != nullptr, false);
   auto mul_const_shape = mul_const_tensor->shape();
-  MS_CHECK_TRUE_RET(mul_const_tensor->data_c() != nullptr, false);
+  MS_CHECK_TRUE(mul_const_tensor->data_c() != nullptr, false);
   auto const_data = reinterpret_cast<float *>(mul_const_tensor->data_c());
   if (lite::JudgeDynamicShape(mul_const_shape)) {
     slope->push_back(const_data[0]);

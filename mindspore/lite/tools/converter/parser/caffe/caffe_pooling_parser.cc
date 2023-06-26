@@ -133,9 +133,9 @@ PrimitiveCPtr CaffePoolingParser::Parse(const caffe::LayerParameter &proto, cons
   auto roundMode = ParseRoundMode(poolingParam);
   if (poolingParam.pool() == caffe::PoolingParameter::MAX) {
     auto prim = std::make_unique<ops::MaxPoolFusion>();
-    MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+    MS_CHECK_TRUE(prim != nullptr, nullptr);
     auto prim_c = prim->GetPrim();
-    MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+    MS_CHECK_TRUE(prim_c != nullptr, nullptr);
     (void)prim_c->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(mindspore::Format::NCHW));
     prim->set_pad_mode(mindspore::PadMode::PAD);
     prim->set_kernel_size(windows);
@@ -148,9 +148,9 @@ PrimitiveCPtr CaffePoolingParser::Parse(const caffe::LayerParameter &proto, cons
     return prim->GetPrim();
   } else if (poolingParam.pool() == caffe::PoolingParameter::AVE) {
     auto prim = std::make_unique<ops::AvgPoolFusion>();
-    MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+    MS_CHECK_TRUE(prim != nullptr, nullptr);
     auto prim_c = prim->GetPrim();
-    MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+    MS_CHECK_TRUE(prim_c != nullptr, nullptr);
     (void)prim_c->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(mindspore::Format::NCHW));
     prim->set_pad_mode(mindspore::PadMode::PAD);
     prim->set_kernel_size(windows);

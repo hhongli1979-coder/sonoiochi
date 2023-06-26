@@ -39,15 +39,15 @@ int MultiNodeSplitProxy::InitResource() {
     default:
       return RET_ERROR;
   }
-  MS_CHECK_TRUE_RET(multi_node_split_ != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(multi_node_split_ != nullptr, RET_ERROR);
   return RET_OK;
 }
 
 void MultiNodeSplitProxy::FreeResource() { multi_node_split_ = nullptr; }
 
 AnfNodePtr MultiNodeSplitProxy::DoSplit(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
-  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(node != nullptr, nullptr);
+  MS_CHECK_TRUE(func_graph != nullptr, nullptr);
+  MS_CHECK_TRUE(node != nullptr, nullptr);
   int ret = InitResource();
   if (ret != RET_OK) {
     return node;

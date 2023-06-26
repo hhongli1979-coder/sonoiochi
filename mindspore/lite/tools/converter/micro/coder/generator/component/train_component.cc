@@ -283,7 +283,7 @@ void CodeCopyTrainOutputsImplement(std::ofstream &ofs, const std::unique_ptr<Cod
   for (size_t i = 0; i < train_outputs_size; ++i) {
     Tensor *output = train_outputs[i];
     MS_CHECK_PTR_IF_NULL(output);
-    MS_CHECK_TRUE_RET_VOID(tensor_map.find(output) != tensor_map.end());
+    MS_CHECK_TRUE_RETURN_VOID(tensor_map.find(output) != tensor_map.end());
     ofs << "    memcpy(outputs[" << i << "], " << tensor_map[output] << ", " << output->Size() << ");\n";
   }
   ofs << "  } else {\n"
@@ -293,7 +293,7 @@ void CodeCopyTrainOutputsImplement(std::ofstream &ofs, const std::unique_ptr<Cod
   for (size_t i = 0; i < eval_outputs_size; ++i) {
     Tensor *output = eval_outputs[i];
     MS_CHECK_PTR_IF_NULL(output);
-    MS_CHECK_TRUE_RET_VOID(tensor_map.find(output) != tensor_map.end());
+    MS_CHECK_TRUE_RETURN_VOID(tensor_map.find(output) != tensor_map.end());
     ofs << "    memcpy(outputs[" << i << "], " << tensor_map[output] << ", " << output->Size() << ");\n";
   }
   ofs << "  }\n"

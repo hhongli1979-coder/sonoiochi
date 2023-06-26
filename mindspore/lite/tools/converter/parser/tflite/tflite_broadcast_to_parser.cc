@@ -28,7 +28,7 @@ PrimitiveCPtr TfliteBroadcastToParser::Parse(const std::unique_ptr<tflite::Opera
                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
   MS_CHECK_GE(tflite_op->inputs.size(), kInputSize1, nullptr);
   auto prim = std::make_unique<ops::BroadcastTo>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   std::vector<int64_t> dst_shape;
   if (GetTfliteData(tflite_op->inputs.at(SECOND_INPUT), tflite_subgraph->tensors, tflite_model->buffers, &dst_shape)) {

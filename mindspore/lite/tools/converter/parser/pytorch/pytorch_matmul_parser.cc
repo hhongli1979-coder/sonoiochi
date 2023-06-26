@@ -24,7 +24,7 @@ namespace lite {
 PrimitiveCPtr PytorchAddmmParser::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices) {
   MS_ASSERT(torch_node != nullptr && input_indices != nullptr);
   auto prim = std::make_unique<ops::MatMulFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   input_indices->resize(kInputSize2);
   std::iota(input_indices->begin(), input_indices->end(), 1);
   input_indices->at(THIRD_INPUT) = 0;
@@ -43,7 +43,7 @@ PrimitiveCPtr PytorchAddmmParser::Parse(const torch::jit::Node *torch_node, std:
 PrimitiveCPtr PytorchLinearParser::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices) {
   MS_ASSERT(torch_node != nullptr && input_indices != nullptr);
   auto prim = std::make_unique<ops::MatMulFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   input_indices->resize(kInputSize2);
   std::iota(input_indices->begin(), input_indices->end(), 0);
 

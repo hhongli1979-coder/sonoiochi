@@ -54,7 +54,7 @@ bool CheckIsClosedCycle(const FuncGraphPtr &func_graph, const CNodePtr &in_node,
     }
   }
   auto manager = func_graph->manager();
-  MS_CHECK_TRUE_RET(manager != nullptr, false);
+  MS_CHECK_TRUE(manager != nullptr, false);
   return link_ops.empty() && std::all_of(ops.begin(), ops.end(), [&ops, &manager, &out_node](const CNodePtr &cnode) {
            auto node_users = manager->node_users()[cnode];
            for (auto &node_user : node_users) {
@@ -80,7 +80,7 @@ bool ReshapeReduceFusion::Run(const FuncGraphPtr &func_graph) {
   }
   auto node_list = TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
-    MS_CHECK_TRUE_RET(node != nullptr, false);
+    MS_CHECK_TRUE(node != nullptr, false);
     if (!utils::isa<CNode>(node)) {
       continue;
     }
@@ -107,7 +107,7 @@ bool ReshapeReduceFusion::CheckReshapeReduceFusion(const FuncGraphPtr &func_grap
     return false;
   }
   reshape_ = reshape_node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(reshape_ != nullptr, false);
+  MS_CHECK_TRUE(reshape_ != nullptr, false);
   if (IsMultiOutputTensors(func_graph, reshape_)) {
     return false;
   }
@@ -115,7 +115,7 @@ bool ReshapeReduceFusion::CheckReshapeReduceFusion(const FuncGraphPtr &func_grap
     return false;
   }
   axis_ = axis_ < 0 ? axis_ + static_cast<int>(shape_.size()) : axis_;
-  MS_CHECK_TRUE_RET(axis_ >= 0 && axis_ < static_cast<int>(shape_.size()), false);
+  MS_CHECK_TRUE(axis_ >= 0 && axis_ < static_cast<int>(shape_.size()), false);
   if (shape_[axis_] != 1) {
     return false;
   }
@@ -131,7 +131,7 @@ bool ReshapeReduceFusion::CheckReduceReshapeFusion(const FuncGraphPtr &func_grap
     return false;
   }
   auto manager = func_graph->manager();
-  MS_CHECK_TRUE_RET(manager != nullptr, false);
+  MS_CHECK_TRUE(manager != nullptr, false);
   std::vector<CNodePtr> reshape_ops;
   auto node_users = manager->node_users()[reduce];
   for (auto &node_user : node_users) {
@@ -175,7 +175,7 @@ bool ReshapeReduceFusion::CheckReduce(const CNodePtr &reduce) {
     return false;
   }
   auto reduce_prim = GetCNodePrimitive(reduce);
-  MS_CHECK_TRUE_RET(reduce_prim != nullptr, false);
+  MS_CHECK_TRUE(reduce_prim != nullptr, false);
   if (!IsReduceModeMeetOutEqualIn(reduce_prim)) {
     return false;
   }
@@ -210,7 +210,7 @@ bool ReshapeReduceFusion::CheckReduce(const CNodePtr &reduce) {
 
 bool ReshapeReduceFusion::CheckReshape(const CNodePtr &reshape) {
   MS_ASSERT(reshape != nullptr);
-  MS_CHECK_TRUE_RET(reshape != nullptr, false);
+  MS_CHECK_TRUE(reshape != nullptr, false);
   if (IsMarkedTrainOp(reshape)) {
     return false;
   }
@@ -218,7 +218,7 @@ bool ReshapeReduceFusion::CheckReshape(const CNodePtr &reshape) {
     return false;
   }
   auto prim = GetCNodePrimitive(reshape);
-  MS_CHECK_TRUE_RET(prim != nullptr, false);
+  MS_CHECK_TRUE(prim != nullptr, false);
   if (IsQuantParameterNode(prim)) {
     return false;
   }

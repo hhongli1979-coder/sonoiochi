@@ -27,7 +27,7 @@ using mindspore::schema::ActivationType;
 
 namespace mindspore::kernel {
 void *ConvolutionBaseCPUKernel::MallocAlignedData(size_t alignment, size_t size) {
-  MS_CHECK_TRUE_RET(size + alignment < MAX_MALLOC_SIZE, nullptr);
+  MS_CHECK_TRUE(size + alignment < MAX_MALLOC_SIZE, nullptr);
   auto ptr = malloc(size + alignment);
   if (ptr == nullptr) {
     MS_LOG(ERROR) << "MallocAlignedData failed!";
@@ -306,19 +306,19 @@ int ConvolutionBaseCPUKernel::MallocQuantParam() {
   conv_quant_arg_->filter_arg_num_ = filter_arg_num;
   conv_quant_arg_->output_arg_num_ = output_arg_num;
 
-  MS_CHECK_TRUE_RET(input_arg_num > 0 && input_arg_num <= MAX_MALLOC_SIZE, RET_ERROR);
+  MS_CHECK_TRUE(input_arg_num > 0 && input_arg_num <= MAX_MALLOC_SIZE, RET_ERROR);
   conv_quant_arg_->input_quant_args_ = reinterpret_cast<QuantArg *>(malloc(input_arg_num * sizeof(QuantArg)));
   if (conv_quant_arg_->input_quant_args_ == nullptr) {
     MS_LOG(ERROR) << "malloc input_quant_args_ failed.";
     return RET_MEMORY_FAILED;
   }
-  MS_CHECK_TRUE_RET(filter_arg_num > 0 && filter_arg_num <= MAX_MALLOC_SIZE, RET_ERROR);
+  MS_CHECK_TRUE(filter_arg_num > 0 && filter_arg_num <= MAX_MALLOC_SIZE, RET_ERROR);
   conv_quant_arg_->filter_quant_args_ = reinterpret_cast<QuantArg *>(malloc(filter_arg_num * sizeof(QuantArg)));
   if (conv_quant_arg_->filter_quant_args_ == nullptr) {
     MS_LOG(ERROR) << "malloc filter_quant_args_ failed.";
     return RET_MEMORY_FAILED;
   }
-  MS_CHECK_TRUE_RET(output_arg_num > 0 && output_arg_num <= MAX_MALLOC_SIZE, RET_ERROR);
+  MS_CHECK_TRUE(output_arg_num > 0 && output_arg_num <= MAX_MALLOC_SIZE, RET_ERROR);
   conv_quant_arg_->output_quant_args_ = reinterpret_cast<QuantArg *>(malloc(output_arg_num * sizeof(QuantArg)));
   if (conv_quant_arg_->output_quant_args_ == nullptr) {
     MS_LOG(ERROR) << "malloc output_quant_args_ failed.";
@@ -510,11 +510,11 @@ void ConvolutionBaseCPUKernel::UpdateOriginWeightAndBias() {
 
 bool ConvolutionBaseCPUKernel::CheckInputsValid() const {
   // the data type of input and weight must be the same, while the bias data type of int8 convolution is int32.
-  MS_CHECK_TRUE_RET(in_tensors_.size() >= kInputSize1, false);
+  MS_CHECK_TRUE(in_tensors_.size() >= kInputSize1, false);
   auto input_tensor = in_tensors_.at(kInputIndex);
   auto weight_tensor = in_tensors_.at(kWeightIndex);
-  MS_CHECK_TRUE_RET(input_tensor != nullptr && weight_tensor != nullptr, false);
-  MS_CHECK_TRUE_RET(input_tensor->data() != nullptr, false);
+  MS_CHECK_TRUE(input_tensor != nullptr && weight_tensor != nullptr, false);
+  MS_CHECK_TRUE(input_tensor->data() != nullptr, false);
   return input_tensor->data_type() == weight_tensor->data_type();
 }
 

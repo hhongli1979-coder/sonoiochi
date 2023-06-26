@@ -323,7 +323,7 @@ int AnfExporter::SetInputQuantParamToTensorT(const std::shared_ptr<mindspore::Pr
     }
   } else if (input_node->isa<mindspore::Parameter>() || input_node->isa<mindspore::ValueNode>()) {
     tensor::TensorPtr input_tensor = GetInputTensor(input_node);
-    MS_CHECK_TRUE_RET(input_tensor != nullptr, RET_NO_CHANGE);
+    MS_CHECK_TRUE(input_tensor != nullptr, RET_NO_CHANGE);
     auto quantization_params = input_tensor->quant_params();
     if (quantization_params.empty()) {
       MS_LOG(DEBUG) << input_node->fullname_with_scope() << " quantization param is empty.";

@@ -28,7 +28,7 @@ constexpr int kClipInputIndex2 = 2;
 
 PrimitiveCPtr OnnxClipParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::Clip>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_min(-FLT_MAX);
   prim->set_max(FLT_MAX);
   for (const auto &onnx_node_attr : onnx_node.attribute()) {

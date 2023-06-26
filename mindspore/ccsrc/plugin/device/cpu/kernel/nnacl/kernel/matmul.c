@@ -21,7 +21,7 @@ void Matmul_InitShapeA(MatmulFp32Struct *matmul) {
   int *a_shape = matmul->base_.in_[kInputIndex]->shape_;
   size_t a_shape_size = matmul->base_.in_[kInputIndex]->shape_size_;
   int batch = 1;
-  NNACL_CHECK_TRUE_RET_VOID(a_shape_size >= C2NUM);
+  NNACL_CHECK_TRUE_RETURN_VOID(a_shape_size >= C2NUM);
   for (size_t i = 0; i < a_shape_size - C2NUM; ++i) {
     batch *= a_shape[i];
   }
@@ -35,7 +35,7 @@ void Matmul_InitShapeB(MatmulFp32Struct *matmul) {
   int *b_shape = matmul->base_.in_[kWeightIndex]->shape_;
   size_t b_shape_size = matmul->base_.in_[kWeightIndex]->shape_size_;
   int batch = 1;
-  NNACL_CHECK_TRUE_RET_VOID(b_shape_size >= C2NUM);
+  NNACL_CHECK_TRUE_RETURN_VOID(b_shape_size >= C2NUM);
   for (size_t i = 0; i < b_shape_size - C2NUM; ++i) {
     batch *= b_shape[i];
   }

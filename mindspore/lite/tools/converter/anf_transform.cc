@@ -201,7 +201,7 @@ STATUS AnfTransform::MarkTrainInputOp(const FuncGraphPtr &func_graph, const CNod
       continue;
     }
     auto input_cnode = utils::cast<CNodePtr>(input_node);
-    MS_CHECK_TRUE_RET(input_cnode != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(input_cnode != nullptr, RET_ERROR);
     auto prim = GetValueNode<PrimitivePtr>(input_cnode->input(0));
     if (prim == nullptr) {
       MS_LOG(DEBUG) << "Primitive is nullptr.";
@@ -219,7 +219,7 @@ STATUS AnfTransform::MarkTrainWeightSharingOp(const FuncGraphPtr &func_graph, co
       continue;
     }
     auto graph_cnode = utils::cast<CNodePtr>(node);
-    MS_CHECK_TRUE_RET(graph_cnode != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(graph_cnode != nullptr, RET_ERROR);
     auto graph_prim = GetValueNode<PrimitivePtr>(graph_cnode->input(0));
     if (graph_prim == nullptr) {
       MS_LOG(DEBUG) << "Primitive is nullptr.";
@@ -243,7 +243,7 @@ STATUS AnfTransform::MarkTrainOp(const FuncGraphPtr &func_graph) {
       continue;
     }
     auto cnode = utils::cast<CNodePtr>(node);
-    MS_CHECK_TRUE_RET(cnode != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(cnode != nullptr, RET_ERROR);
     auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
     if (prim == nullptr) {
       MS_LOG(DEBUG) << "Primitive is nullptr.";
@@ -341,7 +341,7 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
   auto fusions = InitFusions(param);
   for (size_t index = 0; index < fusions.size(); index++) {
     auto pass_ptr = fusions.at(index);
-    MS_CHECK_TRUE_RET(pass_ptr != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(pass_ptr != nullptr, RET_ERROR);
     auto pass_name = pass_ptr->name();
     if (param->fusion_blacklists.find(pass_name) != param->fusion_blacklists.end()) {
       MS_LOG(INFO) << "Disable fusion: " << pass_name;
@@ -542,7 +542,7 @@ int AnfTransform::RunInt64CastInt32Pass(const FuncGraphPtr &old_graph, const std
 int RunDecreaseTransposePass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
   MS_ASSERT(old_graph != nullptr && param != nullptr);
   auto pass = std::make_shared<opt::DecreaseTransposeAlgo>(param->fmk_type, param->train_model, false);
-  MS_CHECK_TRUE_RET(pass != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(pass != nullptr, RET_ERROR);
   if (!pass->Run(old_graph)) {
     MS_LOG(ERROR) << "Run DecreaseTransposeAlgo pass failed";
     return RET_ERROR;
@@ -613,9 +613,9 @@ bool RunEliminateRedundantPass(const FuncGraphPtr &old_graph, const std::shared_
   }
 
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
-  MS_CHECK_TRUE_RET(optimizer != nullptr, false);
+  MS_CHECK_TRUE(optimizer != nullptr, false);
   auto eliminate_pm = std::make_shared<opt::LitePassManager>("anf graph eliminate redundant pass manager", true);
-  MS_CHECK_TRUE_RET(eliminate_pm != nullptr, false);
+  MS_CHECK_TRUE(eliminate_pm != nullptr, false);
   eliminate_pm->AddPass(std::make_shared<opt::RemoveRedundantOpPass>(param->train_model));
   eliminate_pm->AddPass(std::make_shared<opt::EliminateRedundantCastPass>(param->fmk_type, param->train_model));
   eliminate_pm->AddPass(std::make_shared<opt::ReduceSameActPass>());
@@ -807,7 +807,7 @@ bool AnfTransform::StoreBuiltinPass(const std::shared_ptr<ConverterPara> &param)
     {"DecreaseTransposeAlgo", std::make_shared<opt::DecreaseTransposeAlgo>(fmk, is_train), true},
     {"RemoveUnusedAddNodePass", std::make_shared<opt::RemoveUnusedAddNodePass>(), false}};
   for (const auto &pass_info : pass_infos) {
-    MS_CHECK_TRUE_RET(std::get<1>(pass_info) != nullptr, false);
+    MS_CHECK_TRUE(std::get<1>(pass_info) != nullptr, false);
     PassStorage::StorePass(std::get<0>(pass_info), std::get<1>(pass_info), std::get<opt::kInputIndexTwo>(pass_info));
   }
   auto dump_graph_outer = std::make_shared<opt::DumpGraph>(param);

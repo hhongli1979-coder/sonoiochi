@@ -47,66 +47,66 @@ bool IsParameterNode(const BaseRef &n) { return utils::isa<ParameterPtr>(n); }
 
 std::vector<VectorRef> GenerateBodyGraphHiddenPattern(const VarPtr &forget_bias_input,
                                                       const std::vector<CondVarPtr> &placeholders) {
-  MS_CHECK_TRUE_RET(placeholders.size() >= kNumInPlaceHolder, {});
+  MS_CHECK_TRUE(placeholders.size() >= kNumInPlaceHolder, {});
   auto is_var_getitem = std::make_shared<Var>("GetItem");
-  MS_CHECK_TRUE_RET(is_var_getitem != nullptr, {});
+  MS_CHECK_TRUE(is_var_getitem != nullptr, {});
   auto is_param3 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param3 != nullptr, {});
+  MS_CHECK_TRUE(is_param3 != nullptr, {});
   VectorRef get_item = VectorRef({is_var_getitem, placeholders[7], placeholders[2], is_param3});
   auto is_var1 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var1 != nullptr, {});
+  MS_CHECK_TRUE(is_var1 != nullptr, {});
   VectorRef concat_input_h = VectorRef({is_var1, get_item, placeholders[5]});
 
   auto is_var2 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var2 != nullptr, {});
+  MS_CHECK_TRUE(is_var2 != nullptr, {});
   VectorRef matmul = VectorRef({is_var2, concat_input_h, placeholders[8]});
   auto is_var3 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var3 != nullptr, {});
+  MS_CHECK_TRUE(is_var3 != nullptr, {});
   VectorRef bias = VectorRef({is_var3, matmul, placeholders[9]});
   auto is_var4 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var4 != nullptr, {});
+  MS_CHECK_TRUE(is_var4 != nullptr, {});
   VectorRef split = VectorRef({is_var4, bias});
 
   std::vector<VectorRef> get_items;
   for (int i = 0; i < kNumGetItem; ++i) {
     auto is_var_loop1 = std::make_shared<Var>();
-    MS_CHECK_TRUE_RET(is_var_loop1 != nullptr, {});
+    MS_CHECK_TRUE(is_var_loop1 != nullptr, {});
     auto is_var_loop2 = std::make_shared<Var>();
-    MS_CHECK_TRUE_RET(is_var_loop2 != nullptr, {});
+    MS_CHECK_TRUE(is_var_loop2 != nullptr, {});
     VectorRef get_item_loop = VectorRef({is_var_loop1, split, is_var_loop2});
     get_items.push_back(get_item_loop);
   }
 
   auto is_var_sigmoid1 = std::make_shared<Var>("Sigmoid");
-  MS_CHECK_TRUE_RET(is_var_sigmoid1 != nullptr, {});
+  MS_CHECK_TRUE(is_var_sigmoid1 != nullptr, {});
   VectorRef input_gate = VectorRef({is_var_sigmoid1, get_items[0]});
   auto is_var_tanh1 = std::make_shared<Var>("Tanh");
-  MS_CHECK_TRUE_RET(is_var_tanh1 != nullptr, {});
+  MS_CHECK_TRUE(is_var_tanh1 != nullptr, {});
   VectorRef input_to_cell = VectorRef({is_var_tanh1, get_items[1]});
   auto is_var_add1 = std::make_shared<Var>("Add");
-  MS_CHECK_TRUE_RET(is_var_add1 != nullptr, {});
+  MS_CHECK_TRUE(is_var_add1 != nullptr, {});
   VectorRef forget_bias = VectorRef({is_var_add1, get_items[2], forget_bias_input});
   auto is_var_sigmoid2 = std::make_shared<Var>("Sigmoid");
-  MS_CHECK_TRUE_RET(is_var_sigmoid2 != nullptr, {});
+  MS_CHECK_TRUE(is_var_sigmoid2 != nullptr, {});
   VectorRef forget_gate = VectorRef({is_var_sigmoid2, forget_bias});
   auto is_var_sigmoid3 = std::make_shared<Var>("Sigmoid");
-  MS_CHECK_TRUE_RET(is_var_sigmoid3 != nullptr, {});
+  MS_CHECK_TRUE(is_var_sigmoid3 != nullptr, {});
   VectorRef output_gate = VectorRef({is_var_sigmoid3, get_items[3]});
 
   auto is_var5 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var5 != nullptr, {});
+  MS_CHECK_TRUE(is_var5 != nullptr, {});
   VectorRef forgetted_cell = VectorRef({is_var5, forget_gate, placeholders[4]});
   auto is_var6 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var6 != nullptr, {});
+  MS_CHECK_TRUE(is_var6 != nullptr, {});
   VectorRef inputted_cell = VectorRef({is_var6, input_gate, input_to_cell});
   auto is_var_add2 = std::make_shared<Var>("Add");
-  MS_CHECK_TRUE_RET(is_var_add2 != nullptr, {});
+  MS_CHECK_TRUE(is_var_add2 != nullptr, {});
   VectorRef input_forget_cell = VectorRef({is_var_add2, forgetted_cell, inputted_cell});
   auto is_var_tanh2 = std::make_shared<Var>("Tanh");
-  MS_CHECK_TRUE_RET(is_var_tanh2 != nullptr, {});
+  MS_CHECK_TRUE(is_var_tanh2 != nullptr, {});
   VectorRef to_new_hidden = VectorRef({is_var_tanh2, input_forget_cell});
   auto is_var_mul = std::make_shared<Var>("Mul");
-  MS_CHECK_TRUE_RET(is_var_mul != nullptr, {});
+  MS_CHECK_TRUE(is_var_mul != nullptr, {});
   VectorRef new_hidden = VectorRef({is_var_mul, output_gate, to_new_hidden});
   return {input_forget_cell, new_hidden};
 }
@@ -125,64 +125,64 @@ AnfNodePtr TfLstmCellFusion::GetBodyGraphPattern(const PrimitiveVarMapPtr &primi
   std::vector<CondVarPtr> placeholders;
   for (int i = 0; i < kNumInPlaceHolder; ++i) {
     auto is_param_holder = std::make_shared<CondVar>(IsParameterNode);
-    MS_CHECK_TRUE_RET(is_param_holder != nullptr, nullptr);
+    MS_CHECK_TRUE(is_param_holder != nullptr, nullptr);
     placeholders.emplace_back(is_param_holder);
   }
   auto is_var1 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var1 != nullptr, {});
+  MS_CHECK_TRUE(is_var1 != nullptr, {});
   auto is_param1 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param1 != nullptr, nullptr);
+  MS_CHECK_TRUE(is_param1 != nullptr, nullptr);
   VectorRef add2 = VectorRef({is_var1, placeholders[2], is_param1});
   auto is_var2 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var2 != nullptr, {});
+  MS_CHECK_TRUE(is_var2 != nullptr, {});
   auto is_param2 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param2 != nullptr, nullptr);
+  MS_CHECK_TRUE(is_param2 != nullptr, nullptr);
   VectorRef add3 = VectorRef({is_var2, placeholders[0], is_param2});
 
   forget_bias_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(forget_bias_ != nullptr, nullptr);
+  MS_CHECK_TRUE(forget_bias_ != nullptr, nullptr);
   auto hidden_cells = GenerateBodyGraphHiddenPattern(forget_bias_, placeholders);
-  MS_CHECK_TRUE_RET(hidden_cells.size() == kInputSizeTwo, {});
+  MS_CHECK_TRUE(hidden_cells.size() == kInputSizeTwo, {});
 
   auto is_var_mul1 = std::make_shared<Var>("Mul");
-  MS_CHECK_TRUE_RET(is_var_mul1 != nullptr, {});
+  MS_CHECK_TRUE(is_var_mul1 != nullptr, {});
   auto input_forget_cell = hidden_cells[0];
-  MS_CHECK_TRUE_RET(!input_forget_cell.empty(), {});
+  MS_CHECK_TRUE(!input_forget_cell.empty(), {});
   VectorRef new_to_cell = VectorRef({is_var_mul1, cell_zoneout_new_, input_forget_cell});
   auto is_var_mul2 = std::make_shared<Var>("Mul");
-  MS_CHECK_TRUE_RET(is_var_mul2 != nullptr, {});
+  MS_CHECK_TRUE(is_var_mul2 != nullptr, {});
   VectorRef old_to_cell = VectorRef({is_var_mul2, cell_zoneout_old_, placeholders[4]});
   auto is_var_add1 = std::make_shared<Var>("Add");
-  MS_CHECK_TRUE_RET(is_var_add1 != nullptr, {});
+  MS_CHECK_TRUE(is_var_add1 != nullptr, {});
   VectorRef output_cell = VectorRef({is_var_add1, new_to_cell, old_to_cell});
 
   auto new_hidden = hidden_cells[1];
-  MS_CHECK_TRUE_RET(!new_hidden.empty(), {});
+  MS_CHECK_TRUE(!new_hidden.empty(), {});
   auto is_var_mul3 = std::make_shared<Var>("Mul");
-  MS_CHECK_TRUE_RET(is_var_mul3 != nullptr, {});
+  MS_CHECK_TRUE(is_var_mul3 != nullptr, {});
   VectorRef new_to_hidden = VectorRef({is_var_mul3, hidden_zoneout_new_, new_hidden});
   auto is_var_mul4 = std::make_shared<Var>("Mul");
-  MS_CHECK_TRUE_RET(is_var_mul4 != nullptr, {});
+  MS_CHECK_TRUE(is_var_mul4 != nullptr, {});
   VectorRef old_to_hidden = VectorRef({is_var_mul4, hidden_zoneout_old_, placeholders[5]});
   auto is_var_add2 = std::make_shared<Var>("Add");
-  MS_CHECK_TRUE_RET(is_var_add2 != nullptr, {});
+  MS_CHECK_TRUE(is_var_add2 != nullptr, {});
   VectorRef output_hidden = VectorRef({is_var_add2, new_to_hidden, old_to_hidden});
 
   auto is_var3 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var3 != nullptr, {});
+  MS_CHECK_TRUE(is_var3 != nullptr, {});
   VectorRef set_item = VectorRef({is_var3, placeholders[3], placeholders[2], new_hidden});
 
   auto is_make_tuple = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimMakeTuple));
-  MS_CHECK_TRUE_RET(is_make_tuple != nullptr, nullptr);
+  MS_CHECK_TRUE(is_make_tuple != nullptr, nullptr);
   std::vector<BaseRef> outputs = {is_make_tuple, add3, placeholders[1], add2, set_item, output_cell, output_hidden};
   outputs.insert(outputs.end(), placeholders.begin() + 6, placeholders.end());
   VectorRef make_tuple_node = VectorRef(outputs);
   auto is_return = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReturn));
-  MS_CHECK_TRUE_RET(is_return != nullptr, nullptr);
+  MS_CHECK_TRUE(is_return != nullptr, nullptr);
   VectorRef return_node = VectorRef({is_return, make_tuple_node});
 
   VarPtr is_fg = std::make_shared<Var>("RootG");
-  MS_CHECK_TRUE_RET(is_fg != nullptr, nullptr);
+  MS_CHECK_TRUE(is_fg != nullptr, nullptr);
   auto pattern = Helper::SexpToNode(return_node, is_fg, primitive_vars.get(), true);
   return pattern;
 }
@@ -297,13 +297,13 @@ STATUS TfLstmCellFusion::PopulateBiasNode(const EquivPtr &body_equiv, const Para
     return RET_FAILED;
   }
   auto origin_tensor = std::dynamic_pointer_cast<tensor::Tensor>(old_bias_param->default_param());
-  MS_CHECK_TRUE_RET(origin_tensor != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(origin_tensor != nullptr, RET_ERROR);
   if (origin_tensor->data_type() != kNumberTypeFloat32 && origin_tensor->data_type() != kNumberTypeFloat) {
     MS_LOG(DEBUG) << "origin_tensor is not float32 type";
     return RET_ERROR;
   }
   auto data_ptr = reinterpret_cast<float *>(origin_tensor->data_c());
-  MS_CHECK_TRUE_RET(data_ptr != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(data_ptr != nullptr, RET_ERROR);
   auto data_shape = origin_tensor->shape();
   MS_CHECK_GE(hidden_size, 0, RET_ERROR);
   if (data_shape.size() != 1 || data_shape[0] != 4 * hidden_size) {
@@ -313,7 +313,7 @@ STATUS TfLstmCellFusion::PopulateBiasNode(const EquivPtr &body_equiv, const Para
 
   std::vector<int64_t> shape{1, kBidirectionalGateNum * hidden_size};
   auto tensor_data = std::make_unique<float[]>(static_cast<size_t>(hidden_size) * 8);
-  MS_CHECK_TRUE_RET(tensor_data != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(tensor_data != nullptr, lite::RET_ERROR);
   auto forget_bias_node = utils::cast<AnfNodePtr>((*body_equiv)[forget_bias_]);
   if (forget_bias_node == nullptr) {
     MS_LOG(ERROR) << "forget bias node is nullptr";
@@ -361,14 +361,14 @@ CNodePtr TfLstmCellFusion::CreateLSTMNode(const FuncGraphPtr &func_graph, const 
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(equiv != nullptr);
   auto lstm_prim = std::make_shared<ops::LSTM>();
-  MS_CHECK_TRUE_RET(lstm_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(lstm_prim != nullptr, nullptr);
   auto lstm_prim_c = lstm_prim->GetPrim();
-  MS_CHECK_TRUE_RET(lstm_prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(lstm_prim_c != nullptr, nullptr);
   lstm_prim->set_bidirectional(false);
   lstm_prim->set_zoneout_cell(zoneout_cell);
   lstm_prim->set_zoneout_hidden(zoneout_hidden);
   auto value_node = NewValueNode(lstm_prim_c);
-  MS_CHECK_TRUE_RET(value_node != nullptr, nullptr);
+  MS_CHECK_TRUE(value_node != nullptr, nullptr);
 
   auto &vars = while_input_vars_;
   auto weight = utils::cast<AnfNodePtr>((*equiv)[vars[9]]);
@@ -400,14 +400,14 @@ CNodePtr TfLstmCellFusion::CreateLSTMNode(const FuncGraphPtr &func_graph, const 
   }
 
   auto i_weight = func_graph->add_parameter();
-  MS_CHECK_TRUE_RET(i_weight != nullptr, nullptr);
+  MS_CHECK_TRUE(i_weight != nullptr, nullptr);
   i_weight->set_name(base_name + "_weight_i");
   if (weight->abstract() != nullptr) {
     i_weight->set_abstract(weight->abstract()->Clone());
   }
 
   auto c_weight = func_graph->add_parameter();
-  MS_CHECK_TRUE_RET(c_weight != nullptr, nullptr);
+  MS_CHECK_TRUE(c_weight != nullptr, nullptr);
   c_weight->set_name(base_name + "_weight_c");
   if (weight->abstract() != nullptr) {
     c_weight->set_abstract(weight->abstract()->Clone());
@@ -419,8 +419,8 @@ CNodePtr TfLstmCellFusion::CreateLSTMNode(const FuncGraphPtr &func_graph, const 
   }
 
   auto bias_node = func_graph->add_parameter();
-  MS_CHECK_TRUE_RET(bias_node != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(bias_node != nullptr, nullptr);
+  MS_CHECK_TRUE(bias_node != nullptr, nullptr);
+  MS_CHECK_TRUE(bias_node != nullptr, nullptr);
   bias_node->set_name(base_name + "_bias");
   if (bias->abstract() != nullptr) {
     bias_node->set_abstract(bias->abstract()->Clone());
@@ -441,7 +441,7 @@ CNodePtr TfLstmCellFusion::CreateLSTMNode(const FuncGraphPtr &func_graph, const 
   std::vector<AnfNodePtr> new_node_inputs = {value_node, input_tensor_node, i_weight, c_weight, bias_node, hidden,
                                              cell};
   auto new_node = func_graph->NewCNode(new_node_inputs);
-  MS_CHECK_TRUE_RET(new_node != nullptr, nullptr);
+  MS_CHECK_TRUE(new_node != nullptr, nullptr);
   new_node->set_fullname_with_scope(base_name);
   return new_node;
 }

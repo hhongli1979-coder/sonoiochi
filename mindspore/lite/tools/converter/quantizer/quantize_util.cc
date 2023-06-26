@@ -147,7 +147,7 @@ bool IsGraphOutDTypeCast(const FuncGraphPtr &func_graph, const CNodePtr &cnode) 
   }
   CHECK_NULL_RETURN(manager);
   auto node_users = manager->node_users()[cnode];
-  MS_CHECK_TRUE_RET(!node_users.empty(), RET_NULL_PTR);
+  MS_CHECK_TRUE(!node_users.empty(), RET_NULL_PTR);
   for (auto &node_user : node_users) {
     auto output_cnode = node_user.first->cast<CNodePtr>();
     CHECK_NULL_RETURN(output_cnode);
@@ -181,7 +181,7 @@ int GetCastNodeType(const FuncGraphPtr &func_graph, const CNodePtr &cnode, CastN
   }
   CHECK_NULL_RETURN(manager);
   auto node_users = manager->node_users()[cnode];
-  MS_CHECK_TRUE_RET(!node_users.empty(), RET_NULL_PTR);
+  MS_CHECK_TRUE(!node_users.empty(), RET_NULL_PTR);
   auto output_cnode = node_users.begin()->first->cast<CNodePtr>();
   CHECK_NULL_RETURN(output_cnode);
 
@@ -413,8 +413,8 @@ void GetParameterAndTensor(const AnfNodePtr &node, ParameterPtr *param_node, ten
 
 int UpdateTensorDataAndSize(const AnfNodePtr &node, const tensor::TensorPtr &weight, void *quant_datas, size_t new_size,
                             TypeId new_data_type) {
-  MS_CHECK_TRUE_RET(weight != nullptr, RET_NULL_PTR);
-  MS_CHECK_TRUE_RET(new_size > 0, RET_NULL_PTR);
+  MS_CHECK_TRUE(weight != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE(new_size > 0, RET_NULL_PTR);
   weight->set_data_type(new_data_type);
   if (new_size != static_cast<size_t>(weight->data().nbytes())) {
     MS_LOG(ERROR) << "Data size of tensor info is error.";

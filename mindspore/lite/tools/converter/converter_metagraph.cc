@@ -54,13 +54,13 @@ STATUS ConverterToMetaGraph::UnifyFuncGraphFormat(const std::shared_ptr<Converte
   auto value = old_graph->get_attr(ops::kFormat);
   if (value != nullptr && GetValue<int64_t>(value) != mindspore::NHWC) {
     auto format_pass = std::make_shared<opt::ToNHWCFormat>(param->fmk_type, param->train_model);
-    MS_CHECK_TRUE_RET(format_pass != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(format_pass != nullptr, RET_ERROR);
     if (!format_pass->Run(old_graph)) {
       MS_LOG(ERROR) << "Run ToNHWCFormat pass failed";
       return RET_ERROR;
     }
     auto transpose_pass = std::make_shared<opt::DecreaseTransposeAlgo>(param->fmk_type, param->train_model);
-    MS_CHECK_TRUE_RET(transpose_pass != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(transpose_pass != nullptr, RET_ERROR);
     if (!transpose_pass->Run(old_graph)) {
       MS_LOG(ERROR) << "Run DecreaseTransposeAlgo pass failed";
       return RET_ERROR;

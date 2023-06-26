@@ -279,7 +279,7 @@ STATUS SetStringTensorInfo(const tensorflow::TensorProto &tensor_proto, tensor::
     delete tensor_data;
     return RET_ERROR;
   }
-  MS_CHECK_TRUE_RET((*tensor_info)->Size() >= (*tensor_data).size(), RET_ERROR);
+  MS_CHECK_TRUE((*tensor_info)->Size() >= (*tensor_data).size(), RET_ERROR);
   if (memcpy_s(tensor_info_data + shape_str.size(), (*tensor_info)->Size() - (*tensor_data).size(),
                (*tensor_data).data(), (*tensor_data).size()) != EOK) {
     MS_LOG(ERROR) << "memcpy failed.";
@@ -637,7 +637,7 @@ api::FuncGraphPtr TFModelParser::Parse(const converter::ConverterParameters &fla
     return nullptr;
   }
   auto unify_format = std::make_shared<UnifyFormatToNHWC>(kFmkTypeTf, false, flag.save_type);
-  MS_CHECK_TRUE_RET(unify_format != nullptr, nullptr);
+  MS_CHECK_TRUE(unify_format != nullptr, nullptr);
   if (!unify_format->Run(graph)) {
     MS_LOG(ERROR) << "Run insert transpose failed.";
     return nullptr;
@@ -810,7 +810,7 @@ STATUS TFModelParser::ConvertSubgraph() {
       continue;
     }
     FuncGraphPtr sub_func_graph = std::make_shared<FuncGraph>();
-    MS_CHECK_TRUE_RET(sub_func_graph != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(sub_func_graph != nullptr, RET_ERROR);
     sub_func_graph->set_attr("graph_name", MakeValue(sub_graph_name));
     sub_func_graph->set_attr("fmk", MakeValue(static_cast<int>(converter::kFmkTypeTf)));
     std::unordered_map<std::string, AnfNodePtr> anf_sub_node_map;
@@ -862,15 +862,15 @@ STATUS TFModelParser::ControlFlowNodePostProcess(const std::map<CNodePtr, FuncGr
     return RET_ERROR;
   }
   auto main_graph = ConvertGraph(res_graph_);
-  MS_CHECK_TRUE_RET(main_graph != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(main_graph != nullptr, RET_ERROR);
   static auto root_func_manager = Manage(main_graph);
-  MS_CHECK_TRUE_RET(root_func_manager != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(root_func_manager != nullptr, RET_ERROR);
 
   for (auto &kv : first_func_map) {
     auto control_flow_node = kv.first;
-    MS_CHECK_TRUE_RET(control_flow_node != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(control_flow_node != nullptr, RET_ERROR);
     auto func_graph = control_flow_node->func_graph();
-    MS_CHECK_TRUE_RET(func_graph != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(func_graph != nullptr, RET_ERROR);
 
     auto &first_sub_graph = kv.second;
     auto &second_sub_graph = second_func_map.at(control_flow_node);
@@ -1246,7 +1246,7 @@ std::set<std::string> TFModelParser::GetAllNodeInputs() {
 }
 
 STATUS TFModelParser::GetGraphOutputNames(std::vector<AnfNodePtr> *output_nodes) {
-  MS_CHECK_TRUE_RET(output_nodes->empty(), RET_ERROR);
+  MS_CHECK_TRUE(output_nodes->empty(), RET_ERROR);
   std::set<std::string> all_node_inputs = GetAllNodeInputs();
   for (auto &node : tf_root_graph_nodes_vec_) {
     if (node->op() == "Assert") {
@@ -1370,13 +1370,13 @@ int TFModelParser::TF2AnfAdjust(const std::set<FuncGraphPtr> &all_func_graphs,
       return RET_ERROR;
     }
     auto remove_ineffective_control_flow = std::make_shared<RemoveIneffectiveControlFlow>();
-    MS_CHECK_TRUE_RET(remove_ineffective_control_flow != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(remove_ineffective_control_flow != nullptr, RET_ERROR);
     if (!remove_ineffective_control_flow->Run(func_graph, ineffective_if_op_map)) {
       MS_LOG(ERROR) << "Do RemoveIneffectiveControlFlow failed.";
       return RET_ERROR;
     }
     auto functionalize_control_op_pass = std::make_shared<opt::FunctionalizeControlOpPass>();
-    MS_CHECK_TRUE_RET(functionalize_control_op_pass != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(functionalize_control_op_pass != nullptr, RET_ERROR);
     if (!functionalize_control_op_pass->Run(func_graph)) {
       MS_LOG(ERROR) << "functionalize control op pass failed.";
       ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);

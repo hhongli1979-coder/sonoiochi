@@ -26,9 +26,9 @@ namespace lite {
 PrimitiveCPtr PytorchReshapeParser::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices) {
   MS_ASSERT(torch_node != nullptr && input_indices != nullptr);
   auto prim = std::make_unique<ops::Reshape>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
-  MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(prim_c != nullptr, nullptr);
 
   input_indices->push_back(0);
 
@@ -44,7 +44,7 @@ PrimitiveCPtr PytorchReshapeParser::Parse(const torch::jit::Node *torch_node, st
 PrimitiveCPtr PytorchSqueezeParser::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices) {
   MS_ASSERT(torch_node != nullptr && input_indices != nullptr);
   auto prim = std::make_unique<ops::Squeeze>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   input_indices->push_back(0);
   if (torch_node->inputs().size() > SECOND_INPUT) {
@@ -58,7 +58,7 @@ PrimitiveCPtr PytorchSqueezeParser::Parse(const torch::jit::Node *torch_node, st
 PrimitiveCPtr PytorchUnSqueezeParser::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices) {
   MS_ASSERT(torch_node != nullptr && input_indices != nullptr);
   auto prim = std::make_unique<ops::Unsqueeze>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   input_indices->push_back(0);
   std::vector<int64_t> axis;

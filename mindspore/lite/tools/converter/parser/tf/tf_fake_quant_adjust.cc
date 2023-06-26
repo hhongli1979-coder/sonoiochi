@@ -28,7 +28,7 @@
 namespace mindspore {
 namespace lite {
 bool TFFakeQuantAdjust::SetQuantParam(const CNodePtr &cnode, const CNodePtr &post_cnode, size_t index) {
-  MS_CHECK_TRUE_RET(post_cnode != nullptr, false);
+  MS_CHECK_TRUE(post_cnode != nullptr, false);
   auto quant_param_holder = GetCNodeQuantHolder(post_cnode);
   MS_CHECK_TRUE_MSG(quant_param_holder != nullptr, false, "Primitive quant param holder nullptr.");
 
@@ -71,7 +71,7 @@ bool TFFakeQuantAdjust::RemoveFakeQuant(const FuncGraphPtr &func_graph) {
     if (manager == nullptr) {
       manager = Manage(func_graph, true);
     }
-    MS_CHECK_TRUE_RET(manager != nullptr, true);
+    MS_CHECK_TRUE(manager != nullptr, true);
     auto node_users = manager->node_users()[cnode];
     for (auto &node_user : node_users) {
       auto status = SetQuantParam(cnode, node_user.first->cast<CNodePtr>(), node_user.second - quant::kPrimOffset);
@@ -86,7 +86,7 @@ bool TFFakeQuantAdjust::RemoveFakeQuant(const FuncGraphPtr &func_graph) {
 }
 
 bool TFFakeQuantAdjust::Adjust(const FuncGraphPtr &func_graph) {
-  MS_CHECK_TRUE_RET(func_graph != nullptr, false);
+  MS_CHECK_TRUE(func_graph != nullptr, false);
   if (!RemoveFakeQuant(func_graph)) {
     MS_LOG(ERROR) << "RemoveFakeQuant failed.";
     return false;
