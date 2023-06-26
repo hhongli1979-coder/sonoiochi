@@ -375,6 +375,7 @@ constexpr const char kNameStridedSliceV2[] = "StridedSliceV2";
 constexpr const char kNameBNInference[] = "BNInference";
 constexpr const char kNameDeconvolution[] = "Deconvolution";
 constexpr const char kNameUpsample[] = "Upsample";
+constexpr const char kNameConv2DTranspose[] = "Conv2DTranspose";
 constexpr const char kNameConv2DTransposeD[] = "Conv2DTransposeD";
 constexpr const char kNameArgMaxV2[] = "ArgMaxV2";
 constexpr const char kNameResizeNearestNeighborV2[] = "ResizeNearestNeighborV2";
