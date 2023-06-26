@@ -736,15 +736,16 @@ bool AbstractSpecializeAction(const ResourcePtr &resource) {
 
   // Check isolated side-effect nodes.
   engine->set_check_side_effect(true);
+  // Analyze
   (void)profiler::CollectHostInfo(kGraphCompile, kAbstractSpecialize, kAbstractAnalyze, 1, 0, 0);
   AnalysisResult result = AbstractAnalyze(resource, resource->func_graph(), GetArgsAbs(resource));
   (void)profiler::CollectHostInfo(kGraphCompile, kAbstractSpecialize, kAbstractAnalyze, 1, 0, 1);
-  // The top graph may be replaced by infer, update the top graph when the infer is done
-  parse::Parser::UpdateTopFuncGraph(result.context->func_graph());
-  (void)profiler::CollectHostInfo(kGraphCompile, kAbstractSpecialize, kProgramSpecialize, 1, 0, 0);
   // Specialize
+  (void)profiler::CollectHostInfo(kGraphCompile, kAbstractSpecialize, kProgramSpecialize, 1, 0, 0);
   FuncGraphPtr new_fg = ProgramSpecialize(resource, result.context->func_graph(), result.context);
   (void)profiler::CollectHostInfo(kGraphCompile, kAbstractSpecialize, kProgramSpecialize, 1, 0, 1);
+  // Update the top func graph with the specialized graph.
+  parse::Parser::UpdateTopFuncGraph(new_fg);
   resource->set_func_graph(new_fg);
   engine->set_check_side_effect(false);
 
@@ -901,7 +902,7 @@ bool EliminateForwardCNode(const ResourcePtr &resource) {
   auto grad_exec = pynative_exec->grad_executor();
   bool eliminate_forward = grad_exec->eliminate_forward();
   grad_exec->set_eliminate_forward(eliminate_forward && ms_func_graph->func_graphs_used().empty());
-  auto grad_graph = ad::Grad(ms_func_graph, opt::Optimizer::MakeEmptyOptimizer(resource));
+  auto grad_graph = ad::Grad(BasicClone(ms_func_graph), opt::Optimizer::MakeEmptyOptimizer(resource));
   MS_EXCEPTION_IF_NULL(grad_graph);
   graph_executor->SetGradGraph(grad_graph, phase);
   ModifyOutputNode(ms_func_graph);
@@ -1137,9 +1138,10 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
     return;
   }
 
-  bool pynative_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
+  const bool pynative_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
+  const bool enable_memory_offload = context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD);
   // GRAPH | Single Op : KernelByKernel path in MindRT.
-  if (common::GetEnv(kGraphOpRun) == "1" || (pynative_mode && jit_level != "O2")) {
+  if (common::GetEnv(kGraphOpRun) == "1" || (pynative_mode && jit_level != "O2") || enable_memory_offload) {
     MS_LOG(INFO) << "Run graph mode with kernel by kernel because env value GRAPH_OP_RUN is set to 1.";
     set_ctx(false, false, false);
     return;

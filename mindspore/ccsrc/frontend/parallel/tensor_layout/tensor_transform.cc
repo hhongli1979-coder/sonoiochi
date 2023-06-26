@@ -234,7 +234,6 @@ RedistributionOpListPtr TensorTransform::OptimizeTensorRedistributionOperatorLis
     if ((i > 0 && transform_op_list[i - 1].first == RESHAPE) &&
         (i < transform_op_list.size() - 1 && transform_op_list[i + 1].first == RESHAPE)) {
       auto src_shape = transform_op_list[i - 1].second;
-      auto dst_shape = transform_op_list[i + 1].second;
       auto new_axis = axis;
       auto new_src_shape = src_shape;
       for (int32_t j = axis - 1; j >= 0; --j) {
@@ -261,7 +260,7 @@ RedistributionOpListPtr TensorTransform::OptimizeTensorRedistributionOperatorLis
     (void)redistribution_op_list->first.erase(redistribution_op_list->first.begin() + pos + kSize2);
     (void)redistribution_op_list->first.erase(redistribution_op_list->first.begin() + pos + kSize1);
     redistribution_op_list->second.erase(redistribution_op_list->second.begin() + pos + kSize2);
-    redistribution_op_list->second.erase(redistribution_op_list->second.begin() + pos + kSize1);
+    (void)redistribution_op_list->second.erase(redistribution_op_list->second.begin() + pos + kSize1);
     // insert reshape before allgather
     Operator left_reshape_op = ConstructReshapeOp(left_reshape_op_list[pos]);
     redistribution_op_list->first.insert(redistribution_op_list->first.begin() + pos, left_reshape_op);
