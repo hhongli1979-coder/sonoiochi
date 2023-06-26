@@ -16,7 +16,7 @@
 
 #include "tools/converter/session/dynamic_session.h"
 #include "src/litert/scheduler.h"
-#include "src/litert/kernel_exec_util.h"
+#include "src/executor/kernel_exec_util.h"
 
 namespace mindspore {
 namespace lite {

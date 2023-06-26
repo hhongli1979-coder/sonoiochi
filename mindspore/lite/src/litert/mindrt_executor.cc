@@ -26,7 +26,7 @@
 #include "nnacl/base/cast_base.h"
 #endif
 #include "nnacl/nnacl_common.h"
-#include "src/litert/kernel_exec_util.h"
+#include "src/executor/kernel_exec_util.h"
 
 namespace mindspore::lite {
 namespace {

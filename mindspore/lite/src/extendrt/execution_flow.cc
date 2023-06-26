@@ -16,7 +16,7 @@
 
 #include "src/extendrt/execution_flow.h"
 #include <vector>
-#include "src/litert/kernel_exec_util.h"
+#include "src/executor/kernel_exec_util.h"
 #include "src/executor/sub_graph_kernel.h"
 
 namespace mindspore::infer {

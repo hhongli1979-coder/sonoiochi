@@ -18,7 +18,7 @@
 #include <utility>
 #include <algorithm>
 #include "mindrt/include/mindrt.hpp"
-#include "src/litert/kernel_exec_util.h"
+#include "src/executor/kernel_exec_util.h"
 #include "src/common/tensor_util.h"
 #include "src/litert/inner_allocator.h"
 #ifdef ENABLE_FP16
