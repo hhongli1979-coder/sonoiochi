@@ -563,7 +563,7 @@ CNodePtr InsertCastForInput(const FuncGraphPtr &func_graph, const CNodePtr &cnod
       auto cast =
         AddCastOpNodeToGraph(func_graph, cur_input, cnode, dev_fmt, origin_type, device_type, origin_shape, infer_type);
       MS_EXCEPTION_IF_NULL(cast);
-      cast->set_scope(cnode->scope());
+      cast->set_scope(cur_input->scope());
       common::AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), cast);
       new_inputs.push_back(cast);
     } else {

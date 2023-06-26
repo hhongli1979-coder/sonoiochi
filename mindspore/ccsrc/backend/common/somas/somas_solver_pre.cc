@@ -122,6 +122,52 @@ void FindBest(size_t total_sol, const vector<std::shared_ptr<SomasSolverCore>> &
     best_info->best_timing = LongToSize(solver->timing_);
   }
 }
+
+size_t SomasSolverPre::CalcPeak(TensorsDescMap *ptensors, const std::vector<DynamicBitSet> *pConstraints,
+                                const vector<vector<size_t>> &continuous_v, bool bVerifySolution) {
+  size_t peak = 0;
+  try {
+    TensorsDescMap &tensors = *ptensors;
+    constexpr size_t numSortingTypes = static_cast<size_t>(kNumSortingTypes);
+    constexpr size_t numFittingTypes = static_cast<size_t>(kNumFittingTypes);
+    constexpr size_t numAlgorithmTypes = static_cast<size_t>(kNumAlgorithmTypes);
+    constexpr size_t total_sol = numSortingTypes * numFittingTypes * numAlgorithmTypes;
+
+    vector<std::shared_ptr<SomasSolverCore>> solvers;
+    std::vector<common::Task> tasks;
+    vector<TensorsDescMap> vecTensorsMap = CreateTensorsMaps(tensors, total_sol);
+    if (AddContiguousInfoInMultiMaps(continuous_v, &vecTensorsMap, ptensors) == FAILED) {
+      return 0;
+    }
+    for (size_t algorithm_strategy = 0, sol = 0; algorithm_strategy < numAlgorithmTypes; algorithm_strategy++) {
+      for (size_t sort_strategy = 0; sort_strategy < numSortingTypes; sort_strategy++) {
+        for (size_t branching_strategy = 0; branching_strategy < numFittingTypes; branching_strategy++) {
+          std::shared_ptr<SomasSolverCore> pSolver =
+            std::make_shared<SomasSolverCore>(vecTensorsMap[sol], pConstraints, sol);
+          pSolver->SetAlgorithmStrategy(AlgorithmType(algorithm_strategy));
+          pSolver->SetSortingStrategy(SortingType(sort_strategy));
+          pSolver->SetFittingStrategy(FittingType(branching_strategy));
+          pSolver->VerifySolution(bVerifySolution);
+          auto task = [pSolver]() {
+            return pSolver->MemoryAllocationSolver() == SUCCESS ? common::SUCCESS : common::FAIL;
+          };
+          tasks.emplace_back(task);
+          solvers.emplace_back(pSolver);
+          sol++;
+        }
+      }
+    }
+    common::ThreadPool::GetInstance().SyncRun(tasks);
+    BestInfo best_info;
+    FindBest(total_sol, solvers, &best_info);
+    MS_LOG(WARNING) << "Best result:" << best_info.best << " Bytes ";
+    peak = best_info.best;
+  } catch (const std::exception &e) {
+    return peak;
+  }
+  return peak;
+}
+
 Status SomasSolverPre::Solving(const session::KernelGraph &graph, TensorsDescMap *ptensors,
                                const std::vector<DynamicBitSet> *pConstraints,
                                const vector<vector<size_t>> &continuous_v, bool bVerifySolution, bool ball,
@@ -173,9 +219,9 @@ Status SomasSolverPre::Solving(const session::KernelGraph &graph, TensorsDescMap
     constexpr float kFloatPresent = 100.0;
     MS_LOG(INFO) << "SOMAS SOLVER RESUME:";
     MS_LOG(INFO) << "Best Solution:[" << 1 + best_info.best_sol << "/" << total_sol << "] ";
-    MS_LOG(INFO) << "Best result:" << best_info.best << " Bytes " << (best_info.best) / (giga) << " GB ("
-                 << (best_info.best - best_solver->Getlifelongmemory()) / (giga) << " GB + "
-                 << best_solver->Getlifelongmemory() / (giga) << " GB from lifelong tensors)";
+    MS_LOG(ERROR) << "Best result:" << best_info.best << " Bytes " << (best_info.best) / (giga) << " GB ("
+                    << (best_info.best - best_solver->Getlifelongmemory()) / (giga) << " GB + "
+                    << best_solver->Getlifelongmemory() / (giga) << " GB from lifelong tensors)";
     MS_LOG(INFO) << "Best timing:" << best_info.best_timing << " ms";
     MS_LOG(INFO) << "Best algorithm: " << algorithmTypeNames[best_solver->algorithm_];
     MS_LOG(INFO) << "Best sorting strategy: " << sortingNames[best_solver->sort_strategy_];

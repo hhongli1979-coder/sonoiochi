@@ -28,6 +28,8 @@
 #include "common/graph_kernel/adapter/graph_kernel_optimization.h"
 #include "common/graph_kernel/adapter/expander.h"
 #include "common/graph_kernel/value_graph_binder.h"
+#include "backend/common/recompute/recompute.h"
+#include "plugin/device/ascend/hal/device/kernel_build_ascend.h"
 #include "plugin/device/ascend/hal/hardware/ascend_auto_monad.h"
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
@@ -222,6 +224,11 @@ void AscendGraphOptimization::OptimizeGraph(const KernelGraphPtr &graph) {
 
   // inline func before gen execution order
   InlineSubGraph(graph);
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_AUTO_RECOMPUTE)) {
+    auto_recompute::Recompute recompute;
+    device::ascend::KernelBuild(graph->execution_order());
+    recompute.Run(graph);
+  }
   OptimizeExecutionOrder(graph);
   PostOptimization(graph);
 

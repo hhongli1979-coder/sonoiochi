@@ -192,6 +192,9 @@ class SomasSolverPre {
 
   size_t GetMaxOffset() const { return max_offset_; }
 
+  size_t CalcPeak(TensorsDescMap *ptensors, const std::vector<DynamicBitSet> *pConstraints,
+                  const vector<vector<size_t>> &continuous_v, bool bVerifySolution);
+
   Status Solving(const session::KernelGraph &graph, TensorsDescMap *ptensors,
                  const std::vector<DynamicBitSet> *pConstraints, const vector<vector<size_t>> &continuous_v,
                  bool bVerifySolution,  // true -> Check continuous and non overlapping constraints solution
