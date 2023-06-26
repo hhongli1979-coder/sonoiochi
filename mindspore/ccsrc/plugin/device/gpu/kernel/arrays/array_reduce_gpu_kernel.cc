@@ -441,10 +441,10 @@ bool ArrayReduceGpuKernelMod::LaunchComplexKernel(const std::vector<AddressPtr> 
     } else {
       T *temp = GetDeviceAddress<T>(workspace, kIndex0);
       const size_t dims = input_reshape_.size();
-      size_t transpose_perm[dims] = {0};
-      GetTransposePerm(transpose_perm);
+      std::vector<size_t> transpose_perm(dims, 0);
+      GetTransposePerm(transpose_perm.data());
       TransposeInfo info;
-      GetTransposeInfo(&info, dims, transpose_perm);
+      GetTransposeInfo(&info, dims, transpose_perm.data());
       CalTranspose(input_num_, input_addr, info, input_reshape_.size(), temp,
                    reinterpret_cast<cudaStream_t>(stream_ptr));
       auto new_input_reshape = GetNewShape(dims);
@@ -483,10 +483,10 @@ bool ArrayReduceGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs
     } else {
       T *temp = GetDeviceAddress<T>(workspace, kIndex0);
       const size_t dims = input_reshape_.size();
-      size_t transpose_perm[dims] = {0};
-      GetTransposePerm(transpose_perm);
+      std::vector<size_t> transpose_perm(dims, 0);
+      GetTransposePerm(transpose_perm.data());
       TransposeInfo info;
-      GetTransposeInfo(&info, dims, transpose_perm);
+      GetTransposeInfo(&info, dims, transpose_perm.data());
       CalTranspose(input_num_, input_addr, info, input_reshape_.size(), temp,
                    reinterpret_cast<cudaStream_t>(stream_ptr));
       auto new_input_reshape = GetNewShape(dims);
