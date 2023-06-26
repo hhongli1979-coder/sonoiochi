@@ -732,3 +732,84 @@ def test_dynamic_getitem_tuple_003():
     fact = CommonFunc(net_ms, net_np, input_np, dynamic_input)
     fact.forward_cmp()
     fact.grad_impl()
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_dynamic_rank_getitem_tuple_with_mix_index():
+    """
+    Feature: Test Tensor slice for dynamic rank in feed mode.
+    Description: The input shape is dynamic and the tensor index is tuple
+     (integer, slice, ellipsis, tensor, bool ,list).
+    Expectation: Assert the result is equal the numpy result.
+    """
+    class Net(Cell):
+        def construct(self, x, axis):
+            x = ops.reduce_min(x, axis)
+            x = x[Tensor(1),  1, [1, 2], None, ...]
+            return x
+
+    class NumpyNet():
+        @classmethod
+        def __call__(cls, x, axis):
+            x = x.min(axis=axis[0])
+            x = x[np.array(1), 1, [1, 2], None, ...]
+            return x
+
+    net_ms = Net()
+    net_np = NumpyNet()
+    input_np = np.random.randn(3, 6, 4, 5).astype(np.int64)
+    axis_np = np.array([0])
+
+    context.set_context(mode=context.PYNATIVE_MODE)
+    fact = DynamicRankCommonFunc(net_ms, net_np, input_np, axis_np)
+    fact.forward_cmp()
+    context.set_context(mode=context.GRAPH_MODE)
+    fact = DynamicRankCommonFunc(net_ms, net_np, input_np, axis_np)
+    fact.forward_cmp()
+    fact.grad_impl()
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_dynamic_rank_getitem_tuple_with_basic_index():
+    """
+    Feature: Test Tensor slice for dynamic rank in feed mode.
+    Description: The input shape is dynamic and the tensor index is tuple (integer, slice, ellipsis).
+    Expectation: Assert the result is equal the numpy result.
+    """
+    class Net(Cell):
+        def construct(self, x, axis):
+            x = ops.reduce_sum(x, axis)
+            x = x[:, :4]
+            x = x[2, ...]
+            return x
+
+    class NumpyNet():
+        @classmethod
+        def __call__(cls, x, axis):
+            x = x.sum(axis=axis[0]).sum(axis=axis[0])
+            x = x[:, :4]
+            x = x[2, ...]
+            return x
+
+    net_ms = Net()
+    net_np = NumpyNet()
+    input_np = np.random.randn(3, 6, 4, 5).astype(np.int64)
+    axis_np = np.array([0, 1])
+
+    context.set_context(mode=context.PYNATIVE_MODE)
+    fact = DynamicRankCommonFunc(net_ms, net_np, input_np, axis_np)
+    fact.forward_cmp()
+    context.set_context(mode=context.GRAPH_MODE)
+    fact = DynamicRankCommonFunc(net_ms, net_np, input_np, axis_np)
+    fact.forward_cmp()
+    fact.grad_impl()

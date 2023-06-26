@@ -20,7 +20,13 @@
 #include <complex>
 #include <string>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "utils/ms_utils.h"
 #include "include/common/thread_pool.h"
+#include "ops/op_name.h"
+#include "mindspore/core/ops/normalize_slice.h"
+#include "mindspore/core/ops/normalize_tuple_index.h"
+
+
 
 namespace mindspore {
 namespace kernel {
@@ -30,6 +36,13 @@ bool NormalizeSliceInfoCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
   MS_EXCEPTION_IF_NULL(base_operator);
   kernel_name_ = base_operator->name();
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::NormalizeSlice>(base_operator);
+  if(kernel_ptr->HasAttr(ops::kTupleIndexAxis)) {
+    index_axis_ = IntToSize(GetValue<int64_t>(kernel_ptr->GetAttr(ops::kTupleIndexAxis)));
+    MS_LOG(ERROR) << index_axis_;
+    tuple_index_types_ = GetValue<std::vector<int64_t>>(kernel_ptr->GetAttr(ops::kTupleIndexTypes));
+    MS_LOG(ERROR) << "tuple_index_types_ is " << tuple_index_types_;
+  }
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
@@ -65,6 +78,7 @@ int NormalizeSliceInfoCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
   if (input_shapes[0].empty()) {
     MS_LOG(EXCEPTION) << "Cannot iterate over a scalar tensor.";
   }
+  data_shape_size_ = input_shapes[0][0];
   return 0;
 }
 
@@ -76,13 +90,23 @@ bool NormalizeSliceInfoCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> 
   const auto start_addr = reinterpret_cast<int64_t *>(inputs[kIndex2]->addr);
   const auto stop_addr = reinterpret_cast<int64_t *>(inputs[kIndex3]->addr);
   const auto step_addr = reinterpret_cast<int64_t *>(inputs[kIndex4]->addr);
+  const auto dim_axis_addr = reinterpret_cast<int64_t *>(inputs[kIndex5]->addr);
 
   auto output_start_attr = reinterpret_cast<int64_t *>(outputs[kIndex0]->addr);
   auto output_stop_attr = reinterpret_cast<int64_t *>(outputs[kIndex1]->addr);
   auto output_step_attr = reinterpret_cast<int64_t *>(outputs[kIndex2]->addr);
 
   auto output_arg_size = outputs[kIndex0]->size;
-  int64_t dim_size = data_shape_addr[0];
+  ShapeVector data_shape;
+  for (size_t i = 0; i < IntToSize(data_shape_size_); i++) {
+    data_shape.emplace_back(data_shape_addr[i]);
+  }
+
+  int64_t dim_size = data_shape_addr[dim_axis_addr[0]];
+  if(!tuple_index_types_.empty()){
+    auto new_index_axis_ = ops::NormalizeTupleIndex::NormalizeDimIndex(data_shape, index_axis_, tuple_index_types_);
+    dim_size = data_shape_addr[new_index_axis_];
+  }
   bool start_by_none_init = init_by_none_addr[0] == 1;
   bool stop_by_none_init = init_by_none_addr[1] == 1;
   bool step_by_none_init = init_by_none_addr[2] == 1;
@@ -93,6 +117,7 @@ bool NormalizeSliceInfoCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> 
   if (step == 0) {
     MS_LOG(EXCEPTION) << "For 'slice', 'strides' cannot contain 0";
   }
+
   if (start_by_none_init) {
     start = 0;
   } else if (start < 0) {
@@ -108,6 +133,7 @@ bool NormalizeSliceInfoCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> 
   } else if (stop > 0) {
     stop = stop < dim_size ? stop : dim_size;
   }
+
   if ((start - stop) * step >= 0) {
     step = 1;
   }
@@ -126,6 +152,7 @@ bool NormalizeSliceInfoCpuKernelMod::Launch(const std::vector<AddressPtr> &input
 std::vector<std::pair<KernelAttr, NormalizeSliceInfoCpuKernelMod::NormalizeSliceFunc>>
   NormalizeSliceInfoCpuKernelMod::func_list_ = {
     {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
        .AddInputAttr(kNumberTypeInt64)
        .AddInputAttr(kNumberTypeInt64)
        .AddInputAttr(kNumberTypeInt64)

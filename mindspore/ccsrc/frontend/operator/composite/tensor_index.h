@@ -46,10 +46,30 @@ class TensorIndex : public MetaFuncGraph {
  protected:
   AnfNodePtr NormalizeSliceInfo(const AnfNodePtr &data_node, const AnfNodePtr &index_node,
                                 const IndexHandleLevel &index_handle_level,
-                                const abstract::AbstractSlicePtr &abs_slice_ptr, bool *empty);
+                                const abstract::AbstractSlicePtr &abs_slice_ptr, bool *empty,
+                                const AnfNodePtr &dim_axis_node);
   AnfNodePtrList NormalizeSlice(const AbstractBasePtrList &slice_info_abs, const AnfNodePtr &shape_node,
                                 const AnfNodePtr &index_node);
   IndexHandleLevel PreHandleIndex(const AbstractBasePtr &data, const abstract::AbstractSlicePtr &abs_slice);
+  IndexHandleLevel PreHandleIndex(const AbstractBasePtr &data, const abstract::AbstractTuplePtr &tuple_abs);
+  AnfNodePtr IntIndexToTensor(const AnfNodePtr &data_node, const std::vector<int64_t> &tuple_index_types,
+                              const AbstractBasePtr &int_index_abs, size_t dim_index, int64_t expand_dims_mask);
+  AnfNodePtr SequenceIndexToTensor(const AnfNodePtr &data_node, const std::vector<int64_t> &tuple_index_types,
+                                   const AbstractBasePtr &sequence_index_abs, const size_t dim_index);
+  AnfNodePtr SliceIndexToTensor(const AnfNodePtr &data_node, const AnfNodePtr &data_shape_node,
+                                const std::vector<int64_t> &tuple_index_types, const AnfNodePtr &slice_index_node,
+                                const abstract::AbstractSlicePtr &slice_abs, const size_t dim_index,
+                                const IndexHandleLevel index_handle_level);
+
+  AnfNodePtr NoneIndexToTensor(const AnfNodePtr &data_node, const std::vector<int64_t> &tuple_index_types,
+                               const AnfNodePtr &none_index_node, const size_t dim_index);
+  AnfNodePtr EllipsisIndexToTensor(const AnfNodePtr &data_node, const std::vector<int64_t> &tuple_index_types,
+                                   const AnfNodePtr &none_index_node, const size_t dim_index);
+  std::vector<AnfNodePtr> NormalizeTupleIndex(const AnfNodePtr &data_node, const AnfNodePtr &index_node,
+                                              const std::vector<int64_t> &tuple_index_types,
+                                              const IndexHandleLevel index_handle_level, const bool has_ellipsis,
+                                              const abstract::AbstractTuplePtr &tuple_abs_ptr,
+                                              const std::vector<int64_t> &bool_tensor_range, int64_t expand_dims_mask);
 
   FuncGraphPtr res_graph_;
   ShapeVector data_shape_;
@@ -68,6 +88,11 @@ class TensorIndexGetitem : public TensorIndex {
  private:
   void GetItemBySlice(const AnfNodePtr &data_node, const AnfNodePtr &index_node, const AbstractBasePtr &data,
                       const abstract::AbstractSlicePtr &abs_slice_ptr);
+  void GetItemByTuple(const AnfNodePtr &data_node, const AnfNodePtr &index_node, const AbstractBasePtr &data,
+                      const abstract::AbstractTuplePtr &tuple_abs_ptr);
+  void GetStrideInfoFromTuple(const AnfNodePtr &data_node, const AnfNodePtr &index_node,
+                              const std::vector<int64_t> &tuple_index_types, const IndexHandleLevel index_handle_level,
+                              const bool has_ellipsis, const abstract::AbstractTuplePtr &tuple_abs_ptr);
 };
 
 class TensorIndexSetitem : public TensorIndex {
@@ -84,6 +109,19 @@ class TensorIndexSetitem : public TensorIndex {
   void SetItemBySlice(const AnfNodePtr &data_node, const AnfNodePtr &index_node, const AnfNodePtr &value_node,
                       const AbstractBasePtr &data, const abstract::AbstractSlicePtr &abs_slice_ptr,
                       const AbstractBasePtr &value);
+};
+
+class HandleZeroTupleIndex : public TensorIndex {
+ public:
+  explicit HandleZeroTupleIndex(const std::string &name) : TensorIndex(name) {}
+  ~HandleZeroTupleIndex() override = default;
+  MS_DECLARE_PARENT(HandleZeroTupleIndex, MetaFuncGraph)
+  FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
+  friend bool operator==(const HandleZeroTupleIndex &lhs, const HandleZeroTupleIndex &rhs) {
+    return lhs.name_ == rhs.name_;
+  }
+  void GetItemByTuple(const AnfNodePtr &data_node, const AnfNodePtr &index_node, const AbstractBasePtr &data,
+                      const abstract::AbstractTuplePtr &tuple_abs_ptr);
 };
 
 const int64_t kIndexMax = std::numeric_limits<int64_t>::max();
