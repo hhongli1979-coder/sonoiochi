@@ -23,7 +23,7 @@ namespace mindspore {
 namespace lite {
 PrimitiveCPtr OnnxScatterElementsParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::ScatterElements>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_axis(0);
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();

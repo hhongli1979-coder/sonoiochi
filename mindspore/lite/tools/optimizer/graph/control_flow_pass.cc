@@ -529,7 +529,7 @@ int ControlFlowPass::CreateIfPartialNodeExternalInputs(const CNodePtr &if_cnode,
                                                        std::vector<AnfNodePtr> *then_partial_cnode_inputs) {
   auto if_inputs = if_cnode->inputs();
   auto fg_name_attr = partial_fg->get_attr("graph_name");
-  MS_CHECK_TRUE_RET(fg_name_attr != nullptr, RET_FAILED);
+  MS_CHECK_TRUE(fg_name_attr != nullptr, RET_FAILED);
   auto partial_fg_name = fg_name_attr->ToString();
   std::vector<AnfNodePtr> if_external_inputs{};
   if_external_inputs.assign(if_inputs.begin() + kIfMinInputSize, if_inputs.end());
@@ -613,7 +613,7 @@ int ControlFlowPass::CreateIfPartialNode(const FuncGraphPtr &fg, const size_t &i
   *then_partial_cnode = fg->NewCNode(then_partial_cnode_inputs);
   MS_CHECK_TRUE_MSG(*then_partial_cnode != nullptr, RET_FAILED, "new cnode is nullptr");
   auto fg_name_attr = then_fg->get_attr("graph_name");
-  MS_CHECK_TRUE_RET(fg_name_attr != nullptr, RET_FAILED);
+  MS_CHECK_TRUE(fg_name_attr != nullptr, RET_FAILED);
   auto then_fg_name = fg_name_attr->ToString();
   (*then_partial_cnode)->set_fullname_with_scope("partial_" + then_fg_name);
 

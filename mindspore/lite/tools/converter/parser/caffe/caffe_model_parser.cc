@@ -142,7 +142,7 @@ api::FuncGraphPtr CaffeModelParser::Parse(const converter::ConverterParameters &
   auto graph = std::make_shared<FuncGraph>();
   MS_CHECK_TRUE_MSG(graph != nullptr, nullptr, "create FuncGraph failed");
   res_graph_ = api::MakeShared<api::FuncGraph>(graph);
-  MS_CHECK_TRUE_RET(res_graph_ != nullptr, nullptr);
+  MS_CHECK_TRUE(res_graph_ != nullptr, nullptr);
   status = ConvertGraphInputs();
   if (status != RET_OK) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
@@ -162,7 +162,7 @@ api::FuncGraphPtr CaffeModelParser::Parse(const converter::ConverterParameters &
   }
   graph->set_attr("graph_name", MakeValue("main_graph"));
   auto value_ptr = MakeValue(static_cast<int>(converter::kFmkTypeCaffe));
-  MS_CHECK_TRUE_RET(value_ptr != nullptr, nullptr);
+  MS_CHECK_TRUE(value_ptr != nullptr, nullptr);
   graph->set_attr("fmk", value_ptr);
   if ((status = CommonAnfAdjust(graph)) != RET_OK) {
     MS_LOG(ERROR) << "AdjustForAnf failed.";
@@ -170,7 +170,7 @@ api::FuncGraphPtr CaffeModelParser::Parse(const converter::ConverterParameters &
     return nullptr;
   }
   auto unify_format = std::make_shared<UnifyFormatToNHWC>(kFmkTypeCaffe, false, flag.save_type);
-  MS_CHECK_TRUE_RET(unify_format != nullptr, nullptr);
+  MS_CHECK_TRUE(unify_format != nullptr, nullptr);
   if (!unify_format->Run(graph)) {
     MS_LOG(ERROR) << "Run insert transpose failed.";
     return nullptr;
@@ -514,9 +514,9 @@ STATUS CaffeModelParser::ConvertLayerQuantParams(const caffe::LayerParameter &la
   if (layer.type() == "Quant") {
     QuantParamT quant_param;
     const caffe::QuantParameter &layer_quant_param = layer.quant_param();
-    MS_CHECK_TRUE_RET(layer_quant_param.has_scale(), RET_ERROR);
+    MS_CHECK_TRUE(layer_quant_param.has_scale(), RET_ERROR);
     quant_param.scale = layer_quant_param.scale();
-    MS_CHECK_TRUE_RET(layer_quant_param.has_offset(), RET_ERROR);
+    MS_CHECK_TRUE(layer_quant_param.has_offset(), RET_ERROR);
     quant_param.zeroPoint = *(reinterpret_cast<int8_t *>(const_cast<char *>(layer_quant_param.offset().c_str())));
     quant_param.inited = true;
     quant_params_holder->set_output_quant_param(0, {quant_param});

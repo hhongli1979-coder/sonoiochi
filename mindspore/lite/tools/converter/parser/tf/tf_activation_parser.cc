@@ -28,7 +28,7 @@ PrimitiveCPtr TFActivationParser::Parse(const tensorflow::NodeDef &tf_op,
                                         const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
                                         std::vector<std::string> *inputs, int *output_size) {
   auto prim = std::make_unique<ops::Activation>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   if (tf_op.op() == "Elu") {
     prim->set_activation_type(mindspore::ActivationType::ELU);
     prim->set_alpha(1.0);

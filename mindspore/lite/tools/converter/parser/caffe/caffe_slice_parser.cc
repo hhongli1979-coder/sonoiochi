@@ -23,7 +23,7 @@ namespace mindspore {
 namespace lite {
 PrimitiveCPtr CaffeSliceParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
   auto prim = std::make_unique<ops::Split>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   const caffe::SliceParameter &slice_param = proto.slice_param();
   prim->set_output_num(2);

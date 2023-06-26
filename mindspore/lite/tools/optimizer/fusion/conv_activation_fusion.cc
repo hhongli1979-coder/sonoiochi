@@ -28,9 +28,9 @@
 namespace mindspore::opt {
 const BaseRef ConvActivationFusion::DefinePattern() const {
   auto is_conv = std::make_shared<CondVar>(IsConvNode);
-  MS_CHECK_TRUE_RET(is_conv != nullptr, {});
+  MS_CHECK_TRUE(is_conv != nullptr, {});
   auto is_activation = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimActivation>);
-  MS_CHECK_TRUE_RET(is_activation != nullptr, {});
+  MS_CHECK_TRUE(is_activation != nullptr, {});
   return VectorRef({is_activation, is_conv});
 }
 
@@ -45,7 +45,7 @@ const AnfNodePtr ConvActivationFusion::Process(const FuncGraphPtr &func_graph, c
     return nullptr;
   }
   auto act_node = node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(IsMarkedTrainOp(act_node) != true, nullptr);
+  MS_CHECK_TRUE(IsMarkedTrainOp(act_node) != true, nullptr);
   if (act_node == nullptr || act_node->size() != kInputSizeTwo ||
       !CheckPrimitiveType(act_node, prim::kPrimActivation)) {
     return nullptr;

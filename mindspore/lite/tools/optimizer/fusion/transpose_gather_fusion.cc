@@ -160,7 +160,7 @@ bool TransposeGatherFusion::CheckCommonAttr(const CNodePtr &transpose) {
     return false;
   }
   auto prim = GetCNodePrimitive(transpose);
-  MS_CHECK_TRUE_RET(prim != nullptr, false);
+  MS_CHECK_TRUE(prim != nullptr, false);
   if (IsQuantParameterNode(prim)) {
     return false;
   }
@@ -169,7 +169,7 @@ bool TransposeGatherFusion::CheckCommonAttr(const CNodePtr &transpose) {
       return false;
     }
     prim = GetCNodePrimitive(gather);
-    MS_CHECK_TRUE_RET(prim != nullptr, false);
+    MS_CHECK_TRUE(prim != nullptr, false);
     if (IsQuantParameterNode(prim)) {
       return false;
     }
@@ -180,7 +180,7 @@ bool TransposeGatherFusion::CheckCommonAttr(const CNodePtr &transpose) {
         return false;
       }
       prim = GetCNodePrimitive(transpose_node);
-      MS_CHECK_TRUE_RET(prim != nullptr, false);
+      MS_CHECK_TRUE(prim != nullptr, false);
       if (IsQuantParameterNode(prim)) {
         return false;
       }

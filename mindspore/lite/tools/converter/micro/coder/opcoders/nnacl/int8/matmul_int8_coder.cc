@@ -19,7 +19,7 @@
 using mindspore::schema::PrimitiveType_MatMulFusion;
 namespace mindspore::lite::micro::nnacl {
 int MatMulInt8Coder::Prepare(CoderContext *const context) {
-  MS_CHECK_TRUE_RET(input_tensors_.size() >= DIMENSION_2D, RET_ERROR);
+  MS_CHECK_TRUE(input_tensors_.size() >= DIMENSION_2D, "input size is invalid.");
   filter_tensor_ = input_tensors_.at(kWeightIndex);
   MS_CHECK_PTR(filter_tensor_);
   if (input_tensors_.size() == kInputSize2) {

@@ -38,12 +38,11 @@ int NNAPIConvTranspose::InitParams() {
     pad_list_.push_back(static_cast<int>(*(conv_transpose->pad_list()->begin() + PAD_UP)));
     pad_list_.push_back(static_cast<int>(*(conv_transpose->pad_list()->begin() + PAD_DOWN)));
   }
-  MS_CHECK_TRUE_RET(conv_transpose->stride() != nullptr && conv_transpose->stride()->size() == DIMENSION_2D, RET_ERROR);
+  MS_CHECK_TRUE(conv_transpose->stride() != nullptr && conv_transpose->stride()->size() == DIMENSION_2D, RET_ERROR);
   strides_.push_back(static_cast<int>(*(conv_transpose->stride()->begin() + 1)));
   strides_.push_back(static_cast<int>(*(conv_transpose->stride()->begin())));
 
-  MS_CHECK_TRUE_RET(conv_transpose->dilation() != nullptr && conv_transpose->dilation()->size() == DIMENSION_2D,
-                    RET_ERROR);
+  MS_CHECK_TRUE(conv_transpose->dilation() != nullptr && conv_transpose->dilation()->size() == DIMENSION_2D, RET_ERROR);
   dilations_.push_back(static_cast<int>(*(conv_transpose->dilation()->begin() + 1)));
   dilations_.push_back(static_cast<int>(*(conv_transpose->dilation()->begin())));
   act_type_ = conv_transpose->activation_type();
@@ -76,7 +75,7 @@ int NNAPIConvTranspose::AddOpToNNAPIModel(ANeuralNetworksModel *nnapi_model,
   }
 
   if (pad_mode_ == PadType::Pad_pad) {
-    MS_CHECK_TRUE_RET(pad_list_.size() == DIMENSION_4D, RET_ERROR);
+    MS_CHECK_TRUE(pad_list_.size() == DIMENSION_4D, RET_ERROR);
     for (auto pad : pad_list_) {
       if (AddScalarToNNAPIModel<int>(nnapi_model, all_tensors, "pad", DataType::kNumberTypeInt32, pad) != RET_OK) {
         MS_LOG(ERROR) << "Add paddings for conv transpose to NNAPI model failed.";

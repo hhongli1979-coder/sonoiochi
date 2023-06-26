@@ -30,9 +30,9 @@ namespace mindspore {
 namespace lite {
 PrimitiveCPtr OnnxSliceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::StridedSlice>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
-  MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(prim_c != nullptr, nullptr);
   int64_t fmk_type = converter::FmkType::kFmkTypeOnnx;
   prim_c->AddAttr(ops::kFmkType, MakeValue(fmk_type));
   std::vector<int32_t> starts;

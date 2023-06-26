@@ -20,7 +20,7 @@ using mindspore::schema::PrimitiveType_TensorListStack;
 namespace mindspore {
 namespace lite {
 OpParameter *PopulateTensorListStackParameter(const void *prim) {
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_TensorListStack();
   MS_CHECK_TRUE_MSG(value != nullptr, nullptr, "value is nullptr");

@@ -63,7 +63,7 @@ class ConvActFusionInoutTest : public ConvFusionInoutTest {
     prim->Init();
     prim->set_activation_type(ActivationType::RELU);
     auto act_primitive = NewValueNode(prim_c);
-    MS_CHECK_TRUE_RET(act_primitive != nullptr, nullptr);
+    MS_CHECK_TRUE(act_primitive != nullptr, nullptr);
     auto act = graph->NewCNode({act_primitive, input});
     MS_CHECK_TRUE_MSG(act != nullptr, nullptr, "create Act failed");
     act->set_fullname_with_scope(name);

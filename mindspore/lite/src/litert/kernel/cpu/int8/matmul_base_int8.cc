@@ -246,7 +246,7 @@ int MatmulBaseInt8CPUKernel::InitQuantParam() {
   auto weight_tensor = in_tensors_.at(1);
   const int &weight_quant_num = channel_num_;
   auto weight_quant_params = weight_tensor->quant_params();
-  MS_CHECK_TRUE_RET(static_cast<int>(weight_quant_params.size()) == weight_quant_num, RET_ERROR);
+  MS_CHECK_TRUE(static_cast<int>(weight_quant_params.size()) == weight_quant_num, RET_ERROR);
 
   for (int i = 0; i < weight_quant_num; i++) {
     quant_param_->filter_zp_[i] = weight_quant_params[i].zeroPoint;
@@ -542,11 +542,11 @@ int MatmulBaseInt8CPUKernel::Run() {
   for (int i = 0; i < param_->batch; i++) {
     auto current_src_a = a_ptr + a_offset_[i] * param_->row_ * param_->deep_;
     if (param_->a_transpose_) {
-      MS_CHECK_TRUE_RET(a_pack_func_ != nullptr, RET_ERROR);
+      MS_CHECK_TRUE(a_pack_func_ != nullptr, RET_ERROR);
       a_pack_func_(current_src_a, pack_a_ptr_, param_->deep_, param_->row_);
       CalcInputSums(current_src_a, param_->row_, param_->deep_, tmp_weight_zp, input_sums_, ColMajor);
     } else {
-      MS_CHECK_TRUE_RET(a_pack_func_ != nullptr, RET_ERROR);
+      MS_CHECK_TRUE(a_pack_func_ != nullptr, RET_ERROR);
       a_pack_func_(current_src_a, pack_a_ptr_, param_->row_, param_->deep_);
       CalcInputSums(current_src_a, param_->row_, param_->deep_, tmp_weight_zp, input_sums_, RowMajor);
     }

@@ -38,7 +38,7 @@ STATUS AddAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int
                       const std::string &attr_name) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(cnode != nullptr);
-  MS_CHECK_TRUE_RET(!cnode->inputs().empty(), lite::RET_ERROR);
+  MS_CHECK_TRUE(!cnode->inputs().empty(), lite::RET_ERROR);
   if (!opt::CheckInputs(cnode)) {
     MS_LOG(ERROR) << "input is invalid.";
     return lite::RET_INPUT_TENSOR_ERROR;
@@ -325,7 +325,7 @@ STATUS AdjustStridedSlice(const FuncGraphPtr &func_graph, const CNodePtr &cnode)
 
 STATUS AdjustResize(bool *need_update_manager, const CNodePtr &cnode) {
   MS_ASSERT(cnode != nullptr);
-  MS_CHECK_TRUE_RET(!cnode->inputs().empty(), lite::RET_ERROR);
+  MS_CHECK_TRUE(!cnode->inputs().empty(), lite::RET_ERROR);
   auto node = cnode->input(0);
   MS_ASSERT(node != nullptr);
   auto resize_prim = GetValueNode<std::shared_ptr<ops::PrimitiveC>>(node);
@@ -387,7 +387,7 @@ STATUS AdjustResize(bool *need_update_manager, const CNodePtr &cnode) {
 
 STATUS AdjustUnsqueeze(bool *need_update_manager, const CNodePtr &cnode) {
   MS_ASSERT(cnode != nullptr);
-  MS_CHECK_TRUE_RET(!cnode->inputs().empty(), lite::RET_ERROR);
+  MS_CHECK_TRUE(!cnode->inputs().empty(), lite::RET_ERROR);
   if (cnode->inputs().size() == opt::kInputSizeThree) {
     auto new_input = cnode->inputs();
     new_input.erase(new_input.begin() + opt::kInputIndexTwo);
@@ -403,19 +403,19 @@ STATUS AdjustRandomNormal(const FuncGraphPtr &func_graph, const CNodePtr &cnode)
     return RET_OK;
   }
   auto random_normal_node = ops::GetOperator<ops::RandomNormal>(cnode->input(0));
-  MS_CHECK_TRUE_RET(random_normal_node != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(random_normal_node != nullptr, RET_ERROR);
   auto prim = random_normal_node->GetPrim();
-  MS_CHECK_TRUE_RET(prim != nullptr, RET_ERROR);
-  MS_CHECK_TRUE_RET(prim->GetAttr(ops::kDataType) != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prim != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prim->GetAttr(ops::kDataType) != nullptr, RET_ERROR);
   TypeId data_type = static_cast<TypeId>(GetValue<int>(prim->GetAttr(ops::kDataType)));
-  MS_CHECK_TRUE_RET(prim->GetAttr(ops::kShape) != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prim->GetAttr(ops::kShape) != nullptr, RET_ERROR);
   std::vector<int64_t> shape = GetValue<std::vector<int64_t>>(prim->GetAttr(ops::kShape));
   size_t data_size = abstract::TypeIdSize(data_type);
   for (auto dim : shape) {
     MS_CHECK_INT_MUL_NOT_OVERFLOW(static_cast<int>(data_size), static_cast<int>(dim), RET_ERROR);
     data_size *= static_cast<size_t>(dim);
   }
-  MS_CHECK_TRUE_RET(data_size != 0, RET_ERROR);
+  MS_CHECK_TRUE(data_size != 0, RET_ERROR);
   auto data = malloc(data_size);
   if (data == nullptr) {
     MS_LOG(ERROR) << "malloc data failed.";
@@ -427,7 +427,7 @@ STATUS AdjustRandomNormal(const FuncGraphPtr &func_graph, const CNodePtr &cnode)
   }
   auto tensor_info = CreateTensorInfo(data, data_size, shape, data_type);
   free(data);
-  MS_CHECK_TRUE_RET(tensor_info != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(tensor_info != nullptr, RET_ERROR);
   auto parameter = opt::BuildParameterNode(func_graph, tensor_info, cnode->fullname_with_scope());
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "BuildParameterNode failed.";
@@ -440,13 +440,13 @@ STATUS AdjustRandomNormal(const FuncGraphPtr &func_graph, const CNodePtr &cnode)
 STATUS AdjustGatherD(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   MS_ASSERT(func_graph != nullptr && cnode != nullptr);
   auto gather_d_node = ops::GetOperator<ops::GatherD>(cnode->input(0));
-  MS_CHECK_TRUE_RET(gather_d_node != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(gather_d_node != nullptr, RET_ERROR);
   auto prim = gather_d_node->GetPrim();
-  MS_CHECK_TRUE_RET(prim != nullptr, RET_ERROR);
-  MS_CHECK_TRUE_RET(prim->GetAttr(ops::kDims) != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prim != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prim->GetAttr(ops::kDims) != nullptr, RET_ERROR);
   int32_t dim_val = GetValue<int32_t>(prim->GetAttr(ops::kDims));
   auto dim_parameter_ptr = mindspore::opt::BuildIntValueParameterNode(func_graph, dim_val, "dim");
-  MS_CHECK_TRUE_RET(dim_parameter_ptr != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(dim_parameter_ptr != nullptr, RET_ERROR);
   auto attr_index = cnode->input(THIRD_INPUT);
   MS_ASSERT(attr_index != nullptr);
   std::vector<AnfNodePtr> new_inputs;

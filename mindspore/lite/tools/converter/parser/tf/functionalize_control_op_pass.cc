@@ -59,7 +59,7 @@ std::string FunctionalizeControlOpPass::NodeClusterName(const AnfNodePtr &node) 
 }
 
 void FunctionalizeControlOpPass::InitNodeClusters(const FuncGraphPtr &func_graph) {
-  MS_CHECK_TRUE_RET_VOID(func_graph != nullptr);
+  MS_CHECK_TRUE_RETURN_VOID(func_graph != nullptr);
   for (auto &node : func_graph->nodes()) {
     if (!utils::isa<CNodePtr>(node)) {
       continue;

@@ -30,9 +30,9 @@ constexpr int kInputSizeWithConstantValue = 3;
 
 PrimitiveCPtr OnnxPadParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::PadFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
-  MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(prim_c != nullptr, nullptr);
   mindspore::PaddingMode padding_mode;
   bool has_value = false;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {

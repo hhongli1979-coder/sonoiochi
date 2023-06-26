@@ -20,10 +20,10 @@ using mindspore::schema::PrimitiveType_CropAndResize;
 namespace mindspore {
 namespace lite {
 OpParameter *PopulateCropAndResizeParameter(const void *prim) {
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto attr = primitive->value_as_CropAndResize();
-  MS_CHECK_TRUE_RET(attr != nullptr, nullptr);
+  MS_CHECK_TRUE(attr != nullptr, nullptr);
 
   auto *param = reinterpret_cast<CropAndResizeParameter *>(malloc(sizeof(CropAndResizeParameter)));
   if (param == nullptr) {

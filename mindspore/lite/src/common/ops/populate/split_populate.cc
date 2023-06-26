@@ -30,7 +30,7 @@ void DestroySplitParameter(OpParameter *parameter) {
 }
 
 OpParameter *PopulateSplitParameter(const void *prim) {
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_Split();
   if (value == nullptr) {

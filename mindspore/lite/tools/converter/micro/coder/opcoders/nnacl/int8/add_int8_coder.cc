@@ -29,7 +29,7 @@ using mindspore::schema::PrimitiveType_AddFusion;
 
 namespace mindspore::lite::micro::nnacl {
 int AddInt8Coder::Prepare(CoderContext *const context) {
-  MS_CHECK_TRUE_RET(input_tensors().size() == 2, RET_ERROR);
+  MS_CHECK_TRUE(input_tensors().size() == 2, "input size is invalid.");
   input0 = input_tensors().at(0);
   input1 = input_tensors().at(1);
   MS_CHECK_PTR(input0);

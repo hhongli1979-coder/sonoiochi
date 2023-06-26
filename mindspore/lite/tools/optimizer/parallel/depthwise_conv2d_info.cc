@@ -326,7 +326,7 @@ int DepthwiseConv2DInfo::ConstructOutputCNodes(const api::SharedPtr<ops::Conv2DF
   int dev_num = static_cast<int>(splits_.size());
   for (int i = 0; i < dev_num; ++i) {
     auto new_depth_conv_prim = CopyConvPrim(conv_prim);
-    MS_CHECK_TRUE_RET(new_depth_conv_prim != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(new_depth_conv_prim != nullptr, RET_ERROR);
     new_depth_conv_prim->set_pad_mode(PAD);
     AdJustConvPrim(new_depth_conv_prim, &visited_in_channel, &visited_out_channel, &visited_group, i);
     AdJustInputs(new_depth_conv_prim, feature_split_outputs, kernel_split_outputs, bias_split_outputs, i);
@@ -348,7 +348,7 @@ AnfNodePtr DepthwiseConv2DInfo::CreateOutputsOfSplit(const CNodePtr &ori_node, s
   }
   auto input_shapes = input_shape_iter->second;
   auto input_shape = input_shapes.front();
-  MS_CHECK_TRUE_RET(input_shape.size() > kInputSizeTwo, nullptr);
+  MS_CHECK_TRUE(input_shape.size() > kInputSizeTwo, nullptr);
   int64_t input_h = input_shape.at(kAxisH);
   int64_t input_w = input_shape.at(kAxisW);
   auto pad_list = GetSplitPadList(depth_wise_conv_prim, input_h, input_w);
@@ -357,11 +357,11 @@ AnfNodePtr DepthwiseConv2DInfo::CreateOutputsOfSplit(const CNodePtr &ori_node, s
 
   // prim of split
   auto split_prim = std::make_shared<ops::SplitWithOverlap>();
-  MS_CHECK_TRUE_RET(split_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(split_prim != nullptr, nullptr);
   auto split_prim_c = split_prim->GetPrim();
-  MS_CHECK_TRUE_RET(split_prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(split_prim_c != nullptr, nullptr);
   std::vector<int64_t> new_splits = splits;
-  MS_CHECK_TRUE_RET(input_shape.size() > static_cast<size_t>(split_dim), nullptr);
+  MS_CHECK_TRUE(input_shape.size() > static_cast<size_t>(split_dim), nullptr);
   if (split_mode_ == SplitH) {
     split_prim->set_extend_top(std::vector<int64_t>(split_num, 0));
     MS_CHECK_GE(depth_wise_conv_prim->get_kernel_size().size(), 1, nullptr);
@@ -402,7 +402,7 @@ AnfNodePtr DepthwiseConv2DInfo::CreateOutputsOfSplit(const CNodePtr &ori_node, s
 
 int DepthwiseConv2DInfo::CheckDepthWiseConv2DPrimitiveType() {
   auto prim = GetValueNode<PrimitivePtr>(cnode_->input(kAnfPrimitiveIndex));
-  MS_CHECK_TRUE_RET(prim != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prim != nullptr, RET_ERROR);
   // depth_wise can not be splited in conv_info, we deal with in depthwise_conv_info
   bool is_depth_wise = prim->GetAttr(ops::kIsDepthWise) != nullptr && GetValue<bool>(prim->GetAttr(ops::kIsDepthWise));
   if (!is_depth_wise) {
@@ -411,11 +411,11 @@ int DepthwiseConv2DInfo::CheckDepthWiseConv2DPrimitiveType() {
   if (!CheckPrimitiveType(cnode_, prim::kPrimConv2D) && !CheckPrimitiveType(cnode_, prim::kPrimConv2DFusion)) {
     return RET_ERROR;
   }
-  MS_CHECK_TRUE_RET(prim->GetAttr(ops::kInChannel) != nullptr, RET_ERROR);
-  MS_CHECK_TRUE_RET(prim->GetAttr(ops::kOutChannel) != nullptr, RET_ERROR);
-  MS_CHECK_TRUE_RET(prim->GetAttr(ops::kGroup) != nullptr, RET_ERROR);
-  MS_CHECK_TRUE_RET(prim->GetAttr(ops::kKernelSize) != nullptr, RET_ERROR);
-  MS_CHECK_TRUE_RET(prim->GetAttr(ops::kStride) != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prim->GetAttr(ops::kInChannel) != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prim->GetAttr(ops::kOutChannel) != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prim->GetAttr(ops::kGroup) != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prim->GetAttr(ops::kKernelSize) != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prim->GetAttr(ops::kStride) != nullptr, RET_ERROR);
   return RET_OK;
 }
 
@@ -428,7 +428,7 @@ int DepthwiseConv2DInfo::CreateConstantOutputsOfSplit(std::vector<AnfNodePtr> *s
   }
   auto constant_node = cnode_->input(input_index + 1);
   auto constant_tensor = GetTensorInfo(constant_node);
-  MS_CHECK_TRUE_RET(constant_tensor != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(constant_tensor != nullptr, RET_ERROR);
   std::vector<tensor::TensorPtr> split_constant_tensors;
   CreateSplitConstantTensors(constant_tensor, splits_, split_dim, &split_constant_tensors);
   if (split_constant_tensors.empty()) {
@@ -436,11 +436,11 @@ int DepthwiseConv2DInfo::CreateConstantOutputsOfSplit(std::vector<AnfNodePtr> *s
   }
   for (const auto &split_constant_tensor : split_constant_tensors) {
     auto parameter_node = func_graph_->add_parameter();
-    MS_CHECK_TRUE_RET(parameter_node != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(parameter_node != nullptr, RET_ERROR);
     auto type_id_ptr = TypeIdToType(split_constant_tensor->data_type());
     parameter_node->set_abstract(
       std::make_shared<abstract::AbstractTensor>(type_id_ptr, split_constant_tensor->shape()));
-    MS_CHECK_TRUE_RET(parameter_node->abstract() != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(parameter_node->abstract() != nullptr, RET_ERROR);
     parameter_node->set_default_param(split_constant_tensor);
     parameter_node->set_name(name_);
     split_outputs->push_back(parameter_node);
@@ -466,7 +466,7 @@ int DepthwiseConv2DInfo::InferParallelCNodes() {
       name_ = input_op_name + ("_input");
       auto feature_split_cnode =
         CreateOutputsOfSplit(cnode_, 0, &feature_split_outputs, static_cast<size_t>(split_dim_), dev_num, splits_);
-      MS_CHECK_TRUE_RET(feature_split_cnode != nullptr, RET_ERROR);
+      MS_CHECK_TRUE(feature_split_cnode != nullptr, RET_ERROR);
       if (CheckSplitResult(feature_split_cnode, feature_split_outputs, dev_num) != RET_OK) {
         return RET_ERROR;
       }
@@ -477,7 +477,7 @@ int DepthwiseConv2DInfo::InferParallelCNodes() {
       name_ = input_op_name + ("_input");
       auto feature_split_cnode =
         CreateOutputsOfSplit(cnode_, 0, &feature_split_outputs, static_cast<size_t>(split_dim_), dev_num, splits_);
-      MS_CHECK_TRUE_RET(feature_split_cnode != nullptr, RET_ERROR);
+      MS_CHECK_TRUE(feature_split_cnode != nullptr, RET_ERROR);
       if (CheckSplitResult(feature_split_cnode, feature_split_outputs, dev_num) != RET_OK) {
         return RET_ERROR;
       }

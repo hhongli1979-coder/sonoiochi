@@ -30,7 +30,7 @@ constexpr size_t kInitialSize = 1024;
 int ShapeFusionPass::ConvertToShapeFusion(LiteGraph::Node *node) {
   MS_ASSERT(node != nullptr);
   auto input_tensor = src_tensors_->at(node->input_indices_.front());
-  MS_CHECK_TRUE_RET(input_tensor != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(input_tensor != nullptr, RET_ERROR);
   auto shape = input_tensor->shape();
   if (shape.empty() || std::find(shape.begin(), shape.end(), -1) != shape.end()) {
     MS_LOG(INFO) << "The input shape is invalid.";
@@ -52,12 +52,12 @@ int ShapeFusionPass::ConvertToShapeFusion(LiteGraph::Node *node) {
   fbb.Clear();
 
   auto shape_fusion_prim = flatbuffers::GetRoot<schema::Primitive>(prim);
-  MS_CHECK_TRUE_RET(shape_fusion_prim != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(shape_fusion_prim != nullptr, RET_ERROR);
   ShapeFusionMatrix shape_fusion_matrix(shape.size());
-  MS_CHECK_TRUE_RET(!node->output_indices_.empty(), RET_ERROR);
+  MS_CHECK_TRUE(!node->output_indices_.empty(), RET_ERROR);
   shape_fusion_matrices_[node->output_indices_.front()] = shape_fusion_matrix;
   auto shape_fusion_matrix_tensor = BuildTensorFromShapeFusionMatrix(shape_fusion_matrix);
-  MS_CHECK_TRUE_RET(shape_fusion_matrix_tensor != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(shape_fusion_matrix_tensor != nullptr, RET_ERROR);
 
   node->name_ += "_fusion";
   node->primitive_ = shape_fusion_prim;
@@ -68,14 +68,14 @@ int ShapeFusionPass::ConvertToShapeFusion(LiteGraph::Node *node) {
 }
 
 Tensor *ShapeFusionPass::BuildTensorFromShapeFusionMatrix(const ShapeFusionMatrix &shape_fusion_matrix) {
-  MS_CHECK_TRUE_RET(!shape_fusion_matrix.shape_matrix.empty(), nullptr);
+  MS_CHECK_TRUE(!shape_fusion_matrix.shape_matrix.empty(), nullptr);
   std::vector<int> matrix_shape;
   if (shape_fusion_matrix.shape_matrix.size() != 1 || !shape_fusion_matrix.scalar) {
     matrix_shape.push_back(static_cast<int>(shape_fusion_matrix.shape_matrix.size()));
   }
   matrix_shape.push_back(static_cast<int>(shape_fusion_matrix.shape_matrix.front().size()));
   auto tensor = new (std::nothrow) Tensor(kNumberTypeFloat32, matrix_shape, NUM_OF_FORMAT, Category::CONST_TENSOR);
-  MS_CHECK_TRUE_RET(tensor != nullptr, nullptr);
+  MS_CHECK_TRUE(tensor != nullptr, nullptr);
   auto matrix_data = tensor->MutableData();
   if (matrix_data == nullptr) {
     MS_LOG(ERROR) << "Mutable data failed for tensor: " << tensor->tensor_name();
@@ -95,7 +95,7 @@ int ShapeFusionPass::FusePostNodes(LiteGraph::Node *node, size_t subgraph_index)
   MS_ASSERT(node != nullptr);
   std::queue<LiteGraph::Node *> candidate_nodes;
   auto output_index = node->output_indices_.front();
-  MS_CHECK_TRUE_RET(used_nodes_.find(output_index) != used_nodes_.end(), RET_ERROR);
+  MS_CHECK_TRUE(used_nodes_.find(output_index) != used_nodes_.end(), RET_ERROR);
   std::vector<uint32_t> visited_outputs;
   for (auto out_node : used_nodes_[output_index]) {
     if (CheckCanFused(node, out_node, output_index, subgraph_index)) {
@@ -114,7 +114,7 @@ int ShapeFusionPass::FusePostNodes(LiteGraph::Node *node, size_t subgraph_index)
     }
     // remove unused input and output
     for (auto original_output : used_outputs) {
-      MS_CHECK_TRUE_RET(used_nodes_.find(original_output) != used_nodes_.end(), RET_ERROR);
+      MS_CHECK_TRUE(used_nodes_.find(original_output) != used_nodes_.end(), RET_ERROR);
       if (used_nodes_[original_output].empty()) {
         auto remove_itr = std::find(node->output_indices_.begin(), node->output_indices_.end(), original_output);
         if (remove_itr == node->output_indices_.end()) {
@@ -127,7 +127,7 @@ int ShapeFusionPass::FusePostNodes(LiteGraph::Node *node, size_t subgraph_index)
     }
 
     for (auto idx : node->output_indices_) {
-      MS_CHECK_TRUE_RET(used_nodes_.find(idx) != used_nodes_.end(), RET_ERROR);
+      MS_CHECK_TRUE(used_nodes_.find(idx) != used_nodes_.end(), RET_ERROR);
       if (std::find(visited_outputs.begin(), visited_outputs.end(), idx) != visited_outputs.end()) {
         continue;
       }
@@ -150,11 +150,11 @@ bool ShapeFusionPass::CheckArithmetic(const LiteGraph::Node *shape_fusion, const
     // couldn't fuse add/sub/mul+div or add/sub/div+mul, because it maybe change indivisible to divisible.
     return false;
   }
-  MS_CHECK_TRUE_RET(post_node->input_indices_.size() == kInputSize1, false);
+  MS_CHECK_TRUE(post_node->input_indices_.size() == kInputSize1, false);
   auto input1_index =
     post_node->input_indices_.at(0) == input_idx ? post_node->input_indices_.at(1) : post_node->input_indices_.at(0);
   auto tensor = src_tensors_->at(input1_index);
-  MS_CHECK_TRUE_RET(tensor != nullptr, false);
+  MS_CHECK_TRUE(tensor != nullptr, false);
   if (tensor->IsConst()) {
     return true;
   }
@@ -167,9 +167,9 @@ bool ShapeFusionPass::CheckArithmetic(const LiteGraph::Node *shape_fusion, const
 bool ShapeFusionPass::CheckCanFused(const LiteGraph::Node *shape_fusion, const LiteGraph::Node *post_node,
                                     uint32_t input_idx, size_t subgraph_index) {
   MS_ASSERT(shape_fusion != nullptr && post_node != nullptr);
-  MS_CHECK_TRUE_RET(subgraph_index < lite_model_->graph_.sub_graphs_.size(), false);
+  MS_CHECK_TRUE(subgraph_index < lite_model_->graph_.sub_graphs_.size(), false);
   auto subgraph = lite_model_->graph_.sub_graphs_.at(subgraph_index);
-  MS_CHECK_TRUE_RET(subgraph != nullptr, false);
+  MS_CHECK_TRUE(subgraph != nullptr, false);
   auto &subgraph_node_indices = subgraph->node_indices_;
   bool belong_to_current_subgraph = std::any_of(subgraph_node_indices.begin(), subgraph_node_indices.end(),
                                                 [&](uint32_t idx) { return all_nodes_->at(idx) == post_node; });
@@ -179,9 +179,9 @@ bool ShapeFusionPass::CheckCanFused(const LiteGraph::Node *shape_fusion, const L
   auto shape_fusion_outputs = shape_fusion->output_indices_;
   switch (post_node->node_type_) {
     case schema::PrimitiveType_Cast: {
-      MS_CHECK_TRUE_RET(post_node->input_indices_.size() == kInputSize1, false);
+      MS_CHECK_TRUE(post_node->input_indices_.size() == kInputSize1, false);
       auto dst_type_tensor = src_tensors_->at(post_node->input_indices_.at(1));
-      MS_CHECK_TRUE_RET(dst_type_tensor != nullptr && dst_type_tensor->data() != nullptr, false);
+      MS_CHECK_TRUE(dst_type_tensor != nullptr && dst_type_tensor->data() != nullptr, false);
       auto data_type = reinterpret_cast<int *>(dst_type_tensor->data())[0];
       return data_type == kNumberTypeInt || data_type == kNumberTypeInt32;
     }
@@ -224,7 +224,7 @@ int ShapeFusionPass::DoFuse(LiteGraph::Node *shape_fusion, const LiteGraph::Node
     }
   } else {
     auto input_index = post_node->input_indices_.front();
-    MS_CHECK_TRUE_RET(shape_fusion_matrices_.find(input_index) != shape_fusion_matrices_.end(), RET_ERROR);
+    MS_CHECK_TRUE(shape_fusion_matrices_.find(input_index) != shape_fusion_matrices_.end(), RET_ERROR);
     shape_fusion_matrix = shape_fusion_matrices_[input_index];
     input_indices->push_back(input_index);
     if (UpdateShapeFusionMatrix(post_node, &shape_fusion_matrix) != RET_OK) {
@@ -235,27 +235,27 @@ int ShapeFusionPass::DoFuse(LiteGraph::Node *shape_fusion, const LiteGraph::Node
 
   // generate matrix_tensor, and update input_indices and output_indices
   auto tensor = BuildTensorFromShapeFusionMatrix(shape_fusion_matrix);
-  MS_CHECK_TRUE_RET(tensor != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(tensor != nullptr, RET_ERROR);
   shape_fusion->input_indices_.push_back(src_tensors_->size());
   src_tensors_->push_back(tensor);
   auto output_index = post_node->output_indices_.front();
   shape_fusion->output_indices_.push_back(output_index);
   shape_fusion_matrices_[output_index] = shape_fusion_matrix;
 
-  MS_CHECK_TRUE_RET(subgraph_index < lite_model_->graph_.sub_graphs_.size(), RET_ERROR);
+  MS_CHECK_TRUE(subgraph_index < lite_model_->graph_.sub_graphs_.size(), RET_ERROR);
   auto subgraph = lite_model_->graph_.sub_graphs_.at(subgraph_index);
-  MS_CHECK_TRUE_RET(subgraph != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(subgraph != nullptr, RET_ERROR);
   auto &subgraph_node_indices = subgraph->node_indices_;
   size_t node_index = std::find(all_nodes_->begin(), all_nodes_->end(), post_node) - all_nodes_->begin();
-  MS_CHECK_TRUE_RET(node_index != all_nodes_->size(), RET_ERROR);
+  MS_CHECK_TRUE(node_index != all_nodes_->size(), RET_ERROR);
   auto indice_itr = std::find(subgraph_node_indices.begin(), subgraph_node_indices.end(), node_index);
-  MS_CHECK_TRUE_RET(indice_itr != subgraph_node_indices.end(), RET_ERROR);
+  MS_CHECK_TRUE(indice_itr != subgraph_node_indices.end(), RET_ERROR);
   subgraph_node_indices.erase(indice_itr);
   for (auto idx : *input_indices) {
-    MS_CHECK_TRUE_RET(used_nodes_.find(idx) != used_nodes_.end(), RET_ERROR);
+    MS_CHECK_TRUE(used_nodes_.find(idx) != used_nodes_.end(), RET_ERROR);
     auto &used_nodes = used_nodes_[idx];
     auto itr = std::find(used_nodes.begin(), used_nodes.end(), post_node);
-    MS_CHECK_TRUE_RET(itr != used_nodes.end(), RET_ERROR);
+    MS_CHECK_TRUE(itr != used_nodes.end(), RET_ERROR);
     used_nodes.erase(itr);
   }
   return RET_OK;
@@ -270,8 +270,8 @@ int ShapeFusionPass::GenerateFusedShapeFusionMatrix(LiteGraph::Node *shape_fusio
   std::set<uint32_t> post_inputs(post_node->input_indices_.begin(), post_node->input_indices_.end());
   std::set_intersection(post_inputs.begin(), post_inputs.end(), shape_fusion_outputs.begin(),
                         shape_fusion_outputs.end(), std::inserter(fused_inputs, fused_inputs.begin()));
-  MS_CHECK_TRUE_RET(!fused_inputs.empty(), RET_ERROR);
-  MS_CHECK_TRUE_RET(shape_fusion_matrices_.find(fused_inputs.at(0)) != shape_fusion_matrices_.end(), RET_ERROR);
+  MS_CHECK_TRUE(!fused_inputs.empty(), RET_ERROR);
+  MS_CHECK_TRUE(shape_fusion_matrices_.find(fused_inputs.at(0)) != shape_fusion_matrices_.end(), RET_ERROR);
 
   *shape_fusion_matrix = shape_fusion_matrices_[fused_inputs.at(0)];
   for (size_t i = 0; i < post_node->input_indices_.size(); i++) {
@@ -279,14 +279,14 @@ int ShapeFusionPass::GenerateFusedShapeFusionMatrix(LiteGraph::Node *shape_fusio
     auto input_index = post_node->input_indices_.at(i);
     if (std::find(shape_fusion->output_indices_.begin(), shape_fusion->output_indices_.end(), input_index) !=
         shape_fusion->output_indices_.end()) {
-      MS_CHECK_TRUE_RET(shape_fusion_matrices_.find(input_index) != shape_fusion_matrices_.end(), RET_ERROR);
+      MS_CHECK_TRUE(shape_fusion_matrices_.find(input_index) != shape_fusion_matrices_.end(), RET_ERROR);
       const_matrix = shape_fusion_matrices_[input_index];
       input_indices->push_back(input_index);
     } else {
       std::vector<size_t> shape = {shape_fusion_matrix->shape_matrix.size(),
                                    shape_fusion_matrix->shape_matrix.front().size()};
       auto const_tensor = src_tensors_->at(input_index);
-      MS_CHECK_TRUE_RET(const_tensor != nullptr && const_tensor->data() != nullptr, RET_ERROR);
+      MS_CHECK_TRUE(const_tensor != nullptr && const_tensor->data() != nullptr, RET_ERROR);
       if (GetFusionMatrixFromConstantTensor(const_tensor, shape, post_node->node_type_, &const_matrix) != RET_OK) {
         MS_LOG(ERROR) << "GetMatrixFromConstantTensor failed.";
         return RET_ERROR;
@@ -312,9 +312,9 @@ int ShapeFusionPass::UpdateShapeFusionMatrix(const LiteGraph::Node *post_node, S
       break;
     case schema::PrimitiveType_Gather: {
       auto indices_tensor = src_tensors_->at(post_node->input_indices_.at(1));
-      MS_CHECK_TRUE_RET(indices_tensor != nullptr && indices_tensor->data() != nullptr, RET_ERROR);
-      MS_CHECK_TRUE_RET(
-        indices_tensor->data_type() == kNumberTypeInt || indices_tensor->data_type() == kNumberTypeInt32, RET_ERROR);
+      MS_CHECK_TRUE(indices_tensor != nullptr && indices_tensor->data() != nullptr, RET_ERROR);
+      MS_CHECK_TRUE(indices_tensor->data_type() == kNumberTypeInt || indices_tensor->data_type() == kNumberTypeInt32,
+                    RET_ERROR);
       std::vector<int> indices(indices_tensor->ElementsNum());
       memcpy(indices.data(), indices_tensor->data(), indices_tensor->Size());
       if (shape_fusion_matrix->Gather(indices) != RET_OK) {
@@ -324,11 +324,11 @@ int ShapeFusionPass::UpdateShapeFusionMatrix(const LiteGraph::Node *post_node, S
       shape_fusion_matrix->scalar = indices_tensor->category() == CONST_SCALAR ? true : false;
     } break;
     case schema::PrimitiveType_Squeeze: {
-      MS_CHECK_TRUE_RET(shape_fusion_matrix->scalar == false, RET_ERROR);
+      MS_CHECK_TRUE(shape_fusion_matrix->scalar == false, RET_ERROR);
       shape_fusion_matrix->scalar = true;
     } break;
     case schema::PrimitiveType_Unsqueeze: {
-      MS_CHECK_TRUE_RET(shape_fusion_matrix->scalar == true, RET_ERROR);
+      MS_CHECK_TRUE(shape_fusion_matrix->scalar == true, RET_ERROR);
       shape_fusion_matrix->scalar = false;
     } break;
     case schema::PrimitiveType_Shape: {
@@ -347,7 +347,7 @@ int ShapeFusionPass::UpdateShapeFusionMatrix(const LiteGraph::Node *post_node, S
 int ShapeFusionPass::GetFusionMatrixFromConstantTensor(const lite::Tensor *tensor, const std::vector<size_t> &shape,
                                                        int node_type, ShapeFusionMatrix *constant_matrix) {
   MS_ASSERT(tensor != nullptr && tensor->data() != nullptr && constant_matrix != nullptr);
-  MS_CHECK_TRUE_RET(tensor->data_type() == kNumberTypeInt || tensor->data_type() == kNumberTypeInt32, RET_ERROR);
+  MS_CHECK_TRUE(tensor->data_type() == kNumberTypeInt || tensor->data_type() == kNumberTypeInt32, RET_ERROR);
   std::vector<int> value(tensor->ElementsNum());
   memcpy(value.data(), tensor->data(), tensor->Size());
   std::vector<std::vector<float>> shape_matrix;
@@ -361,7 +361,7 @@ int ShapeFusionPass::GetFusionMatrixFromConstantTensor(const lite::Tensor *tenso
           return row_vec;
         });
       } else {
-        MS_CHECK_TRUE_RET(value.size() == 1, RET_ERROR);
+        MS_CHECK_TRUE(value.size() == 1, RET_ERROR);
         row_vec.at(row_vec.size() - 1) = static_cast<float>(value.at(0));
         shape_matrix = std::vector<std::vector<float>>(shape.at(0), row_vec);
       }
@@ -374,7 +374,7 @@ int ShapeFusionPass::GetFusionMatrixFromConstantTensor(const lite::Tensor *tenso
           return row_vec;
         });
       } else {
-        MS_CHECK_TRUE_RET(value.size() == 1, RET_ERROR);
+        MS_CHECK_TRUE(value.size() == 1, RET_ERROR);
         std::vector<float> row_vec(shape.at(1), static_cast<float>(value.at(0)));
         shape_matrix = std::vector<std::vector<float>>(shape.at(0), row_vec);
       }

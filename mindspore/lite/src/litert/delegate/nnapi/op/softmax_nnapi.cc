@@ -32,9 +32,9 @@ bool NNAPISoftmax::IsSupport() {
 
 int NNAPISoftmax::InitParams() {
   auto softmax = op_primitive_->value_as_Softmax();
-  MS_CHECK_TRUE_RET(softmax != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(softmax != nullptr, RET_ERROR);
   auto axis_data = softmax->axis();
-  MS_CHECK_TRUE_RET(axis_data != nullptr && axis_data->size() == 1, RET_ERROR);
+  MS_CHECK_TRUE(axis_data != nullptr && axis_data->size() == 1, RET_ERROR);
   axis_ = axis_data->data()[0];
   return RET_OK;
 }

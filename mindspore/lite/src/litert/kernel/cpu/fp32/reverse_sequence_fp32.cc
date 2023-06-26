@@ -25,8 +25,8 @@ using mindspore::schema::PrimitiveType_ReverseSequence;
 
 namespace mindspore::kernel {
 int ReverseSequenceCPUKernel::Prepare() {
-  MS_CHECK_TRUE_RET(in_tensors_.size() == kInputSize1, RET_ERROR);
-  MS_CHECK_TRUE_RET(out_tensors_.size() == 1, RET_ERROR);
+  MS_CHECK_TRUE(in_tensors_.size() == kInputSize1, RET_ERROR);
+  MS_CHECK_TRUE(out_tensors_.size() == 1, RET_ERROR);
   CHECK_NULL_RETURN(in_tensors_[0]);
   CHECK_NULL_RETURN(in_tensors_[1]);
   CHECK_NULL_RETURN(out_tensors_[0]);
@@ -66,15 +66,15 @@ int ReverseSequenceCPUKernel::ReSize() {
 
   ConvertAxisToPositive(input0->shape(), &(para->batch_axis_));
   ConvertAxisToPositive(input0->shape(), &(para->seq_axis_));
-  MS_CHECK_TRUE_RET(para->batch_axis_ >= 0 && para->seq_axis_ >= 0, RET_ERROR);
+  MS_CHECK_TRUE(para->batch_axis_ >= 0 && para->seq_axis_ >= 0, RET_ERROR);
 
   para->ndim_ = static_cast<int>(input0->shape().size());
   for (int i = 0; i < para->ndim_; i++) {
     para->input_shape0_[i] = input0->DimensionSize(i);
     para->output_shape_[i] = output->DimensionSize(i);
   }
-  MS_CHECK_TRUE_RET(para->batch_axis_ < para->ndim_ && para->seq_axis_ < para->ndim_, RET_ERROR);
-  MS_CHECK_TRUE_RET(para->input_shape0_[para->batch_axis_] <= in_tensors_.at(SECOND_INPUT)->ElementsNum(), RET_ERROR);
+  MS_CHECK_TRUE(para->batch_axis_ < para->ndim_ && para->seq_axis_ < para->ndim_, RET_ERROR);
+  MS_CHECK_TRUE(para->input_shape0_[para->batch_axis_] <= in_tensors_.at(SECOND_INPUT)->ElementsNum(), RET_ERROR);
   int less_axis = MSMIN(para->batch_axis_, para->seq_axis_);
   int greater_axis = MSMAX(para->batch_axis_, para->seq_axis_);
 
@@ -94,7 +94,7 @@ int ReverseSequenceCPUKernel::ReSize() {
 }
 
 int ReverseSequenceCPUKernel::Run() {
-  MS_CHECK_TRUE_RET(in_tensors_.at(0)->shape() == out_tensors_.at(0)->shape(), RET_ERROR);
+  MS_CHECK_TRUE(in_tensors_.at(0)->shape() == out_tensors_.at(0)->shape(), RET_ERROR);
   float *input0 = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
   void *input1 = in_tensors_.at(1)->MutableData();
   float *output = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());

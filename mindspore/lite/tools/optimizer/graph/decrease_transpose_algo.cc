@@ -93,9 +93,9 @@ STATUS DealWithOutputNodes(const FuncGraphPtr &func_graph, const CNodePtr &cur_n
     return lite::RET_OK;
   }
   for (auto &cur_node_user : cur_node_users) {
-    MS_CHECK_TRUE_RET(utils::isa<CNodePtr>(cur_node_user.first), lite::RET_ERROR);
+    MS_CHECK_TRUE(utils::isa<CNodePtr>(cur_node_user.first), lite::RET_ERROR);
     auto cur_node_post = cur_node_user.first->cast<CNodePtr>();
-    MS_CHECK_TRUE_RET(cur_node_post != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(cur_node_post != nullptr, lite::RET_ERROR);
     if (middle_nodes->find(cur_node_post) != middle_nodes->end() ||
         out_nodes->find(cur_node_post) != out_nodes->end()) {
       continue;
@@ -370,13 +370,13 @@ STATUS DecreaseTransposeAlgo::DoPreInsert(const FuncGraphPtr &func_graph, const 
                                           FormatTransNodeType trans_type) {
   MS_ASSERT(func_graph != nullptr && cnode != nullptr);
   auto abstract = cnode->abstract();
-  MS_CHECK_TRUE_RET(abstract != nullptr, lite::RET_NULL_PTR);
+  MS_CHECK_TRUE(abstract != nullptr, lite::RET_NULL_PTR);
   if (utils::isa<abstract::AbstractTuplePtr>(abstract)) {
     auto abstract_tuple = abstract->cast<abstract::AbstractTuplePtr>();
     auto abstract_list = abstract_tuple->elements();
-    MS_CHECK_TRUE_RET(!abstract_list.empty(), lite::RET_OUT_OF_TENSOR_RANGE);
+    MS_CHECK_TRUE(!abstract_list.empty(), lite::RET_OUT_OF_TENSOR_RANGE);
     abstract = abstract_list.front();
-    MS_CHECK_TRUE_RET(abstract != nullptr, lite::RET_NULL_PTR);
+    MS_CHECK_TRUE(abstract != nullptr, lite::RET_NULL_PTR);
   }
   ShapeVector shape;
   if (FetchShapeFromAbstract(abstract, &shape) != lite::RET_OK) {
@@ -401,7 +401,7 @@ STATUS DecreaseTransposeAlgo::DoPreInsert(const FuncGraphPtr &func_graph, const 
     return ret;
   };
   for (size_t i = 1; i < cnode->size(); ++i) {
-    MS_CHECK_TRUE_RET(cnode->input(i) != nullptr, lite::RET_NULL_PTR);
+    MS_CHECK_TRUE(cnode->input(i) != nullptr, lite::RET_NULL_PTR);
     if (IsMonadNode(cnode->input(i))) {
       continue;
     }
@@ -410,7 +410,7 @@ STATUS DecreaseTransposeAlgo::DoPreInsert(const FuncGraphPtr &func_graph, const 
       auto input_make_tuple = cnode->input(i)->cast<CNodePtr>();
       MS_ASSERT(input_make_tuple != nullptr);
       for (size_t j = 1; j < input_make_tuple->size(); ++j) {
-        MS_CHECK_TRUE_RET(input_make_tuple->input(j) != nullptr, lite::RET_NULL_PTR);
+        MS_CHECK_TRUE(input_make_tuple->input(j) != nullptr, lite::RET_NULL_PTR);
         if (HandleFunc(func_graph, input_make_tuple, j, trans_type) != lite::RET_OK) {
           MS_LOG(ERROR) << "handle pre insert failed.";
           return lite::RET_ERROR;
@@ -445,7 +445,7 @@ STATUS DecreaseTransposeAlgo::InsertPostTransNode(const FuncGraphPtr &func_graph
           return lite::RET_ERROR;
         } else {
           tuple_get_item = GenTupleGetItemNode(func_graph, cnode, 0);
-          MS_CHECK_TRUE_RET(tuple_get_item != nullptr, lite::RET_ERROR);
+          MS_CHECK_TRUE(tuple_get_item != nullptr, lite::RET_ERROR);
           post_node = tuple_get_item;
           func_graph->manager()->Replace(cnode, tuple_get_item);
         }
@@ -500,9 +500,9 @@ int DecreaseTransposeAlgo::InsertPreTransForNonTransInOut(const FuncGraphPtr &fu
                                                           TransTypePair trans_info) {
   std::function<bool(const AnfNodePtr &, size_t, FormatTransNodeType)> insert_pre_trans =
     [&](const AnfNodePtr &node, size_t index, FormatTransNodeType format_trans_type) -> bool {
-    MS_CHECK_TRUE_RET(node != nullptr, false);
+    MS_CHECK_TRUE(node != nullptr, false);
     auto cnode = node->cast<CNodePtr>();
-    MS_CHECK_TRUE_RET(cnode != nullptr, false);
+    MS_CHECK_TRUE(cnode != nullptr, false);
     if (CheckPrimitiveType(node, prim::kPrimTupleGetItem)) {
       auto node_users = func_graph->manager()->node_users()[node];
       return std::all_of(node_users.begin(), node_users.end(),
@@ -512,7 +512,7 @@ int DecreaseTransposeAlgo::InsertPreTransForNonTransInOut(const FuncGraphPtr &fu
     } else if (CheckPrimitiveType(cnode->input(1), prim::kPrimMakeTuple) ||
                CheckPrimitiveType(cnode->input(1), kPrimMakeTupleV2)) {
       auto make_tuple_cnode = cnode->input(1)->cast<CNodePtr>();
-      MS_CHECK_TRUE_RET(make_tuple_cnode != nullptr, false);
+      MS_CHECK_TRUE(make_tuple_cnode != nullptr, false);
       for (size_t i = 0; i < make_tuple_cnode->size(); i++) {
         if (!insert_pre_trans(make_tuple_cnode->input(i), i, format_trans_type)) {
           return false;

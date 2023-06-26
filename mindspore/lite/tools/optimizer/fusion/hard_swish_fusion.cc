@@ -34,19 +34,19 @@ const BaseRef HardSwishFusion::DefinePattern() const {
   }
 
   auto is_add = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add != nullptr, {});
+  MS_CHECK_TRUE(is_add != nullptr, {});
   VectorRef add_ref = VectorRef({is_add, input_, add_const_});
 
   auto is_relu6 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimActivation>);
-  MS_CHECK_TRUE_RET(is_relu6 != nullptr, {});
+  MS_CHECK_TRUE(is_relu6 != nullptr, {});
   VectorRef relu6_ref = VectorRef({is_relu6, add_ref});
 
   auto is_mul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul != nullptr, {});
+  MS_CHECK_TRUE(is_mul != nullptr, {});
   VectorRef mul_ref = VectorRef({is_mul, input_, relu6_ref});
 
   auto is_div = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimDivFusion>);
-  MS_CHECK_TRUE_RET(is_div != nullptr, {});
+  MS_CHECK_TRUE(is_div != nullptr, {});
   VectorRef div_ref = VectorRef({is_div, mul_ref, div_const_});
 
   return div_ref;
@@ -62,7 +62,7 @@ const AnfNodePtr HardSwishFusion::Process(const FuncGraphPtr &func_graph, const 
     return nullptr;
   }
   auto div_cnode = node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(div_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(div_cnode != nullptr, nullptr);
   if (IsMarkedTrainOp(div_cnode)) {
     return nullptr;
   }
@@ -72,19 +72,19 @@ const AnfNodePtr HardSwishFusion::Process(const FuncGraphPtr &func_graph, const 
 
   // create new node
   auto hard_swish_primitive = std::make_shared<ops::Activation>();
-  MS_CHECK_TRUE_RET(hard_swish_primitive != nullptr, nullptr);
+  MS_CHECK_TRUE(hard_swish_primitive != nullptr, nullptr);
   hard_swish_primitive->Init(0, 0, FLT_MAX, mindspore::HSWISH);
   auto hard_swish_primitive_c = hard_swish_primitive->GetPrim();
-  MS_CHECK_TRUE_RET(hard_swish_primitive_c != nullptr, nullptr);
+  MS_CHECK_TRUE(hard_swish_primitive_c != nullptr, nullptr);
 
   auto value_node = NewValueNode(hard_swish_primitive_c);
-  MS_CHECK_TRUE_RET(value_node != nullptr, nullptr);
+  MS_CHECK_TRUE(value_node != nullptr, nullptr);
   std::vector<AnfNodePtr> new_node_inputs = {value_node};
   auto input_node = utils::cast<AnfNodePtr>((*equiv)[input_]);
-  MS_CHECK_TRUE_RET(input_node != nullptr, nullptr);
+  MS_CHECK_TRUE(input_node != nullptr, nullptr);
   new_node_inputs.push_back(input_node);
   auto new_node = func_graph->NewCNode(new_node_inputs);
-  MS_CHECK_TRUE_RET(new_node != nullptr, nullptr);
+  MS_CHECK_TRUE(new_node != nullptr, nullptr);
 
   new_node->set_abstract(div_cnode->abstract()->Clone());
   new_node->set_fullname_with_scope("hard_swish_" + div_cnode->fullname_with_scope());
@@ -93,11 +93,11 @@ const AnfNodePtr HardSwishFusion::Process(const FuncGraphPtr &func_graph, const 
 
 bool HardSwishFusion::Init() const {
   input_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(input_ != nullptr, false);
+  MS_CHECK_TRUE(input_ != nullptr, false);
   add_const_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(add_const_ != nullptr, false);
+  MS_CHECK_TRUE(add_const_ != nullptr, false);
   div_const_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(div_const_ != nullptr, false);
+  MS_CHECK_TRUE(div_const_ != nullptr, false);
 
   return true;
 }
@@ -105,17 +105,17 @@ bool HardSwishFusion::Init() const {
 bool HardSwishFusion::CheckPattern(const FuncGraphPtr &func_graph, const EquivPtr &equiv) const {
   // add const
   auto add_const_node = utils::cast<AnfNodePtr>((*equiv)[add_const_]);
-  MS_CHECK_TRUE_RET(add_const_node != nullptr, false);
+  MS_CHECK_TRUE(add_const_node != nullptr, false);
   if (!add_const_node->isa<Parameter>()) {
     return false;
   }
   auto add_const_param = add_const_node->cast<ParameterPtr>()->default_param();
-  MS_CHECK_TRUE_RET(add_const_param != nullptr, false);
+  MS_CHECK_TRUE(add_const_param != nullptr, false);
   auto add_const_tensor = add_const_param->cast<tensor::TensorPtr>();
-  MS_CHECK_TRUE_RET(add_const_tensor != nullptr, false);
+  MS_CHECK_TRUE(add_const_tensor != nullptr, false);
   auto add_const_shape = add_const_tensor->shape();
   if (lite::JudgeDynamicShape(add_const_shape)) {
-    MS_CHECK_TRUE_RET(add_const_tensor->data_c() != nullptr, false);
+    MS_CHECK_TRUE(add_const_tensor->data_c() != nullptr, false);
     auto const_data = reinterpret_cast<float *>(add_const_tensor->data_c());
     if (const_data[0] != kHSwishAddConst) {
       return false;
@@ -126,17 +126,17 @@ bool HardSwishFusion::CheckPattern(const FuncGraphPtr &func_graph, const EquivPt
 
   // div const
   auto div_const_node = utils::cast<AnfNodePtr>((*equiv)[div_const_]);
-  MS_CHECK_TRUE_RET(div_const_node != nullptr, false);
+  MS_CHECK_TRUE(div_const_node != nullptr, false);
   if (!div_const_node->isa<Parameter>()) {
     return false;
   }
   auto div_const_param = div_const_node->cast<ParameterPtr>()->default_param();
-  MS_CHECK_TRUE_RET(div_const_param != nullptr, false);
+  MS_CHECK_TRUE(div_const_param != nullptr, false);
   auto div_const_tensor = div_const_param->cast<tensor::TensorPtr>();
-  MS_CHECK_TRUE_RET(div_const_tensor != nullptr, false);
+  MS_CHECK_TRUE(div_const_tensor != nullptr, false);
   auto div_const_shape = div_const_tensor->shape();
   if (lite::JudgeDynamicShape(div_const_shape)) {
-    MS_CHECK_TRUE_RET(div_const_tensor->data_c() != nullptr, false);
+    MS_CHECK_TRUE(div_const_tensor->data_c() != nullptr, false);
     auto const_data = reinterpret_cast<float *>(div_const_tensor->data_c());
     if (const_data[0] != kHSwishDivConst) {
       return false;

@@ -81,7 +81,7 @@ class ConcatActFusionInoutTest : public FusionInoutTest {
     MS_CHECK_TRUE_MSG(prim_c != nullptr, nullptr, "prim_c is nullptr");
     prim->Init(ActivationType::NO_ACTIVATION);
     auto add_primitive = NewValueNode(prim_c);
-    MS_CHECK_TRUE_RET(add_primitive != nullptr, nullptr);
+    MS_CHECK_TRUE(add_primitive != nullptr, nullptr);
     auto add_fusion = graph->NewCNode({add_primitive, input1, input2});
     MS_CHECK_TRUE_MSG(add_fusion != nullptr, nullptr, "create AddFusion failed");
     add_fusion->set_fullname_with_scope(name);
@@ -97,7 +97,7 @@ class ConcatActFusionInoutTest : public FusionInoutTest {
     concat_primitive->Init();
     concat_primitive->set_axis(1);
     auto concat_primc = NewValueNode(prim_c);
-    MS_CHECK_TRUE_RET(concat_primc != nullptr, nullptr);
+    MS_CHECK_TRUE(concat_primc != nullptr, nullptr);
     auto concat = graph->NewCNode({concat_primc, input1, input2});
     MS_CHECK_TRUE_MSG(concat != nullptr, nullptr, "create Concat failed");
     concat->set_fullname_with_scope(name);
@@ -112,7 +112,7 @@ class ConcatActFusionInoutTest : public FusionInoutTest {
     prim->Init();
     prim->set_activation_type(ActivationType::RELU6);
     auto act_primitive = NewValueNode(prim_c);
-    MS_CHECK_TRUE_RET(act_primitive != nullptr, nullptr);
+    MS_CHECK_TRUE(act_primitive != nullptr, nullptr);
     auto act = graph->NewCNode({act_primitive, input});
     MS_CHECK_TRUE_MSG(act != nullptr, nullptr, "create Act failed");
     act->set_fullname_with_scope(name);

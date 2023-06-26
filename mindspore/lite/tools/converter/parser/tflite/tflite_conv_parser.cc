@@ -42,7 +42,7 @@ STATUS GetConvPaddingParam(const std::unique_ptr<tflite::TensorT> &tensor, minds
   int pad_r = 0;
   if (pad_mode == mindspore::PadMode::SAME) {
     auto shape = tensor->shape;
-    MS_CHECK_TRUE_RET(shape.size() == DIMENSION_4D, RET_ERROR);
+    MS_CHECK_TRUE(shape.size() == DIMENSION_4D, RET_ERROR);
     int input_h = shape.at(kNHWC_H);
     int input_w = shape.at(kNHWC_W);
     auto strides = conv_prim->get_stride();
@@ -96,7 +96,7 @@ PrimitiveCPtr TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &
                                       const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                       const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto prim = std::make_unique<ops::Conv2DFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   prim->set_pad({0, 0, 0, 0});
   prim->set_group(1);
@@ -118,7 +118,7 @@ PrimitiveCPtr TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &
     MS_LOG(ERROR) << "the tflite_op shape is illegal";
     return nullptr;
   }
-  MS_CHECK_TRUE_RET(static_cast<size_t>(tflite_op->inputs[SECOND_INPUT]) < tflite_subgraph->tensors.size(), nullptr);
+  MS_CHECK_TRUE(static_cast<size_t>(tflite_op->inputs[SECOND_INPUT]) < tflite_subgraph->tensors.size(), nullptr);
   const auto &weight_tensor = tflite_subgraph->tensors.at(tflite_op->inputs[SECOND_INPUT]);
   if (weight_tensor == nullptr) {
     MS_LOG(ERROR) << "the weight tensor is null";
@@ -155,7 +155,7 @@ PrimitiveCPtr TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::O
                                                  const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                                  const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto prim = std::make_unique<ops::Conv2DFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   prim->set_pad({0, 0, 0, 0});
   prim->set_format(mindspore::Format::NHWC);
@@ -221,9 +221,9 @@ PrimitiveCPtr TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::O
     prim->set_pad_list(params);
   }
   auto value_ptr = MakeValue<bool>(true);
-  MS_CHECK_TRUE_RET(value_ptr != nullptr, nullptr);
+  MS_CHECK_TRUE(value_ptr != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
-  MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(prim_c != nullptr, nullptr);
   (void)prim_c->AddAttr(ops::kIsDepthWise, value_ptr);
 
   return prim->GetPrim();

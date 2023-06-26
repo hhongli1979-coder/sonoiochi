@@ -110,7 +110,7 @@ int QATTransform::Transform() {
 
 bool QATTransform::CheckWeightQuantExist(const CNodePtr &cnode) {
   auto quant_param_holder = GetCNodeQuantHolder(cnode);
-  MS_CHECK_TRUE_RET(quant_param_holder != nullptr, false);
+  MS_CHECK_TRUE(quant_param_holder != nullptr, false);
   for (size_t index = kPrimOffset; index < cnode->size(); index++) {
     auto input_node = cnode->input(index);
     if (IsGraphInput(input_node)) {

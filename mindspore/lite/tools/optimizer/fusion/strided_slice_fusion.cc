@@ -44,7 +44,7 @@ bool CheckContinuity(const std::vector<CNodePtr> &nodes, int axis) {
   if (StridedSliceChecker::GetEnd(nodes.front(), &first_end) != lite::RET_OK) {
     return false;
   }
-  MS_CHECK_TRUE_RET(first_begin.size() == first_end.size(), false);
+  MS_CHECK_TRUE(first_begin.size() == first_end.size(), false);
   if (axis >= static_cast<int>(first_begin.size())) {
     return false;
   }
@@ -57,7 +57,7 @@ bool CheckContinuity(const std::vector<CNodePtr> &nodes, int axis) {
     if (StridedSliceChecker::GetEnd(nodes[i], &second_end) != lite::RET_OK) {
       return false;
     }
-    MS_CHECK_TRUE_RET(second_begin.size() == second_end.size(), false);
+    MS_CHECK_TRUE(second_begin.size() == second_end.size(), false);
     if (second_begin.size() != first_begin.size()) {
       return false;
     }
@@ -85,7 +85,7 @@ bool StridedSliceFusion::Run(const FuncGraphPtr &func_graph) {
   MS_CHECK_TRUE_MSG(manager != nullptr, false, "The manager of this graph is a nullptr.");
   auto nodes_list = TopoSort(func_graph->get_return());
   for (auto &node : nodes_list) {
-    MS_CHECK_TRUE_RET(node != nullptr, false);
+    MS_CHECK_TRUE(node != nullptr, false);
     if (!utils::isa<CNode>(node)) {
       continue;
     }

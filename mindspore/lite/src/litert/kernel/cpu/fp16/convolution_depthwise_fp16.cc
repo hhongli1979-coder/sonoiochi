@@ -34,7 +34,7 @@ void ConvolutionDepthwiseFp16CPUKernel::PackWeight() {
 int ConvolutionDepthwiseFp16CPUKernel::MallocWeightBiasData() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
   int channel = weight_tensor->Batch();
-  MS_CHECK_TRUE_RET(channel > 0, RET_ERROR);
+  MS_CHECK_TRUE(channel > 0, RET_ERROR);
   int pack_weight_size = channel * weight_tensor->Height() * weight_tensor->Width();
   if (!op_parameter_->is_train_session_) {
     if (packed_weight_ == nullptr) {

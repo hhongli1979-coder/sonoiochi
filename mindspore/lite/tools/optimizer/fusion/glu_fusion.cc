@@ -30,9 +30,9 @@ namespace opt {
 CNodePtr GLUFusion::CreateGLUNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &equiv) const {
   MS_ASSERT(func_graph != nullptr && node != nullptr && equiv != nullptr);
   auto glu_prim = std::make_shared<ops::GLU>();
-  MS_CHECK_TRUE_RET(glu_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(glu_prim != nullptr, nullptr);
   auto glu_prim_c = glu_prim->GetPrim();
-  MS_CHECK_TRUE_RET(glu_prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(glu_prim_c != nullptr, nullptr);
   auto split_prim = GetValueNode<PrimitivePtr>(utils::cast<AnfNodePtr>((*equiv)[split_prim_]));
   if (split_prim != nullptr && split_prim->GetAttr(ops::kAxis) != nullptr) {
     auto axis = GetValue<int64_t>(split_prim->GetAttr(ops::kAxis));
@@ -41,7 +41,7 @@ CNodePtr GLUFusion::CreateGLUNode(const FuncGraphPtr &func_graph, const AnfNodeP
   auto input_node = utils::cast<AnfNodePtr>((*equiv)[input_]);
   MS_ASSERT(input_node != nullptr);
   auto glu_cnode = func_graph->NewCNode(glu_prim_c, {input_node});
-  MS_CHECK_TRUE_RET(glu_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(glu_cnode != nullptr, nullptr);
   glu_cnode->set_fullname_with_scope(node->fullname_with_scope() + "_glu");
   if (node->abstract() != nullptr) {
     glu_cnode->set_abstract(node->abstract()->Clone());
@@ -51,11 +51,11 @@ CNodePtr GLUFusion::CreateGLUNode(const FuncGraphPtr &func_graph, const AnfNodeP
 
 bool GLUFusion::Init() const {
   input_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(input_ != nullptr, false);
+  MS_CHECK_TRUE(input_ != nullptr, false);
   axis_ = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(axis_ != nullptr, false);
+  MS_CHECK_TRUE(axis_ != nullptr, false);
   split_prim_ = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSplit>);
-  MS_CHECK_TRUE_RET(split_prim_ != nullptr, false);
+  MS_CHECK_TRUE(split_prim_ != nullptr, false);
   return true;
 }
 
@@ -66,20 +66,20 @@ const BaseRef GLUFusion::DefinePattern() const {
   }
   VectorRef split_ref({split_prim_, input_, axis_});
   auto is_tuple_getitem1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTupleGetItem>);
-  MS_CHECK_TRUE_RET(is_tuple_getitem1 != nullptr, {});
+  MS_CHECK_TRUE(is_tuple_getitem1 != nullptr, {});
   auto is_seq_var1 = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var1 != nullptr, {});
+  MS_CHECK_TRUE(is_seq_var1 != nullptr, {});
   VectorRef tuple_ref1({is_tuple_getitem1, split_ref, is_seq_var1});
   auto is_tuple_getitem2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTupleGetItem>);
-  MS_CHECK_TRUE_RET(is_tuple_getitem2 != nullptr, {});
+  MS_CHECK_TRUE(is_tuple_getitem2 != nullptr, {});
   auto is_seq_var2 = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var2 != nullptr, {});
+  MS_CHECK_TRUE(is_seq_var2 != nullptr, {});
   VectorRef tuple_ref2({is_tuple_getitem2, split_ref, is_seq_var2});
   auto is_activation = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimActivation>);
-  MS_CHECK_TRUE_RET(is_activation != nullptr, {});
+  MS_CHECK_TRUE(is_activation != nullptr, {});
   VectorRef sigmoid_ref({is_activation, tuple_ref2});
   auto is_mul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul != nullptr, {});
+  MS_CHECK_TRUE(is_mul != nullptr, {});
   VectorRef mul_ref({is_mul, tuple_ref1, sigmoid_ref});
   return mul_ref;
 }

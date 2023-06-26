@@ -93,9 +93,9 @@ int CalTransBias(const AnfNodePtr &bn_mean_node, const AnfNodePtr &bn_bias_node,
   MS_ASSERT(bn_mean_node != nullptr && trans_scale != nullptr && trans_bias != nullptr);
   MS_ASSERT(bn_mean_node->cast<ParameterPtr>() != nullptr);
   auto bn_mean_param = bn_mean_node->cast<ParameterPtr>()->default_param();
-  MS_CHECK_TRUE_RET(bn_mean_param != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(bn_mean_param != nullptr, lite::RET_ERROR);
   auto bn_mean_tensor = std::dynamic_pointer_cast<tensor::Tensor>(bn_mean_param);
-  MS_CHECK_TRUE_RET(bn_mean_tensor != nullptr && bn_mean_tensor->data_c() != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(bn_mean_tensor != nullptr && bn_mean_tensor->data_c() != nullptr, lite::RET_ERROR);
   auto bn_mean_data = reinterpret_cast<float *>(bn_mean_tensor->data_c());
   // cal transBias, tf : -scale*mean/sqrt(variance + eps) + bias; caffe : -mean/sqrt(variance + eps)
   // -mean/sqrt(variance + eps)
@@ -106,9 +106,9 @@ int CalTransBias(const AnfNodePtr &bn_mean_node, const AnfNodePtr &bn_bias_node,
   if (bn_bias_node != nullptr) {
     MS_ASSERT(bn_bias_node->cast<ParameterPtr>() != nullptr);
     auto bn_bias_param = bn_bias_node->cast<ParameterPtr>()->default_param();
-    MS_CHECK_TRUE_RET(bn_bias_param != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(bn_bias_param != nullptr, lite::RET_ERROR);
     auto bn_bias_tensor = std::dynamic_pointer_cast<tensor::Tensor>(bn_bias_param);
-    MS_CHECK_TRUE_RET(bn_bias_tensor != nullptr && bn_bias_tensor->data_c() != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(bn_bias_tensor != nullptr && bn_bias_tensor->data_c() != nullptr, lite::RET_ERROR);
     auto bn_bias_data = reinterpret_cast<float *>(bn_bias_tensor->data_c());
     // -scale*mean/sqrt(variance + eps) + bias
     for (int32_t i = 0; i < kernel_num; i++) {
@@ -130,21 +130,21 @@ int CalEstimatedData(const AnfNodePtr &origin_node, const AnfNodePtr &scale_fact
   }
   MS_ASSERT(origin_node->cast<ParameterPtr>() != nullptr);
   auto origin_param = origin_node->cast<ParameterPtr>()->default_param();
-  MS_CHECK_TRUE_RET(origin_param != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(origin_param != nullptr, lite::RET_ERROR);
   auto origin_tensor = std::dynamic_pointer_cast<tensor::Tensor>(origin_param);
-  MS_CHECK_TRUE_RET(origin_tensor != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(origin_tensor != nullptr, lite::RET_ERROR);
   auto origin_data = reinterpret_cast<float *>(origin_tensor->data_c());
 
   MS_ASSERT(scale_factor_node->cast<ParameterPtr>() != nullptr);
   auto scale_factor_param = scale_factor_node->cast<ParameterPtr>()->default_param();
-  MS_CHECK_TRUE_RET(scale_factor_param != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(scale_factor_param != nullptr, lite::RET_ERROR);
   auto scale_factor_tensor = std::dynamic_pointer_cast<tensor::Tensor>(scale_factor_param);
-  MS_CHECK_TRUE_RET(scale_factor_tensor != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(scale_factor_tensor != nullptr, lite::RET_ERROR);
   if (scale_factor_tensor->DataSize() != 1) {
     MS_LOG(ERROR) << "scale factor data size is not equal to 1";
     return lite::RET_ERROR;
   }
-  MS_CHECK_TRUE_RET(scale_factor_tensor->data_c() != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(scale_factor_tensor->data_c() != nullptr, lite::RET_ERROR);
   auto scale_factor_data = (reinterpret_cast<float *>(scale_factor_tensor->data_c()))[0];
   float scale_factor = mindspore::lite::FloatCompare(scale_factor_data) ? 0 : 1 / scale_factor_data;
   for (size_t i = 0; i < origin_tensor->DataSize(); i++) {
@@ -181,13 +181,13 @@ int CalculateScaleAndBiasFromBN(const CNodePtr &bn_node, int kernel_num, float *
     eps = kEps;
   }
   if (CheckPrimitiveType(bn_node, prim::kPrimBatchNorm) || bn_node->size() == kCaffeBNInputSize) {
-    MS_CHECK_TRUE_RET(bn_node->size() == kCaffeBNInputSize, lite::RET_ERROR);
+    MS_CHECK_TRUE(bn_node->size() == kCaffeBNInputSize, lite::RET_ERROR);
     bn_mean_node = bn_node->input(kCaffeBNMeanIndex);
-    MS_CHECK_TRUE_RET(bn_mean_node != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(bn_mean_node != nullptr, lite::RET_ERROR);
     bn_variance_node = bn_node->input(kCaffeBNVarIndex);
-    MS_CHECK_TRUE_RET(bn_variance_node != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(bn_variance_node != nullptr, lite::RET_ERROR);
     AnfNodePtr bn_scale_factor_node = bn_node->input(kCaffeBNScaleFactorIndex);
-    MS_CHECK_TRUE_RET(bn_scale_factor_node != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(bn_scale_factor_node != nullptr, lite::RET_ERROR);
     if (!bn_mean_node->isa<Parameter>() || !bn_variance_node->isa<Parameter>() || !IsParamNode(bn_scale_factor_node)) {
       MS_LOG(DEBUG) << "bn op's input is dynamic.";
       return lite::RET_NO_CHANGE;
@@ -198,15 +198,15 @@ int CalculateScaleAndBiasFromBN(const CNodePtr &bn_node, int kernel_num, float *
       return lite::RET_ERROR;
     }
   } else if (CheckPrimitiveType(bn_node, prim::kPrimFusedBatchNorm)) {
-    MS_CHECK_TRUE_RET(bn_node->size() == kTFBNInputSize, lite::RET_ERROR);
+    MS_CHECK_TRUE(bn_node->size() == kTFBNInputSize, lite::RET_ERROR);
     bn_scale_node = bn_node->input(kTFBNScaleIndex);
-    MS_CHECK_TRUE_RET(bn_scale_node != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(bn_scale_node != nullptr, lite::RET_ERROR);
     bn_bias_node = bn_node->input(kTFBNBiasIndex);
-    MS_CHECK_TRUE_RET(bn_bias_node != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(bn_bias_node != nullptr, lite::RET_ERROR);
     bn_mean_node = bn_node->input(kTFBNMeanIndex);
-    MS_CHECK_TRUE_RET(bn_mean_node != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(bn_mean_node != nullptr, lite::RET_ERROR);
     bn_variance_node = bn_node->input(kTFBNVarIndex);
-    MS_CHECK_TRUE_RET(bn_variance_node != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(bn_variance_node != nullptr, lite::RET_ERROR);
   } else {
     MS_LOG(ERROR) << "not caffe or tf batchnorm op.";
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_INVALID_OP_ATTR);
@@ -232,7 +232,7 @@ bool BatchNormToScaleFusion::CheckBNCanFused(const AnfNodePtr &node) {
     return false;
   }
   auto cnode = node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(cnode != nullptr, false);
+  MS_CHECK_TRUE(cnode != nullptr, false);
   if (IsMarkedTrainOp(cnode)) {
     return false;
   }
@@ -274,15 +274,15 @@ bool BatchNormToScaleFusion::Run(const FuncGraphPtr &func_graph) {
     }
     auto bn_mean_node =
       CheckPrimitiveType(cnode, prim::kPrimBatchNorm) ? cnode->input(kCaffeBNMeanIndex) : cnode->input(kTFBNMeanIndex);
-    MS_CHECK_TRUE_RET(bn_mean_node != nullptr, false);
+    MS_CHECK_TRUE(bn_mean_node != nullptr, false);
     auto bn_mean_param = bn_mean_node->cast<ParameterPtr>();
-    MS_CHECK_TRUE_RET(bn_mean_param != nullptr, false);
+    MS_CHECK_TRUE(bn_mean_param != nullptr, false);
     if (!bn_mean_param->has_default() || bn_mean_param->default_param() == nullptr) {
       MS_LOG(WARNING) << "The mean parameter of batchnorm has no data.";
       return false;
     }
     auto mean_tensor = bn_mean_param->default_param()->cast<tensor::TensorPtr>();
-    MS_CHECK_TRUE_RET(mean_tensor != nullptr, false);
+    MS_CHECK_TRUE(mean_tensor != nullptr, false);
     auto channel = mean_tensor->ElementsNum();
     float *trans_scale = static_cast<float *>(malloc(mean_tensor->Size()));
     if (trans_scale == nullptr) {
@@ -309,10 +309,10 @@ bool BatchNormToScaleFusion::Run(const FuncGraphPtr &func_graph) {
       lite::CreateTensorInfo(trans_bias, mean_tensor->Size(), mean_tensor->shape_c(), mean_tensor->data_type());
     free(trans_scale);
     free(trans_bias);
-    MS_CHECK_TRUE_RET(weight_tensor != nullptr && bias_tensor != nullptr, false);
+    MS_CHECK_TRUE(weight_tensor != nullptr && bias_tensor != nullptr, false);
     auto new_weight_param = func_graph->add_parameter();
     auto new_bias_param = func_graph->add_parameter();
-    MS_CHECK_TRUE_RET(new_weight_param != nullptr && new_bias_param != nullptr, false);
+    MS_CHECK_TRUE(new_weight_param != nullptr && new_bias_param != nullptr, false);
 
     if (lite::InitParameterFromTensorInfo(new_weight_param, weight_tensor) != lite::RET_OK ||
         lite::InitParameterFromTensorInfo(new_bias_param, bias_tensor) != lite::RET_OK) {
@@ -327,7 +327,7 @@ bool BatchNormToScaleFusion::Run(const FuncGraphPtr &func_graph) {
       MS_LOG(ERROR) << "new scale primitive failed";
       return false;
     }
-    MS_CHECK_TRUE_RET(!lite::JudgeDynamicShape(input_shape_), false);
+    MS_CHECK_TRUE(!lite::JudgeDynamicShape(input_shape_), false);
     int64_t axis = input_shape_.size() == DIMENSION_4D ? -1 : 1;
     scale_primitive->set_axis(axis);
     scale_primitive->set_activation_type(ActivationType::NO_ACTIVATION);

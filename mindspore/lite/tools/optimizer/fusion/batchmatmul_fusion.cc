@@ -46,7 +46,7 @@ void *GetInputAddr(const AnfNodePtr &node, size_t input_index) {
   }
   if (cnode->input(input_index)->isa<Parameter>()) {
     auto param_input = cnode->input(input_index)->cast<ParameterPtr>();
-    MS_CHECK_TRUE_RET(param_input->default_param() != nullptr, nullptr);
+    MS_CHECK_TRUE(param_input->default_param() != nullptr, nullptr);
     auto tensor_info = param_input->default_param()->cast<tensor::TensorPtr>();
     if (tensor_info == nullptr) {
       MS_LOG(ERROR) << "param not tensor::Tensor";
@@ -62,11 +62,11 @@ STATUS GetRightMatmulInputParamter(const CNodePtr &stack_node, const ParameterPt
   MS_ASSERT(rmatmul_input != nullptr);
   auto joint_fullconnect_size = stack_node->inputs().size() - 1;
   auto fc = stack_node->input(1)->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(fc != nullptr, lite::RET_NULL_PTR);
+  MS_CHECK_TRUE(fc != nullptr, lite::RET_NULL_PTR);
   auto fc_weight = fc->input(kInputIndexTwo)->cast<ParameterPtr>();
-  MS_CHECK_TRUE_RET(fc_weight != nullptr, lite::RET_NULL_PTR);
+  MS_CHECK_TRUE(fc_weight != nullptr, lite::RET_NULL_PTR);
   auto fc_weight_param = std::dynamic_pointer_cast<tensor::Tensor>(fc_weight->default_param());
-  MS_CHECK_TRUE_RET(fc_weight_param != nullptr, lite::RET_NULL_PTR);
+  MS_CHECK_TRUE(fc_weight_param != nullptr, lite::RET_NULL_PTR);
   auto tensor_size = fc_weight_param->Size();
   auto rmatmul_input_shape = fc_weight_param->shape();
 
@@ -106,18 +106,18 @@ std::shared_ptr<ops::MatMulFusion> BuildMatMulPrim(const CNodePtr &stack_cnode) 
     return nullptr;
   }
   auto matmul_prim_c = matmul_cvalue->GetPrim();
-  MS_CHECK_TRUE_RET(matmul_prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(matmul_prim_c != nullptr, nullptr);
 
   auto fullconnect_node = stack_cnode->input(1);
   auto fullconnect_cnode = fullconnect_node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(fullconnect_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(fullconnect_cnode != nullptr, nullptr);
   auto fc_prim = GetValueNode<PrimitiveCPtr>(fullconnect_cnode->input(0));
   MS_ASSERT(fc_prim != nullptr);
   lite::QuantParamsVector rmatmul_quant_params;
   auto rmatmul_quant_params_valueptr = fc_prim->GetAttr("quant_params");
   lite::QuantParamsVector output_quant_params;
 
-  MS_CHECK_TRUE_RET(rmatmul_quant_params_valueptr != nullptr, nullptr);
+  MS_CHECK_TRUE(rmatmul_quant_params_valueptr != nullptr, nullptr);
   auto rmatmul_quant_params_holder = rmatmul_quant_params_valueptr->cast<lite::QuantParamHolderPtr>();
   if (rmatmul_quant_params_holder == nullptr) {
     MS_LOG(ERROR) << "quant param is invalid.";
@@ -129,7 +129,7 @@ std::shared_ptr<ops::MatMulFusion> BuildMatMulPrim(const CNodePtr &stack_cnode) 
   // no bias quantParams
   rmatmul_quant_params.pop_back();
   auto quant_params_holder = std::make_shared<lite::QuantParamHolder>(rmatmul_quant_params, output_quant_params);
-  MS_CHECK_TRUE_RET(quant_params_holder != nullptr, nullptr);
+  MS_CHECK_TRUE(quant_params_holder != nullptr, nullptr);
   (void)matmul_prim_c->AddAttr("quant_params", quant_params_holder);
   return matmul_cvalue;
 }
@@ -189,16 +189,16 @@ bool ConnectTransposeConcat(const AnfNodePtr &node) {
     return false;
   }
   auto right_transpose_node = cnode->input(1);
-  MS_CHECK_TRUE_RET(right_transpose_node != nullptr, false);
+  MS_CHECK_TRUE(right_transpose_node != nullptr, false);
   auto right_transpose_cnode = right_transpose_node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(right_transpose_cnode != nullptr, false);
+  MS_CHECK_TRUE(right_transpose_cnode != nullptr, false);
   if (CheckPrimitiveType(right_transpose_cnode, prim::kPrimConcat)) {
     return true;
   }
   auto front_node = right_transpose_cnode->input(1);
-  MS_CHECK_TRUE_RET(front_node != nullptr, false);
+  MS_CHECK_TRUE(front_node != nullptr, false);
   auto front_cnode = front_node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(front_cnode != nullptr, false);
+  MS_CHECK_TRUE(front_cnode != nullptr, false);
   if (CheckPrimitiveType(right_transpose_cnode, prim::kPrimTranspose) &&
       CheckPrimitiveType(front_cnode, prim::kPrimConcat)) {
     return true;
@@ -250,13 +250,13 @@ int ResetReshapeParameters(const AnfNodePtr &reshape_node) {
 
 const BaseRef BatchMatMulFusion::DefinePattern() const {
   auto is_stack = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimStack>);
-  MS_CHECK_TRUE_RET(is_stack != nullptr, {});
+  MS_CHECK_TRUE(is_stack != nullptr, {});
   auto is_fullconnect1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimFullConnection>);
-  MS_CHECK_TRUE_RET(is_fullconnect1 != nullptr, {});
+  MS_CHECK_TRUE(is_fullconnect1 != nullptr, {});
   auto is_fullconnect2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimFullConnection>);
-  MS_CHECK_TRUE_RET(is_fullconnect2 != nullptr, {});
+  MS_CHECK_TRUE(is_fullconnect2 != nullptr, {});
   auto is_seq_var = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var != nullptr, {});
+  MS_CHECK_TRUE(is_seq_var != nullptr, {});
   return VectorRef({is_stack, is_fullconnect1, is_fullconnect2, is_seq_var});
 }
 
@@ -302,15 +302,15 @@ bool BatchMatMulFusion::CheckCnodeProper(const CNodePtr &stack_cnode, const CNod
 
 const AnfNodePtr BatchMatMulFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                             const EquivPtr &) const {
-  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(node != nullptr, nullptr);
+  MS_CHECK_TRUE(func_graph != nullptr, nullptr);
+  MS_CHECK_TRUE(node != nullptr, nullptr);
   auto stack_cnode = node->cast<CNodePtr>();
   auto fullconnect_node = stack_cnode->input(1);
   auto fullconnect_cnode = fullconnect_node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(fullconnect_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(fullconnect_cnode != nullptr, nullptr);
   auto left_slice_node = fullconnect_cnode->input(1);
   auto left_slice_cnode = left_slice_node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(left_slice_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(left_slice_cnode != nullptr, nullptr);
   if (!CheckCnodeProper(stack_cnode, fullconnect_cnode, left_slice_cnode)) {
     MS_LOG(WARNING) << stack_cnode->fullname_with_scope() << " can't fusion into matmul. Fusion failed";
     return nullptr;
@@ -325,16 +325,16 @@ const AnfNodePtr BatchMatMulFusion::Process(const FuncGraphPtr &func_graph, cons
   auto right_reshape_node = fullconnect_cnode->input(kInputIndexTwo);
   MS_ASSERT(right_reshape_node != nullptr);
   auto matmul_cvalue = BuildMatMulPrim(stack_cnode);
-  MS_CHECK_TRUE_RET(matmul_cvalue != nullptr, nullptr);
+  MS_CHECK_TRUE(matmul_cvalue != nullptr, nullptr);
   auto matmul_value_node = NewValueNode(matmul_cvalue->GetPrim());
-  MS_CHECK_TRUE_RET(matmul_value_node != nullptr, nullptr);
+  MS_CHECK_TRUE(matmul_value_node != nullptr, nullptr);
   std::vector<AnfNodePtr> matmul_inputs = {matmul_value_node, left_matmul_input};
 
   // batchmatmul right node may be const
   bool right_transpose = false;
   if (right_reshape_node->isa<Parameter>()) {
     auto rmatmul_paramter = func_graph->add_parameter();
-    MS_CHECK_TRUE_RET(rmatmul_paramter != nullptr, nullptr);
+    MS_CHECK_TRUE(rmatmul_paramter != nullptr, nullptr);
     if (GetRightMatmulInputParamter(stack_cnode, rmatmul_paramter) != RET_OK) {
       MS_LOG(ERROR) << "GetRightMatmulInputParamter failed";
       return node;
@@ -353,26 +353,26 @@ const AnfNodePtr BatchMatMulFusion::Process(const FuncGraphPtr &func_graph, cons
     matmul_inputs.push_back(right_reshape_node);
   } else {
     auto right_reshape_cnode = right_reshape_node->cast<CNodePtr>();
-    MS_CHECK_TRUE_RET(right_reshape_cnode != nullptr, nullptr);
+    MS_CHECK_TRUE(right_reshape_cnode != nullptr, nullptr);
     if (IsMarkedTrainOp(right_reshape_cnode)) {
       return nullptr;
     }
     MS_ASSERT(right_reshape_cnode->inputs().size() > 1);
     auto right_transpose_node = right_reshape_cnode->input(1);
-    MS_CHECK_TRUE_RET(right_transpose_node != nullptr, nullptr);
+    MS_CHECK_TRUE(right_transpose_node != nullptr, nullptr);
     auto right_transpose_cnode = right_transpose_node->cast<CNodePtr>();
-    MS_CHECK_TRUE_RET(right_transpose_cnode != nullptr, nullptr);
+    MS_CHECK_TRUE(right_transpose_cnode != nullptr, nullptr);
     auto right_slice_node = right_transpose_cnode->input(1);
-    MS_CHECK_TRUE_RET(right_slice_node != nullptr, nullptr);
+    MS_CHECK_TRUE(right_slice_node != nullptr, nullptr);
     auto right_slice_cnode = right_slice_node->cast<CNodePtr>();
-    MS_CHECK_TRUE_RET(right_slice_cnode != nullptr, nullptr);
+    MS_CHECK_TRUE(right_slice_cnode != nullptr, nullptr);
     auto right_matmul_input = right_slice_cnode->input(1);
     matmul_inputs.push_back(right_matmul_input);
   }
   auto matmul_cnode = func_graph->NewCNode(matmul_inputs);
-  MS_CHECK_TRUE_RET(matmul_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(matmul_cnode != nullptr, nullptr);
   matmul_cnode->set_fullname_with_scope(stack_cnode->fullname_with_scope());
-  MS_CHECK_TRUE_RET(stack_cnode->abstract() != nullptr, nullptr);
+  MS_CHECK_TRUE(stack_cnode->abstract() != nullptr, nullptr);
   matmul_cnode->set_abstract(stack_cnode->abstract()->Clone());
   if (right_transpose) {
     auto matmul_primitive = ops::GetOperator<ops::MatMulFusion>(matmul_cnode->input(0));

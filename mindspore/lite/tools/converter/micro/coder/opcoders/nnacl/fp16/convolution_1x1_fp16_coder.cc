@@ -82,7 +82,7 @@ int Convolution1x1FP16Coder::InitMatmulParam() {
 int Convolution1x1FP16Coder::InitWeightBias(CoderContext *const context) {
   auto input_channel = filter_tensor_->Channel();
   auto output_channel = filter_tensor_->Batch();
-  MS_CHECK_TRUE_RET(input_channel > 0 && output_channel > 0, RET_ERROR);
+  MS_CHECK_TRUE(input_channel > 0 && output_channel > 0, "check input_channel/output_channel fail");
   pack_weight_size_ = input_channel * UP_ROUND(output_channel, col_tile_) * DataTypeSize(data_type_);
   packed_weight_ = allocator_->Malloc(data_type_, kOnlineSize, kOnlinePackWeight);
   MS_CHECK_PTR(packed_weight_);

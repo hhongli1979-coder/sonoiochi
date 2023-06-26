@@ -37,13 +37,13 @@ constexpr size_t kScaleWithBiasLen = 4;
 
 const BaseRef ScaleScaleFusion::DefinePattern() const {
   auto is_scale_up = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimScaleFusion>);
-  MS_CHECK_TRUE_RET(is_scale_up != nullptr, {});
+  MS_CHECK_TRUE(is_scale_up != nullptr, {});
   auto is_param = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_param != nullptr, {});
+  MS_CHECK_TRUE(is_param != nullptr, {});
   auto is_seq_var = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var != nullptr, {});
+  MS_CHECK_TRUE(is_seq_var != nullptr, {});
   auto is_scale_down = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimScaleFusion>);
-  MS_CHECK_TRUE_RET(is_scale_down != nullptr, {});
+  MS_CHECK_TRUE(is_scale_down != nullptr, {});
   return VectorRef({is_scale_down, is_scale_up, is_param, is_seq_var});
 }
 
@@ -52,15 +52,15 @@ bool ScaleScaleFusion::CheckScaleNode(const CNodePtr &scale_cnode) const {
   if (IsMarkedTrainOp(scale_cnode)) {
     return false;
   }
-  MS_CHECK_TRUE_RET(scale_cnode->size() >= kScaleNoBiasLen, false);
+  MS_CHECK_TRUE(scale_cnode->size() >= kScaleNoBiasLen, false);
   auto scale_prim = ops::GetOperator<ops::ScaleFusion>(scale_cnode->input(FIRST_INPUT));
-  MS_CHECK_TRUE_RET(scale_prim != nullptr, false);
+  MS_CHECK_TRUE(scale_prim != nullptr, false);
   auto scale_prim_c = scale_prim->GetPrim();
-  MS_CHECK_TRUE_RET(scale_prim_c != nullptr, false);
+  MS_CHECK_TRUE(scale_prim_c != nullptr, false);
   auto quant_attr = scale_prim_c->GetAttr("quant_params");
   if (quant_attr != nullptr) {
     auto quant_param_holder = quant_attr->cast<lite::QuantParamHolderPtr>();
-    MS_CHECK_TRUE_RET(quant_param_holder != nullptr, false);
+    MS_CHECK_TRUE(quant_param_holder != nullptr, false);
     auto quant_params = quant_param_holder->get_input_quant_params();
     bool is_quant = std::any_of(quant_params.begin(), quant_params.end(), [](std::vector<schema::QuantParamT> &params) {
       return !params.empty() && params.front().inited;
@@ -76,7 +76,7 @@ bool ScaleScaleFusion::CheckScaleNode(const CNodePtr &scale_cnode) const {
   }
   if (scale_cnode->size() == kScaleWithBiasLen) {
     auto scale_bias_node = scale_cnode->input(kScaleWeightIndex);
-    MS_CHECK_TRUE_RET(scale_bias_node != nullptr, false);
+    MS_CHECK_TRUE(scale_bias_node != nullptr, false);
     if (!IsParamNode(scale_bias_node)) {
       return false;
     }
@@ -95,51 +95,51 @@ int ScaleScaleFusion::GetInputParamsAndTensors(const CNodePtr &up_scale_cnode, c
     MS_LOG(ERROR) << "Fetch shape from abstract failed.";
     return lite::RET_ERROR;
   }
-  MS_CHECK_TRUE_RET(!scale_input_shape_.empty(), lite::RET_ERROR);
+  MS_CHECK_TRUE(!scale_input_shape_.empty(), lite::RET_ERROR);
 
   auto up_scale_prim = ops::GetOperator<ops::ScaleFusion>(up_scale_cnode->input(FIRST_INPUT));
-  MS_CHECK_TRUE_RET(up_scale_prim != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(up_scale_prim != nullptr, lite::RET_ERROR);
   auto up_scale_prim_c = up_scale_prim->GetPrim();
-  MS_CHECK_TRUE_RET(up_scale_prim_c != nullptr && up_scale_prim_c->GetAttr(ops::kAxis), lite::RET_ERROR);
+  MS_CHECK_TRUE(up_scale_prim_c != nullptr && up_scale_prim_c->GetAttr(ops::kAxis), lite::RET_ERROR);
   auto axis = up_scale_prim->get_axis();
   up_scale_axis_ = axis < 0 ? axis + static_cast<int>(scale_input_shape_.size()) : axis;
   auto down_scale_prim = ops::GetOperator<ops::ScaleFusion>(down_scale_cnode->input(FIRST_INPUT));
-  MS_CHECK_TRUE_RET(down_scale_prim != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(down_scale_prim != nullptr, lite::RET_ERROR);
   auto down_scale_prim_c = down_scale_prim->GetPrim();
-  MS_CHECK_TRUE_RET(down_scale_prim_c != nullptr && down_scale_prim_c->GetAttr(ops::kAxis), lite::RET_ERROR);
+  MS_CHECK_TRUE(down_scale_prim_c != nullptr && down_scale_prim_c->GetAttr(ops::kAxis), lite::RET_ERROR);
   axis = down_scale_prim->get_axis();
   down_scale_axis_ = axis < 0 ? axis + static_cast<int>(scale_input_shape_.size()) : axis;
 
   auto up_weight_param = up_scale_cnode->input(THIRD_INPUT);
-  MS_CHECK_TRUE_RET(up_weight_param != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(up_weight_param != nullptr, lite::RET_ERROR);
   up_weight_tensor_ = GetTensorInfo(up_weight_param);
-  MS_CHECK_TRUE_RET(up_weight_tensor_ != nullptr, lite::RET_ERROR);
-  MS_CHECK_TRUE_RET(
+  MS_CHECK_TRUE(up_weight_tensor_ != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(
     up_weight_tensor_->data_type() == kNumberTypeFloat || up_weight_tensor_->data_type() == kNumberTypeFloat32,
     lite::RET_ERROR);
   if (up_scale_cnode->size() == kScaleWithBiasLen) {
     auto up_bias_param = up_scale_cnode->input(FOURTH_INPUT);
-    MS_CHECK_TRUE_RET(up_bias_param != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(up_bias_param != nullptr, lite::RET_ERROR);
     up_bias_tensor_ = GetTensorInfo(up_bias_param);
-    MS_CHECK_TRUE_RET(up_bias_tensor_ != nullptr, lite::RET_ERROR);
-    MS_CHECK_TRUE_RET(
+    MS_CHECK_TRUE(up_bias_tensor_ != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(
       up_bias_tensor_->data_type() == kNumberTypeFloat || up_bias_tensor_->data_type() == kNumberTypeFloat32,
       lite::RET_ERROR);
   }
 
   auto down_weight_param = down_scale_cnode->input(THIRD_INPUT);
-  MS_CHECK_TRUE_RET(down_weight_param != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(down_weight_param != nullptr, lite::RET_ERROR);
   down_weight_tensor_ = GetTensorInfo(down_weight_param);
-  MS_CHECK_TRUE_RET(down_weight_tensor_ != nullptr, lite::RET_ERROR);
-  MS_CHECK_TRUE_RET(
+  MS_CHECK_TRUE(down_weight_tensor_ != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(
     down_weight_tensor_->data_type() == kNumberTypeFloat || down_weight_tensor_->data_type() == kNumberTypeFloat32,
     lite::RET_ERROR);
   if (down_scale_cnode->size() == kScaleWithBiasLen) {
     auto down_bias_param = down_scale_cnode->input(FOURTH_INPUT);
-    MS_CHECK_TRUE_RET(down_bias_param != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(down_bias_param != nullptr, lite::RET_ERROR);
     down_bias_tensor_ = GetTensorInfo(down_bias_param);
-    MS_CHECK_TRUE_RET(down_bias_tensor_ != nullptr, lite::RET_ERROR);
-    MS_CHECK_TRUE_RET(
+    MS_CHECK_TRUE(down_bias_tensor_ != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(
       down_bias_tensor_->data_type() == kNumberTypeFloat || down_bias_tensor_->data_type() == kNumberTypeFloat32,
       lite::RET_ERROR);
   }
@@ -158,12 +158,12 @@ tensor::TensorPtr ScaleScaleFusion::GetMultiplyResultTensorInfo(const tensor::Te
   auto tmp_end_idx = up_scale_axis_ < down_scale_axis_ ? right_end_idx : left_end_idx;
   size_t expand_size = 1;
   for (size_t i = begin_idx; i < tmp_idx; i++) {
-    MS_CHECK_TRUE_RET(!SIZE_MUL_OVERFLOW(expand_size, static_cast<size_t>(scale_input_shape_.at(i))), nullptr);
+    MS_CHECK_TRUE(!SIZE_MUL_OVERFLOW(expand_size, static_cast<size_t>(scale_input_shape_.at(i))), nullptr);
     expand_size *= static_cast<size_t>(scale_input_shape_.at(i));
   }
   size_t ele_size = 1;
   for (size_t i = tmp_idx; i < tmp_end_idx; i++) {
-    MS_CHECK_TRUE_RET(!SIZE_MUL_OVERFLOW(ele_size, static_cast<size_t>(scale_input_shape_.at(i))), nullptr);
+    MS_CHECK_TRUE(!SIZE_MUL_OVERFLOW(ele_size, static_cast<size_t>(scale_input_shape_.at(i))), nullptr);
     ele_size *= static_cast<size_t>(scale_input_shape_.at(i));
   }
   MS_CHECK_LE(expand_size * ele_size * sizeof(float), MAX_MALLOC_SIZE, nullptr);
@@ -222,7 +222,7 @@ tensor::TensorPtr ScaleScaleFusion::GetMultiplyResultTensorInfo(const tensor::Te
 
 ParameterPtr ScaleScaleFusion::GenerateNewWeightNode(const FuncGraphPtr &func_graph, const std::string &name) const {
   auto param = func_graph->add_parameter();
-  MS_CHECK_TRUE_RET(param != nullptr, nullptr);
+  MS_CHECK_TRUE(param != nullptr, nullptr);
   auto new_weight_tensor = GetMultiplyResultTensorInfo(up_weight_tensor_, down_weight_tensor_);
   if (new_weight_tensor == nullptr) {
     MS_LOG(ERROR) << "Get new weight tensor failed.";
@@ -238,7 +238,7 @@ ParameterPtr ScaleScaleFusion::GenerateNewWeightNode(const FuncGraphPtr &func_gr
 
 ParameterPtr ScaleScaleFusion::GenerateNewBiasNode(const FuncGraphPtr &func_graph, const std::string &name) const {
   auto param = func_graph->add_parameter();
-  MS_CHECK_TRUE_RET(param != nullptr, nullptr);
+  MS_CHECK_TRUE(param != nullptr, nullptr);
   tensor::TensorPtr tensor_info = GetMultiplyResultTensorInfo(up_bias_tensor_, down_weight_tensor_);
   if (tensor_info == nullptr) {
     MS_LOG(ERROR) << "Create tensor info failed.";
@@ -280,11 +280,11 @@ const AnfNodePtr ScaleScaleFusion::Process(const FuncGraphPtr &func_graph, const
                                            const EquivPtr &) const {
   MS_ASSERT(func_graph != nullptr && node != nullptr);
   auto down_scale_cnode = node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(down_scale_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(down_scale_cnode != nullptr, nullptr);
   auto up_scale_node = down_scale_cnode->input(SECOND_INPUT);
-  MS_CHECK_TRUE_RET(up_scale_node != nullptr, nullptr);
+  MS_CHECK_TRUE(up_scale_node != nullptr, nullptr);
   auto up_scale_cnode = up_scale_node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(up_scale_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(up_scale_cnode != nullptr, nullptr);
   if (IsMultiOutputTensors(func_graph, up_scale_cnode)) {
     return nullptr;
   }
@@ -292,9 +292,9 @@ const AnfNodePtr ScaleScaleFusion::Process(const FuncGraphPtr &func_graph, const
     return nullptr;
   }
   auto scale_prim = ops::GetOperator<ops::ScaleFusion>(up_scale_cnode->input(FIRST_INPUT));
-  MS_CHECK_TRUE_RET(scale_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(scale_prim != nullptr, nullptr);
   auto scale_prim_c = scale_prim->GetPrim();
-  MS_CHECK_TRUE_RET(scale_prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(scale_prim_c != nullptr, nullptr);
   if (scale_prim_c->GetAttr(ops::kActivationType) != nullptr && scale_prim->get_activation_type() != NO_ACTIVATION) {
     return nullptr;
   }
@@ -309,9 +309,9 @@ const AnfNodePtr ScaleScaleFusion::Process(const FuncGraphPtr &func_graph, const
     return nullptr;
   }
   auto down_scale_prim = ops::GetOperator<ops::ScaleFusion>(down_scale_cnode->input(FIRST_INPUT));
-  MS_CHECK_TRUE_RET(down_scale_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(down_scale_prim != nullptr, nullptr);
   auto down_scale_prim_c = down_scale_prim->GetPrim();
-  MS_CHECK_TRUE_RET(down_scale_prim_c != nullptr && down_scale_prim_c->GetAttr(ops::kAxis) != nullptr, nullptr);
+  MS_CHECK_TRUE(down_scale_prim_c != nullptr && down_scale_prim_c->GetAttr(ops::kAxis) != nullptr, nullptr);
   down_scale_prim->set_axis(MSMIN(up_scale_axis_, down_scale_axis_));
 
   auto manager = func_graph->manager();

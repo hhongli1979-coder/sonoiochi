@@ -27,26 +27,26 @@
 namespace mindspore::opt {
 const BaseRef ExpandDimsReshapeFusion::DefinePattern() const {
   auto is_reshape = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimReshape>);
-  MS_CHECK_TRUE_RET(is_reshape != nullptr, {});
+  MS_CHECK_TRUE(is_reshape != nullptr, {});
   auto reshape_shape = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(reshape_shape != nullptr, {});
+  MS_CHECK_TRUE(reshape_shape != nullptr, {});
   auto is_expanddims = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimExpandDims>);
-  MS_CHECK_TRUE_RET(is_expanddims != nullptr, {});
+  MS_CHECK_TRUE(is_expanddims != nullptr, {});
   return VectorRef({is_reshape, is_expanddims, reshape_shape});
 }
 
 bool ExpandDimsReshapeFusion::CheckCanFuse(const FuncGraphPtr &func_graph, const AnfNodePtr &node) const {
   auto reshape_cnode = node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(reshape_cnode != nullptr, false);
+  MS_CHECK_TRUE(reshape_cnode != nullptr, false);
 
-  MS_CHECK_TRUE_RET(reshape_cnode->input(SECOND_INPUT) != nullptr, false);
+  MS_CHECK_TRUE(reshape_cnode->input(SECOND_INPUT) != nullptr, false);
   auto expanddims_cnode = reshape_cnode->input(SECOND_INPUT)->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(expanddims_cnode != nullptr, false);
+  MS_CHECK_TRUE(expanddims_cnode != nullptr, false);
   if (IsMultiOutputTensors(func_graph, expanddims_cnode)) {
     return false;
   }
   auto expanddims_primc = GetCNodePrimitive(expanddims_cnode);
-  MS_CHECK_TRUE_RET(expanddims_primc != nullptr, false);
+  MS_CHECK_TRUE(expanddims_primc != nullptr, false);
   if (IsQuantParameterNode(expanddims_primc)) {
     MS_LOG(INFO) << expanddims_primc->name() << " is quant node";
     return false;
@@ -67,7 +67,7 @@ const AnfNodePtr ExpandDimsReshapeFusion::Process(const FuncGraphPtr &func_graph
   auto reshape_cnode = node->cast<CNodePtr>();
   auto expanddims_cnode = reshape_cnode->input(SECOND_INPUT)->cast<CNodePtr>();
   auto manage = Manage(func_graph);
-  MS_CHECK_TRUE_RET(manage != nullptr, nullptr);
+  MS_CHECK_TRUE(manage != nullptr, nullptr);
   manage->SetEdge(reshape_cnode, C1NUM, expanddims_cnode->input(SECOND_INPUT));
   return reshape_cnode;
 }

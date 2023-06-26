@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 PrimitiveCPtr OnnxUnSqueezeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::Unsqueeze>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   std::vector<int64_t> axis;
   if (onnx_node.input_size() == 1) {
     for (const auto &onnx_node_attr : onnx_node.attribute()) {
@@ -45,7 +45,7 @@ PrimitiveCPtr OnnxUnSqueezeParser::Parse(const onnx::GraphProto &onnx_graph, con
       return nullptr;
     }
     const auto slope_raw_data = reinterpret_cast<const int64_t *>(slope_data->raw_data().data());
-    MS_CHECK_TRUE_RET(slope_raw_data != nullptr, nullptr);
+    MS_CHECK_TRUE(slope_raw_data != nullptr, nullptr);
     const int64_t slope_size = slope_data->raw_data().size() / sizeof(int64_t);
     axis.resize(slope_size);
     if (INT_MUL_OVERFLOW_THRESHOLD(slope_size, sizeof(int64_t), SIZE_MAX)) {

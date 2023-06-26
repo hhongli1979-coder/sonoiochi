@@ -29,14 +29,14 @@ int ScaleBaseFusion::CalNewCnodeScale(const CNodePtr &curr_cnode,
                                       const std::vector<AnfNodePtr> &fusion_cnode_inputs) const {
   auto curr_weight_node = curr_cnode->input(kInputIndexTwo);
   std::shared_ptr<tensor::Tensor> curr_weight_tensor = GetTensorInfo(curr_weight_node);
-  MS_CHECK_TRUE_RET(curr_weight_tensor != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(curr_weight_tensor != nullptr, RET_ERROR);
   if (curr_weight_tensor->data_type() != kNumberTypeFloat32) {
     MS_LOG(ERROR) << "only support float32 data type";
     return RET_ERROR;
   }
   std::vector<int64_t> curr_weight_shape = curr_weight_tensor->shape();
   auto curr_weight_data = reinterpret_cast<float *>(curr_weight_tensor->data_c());
-  MS_CHECK_TRUE_RET(curr_weight_data != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(curr_weight_data != nullptr, RET_ERROR);
 
   auto fusion_weight_node = fusion_cnode_inputs[kInputIndexTwo];
   std::shared_ptr<tensor::Tensor> fusion_weight_tensor = GetTensorInfo(fusion_weight_node);
@@ -45,10 +45,10 @@ int ScaleBaseFusion::CalNewCnodeScale(const CNodePtr &curr_cnode,
     return RET_ERROR;
   }
   std::vector<int64_t> fusion_weight_shape = fusion_weight_tensor->shape();
-  MS_CHECK_TRUE_RET(fusion_weight_shape.size() > 1, RET_ERROR);
-  MS_CHECK_TRUE_RET(fusion_weight_shape[fusion_weight_shape.size() - 1] == curr_weight_shape[0], RET_ERROR);
+  MS_CHECK_TRUE(fusion_weight_shape.size() > 1, RET_ERROR);
+  MS_CHECK_TRUE(fusion_weight_shape[fusion_weight_shape.size() - 1] == curr_weight_shape[0], RET_ERROR);
   auto fusion_weight_data = reinterpret_cast<float *>(fusion_weight_tensor->data_c());
-  MS_CHECK_TRUE_RET(fusion_weight_data != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(fusion_weight_data != nullptr, RET_ERROR);
 
   return CalNewScaleImpl(curr_weight_data, fusion_weight_shape, fusion_weight_data, fusion_cnode_inputs[0]);
 }
@@ -64,7 +64,7 @@ int ScaleBaseFusion::CalNewCnodeBias(const FuncGraphPtr &func_graph, const CNode
   }
   std::vector<int64_t> curr_weight_shape = curr_weight_tensor->shape();
   auto curr_weight_data = reinterpret_cast<float *>(curr_weight_tensor->data_c());
-  MS_CHECK_TRUE_RET(curr_weight_data != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(curr_weight_data != nullptr, RET_ERROR);
 
   float *curr_bias_data = nullptr;
   if (curr_cnode->size() >= kInputSizeFour) {
@@ -75,9 +75,9 @@ int ScaleBaseFusion::CalNewCnodeBias(const FuncGraphPtr &func_graph, const CNode
       return RET_ERROR;
     }
     std::vector<int64_t> curr_bias_shape = curr_bias_tensor->shape();
-    MS_CHECK_TRUE_RET(curr_bias_shape[0] == curr_weight_shape[0], RET_ERROR);
+    MS_CHECK_TRUE(curr_bias_shape[0] == curr_weight_shape[0], RET_ERROR);
     curr_bias_data = reinterpret_cast<float *>(curr_bias_tensor->data_c());
-    MS_CHECK_TRUE_RET(curr_bias_data != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(curr_bias_data != nullptr, RET_ERROR);
   }
 
   auto fusion_bias_node = fusion_cnode_inputs[kInputIndexThree];
@@ -87,9 +87,9 @@ int ScaleBaseFusion::CalNewCnodeBias(const FuncGraphPtr &func_graph, const CNode
     return RET_ERROR;
   }
   std::vector<int64_t> fusion_bias_shape = fusion_bias_tensor->shape();
-  MS_CHECK_TRUE_RET(fusion_bias_shape.size() == 1, RET_ERROR);
+  MS_CHECK_TRUE(fusion_bias_shape.size() == 1, RET_ERROR);
   float *fusion_bias_data = reinterpret_cast<float *>(fusion_bias_tensor->data_c());
-  MS_CHECK_TRUE_RET(fusion_bias_data != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(fusion_bias_data != nullptr, RET_ERROR);
 
   return CalNewBiasImpl(curr_weight_data, curr_bias_data, fusion_bias_shape, fusion_bias_data);
 }
@@ -113,16 +113,16 @@ bool ScaleBaseFusion::CheckCurrCnodeProper(const CNodePtr &scale_cnode) const {
   }
 
   auto curr_primc = GetValueNode<PrimitiveCPtr>(scale_cnode->input(0));  // previous fc primitive
-  MS_CHECK_TRUE_RET(curr_primc != nullptr, false);
+  MS_CHECK_TRUE(curr_primc != nullptr, false);
   if (IsQuantParameterNode(curr_primc)) {
     MS_LOG(INFO) << scale_cnode->fullname_with_scope() << "is quant node";
     return false;
   }
 
   auto scale_prim = ops::GetOperator<ops::ScaleFusion>(scale_cnode->input(0));
-  MS_CHECK_TRUE_RET(scale_prim != nullptr, false);
+  MS_CHECK_TRUE(scale_prim != nullptr, false);
   auto axis_attr = scale_prim->GetAttr(ops::kAxis);
-  MS_CHECK_TRUE_RET(axis_attr != nullptr, false);
+  MS_CHECK_TRUE(axis_attr != nullptr, false);
   tensor::TensorPtr tensor_info;
   if (GetTensorInfoFromAbstract(&tensor_info, scale_cnode, 1) != RET_OK) {
     MS_LOG(ERROR) << "failed to create tensor";
@@ -142,10 +142,10 @@ bool ScaleBaseFusion::CheckCurrCnodeProper(const CNodePtr &scale_cnode) const {
 
   auto curr_weight_node = scale_cnode->input(kInputIndexTwo);
   std::shared_ptr<tensor::Tensor> curr_weight_tensor = GetTensorInfo(curr_weight_node);
-  MS_CHECK_TRUE_RET(curr_weight_tensor != nullptr, false);
+  MS_CHECK_TRUE(curr_weight_tensor != nullptr, false);
   std::vector<int64_t> curr_weight_shape = curr_weight_tensor->shape();
   std::shared_ptr<tensor::Tensor> curr_bias_tensor = GetTensorInfo(curr_weight_node);
-  MS_CHECK_TRUE_RET(curr_bias_tensor != nullptr, false);
+  MS_CHECK_TRUE(curr_bias_tensor != nullptr, false);
   std::vector<int64_t> curr_bias_shape = curr_bias_tensor->shape();
   if (curr_weight_shape != curr_bias_shape) {
     MS_LOG(INFO) << "scale fusion only support 1 dims";
@@ -167,14 +167,14 @@ std::vector<AnfNodePtr> ScaleBaseFusion::GetNewCnodeInputs(const FuncGraphPtr &f
   if (prev_cnode->size() == kInputSizeThree) {
     auto curr_bias_node = curr_cnode->input(kInputIndexThree);
     auto curr_bias_tensor = GetTensorInfo(curr_bias_node);
-    MS_CHECK_TRUE_RET(curr_bias_tensor != nullptr, {});
+    MS_CHECK_TRUE(curr_bias_tensor != nullptr, {});
     std::vector<int64_t> curr_bias_shape = curr_bias_tensor->shape();
-    MS_CHECK_TRUE_RET(curr_bias_shape.size() == 1, {});
+    MS_CHECK_TRUE(curr_bias_shape.size() == 1, {});
 
     auto new_bias_node = func_graph->add_parameter();
     auto new_bias_shape = std::vector<int64_t>{curr_bias_shape[0]};
     auto tensor_info = lite::CreateTensorInfo(nullptr, 0, new_bias_shape, curr_bias_tensor->data_type());
-    MS_CHECK_TRUE_RET(tensor_info != nullptr, {});
+    MS_CHECK_TRUE(tensor_info != nullptr, {});
     if (EOK != memset_s(static_cast<float *>(tensor_info->data_c()), new_bias_shape[0] * sizeof(float), 0,
                         new_bias_shape[0] * sizeof(float))) {
       MS_LOG(ERROR) << "memset_s failed";
@@ -182,9 +182,9 @@ std::vector<AnfNodePtr> ScaleBaseFusion::GetNewCnodeInputs(const FuncGraphPtr &f
     }
 
     auto status = lite::InitParameterFromTensorInfo(new_bias_node, tensor_info);
-    MS_CHECK_TRUE_RET(status != RET_OK, {});
+    MS_CHECK_TRUE(status != RET_OK, {});
     auto bias_abstr = curr_cnode->input(kInputIndexThree)->abstract();
-    MS_CHECK_TRUE_RET(bias_abstr != nullptr, {});
+    MS_CHECK_TRUE(bias_abstr != nullptr, {});
     new_bias_node->set_abstract(bias_abstr->Clone());
     new_bias_node->set_name(prev_cnode->fullname_with_scope() + "fusion_bias");
     return std::vector<AnfNodePtr>{prev_primc, prev_cnode->input(1), prev_cnode->input(kInputIndexTwo), new_bias_node};
@@ -205,7 +205,7 @@ const AnfNodePtr ScaleBaseFusion::Process(const FuncGraphPtr &func_graph, const 
   }
   auto prev_node = curr_cnode->input(1);
   auto prev_cnode = prev_node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(prev_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(prev_cnode != nullptr, nullptr);
   if (IsMarkedTrainOp(curr_cnode) || IsMarkedTrainOp(prev_cnode)) {
     return nullptr;
   }
@@ -217,7 +217,7 @@ const AnfNodePtr ScaleBaseFusion::Process(const FuncGraphPtr &func_graph, const 
     return nullptr;
   }
   auto fusion_cnode_inputs = GetNewCnodeInputs(func_graph, curr_cnode, prev_cnode);
-  MS_CHECK_TRUE_RET(fusion_cnode_inputs.size() > 0, nullptr);
+  MS_CHECK_TRUE(fusion_cnode_inputs.size() > 0, nullptr);
   if (fusion_cnode_inputs.size() == kInputSizeFour) {
     auto ret = CalNewCnodeBias(func_graph, curr_cnode, fusion_cnode_inputs);
     if (ret != RET_OK) {
@@ -237,9 +237,9 @@ const AnfNodePtr ScaleBaseFusion::Process(const FuncGraphPtr &func_graph, const 
   for (size_t i = 0; i < fusion_cnode->inputs().size(); ++i) {
     manager->SetEdge(fusion_cnode, i, fusion_cnode_inputs[i]);
   }
-  MS_CHECK_TRUE_RET(fusion_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(fusion_cnode != nullptr, nullptr);
   fusion_cnode->set_fullname_with_scope(prev_cnode->fullname_with_scope() + "scale");
-  MS_CHECK_TRUE_RET(prev_cnode->abstract() != nullptr, nullptr);
+  MS_CHECK_TRUE(prev_cnode->abstract() != nullptr, nullptr);
   fusion_cnode->set_abstract(prev_cnode->abstract()->Clone());
   MS_LOG(INFO) << curr_cnode->fullname_with_scope() << " fusion success";
   return fusion_cnode;

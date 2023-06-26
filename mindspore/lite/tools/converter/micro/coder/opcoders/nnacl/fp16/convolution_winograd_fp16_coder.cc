@@ -156,19 +156,17 @@ int ConvolutionWinogradFP16Coder::ConfigInputOutput() {
 }
 
 std::string ConvolutionWinogradFP16Coder::GetInputTransFunc(int input_unit) {
-  MS_CHECK_TRUE_RET(input_unit_ >= 0 && input_unit_ < static_cast<int>(InputTransFp16FuncList.size()), std::string());
+  MS_CHECK_TRUE(input_unit_ >= 0 && input_unit_ < static_cast<int>(InputTransFp16FuncList.size()), std::string());
   return InputTransFp16FuncList.at(input_unit);
 }
 
 std::string ConvolutionWinogradFP16Coder::GetInputTransStepFunc(int input_unit) {
-  MS_CHECK_TRUE_RET(input_unit_ >= 0 && input_unit_ < static_cast<int>(InputTransStepFp16FuncList.size()),
-                    std::string());
+  MS_CHECK_TRUE(input_unit_ >= 0 && input_unit_ < static_cast<int>(InputTransStepFp16FuncList.size()), std::string());
   return InputTransStepFp16FuncList.at(input_unit);
 }
 
 std::string ConvolutionWinogradFP16Coder::GetInputTransPackFunc(int input_unit) {
-  MS_CHECK_TRUE_RET(input_unit_ >= 0 && input_unit_ < static_cast<int>(InputTransPackFp16FuncList.size()),
-                    std::string());
+  MS_CHECK_TRUE(input_unit_ >= 0 && input_unit_ < static_cast<int>(InputTransPackFp16FuncList.size()), std::string());
   return InputTransPackFp16FuncList.at(input_unit);
 }
 

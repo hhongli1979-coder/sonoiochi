@@ -210,7 +210,7 @@ int ConvolutionSWCPUKernel::MallocWeightBiasData() {
   auto output_channel = filter_tensor->Batch();
   int kernel_h = filter_tensor->Height();
   int kernel_w = filter_tensor->Width();
-  MS_CHECK_TRUE_RET(input_channel > 0 && output_channel > 0 && kernel_h > 0 && kernel_w > 0, RET_ERROR);
+  MS_CHECK_TRUE(input_channel > 0 && output_channel > 0 && kernel_h > 0 && kernel_w > 0, RET_ERROR);
   conv_param_->input_channel_ = input_channel;
   conv_param_->output_channel_ = output_channel;
   int kernel_plane = kernel_h * kernel_w;

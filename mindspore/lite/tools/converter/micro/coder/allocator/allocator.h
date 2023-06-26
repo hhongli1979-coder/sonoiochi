@@ -22,7 +22,6 @@
 #include <utility>
 #include <string>
 #include "tools/converter/micro/coder/allocator/memory_manager.h"
-#include "tools/converter/micro/coder/log.h"
 #include "tools/converter/micro/coder/utils/type_cast.h"
 #include "src/tensor.h"
 #include "src/common/log_adapter.h"

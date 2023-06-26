@@ -36,7 +36,7 @@ int ConvolutionWinogradFP16CPUKernel::MallocWeightBiasData() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
   int in_channel = weight_tensor->Channel();
   int out_channel = weight_tensor->Batch();
-  MS_CHECK_TRUE_RET(in_channel > 0 && out_channel > 0, RET_ERROR);
+  MS_CHECK_TRUE(in_channel > 0 && out_channel > 0, RET_ERROR);
   conv_param_->input_channel_ = in_channel;
   conv_param_->output_channel_ = out_channel;
   int oc_block_num = UP_DIV(out_channel, col_tile_);

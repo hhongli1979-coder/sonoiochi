@@ -56,7 +56,7 @@ STATUS DeleteRedundantTranspose::DeleteNot4DTranspose(const FuncGraphPtr &func_g
   manager_->AddFuncGraph(func_graph);
   auto node_list = TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
-    MS_CHECK_TRUE_RET(node != nullptr, lite::RET_NULL_PTR);
+    MS_CHECK_TRUE(node != nullptr, lite::RET_NULL_PTR);
     if (!utils::isa<CNode>(node)) {
       continue;
     }
@@ -167,7 +167,7 @@ STATUS DeleteRedundantTranspose::TransTransFusion(const FuncGraphPtr &func_graph
   manager_->AddFuncGraph(func_graph);
   auto node_lite = TopoSort(func_graph->get_return());
   for (auto &node : node_lite) {
-    MS_CHECK_TRUE_RET(node != nullptr, lite::RET_NULL_PTR);
+    MS_CHECK_TRUE(node != nullptr, lite::RET_NULL_PTR);
     if (!utils::isa<CNode>(node)) {
       continue;
     }
@@ -208,7 +208,7 @@ STATUS DeleteRedundantTranspose::UpdateNodeFormat(const CNodePtr &cnode) {
   int loop{0};
   auto search_node = cnode->input(1);
   while (loop < max_search_depth) {
-    MS_CHECK_TRUE_RET(search_node != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(search_node != nullptr, lite::RET_ERROR);
     auto search_cnode = search_node->cast<CNodePtr>();
     if (search_cnode == nullptr) {
       break;
@@ -247,7 +247,7 @@ STATUS DeleteRedundantTranspose::UpdateNodeFormat(const CNodePtr &cnode) {
 }
 
 bool DeleteRedundantTranspose::Run(const FuncGraphPtr &func_graph) {
-  MS_CHECK_TRUE_RET(func_graph != nullptr, false);
+  MS_CHECK_TRUE(func_graph != nullptr, false);
   manager_ = Manage(func_graph, true);
   if (manager_ == nullptr) {
     MS_LOG(ERROR) << "manager is nullptr.";

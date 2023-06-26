@@ -242,13 +242,13 @@ Status FuncGraphUtils::UnifyGraphToNHWCFormat(const FuncGraphPtr &graph) {
   auto value = graph->get_attr(ops::kFormat);
   if (value != nullptr && GetValue<int64_t>(value) != mindspore::NHWC) {
     auto format_pass = std::make_shared<opt::ToNHWCFormat>();
-    MS_CHECK_TRUE_RET(format_pass != nullptr, kLiteNullptr);
+    MS_CHECK_TRUE(format_pass != nullptr, kLiteNullptr);
     if (!format_pass->Run(graph)) {
       MS_LOG(ERROR) << "DefaultGraphCompiler::Partition Run ToNHWCFormat pass failed";
       return kLiteNullptr;
     }
     auto transpose_pass = std::make_shared<opt::DecreaseTransposeAlgo>();
-    MS_CHECK_TRUE_RET(transpose_pass != nullptr, kLiteNullptr);
+    MS_CHECK_TRUE(transpose_pass != nullptr, kLiteNullptr);
     if (!transpose_pass->Run(graph)) {
       MS_LOG(ERROR) << "DefaultGraphCompiler::Partition Run DecreaseTransposeAlgo pass failed";
       return kLiteNullptr;

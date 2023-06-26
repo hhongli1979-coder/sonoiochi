@@ -48,7 +48,7 @@ int Deconv2dInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC
   int32_t output_h = 0;
   int32_t output_w = 0;
   int32_t output_c = GetChannel(weight);
-  NNACL_CHECK_TRUE_RET(GetChannel(input) == GetBatch(weight), NNACL_ERR);
+  NNACL_CHECK_TRUE(GetChannel(input) == GetBatch(weight), NNACL_ERR);
   if (param->group_ == GetChannel(input) && 1 == GetChannel(weight)) {
     output_c = GetBatch(weight); /* depthwise */
   }

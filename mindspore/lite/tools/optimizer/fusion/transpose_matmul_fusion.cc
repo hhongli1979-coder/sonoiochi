@@ -44,7 +44,7 @@ bool CheckInputTransposeNode(const FuncGraphPtr &func_graph, const CNodePtr &cno
     if (CheckPrimitiveType(cnode->input(i), prim::kPrimTranspose)) {
       std::vector<int> perm;
       auto trans_cnode = cnode->input(i)->cast<CNodePtr>();
-      MS_CHECK_TRUE_RET(trans_cnode != nullptr, false);
+      MS_CHECK_TRUE(trans_cnode != nullptr, false);
       if (GetTransposePerm(trans_cnode, &perm) != lite::RET_OK) {
         MS_LOG(ERROR) << "get transpose perm failed.";
         return false;
@@ -65,7 +65,7 @@ bool TransposeMatMulFusion::Run(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
   auto node_list = TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
-    MS_CHECK_TRUE_RET(node != nullptr, false);
+    MS_CHECK_TRUE(node != nullptr, false);
     if (!utils::isa<CNode>(node)) {
       continue;
     }
@@ -94,8 +94,8 @@ bool TransposeMatMulFusion::Run(const FuncGraphPtr &func_graph) {
         matmul_prim->set_transpose_a(!org_transpose_a);
       }
       auto left_trans_cnode = cnode->input(SECOND_INPUT)->cast<CNodePtr>();
-      MS_CHECK_TRUE_RET(left_trans_cnode != nullptr, false);
-      MS_CHECK_TRUE_RET(left_trans_cnode->size() == kInputSizeThree, false);
+      MS_CHECK_TRUE(left_trans_cnode != nullptr, false);
+      MS_CHECK_TRUE(left_trans_cnode->size() == kInputSizeThree, false);
       auto left_pre_node = left_trans_cnode->input(SECOND_INPUT);
       (void)manager->SetEdge(cnode, SECOND_INPUT, left_pre_node);
     }
@@ -107,8 +107,8 @@ bool TransposeMatMulFusion::Run(const FuncGraphPtr &func_graph) {
         matmul_prim->set_transpose_b(!org_transpose_b);
       }
       auto right_trans_cnode = cnode->input(THIRD_INPUT)->cast<CNodePtr>();
-      MS_CHECK_TRUE_RET(right_trans_cnode != nullptr, false);
-      MS_CHECK_TRUE_RET(right_trans_cnode->size() == kInputSizeThree, false);
+      MS_CHECK_TRUE(right_trans_cnode != nullptr, false);
+      MS_CHECK_TRUE(right_trans_cnode->size() == kInputSizeThree, false);
       auto right_pre_node = right_trans_cnode->input(SECOND_INPUT);
       (void)manager->SetEdge(cnode, THIRD_INPUT, right_pre_node);
     }

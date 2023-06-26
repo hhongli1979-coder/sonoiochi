@@ -22,7 +22,7 @@ namespace mindspore::opt {
 int EliminateRedundantCastPass::RemoveCastOp(const AnfNodePtr &anf_node, const FuncGraphManagerPtr &manager) {
   const int expected_cast_input_count = 3;
   auto cast_cnode = anf_node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(cast_cnode->inputs().size() == expected_cast_input_count, lite::RET_NO_CHANGE);
+  MS_CHECK_TRUE(cast_cnode->inputs().size() == expected_cast_input_count, lite::RET_NO_CHANGE);
   TypeId first_type;
   TypeId second_type;
   if (opt::GetDataTypeFromAnfNode(cast_cnode->input(1), &first_type) != RET_OK) {
@@ -31,10 +31,10 @@ int EliminateRedundantCastPass::RemoveCastOp(const AnfNodePtr &anf_node, const F
   }
 
   auto dst_type_tensor = cast_cnode->input(2)->cast<ParameterPtr>();
-  MS_CHECK_TRUE_RET(dst_type_tensor != nullptr, lite::RET_NO_CHANGE);
+  MS_CHECK_TRUE(dst_type_tensor != nullptr, lite::RET_NO_CHANGE);
   auto tensor_info = std::dynamic_pointer_cast<tensor::Tensor>(dst_type_tensor->default_param());
-  MS_CHECK_TRUE_RET(tensor_info != nullptr, lite::RET_NO_CHANGE);
-  MS_CHECK_TRUE_RET(tensor_info->ElementsNum() == 1, lite::RET_NO_CHANGE);
+  MS_CHECK_TRUE(tensor_info != nullptr, lite::RET_NO_CHANGE);
+  MS_CHECK_TRUE(tensor_info->ElementsNum() == 1, lite::RET_NO_CHANGE);
 
   second_type = static_cast<TypeId>(static_cast<int *>(tensor_info->data_c())[0]);
   if (first_type == second_type) {
@@ -52,7 +52,7 @@ bool EliminateRedundantCastPass::Run(const FuncGraphPtr &func_graph) {
     return true;
   }
   auto manager = func_graph->manager();
-  MS_CHECK_TRUE_RET(manager != nullptr, false);
+  MS_CHECK_TRUE(manager != nullptr, false);
   auto node_list = TopoSort(func_graph->get_return());
   int status = RET_OK;
   for (auto &node : node_list) {

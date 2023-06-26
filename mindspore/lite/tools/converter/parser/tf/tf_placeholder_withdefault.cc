@@ -28,7 +28,7 @@ PrimitiveCPtr TFPlaceholderWithDefaultParser::Parse(const tensorflow::NodeDef &t
                                                     const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
                                                     std::vector<std::string> *inputs, int *output_size) {
   auto prim_c = std::make_unique<lite::Constant>();
-  MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(prim_c != nullptr, nullptr);
   *output_size = 1;
   if (AddOpInput(tf_op, 0, inputs) != RET_OK) {
     MS_LOG(ERROR) << "Add Op input failed.";

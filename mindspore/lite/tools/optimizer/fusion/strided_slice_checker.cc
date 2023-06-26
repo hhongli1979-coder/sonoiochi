@@ -31,7 +31,7 @@ bool StridedSliceChecker::CheckCommonInfo(const CNodePtr &strided_slice) {
     return false;
   }
   auto prim = GetCNodePrimitive(strided_slice);
-  MS_CHECK_TRUE_RET(prim != nullptr, false);
+  MS_CHECK_TRUE(prim != nullptr, false);
   if (IsQuantParameterNode(prim)) {
     return false;
   }

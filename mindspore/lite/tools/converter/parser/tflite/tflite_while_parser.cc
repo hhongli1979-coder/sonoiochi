@@ -27,7 +27,7 @@ PrimitiveCPtr TfliteWhileParser::Parse(const std::unique_ptr<tflite::OperatorT> 
                                        const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto prim = std::make_shared<While>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   const auto &tflite_attr = tflite_op->builtin_options.AsWhileOptions();
   if (tflite_attr == nullptr) {

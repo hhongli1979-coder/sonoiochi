@@ -50,21 +50,21 @@ bool CheckTanh(const EquivPtr &equiv, const VarPtr &input) {
 
 bool TfGeLUFusion::Init() const {
   input_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(input_ != nullptr, false);
+  MS_CHECK_TRUE(input_ != nullptr, false);
   power_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(power_ != nullptr, false);
+  MS_CHECK_TRUE(power_ != nullptr, false);
   power_y_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(power_y_ != nullptr, false);
+  MS_CHECK_TRUE(power_y_ != nullptr, false);
   mul1_x_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(mul1_x_ != nullptr, false);
+  MS_CHECK_TRUE(mul1_x_ != nullptr, false);
   mul2_x_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(mul2_x_ != nullptr, false);
+  MS_CHECK_TRUE(mul2_x_ != nullptr, false);
   tanh_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(tanh_ != nullptr, false);
+  MS_CHECK_TRUE(tanh_ != nullptr, false);
   add2_x_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(add2_x_ != nullptr, false);
+  MS_CHECK_TRUE(add2_x_ != nullptr, false);
   mul3_x_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(mul3_x_ != nullptr, false);
+  MS_CHECK_TRUE(mul3_x_ != nullptr, false);
   return true;
 }
 
@@ -72,23 +72,23 @@ bool TfGeLUFusion::Init() const {
 VectorRef TfGeLUFusion::DefineFirstStructurePattern() const {
   VectorRef pow_ref({power_, input_, power_y_});
   auto is_mul1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul1 != nullptr, {});
+  MS_CHECK_TRUE(is_mul1 != nullptr, {});
   VectorRef mul1_ref({is_mul1, mul1_x_, pow_ref});
   auto is_add1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add1 != nullptr, {});
+  MS_CHECK_TRUE(is_add1 != nullptr, {});
   VectorRef add1_ref({is_add1, input_, mul1_ref});
   auto is_mul2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul2 != nullptr, {});
+  MS_CHECK_TRUE(is_mul2 != nullptr, {});
   VectorRef mul2_ref({is_mul2, mul2_x_, add1_ref});
   VectorRef tanh_ref({tanh_, mul2_ref});
   auto is_add2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add2 != nullptr, {});
+  MS_CHECK_TRUE(is_add2 != nullptr, {});
   VectorRef add2_ref({is_add2, add2_x_, tanh_ref});
   auto is_mul3 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul3 != nullptr, {});
+  MS_CHECK_TRUE(is_mul3 != nullptr, {});
   VectorRef mul3_ref({is_mul3, mul3_x_, add2_ref});
   auto is_mul4 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul4 != nullptr, {});
+  MS_CHECK_TRUE(is_mul4 != nullptr, {});
   VectorRef mul4_ref({is_mul4, input_, mul3_ref});
   return mul4_ref;
 }

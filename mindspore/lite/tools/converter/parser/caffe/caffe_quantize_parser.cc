@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 PrimitiveCPtr CaffeQuantizeParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
   auto prim = std::make_unique<ops::QuantDTypeCast>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   if (proto.type() == "Quant") {
     prim->set_src_t(kNumberTypeFloat32);
     prim->set_dst_t(kNumberTypeInt8);

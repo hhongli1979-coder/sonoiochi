@@ -26,7 +26,7 @@ PrimitiveCPtr TfliteSoftmaxParser::Parse(const std::unique_ptr<tflite::OperatorT
                                          const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto prim = std::make_unique<ops::Softmax>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   prim->set_axis({-1});
 

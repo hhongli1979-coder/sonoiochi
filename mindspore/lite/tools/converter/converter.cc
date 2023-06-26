@@ -333,7 +333,7 @@ int CheckExistCustomOps(const schema::MetaGraphT *meta_graph, bool *exist_custom
   MS_CHECK_TRUE_MSG(meta_graph != nullptr && exist_custom_nodes != nullptr, RET_ERROR, "input params contain nullptr.");
   flatbuffers::FlatBufferBuilder fbb(kMaxNum1024);
   for (const auto &node : meta_graph->nodes) {
-    MS_CHECK_TRUE_RET(node != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(node != nullptr, RET_ERROR);
     auto prim = ConvertToPrimitive(node->primitive.get(), &fbb);
     if (prim == nullptr) {
       MS_LOG(ERROR) << "get primitive failed.";
@@ -933,7 +933,7 @@ int ConverterImpl::LoadPluginLib(const std::shared_ptr<ConverterPara> &param) {
   if (!param->plugins_path.empty()) {
     for (auto &path : param->plugins_path) {
       auto dl_loader = std::make_shared<DynamicLibraryLoader>();
-      MS_CHECK_TRUE_RET(dl_loader != nullptr, RET_ERROR);
+      MS_CHECK_TRUE(dl_loader != nullptr, RET_ERROR);
       auto status = dl_loader->Open(path);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "open dynamic library failed. " << path;

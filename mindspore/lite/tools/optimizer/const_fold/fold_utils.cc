@@ -49,7 +49,7 @@ ParameterPtr CreateNewParamter(const FuncGraphPtr &func_graph, Tensor *tensor) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(tensor != nullptr);
   auto parameter = func_graph->add_parameter();
-  MS_CHECK_TRUE_RET(parameter != nullptr, nullptr);
+  MS_CHECK_TRUE(parameter != nullptr, nullptr);
   std::vector<int> shape(tensor->shape());
   std::vector<int64_t> shape_vector;
   (void)std::transform(shape.begin(), shape.end(), std::back_inserter(shape_vector),
@@ -156,7 +156,7 @@ kernel::KernelExec *GetKernelExec(std::vector<Tensor *> inputs, std::vector<Tens
 lite::STATUS ReplaceCNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, std::vector<Tensor *> output_tensors) {
   MS_ASSERT(func_graph != nullptr);
   auto manager = func_graph->manager();
-  MS_CHECK_TRUE_RET(manager != nullptr, lite::RET_NULL_PTR);
+  MS_CHECK_TRUE(manager != nullptr, lite::RET_NULL_PTR);
   if (output_tensors.size() != 1) {
     for (size_t k = 0; k < output_tensors.size(); k++) {
       auto used_node_list = Helper::GetRealNodeUsedListByOutputIdx(func_graph, cnode, k);
@@ -198,7 +198,7 @@ lite::STATUS CopyQuantParams(const CNodePtr &cnode, const std::vector<Tensor *> 
                              const std::vector<Tensor *> &outputs) {
   MS_ASSERT(cnode != nullptr);
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  MS_CHECK_TRUE_RET(prim != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(prim != nullptr, lite::RET_ERROR);
   auto quant_tensor_info_ptr = prim->GetAttr("quant_params");
   if (quant_tensor_info_ptr == nullptr) {
     return lite::RET_OK;
@@ -239,7 +239,7 @@ lite::STATUS CopyQuantParams(const CNodePtr &cnode, const std::vector<Tensor *> 
 bool ConstFoldProcessor::Init() {
   if (context_ == nullptr) {
     context_ = std::make_shared<lite::InnerContext>();
-    MS_CHECK_TRUE_RET(context_ != nullptr, false);
+    MS_CHECK_TRUE(context_ != nullptr, false);
     if (context_->Init() != RET_OK) {
       MS_LOG(ERROR) << "init context failed.";
       return false;
@@ -247,7 +247,7 @@ bool ConstFoldProcessor::Init() {
   }
   if (ms_context_ == nullptr) {
     ms_context_ = std::shared_ptr<mindspore::Context>(lite::MSContextFromContext(context_));
-    MS_CHECK_TRUE_RET(ms_context_ != nullptr, false);
+    MS_CHECK_TRUE(ms_context_ != nullptr, false);
   }
   return true;
 }

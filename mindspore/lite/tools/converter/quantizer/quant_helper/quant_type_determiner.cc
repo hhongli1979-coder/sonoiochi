@@ -28,7 +28,7 @@
 
 namespace mindspore::lite::quant {
 bool QuantTypeDeterminer::DetermineQuantAll(const CNodePtr &cnode) {
-  MS_CHECK_TRUE_RET(cnode != nullptr, false);
+  MS_CHECK_TRUE(cnode != nullptr, false);
   if (opt::IsSpecialType(cnode)) {
     return false;
   }

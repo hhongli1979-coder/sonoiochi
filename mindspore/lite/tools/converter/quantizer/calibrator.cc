@@ -43,7 +43,7 @@ int Calibrator::ComputeThreshold() {
   for (auto &kv : this->outputs_diverg_info_) {
     auto &outputs_diverg_info = kv.second;
     for (auto &diverg_info : outputs_diverg_info) {
-      MS_CHECK_TRUE_RET(diverg_info.second != nullptr, RET_ERROR);
+      MS_CHECK_TRUE(diverg_info.second != nullptr, RET_ERROR);
       auto ret = diverg_info.second->ComputeThreshold();
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "Compute threshold failed.";
@@ -67,7 +67,7 @@ int Calibrator::ComputeThreshold() {
             break;
           }
           for (const auto &output_diverg_info : outputs_diverg_info.second) {
-            MS_CHECK_TRUE_RET(output_diverg_info.second != nullptr, RET_ERROR);
+            MS_CHECK_TRUE(output_diverg_info.second != nullptr, RET_ERROR);
             auto output_diverg_cnode = output_diverg_info.second->GetCNode();
             if (output_diverg_cnode == input_cnode) {
               if (NodePrimitiveType(input_cnode) != ops::kNameTupleGetItem) {

@@ -73,12 +73,12 @@ struct PatternOp {
       return nullptr;
     }
     auto dst = std::make_shared<PatternOp>();
-    MS_CHECK_TRUE_RET(dst != nullptr, nullptr);
+    MS_CHECK_TRUE(dst != nullptr, nullptr);
     dst->id = src->id;
     dst->types = src->types;
     if (src->path != nullptr) {
       dst->path = std::make_shared<Path>(src->path->subGraphIdx, src->path->nodeIdx);
-      MS_CHECK_TRUE_RET(dst->path != nullptr, nullptr);
+      MS_CHECK_TRUE(dst->path != nullptr, nullptr);
     }
     dst->pathSetted = src->pathSetted;
     dst->isTail = src->isTail;

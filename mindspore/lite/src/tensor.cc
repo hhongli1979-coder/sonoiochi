@@ -21,6 +21,8 @@
 #include "schema/ops_types_generated.h"
 #include "securec/include/securec.h"
 #include "include/errorcode.h"
+#include "src/common/log_adapter.h"
+#include "src/common/utils.h"
 
 namespace mindspore {
 namespace lite {
@@ -356,6 +358,19 @@ int64_t Tensor::ElementsC8Num() const {
     result *= (this->tensor_c_.shape_[1] + 7LL) / kC8Align * kC8Align;
   }
   return result;
+}
+
+void Tensor::set_shape(const std::vector<int> &shape) {
+  if (shape.size() > MAX_SHAPE_SIZE) {
+    FreeData();
+    tensor_c_.shape_size_ = 0;
+    MS_LOG(WARNING) << "The shape-size has exceeded the limit 8, now is " << shape.size();
+    return;
+  }
+  tensor_c_.shape_size_ = shape.size();
+  for (size_t i = 0; i < shape.size(); ++i) {
+    tensor_c_.shape_[i] = shape[i];
+  }
 }
 
 int Tensor::DimensionSize(const size_t index) const {

@@ -30,7 +30,7 @@
 namespace mindspore::lite {
 void OnnxQuantizeLinearAdjust::RemoveDequantizeLinear(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   auto inputs = cnode->inputs();
-  MS_CHECK_TRUE_RET_VOID(inputs.size() >= kIndex2);
+  MS_CHECK_TRUE_RETURN_VOID(inputs.size() >= kIndex2);
   auto pre_cnode = inputs[1];
   MS_CHECK_PTR_IF_NULL(pre_cnode);
   auto manager = func_graph->manager();
@@ -75,7 +75,7 @@ bool OnnxQuantizeLinearAdjust::SetQuantParam(const CNodePtr &cnode, const QuantP
 }
 
 bool OnnxQuantizeLinearAdjust::Adjust(const FuncGraphPtr &func_graph) {
-  MS_CHECK_TRUE_RET(func_graph != nullptr, false);
+  MS_CHECK_TRUE(func_graph != nullptr, false);
 
   // remove dequantizer
   for (auto &cnode : func_graph->GetOrderedCnodes()) {
@@ -104,7 +104,7 @@ bool OnnxQuantizeLinearAdjust::FoldQuantParms(const FuncGraphPtr &func_graph) {
     }
     for (size_t i = 1; i < cnode->size(); i++) {
       auto input_cnode = cnode->input(i);
-      MS_CHECK_TRUE_RET(input_cnode != nullptr, false);
+      MS_CHECK_TRUE(input_cnode != nullptr, false);
       if (IsGraphInput(input_cnode) || !input_cnode->isa<mindspore::CNode>()) {
         continue;
       }
@@ -119,7 +119,7 @@ bool OnnxQuantizeLinearAdjust::FoldQuantParms(const FuncGraphPtr &func_graph) {
     if (manager == nullptr) {
       manager = Manage(func_graph, true);
     }
-    MS_CHECK_TRUE_RET(manager != nullptr, false);
+    MS_CHECK_TRUE(manager != nullptr, false);
     auto node_users = manager->node_users()[cnode];
     for (auto &node_user : node_users) {
       auto next_quant_holder = GetCNodeQuantHolder(node_user.first->cast<CNodePtr>());

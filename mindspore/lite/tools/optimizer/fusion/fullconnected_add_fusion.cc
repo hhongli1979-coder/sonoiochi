@@ -31,7 +31,7 @@ namespace opt {
 namespace {
 bool IsPrimitiveProper(const CNodePtr &add_cnode, const CNodePtr &fc_cnode, int index) {
   auto add_primc = GetValueNode<PrimitiveCPtr>(add_cnode->input(0));
-  MS_CHECK_TRUE_RET(add_primc != nullptr, false);
+  MS_CHECK_TRUE(add_primc != nullptr, false);
   if (IsQuantParameterNode(add_primc)) {
     MS_LOG(INFO) << add_cnode->fullname_with_scope() << " is quant node";
     return false;
@@ -43,7 +43,7 @@ bool IsPrimitiveProper(const CNodePtr &add_cnode, const CNodePtr &fc_cnode, int 
     return false;
   }
   auto abstract = add_param_node->abstract();
-  MS_CHECK_TRUE_RET(abstract != nullptr, false);
+  MS_CHECK_TRUE(abstract != nullptr, false);
   std::vector<int64_t> bias_shape;
   if (FetchShapeFromAbstract(abstract, &bias_shape) != lite::RET_OK) {
     MS_LOG(ERROR) << "Fetch shape from abstract failed.";
@@ -63,14 +63,14 @@ bool IsPrimitiveProper(const CNodePtr &add_cnode, const CNodePtr &fc_cnode, int 
     }
   }
   auto fc_primc = ops::GetOperator<ops::FullConnection>(fc_cnode->input(0));
-  MS_CHECK_TRUE_RET(fc_primc != nullptr, false);
+  MS_CHECK_TRUE(fc_primc != nullptr, false);
   if (fc_primc->GetAttr(ops::kActivationType) != nullptr &&
       fc_primc->get_activation_type() != ActivationType::NO_ACTIVATION) {
     MS_LOG(INFO) << fc_cnode->fullname_with_scope() << " has activation attr";
     return false;
   }
   auto prim_c = fc_primc->GetPrim();
-  MS_CHECK_TRUE_RET(prim_c != nullptr, false);
+  MS_CHECK_TRUE(prim_c != nullptr, false);
   if (IsQuantParameterNode(prim_c)) {
     MS_LOG(INFO) << fc_cnode->fullname_with_scope() << "is quant node";
     return false;
@@ -80,30 +80,30 @@ bool IsPrimitiveProper(const CNodePtr &add_cnode, const CNodePtr &fc_cnode, int 
 }
 
 int CalNewCnodeBias(const AnfNodePtr &add_weight_node, const CNodePtr &fc_cnode) {
-  MS_CHECK_TRUE_RET(add_weight_node != nullptr, RET_ERROR);
-  MS_CHECK_TRUE_RET(fc_cnode != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(add_weight_node != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(fc_cnode != nullptr, RET_ERROR);
   auto fc_bias_node = fc_cnode->input(kInputIndexThree);
-  MS_CHECK_TRUE_RET(fc_bias_node != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(fc_bias_node != nullptr, RET_ERROR);
   std::shared_ptr<tensor::Tensor> fc_bias_tensor = GetTensorInfo(fc_bias_node);
-  MS_CHECK_TRUE_RET(fc_bias_tensor != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(fc_bias_tensor != nullptr, RET_ERROR);
   if (fc_bias_tensor->data_type() != kNumberTypeFloat32) {
     MS_LOG(INFO) << "only support float32 data type";
     return RET_ERROR;
   }
   std::vector<int64_t> fc_bias_shape = fc_bias_tensor->shape();
   auto fc_bias_data = reinterpret_cast<float *>(fc_bias_tensor->data_c());
-  MS_CHECK_TRUE_RET(fc_bias_data != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(fc_bias_data != nullptr, RET_ERROR);
 
   std::shared_ptr<tensor::Tensor> add_weight_tensor = GetTensorInfo(add_weight_node);
-  MS_CHECK_TRUE_RET(add_weight_tensor != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(add_weight_tensor != nullptr, RET_ERROR);
   if (add_weight_tensor->data_type() != kNumberTypeFloat32) {
     MS_LOG(INFO) << "only support float32 data type";
     return RET_ERROR;
   }
   std::vector<int64_t> add_weight_shape = add_weight_tensor->shape();
-  MS_CHECK_TRUE_RET(fc_bias_shape == add_weight_shape, RET_ERROR);
+  MS_CHECK_TRUE(fc_bias_shape == add_weight_shape, RET_ERROR);
   auto add_weight_data = reinterpret_cast<float *>(add_weight_tensor->data_c());
-  MS_CHECK_TRUE_RET(add_weight_data != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(add_weight_data != nullptr, RET_ERROR);
 
   for (int64_t i = 0; i < fc_bias_shape[0]; ++i) {
     fc_bias_data[i] += add_weight_data[i];
@@ -114,21 +114,21 @@ int CalNewCnodeBias(const AnfNodePtr &add_weight_node, const CNodePtr &fc_cnode)
 
 VectorRef FullconnectedAddFusion::DefineFcAddFusionPattern() const {
   auto is_fc1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimFullConnection>);
-  MS_CHECK_TRUE_RET(is_fc1 != nullptr, {});
+  MS_CHECK_TRUE(is_fc1 != nullptr, {});
   auto is_add = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add != nullptr, {});
+  MS_CHECK_TRUE(is_add != nullptr, {});
   auto is_seq_var = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var != nullptr, {});
+  MS_CHECK_TRUE(is_seq_var != nullptr, {});
   return VectorRef({is_add, is_fc1, is_seq_var});
 }
 
 VectorRef FullconnectedAddFusion::DefineFcBiasAddPattern() const {
   auto is_fc1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimFullConnection>);
-  MS_CHECK_TRUE_RET(is_fc1 != nullptr, {});
+  MS_CHECK_TRUE(is_fc1 != nullptr, {});
   auto is_bias_add = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimBiasAdd>);
-  MS_CHECK_TRUE_RET(is_bias_add != nullptr, {});
+  MS_CHECK_TRUE(is_bias_add != nullptr, {});
   auto is_seq_var = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var != nullptr, {});
+  MS_CHECK_TRUE(is_seq_var != nullptr, {});
   return VectorRef({is_bias_add, is_fc1, is_seq_var});
 }
 
@@ -147,7 +147,7 @@ AnfNodePtr FullconnectedAddFusion::Process(const std::string &pattern_name, cons
   }
 
   auto add_cnode = node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(add_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(add_cnode != nullptr, nullptr);
   if (IsMarkedTrainOp(add_cnode)) {
     return nullptr;
   }
@@ -175,7 +175,7 @@ AnfNodePtr FullconnectedAddFusion::Process(const std::string &pattern_name, cons
 
   auto manager = func_graph->manager();
   auto add_param_node = add_cnode->input(kInputSizeThree - index);
-  MS_CHECK_TRUE_RET(manager != nullptr, nullptr);
+  MS_CHECK_TRUE(manager != nullptr, nullptr);
   if (fc_cnode->size() == kInputSizeThree) {
     manager->AddEdge(fc_cnode, add_param_node);
   } else if (fc_cnode->size() == kInputSizeFour) {
@@ -187,11 +187,11 @@ AnfNodePtr FullconnectedAddFusion::Process(const std::string &pattern_name, cons
 
   if (CheckPrimitiveType(node, prim::kPrimAddFusion)) {
     auto add_primc = ops::GetOperator<ops::AddFusion>(add_cnode->input(0));
-    MS_CHECK_TRUE_RET(add_primc != nullptr, nullptr);
+    MS_CHECK_TRUE(add_primc != nullptr, nullptr);
     if (add_primc->GetAttr(ops::kActivationType) != nullptr &&
         add_primc->get_activation_type() != ActivationType::NO_ACTIVATION) {
       auto fc_primc = ops::GetOperator<ops::FullConnection>(fc_cnode->input(0));
-      MS_CHECK_TRUE_RET(fc_primc != nullptr, nullptr);
+      MS_CHECK_TRUE(fc_primc != nullptr, nullptr);
       fc_primc->set_activation_type(add_primc->get_activation_type());
     }
   }

@@ -432,7 +432,7 @@ int WeightQuantizer::MarkCNodeWeightQuantType(const CNodePtr &cnode) {
 }
 
 int WeightQuantizer::MarkGraphWeightQuantType(const FuncGraphPtr &func_graph) {
-  MS_CHECK_TRUE_RET(func_graph != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE(func_graph != nullptr, RET_NULL_PTR);
   for (auto &cnode : func_graph->GetOrderedCnodes()) {
     auto primitive = GetValueNode<std::shared_ptr<ops::PrimitiveC>>(cnode->input(0));
     if (primitive == nullptr) {

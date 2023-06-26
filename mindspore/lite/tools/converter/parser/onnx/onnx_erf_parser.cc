@@ -22,7 +22,7 @@ namespace mindspore {
 namespace lite {
 PrimitiveCPtr OnnxErfParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::Erf>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   return prim->GetPrim();
 }
 

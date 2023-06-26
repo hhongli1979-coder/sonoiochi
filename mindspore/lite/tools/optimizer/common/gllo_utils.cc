@@ -167,7 +167,7 @@ STATUS DoTransposeData(const tensor::TensorPtr &tensor, schema::Format src_forma
   std::vector<T> buf(count);
 
   void *originWeightData = tensor->data_c();
-  MS_CHECK_TRUE_RET(originWeightData != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(originWeightData != nullptr, RET_ERROR);
   T *weightData = static_cast<T *>(originWeightData);
   TransposeDim4<T>(origin_shape, new_shape, perm, weightData, buf.data());
   if (memcpy_s(tensor->data_c(), tensor->Size(), buf.data(), count * sizeof(T)) != EOK) {
@@ -502,12 +502,12 @@ ParameterPtr AddNewBiasNode(const float *bias_data, const FuncGraphPtr &func_gra
 }
 
 tensor::TensorPtr GetTensorInfo(const AnfNodePtr &node) {
-  MS_CHECK_TRUE_RET(node != nullptr, nullptr);
+  MS_CHECK_TRUE(node != nullptr, nullptr);
   if (!utils::isa<ParameterPtr>(node)) {
     if (utils::isa<ValueNodePtr>(node)) {
       auto valueNode = node->cast<ValueNodePtr>();
       auto value_ptr = valueNode->value();
-      MS_CHECK_TRUE_RET(value_ptr != nullptr, nullptr);
+      MS_CHECK_TRUE(value_ptr != nullptr, nullptr);
       auto value = value_ptr->cast<tensor::TensorPtr>();
       if (value != nullptr) {
         return value;
@@ -785,7 +785,7 @@ size_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item) {
 }
 
 STATUS TransFilterFormat(const tensor::TensorPtr &tensor, schema::Format src_format, schema::Format dst_format) {
-  MS_CHECK_TRUE_RET(tensor != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(tensor != nullptr, RET_ERROR);
   std::unordered_map<TypeId, std::function<STATUS(const tensor::TensorPtr &, schema::Format, schema::Format)>>
     trans_func = {{kNumberTypeFloat32, DoTransposeData<float>},
                   {kNumberTypeUInt8, DoTransposeData<uint8_t>},
@@ -807,7 +807,7 @@ ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const tensor::Te
     return nullptr;
   }
   auto param_node = func_graph->add_parameter();
-  MS_CHECK_TRUE_RET(param_node != nullptr, nullptr);
+  MS_CHECK_TRUE(param_node != nullptr, nullptr);
   auto shape = tensor_info->shape();
   std::vector<int64_t> shape_vector;
   std::transform(shape.begin(), shape.end(), std::back_inserter(shape_vector),
@@ -861,9 +861,9 @@ ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const tensor::Te
 
 ParameterPtr BuildIntValueParameterNode(const FuncGraphPtr &func_graph, const int32_t &data,
                                         const std::string &node_name, bool empty_shape) {
-  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
+  MS_CHECK_TRUE(func_graph != nullptr, nullptr);
   auto param_node = func_graph->add_parameter();
-  MS_CHECK_TRUE_RET(param_node != nullptr, nullptr);
+  MS_CHECK_TRUE(param_node != nullptr, nullptr);
   param_node->set_name(node_name);
   ShapeVector shape = empty_shape ? std::vector<int64_t>{} : std::vector<int64_t>{1};
   auto tensor_info = lite::CreateTensorInfo(&data, sizeof(int32_t), shape, kNumberTypeInt32);
@@ -882,9 +882,9 @@ ParameterPtr BuildIntValueParameterNode(const FuncGraphPtr &func_graph, const in
 
 ParameterPtr BuildIntVecParameterNode(const FuncGraphPtr &func_graph, const std::vector<int32_t> &data,
                                       const std::string &node_name) {
-  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
+  MS_CHECK_TRUE(func_graph != nullptr, nullptr);
   auto param_node = func_graph->add_parameter();
-  MS_CHECK_TRUE_RET(param_node != nullptr, nullptr);
+  MS_CHECK_TRUE(param_node != nullptr, nullptr);
   param_node->set_name(node_name);
 
   std::vector<int64_t> shape_vector{static_cast<int64_t>(data.size())};
@@ -905,12 +905,12 @@ ParameterPtr BuildIntVecParameterNode(const FuncGraphPtr &func_graph, const std:
 
 ParameterPtr BuildIntVec2DParameterNode(const FuncGraphPtr &func_graph, const std::vector<std::vector<int32_t>> &data,
                                         const std::string &node_name) {
-  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
+  MS_CHECK_TRUE(func_graph != nullptr, nullptr);
   auto param_node = func_graph->add_parameter();
-  MS_CHECK_TRUE_RET(param_node != nullptr, nullptr);
+  MS_CHECK_TRUE(param_node != nullptr, nullptr);
   param_node->set_name(node_name);
 
-  MS_CHECK_TRUE_RET(!data.empty(), nullptr);
+  MS_CHECK_TRUE(!data.empty(), nullptr);
   std::vector<int64_t> shape_vector;
   shape_vector.push_back(data.size());
   shape_vector.push_back(data.at(0).size());
@@ -936,9 +936,9 @@ ParameterPtr BuildIntVec2DParameterNode(const FuncGraphPtr &func_graph, const st
 
 ParameterPtr BuildFloatValueParameterNode(const FuncGraphPtr &func_graph, const float &data,
                                           const std::string &node_name, bool empty_shape) {
-  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
+  MS_CHECK_TRUE(func_graph != nullptr, nullptr);
   auto param_node = func_graph->add_parameter();
-  MS_CHECK_TRUE_RET(param_node != nullptr, nullptr);
+  MS_CHECK_TRUE(param_node != nullptr, nullptr);
   param_node->set_name(node_name);
 
   ShapeVector shape = empty_shape ? std::vector<int64_t>{} : std::vector<int64_t>{1};
@@ -957,9 +957,9 @@ ParameterPtr BuildFloatValueParameterNode(const FuncGraphPtr &func_graph, const 
 
 ParameterPtr BuildFloat16VecParameterNode(const FuncGraphPtr &func_graph, const std::vector<float16> &data,
                                           const std::string &node_name) {
-  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
+  MS_CHECK_TRUE(func_graph != nullptr, nullptr);
   auto param_node = func_graph->add_parameter();
-  MS_CHECK_TRUE_RET(param_node != nullptr, nullptr);
+  MS_CHECK_TRUE(param_node != nullptr, nullptr);
   param_node->set_name(node_name);
 
   std::vector<int64_t> shape_vector{static_cast<int64_t>(data.size())};
@@ -981,9 +981,9 @@ ParameterPtr BuildFloat16VecParameterNode(const FuncGraphPtr &func_graph, const 
 
 ParameterPtr BuildFloatVecParameterNode(const FuncGraphPtr &func_graph, const std::vector<float> &data,
                                         const std::string &node_name) {
-  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
+  MS_CHECK_TRUE(func_graph != nullptr, nullptr);
   auto param_node = func_graph->add_parameter();
-  MS_CHECK_TRUE_RET(param_node != nullptr, nullptr);
+  MS_CHECK_TRUE(param_node != nullptr, nullptr);
   param_node->set_name(node_name);
 
   std::vector<int64_t> shape_vector{static_cast<int64_t>(data.size())};
@@ -1004,13 +1004,13 @@ ParameterPtr BuildFloatVecParameterNode(const FuncGraphPtr &func_graph, const st
 
 CNodePtr GenTransposeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, const std::vector<int> &perm,
                           const std::string &cnode_name) {
-  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(input_node != nullptr, nullptr);
+  MS_CHECK_TRUE(func_graph != nullptr, nullptr);
+  MS_CHECK_TRUE(input_node != nullptr, nullptr);
   auto perm_node = BuildIntVecParameterNode(func_graph, perm, cnode_name + "_perm");
   MS_ASSERT(perm_node != nullptr);
   ops::Transpose transpose_node;
   auto trans_prim = transpose_node.GetPrim();
-  MS_CHECK_TRUE_RET(trans_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(trans_prim != nullptr, nullptr);
   auto cnode = func_graph->NewCNode(trans_prim, {input_node, perm_node});
   MS_ASSERT(cnode != nullptr);
   auto manager = Manage(func_graph);
@@ -1019,15 +1019,15 @@ CNodePtr GenTransposeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &inpu
   manager->SetEdge(cnode, kInputIndexTwo, perm_node);
   cnode->set_fullname_with_scope(cnode_name);
   auto quant_params_holder = std::make_shared<lite::QuantParamHolder>(kInputSizeTwo, 1);
-  MS_CHECK_TRUE_RET(quant_params_holder != nullptr, nullptr);
+  MS_CHECK_TRUE(quant_params_holder != nullptr, nullptr);
   trans_prim->AddAttr("quant_params", quant_params_holder);
   return cnode;
 }
 
 CNodePtr GenCastNode(const FuncGraphPtr &graph, const AnfNodePtr &input_node, const std::string &cnode_name,
                      const TypeId dst_type, const AbstractBasePtr &abstract) {
-  MS_CHECK_TRUE_RET(graph != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(input_node != nullptr, nullptr);
+  MS_CHECK_TRUE(graph != nullptr, nullptr);
+  MS_CHECK_TRUE(input_node != nullptr, nullptr);
   // auto new_cast = std::make_shared<mindspore::ops::Cast>();
   ops::Cast cast_node;
   auto new_cast_c = cast_node.GetPrim();
@@ -1075,7 +1075,7 @@ CNodePtr GenGatherNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_n
   }
   ops::Gather gather_node;
   auto gather_prim = gather_node.GetPrim();
-  MS_CHECK_TRUE_RET(gather_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(gather_prim != nullptr, nullptr);
   auto cnode = func_graph->NewCNode(gather_prim, {input_node, indices_node, axis_node});
   MS_ASSERT(cnode != nullptr);
   auto manager = Manage(func_graph);
@@ -1085,7 +1085,7 @@ CNodePtr GenGatherNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_n
   manager->SetEdge(cnode, kInputIndexThree, axis_node);
   cnode->set_fullname_with_scope(cnode_name);
   auto quant_params_holder = std::make_shared<lite::QuantParamHolder>(kInputSizeThree, 1);
-  MS_CHECK_TRUE_RET(quant_params_holder != nullptr, nullptr);
+  MS_CHECK_TRUE(quant_params_holder != nullptr, nullptr);
   gather_prim->AddAttr("quant_params", quant_params_holder);
   return cnode;
 }
@@ -1099,14 +1099,14 @@ CNodePtr GenConcatNode(const FuncGraphPtr &func_graph, const std::vector<AnfNode
   ops::Concat concat_node;
   concat_node.set_axis(0);
   auto concat_prim = concat_node.GetPrim();
-  MS_CHECK_TRUE_RET(concat_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(concat_prim != nullptr, nullptr);
   auto cnode = func_graph->NewCNode(concat_prim, input_node_vec);
   MS_ASSERT(cnode != nullptr);
   auto manager = Manage(func_graph);
   MS_ASSERT(manager != nullptr);
   cnode->set_fullname_with_scope(cnode_name);
   auto quant_params_holder = std::make_shared<lite::QuantParamHolder>(input_node_vec.size(), 1);
-  MS_CHECK_TRUE_RET(quant_params_holder != nullptr, nullptr);
+  MS_CHECK_TRUE(quant_params_holder != nullptr, nullptr);
   concat_prim->AddAttr("quant_params", quant_params_holder);
   return cnode;
 }
@@ -1117,11 +1117,11 @@ CNodePtr GenTupleGetItemNode(const FuncGraphPtr &func_graph, const CNodePtr &inp
     return nullptr;
   }
   auto tuple_get_item_prim = std::make_shared<ops::TupleGetItem>();
-  MS_CHECK_TRUE_RET(tuple_get_item_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(tuple_get_item_prim != nullptr, nullptr);
   auto second_input = NewValueNode(MakeValue<int>(index));
-  MS_CHECK_TRUE_RET(second_input != nullptr, nullptr);
+  MS_CHECK_TRUE(second_input != nullptr, nullptr);
   auto tuple_get_item_prim_c = tuple_get_item_prim->GetPrim();
-  MS_CHECK_TRUE_RET(tuple_get_item_prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(tuple_get_item_prim_c != nullptr, nullptr);
   auto tuple_cnode = func_graph->NewCNode(tuple_get_item_prim_c, {input, second_input});
   MS_ASSERT(tuple_cnode != nullptr);
   tuple_cnode->set_fullname_with_scope(input->fullname_with_scope() + "_getitem_" + std::to_string(index));
@@ -1175,7 +1175,7 @@ bool IsMarkedTrainOp(const CNodePtr &cnode) {
     return false;
   }
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  MS_CHECK_TRUE_RET(prim != nullptr, false);
+  MS_CHECK_TRUE(prim != nullptr, false);
   if (prim->GetAttr("trainOp") != nullptr && GetValue<bool>(prim->GetAttr("trainOp"))) {
     MS_LOG(DEBUG) << "train op not fusion.";
     return true;
@@ -1302,11 +1302,11 @@ int GetDataTypeFromAnfNode(const AnfNodePtr &anf_node, TypeId *type_id) {
 }
 
 bool IsQuantParameterNode(const PrimitivePtr &prim) {
-  MS_CHECK_TRUE_RET(prim != nullptr, false);
+  MS_CHECK_TRUE(prim != nullptr, false);
   auto quant_attr = prim->GetAttr("quant_params");
   if (quant_attr != nullptr) {
     auto quant_param_holder = quant_attr->cast<lite::QuantParamHolderPtr>();
-    MS_CHECK_TRUE_RET(quant_param_holder != nullptr, false);
+    MS_CHECK_TRUE(quant_param_holder != nullptr, false);
     auto quant_params = quant_param_holder->get_input_quant_params();
     bool is_quant = std::any_of(quant_params.begin(), quant_params.end(), [](std::vector<schema::QuantParamT> &params) {
       return !params.empty() && params.front().inited;
@@ -1393,8 +1393,8 @@ int DetermineCertainVarInputHasInferred(const CNodePtr &cnode, size_t index, boo
   return RET_OK;
 }
 bool CheckAndGetCnodeIndex(const CNodePtr &cnode, size_t *index, const PrimitivePtr &primitive_type) {
-  MS_CHECK_TRUE_RET(cnode != nullptr, false);
-  MS_CHECK_TRUE_RET(index != nullptr, false);
+  MS_CHECK_TRUE(cnode != nullptr, false);
+  MS_CHECK_TRUE(index != nullptr, false);
   if (cnode->size() != kInputSizeThree) {
     return false;
   }

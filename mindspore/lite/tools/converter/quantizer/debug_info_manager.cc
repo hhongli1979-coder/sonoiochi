@@ -501,7 +501,7 @@ MSKernelCallBack DebugInfoManager::GetQuantBeforeCallBack(
     for (size_t i = 0; i < inputs.size(); ++i) {
       auto tensor = inputs.at(i);
       auto lite_tensor = quant::MSTensorToLiteTensor(tensor);
-      MS_CHECK_TRUE_RET(lite_tensor != nullptr, false);
+      MS_CHECK_TRUE(lite_tensor != nullptr, false);
       if (debug_mode == quant::FAST && (origin_outputs_.find(tensor.Name()) == origin_outputs_.end())) {
         continue;
       }

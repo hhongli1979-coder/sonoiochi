@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 PrimitiveCPtr CaffeReluParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
   auto prim = std::make_unique<ops::Activation>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_activation_type(mindspore::ActivationType::RELU);
   prim->set_min_val(0);
   prim->set_max_val(FLT_MAX);
@@ -45,7 +45,7 @@ PrimitiveCPtr CaffeReluParser::Parse(const caffe::LayerParameter &proto, const c
 
 PrimitiveCPtr CaffeRelu6Parser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
   auto prim = std::make_unique<ops::Activation>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_activation_type(mindspore::ActivationType::RELU6);
   prim->set_min_val(0);
   prim->set_max_val(kValueThreshold6);
@@ -55,7 +55,7 @@ PrimitiveCPtr CaffeRelu6Parser::Parse(const caffe::LayerParameter &proto, const 
 
 PrimitiveCPtr CaffeSigmoidParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
   auto prim = std::make_unique<ops::Activation>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_activation_type(mindspore::ActivationType::SIGMOID);
 
   return prim->GetPrim();
@@ -63,7 +63,7 @@ PrimitiveCPtr CaffeSigmoidParser::Parse(const caffe::LayerParameter &proto, cons
 
 PrimitiveCPtr CaffeTanhParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
   auto prim = std::make_unique<ops::Activation>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_activation_type(mindspore::ActivationType::TANH);
 
   return prim->GetPrim();
@@ -71,7 +71,7 @@ PrimitiveCPtr CaffeTanhParser::Parse(const caffe::LayerParameter &proto, const c
 
 PrimitiveCPtr CaffeEluParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
   auto prim = std::make_unique<ops::Activation>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_activation_type(mindspore::ActivationType::ELU);
 
   if (proto.has_elu_param()) {

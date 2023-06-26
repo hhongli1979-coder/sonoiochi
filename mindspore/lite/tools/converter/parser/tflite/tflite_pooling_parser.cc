@@ -27,9 +27,9 @@ namespace lite {
 PrimitiveCPtr TfliteAvgPoolParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                          const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  MS_CHECK_TRUE_RET(!tflite_op->inputs.empty(), nullptr);
+  MS_CHECK_TRUE(!tflite_op->inputs.empty(), nullptr);
   auto prim = std::make_unique<ops::AvgPoolFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   prim->set_format(mindspore::Format::NHWC);
   prim->set_round_mode(mindspore::RoundMode::FLOOR);
@@ -48,7 +48,7 @@ PrimitiveCPtr TfliteAvgPoolParser::Parse(const std::unique_ptr<tflite::OperatorT
 
   // calculate pad params
   const auto &dataTensor = tflite_subgraph->tensors.at(tflite_op->inputs.at(FIRST_INPUT));
-  MS_CHECK_TRUE_RET(dataTensor != nullptr, nullptr);
+  MS_CHECK_TRUE(dataTensor != nullptr, nullptr);
   std::vector<int64_t> params;
   int status = getPaddingParam(dataTensor, padMode, tflite_attr->stride_h, tflite_attr->stride_w,
                                tflite_attr->filter_height, tflite_attr->filter_width, &params);
@@ -65,9 +65,9 @@ PrimitiveCPtr TfliteAvgPoolParser::Parse(const std::unique_ptr<tflite::OperatorT
 PrimitiveCPtr TfliteMaxPoolParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                          const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  MS_CHECK_TRUE_RET(!tflite_op->inputs.empty(), nullptr);
+  MS_CHECK_TRUE(!tflite_op->inputs.empty(), nullptr);
   auto prim = std::make_unique<ops::MaxPoolFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   prim->set_format(mindspore::Format::NHWC);
   prim->set_round_mode(mindspore::RoundMode::FLOOR);
@@ -86,7 +86,7 @@ PrimitiveCPtr TfliteMaxPoolParser::Parse(const std::unique_ptr<tflite::OperatorT
 
   // calculate pad params
   const auto &dataTensor = tflite_subgraph->tensors.at(tflite_op->inputs.at(FIRST_INPUT));
-  MS_CHECK_TRUE_RET(dataTensor != nullptr, nullptr);
+  MS_CHECK_TRUE(dataTensor != nullptr, nullptr);
   std::vector<int64_t> params;
   int status = getPaddingParam(dataTensor, padMode, tflite_attr->stride_h, tflite_attr->stride_w,
                                tflite_attr->filter_height, tflite_attr->filter_width, &params);

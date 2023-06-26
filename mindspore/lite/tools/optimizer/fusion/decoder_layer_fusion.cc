@@ -38,88 +38,88 @@ const auto &p1 = std::placeholders::_1;
 
 bool DecoderLayerFusion::Init() const {
   hidden_stats_ = std::make_shared<Var>("input");
-  MS_CHECK_TRUE_RET(hidden_stats_ != nullptr, false);
+  MS_CHECK_TRUE(hidden_stats_ != nullptr, false);
   encoder_output_ = std::make_shared<Var>("input");
-  MS_CHECK_TRUE_RET(encoder_output_ != nullptr, false);
+  MS_CHECK_TRUE(encoder_output_ != nullptr, false);
   beta1_ = std::make_shared<Var>("beta1");
-  MS_CHECK_TRUE_RET(beta1_ != nullptr, false);
+  MS_CHECK_TRUE(beta1_ != nullptr, false);
   gamma1_ = std::make_shared<Var>("gamma1");
-  MS_CHECK_TRUE_RET(gamma1_ != nullptr, false);
+  MS_CHECK_TRUE(gamma1_ != nullptr, false);
   beta2_ = std::make_shared<Var>("beta2");
-  MS_CHECK_TRUE_RET(beta2_ != nullptr, false);
+  MS_CHECK_TRUE(beta2_ != nullptr, false);
   gamma2_ = std::make_shared<Var>("gamma2");
-  MS_CHECK_TRUE_RET(gamma2_ != nullptr, false);
+  MS_CHECK_TRUE(gamma2_ != nullptr, false);
   beta3_ = std::make_shared<Var>("beta3");
-  MS_CHECK_TRUE_RET(beta3_ != nullptr, false);
+  MS_CHECK_TRUE(beta3_ != nullptr, false);
   gamma3_ = std::make_shared<Var>("gamma3");
-  MS_CHECK_TRUE_RET(gamma3_ != nullptr, false);
+  MS_CHECK_TRUE(gamma3_ != nullptr, false);
   gamma4_ = std::make_shared<Var>("gamma4");
-  MS_CHECK_TRUE_RET(gamma4_ != nullptr, false);
+  MS_CHECK_TRUE(gamma4_ != nullptr, false);
   beta4_ = std::make_shared<Var>("beta4");
-  MS_CHECK_TRUE_RET(beta4_ != nullptr, false);
+  MS_CHECK_TRUE(beta4_ != nullptr, false);
   weight_attn_qkv_ = std::make_shared<Var>("weight_attn_qkv");
-  MS_CHECK_TRUE_RET(weight_attn_qkv_ != nullptr, false);
+  MS_CHECK_TRUE(weight_attn_qkv_ != nullptr, false);
   weight_attn_q_ = std::make_shared<Var>("weight_attn_q_");
-  MS_CHECK_TRUE_RET(weight_attn_q_ != nullptr, false);
+  MS_CHECK_TRUE(weight_attn_q_ != nullptr, false);
   weight_attn_kv_ = std::make_shared<Var>("weight_attn_kv_");
-  MS_CHECK_TRUE_RET(weight_attn_kv_ != nullptr, false);
+  MS_CHECK_TRUE(weight_attn_kv_ != nullptr, false);
   weight_attn_o_ = std::make_shared<CondVar>(IsParamNode, "weight_attn_o");
-  MS_CHECK_TRUE_RET(weight_attn_o_ != nullptr, false);
+  MS_CHECK_TRUE(weight_attn_o_ != nullptr, false);
   weight_attn_cross_o_ = std::make_shared<CondVar>(IsParamNode, "weight_attn_cross_o_");
-  MS_CHECK_TRUE_RET(weight_attn_cross_o_ != nullptr, false);
+  MS_CHECK_TRUE(weight_attn_cross_o_ != nullptr, false);
   weight_m_ = std::make_shared<CondVar>(IsParamNode, "weight_m");
-  MS_CHECK_TRUE_RET(weight_m_ != nullptr, false);
+  MS_CHECK_TRUE(weight_m_ != nullptr, false);
   weight_p_ = std::make_shared<CondVar>(IsParamNode, "weight_p");
-  MS_CHECK_TRUE_RET(weight_p_ != nullptr, false);
+  MS_CHECK_TRUE(weight_p_ != nullptr, false);
   bias_attn_qkv_ = std::make_shared<Var>("bias_attn_qkv");
-  MS_CHECK_TRUE_RET(bias_attn_qkv_ != nullptr, false);
+  MS_CHECK_TRUE(bias_attn_qkv_ != nullptr, false);
   bias_attn_o_ = std::make_shared<CondVar>(IsParamNode, "bias_attn_o");
-  MS_CHECK_TRUE_RET(bias_attn_o_ != nullptr, false);
+  MS_CHECK_TRUE(bias_attn_o_ != nullptr, false);
   bias_attn_cross_qkv_ = std::make_shared<Var>("bias_attn_cross_qkv_");
-  MS_CHECK_TRUE_RET(bias_attn_cross_qkv_ != nullptr, false);
+  MS_CHECK_TRUE(bias_attn_cross_qkv_ != nullptr, false);
   bias_attn_cross_o_ = std::make_shared<CondVar>(IsParamNode, "bias_attn_cross_o_");
-  MS_CHECK_TRUE_RET(bias_attn_cross_o_ != nullptr, false);
+  MS_CHECK_TRUE(bias_attn_cross_o_ != nullptr, false);
   bias_m_ = std::make_shared<CondVar>(IsParamNode, "bias_m");
-  MS_CHECK_TRUE_RET(bias_m_ != nullptr, false);
+  MS_CHECK_TRUE(bias_m_ != nullptr, false);
   bias_p_ = std::make_shared<CondVar>(IsParamNode, "bias_p");
-  MS_CHECK_TRUE_RET(bias_p_ != nullptr, false);
+  MS_CHECK_TRUE(bias_p_ != nullptr, false);
   mask_ = std::make_shared<Var>("mask");
-  MS_CHECK_TRUE_RET(mask_ != nullptr, false);
+  MS_CHECK_TRUE(mask_ != nullptr, false);
   cross_mask_ = std::make_shared<Var>("cross_mask_");
-  MS_CHECK_TRUE_RET(cross_mask_ != nullptr, false);
+  MS_CHECK_TRUE(cross_mask_ != nullptr, false);
   is_attention_ = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimAttention), "is_attention");
-  MS_CHECK_TRUE_RET(is_attention_ != nullptr, false);
+  MS_CHECK_TRUE(is_attention_ != nullptr, false);
   is_attention_cross_ = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimAttention), "is_attention_cross");
-  MS_CHECK_TRUE_RET(is_attention_cross_ != nullptr, false);
+  MS_CHECK_TRUE(is_attention_cross_ != nullptr, false);
   is_layernorm1_ = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimLayerNormFusion), "layer_norm1");
-  MS_CHECK_TRUE_RET(is_layernorm1_ != nullptr, false);
+  MS_CHECK_TRUE(is_layernorm1_ != nullptr, false);
   is_layernorm2_ = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimLayerNormFusion), "layer_norm2");
-  MS_CHECK_TRUE_RET(is_layernorm2_ != nullptr, false);
+  MS_CHECK_TRUE(is_layernorm2_ != nullptr, false);
   is_layernorm3_ = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimLayerNormFusion), "layer_norm3");
-  MS_CHECK_TRUE_RET(is_layernorm3_ != nullptr, false);
+  MS_CHECK_TRUE(is_layernorm3_ != nullptr, false);
   position_bias_ = std::make_shared<Var>("position_bias");
-  MS_CHECK_TRUE_RET(position_bias_ != nullptr, false);
+  MS_CHECK_TRUE(position_bias_ != nullptr, false);
   position_bias_cross_ = std::make_shared<Var>("position_bias_cross_");
-  MS_CHECK_TRUE_RET(position_bias_ != nullptr, false);
+  MS_CHECK_TRUE(position_bias_ != nullptr, false);
   is_act_ = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimActivation), "activation");
-  MS_CHECK_TRUE_RET(is_act_ != nullptr, false);
+  MS_CHECK_TRUE(is_act_ != nullptr, false);
   eps1_ = std::make_shared<Var>("eps1_");
-  MS_CHECK_TRUE_RET(eps1_ != nullptr, false);
+  MS_CHECK_TRUE(eps1_ != nullptr, false);
   eps2_ = std::make_shared<Var>("eps2_");
-  MS_CHECK_TRUE_RET(eps2_ != nullptr, false);
+  MS_CHECK_TRUE(eps2_ != nullptr, false);
   eps3_ = std::make_shared<Var>("eps3_");
-  MS_CHECK_TRUE_RET(eps3_ != nullptr, false);
+  MS_CHECK_TRUE(eps3_ != nullptr, false);
   eps4_ = std::make_shared<Var>("eps4_");
-  MS_CHECK_TRUE_RET(eps4_ != nullptr, false);
+  MS_CHECK_TRUE(eps4_ != nullptr, false);
   return true;
 }
 
 VectorRef DecoderLayerFusion::getTuple(bool post_layernorm, bool layernorm_fusion = false,
                                        bool is_position_bias = false) const {
   auto is_reshape1 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReshape), "reshape-decoder");
-  MS_CHECK_TRUE_RET(is_reshape1 != nullptr, {});
+  MS_CHECK_TRUE(is_reshape1 != nullptr, {});
   auto var1 = std::make_shared<Var>("var1-reshape");
-  MS_CHECK_TRUE_RET(var1 != nullptr, {});
+  MS_CHECK_TRUE(var1 != nullptr, {});
   auto reshape1 = VectorRef({is_reshape1, hidden_stats_, var1});
   VectorRef layer_norm, tuple;
   if (!layernorm_fusion) {
@@ -134,24 +134,24 @@ VectorRef DecoderLayerFusion::getTuple(bool post_layernorm, bool layernorm_fusio
 
 VectorRef DecoderLayerFusion::DefineLayerNorm(VectorRef input, VarPtr gamma, VarPtr beta, VarPtr eps) const {
   auto is_sqr = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimSquare), "sqr2");
-  MS_CHECK_TRUE_RET(is_sqr != nullptr, {});
+  MS_CHECK_TRUE(is_sqr != nullptr, {});
   auto sqr = VectorRef({is_sqr, input});
   auto var1 = std::make_shared<Var>("var1");
-  MS_CHECK_TRUE_RET(var1 != nullptr, {});
+  MS_CHECK_TRUE(var1 != nullptr, {});
   auto is_reduce = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReduceFusion), "reduce");
-  MS_CHECK_TRUE_RET(is_reduce != nullptr, {});
+  MS_CHECK_TRUE(is_reduce != nullptr, {});
   auto reduce = VectorRef({is_reduce, sqr, var1});
   auto is_add = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimAddFusion), "is-add");
-  MS_CHECK_TRUE_RET(is_add != nullptr, {});
+  MS_CHECK_TRUE(is_add != nullptr, {});
   auto add = VectorRef({is_add, reduce, eps});
   auto is_sqrt = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimSqrt), "sqr2");
-  MS_CHECK_TRUE_RET(is_sqrt != nullptr, {});
+  MS_CHECK_TRUE(is_sqrt != nullptr, {});
   auto sqrt = VectorRef({is_sqrt, add});
   auto is_div = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimRealDiv), "real-div");
-  MS_CHECK_TRUE_RET(is_div != nullptr, {});
+  MS_CHECK_TRUE(is_div != nullptr, {});
   auto real_div = VectorRef({is_div, input, sqrt});
   auto is_mul = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimMulFusion), "mul");
-  MS_CHECK_TRUE_RET(is_mul != nullptr, {});
+  MS_CHECK_TRUE(is_mul != nullptr, {});
   auto mul = VectorRef({is_mul, real_div, gamma});
   return mul;
 }
@@ -160,9 +160,9 @@ VectorRef DecoderLayerFusion::DefinePatternDecoderLayer(bool post_layernorm = tr
                                                         bool is_position_bias = false, bool mask = true,
                                                         bool is_layer_norm = false) const {
   auto is_reshape1 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReshape), "reshape-decoder");
-  MS_CHECK_TRUE_RET(is_reshape1 != nullptr, {});
+  MS_CHECK_TRUE(is_reshape1 != nullptr, {});
   auto var1 = std::make_shared<Var>("var1-reshape");
-  MS_CHECK_TRUE_RET(var1 != nullptr, {});
+  MS_CHECK_TRUE(var1 != nullptr, {});
   auto reshape1 = VectorRef({is_reshape1, hidden_stats_, var1});
   VectorRef inputs, input_cross, tuple2, tuple3, matmul2, tuple4, tuple5;
   if (is_position_bias) {
@@ -198,9 +198,9 @@ VectorRef DecoderLayerFusion::DefinePatternDecoderLayer(bool post_layernorm = tr
     tuple2 = DefineLayerNorm(add2, gamma2_, beta2_, eps2_);
   }
   auto is_reshape2 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReshape), "reshape-decoder2");
-  MS_CHECK_TRUE_RET(is_reshape2 != nullptr, {});
+  MS_CHECK_TRUE(is_reshape2 != nullptr, {});
   auto var2 = std::make_shared<Var>("var2");
-  MS_CHECK_TRUE_RET(var2 != nullptr, {});
+  MS_CHECK_TRUE(var2 != nullptr, {});
   auto reshape2 = VectorRef({is_reshape2, encoder_output_, var2});
   if (is_position_bias) {
     input_cross = VectorRef({is_attention_cross_, tuple2, reshape2, reshape2, weight_attn_q_, weight_attn_kv_,
@@ -219,7 +219,7 @@ VectorRef DecoderLayerFusion::DefinePatternDecoderLayer(bool post_layernorm = tr
     tuple5 = VectorRef({is_tuple5, attention_cross, var_tuple5});
   }
   auto is_add3 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimAddFusion), "is_add3");
-  MS_CHECK_TRUE_RET(is_add2 != nullptr, {});
+  MS_CHECK_TRUE(is_add2 != nullptr, {});
   auto add3 = (post_layernorm) ? VectorRef({is_add3, tuple2, tuple5}) : VectorRef({is_add3, add2, tuple5});
   if (layernorm_fusion) {
     auto layer_norm3 = VectorRef({is_layernorm3_, add3, gamma3_, beta3_});
@@ -230,9 +230,9 @@ VectorRef DecoderLayerFusion::DefinePatternDecoderLayer(bool post_layernorm = tr
     tuple3 = DefineLayerNorm(add3, gamma3_, beta3_, eps3_);
   }
   auto is_matmul1 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimMatMulFusion), "is_matmul1");
-  MS_CHECK_TRUE_RET(is_matmul1 != nullptr, {});
+  MS_CHECK_TRUE(is_matmul1 != nullptr, {});
   auto is_matmul2 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimMatMulFusion), "is_matmul2");
-  MS_CHECK_TRUE_RET(is_matmul2 != nullptr, {});
+  MS_CHECK_TRUE(is_matmul2 != nullptr, {});
   if (!is_position_bias) {
     auto matmul1 = VectorRef({is_matmul1, tuple3, weight_m_, bias_m_});
     auto act = VectorRef({is_act_, matmul1});
@@ -242,14 +242,14 @@ VectorRef DecoderLayerFusion::DefinePatternDecoderLayer(bool post_layernorm = tr
     matmul2 = VectorRef({is_matmul2, matmul1, weight_p_});
   }
   auto is_reshape3 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReshape), "reshape-decoder3");
-  MS_CHECK_TRUE_RET(is_reshape3 != nullptr, {});
+  MS_CHECK_TRUE(is_reshape3 != nullptr, {});
   auto var3 = std::make_shared<Var>("var3");
-  MS_CHECK_TRUE_RET(var3 != nullptr, {});
+  MS_CHECK_TRUE(var3 != nullptr, {});
   auto reshape3 = VectorRef({is_reshape3, matmul2, var3});
   auto is_reshape4 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReshape), "reshape-decoder4");
-  MS_CHECK_TRUE_RET(is_reshape4 != nullptr, {});
+  MS_CHECK_TRUE(is_reshape4 != nullptr, {});
   auto var4 = std::make_shared<Var>("var4");
-  MS_CHECK_TRUE_RET(var4 != nullptr, {});
+  MS_CHECK_TRUE(var4 != nullptr, {});
   auto reshape4 = (post_layernorm) ? VectorRef({is_reshape4, tuple3, var4}) : VectorRef({is_reshape4, add3, var4});
   auto is_add4 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimAddFusion), "is_add4");
   auto add4 = VectorRef({is_add4, reshape4, reshape3});
@@ -301,7 +301,7 @@ bool DecoderLayerFusion::IsActGELU(const FuncGraphPtr &func_graph, const EquivPt
   auto act_input = GetAttribute(func_graph, equiv, is_act_);
   MS_ASSERT(act_input != nullptr);
   auto act_primitive = ops::GetOperator<ops::Activation>(act_input);
-  MS_CHECK_TRUE_RET(act_primitive != nullptr, false);
+  MS_CHECK_TRUE(act_primitive != nullptr, false);
   auto act_primitive_c = act_primitive->GetPrim();
   if (act_primitive_c->GetAttr(ops::kActivationType) == nullptr ||
       act_primitive->get_activation_type() != mindspore::GELU) {
@@ -489,11 +489,11 @@ CNodePtr DecoderLayerFusion::CreateMaskedDecoderLayerFusionNode(const FuncGraphP
   MS_ASSERT(input_shape != nullptr);
   int ffn_hidden_size = (int64_t)input_shape[1];
   auto decoder_layer_prim = CreatePrim(func_graph, equiv, post_layernorm, ffn_hidden_size);
-  MS_CHECK_TRUE_RET(decoder_layer_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(decoder_layer_prim != nullptr, nullptr);
   auto decoder_layer_prim_c = decoder_layer_prim->GetPrim();
-  MS_CHECK_TRUE_RET(decoder_layer_prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(decoder_layer_prim_c != nullptr, nullptr);
   auto value_node = NewValueNode(decoder_layer_prim_c);
-  MS_CHECK_TRUE_RET(value_node != nullptr, nullptr);
+  MS_CHECK_TRUE(value_node != nullptr, nullptr);
   std::vector<AnfNodePtr> new_node_inputs = {value_node, input, gamma1};
   if (is_position_bias_) {
     new_node_inputs.insert(new_node_inputs.end(), {weight_qkv});
@@ -515,9 +515,9 @@ CNodePtr DecoderLayerFusion::CreateMaskedDecoderLayerFusionNode(const FuncGraphP
     if (is_layernorm_) new_node_inputs.insert(new_node_inputs.end(), {gamma4, beta4});
   }
   auto new_node = func_graph->NewCNode(new_node_inputs);
-  MS_CHECK_TRUE_RET(new_node != nullptr, nullptr);
+  MS_CHECK_TRUE(new_node != nullptr, nullptr);
   auto old_node = node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(old_node->abstract() != nullptr, nullptr);
+  MS_CHECK_TRUE(old_node->abstract() != nullptr, nullptr);
   new_node->set_abstract(old_node->abstract()->Clone());
   new_node->set_fullname_with_scope(node->fullname_with_scope() + "/decoder_layer");
   return new_node;

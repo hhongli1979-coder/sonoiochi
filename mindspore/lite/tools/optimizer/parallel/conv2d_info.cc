@@ -103,9 +103,9 @@ int Conv2DInfo::CheckIfSplit() {
   // for n, h, cin, we should checkout it's input whether bigger than split total ratio
   if (split_mode_ != SplitCOUT) {
     auto input_node_abstract = GetCNodeInputAbstract(cnode_, 1);
-    MS_CHECK_TRUE_RET(input_node_abstract != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(input_node_abstract != nullptr, RET_ERROR);
     auto weight_node_abstract = GetCNodeInputAbstract(cnode_, kInputIndexTwo);
-    MS_CHECK_TRUE_RET(weight_node_abstract != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(weight_node_abstract != nullptr, RET_ERROR);
     if (!utils::isa<abstract::AbstractTensorPtr>(input_node_abstract)) {
       MS_LOG(ERROR) << "conv_input_abstract of should be abstract tensor";
       return RET_ERROR;
@@ -116,11 +116,11 @@ int Conv2DInfo::CheckIfSplit() {
     }
     auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(input_node_abstract);
     MS_CHECK_TRUE_MSG(abstract_tensor != nullptr, RET_ERROR, "Cast to abstract tensor failed!");
-    MS_CHECK_TRUE_RET(abstract_tensor->shape() != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(abstract_tensor->shape() != nullptr, RET_ERROR);
     input_shape = abstract_tensor->shape()->shape();
     abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(weight_node_abstract);
     MS_CHECK_TRUE_MSG(abstract_tensor != nullptr, RET_ERROR, "Cast to abstract tensor failed!");
-    MS_CHECK_TRUE_RET(abstract_tensor->shape() != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(abstract_tensor->shape() != nullptr, RET_ERROR);
     weight_shape = abstract_tensor->shape()->shape();
     int total_ratio = 0;
     total_ratio = std::accumulate(splits_.begin(), splits_.end(), total_ratio);
@@ -161,9 +161,9 @@ AnfNodePtr Conv2DInfo::CreateOutputsOfSplit(const CNodePtr &orig_node, size_t in
   MS_ASSERT(conv_prim != nullptr);
   // prim of split
   auto split_prim = std::make_shared<ops::SplitWithOverlap>();
-  MS_CHECK_TRUE_RET(split_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(split_prim != nullptr, nullptr);
   auto split_prim_c = split_prim->GetPrim();
-  MS_CHECK_TRUE_RET(split_prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(split_prim_c != nullptr, nullptr);
   std::vector<int64_t> new_splits = splits;
   if (split_mode_ == SplitH) {
     split_prim->set_extend_top(std::vector<int64_t>(split_num, 0));
@@ -175,7 +175,7 @@ AnfNodePtr Conv2DInfo::CreateOutputsOfSplit(const CNodePtr &orig_node, size_t in
     bottom_vector[split_num - 1] = 0;
     split_prim->set_extend_bottom(bottom_vector);
     MS_CHECK_GE(conv_prim->get_pad_list().size(), 1, nullptr);
-    MS_CHECK_TRUE_RET(input_shape.size() == DIMENSION_4D, nullptr);
+    MS_CHECK_TRUE(input_shape.size() == DIMENSION_4D, nullptr);
     if (!UpdateRatioWithPadStride(new_splits.data(), new_splits.size(), split_num, input_shape[split_dim])) {
       MS_LOG(ERROR) << "UpdateRatioWithPadStride failed";
       return nullptr;
@@ -218,15 +218,15 @@ int Conv2DInfo::CheckConv2DPrimitiveType() {
   }
   auto prim = GetValueNode<PrimitivePtr>(cnode_->input(kAnfPrimitiveIndex));
   MS_ASSERT(prim != nullptr);
-  MS_CHECK_TRUE_RET(prim->GetAttr(ops::kPad) != nullptr, RET_ERROR);
-  MS_CHECK_TRUE_RET(prim->GetAttr(ops::kInChannel) != nullptr, RET_ERROR);
-  MS_CHECK_TRUE_RET(prim->GetAttr(ops::kOutChannel) != nullptr, RET_ERROR);
-  MS_CHECK_TRUE_RET(prim->GetAttr(ops::kDilation) != nullptr, RET_ERROR);
-  MS_CHECK_TRUE_RET(prim->GetAttr(ops::kFormat) != nullptr, RET_ERROR);
-  MS_CHECK_TRUE_RET(prim->GetAttr(ops::kGroup) != nullptr, RET_ERROR);
-  MS_CHECK_TRUE_RET(prim->GetAttr(ops::kKernelSize) != nullptr, RET_ERROR);
-  MS_CHECK_TRUE_RET(prim->GetAttr(ops::kStride) != nullptr, RET_ERROR);
-  MS_CHECK_TRUE_RET(prim->GetAttr(ops::kActivationType) != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prim->GetAttr(ops::kPad) != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prim->GetAttr(ops::kInChannel) != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prim->GetAttr(ops::kOutChannel) != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prim->GetAttr(ops::kDilation) != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prim->GetAttr(ops::kFormat) != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prim->GetAttr(ops::kGroup) != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prim->GetAttr(ops::kKernelSize) != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prim->GetAttr(ops::kStride) != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prim->GetAttr(ops::kActivationType) != nullptr, RET_ERROR);
   return RET_OK;
 }
 
@@ -271,7 +271,7 @@ int Conv2DInfo::InferParallelCNodes() {
 std::shared_ptr<ops::Conv2DFusion> Conv2DInfo::GetNewConvPrimitive(const api::SharedPtr<ops::Conv2DFusion> &conv_prim,
                                                                    size_t dev_index, int cin_sum, int cout_sum) {
   auto prim = std::make_shared<ops::Conv2DFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_pad(conv_prim->get_pad());
   prim->set_pad_mode(PAD);
   prim->set_in_channel(conv_prim->get_in_channel());
@@ -300,7 +300,7 @@ std::shared_ptr<ops::Conv2DFusion> Conv2DInfo::GetNewConvPrimitive(const api::Sh
     } break;
     case SplitCIN: {
       auto in_channel = prim->get_in_channel();
-      MS_CHECK_TRUE_RET(cin_sum != 0, nullptr);
+      MS_CHECK_TRUE(cin_sum != 0, nullptr);
       MS_CHECK_INT_MUL_NOT_OVERFLOW(in_channel, strategys[0][kAxisCIn][0], nullptr);
       if (dev_index == 0) {
         prim->set_in_channel(in_channel * strategys[0][kAxisCIn][0] / cin_sum);
@@ -310,7 +310,7 @@ std::shared_ptr<ops::Conv2DFusion> Conv2DInfo::GetNewConvPrimitive(const api::Sh
     } break;
     case SplitCOUT: {
       auto out_channel = prim->get_out_channel();
-      MS_CHECK_TRUE_RET(cout_sum != 0, nullptr);
+      MS_CHECK_TRUE(cout_sum != 0, nullptr);
       MS_CHECK_INT_MUL_NOT_OVERFLOW(out_channel, strategys[1][kAxisCOut][0], nullptr);
       if (dev_index == 0) {
         prim->set_out_channel(out_channel * strategys[1][kAxisCOut][0] / cout_sum);
@@ -349,7 +349,7 @@ int Conv2DInfo::ConstructOutputCNodes(const api::SharedPtr<ops::Conv2DFusion> &c
       return RET_ERROR;
     }
     auto prim_c = prim->GetPrim();
-    MS_CHECK_TRUE_RET(prim_c != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(prim_c != nullptr, RET_ERROR);
     std::vector<AnfNodePtr> conv_inputs;
     // if split Cout, feature will not be splited
     if (split_mode_ == SplitCOUT) {

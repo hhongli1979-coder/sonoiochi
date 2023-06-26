@@ -34,7 +34,7 @@ bool NNAPIReduce::IsSupport() {
 
 int NNAPIReduce::InitParams() {
   auto reduce = op_primitive_->value_as_ReduceFusion();
-  MS_CHECK_TRUE_RET(reduce != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(reduce != nullptr, RET_ERROR);
   mode_ = reduce->mode();
   keep_dims_ = reduce->keep_dims();
   return RET_OK;

@@ -133,7 +133,7 @@ const AnfNodePtr ConvTransformFusion::Process(const FuncGraphPtr &func_graph, co
 
   auto pre_node = transform_node->input(1);
   auto conv_node = pre_node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(conv_node != nullptr, nullptr);
+  MS_CHECK_TRUE(conv_node != nullptr, nullptr);
   if (!CheckCanFused(func_graph, conv_node)) {
     return nullptr;
   }
@@ -179,9 +179,9 @@ const AnfNodePtr ConvTransformFusion::Process(const FuncGraphPtr &func_graph, co
 
 bool ConvTransformFusion::AdjustActivationType(const CNodePtr &conv_node, const CNodePtr &transform_node) const {
   MS_ASSERT(conv_node != nullptr && transform_node != nullptr);
-  MS_CHECK_TRUE_RET(transform_node->input(0) != nullptr, false);
+  MS_CHECK_TRUE(transform_node->input(0) != nullptr, false);
   auto trans_prim = GetValueNode<PrimitivePtr>(transform_node->input(0));
-  MS_CHECK_TRUE_RET(trans_prim != nullptr, false);
+  MS_CHECK_TRUE(trans_prim != nullptr, false);
   auto trans_act_ptr = trans_prim->GetAttr(ops::kActivationType);
   if (trans_act_ptr == nullptr || GetValue<int64_t>(trans_act_ptr) == ActivationType::NO_ACTIVATION) {
     return true;
@@ -191,9 +191,9 @@ bool ConvTransformFusion::AdjustActivationType(const CNodePtr &conv_node, const 
   if (trans_act != ActivationType::RELU && trans_act != ActivationType::RELU6) {
     return false;
   }
-  MS_CHECK_TRUE_RET(conv_node->input(0) != nullptr, false);
+  MS_CHECK_TRUE(conv_node->input(0) != nullptr, false);
   auto conv_prim = GetValueNode<PrimitivePtr>(conv_node->input(0));
-  MS_CHECK_TRUE_RET(conv_prim != nullptr, false);
+  MS_CHECK_TRUE(conv_prim != nullptr, false);
   (void)conv_prim->AddAttr(ops::kActivationType, MakeValue(trans_act));
   return true;
 }
@@ -242,7 +242,7 @@ int ConvTransformFusion::GenNewConvTensor(const FuncGraphPtr &func_graph, const 
     MS_LOG(ERROR) << "conv node:" << conv_node->DebugString() << "inputs size must 3 or 4";
     return lite::RET_ERROR;
   }
-  MS_CHECK_TRUE_RET(conv_weight_node != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(conv_weight_node != nullptr, lite::RET_ERROR);
   if (!conv_weight_node->isa<Parameter>()) {
     MS_LOG(ERROR) << "scale weight node not parameter node";
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_INVALID_OP_ATTR);
@@ -329,7 +329,7 @@ int ConvTransformFusion::CalNewWeightTensor(const CNodePtr &conv_node, const ten
     return lite::RET_ERROR;
   }
   auto weight_shape_size = weight_tensor->DataSize();
-  MS_CHECK_TRUE_RET(weight_shape_size > 0, lite::RET_ERROR);
+  MS_CHECK_TRUE(weight_shape_size > 0, lite::RET_ERROR);
   auto tmp_weight_data = new (std::nothrow) float[weight_shape_size];
   if (tmp_weight_data == nullptr) {
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_MEMORY_FAILED);
@@ -426,7 +426,7 @@ bool ConvTransformFusion::CheckCanFused(const FuncGraphPtr &func_graph, const CN
   auto quant_attr = conv_prim->GetAttr("quant_params");
   if (quant_attr != nullptr) {
     auto quant_param_holder = quant_attr->cast<lite::QuantParamHolderPtr>();
-    MS_CHECK_TRUE_RET(quant_param_holder != nullptr, false);
+    MS_CHECK_TRUE(quant_param_holder != nullptr, false);
     auto quant_params = quant_param_holder->get_input_quant_params();
     bool is_quant = std::any_of(quant_params.begin(), quant_params.end(), [](std::vector<schema::QuantParamT> &params) {
       return !params.empty() && params.front().inited;

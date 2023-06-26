@@ -73,7 +73,7 @@ bool ActivationFusion::Run(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
   auto node_list = TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
-    MS_CHECK_TRUE_RET(node != nullptr, false);
+    MS_CHECK_TRUE(node != nullptr, false);
     if (!utils::isa<CNode>(node)) {
       continue;
     }
@@ -81,7 +81,7 @@ bool ActivationFusion::Run(const FuncGraphPtr &func_graph) {
     if (!CheckPrimitiveType(node, prim::kPrimActivation)) {
       continue;
     }
-    MS_CHECK_TRUE_RET(cnode->size() == kInputSizeTwo, false);
+    MS_CHECK_TRUE(cnode->size() == kInputSizeTwo, false);
     if (!CheckPrimitiveType(cnode->input(SECOND_INPUT), prim::kPrimActivation)) {
       continue;
     }
@@ -89,7 +89,7 @@ bool ActivationFusion::Run(const FuncGraphPtr &func_graph) {
       return false;
     }
     auto pre_act_cnode = cnode->input(SECOND_INPUT)->cast<CNodePtr>();
-    MS_CHECK_TRUE_RET(pre_act_cnode != nullptr, false);
+    MS_CHECK_TRUE(pre_act_cnode != nullptr, false);
     if (IsMultiOutputTensors(func_graph, pre_act_cnode)) {
       MS_LOG(WARNING) << "activation node is used as input by multiple cnodes, Fusion failed! ,name:"
                       << pre_act_cnode->fullname_with_scope();
@@ -101,7 +101,7 @@ bool ActivationFusion::Run(const FuncGraphPtr &func_graph) {
     }
     auto manager = func_graph->manager();
     MS_ASSERT(manager != nullptr);
-    MS_CHECK_TRUE_RET(pre_act_cnode->size() == kInputSizeTwo, false);
+    MS_CHECK_TRUE(pre_act_cnode->size() == kInputSizeTwo, false);
     auto pre_node = pre_act_cnode->input(SECOND_INPUT);
     (void)manager->Replace(pre_act_cnode, pre_node);
   }

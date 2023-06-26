@@ -171,7 +171,7 @@ STATUS PackWeight::ReplaceOriginTensorData(const void *model_buf, std::vector<Te
 
 void *PackWeight::GetPackData(const void *tensor_data, const size_t size, bool *is_packed) {
   std::lock_guard<std::mutex> lock(mtx_weight_);
-  MS_CHECK_TRUE_RET(tensor_data != nullptr, nullptr);
+  MS_CHECK_TRUE(tensor_data != nullptr, nullptr);
   for (auto &numa_item : model_weights_) {
     for (auto &item : numa_item.second) {
       auto &model_weight = item.second;
@@ -202,11 +202,11 @@ void *PackWeight::GetPackData(const void *tensor_data, const size_t size, bool *
 }
 
 void PackWeight::FreePackedWeight(ModelConstWeight *weight) {
-  MS_CHECK_TRUE_RET_VOID(weight != nullptr);
+  MS_CHECK_TRUE_RETURN_VOID(weight != nullptr);
   for (auto &origin_and_packed_pair : weight->origin_and_packed_pair) {
     auto &packed_data = origin_and_packed_pair.second;
     auto allocator = weight->allocator;
-    MS_CHECK_TRUE_RET_VOID(allocator != nullptr);
+    MS_CHECK_TRUE_RETURN_VOID(allocator != nullptr);
     if (packed_data != nullptr) {
       allocator->Free(packed_data);
       packed_data = nullptr;
@@ -216,11 +216,11 @@ void PackWeight::FreePackedWeight(ModelConstWeight *weight) {
 }
 
 void PackWeight::FreeTensorData(ModelConstWeight *weight) {
-  MS_CHECK_TRUE_RET_VOID(weight != nullptr);
+  MS_CHECK_TRUE_RETURN_VOID(weight != nullptr);
   for (auto &tensor_data : weight->tensors_data) {
     auto &data = tensor_data.second;
     auto allocator = weight->allocator;
-    MS_CHECK_TRUE_RET_VOID(allocator != nullptr);
+    MS_CHECK_TRUE_RETURN_VOID(allocator != nullptr);
     if (data != nullptr) {
       allocator->Free(data);
       data = nullptr;
@@ -230,10 +230,10 @@ void PackWeight::FreeTensorData(ModelConstWeight *weight) {
 }
 
 void PackWeight::FreeFp16ToFp32Data(ModelConstWeight *weight) {
-  MS_CHECK_TRUE_RET_VOID(weight != nullptr);
+  MS_CHECK_TRUE_RETURN_VOID(weight != nullptr);
   for (auto &data : weight->fp16_fp32_data) {
     auto allocator = weight->allocator;
-    MS_CHECK_TRUE_RET_VOID(allocator != nullptr);
+    MS_CHECK_TRUE_RETURN_VOID(allocator != nullptr);
     if (data != nullptr) {
       allocator->Free(data);
     }

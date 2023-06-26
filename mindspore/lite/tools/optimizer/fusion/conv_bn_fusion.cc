@@ -35,15 +35,15 @@ bool IsBatchNode(const BaseRef &n) {
 }  // namespace
 const BaseRef ConvBatchNormFusion::DefinePattern() const {
   auto is_conv = std::make_shared<CondVar>(IsConvNode);
-  MS_CHECK_TRUE_RET(is_conv != nullptr, {});
+  MS_CHECK_TRUE(is_conv != nullptr, {});
   auto is_bn = std::make_shared<CondVar>(IsBatchNode);
-  MS_CHECK_TRUE_RET(is_bn != nullptr, nullptr);
+  MS_CHECK_TRUE(is_bn != nullptr, nullptr);
   auto is_param_bn_mean = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_param_bn_mean != nullptr, nullptr);
+  MS_CHECK_TRUE(is_param_bn_mean != nullptr, nullptr);
   auto is_param_bn_var = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_param_bn_var != nullptr, nullptr);
+  MS_CHECK_TRUE(is_param_bn_var != nullptr, nullptr);
   auto is_seq_var = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var != nullptr, nullptr);
+  MS_CHECK_TRUE(is_seq_var != nullptr, nullptr);
   return VectorRef({is_bn, is_conv, is_param_bn_mean, is_param_bn_var, is_seq_var});
 }
 

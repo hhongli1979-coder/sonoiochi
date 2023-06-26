@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 PrimitiveCPtr OnnxRandomNormalParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::RandomNormal>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     if (onnx_node_attr.name() == "dtype") {
       auto onnx_dtype = static_cast<onnx::TensorProto_DataType>(onnx_node_attr.i());

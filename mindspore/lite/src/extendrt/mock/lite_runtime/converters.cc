@@ -119,7 +119,7 @@ std::shared_ptr<lite::InnerContext> ContextUtils::Convert(Context *context) {
   inner_context->device_list_.clear();
   Status ret = kLiteError;
   for (auto &device : device_list) {
-    MS_CHECK_TRUE_RET(device != nullptr, nullptr);
+    MS_CHECK_TRUE(device != nullptr, nullptr);
     if (device->GetDeviceType() == kCPU) {
       auto cpu_context = device->Cast<CPUDeviceInfo>();
       if (cpu_context->GetAllocator() == nullptr) {

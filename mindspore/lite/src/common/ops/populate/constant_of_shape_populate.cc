@@ -21,12 +21,12 @@ using mindspore::schema::PrimitiveType_ConstantOfShape;
 namespace mindspore {
 namespace lite {
 OpParameter *PopulateConstantOfShapeParameter(const void *prim) {
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto attr = primitive->value_as_ConstantOfShape();
-  MS_CHECK_TRUE_RET(attr != nullptr, nullptr);
+  MS_CHECK_TRUE(attr != nullptr, nullptr);
   auto value = attr->value();
-  MS_CHECK_TRUE_RET(value != nullptr, nullptr);
+  MS_CHECK_TRUE(value != nullptr, nullptr);
   auto val = std::vector<float>(value->begin(), value->end());
   if (val.empty() || val.size() > 1) {
     MS_LOG(ERROR) << "The value of constant of shape is empty or more than 1.";

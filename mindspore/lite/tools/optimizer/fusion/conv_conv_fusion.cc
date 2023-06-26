@@ -129,7 +129,7 @@ STATUS GenNewConvWeight(const ParameterPtr &down_weight_node, const ParameterPtr
   MS_ASSERT(up_weight_param != nullptr);
   MS_ASSERT(up_weight_param->data_c() != nullptr);
   auto up_weight_shape = up_weight_param->shape();
-  MS_CHECK_TRUE_RET(up_weight_shape.size() == kInputSizeFour, lite::RET_ERROR);
+  MS_CHECK_TRUE(up_weight_shape.size() == kInputSizeFour, lite::RET_ERROR);
   auto up_weight_data = static_cast<float *>(up_weight_param->data_c());
   auto down_weight_data = static_cast<float *>(down_weight_param->data_c());
   int cout0 = up_weight_shape[0];
@@ -178,7 +178,7 @@ STATUS ReplaceParametersAndNodes(const FuncGraphPtr &func_graph, const CNodePtr 
   auto down_weight_parameter = down_conv_cnode->input(kConvWeightIndex)->cast<ParameterPtr>();
   auto up_weight_parameter = up_conv_cnode->input(kConvWeightIndex)->cast<ParameterPtr>();
   auto new_weight_paramter = func_graph->add_parameter();
-  MS_CHECK_TRUE_RET(new_weight_paramter != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(new_weight_paramter != nullptr, lite::RET_ERROR);
   if (GenNewConvWeight(down_weight_parameter, up_weight_parameter, new_weight_paramter) != RET_OK) {
     MS_LOG(ERROR) << "GenNewConvWeight failed.";
     return lite::RET_ERROR;
@@ -193,7 +193,7 @@ STATUS ReplaceParametersAndNodes(const FuncGraphPtr &func_graph, const CNodePtr 
     }
     auto up_bias_parameter = up_conv_cnode->input(kConvBiasIndex)->cast<ParameterPtr>();
     new_bias_parameter = func_graph->add_parameter();
-    MS_CHECK_TRUE_RET(new_bias_parameter != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(new_bias_parameter != nullptr, lite::RET_ERROR);
     if (GenNewConvBias(down_bias_parameter, down_weight_parameter, up_bias_parameter, new_bias_parameter) != RET_OK) {
       MS_LOG(ERROR) << "GenNewConvBias failed.";
       return lite::RET_ERROR;
@@ -237,13 +237,13 @@ bool IsPrimitiveProper(const CNodePtr &up_conv_cnode, const CNodePtr &down_conv_
 
 const BaseRef ConvConvFusion::DefinePattern() const {
   auto is_conv_down = std::make_shared<CondVar>(IsCommonConvNode);
-  MS_CHECK_TRUE_RET(is_conv_down != nullptr, {});
+  MS_CHECK_TRUE(is_conv_down != nullptr, {});
   auto is_conv_up = std::make_shared<CondVar>(IsCommonConvNode);
-  MS_CHECK_TRUE_RET(is_conv_up != nullptr, {});
+  MS_CHECK_TRUE(is_conv_up != nullptr, {});
   auto is_param = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_param != nullptr, {});
+  MS_CHECK_TRUE(is_param != nullptr, {});
   auto is_seq_var = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var != nullptr, {});
+  MS_CHECK_TRUE(is_seq_var != nullptr, {});
   return VectorRef({is_conv_down, is_conv_up, is_param, is_seq_var});
 }
 
@@ -296,13 +296,13 @@ const AnfNodePtr ConvConvFusion::Process(const FuncGraphPtr &func_graph, const A
     return nullptr;
   }
   auto down_conv_cnode = node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(down_conv_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(down_conv_cnode != nullptr, nullptr);
   if (down_conv_cnode->inputs().size() != kConvWithBiasLen && down_conv_cnode->inputs().size() != kConvNoBiasLen) {
     MS_LOG(WARNING) << "conv node inputs error ,name:" << down_conv_cnode->fullname_with_scope();
     return nullptr;
   }
   auto up_conv_cnode = down_conv_cnode->input(1)->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(up_conv_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(up_conv_cnode != nullptr, nullptr);
   if (up_conv_cnode->inputs().size() != kConvWithBiasLen && up_conv_cnode->inputs().size() != kConvNoBiasLen) {
     MS_LOG(WARNING) << "conv node inputs error ,name:" << up_conv_cnode->fullname_with_scope();
     return nullptr;

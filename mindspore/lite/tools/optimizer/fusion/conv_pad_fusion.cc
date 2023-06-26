@@ -168,7 +168,7 @@ bool IsPrimitiveProper(const CNodePtr &pad_cnode) {
     }
     lite::DataInfo data_info;
     auto ret = lite::FetchConstData(pad_cnode, kInputIndexThree, converter::kFmkTypeMs, &data_info, false);
-    MS_CHECK_TRUE_RET(ret == lite::RET_OK, lite::RET_ERROR);
+    MS_CHECK_TRUE(ret == lite::RET_OK, lite::RET_ERROR);
     if (data_info.data_ptr_ == nullptr) {
       return false;
     }
@@ -187,31 +187,31 @@ bool IsPrimitiveProper(const CNodePtr &pad_cnode) {
 
 VectorRef ConvPadFusion::DefinePadConvPattern() const {
   auto is_pad = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimPadFusion>);
-  MS_CHECK_TRUE_RET(is_pad != nullptr, {});
+  MS_CHECK_TRUE(is_pad != nullptr, {});
   auto is_conv = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimConv2DFusion>);
-  MS_CHECK_TRUE_RET(is_conv != nullptr, {});
+  MS_CHECK_TRUE(is_conv != nullptr, {});
   auto is_param = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_param != nullptr, {});
+  MS_CHECK_TRUE(is_param != nullptr, {});
   auto is_seq_var = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var != nullptr, {});
+  MS_CHECK_TRUE(is_seq_var != nullptr, {});
   return VectorRef({is_conv, is_pad, is_param, is_seq_var});
 }
 
 VectorRef ConvPadFusion::DefinePadTransposeConvPattern() const {
   auto is_pad = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimPadFusion>);
-  MS_CHECK_TRUE_RET(is_pad != nullptr, {});
+  MS_CHECK_TRUE(is_pad != nullptr, {});
   auto is_transpose = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
-  MS_CHECK_TRUE_RET(is_transpose != nullptr, {});
+  MS_CHECK_TRUE(is_transpose != nullptr, {});
   auto is_param_perm = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_param_perm != nullptr, {});
+  MS_CHECK_TRUE(is_param_perm != nullptr, {});
   VectorRef transpose_conv_ref = VectorRef({is_transpose, is_pad, is_param_perm});
 
   auto is_conv = std::make_shared<CondVar>(IsConvNode);
-  MS_CHECK_TRUE_RET(is_conv != nullptr, {});
+  MS_CHECK_TRUE(is_conv != nullptr, {});
   auto is_param_weight = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_param_weight != nullptr, {});
+  MS_CHECK_TRUE(is_param_weight != nullptr, {});
   auto is_seq_var = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var != nullptr, {});
+  MS_CHECK_TRUE(is_seq_var != nullptr, {});
   VectorRef trans_conv_ref = VectorRef({is_conv, transpose_conv_ref, is_param_weight, is_seq_var});
   return trans_conv_ref;
 }
@@ -231,7 +231,7 @@ AnfNodePtr ConvPadFusion::Process(const std::string &pattern_name, const FuncGra
   }
 
   auto conv_cnode = node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(conv_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(conv_cnode != nullptr, nullptr);
   if (IsMarkedTrainOp(conv_cnode)) {
     return nullptr;
   }
@@ -242,7 +242,7 @@ AnfNodePtr ConvPadFusion::Process(const std::string &pattern_name, const FuncGra
   CNodePtr pad_cnode = nullptr;
   if (pattern_name == "PadTransposeConvPatternName") {
     auto transpose_cnode = conv_cnode->input(1)->cast<CNodePtr>();
-    MS_CHECK_TRUE_RET(transpose_cnode != nullptr, nullptr);
+    MS_CHECK_TRUE(transpose_cnode != nullptr, nullptr);
     if (IsMarkedTrainOp(transpose_cnode)) {
       return nullptr;
     }
@@ -259,7 +259,7 @@ AnfNodePtr ConvPadFusion::Process(const std::string &pattern_name, const FuncGra
       return nullptr;
     }
   }
-  MS_CHECK_TRUE_RET(pad_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(pad_cnode != nullptr, nullptr);
 
   if (IsMultiOutputTensors(func_graph, pad_cnode)) {
     MS_LOG(INFO) << "pad node is used as input by multiple cnodes, Fusion failed! ,name:"

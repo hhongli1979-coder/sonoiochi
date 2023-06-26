@@ -23,7 +23,7 @@ namespace mindspore {
 namespace lite {
 PrimitiveCPtr CaffeArgMaxParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
   auto prim = std::make_unique<ops::ArgMaxFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_keep_dims(true);
   prim->set_out_max_value(false);
   prim->set_top_k(1);

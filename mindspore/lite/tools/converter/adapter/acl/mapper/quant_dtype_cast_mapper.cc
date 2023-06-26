@@ -50,7 +50,7 @@ STATUS QuantDTypeCastMapper::Mapper(const CNodePtr &cnode) {
       return lite::RET_ERROR;
     }
     auto quant_param = quant::ConvertQuantizationParamToQuantParamT(quantization_param_list.front());
-    MS_CHECK_TRUE_RET(!quant_param.empty(), RET_ERROR);
+    MS_CHECK_TRUE(!quant_param.empty(), RET_ERROR);
     dst_prim = std::make_shared<acl::Quant>();
     CHECK_NULL_RETURN(dst_prim);
     dst_prim->AddAttr("scale", MakeValue(static_cast<float>(quant_param.front().scale)));
