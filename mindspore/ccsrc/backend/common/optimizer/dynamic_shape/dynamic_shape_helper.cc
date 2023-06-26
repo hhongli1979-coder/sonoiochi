@@ -34,6 +34,7 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
 #include "runtime/profiler/profiler.h"
+#include "utils/timing.h"
 
 namespace mindspore {
 namespace opt::dynamic_shape {
@@ -415,6 +416,7 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
     }
 
     if (depend_list.find(i) != depend_list.end()) {
+      MS_LOG(INFO) << "Find infer Depend, node: " << cnode->fullname_with_scope() << ", input_idx: " << i;
       auto depended_value = GetDependValueTensor(cnode, i, input_node_with_index, skip_nop_node, args);
       auto ret2 = depend_tensor_map->try_emplace(i, depended_value);
       if (!ret2.second) {
@@ -500,6 +502,7 @@ AnfNodePtr GenInitNode(const AnfNodePtr &node) {
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   AnfUtils::CustomActorCallback actor_func = [kernel_mod, cnode](void *) {
+    auto t1 = CTiming::GetInstance().Now();
     auto args = cnode->user_data<kernel::KernelArgs>();
     if (args == nullptr) {
       args = std::make_shared<kernel::KernelArgs>();
@@ -508,6 +511,8 @@ AnfNodePtr GenInitNode(const AnfNodePtr &node) {
         static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
       MS_LOG(EXCEPTION) << "Node " << cnode->fullname_with_scope() << " Resize failed.";
     }
+    auto t2 = CTiming::GetInstance().Now();
+    CTiming::GetInstance().Record("ResizeOp", cnode->fullname_with_scope(), t1, t2);
   };
 
   auto init_node = AnfUtils::NewInitActorNode(actor_func, cnode);
@@ -516,6 +521,7 @@ AnfNodePtr GenInitNode(const AnfNodePtr &node) {
 }
 
 void InferOp(const CNodePtr &cnode, void *args) {
+  auto t1 = CTiming::GetInstance().Now();
   MS_EXCEPTION_IF_NULL(cnode);
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
   MS_EXCEPTION_IF_NULL(kernel_mod);
@@ -532,6 +538,9 @@ void InferOp(const CNodePtr &cnode, void *args) {
   } else {
     kernel::SetArgsToCNode(cnode, kernel_args);
   }
+
+  auto t2 = CTiming::GetInstance().Now();
+  CTiming::GetInstance().Record("InferOp", cnode->fullname_with_scope(), t1, t2);
 }
 
 void InferShape(std::map<uint32_t, tensor::TensorPtr> *depend_tensor_map,

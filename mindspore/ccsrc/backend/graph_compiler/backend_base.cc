@@ -37,6 +37,7 @@
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/ps_context.h"
 #endif
+#include "utils/timing.h"
 
 namespace mindspore {
 namespace compile {
@@ -759,6 +760,7 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   AnfUtils::OpenAbstractLock();
 
   MS_LOG(INFO) << "Status record: start run actor: " << actor_info;
+  CTiming::GetInstance().IncRound();
   // Fetch the graph compiler info.
   const auto &graph_iter = actor_to_graph_compiler_info_.find(actor_info);
   if (graph_iter == actor_to_graph_compiler_info_.end()) {

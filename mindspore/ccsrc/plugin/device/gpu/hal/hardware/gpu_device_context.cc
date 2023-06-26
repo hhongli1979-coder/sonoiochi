@@ -760,6 +760,18 @@ bool GPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<A
     return false;
   }
 
+  auto sync_stream = getenv("FORCE_SYNC_STREAM");
+  if (sync_stream != nullptr) {
+    res_manager_->SyncAllStreams();
+  }
+
+  // Sync running.
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if ((ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) &&
+      ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) && !res_manager_->SyncAllStreams()) {
+    return false;
+  }
   return ret;
 }
 #ifndef ENABLE_SECURITY
