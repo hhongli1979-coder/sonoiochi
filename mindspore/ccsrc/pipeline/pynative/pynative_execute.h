@@ -84,10 +84,13 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
 
  private:
   PyNativeExecutor() = default;
+  static void BindNumaNode();
   static std::shared_ptr<PyNativeExecutor> executor_;
   static std::mutex instance_lock_;
   static ForwardExecutorPtr forward_executor_;
   static GradExecutorPtr grad_executor_;
+  // numa library handle
+  inline static std::shared_ptr<void> numa_handle_{};
 };
 }  // namespace mindspore::pynative
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_PYNATIVE_EXECUTE_H_
