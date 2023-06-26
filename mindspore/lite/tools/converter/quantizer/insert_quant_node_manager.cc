@@ -1023,50 +1023,6 @@ ValueNodePtr InsertQuantNodeManager::NewQuantCastPrimitive(int src_type, int dst
     MS_LOG(WARNING) << "New quant cast node's output quant param is empty, input node: "
                     << input_node->fullname_with_scope();
   }
-
-  // Set quant param to input node, if input cnode has no quant param.
-  if (!input_quant_params.empty()) {
-    if (cast_node_type == kQuant) {
-      if (IsGraphInput(input_node)) {
-        // Copy input quant param into new cast cnode primitive
-        auto quantization_ptr = quant::ConvertQuantParamTToQuantizationParam(input_quant_params);
-        MS_CHECK_TRUE_MSG(quantization_ptr != nullptr, nullptr, "quantization_ptr is nullptr.");
-        prim->AddAttr(quant::kGraphInputQuantParam, quantization_ptr);
-      } else if (input_node->isa<mindspore::CNode>()) {
-        // Copy input quant param into input cnode
-        auto input_cnode = input_node->cast<mindspore::CNodePtr>();
-        auto input_primitive = GetValueNode<PrimitivePtr>(input_cnode->input(0));
-        MS_CHECK_TRUE_MSG(input_primitive != nullptr, nullptr, "Primitive is nullptr.");
-        if (!input_primitive->HasAttr(quant::kQuantParam)) {
-          std::vector<ValuePtr> quantization_list;
-          auto quantization_ptr = ConvertQuantParamTToQuantizationParam(input_quant_params);
-          MS_CHECK_TRUE_MSG(quantization_ptr != nullptr, nullptr, "quantization_ptr is nullptr.");
-          quantization_list.push_back(quantization_ptr);
-          input_primitive->AddAttr(quant::kQuantParam, std::make_unique<ValueList>(quantization_list));
-        }
-      }
-    } else if (cast_node_type == kDeQuant) {
-      // Copy input quant param into cnode
-      if (input_node->isa<mindspore::CNode>()) {
-        auto input_cnode = input_node->cast<mindspore::CNodePtr>();
-        auto input_primitive = GetValueNode<PrimitivePtr>(input_cnode->input(0));
-        MS_CHECK_TRUE_MSG(input_primitive != nullptr, nullptr, "Primitive is nullptr.");
-        if (!input_primitive->HasAttr(quant::kQuantParam)) {
-          std::vector<ValuePtr> quantization_list;
-          auto quantization_ptr = ConvertQuantParamTToQuantizationParam(input_quant_params);
-          MS_CHECK_TRUE_MSG(quantization_ptr != nullptr, nullptr, "quantization_ptr is nullptr.");
-          quantization_list.push_back(quantization_ptr);
-          input_primitive->AddAttr(quant::kQuantParam, std::make_unique<ValueList>(quantization_list));
-        }
-      } else {
-        MS_LOG(WARNING) << "New quant cast node kDeQuant, but input node is Not A CNode, input node: "
-                        << input_node->fullname_with_scope();
-      }
-    }
-  } else {
-    MS_LOG(WARNING) << "New quant cast node's input quant param is empty, input node: "
-                    << input_node->fullname_with_scope();
-  }
   return NewValueNode(prim);
 }
 
