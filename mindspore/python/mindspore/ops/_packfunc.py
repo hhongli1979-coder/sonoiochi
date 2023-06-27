@@ -71,7 +71,7 @@ class PackFunc(Primitive):
         self.add_prim_attr("is_pynative_mode", is_pynative_mode)
 
     def __call__(self, *args, **kwargs):
-        if _RunOpHook.current and _RunOpHook.current.hook is PackFunc._trace_run_op:
+        if _RunOpHook.in_hook(PackFunc._trace_run_op):
             return self.func(*args, **kwargs)
         self.kwargs = kwargs
         return super().__call__(*args)

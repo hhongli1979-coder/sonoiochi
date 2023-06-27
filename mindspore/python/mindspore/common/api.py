@@ -48,6 +48,8 @@ from mindspore._checkparam import is_stub_tensor
 from mindspore.common._utils import is_shape_unknown
 from mindspore.common.mutable import mutable
 from mindspore.common._register_for_adapter import ms_adapter_registry
+from mindspore.ops.primitive import _RunOpHook
+
 
 # Store jit function compiled cache.
 jit_compile_cache = {}
@@ -510,6 +512,9 @@ class _MindsporeFunctionExecutor:
     @_wrap_func
     def __call__(self, *args, **kwargs):
         init_pipeline()
+        if _RunOpHook.in_hook(ms.ops._packfunc._trace_run_op):
+            logger.warning(f"It's not support 'jit' decorator when using 'pack' decorator.")
+            return self.fn(*args, **kwargs)
         if os.getenv("MS_JIT") == '0':
             return self.fn(*args, **kwargs)
 
