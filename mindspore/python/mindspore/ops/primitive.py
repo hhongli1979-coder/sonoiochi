@@ -899,6 +899,10 @@ class _RunOpHook:
 
     def __exit__(self, *err):
         _RunOpHook.current = self.old
+    
+    @staticmethod
+    def in_hook(hook):
+        return _RunOpHook.current and _RunOpHook.current.hook is hook
 
 
 def _run_op(obj, op_name, args):
