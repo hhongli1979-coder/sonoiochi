@@ -267,12 +267,16 @@ class TikOpsUtils:
 
     def calc_vec_rec(self, vec_ub, vec_len):
         """cal the reciprocal of a vector"""
-		dtype = vec_ub.dtype
+        dtype = vec_ub.dtype
         vec_len_aligned = self.up_align_to_K0(vec_len)
         vec_rec_ub = self.tik_instance.Tensor(dtype, (vec_len_aligned,), scope=UB, name="li_new_rec_ub")
-        mask_len = 256 // DTYPE_SIZE[dtype]
-        block_len = 32 // DTYPE_SIZE[dtype]
-        work_size = 8 // DTYPE_SIZE[dtype]
+        try:
+            dtype_size = DTYPE_SIZE[dtype]
+        except KeyError:
+            raise ValueError("The argument 'dtype' is not valid.")
+        mask_len = 256 // dtype_size
+        block_len = 32 // dtype_size
+        work_size = 8 // dtype_size
 
         with self.tik_instance.new_stmt_scope(disable_sync=False):
             repeat_times = vec_len // mask_len
