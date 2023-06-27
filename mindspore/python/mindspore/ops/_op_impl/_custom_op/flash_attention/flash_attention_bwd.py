@@ -238,21 +238,18 @@ class FlashAttentionBwd(FlashAttention):
             KjT_l1_K1NK0_ed = self.tik_ops_utils.MK_TO_K1MK0(Kj_ub, workspace_tensor=Kj_l1_1)  # for Qi*KjT (算法11行)
             Kj_l1_K1NK0_ed = self.tik_ops_utils.KN_TO_K1NK0(Kj_ub, workspace_tensor=Kj_l1_2)  # for dSij*Kj （算法21行）
 
-        # load Vj并做分形 (L1: 192K)
         Vj_l1 = self.tik_instance.Tensor(FP16, (kv_blk_height_aligned, self.d), name="Vj_l1", scope=L1)
         with self.tik_instance.new_stmt_scope(disable_sync=False):
             Vj_ub = self.tik_instance.Tensor(FP16, (kv_blk_height_aligned, self.d), name="Vj_ub", scope=UB)
             self.cont_data_mv_1_bust(dst=Vj_ub, src=self.V_gm[kv_gm_offset],
                                      burst=kv_blk_height * self.d // 16)
-            # 为dOi*VjT做分形，右矩阵转置后做KN->K1NK0分形等价于不做转置的MK->K1MK0分形
-            VjT_l1_K1NK0_ed = self.tik_ops_utils.MK_TO_K1MK0(Vj_ub, workspace_tensor=Vj_l1)  # for dOi*VjT (算法17行)
+            VjT_l1_K1NK0_ed = self.tik_ops_utils.MK_TO_K1MK0(Vj_ub, workspace_tensor=Vj_l1)
 
         tr_start_s = self.tik_instance.Scalar("int32", name="tr_start_s")
         tr_end_s = self.tik_instance.Scalar("int32", name="tr_end_s")
         tr_start_s.set_as(core_idx_to_tr_info[core_idx, batch_start + batch_idx, 0])
         tr_end_s.set_as(core_idx_to_tr_info[core_idx, batch_start + batch_idx, 1])
         with self.tik_instance.for_range(tr_start_s, tr_end_s, name="q_blk_idx") as q_blk_idx:
-            # 根据 atten_mask倒三角特性，过滤无效计算
             with self.tik_instance.if_scope(tik.all(kv_blk_idx - self.next_block_num <= q_blk_idx,
                                                     q_blk_idx <= kv_blk_idx + self.prev_block_num)):
                 with self.tik_instance.if_scope(q_blk_idx != self.Tr - 1):
