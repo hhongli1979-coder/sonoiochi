@@ -34,6 +34,7 @@
 #include "plugin/device/ascend/kernel/aicpu/aicpu_util.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_load.h"
 #include "kernel/common_utils.h"
+#include "kernel/framework_utils.h"
 #include "kernel/oplib/oplib.h"
 #include "cce/fwk_adpt_struct.h"
 #include "external/graph/types.h"

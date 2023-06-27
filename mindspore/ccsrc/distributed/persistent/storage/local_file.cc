@@ -27,6 +27,7 @@
 #include "distributed/persistent/storage/constants.h"
 #include "utils/system/env.h"
 #include "base/float16.h"
+#include "kernel/framework_utils.h"
 
 namespace mindspore {
 namespace distributed {

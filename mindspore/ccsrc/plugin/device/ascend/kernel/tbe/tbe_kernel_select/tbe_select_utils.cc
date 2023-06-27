@@ -28,6 +28,7 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 #include "utils/ms_context.h"
 #include "kernel/common_utils.h"
+#include "kernel/framework_utils.h"
 
 namespace mindspore::kernel {
 namespace {

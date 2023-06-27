@@ -44,6 +44,7 @@
 #include "utils/trace_base.h"
 #include "mindspore/core/ops/op_name.h"
 #include "kernel/common_utils.h"
+#include "kernel/framework_utils.h"
 #include "kernel/kernel_build_info.h"
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
 #include "include/backend/debug/profiler/profiling.h"

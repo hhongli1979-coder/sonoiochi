@@ -24,6 +24,7 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/common_utils.h"
+#include "kernel/ops_utils.h"
 #include "ops/strided_slice.h"
 
 namespace mindspore {

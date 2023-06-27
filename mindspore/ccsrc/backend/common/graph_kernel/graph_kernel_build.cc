@@ -29,6 +29,7 @@
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "kernel/graph_kernel/graph_kernel_builder_manager.h"
+#include "kernel/framework_utils.h"
 
 namespace mindspore::graphkernel {
 namespace {

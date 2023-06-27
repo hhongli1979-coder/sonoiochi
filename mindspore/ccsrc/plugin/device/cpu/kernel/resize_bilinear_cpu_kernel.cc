@@ -20,6 +20,7 @@
 #include "mindspore/core/ops/image_ops.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "kernel/common_utils.h"
+#include "kernel/ops_utils.h"
 #include "ops/resize_bilinear.h"
 #include "ops/resize_bilinear_v2.h"
 

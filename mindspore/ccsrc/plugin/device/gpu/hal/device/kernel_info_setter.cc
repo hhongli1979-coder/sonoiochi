@@ -26,6 +26,7 @@
 #include "mindspore/core/ops/array_ops.h"
 #include "mindspore/core/ops/framework_ops.h"
 #include "kernel/common_utils.h"
+#include "kernel/framework_utils.h"
 #include "plugin/factory/ms_factory.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "kernel/kernel.h"
