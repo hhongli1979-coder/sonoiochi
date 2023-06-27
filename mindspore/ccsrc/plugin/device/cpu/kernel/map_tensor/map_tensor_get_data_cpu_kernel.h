@@ -51,8 +51,7 @@ class MapTensorGetDataCpuKernelMod : public MapTensorCpuKernelMod {
 
  private:
   template <typename KeyType, typename ValueType>
-  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                    const std::vector<AddressPtr> &outputs);
+  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
   void InitSizeLists(const ShapeVector &keys_shape, const ShapeVector &values_shape);
 
