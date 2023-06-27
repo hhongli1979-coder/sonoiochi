@@ -29,6 +29,7 @@ typedef struct GruParameter {
   // other parameter
   int output_step_;
   bool bidirectional_;
+  bool linear_before_reset_;
   int input_row_align_;
   int input_col_align_;
   int state_row_align_;

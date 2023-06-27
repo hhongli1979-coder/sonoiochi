@@ -60,15 +60,30 @@ void GruStepUnitFp16(float16_t *output, float16_t *update_gate, float16_t *reset
   // update update_gate
   SigmoidFp16(update_gate, update_gate, gru_param->batch_ * gru_param->hidden_size_);
 
-  ElementMulFp16(hidden_state, reset_gate, reset_gate, gru_param->batch_ * gru_param->hidden_size_);
-  if (is_vec) {
-    LstmMatMulFp16(state_hidden_buffer, reset_gate, state_hidden_weight, state_hidden_bias, gru_param->batch_,
-                   gru_param->hidden_size_, gru_param->hidden_size_, is_vec);
+  if (gru_param->linear_before_reset_) {
+    // reset_gate (.) (hidden_state * state_hidden_weight + state_hidden_bias)
+    if (is_vec) {
+      LstmMatMulFp16(state_hidden_buffer, hidden_state, state_hidden_weight, state_hidden_bias, gru_param->batch_,
+                     gru_param->hidden_size_, gru_param->hidden_size_, is_vec);
+    } else {
+      RowMajor2Col16MajorFp16(hidden_state, packed_state, gru_param->batch_, gru_param->hidden_size_, false);
+      LstmMatMulFp16(state_hidden_buffer, packed_state, state_hidden_weight, state_hidden_bias, gru_param->batch_,
+                     gru_param->hidden_size_, gru_param->hidden_size_, is_vec);
+    }
+    ElementMulFp16(state_hidden_buffer, reset_gate, state_hidden_buffer, gru_param->batch_ * gru_param->hidden_size_);
   } else {
-    RowMajor2Col16MajorFp16(reset_gate, packed_state, gru_param->batch_, gru_param->hidden_size_, false);
-    LstmMatMulFp16(state_hidden_buffer, packed_state, state_hidden_weight, state_hidden_bias, gru_param->batch_,
-                   gru_param->hidden_size_, gru_param->hidden_size_, is_vec);
+    // (reset_gate (.) hidden_state) * state_hidden_weight + state_hidden_bias
+    ElementMulFp16(hidden_state, reset_gate, reset_gate, gru_param->batch_ * gru_param->hidden_size_);
+    if (is_vec) {
+      LstmMatMulFp16(state_hidden_buffer, reset_gate, state_hidden_weight, state_hidden_bias, gru_param->batch_,
+                     gru_param->hidden_size_, gru_param->hidden_size_, is_vec);
+    } else {
+      RowMajor2Col16MajorFp16(reset_gate, packed_state, gru_param->batch_, gru_param->hidden_size_, false);
+      LstmMatMulFp16(state_hidden_buffer, packed_state, state_hidden_weight, state_hidden_bias, gru_param->batch_,
+                     gru_param->hidden_size_, gru_param->hidden_size_, is_vec);
+    }
   }
+
   ElementAddFp16(hidden_buffer, state_hidden_buffer, hidden_buffer, gru_param->batch_ * gru_param->hidden_size_);
 
   TanhFp16(hidden_buffer, hidden_buffer, gru_param->batch_ * gru_param->hidden_size_);
