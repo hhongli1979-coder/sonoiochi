@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """flash attention primitive"""
+import mindspore.ops as ops
+from mindspore import dtype as mstype
 from mindspore.ops import PrimitiveWithInfer
 from mindspore.ops import prim_attr_register
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
