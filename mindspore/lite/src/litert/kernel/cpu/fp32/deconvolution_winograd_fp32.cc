@@ -121,7 +121,7 @@ int DeConvolutionWinogradCPUKernel::InitParameter() {
   deconv_param_->thread_num_ = MSMIN(deconv_param_->thread_num_, deconv_param_->in_tile_count_);
 
   thread_num_hw_ = MSMIN(op_parameter_->thread_num_, deconv_param_->output_plane_);
-  MS_CHECK_TRUE_RET(thread_num_hw_ != 0, RET_ERROR);
+  MS_CHECK_TRUE(thread_num_hw_ != 0, RET_ERROR);
   thread_stride_hw_ = UP_DIV(deconv_param_->output_plane_, thread_num_hw_);
 
   MS_CHECK_INT_MUL_NOT_OVERFLOW(
@@ -210,8 +210,8 @@ int DeConvWgPostFp32Run(void *cdata, int task_id, float lhs_scale, float rhs_sca
 }
 
 int DeConvolutionWinogradCPUKernel::InitComputeParam() {
-  MS_CHECK_TRUE_RET(conv_param_->stride_h_ != 0, RET_ERROR);
-  MS_CHECK_TRUE_RET(conv_param_->stride_w_ != 0, RET_ERROR);
+  MS_CHECK_TRUE(conv_param_->stride_h_ != 0, RET_ERROR);
+  MS_CHECK_TRUE(conv_param_->stride_w_ != 0, RET_ERROR);
   CHECK_NULL_RETURN(in_tensors_[1]);
 #ifdef ENABLE_AVX
   tile_num_ = C8NUM;

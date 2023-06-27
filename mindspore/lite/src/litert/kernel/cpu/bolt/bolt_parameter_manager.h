@@ -35,7 +35,7 @@ class BoltParameterRegistry {
   void InsertParameterMap(int type, BoltParameterPtrGen creator) { op_parameters_[type] = creator; }
 
   ParameterSpec *CreateBoltParameter(const OpParameter *op_parameter) {
-    MS_CHECK_TRUE_RET(op_parameter != nullptr, nullptr);
+    MS_CHECK_TRUE(op_parameter != nullptr, nullptr);
     auto iter = op_parameters_.find(op_parameter->type_);
     if (iter == op_parameters_.end()) {
       MS_LOG(DEBUG) << "Unsupported op in creator " << op_parameter->type_;

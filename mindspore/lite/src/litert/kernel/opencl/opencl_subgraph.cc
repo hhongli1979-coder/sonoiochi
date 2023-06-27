@@ -428,7 +428,7 @@ int OpenCLSubGraph::Prepare() {
     }
     for (const auto tensor : node->out_tensors()) {
       CHECK_NULL_RETURN(tensor);
-      MS_CHECK_TRUE_RET(tensor->data() == nullptr, RET_ERROR);
+      MS_CHECK_TRUE(tensor->data() == nullptr, RET_ERROR);
       tensor->set_allocator(allocator_);
     }
     if (desc_.provider == kBuiltin) {

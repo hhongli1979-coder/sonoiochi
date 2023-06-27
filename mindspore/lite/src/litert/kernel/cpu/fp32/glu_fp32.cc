@@ -122,7 +122,7 @@ int GluCPUKernel::Sigmoid(int task_id) const {
   CHECK_NULL_RETURN(input_addr);
   CHECK_NULL_RETURN(output_addr);
   auto length = in_tensors_.at(0)->ElementsNum() / kGluBranchNum;
-  MS_CHECK_TRUE_RET(op_parameter_->thread_num_ != 0, RET_ERROR);
+  MS_CHECK_TRUE(op_parameter_->thread_num_ != 0, RET_ERROR);
   int stride = UP_DIV(length, op_parameter_->thread_num_);
   MS_CHECK_INT_MUL_NOT_OVERFLOW(stride, task_id, RET_ERROR);
   int count = MSMIN(stride, length - stride * task_id);
@@ -140,7 +140,7 @@ int GluCPUKernel::Mul(int task_id) const {
   CHECK_NULL_RETURN(input_addr1);
   CHECK_NULL_RETURN(output_addr);
   auto length = in_tensors_.at(0)->ElementsNum() / kGluBranchNum;
-  MS_CHECK_TRUE_RET(op_parameter_->thread_num_ != 0, RET_ERROR);
+  MS_CHECK_TRUE(op_parameter_->thread_num_ != 0, RET_ERROR);
   int stride = UP_DIV(length, op_parameter_->thread_num_);
   MS_CHECK_INT_MUL_NOT_OVERFLOW(stride, task_id, RET_ERROR);
   int count = MSMIN(stride, length - stride * task_id);

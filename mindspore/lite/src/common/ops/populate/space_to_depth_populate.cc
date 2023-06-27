@@ -20,7 +20,7 @@ using mindspore::schema::PrimitiveType_SpaceToDepth;
 namespace mindspore {
 namespace lite {
 OpParameter *PopulateSpaceToDepthParameter(const void *prim) {
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_SpaceToDepth();
   if (value == nullptr) {

@@ -639,7 +639,7 @@ class GruCellFusion {
     inputs.push_back(graph_->nodes[real_node_map_[kMatmul1]]->inputIndex[0]);  // init_h
     auto outputs = graph_->nodes[real_node_map_[kAdd0]]->outputIndex;
     auto attrs = CreateCustom();
-    MS_CHECK_TRUE_RET(attrs != nullptr, RET_NULL_PTR);
+    MS_CHECK_TRUE(attrs != nullptr, RET_NULL_PTR);
     auto prim_t = std::make_unique<schema::PrimitiveT>();
     MS_CHECK_TRUE_MSG(prim_t != nullptr, RET_ERROR, "Create PrimitiveT failed.");
     prim_t->value.type = schema::PrimitiveType_Custom;

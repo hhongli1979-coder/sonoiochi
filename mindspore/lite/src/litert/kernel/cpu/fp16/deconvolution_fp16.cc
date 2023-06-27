@@ -71,7 +71,7 @@ int DeConvolutionFp16CPUKernel::MallocWeightBiasData() {
   auto output_channel = weight_tensor->Channel();
   auto kernel_h = weight_tensor->Height();
   auto kernel_w = weight_tensor->Width();
-  MS_CHECK_TRUE_RET(input_channel > 0 && output_channel > 0 && kernel_h > 0 && kernel_w > 0, RET_ERROR);
+  MS_CHECK_TRUE(input_channel > 0 && output_channel > 0 && kernel_h > 0 && kernel_w > 0, RET_ERROR);
   size_t weight_pack_size = input_channel * kernel_w * kernel_h * UP_ROUND(output_channel, C8NUM) * sizeof(float16_t);
   if (!op_parameter_->is_train_session_) {
     CHECK_LESS_RETURN(MAX_MALLOC_SIZE, weight_pack_size);
@@ -316,8 +316,8 @@ int DeConvolutionFp16CPUKernel::Run() {
 kernel::LiteKernel *CpuDeConvFp16KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
                                                const lite::InnerContext *ctx, const kernel::KernelKey &desc) {
-  MS_CHECK_TRUE_RET(op_parameter != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(ctx != nullptr, nullptr);
+  MS_CHECK_TRUE(op_parameter != nullptr, nullptr);
+  MS_CHECK_TRUE(ctx != nullptr, nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2dTransposeFusion);
 
   kernel::LiteKernel *kernel = nullptr;

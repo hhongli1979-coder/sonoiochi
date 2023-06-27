@@ -53,7 +53,7 @@ int fullconnection_prepare(KernelBase *self) {
 
 int fullconnection_resize(KernelBase *self) {
   MatmulFp32Struct *matmul = (MatmulFp32Struct *)self;
-  NNACL_CHECK_TRUE_RET(self->out_[0]->shape_size_ > 0, NNACL_ERR);
+  NNACL_CHECK_TRUE(self->out_[0]->shape_size_ > 0, NNACL_ERR);
 
   int row = 1;
   for (size_t i = 0; i < self->out_[0]->shape_size_ - 1; ++i) {

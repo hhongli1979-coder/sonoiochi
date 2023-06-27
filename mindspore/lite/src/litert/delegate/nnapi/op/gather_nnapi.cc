@@ -24,9 +24,9 @@ namespace lite {
 bool NNAPIGather::IsSupport() { return true; }
 
 int NNAPIGather::InitParams() {
-  MS_CHECK_TRUE_RET(in_tensors_.size() == kInputSize2, RET_ERROR);
+  MS_CHECK_TRUE(in_tensors_.size() == kInputSize2, RET_ERROR);
   auto axis_tensor = in_tensors_.at(2);
-  MS_CHECK_TRUE_RET(axis_tensor.IsConst() && axis_tensor.DataType() == DataType::kNumberTypeInt32, RET_ERROR);
+  MS_CHECK_TRUE(axis_tensor.IsConst() && axis_tensor.DataType() == DataType::kNumberTypeInt32, RET_ERROR);
   axis_ = *(reinterpret_cast<int *>(axis_tensor.MutableData()));
   return RET_OK;
 }

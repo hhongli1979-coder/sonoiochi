@@ -92,7 +92,7 @@ ge::Operator *ReduceNPUOp::GetNPUOp() { return this->reduce_; }
 int ReduceNPUOp::HandleAxisAndConstantInputs(std::vector<mindspore::MSTensor *> *all_tensors) {
   auto reduce_axes = inputs_.at(1);
   int num_axes = reduce_axes.Shape().at(0);
-  MS_CHECK_TRUE_RET(reduce_axes.MutableData() != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(reduce_axes.MutableData() != nullptr, RET_ERROR);
   int *axes_data = reinterpret_cast<int *>(reduce_axes.MutableData());
   for (int i = 0; i < num_axes; i++) {
     axes_data[i] = TransFormAxis(axes_data[i]);

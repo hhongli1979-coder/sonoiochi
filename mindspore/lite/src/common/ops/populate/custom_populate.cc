@@ -60,14 +60,14 @@ OpParameter *CreateCustomGruParameter() {
 }
 
 OpParameter *PopulateCustomParameter(const void *prim) {
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_Custom();
   if (value == nullptr) {
     MS_LOG(ERROR) << "the value is nullptr.";
     return nullptr;
   }
-  MS_CHECK_TRUE_RET(value->type() != nullptr, nullptr);
+  MS_CHECK_TRUE(value->type() != nullptr, nullptr);
   std::string type = value->type()->c_str();
   if (type == "ShapeFusion") {
     auto *param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));

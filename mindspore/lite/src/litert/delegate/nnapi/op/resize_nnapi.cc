@@ -32,7 +32,7 @@ bool NNAPIResize::IsSupport() {
 
 int NNAPIResize::InitParams() {
   auto resize = op_primitive_->value_as_Resize();
-  MS_CHECK_TRUE_RET(resize != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(resize != nullptr, RET_ERROR);
   method_ = static_cast<int>(resize->method());
   height_.ix_ = resize->new_height();
   width_.ix_ = resize->new_width();

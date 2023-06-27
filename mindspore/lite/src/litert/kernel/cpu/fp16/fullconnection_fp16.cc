@@ -41,9 +41,9 @@ int FullconnectionFP16CPUKernel::InitBShape() {
 
 int FullconnectionFP16CPUKernel::ReSize() {
   auto ret = InitAShape();
-  MS_CHECK_TRUE_RET(ret == RET_OK, RET_ERROR);
+  MS_CHECK_TRUE(ret == RET_OK, RET_ERROR);
   ret = InitBShape();
-  MS_CHECK_TRUE_RET(ret == RET_OK, RET_ERROR);
+  MS_CHECK_TRUE(ret == RET_OK, RET_ERROR);
   return MatmulBaseFP16CPUKernel::ReSize();
 }
 

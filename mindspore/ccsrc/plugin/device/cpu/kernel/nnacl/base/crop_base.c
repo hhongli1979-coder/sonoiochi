@@ -21,7 +21,7 @@ int CropPadOffset(int input_dim, CropParameter *crop_para, int64_t *in_offset) {
   int64_t axis = crop_para->axis_;
   int offsets_size = crop_para->offset_size_;
   if (offsets_size > 1) {
-    NNACL_CHECK_TRUE_RET(axis + offsets_size == input_dim, NNACL_ERR);
+    NNACL_CHECK_TRUE(axis + offsets_size == input_dim, NNACL_ERR);
   }
   for (int i = 0; i < input_dim; i++) {
     int crop_offset = 0;

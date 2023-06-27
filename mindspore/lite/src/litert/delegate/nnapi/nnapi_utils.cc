@@ -35,8 +35,8 @@ static std::unordered_map<DataType, std::pair<OperandCode, OperandCode>> nnapi_d
 
 void ConverTensorQuantSymmToASymm(MSTensor *ms_tensor) {
   MS_ASSERT(ms_tensor != nullptr);
-  MS_CHECK_TRUE_RET_VOID(ms_tensor->DataType() == DataType::kNumberTypeInt8);
-  MS_CHECK_TRUE_RET_VOID(ms_tensor->QuantParams().size() == 1);
+  MS_CHECK_TRUE_RETURN_VOID(ms_tensor->DataType() == DataType::kNumberTypeInt8);
+  MS_CHECK_TRUE_RETURN_VOID(ms_tensor->QuantParams().size() == 1);
   ms_tensor->SetDataType(DataType::kNumberTypeUInt8);
   auto quant_param = ms_tensor->QuantParams().front();
   quant_param.zero_point += 128;

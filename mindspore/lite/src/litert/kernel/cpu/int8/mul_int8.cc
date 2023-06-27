@@ -93,8 +93,8 @@ void MulInt8CPUKernel::CheckSameShapeSize(std::vector<int> in_tensor0_shape, std
 void MulInt8CPUKernel::CheckIfFastImpl() {
   auto in_tensor0 = in_tensors_.at(0);
   auto in_tensor1 = in_tensors_.at(1);
-  MS_CHECK_TRUE_RET_VOID(in_tensors_.at(0)->ElementsNum() > 0);
-  MS_CHECK_TRUE_RET_VOID(in_tensors_.at(1)->ElementsNum() > 0);
+  MS_CHECK_TRUE_RETURN_VOID(in_tensors_.at(0)->ElementsNum() > 0);
+  MS_CHECK_TRUE_RETURN_VOID(in_tensors_.at(1)->ElementsNum() > 0);
   if (in_tensor0->ElementsNum() != in_tensor1->ElementsNum()) {
     if (in_tensor0->shape().size() == COMM_SHAPE_SIZE && in_tensor1->shape().size() == COMM_SHAPE_SIZE) {
       CheckSameShapeSize(in_tensor0->shape(), in_tensor1->shape());

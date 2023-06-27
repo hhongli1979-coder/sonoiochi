@@ -190,7 +190,7 @@ void ConvolutionDepthwiseCPUKernel::PackWeight() {
 int ConvolutionDepthwiseCPUKernel::MallocWeightBiasData() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
   int channel = weight_tensor->Batch();
-  MS_CHECK_TRUE_RET(channel > 0, RET_ERROR);
+  MS_CHECK_TRUE(channel > 0, RET_ERROR);
   int pack_weight_size = weight_tensor->Batch() * weight_tensor->Height() * weight_tensor->Width();
   if (pack_weight_size >= std::numeric_limits<int>::max() / static_cast<int>(sizeof(float))) {
     MS_LOG(ERROR) << "pack_weight_size is invalid, pack_weight_size: " << pack_weight_size;

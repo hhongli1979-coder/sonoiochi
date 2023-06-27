@@ -77,7 +77,7 @@ int ActivationNPUOp::SetNPUInputs(
   if (!index2_multi_out_index.empty()) {
     auto itr = index2_multi_out_index.begin();
     auto in_op = itr->second.first;
-    MS_CHECK_TRUE_RET(in_op != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(in_op != nullptr, RET_ERROR);
     act_->SetInput(itr->first, *in_op, itr->second.second);
     if (act_type_ == schema::ActivationType_SWISH) {
       MS_ASSERT(mul_ != nullptr);

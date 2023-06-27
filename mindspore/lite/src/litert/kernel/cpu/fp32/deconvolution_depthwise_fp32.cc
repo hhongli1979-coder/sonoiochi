@@ -29,8 +29,8 @@ DeconvolutionDepthwiseCPUKernel::~DeconvolutionDepthwiseCPUKernel() {
 }
 
 int DeconvolutionDepthwiseCPUKernel::InitSlideParam() {
-  MS_CHECK_TRUE_RET(in_tensors_.front()->shape().size() == DIMENSION_4D, RET_ERROR);
-  MS_CHECK_TRUE_RET(out_tensors_.front()->shape().size() == DIMENSION_4D, RET_ERROR);
+  MS_CHECK_TRUE(in_tensors_.front()->shape().size() == DIMENSION_4D, RET_ERROR);
+  MS_CHECK_TRUE(out_tensors_.front()->shape().size() == DIMENSION_4D, RET_ERROR);
 
   conv_param_->input_batch_ = out_tensors_.front()->shape().at(kNHWC_N);
   conv_param_->input_h_ = out_tensors_.front()->shape().at(kNHWC_H);

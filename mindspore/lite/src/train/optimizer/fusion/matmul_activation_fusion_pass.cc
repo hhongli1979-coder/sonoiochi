@@ -30,11 +30,11 @@ namespace mindspore {
 namespace lite {
 STATUS MatMulActivationFusionPass::DefinePattern() {
   auto matmul_op = std::make_shared<PatternOp>();
-  MS_CHECK_TRUE_RET(matmul_op != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE(matmul_op != nullptr, RET_NULL_PTR);
   matmul_op->id = MatMulName;
   matmul_op->types = {schema::PrimitiveType_MatMulFusion};
   auto act_op = std::make_shared<PatternOp>();
-  MS_CHECK_TRUE_RET(act_op != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE(act_op != nullptr, RET_NULL_PTR);
   act_op->id = ActName;
   act_op->types = {schema::PrimitiveType_Activation};
   act_op->left = matmul_op;
@@ -50,7 +50,7 @@ STATUS MatMulActivationFusionPass::DefinePattern() {
 STATUS MatMulActivationFusionPass::DoFusion(
   MetaGraphT *graph, const std::string &pattern_name,
   const std::unordered_map<std::string, std::shared_ptr<Path>> &matched_path) {
-  MS_CHECK_TRUE_RET(graph != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE(graph != nullptr, RET_NULL_PTR);
   if (matched_path.size() != opt::kMatchPathLenTwo) {
     MS_LOG(ERROR) << "MatMul-Activation-Fusion should have two NodeIndex in matchedPair";
     return RET_PARAM_INVALID;
@@ -72,13 +72,13 @@ STATUS MatMulActivationFusionPass::DoFusion(
     MS_LOG(DEBUG) << "cannot fusion.";
     return RET_NO_CHANGE;
   }
-  MS_CHECK_TRUE_RET(matmul_node->primitive != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE(matmul_node->primitive != nullptr, RET_NULL_PTR);
   auto matmul_type = matmul_node->primitive->value.AsMatMulFusion();
-  MS_CHECK_TRUE_RET(matmul_type->activation_type == ActivationType::ActivationType_NO_ACTIVATION, RET_NO_CHANGE);
-  MS_CHECK_TRUE_RET(act_node->primitive != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE(matmul_type->activation_type == ActivationType::ActivationType_NO_ACTIVATION, RET_NO_CHANGE);
+  MS_CHECK_TRUE(act_node->primitive != nullptr, RET_NULL_PTR);
   auto act_type = act_node->primitive->value.AsActivation()->activation_type;
-  MS_CHECK_TRUE_RET(act_type == ActivationType::ActivationType_RELU || act_type == ActivationType::ActivationType_RELU6,
-                    RET_NO_CHANGE);
+  MS_CHECK_TRUE(act_type == ActivationType::ActivationType_RELU || act_type == ActivationType::ActivationType_RELU6,
+                RET_NO_CHANGE);
   matmul_type->activation_type = act_type;
   matmul_node->outputIndex = {act_node->outputIndex};
   // cannot delete node here, otherwise will destroy order in other pattern's node index

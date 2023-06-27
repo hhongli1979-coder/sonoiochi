@@ -127,7 +127,7 @@ int ConvolutionInt8NPUOp::SetNPUInputs(
   if (!index2_multi_out_index.empty()) {
     auto itr = index2_multi_out_index.begin();
     auto in_op = itr->second.first;
-    MS_CHECK_TRUE_RET(in_op != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(in_op != nullptr, RET_ERROR);
     conv_->SetInput(itr->first, *in_op, itr->second.second);
   } else {
     CHECK_LESS_RETURN(npu_inputs.size(), 1);

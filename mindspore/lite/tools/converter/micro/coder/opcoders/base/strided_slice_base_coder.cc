@@ -17,7 +17,6 @@
 #include "coder/opcoders/base/strided_slice_base_coder.h"
 #include <cmath>
 #include <string>
-#include "mindspore/lite/src/common/log_util.h"
 #include "coder/opcoders/file_collector.h"
 #include "coder/opcoders/serializers/nnacl_serializer/nnacl_fp32_serializer.h"
 #include "coder/opcoders/parallel.h"

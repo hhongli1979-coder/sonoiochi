@@ -32,8 +32,8 @@ constexpr uint32_t kSingleNum = 1;
 constexpr uint32_t kTripleNum = 3;
 constexpr int kStrideMaxSize = 8;
 int WhereCPUKernel::Prepare() {
-  MS_CHECK_TRUE_RET(in_tensors_.size() == kSingleNum || in_tensors_.size() == kTripleNum, RET_ERROR);
-  MS_CHECK_TRUE_RET(out_tensors_.size() == 1, RET_ERROR);
+  MS_CHECK_TRUE(in_tensors_.size() == kSingleNum || in_tensors_.size() == kTripleNum, RET_ERROR);
+  MS_CHECK_TRUE(out_tensors_.size() == 1, RET_ERROR);
   CHECK_NULL_RETURN(in_tensors_[0]);
   CHECK_NULL_RETURN(out_tensors_[0]);
   where_param_->op_parameter_.thread_num_ = ms_context_->thread_num_;
@@ -96,7 +96,7 @@ int WhereCPUKernel::RunWithSingleInput() {
   ComputeStrides(in_tensors_.at(0)->shape().data(), strides, where_param_->rank_);
   MS_CHECK_FALSE_MSG(INT_MUL_OVERFLOW(where_param_->condition_num_, where_param_->rank_), RET_ERROR, "mul overflow");
   int data_num_int = where_param_->condition_num_ * where_param_->rank_;
-  MS_CHECK_TRUE_RET(data_num_int >= 0, RET_ERROR);
+  MS_CHECK_TRUE(data_num_int >= 0, RET_ERROR);
   size_t data_num = static_cast<size_t>(data_num_int);
   size_t data_size = data_num * sizeof(int32_t);
   auto data = ms_context_->allocator->Malloc(data_size);
