@@ -20,6 +20,7 @@
 #include "kernel/graph_kernel/akg/akg_kernel_build.h"
 #include "kernel/graph_kernel/graph_kernel_builder_manager.h"
 #include "base/base.h"
+#include "kernel/kash/kernel_pack.h"
 
 namespace mindspore {
 namespace kernel {

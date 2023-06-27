@@ -112,8 +112,7 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
         cur_size *= val;
       }
       if (cur_size == 0) {
-        MS_LOG(WARNING) << "For '" << kernel_name << "', got shapes[" << idx << "] is "
-                        << ConvertVectorToString(shapes[idx]);
+        MS_LOG(WARNING) << "For '" << kernel_name << "', got shapes[" << idx << "] is " << shapes[idx];
         return_flag = 1;
       }
       shapes_size->emplace_back(cur_size);

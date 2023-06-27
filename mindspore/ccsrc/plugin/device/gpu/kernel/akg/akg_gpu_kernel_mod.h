@@ -24,6 +24,7 @@
 #include "kernel/kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_mod.h"
 #include "kernel/common_utils.h"
+#include "kernel/kash/kernel_pack.h"
 
 namespace mindspore {
 namespace kernel {

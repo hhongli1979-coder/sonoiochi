@@ -19,6 +19,7 @@
 #include <algorithm>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/slice_impl.cuh"
+#include "kernel/kernel_get_value.h"
 
 namespace mindspore {
 namespace kernel {

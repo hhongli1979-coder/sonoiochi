@@ -26,6 +26,7 @@
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "utils/check_convert_utils.h"
 #include "ops/reduce.h"
+#include "kernel/kernel_get_value.h"
 #include "plugin/device/cpu/kernel/nnacl/errorcode.h"
 
 namespace mindspore {

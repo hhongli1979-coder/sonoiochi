@@ -31,6 +31,9 @@ using MemcpyAsyncTaskInfoPtr = std::shared_ptr<MemcpyAsyncTaskInfo>;
 
 namespace mindspore {
 namespace kernel {
+namespace {
+constexpr auto kPatternOpaque = "Opaque";
+}
 MemCpyAsyncKernel::MemCpyAsyncKernel() {}
 
 MemCpyAsyncKernel::~MemCpyAsyncKernel() {}

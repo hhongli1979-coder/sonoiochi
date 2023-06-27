@@ -31,6 +31,9 @@
 using mindspore::ge::model_runner::MemcpyAsyncTaskInfo;
 namespace mindspore {
 namespace kernel {
+namespace {
+constexpr auto kPatternOpaque = "Opaque";
+}
 constexpr auto kTensorCopySlicesInputSize = 2;
 TensorCopySlices::TensorCopySlices() {}
 

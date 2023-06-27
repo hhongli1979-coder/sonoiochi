@@ -25,6 +25,7 @@
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "ir/primitive.h"
 #include "ir/dtype/type.h"
+#include "kernel/kernel_get_value.h"
 
 namespace mindspore {
 namespace kernel {

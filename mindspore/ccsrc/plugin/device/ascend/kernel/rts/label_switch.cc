@@ -26,6 +26,9 @@ using LabelSwitchTaskInfoPtr = std::shared_ptr<LabelSwitchTaskInfo>;
 
 namespace mindspore {
 namespace kernel {
+namespace {
+constexpr auto kPatternOpaque = "Opaque";
+}
 LabelSwitchKernel::LabelSwitchKernel() { label_list_ = {}; }
 
 LabelSwitchKernel::~LabelSwitchKernel() { cond_ = nullptr; }

@@ -21,6 +21,7 @@
 #include "include/common/thread_pool.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "ops/slice.h"
+#include "kernel/kernel_get_value.h"
 
 namespace mindspore {
 namespace kernel {

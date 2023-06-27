@@ -25,6 +25,9 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
+constexpr auto kPatternOpaque = "Opaque";
+}
 void AicpuMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list) {
   MS_LOG(INFO) << "AicpuMetadataInfo.";
   MS_EXCEPTION_IF_NULL(kernel_node);

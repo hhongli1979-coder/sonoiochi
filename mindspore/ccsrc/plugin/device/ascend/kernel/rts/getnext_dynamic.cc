@@ -31,6 +31,9 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
+constexpr auto kPatternOpaque = "Opaque";
+}
 GetNextDynamic::GetNextDynamic() {}
 
 GetNextDynamic::~GetNextDynamic() {}
