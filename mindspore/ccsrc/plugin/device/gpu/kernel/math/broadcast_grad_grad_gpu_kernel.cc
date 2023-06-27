@@ -19,6 +19,7 @@
 #include <functional>
 #include <memory>
 #include "mindspore/core/ops/math_ops.h"
+#include "kernel/ops_utils.h"
 
 namespace mindspore {
 namespace kernel {

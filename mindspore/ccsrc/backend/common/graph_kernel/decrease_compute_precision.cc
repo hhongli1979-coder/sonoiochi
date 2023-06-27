@@ -28,6 +28,7 @@
 #include "backend/common/graph_kernel/graph_kernel_helper.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "kernel/common_utils.h"
+#include "kernel/framework_utils.h"
 #include "backend/common/graph_kernel/decrease_compute_precision.h"
 
 namespace mindspore::graphkernel {

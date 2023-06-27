@@ -21,6 +21,7 @@
 #include "mindspore/core/ops/math_ops.h"
 #include "mindspore/core/ops/grad/maximum_grad.h"
 #include "mindspore/core/ops/grad/minimum_grad.h"
+#include "kernel/ops_utils.h"
 
 namespace mindspore {
 namespace kernel {

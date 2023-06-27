@@ -36,6 +36,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/convert_utils_base.h"
 #include "utils/ms_context.h"
+#include "kernel/framework_utils.h"
 
 namespace mindspore {
 namespace distributed {

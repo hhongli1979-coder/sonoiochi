@@ -21,6 +21,7 @@
 #include "include/common/utils/convert_utils.h"
 #include "utils/system/sha256.h"
 #include "kernel/common_utils.h"
+#include "kernel/framework_utils.h"
 namespace mindspore {
 namespace kernel {
 constexpr size_t kWorkspaceSize = 32;

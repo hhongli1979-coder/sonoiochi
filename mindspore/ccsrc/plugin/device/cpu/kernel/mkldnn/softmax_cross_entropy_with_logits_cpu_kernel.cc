@@ -19,6 +19,7 @@
 #include <limits>
 #include <functional>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "kernel/ops_utils.h"
 
 namespace mindspore {
 namespace kernel {

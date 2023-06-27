@@ -28,6 +28,7 @@
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
+#include "kernel/ops_utils.h"
 
 namespace mindspore {
 namespace kernel {
