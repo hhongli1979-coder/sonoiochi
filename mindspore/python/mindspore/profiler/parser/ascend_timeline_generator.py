@@ -17,11 +17,11 @@ import os
 
 from mindspore import log as logger
 from mindspore.profiler.common.exceptions.exceptions import ProfilerIOException
-from mindspore.profiler.parser.container import TimelineContainer
-from mindspore.profiler.parser.op_intermediate_parser import OPIntermediateParser
 from mindspore.profiler.parser.base_timeline_generator import BaseTimelineGenerator
-from mindspore.profiler.parser.integrator import DeviceTarget
+from mindspore.profiler.parser.container import TimelineContainer
 from mindspore.profiler.parser.cpu_gpu_timeline_generator import CpuTimelineGenerator
+from mindspore.profiler.parser.integrator import DeviceTarget
+from mindspore.profiler.parser.op_intermediate_parser import OPIntermediateParser
 
 
 class AscendTimelineGenerator(BaseTimelineGenerator):
@@ -49,7 +49,7 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
                 names.append(all_reduce_name)
         return names
 
-    def init_timeline(self, communication_info, framework_info, aicpu_info, min_cycle_counter, source_path):
+    def init_timeline(self, source_path, df_op_summary, df_steptrace):
         """
         Init timeline metadata, adding all collected info.
 
@@ -60,16 +60,26 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
             min_cycle_counter (float): The minimum cycle counter of the timeline.
             source_path (str): The source of file.
         """
-        if min_cycle_counter == float('inf'):
-            min_cycle_counter = 0
 
         logger.info('Initiating timeline...')
-        timeline_list = []
-        timeline_list.extend(self._get_op_timeline(communication_info, source_path))
+        timeline_list = df_op_summary.loc[
+            df_op_summary['Task Type'] == 'AI_CORE', ['Stream ID', 'Op Name', 'Task Start Time', 'Task Duration']]
+
+        timeline_list = timeline_list.reindex(columns=['Op Name', 'Stream ID', 'Task Start Time', 'Task Duration'])
+        timeline_list = timeline_list.values.tolist()
+        min_cycle_counter = timeline_list[0][2]
 
         # Generate step time.
         self._set_step_start_and_end_op_name(timeline_list)
-        step_time_list = self._get_step_time_list(timeline_list)
+        step_time_list = df_steptrace.loc[:, ['Iteration ID', 'Iteration End', 'Iteration Time', 'Model ID']]
+        step_time_list['Iteration Start'] = step_time_list['Iteration End'] - step_time_list['Iteration Time']
+        step_time_list['Iteration ID'] = "Model ID: " + step_time_list['Model ID'].apply(str) + " Iteration ID: " + \
+                                         step_time_list['Iteration ID'].apply(str)
+        step_time_list['Steps'] = 'Steps'
+        step_time_list['Iteration Time'] = step_time_list['Iteration End'] - step_time_list['Iteration Start']
+
+        step_time_list = step_time_list.reindex(columns=['Iteration ID', 'Steps', 'Iteration Start', 'Iteration Time'])
+        step_time_list = step_time_list.values.tolist()
 
         # Add Scope Name.
         default_scope_name_time_list = self._get_scope_name_time_list(timeline_list, "Default")
@@ -77,17 +87,26 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
         recompute_scope_name_time_list = self._get_scope_name_time_list(timeline_list, "recompute_Default")
 
         # Add AI CPU data into timeline temp list and sort by start time.
-        aicpu_data = aicpu_info.get('info')
-        if aicpu_data:
-            timeline_list.extend(aicpu_data)
-            self._timeline_summary['op_exe_times'] += aicpu_info.get('op_exe_times', 0)
-            self._timeline_summary['num_of_streams'] += aicpu_info.get('num_of_streams', 0)
-            self._timeline_summary['num_of_ops'] += aicpu_info.get('num_of_ops', 0)
-            self._timeline_summary['total_time'] += aicpu_info.get('total_time', 0)
-
+        aicpu_time_list = df_op_summary.loc[
+            df_op_summary['Task Type'] == 'AI_CPU', ['Stream ID', 'Op Name', 'Task Start Time', 'Task Duration',
+                                                     'Task Wait Time']]
+        if not aicpu_time_list.empty:
+            aicpu_time_list['Duration Time'] = aicpu_time_list['Task Duration'] + aicpu_time_list[
+                'Task Wait Time']
+            aicpu_time_list['pid'] = 9000
+            aicpu_time_list = aicpu_time_list.reindex(
+                columns=['Op Name', 'Stream ID', 'Task Start Time', 'Duration Time', 'pid'])
+            aicpu_time_list = aicpu_time_list.values.tolist()
+            timeline_list.extend(aicpu_time_list)
         timeline_list.sort(key=lambda x: float(x[self._start_time_idx]))
 
         # Add AllReduce info to timeline temp list and sort by start time.
+        communication_info = df_op_summary.loc[
+            df_op_summary['Task Type'] == 'HCCL', ['Stream ID', 'Op Name', 'Task Start Time', 'Task Duration']]
+        communication_info['pid'] = 10000
+        communication_info = communication_info.reindex(
+            columns=['Op Name', 'Stream ID', 'Task Start Time', 'Task Duration', 'pid'])
+        communication_info = communication_info.values.tolist()
         if communication_info:
             logger.debug('AllReduce info found. Start adding info into timeline...')
             cluster_related_timeline = self._get_cluster_timeline(
@@ -104,24 +123,29 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
         timeline_list.sort(key=lambda x: float(x[self._start_time_idx]))
 
         # Init a dict for counting the num of streams.
-        stream_count_dict = {}
         for timeline in timeline_list:
             self._parse_timeline_data(timeline, min_cycle_counter)
-            # Updating the collection of streams.
-            if len(timeline) == 4:
-                self._update_num_of_streams(timeline, stream_count_dict)
 
         # Add format thread meta data.
         self._format_meta_data_list.extend(self._timeline_meta)
         self._timeline_meta = self._format_meta_data_list
-        # Get framework metadata.
-        # The length of list is the number of operators.
-        self._timeline_summary['num_of_ops'] += len(framework_info.get('object'))
-        self._add_framework_info(framework_info.get('object'))
-        logger.info('Finished adding info into timeline...')
 
         # Update timeline summary info
-        self._timeline_summary['num_of_streams'] += len(stream_count_dict.keys())
+        df_timeline_summary = df_op_summary.loc[
+            (df_op_summary['Task Type'] == 'AI_CORE') | (df_op_summary['Task Type'] == 'AI_CPU') | (
+                df_op_summary['Task Type'] == 'HCCL'), ['Op Name', 'Stream ID', 'Task Duration']]
+        df_timeline_summary = df_timeline_summary.rename(columns={
+            'Op Name': 'Op Name',
+            'Stream ID': 'Stream ID',
+            'Task Duration': 'Task Duration'
+        })
+        self._timeline_summary['total_time'] = df_timeline_summary['Task Duration'].sum()
+        self._timeline_summary['num_of_streams'] = df_timeline_summary['Stream ID'].nunique()
+        self._timeline_summary['num_of_ops'] = df_timeline_summary['Op Name'].nunique()
+        self._timeline_summary['op_exe_times'] = df_timeline_summary.shape[0]
+        self._timeline_summary['max_scope_name_num'] = int(
+            df_timeline_summary['Op Name'].apply(lambda x: len(x.split('/'))).max())
+        logger.info('Finished adding info into timeline...')
 
     def init_pynative_timeline(self):
         """Init timeline for pynative model."""
