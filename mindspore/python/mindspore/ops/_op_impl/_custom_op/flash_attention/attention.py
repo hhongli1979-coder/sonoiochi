@@ -243,6 +243,7 @@ class FlashAttention(metaclass=ABCMeta):
         self.define_outputs()
 
     def init(self):
+        """init parameters"""
         tiling_para: TilingPara = self.tiling_stgy.tiling()
 
         self.Br = tiling_para.Br
