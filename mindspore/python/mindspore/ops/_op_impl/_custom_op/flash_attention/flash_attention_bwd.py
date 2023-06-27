@@ -156,7 +156,7 @@ class FlashAttentionBwd(FlashAttention):
     def compute_dSij(self, Pij_ub, dOi_l1_K1MK0_ed, VjT_K1NK0_ed, Di_ub, kv_blk_height, q_blk_height,
                      dropout_mask_gm_offset):
         """Refer to Algorithm 4 line20 in FlashAttention implement dSij computation"""
-        with self.tik_instance.new_stmt_scope(disable_sync=False):  # 为了释放dPij_ub
+        with self.tik_instance.new_stmt_scope(disable_sync=False):
             dPij_ub = self.tik_ops_utils.matmul_compute(dOi_l1_K1MK0_ed, VjT_K1NK0_ed,
                                                         q_blk_height, self.actual_d, kv_blk_height)
             q_blk_height_aligned = self.tik_ops_utils.up_align_to_K0(q_blk_height)
@@ -169,7 +169,7 @@ class FlashAttentionBwd(FlashAttention):
             with self.tik_instance.new_stmt_scope(disable_sync=False):
                 broadcast_Di_ub = self.tik_ops_utils.broadcast(Di_ub, (q_blk_height_aligned, kv_blk_height_aligned))
                 self.tik_instance.h_sub(dPij_ub, dPij_ub, broadcast_Di_ub)
-            self.tik_instance.h_mul(Pij_ub, Pij_ub, dPij_ub)  # reuse Pij_ub memory
+            self.tik_instance.h_mul(Pij_ub, Pij_ub, dPij_ub)
         return Pij_ub
 
     def update_dVj(self,
@@ -227,16 +227,15 @@ class FlashAttentionBwd(FlashAttention):
         kv_gm_offset = self.get_gm_offset(batch_start, batch_idx, self.N, self.d,
                                           self.Bc, kv_blk_idx)
         Kj_l1_1 = self.tik_instance.Tensor(FP16, (kv_blk_height_aligned, self.d), name="Kj_l1_1",
-                                           scope=L1)  # for Qi*KjT (算法11行)
+                                           scope=L1)
         Kj_l1_2 = self.tik_instance.Tensor(FP16, (kv_blk_height_aligned, self.d), name="Kj_l1_2",
-                                           scope=L1)  # for dSij*Kj （算法21行）
+                                           scope=L1)
         with self.tik_instance.new_stmt_scope(disable_sync=False):
             Kj_ub = self.tik_instance.Tensor(FP16, (kv_blk_height_aligned, self.d), name="Kj_ub", scope=UB)
             self.cont_data_mv_1_bust(dst=Kj_ub, src=self.K_gm[kv_gm_offset],
                                      burst=kv_blk_height * self.d // 16)
-            # 为Qi*KjT做分形，右矩阵转置后做KN->K1NK0分形等价于不做转置的MK->K1MK0分形
-            KjT_l1_K1NK0_ed = self.tik_ops_utils.MK_TO_K1MK0(Kj_ub, workspace_tensor=Kj_l1_1)  # for Qi*KjT (算法11行)
-            Kj_l1_K1NK0_ed = self.tik_ops_utils.KN_TO_K1NK0(Kj_ub, workspace_tensor=Kj_l1_2)  # for dSij*Kj （算法21行）
+            KjT_l1_K1NK0_ed = self.tik_ops_utils.MK_TO_K1MK0(Kj_ub, workspace_tensor=Kj_l1_1)
+            Kj_l1_K1NK0_ed = self.tik_ops_utils.KN_TO_K1NK0(Kj_ub, workspace_tensor=Kj_l1_2)
 
         Vj_l1 = self.tik_instance.Tensor(FP16, (kv_blk_height_aligned, self.d), name="Vj_l1", scope=L1)
         with self.tik_instance.new_stmt_scope(disable_sync=False):
@@ -282,7 +281,6 @@ class FlashAttentionBwd(FlashAttention):
         kv_blk_height_alig = self.tik_ops_utils.up_align_to_K0(kv_blk_height)
         q_blk_height_alig = self.tik_ops_utils.up_align_to_K0(q_blk_height)
 
-        # laod Qi并做分形 (L1: 256K)
         Qi_l1_left = self.tik_instance.Tensor(FP16, (q_blk_height_alig, self.d), name="Qi_l1_left",
                                               scope=L1)  # for Qi*KjT (算法11行)
         Qi_l1_right = self.tik_instance.Tensor(FP16, (q_blk_height_alig, self.d), name="Qi_l1_right",
@@ -292,9 +290,7 @@ class FlashAttentionBwd(FlashAttention):
             Qi_ub = self.tik_instance.Tensor(FP16, (q_blk_height_alig, self.d), name="Qi_ub", scope=UB)
             self.cont_data_mv_1_bust(dst=Qi_ub, src=self.Q_gm[qo_gm_offset],
                                      burst=q_blk_height * self.d // 16)
-            # for Qi*KjT (算法11行)
             Qi_l1_K1MK0_ed = self.tik_ops_utils.MK_TO_K1MK0(Qi_ub, workspace_tensor=Qi_l1_left)
-            # for dSijT*Qi (算法22行)
             Qi_l1_K1NK0_ed = self.tik_ops_utils.KN_TO_K1NK0(Qi_ub, workspace_tensor=Qi_l1_right)
 
         lm_gm_offset = self.get_gm_offset(batch_start, batch_idx, self.Nq, 1, self.Br, q_blk_idx)
@@ -307,42 +303,33 @@ class FlashAttentionBwd(FlashAttention):
                                                                   self.Br, q_blk_idx, self.Bc, kv_blk_idx)
         if self.has_alibi_mask:
             alibi_mask_gm_offset = self.get_alibi_gm_offset(batch_start, batch_idx, self.N, self.Bc, kv_blk_idx)
-        # 算法11~15行
         Pij_ub, Pij_drop_ed_ub = self.compute_Pij(Qi_l1_K1MK0_ed, KjT_l1_K1NK0_ed,
                                                   q_blk_height, self.actual_d, kv_blk_height,
                                                   lm_gm_offset, attn_mask_gm_offset,
                                                   dropout_mask_gm_offset, alibi_mask_gm_offset)
 
-        # load dOi并做分形，提前计算Di，否则dOi_ub无法释放，或者后面计算Di时需要再次load dOi (L1: 320K)
         dOi_l1_right = self.tik_instance.Tensor(FP16, (q_blk_height_alig, self.d), name="dOi_l1_right",
-                                                scope=L1)  # for PijT*dOi (算法16行)
+                                                scope=L1)
         dOi_l1_left = self.tik_instance.Tensor(FP16, (q_blk_height_alig, self.d), name="dOi_l1_left",
-                                               scope=L1)  # for dOi * VjT (算法17行)
-        # 为了释放dOi_ub，提前计算Di
+                                               scope=L1)
         Di_ub = self.tik_instance.Tensor(FP16, (q_blk_height_alig,), name="Di_ub", scope=UB)
         with self.tik_instance.new_stmt_scope(disable_sync=False):
             dOi_ub = self.tik_instance.Tensor(FP16, (q_blk_height_alig, self.d), name="dOi_ub", scope=UB)
             self.cont_data_mv_1_bust(dst=dOi_ub, src=self.dO_gm[qo_gm_offset],
                                      burst=q_blk_height * self.d // 16)
             self.compute_Di(Di_ub, dOi_ub, qo_gm_offset, q_blk_height)
-            # for PijT*dOi (算法16行)
             dOi_l1_K1NK0_ed = self.tik_ops_utils.KN_TO_K1NK0(dOi_ub, workspace_tensor=dOi_l1_right)
-            # for dOi * VjT (算法17行)
             dOi_l1_K1MK0_ed = self.tik_ops_utils.MK_TO_K1MK0(dOi_ub, workspace_tensor=dOi_l1_left)
 
-        # 分形，为PijT*dOi(算法16行)做准备
-        # 左矩阵转置后做MK->K1MK0分形等价于不做转置的KN->K1NK0分形 (L1: 384K)
         Pij_l1 = self.tik_instance.Tensor(FP16, (q_blk_height_alig, kv_blk_height_alig), name="Pij_l1", scope=L1)
         PijT_l1_K1MK0_ed = self.tik_ops_utils.KN_TO_K1NK0(Pij_drop_ed_ub, workspace_tensor=Pij_l1)
-        # 算法24行：write dKj dVj (放入内循环=>增大tiling的blocksize)
         self.update_dVj(PijT_l1_K1MK0_ed, dOi_l1_K1NK0_ed,
                         kv_gm_offset, kv_blk_height, q_blk_height)
-        # (L1: 512K)
         dSij_l1_1 = self.tik_instance.Tensor(FP16, (q_blk_height_alig, kv_blk_height_alig),
-                                             name="dSij_l1_1", scope=L1)  # for dSij*Kj (算法21行)
+                                             name="dSij_l1_1", scope=L1)
         dSij_l1_2 = self.tik_instance.Tensor(FP16, (q_blk_height_alig, kv_blk_height_alig),
-                                             name="dSij_l1_2", scope=L1)  # for dSijT*Qi (算法22行)
-        with self.tik_instance.new_stmt_scope(disable_sync=False):  # 为了释放dSij_ub
+                                             name="dSij_l1_2", scope=L1)
+        with self.tik_instance.new_stmt_scope(disable_sync=False):
             dSij_ub = self.compute_dSij(Pij_ub,
                                         dOi_l1_K1MK0_ed,
                                         VjT_l1_K1NK0_ed,
@@ -350,14 +337,10 @@ class FlashAttentionBwd(FlashAttention):
                                         kv_blk_height,
                                         q_blk_height,
                                         dropout_mask_gm_offset)
-            # for dSij*Kj (算法21行)
             dSij_l1_K1MK0_ed = self.tik_ops_utils.MK_TO_K1MK0(dSij_ub, workspace_tensor=dSij_l1_1)
-            # for dSijT*Qi (算法22行), 左矩阵转置做MK->K1MK0分形等价于做K1NK0分形
             dSijT_l1_K1MK0_ed = self.tik_ops_utils.KN_TO_K1NK0(dSij_ub, workspace_tensor=dSij_l1_2)
-        # 算法21行
         self.update_dQi(dSij_l1_K1MK0_ed, Kj_l1_K1NK0_ed,
                         qo_gm_offset, q_blk_height, kv_blk_height)
-        # 算法22行
         self.update_dKj(dSijT_l1_K1MK0_ed, Qi_l1_K1NK0_ed,
                         kv_gm_offset, kv_blk_height, q_blk_height)
 
