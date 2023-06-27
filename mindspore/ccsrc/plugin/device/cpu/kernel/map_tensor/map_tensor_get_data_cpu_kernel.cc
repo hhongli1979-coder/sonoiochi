@@ -98,7 +98,6 @@ int MapTensorGetDataCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
 
 template <typename KeyType, typename ValueType>
 bool MapTensorGetDataCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                                const std::vector<AddressPtr> &workspace,
                                                 const std::vector<AddressPtr> &outputs) {
   // Check the inputs and outputs num.
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMapTensorGetDataInputNum, kernel_name_);

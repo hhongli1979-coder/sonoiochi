@@ -1275,7 +1275,9 @@ Strategies GenerateStrategiesFromStrategy(const std::vector<std::shared_ptr<Oper
   if (type == L2_NORMALIZE) {
     return PrepareL2Normalize(ops, iter_ops, basic_stra);
   }
-  if (type == ADD || type == SUB || type == MUL || type == DIV) {
+  std::vector<std::string> broadcast_ops = {ADD, SUB, MUL, DIV};
+  auto has_target = std::find(broadcast_ops.begin(), broadcast_ops.end(), type);
+  if (has_target != broadcast_ops.end()) {
     return CheckBroadcast(ops, iter_ops, basic_stra);
   }
   if (type == SOFTMAX || type == LOG_SOFTMAX) {
