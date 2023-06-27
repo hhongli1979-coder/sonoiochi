@@ -2656,6 +2656,9 @@ void DfGraphConvertor::ConvertAllReduce(const CNodePtr &node) {
     fusion = kHcclFusionByFusionID;
   } else if (fusion < 0) {
     fusion = kHcclFusionDefault;
+    if (!common::GetEnv("MS_DEV_CELL_REUSE").empty()) {
+      fusion = 0;
+    }
   }
 
   (void)op->SetAttr("fusion_id", fusion_id);
