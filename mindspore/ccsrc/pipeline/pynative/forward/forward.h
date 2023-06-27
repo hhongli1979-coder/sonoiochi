@@ -99,6 +99,13 @@ class ForwardExecutor {
   std::string GetCurrentCellObjId() const;
   std::string GetCurrentDeviceTarget(const PrimitivePtr &op_prim) const;
   void ReinitAfterFork();
+  /// @brief infer value interface by calling cpu backend
+  /// @param prim primitive operator to be inferred
+  /// @param abs_base type and shape of primitive output
+  /// @param args primitive input values
+  /// @return value of primitive output
+  static ValuePtr InferValue(const PrimitivePyPtr &prim, const AbstractBasePtr &abs_base,
+                             const AbstractBasePtrList &args);
 
  private:
   void ReInit();
