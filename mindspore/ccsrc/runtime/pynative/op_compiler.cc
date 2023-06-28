@@ -322,7 +322,7 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
 }
 
 void OpCompiler::BatchBuild(const std::vector<KernelGraphPtr> &graphs, const DeviceContext *device_context,
-                            bool is_dynamic) {
+                            bool is_dynamic) const {
   MS_EXCEPTION_IF_NULL(device_context);
   // The compilation task may be in a child thread that has not yet set rt_context,
   // but the AICPU.so loading needs to use rt_context
@@ -346,7 +346,8 @@ void OpCompiler::BatchBuild(const std::vector<KernelGraphPtr> &graphs, const Dev
   }
 }
 
-std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_info, const PrimitivePtr &op_prim) {
+std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_info,
+                                             const PrimitivePtr &op_prim) const {
   MS_EXCEPTION_IF_NULL(op_prim);
   if (op_info.input_tensor.size() != op_info.input_mask.size()) {
     MS_LOG(EXCEPTION) << "Input tensors size " << op_info.input_tensor.size()
