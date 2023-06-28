@@ -1538,6 +1538,36 @@ class AfterOptARewriter : public BaseRewriter {
     return exist_any_type;
   }
 
+  AnfNodePtr ConvertIsInstanceHasSparsePrim(const CNodePtr &cnode, const std::string &type_str) const {
+    std::stringstream script_buffer;
+    script_buffer << "str(type(";
+    const auto &prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    MS_EXCEPTION_IF_NULL(prim);
+    const string name = prim->name();
+    string internal_arg = fallback::ConvertRealStrToUnicodeStr(name, 1);
+    script_buffer << internal_arg << ")) == ";
+    script_buffer << "\"" << type_str << "\"";
+    MS_LOG(DEBUG) << "script_buffer:" << script_buffer.str();
+    const auto &fg = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    auto str_value = std::make_shared<StringImm>(script_buffer.str());
+    auto script_node = NewValueNode(str_value);
+
+    auto key_node = NewValueNode(std::make_shared<StringImm>(internal_arg));
+    size_t input_index = 1;
+    auto value_node = cnode->input(input_index);
+    std::vector<AnfNodePtr> keys_tuple_node_inputs{NewValueNode(prim::kPrimMakeTuple), key_node};
+    std::vector<AnfNodePtr> values_tuple_node_inputs{NewValueNode(prim::kPrimMakeTuple), value_node};
+    auto keys_tuple_node = fg->NewCNodeInOrder(keys_tuple_node_inputs);
+    auto values_tuple_node = fg->NewCNodeInOrder(values_tuple_node_inputs);
+
+    auto pyexecute_node =
+      fallback::CreatePyExecuteCNodeInOrder(fg, script_node, keys_tuple_node, values_tuple_node, cnode->debug_info());
+    MS_LOG(DEBUG) << "Convert: " << cnode->DebugString() << " -> " << pyexecute_node->DebugString();
+    pyexecute_node->set_user_data("__isinstance_flag__", std::make_shared<bool>(true));
+    return pyexecute_node;
+  }
+
   AnfNodePtr ConvertIsInstance(const CNodePtr &cnode) const {
     const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
     if (!allow_fallback_runtime) {
@@ -1548,11 +1578,33 @@ class AfterOptARewriter : public BaseRewriter {
     if (!CheckInputsHasAnyType(cnode)) {
       return nullptr;
     }
+    // convert isinstance(input_x, COOTensor) to:
+    // script: str(type(internal_arg_input_x)) == "<class 'mindspore.common.sparse_tensor.COOTensor'>"
+    // key_node: NewValueNode(std::make_shared<StringImm>(internal_arg_input_x))
+    // value_node: input_x
+    // PyExecute(script, key_node, value_node)
+    size_t type_index = 2;
+    auto isinstance_type = cnode->input(type_index);
+    const std::map<std::string, std::string> kSparsePrimTypeStr = {
+      {"Prim: S-Prim-MakeCSRTensor", "<class 'mindspore.common.sparse_tensor.CSRTensor'>"},
+      {"Prim: S-Prim-MakeCOOTensor", "<class 'mindspore.common.sparse_tensor.COOTensor'>"},
+      {"Prim: S-Prim-MakeRowTensor", "<class 'mindspore.common.sparse_tensor.RowTensor'>"}};
+    if (IsValueNode<Primitive>(isinstance_type)) {
+      auto type_abs = isinstance_type->abstract();
+      MS_EXCEPTION_IF_NULL(type_abs);
+      MS_LOG(DEBUG) << "type_abs:" << type_abs->ToString();
+      auto iter = kSparsePrimTypeStr.find(type_abs->ToString());
+      if (iter != kSparsePrimTypeStr.end()) {
+        std::string type_str = iter->second;
+        return ConvertIsInstanceHasSparsePrim(cnode, type_str);
+      }
+    }
     const auto &prim = GetValueNode<PrimitivePtr>(cnode->input(0));
     MS_EXCEPTION_IF_NULL(prim);
     string name = prim->name();
     auto pyexecute_node = fallback::ConvertCNodeToPyExecuteForPrim(cnode, name);
     MS_LOG(DEBUG) << "Convert: " << cnode->DebugString() << " -> " << pyexecute_node->DebugString();
+    pyexecute_node->set_user_data("__isinstance_flag__", std::make_shared<bool>(true));
     return pyexecute_node;
   }
 

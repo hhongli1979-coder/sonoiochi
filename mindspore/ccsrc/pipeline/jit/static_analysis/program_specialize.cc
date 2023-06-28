@@ -65,6 +65,9 @@ bool IsVisible(FuncGraphPtr fg, const FuncGraphPtr &parent) {
 }
 
 bool CanSpecializeValueNode(const AnfNodePtr &node) {
+  if (node->has_user_data("__isinstance_type_flag__")) {
+    return false;
+  }
   if (IsValueNode<MetaFuncGraph>(node) || IsValueNode<Primitive>(node)) {
     return true;
   }
@@ -1273,11 +1276,40 @@ void UpdateInputsUserData(const CNodePtr &cnode, const std::vector<AnfNodePtr> &
 }
 }  // namespace
 
+void SetFlagForIsInstanceTypesRecursively(const CNodePtr &cnode) {
+  if (!IsPrimitiveCNode(cnode, prim::kPrimIsInstance) && !IsPrimitiveCNode(cnode, prim::kPrimPyExecute) &&
+      !IsPrimitiveCNode(cnode, prim::kPrimMakeTuple)) {
+    return;
+  }
+  auto inputs = cnode->inputs();
+  for (const auto &input : inputs) {
+    auto abs = input->abstract();
+    MS_EXCEPTION_IF_NULL(abs);
+    SetSequenceElementsUseFlagsRecursively(abs, true);
+    if (IsValueNode<Primitive>(input) || IsValueNode<FuncGraph>(input)) {
+      input->set_user_data("__isinstance_type_flag__", std::make_shared<bool>(true));
+    } else if (IsPrimitiveCNode(input, prim::kPrimMakeTuple)) {
+      SetFlagForIsInstanceTypesRecursively(input->cast<CNodePtr>());
+    }
+  }
+}
+
+void SetFlagForIsInstanceTypes(const CNodePtr &cnode) {
+  bool is_isinstance = IsPrimitiveCNode(cnode, prim::kPrimIsInstance) ||
+                       (IsPrimitiveCNode(cnode, prim::kPrimPyExecute) && cnode->has_user_data("__isinstance_flag__"));
+  if (is_isinstance) {
+    SetFlagForIsInstanceTypesRecursively(cnode);
+  }
+}
+
 bool FuncGraphSpecializer::ProcessCNode(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   if (specializer_->seen().count(cnode) > 0) {
     return true;
   }
+  // Do not specialize the type node of isinstance(input, (type1, type2))
+  SetFlagForIsInstanceTypes(cnode);
+
   auto new_inputs = cnode->inputs();
   if (new_inputs.empty()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Inputs of CNode is empty";
@@ -1371,7 +1403,8 @@ bool FuncGraphSpecializer::ProcessCNode(const CNodePtr &cnode) {
   // Eliminate the unused elements in the tuple/list.
   static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
   static const auto enable_only_mark_unused_element = (common::GetEnv("MS_DEV_DDE_ONLY_MARK") == "1");
-  if (enable_eliminate_unused_element && !enable_only_mark_unused_element) {
+  bool can_eliminate = enable_eliminate_unused_element && !enable_only_mark_unused_element;
+  if (can_eliminate) {
     EliminateUnusedSequenceItem(cnode);
   }
 
