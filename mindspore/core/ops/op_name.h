@@ -221,6 +221,7 @@ constexpr auto kShape = "shape";
 constexpr auto kShapeGamma = "shape_gamma";
 constexpr auto kShapeSize = "shape_size";
 constexpr auto kShift = "shift";
+constexpr auto kShifts = "shifts";
 constexpr auto kShrinkAxisMask = "shrink_axis_mask";
 constexpr auto kSize = "size";
 constexpr auto kSorted = "sorted";

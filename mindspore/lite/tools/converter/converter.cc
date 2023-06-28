@@ -59,6 +59,8 @@
 #include "tools/converter/config_parser/cpu_option_param_parser.h"
 #include "ir/func_graph_cloner.h"
 
+#include "include/common/debug/draw.h"
+
 namespace mindspore {
 std::map<std::string, Format> StrToEnumFormatMap = {{"NHWC", Format::NHWC}, {"NCHW", Format::NCHW}};
 extern "C" {
@@ -1030,6 +1032,10 @@ int ConverterImpl::HandleGraphCommon(const std::shared_ptr<ConverterPara> &param
     MS_LOG(ERROR) << "Optimize func graph failed: " << ret << " " << GetErrorInfo(ret);
     return ret;
   }
+
+  MS_LOG(ERROR) << "after optimize graph, draw graph.";
+  draw::Draw("graph_after_optimize", graph);
+  MS_LOG(ERROR) << "draw finish";
 
   ret = SaveGraph(graph, param, model_data, data_size, not_save, is_multi_model);
   if (ret != RET_OK) {
