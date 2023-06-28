@@ -196,7 +196,8 @@ std::string GetSocVersion() {
     char soc_version[kSocVersionLen] = {0};
     auto ret = rtGetSocVersion(soc_version, kSocVersionLen);
     if (ret != RT_ERROR_NONE) {
-      MS_LOG(EXCEPTION) << "GetSocVersion failed.";
+      auto err_msg = device::ascend::ErrorManagerAdapter::GetErrorMessage(true);
+      MS_LOG(EXCEPTION) << "GetSocVersion failed." << err_msg;
     }
     version = soc_version;
   }
