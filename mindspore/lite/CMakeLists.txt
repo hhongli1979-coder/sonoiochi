@@ -56,6 +56,7 @@ option(MSLITE_ENABLE_CLOUD_INFERENCE "alias to MSLITE_ENABLE_CLOUD_FUSION_INFERE
 option(MSLITE_ENABLE_MODEL_OBF "enable model obfuscation" off)
 option(MSLITE_ENABLE_MODEL_PRE_INFERENCE "enable model do pre-inference when Build interface is called" off)
 option(MSLITE_EXPORT_COMPUTE_IR "export graph structure dotfile when debug mode" off)
+option(MSLITE_DEV_WITH_CLION "develop with JetBrain Clion IDE" off)
 
 #Option that can be configured through manually
 option(ENABLE_VERBOSE "" off)
@@ -68,6 +69,11 @@ string(REPLACE "/mindspore/lite" "" TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 if(MACHINE_LINUX_ARM64)
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -march=armv8-a+fp16")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=armv8-a+fp16")
+endif()
+
+if(DEFINED ENV{CLION_IDE})
+    message("Found CLION IDE flag.")
+    set(MSLITE_DEV_WITH_CLION ON)
 endif()
 
 if(DEFINED ENV{MSLITE_ENABLE_CLOUD_FUSION_INFERENCE})
