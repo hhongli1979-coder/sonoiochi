@@ -614,8 +614,7 @@ void UpdateTensorCache(const DeviceContext *device_context, const device::Device
   cached_device_address->set_ptr(input_device_address->GetMutablePtr());
 }
 
-void UpdateOutputDeviceInfo(const std::vector<device::DeviceAddressPtr> &device_addressess,
-                            const device::DeviceContext *device_context, const CNodePtr &kernel) {
+void UpdateOutputDeviceInfo(const std::vector<device::DeviceAddressPtr> &device_addressess, const CNodePtr &kernel) {
   MS_EXCEPTION_IF_NULL(kernel);
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
@@ -845,23 +844,6 @@ std::vector<tensor::TensorPtr> GetAllInputTensor(
   return ret;
 }
 
-std::vector<tensor::TensorPtr> GetTensorWithoutValueMask(const session::BackendOpRunInfoPtr &op_run_info) {
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  std::vector<tensor::TensorPtr> tensors_without_value_node;
-  const auto &input_tensors = op_run_info->base_op_run_info.input_tensor;
-  const auto &tensors_mask = op_run_info->base_op_run_info.input_mask;
-  if (input_tensors.size() != tensors_mask.size()) {
-    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
-                      << tensors_mask.size();
-  }
-  for (size_t index = 0; index < tensors_mask.size(); ++index) {
-    if (tensors_mask.at(index) != kValueNodeTensorMask) {
-      (void)tensors_without_value_node.emplace_back(input_tensors.at(index));
-    }
-  }
-  return tensors_without_value_node;
-}
-
 void UpdateOutputShapeForCompileInfo(const std::vector<device::DeviceAddressPtr> &outputs_device_address,
                                      const AbstractBasePtr &out_abstract) {
   if (out_abstract->isa<abstract::AbstractTuple>()) {
@@ -940,7 +922,7 @@ void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
     auto workspaces = CreateKernelWorkspaceAddressDynamic(device_context, kernel, &workspace_device_address);
 
     // Update output tensor shape
-    UpdateOutputDeviceInfo(execute_kernel.outputs_device_address_, device_context, kernel);
+    UpdateOutputDeviceInfo(execute_kernel.outputs_device_address_, kernel);
 
     // Malloc output tensor memory
     auto outputs = MallocOutputMemoryForDeviceAddress(execute_kernel.outputs_device_address_, device_context,
@@ -1034,6 +1016,23 @@ void RunSingleOpGraph(const KernelGraphPtr &graph, const std::vector<tensor::Ten
                       const device::DeviceContext *device_context) {
   CopyDataToDevice(graph, input_tensors, device_context);
   LaunchKernels(graph, device_context);
+}
+
+std::vector<tensor::TensorPtr> GetTensorWithoutValueMask(const session::BackendOpRunInfoPtr &op_run_info) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  std::vector<tensor::TensorPtr> tensors_without_value_node;
+  const auto &input_tensors = op_run_info->base_op_run_info.input_tensor;
+  const auto &tensors_mask = op_run_info->base_op_run_info.input_mask;
+  if (input_tensors.size() != tensors_mask.size()) {
+    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
+                      << tensors_mask.size();
+  }
+  for (size_t index = 0; index < tensors_mask.size(); ++index) {
+    if (tensors_mask.at(index) != kValueNodeTensorMask) {
+      (void)tensors_without_value_node.emplace_back(input_tensors.at(index));
+    }
+  }
+  return tensors_without_value_node;
 }
 
 void RunSingleOpDynamic(const session::BackendOpRunInfoPtr &op_run_info, const OpCompilerInfoPtr &op_compiler_info,

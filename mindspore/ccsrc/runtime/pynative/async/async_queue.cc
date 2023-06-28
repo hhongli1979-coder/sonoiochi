@@ -79,8 +79,8 @@ void AsyncQueue::WorkerLoop() {
     std::shared_ptr<AsyncTask> task;
     {
       std::unique_lock<std::mutex> lock(task_mutex_);
-      task_cond_var_->wait(lock, [this]() { return !tasks_queque_.empty(); });
-      task = tasks_queque_.front();
+      task_cond_var_->wait(lock, [this]() { return !tasks_.empty(); });
+      task = tasks_.front();
     }
 
     MS_LOG(DEBUG) << "Get task";
@@ -93,11 +93,11 @@ void AsyncQueue::WorkerLoop() {
     try {
       task->Run();
       std::unique_lock<std::mutex> lock(task_mutex_);
-      if (!tasks_queque_.empty()) {
-        tasks_queque_.pop();
+      if (!tasks_.empty()) {
+        tasks_.pop();
       }
 
-      if (tasks_queque_.empty()) {
+      if (tasks_.empty()) {
         MS_LOG(DEBUG) << "Task queue empty";
         task_cond_var_->notify_all();
       }
@@ -110,13 +110,13 @@ void AsyncQueue::WorkerLoop() {
         MsException::Instance().SetException();
         // MsException is unreliable because it gets modified everywhere.
         auto e_ptr = std::current_exception();
-        while (!tasks_queque_.empty()) {
-          auto &t = tasks_queque_.front();
+        while (!tasks_.empty()) {
+          auto &t = tasks_.front();
           if (t->task_type() == kExitTask) {
             break;
           }
           t->SetException(e_ptr);
-          tasks_queque_.pop();
+          tasks_.pop();
         }
 
         task_cond_var_->notify_all();
@@ -134,7 +134,7 @@ void AsyncQueue::Push(const std::shared_ptr<AsyncTask> &task) {
   }
   // cppcheck-suppress unreadVariable
   std::lock_guard<std::mutex> lock(task_mutex_);
-  tasks_queque_.push(task);
+  tasks_.push(task);
   task_cond_var_->notify_all();
 }
 
@@ -155,7 +155,7 @@ void AsyncQueue::Wait() {
 
   MS_LOG(DEBUG) << "Start to wait thread " << name_;
   std::unique_lock<std::mutex> lock(task_mutex_);
-  task_cond_var_->wait(lock, [this]() { return tasks_queque_.empty(); });
+  task_cond_var_->wait(lock, [this]() { return tasks_.empty(); });
   MsException::Instance().CheckException();
   MS_LOG(DEBUG) << "End to wait thread " << name_;
 }
@@ -163,14 +163,14 @@ void AsyncQueue::Wait() {
 bool AsyncQueue::Empty() {
   // cppcheck-suppress unreadVariable
   std::lock_guard<std::mutex> lock(task_mutex_);
-  return tasks_queque_.empty();
+  return tasks_.empty();
 }
 
 void AsyncQueue::Clear() {
   {
     // cppcheck-suppress unreadVariable
     std::lock_guard<std::mutex> lock(task_mutex_);
-    if (tasks_queque_.empty()) {
+    if (tasks_.empty()) {
       return;
     }
 
@@ -179,7 +179,7 @@ void AsyncQueue::Clear() {
     // Avoid to push task after WorkerJoin.
     if (worker_ != nullptr && worker_->joinable()) {
       auto task = std::make_shared<WaitTask>();
-      tasks_queque_.push(task);
+      tasks_.push(task);
     }
 
     task_cond_var_->notify_all();
@@ -193,7 +193,7 @@ void AsyncQueue::Reset() {
   {
     // cppcheck-suppress unreadVariable
     std::lock_guard<std::mutex> lock(task_mutex_);
-    if (tasks_queque_.empty()) {
+    if (tasks_.empty()) {
       return;
     }
 
@@ -203,10 +203,10 @@ void AsyncQueue::Reset() {
 }
 
 void AsyncQueue::ClearTaskWithException() {
-  while (!tasks_queque_.empty()) {
-    auto &t = tasks_queque_.front();
+  while (!tasks_.empty()) {
+    auto &t = tasks_.front();
     t->SetException(std::make_exception_ptr(std::runtime_error("Clean up tasks that are not yet running")));
-    tasks_queque_.pop();
+    tasks_.pop();
   }
 }
 
@@ -221,7 +221,7 @@ void AsyncQueue::WorkerJoin() {
         // cppcheck-suppress unreadVariable
         std::lock_guard<std::mutex> lock(task_mutex_);
         auto task = std::make_shared<ExitTask>();
-        tasks_queque_.push(task);
+        tasks_.push(task);
         task_cond_var_->notify_all();
         MS_LOG(DEBUG) << "Push exit task and notify all";
       }
@@ -248,7 +248,23 @@ void AsyncQueue::ReinitAfterFork() {
   }
 }
 
+AsyncHqueue::AsyncHqueue(std::string name, kThreadWaitLevel wait_level)
+    : name_(std::move(name)), wait_level_(wait_level) {
+  // If the fork occurs, thread resources are not forked to child processes, so
+  // we need to reinitialize threads in child processes.
+  ForkUtils::GetInstance().RegisterCallbacks(this, static_cast<void (AsyncHqueue::*)()>(nullptr),
+                                             static_cast<void (AsyncHqueue::*)()>(nullptr),
+                                             &AsyncHqueue::ReinitAfterFork);
+}
+
 AsyncHqueue::~AsyncHqueue() { WorkerJoin(); }
+
+void AsyncHqueue::SetThreadName() const {
+// Set thread name for gdb debug
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
+  (void)pthread_setname_np(pthread_self(), name_.substr(0, kThreadNameThreshold).c_str());
+#endif
+}
 
 void AsyncHqueue::WorkerLoop() {
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
@@ -263,8 +279,8 @@ void AsyncHqueue::WorkerLoop() {
   SetThreadName();
 
   while (alive_) {
-    if (LIKELY(!tasks_hqueque_.Empty())) {
-      auto task = tasks_hqueque_.Dequeue();
+    if (LIKELY(!tasks_.Empty())) {
+      auto task = tasks_.Dequeue();
       if (LIKELY(task != nullptr)) {
         if (!stop_) {
           task->Run();
@@ -280,8 +296,6 @@ void AsyncHqueue::WorkerLoop() {
       ++spin_count_;
     }
     if (UNLIKELY(spin_count_ == kMaxSpinCount)) {
-      std::unique_lock<std::mutex> lock(task_mutex_);
-      task_cond_var_->wait(lock, [this]() { return !tasks_hqueque_.Empty() || !alive_; });
       spin_count_ = 0;
     } else {
       std::this_thread::yield();
@@ -293,7 +307,7 @@ void AsyncHqueue::Init() {
   if (task_cond_var_ == nullptr) {
     task_cond_var_ = std::make_unique<std::condition_variable>();
   }
-  if (!tasks_hqueque_.Init(kTaskQueueSize)) {
+  if (!tasks_.Init(kTaskQueueSize)) {
     MS_LOG(EXCEPTION) << "Init task queue failed.";
   }
   worker_ = std::make_unique<std::thread>(&AsyncHqueue::WorkerLoop, this);
@@ -305,13 +319,12 @@ void AsyncHqueue::Push(AsyncTask *task) {
     Init();
     init_ = true;
   }
-  while (!tasks_hqueque_.Enqueue(task)) {
+  while (!tasks_.Enqueue(task)) {
   }
   if (status_.load() == kThreadIdle) {
     status_.store(kThreadBusy);
   }
   if (spin_count_ == kMaxSpinCount) {
-    std::unique_lock<std::mutex> lock(task_mutex_);
     task_cond_var_->notify_one();
   }
 }
@@ -333,17 +346,25 @@ void AsyncHqueue::Clear() {
   stop_ = false;
 }
 
-bool AsyncHqueue::Empty() { return tasks_hqueque_.Empty(); }
+void AsyncHqueue::Reset() {
+  {
+    // cppcheck-suppress unreadVariable
+    if (tasks_.Empty()) {
+      return;
+    }
+    tasks_.Clean();
+    MS_LOG(DEBUG) << "Reset AsyncHqueue";
+  }
+}
+
+bool AsyncHqueue::Empty() { return tasks_.Empty(); }
 
 void AsyncHqueue::WorkerJoin() {
   if (worker_ == nullptr) {
     return;
   }
   Wait();
-  {
-    std::lock_guard<std::mutex> lock(task_mutex_);
-    alive_ = false;
-  }
+  { alive_ = false; }
   task_cond_var_->notify_one();
 
   if (worker_->joinable()) {
