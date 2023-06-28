@@ -1548,11 +1548,42 @@ class AfterOptARewriter : public BaseRewriter {
     if (!CheckInputsHasAnyType(cnode)) {
       return nullptr;
     }
+    // Convert isinstance(input_x, COOTensor) to False.
+    // If input_x is COOTensor, it should be folded in the infer process(InferImplIsInstance).
+    size_t type_index = 2;
+    auto isinstance_type = cnode->input(type_index);
+    const std::vector<std::string> kSparsePrimTypeStr = {"Prim: S-Prim-MakeCSRTensor", "Prim: S-Prim-MakeCOOTensor",
+                                                         "Prim: S-Prim-MakeRowTensor"};
+    if (IsValueNode<Primitive>(isinstance_type)) {
+      auto type_abs = isinstance_type->abstract();
+      MS_EXCEPTION_IF_NULL(type_abs);
+      MS_LOG(DEBUG) << "type_abs:" << type_abs->ToString();
+      auto iter = std::find(kSparsePrimTypeStr.begin(), kSparsePrimTypeStr.end(), type_abs->ToString());
+      if (iter != kSparsePrimTypeStr.end()) {
+        return NewValueNode(MakeValue(false));
+      }
+    } else if (IsPrimitiveCNode(isinstance_type, prim::kPrimMakeTuple)) {
+      // skip CSRTensor, COOTensor, RowTensor
+      std::vector<AnfNodePtr> new_maketuple_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+      auto old_inputs = isinstance_type->cast<CNodePtr>()->inputs();
+      for (size_t index = 1; index < old_inputs.size(); ++index) {
+        auto input = old_inputs[index];
+        if (!IsValueNode<Primitive>(input)) {
+          (void)new_maketuple_inputs.emplace_back(input);
+        }
+      }
+      if (old_inputs.size() != new_maketuple_inputs.size()) {
+        auto new_maketuple = fg->NewCNode(new_maketuple_inputs);
+        MS_LOG(DEBUG) << "new_maketuple: " << new_maketuple->DebugString();
+        (void)manager_->Replace(isinstance_type, new_maketuple);
+      }
+    }
     const auto &prim = GetValueNode<PrimitivePtr>(cnode->input(0));
     MS_EXCEPTION_IF_NULL(prim);
     string name = prim->name();
     auto pyexecute_node = fallback::ConvertCNodeToPyExecuteForPrim(cnode, name);
     MS_LOG(DEBUG) << "Convert: " << cnode->DebugString() << " -> " << pyexecute_node->DebugString();
+    pyexecute_node->set_user_data("__isinstance_flag__", std::make_shared<bool>(true));
     return pyexecute_node;
   }
 
