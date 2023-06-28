@@ -64,6 +64,7 @@ tuple_to_tensor_ = TupleToTensor()
 eye_ = P.Eye()
 fills_ = Fills()
 fill_ = P.Fill()
+fillv2_ = P.FillV2()
 ones_ = P.Ones()
 ones_like_ = P.OnesLike()
 tile_ = P.Tile()
@@ -717,7 +718,10 @@ def fill(type, shape, value):  # pylint: disable=redefined-outer-name
          [0. 0. 0.]
          [0. 0. 0.]]
     """
-    return fill_(type, shape, value)
+    if isinstance(shape, tuple):
+        shape = tuple_to_tensor_(shape, mstype.int32)
+    value = cast_(value, type)
+    return fillv2_(shape, value)
 
 
 def full(size, fill_value, *, dtype=None): # pylint: disable=redefined-outer-name
