@@ -132,10 +132,12 @@ class DataQueueOp : public PipelineOp {
                               bool *is_break_loop);
 
   Status SendDataToAscendPipeline();
-  Status PushDataToAscend();
-  Status PushDataToCacheQueue(const TensorRow& curr_row);
+  Status PushPrefetchDataToAscend();
+  Status PushDataToAscendCacheQueue(const TensorRow &curr_row);
   Status SendEpochEndToAscendPipeline(const TensorRow &curr_row, const bool &is_profiling_enable, int32_t *tdt_cost,
                                       bool *is_break_loop);
+  Status PushPrefetchDataToGPU();
+  Status PushDataToGPUCacheQueue(std::vector<device::DataQueueItem> &&data_items);
 
   void LimitSendingBatches(int64_t send_batch, int64_t *sending_num, const std::shared_ptr<ConfigManager> &cfg) const;
   Status SendRowToTdt(TensorRow curr_row, bool is_profiling_enable, int32_t *tdt_cost);
@@ -195,6 +197,8 @@ class DataQueueOp : public PipelineOp {
 #ifdef ENABLE_DUMP_IR
   std::shared_ptr<MDChannelInfo> md_channel_info_;
 #endif
+
+  bool enable_prefetch_cache_pipeline_;
 };
 }  // namespace dataset
 }  // namespace mindspore

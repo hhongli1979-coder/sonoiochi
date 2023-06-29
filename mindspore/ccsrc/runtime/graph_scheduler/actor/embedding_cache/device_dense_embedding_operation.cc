@@ -183,6 +183,12 @@ bool DeviceDenseEmbeddingOperation::AnalyseCache(int *batch_ids, const size_t ba
                            "Check cache hit or out range failed.");
   RETURN_IF_FALSE_WITH_LOG(actor_->ResetEmbeddingHashMap(), "Reset embedding hash map failed.");
 
+  // size_t out_range_num =
+  //   std::count_if(out_range.get(), out_range.get() + batch_ids_num, [](bool value) { return value; });
+  // if (batch_ids_num - out_range_num > embedding_cache_table_manager.device_cache_size_) {
+  //   MS_LOG(EXCEPTION) << "Please enlarge vocab_cache_size for EmbeddingLookup operator.";
+  // }
+
   size_t cur_graph_running_step = graph_running_step->load();
   // 2.calculate the swapping and mapping(feature id to cache index) information of the missing feature id that needs to
   // be inserted into the cache.
@@ -322,9 +328,9 @@ bool DeviceDenseEmbeddingOperation::PushCacheFromDeviceToLocalHost(const HashTab
     RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(hash_info.stream_id_),
                              "lzylog Synchronize stream failed."),
     "lzylog update step 2.2 lookup device cache for param key: " + std::to_string(hash_info.param_key_));
-  if (swap_indices_size * embedding_size > embedding_size * embedding_cache_table_manager.batch_ids_num_) {
-    MS_LOG(EXCEPTION) << "The swap size is greater than the size of batch value buffer.";
-  }
+  // if (swap_indices_size * embedding_size > embedding_size * embedding_cache_table_manager.batch_ids_num_) {
+  // MS_LOG(EXCEPTION) << "The swap size is greater than the size of batch value buffer.";
+  // }
 
   MS_LOG(WARNING) << "lzylog swap size: " << swap_indices_size;
   PROFILE_TIME_COST(
@@ -853,8 +859,8 @@ bool DeviceDenseEmbeddingOperation::ParseDeviceData(int id, bool *need_swap_devi
         const int64_t wait_interval = 10000;
         *cur_graph_running_step = latest_graph_running_step->load();
         std::this_thread::sleep_for(std::chrono::microseconds(wait_interval));
-        MS_LOG(WARNING) << "There is no space in device cache, wait and retrying, current graph running step: "
-                        << *cur_graph_running_step << ", data step: " << data_step;
+        MS_LOG(INFO) << "There is no space in device cache, wait and retrying, current graph running step: "
+                     << *cur_graph_running_step << ", data step: " << data_step;
         continue;
       }
       host_to_device_index[statistics_info->host_to_device_size_] = index;

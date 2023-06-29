@@ -126,8 +126,8 @@ bool DeviceEmbeddingOperation::ParseHostDataHostToDevice(int id, size_t data_ste
         const int64_t wait_interval = 10000;
         *cur_graph_running_step = latest_graph_running_step->load();
         std::this_thread::sleep_for(std::chrono::microseconds(wait_interval));
-        MS_LOG(WARNING) << "There is no space in local host cache, wait and retrying, current graph running step: "
-                        << *cur_graph_running_step << ", data step: " << data_step;
+        MS_LOG(INFO) << "There is no space in local host cache, wait and retrying, current graph running step: "
+                     << *cur_graph_running_step << ", data step: " << data_step;
         continue;
       }
       host_to_device_index[statistics_info->host_to_device_size_ - 1] = index;
@@ -248,8 +248,8 @@ bool DeviceEmbeddingOperation::ParseHostDataDeviceToHost(size_t data_step, size_
         const int64_t wait_interval = 10000;
         *cur_graph_running_step = latest_graph_running_step->load();
         std::this_thread::sleep_for(std::chrono::microseconds(wait_interval));
-        MS_LOG(WARNING) << "There is no space in local host cache, wait and retrying, current graph running step: "
-                        << *cur_graph_running_step << ", data step: " << data_step;
+        MS_LOG(INFO) << "There is no space in local host cache, wait and retrying, current graph running step: "
+                     << *cur_graph_running_step << ", data step: " << data_step;
         continue;
       }
       device_to_host_index[statistics_info->device_to_host_size_ - 1] = index;

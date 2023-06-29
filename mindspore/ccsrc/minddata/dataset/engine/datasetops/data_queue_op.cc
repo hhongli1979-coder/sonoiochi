@@ -113,6 +113,7 @@ DataQueueOp::DataQueueOp(const std::string channel_name, DeviceType device_type,
 #ifdef ENABLE_DUMP_IR
   md_channel_info_ = std::make_shared<MDChannelInfo>(channel_name_);
 #endif
+  enable_prefetch_cache_pipeline_ = distributed::EmbeddingCacheTableManager::GetInstance().enable_pipeline();
 }
 
 DataQueueOp::~DataQueueOp() {
@@ -219,7 +220,7 @@ Status DataQueueOp::operator()() {
         }
       }
     }
-    if (!distributed::EmbeddingCacheTableManager::GetInstance().enable_pipeline()) {
+    if (!enable_prefetch_cache_pipeline_) {
       RETURN_IF_NOT_OK(SendDataToAscend());
     } else {
       RETURN_IF_NOT_OK(SendDataToAscendPipeline());
@@ -248,7 +249,122 @@ Status DataQueueOp::operator()() {
   return Status::OK();
 }
 
-Status DataQueueOp::PushDataToAscend() {
+Status DataQueueOp::PushPrefetchDataToGPU() {
+  TaskManager::FindMe()->Post();
+  thread_local size_t lzylog_cnt = 0;
+  const auto &index_data_queue = DataQueueManager::GetInstance().GetDataQueue(channel_name_).second;
+  MS_EXCEPTION_IF_NULL(index_data_queue);
+  // MS_EXCEPTION_IF_NULL(ascend_data_queue_);
+  // bool eoe_flag = false;
+  bool eof_flag = false;
+  int64_t send_batch = 0;
+
+  bool is_profiling_enable = GlobalContext::profiling_manager()->IsProfilingEnable(tree_);
+  uint64_t push_cost;
+
+  while (!eof_flag && !DataQueueManager::GetInstance().IsClosed() && !device::DataQueueMgr::GetInstance().IsClosed() &&
+         !TaskManager::FindMe()->Interrupted()) {
+    MS_LOG(WARNING) << "lzylog begin push data to ascend for batch: " << ++lzylog_cnt;
+    IndexDataInfo *data = index_data_queue->Pop();
+    if (DataQueueManager::GetInstance().IsClosed() || device::DataQueueMgr::GetInstance().IsClosed()) {
+      // Terminate abnormally.
+      break;
+    }
+    // if (data == nullptr && DataQueueManager::GetInstance().IsClosed()) {
+    //   break;
+    // }
+    MS_LOG(WARNING) << "lzylog end index data queue pop for batch: " << lzylog_cnt;
+    MS_EXCEPTION_IF_NULL(data);
+    // device::DataQueueStatus status;
+
+    // eoe_flag = data->end_of_epoch_;
+    eof_flag = data->end_of_file_;
+    if (data->data_ != nullptr) {
+      MS_EXCEPTION_IF_NULL(data->items_);
+
+      MS_LOG(WARNING) << "lzylog begin really push data to ascend for batch: " << lzylog_cnt
+                      << ", data->data_(id_): " << data->data_
+                      << ", item 0 data ptr [0]: " << data->items_->at(0).data_ptr;
+      // int32_t *ids = static_cast<int32_t *>(data->items_->at(0).data_ptr);
+      // size_t ids_num = data->items_->at(0).data_len / sizeof(int);
+      // for (size_t i = 0; i < ids_num; ++i) {
+      //   max_index_lzy = std::max(ids[i], max_index_lzy);
+      // }
+      // MS_LOG(WARNING) << "lzylog max_index in step: " << lzylog_cnt << " is : " << max_index_lzy;
+      // status = ascend_data_queue_->Push(*(data->items_));
+      auto status = RetryPushData(*(data->items_), is_profiling_enable, &push_cost);
+      // TODO free
+      MS_LOG(WARNING) << "lzylog delete data->items_";
+      // for (auto &item : *(data->items_)) {
+      //   MS_EXCEPTION_IF_NULL(item.data_ptr);
+      //   free(item.data_ptr);
+      // }
+      delete data->items_;
+      delete data;
+
+      RETURN_IF_NOT_OK(status);
+
+      ++send_batch;
+      if (total_batch_ > 0 && send_batch >= total_batch_) {
+        MS_LOG(WARNING) << "lzylog break in step: " << lzylog_cnt << ", send_batch: " << send_batch
+                        << ", tatal batch: " << total_batch_;
+        // break_loop = true;
+        break;
+      }
+    } else {
+      delete data;
+      // if (send_epoch_end_ && eoe_flag) {
+      // if (eof_flag){
+      // empty data
+      // status = ascend_data_queue_->Push({});
+      // MS_LOG(WARNING) << "lzylog delete data.";
+      // bool break_loop = false;
+      // RETURN_IF_NOT_OK(CheckPushStatus(status, stop_send_, &send_finished_, &break_loop));
+      // if (break_loop) {
+      // break;
+      // }
+      // }
+    }
+  }
+  return Status::OK();
+}
+
+Status DataQueueOp::PushDataToGPUCacheQueue(std::vector<device::DataQueueItem> &&data_items) {
+  thread_local size_t cnt = 0;
+  MS_LOG(WARNING) << "lzylog begin PushDataToGPUCacheQueue for step: " << ++cnt;
+  std::vector<device::DataQueueItem> *items = new std::vector<device::DataQueueItem>(std::move(data_items));
+  MS_LOG(WARNING) << "lzylog end new std::vector<device::DataQueueItem> for step : " << cnt
+                  << ", item size: " << items->size();
+  MS_EXCEPTION_IF_NULL(items);
+  if (items->empty()) {
+    MS_LOG(EXCEPTION) << "The data queue item is empty.";
+  }
+  // auto status = ascend_data_queue_->Push(items);
+  const auto &id_data_queue = DataQueueManager::GetInstance().GetDataQueue(channel_name_).first;
+  MS_EXCEPTION_IF_NULL(id_data_queue);
+  // MS_LOG(WARNING) << "lzylog new data";
+  // MS_LOG(WARNING) << "lzylog items size: " << items->size();
+  MS_LOG(WARNING) << "lzylog id ptr: " << items->at(0).data_ptr << ", item[o] ptr: " << items->at(0).data_ptr
+                  << ", for step: " << cnt;
+  IdDataInfo *data = new IdDataInfo(items->at(0).data_ptr, items->at(0).data_len, items, false, false);
+  // new IdDataInfo(items->at(0).data_ptr, items->at(0).data_len, items, curr_row.eoe(), curr_row.eof());
+
+  MS_LOG(WARNING) << "lzylog begin push data for step: " << cnt;
+  // int32_t *ids = static_cast<int32_t *>(items->at(0).data_ptr);
+  // size_t ids_num = items->at(0).data_len / sizeof(int);
+  // for (size_t i = 0; i < ids_num; ++i) {
+  //   max_ids_lzy = std::max(ids[i], max_ids_lzy);
+  // }
+  // MS_LOG(WARNING) << "lzylog max_id in step: " << cnt << " is : " << max_ids_lzy;
+
+  MS_EXCEPTION_IF_NULL(data);
+  id_data_queue->Push(data);
+
+  MS_LOG(WARNING) << "lzylog end PushDataToGPUCacheQueue for step: " << cnt;
+  return Status::OK();
+}
+
+Status DataQueueOp::PushPrefetchDataToAscend() {
   TaskManager::FindMe()->Post();
   thread_local size_t lzylog_cnt = 0;
   const auto &index_data_queue = DataQueueManager::GetInstance().GetDataQueue(channel_name_).second;
@@ -367,9 +483,9 @@ Status DataQueueOp::PushDataToAscend() {
   return Status::OK();
 }
 
-Status DataQueueOp::PushDataToCacheQueue(const TensorRow &curr_row) {
+Status DataQueueOp::PushDataToAscendCacheQueue(const TensorRow &curr_row) {
   thread_local size_t cnt = 0;
-  MS_LOG(WARNING) << "lzylog begin PushDataToCacheQueue for step: " << ++cnt;
+  MS_LOG(WARNING) << "lzylog begin PushDataToAscendCacheQueue for step: " << ++cnt;
   std::vector<device::DataQueueItem> *items =
     new std::vector<device::DataQueueItem>(DeepCopyConvertTensorRowToDataQueueItem(curr_row));
   MS_LOG(WARNING) << "lzylog end new std::vector<device::DataQueueItem> for step : " << cnt
@@ -406,7 +522,7 @@ Status DataQueueOp::PushDataToCacheQueue(const TensorRow &curr_row) {
                          [](const std::shared_ptr<Tensor> &ts) { return std::make_pair(ts->type(), ts->shape()); });
     RETURN_IF_NOT_OK(data_info_queue_ptr_->Add(data_info));
   }
-  MS_LOG(WARNING) << "lzylog end PushDataToCacheQueue for step: " << cnt;
+  MS_LOG(WARNING) << "lzylog end PushDataToAscendCacheQueue for step: " << cnt;
   return Status::OK();
 }
 
@@ -451,8 +567,8 @@ Status DataQueueOp::SendDataToAscendPipeline() {
   MS_LOG(INFO) << "Device queue, sending data to Ascend.";
   MS_LOG(WARNING) << "lzylog Device queue, sending data to Ascend, for channel : " << channel_name_
                   << ", total batch: " << total_batch_ << ", this: " << this;
-  RETURN_IF_NOT_OK(tree_->AllTasks()->CreateAsyncTask("Push data to ascend queue",
-                                                      std::bind(&DataQueueOp::PushDataToAscend, this), nullptr, id()));
+  RETURN_IF_NOT_OK(tree_->AllTasks()->CreateAsyncTask(
+    "Push prefetch data to ascend queue", std::bind(&DataQueueOp::PushPrefetchDataToAscend, this), nullptr, id()));
 
   MS_LOG(WARNING) << "lzylog SendDataToAscendPipeline1.";
 #ifndef ENABLE_SECURITY
@@ -528,7 +644,7 @@ Status DataQueueOp::SendDataToAscendPipeline() {
         break;
       }
       // RETURN_IF_NOT_OK(SendRowToTdt(curr_row, is_profiling_enable, &tdt_cost));
-      RETURN_IF_NOT_OK(PushDataToCacheQueue(curr_row));
+      RETURN_IF_NOT_OK(PushDataToAscendCacheQueue(curr_row));
       PrintEndInfoWhenFirstBatch(&first_push_flag_);
 #ifndef ENABLE_SECURITY
       ProfilingRecorder(is_profiling_enable, profiling_node, send_batch, tdt_cost, &batch_start_time, &end_time,
@@ -973,6 +1089,11 @@ Status DataQueueOp::LaunchParallelCopyThread() {
                                         std::bind(&DataQueueOp::WorkerEntry, this, std::placeholders::_1), "", id()));
   RETURN_IF_NOT_OK(tree_->AllTasks()->CreateAsyncTask("Push data to GPU queue",
                                                       std::bind(&DataQueueOp::PushDataToGPU, this), nullptr, id()));
+  if (enable_prefetch_cache_pipeline_) {
+    RETURN_IF_NOT_OK(tree_->AllTasks()->CreateAsyncTask(
+      "Push prefetch data to GPU queue", std::bind(&DataQueueOp::PushPrefetchDataToGPU, this), nullptr, id()));
+  }
+
 #endif
   return Status::OK();
 }
@@ -1028,14 +1149,19 @@ Status DataQueueOp::PushDataToGPU() {
 #endif
       // Data prefetch only when PS mode enables cache.
 #ifndef _WIN32
-      if (!ps::PsDataPrefetch::GetInstance().PrefetchData(channel_name_, items[0].data_ptr, items[0].data_len,
+      if (!enable_prefetch_cache_pipeline_ &&
+          !ps::PsDataPrefetch::GetInstance().PrefetchData(channel_name_, items[0].data_ptr, items[0].data_len,
                                                           items[0].data_type)) {
         RETURN_STATUS_ERROR(StatusCode::kMDTimeOut,
                             "[Internal ERROR] Failed to prefetch data in current PS mode(cache data when sending).");
       }
 #endif
       RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "PushToGPU"));
-      RETURN_IF_NOT_OK(RetryPushData(items, is_profiling_enable, &push_cost));
+      if (!enable_prefetch_cache_pipeline_) {
+        RETURN_IF_NOT_OK(RetryPushData(items, is_profiling_enable, &push_cost));
+      } else {
+        PushDataToGPUCacheQueue(std::move(items));
+      }
       RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "PushToGPU", {{"Flag", "Data"}}));
 #ifndef ENABLE_SECURITY
       ProfilingRecorder(is_profiling_enable, profiling_node, send_batch, push_cost, &batch_start_time, &end_time,
@@ -1072,6 +1198,19 @@ Status DataQueueOp::PushDataToGPU() {
     } else {
       break;
     }
+  }
+
+  if (enable_prefetch_cache_pipeline_) {
+    // Send eof to cache queue
+
+    const auto &id_data_queue = DataQueueManager::GetInstance().GetDataQueue(channel_name_).first;
+    MS_EXCEPTION_IF_NULL(id_data_queue);
+    // Empty data info
+    MS_LOG(WARNING) << "lzylog real end send data for channel: " << channel_name_;
+    IdDataInfo *data = new IdDataInfo();
+    MS_EXCEPTION_IF_NULL(data);
+    data->end_of_file_ = true;
+    id_data_queue->Push(data);
   }
 
   // now we use this flag to judge whether exception raised.

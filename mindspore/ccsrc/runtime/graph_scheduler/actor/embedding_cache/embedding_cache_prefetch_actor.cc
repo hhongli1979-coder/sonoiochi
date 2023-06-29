@@ -219,11 +219,12 @@ void GenerateDistributionParallel(size_t size, T *output, Args... args) {
 }
 
 void DeduplicateId(UniqueIds *unique_ids) {
+  MS_LOG(WARNING) << "lzylog begin unique ids ";
   MS_EXCEPTION_IF_NULL(unique_ids);
 
   size_t parallel_num =
     unique_ids->multi_batch_data_.size();  // Todo, parallel num now is equal to multi batch threashold
-  std::thread threads[16];
+  std::thread threads[64];
 
   std::vector<mindspore::HashSet<int>> unique_batch_ids_sets(parallel_num);
   auto unique_task = [&](int *origin_batch_ids, size_t proc_len, mindspore::HashSet<int> *unique_set) {
@@ -272,6 +273,7 @@ void DeduplicateId(UniqueIds *unique_ids) {
   size_t index = 0;
   auto unique_ids_ptr = unique_ids->ids_;
   (void)std::for_each(unique_ids_set.begin(), unique_ids_set.end(), [&](int id) { unique_ids_ptr[index++] = id; });
+  MS_LOG(WARNING) << "lzylog end unique ids ";
 }
 
 void TransformIdsToIndices(mindspore::HashMap<int, int> &unique_ids_to_indices, size_t batch_ids_num, int *batch_ids) {
@@ -778,10 +780,10 @@ void EmbeddingCachePrefetchActor::AnalyseCacheTask(const std::string &channel_na
       new CacheAnalysis(embedding_device_cache, embedding_host_cache, statistics_info, unique_ids, indices,
                         unique_ids->end_of_epoch_, unique_ids->end_of_file_);
     MS_EXCEPTION_IF_NULL(cache_analysis);
+    MS_LOG(WARNING) << "lzylog delete data";
     cache_analysis_queue->Push(cache_analysis);
 
     // TODO Free data
-    MS_LOG(WARNING) << "lzylog delete data";
     MS_LOG(WARNING) << "lzylog end analyse cache for step: " << lzylog_cnt;
     // MS_LOG(WARNING) << "lzylog continue analyse cache for step: " << lzylog_cnt;
     // delete data;

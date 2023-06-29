@@ -303,6 +303,19 @@ void EmbeddingCacheTableManager::DumpHashTables() const {
   }
 }
 
+bool EmbeddingCacheTableManager::enable_pipeline() const {
+  auto env_str = "LzyEnablePipeline";
+  auto env = std::getenv(env_str);
+  if (env == nullptr) {
+    // MS_LOG(EXCEPTION) << "lzy_log not export :" << env_str;
+    // return true;
+    return (ps::PSContext::instance()->is_worker() && ps::PSContext::instance()->cache_enable());
+  }
+  // return std::stoi(env) > 0;
+  return std::stoi(env) > 0 && ps::PSContext::instance()->is_worker() && ps::PSContext::instance()->cache_enable();
+  // return enable_pipeline_;
+}
+
 EmbeddingStorageManager &EmbeddingStorageManager::GetInstance() {
   static EmbeddingStorageManager instance{};
   return instance;

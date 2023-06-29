@@ -284,16 +284,7 @@ class BACKEND_EXPORT EmbeddingCacheTableManager {
   bool is_sparse_format() { return sparse_format_; }
 
   void set_enable_pipeline(bool enable_pipeline) { enable_pipeline_ = enable_pipeline; }
-  bool enable_pipeline() const {
-    auto env_str = "LzyEnablePipeline";
-    auto env = std::getenv(env_str);
-    if (env == nullptr) {
-      // MS_LOG(EXCEPTION) << "lzy_log not export :" << env_str;
-      return true;
-    }
-    return std::stoi(env) > 0;
-    // return enable_pipeline_;
-  }
+  bool enable_pipeline() const;
 
   void DumpHashTables() const;
 
