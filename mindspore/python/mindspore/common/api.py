@@ -284,193 +284,430 @@ def _get_args_for_run(obj, args, kwargs):
     return new_args
 
 
-class _AutoIdentifyDynamicShape:
+class _AutoDynamicShapeManager:
+    """
+    Represents a function to manage auto identify dynamic shape.
+    """
+    def __init__(self):
+        self.real_shape_cache = set()
+        self.generalize_shape_cache = set()
+        self.real_phase_and_compile_args_dict = {}
+        self.generalize_phase_and_compile_args_dict = {}
+        self._graph_executor = GraphExecutor_.get_instance()
 
+
+    @staticmethod
+    def is_element_equal(input_elem, cache_elem):
+        """check two tensor or param is equal"""
+        if is_shape_unknown(input_elem.shape) and is_shape_unknown(cache_elem.shape) and \
+            input_elem.dtype == cache_elem.dtype:
+            return True
+
+        if input_elem.dtype != cache_elem.dtype:
+            return False
+
+        if input_elem.shape != cache_elem.shape:
+            return False
+
+        if len(input_elem.shape) != len(cache_elem.shape):
+            return False
+
+        return True
+
+
+    @staticmethod
+    def _get_input_generalize_number(arg_list, is_shape_input):
+        """check two tensor or param is equal"""
+        count = 0
+        if is_shape_input:
+            for arg in arg_list:
+                if is_shape_unknown(arg):
+                    count = count + 1
+        else:
+            for arg in arg_list:
+                if isinstance(arg, Tensor) and is_shape_unknown(arg.shape):
+                    count = count + 1
+        return count
+
+
+    def get_real_shape_cache_number(self):
+        """get real shape cache number"""
+        return len(self.real_shape_cache)
+
+
+    def get_real_shape_cache(self):
+        """get real shape cache"""
+        return self.real_shape_cache
+
+
+    def generate_new_compare_args(self, generalize_shapes):
+        """generate new compare args"""
+        all_new_generalize_shapes = []
+        for one_shape_cache in self.generalize_shape_cache:
+            new_generalize_shapes = []
+            for i, shape in enumerate(one_shape_cache):
+                if is_shape_unknown(shape.shape):
+                    new_generalize_shapes.append(shape)
+                elif is_shape_unknown(generalize_shapes[i].shape):
+                    new_generalize_shapes.append(generalize_shapes[i])
+                elif not self.is_element_equal(shape, generalize_shapes[i]):
+                    shape_value = []
+                    for _ in range(len(shape.shape)):
+                        shape_value.append(-1)
+                    shape_tuple = tuple(shape_value)
+                    new_generalize_shapes.append(PythonTensor(Tensor(shape=shape_tuple, dtype=shape.dtype)))
+                else:
+                    new_generalize_shapes.append(shape)
+
+            all_new_generalize_shapes.append(tuple(new_generalize_shapes))
+
+        rank = len(all_new_generalize_shapes[0])
+        generalize_args = []
+        for index in range(rank):
+            is_need_generalize = False
+            for elem in all_new_generalize_shapes:
+                if is_shape_unknown(elem[index].shape):
+                    is_need_generalize = True
+                    generalize_args.append(elem[index])
+                    break
+            if not is_need_generalize:
+                generalize_args.append(all_new_generalize_shapes[0][index])
+        return generalize_args
+
+
+    def update_generalize_shape_by_save_cache_number(self, generalize_shapes, save_cache_number, is_shape_input):
+        """update generalize shape cache"""
+        # step1: real shape cache capacity is 2, save_cache_number must be greater than 3.
+        max_generalize_cache_number = save_cache_number - 2
+        if len(self.generalize_shape_cache) < max_generalize_cache_number:
+            return generalize_shapes
+
+        # step2: find largest generalize shape range
+        args = self.generate_new_compare_args(generalize_shapes)
+        generalize_args = tuple(args)
+        logger.info((f"after update generalize shape, can not find "
+                     f"{tuple(generalize_args)} in generalize_shape_cache."))
+        return generalize_args
+
+
+    def update_only_generalize_shape(self, generalize_shapes, save_cache_number):
+        """update generalize shape cache when input is only shape, not tensor."""
+        # step1: real shape cache capacity is 2, save_cache_number must be greater than 3.
+        max_generalize_cache_number = save_cache_number - 2
+        if len(self.generalize_shape_cache) < max_generalize_cache_number:
+            logger.info((f'generalize_shape_cache cap is {len(self.generalize_shape_cache)}, less than '
+                         f'{max_generalize_cache_number}, add it into generalize_shape_cache.'))
+            return generalize_shapes
+
+        # step2: find largest generalize shape range
+        all_new_generalize_shapes = []
+        for one_shape_cache in self.generalize_shape_cache:
+            new_generalize_shapes = []
+            for i, shape in enumerate(one_shape_cache):
+                if is_shape_unknown(shape):
+                    new_generalize_shapes.append(shape)
+                elif is_shape_unknown(generalize_shapes[i]):
+                    new_generalize_shapes.append(generalize_shapes[i])
+                else:
+                    new_generalize_shapes.append(shape)
+
+            all_new_generalize_shapes.append(tuple(new_generalize_shapes))
+
+        rank = len(all_new_generalize_shapes[0])
+        generalize_args = []
+        for index in range(rank):
+            is_need_generalize = False
+            for elem in all_new_generalize_shapes:
+                if is_shape_unknown(elem[index]):
+                    is_need_generalize = True
+                    generalize_args.append(elem[index])
+                    break
+            if not is_need_generalize:
+                generalize_args.append(all_new_generalize_shapes[0][index])
+        logger.info((f"new generalize args = {tuple(generalize_args)}."))
+
+        for elem in self.generalize_shape_cache:
+            if elem == tuple(generalize_args):
+                logger.info((f"after update generalize shape,"
+                             f"find {tuple(generalize_args)} in generalize_shape_cache."))
+                return tuple(generalize_args)
+        logger.info((f"after update generalize shape, can not find "
+                     f"{tuple(generalize_args)} in generalize_shape_cache."))
+
+        return tuple(generalize_args)
+
+
+    def find_compile_args_in_shape_cache(self, compile_args, cache_type, is_shape_input):
+        """find compile args in real or generalize shape cache"""
+        if cache_type == "real":
+            shape_cache = self.real_shape_cache
+        else:
+            shape_cache = self.generalize_shape_cache
+
+        if is_shape_input:
+            if compile_args in shape_cache:
+                logger.info((f'Find shape cache in {cache_type} shape cache.'))
+                return True
+            logger.info((f'Can not find shape cache in {cache_type} shape cache.'))
+            return False
+
+        for shapes in shape_cache:
+            if self._is_all_elem_equal(shapes, compile_args):
+                logger.info((f'Find cache in {cache_type} shape cache.'))
+                return True
+
+        logger.info((f'Can not find cache in {cache_type} shape cache.'))
+        return False
+
+
+    def save_phase_and_compile_args(self, compile_args, phase, save_cache_number, is_shape_input, aux=None):
+        """save compile args and phase"""
+
+        if phase in self.real_phase_and_compile_args_dict:
+            logger.info(f'{phase} is in real_phase_and_compile_args_dict.')
+            return
+
+        if phase in self.generalize_phase_and_compile_args_dict:
+            logger.info(f'{phase} is in generalize_phase_and_compile_args_dict.')
+            return
+
+        if len(self.real_shape_cache) < 2:
+            logger.info((f'The real shape cache number is {len(self.real_shape_cache)}, is less than 2,'
+                         f'it should be saved in real shape cache, do not need to generalize shape.'))
+            self.real_phase_and_compile_args_dict[phase] = compile_args
+            self.real_shape_cache.add(compile_args)
+            return
+
+        max_save_cache_number = save_cache_number - 2
+
+        if len(self.generalize_phase_and_compile_args_dict) >= max_save_cache_number:
+            # step 1 find delete phase
+            phase_list = list(self.generalize_phase_and_compile_args_dict.keys())
+            delete_phase = phase_list[0]
+            delete_compile_args = self.generalize_phase_and_compile_args_dict.get(delete_phase)
+
+            logger.info(f'delete phase={delete_phase}, and delete_compile_args={delete_compile_args}')
+            # step 2 delete phase cache
+            if is_shape_input:
+                if hasattr(aux, '__network_manage__') and delete_phase in aux.__network_manage__:
+                    del aux.__network_manage__[delete_phase]
+                    del self.generalize_phase_and_compile_args_dict[delete_phase]
+            else:
+                delete_cache = set()
+                delete_cache.add(delete_phase)
+                self._graph_executor.del_net_res(None, delete_cache)
+                del self.generalize_phase_and_compile_args_dict[delete_phase]
+
+            # step 3 delete compile args
+            self.generalize_shape_cache.remove(delete_compile_args)
+            logger.info(f'delete {delete_compile_args} success, '
+                        f'generalize_shape_cache={self.generalize_shape_cache}')
+
+        # step 3 save phase and compile args into cache
+        logger.info((f'The generalize shape cache number is {len(self.generalize_shape_cache)}, '
+                     f'is less than {max_save_cache_number}, it should be saved in generalize_shape_cache.'))
+        self.generalize_phase_and_compile_args_dict[phase] = compile_args
+        self.generalize_shape_cache.add(compile_args)
+
+
+    def _is_all_elem_equal(self, input_shape_tuple, cache_shape_tuple):
+        """check two tuple is equal"""
+        for i, elem in enumerate(cache_shape_tuple):
+            if (isinstance(input_shape_tuple[i], Tensor) and isinstance(elem, Tensor)) or \
+               (isinstance(input_shape_tuple[i], ms.Parameter) and isinstance(elem, ms.Parameter)):
+                res = self.is_element_equal(input_shape_tuple[i], elem)
+                if not res:
+                    return False
+        return True
+
+
+class _AutoIdentifyDynamicShape:
     """
     Represents a function auto identify dynamic shape.
     """
     def __init__(self):
         self.all_shape_cache = {}
+        self.is_shape_input = False
+        self.is_enable_auto_dynamic_shape = True
+        self.save_cache_number = 3
+        self.auto_dynamic_shape_manager = _AutoDynamicShapeManager()
 
 
     @staticmethod
-    def get_input_tensor_shape(args_list):
-        """get input tensor shape and type save as tensor, and make it value to 1"""
-        tensor_list = []
-        for arg in args_list:
-            if isinstance(arg, Tensor):
-                tmp_shape = arg.shape
-                tmp_type = arg.dtype
-                tensor_list.append(PythonTensor(np.ones(tmp_shape), dtype=tmp_type))
-            else:
-                tensor_list.append(arg)
+    def _generalize_shape(all_generalize_shape, is_shape_input):
+        """generalize shape by compare with real shape cache, and return the least generalize input."""
+        shape_dict = {}
+        for generalize_shapes in all_generalize_shape:
+            count = 0
+            for shapes in generalize_shapes:
+                if is_shape_input:
+                    if is_shape_unknown(shapes):
+                        count = count + 1
+                else:
+                    if isinstance(shapes, Tensor) and is_shape_unknown(shapes.shape):
+                        count = count + 1
 
-        return tuple(tensor_list)
+            if not count in shape_dict:
+                shape_dict[count] = generalize_shapes
+
+        if shape_dict:
+            keys = list(shape_dict.keys())
+            keys.sort()
+            index = keys[0]
+            shape = shape_dict.get(index)
+            if shape:
+                logger.info(f'generalize shape is {shape}')
+                return shape
+
+        return None
 
 
     @staticmethod
-    def check_input_args(args_list):
-        """check input args"""
+    def _is_enable_auto_dynamic_shape(args_list):
+        """is enable auto identify shape"""
+        enable_auto_identify = os.getenv('MS_AUTO_DYNAMIC_SHAPE_ENABLE')
+        if not enable_auto_identify:
+            enable_auto_identify = "0"
+
+        if enable_auto_identify == "0":
+            return False
+
         if not args_list:
             return False
 
         for elem in args_list:
             if elem is None:
                 return False
-
-            if isinstance(elem, ms.Parameter):
-                return False
-
-            if not isinstance(elem, Tensor):
-                return False
-
-            if elem.const_arg:
+            if isinstance(elem, Tensor) and is_shape_unknown(elem.shape):
                 return False
 
         return True
 
 
     @staticmethod
-    def _is_tensor_equal(input_tensor, cache_tensor):
-        """check two tensor is equal"""
-        if input_tensor.dtype != cache_tensor.dtype:
-            return False
+    def _save_cache_number():
+        """save cache number"""
+        save_cache_number = os.getenv('MS_AUTO_DYNAMIC_SHAPE_SAVE_CACHE_NUMBER')
+        if not save_cache_number:
+            save_cache_number = 3
 
-        if input_tensor.shape != cache_tensor.shape:
-            return False
-
-        if len(input_tensor.shape) != len(cache_tensor.shape):
-            return False
-
-        return True
+        cache_number = int(save_cache_number)
+        if cache_number < 3:
+            raise RuntimeError("The auto dynamic shape save cache number at least 3.")
+        return cache_number
 
 
     @staticmethod
-    def _is_all_input_shape_generalize(input_shape_tuple):
-        """check all input shapes need generalize"""
-        for elem in input_shape_tuple:
-            if not is_shape_unknown(elem.shape):
-                return False
-        return True
+    def _input_list_to_tuple(args_list):
+        """get input tensor shape and type save as tensor, and make it value to 1, param and other do not change."""
+        input_list = []
+        for arg in args_list:
+            if isinstance(arg, list):
+                arg = tuple(arg)
+                input_list.append(arg)
+
+            if isinstance(arg, Tensor):
+                tmp_shape = arg.shape
+                tmp_type = arg.dtype
+                input_list.append(PythonTensor(np.ones(tmp_shape), dtype=tmp_type))
+
+        return tuple(input_list)
 
 
-    def auto_dynamic_generate_compile_args(self, args_list):
+    def save_phase_and_compile_args(self, args, phase, aux=None):
+        """save compile args and phase into dict"""
+        if not self.is_enable_auto_dynamic_shape:
+            return
+        self.auto_dynamic_shape_manager.save_phase_and_compile_args(args, phase, self.save_cache_number,
+                                                                    self.is_shape_input, aux)
+
+
+    def auto_dynamic_generate_compile_args(self, args_list, is_shape_input):
         """generate compile args in auto dynamic shape"""
-        if not self._is_enable_auto_identify_shape(args_list):
+        if not self._is_enable_auto_dynamic_shape(args_list):
+            self.is_enable_auto_dynamic_shape = False
+            return args_list
+        self.is_shape_input = is_shape_input
+        args_list = self._input_list_to_tuple(args_list)
+
+        self.save_cache_number = self._save_cache_number()
+        logger.info((f'save cache number is {self.save_cache_number}.'))
+
+        # step1: find cache in real_shape_cache.
+        is_real_shape_exist = self.auto_dynamic_shape_manager.find_compile_args_in_shape_cache(args_list, "real",
+                                                                                               is_shape_input)
+        if is_real_shape_exist:
             return args_list
 
-        args_len = len(args_list)
-        tensor_tuple = self.get_input_tensor_shape(args_list)
-        shape_cache_list = self.all_shape_cache.get(args_len)
-        # step1: init real_shape_cache, part_generalize_shape_cache, all_generalize_shape_cache.
-        if shape_cache_list is None:
-            shape_cache_list = []
-            real_shape_cache = set()
-            real_shape_cache.add(tensor_tuple)
-            shape_cache_list.append(real_shape_cache)
-            part_generalize_shape_cache = set()
-            shape_cache_list.append(part_generalize_shape_cache)
-            all_generalize_shape_cache = set()
-            shape_cache_list.append(all_generalize_shape_cache)
-            self.all_shape_cache[args_len] = shape_cache_list
-            logger.info((f'The real shape cache is empty, add it into real_shape_cache.'))
-            return tensor_tuple
+        if self.auto_dynamic_shape_manager.get_real_shape_cache_number() < 2:
+            return args_list
 
-        # step2: find cache in real_shape_cache.
-        real_shape_cache = shape_cache_list[0]
-        is_real_shape_exist, real_shape_input = self._find_compile_args_in_shape_cache(real_shape_cache, tensor_tuple,
-                                                                                       "real")
-        if is_real_shape_exist and real_shape_input is not None:
-            return real_shape_input
+        # step2: if can not find cache in real_shape_cache, then generate it
+        real_shape_cache = self.auto_dynamic_shape_manager.get_real_shape_cache()
+        generalize_shape = self._do_generalize_shape(real_shape_cache, args_list, is_shape_input)
 
-        # step3: if can not find cache in real_shape_cache, then generate it
-        is_generalize_shape, compile_args = self._do_generalize_shape(real_shape_cache, tensor_tuple)
+        # step3: find generalize_shape in generalize_shape_cache
+        is_generalize_shape_exist = self.auto_dynamic_shape_manager.find_compile_args_in_shape_cache(generalize_shape,
+                                                                                                     "generalize",
+                                                                                                     is_shape_input)
+        # step 4: update the generalize_shape by save_cache_number, and save it into generalize_shape_cache.
+        if not is_generalize_shape_exist:
+            if not is_shape_input:
+                new_generalize_shape = \
+                    self.auto_dynamic_shape_manager.update_generalize_shape_by_save_cache_number(generalize_shape,
+                                                                                                 self.save_cache_number,
+                                                                                                 is_shape_input)
+            else:
+                new_generalize_shape = \
+                    self.auto_dynamic_shape_manager.update_only_generalize_shape(generalize_shape,
+                                                                                 self.save_cache_number)
+            return new_generalize_shape
 
-        # step4: if input type change or rank change, save shape into real_shape_cache and then return
-        if not is_generalize_shape and compile_args is None:
-            real_shape_cache.add(tensor_tuple)
-            return tensor_tuple
-
-        # step5: check whether all input tensor need generalize
-        all_generalize_shape_cache = shape_cache_list[2]
-        if self._is_all_input_shape_generalize(compile_args):
-            if not all_generalize_shape_cache:
-                all_generalize_shape_cache.add(compile_args)
-            logger.info((f'return all generalize shape cache.'))
-            return compile_args
-
-        # step6: find compile_args in part_generalize_shape_cache
-        part_generalize_shape_cache = shape_cache_list[1]
-        if not part_generalize_shape_cache:
-            part_generalize_shape_cache.add(compile_args)
-        else:
-            is_generalize_shape_exist, _ = self._find_compile_args_in_shape_cache(part_generalize_shape_cache,
-                                                                                  compile_args, "part generalize")
-            if not is_generalize_shape_exist:
-                logger.info((f'Can not find cache in part_generalize_shape_cache, add it into'
-                             ' part_generalize_shape_cache.'))
-                part_generalize_shape_cache.add(compile_args)
-
-        return compile_args
+        return generalize_shape
 
 
-    def _is_all_tensor_equal(self, input_shape_tuple, cache_shape_tuple):
-        """check two tuple is equal"""
-        for i, elem in enumerate(cache_shape_tuple):
-            res = self._is_tensor_equal(input_shape_tuple[i], elem)
-            if not res:
-                return False
-        return True
-
-
-    def _is_enable_auto_identify_shape(self, args_list):
-        """is enable auto identify shape"""
-        enable_auto_identify = os.getenv('MS_AUTO_DYNAMIC_SHAPE_ENABLE')
-        if not enable_auto_identify:
-            enable_auto_identify = False
-        if ((enable_auto_identify is False or enable_auto_identify == "0")) or not self.check_input_args(args_list):
-            return False
-        return True
-
-
-    def _find_compile_args_in_shape_cache(self, shape_cache, compile_args, cache_type):
-        """find compile args in real or part generalize shape cache"""
-        is_exist = False
-        for shapes in shape_cache:
-            is_exist = self._is_all_tensor_equal(compile_args, shapes)
-            if is_exist:
-                logger.info((f'Find cache in {cache_type} shape cache.'))
-                return is_exist, shapes
-        logger.info((f'Can not find cache in {cache_type} shape cache.'))
-        return is_exist, None
-
-
-    def _do_generalize_shape(self, real_shape_cache, tensor_tuple):
+    def _do_generalize_shape(self, real_shape_cache, tensor_tuple, is_shape_input):
         """do generalize shape"""
-        is_generalize_shape = False
-        for real_shape in real_shape_cache:
+        all_generalize_shape = []
+        for j, real_shape in enumerate(real_shape_cache):
             generalize_shape = []
             for i, elem in enumerate(real_shape):
-                if len(elem.shape) != len(tensor_tuple[i].shape) or elem.dtype != tensor_tuple[i].dtype:
-                    generalize_shape.clear()
-                    break
-                if (not is_shape_unknown(elem.shape)) and self._is_tensor_equal(tensor_tuple[i], elem):
-                    generalize_shape.append(tensor_tuple[i])
+                if is_shape_input:
+                    if len(elem) != len(tensor_tuple[i]):
+                        generalize_shape.clear()
+                        break
+                    if tensor_tuple[i] == elem:
+                        generalize_shape.append(tensor_tuple[i])
+                    else:
+                        shape_value = []
+                        for _ in range(len(elem)):
+                            shape_value.append(-1)
+                        generalize_shape.append(tuple(shape_value))
+                        logger.info((f'In the cache[{j}], the {i}th input tensor shape is '
+                                     f'{tensor_tuple[i]}, in real cache shape is {elem}, the {i}th input shape '
+                                     f'dose not equal, need generalize to {shape_value}.'))
                 else:
-                    shape_value = []
-                    for _ in range(len(elem.shape)):
-                        shape_value.append(-1)
-                    shape_tuple = tuple(shape_value)
-                    generalize_shape.append(PythonTensor(Tensor(shape=shape_tuple, dtype=tensor_tuple[i].dtype)))
-                    logger.info((f'The {i} input tensor shape is {tensor_tuple[i].shape}, type is '
-                                 f'{tensor_tuple[i].dtype}; in real cache shape is {elem.shape}, type is '
-                                 f'{elem.dtype}, the {i} input shape not equal, may generalize to {shape_tuple}.'))
+                    if len(elem.shape) != len(tensor_tuple[i].shape) or elem.dtype != tensor_tuple[i].dtype:
+                        generalize_shape.clear()
+                        break
+                    if isinstance(tensor_tuple[i], Tensor) and \
+                       not self.auto_dynamic_shape_manager.is_element_equal(tensor_tuple[i], elem):
+                        shape_value = []
+                        for _ in range(len(elem.shape)):
+                            shape_value.append(-1)
+                        shape_tuple = tuple(shape_value)
+                        generalize_shape.append(PythonTensor(Tensor(shape=shape_tuple, dtype=tensor_tuple[i].dtype)))
+                        logger.info((f'In the cache[{j}], the {i}th input tensor shape is '
+                                     f'{tensor_tuple[i].shape}, type is {tensor_tuple[i].dtype}; '
+                                     f'in real cache shape is {elem.shape}, type is {elem.dtype}, the {i}th input '
+                                     f'shape dose not equal, need generalize to {shape_tuple}.'))
+                    else:
+                        generalize_shape.append(tensor_tuple[i])
 
             if len(generalize_shape) == len(real_shape):
-                is_generalize_shape = True
-                return is_generalize_shape, tuple(generalize_shape)
+                all_generalize_shape.append(tuple(generalize_shape))
 
-        return is_generalize_shape, None
+        return self._generalize_shape(all_generalize_shape, is_shape_input)
 
 
 class _MindsporeFunctionExecutor:
@@ -587,6 +824,7 @@ class _MindsporeFunctionExecutor:
         self._graph_executor.set_enable_tuple_broaden(self.enable_tuple_broaden)
         key = self._graph_executor.generate_arguments_key(self.fn, compile_args, kwargs, self.enable_tuple_broaden)
         phase = generate_name + '.' + str(key)
+        self.auto_identify_dynamic_shape.save_phase_and_compile_args(compile_args, phase)
         if phase in ms_compile_cache:
             return phase
 
@@ -664,7 +902,7 @@ class _MindsporeFunctionExecutor:
                 if not verify_inputs_signature(self.input_signature, args_list):
                     raise ValueError("The input args is incompatible with the args in `input_signature`!")
         else:
-            compile_args = self.auto_identify_dynamic_shape.auto_dynamic_generate_compile_args(args_list)
+            compile_args = self.auto_identify_dynamic_shape.auto_dynamic_generate_compile_args(args_list, False)
         return compile_args
 
     def _generate_run_args(self, args_list, kwargs):
@@ -1512,6 +1750,7 @@ class _CellGraphExecutor:
         self._graph_executor = GraphExecutor_.get_instance()
         self._graph_executor.set_py_exe_path(sys.executable)
         self._graph_executor.set_kernel_build_server_dir(os.path.split(kernel_build_server.__file__)[0] + os.sep)
+        self.auto_identify_dynamic_shape = _AutoIdentifyDynamicShape()
 
     def init_dataset(self, queue_name, dataset_size, batch_size, dataset_types, dataset_shapes,
                      input_indexs, phase='dataset', need_run=True):
@@ -1610,10 +1849,11 @@ class _CellGraphExecutor:
             self.enable_tuple_broaden = obj.enable_tuple_broaden
 
         self._graph_executor.set_enable_tuple_broaden(self.enable_tuple_broaden)
+        args = self.auto_identify_dynamic_shape.auto_dynamic_generate_compile_args(args, False)
         key = self._graph_executor.generate_arguments_key(obj, args, kwargs, self.enable_tuple_broaden)
         obj.arguments_key = str(key)
         phase = phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
-
+        self.auto_identify_dynamic_shape.save_phase_and_compile_args(args, phase)
         if phase in obj.compile_cache and self.has_compiled(phase):
             logger.debug("%r graph has existed.", phase)
             return phase, False

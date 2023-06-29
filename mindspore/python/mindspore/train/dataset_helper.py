@@ -177,7 +177,7 @@ def _get_dataset_aux(dataset):
     return dataset.__network_aux__
 
 
-def connect_network_with_dataset(network, dataset_helper):
+def connect_network_with_dataset(network, dataset_helper, auto_identify_dynamic_shape=None):
     """
     Connect the `network` with dataset in `dataset_helper`.
 
@@ -195,6 +195,7 @@ def connect_network_with_dataset(network, dataset_helper):
         network (Cell): The training network for dataset.
         dataset_helper (DatasetHelper): A class to process the MindData dataset, it provides the type, shape and queue
             name of the dataset to wrap the `GetNext`.
+        auto_identify_dynamic_shape (_AutoIdentifyDynamicShape): A class to identify dynamic shape
 
     Returns:
         Cell, a new network wrapped with 'GetNext' in the case of running the task on Ascend in graph mode, otherwise
@@ -240,8 +241,10 @@ def connect_network_with_dataset(network, dataset_helper):
     if _dynamic_sink_scenario(dataset, dataset_iter, is_dynamic):
         dataset_types, dataset_shapes = dataset_helper.get_data_info()
         dataset_types = [pytype_to_dtype(x) for x in dataset_types]
-
+        if not is_dynamic:
+            dataset_shapes = auto_identify_dynamic_shape.auto_dynamic_generate_compile_args(dataset_shapes, True)
         key = str(dataset_types) + str(dataset_shapes)
+        auto_identify_dynamic_shape.save_phase_and_compile_args(dataset_shapes, key, aux)
         if hasattr(aux, '__network_manage__') and key in aux.__network_manage__:
             network = aux.__network_manage__[key]
         else:
