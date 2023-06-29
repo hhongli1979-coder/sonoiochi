@@ -31,7 +31,7 @@ cus_flash_atten_op_info = TBERegOp("FlashAttentionPrimitive") \
     .binfile_name("flash_attention.so") \
     .compute_cost(10) \
     .kernel_name(KERNEL_NAME) \
-    .attr("prev_block_num", "required", "int", "all", "65536")\
+    .attr("prev_block_num", "required", "int", "all", "65536") \
     .attr("next_block_num", "required", "int", "all", "65536") \
     .attr("tiling_stgy_name", "required", "str", "all", "xunfei") \
     .input(0, "q", False, "required", "all") \

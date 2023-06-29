@@ -165,12 +165,12 @@ class FlashAttention(Cell):
 
         self.flash_attention.add_prim_attr("inputs_tensor_map", inputs_tensor_map)
 
-        self.flash_attention.add_prim_attr("out puts_tensor_map", [
-            [3, 2, 1, 0],  # 0
+        self.flash_attention.add_prim_attr("outputs_tensor_map", [
+            [3, 2, 1, 0],  # O
             [3, 2, 1],  # L
             [3, 2, 1]  # M
         ])
-        self.flash_attention.add_prim_attr("as_loss_divisor", 0)    # TODO:
+        self.flash_attention.add_prim_attr("as_loss_divisor", 0)
         self.flash_attention.add_prim_attr("empty_mirror_ops", 1)
 
     def construct(self, q, k, v, attn_mask=None, alibi_mask=None):
