@@ -32,13 +32,7 @@
 // namespace to support intermediate representation definition
 namespace mindspore {
 namespace {
-NodeDebugInfoPtr CloneNodeDebugInfo(const DebugInfoPtr &debug_info, const TraceInfoPtr &relation) {
-  auto trace_info = relation->clone();
-  trace_info->set_debug_info(debug_info);
-  return std::make_shared<NodeDebugInfo>(std::move(trace_info));
-}
-
-NodeDebugInfoPtr CloneNodeDebugInfo(const NodeDebugInfoPtr &debug_info) {
+NodeDebugInfoPtr CloneNodeDebugInfo(const DebugInfoPtr &debug_info) {
   auto trace_info = std::make_shared<TraceCopy>(debug_info);
   return std::make_shared<NodeDebugInfo>(std::move(trace_info));
 }
@@ -51,12 +45,11 @@ GraphDebugInfoPtr CloneGraphDebugInfo(const GraphDebugInfoPtr &debug_info, const
 }  // namespace
 
 Cloner::Cloner(const FuncGraphVector &func_graphs, bool clone_all_valuenodes, bool clone_all_child_graphs,
-               bool clone_all_used_graphs, const TraceInfoPtr &relation, const TraceInfoPtr &target_relation)
+               bool clone_all_used_graphs, const TraceInfoPtr &target_relation)
     : clone_all_valuenodes_(clone_all_valuenodes),
       clone_all_child_graphs_(clone_all_child_graphs),
       clone_all_used_graphs_(clone_all_used_graphs),
-      relation_(relation),
-      target_relation_(target_relation == nullptr ? relation : target_relation),
+      target_relation_(target_relation),
       scope_(kDefaultScope),
       type_(kBasic) {
   for (auto &func_graph : func_graphs) {
@@ -89,7 +82,8 @@ void Cloner::CloneParameter(const AnfNodePtr &node, const FuncGraphPtr &target, 
   MS_EXCEPTION_IF_NULL(target);
   auto old_param = node->cast_ptr<Parameter>();
   MS_EXCEPTION_IF_NULL(old_param);
-  auto debug_info = CloneNodeDebugInfo(node->debug_info(), relation_);
+  auto debug_info = CloneNodeDebugInfo(node->debug_info());
+  NodeReplaceGuard node_guard(std::make_shared<NodeCopyAction>(node));
   auto new_param = (is_add ? target->add_parameter(std::move(debug_info))
                            : std::make_shared<Parameter>(target, std::move(debug_info)));
   new_param->set_abstract(old_param->abstract());
@@ -121,7 +115,8 @@ void Cloner::CloneCNode(const AnfNodePtr &node, const FuncGraphPtr &target) {
     MS_LOG(DEBUG) << "Start move inlined node:" << node->DebugString();
     debug_info = DebugInfo::UpdateInlineCNodeDebugInfo(inline_call_node_debug_info_, debug_info);
   }
-  auto cloned_debug_info = CloneNodeDebugInfo(debug_info, relation_);
+  auto cloned_debug_info = CloneNodeDebugInfo(debug_info);
+  NodeReplaceGuard node_guard(std::make_shared<NodeCopyAction>(node));
   CNodePtr new_node = std::make_shared<CNode>(std::move(inputs), target, std::move(cloned_debug_info));
   new_node->debug_info()->set_node(new_node);
   auto node_debug_info = std::dynamic_pointer_cast<NodeDebugInfo>(debug_info);
@@ -143,7 +138,8 @@ void Cloner::CloneValueNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto value_node = node->cast_ptr<ValueNode>();
   MS_EXCEPTION_IF_NULL(value_node);
-  auto debug_info = CloneNodeDebugInfo(node->debug_info(), relation_);
+  auto debug_info = CloneNodeDebugInfo(node->debug_info());
+  NodeReplaceGuard node_guard(std::make_shared<NodeCopyAction>(node));
   ValueNodePtr new_const = NewValueNode(GetValueNode(node), std::move(debug_info));
   ScopePtr scope = ((node->scope() == kDefaultScope) && (this->scope() != nullptr)) ? this->scope() : node->scope();
   new_const->set_scope(scope);
@@ -157,7 +153,9 @@ void Cloner::CloneFuncGraphValueNode(const AnfNodePtr &node, const FuncGraphPtr 
   MS_EXCEPTION_IF_NULL(target);
   auto value_node = node->cast_ptr<ValueNode>();
   MS_EXCEPTION_IF_NULL(value_node);
-  auto debug_info = CloneNodeDebugInfo(node->debug_info(), relation_);
+
+  auto debug_info = CloneNodeDebugInfo(node->debug_info());
+  NodeReplaceGuard node_guard(std::make_shared<NodeCopyAction>(node));
   ValueNodePtr new_const = NewValueNode(target, std::move(debug_info));
   ScopePtr scope = ((node->scope() == kDefaultScope) && (this->scope() != nullptr)) ? this->scope() : node->scope();
   new_const->set_scope(scope);
@@ -356,6 +354,7 @@ ParameterPtr Cloner::AddParameter(const FuncGraphPtr &func_graph, const AnfNodeP
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
   auto debug_info = CloneNodeDebugInfo(node->debug_info());
+  NodeReplaceGuard node_guard(std::make_shared<NodeCopyAction>(node));
   ParameterPtr param = std::make_shared<Parameter>(func_graph, std::move(debug_info));
   CloneParameter(param, node);
   if (is_add) {
@@ -905,8 +904,7 @@ FuncGraphVector LiftingCloneMulti(const FuncGraphVector &func_graphs) {
 ClonerPtr SpecializerClone(const FuncGraphPtr &func_graph, const TraceInfoPtr &relation) {
   MS_EXCEPTION_IF_NULL(func_graph);
   FuncGraphVector func_graphs = {func_graph};
-  ClonerPtr cloner =
-    std::make_shared<Cloner>(func_graphs, false, false, false, std::make_shared<TraceCopy>(), relation);
+  ClonerPtr cloner = std::make_shared<Cloner>(func_graphs, false, false, false, relation);
 #ifdef ENABLE_PROFILE
   double time = GetTime();
 #endif
@@ -924,7 +922,9 @@ FuncGraphPtr TransformableClone(const FuncGraphPtr &func_graph, const TraceInfoP
   for (auto &param : func_graph->parameters()) {
     MS_EXCEPTION_IF_NULL(param);
     auto param_debug_info = CloneNodeDebugInfo(param->debug_info());
-    new_func_graph->add_parameter(std::move(param_debug_info))->set_abstract(param->abstract());
+    NodeReplaceGuard node_guard(std::make_shared<NodeCopyAction>(param));
+    auto new_param = new_func_graph->add_parameter(std::move(param_debug_info));
+    new_param->set_abstract(param->abstract());
   }
 
   Cloner cloner({}, true);

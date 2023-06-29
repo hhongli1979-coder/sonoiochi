@@ -113,7 +113,7 @@ void ReorderSendRecvBetweenFpBp(const FuncGraphPtr &graph) {
     std::string unique_id = "";
     if (IsPrimitiveCNode(cnode->input(INDEX_ONE))) {
       auto depend_node_first_input = cnode->input(INDEX_ONE)->cast<CNodePtr>();
-      unique_id = depend_node_first_input->UniqueId();
+      unique_id = std::to_string(depend_node_first_input->UniqueId());
       SpreadSendRecvRely(depend_node_first_input, unique_id);
     }
 

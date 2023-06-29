@@ -106,6 +106,10 @@ using ParamInfoPtr = std::shared_ptr<ParamInfo>;
 /// \brief AnfNode is the basic class of the IR definition derived from Base.
 class MS_CORE_API AnfNode : public Base {
  public:
+  void Init();
+
+  AnfNode();
+
   /// \brief Constructor.
   ///
   /// \param[in] func_graph The FuncGraph to which this AnfNode belongs.
@@ -115,12 +119,14 @@ class MS_CORE_API AnfNode : public Base {
         abstract_(nullptr),
         debug_info_(std::move(debug_info)),
         fullname_with_scope_(""),
-        scope_(ScopeManager::GetInstance().GetCurrentScope()) {}
+        scope_(ScopeManager::GetInstance().GetCurrentScope()) {
+    Init();
+  }
 
   /// \brief Constructor.
   ///
   /// \param[in] func_graph The FuncGraph to which this AnfNode belongs.
-  explicit AnfNode(const FuncGraphPtr &func_graph) : AnfNode(func_graph, std::make_shared<NodeDebugInfo>()) {}
+  explicit AnfNode(const FuncGraphPtr &func_graph) : AnfNode(func_graph, std::make_shared<NodeDebugInfo>()) { Init(); }
 
   /// \brief Destructor.
   ~AnfNode() override = default;
@@ -221,7 +227,7 @@ class MS_CORE_API AnfNode : public Base {
   /// \brief Obtain the unique name of this AnfNode.
   ///
   /// \return The unique name of this AnfNode.
-  std::string UniqueName() { return fullname_with_scope() + "_" + UniqueId(); }
+  std::string UniqueName() { return fullname_with_scope() + "_" + std::to_string(UniqueId()); }
 
   /// \brief Obtain the display information of this AnfNode.
   ///
@@ -242,12 +248,14 @@ class MS_CORE_API AnfNode : public Base {
   /// \brief Obtain the unique id of the debug information of this AnfNode.
   ///
   /// \return Unique id.
-  std::string UniqueId() { return std::to_string(debug_info()->unique_id()); }
+  size_t UniqueId() const { return unique_id_; }
 
   /// \brief Obtain the unique id through copied traced information.
   ///
   /// \return Unique id.
-  std::string UniqueIdThroughCopy() { return std::to_string(debug_info()->unique_id_through_copy()); }
+  size_t UniqueIdThroughCopy() const { return unique_id_through_copy_; }
+
+  void SetUniqueIdThroughCopy(size_t unique_id_through_copy) { unique_id_through_copy_ = unique_id_through_copy; }
 
   /// \brief Determine whether two AnfNodes are the same.
   ///
@@ -299,6 +307,11 @@ class MS_CORE_API AnfNode : public Base {
   std::string fullname_with_scope_;
 
  private:
+  static size_t gen_unique_id();
+
+  size_t unique_id_ = 0;
+  size_t unique_id_through_copy_ = 0;
+
   static constexpr size_t kInterpret = 0;
   static constexpr size_t kInterpretInternalType = 1;
   static constexpr size_t kNumInterpretFlags = 2;

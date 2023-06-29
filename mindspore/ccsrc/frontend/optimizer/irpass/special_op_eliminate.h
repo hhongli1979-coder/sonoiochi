@@ -640,6 +640,7 @@ class FloatDependGCall : public AnfVisitor {
       std::vector<AnfNodePtr> new_inputs({depend_inputs[1]});
       (void)new_inputs.insert(new_inputs.cend(), inputs.cbegin() + 1, inputs.cend());
       TraceGuard guard(std::make_shared<TraceCopy>(node->debug_info()));
+      NodeReplaceGuard node_guard(std::make_shared<NodeCopyAction>(node));
       ScopePtr scope = node->scope();
       ScopeGuard scope_guard(scope);
       auto new_call_node = node->func_graph()->NewCNode(new_inputs);

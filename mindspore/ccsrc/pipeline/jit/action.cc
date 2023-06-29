@@ -418,8 +418,7 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
     MS_LOG(DEBUG) << "Start combine like graph:" << it->first << ", size:" << graphs.size();
     auto fg = graphs[0];
     FuncGraphVector func_graphs = {fg};
-    Cloner cloner(func_graphs, false, false, true, std::make_shared<TraceCopy>(),
-                  std::make_shared<TraceCombileLikeGraphs>());
+    Cloner cloner(func_graphs, false, false, true, std::make_shared<TraceCombileLikeGraphs>());
     cloner.Run();
     auto cloned_fg_iter = cloner.cloned_func_graphs().find(fg);
     if (cloned_fg_iter == cloner.cloned_func_graphs().end()) {
@@ -502,7 +501,7 @@ FuncGraphPtr GenerateReusingGraph(const FuncGraphPtr &fg) {
     return nullptr;
   }
   FuncGraphVector func_graphs = {fg};
-  Cloner cloner(func_graphs, false, false, true, std::make_shared<TraceCopy>(), std::make_shared<TraceGraphReusing>());
+  Cloner cloner(func_graphs, false, false, true, std::make_shared<TraceGraphReusing>());
   cloner.Run();
   auto cloned_fg_iter = cloner.cloned_func_graphs().find(fg);
   if (cloned_fg_iter == cloner.cloned_func_graphs().end()) {

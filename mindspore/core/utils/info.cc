@@ -34,10 +34,14 @@ thread_local DebugInfoPtr record_debug_info_ = nullptr;
 
 /// \brief A flag to decide whether record a debug info or not.
 thread_local bool record_debug_info_flag_ = false;
+
+/// \brief Record a anf node info for node copy.
+thread_local std::vector<NodeReplaceActionPtr> node_action_stack_;
 }  // namespace
 
 void ClearThreadLocal() {
   trace_context_stack_.clear();
+  node_action_stack_.clear();
   record_debug_info_.reset();
 }
 
@@ -110,6 +114,25 @@ bool Location::operator<(const Location &other) const {
   return line_ < other.line();
 }
 
+DebugInfo::DebugInfo(const std::string &name) : name_(name) {
+  auto top = TraceManager::CurrentContextInfo();
+  if (top != nullptr) {
+    trace_info_ = top->trace_info();
+    if (trace_info_ != nullptr && trace_info_->isa<TraceCopy>()) {
+      DebugInfoCopy(trace_info_->debug_info().get(), this);
+      return;
+    }
+    location_ = top->location();
+  }
+}
+
+DebugInfo::DebugInfo(const LocationPtr &loc) : location_(loc) {
+  auto top = TraceManager::CurrentContextInfo();
+  if (top != nullptr) {
+    trace_info_ = top->trace_info();
+  }
+}
+
 int64_t DebugInfo::get_id() const {
   // cppcheck-suppress variableScope
   static int64_t current_id = 1;
@@ -119,28 +142,19 @@ int64_t DebugInfo::get_id() const {
   return id_;
 }
 
-int64_t DebugInfo::unique_id_through_copy() const {
-  auto info = trace_info();
-  auto final_unique_id = through_copy_unique_id_ == -1 ? unique_id_ : through_copy_unique_id_;
-  if (info != nullptr) {
-    if (info->isa<TraceCopy>() && info->debug_info() != nullptr) {
-      final_unique_id = info->debug_info()->unique_id_through_copy();
-    }
-  }
-  const_cast<DebugInfo *>(this)->through_copy_unique_id_ = final_unique_id;
-  return final_unique_id;
+// This function only used for update debug info link copy.
+DebugInfoPtr DebugInfo::Copy() const {
+  auto new_debug_info = std::make_shared<DebugInfo>();
+  DebugInfoCopy(this, new_debug_info.get());
+  return new_debug_info;
 }
 
-DebugInfoPtr DebugInfo::Copy() const {
-  auto new_debug_info = std::make_shared<NodeDebugInfo>();
-  new_debug_info->location_ = location_;
-  new_debug_info->trace_info_ = trace_info_;
-  new_debug_info->id_ = id_;
-  new_debug_info->name_ = name_;
-  new_debug_info->unique_id_ = unique_id_;
-  new_debug_info->through_copy_unique_id_ = through_copy_unique_id_;
-  new_debug_info->inlined_ = inlined_;
-  return new_debug_info;
+void DebugInfo::DebugInfoCopy(const DebugInfo *src_debug_info, DebugInfo *dst_debug_info) {
+  dst_debug_info->location_ = src_debug_info->location_;
+  dst_debug_info->trace_info_ = src_debug_info->trace_info_;
+  dst_debug_info->id_ = src_debug_info->id_;
+  dst_debug_info->name_ = src_debug_info->name_;
+  dst_debug_info->inlined_ = src_debug_info->inlined_;
 }
 
 HashSet<DebugInfoPtr> GetDebugInfos(const DebugInfoPtr &debug_info) {
@@ -195,10 +209,10 @@ DebugInfoPtr GetFirstNotInlineDebugInfo(const DebugInfoPtr &info) {
 std::vector<DebugInfoPtr> CopyDebugInfoLink(const DebugInfoPtr &start, const DebugInfoPtr &end) {
   auto cur_debug_info = start;
   std::vector<DebugInfoPtr> copy_debug_infos;
-  (void)start->unique_id_through_copy();
   while (True) {
     MS_EXCEPTION_IF_NULL(cur_debug_info);
-    copy_debug_infos.push_back(cur_debug_info->Copy());
+    auto copy_debug_info = cur_debug_info->Copy();
+    copy_debug_infos.push_back(copy_debug_info);
     if (cur_debug_info == end) {
       break;
     }
@@ -291,14 +305,7 @@ std::string NodeDebugInfo::debug_name() {
 
 DebugInfoPtr NodeDebugInfo::Copy() const {
   auto new_debug_info = std::make_shared<NodeDebugInfo>();
-  new_debug_info->node_ = node_;
-  new_debug_info->location_ = location_;
-  new_debug_info->trace_info_ = trace_info_;
-  new_debug_info->id_ = id_;
-  new_debug_info->name_ = name_;
-  new_debug_info->unique_id_ = unique_id_;
-  new_debug_info->through_copy_unique_id_ = through_copy_unique_id_;
-  new_debug_info->inlined_ = inlined_;
+  DebugInfoCopy(this, new_debug_info.get());
   return new_debug_info;
 }
 
@@ -322,6 +329,12 @@ LocationPtr GraphDebugInfo::location() const {
 }
 
 void GraphDebugInfo::set_deco_location(const LocationPtr &deco_list_loc) { deco_loc_ = deco_list_loc; }
+
+DebugInfoPtr GraphDebugInfo::Copy() const {
+  auto new_debug_info = std::make_shared<GraphDebugInfo>();
+  DebugInfoCopy(this, new_debug_info.get());
+  return new_debug_info;
+}
 
 TraceContextPtr TraceManager::CurrentContextInfo() {
   if (!trace_context_stack_.empty()) {
@@ -365,6 +378,34 @@ void TraceManager::EndTrace() noexcept {
   trace_context_stack_.pop_back();
   ClearParseOrResolveDebugInfo();
 }
+
+TraceGuard::TraceGuard(const std::string &func_name, const LocationPtr &location) {
+  TraceManager::DebugTrace(func_name, location);
+}
+TraceGuard::TraceGuard(const LocationPtr &location) { TraceManager::DebugTrace(location); }
+TraceGuard::TraceGuard(const TraceInfoPtr &trace_info) { TraceManager::DebugTrace(trace_info); }
+TraceGuard::TraceGuard(const DebugInfoPtr &debug_info, const TraceInfoPtr &trace_info) {
+  TraceManager::DebugTrace(debug_info, trace_info);
+}
+
+NodeCopyAction::NodeCopyAction(const AnfNodePtr &old_node) { old_node_ = old_node; }
+
+void NodeCopyAction::DoAction(AnfNode *new_node) { new_node->SetUniqueIdThroughCopy(old_node_->UniqueIdThroughCopy()); }
+
+NodeReplaceGuard::NodeReplaceGuard(const NodeReplaceActionPtr &action) {
+  (void)node_action_stack_.emplace_back(action);
+}
+
+NodeReplaceGuard::~NodeReplaceGuard() { node_action_stack_.pop_back(); }
+
+NodeReplaceActionPtr NodeReplaceGuard::GetTopAction() {
+  if (node_action_stack_.empty()) {
+    return nullptr;
+  }
+  return node_action_stack_.back();
+}
+
+TraceGuard::~TraceGuard() { TraceManager::EndTrace(); }
 
 DebugInfoPtr TraceManager::record_debug_info() { return record_debug_info_; }
 

@@ -127,7 +127,7 @@ Status AllCommFusion::SetFusionBySize(const CNodePtr &ret, int64_t threshold, co
       fusion++;
     }
     SetMirrorFusion(cnode, fusion, parameter_name);
-    comm_node_map[cnode->UniqueId()] = cnode;
+    comm_node_map[std::to_string(cnode->UniqueId())] = cnode;
   }
   AdjustRelatedFusionNode(ret, comm_node_map);
   MS_LOG(INFO) << name << " fusion by size succeed.";
@@ -164,7 +164,7 @@ Status AllCommFusion::SetFusionBySizeReduceScatter(const CNodePtr &ret, int64_t 
       fusion++;
     }
     SetMirrorFusion(cnode, fusion, parameter_name);
-    comm_node_map[cnode->UniqueId()] = cnode;
+    comm_node_map[std::to_string(cnode->UniqueId())] = cnode;
   }
   AdjustRelatedFusionNode(ret, comm_node_map);
   MS_LOG(INFO) << "Reduce_Scatter fusion by size succeed.";

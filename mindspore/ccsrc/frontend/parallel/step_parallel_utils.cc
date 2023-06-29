@@ -1173,8 +1173,8 @@ void AddNodeFusionInfo(const CNodePtr &node, const CNodePtr &comm_node, const st
     std::string fusion_key = backward_comm_name + "_" + comm_group + "_" + std::to_string(fusion_id);
     if (!IsPrimitiveCNode(node, prim::kPrimLoad) && !IsPrimitiveCNode(node, prim::kPrimCast)) {
       node->AddPrimalAttr(kRelatedFusionKey, MakeValue<std::string>(fusion_key));
-      node->AddPrimalAttr(kRelatedNodeId, MakeValue<std::string>(node->UniqueId()));
-      node->AddAttr(kRelatedCommNodeId, MakeValue<std::string>(comm_node->UniqueId()));
+      node->AddPrimalAttr(kRelatedNodeId, MakeValue<std::string>(std::to_string(node->UniqueId())));
+      node->AddAttr(kRelatedCommNodeId, MakeValue<std::string>(std::to_string(comm_node->UniqueId())));
       return;
     }
     auto next_nodes = GetOutputNodesWithFilter(node, [&](const AnfNodePtr &anode) {
@@ -1189,8 +1189,8 @@ void AddNodeFusionInfo(const CNodePtr &node, const CNodePtr &comm_node, const st
       }
       auto next_cnode = pair.first->cast<CNodePtr>();
       next_cnode->AddPrimalAttr(kRelatedFusionKey, MakeValue<std::string>(fusion_key));
-      next_cnode->AddPrimalAttr(kRelatedNodeId, MakeValue<std::string>(node->UniqueId()));
-      next_cnode->AddAttr(kRelatedCommNodeId, MakeValue<std::string>(comm_node->UniqueId()));
+      next_cnode->AddPrimalAttr(kRelatedNodeId, MakeValue<std::string>(std::to_string(node->UniqueId())));
+      next_cnode->AddAttr(kRelatedCommNodeId, MakeValue<std::string>(std::to_string(comm_node->UniqueId())));
     }
   }
 }
@@ -1439,14 +1439,14 @@ std::vector<std::string> ExtractInputsTensorName(const CNodePtr &node, const std
   std::vector<AnfNodePtr> all_inputs = node->inputs();
   std::vector<AnfNodePtr> node_inputs{all_inputs.begin() + 1, all_inputs.end()};
 
-  std::string node_id = node->UniqueId();
+  std::string node_id = std::to_string(node->UniqueId());
   name_inputs.push_back(node_id);
   for (auto &input : node_inputs) {
     AnfNodePtr prev_node = input;
     if (input->isa<Parameter>()) {
       prev_node = FindRealInputByFormalParameter(node, input, all_nodes);
       if (prev_node->UniqueId() == input->UniqueId()) {
-        name_inputs.push_back(input->UniqueId());
+        name_inputs.push_back(std::to_string(input->UniqueId()));
         continue;
       }
     }
@@ -1455,7 +1455,7 @@ std::vector<std::string> ExtractInputsTensorName(const CNodePtr &node, const std
     ValueNodePtr prev_prim_anf_node;
     bool is_cross = CrossInterNode(&prev_cnode, &prev_prim_anf_node, &prev_prim);
     if (is_cross) {
-      name_inputs.push_back(input->UniqueId());
+      name_inputs.push_back(std::to_string(input->UniqueId()));
       continue;
     }
 
@@ -1468,7 +1468,7 @@ std::vector<std::string> ExtractInputsTensorName(const CNodePtr &node, const std
         prev_cnode = output->cast<CNodePtr>();
         (void)CrossInterNode(&prev_cnode, &prev_prim_anf_node, &prev_prim);
       } else if (IsAutoParallelCareNode(prev_cnode)) {
-        name_inputs.push_back(prev_cnode->UniqueId());
+        name_inputs.push_back(std::to_string(prev_cnode->UniqueId()));
         break;
       } else if (prev_prim->name() == prim::kTupleGetItem) {
         // In this case, 'prev_anf_node' is 'tuple_getitem', the actual precursor node is node before
@@ -1478,7 +1478,7 @@ std::vector<std::string> ExtractInputsTensorName(const CNodePtr &node, const std
         prev_cnode = prev_node->cast<CNodePtr>();
         is_cross = CrossInterNode(&prev_cnode, &prev_prim_anf_node, &prev_prim);
         if (is_cross) {
-          name_inputs.push_back(prev_node->UniqueId());
+          name_inputs.push_back(std::to_string(prev_node->UniqueId()));
           break;
         }
         if (!IsAutoParallelCareNode(prev_cnode) && !IsValueNode<FuncGraph>(prev_cnode->input(0))) {
@@ -1490,7 +1490,7 @@ std::vector<std::string> ExtractInputsTensorName(const CNodePtr &node, const std
         output_index = 0;
         is_cross = CrossInterNode(&prev_cnode, &prev_prim_anf_node, &prev_prim);
         if (is_cross) {
-          name_inputs.push_back(prev_node->UniqueId());
+          name_inputs.push_back(std::to_string(prev_node->UniqueId()));
           break;
         }
       } else if (prev_prim->name() == prim::kDepend || prev_prim->name() == prim::kLoad) {
@@ -1500,7 +1500,7 @@ std::vector<std::string> ExtractInputsTensorName(const CNodePtr &node, const std
         prev_cnode = prev_node->cast<CNodePtr>();
         is_cross = CrossInterNode(&prev_cnode, &prev_prim_anf_node, &prev_prim);
         if (is_cross) {
-          name_inputs.push_back(prev_node->UniqueId());
+          name_inputs.push_back(std::to_string(prev_node->UniqueId()));
           break;
         }
       }

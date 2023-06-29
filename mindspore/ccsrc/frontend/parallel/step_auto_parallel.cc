@@ -415,7 +415,7 @@ void AddUsersUniqueIdWhenSharingParameter(
     std::vector<std::string> param_users_uniqueid;
     for (const auto &user : users_set) {
       MS_LOG(INFO) << "with ID: " << user.first->UniqueId() << " and name: " << user.first->UniqueName();
-      param_users_uniqueid.push_back(user.first->UniqueId());
+      param_users_uniqueid.push_back(std::to_string(user.first->UniqueId()));
     }
     entire_costgraph->add_param_users_uniqueid(param_users_uniqueid);
   }
@@ -460,7 +460,8 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
       if (ParallelContext::GetInstance()->strategy_search_mode() == kRecursiveProgramming) {
         auto prev_cnode = GetInternalOperatorInfo(cnode, prim_anf_node);
         if (prev_cnode != nullptr) {
-          entire_costgraph->add_tuple_getitem(std::make_pair(cnode->UniqueId(), prev_cnode->UniqueId()));
+          entire_costgraph->add_tuple_getitem(
+            std::make_pair(std::to_string(cnode->UniqueId()), std::to_string(prev_cnode->UniqueId())));
         }
       }
       continue;
@@ -468,7 +469,7 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
     auto prim = GetValueNode<PrimitivePtr>(prim_anf_node);
     MS_EXCEPTION_IF_NULL(prim);
 
-    auto search_cnode = from_cnode_to_info.find(cnode->UniqueId());
+    auto search_cnode = from_cnode_to_info.find(std::to_string(cnode->UniqueId()));
     if (search_cnode == from_cnode_to_info.cend()) {
       size_t loop_index = 0;
       bool is_in_loop = GetLoopIndexFromCNode(cnode, &loop_index);
@@ -486,7 +487,7 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
                      << " and UniqueIdThroughCopy: " << cnode->UniqueIdThroughCopy()
                      << ", CNode fullname_with_scope: " << cnode->fullname_with_scope()
                      << " is set OperatorInfo: " << current_op_ptr->name() << ", Primitive: " << prim->name();
-        (void)from_cnode_to_info.emplace(std::make_pair(cnode->UniqueId(), current_op_ptr));
+        (void)from_cnode_to_info.emplace(std::make_pair(std::to_string(cnode->UniqueId()), current_op_ptr));
         continue;
       }
       bool is_last_nodes = IsPrimitiveCNode(cnode, prim::kPrimVirtualOutput);
@@ -507,7 +508,7 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
                    << " and UniqueIdThroughCopy: " << cnode->UniqueIdThroughCopy()
                    << ", CNode fullname_with_scope: " << cnode->fullname_with_scope()
                    << " is set OperatorInfo: " << operator_info->name() << ", Primitive: " << prim->name();
-      (void)from_cnode_to_info.emplace(std::make_pair(cnode->UniqueId(), operator_info));
+      (void)from_cnode_to_info.emplace(std::make_pair(std::to_string(cnode->UniqueId()), operator_info));
       if (single_loop && is_in_loop) {
         operators_in_forloop.push_back(operator_info);
         (void)ops_in_a_loop_.insert(operator_info->name());
@@ -538,7 +539,7 @@ void SetOperatorToCNode(const OperatorInfoPtr &current_op_ptr, const PrimitivePt
     }
 
     // Needed by rec_parser
-    ModifyInputsTensorNameListIfOperatorInfoCreated(current_op_ptr->name(), cnode->UniqueId());
+    ModifyInputsTensorNameListIfOperatorInfoCreated(current_op_ptr->name(), std::to_string(cnode->UniqueId()));
 
     cnode->set_user_data<OperatorInfo>(current_op_ptr);
     current_op_ptr->set_cnode(cnode);
@@ -577,7 +578,8 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
       if (ParallelContext::GetInstance()->strategy_search_mode() == kRecursiveProgramming) {
         auto prev_cnode = GetInternalOperatorInfo(cnode, prim_anf_node);
         if (prev_cnode != nullptr) {
-          entire_costgraph->add_tuple_getitem(std::make_pair(cnode->UniqueId(), prev_cnode->UniqueId()));
+          entire_costgraph->add_tuple_getitem(
+            std::make_pair(std::to_string(cnode->UniqueId()), std::to_string(prev_cnode->UniqueId())));
         }
       }
       continue;
@@ -585,7 +587,7 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
     auto prim = GetValueNode<PrimitivePtr>(prim_anf_node);
 
     // Find the operatorInfo if it exists
-    auto search_cnode = from_cnode_to_info.find(cnode->UniqueIdThroughCopy());
+    auto search_cnode = from_cnode_to_info.find(std::to_string(cnode->UniqueIdThroughCopy()));
     if (search_cnode == from_cnode_to_info.cend()) {
       size_t loop_index = 0;
       bool is_in_loop = GetLoopIndexFromCNode(cnode, &loop_index);
@@ -604,7 +606,7 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
                      << " and UniqueIdThroughCopy: " << cnode->UniqueIdThroughCopy()
                      << ", CNode fullname_with_scope: " << cnode->fullname_with_scope()
                      << " is set OperatorInfo: " << current_op_ptr->name() << ", Primitive: " << prim->name();
-        (void)from_cnode_to_info.emplace(std::make_pair(cnode->UniqueIdThroughCopy(), current_op_ptr));
+        (void)from_cnode_to_info.emplace(std::make_pair(std::to_string(cnode->UniqueIdThroughCopy()), current_op_ptr));
         continue;
       }
       // In this case, the corresponding OperatorInfo is not created, create the new one.
@@ -625,7 +627,7 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
                    << " and UniqueIdThroughCopy: " << cnode->UniqueIdThroughCopy()
                    << ", CNode fullname_with_scope: " << cnode->fullname_with_scope()
                    << " is set OperatorInfo: " << operator_info->name() << ", Primitive: " << prim->name();
-      (void)from_cnode_to_info.emplace(std::make_pair(cnode->UniqueIdThroughCopy(), operator_info));
+      (void)from_cnode_to_info.emplace(std::make_pair(std::to_string(cnode->UniqueIdThroughCopy()), operator_info));
       if (single_loop && is_in_loop) {
         operators_in_forloop.push_back(operator_info);
         (void)ops_in_a_loop_.insert(operator_info->name());

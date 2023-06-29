@@ -226,6 +226,7 @@ static inline void AdjustCallerArgs(const FuncGraphPtr &called, const CNodePtr &
   }
 
   TraceGuard trace_guard(std::make_shared<TraceCopy>(caller->debug_info()));
+  NodeReplaceGuard node_guard(std::make_shared<NodeCopyAction>(caller));
   auto new_caller = caller->func_graph()->NewCNode(new_args);
   new_caller->set_abstract(caller->abstract());
   // Should be done before manager. Replace as caller CNode will be dropped after Replace, the ReplaceInOrder will be

@@ -95,7 +95,7 @@ std::string CombineUniqueID(const DebugInfoPtr &debug_info) {
       label = label + temp_info->name();
     } else {
       // the symbol 'U' is for identification of number
-      label = label + "U" + std::to_string(temp_info->unique_id());
+      label = label + "U" + std::to_string(temp_info->get_id());
     }
 
     if (temp_info->trace_info() != nullptr) {
