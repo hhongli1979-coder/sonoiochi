@@ -190,6 +190,9 @@ class AutoGradCellImpl {
     MS_EXCEPTION_IF_NULL(ad_param_);
     return ad_param_;
   }
+  inline bool IsOutputKnode(const AnfNodePtr &node) {
+    return output_knode_list_.find(node) != output_knode_list_.end();
+  }
   FuncGraphPtr GradFuncGraph(const GradParamPtr &grad_param);
   AnfNodePtr GetKnode(const PrimitivePtr &prim, const CNodePtr &cnode, const AnfNodePtrList &cnode_inputs,
                       bool ms_function_by_value);
@@ -264,8 +267,8 @@ class AutoGradCellImpl {
 
   // Convert
   void ConvertValueNodeValueToTensor(const AnfNodePtr &din);
-  CNodePtr ConvertConstInputToAttr(const CNodePtr &cnode, const std::string &device_target,
-                                   bool is_dynamic_shape = false);
+  CNodePtr ConvertConstInputToAttr(const CNodePtr &cnode, const std::string &device_target, bool is_dynamic_shape,
+                                   bool need_recursion);
   void ConvertMakeTupleInputToDynamicInput(const AnfNodePtr &node);
 
   // Last cnode of this Cell, may be a primitive op or cell with user defined bprop.
@@ -274,6 +277,7 @@ class AutoGradCellImpl {
   std::vector<std::pair<AnfNodePtr, VariableAdjointPtr>> cell_inputs_;
   // These weights need to calculate gradient.
   mindspore::HashSet<std::string> need_grad_weights_;
+  mindspore::HashSet<AnfNodePtr> output_knode_list_;
   AnfNodePtrList weights_used_in_graph_;
   AnfNodePtrList k_nodes_used_in_graph_;
   // Flag for ms_funtcion and high order
