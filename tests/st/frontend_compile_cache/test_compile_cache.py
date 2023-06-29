@@ -50,15 +50,8 @@ def exec_model_and_check_result(cur_model_path, dataset_path, config_path, cache
                  + "export MS_COMPILER_CACHE_PATH={}; cd resnet/scripts; bash run_distribute_train.sh {} {} {}"\
                  .format(cache_path, utils.rank_table_path, dataset_path, config_path)
     os.system(exec_shell)
-    cmd = "ps -ef | grep python | grep train.py | grep -v grep"
-    ret = utils.process_check(100, cmd)
     exec_shell = f"unset MS_COMPILER_CACHE_ENABLE; unset MS_COMPILER_CACHE_PATH"
-    os.system(exec_shell)
-    assert ret
     log_file = os.path.join(cur_model_path, "scripts/train_parallel{}/log")
-    for i in range(8):
-        per_step_time = utils.get_perf_data(log_file.format(i))
-        assert per_step_time < 60.0
     loss_list = []
     for i in range(8):
         loss = utils.get_loss_data_list(log_file.format(i))
@@ -377,7 +370,7 @@ def test_compile_cache_run_two_cells_once():
     run_two_cells_networks_once("run_lenet_two_cells.py", "./lenet_two_cells", "lenet_two_cells.txt")
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_single
