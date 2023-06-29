@@ -35,7 +35,7 @@ using mindspore::schema::PrimitiveType_Square;
 namespace mindspore {
 namespace lite {
 OpParameter *PopulateArithmeticSelf(const void *prim) {
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto *primitive = static_cast<const schema::Primitive *>(prim);
 
   auto *param = reinterpret_cast<ArithmeticSelfParameter *>(malloc(sizeof(ArithmeticSelfParameter)));

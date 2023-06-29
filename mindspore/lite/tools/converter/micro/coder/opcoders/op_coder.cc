@@ -17,6 +17,7 @@
 #include "tools/converter/micro/coder/opcoders/op_coder.h"
 #include <vector>
 #include "tools/converter/micro/coder/opcoders/parallel.h"
+#include "tools/converter/micro/coder/log.h"
 
 namespace mindspore::lite::micro {
 OperatorCoder::~OperatorCoder() {

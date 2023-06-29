@@ -93,8 +93,8 @@ int CheckConvAttr(const int input_c, const TensorC *weight_tensor, const ConvPar
     return NNACL_PARAM_INVALID;
   }
 
-  NNACL_CHECK_TRUE_RET(param->kernel_h_ == weight_tensor->shape_[1], NNACL_PARAM_INVALID);
-  NNACL_CHECK_TRUE_RET(param->kernel_w_ == weight_tensor->shape_[2], NNACL_PARAM_INVALID);
+  NNACL_CHECK_TRUE(param->kernel_h_ == weight_tensor->shape_[1], NNACL_PARAM_INVALID);
+  NNACL_CHECK_TRUE(param->kernel_w_ == weight_tensor->shape_[2], NNACL_PARAM_INVALID);
   return NNACL_OK;
 }
 

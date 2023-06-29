@@ -26,7 +26,7 @@ PrimitiveCPtr TfliteLshProjectionParser::Parse(const std::unique_ptr<tflite::Ope
                                                const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto prim = std::make_unique<ops::LshProjection>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   const auto &tflite_attr = tflite_op->builtin_options.AsLSHProjectionOptions();
   if (tflite_attr == nullptr) {

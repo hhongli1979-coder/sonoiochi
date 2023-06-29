@@ -406,7 +406,7 @@ bool ToFormatBase::BasicProcess(const FuncGraphPtr &func_graph, bool main_graph)
   auto node_list = TopoSort(func_graph->get_return());
   int status;
   for (auto &node : node_list) {
-    MS_CHECK_TRUE_RET(node != nullptr, false);
+    MS_CHECK_TRUE(node != nullptr, false);
     if (!utils::isa<CNodePtr>(node)) {
       continue;
     }
@@ -557,7 +557,7 @@ STATUS ToFormatBase::RunPassOneNode(const FuncGraphPtr &func_graph, const CNodeP
 }
 
 bool ToFormatBase::Run(const FuncGraphPtr &func_graph) {
-  MS_CHECK_TRUE_RET(func_graph != nullptr, false);
+  MS_CHECK_TRUE(func_graph != nullptr, false);
   auto value = func_graph->get_attr(ops::kFormat);
   if (value != nullptr && GetValue<int64_t>(value) == format_) {
     return true;

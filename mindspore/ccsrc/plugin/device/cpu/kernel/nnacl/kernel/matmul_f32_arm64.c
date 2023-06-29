@@ -54,8 +54,8 @@ int MatmulFp32Arm64_PackMatrixAImplOpt(MatmulFp32Struct *matmul) {
   MatMulParameter *param = (MatMulParameter *)(matmul->base_.param_);
   float *src_ptr =
     matmul->matrix_a_.has_origin_ ? matmul->matrix_a_.origin_ptr_ : (float *)(matmul->base_.in_[FIRST_INPUT]->data_);
-  NNACL_CHECK_TRUE_RET(src_ptr != NULL, NNACL_ERR);
-  NNACL_CHECK_TRUE_RET(matmul->matrix_a_.pack_ptr_ != NULL, NNACL_ERR);
+  NNACL_CHECK_TRUE(src_ptr != NULL, NNACL_ERR);
+  NNACL_CHECK_TRUE(matmul->matrix_a_.pack_ptr_ != NULL, NNACL_ERR);
 
   MatrixAPack pack;
   pack.src_ptr_ = src_ptr;

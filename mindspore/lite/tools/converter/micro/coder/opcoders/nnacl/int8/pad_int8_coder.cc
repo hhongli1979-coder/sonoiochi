@@ -30,8 +30,8 @@ int PadInt8Coder::Prepare(CoderContext *context) {
     MS_LOG(ERROR) << "The int8 pad operator only supports PaddingMode_CONSTANT mode at present.";
     return RET_ERROR;
   }
-  MS_CHECK_TRUE_RET(input_tensors_.size() == kInputSize1 || input_tensors_.size() == kInputSize2, RET_ERROR);
-  MS_CHECK_TRUE_RET(output_tensors_.size() == 1, RET_ERROR);
+  MS_CHECK_TRUE(input_tensors_.size() == kInputSize1 || input_tensors_.size() == kInputSize2, "input size is invalid.");
+  MS_CHECK_TRUE(output_tensors_.size() == 1, "output size is invalid.");
   CHECK_NULL_RETURN(input_tensors_[0]);
   CHECK_NULL_RETURN(input_tensors_[1]);
   CHECK_NULL_RETURN(output_tensors_[0]);
@@ -58,9 +58,9 @@ int PadInt8Coder::Prepare(CoderContext *context) {
   auto *input_tensor = input_tensors_.at(kInputIndex);
   auto *out_tensor = output_tensors_.at(kOutputIndex);
   auto in_quant_arg = input_tensor->quant_params();
-  MS_CHECK_TRUE_RET(!in_quant_arg.empty(), RET_ERROR);
+  MS_CHECK_TRUE(!in_quant_arg.empty(), "in quant arg is empty");
   auto out_quant_arg = out_tensor->quant_params();
-  MS_CHECK_TRUE_RET(!out_quant_arg.empty(), RET_ERROR);
+  MS_CHECK_TRUE(!out_quant_arg.empty(), "out quant arg is empty");
 
   pad_quant_args->in_quant_args_->zp_ = in_quant_arg.front().zeroPoint;
   pad_quant_args->in_quant_args_->scale_ = in_quant_arg.front().scale;

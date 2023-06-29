@@ -17,7 +17,6 @@
 #include "coder/opcoders/base/unstack_base_coder.h"
 #include <cmath>
 #include <string>
-#include "mindspore/lite/src/common/log_util.h"
 #include "coder/opcoders/file_collector.h"
 #include "coder/opcoders/serializers/nnacl_serializer/nnacl_fp32_serializer.h"
 #include "coder/opcoders/parallel.h"
@@ -48,7 +47,7 @@ int UnstackBaseCoder::Prepare(CoderContext *context) {
     free(output_addr_array_);
     output_addr_array_ = nullptr;
   }
-  MS_CHECK_FALSE_MSG(SIZE_MUL_OVERFLOW(sizeof(Tensor *), output_tensors_.size()), RET_ERROR, "mul overflow");
+  MS_CHECK_TRUE(!(SIZE_MUL_OVERFLOW(sizeof(Tensor *), output_tensors_.size())), "mul overflow");
   output_addr_array_ = reinterpret_cast<Tensor **>(malloc(sizeof(Tensor *) * output_tensors_.size()));
   if (output_addr_array_ == nullptr) {
     MS_LOG(ERROR) << "Failed to malloc memory";

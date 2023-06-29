@@ -24,7 +24,7 @@ namespace lite {
 PrimitiveCPtr CaffeCropParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
   auto prim = std::make_unique<ops::Crop>();
 
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   if (!proto.has_crop_param()) {
     prim->set_axis(2);
     std::vector<int64_t> offsets(2, 0);

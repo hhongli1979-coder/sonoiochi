@@ -80,36 +80,36 @@ bool IsDepthWiseConvNode(const BaseRef &n) { return IsConvNode(n, DEPTHWISE_CONV
 
 VectorRef CLEPattern::DefineConvWithConvPattern() const {
   auto is_conv1 = std::make_shared<CondVar>(IsCommonConvNode);
-  MS_CHECK_TRUE_RET(is_conv1 != nullptr, {});
+  MS_CHECK_TRUE(is_conv1 != nullptr, {});
   auto is_conv2 = std::make_shared<CondVar>(IsCommonConvNode);
-  MS_CHECK_TRUE_RET(is_conv2 != nullptr, {});
+  MS_CHECK_TRUE(is_conv2 != nullptr, {});
   auto is_seq_var = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var != nullptr, {});
+  MS_CHECK_TRUE(is_seq_var != nullptr, {});
   return VectorRef({is_conv2, is_conv1, is_seq_var});
 }
 
 VectorRef CLEPattern::DefineConvWithDepthWithConvPattern() const {
   auto is_conv3 = std::make_shared<CondVar>(IsCommonConvNode);
-  MS_CHECK_TRUE_RET(is_conv3 != nullptr, {});
+  MS_CHECK_TRUE(is_conv3 != nullptr, {});
   auto is_depthwise_conv2 = std::make_shared<CondVar>(IsDepthWiseConvNode);
-  MS_CHECK_TRUE_RET(is_depthwise_conv2 != nullptr, {});
+  MS_CHECK_TRUE(is_depthwise_conv2 != nullptr, {});
   auto is_conv1 = std::make_shared<CondVar>(IsCommonConvNode);
-  MS_CHECK_TRUE_RET(is_conv1 != nullptr, {});
+  MS_CHECK_TRUE(is_conv1 != nullptr, {});
   auto is_seq_var_1 = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var_1 != nullptr, {});
+  MS_CHECK_TRUE(is_seq_var_1 != nullptr, {});
   auto depth_conv_ref = VectorRef({is_depthwise_conv2, is_conv1, is_seq_var_1});
   auto is_seq_var_2 = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var_2 != nullptr, {});
+  MS_CHECK_TRUE(is_seq_var_2 != nullptr, {});
   return VectorRef({is_conv3, depth_conv_ref, is_seq_var_2});
 }
 
 VectorRef CLEPattern::DefineDepthWithConvPattern() const {
   auto is_dw_conv1 = std::make_shared<CondVar>(IsDepthWiseConvNode);
-  MS_CHECK_TRUE_RET(is_dw_conv1 != nullptr, {});
+  MS_CHECK_TRUE(is_dw_conv1 != nullptr, {});
   auto is_conv2 = std::make_shared<CondVar>(IsCommonConvNode);
-  MS_CHECK_TRUE_RET(is_conv2 != nullptr, {});
+  MS_CHECK_TRUE(is_conv2 != nullptr, {});
   auto is_seq_var = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var != nullptr, {});
+  MS_CHECK_TRUE(is_seq_var != nullptr, {});
   return VectorRef({is_conv2, is_dw_conv1, is_seq_var});
 }
 

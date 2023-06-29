@@ -32,7 +32,7 @@ namespace opt {
 namespace {
 bool IsPrimitiveProper(const CNodePtr &add_cnode, const CNodePtr &matmul_cnode, int index) {
   auto add_primc = GetValueNode<PrimitiveCPtr>(add_cnode->input(0));
-  MS_CHECK_TRUE_RET(add_primc != nullptr, false);
+  MS_CHECK_TRUE(add_primc != nullptr, false);
   if (IsQuantParameterNode(add_primc)) {
     MS_LOG(INFO) << add_cnode->fullname_with_scope() << " is quant node";
     return false;
@@ -44,7 +44,7 @@ bool IsPrimitiveProper(const CNodePtr &add_cnode, const CNodePtr &matmul_cnode, 
     return false;
   }
   auto abstract = add_param_node->abstract();
-  MS_CHECK_TRUE_RET(abstract != nullptr, false);
+  MS_CHECK_TRUE(abstract != nullptr, false);
   std::vector<int64_t> bias_shape;
   if (FetchShapeFromAbstract(abstract, &bias_shape) != lite::RET_OK) {
     MS_LOG(ERROR) << "Fetch shape from abstract failed.";
@@ -71,7 +71,7 @@ bool IsPrimitiveProper(const CNodePtr &add_cnode, const CNodePtr &matmul_cnode, 
       return false;
     }
     auto matmul_prim_c = matmul_primc->GetPrim();
-    MS_CHECK_TRUE_RET(matmul_prim_c != nullptr, false);
+    MS_CHECK_TRUE(matmul_prim_c != nullptr, false);
     if (IsQuantParameterNode(matmul_prim_c)) {
       MS_LOG(INFO) << matmul_cnode->fullname_with_scope() << "is quant node";
       return false;
@@ -81,30 +81,30 @@ bool IsPrimitiveProper(const CNodePtr &add_cnode, const CNodePtr &matmul_cnode, 
 }
 
 int CalNewCnodeBias(const AnfNodePtr &add_weight_node, const CNodePtr &matmul_cnode) {
-  MS_CHECK_TRUE_RET(add_weight_node != nullptr, RET_ERROR);
-  MS_CHECK_TRUE_RET(matmul_cnode != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(add_weight_node != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(matmul_cnode != nullptr, RET_ERROR);
   auto matmul_bias_node = matmul_cnode->input(kInputIndexThree);
-  MS_CHECK_TRUE_RET(matmul_bias_node != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(matmul_bias_node != nullptr, RET_ERROR);
   std::shared_ptr<tensor::Tensor> matmul_bias_tensor = GetTensorInfo(matmul_bias_node);
-  MS_CHECK_TRUE_RET(matmul_bias_tensor != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(matmul_bias_tensor != nullptr, RET_ERROR);
   if (matmul_bias_tensor->data_type() != kNumberTypeFloat32) {
     MS_LOG(INFO) << "only support float32 data type";
     return RET_ERROR;
   }
   std::vector<int64_t> matmul_bias_shape = matmul_bias_tensor->shape();
   auto matmul_bias_data = reinterpret_cast<float *>(matmul_bias_tensor->data_c());
-  MS_CHECK_TRUE_RET(matmul_bias_data != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(matmul_bias_data != nullptr, RET_ERROR);
 
   std::shared_ptr<tensor::Tensor> add_weight_tensor = GetTensorInfo(add_weight_node);
-  MS_CHECK_TRUE_RET(add_weight_tensor != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(add_weight_tensor != nullptr, RET_ERROR);
   if (add_weight_tensor->data_type() != kNumberTypeFloat32) {
     MS_LOG(INFO) << "only support float32 data type";
     return RET_ERROR;
   }
   std::vector<int64_t> add_weight_shape = add_weight_tensor->shape();
-  MS_CHECK_TRUE_RET(matmul_bias_shape == add_weight_shape, RET_ERROR);
+  MS_CHECK_TRUE(matmul_bias_shape == add_weight_shape, RET_ERROR);
   auto add_weight_data = reinterpret_cast<float *>(add_weight_tensor->data_c());
-  MS_CHECK_TRUE_RET(add_weight_data != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(add_weight_data != nullptr, RET_ERROR);
 
   for (int64_t i = 0; i < matmul_bias_shape[0]; ++i) {
     matmul_bias_data[i] += add_weight_data[i];
@@ -117,7 +117,7 @@ bool MatMulAddFusion::Run(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
   auto node_list = TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
-    MS_CHECK_TRUE_RET(node != nullptr, false);
+    MS_CHECK_TRUE(node != nullptr, false);
     if (!utils::isa<CNode>(node)) {
       continue;
     }
@@ -137,7 +137,7 @@ bool MatMulAddFusion::Run(const FuncGraphPtr &func_graph) {
     }
 
     auto matmul_cnode = add_cnode->input(index)->cast<CNodePtr>();
-    MS_CHECK_TRUE_RET(matmul_cnode != nullptr, false);
+    MS_CHECK_TRUE(matmul_cnode != nullptr, false);
     if (IsMarkedTrainOp(matmul_cnode)) {
       continue;
     }
@@ -150,7 +150,7 @@ bool MatMulAddFusion::Run(const FuncGraphPtr &func_graph) {
       continue;
     }
     auto manager = func_graph->manager();
-    MS_CHECK_TRUE_RET(manager != nullptr, false);
+    MS_CHECK_TRUE(manager != nullptr, false);
     auto add_param_node = add_cnode->input(kInputSizeThree - index);
     if (matmul_cnode->size() == kInputSizeThree) {
       manager->AddEdge(matmul_cnode, add_param_node);
@@ -164,11 +164,11 @@ bool MatMulAddFusion::Run(const FuncGraphPtr &func_graph) {
 
     if (CheckPrimitiveType(node, prim::kPrimAddFusion)) {
       auto add_primc = ops::GetOperator<ops::AddFusion>(add_cnode->input(0));
-      MS_CHECK_TRUE_RET(add_primc != nullptr, false);
+      MS_CHECK_TRUE(add_primc != nullptr, false);
       if (add_primc->GetAttr(ops::kActivationType) != nullptr &&
           add_primc->get_activation_type() != ActivationType::NO_ACTIVATION) {
         auto matmul_primc = ops::GetOperator<ops::MatMulFusion>(matmul_cnode->input(0));
-        MS_CHECK_TRUE_RET(matmul_primc != nullptr, false);
+        MS_CHECK_TRUE(matmul_primc != nullptr, false);
         matmul_primc->set_activation_type(add_primc->get_activation_type());
       }
     }

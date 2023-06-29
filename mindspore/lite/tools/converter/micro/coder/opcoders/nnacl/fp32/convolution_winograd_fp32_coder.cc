@@ -185,7 +185,7 @@ int ConvolutionWinogradFP32Coder::ConfigInputOutput() {
 }
 
 std::string ConvolutionWinogradFP32Coder::GetInputTransFunc(int input_unit) {
-  MS_CHECK_TRUE_RET(input_unit_ >= 0 && input_unit_ < static_cast<int>(InputTransFuncList.size()), std::string());
+  MS_CHECK_TRUE(input_unit_ >= 0 && input_unit_ < static_cast<int>(InputTransFuncList.size()), std::string());
   return InputTransFuncList.at(input_unit);
 }
 

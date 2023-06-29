@@ -28,14 +28,14 @@
 namespace mindspore::opt {
 const BaseRef ConvTupleActivationFusion::DefinePattern() const {
   auto is_conv = std::make_shared<CondVar>(IsConvNode);
-  MS_CHECK_TRUE_RET(is_conv != nullptr, {});
+  MS_CHECK_TRUE(is_conv != nullptr, {});
   auto is_tuple_getitem = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTupleGetItem>);
-  MS_CHECK_TRUE_RET(is_tuple_getitem != nullptr, {});
+  MS_CHECK_TRUE(is_tuple_getitem != nullptr, {});
   auto is_var = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var != nullptr, {});
+  MS_CHECK_TRUE(is_var != nullptr, {});
   auto tuple_get_item = VectorRef({is_tuple_getitem, is_conv, is_var});
   auto is_activation = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimActivation>);
-  MS_CHECK_TRUE_RET(is_activation != nullptr, {});
+  MS_CHECK_TRUE(is_activation != nullptr, {});
   return VectorRef({is_activation, tuple_get_item});
 }
 
@@ -65,7 +65,7 @@ const AnfNodePtr ConvTupleActivationFusion::Process(const FuncGraphPtr &func_gra
   AnfNodePtr tuple_node = act_node->input(1);
   MS_ASSERT(tuple_node != nullptr);
   auto tuple_cnode = tuple_node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(tuple_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(tuple_cnode != nullptr, nullptr);
   if (IsMarkedTrainOp(tuple_cnode)) {
     return nullptr;
   }

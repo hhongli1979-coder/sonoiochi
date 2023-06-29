@@ -23,9 +23,9 @@ namespace mindspore {
 namespace lite {
 PrimitiveCPtr CaffePermuteParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
   auto prim = std::make_unique<ops::Transpose>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
-  MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(prim_c != nullptr, nullptr);
 
   std::vector<int32_t> perm;
   const caffe::PermuteParameter &permuteParam = proto.permute_param();
@@ -35,7 +35,7 @@ PrimitiveCPtr CaffePermuteParser::Parse(const caffe::LayerParameter &proto, cons
     perm[i] = permuteParam.order()[i];
   }
   auto value_ptr = MakeValue(perm);
-  MS_CHECK_TRUE_RET(value_ptr != nullptr, nullptr);
+  MS_CHECK_TRUE(value_ptr != nullptr, nullptr);
   (void)prim_c->AddAttr("perm", value_ptr);
 
   return prim->GetPrim();

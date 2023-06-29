@@ -60,7 +60,7 @@ class MatmulMulFusionInoutTest : public FusionInoutTest {
     MS_CHECK_TRUE_MSG(prim_c != nullptr, nullptr, "prim_c is nullptr");
     prim->Init(ActivationType::NO_ACTIVATION);
     auto add_primitive = NewValueNode(prim_c);
-    MS_CHECK_TRUE_RET(add_primitive != nullptr, nullptr);
+    MS_CHECK_TRUE(add_primitive != nullptr, nullptr);
     auto add_fusion = graph->NewCNode({add_primitive, input, param});
     MS_CHECK_TRUE_MSG(add_fusion != nullptr, nullptr, "create AddFusion failed");
     add_fusion->set_fullname_with_scope(name);
@@ -76,7 +76,7 @@ class MatmulMulFusionInoutTest : public FusionInoutTest {
     MS_CHECK_TRUE_MSG(prim_c != nullptr, nullptr, "prim_c is nullptr");
     prim->Init(false, false, ActivationType::NO_ACTIVATION);
     auto add_primitive = NewValueNode(prim_c);
-    MS_CHECK_TRUE_RET(add_primitive != nullptr, nullptr);
+    MS_CHECK_TRUE(add_primitive != nullptr, nullptr);
     auto add_fusion = graph->NewCNode({add_primitive, input1, input2, bias});
     MS_CHECK_TRUE_MSG(add_fusion != nullptr, nullptr, "create AddFusion failed");
     add_fusion->set_fullname_with_scope(name);

@@ -25,7 +25,7 @@ namespace mindspore {
 namespace lite {
 PrimitiveCPtr PytorchSplitParser::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices) {
   auto prim = std::make_unique<ops::Split>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   input_indices->push_back(0);
 
   int64_t split_num = 0;

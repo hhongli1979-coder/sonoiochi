@@ -47,10 +47,10 @@ int TransposeFp32Coder::Resize() {
 }
 
 int TransposeFp32Coder::ResetStatus() {
-  MS_CHECK_TRUE_RET(input_tensors_.size() == DIMENSION_2D, RET_ERROR);
+  MS_CHECK_TRUE(input_tensors_.size() == DIMENSION_2D, "input size is invalid.");
   auto perm_tensor = input_tensors_.at(1);
   int *perm_data = reinterpret_cast<int *>(perm_tensor->data());
-  MS_CHECK_TRUE_RET(perm_data != nullptr, RET_ERROR);
+  MS_CHECK_PTR(perm_data);
   for (int i = 0; i < param_->num_axes_; ++i) {
     param_->perm_[i] = perm_data[i];
   }
@@ -124,8 +124,8 @@ int TransposeFp32Coder::DoCode(CoderContext *const context) {
   }
   if (input_tensors_.size() == DIMENSION_2D) {
     auto input_perm = input_tensors_.at(1);
-    MS_CHECK_TRUE_RET(input_perm != nullptr, RET_ERROR);
-    MS_CHECK_TRUE_RET(input_perm->data() != nullptr, RET_ERROR);
+    MS_CHECK_PTR(input_perm);
+    MS_CHECK_PTR(input_perm->data());
     int *perm_data = reinterpret_cast<int *>(input_perm->data());
     for (int i = 0; i < input_perm->ElementsNum(); ++i) {
       param_->perm_[i] = perm_data[i];

@@ -30,21 +30,21 @@
 namespace mindspore::opt {
 const BaseRef SqueezeFusion::DefinePattern() const {
   auto is_squeeze = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSqueeze>);
-  MS_CHECK_TRUE_RET(is_squeeze != nullptr, {});
+  MS_CHECK_TRUE(is_squeeze != nullptr, {});
   auto is_bn = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimFusedBatchNorm>);
-  MS_CHECK_TRUE_RET(is_bn != nullptr, {});
+  MS_CHECK_TRUE(is_bn != nullptr, {});
   auto is_param1 = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_param1 != nullptr, {});
+  MS_CHECK_TRUE(is_param1 != nullptr, {});
   auto is_param2 = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_param2 != nullptr, {});
+  MS_CHECK_TRUE(is_param2 != nullptr, {});
   auto is_seq_var = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var != nullptr, {});
+  MS_CHECK_TRUE(is_seq_var != nullptr, {});
   VectorRef bn_ref = VectorRef({is_bn, is_squeeze, is_param1, is_param2, is_seq_var});
   auto is_activation = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimActivation>);
-  MS_CHECK_TRUE_RET(is_activation != nullptr, {});
+  MS_CHECK_TRUE(is_activation != nullptr, {});
   VectorRef act_ref = VectorRef({is_activation, bn_ref});
   auto is_unsqueeze = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimUnsqueeze>);
-  MS_CHECK_TRUE_RET(is_unsqueeze != nullptr, {});
+  MS_CHECK_TRUE(is_unsqueeze != nullptr, {});
   return VectorRef({is_unsqueeze, act_ref});
 }
 
@@ -55,12 +55,12 @@ const AnfNodePtr SqueezeFusion::Process(const FuncGraphPtr &func_graph, const An
   }
 
   auto unsqueeze_cnode = unsqueeze_node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(unsqueeze_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(unsqueeze_cnode != nullptr, nullptr);
   if (IsMarkedTrainOp(unsqueeze_cnode)) {
     return nullptr;
   }
   auto act_node = unsqueeze_cnode->input(1);
-  MS_CHECK_TRUE_RET(act_node != nullptr, nullptr);
+  MS_CHECK_TRUE(act_node != nullptr, nullptr);
   auto act_cnode = act_node->cast<CNodePtr>();
   if (act_cnode == nullptr) {
     return nullptr;
@@ -69,7 +69,7 @@ const AnfNodePtr SqueezeFusion::Process(const FuncGraphPtr &func_graph, const An
     return nullptr;
   }
   auto bn_node = act_cnode->input(1);
-  MS_CHECK_TRUE_RET(bn_node != nullptr, nullptr);
+  MS_CHECK_TRUE(bn_node != nullptr, nullptr);
   auto bn_cnode = bn_node->cast<CNodePtr>();
   if (bn_cnode == nullptr) {
     return nullptr;
@@ -78,7 +78,7 @@ const AnfNodePtr SqueezeFusion::Process(const FuncGraphPtr &func_graph, const An
     return nullptr;
   }
   auto squeeze_node = bn_cnode->input(1);
-  MS_CHECK_TRUE_RET(squeeze_node != nullptr, nullptr);
+  MS_CHECK_TRUE(squeeze_node != nullptr, nullptr);
   auto squeeze_cnode = squeeze_node->cast<CNodePtr>();
   if (squeeze_cnode == nullptr) {
     return nullptr;

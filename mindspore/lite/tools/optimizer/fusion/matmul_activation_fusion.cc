@@ -28,9 +28,9 @@
 namespace mindspore::opt {
 const BaseRef MatMulActivationFusion::DefinePattern() const {
   auto is_matmul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMatMulFusion>);
-  MS_CHECK_TRUE_RET(is_matmul != nullptr, {});
+  MS_CHECK_TRUE(is_matmul != nullptr, {});
   auto is_act = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimActivation>);
-  MS_CHECK_TRUE_RET(is_act != nullptr, {});
+  MS_CHECK_TRUE(is_act != nullptr, {});
   auto act = VectorRef({is_act, is_matmul});
   return act;
 }
@@ -54,7 +54,7 @@ const AnfNodePtr MatMulActivationFusion::Process(const FuncGraphPtr &func_graph,
     MS_LOG(ERROR) << "matmul is not cnode.";
     return nullptr;
   }
-  MS_CHECK_TRUE_RET(act_cnode->input(1) != nullptr, nullptr);
+  MS_CHECK_TRUE(act_cnode->input(1) != nullptr, nullptr);
   auto matmul_cnode = act_cnode->input(1)->cast<CNodePtr>();
   auto matmul_prim = ops::GetOperator<ops::MatMulFusion>(matmul_cnode->input(0));
   if (matmul_prim == nullptr) {

@@ -154,9 +154,9 @@ std::string GetCNodeOutputFormatStr(const CNodePtr &cnode) {
 }
 
 ParameterPtr CreateAkgKernelParameter(const FuncGraphPtr &func_graph, const std::string &path) {
-  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
+  MS_CHECK_TRUE(func_graph != nullptr, nullptr);
   auto param_node = func_graph->add_parameter();
-  MS_CHECK_TRUE_RET(param_node != nullptr, nullptr);
+  MS_CHECK_TRUE(param_node != nullptr, nullptr);
   param_node->set_name(path);
   auto akg_fd = open(path.c_str(), O_RDONLY);
   struct stat sb;

@@ -31,9 +31,9 @@ PrimitiveCPtr TFMaxPoolParser::Parse(const tensorflow::NodeDef &tf_op,
                                      const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
                                      std::vector<std::string> *inputs, int *output_size) {
   auto prim = std::make_unique<ops::MaxPoolFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
-  MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(prim_c != nullptr, nullptr);
   tensorflow::AttrValue attr_value;
   if (TensorFlowUtils::FindAttrValue(tf_op, "padding", &attr_value)) {
     if (attr_value.s() == "VALID") {
@@ -48,7 +48,7 @@ PrimitiveCPtr TFMaxPoolParser::Parse(const tensorflow::NodeDef &tf_op,
 
   if (TensorFlowUtils::FindAttrValue(tf_op, "strides", &attr_value)) {
     const auto &stride_list = attr_value.list();
-    MS_CHECK_TRUE_RET(stride_list.i_size() >= kTfPoolStrideListSize, nullptr);
+    MS_CHECK_TRUE(stride_list.i_size() >= kTfPoolStrideListSize, nullptr);
     if (format == mindspore::Format::NCHW) {
       prim->set_strides({stride_list.i(2), stride_list.i(3)});
     } else {
@@ -58,7 +58,7 @@ PrimitiveCPtr TFMaxPoolParser::Parse(const tensorflow::NodeDef &tf_op,
 
   if (TensorFlowUtils::FindAttrValue(tf_op, "ksize", &attr_value)) {
     const auto &kernel_list = attr_value.list();
-    MS_CHECK_TRUE_RET(kernel_list.i_size() >= kTfPoolKernelListSize, nullptr);
+    MS_CHECK_TRUE(kernel_list.i_size() >= kTfPoolKernelListSize, nullptr);
     if (format == mindspore::Format::NCHW) {
       prim->set_kernel_size({kernel_list.i(2), kernel_list.i(3)});
     } else {
@@ -78,9 +78,9 @@ PrimitiveCPtr TFAvgPoolParser::Parse(const tensorflow::NodeDef &tf_op,
                                      const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
                                      std::vector<std::string> *inputs, int *output_size) {
   auto prim = std::make_unique<ops::AvgPoolFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
-  MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(prim_c != nullptr, nullptr);
   tensorflow::AttrValue attr_value;
   if (TensorFlowUtils::FindAttrValue(tf_op, "padding", &attr_value)) {
     if (attr_value.s() == "VALID") {
@@ -95,7 +95,7 @@ PrimitiveCPtr TFAvgPoolParser::Parse(const tensorflow::NodeDef &tf_op,
 
   if (TensorFlowUtils::FindAttrValue(tf_op, "strides", &attr_value)) {
     const auto &stride_list = attr_value.list();
-    MS_CHECK_TRUE_RET(stride_list.i_size() >= kTfPoolStrideListSize, nullptr);
+    MS_CHECK_TRUE(stride_list.i_size() >= kTfPoolStrideListSize, nullptr);
     if (format == mindspore::Format::NCHW) {
       prim->set_strides({stride_list.i(2), stride_list.i(3)});
     } else {
@@ -105,7 +105,7 @@ PrimitiveCPtr TFAvgPoolParser::Parse(const tensorflow::NodeDef &tf_op,
 
   if (TensorFlowUtils::FindAttrValue(tf_op, "ksize", &attr_value)) {
     const auto &kernel_list = attr_value.list();
-    MS_CHECK_TRUE_RET(kernel_list.i_size() >= kTfPoolKernelListSize, nullptr);
+    MS_CHECK_TRUE(kernel_list.i_size() >= kTfPoolKernelListSize, nullptr);
     if (format == mindspore::Format::NCHW) {
       prim->set_kernel_size({kernel_list.i(2), kernel_list.i(3)});
     } else {

@@ -105,7 +105,7 @@ int Conv2DOpenCLKernel::InputOutputCheckSpecs() {
 bool Conv2DOpenCLKernel::IsFilterConst() const {
   MS_CHECK_GE(in_tensors_.size(), kWeightIndex + 1, false);
   auto *filter_tensor = in_tensors_.at(kWeightIndex);
-  MS_CHECK_TRUE_RET(filter_tensor != nullptr, false);
+  MS_CHECK_TRUE(filter_tensor != nullptr, false);
   bool is_const = (filter_tensor->category() == lite::Category::CONST_TENSOR) ||
                   (filter_tensor->category() == lite::Category::CONST_SCALAR);
   if (!is_const) {

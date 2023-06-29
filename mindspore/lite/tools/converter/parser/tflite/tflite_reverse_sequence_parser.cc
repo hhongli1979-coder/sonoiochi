@@ -27,7 +27,7 @@ PrimitiveCPtr TfliteReverseSequenceParser::Parse(const std::unique_ptr<tflite::O
                                                  const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                                  const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto prim = std::make_unique<ops::ReverseSequence>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   MS_ASSERT(tflite_op != nullptr);
   const auto &tflite_attr = tflite_op->builtin_options.AsReverseSequenceOptions();

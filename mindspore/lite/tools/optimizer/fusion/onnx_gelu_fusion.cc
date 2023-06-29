@@ -37,13 +37,13 @@ bool OnnxGeLUFusion::Init() const {
   mul1_y_.resize(kStructureNum);
   for (int i = 0; i < kStructureNum; ++i) {
     inputs_[i] = std::make_shared<Var>();
-    MS_CHECK_TRUE_RET(inputs_[i] != nullptr, false);
+    MS_CHECK_TRUE(inputs_[i] != nullptr, false);
     div_y_[i] = std::make_shared<Var>();
-    MS_CHECK_TRUE_RET(div_y_[i] != nullptr, false);
+    MS_CHECK_TRUE(div_y_[i] != nullptr, false);
     add_y_[i] = std::make_shared<Var>();
-    MS_CHECK_TRUE_RET(add_y_[i] != nullptr, false);
+    MS_CHECK_TRUE(add_y_[i] != nullptr, false);
     mul1_y_[i] = std::make_shared<Var>();
-    MS_CHECK_TRUE_RET(mul1_y_[i] != nullptr, false);
+    MS_CHECK_TRUE(mul1_y_[i] != nullptr, false);
   }
 
   return true;
@@ -52,38 +52,38 @@ bool OnnxGeLUFusion::Init() const {
 // gelu(x) = 1/2 * x * [1 + erf(x / sqrt(2))]
 VectorRef OnnxGeLUFusion::DefineFirstStructurePattern() const {
   auto is_div = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimDivFusion>);
-  MS_CHECK_TRUE_RET(is_div != nullptr, {});
+  MS_CHECK_TRUE(is_div != nullptr, {});
   VectorRef div_ref({is_div, inputs_[kIndex0], div_y_[kIndex0]});
   auto is_erf = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimErf>);
-  MS_CHECK_TRUE_RET(is_erf != nullptr, {});
+  MS_CHECK_TRUE(is_erf != nullptr, {});
   VectorRef erf_ref({is_erf, div_ref});
   auto is_add = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add != nullptr, {});
+  MS_CHECK_TRUE(is_add != nullptr, {});
   VectorRef add_ref({is_add, erf_ref, add_y_[kIndex0]});
   auto is_mul1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul1 != nullptr, {});
+  MS_CHECK_TRUE(is_mul1 != nullptr, {});
   VectorRef mul1_ref({is_mul1, inputs_[kIndex0], mul1_y_[kIndex0]});
   auto is_mul2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul2 != nullptr, {});
+  MS_CHECK_TRUE(is_mul2 != nullptr, {});
   VectorRef mul2_ref({is_mul2, mul1_ref, add_ref});
   return mul2_ref;
 }
 
 VectorRef OnnxGeLUFusion::DefineSecondStructurePattern() const {
   auto is_div = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimDivFusion>);
-  MS_CHECK_TRUE_RET(is_div != nullptr, {});
+  MS_CHECK_TRUE(is_div != nullptr, {});
   VectorRef div_ref({is_div, inputs_[kIndex1], div_y_[kIndex1]});
   auto is_erf = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimErf>);
-  MS_CHECK_TRUE_RET(is_erf != nullptr, {});
+  MS_CHECK_TRUE(is_erf != nullptr, {});
   VectorRef erf_ref({is_erf, div_ref});
   auto is_add = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add != nullptr, {});
+  MS_CHECK_TRUE(is_add != nullptr, {});
   VectorRef add_ref({is_add, erf_ref, add_y_[kIndex1]});
   auto is_mul1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul1 != nullptr, {});
+  MS_CHECK_TRUE(is_mul1 != nullptr, {});
   VectorRef mul1_ref({is_mul1, inputs_[kIndex1], add_ref});
   auto is_mul2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul2 != nullptr, {});
+  MS_CHECK_TRUE(is_mul2 != nullptr, {});
   VectorRef mul2_ref({is_mul2, mul1_ref, mul1_y_[kIndex1]});
   return mul2_ref;
 }

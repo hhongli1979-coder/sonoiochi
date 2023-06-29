@@ -265,7 +265,7 @@ int ArithmeticNPUOp::HandleAxisAndConstantInputs(std::vector<mindspore::MSTensor
       return RET_ERROR;
     }
     auto dst_data = nh2nc_tensor->MutableData();
-    MS_CHECK_TRUE_RET(dst_data != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(dst_data != nullptr, RET_ERROR);
     // transpose dst_data to nchw.
     CHECK_NULL_RETURN(in_tensor.Data());
     PackNHWCToNCHWFp32(in_tensor.MutableData(), dst_data, shape[NHWC_N], shape[NHWC_H] * shape[NHWC_W], shape[NHWC_C]);

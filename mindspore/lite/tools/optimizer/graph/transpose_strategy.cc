@@ -167,13 +167,13 @@ STATUS ChangeOpCrop(const FuncGraphPtr &func_graph, const CNodePtr &cnode, Forma
     MS_LOG(ERROR) << "cnode is invalid.";
     return lite::RET_ERROR;
   }
-  MS_CHECK_TRUE_RET(crop_prim->GetAttr(ops::kAxis) != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(crop_prim->GetAttr(ops::kAxis) != nullptr, lite::RET_ERROR);
   auto axis = crop_prim->get_axis();
   if (axis < 0) {
     axis += kInputSizeFour;
   }
   MS_ASSERT(axis >= 0 && axis < kInputSizeFour);
-  MS_CHECK_TRUE_RET(crop_prim->GetAttr(ops::kOffsets) != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(crop_prim->GetAttr(ops::kOffsets) != nullptr, lite::RET_ERROR);
   auto offsets = crop_prim->get_offsets();
   if (trans_type == kNCHW2NHWC) {
     auto new_axis = kNH2NC[axis];
@@ -455,9 +455,9 @@ bool TransposeStrategy::CanChangeOpAxis(const CNodePtr &cnode) {
       return false;
     }
   } else if (CheckPrimitiveType(cnode, prim::kPrimScaleFusion)) {
-    MS_CHECK_TRUE_RET(cnode->size() >= kInputSizeThree, false);
+    MS_CHECK_TRUE(cnode->size() >= kInputSizeThree, false);
     auto weight_param = cnode->input(kInputIndexTwo);
-    MS_CHECK_TRUE_RET(weight_param != nullptr, false);
+    MS_CHECK_TRUE(weight_param != nullptr, false);
     std::vector<int64_t> weight_shape;
     if (FetchShapeFromAbstract(weight_param->abstract(), &weight_shape) != lite::RET_OK) {
       MS_LOG(ERROR) << "Get shape from abstract failed.";

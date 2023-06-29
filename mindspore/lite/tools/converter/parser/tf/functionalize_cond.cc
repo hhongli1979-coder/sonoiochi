@@ -177,7 +177,7 @@ STATUS FunctionalizeCond::IdentifySubgraphInput(const FuncGraphPtr &graph, std::
 }
 
 FuncGraphPtr FunctionalizeCond::CreateBranchGraph(const AnfNodePtr &node, std::string name, BranchType branch_type) {
-  MS_CHECK_TRUE_RET(node != nullptr, nullptr);
+  MS_CHECK_TRUE(node != nullptr, nullptr);
   auto graph = FunctionalizeControlOpPass::NewFuncGraph(name, converter::kFmkTypeTf);
   if (graph == nullptr) {
     MS_LOG(ERROR) << "new graph Partial Node return nullptr";
@@ -196,27 +196,27 @@ FuncGraphPtr FunctionalizeCond::CreateBranchGraph(const AnfNodePtr &node, std::s
       return nullptr;
     }
     auto return_prim_c = return_prim_ptr->GetPrim();
-    MS_CHECK_TRUE_RET(return_prim_c != nullptr, nullptr);
+    MS_CHECK_TRUE(return_prim_c != nullptr, nullptr);
     auto value_node = NewValueNode(return_prim_c);
-    MS_CHECK_TRUE_RET(value_node != nullptr, nullptr);
+    MS_CHECK_TRUE(value_node != nullptr, nullptr);
     std::vector<AnfNodePtr> op_inputs{value_node, node};  // If subgraph only has one output tensor
     auto return_cnode = graph->NewCNode(op_inputs);
-    MS_CHECK_TRUE_RET(return_cnode != nullptr, nullptr);
+    MS_CHECK_TRUE(return_cnode != nullptr, nullptr);
     return_cnode->set_fullname_with_scope(name + "-return");
     return_cnode->set_func_graph(graph);
     graph->set_return(return_cnode);
     auto graph_output = graph->output();
-    MS_CHECK_TRUE_RET(graph_output != nullptr, nullptr);
+    MS_CHECK_TRUE(graph_output != nullptr, nullptr);
     auto graph_output_cnode = graph_output->cast<CNodePtr>();
-    MS_CHECK_TRUE_RET(graph_output_cnode != nullptr, nullptr);
+    MS_CHECK_TRUE(graph_output_cnode != nullptr, nullptr);
     graph_output_cnode->set_fullname_with_scope(name + "_output_0_cnode");
   }
   return graph;
 }
 
 CNodePtr FunctionalizeCond::CreateNewIf(const FuncGraphPtr &else_branch, const FuncGraphPtr &then_branch) {
-  MS_CHECK_TRUE_RET(else_branch != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(then_branch != nullptr, nullptr);
+  MS_CHECK_TRUE(else_branch != nullptr, nullptr);
+  MS_CHECK_TRUE(then_branch != nullptr, nullptr);
 
   auto if_primc = std::make_shared<mindspore::lite::If>();
   if (if_primc == nullptr) {
@@ -229,9 +229,9 @@ CNodePtr FunctionalizeCond::CreateNewIf(const FuncGraphPtr &else_branch, const F
     return nullptr;
   }
   auto then_value_node = NewValueNode(then_branch);
-  MS_CHECK_TRUE_RET(then_value_node != nullptr, nullptr);
+  MS_CHECK_TRUE(then_value_node != nullptr, nullptr);
   auto else_value_node = NewValueNode(else_branch);
-  MS_CHECK_TRUE_RET(else_value_node != nullptr, nullptr);
+  MS_CHECK_TRUE(else_value_node != nullptr, nullptr);
   std::vector<AnfNodePtr> if_op_inputs = {if_value_node, then_value_node, else_value_node, pred_node_};
   std::copy(input_nodes_.begin(), input_nodes_.end(), std::back_inserter(if_op_inputs));
   return fg_->NewCNode(if_op_inputs);

@@ -23,7 +23,7 @@ namespace mindspore {
 namespace lite {
 PrimitiveCPtr OnnxGatherElementParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::GatherD>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
   int32_t axis = 0;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {

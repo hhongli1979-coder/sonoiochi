@@ -51,10 +51,10 @@ class PytorchNodeParser {
   static T GetValueFromConstNode(const torch::jit::Value *value_node) {
     T data{};
     auto ivalue = torch::jit::toIValue(value_node);
-    MS_CHECK_TRUE_RET(ivalue.has_value(), data);
+    MS_CHECK_TRUE(ivalue.has_value(), data);
     auto value = ivalue.value();
     auto optional_value = value.toOptional<T>();
-    MS_CHECK_TRUE_RET(optional_value, data);
+    MS_CHECK_TRUE(optional_value, data);
     return optional_value.value();
   }
 

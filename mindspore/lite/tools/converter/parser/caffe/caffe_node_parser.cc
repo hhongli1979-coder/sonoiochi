@@ -26,7 +26,7 @@ namespace mindspore {
 namespace lite {
 schema::TensorT *ConvertWeight(const caffe::BlobProto &proto) {
   auto weight = std::make_unique<schema::TensorT>();
-  MS_CHECK_TRUE_RET(weight != nullptr, nullptr);
+  MS_CHECK_TRUE(weight != nullptr, nullptr);
 
   weight->format = schema::Format::Format_NCHW;
   std::vector<int32_t> shapeVec;
@@ -51,7 +51,7 @@ schema::TensorT *ConvertWeight(const caffe::BlobProto &proto) {
 
   // get weight
   auto buf = std::make_unique<float[]>(count);
-  MS_CHECK_TRUE_RET(buf != nullptr, nullptr);
+  MS_CHECK_TRUE(buf != nullptr, nullptr);
   if (proto.double_data_size() > 0) {
     // datatype double
     if (count != proto.double_data_size()) {
@@ -79,7 +79,7 @@ schema::TensorT *ConvertWeight(const caffe::BlobProto &proto) {
 
     weight->data.resize(count * sizeof(float));
     const float *data_ptr = proto.data().data();
-    MS_CHECK_TRUE_RET(data_ptr != nullptr, nullptr);
+    MS_CHECK_TRUE(data_ptr != nullptr, nullptr);
     if (::memcpy_s(weight->data.data(), count * sizeof(float), (uint8_t *)data_ptr, count * sizeof(float)) != EOK) {
       MS_LOG(ERROR) << "memcpy failed";
       return nullptr;

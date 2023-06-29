@@ -91,11 +91,11 @@ bool OnnxEinsumAdjust::Adjust(const FuncGraphPtr &func_graph) {
     }
     // get the second input node whose output is the padding parameter of pad.
     auto src_prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-    MS_CHECK_TRUE_RET(src_prim != nullptr, false);
+    MS_CHECK_TRUE(src_prim != nullptr, false);
     auto equation_value = src_prim->GetAttr("equation");
-    MS_CHECK_TRUE_RET(equation_value != nullptr, false);
+    MS_CHECK_TRUE(equation_value != nullptr, false);
     auto equation = GetValue<std::string>(equation_value);
-    MS_CHECK_TRUE_RET(!equation.empty(), false);
+    MS_CHECK_TRUE(!equation.empty(), false);
     size_t index = 0;
     while ((index = equation.find(DELIM_BLANK, index)) != std::string::npos) {
       (void)equation.erase(index, 1);
@@ -114,7 +114,7 @@ bool OnnxEinsumAdjust::Adjust(const FuncGraphPtr &func_graph) {
     auto first_dims = inputs.front();
     auto second_dims = inputs.at(1);
     auto output_dims = in_out_dims.at(1);
-    MS_CHECK_TRUE_RET(!first_dims.empty() && !second_dims.empty() && !output_dims.empty(), false);
+    MS_CHECK_TRUE(!first_dims.empty() && !second_dims.empty() && !output_dims.empty(), false);
 
     // check can convert to scale. e.g. "bdn,d->bdn"
     if (output_dims == first_dims && first_dims.find(second_dims) != std::string::npos) {

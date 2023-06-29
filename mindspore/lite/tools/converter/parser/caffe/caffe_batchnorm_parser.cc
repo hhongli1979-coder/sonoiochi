@@ -28,12 +28,12 @@ namespace lite {
 using STATUS = int;
 PrimitiveCPtr CaffeBatchNormParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
   auto prim = std::make_unique<ops::BatchNorm>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
-  MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(prim_c != nullptr, nullptr);
   prim->set_is_training(false);
   auto value_ptr = MakeValue<int64_t>(mindspore::Format::NCHW);
-  MS_CHECK_TRUE_RET(value_ptr != nullptr, nullptr);
+  MS_CHECK_TRUE(value_ptr != nullptr, nullptr);
   (void)prim_c->AddAttr(mindspore::ops::kOriginalFormat, value_ptr);
 
   const caffe::BatchNormParameter &batchNormParam = proto.batch_norm_param();

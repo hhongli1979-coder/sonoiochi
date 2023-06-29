@@ -49,101 +49,101 @@ bool IsSoftmaxNode(const BaseRef &n) {
 
 VectorRef TransposeFusion::DefineBNPattern() const {
   auto is_transpose = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
-  MS_CHECK_TRUE_RET(is_transpose != nullptr, {});
+  MS_CHECK_TRUE(is_transpose != nullptr, {});
   auto is_conv = std::make_shared<CondVar>(IsConvNode);
-  MS_CHECK_TRUE_RET(is_conv != nullptr, {});
+  MS_CHECK_TRUE(is_conv != nullptr, {});
   auto transpose_param = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(transpose_param != nullptr, {});
+  MS_CHECK_TRUE(transpose_param != nullptr, {});
   VectorRef transpose_conv_ref = VectorRef({is_transpose, is_conv, transpose_param});
   auto is_bn = std::make_shared<CondVar>(IsBNCNode);
-  MS_CHECK_TRUE_RET(is_bn != nullptr, {});
+  MS_CHECK_TRUE(is_bn != nullptr, {});
   auto bn_mean_var = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(bn_mean_var != nullptr, {});
+  MS_CHECK_TRUE(bn_mean_var != nullptr, {});
   auto bn_variable_var = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(bn_variable_var != nullptr, {});
+  MS_CHECK_TRUE(bn_variable_var != nullptr, {});
   auto bn_other_var = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(bn_other_var != nullptr, {});
+  MS_CHECK_TRUE(bn_other_var != nullptr, {});
   VectorRef bn_ref = VectorRef({is_bn, transpose_conv_ref, bn_mean_var, bn_variable_var, bn_other_var});
   return bn_ref;
 }
 
 VectorRef TransposeFusion::DefineActivationscalePattern() const {
   auto is_transpose = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
-  MS_CHECK_TRUE_RET(is_transpose != nullptr, {});
+  MS_CHECK_TRUE(is_transpose != nullptr, {});
   auto is_conv = std::make_shared<CondVar>(IsConvNode);
-  MS_CHECK_TRUE_RET(is_conv != nullptr, {});
+  MS_CHECK_TRUE(is_conv != nullptr, {});
   auto transpose_param = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(transpose_param != nullptr, {});
+  MS_CHECK_TRUE(transpose_param != nullptr, {});
   VectorRef transpose_conv_ref = VectorRef({is_transpose, is_conv, transpose_param});
   auto is_scale = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimScaleFusion>);
-  MS_CHECK_TRUE_RET(is_scale != nullptr, {});
+  MS_CHECK_TRUE(is_scale != nullptr, {});
   auto scale_var_1 = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(scale_var_1 != nullptr, {});
+  MS_CHECK_TRUE(scale_var_1 != nullptr, {});
   auto scale_var_2 = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(scale_var_2 != nullptr, {});
+  MS_CHECK_TRUE(scale_var_2 != nullptr, {});
   VectorRef sclae_ref = VectorRef({is_scale, transpose_conv_ref, scale_var_1, scale_var_2});
   return sclae_ref;
 }
 
 VectorRef TransposeFusion::DefineActivationPattern() const {
   auto is_transpose = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
-  MS_CHECK_TRUE_RET(is_transpose != nullptr, {});
+  MS_CHECK_TRUE(is_transpose != nullptr, {});
   auto is_conv = std::make_shared<CondVar>(IsConvNode);
-  MS_CHECK_TRUE_RET(is_conv != nullptr, {});
+  MS_CHECK_TRUE(is_conv != nullptr, {});
   auto transpose_param = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(transpose_param != nullptr, {});
+  MS_CHECK_TRUE(transpose_param != nullptr, {});
   VectorRef transpose_conv_ref = VectorRef({is_transpose, is_conv, transpose_param});
   auto is_activation = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimActivation>);
-  MS_CHECK_TRUE_RET(is_activation != nullptr, {});
+  MS_CHECK_TRUE(is_activation != nullptr, {});
   VectorRef act_ref = VectorRef({is_activation, transpose_conv_ref});
   return act_ref;
 }
 
 VectorRef TransposeFusion::DefineBiasAddPattern() const {
   auto is_transpose = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
-  MS_CHECK_TRUE_RET(is_transpose != nullptr, {});
+  MS_CHECK_TRUE(is_transpose != nullptr, {});
   auto is_conv = std::make_shared<CondVar>(IsConvNode);
-  MS_CHECK_TRUE_RET(is_conv != nullptr, {});
+  MS_CHECK_TRUE(is_conv != nullptr, {});
   auto transpose_param = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(transpose_param != nullptr, {});
+  MS_CHECK_TRUE(transpose_param != nullptr, {});
   VectorRef transpose_conv_ref = VectorRef({is_transpose, is_conv, transpose_param});
   auto is_bias_add = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimBiasAdd>);
-  MS_CHECK_TRUE_RET(is_bias_add != nullptr, {});
+  MS_CHECK_TRUE(is_bias_add != nullptr, {});
   auto bias_param = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(bias_param != nullptr, {});
+  MS_CHECK_TRUE(bias_param != nullptr, {});
   VectorRef act_ref = VectorRef({is_bias_add, transpose_conv_ref, bias_param});
   return act_ref;
 }
 
 VectorRef TransposeFusion::DefineScalePattern() const {
   auto is_transpose = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
-  MS_CHECK_TRUE_RET(is_transpose != nullptr, {});
+  MS_CHECK_TRUE(is_transpose != nullptr, {});
   auto is_scale = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimScaleFusion>);
-  MS_CHECK_TRUE_RET(is_scale != nullptr, {});
+  MS_CHECK_TRUE(is_scale != nullptr, {});
   auto is_weight_param = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_weight_param != nullptr, {});
+  MS_CHECK_TRUE(is_weight_param != nullptr, {});
   auto is_seq_var = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var != nullptr, {});
+  MS_CHECK_TRUE(is_seq_var != nullptr, {});
   VectorRef trans_scale_ref = VectorRef({is_scale, is_transpose, is_weight_param, is_seq_var});
   return trans_scale_ref;
 }
 
 VectorRef TransposeFusion::DefineSoftmaxPattern() const {
   auto is_transpose = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
-  MS_CHECK_TRUE_RET(is_transpose != nullptr, {});
+  MS_CHECK_TRUE(is_transpose != nullptr, {});
   auto is_softmax = std::make_shared<CondVar>(IsSoftmaxNode);
-  MS_CHECK_TRUE_RET(is_softmax != nullptr, {});
+  MS_CHECK_TRUE(is_softmax != nullptr, {});
   VectorRef trans_softmax_ref = VectorRef({is_softmax, is_transpose});
   return trans_softmax_ref;
 }
 
 VectorRef TransposeFusion::DefineTransTransPattern() const {
   auto is_transpose1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
-  MS_CHECK_TRUE_RET(is_transpose1 != nullptr, {});
+  MS_CHECK_TRUE(is_transpose1 != nullptr, {});
   auto is_transpose2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
-  MS_CHECK_TRUE_RET(is_transpose2 != nullptr, {});
+  MS_CHECK_TRUE(is_transpose2 != nullptr, {});
   auto transpose_param = std::make_shared<CondVar>(IsParamOrValueNodeWithData);
-  MS_CHECK_TRUE_RET(transpose_param != nullptr, {});
+  MS_CHECK_TRUE(transpose_param != nullptr, {});
   VectorRef trans_trans_ref = VectorRef({is_transpose2, is_transpose1, transpose_param});
   return trans_trans_ref;
 }
@@ -164,14 +164,14 @@ CNodePtr GenTransposeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &inpu
                           const std::string &cnode_name) {
   MS_ASSERT(func_graph != nullptr && input_node != nullptr);
   auto trans_prim = std::make_shared<ops::Transpose>();
-  MS_CHECK_TRUE_RET(trans_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(trans_prim != nullptr, nullptr);
   auto trans_prim_c = trans_prim->GetPrim();
-  MS_CHECK_TRUE_RET(trans_prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(trans_prim_c != nullptr, nullptr);
   auto cnode = func_graph->NewCNode(trans_prim_c, {input_node, perm});
-  MS_CHECK_TRUE_RET(cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(cnode != nullptr, nullptr);
   cnode->set_fullname_with_scope(cnode_name);
   auto quant_params_holder = std::make_shared<lite::QuantParamHolder>(2, 1);
-  MS_CHECK_TRUE_RET(quant_params_holder != nullptr, nullptr);
+  MS_CHECK_TRUE(quant_params_holder != nullptr, nullptr);
   auto trans_insert_prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   MS_ASSERT(trans_insert_prim != nullptr);
   trans_insert_prim->AddAttr("quant_params", quant_params_holder);
@@ -185,8 +185,8 @@ AnfNodePtr TransposeFusion::TransTransFusion(const FuncGraphPtr &func_graph, con
   if (IsMarkedTrainOp(trans_cnode_2)) {
     return nullptr;
   }
-  MS_CHECK_TRUE_RET(trans_cnode_2 != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(trans_cnode_2->size() == kInputSizeThree, nullptr);
+  MS_CHECK_TRUE(trans_cnode_2 != nullptr, nullptr);
+  MS_CHECK_TRUE(trans_cnode_2->size() == kInputSizeThree, nullptr);
   if (!CheckPrimitiveType(trans_cnode_2, prim::kPrimTranspose) ||
       !CheckPrimitiveType(trans_cnode_2->input(1), prim::kPrimTranspose)) {
     return nullptr;
@@ -198,7 +198,7 @@ AnfNodePtr TransposeFusion::TransTransFusion(const FuncGraphPtr &func_graph, con
   }
   std::vector<int> pre_perm;
   auto pre_node = trans_cnode_2->input(1);
-  MS_CHECK_TRUE_RET(pre_node != nullptr, nullptr);
+  MS_CHECK_TRUE(pre_node != nullptr, nullptr);
   auto pre_cnode = pre_node->cast<CNodePtr>();
   if (pre_cnode == nullptr) {
     return nullptr;
@@ -216,7 +216,7 @@ AnfNodePtr TransposeFusion::TransTransFusion(const FuncGraphPtr &func_graph, con
   if (pre_perm.size() == post_perm.size()) {
     std::vector<int> perm;
     for (auto idx : post_perm) {
-      MS_CHECK_TRUE_RET(idx >= 0 && static_cast<size_t>(idx) < pre_perm.size(), nullptr);
+      MS_CHECK_TRUE(idx >= 0 && static_cast<size_t>(idx) < pre_perm.size(), nullptr);
       perm.push_back(pre_perm[idx]);
     }
     std::vector<int> ori_perm = [&pre_perm]() {
@@ -240,7 +240,7 @@ AnfNodePtr TransposeFusion::TransTransFusion(const FuncGraphPtr &func_graph, con
 int TransposeFusion::AdjustAxis(const mindspore::AnfNodePtr &node) const {
   MS_ASSERT(node != nullptr);
   auto cnode = node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(cnode != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(cnode != nullptr, lite::RET_ERROR);
   if (IsMarkedTrainOp(cnode)) {
     return lite::RET_ERROR;
   }
@@ -258,7 +258,7 @@ int TransposeFusion::AdjustAxis(const mindspore::AnfNodePtr &node) const {
   }
   if (CheckPrimitiveType(cnode, prim::kPrimScaleFusion)) {
     auto weight_param = cnode->input(2);
-    MS_CHECK_TRUE_RET(weight_param != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(weight_param != nullptr, lite::RET_ERROR);
     std::vector<int64_t> weight_shape;
     if (FetchShapeFromAbstract(weight_param->abstract(), &weight_shape) != lite::RET_OK) {
       MS_LOG(ERROR) << "Get shape from abstract failed.";
@@ -273,16 +273,16 @@ int TransposeFusion::AdjustAxis(const mindspore::AnfNodePtr &node) const {
     MS_LOG(ERROR) << "get tanspose perm failed.";
     return lite::RET_ERROR;
   }
-  MS_CHECK_TRUE_RET(!perm.empty(), lite::RET_ERROR);
+  MS_CHECK_TRUE(!perm.empty(), lite::RET_ERROR);
 
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  MS_CHECK_TRUE_RET(prim != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(prim != nullptr, lite::RET_ERROR);
   auto axis_value_ptr = prim->GetAttr(ops::kAxis);
-  MS_CHECK_TRUE_RET(axis_value_ptr != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(axis_value_ptr != nullptr, lite::RET_ERROR);
   int64_t axis = !utils::isa<ValueSequencePtr>(axis_value_ptr) ? GetValue<int64_t>(axis_value_ptr)
                                                                : GetValue<std::vector<int64_t>>(axis_value_ptr).front();
   axis = axis < 0 ? axis + perm.size() : axis;
-  MS_CHECK_TRUE_RET(axis >= 0 && static_cast<size_t>(axis) < perm.size(), lite::RET_ERROR);
+  MS_CHECK_TRUE(axis >= 0 && static_cast<size_t>(axis) < perm.size(), lite::RET_ERROR);
   auto axis_attr = !utils::isa<ValueSequencePtr>(axis_value_ptr) ? MakeValue<int64_t>(perm.at(axis))
                                                                  : MakeValue<std::vector<int64_t>>({perm.at(axis)});
   (void)prim->AddAttr(ops::kAxis, axis_attr);
@@ -324,9 +324,9 @@ AnfNodePtr TransposeFusion::Process(const std::string &pattern_name, const minds
     return nullptr;
   }
   auto perm_node = transpose_cnode->input(kInputIndexTwo);
-  MS_CHECK_TRUE_RET(perm_node != nullptr, nullptr);
+  MS_CHECK_TRUE(perm_node != nullptr, nullptr);
   auto trans_post_node = GenTransposeNode(func_graph, any_cnode, perm_node, any_cnode->fullname_with_scope() + "_post");
-  MS_CHECK_TRUE_RET(trans_post_node != nullptr, nullptr);
+  MS_CHECK_TRUE(trans_post_node != nullptr, nullptr);
   if (any_cnode->abstract() != nullptr) {
     trans_post_node->set_abstract(any_cnode->abstract()->Clone());
   }

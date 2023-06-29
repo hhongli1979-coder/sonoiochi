@@ -28,7 +28,7 @@ PrimitiveCPtr TFUniformRealParser::Parse(const tensorflow::NodeDef &tf_op,
                                          std::vector<std::string> *inputs, int *output_size) {
   MS_LOG(DEBUG) << "TF UniformRealParser";
   auto prim = std::make_unique<ops::UniformReal>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   tensorflow::AttrValue attr_value;
   if (!TensorFlowUtils::FindAttrValue(tf_op, "seed", &attr_value)) {
     MS_LOG(ERROR) << "The seed attr should be specified";

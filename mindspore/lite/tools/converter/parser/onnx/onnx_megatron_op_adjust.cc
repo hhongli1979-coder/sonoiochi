@@ -35,56 +35,56 @@ constexpr auto kAttrParallelNum = "parallel_num";
 
 bool AdjustMegatronAllReduce(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   auto value_node = cnode->input(0)->cast<ValueNodePtr>();
-  MS_CHECK_TRUE_RET(value_node != nullptr, false);
+  MS_CHECK_TRUE(value_node != nullptr, false);
   auto prim = GetValueNode<PrimitivePtr>(value_node);
-  MS_CHECK_TRUE_RET(prim != nullptr, false);
+  MS_CHECK_TRUE(prim != nullptr, false);
   auto manager = func_graph->manager();
-  MS_CHECK_TRUE_RET(manager != nullptr, false);
+  MS_CHECK_TRUE(manager != nullptr, false);
   auto parallel_num_attr = prim->GetAttr(kAttrParallelNum);
   auto replace_node = cnode->input(1);
   if (parallel_num_attr != nullptr && GetValue<int64_t>(parallel_num_attr) > 1) {
     auto all_reduce_prim = std::make_shared<ops::AllReduce>();
-    MS_CHECK_TRUE_RET(all_reduce_prim != nullptr, false);
+    MS_CHECK_TRUE(all_reduce_prim != nullptr, false);
     auto all_reduce_prim_c = all_reduce_prim->GetPrim();
-    MS_CHECK_TRUE_RET(all_reduce_prim_c != nullptr, false);
+    MS_CHECK_TRUE(all_reduce_prim_c != nullptr, false);
     all_reduce_prim_c->AddAttr(kAttrFusion, MakeValue(static_cast<int64_t>(0)));
     all_reduce_prim_c->AddAttr(kAttrOp, MakeValue("sum"));
     all_reduce_prim_c->AddAttr(kAttrGroup, MakeValue("hccl_world_group"));
     replace_node = func_graph->NewCNode(all_reduce_prim_c, {cnode->input(1)});
   }
-  MS_CHECK_TRUE_RET(replace_node != nullptr, false);
+  MS_CHECK_TRUE(replace_node != nullptr, false);
   return manager->Replace(cnode, replace_node);
 }
 
 bool AdjustMegatronLinearAllGather(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   MS_ASSERT(func_graph != nullptr && cnode != nullptr);
   auto manager = func_graph->manager();
-  MS_CHECK_TRUE_RET(manager != nullptr, false);
+  MS_CHECK_TRUE(manager != nullptr, false);
 
   auto matmul_prim = std::make_shared<ops::MatMulFusion>();
-  MS_CHECK_TRUE_RET(matmul_prim != nullptr, false);
+  MS_CHECK_TRUE(matmul_prim != nullptr, false);
   matmul_prim->set_transpose_b(static_cast<bool>(true));
   auto matmul_prim_c = matmul_prim->GetPrim();
-  MS_CHECK_TRUE_RET(matmul_prim_c != nullptr, false);
+  MS_CHECK_TRUE(matmul_prim_c != nullptr, false);
   auto inputs = std::vector<AnfNodePtr>(cnode->inputs().begin() + 1, cnode->inputs().end());
   auto matmul_cnode = func_graph->NewCNode(matmul_prim_c, inputs);
-  MS_CHECK_TRUE_RET(matmul_cnode != nullptr, false);
+  MS_CHECK_TRUE(matmul_cnode != nullptr, false);
   manager->Replace(cnode, matmul_cnode);
 
   auto value_node = cnode->input(0)->cast<ValueNodePtr>();
-  MS_CHECK_TRUE_RET(value_node != nullptr, false);
+  MS_CHECK_TRUE(value_node != nullptr, false);
   auto prim = GetValueNode<PrimitivePtr>(value_node);
-  MS_CHECK_TRUE_RET(prim != nullptr, false);
+  MS_CHECK_TRUE(prim != nullptr, false);
   auto parallel_attr = prim->GetAttr(kAttrParallel);
-  MS_CHECK_TRUE_RET(parallel_attr != nullptr, false);
+  MS_CHECK_TRUE(parallel_attr != nullptr, false);
   auto parallel = GetValue<bool>(parallel_attr);
   if (parallel) {
     auto all_gather_prim = std::make_shared<ops::AllGather>();
-    MS_CHECK_TRUE_RET(all_gather_prim != nullptr, false);
+    MS_CHECK_TRUE(all_gather_prim != nullptr, false);
     auto all_gather_prim_c = all_gather_prim->GetPrim();
-    MS_CHECK_TRUE_RET(all_gather_prim_c != nullptr, false);
+    MS_CHECK_TRUE(all_gather_prim_c != nullptr, false);
     auto input = matmul_cnode->input(1);
-    MS_CHECK_TRUE_RET(input != nullptr, false);
+    MS_CHECK_TRUE(input != nullptr, false);
     auto gather_cnode = func_graph->NewCNode(all_gather_prim_c, {input});
     manager->SetEdge(matmul_cnode, 1, gather_cnode);
   }
@@ -104,14 +104,14 @@ bool AdjustMegatronLinearAllGather(const FuncGraphPtr &func_graph, const CNodePt
  */
 bool AdjustMegatronScaledMaskedSoftmax(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   auto manager = func_graph->manager();
-  MS_CHECK_TRUE_RET(manager != nullptr, false);
+  MS_CHECK_TRUE(manager != nullptr, false);
   auto node_name = cnode->fullname_with_scope();
   auto value_node = cnode->input(0)->cast<ValueNodePtr>();
-  MS_CHECK_TRUE_RET(value_node != nullptr, false);
+  MS_CHECK_TRUE(value_node != nullptr, false);
   auto prim = GetValueNode<PrimitivePtr>(value_node);
-  MS_CHECK_TRUE_RET(prim != nullptr, false);
+  MS_CHECK_TRUE(prim != nullptr, false);
   auto scale_attr = prim->GetAttr(kAttrScales);
-  MS_CHECK_TRUE_RET(scale_attr != nullptr, false);
+  MS_CHECK_TRUE(scale_attr != nullptr, false);
   auto scale = GetValue<float>(scale_attr);
   auto scale_param = opt::BuildFloatValueParameterNode(func_graph, scale, node_name + "MaskedSoftmax/Mul_scale", true);
   if (scale_param == nullptr) {
@@ -120,11 +120,11 @@ bool AdjustMegatronScaledMaskedSoftmax(const FuncGraphPtr &func_graph, const CNo
   }
 
   auto mul_prim = std::make_shared<ops::MulFusion>();
-  MS_CHECK_TRUE_RET(mul_prim != nullptr, false);
+  MS_CHECK_TRUE(mul_prim != nullptr, false);
   auto mul_prim_c = mul_prim->GetPrim();
-  MS_CHECK_TRUE_RET(mul_prim_c != nullptr, false);
+  MS_CHECK_TRUE(mul_prim_c != nullptr, false);
   auto mul_cnode = func_graph->NewCNode(mul_prim_c, {cnode->input(1), scale_param});
-  MS_CHECK_TRUE_RET(mul_cnode != nullptr, false);
+  MS_CHECK_TRUE(mul_cnode != nullptr, false);
   mul_cnode->set_fullname_with_scope(node_name + "MaskedSoftmax/Mul");
 
   float neg_value = -10000.f;  // whose e-base exponent is 0 approximately.
@@ -135,20 +135,20 @@ bool AdjustMegatronScaledMaskedSoftmax(const FuncGraphPtr &func_graph, const CNo
     return false;
   }
   auto where_prim = std::make_shared<ops::Where>();
-  MS_CHECK_TRUE_RET(mul_prim != nullptr, false);
+  MS_CHECK_TRUE(mul_prim != nullptr, false);
   auto where_prim_c = where_prim->GetPrim();
-  MS_CHECK_TRUE_RET(where_prim_c != nullptr, false);
+  MS_CHECK_TRUE(where_prim_c != nullptr, false);
   auto where_cnode = func_graph->NewCNode(where_prim_c, {cnode->input(2), neg_value_param, mul_cnode});
-  MS_CHECK_TRUE_RET(where_cnode != nullptr, false);
+  MS_CHECK_TRUE(where_cnode != nullptr, false);
   where_cnode->set_fullname_with_scope(node_name + "MaskedSoftmax/Where");
 
   auto softmax_prim = std::make_shared<ops::Softmax>();
-  MS_CHECK_TRUE_RET(softmax_prim != nullptr, false);
+  MS_CHECK_TRUE(softmax_prim != nullptr, false);
   softmax_prim->set_axis({-1});
   auto softmax_prim_c = softmax_prim->GetPrim();
-  MS_CHECK_TRUE_RET(softmax_prim_c != nullptr, false);
+  MS_CHECK_TRUE(softmax_prim_c != nullptr, false);
   auto softmax_cnode = func_graph->NewCNode(softmax_prim_c, {where_cnode});
-  MS_CHECK_TRUE_RET(softmax_cnode != nullptr, false);
+  MS_CHECK_TRUE(softmax_cnode != nullptr, false);
   softmax_cnode->set_fullname_with_scope(node_name + "ScaledMaskedSoftmax/Softmax");
   return manager->Replace(cnode, softmax_cnode);
 }

@@ -472,7 +472,7 @@ bool ConverterFuncGraph::StoreBuiltinPass(const std::shared_ptr<ConverterPara> &
     {"ToNHWCFormat", std::make_shared<opt::ToNHWCFormat>(fmk, is_train), true},
     {"DecreaseTransposeAlgo", std::make_shared<opt::DecreaseTransposeAlgo>(fmk, is_train), true}};
   for (const auto &pass_info : pass_infos) {
-    MS_CHECK_TRUE_RET(std::get<1>(pass_info) != nullptr, false);
+    MS_CHECK_TRUE(std::get<1>(pass_info) != nullptr, false);
     PassStorage::StorePass(std::get<0>(pass_info), std::get<1>(pass_info), std::get<opt::kInputIndexTwo>(pass_info));
   }
   return true;

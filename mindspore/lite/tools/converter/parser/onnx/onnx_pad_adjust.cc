@@ -97,7 +97,7 @@ bool AdjstConstPadding(const FuncGraphPtr &func_graph, const AnfNodePtr &input_n
   }
   // the data type has been unified into int32.
   int *data = reinterpret_cast<int *>(tensor_info->data_c());
-  MS_CHECK_TRUE_RET(tensor_info->data_type() == kNumberTypeInt32 && data != nullptr, false);
+  MS_CHECK_TRUE(tensor_info->data_type() == kNumberTypeInt32 && data != nullptr, false);
   auto data_size = tensor_info->DataSize();
   std::vector<int> padding(data_size);
   for (size_t i = 0; i < data_size / DIMENSION_2D; i++) {
@@ -126,7 +126,7 @@ bool OnnxPadAdjust::Adjust(const FuncGraphPtr &func_graph) {
     // get the second input node whose output is the padding parameter of pad.
     // and adjust padding: begin1, begin2, begin3... end1, end2, end3... to begin1, end1, begin2, end2, begin3, end3...
     auto input_node = cnode->input(2);
-    MS_CHECK_TRUE_RET(input_node != nullptr, false);
+    MS_CHECK_TRUE(input_node != nullptr, false);
     auto param_input = input_node->cast<ParameterPtr>();
     if (param_input != nullptr && param_input->has_default()) {
       if (!AdjstConstPadding(func_graph, input_node)) {

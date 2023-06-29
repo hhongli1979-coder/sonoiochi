@@ -68,55 +68,55 @@ bool IsAnyNode(const BaseRef &n) { return true; }
 
 VectorRef CastFusionPass::DefineCastCastPattern() const {
   auto is_cast1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimCast>);
-  MS_CHECK_TRUE_RET(is_cast1 != nullptr, {});
+  MS_CHECK_TRUE(is_cast1 != nullptr, {});
   auto is_cast2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimCast>);
-  MS_CHECK_TRUE_RET(is_cast2 != nullptr, {});
+  MS_CHECK_TRUE(is_cast2 != nullptr, {});
   auto is_weight_param = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_weight_param != nullptr, {});
+  MS_CHECK_TRUE(is_weight_param != nullptr, {});
   VectorRef cast_cast_ref = VectorRef({is_cast2, is_cast1, is_weight_param});
   return cast_cast_ref;
 }
 
 VectorRef CastFusionPass::DefineCastGatherPattern() const {
   auto is_any0 = std::make_shared<CondVar>(IsAnyNode);
-  MS_CHECK_TRUE_RET(is_any0 != nullptr, {});
+  MS_CHECK_TRUE(is_any0 != nullptr, {});
   auto is_cast1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimCast>);
-  MS_CHECK_TRUE_RET(is_cast1 != nullptr, {});
+  MS_CHECK_TRUE(is_cast1 != nullptr, {});
   auto is_gather2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimGather>);
-  MS_CHECK_TRUE_RET(is_gather2 != nullptr, {});
+  MS_CHECK_TRUE(is_gather2 != nullptr, {});
   auto is_weight_param = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_weight_param != nullptr, {});
+  MS_CHECK_TRUE(is_weight_param != nullptr, {});
   VectorRef cast_cast_ref = VectorRef({is_gather2, is_any0, is_cast1, is_weight_param});
   return cast_cast_ref;
 }
 
 VectorRef CastFusionPass::DefineCastEqualPattern() const {
   auto is_cast1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimCast>);
-  MS_CHECK_TRUE_RET(is_cast1 != nullptr, {});
+  MS_CHECK_TRUE(is_cast1 != nullptr, {});
   auto is_notequal2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimNotEqual>);
-  MS_CHECK_TRUE_RET(is_notequal2 != nullptr, {});
+  MS_CHECK_TRUE(is_notequal2 != nullptr, {});
   auto is_weight_param = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_weight_param != nullptr, {});
+  MS_CHECK_TRUE(is_weight_param != nullptr, {});
   VectorRef cast_cast_ref = VectorRef({is_notequal2, is_cast1, is_weight_param});
   return cast_cast_ref;
 }
 
 VectorRef CastFusionPass::DefineCastEqual2Pattern() const {
   auto is_cast1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimCast>);
-  MS_CHECK_TRUE_RET(is_cast1 != nullptr, {});
+  MS_CHECK_TRUE(is_cast1 != nullptr, {});
   auto is_notequal2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimNotEqual>);
-  MS_CHECK_TRUE_RET(is_notequal2 != nullptr, {});
+  MS_CHECK_TRUE(is_notequal2 != nullptr, {});
   auto is_weight_param = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_weight_param != nullptr, {});
+  MS_CHECK_TRUE(is_weight_param != nullptr, {});
   VectorRef cast_cast_ref = VectorRef({is_notequal2, is_weight_param, is_cast1});
   return cast_cast_ref;
 }
 
 VectorRef CastFusionPass::DefineCastSplitPattern() const {
   auto is_cast1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimCast>);
-  MS_CHECK_TRUE_RET(is_cast1 != nullptr, {});
+  MS_CHECK_TRUE(is_cast1 != nullptr, {});
   auto is_split2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSplit>);
-  MS_CHECK_TRUE_RET(is_split2 != nullptr, {});
+  MS_CHECK_TRUE(is_split2 != nullptr, {});
   VectorRef cast_cast_ref = VectorRef({is_split2, is_cast1});
   return cast_cast_ref;
 }
@@ -138,8 +138,8 @@ AnfNodePtr CastFusionPass::CastCastFusion(const FuncGraphPtr &func_graph, const 
   if (IsMarkedTrainOp(cast_cnode_2)) {
     return nullptr;
   }
-  MS_CHECK_TRUE_RET(cast_cnode_2 != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(cast_cnode_2->size() == kInputSizeThree, nullptr);
+  MS_CHECK_TRUE(cast_cnode_2 != nullptr, nullptr);
+  MS_CHECK_TRUE(cast_cnode_2->size() == kInputSizeThree, nullptr);
   if (!CheckPrimitiveType(cast_cnode_2, prim::kPrimCast) ||
       !CheckPrimitiveType(cast_cnode_2->input(1), prim::kPrimCast)) {
     return nullptr;
@@ -151,7 +151,7 @@ AnfNodePtr CastFusionPass::CastCastFusion(const FuncGraphPtr &func_graph, const 
   }
   int pre_cast_type;
   auto pre_node = cast_cnode_2->input(1);
-  MS_CHECK_TRUE_RET(pre_node != nullptr, nullptr);
+  MS_CHECK_TRUE(pre_node != nullptr, nullptr);
   auto pre_cnode = pre_node->cast<CNodePtr>();
   if (pre_cnode == nullptr) {
     return nullptr;
@@ -164,7 +164,7 @@ AnfNodePtr CastFusionPass::CastCastFusion(const FuncGraphPtr &func_graph, const 
     return nullptr;
   }
   auto pre_node_input = pre_cnode->input(1);
-  MS_CHECK_TRUE_RET(pre_node_input != nullptr, nullptr);
+  MS_CHECK_TRUE(pre_node_input != nullptr, nullptr);
   TypeId input_data_type;
   if (GetDataTypeFromAnfNode(pre_node_input, &input_data_type) != RET_OK) {
     MS_LOG(ERROR) << "get input node data type failed." << pre_node_input->fullname_with_scope();
@@ -187,8 +187,8 @@ AnfNodePtr CastFusionPass::CastGatherFusion(const FuncGraphPtr &func_graph, cons
   if (IsMarkedTrainOp(gather_cnode_2)) {
     return nullptr;
   }
-  MS_CHECK_TRUE_RET(gather_cnode_2 != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(gather_cnode_2->size() == kInputSizeFour, nullptr);
+  MS_CHECK_TRUE(gather_cnode_2 != nullptr, nullptr);
+  MS_CHECK_TRUE(gather_cnode_2->size() == kInputSizeFour, nullptr);
   if (!CheckPrimitiveType(gather_cnode_2, prim::kPrimGather) ||
       !CheckPrimitiveType(gather_cnode_2->input(kInputIndexTwo), prim::kPrimCast)) {
     return nullptr;
@@ -201,7 +201,7 @@ AnfNodePtr CastFusionPass::CastGatherFusion(const FuncGraphPtr &func_graph, cons
     return nullptr;
   }
   auto pre_node_input = pre_cast_cnode->input(1);
-  MS_CHECK_TRUE_RET(pre_node_input != nullptr, nullptr);
+  MS_CHECK_TRUE(pre_node_input != nullptr, nullptr);
   TypeId input_data_type;
   if (GetDataTypeFromAnfNode(pre_node_input, &input_data_type) != RET_OK) {
     MS_LOG(ERROR) << "get input node data type failed." << pre_node_input->fullname_with_scope();
@@ -226,8 +226,8 @@ AnfNodePtr CastFusionPass::CastSplitFusion(const FuncGraphPtr &func_graph, const
   if (IsMarkedTrainOp(split_cnode_2)) {
     return nullptr;
   }
-  MS_CHECK_TRUE_RET(split_cnode_2 != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(split_cnode_2->size() == kInputSizeTwo, nullptr);
+  MS_CHECK_TRUE(split_cnode_2 != nullptr, nullptr);
+  MS_CHECK_TRUE(split_cnode_2->size() == kInputSizeTwo, nullptr);
   if (!CheckPrimitiveType(split_cnode_2, prim::kPrimSplit) ||
       !CheckPrimitiveType(split_cnode_2->input(kInputIndexOne), prim::kPrimCast)) {
     return nullptr;
@@ -240,7 +240,7 @@ AnfNodePtr CastFusionPass::CastSplitFusion(const FuncGraphPtr &func_graph, const
     return nullptr;
   }
   auto pre_node_input = pre_cast_cnode->input(kInputIndexOne);
-  MS_CHECK_TRUE_RET(pre_node_input != nullptr, nullptr);
+  MS_CHECK_TRUE(pre_node_input != nullptr, nullptr);
   TypeId input_data_type;
   if (GetDataTypeFromAnfNode(pre_node_input, &input_data_type) != RET_OK) {
     MS_LOG(ERROR) << "get input node data type failed." << pre_node_input->fullname_with_scope();
@@ -263,8 +263,8 @@ AnfNodePtr CastFusionPass::CastNotEqualFusion(const FuncGraphPtr &func_graph, co
   if (IsMarkedTrainOp(not_equal_cnode_2)) {
     return nullptr;
   }
-  MS_CHECK_TRUE_RET(not_equal_cnode_2 != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(not_equal_cnode_2->size() == kInputSizeThree, nullptr);
+  MS_CHECK_TRUE(not_equal_cnode_2 != nullptr, nullptr);
+  MS_CHECK_TRUE(not_equal_cnode_2->size() == kInputSizeThree, nullptr);
   if (!CheckPrimitiveType(not_equal_cnode_2, prim::kPrimNotEqual)) {
     return nullptr;
   }
@@ -276,14 +276,14 @@ AnfNodePtr CastFusionPass::CastNotEqualFusion(const FuncGraphPtr &func_graph, co
   if (CheckPrimitiveType(not_equal_cnode_2->input(kInputIndexOne), prim::kPrimCast)) {
     cast_index = kInputIndexOne;
     pre_cast_cnode = not_equal_cnode_2->input(kInputIndexOne)->cast<CNodePtr>();
-    MS_CHECK_TRUE_RET(IsParamNode(not_equal_cnode_2->input(kInputIndexTwo)), nullptr);
+    MS_CHECK_TRUE(IsParamNode(not_equal_cnode_2->input(kInputIndexTwo)), nullptr);
     param_node = not_equal_cnode_2->input(kInputIndexTwo)->cast<ParameterPtr>();
     status =
       lite::FetchDataFromParameterNode(not_equal_cnode_2, kInputIndexTwo, converter::kFmkTypeMs, &data_info, true);
   } else if (CheckPrimitiveType(not_equal_cnode_2->input(kInputIndexTwo), prim::kPrimCast)) {
     cast_index = kInputIndexTwo;
     pre_cast_cnode = not_equal_cnode_2->input(kInputIndexTwo)->cast<CNodePtr>();
-    MS_CHECK_TRUE_RET(IsParamNode(not_equal_cnode_2->input(kInputIndexOne)), nullptr);
+    MS_CHECK_TRUE(IsParamNode(not_equal_cnode_2->input(kInputIndexOne)), nullptr);
     param_node = not_equal_cnode_2->input(kInputIndexOne)->cast<ParameterPtr>();
     status =
       lite::FetchDataFromParameterNode(not_equal_cnode_2, kInputIndexOne, converter::kFmkTypeMs, &data_info, true);
@@ -314,7 +314,7 @@ AnfNodePtr CastFusionPass::CastNotEqualFusion(const FuncGraphPtr &func_graph, co
       }
     }
     auto abstract = param_node->abstract();
-    MS_CHECK_TRUE_RET(abstract != nullptr, nullptr);
+    MS_CHECK_TRUE(abstract != nullptr, nullptr);
     auto new_abstract = abstract->Clone();
     new_abstract->set_value(std::make_shared<ValueAny>());
     if (GenCastNode(func_graph, param_node, param_node->fullname_with_scope() + "_post_cast",

@@ -176,8 +176,8 @@ bool IsDynamicFormatOpWithAxis(const std::string &op_type) {
 }
 
 STATUS GetCastDstDataType(const CNodePtr &cnode, int *perm) {
-  MS_CHECK_TRUE_RET(cnode != nullptr, lite::RET_NULL_PTR);
-  MS_CHECK_TRUE_RET(perm != nullptr, lite::RET_NULL_PTR);
+  MS_CHECK_TRUE(cnode != nullptr, lite::RET_NULL_PTR);
+  MS_CHECK_TRUE(perm != nullptr, lite::RET_NULL_PTR);
   if (cnode->size() != kInputSizeThree) {
     MS_LOG(ERROR) << "cast op input size must be three.";
     return lite::RET_ERROR;
@@ -209,8 +209,8 @@ STATUS GetCastDstDataType(const CNodePtr &cnode, int *perm) {
 }
 
 STATUS GetTransposePerm(const CNodePtr &cnode, std::vector<int> *perm) {
-  MS_CHECK_TRUE_RET(cnode != nullptr, lite::RET_NULL_PTR);
-  MS_CHECK_TRUE_RET(perm != nullptr, lite::RET_NULL_PTR);
+  MS_CHECK_TRUE(cnode != nullptr, lite::RET_NULL_PTR);
+  MS_CHECK_TRUE(perm != nullptr, lite::RET_NULL_PTR);
   if (cnode->size() != kInputSizeThree) {
     MS_LOG(ERROR) << "transpose op input size must be three.";
     return lite::RET_ERROR;

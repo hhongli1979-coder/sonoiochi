@@ -28,7 +28,7 @@ PrimitiveCPtr TfliteLogicalAndParser::Parse(const std::unique_ptr<tflite::Operat
                                             const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                             const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto prim = std::make_unique<ops::LogicalAnd>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   return prim->GetPrim();
 }
 
@@ -36,7 +36,7 @@ PrimitiveCPtr TfliteLogicalNotParser::Parse(const std::unique_ptr<tflite::Operat
                                             const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                             const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto prim = std::make_unique<ops::LogicalNot>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   return prim->GetPrim();
 }
 
@@ -44,7 +44,7 @@ PrimitiveCPtr TfliteLogicalOrParser::Parse(const std::unique_ptr<tflite::Operato
                                            const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                            const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto prim = std::make_unique<ops::LogicalOr>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   return prim->GetPrim();
 }
 

@@ -154,7 +154,7 @@ STATUS PytorchModelParser::ConvertGraphInputs(const FuncGraphPtr &anf_graph) {
       continue;
     }
     auto type = input->type();
-    MS_CHECK_TRUE_RET(type != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(type != nullptr, RET_ERROR);
     auto tensor_type = type->cast<at::TensorType>();
     if (tensor_type == nullptr) {
       MS_LOG(DEBUG) << "The input is not a tensor, but a: " << c10::typeKindToString(type->kind());
@@ -196,7 +196,7 @@ STATUS BuildReturnNode(const FuncGraphPtr &anf_graph, const std::vector<AnfNodeP
     return RET_NULL_PTR;
   }
   auto return_prim = return_prim_ptr->GetPrim();
-  MS_CHECK_TRUE_RET(return_prim != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(return_prim != nullptr, RET_ERROR);
   auto return_cnode = anf_graph->NewCNode(return_prim, return_inputs);
   if (return_cnode == nullptr) {
     MS_LOG(ERROR) << "new cnode error";
@@ -235,7 +235,7 @@ STATUS PytorchModelParser::ConvertGraphOutputs(const FuncGraphPtr &anf_graph) {
       make_tuple_inputs.emplace_back(cnode);
     }
     auto make_tuple_prim = make_tuple_prim_ptr->GetPrim();
-    MS_CHECK_TRUE_RET(make_tuple_prim != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(make_tuple_prim != nullptr, RET_ERROR);
     auto make_tuple_cnode = anf_graph->NewCNode(make_tuple_prim, make_tuple_inputs);
     if (make_tuple_cnode == nullptr) {
       MS_LOG(ERROR) << "new cnode error";
@@ -265,7 +265,7 @@ STATUS PytorchModelParser::ConvertGraphOutputs(const FuncGraphPtr &anf_graph) {
 
 STATUS CopyDataFromTorchTensor(char *dst_data, const at::Tensor &torch_tensor, TypeId data_type) {
   auto ele_size = abstract::TypeIdSize(data_type);
-  MS_CHECK_TRUE_RET(ele_size > 0, RET_ERROR);
+  MS_CHECK_TRUE(ele_size > 0, RET_ERROR);
   auto data_shape = torch_tensor.sizes().vec();
   auto stride = torch_tensor.strides().vec();
   if (data_shape.empty()) {
@@ -284,7 +284,7 @@ STATUS CopyDataFromTorchTensor(char *dst_data, const at::Tensor &torch_tensor, T
       for (int i = 0; i < data_shape[dim]; i++) {
         auto src_ptr = data_ptr + offset + i * stride[dim] * ele_size;
         auto dst_ptr = dst_data + (idx++) * ele_size;
-        MS_CHECK_TRUE_RET_VOID(memcpy_s(dst_ptr, ele_size, src_ptr, ele_size) == EOK);
+        MS_CHECK_TRUE_RETURN_VOID(memcpy_s(dst_ptr, ele_size, src_ptr, ele_size) == EOK);
       }
     } else {
       for (int i = 0; i < data_shape[dim]; i++) {
@@ -302,7 +302,7 @@ STATUS PytorchModelParser::ConvertConstNode(const torch::jit::Node *torch_node, 
   auto output = torch_node->output();
   auto type_kind = output->type()->kind();
   auto value = torch::jit::toIValue(output);
-  MS_CHECK_TRUE_RET(value.has_value(), RET_ERROR);
+  MS_CHECK_TRUE(value.has_value(), RET_ERROR);
   switch (type_kind) {
     case c10::TypeKind::BoolType: {
       auto data = static_cast<int>(value.value().toBool());
@@ -390,7 +390,7 @@ STATUS BuildOpInputs(const torch::jit::Node *torch_node, std::vector<AnfNodePtr>
   MS_ASSERT(torch_node != nullptr && op_inputs != nullptr);
   for (size_t idx : input_indices) {
     auto input = torch_node->input(idx);
-    MS_CHECK_TRUE_RET(input != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(input != nullptr, RET_ERROR);
     auto input_name = input->debugName();
     if (input_name.empty()) {
       continue;
@@ -468,7 +468,7 @@ STATUS PytorchModelParser::ConvertNodes(const FuncGraphPtr &anf_graph) {
   for (const auto &torch_node : torch_model_->nodes()) {
     ops::PrimitiveCPtr primitive_c = nullptr;
     auto node_type = PytorchNodeParser::GetTorchNodeType(torch_node);
-    MS_CHECK_TRUE_RET(!node_type.empty(), RET_ERROR);
+    MS_CHECK_TRUE(!node_type.empty(), RET_ERROR);
     // convert constant node.
     if (node_type == "Constant") {
       if (ConvertConstNode(torch_node, anf_graph, &anf_nodes_map_) != RET_OK) {

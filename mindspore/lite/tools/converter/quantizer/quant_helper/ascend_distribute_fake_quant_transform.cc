@@ -49,7 +49,7 @@ AscendDistributeFakeQuantTransform::~AscendDistributeFakeQuantTransform() {}
 
 int AscendDistributeFakeQuantTransform::CalQuantParam(const CNodePtr &cnode, const tensor::TensorPtr &min_value,
                                                       const tensor::TensorPtr &max_value, int index) {
-  MS_CHECK_TRUE_RET(cnode != nullptr, false);
+  MS_CHECK_TRUE(cnode != nullptr, false);
   std::vector<schema::QuantParamT> quant_params;
   // Ascend fake quant transform support PerLayer && PerChannel quant param
   if (min_value->ElementsNum() != max_value->ElementsNum()) {

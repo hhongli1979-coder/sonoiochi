@@ -32,13 +32,13 @@ constexpr size_t kScaleWithBiasLen = 4;
 
 const BaseRef ConvScaleFusion::DefinePattern() const {
   auto is_conv = std::make_shared<CondVar>(IsConvNode);
-  MS_CHECK_TRUE_RET(is_conv != nullptr, {});
+  MS_CHECK_TRUE(is_conv != nullptr, {});
   auto is_scale = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimScaleFusion>);
-  MS_CHECK_TRUE_RET(is_scale != nullptr, {});
+  MS_CHECK_TRUE(is_scale != nullptr, {});
   auto is_param = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_param != nullptr, {});
+  MS_CHECK_TRUE(is_param != nullptr, {});
   auto is_seq_var = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var != nullptr, {});
+  MS_CHECK_TRUE(is_seq_var != nullptr, {});
   return VectorRef({is_scale, is_conv, is_param, is_seq_var});
 }
 int ConvScaleFusion::InitTransParam(const CNodePtr &scale_node, int kernel_num, float *trans_scale,
@@ -58,7 +58,7 @@ int ConvScaleFusion::InitTransParam(const CNodePtr &scale_node, int kernel_num, 
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_INPUT_TENSOR_ERROR);
     return lite::RET_ERROR;
   }
-  MS_CHECK_TRUE_RET(scale_weight_node != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(scale_weight_node != nullptr, lite::RET_ERROR);
   if (!scale_weight_node->isa<Parameter>()) {
     MS_LOG(ERROR) << "scale weight node not parameter node";
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_INVALID_OP_ATTR);
@@ -70,9 +70,9 @@ int ConvScaleFusion::InitTransParam(const CNodePtr &scale_node, int kernel_num, 
   }
   MS_ASSERT(scale_weight_node->cast<ParameterPtr>() != nullptr);
   auto scale_weight_param = scale_weight_node->cast<ParameterPtr>()->default_param();
-  MS_CHECK_TRUE_RET(scale_weight_param != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(scale_weight_param != nullptr, lite::RET_ERROR);
   auto weight_value = std::dynamic_pointer_cast<tensor::Tensor>(scale_weight_param);
-  MS_CHECK_TRUE_RET(weight_value != nullptr && weight_value->data_c() != nullptr, lite::RET_ERROR);
+  MS_CHECK_TRUE(weight_value != nullptr && weight_value->data_c() != nullptr, lite::RET_ERROR);
   auto weight_data = reinterpret_cast<const float *>(weight_value->data_c());
 
   if (memcpy_s(trans_scale, kernel_num * sizeof(float), weight_data, weight_value->Size()) != EOK) {
@@ -84,9 +84,9 @@ int ConvScaleFusion::InitTransParam(const CNodePtr &scale_node, int kernel_num, 
   if (scale_bias_node != nullptr) {
     MS_ASSERT(scale_bias_node->cast<ParameterPtr>() != nullptr);
     auto scale_bias_param = scale_bias_node->cast<ParameterPtr>()->default_param();
-    MS_CHECK_TRUE_RET(scale_bias_param != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(scale_bias_param != nullptr, lite::RET_ERROR);
     auto bias_value = std::dynamic_pointer_cast<tensor::Tensor>(scale_bias_param);
-    MS_CHECK_TRUE_RET(bias_value != nullptr && bias_value->data_c() != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(bias_value != nullptr && bias_value->data_c() != nullptr, lite::RET_ERROR);
     auto bias_data = reinterpret_cast<const float *>(bias_value->data_c());
     if (memcpy_s(trans_bias, kernel_num * sizeof(float), bias_data, bias_value->Size()) != EOK) {
       MS_LOG(ERROR) << "memcpy_s transScale failed";

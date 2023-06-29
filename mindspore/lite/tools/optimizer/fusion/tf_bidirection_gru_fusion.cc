@@ -51,51 +51,51 @@ constexpr auto kGateNum = 2;
 const auto &p1 = std::placeholders::_1;
 VectorRef GenerateBodyGraphHiddenPattern(const BaseRef &sigmoid1, const BaseRef &get_item,
                                          const std::vector<CondVarPtr> &placeholders) {
-  MS_CHECK_TRUE_RET(placeholders.size() >= kCondCNodesNum, {});
+  MS_CHECK_TRUE(placeholders.size() >= kCondCNodesNum, {});
   auto is_var_split = std::make_shared<Var>("Split");
-  MS_CHECK_TRUE_RET(is_var_split != nullptr, {});
+  MS_CHECK_TRUE(is_var_split != nullptr, {});
   VectorRef split = VectorRef({is_var_split, sigmoid1});
   auto is_var_tuple_getitem1 = std::make_shared<Var>("TupleGetItem");
-  MS_CHECK_TRUE_RET(is_var_tuple_getitem1 != nullptr, {});
+  MS_CHECK_TRUE(is_var_tuple_getitem1 != nullptr, {});
   auto is_var4 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var4 != nullptr, {});
+  MS_CHECK_TRUE(is_var4 != nullptr, {});
   VectorRef get_item1 = VectorRef({is_var_tuple_getitem1, split, is_var4});
   auto is_var_tuple_getitem2 = std::make_shared<Var>("TupleGetItem");
-  MS_CHECK_TRUE_RET(is_var_tuple_getitem2 != nullptr, {});
+  MS_CHECK_TRUE(is_var_tuple_getitem2 != nullptr, {});
   auto is_var5 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var5 != nullptr, {});
+  MS_CHECK_TRUE(is_var5 != nullptr, {});
   VectorRef get_item2 = VectorRef({is_var_tuple_getitem2, split, is_var5});
 
   auto is_var_mul1 = std::make_shared<Var>("Mul");
-  MS_CHECK_TRUE_RET(is_var_mul1 != nullptr, {});
+  MS_CHECK_TRUE(is_var_mul1 != nullptr, {});
   VectorRef pre_reset = VectorRef({is_var_mul1, get_item1, placeholders[4]});
   auto is_var_concat = std::make_shared<Var>("Concat");
-  MS_CHECK_TRUE_RET(is_var_concat != nullptr, {});
+  MS_CHECK_TRUE(is_var_concat != nullptr, {});
   VectorRef concat2 = VectorRef({is_var_concat, get_item, pre_reset});
   auto is_var_matmul2 = std::make_shared<Var>("Matmul");
-  MS_CHECK_TRUE_RET(is_var_matmul2 != nullptr, {});
+  MS_CHECK_TRUE(is_var_matmul2 != nullptr, {});
   VectorRef matmul2 = VectorRef({is_var_matmul2, concat2, placeholders[10]});
   auto is_var_biasadd2 = std::make_shared<Var>("BiasAdd");
-  MS_CHECK_TRUE_RET(is_var_biasadd2 != nullptr, {});
+  MS_CHECK_TRUE(is_var_biasadd2 != nullptr, {});
   VectorRef biasadd2 = VectorRef({is_var_biasadd2, matmul2, placeholders[11]});
   auto is_var_tanh = std::make_shared<Var>("Tanh");
-  MS_CHECK_TRUE_RET(is_var_tanh != nullptr, {});
+  MS_CHECK_TRUE(is_var_tanh != nullptr, {});
   VectorRef tanh = VectorRef({is_var_tanh, biasadd2});
 
   auto is_var_mul2 = std::make_shared<Var>("Mul");
-  MS_CHECK_TRUE_RET(is_var_mul2 != nullptr, {});
+  MS_CHECK_TRUE(is_var_mul2 != nullptr, {});
   VectorRef update_hidden = VectorRef({is_var_mul2, get_item2, placeholders[4]});
   auto is_var_sub = std::make_shared<Var>("Sub");
-  MS_CHECK_TRUE_RET(is_var_sub != nullptr, {});
+  MS_CHECK_TRUE(is_var_sub != nullptr, {});
   auto is_param = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param != nullptr, {});
+  MS_CHECK_TRUE(is_param != nullptr, {});
   VectorRef minus_update = VectorRef({is_var_sub, is_param, get_item2});
   auto is_var_mul3 = std::make_shared<Var>("Mul");
-  MS_CHECK_TRUE_RET(is_var_mul3 != nullptr, {});
+  MS_CHECK_TRUE(is_var_mul3 != nullptr, {});
   VectorRef updated = VectorRef({is_var_mul3, minus_update, tanh});
 
   auto is_var_add = std::make_shared<Var>("Add");
-  MS_CHECK_TRUE_RET(is_var_add != nullptr, {});
+  MS_CHECK_TRUE(is_var_add != nullptr, {});
   VectorRef new_hidden = VectorRef({is_var_add, update_hidden, updated});
 
   return new_hidden;
@@ -112,154 +112,154 @@ bool TfBidirectionGruFusion::Init() const {
    */
   for (int i = 0; i < num_fw_vars_; ++i) {
     auto is_var = std::make_shared<Var>();
-    MS_CHECK_TRUE_RET(is_var != nullptr, false);
+    MS_CHECK_TRUE(is_var != nullptr, false);
     fw_vars_.emplace_back(is_var);
   }
   for (int i = 0; i < num_bw_vars_; ++i) {
     auto is_var = std::make_shared<Var>();
-    MS_CHECK_TRUE_RET(is_var != nullptr, false);
+    MS_CHECK_TRUE(is_var != nullptr, false);
     bw_vars_.emplace_back(is_var);
   }
   input_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(input_ != nullptr, false);
+  MS_CHECK_TRUE(input_ != nullptr, false);
   input_length_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(input_length_ != nullptr, false);
+  MS_CHECK_TRUE(input_length_ != nullptr, false);
   transpose_input_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(transpose_input_ != nullptr, false);
+  MS_CHECK_TRUE(transpose_input_ != nullptr, false);
   fw_init_state_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(fw_init_state_ != nullptr, false);
+  MS_CHECK_TRUE(fw_init_state_ != nullptr, false);
   bw_init_state_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(bw_init_state_ != nullptr, false);
+  MS_CHECK_TRUE(bw_init_state_ != nullptr, false);
   return true;
 }
 
 const VectorRef TfBidirectionGruFusion::DefineFowardPattern() const {
   auto is_reduce = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReduceFusion));
-  MS_CHECK_TRUE_RET(is_reduce != nullptr, {});
+  MS_CHECK_TRUE(is_reduce != nullptr, {});
   auto is_param1 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param1 != nullptr, {});
+  MS_CHECK_TRUE(is_param1 != nullptr, {});
   auto fw_reduce = VectorRef({is_reduce, input_length_, is_param1});
   auto is_maximum = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimMaximum));
-  MS_CHECK_TRUE_RET(is_maximum != nullptr, {});
+  MS_CHECK_TRUE(is_maximum != nullptr, {});
   auto is_param2 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param2 != nullptr, {});
+  MS_CHECK_TRUE(is_param2 != nullptr, {});
   auto fw_max = VectorRef({is_maximum, is_param2, fw_reduce});
 
   auto is_shape = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimShape));
-  MS_CHECK_TRUE_RET(is_shape != nullptr, {});
+  MS_CHECK_TRUE(is_shape != nullptr, {});
   auto fw_shape = VectorRef({is_shape, transpose_input_});
   auto is_strided_slice = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimStridedSlice));
-  MS_CHECK_TRUE_RET(is_strided_slice != nullptr, {});
+  MS_CHECK_TRUE(is_strided_slice != nullptr, {});
   auto is_seq_var = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var != nullptr, {});
+  MS_CHECK_TRUE(is_seq_var != nullptr, {});
   auto fw_stride = VectorRef({is_strided_slice, fw_shape, is_seq_var});
   auto is_minimum = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimMinimum));
-  MS_CHECK_TRUE_RET(is_minimum != nullptr, {});
+  MS_CHECK_TRUE(is_minimum != nullptr, {});
   auto fw_min = VectorRef({is_minimum, fw_stride, fw_max});
   auto is_tensor_list_reserve = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimTensorListReserve));
-  MS_CHECK_TRUE_RET(is_tensor_list_reserve != nullptr, {});
+  MS_CHECK_TRUE(is_tensor_list_reserve != nullptr, {});
   auto is_param3 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param3 != nullptr, {});
+  MS_CHECK_TRUE(is_param3 != nullptr, {});
   auto fw_reserve = VectorRef({is_tensor_list_reserve, is_param3, fw_stride});
   auto is_tensor_list_from_tensor = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimTensorListFromTensor));
-  MS_CHECK_TRUE_RET(is_tensor_list_from_tensor != nullptr, {});
+  MS_CHECK_TRUE(is_tensor_list_from_tensor != nullptr, {});
   auto is_param4 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param4 != nullptr, {});
+  MS_CHECK_TRUE(is_param4 != nullptr, {});
   auto fw_from_tensor = VectorRef({is_tensor_list_from_tensor, transpose_input_, is_param4});
   auto is_while = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimWhile));
-  MS_CHECK_TRUE_RET(is_while != nullptr, {});
+  MS_CHECK_TRUE(is_while != nullptr, {});
   auto is_param5 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param5 != nullptr, {});
+  MS_CHECK_TRUE(is_param5 != nullptr, {});
   auto is_param6 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param6 != nullptr, {});
+  MS_CHECK_TRUE(is_param6 != nullptr, {});
   auto fw_while = VectorRef({is_while, fw_vars_[0], fw_vars_[1], is_param5, fw_stride, is_param6, fw_reserve,
                              fw_init_state_, fw_min, fw_from_tensor, input_length_});
   fw_while.insert(fw_while.end(), fw_vars_.begin() + kOffsetTwo, fw_vars_.end());
   auto is_var1 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var1 != nullptr, {});
+  MS_CHECK_TRUE(is_var1 != nullptr, {});
   fw_while.emplace_back(is_var1);
   auto is_tuple_getitem = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimTupleGetItem));
-  MS_CHECK_TRUE_RET(is_tuple_getitem != nullptr, {});
+  MS_CHECK_TRUE(is_tuple_getitem != nullptr, {});
   auto is_var2 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var2 != nullptr, {});
+  MS_CHECK_TRUE(is_var2 != nullptr, {});
   auto fw_get_item = VectorRef({is_tuple_getitem, fw_while, is_var2});
   auto is_tensor_list_stack = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimTensorListStack));
-  MS_CHECK_TRUE_RET(is_tensor_list_stack != nullptr, {});
+  MS_CHECK_TRUE(is_tensor_list_stack != nullptr, {});
   auto is_param7 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param7 != nullptr, {});
+  MS_CHECK_TRUE(is_param7 != nullptr, {});
   auto fw_stack = VectorRef({is_tensor_list_stack, fw_get_item, is_param7});
   auto is_transpose = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimTranspose));
-  MS_CHECK_TRUE_RET(is_transpose != nullptr, {});
+  MS_CHECK_TRUE(is_transpose != nullptr, {});
   auto is_var3 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var3 != nullptr, {});
+  MS_CHECK_TRUE(is_var3 != nullptr, {});
   auto fw_out_trans = VectorRef({is_transpose, fw_stack, is_var3});
   return fw_out_trans;
 }
 
 const VectorRef TfBidirectionGruFusion::DefinebackwardPattern() const {
   auto is_reverse_sequence = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReverseSequence));
-  MS_CHECK_TRUE_RET(is_reverse_sequence != nullptr, {});
+  MS_CHECK_TRUE(is_reverse_sequence != nullptr, {});
   auto bw_reverse_seq = VectorRef({is_reverse_sequence, input_, input_length_});
   auto is_reduce = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReduceFusion));
-  MS_CHECK_TRUE_RET(is_reduce != nullptr, {});
+  MS_CHECK_TRUE(is_reduce != nullptr, {});
   auto is_param1 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param1 != nullptr, {});
+  MS_CHECK_TRUE(is_param1 != nullptr, {});
   auto bw_max1 = VectorRef({is_reduce, input_length_, is_param1});
   auto is_maximum = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimMaximum));
-  MS_CHECK_TRUE_RET(is_maximum != nullptr, {});
+  MS_CHECK_TRUE(is_maximum != nullptr, {});
   auto is_param2 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param2 != nullptr, {});
+  MS_CHECK_TRUE(is_param2 != nullptr, {});
   auto bw_max2 = VectorRef({is_maximum, is_param2, bw_max1});
   auto is_transpose = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimTranspose));
-  MS_CHECK_TRUE_RET(is_transpose != nullptr, {});
+  MS_CHECK_TRUE(is_transpose != nullptr, {});
   auto is_var1 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var1 != nullptr, {});
+  MS_CHECK_TRUE(is_var1 != nullptr, {});
   auto bw_trans = VectorRef({is_transpose, bw_reverse_seq, is_var1});
   auto is_shape = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimShape));
-  MS_CHECK_TRUE_RET(is_shape != nullptr, {});
+  MS_CHECK_TRUE(is_shape != nullptr, {});
   auto bw_shape = VectorRef({is_shape, bw_trans});
   auto is_strided_slice = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimStridedSlice));
-  MS_CHECK_TRUE_RET(is_strided_slice != nullptr, {});
+  MS_CHECK_TRUE(is_strided_slice != nullptr, {});
   auto is_seq_var = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var != nullptr, {});
+  MS_CHECK_TRUE(is_seq_var != nullptr, {});
   auto bw_stride = VectorRef({is_strided_slice, bw_shape, is_seq_var});
   auto is_minimum = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimMinimum));
-  MS_CHECK_TRUE_RET(is_minimum != nullptr, {});
+  MS_CHECK_TRUE(is_minimum != nullptr, {});
   auto bw_min = VectorRef({is_minimum, bw_stride, bw_max2});
   auto is_tensor_list_reserve = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimTensorListReserve));
-  MS_CHECK_TRUE_RET(is_tensor_list_reserve != nullptr, {});
+  MS_CHECK_TRUE(is_tensor_list_reserve != nullptr, {});
   auto is_param3 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param3 != nullptr, {});
+  MS_CHECK_TRUE(is_param3 != nullptr, {});
   auto bw_reserve = VectorRef({is_tensor_list_reserve, is_param3, bw_stride});
   auto is_tensor_list_from_tensor = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimTensorListFromTensor));
-  MS_CHECK_TRUE_RET(is_tensor_list_from_tensor != nullptr, {});
+  MS_CHECK_TRUE(is_tensor_list_from_tensor != nullptr, {});
   auto is_param4 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param4 != nullptr, {});
+  MS_CHECK_TRUE(is_param4 != nullptr, {});
   auto bw_from_tensor = VectorRef({is_tensor_list_from_tensor, bw_trans, is_param4});
   auto is_while = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimWhile));
-  MS_CHECK_TRUE_RET(is_while != nullptr, {});
+  MS_CHECK_TRUE(is_while != nullptr, {});
   auto is_param5 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param5 != nullptr, {});
+  MS_CHECK_TRUE(is_param5 != nullptr, {});
   auto is_param6 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param6 != nullptr, {});
+  MS_CHECK_TRUE(is_param6 != nullptr, {});
   auto bw_while = VectorRef({is_while, bw_vars_[0], bw_vars_[1], is_param5, bw_stride, is_param6, bw_reserve,
                              bw_init_state_, bw_min, bw_from_tensor, input_length_});
   bw_while.insert(bw_while.end(), bw_vars_.begin() + kOffsetTwo, bw_vars_.end());
   auto is_var2 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var2 != nullptr, {});
+  MS_CHECK_TRUE(is_var2 != nullptr, {});
   bw_while.emplace_back(is_var2);
   auto is_tuple_getitem = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimTupleGetItem));
-  MS_CHECK_TRUE_RET(is_tuple_getitem != nullptr, {});
+  MS_CHECK_TRUE(is_tuple_getitem != nullptr, {});
   auto is_var3 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var3 != nullptr, {});
+  MS_CHECK_TRUE(is_var3 != nullptr, {});
   auto bw_get_item = VectorRef({is_tuple_getitem, bw_while, is_var3});
   auto is_tensor_list_stack = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimTensorListStack));
-  MS_CHECK_TRUE_RET(is_tensor_list_stack != nullptr, {});
+  MS_CHECK_TRUE(is_tensor_list_stack != nullptr, {});
   auto is_param7 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param7 != nullptr, {});
+  MS_CHECK_TRUE(is_param7 != nullptr, {});
   auto bw_stack = VectorRef({is_tensor_list_stack, bw_get_item, is_param7});
   auto is_var4 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var4 != nullptr, {});
+  MS_CHECK_TRUE(is_var4 != nullptr, {});
   auto bw_out_trans = VectorRef({is_transpose, bw_stack, is_var4});
   auto bw_reverse1 = VectorRef({is_reverse_sequence, bw_out_trans, input_length_});
   return bw_reverse1;
@@ -273,14 +273,14 @@ const BaseRef TfBidirectionGruFusion::DefinePattern() const {
 
   // forward
   auto fw_out_trans = DefineFowardPattern();
-  MS_CHECK_TRUE_RET(!fw_out_trans.empty(), {});
+  MS_CHECK_TRUE(!fw_out_trans.empty(), {});
 
   // backward
   auto bw_reverse1 = DefinebackwardPattern();
-  MS_CHECK_TRUE_RET(!bw_reverse1.empty(), {});
+  MS_CHECK_TRUE(!bw_reverse1.empty(), {});
 
   auto is_concat = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimConcat));
-  MS_CHECK_TRUE_RET(is_concat != nullptr, {});
+  MS_CHECK_TRUE(is_concat != nullptr, {});
   auto concat = VectorRef({is_concat, fw_out_trans, bw_reverse1});
   return concat;
 }
@@ -288,27 +288,27 @@ const BaseRef TfBidirectionGruFusion::DefinePattern() const {
 AnfNodePtr TfBidirectionGruFusion::GetCondGraphPattern(const PrimitiveVarMapPtr &primitive_vars) const {
   MS_ASSERT(primitive_vars != nullptr);
   auto is_less1 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimLess));
-  MS_CHECK_TRUE_RET(is_less1 != nullptr, nullptr);
+  MS_CHECK_TRUE(is_less1 != nullptr, nullptr);
   auto is_param1 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param1 != nullptr, nullptr);
+  MS_CHECK_TRUE(is_param1 != nullptr, nullptr);
   auto is_param2 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param2 != nullptr, nullptr);
+  MS_CHECK_TRUE(is_param2 != nullptr, nullptr);
   VectorRef less1_ref = VectorRef({is_less1, is_param1, is_param2});
   auto is_less2 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimLess));
-  MS_CHECK_TRUE_RET(is_less2 != nullptr, nullptr);
+  MS_CHECK_TRUE(is_less2 != nullptr, nullptr);
   auto is_param3 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param3 != nullptr, nullptr);
+  MS_CHECK_TRUE(is_param3 != nullptr, nullptr);
   auto is_param4 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param4 != nullptr, nullptr);
+  MS_CHECK_TRUE(is_param4 != nullptr, nullptr);
   VectorRef less2_ref = VectorRef({is_less2, is_param3, is_param4});
   auto is_logical_and = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimLogicalAnd));
-  MS_CHECK_TRUE_RET(is_logical_and != nullptr, nullptr);
+  MS_CHECK_TRUE(is_logical_and != nullptr, nullptr);
   VectorRef logicaland_ref = VectorRef({is_logical_and, less1_ref, less2_ref});
   auto is_return = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReturn));
-  MS_CHECK_TRUE_RET(is_return != nullptr, nullptr);
+  MS_CHECK_TRUE(is_return != nullptr, nullptr);
   VectorRef return_ref = VectorRef({is_return, logicaland_ref});
   VarPtr is_fg = std::make_shared<Var>("RootG");
-  MS_CHECK_TRUE_RET(is_fg != nullptr, nullptr);
+  MS_CHECK_TRUE(is_fg != nullptr, nullptr);
   auto pattern = Helper::SexpToNode(return_ref, is_fg, primitive_vars.get(), true);
   return pattern;
 }
@@ -318,70 +318,70 @@ AnfNodePtr TfBidirectionGruFusion::GetBodyGraphPattern(const PrimitiveVarMapPtr 
   std::vector<CondVarPtr> placeholders;
   for (int i = 0; i < kReservedParamNodesNum; ++i) {
     auto is_param_placeholder = std::make_shared<CondVar>(IsParameterNode);
-    MS_CHECK_TRUE_RET(is_param_placeholder != nullptr, nullptr);
+    MS_CHECK_TRUE(is_param_placeholder != nullptr, nullptr);
     placeholders.emplace_back(is_param_placeholder);
   }
   auto is_var1 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var1 != nullptr, nullptr);
+  MS_CHECK_TRUE(is_var1 != nullptr, nullptr);
   auto is_param1 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param1 != nullptr, nullptr);
+  MS_CHECK_TRUE(is_param1 != nullptr, nullptr);
   VectorRef add = VectorRef({is_var1, placeholders[2], is_param1});
   auto is_var2 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var2 != nullptr, nullptr);
+  MS_CHECK_TRUE(is_var2 != nullptr, nullptr);
   auto is_param2 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param2 != nullptr, nullptr);
+  MS_CHECK_TRUE(is_param2 != nullptr, nullptr);
   VectorRef add1 = VectorRef({is_var2, placeholders[0], is_param2});
 
   auto is_getitem = std::make_shared<Var>("GetItem");
-  MS_CHECK_TRUE_RET(is_getitem != nullptr, nullptr);
+  MS_CHECK_TRUE(is_getitem != nullptr, nullptr);
   auto is_param3 = std::make_shared<CondVar>(IsParameterNode);
-  MS_CHECK_TRUE_RET(is_param3 != nullptr, nullptr);
+  MS_CHECK_TRUE(is_param3 != nullptr, nullptr);
   VectorRef get_item = VectorRef({is_getitem, placeholders[6], placeholders[2], is_param3});
   auto is_var3 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_var3 != nullptr, nullptr);
+  MS_CHECK_TRUE(is_var3 != nullptr, nullptr);
   VectorRef concat_input_h = VectorRef({is_var3, get_item, placeholders[4]});
 
   auto is_var_matmul1 = std::make_shared<Var>("Matmul");
-  MS_CHECK_TRUE_RET(is_var_matmul1 != nullptr, nullptr);
+  MS_CHECK_TRUE(is_var_matmul1 != nullptr, nullptr);
   VectorRef matmul1 = VectorRef({is_var_matmul1, concat_input_h, placeholders[8]});
   auto is_var_biasadd1 = std::make_shared<Var>("BiasAdd");
-  MS_CHECK_TRUE_RET(is_var_biasadd1 != nullptr, nullptr);
+  MS_CHECK_TRUE(is_var_biasadd1 != nullptr, nullptr);
   VectorRef biasadd1 = VectorRef({is_var_biasadd1, matmul1, placeholders[9]});
   auto is_var_sigmoid = std::make_shared<Var>("Sigmoid");
-  MS_CHECK_TRUE_RET(is_var_sigmoid != nullptr, nullptr);
+  MS_CHECK_TRUE(is_var_sigmoid != nullptr, nullptr);
   VectorRef sigmoid1 = VectorRef({is_var_sigmoid, biasadd1});
 
   auto new_hidden = GenerateBodyGraphHiddenPattern(sigmoid1, get_item, placeholders);
-  MS_CHECK_TRUE_RET(!new_hidden.empty(), nullptr);
+  MS_CHECK_TRUE(!new_hidden.empty(), nullptr);
 
   auto is_var_ge = std::make_shared<Var>("GreaterEqual");
-  MS_CHECK_TRUE_RET(is_var_ge != nullptr, nullptr);
+  MS_CHECK_TRUE(is_var_ge != nullptr, nullptr);
   VectorRef greater_equal = VectorRef({is_var_ge, placeholders[2], placeholders[7]});
 
   auto is_var_switch1 = std::make_shared<Var>("Switch");
-  MS_CHECK_TRUE_RET(is_var_switch1 != nullptr, {});
+  MS_CHECK_TRUE(is_var_switch1 != nullptr, {});
   VectorRef select_output = VectorRef({is_var_switch1, greater_equal, placeholders[12], new_hidden});
   auto is_var_setitem = std::make_shared<Var>("SetItem");
-  MS_CHECK_TRUE_RET(is_var_setitem != nullptr, {});
+  MS_CHECK_TRUE(is_var_setitem != nullptr, {});
   VectorRef output = VectorRef({is_var_setitem, placeholders[3], placeholders[2], select_output});
 
   auto is_var_switch2 = std::make_shared<Var>("Switch");
-  MS_CHECK_TRUE_RET(is_var_switch2 != nullptr, {});
+  MS_CHECK_TRUE(is_var_switch2 != nullptr, {});
   VectorRef select_hidden = VectorRef({is_var_switch2, greater_equal, placeholders[4], new_hidden});
 
   auto is_make_tuple = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimMakeTuple));
-  MS_CHECK_TRUE_RET(is_make_tuple != nullptr, nullptr);
+  MS_CHECK_TRUE(is_make_tuple != nullptr, nullptr);
   std::vector<BaseRef> outputs = {is_make_tuple,  add1,          placeholders[1], add,
                                   output,         select_hidden, placeholders[5], placeholders[6],
                                   placeholders[7]};
   outputs.insert(outputs.end(), placeholders.begin() + 8, placeholders.end());
   VectorRef make_tuple_node = VectorRef(outputs);
   auto is_return = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReturn));
-  MS_CHECK_TRUE_RET(is_return != nullptr, nullptr);
+  MS_CHECK_TRUE(is_return != nullptr, nullptr);
   VectorRef return_node = VectorRef({is_return, make_tuple_node});
 
   VarPtr is_fg = std::make_shared<Var>("RootG");
-  MS_CHECK_TRUE_RET(is_fg != nullptr, nullptr);
+  MS_CHECK_TRUE(is_fg != nullptr, nullptr);
   auto pattern = Helper::SexpToNode(return_node, is_fg, primitive_vars.get(), true);
   return pattern;
 }
@@ -442,7 +442,7 @@ ParameterPtr TfBidirectionGruFusion::AddDefaultParameter(const FuncGraphPtr &fun
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(tensor_data != nullptr);
   auto parameter = func_graph->add_parameter();
-  MS_CHECK_TRUE_RET(parameter != nullptr, nullptr);
+  MS_CHECK_TRUE(parameter != nullptr, nullptr);
   parameter->set_name(name);
   std::vector<int64_t> shape_vector(shape.begin(), shape.end());
   auto abstract = lite::CreateTensorAbstract(shape_vector, type);
@@ -576,15 +576,15 @@ CNodePtr TfBidirectionGruFusion::GetStackedHiddenState(const FuncGraphPtr &func_
   MS_ASSERT(fw_init_state != nullptr);
   MS_ASSERT(bw_init_state != nullptr);
   auto stack_prim = std::make_shared<ops::Stack>();
-  MS_CHECK_TRUE_RET(stack_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(stack_prim != nullptr, nullptr);
   auto stack_prim_c = stack_prim->GetPrim();
-  MS_CHECK_TRUE_RET(stack_prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(stack_prim_c != nullptr, nullptr);
   stack_prim->set_axis(0);
   auto value_node = NewValueNode(stack_prim_c);
-  MS_CHECK_TRUE_RET(value_node != nullptr, nullptr);
+  MS_CHECK_TRUE(value_node != nullptr, nullptr);
   std::vector<AnfNodePtr> new_node_inputs = {value_node, fw_init_state, bw_init_state};
   auto new_node = func_graph->NewCNode(new_node_inputs);
-  MS_CHECK_TRUE_RET(new_node != nullptr, nullptr);
+  MS_CHECK_TRUE(new_node != nullptr, nullptr);
   if (fw_init_state->abstract() != nullptr) {
     new_node->set_abstract(fw_init_state->abstract()->Clone());
   }
@@ -599,12 +599,12 @@ CNodePtr TfBidirectionGruFusion::CreateBiDirectionGruNode(const FuncGraphPtr &fu
   MS_ASSERT(input != nullptr);
   MS_ASSERT(equiv != nullptr);
   auto gru_prim = std::make_shared<ops::GRU>();
-  MS_CHECK_TRUE_RET(gru_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(gru_prim != nullptr, nullptr);
   auto gru_prim_c = gru_prim->GetPrim();
-  MS_CHECK_TRUE_RET(gru_prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(gru_prim_c != nullptr, nullptr);
   gru_prim->set_bidirectional(true);
   auto value_node = NewValueNode(gru_prim_c);
-  MS_CHECK_TRUE_RET(value_node != nullptr, nullptr);
+  MS_CHECK_TRUE(value_node != nullptr, nullptr);
 
   auto fw_gate_kernel = utils::cast<AnfNodePtr>((*equiv)[fw_vars_[var_offset]]);
   MS_ASSERT(fw_gate_kernel != nullptr);
@@ -687,9 +687,9 @@ CNodePtr TfBidirectionGruFusion::CreateBiDirectionGruNode(const FuncGraphPtr &fu
   std::vector<AnfNodePtr> new_node_inputs = {value_node, input,          gate_weight, recu_weight,
                                              bias,       stacked_hidden, input_length};
   auto new_node = func_graph->NewCNode(new_node_inputs);
-  MS_CHECK_TRUE_RET(new_node != nullptr, nullptr);
+  MS_CHECK_TRUE(new_node != nullptr, nullptr);
   auto prim = GetValueNode<PrimitivePtr>(new_node->input(0));
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->AddAttr(ops::kFormat, MakeValue<int64_t>(Format::NHWC));
   new_node->set_fullname_with_scope(base_name);
   return new_node;
@@ -700,16 +700,16 @@ CNodePtr TfBidirectionGruFusion::GetPostProcessNode(const FuncGraphPtr &func_gra
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(gru_output != nullptr);
   auto split_prim = std::make_shared<ops::Split>();
-  MS_CHECK_TRUE_RET(split_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(split_prim != nullptr, nullptr);
   auto split_prim_c = split_prim->GetPrim();
-  MS_CHECK_TRUE_RET(split_prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(split_prim_c != nullptr, nullptr);
   split_prim->set_output_num(2);
   split_prim->set_axis(1);
   auto split_value_node = NewValueNode(split_prim_c);
-  MS_CHECK_TRUE_RET(split_value_node != nullptr, nullptr);
+  MS_CHECK_TRUE(split_value_node != nullptr, nullptr);
   std::vector<AnfNodePtr> new_node_inputs = {split_value_node, gru_output};
   auto split_new_node = func_graph->NewCNode(new_node_inputs);
-  MS_CHECK_TRUE_RET(split_new_node != nullptr, nullptr);
+  MS_CHECK_TRUE(split_new_node != nullptr, nullptr);
   split_new_node->set_fullname_with_scope("split_" + base_name);
   if (TfliteLstmCellFusion::SetAbstractTuple(split_new_node, 2) != RET_OK) {
     return nullptr;
@@ -725,43 +725,43 @@ CNodePtr TfBidirectionGruFusion::GetPostProcessNode(const FuncGraphPtr &func_gra
   }
 
   auto concat_prim = std::make_shared<ops::Concat>();
-  MS_CHECK_TRUE_RET(concat_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(concat_prim != nullptr, nullptr);
   auto concat_prim_c = concat_prim->GetPrim();
-  MS_CHECK_TRUE_RET(concat_prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(concat_prim_c != nullptr, nullptr);
   concat_prim->set_axis(3);
   auto concat_value_node = NewValueNode(concat_prim_c);
-  MS_CHECK_TRUE_RET(concat_value_node != nullptr, nullptr);
+  MS_CHECK_TRUE(concat_value_node != nullptr, nullptr);
   std::vector<AnfNodePtr> concat_new_node_inputs = {concat_value_node, split_out1, split_out2};
   auto concat_new_node = func_graph->NewCNode(concat_new_node_inputs);
-  MS_CHECK_TRUE_RET(concat_new_node != nullptr, nullptr);
+  MS_CHECK_TRUE(concat_new_node != nullptr, nullptr);
   concat_new_node->set_fullname_with_scope("concat_" + base_name);
   if (gru_output->abstract() != nullptr) {
     concat_new_node->set_abstract(gru_output->abstract()->Clone());
   }
 
   auto squeeze_prim = std::make_shared<ops::Squeeze>();
-  MS_CHECK_TRUE_RET(squeeze_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(squeeze_prim != nullptr, nullptr);
   auto squeeze_prim_c = squeeze_prim->GetPrim();
-  MS_CHECK_TRUE_RET(squeeze_prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(squeeze_prim_c != nullptr, nullptr);
   squeeze_prim->set_axis(std::vector<int64_t>{1});
   auto squeeze_value_node = NewValueNode(squeeze_prim_c);
-  MS_CHECK_TRUE_RET(squeeze_value_node != nullptr, nullptr);
+  MS_CHECK_TRUE(squeeze_value_node != nullptr, nullptr);
   std::vector<AnfNodePtr> squeeze_new_node_inputs = {squeeze_value_node, concat_new_node};
   auto squeeze_new_node = func_graph->NewCNode(squeeze_new_node_inputs);
-  MS_CHECK_TRUE_RET(squeeze_new_node != nullptr, nullptr);
+  MS_CHECK_TRUE(squeeze_new_node != nullptr, nullptr);
   squeeze_new_node->set_fullname_with_scope("squeeze_" + base_name);
   if (gru_output->abstract() != nullptr) {
     squeeze_new_node->set_abstract(gru_output->abstract()->Clone());
   }
 
   auto transpose_prim = std::make_shared<ops::Transpose>();
-  MS_CHECK_TRUE_RET(transpose_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(transpose_prim != nullptr, nullptr);
   auto transpose_perm = BuildIntVecParameterNode(func_graph, {1, 0, 2}, "transpose_" + base_name + "_perm");
-  MS_CHECK_TRUE_RET(transpose_perm != nullptr, nullptr);
+  MS_CHECK_TRUE(transpose_perm != nullptr, nullptr);
   auto transpose_prim_c = transpose_prim->GetPrim();
-  MS_CHECK_TRUE_RET(transpose_prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(transpose_prim_c != nullptr, nullptr);
   auto transpose_new_node = func_graph->NewCNode(transpose_prim_c, {squeeze_new_node, transpose_perm});
-  MS_CHECK_TRUE_RET(transpose_new_node != nullptr, nullptr);
+  MS_CHECK_TRUE(transpose_new_node != nullptr, nullptr);
   transpose_new_node->set_fullname_with_scope("transpose_" + base_name);
   if (gru_output->abstract() != nullptr) {
     transpose_new_node->set_abstract(gru_output->abstract()->Clone());
@@ -784,9 +784,9 @@ const AnfNodePtr TfBidirectionGruFusion::Process(const FuncGraphPtr &func_graph,
   }
 
   auto fw_cond_primitive_vars = std::make_shared<PrimitiveVarMap>();
-  MS_CHECK_TRUE_RET(fw_cond_primitive_vars != nullptr, nullptr);
+  MS_CHECK_TRUE(fw_cond_primitive_vars != nullptr, nullptr);
   auto fw_cond_graph_pattern = GetCondGraphPattern(fw_cond_primitive_vars);
-  MS_CHECK_TRUE_RET(fw_cond_graph_pattern != nullptr, nullptr);
+  MS_CHECK_TRUE(fw_cond_graph_pattern != nullptr, nullptr);
   auto fw_cond = utils::cast<AnfNodePtr>((*equiv)[fw_vars_[0]]);
   MS_ASSERT(fw_cond != nullptr);
   auto fw_cond_equiv = TfliteLstmCellFusion::CheckSubGraph(fw_cond_graph_pattern, fw_cond_primitive_vars, fw_cond,
@@ -796,9 +796,9 @@ const AnfNodePtr TfBidirectionGruFusion::Process(const FuncGraphPtr &func_graph,
   }
 
   auto bw_cond_primitive_vars = std::make_shared<PrimitiveVarMap>();
-  MS_CHECK_TRUE_RET(bw_cond_primitive_vars != nullptr, nullptr);
+  MS_CHECK_TRUE(bw_cond_primitive_vars != nullptr, nullptr);
   auto bw_cond_graph_pattern = GetCondGraphPattern(bw_cond_primitive_vars);
-  MS_CHECK_TRUE_RET(bw_cond_graph_pattern != nullptr, nullptr);
+  MS_CHECK_TRUE(bw_cond_graph_pattern != nullptr, nullptr);
   auto bw_cond = utils::cast<AnfNodePtr>((*equiv)[bw_vars_[0]]);
   MS_ASSERT(bw_cond != nullptr);
   auto bw_cond_equiv = TfliteLstmCellFusion::CheckSubGraph(bw_cond_graph_pattern, bw_cond_primitive_vars, bw_cond,
@@ -808,9 +808,9 @@ const AnfNodePtr TfBidirectionGruFusion::Process(const FuncGraphPtr &func_graph,
   }
 
   auto fw_primitive_vars_body = std::make_shared<PrimitiveVarMap>();
-  MS_CHECK_TRUE_RET(fw_primitive_vars_body != nullptr, nullptr);
+  MS_CHECK_TRUE(fw_primitive_vars_body != nullptr, nullptr);
   auto fw_body_graph_pattern = GetBodyGraphPattern(fw_primitive_vars_body);
-  MS_CHECK_TRUE_RET(fw_body_graph_pattern != nullptr, nullptr);
+  MS_CHECK_TRUE(fw_body_graph_pattern != nullptr, nullptr);
   auto fw_body = utils::cast<AnfNodePtr>((*equiv)[fw_vars_[1]]);
   MS_ASSERT(fw_body != nullptr);
   auto fw_body_equiv = TfliteLstmCellFusion::CheckSubGraph(fw_body_graph_pattern, fw_primitive_vars_body, fw_body,
@@ -820,9 +820,9 @@ const AnfNodePtr TfBidirectionGruFusion::Process(const FuncGraphPtr &func_graph,
   }
 
   auto bw_primitive_vars_body = std::make_shared<PrimitiveVarMap>();
-  MS_CHECK_TRUE_RET(bw_primitive_vars_body != nullptr, nullptr);
+  MS_CHECK_TRUE(bw_primitive_vars_body != nullptr, nullptr);
   auto bw_body_graph_pattern = GetBodyGraphPattern(bw_primitive_vars_body);
-  MS_CHECK_TRUE_RET(bw_body_graph_pattern != nullptr, nullptr);
+  MS_CHECK_TRUE(bw_body_graph_pattern != nullptr, nullptr);
   auto bw_body = utils::cast<AnfNodePtr>((*equiv)[bw_vars_[1]]);
   MS_ASSERT(bw_body != nullptr);
   auto bw_body_equiv = TfliteLstmCellFusion::CheckSubGraph(bw_body_graph_pattern, bw_primitive_vars_body, bw_body,

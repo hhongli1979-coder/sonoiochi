@@ -38,7 +38,7 @@ bool RunOptimizerPass(const FuncGraphPtr &func_graph, const std::vector<std::str
   auto manager = func_graph->manager();
   if (manager == nullptr) {
     manager = Manage(func_graph, true);
-    MS_CHECK_TRUE_RET(manager != nullptr, false);
+    MS_CHECK_TRUE(manager != nullptr, false);
     std::set<FuncGraphPtr> all_func_graphs;
     GetAllFuncGraph(func_graph, &all_func_graphs);
     for (auto &graph : all_func_graphs) {
@@ -49,7 +49,7 @@ bool RunOptimizerPass(const FuncGraphPtr &func_graph, const std::vector<std::str
     auto pass_outer = registry::PassRegistry::GetPassFromStoreRoom(pass_name);
     if (pass_outer != nullptr) {
       auto api_graph = api::MakeShared<api::FuncGraph>(func_graph);
-      MS_CHECK_TRUE_RET(api_graph != nullptr, false);
+      MS_CHECK_TRUE(api_graph != nullptr, false);
       if (!pass_outer->Execute(api_graph)) {
         MS_LOG(WARNING) << "run pass failed, pass name is " << pass_name;
         return false;

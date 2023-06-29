@@ -44,7 +44,7 @@ int ConcatNPUOp::SetNPUInputs(const std::vector<mindspore::MSTensor> &in_tensors
   concat_->set_attr_concat_dim(axis_);
   for (auto pair : index2_multi_out_index) {
     auto in_op = pair.second.first;
-    MS_CHECK_TRUE_RET(in_op != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(in_op != nullptr, RET_ERROR);
     concat_->SetInput(pair.first, *in_op, pair.second.second);
   }
   for (int i = 0; i < npu_inputs.size(); ++i) {

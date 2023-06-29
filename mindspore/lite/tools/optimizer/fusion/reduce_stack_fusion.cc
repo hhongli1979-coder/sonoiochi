@@ -72,7 +72,7 @@ bool ReduceStackFusion::CheckCanFusion(const FuncGraphPtr &func_graph, const CNo
     return false;
   }
   auto prim = GetCNodePrimitive(stack);
-  MS_CHECK_TRUE_RET(prim != nullptr, false);
+  MS_CHECK_TRUE(prim != nullptr, false);
   if (IsQuantParameterNode(prim)) {
     return false;
   }
@@ -98,7 +98,7 @@ bool ReduceStackFusion::CheckReduce(const FuncGraphPtr &func_graph, const CNodeP
     return false;
   }
   reduce_prim_ = GetCNodePrimitive(reduce);
-  MS_CHECK_TRUE_RET(reduce_prim_ != nullptr, false);
+  MS_CHECK_TRUE(reduce_prim_ != nullptr, false);
   if (IsQuantParameterNode(reduce_prim_)) {
     return false;
   }

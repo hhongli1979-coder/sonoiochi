@@ -23,7 +23,7 @@
 namespace mindspore::lite {
 STATUS ParseKernelSize(std::vector<int64_t> *kernel_size, const onnx::GraphProto &onnx_graph,
                        const onnx::NodeProto &onnx_node) {
-  MS_CHECK_TRUE_RET(kernel_size != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(kernel_size != nullptr, RET_ERROR);
   // output_channel, input_channel, kH, kW
   const int kKernelSizeHeightIndex = 2;
   const int kKernelSizeWidthIndex = 3;
@@ -85,9 +85,9 @@ STATUS ParseVecAttr(const onnx::NodeProto &onnx_node, std::vector<int64_t> *stri
 
 PrimitiveCPtr OnnxDeformConv2dParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::DeformableConv2d>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
-  MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(prim_c != nullptr, nullptr);
 
   std::vector<int64_t> strides = {1, 1};
   std::vector<int64_t> dilation = {1, 1};

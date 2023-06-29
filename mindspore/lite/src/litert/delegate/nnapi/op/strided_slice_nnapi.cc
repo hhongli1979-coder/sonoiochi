@@ -26,7 +26,7 @@ bool NNAPIStridedSlice::IsSupport() { return true; }
 
 int NNAPIStridedSlice::InitParams() {
   auto strided_slice = op_primitive_->value_as_StridedSlice();
-  MS_CHECK_TRUE_RET(strided_slice != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(strided_slice != nullptr, RET_ERROR);
   begin_mask_ = strided_slice->begin_mask();
   end_mask_ = strided_slice->end_mask();
   shrink_axis_mask_ = strided_slice->shrink_axis_mask();

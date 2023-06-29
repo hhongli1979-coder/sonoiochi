@@ -29,7 +29,7 @@ PrimitiveCPtr TfliteResizeParser::Parse(const std::unique_ptr<tflite::OperatorT>
                                         const std::unique_ptr<tflite::ModelT> &tflite_model) {
   MS_CHECK_GE(tflite_op->inputs.size(), kInputSize1, nullptr);
   auto prim = std::make_unique<ops::Resize>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   prim->set_format(mindspore::Format::NHWC);
   prim->set_preserve_aspect_ratio(false);
@@ -37,7 +37,7 @@ PrimitiveCPtr TfliteResizeParser::Parse(const std::unique_ptr<tflite::OperatorT>
   prim->set_cubic_coeff(-0.75f);
   prim->set_coordinate_transform_mode(mindspore::CoordinateTransformMode::ASYMMETRIC);
   auto &opcode = tflite_model->operator_codes[tflite_op->opcode_index];
-  MS_CHECK_TRUE_RET(opcode != nullptr, nullptr);
+  MS_CHECK_TRUE(opcode != nullptr, nullptr);
   auto tflite_op_type = opcode->builtin_code;
   if (tflite_op_type == tflite::BuiltinOperator_RESIZE_BILINEAR) {
     MS_LOG(DEBUG) << "parse TfliteResizeBilinearParser";

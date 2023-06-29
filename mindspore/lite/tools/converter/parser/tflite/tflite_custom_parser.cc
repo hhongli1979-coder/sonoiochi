@@ -70,9 +70,9 @@ PrimitiveCPtr TfliteCustomParser::Parse(const std::unique_ptr<tflite::OperatorT>
 
 PrimitiveCPtr TfliteCustomParser::DetectPostProcess(const std::vector<uint8_t> &custom_attr,
                                                     const std::unique_ptr<tflite::OperatorT> &tflite_op) {
-  MS_CHECK_TRUE_RET(tflite_op != nullptr, nullptr);
+  MS_CHECK_TRUE(tflite_op != nullptr, nullptr);
   auto prim = std::make_unique<ops::DetectionPostProcess>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   prim->set_format(mindspore::Format::NHWC);
   prim->set_input_size(tflite_op->inputs.size());
@@ -106,7 +106,7 @@ PrimitiveCPtr TfliteCustomParser::DetectPostProcess(const std::vector<uint8_t> &
 
 PrimitiveCPtr TfliteCustomParser::AudioSpectrogram(const std::vector<uint8_t> &custom_attr) {
   auto prim = std::make_unique<ops::AudioSpectrogram>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   auto attr_map = flexbuffers::GetRoot(custom_attr).AsMap();
   prim->set_window_size(attr_map["window_size"].AsInt64());
@@ -118,7 +118,7 @@ PrimitiveCPtr TfliteCustomParser::AudioSpectrogram(const std::vector<uint8_t> &c
 
 PrimitiveCPtr TfliteCustomParser::Mfcc(const std::vector<uint8_t> &custom_attr) {
   auto prim = std::make_unique<ops::Mfcc>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   auto attr_map = flexbuffers::GetRoot(custom_attr).AsMap();
   prim->set_freq_upper_limit(attr_map["upper_frequency_limit"].AsFloat());
@@ -131,8 +131,8 @@ PrimitiveCPtr TfliteCustomParser::Mfcc(const std::vector<uint8_t> &custom_attr) 
 
 PrimitiveCPtr TfliteCustomParser::Predict(const std::vector<uint8_t> &custom_attr) {
   auto prim = std::make_unique<ops::CustomPredict>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(custom_attr.data() != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(custom_attr.data() != nullptr, nullptr);
   MS_CHECK_GE(custom_attr.size(), C8NUM, nullptr);
   auto out_num = reinterpret_cast<const int *>(custom_attr.data())[0];
   auto weight_thres = reinterpret_cast<const float *>(custom_attr.data())[1];
@@ -143,13 +143,13 @@ PrimitiveCPtr TfliteCustomParser::Predict(const std::vector<uint8_t> &custom_att
 
 PrimitiveCPtr TfliteCustomParser::Normalize() {
   auto prim = std::make_unique<ops::CustomNormalize>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   return prim->GetPrim();
 }
 
 PrimitiveCPtr TfliteCustomParser::ExtractFeatures() {
   auto prim = std::make_unique<ops::CustomExtractFeatures>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   return prim->GetPrim();
 }
 
@@ -157,12 +157,12 @@ PrimitiveCPtr TfliteCustomParser::Rfft(const std::vector<uint8_t> &custom_attr,
                                        const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                        const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  MS_CHECK_TRUE_RET(tflite_op != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(tflite_subgraph != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(tflite_model != nullptr, nullptr);
+  MS_CHECK_TRUE(tflite_op != nullptr, nullptr);
+  MS_CHECK_TRUE(tflite_subgraph != nullptr, nullptr);
+  MS_CHECK_TRUE(tflite_model != nullptr, nullptr);
   MS_CHECK_GE(tflite_op->inputs.size(), kInputSize1, nullptr);
   auto prim = std::make_unique<ops::Rfft>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   std::vector<int64_t> fft_length;
   if (GetTfliteData(tflite_op->inputs[SECOND_INPUT], tflite_subgraph->tensors, tflite_model->buffers, &fft_length)) {
@@ -176,19 +176,19 @@ PrimitiveCPtr TfliteCustomParser::Rfft(const std::vector<uint8_t> &custom_attr,
 
 PrimitiveCPtr TfliteCustomParser::FftReal() {
   auto prim = std::make_unique<ops::FftReal>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   return prim->GetPrim();
 }
 
 PrimitiveCPtr TfliteCustomParser::FftImag() {
   auto prim = std::make_unique<ops::FftImag>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   return prim->GetPrim();
 }
 
 PrimitiveCPtr TfliteCustomParser::Identity() {
   auto prim = std::make_unique<ops::Identity>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   return prim->GetPrim();
 }
 

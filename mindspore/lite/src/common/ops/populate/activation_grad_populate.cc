@@ -21,7 +21,7 @@ namespace mindspore {
 namespace lite {
 OpParameter *PopulateActivationGradParameter(const void *prim) {
   auto primitive = static_cast<const schema::Primitive *>(prim);
-  MS_CHECK_TRUE_RET(primitive != nullptr, nullptr);
+  MS_CHECK_TRUE(primitive != nullptr, nullptr);
   auto value = primitive->value_as_ActivationGrad();
   if (value == nullptr) {
     MS_LOG(ERROR) << "value is nullptr";

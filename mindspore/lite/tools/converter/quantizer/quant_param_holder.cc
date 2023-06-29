@@ -37,7 +37,7 @@ bool TensorQuantParamsInited(const schema::TensorT &tensor) {
 }
 
 QuantParamHolderPtr GetCNodeQuantHolder(const CNodePtr &cnode) {
-  MS_CHECK_TRUE_RET(cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(cnode != nullptr, nullptr);
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   if (primitive == nullptr) {
     MS_LOG(INFO) << "primitive is nullptr";
@@ -47,7 +47,7 @@ QuantParamHolderPtr GetCNodeQuantHolder(const CNodePtr &cnode) {
 }
 
 QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive) {
-  MS_CHECK_TRUE_RET(primitive != nullptr, nullptr);
+  MS_CHECK_TRUE(primitive != nullptr, nullptr);
   QuantParamHolderPtr quant_params_holder = nullptr;
   auto quant_params_valueptr = primitive->GetAttr("quant_params");
   if (quant_params_valueptr == nullptr) {

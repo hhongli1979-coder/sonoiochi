@@ -27,7 +27,7 @@ PrimitiveCPtr TFSparseSegmentSumParser::Parse(const tensorflow::NodeDef &tf_op,
                                               const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
                                               std::vector<std::string> *inputs, int *output_size) {
   auto prim = std::make_unique<ops::SparseSegmentSum>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   *output_size = C1NUM;
   for (int i = 0; i < tf_op.input_size(); i++) {

@@ -32,7 +32,7 @@ namespace mindspore {
 namespace lite {
 PrimitiveCPtr OnnxReluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::Activation>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_activation_type(mindspore::ActivationType::RELU);
   prim->set_min_val(0);
   prim->set_max_val(FLT_MAX);
@@ -42,7 +42,7 @@ PrimitiveCPtr OnnxReluParser::Parse(const onnx::GraphProto &onnx_graph, const on
 
 PrimitiveCPtr OnnxLeakyReluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::Activation>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "alpha") {
@@ -57,7 +57,7 @@ PrimitiveCPtr OnnxLeakyReluParser::Parse(const onnx::GraphProto &onnx_graph, con
 
 PrimitiveCPtr OnnxPReluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::PReLUFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   MS_CHECK_GE(onnx_node.input_size(), kInputSize1, nullptr);
   std::vector<onnx::TensorProto> params;
   const auto &input_name = onnx_node.input(1);
@@ -85,7 +85,7 @@ PrimitiveCPtr OnnxPReluParser::Parse(const onnx::GraphProto &onnx_graph, const o
       prim->set_channel_shared(slope_size == 1);
     } else {
       const auto slope_raw_data = reinterpret_cast<const float *>(slope_data->raw_data().data());
-      MS_CHECK_TRUE_RET(slope_raw_data != nullptr, nullptr);
+      MS_CHECK_TRUE(slope_raw_data != nullptr, nullptr);
       const int64_t slope_size = slope_data->raw_data().size() / sizeof(float);
       slope.resize(slope_size);
       bool channel_shared = false;
@@ -114,7 +114,7 @@ PrimitiveCPtr OnnxPReluParser::Parse(const onnx::GraphProto &onnx_graph, const o
 
 PrimitiveCPtr OnnxEluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::Activation>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_activation_type(mindspore::ActivationType::ELU);
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
@@ -128,7 +128,7 @@ PrimitiveCPtr OnnxEluParser::Parse(const onnx::GraphProto &onnx_graph, const onn
 
 PrimitiveCPtr OnnxGeluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::Activation>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_activation_type(mindspore::ActivationType::GELU);
 
   return prim->GetPrim();
@@ -136,7 +136,7 @@ PrimitiveCPtr OnnxGeluParser::Parse(const onnx::GraphProto &onnx_graph, const on
 
 PrimitiveCPtr OnnxTanhParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::Activation>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_activation_type(mindspore::ActivationType::TANH);
 
   return prim->GetPrim();
@@ -144,7 +144,7 @@ PrimitiveCPtr OnnxTanhParser::Parse(const onnx::GraphProto &onnx_graph, const on
 
 PrimitiveCPtr OnnxSigmoidParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::Activation>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_activation_type(mindspore::ActivationType::SIGMOID);
 
   return prim->GetPrim();
@@ -152,7 +152,7 @@ PrimitiveCPtr OnnxSigmoidParser::Parse(const onnx::GraphProto &onnx_graph, const
 
 PrimitiveCPtr OnnxHardSigmoidParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::Activation>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_activation_type(mindspore::ActivationType::HSIGMOID);
 
   return prim->GetPrim();
@@ -160,7 +160,7 @@ PrimitiveCPtr OnnxHardSigmoidParser::Parse(const onnx::GraphProto &onnx_graph, c
 
 PrimitiveCPtr OnnxSoftPlusParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::Activation>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   prim->set_activation_type(mindspore::ActivationType::SOFTPLUS);
 
   return prim->GetPrim();
@@ -168,14 +168,14 @@ PrimitiveCPtr OnnxSoftPlusParser::Parse(const onnx::GraphProto &onnx_graph, cons
 
 PrimitiveCPtr OnnxSeluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::SeLU>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   return prim->GetPrim();
 }
 
 PrimitiveCPtr OnnxCeluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::CeLU>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "alpha") {

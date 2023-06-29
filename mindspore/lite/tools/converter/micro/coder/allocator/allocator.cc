@@ -17,6 +17,7 @@
 #include "tools/converter/micro/coder/allocator/allocator.h"
 #include <string>
 #include <map>
+#include "tools/converter/micro/coder/log.h"
 #include "tools/converter/micro/coder/allocator/memory_manager.h"
 #include "tools/converter/micro/coder/opcoders/op_coder.h"
 

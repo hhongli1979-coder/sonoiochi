@@ -24,9 +24,9 @@ namespace mindspore {
 namespace lite {
 PrimitiveCPtr CaffeTileParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
   auto prim = std::make_unique<ops::TileFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
-  MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(prim_c != nullptr, nullptr);
 
   const caffe::TileParameter &tile_param = proto.tile_param();
   std::vector<int64_t> dims;
@@ -46,7 +46,7 @@ PrimitiveCPtr CaffeTileParser::Parse(const caffe::LayerParameter &proto, const c
     multiples.push_back(1);
   }
   auto value_ptr = MakeValue(multiples);
-  MS_CHECK_TRUE_RET(value_ptr != nullptr, nullptr);
+  MS_CHECK_TRUE(value_ptr != nullptr, nullptr);
   (void)prim_c->AddAttr("multiples", value_ptr);
 
   return prim->GetPrim();

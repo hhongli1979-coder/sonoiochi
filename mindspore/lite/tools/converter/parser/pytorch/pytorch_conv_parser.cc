@@ -26,9 +26,9 @@ namespace mindspore::lite {
 PrimitiveCPtr PytorchConvParser::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices) {
   MS_ASSERT(torch_node != nullptr && input_indices != nullptr);
   auto prim = std::make_unique<ops::Conv2DFusion>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto bias = torch_node->input(kBiasIndex);
-  MS_CHECK_TRUE_RET(bias != nullptr, nullptr);
+  MS_CHECK_TRUE(bias != nullptr, nullptr);
   // the bias is noneType
   size_t input_size = bias->isCompleteTensor() ? kInputSize2 : kInputSize1;
   input_indices->resize(input_size);
@@ -53,7 +53,7 @@ PrimitiveCPtr PytorchConvParser::Parse(const torch::jit::Node *torch_node, std::
   mindspore::PadMode pad_mode = mindspore::PadMode::PAD;
   prim->set_pad_mode(pad_mode);
   auto prim_c = prim->GetPrim();
-  MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(prim_c != nullptr, nullptr);
   mindspore::Format format = mindspore::Format::NCHW;
   prim_c->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(format));
   bool conv1d = stride.size() == 1;

@@ -28,13 +28,13 @@ constexpr auto kIsLinkWithControlFlow = "link_with_control_flow";
 }  //  namespace
 
 bool ConstFoldWithInferShape::Run(const FuncGraphPtr &func_graph) {
-  MS_CHECK_TRUE_RET(func_graph != nullptr, false);
+  MS_CHECK_TRUE(func_graph != nullptr, false);
   manager_ = Manage(func_graph);
-  MS_CHECK_TRUE_RET(manager_ != nullptr, false);
+  MS_CHECK_TRUE(manager_ != nullptr, false);
   if (const_fold_processor_ == nullptr) {
     const_fold_processor_ = std::make_shared<ConstFoldProcessor>(fmk_type_, train_flag_);
   }
-  MS_CHECK_TRUE_RET(const_fold_processor_ != nullptr, false);
+  MS_CHECK_TRUE(const_fold_processor_ != nullptr, false);
   std::set<FuncGraphPtr> has_visited;
   if (HandleCommonFold(func_graph, &has_visited) != lite::RET_OK) {
     MS_LOG(WARNING) << "do constant fold pass failed,";
@@ -84,7 +84,7 @@ int ConstFoldWithInferShape::HandleCommonFold(const FuncGraphPtr &func_graph, st
 }
 
 bool ConstFoldWithInferShape::CheckCanCommonFold(const CNodePtr &cnode) const {
-  MS_CHECK_TRUE_RET(cnode != nullptr, false);
+  MS_CHECK_TRUE(cnode != nullptr, false);
   if (IsSpecialType(cnode)) {
     return false;
   }
@@ -105,7 +105,7 @@ int ConstFoldWithInferShape::HandleSpecialFold(const FuncGraphPtr &func_graph) {
   }
   if (node_infershape_ == nullptr) {
     node_infershape_ = std::make_shared<NodeInferShape>(fmk_type_, train_flag_);
-    MS_CHECK_TRUE_RET(node_infershape_ != nullptr, lite::RET_ERROR);
+    MS_CHECK_TRUE(node_infershape_ != nullptr, lite::RET_ERROR);
   }
   MS_ASSERT(manager_ != nullptr);
   auto node_list = TopoSort(func_graph->get_return());
@@ -126,10 +126,10 @@ int ConstFoldWithInferShape::HandleSpecialFold(const FuncGraphPtr &func_graph) {
 }
 
 bool ConstFoldWithInferShape::CheckCanSpecialFold(const CNodePtr &cnode) const {
-  MS_CHECK_TRUE_RET(cnode != nullptr, false);
+  MS_CHECK_TRUE(cnode != nullptr, false);
   for (size_t i = 0; i < cnode->size(); ++i) {
     auto input_node = cnode->input(i);
-    MS_CHECK_TRUE_RET(input_node != nullptr, false);
+    MS_CHECK_TRUE(input_node != nullptr, false);
     if (IsValueNode<FuncGraph>(input_node)) {
       return false;
     }
@@ -138,7 +138,7 @@ bool ConstFoldWithInferShape::CheckCanSpecialFold(const CNodePtr &cnode) const {
     }
     auto input_cnode = input_node->cast<CNodePtr>();
     auto input_prim = GetValueNode<PrimitivePtr>(input_cnode->input(0));
-    MS_CHECK_TRUE_RET(input_prim != nullptr, false);
+    MS_CHECK_TRUE(input_prim != nullptr, false);
     bool is_link_with_control_flow = input_prim->GetAttr(kIsLinkWithControlFlow) == nullptr ||
                                      GetValue<bool>(input_prim->GetAttr(kIsLinkWithControlFlow));
     if (is_link_with_control_flow) {
@@ -146,7 +146,7 @@ bool ConstFoldWithInferShape::CheckCanSpecialFold(const CNodePtr &cnode) const {
     }
   }
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  MS_CHECK_TRUE_RET(prim != nullptr, false);
+  MS_CHECK_TRUE(prim != nullptr, false);
   prim->AddAttr(kIsLinkWithControlFlow, MakeValue(false));
   if (IsSpecialType(cnode)) {
     return false;

@@ -68,19 +68,19 @@ FuncGraphPtr CreateFuncGraphFromDataFlow(const void *model_data, size_t data_siz
 
   // Create custom node with the dataFlow graph.
   auto param = func_graph->add_parameter();
-  MS_CHECK_TRUE_RET(param != nullptr, nullptr);
+  MS_CHECK_TRUE(param != nullptr, nullptr);
   param->set_name(kDataFlowGraphName);
   auto type_ptr = TypeIdToType(kNumberTypeUInt8);
-  MS_CHECK_TRUE_RET(type_ptr != nullptr, nullptr);
+  MS_CHECK_TRUE(type_ptr != nullptr, nullptr);
   ShapeVector shape = {static_cast<int64_t>(data_size)};
   auto param_tensor = std::make_shared<tensor::Tensor>(kNumberTypeUInt8, shape);
-  MS_CHECK_TRUE_RET(param_tensor != nullptr, nullptr);
+  MS_CHECK_TRUE(param_tensor != nullptr, nullptr);
   if (param_tensor->Size() != data_size) {
     MS_LOG(ERROR) << "The data size of param value is not equal to the data size: " << data_size;
     return nullptr;
   }
   auto tensor_data = param_tensor->data_c();
-  MS_CHECK_TRUE_RET(tensor_data != nullptr, nullptr);
+  MS_CHECK_TRUE(tensor_data != nullptr, nullptr);
   if (common::huge_memcpy(reinterpret_cast<uint8_t *>(tensor_data), param_tensor->Size(),
                           reinterpret_cast<uint8_t *>(const_cast<void *>(model_data)), data_size) != EOK) {
     MS_LOG(ERROR) << "Memcpy dataflow graph data failed.";
@@ -88,23 +88,23 @@ FuncGraphPtr CreateFuncGraphFromDataFlow(const void *model_data, size_t data_siz
   }
   param->set_default_param(param_tensor);
   auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape);
-  MS_CHECK_TRUE_RET(abstract_tensor != nullptr, nullptr);
+  MS_CHECK_TRUE(abstract_tensor != nullptr, nullptr);
   param->set_abstract(abstract_tensor);
 
   auto custom_prim = std::make_shared<ops::Custom>();
-  MS_CHECK_TRUE_RET(custom_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(custom_prim != nullptr, nullptr);
   custom_prim->set_type(kDataFlowGraphType);
   auto custom_prim_c = custom_prim->GetPrim();
-  MS_CHECK_TRUE_RET(custom_prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(custom_prim_c != nullptr, nullptr);
   CNodePtr custom_cnode = func_graph->NewCNode(custom_prim_c, {param});
-  MS_CHECK_TRUE_RET(custom_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(custom_cnode != nullptr, nullptr);
   custom_cnode->set_fullname_with_scope("Custom_" + std::string(kDataFlowGraphName));
   auto return_prim = std::make_shared<ops::Return>();
-  MS_CHECK_TRUE_RET(custom_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(custom_prim != nullptr, nullptr);
   auto return_prim_c = return_prim->GetPrim();
-  MS_CHECK_TRUE_RET(return_prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(return_prim_c != nullptr, nullptr);
   auto return_cnode = func_graph->NewCNode(return_prim_c, {custom_cnode});
-  MS_CHECK_TRUE_RET(return_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(return_cnode != nullptr, nullptr);
   return_cnode->set_fullname_with_scope("Return");
   func_graph->set_return(return_cnode);
   return func_graph;

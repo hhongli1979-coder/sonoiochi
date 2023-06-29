@@ -218,7 +218,7 @@ class MS_API LiteModel : public Model {
         MS_LOG(ERROR) << i << "the tensor in metagraph is nullptr";
         return false;
       }
-      MS_CHECK_TRUE_RET(tensor->format() >= schema::Format_MIN && tensor->format() <= schema::Format_MAX, false);
+      MS_CHECK_TRUE(tensor->format() >= schema::Format_MIN && tensor->format() <= schema::Format_MAX, false);
       this->graph_.all_tensors_.push_back(const_cast<mindspore::schema::Tensor *>(tensor));
     }
     return true;

@@ -27,11 +27,11 @@
 namespace mindspore::opt {
 const BaseRef MulActivationFusion::DefinePattern() const {
   auto is_act = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimActivation>);
-  MS_CHECK_TRUE_RET(is_act != nullptr, {});
+  MS_CHECK_TRUE(is_act != nullptr, {});
   auto is_concat = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_concat != nullptr, {});
+  MS_CHECK_TRUE(is_concat != nullptr, {});
   auto is_seq_var = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var != nullptr, {});
+  MS_CHECK_TRUE(is_seq_var != nullptr, {});
   VectorRef pattern_ref = VectorRef({is_act, is_concat, is_seq_var});
   return pattern_ref;
 }
@@ -47,9 +47,9 @@ const AnfNodePtr MulActivationFusion::Process(const FuncGraphPtr &func_graph, co
     return nullptr;
   }
   auto act_cnode = node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(act_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(act_cnode != nullptr, nullptr);
   auto act_prim = ops::GetOperator<ops::Activation>(act_cnode->input(0));
-  MS_CHECK_TRUE_RET(act_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(act_prim != nullptr, nullptr);
   if (IsQuantParameterNode(act_prim->GetPrim())) {
     MS_LOG(INFO) << "node is a quant-node";
     return nullptr;
@@ -59,15 +59,15 @@ const AnfNodePtr MulActivationFusion::Process(const FuncGraphPtr &func_graph, co
     return nullptr;
   }
   auto mul_node = act_cnode->input(1);
-  MS_CHECK_TRUE_RET(mul_node != nullptr, nullptr);
+  MS_CHECK_TRUE(mul_node != nullptr, nullptr);
   auto mul_cnode = mul_node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(mul_cnode != nullptr, nullptr);
+  MS_CHECK_TRUE(mul_cnode != nullptr, nullptr);
   if (IsMultiOutputTensors(func_graph, mul_cnode)) {
     MS_LOG(INFO) << "mul has multiple out-nodes";
     return nullptr;
   }
   auto mul_prim = ops::GetOperator<ops::MulFusion>(mul_cnode->input(0));
-  MS_CHECK_TRUE_RET(mul_prim != nullptr, nullptr);
+  MS_CHECK_TRUE(mul_prim != nullptr, nullptr);
   if (IsQuantParameterNode(mul_prim->GetPrim())) {
     MS_LOG(INFO) << "node is a quant-node";
     return nullptr;
@@ -80,7 +80,7 @@ const AnfNodePtr MulActivationFusion::Process(const FuncGraphPtr &func_graph, co
 
   // delete activation node
   auto manager = func_graph->manager();
-  MS_CHECK_TRUE_RET(manager != nullptr, nullptr);
+  MS_CHECK_TRUE(manager != nullptr, nullptr);
   (void)manager->Replace(act_cnode, mul_node);
   return nullptr;
 }

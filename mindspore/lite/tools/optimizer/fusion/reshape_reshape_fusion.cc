@@ -29,16 +29,16 @@ const auto &p1 = std::placeholders::_1;
 
 const BaseRef ReshapeReshapeFusion::DefinePattern() const {
   reshape_input_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(reshape_input_ != nullptr, {});
+  MS_CHECK_TRUE(reshape_input_ != nullptr, {});
   reshape_shape_ = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(reshape_shape_ != nullptr, {});
+  MS_CHECK_TRUE(reshape_shape_ != nullptr, {});
   auto is_reshape1 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReshape));
-  MS_CHECK_TRUE_RET(is_reshape1 != nullptr, {});
+  MS_CHECK_TRUE(is_reshape1 != nullptr, {});
   auto is_param = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_param != nullptr, {});
+  MS_CHECK_TRUE(is_param != nullptr, {});
   auto reshape1 = VectorRef({is_reshape1, reshape_input_, is_param});
   auto is_reshape2 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReshape));
-  MS_CHECK_TRUE_RET(is_reshape2 != nullptr, {});
+  MS_CHECK_TRUE(is_reshape2 != nullptr, {});
   return VectorRef({is_reshape2, reshape1, reshape_shape_});
 }
 
@@ -53,9 +53,9 @@ const AnfNodePtr ReshapeReshapeFusion::Process(const FuncGraphPtr &func_graph, c
     return nullptr;
   }
   auto reshape_prim_c = reshape_prim->GetPrim();
-  MS_CHECK_TRUE_RET(reshape_prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(reshape_prim_c != nullptr, nullptr);
   auto value_node = NewValueNode(reshape_prim_c);
-  MS_CHECK_TRUE_RET(value_node != nullptr, nullptr);
+  MS_CHECK_TRUE(value_node != nullptr, nullptr);
   auto input = utils::cast<AnfNodePtr>((*equiv)[reshape_input_]);
   auto shape = utils::cast<AnfNodePtr>((*equiv)[reshape_shape_]);
   if (input == nullptr || shape == nullptr) {

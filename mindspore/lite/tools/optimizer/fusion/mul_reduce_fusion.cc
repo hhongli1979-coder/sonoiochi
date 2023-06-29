@@ -475,14 +475,14 @@ bool MulReduceFusion::CheckConcatOp(const FuncGraphPtr &func_graph, const CNodeP
     }
   }
   auto concat_prim = GetCNodePrimitive(cnode);
-  MS_CHECK_TRUE_RET(concat_prim != nullptr, false);
+  MS_CHECK_TRUE(concat_prim != nullptr, false);
   concat_axis_ = concat_prim->GetAttr(ops::kAxis) == nullptr
                    ? 0
                    : static_cast<int>(GetValue<int64_t>(concat_prim->GetAttr(ops::kAxis)));
   axis = axis < 0 ? axis + out_dims + 1 : axis;
-  MS_CHECK_TRUE_RET(axis >= 0 && axis <= out_dims, false);
+  MS_CHECK_TRUE(axis >= 0 && axis <= out_dims, false);
   concat_axis_ = concat_axis_ < 0 ? concat_axis_ + out_dims : concat_axis_;
-  MS_CHECK_TRUE_RET(concat_axis_ >= 0 && concat_axis_ < out_dims, false);
+  MS_CHECK_TRUE(concat_axis_ >= 0 && concat_axis_ < out_dims, false);
   if (concat_axis_ >= axis) {
     ++concat_axis_;
   }

@@ -45,7 +45,7 @@ static void ReleaseParam(AffineParameter *affine, MatMulParameter *matmul) {
 }
 
 OpParameter *PopulateAffineParameter(const void *prim) {
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_Affine();
   if (value == nullptr) {

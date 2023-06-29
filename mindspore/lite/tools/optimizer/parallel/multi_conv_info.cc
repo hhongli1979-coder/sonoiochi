@@ -69,7 +69,7 @@ bool MultiConvSplit::CheckSplitValid() {
     MS_ASSERT(conv_cnode != nullptr);
     auto conv_prim = ops::GetOperator<ops::Conv2DFusion>(conv_cnode->input(kAnfPrimitiveIndex));
     MS_ASSERT(conv_prim != nullptr);
-    MS_CHECK_TRUE_RET(conv_prim->GetAttr(ops::kPadMode) != nullptr, false);
+    MS_CHECK_TRUE(conv_prim->GetAttr(ops::kPadMode) != nullptr, false);
     if (conv_prim->get_pad_mode() != SAME) {
       return false;
     }
@@ -94,7 +94,7 @@ bool MultiConvSplit::CheckSplitValid() {
   if (ori_front_conv_input_iter == ori_graph_input_shape.end()) {
     return false;
   }
-  MS_CHECK_TRUE_RET(total_block_count != 0, false);
+  MS_CHECK_TRUE(total_block_count != 0, false);
   int64_t split_axis_value_0 = UP_DIV(split_info_.ori_split_axis_value * visited_block, total_block_count);
   if (split_axis_value_0 > split_info_.ori_split_axis_value) {
     return false;
@@ -123,7 +123,7 @@ int MultiConvSplit::GetMultiConvNodes(const AnfNodePtr &conv_node) {
     auto curr_node = conv_nodes_[index];
     MS_ASSERT(curr_node != nullptr);
     auto curr_cnode = curr_node->cast<CNodePtr>();
-    MS_CHECK_TRUE_RET(curr_cnode != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(curr_cnode != nullptr, RET_ERROR);
     auto tmp_node = curr_cnode->input(1);
     if (!IsConv2D(tmp_node)) {
       break;
@@ -170,7 +170,7 @@ AnfNodePtr MultiConvSplit::MultiConvNHSplit(const AnfNodePtr &node) {
   }
   // Create concate node
   auto concat_node = CreateOutputsOfConcat(func_graph_, node, split_outputs, split_info_, conv_cnode_name);
-  MS_CHECK_TRUE_RET(concat_node != nullptr, nullptr);
+  MS_CHECK_TRUE(concat_node != nullptr, nullptr);
   split_outputs.clear();
   return concat_node;
 }

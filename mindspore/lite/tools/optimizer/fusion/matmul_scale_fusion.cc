@@ -34,7 +34,7 @@ PrimitiveCPtr MatMulScaleFusion::BuildNewPrimitive(const CNodePtr &, const CNode
   auto prim = prev_cnode->input(0);
   MS_CHECK_TRUE_MSG(prim != nullptr, nullptr, "failed to create matmul primitive");
   auto matmul_primc = GetValueNode<PrimitiveCPtr>(prim);
-  MS_CHECK_TRUE_RET(matmul_primc != nullptr, nullptr);
+  MS_CHECK_TRUE(matmul_primc != nullptr, nullptr);
 
   return matmul_primc;
 }
@@ -55,7 +55,7 @@ int MatMulScaleFusion::CalNewScaleImpl(float *curr_weight_data, std::vector<int6
                                        float *prev_weight_data, const AnfNodePtr &prim) const {
   auto matmul_prim = ops::GetOperator<ops::MatMul>(prim);
   auto trans_attr = matmul_prim->GetAttr(ops::kTransposeB);
-  MS_CHECK_TRUE_RET(trans_attr != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(trans_attr != nullptr, RET_ERROR);
   bool transpose_b = matmul_prim->get_transpose_b();
 
   int64_t bacth_size = 1;
@@ -99,7 +99,7 @@ bool MatMulScaleFusion::CheckPrevCnodeProper(const CNodePtr &prev_cnode) const {
   }
 
   auto matmul_primc = GetValueNode<PrimitiveCPtr>(prev_cnode->input(0));  // previous fc primitive
-  MS_CHECK_TRUE_RET(matmul_primc != nullptr, false);
+  MS_CHECK_TRUE(matmul_primc != nullptr, false);
   if (IsQuantParameterNode(matmul_primc)) {
     MS_LOG(INFO) << prev_cnode->fullname_with_scope() << "is quant node";
     return false;
@@ -110,13 +110,13 @@ bool MatMulScaleFusion::CheckPrevCnodeProper(const CNodePtr &prev_cnode) const {
 
 const BaseRef MatMulScaleFusion::DefinePattern() const {
   auto is_fc = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMatMulFusion>);
-  MS_CHECK_TRUE_RET(is_fc != nullptr, {});
+  MS_CHECK_TRUE(is_fc != nullptr, {});
   auto is_scale = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimScaleFusion>);
-  MS_CHECK_TRUE_RET(is_scale != nullptr, {});
+  MS_CHECK_TRUE(is_scale != nullptr, {});
   auto is_param = std::make_shared<CondVar>(IsParamNode);
-  MS_CHECK_TRUE_RET(is_param != nullptr, {});
+  MS_CHECK_TRUE(is_param != nullptr, {});
   auto is_seq_var = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var != nullptr, {});
+  MS_CHECK_TRUE(is_seq_var != nullptr, {});
   return VectorRef({is_scale, is_fc, is_param, is_seq_var});
 }
 }  // namespace mindspore::opt

@@ -31,24 +31,24 @@ constexpr auto kNameTileInputNum = 3;
 }  // namespace
 
 STATUS TileFusionMapper::Mapper(const CNodePtr &cnode) {
-  MS_CHECK_TRUE_RET(cnode != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(cnode != nullptr, RET_ERROR);
   if (cnode->size() != kNameTileInputNum) {
     MS_LOG(ERROR) << "The input size of tile must be " << kNameTileInputNum
                   << ", while the real size is: " << cnode->size();
     return RET_ERROR;
   }
   auto repeats_input = cnode->input(kNameTileInputNum - 1);
-  MS_CHECK_TRUE_RET(repeats_input != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(repeats_input != nullptr, RET_ERROR);
   if (utils::isa<ParameterPtr>(repeats_input)) {
     MS_LOG(WARNING) << "The repeats node is not parameter.";
     ParameterPtr repeats_param = repeats_input->cast<ParameterPtr>();
-    MS_CHECK_TRUE_RET(repeats_param != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(repeats_param != nullptr, RET_ERROR);
     auto data = acl::GetIntParameterData(repeats_param);
     std::vector<int64_t> multiples;
     std::transform(data.begin(), data.end(), std::back_inserter(multiples),
                    [](int32_t x) -> int64_t { return static_cast<int64_t>(x); });
     ValueNodePtr value_node = NewValueNode<std::vector<int64_t>>(multiples);
-    MS_CHECK_TRUE_RET(value_node != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(value_node != nullptr, RET_ERROR);
     std::vector<int64_t> shape_vec_shape = {static_cast<int64_t>(multiples.size())};
     auto abstract = std::make_shared<abstract::AbstractTensor>(kInt64, shape_vec_shape);
     value_node->set_abstract(abstract);

@@ -25,8 +25,8 @@ using mindspore::schema::PrimitiveType_Unstack;
 
 namespace mindspore::kernel {
 int UnstackCPUKernel::Prepare() {
-  MS_CHECK_TRUE_RET(in_tensors_.size() == 1, RET_ERROR);
-  MS_CHECK_TRUE_RET(out_tensors_.size() >= 1, RET_ERROR);
+  MS_CHECK_TRUE(in_tensors_.size() == 1, RET_ERROR);
+  MS_CHECK_TRUE(out_tensors_.size() >= 1, RET_ERROR);
   CHECK_NULL_RETURN(in_tensors_.front());
   CHECK_NULL_RETURN(out_tensors_.front());
   CHECK_NULL_RETURN(op_parameter_);

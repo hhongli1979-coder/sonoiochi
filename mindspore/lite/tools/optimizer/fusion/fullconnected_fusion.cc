@@ -53,24 +53,24 @@ void Segmm(bool transb, T *A, T *B, T *bias, T *C, int M, int N, int K) {
 
 int CalNewCnodeScale(const AnfNodePtr &curr_weight_node, const AnfNodePtr &prev_weight_node) {
   std::shared_ptr<tensor::Tensor> curr_weight_tensor = GetTensorInfo(curr_weight_node);
-  MS_CHECK_TRUE_RET(curr_weight_tensor != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(curr_weight_tensor != nullptr, RET_ERROR);
   if (curr_weight_tensor->data_type() != kNumberTypeFloat32) {
     MS_LOG(INFO) << "only support float32 data type";
     return RET_ERROR;
   }
   std::vector<int64_t> curr_tensor_shape = curr_weight_tensor->shape();
   auto curr_weight_data = reinterpret_cast<float *>(curr_weight_tensor->data_c());
-  MS_CHECK_TRUE_RET(curr_weight_data != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(curr_weight_data != nullptr, RET_ERROR);
 
   std::shared_ptr<tensor::Tensor> prev_weight_tensor = GetTensorInfo(prev_weight_node);
-  MS_CHECK_TRUE_RET(prev_weight_tensor != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prev_weight_tensor != nullptr, RET_ERROR);
   if (prev_weight_tensor->data_type() != kNumberTypeFloat32) {
     MS_LOG(INFO) << "only support float32 data type";
     return RET_ERROR;
   }
   std::vector<int64_t> prev_tensor_shape = prev_weight_tensor->shape();
   auto prev_weight_data = reinterpret_cast<float *>(prev_weight_tensor->data_c());
-  MS_CHECK_TRUE_RET(prev_weight_data != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prev_weight_data != nullptr, RET_ERROR);
 
   if (curr_tensor_shape.size() != kFcParameterDims || prev_tensor_shape.size() != kFcParameterDims ||
       curr_tensor_shape[1] != prev_tensor_shape[0]) {
@@ -115,26 +115,26 @@ int CalNewCnodeScale(const AnfNodePtr &curr_weight_node, const AnfNodePtr &prev_
 
 int CalNewCnodeBias(const FuncGraphPtr &func_graph, const CNodePtr &curr_cnode, const AnfNodePtr &prev_bias_node) {
   std::shared_ptr<tensor::Tensor> prev_bias_tensor = GetTensorInfo(prev_bias_node);
-  MS_CHECK_TRUE_RET(prev_bias_tensor != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prev_bias_tensor != nullptr, RET_ERROR);
   if (prev_bias_tensor->data_type() != kNumberTypeFloat32) {
     MS_LOG(INFO) << "only support float32 data type";
     return RET_ERROR;
   }
   std::vector<int64_t> prev_bias_shape = prev_bias_tensor->shape();
-  MS_CHECK_TRUE_RET(prev_bias_shape.size() > 0, RET_ERROR);
+  MS_CHECK_TRUE(prev_bias_shape.size() > 0, RET_ERROR);
   auto prev_bias_data = reinterpret_cast<float *>(prev_bias_tensor->data_c());
-  MS_CHECK_TRUE_RET(prev_bias_data != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(prev_bias_data != nullptr, RET_ERROR);
 
   AnfNodePtr curr_weight_node = curr_cnode->input(kInputIndexTwo);
   std::shared_ptr<tensor::Tensor> curr_weight_tensor = GetTensorInfo(curr_weight_node);
-  MS_CHECK_TRUE_RET(curr_weight_tensor != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(curr_weight_tensor != nullptr, RET_ERROR);
   if (curr_weight_tensor->data_type() != kNumberTypeFloat32) {
     MS_LOG(INFO) << "only support float32 data type";
     return RET_ERROR;
   }
   std::vector<int64_t> curr_weight_shape = curr_weight_tensor->shape();
   auto curr_weight_data = reinterpret_cast<float *>(curr_weight_tensor->data_c());
-  MS_CHECK_TRUE_RET(curr_weight_data != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(curr_weight_data != nullptr, RET_ERROR);
 
   AnfNodePtr curr_bias_node = nullptr;
   if (curr_cnode->size() > kInputIndexThree) {
@@ -143,14 +143,14 @@ int CalNewCnodeBias(const FuncGraphPtr &func_graph, const CNodePtr &curr_cnode, 
   float *curr_bias_data = nullptr;
   if (curr_bias_node != nullptr) {
     std::shared_ptr<tensor::Tensor> curr_bias_tensor = GetTensorInfo(curr_bias_node);
-    MS_CHECK_TRUE_RET(curr_bias_tensor != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(curr_bias_tensor != nullptr, RET_ERROR);
     if (curr_bias_tensor->data_type() != kNumberTypeFloat32) {
       MS_LOG(INFO) << "only support float32 data type";
       return RET_ERROR;
     }
     std::vector<int64_t> curr_bias_shape = curr_bias_tensor->shape();
     curr_bias_data = reinterpret_cast<float *>(curr_bias_tensor->data_c());
-    MS_CHECK_TRUE_RET(curr_bias_data != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(curr_bias_data != nullptr, RET_ERROR);
     if (curr_bias_shape[0] != curr_weight_shape[0]) {
       MS_LOG(ERROR) << "weight with bias shape of fullconnected node don't match.";
       return RET_ERROR;
@@ -161,13 +161,13 @@ int CalNewCnodeBias(const FuncGraphPtr &func_graph, const CNodePtr &curr_cnode, 
     auto new_bias_node = func_graph->add_parameter();
     std::vector<int64_t> shape_vector(curr_weight_shape[0]);
     auto tensor_info = lite::CreateTensorInfo(nullptr, 0, shape_vector, prev_bias_tensor->data_type());
-    MS_CHECK_TRUE_RET(tensor_info != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(tensor_info != nullptr, RET_ERROR);
     curr_bias_data = reinterpret_cast<float *>(tensor_info->data_c());
-    MS_CHECK_TRUE_RET(
+    MS_CHECK_TRUE(
       memset_s(curr_bias_data, curr_weight_shape[0] * sizeof(float), 0, curr_weight_shape[0] * sizeof(float)) == EOK,
       RET_ERROR);
     auto status = lite::InitParameterFromTensorInfo(new_bias_node, tensor_info);
-    MS_CHECK_TRUE_RET(status != RET_OK, RET_ERROR);
+    MS_CHECK_TRUE(status != RET_OK, RET_ERROR);
     auto manager = func_graph->manager();
     manager->AddEdge(curr_cnode, new_bias_node);
   }
@@ -180,10 +180,10 @@ int CalNewCnodeBias(const FuncGraphPtr &func_graph, const CNodePtr &curr_cnode, 
 }
 
 bool IsPrimitiveProper(const CNodePtr &curr_fc_cnode, const CNodePtr &prev_fc_cnode) {
-  MS_CHECK_TRUE_RET(curr_fc_cnode != nullptr, false);
-  MS_CHECK_TRUE_RET(prev_fc_cnode != nullptr, false);
+  MS_CHECK_TRUE(curr_fc_cnode != nullptr, false);
+  MS_CHECK_TRUE(prev_fc_cnode != nullptr, false);
   auto prev_primc = GetValueNode<PrimitiveCPtr>(prev_fc_cnode->input(0));  // previous fc primitive
-  MS_CHECK_TRUE_RET(prev_primc != nullptr, false);
+  MS_CHECK_TRUE(prev_primc != nullptr, false);
   if (IsQuantParameterNode(prev_primc)) {
     MS_LOG(INFO) << prev_fc_cnode->fullname_with_scope() << "is quant node";
     return false;
@@ -209,7 +209,7 @@ bool IsPrimitiveProper(const CNodePtr &curr_fc_cnode, const CNodePtr &prev_fc_cn
   }
 
   auto curr_primc = GetValueNode<PrimitiveCPtr>(curr_fc_cnode->input(0));  // previous fc primitive
-  MS_CHECK_TRUE_RET(curr_primc != nullptr, false);
+  MS_CHECK_TRUE(curr_primc != nullptr, false);
   if (IsQuantParameterNode(curr_primc)) {
     MS_LOG(INFO) << curr_fc_cnode->fullname_with_scope() << "is quant node";
     return false;
@@ -227,11 +227,11 @@ bool IsPrimitiveProper(const CNodePtr &curr_fc_cnode, const CNodePtr &prev_fc_cn
 
 const BaseRef FullConnectedFusion::DefinePattern() const {
   auto is_fc1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimFullConnection>);
-  MS_CHECK_TRUE_RET(is_fc1 != nullptr, {});
+  MS_CHECK_TRUE(is_fc1 != nullptr, {});
   auto is_fc2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimFullConnection>);
-  MS_CHECK_TRUE_RET(is_fc2 != nullptr, {});
+  MS_CHECK_TRUE(is_fc2 != nullptr, {});
   auto is_seq_var = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var != nullptr, {});
+  MS_CHECK_TRUE(is_seq_var != nullptr, {});
   return VectorRef({is_fc1, is_fc2, is_seq_var});
 }
 

@@ -195,7 +195,7 @@ api::FuncGraphPtr TfliteModelParser::Parse(const converter::ConverterParameters 
   }
 
   auto func_graph = ConvertGraph(res_graph_);
-  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
+  MS_CHECK_TRUE(func_graph != nullptr, nullptr);
   if ((status = CommonAnfAdjust(func_graph)) != RET_OK) {
     MS_LOG(ERROR) << "AdjustForAnf failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
@@ -210,7 +210,7 @@ api::FuncGraphPtr TfliteModelParser::Parse(const converter::ConverterParameters 
     return nullptr;
   }
   auto unify_format = std::make_shared<UnifyFormatToNHWC>(kFmkTypeTflite, false, flag.save_type);
-  MS_CHECK_TRUE_RET(unify_format != nullptr, nullptr);
+  MS_CHECK_TRUE(unify_format != nullptr, nullptr);
   if (!unify_format->Run(func_graph)) {
     MS_LOG(ERROR) << "Run insert transpose failed.";
     return nullptr;
@@ -226,12 +226,12 @@ STATUS TfliteModelParser::ConvertTfliteGraph() {
     const auto subgraph_name = tflite_subgraph->name;
     // build function graph
     FuncGraphPtr func_graph = std::make_shared<FuncGraph>();
-    MS_CHECK_TRUE_RET(func_graph != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(func_graph != nullptr, RET_ERROR);
     auto type_value = MakeValue(static_cast<int>(converter::kFmkTypeTflite));
-    MS_CHECK_TRUE_RET(type_value != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(type_value != nullptr, RET_ERROR);
     func_graph->set_attr("fmk", type_value);
     auto attr_value = MakeValue(subgraph_name);
-    MS_CHECK_TRUE_RET(attr_value != nullptr, RET_ERROR);
+    MS_CHECK_TRUE(attr_value != nullptr, RET_ERROR);
     func_graph->set_attr("graph_name", attr_value);
 
     auto status = ConvertGraphInputs(tflite_subgraph, func_graph, &anf_node_map);
@@ -453,7 +453,7 @@ STATUS TfliteModelParser::ConvertOpQuantParams(const std::unique_ptr<tflite::Ope
       }
       input_idx += tflite_subgraph->tensors.size();
     }
-    MS_CHECK_TRUE_RET(static_cast<size_t>(input_idx) < tflite_subgraph->tensors.size(), RET_ERROR);
+    MS_CHECK_TRUE(static_cast<size_t>(input_idx) < tflite_subgraph->tensors.size(), RET_ERROR);
     const auto &input_tensor = tflite_subgraph->tensors[input_idx];
     MS_CHECK_TRUE_MSG(input_tensor != nullptr, RET_NULL_PTR, "input_tensor is nullptr.");
     std::vector<schema::QuantParamT> quant_params;
@@ -474,7 +474,7 @@ STATUS TfliteModelParser::ConvertOpQuantParams(const std::unique_ptr<tflite::Ope
       }
       output_idx += tflite_subgraph->tensors.size();
     }
-    MS_CHECK_TRUE_RET(static_cast<size_t>(output_idx) < tflite_subgraph->tensors.size(), RET_ERROR);
+    MS_CHECK_TRUE(static_cast<size_t>(output_idx) < tflite_subgraph->tensors.size(), RET_ERROR);
     const auto &output_tensor = tflite_subgraph->tensors.at(output_idx);
     MS_CHECK_TRUE_MSG(output_tensor != nullptr, RET_NULL_PTR, "output_tensor is nullptr.");
     std::vector<schema::QuantParamT> quant_params;
@@ -546,7 +546,7 @@ STATUS TfliteModelParser::ConvertGraphOutputs(const std::unique_ptr<tflite::SubG
   if (tflite_subgraph->outputs.size() > 1) {
     for (auto output_node : tflite_subgraph->outputs) {
       auto output_idx = output_node < 0 ? output_node + tflite_subgraph->tensors.size() : output_node;
-      MS_CHECK_TRUE_RET(anf_node_map->find(output_idx) != anf_node_map->end(), RET_NOT_FIND_OP);
+      MS_CHECK_TRUE(anf_node_map->find(output_idx) != anf_node_map->end(), RET_NOT_FIND_OP);
       auto cnode = anf_node_map->at(output_idx);
       if (cnode == nullptr) {
         MS_LOG(ERROR) << "Can't find input node.";
@@ -598,7 +598,7 @@ STATUS TfliteModelParser::ConvertGraphOutputs(const std::unique_ptr<tflite::SubG
     auto value_node = NewValueNode(return_prim_c);
     MSLITE_CHECK_PTR(value_node);
     std::vector<AnfNodePtr> op_inputs{value_node};
-    MS_CHECK_TRUE_RET(anf_node_map->find(output_idx) != anf_node_map->end(), RET_NOT_FIND_OP);
+    MS_CHECK_TRUE(anf_node_map->find(output_idx) != anf_node_map->end(), RET_NOT_FIND_OP);
     auto cnode = anf_node_map->at(output_idx);
     if (cnode == nullptr) {
       MS_LOG(ERROR) << "Can't find input node.";
@@ -663,9 +663,9 @@ STATUS TfliteModelParser::ControlFlowNodePostProcess() {
     return RET_OK;
   }
   auto func_graph = ConvertGraph(res_graph_);
-  MS_CHECK_TRUE_RET(func_graph != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(func_graph != nullptr, RET_ERROR);
   static auto root_func_manager = Manage(func_graph);
-  MS_CHECK_TRUE_RET(root_func_manager != nullptr, RET_ERROR);
+  MS_CHECK_TRUE(root_func_manager != nullptr, RET_ERROR);
   for (auto &node_vs_graph : control_flow_map_) {
     auto control_flow_node = node_vs_graph.first;
     auto sub_graphs = node_vs_graph.second;

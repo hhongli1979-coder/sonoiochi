@@ -259,9 +259,9 @@ int MatMulInferShape(const CNodePtr &cnode, const std::vector<ShapeVector> &in_s
   bool a_trans = prim->GetAttr(ops::kTransposeA) && GetValue<bool>(prim->GetAttr(ops::kTransposeA));
   bool b_trnas = prim->GetAttr(ops::kTransposeB) && GetValue<bool>(prim->GetAttr(ops::kTransposeB));
   const auto &a_shape = in_shapes.front();
-  MS_CHECK_TRUE_RET(a_shape.size() >= kInputSizeTwo, lite::RET_NOT_SUPPORT);
+  MS_CHECK_TRUE(a_shape.size() >= kInputSizeTwo, lite::RET_NOT_SUPPORT);
   const auto &b_shape = in_shapes[1];
-  MS_CHECK_TRUE_RET(b_shape.size() >= kInputSizeTwo, lite::RET_NOT_SUPPORT);
+  MS_CHECK_TRUE(b_shape.size() >= kInputSizeTwo, lite::RET_NOT_SUPPORT);
   size_t a_rank = a_shape.size();
   size_t b_rank = b_shape.size();
   size_t out_rank = std::max(a_rank, b_rank);
@@ -606,19 +606,19 @@ int CheckStridedSlice(const CNodePtr &cnode, int64_t in_rank, lite::DataInfo *be
     MS_LOG(ERROR) << "Fetch StridedSlice's begins failed.";
     return lite::RET_ERROR;
   }
-  MS_CHECK_TRUE_RET(begins->shape_.size() == C1NUM && begins->shape_.front() <= in_rank && BasicCond(*begins),
-                    lite::RET_NOT_SUPPORT);
+  MS_CHECK_TRUE(begins->shape_.size() == C1NUM && begins->shape_.front() <= in_rank && BasicCond(*begins),
+                lite::RET_NOT_SUPPORT);
   if (lite::FetchConstData(cnode, C3NUM, converter::kFmkTypeMs, ends, false) != lite::RET_OK) {
     MS_LOG(ERROR) << "Fetch StridedSlice's ends failed.";
     return lite::RET_ERROR;
   }
-  MS_CHECK_TRUE_RET(ends->shape_ == begins->shape_ && BasicCond(*ends), lite::RET_NOT_SUPPORT);
+  MS_CHECK_TRUE(ends->shape_ == begins->shape_ && BasicCond(*ends), lite::RET_NOT_SUPPORT);
   lite::DataInfo strides;
   if (lite::FetchConstData(cnode, C4NUM, converter::kFmkTypeMs, &strides, false) != lite::RET_OK) {
     MS_LOG(ERROR) << "Fetch StridedSlice's strides failed.";
     return lite::RET_ERROR;
   }
-  MS_CHECK_TRUE_RET(strides.shape_ == begins->shape_ && BasicCond(strides), lite::RET_NOT_SUPPORT);
+  MS_CHECK_TRUE(strides.shape_ == begins->shape_ && BasicCond(strides), lite::RET_NOT_SUPPORT);
   for (int i = 0; i < strides.shape_.front(); ++i) {
     if (static_cast<int *>(strides.data_ptr_)[i] != 1) {
       return lite::RET_NOT_SUPPORT;

@@ -197,17 +197,17 @@ bool TfliteInputsAdjust::Run(const FuncGraphPtr &graph) {
         return false;
       }
       auto manager = Manage(graph, true);
-      MS_CHECK_TRUE_RET(manager != nullptr, false);
+      MS_CHECK_TRUE(manager != nullptr, false);
       // Remove constant inputs that has been converted to an attribute: axis for split and split_num/axis for splitv.
       for (int idx = THIRD_INPUT; idx < static_cast<int>(cnode->inputs().size()); idx++) {
         auto umanod = NewValueNode(std::make_shared<UMonad>());
-        MS_CHECK_TRUE_RET(umanod != nullptr, false);
+        MS_CHECK_TRUE(umanod != nullptr, false);
         manager->SetEdge(cnode, idx, umanod);
       }
       continue;
     }
     auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
-    MS_CHECK_TRUE_RET(primitive != nullptr, false);
+    MS_CHECK_TRUE(primitive != nullptr, false);
     if (lite::IsContain(single_input_ops, primitive->name()) || CheckResize(cnode)) {
       if (ReorderCnodeInputs(cnode.get(), {1}) != lite::RET_OK) {
         MS_LOG(ERROR) << "Reorder single input failed";

@@ -23,9 +23,9 @@ namespace mindspore {
 namespace lite {
 PrimitiveCPtr CaffeReshapeParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
   auto prim = std::make_unique<ops::Reshape>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
-  MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+  MS_CHECK_TRUE(prim_c != nullptr, nullptr);
   const caffe::ReshapeParameter &reshapeParam = proto.reshape_param();
   if (!reshapeParam.has_shape()) {
     MS_LOG(ERROR) << "Reshape has no shape info, ret fail";
@@ -37,7 +37,7 @@ PrimitiveCPtr CaffeReshapeParser::Parse(const caffe::LayerParameter &proto, cons
     shape.push_back(blob_shape.dim(i));
   }
   auto value_ptr = MakeValue(shape);
-  MS_CHECK_TRUE_RET(value_ptr != nullptr, nullptr);
+  MS_CHECK_TRUE(value_ptr != nullptr, nullptr);
   (void)prim_c->AddAttr("shape", value_ptr);
 
   return prim->GetPrim();

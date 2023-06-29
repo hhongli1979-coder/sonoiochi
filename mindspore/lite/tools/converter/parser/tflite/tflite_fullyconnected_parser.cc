@@ -26,7 +26,7 @@ PrimitiveCPtr TfliteFullyConnectedParser::Parse(const std::unique_ptr<tflite::Op
                                                 const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto prim = std::make_unique<ops::FullConnection>();
-  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  MS_CHECK_TRUE(prim != nullptr, nullptr);
 
   prim->set_axis(1);
   prim->set_use_axis(false);

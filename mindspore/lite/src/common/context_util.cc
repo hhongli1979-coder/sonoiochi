@@ -40,7 +40,7 @@ std::shared_ptr<mindspore::CPUDeviceInfo> CPUDeviceInfoFromCPUDeviceContext(cons
     return nullptr;
   }
   auto cpu_info = std::make_shared<mindspore::CPUDeviceInfo>();
-  MS_CHECK_TRUE_RET(cpu_info != nullptr, nullptr);
+  MS_CHECK_TRUE(cpu_info != nullptr, nullptr);
   cpu_info->SetEnableFP16(cpu_context.device_info_.cpu_device_info_.enable_float16_);
   PassBasicProperties(cpu_info, cpu_context);
   return cpu_info;
@@ -52,7 +52,7 @@ std::shared_ptr<mindspore::GPUDeviceInfo> GPUDeviceInfoFromGPUDeviceContext(cons
     return nullptr;
   }
   auto gpu_info = std::make_shared<mindspore::GPUDeviceInfo>();
-  MS_CHECK_TRUE_RET(gpu_info != nullptr, nullptr);
+  MS_CHECK_TRUE(gpu_info != nullptr, nullptr);
   gpu_info->SetEnableFP16(gpu_context.device_info_.gpu_device_info_.enable_float16_);
   gpu_info->SetDeviceID(gpu_context.device_info_.gpu_device_info_.gpu_device_id_);
   PassBasicProperties(gpu_info, gpu_context);
@@ -66,7 +66,7 @@ std::shared_ptr<mindspore::KirinNPUDeviceInfo> NPUDeviceInfoFromNPUDeviceContext
     return nullptr;
   }
   auto npu_info = std::make_shared<mindspore::KirinNPUDeviceInfo>();
-  MS_CHECK_TRUE_RET(npu_info != nullptr, nullptr);
+  MS_CHECK_TRUE(npu_info != nullptr, nullptr);
   npu_info->SetEnableFP16(npu_context.device_info_.npu_device_info_.enable_float16_);
   npu_info->SetFrequency(npu_context.device_info_.npu_device_info_.frequency_);
   PassBasicProperties(npu_info, npu_context);
@@ -97,7 +97,7 @@ std::shared_ptr<mindspore::AscendDeviceInfo> AscendDeviceInfoFromAscendDeviceCon
     return nullptr;
   }
   auto ascend_info = std::make_shared<mindspore::AscendDeviceInfo>();
-  MS_CHECK_TRUE_RET(ascend_info != nullptr, nullptr);
+  MS_CHECK_TRUE(ascend_info != nullptr, nullptr);
   ascend_info->SetDeviceID(ascend_context.device_info_.ascend_device_info_.device_id_);
   std::string batch_size = ascend_context.device_info_.ascend_device_info_.batch_size_;
   if (!batch_size.empty()) {
@@ -115,7 +115,7 @@ std::shared_ptr<mindspore::DeviceInfoContext> CustomDeviceInfoFromCustomDeviceCo
     return nullptr;
   }
   auto device_info = inner_context.device_info_.custom_device_info_.user_defined_device_info_;
-  MS_CHECK_TRUE_RET(device_info != nullptr, nullptr);
+  MS_CHECK_TRUE(device_info != nullptr, nullptr);
   return device_info;
 }
 }  // namespace
