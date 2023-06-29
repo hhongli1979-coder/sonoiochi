@@ -16,7 +16,8 @@
 
 #ifndef NNACL_KERNEL_CONVOLLUTION_SLIDEWINDOW_H_
 #define NNACL_KERNEL_CONVOLLUTION_SLIDEWINDOW_H_
-#ifdef ENABLE_AVX
+
+#if defined(ENABLE_AVX) || defined(ENABLE_ARM64)
 #include "nnacl/op_base.h"
 #include "nnacl/tensor_c.h"
 #include "nnacl/kernel.h"
@@ -42,5 +43,4 @@ int convolution_sw_release(KernelBase *self);
 void ConvSWPackWeight(ConvolutionBaseStruct *conv);
 int ConvSWMallocWeightBiasData(ConvolutionBaseStruct *conv);
 #endif
-
 #endif  // NNACL_KERNEL_CONVOLLUTION_SLIDEWINDOW_H_
