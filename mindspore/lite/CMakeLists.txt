@@ -488,6 +488,8 @@ if(TARGET_AOS_ARM)
     endif()
 endif()
 
+set(MSLITE_ENABLE_RUNTIME_GLOG on)
+
 message(STATUS "************MindSpore Lite Build Option:************")
 message(STATUS "\tMSLITE_GPU_BACKEND                         = \t${MSLITE_GPU_BACKEND}")
 message(STATUS "\tMSLITE_REGISTRY_DEVICE                     = \t${MSLITE_REGISTRY_DEVICE}")
@@ -672,6 +674,7 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src/)
 include_directories(${TOP_DIR}/third_party)
 include_directories(${CMAKE_BINARY_DIR})
 include_directories(${CCSRC_DIR}/minddata/dataset)
+include_directories(${CCSRC_DIR}/plugin/device/cpu/kernel)
 
 include(${TOP_DIR}/cmake/utils.cmake)
 include(${TOP_DIR}/cmake/dependency_utils.cmake)
@@ -883,6 +886,8 @@ file(GLOB FBS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/schema/*.fbs)
 ms_build_flatbuffers_lite(FBS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/schema/ fbs_src ${CMAKE_BINARY_DIR}/schema "")
 ms_build_flatbuffers_lite(FBS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/schema/ fbs_inner_src ${CMAKE_BINARY_DIR}/schema/inner
         "inner")
+
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/src/control_flow)
 
 if(MSLITE_ENABLE_CONVERTER)
     # find_required_package(Patch)

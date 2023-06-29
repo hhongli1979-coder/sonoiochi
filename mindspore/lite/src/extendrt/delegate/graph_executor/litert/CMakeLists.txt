@@ -52,8 +52,6 @@ set(LITE_SRC
         ${LITE_DIR}/src/errorcode.cc
         ${LITE_DIR}/src/litert/cpu_info.cc
         ${LITE_DIR}/src/litert/pack_weight_manager.cc
-        ${LITE_DIR}/src/control_flow/control_flow_scheduler.cc
-        ${LITE_DIR}/src/control_flow/control_subgraph_creator.cc
         ${LITE_DIR}/src/extendrt/utils/tensor_utils.cc
         )
 
@@ -121,13 +119,6 @@ if(MSLITE_ENABLE_DYNAMIC_THREAD_DISTRIBUTE)
         ${LITE_SRC}
         ${LITE_DIR}/src/litert/thread_cost_model.cc
         )
-endif()
-
-if(MSLITE_ENABLE_CONTROLFLOW)
-    file(GLOB CONTROL_FLOW_KERNEL_SRC
-            ${LITE_DIR}/src/control_flow/kernel/*.cc
-            )
-    set(LITE_SRC ${LITE_SRC} ${CONTROL_FLOW_KERNEL_SRC})
 endif()
 
 if(MSLITE_ENABLE_EXPERIMENTAL_KERNEL)
@@ -296,14 +287,7 @@ if(MSLITE_ENABLE_MINDRT)
     set(LITE_SRC ${LITE_SRC}
         ${LITE_DIR}/src/litert/lite_mindrt.cc
         ${LITE_DIR}/src/litert/mindrt_executor.cc
-        ${LITE_DIR}/src/control_flow/control_actor_creator.cc
         )
-    if(MSLITE_ENABLE_CONTROLFLOW)
-        file(GLOB CONTROL_FLOW_ACTOR_SRC
-                ${LITE_DIR}/src/control_flow/actor/*.cc
-                )
-        set(LITE_SRC ${LITE_SRC} ${CONTROL_FLOW_ACTOR_SRC})
-    endif()
 else()
     set(LITE_SRC ${LITE_SRC}
         ${CORE_DIR}/mindrt/src/thread/core_affinity.cc
@@ -336,6 +320,7 @@ add_library(msplugin_infer_lite_src_mid OBJECT ${LITE_SRC})
 add_dependencies(msplugin_infer_lite_src_mid fbs_src)
 
 add_library(msplugin-ge-litert SHARED $<TARGET_OBJECTS:msplugin_infer_lite_src_mid>)
+target_link_libraries(msplugin-ge-litert control_flow_mid)
 
 add_dependencies(msplugin-ge-litert mindspore_converter)
 target_link_libraries(msplugin-ge-litert mindspore_converter)
