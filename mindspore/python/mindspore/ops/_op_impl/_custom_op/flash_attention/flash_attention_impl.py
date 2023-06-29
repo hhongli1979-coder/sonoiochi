@@ -31,7 +31,7 @@ cus_flash_atten_op_info = TBERegOp("FlashAttentionPrimitive") \
     .binfile_name("flash_attention.so") \
     .compute_cost(10) \
     .kernel_name(KERNEL_NAME) \
-    .attr("prev_block_num", "required", "int", "all", "65536") \
+    .attr("prev_block_num", "required", "int", "all", "65536")\
     .attr("next_block_num", "required", "int", "all", "65536") \
     .attr("tiling_stgy_name", "required", "str", "all", "xunfei") \
     .input(0, "q", False, "required", "all") \
@@ -56,14 +56,6 @@ cus_flash_atten_op_info = TBERegOp("FlashAttentionPrimitive") \
                   DataType.F16_Default) \
     .get_op_info()
 
-# # Binding kernel info with the kernel implementation.
-# @op_info_register(cus_flash_atten_op_info)
-# def flash_attention_impl(query, key, value, dim_mask, attn_mask, dropout_mask, alibi_mask, y, l,
-#                          m, prev_block_num, next_block_num, tiling_stgy_name):
-#     flash_attention(query, key, value, dim_mask, attn_mask, dropout_mask, alibi_mask,
-#                     y, l, m, prev_block_num, next_block_num,
-#                     kernel_name=KERNEL_NAME,
-#                     tiling_stgy_name=tiling_stgy_name)
 
 
 GRAD_KERNEL_NAME = "flash_attention_grad"
@@ -107,17 +99,6 @@ cus_flash_atten_grad_op_info = TBERegOp("FlashAttentionGradPrimitive") \
                   DataType.F16_Default,
                   DataType.F16_Default) \
     .get_op_info()
-
-
-# # Binding kernel info with the kernel implementation.
-# @op_info_register(cus_flash_atten_grad_op_info)
-# def flash_attention_grad_impl(q, k, v, o, dout, l, m, dim_mask, attn_mask, dropout_mask, alibi_mask,
-#                               dq, dk, dv, prev_block_num,
-#                               next_block_num, tiling_stgy_name="xunfei"):
-#     flash_attention_grad(q, k, v, o, dout, l, m, dim_mask, attn_mask, dropout_mask, alibi_mask,
-#                          dq, dk, dv, prev_block_num,
-#                          next_block_num, kernel_name=GRAD_KERNEL_NAME,
-#                          tiling_stgy_name=tiling_stgy_name)
 
 
 def get_flash_attention_grad(prev_block_num=65536, next_block_num=65536, tiling_stgy_name='xunfei'):
