@@ -27,6 +27,7 @@
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
 #include "utils/check_convert_utils.h"
+
 namespace mindspore {
 namespace kernel {
 class ArrayReduceGpuKernelMod : public NativeGpuKernelMod {
