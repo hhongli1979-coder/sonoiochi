@@ -447,6 +447,7 @@ constexpr const char kNameTopKV2[] = "TopKV2";
 constexpr const char kNameGridSampler2D[] = "GridSampler2D";
 constexpr const char kNameLeftShift[] = "LeftShift";
 constexpr const char kNameRightShift[] = "RightShift";
+constexpr const char kNameMVNV2[] = "MVNV2";
 
 class OpAdapterDesc;
 
