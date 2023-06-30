@@ -45,7 +45,7 @@ constexpr int64_t kLastSecond = -2;
 
 TypePtr MatrixPowerInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = prim->name();
-  const std::set<TypePtr> valid_types = {kUInt8, kInt8, kInt16, kInt32, kInt64, kFloat32, kFloat64};
+  const std::set<TypePtr> valid_types = {kUInt8, kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64};
   auto x_type = input_args[0]->BuildType();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, prim->name());
   auto n_value = GetValue<int64_t>(prim->GetAttr(kExponent));
@@ -63,8 +63,8 @@ abstract::ShapePtr MatrixPowerInferShape(const PrimitivePtr &primitive,
   if (IsDynamicRank(x_shape)) {
     return std::make_shared<abstract::Shape>(x_shape);
   }
-  (void)CheckAndConvertUtils::CheckInteger("x's rank", x_shape.size(), kGreaterEqual, kMatrixPowerInputMinRank,
-                                           prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("x's rank", static_cast<int64_t>(x_shape.size()), kGreaterEqual,
+                                           kMatrixPowerInputMinRank, prim_name);
   if (!IsDynamic(x_shape) && x_shape.back() != x_shape.end()[kLastSecond]) {
     MS_EXCEPTION(ValueError) << "For " << prim_name << ", dim[-1] and dim[-2] of x should be the same"
                              << ", but got dim[-1]: " << x_shape.back()

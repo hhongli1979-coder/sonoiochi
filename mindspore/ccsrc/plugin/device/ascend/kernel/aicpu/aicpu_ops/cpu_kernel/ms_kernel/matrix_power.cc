@@ -50,6 +50,8 @@ uint32_t MatrixPowerCpuKernel::Compute(CpuKernelContext &ctx) {
       return ComputeKernel<int32_t>(ctx);
     case DT_INT64:
       return ComputeKernel<int64_t>(ctx);
+    case DT_FLOAT16:
+      return ComputeKernel<Eigen::half>(ctx);
     case DT_FLOAT:
       return ComputeKernel<float>(ctx);
     case DT_DOUBLE:
