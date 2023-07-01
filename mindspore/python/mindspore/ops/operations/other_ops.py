@@ -84,6 +84,9 @@ class Load(PrimitiveWithCheck):
         """Initialize Load."""
         self.init_prim_io_names(inputs=['ref', 'u'], outputs=['output'])
 
+    def __call__(self, *args):
+        return args[0]
+
     def check_dtype(self, variable):
         if variable != mstype.type_refkey:
             validator.check_tensors_dtypes_same_and_valid({"variable": variable}, mstype.number_type, self.name)
