@@ -48,6 +48,7 @@ def _check_dim(dim):
 
 @_primexpr
 def generate_perm_for_matrix_transpose(input_dim):
+    """Test SVD"""
     perm = tuple(range(input_dim - 2))
     perm = perm + (input_dim - 1) + (input_dim - 2)
     return perm
