@@ -58,6 +58,10 @@ bool PsDataPrefetch::PrefetchData(const std::string &channel_name, void *data, c
   if (cache_enable_ == false) {
     return true;
   }
+  if (role_ != "MS_WORKER") {
+    return true;
+  }
+
   // In ps cache mode, input ids are from dataset and data type transmitted from minddata must be 'int32'
   const std::string supported_data_type = "int32";
   if (data_type != supported_data_type) {
@@ -98,6 +102,10 @@ bool PsDataPrefetch::FinalizeData(const std::string &channel_name) {
   if (cache_enable_ == false) {
     return true;
   }
+  if (role_ != "MS_WORKER") {
+    return true;
+  }
+
   auto channel = ps_data_channel(channel_name);
   MS_ERROR_IF_NULL(channel);
   channel->ResetData();
