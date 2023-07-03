@@ -272,3 +272,5 @@ ParallelThreadPoolManager::~ParallelThreadPoolManager() {
   THREAD_INFO("~ParallelThreadPoolManager end.");
 }
 }  // namespace mindspore
+
+
