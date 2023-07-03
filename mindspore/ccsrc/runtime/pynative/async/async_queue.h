@@ -52,31 +52,31 @@ enum kThreadWaitLevel : int {
 class BACKEND_EXPORT AsyncQueue {
  public:
   explicit AsyncQueue(std::string name, kThreadWaitLevel wait_level);
-  virtual ~AsyncQueue();
+  ~AsyncQueue();
 
   // Add task to the end of the queue.
   void Push(const std::shared_ptr<AsyncTask> &task);
 
   // Wait for all async task finish executing.
-  virtual void Wait();
+  void Wait();
 
   // Check if the queue is empty.
-  virtual bool Empty();
+  bool Empty();
 
   // clear tasks of queue, and wait last task.
-  virtual void Clear();
+  void Clear();
 
   // When an exception occurs, the state needs to be reset.
   void Reset();
 
   // Thread join before the process exit.
-  virtual void WorkerJoin();
+  void WorkerJoin();
 
   // Reinit resources after fork occurs.
-  virtual void ReinitAfterFork();
+  void ReinitAfterFork();
 
  protected:
-  virtual void WorkerLoop();
+  void WorkerLoop();
   void SetThreadName() const;
 
   std::unique_ptr<std::thread> worker_{nullptr};
@@ -94,29 +94,37 @@ class BACKEND_EXPORT AsyncQueue {
 };
 using AsyncQueuePtr = std::shared_ptr<AsyncQueue>;
 
-class BACKEND_EXPORT AsyncHqueue final : public AsyncQueue {
+class BACKEND_EXPORT AsyncHqueue {
  public:
-  explicit AsyncHqueue(std::string name, kThreadWaitLevel wait_level) : AsyncQueue(std::move(name), wait_level) {}
-  ~AsyncHqueue() override;
+  explicit AsyncHqueue(std::string name, kThreadWaitLevel wait_level);
+  ~AsyncHqueue();
 
   // Init resource
   void Init();
   void Push(AsyncTask *task);
-  void Wait() override;
-  void Clear() override;
-  bool Empty() override;
-  void WorkerJoin() override;
-  void ReinitAfterFork() override;
+  void Wait();
+  bool Empty();
+  void Clear();
+  void Reset();
+  void WorkerJoin();
+  void ReinitAfterFork();
 
  private:
-  void WorkerLoop() override;
+  void WorkerLoop();
+  void SetThreadName() const;
 
-  HQueue<AsyncTask> tasks_hqueque_;
+  std::unique_ptr<std::thread> worker_{nullptr};
+  std::unique_ptr<std::condition_variable> task_cond_var_{nullptr};
+  std::string name_;
+  kThreadWaitLevel wait_level_;
+
   bool init_{false};
   bool alive_{true};
   bool stop_{false};
   std::atomic_int status_{kThreadBusy};
   size_t spin_count_{0};
+
+  HQueue<AsyncTask> tasks_;
 };
 using AsyncHqueuePtr = std::shared_ptr<AsyncHqueue>;
 }  // namespace pynative

@@ -248,7 +248,23 @@ void AsyncQueue::ReinitAfterFork() {
   }
 }
 
+AsyncHqueue::AsyncHqueue(std::string name, kThreadWaitLevel wait_level)
+    : name_(std::move(name)), wait_level_(wait_level) {
+  // If the fork occurs, thread resources are not forked to child processes, so
+  // we need to reinitialize threads in child processes.
+  ForkUtils::GetInstance().RegisterCallbacks(this, static_cast<void (AsyncHqueue::*)()>(nullptr),
+                                             static_cast<void (AsyncHqueue::*)()>(nullptr),
+                                             &AsyncHqueue::ReinitAfterFork);
+}
+
 AsyncHqueue::~AsyncHqueue() { WorkerJoin(); }
+
+void AsyncHqueue::SetThreadName() const {
+// Set thread name for gdb debug
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
+  (void)pthread_setname_np(pthread_self(), name_.substr(0, kThreadNameThreshold).c_str());
+#endif
+}
 
 void AsyncHqueue::WorkerLoop() {
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
@@ -263,8 +279,8 @@ void AsyncHqueue::WorkerLoop() {
   SetThreadName();
 
   while (alive_) {
-    if (LIKELY(!tasks_hqueque_.Empty())) {
-      auto task = tasks_hqueque_.Dequeue();
+    if (LIKELY(!tasks_.Empty())) {
+      auto task = tasks_.Dequeue();
       if (LIKELY(task != nullptr)) {
         if (!stop_) {
           task->Run();
@@ -280,8 +296,6 @@ void AsyncHqueue::WorkerLoop() {
       ++spin_count_;
     }
     if (UNLIKELY(spin_count_ == kMaxSpinCount)) {
-      std::unique_lock<std::mutex> lock(task_mutex_);
-      task_cond_var_->wait(lock, [this]() { return !tasks_hqueque_.Empty() || !alive_; });
       spin_count_ = 0;
     } else {
       std::this_thread::yield();
@@ -293,7 +307,7 @@ void AsyncHqueue::Init() {
   if (task_cond_var_ == nullptr) {
     task_cond_var_ = std::make_unique<std::condition_variable>();
   }
-  if (!tasks_hqueque_.Init(kTaskQueueSize)) {
+  if (!tasks_.Init(kTaskQueueSize)) {
     MS_LOG(EXCEPTION) << "Init task queue failed.";
   }
   worker_ = std::make_unique<std::thread>(&AsyncHqueue::WorkerLoop, this);
@@ -305,13 +319,12 @@ void AsyncHqueue::Push(AsyncTask *task) {
     Init();
     init_ = true;
   }
-  while (!tasks_hqueque_.Enqueue(task)) {
+  while (!tasks_.Enqueue(task)) {
   }
   if (status_.load() == kThreadIdle) {
     status_.store(kThreadBusy);
   }
   if (spin_count_ == kMaxSpinCount) {
-    std::unique_lock<std::mutex> lock(task_mutex_);
     task_cond_var_->notify_one();
   }
 }
@@ -333,17 +346,25 @@ void AsyncHqueue::Clear() {
   stop_ = false;
 }
 
-bool AsyncHqueue::Empty() { return tasks_hqueque_.Empty(); }
+void AsyncHqueue::Reset() {
+  {
+    // cppcheck-suppress unreadVariable
+    if (tasks_.Empty()) {
+      return;
+    }
+    tasks_.Clean();
+    MS_LOG(DEBUG) << "Reset AsyncHqueue";
+  }
+}
+
+bool AsyncHqueue::Empty() { return tasks_.Empty(); }
 
 void AsyncHqueue::WorkerJoin() {
   if (worker_ == nullptr) {
     return;
   }
   Wait();
-  {
-    std::lock_guard<std::mutex> lock(task_mutex_);
-    alive_ = false;
-  }
+  { alive_ = false; }
   task_cond_var_->notify_one();
 
   if (worker_->joinable()) {
