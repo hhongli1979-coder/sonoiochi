@@ -963,8 +963,7 @@ void SessionBasic::UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_grap
     auto &node = item.second.first;
     auto &output_index = item.second.second;
     DeviceAddressPtr address = nullptr;
-    if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode &&
-        ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
+    if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
       address = AnfAlgo::GetMutableOutputAddr(node, output_index, false);
     } else {
       address = AnfAlgo::GetMutableOutputAddr(node, output_index);
@@ -1312,11 +1311,7 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const BackendO
     manager->AddFuncGraph(graph);
     graph->set_manager(manager);
   }
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
-    UnifyMindIR(graph);
-  }
+
   graph->UpdateGraphDynamicAttr();
   return graph;
 }
@@ -1481,21 +1476,9 @@ bool SessionBasic::IsGetNextGraph(const std::shared_ptr<KernelGraph> &kernel_gra
   return false;
 }
 
-void SessionBasic::RunOpRemoveNopNode(const KernelGraphPtr &kernel_graph) const {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (!ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
-    opt::RemoveNopNode(kernel_graph.get());
-  }
-}
+void SessionBasic::RunOpRemoveNopNode(const KernelGraphPtr &kernel_graph) const {}
 
-void SessionBasic::RunOpHideNopNode(const KernelGraphPtr &kernel_graph) {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (!ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
-    opt::HideNopNode(kernel_graph.get());
-  }
-}
+void SessionBasic::RunOpHideNopNode(const KernelGraphPtr &kernel_graph) {}
 
 std::vector<uint32_t> SessionBasic::GetAllReduceSplitIndex() {
   auto ms_context = MsContext::GetInstance();

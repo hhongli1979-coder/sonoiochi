@@ -1032,16 +1032,13 @@ void KernelRuntime::AssignValueNodeTensor(const ValueNodePtr &value_node, const 
     MS_EXCEPTION_IF_NULL(address);
     address->set_host_shape(trans::GetRuntimePaddingShape(value_node, output_idx));
     address->set_from_persistent_mem(true);
-    if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER) &&
-        !mem_manager_->MallocMemFromMemPool(address, node_size)) {
-      MS_LOG(EXCEPTION) << "Device memory isn't enough and alloc failed, alloc size:" << node_size;
-    } else {
-      MS_LOG(INFO) << "Assign Static Memory for Value node, size:" << node_size
-                   << " node:" << value_node->fullname_with_scope();
-      if (mem_manager_->MallocMem(kStaticMem, node_size, address, graph_id) == nullptr) {
-        MS_LOG(EXCEPTION) << "Cannot alloc address when flag is: " << kStaticMem << ", tensor size is: " << node_size;
-      }
+
+    MS_LOG(INFO) << "Assign Static Memory for Value node, size:" << node_size
+                 << " node:" << value_node->fullname_with_scope();
+    if (mem_manager_->MallocMem(kStaticMem, node_size, address, graph_id) == nullptr) {
+      MS_LOG(EXCEPTION) << "Cannot alloc address when flag is: " << kStaticMem << ", tensor size is: " << node_size;
     }
+
     AnfAlgo::SetOutputAddr(address, output_idx, value_node.get());
     size_t tensor_size = LongToSize(tensor->data().nbytes());
     if (!address->SyncHostToDevice(trans::GetRuntimePaddingShape(value_node, 0), tensor_size, tensor->data_type(),
@@ -1073,14 +1070,8 @@ void KernelRuntime::AssignStaticMemoryValueNode(const session::KernelGraph &grap
       MS_LOG(DEBUG) << "value_node[" << value_node->DebugString() << "] address already exist";
       auto device_address = AnfAlgo::GetMutableOutputAddr(value_node, 0);
       if (device_address->ptr_ == nullptr) {
-        if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
-          if (!mem_manager_->MallocMemFromMemPool(device_address, device_address->size_)) {
-            MS_LOG(EXCEPTION) << "MallocMemFromMemPool failed";
-          }
-        } else {
-          if (mem_manager_->MallocMem(kStaticMem, device_address->size_, device_address, graph.graph_id())) {
-            MS_LOG(EXCEPTION) << "MallocStaticMem failed";
-          }
+        if (mem_manager_->MallocMem(kStaticMem, device_address->size_, device_address, graph.graph_id())) {
+          MS_LOG(EXCEPTION) << "MallocStaticMem failed";
         }
       }
       continue;
@@ -1091,8 +1082,7 @@ void KernelRuntime::AssignStaticMemoryValueNode(const session::KernelGraph &grap
     if (node_value->isa<Tensor>() || node_value->isa<ValueTuple>() || node_value->isa<Scalar>()) {
       AssignValueNodeTensor(value_node, node_value, 0);
     } else if (node_value->isa<StringImm>()) {
-      const bool use_mem_from_memory_pool = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER) ||
-                                            ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
+      const bool use_mem_from_memory_pool = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
       auto address = CreateDeviceAddressForStringValue(node_value, use_mem_from_memory_pool, graph.graph_id());
       MS_EXCEPTION_IF_NULL(address);
       address->set_from_persistent_mem(true);
@@ -1287,8 +1277,7 @@ bool KernelRuntime::UseMemScheduler() {
     return false;
   }
   // Not use MemScheduler when running single op
-  return (!context_ptr->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER) &&
-          (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode));
+  return context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode;
 }
 
 void KernelRuntime::GenKernelEvents(const session::KernelGraph &graph) {

@@ -35,15 +35,13 @@ class OpTaskContext {
       : graph_id_(graph_id),
         graph_(std::move(graph)),
         op_run_info_(std::move(op_run_info)),
-        device_context_(device_context),
-        is_pyantive_infer_(is_pynative_infer) {}
+        device_context_(device_context) {}
   ~OpTaskContext() = default;
 
   GraphId graph_id() const { return graph_id_; }
   const KernelGraphPtr &graph() const { return graph_; }
   const session::BackendOpRunInfoPtr &op_run_info() const { return op_run_info_; }
   device::DeviceContext *device_context() const { return device_context_; }
-  bool is_pynative_infer() const { return is_pyantive_infer_; }
   void set_op_compiler_info(const OpCompilerInfoPtr &op_compiler_info) { op_compiler_info_ = op_compiler_info; }
   OpCompilerInfoPtr op_compiler_info() const { return op_compiler_info_; }
   void set_device_address_list(const vector<device::DeviceAddressPtr> &device_address_list) {
@@ -57,7 +55,6 @@ class OpTaskContext {
   std::vector<session::KernelWithIndex> output_nodes_;
   session::BackendOpRunInfoPtr op_run_info_;
   device::DeviceContext *device_context_;
-  bool is_pyantive_infer_{false};
   OpCompilerInfoPtr op_compiler_info_;
   vector<device::DeviceAddressPtr> device_address_list_;
 };

@@ -837,9 +837,6 @@ void MindRTBackend::CompileSingleOpGraphs(
   MS_EXCEPTION_IF_NULL(build_tasks[0]);
   auto &task_context = build_tasks[0]->context();
   MS_EXCEPTION_IF_NULL(task_context);
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, task_context->is_pynative_infer());
 
   auto device_context = task_context->device_context();
   pynative::OpCompiler::GetInstance().BatchBuild(graphs, device_context);
@@ -864,10 +861,6 @@ std::vector<tensor::TensorPtr> GetTensorWithoutValueMask(const session::BackendO
 
 void MindRTBackend::OpRunCallback(const std::shared_ptr<pynative::OpTaskContext> &context) {
   MS_LOG(DEBUG) << "OpRunCallback start";
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
-  ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, context->is_pynative_infer());
   runtime::RunSingleOpGraph(context->graph(), GetTensorWithoutValueMask(context->op_run_info()),
                             context->device_context());
 
@@ -877,19 +870,11 @@ void MindRTBackend::OpRunCallback(const std::shared_ptr<pynative::OpTaskContext>
 
   ClearGraphDeviceAddress(context->graph(), context->device_context(), context->op_run_info()->is_gradient_out);
   ClearInputDeviceAddress(context->graph(), context->device_context());
-
-  // Reset PyNative infer flag.
-  ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, infer_flag);
   MS_LOG(DEBUG) << "OpRunCallback end";
 }
 
 void MindRTBackend::OpRunCallbackDynamic(const std::shared_ptr<pynative::OpTaskContext> &context) {
   MS_LOG(DEBUG) << "OpRunCallback start";
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
-  ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, context->is_pynative_infer());
-
   runtime::RunSingleOpDynamic(context->op_run_info(), context->op_compiler_info(), &context->device_address_list());
 
   if (!context->op_run_info()->is_infer) {
@@ -897,8 +882,6 @@ void MindRTBackend::OpRunCallbackDynamic(const std::shared_ptr<pynative::OpTaskC
   }
 
   ClearInputDeviceAddressDynamic(context->graph(), context->device_context());
-  // Reset PyNative infer flag.
-  ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, infer_flag);
   MS_LOG(DEBUG) << "OpRunCallback end";
 }
 
@@ -912,15 +895,11 @@ void MindRTBackend::BatchBuildCallback() const {
     MS_LOG(DEBUG) << "Start";
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
-    auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
-
     auto build_tasks_in_queue = op_executor.PopOpBuildTasks();
     CompileSingleOpGraphs(build_tasks_in_queue);
     for (auto &task : build_tasks_in_queue) {
       task->SetBuildReady(true);
     }
-
-    ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, infer_flag);
     MS_LOG(DEBUG) << "End";
   } catch (const py::type_error &ex) {
     op_executor.Reset();
@@ -961,9 +940,8 @@ void MindRTBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs,
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
   auto run_op_context = std::make_shared<pynative::OpTaskContext>(graph->graph_id(), graph, op_run_info,
-                                                                  op_compiler_info->device_context_, infer_flag);
+                                                                  op_compiler_info->device_context_, true);
 
   // Save build task and run task.
   std::promise<bool> promise;
@@ -994,9 +972,8 @@ void MindRTBackend::DispatchOpTaskDynamic(VectorRef *outputs, const OpCompilerIn
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
   auto run_op_context = std::make_shared<pynative::OpTaskContext>(graph->graph_id(), graph, op_run_info,
-                                                                  op_compiler_info->device_context_, infer_flag);
+                                                                  op_compiler_info->device_context_, true);
   run_op_context->set_op_compiler_info(op_compiler_info);
   run_op_context->set_device_address_list(device_address_list);
   // Save build task and run task.

@@ -472,21 +472,9 @@ void RunOpHardwareOptimize(const KernelGraphPtr &kernel_graph) {
   kernel_graph->SetExecOrderByDefault();
 }
 
-void RunOpHideNopNode(const KernelGraphPtr &kernel_graph) {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (!ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
-    opt::HideNopNode(kernel_graph.get());
-  }
-}
+void RunOpHideNopNode(const KernelGraphPtr &kernel_graph) {}
 
-void RunOpRemoveNopNode(const KernelGraphPtr &kernel_graph) {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (!ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
-    opt::RemoveNopNode(kernel_graph.get());
-  }
-}
+void RunOpRemoveNopNode(const KernelGraphPtr &kernel_graph) {}
 
 // Mark the kernel backoff with failure info when setting operator info fails.
 void HandleKernelSelectFailure(const KernelGraphPtr &graph, const CNodePtr &node,

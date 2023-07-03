@@ -236,9 +236,6 @@ bool TensorNeedSync(const std::shared_ptr<KernelGraph> &kernel_graph, const AnfN
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_address = AnfAlgo::GetMutableOutputAddr(parameter, 0);
-  if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
-    return tensor->device_address().get() == nullptr || tensor->device_address() != device_address;
-  }
   auto tensor_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_NULL(tensor_address);
   if (tensor_address != device_address) {
@@ -668,11 +665,7 @@ void AscendSession::BindAddressToTensor(
     auto &node = item.second.first;
     auto &output_index = item.second.second;
     DeviceAddressPtr address = nullptr;
-    if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
-      address = AnfAlgo::GetMutableOutputAddr(node, output_index, false);
-    } else {
-      address = AnfAlgo::GetMutableOutputAddr(node, output_index);
-    }
+    address = AnfAlgo::GetMutableOutputAddr(node, output_index);
     MS_EXCEPTION_IF_NULL(tensor);
     tensor->set_device_address(address);
   }

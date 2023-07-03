@@ -163,10 +163,6 @@ void PyNativeExecutor::ClearRes() const {
   pynative::autograd::ClearPyNativeAutoGradStaticRes();
 
   // Maybe exit in runop step
-  auto ms_context = MsContext::GetInstance();
-  if (ms_context != nullptr) {
-    ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
-  }
   ConfigManager::GetInstance().ResetIterNum();
   if (forward_executor_ != nullptr) {
     forward_executor_->ClearRes();
