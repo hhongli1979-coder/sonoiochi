@@ -25,6 +25,7 @@ int DefaultPrepare3In2Out(KernelBase *self);
 int DefaultPrepare1In1Out(KernelBase *self);
 int DefaultPrepare2In1Out(KernelBase *self);
 int DefaultPrepare1In2Out(KernelBase *self);
+int DefaultPrepare3In1Out(KernelBase *self);
 int DefaultResize(KernelBase *self);
 int DefaultRelease(KernelBase *self);
 
