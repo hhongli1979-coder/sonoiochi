@@ -89,7 +89,10 @@ TEST_F(TestDE, DISABLED_TestResNetPreprocess) {
   ASSERT_EQ(image.Shape()[2], 224);
 }
 
-TEST_F(TestDE, DISABLED_TestDvpp) {
+/// Feature: What feature you test
+/// Description: What input in what scene
+/// Expectation: success
+TEST_F(TestDE, TestDvpp) {
 #ifdef ENABLE_ACL
   // Read images from target directory
 
