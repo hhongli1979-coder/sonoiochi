@@ -101,12 +101,12 @@ MSLITE_DEVICE:
     mindspore/lite/src/litert/kernel/gpu
 
 # No task match below rules:
-MSLITE_CPU:
-    mindspore/lite/src/extendrt/kernel/cpu
-MSLITE_GPU:
-    mindspore/lite/src/extendrt/kernel/cuda
-MSLITE_MALI:
-    mindspore/lite/src/extendrt/kernel/gpu
-MSLITE_ASCEND:
-    mindspore/lite/src/extendrt/kernel/ascend
-    mindspore/lite/src/litert/kernel/ascend
+# MSLITE_CPU:
+#     mindspore/lite/src/extendrt/kernel/cpu
+# MSLITE_GPU:
+#     mindspore/lite/src/extendrt/kernel/cuda
+# MSLITE_MALI:
+#     mindspore/lite/src/extendrt/kernel/gpu
+# MSLITE_ASCEND:
+#     mindspore/lite/src/extendrt/kernel/ascend
+#     mindspore/lite/src/litert/kernel/ascend
