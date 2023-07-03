@@ -78,6 +78,9 @@ class MatMulInfer : public abstract::OpInferBase {
     auto y = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, input_args, 1);
     MS_EXCEPTION_IF_NULL(y);
     MS_EXCEPTION_IF_NULL(y->shape());
+    if(x->shape()->IsDynamic()) {
+      MS_LOG(EXCEPTION) << "Matmul not support dynamic shape.";
+    }
     auto x_shp = x->shape()->shape();
     auto y_shp = y->shape()->shape();
 
