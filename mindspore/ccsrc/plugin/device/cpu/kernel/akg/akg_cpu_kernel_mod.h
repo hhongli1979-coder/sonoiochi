@@ -24,6 +24,7 @@
 #include <mutex>
 #include <shared_mutex>
 #include "kernel/kernel.h"
+#include "plugin/device/cpu/kernel/akg/akg_kernel_loader.h"
 #include "plugin/device/cpu/kernel/cpu_kernel_mod.h"
 
 namespace mindspore {
@@ -31,7 +32,6 @@ namespace kernel {
 class AkgCpuKernelManager {
  public:
   AkgCpuKernelManager() = default;
-  virtual ~AkgCpuKernelManager();
 
   void *GetFunction(const std::string &kernel_name);
 
@@ -40,8 +40,9 @@ class AkgCpuKernelManager {
   void *SearchFuncWithSharedLock(const std::string &kernel_name) const;
 
   // cache the kernel function: kernel_name -> {kernel_func, so_handle}
-  std::unordered_map<std::string, std::pair<void *, void *>> cpu_func_map_;
+  std::unordered_map<std::string, void *> cpu_func_map_;
   mutable std::shared_mutex mutex_;
+  AkgLibraryLoader object_loader;
 };
 using AkgCpuKernelManagerPtr = std::shared_ptr<AkgCpuKernelManager>;
 class AkgCpuKernelMod : public CpuKernelMod {
