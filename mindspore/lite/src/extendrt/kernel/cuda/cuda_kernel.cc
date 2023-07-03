@@ -70,3 +70,5 @@ int CudaKernel::PostProcess() {
 }
 CudaKernel::~CudaKernel() { helper_ = nullptr; }
 }  // namespace mindspore::kernel
+
+
