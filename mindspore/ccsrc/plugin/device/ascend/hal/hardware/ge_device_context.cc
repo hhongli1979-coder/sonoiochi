@@ -552,6 +552,8 @@ void GeDeviceContext::SetAscendConfig(const std::shared_ptr<MsContext> &ms_conte
                                       std::map<std::string, std::string> *ge_options) const {
   MS_EXCEPTION_IF_NULL(ms_context_ptr);
   MS_EXCEPTION_IF_NULL(ge_options);
+  (*ge_options)["ge.topoSortingMode"] = "0";
+  (*ge_options)["ge.exec.memoryOptimizationPolicy"] = "MemoryPriority";
   if (ms_context_ptr->get_param<std::string>(MS_CTX_PRECISION_MODE) != "") {
     (*ge_options)["ge.exec.precision_mode"] = ms_context_ptr->get_param<std::string>(MS_CTX_PRECISION_MODE);
     MS_LOG(INFO) << "Set precision_mode " << ms_context_ptr->get_param<std::string>(MS_CTX_PRECISION_MODE) << ".";
