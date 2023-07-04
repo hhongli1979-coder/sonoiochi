@@ -30,8 +30,7 @@ class MatrixPowerCpuKernel : public CpuKernel {
 
  private:
   template <typename T>
-  uint32_t ComputeKernel(CpuKernelContext &ctx);
-  int powervalue_;
+  static uint32_t ComputeKernel(CpuKernelContext &ctx);
 };
 }  // namespace aicpu
 #endif
