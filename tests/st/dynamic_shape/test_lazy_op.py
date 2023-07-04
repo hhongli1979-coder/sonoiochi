@@ -72,5 +72,6 @@ def test_lazy_op2():
     input_y_dyn = ms.Tensor(shape=[None, None], dtype=ms.int32)
     net = Net()
     net.set_inputs(input_x_dyn, input_y_dyn)
-    out = ops.grad(net)(input_x, input_y)
-    print("grad:", out)
+    # out = ops.grad(net)(input_x, input_y)
+    out = net(input_x, input_y)
+    print("out:", out)

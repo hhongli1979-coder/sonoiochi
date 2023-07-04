@@ -717,8 +717,32 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
     }
   }
 
+  if(possible_func->isa<AbstractAny>()) {
+    if (cnode->func_graph()->has_flag("lazy_op")) {
+      return GetGeneralEvalResult(cnode->input(0)->cast<PrimitivePtr>());
+    }
+    MS_LOG(WARNING) << "Get unknown func:" << possible_func->ToString();
+
+    //TraceGuard func_graph_guard("lazy_op", cnode->debug_info()->location());
+    auto new_fg = std::make_shared<FuncGraph>();
+    new_fg->set_flag("lazy_op", true);
+    std::vector<AnfNodePtr> new_prim_node = {cnode->input(0)};
+    for(size_t i = 1;i < cnode->inputs().size();++i) {
+      new_prim_node.push_back(new_fg->add_parameter());
+    }
+    new_fg->set_output(new_fg->NewCNodeInOrder(new_prim_node));
+    cnode->func_graph()->manager()->AddFuncGraph(new_fg);
+    std::vector<AnfNodePtr> new_call_inputs = {NewValueNode(new_fg)};
+    new_call_inputs.insert(new_call_inputs.cend(), cnode->inputs().cbegin() + 1, cnode->inputs().cend());
+    auto new_call_node = cnode->func_graph()->NewCNodeInOrder(new_call_inputs);
+    // Create new config to forward.
+    AnalysisEnginePtr eng = conf->engine();
+    MS_EXCEPTION_IF_NULL(eng);
+    AnfNodeConfigPtr fn_conf = eng->MakeConfig(new_call_node, conf->context(), conf->func_graph());
+    return eng->ForwardConfig(conf, fn_conf);
+  }
   auto func = dyn_cast_ptr<AbstractFunction>(possible_func);
-  if (func == nullptr) {
+  if (func == nullptr && !possible_func->isa<AbstractAny>()) {
     MS_LOG(ERROR) << "Can not cast to a AbstractFunction from " << possible_func->ToString() << ".";
     MS_LOG(ERROR) << "It's called at: " << cnode->DebugString();
     MS_EXCEPTION(ValueError) << "The object is not callable. Please check code.";
