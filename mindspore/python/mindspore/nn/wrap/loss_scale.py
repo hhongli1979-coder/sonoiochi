@@ -24,6 +24,8 @@ from mindspore.nn.cell import Cell
 from mindspore.common import Tensor
 from mindspore.common.sparse_tensor import RowTensorInner
 from mindspore.common.parameter import Parameter
+from mindspore.common._utils import is_shape_unknown
+from mindspore import ops
 from mindspore.ops.operations.math_ops import NPUGetFloatStatusV2, NPUClearFloatStatusV2
 from mindspore.ops import functional as F
 from mindspore.ops import composite as C
@@ -329,7 +331,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         >>> output = train_network(inputs, label)
     """
     def __init__(self, network, optimizer, scale_sense):
-        super(TrainOneStepWithLossScaleCell, self).__init__(network, optimizer, sens=None)
+        super(TrainOneStepWithLossScaleCell, self).__init__(network, optimizer, sens=self._get_sense_value(scale_sense))
         self.hyper_map = C.HyperMap()
         self.base = Tensor(1, mstype.float32)
         self.base0 = Tensor(0, mstype.int32)
@@ -362,6 +364,8 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
     def construct(self, *inputs):
         weights = self.weights
         loss = self.network(*inputs)
+        if is_shape_unknown(loss.shape):
+            return self._dynamic_shape_impl(*inputs)
         scaling_sens = self.scale_sense
         status = Tensor([0] * 8, mstype.int32)
 
@@ -493,6 +497,34 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
             return self.loss_scaling_manager(self.scale_sense, overflow)
         return overflow
 
+    def _get_sense_value(self, scale_sense):
+        if isinstance(scale_sense, Cell):
+            return Parameter(Tensor(scale_sense.get_loss_scale(), dtype=mstype.float32),
+                             name="scale_sense")
+        if isinstance(scale_sense, Tensor):
+            if scale_sense.shape == (1,) or scale_sense.shape == ():
+                return Parameter(scale_sense, name='scale_sense')
+        return 1.0
+
+    def _dynamic_shape_impl(self, *inputs):
+        """construct implementation when loss is dynamic shape."""
+        weights = self.weights
+        loss = self.loss_scale_network(*inputs)
+        scaling_sens = self.scale_sense
+        status = Tensor([0] * 8, mstype.int32)
+        grads = self.grad_no_sense(self.loss_scale_network, weights)(*inputs)
+        grads = self.hyper_map(F.partial(_grad_scale, scaling_sens), grads)
+        # apply grad reducer on grads
+        grads = self.grad_reducer(grads)
+
+        # get the overflow buffer
+        cond = self.get_overflow_status(status, grads)
+        overflow = self.process_loss_scale(cond)
+        # if there is no overflow, do optimize
+        if not overflow:
+            loss = F.depend(loss, self.optimizer(grads))
+        return ops.div(loss, self.sens), cond, scaling_sens
+
 
 grad_scale = C.MultitypeFuncGraph("grad_scale")
 shard_grad_scale = C.MultitypeFuncGraph("shard_grad_scale")
@@ -528,7 +560,8 @@ class _TrainPipelineWithLossScaleCell(TrainOneStepCell):
         scale_sense (Cell): Cell to do the loss scale.
     """
     def __init__(self, network, optimizer, scale_sense):
-        super(_TrainPipelineWithLossScaleCell, self).__init__(network, optimizer, sens=None)
+        super(_TrainPipelineWithLossScaleCell, self).__init__(network, optimizer, \
+            sens=self._get_sense_value(scale_sense))
         self.network = network
         self.network.add_flags(defer_inline=True)
         self.weights = optimizer.parameters
@@ -568,6 +601,8 @@ class _TrainPipelineWithLossScaleCell(TrainOneStepCell):
 
     def construct(self, *inputs):
         loss = self.network(*inputs)
+        if is_shape_unknown(loss.shape):
+            return self._dynamic_shape_impl(*inputs)
         scaling_sens = self.scale_sense
         init = self.alloc_status()
         scaling_sens_filled = C.ones_like(loss) * F.cast(scaling_sens, F.dtype(loss))
@@ -592,3 +627,40 @@ class _TrainPipelineWithLossScaleCell(TrainOneStepCell):
         if not overflow:
             self.optimizer(grads)
         return (loss, overflow, scaling_sens)
+
+    def _get_sense_value(self, scale_sense):
+        if isinstance(scale_sense, Cell):
+            return Parameter(Tensor(scale_sense.get_loss_scale(), dtype=mstype.float32),
+                             name="scale_sense")
+        if isinstance(scale_sense, Tensor):
+            if scale_sense.shape == (1,) or scale_sense.shape == ():
+                return Parameter(scale_sense, name='scale_sense')
+        return 1.0
+
+    def _dynamic_shape_impl(self, *inputs):
+        """construct implementation when loss is dynamic shape."""
+        loss = self.loss_scale_network(*inputs)
+        scaling_sens = self.scale_sense
+        init = self.alloc_status()
+        scaling_sens_filled = C.ones_like(loss) * F.cast(scaling_sens, F.dtype(loss))
+        scaling_sens_filled = F.depend(scaling_sens_filled, self.clear_before_grad(init))
+        grads = self.grad_no_sense(self.loss_scale_network, self.weights)(*inputs)
+        init = F.depend(init, grads)
+        get_status = self.get_status(init)
+        init = F.depend(init, get_status)
+        flag_sum = self.reduce_sum(init, (0,))
+        if self.opt_shard:
+            grads = self.grad_reducer(grads)
+            grads = self.hyper_map(F.partial(shard_grad_scale, scaling_sens * self.degree), grads, self.accu_grads)
+        else:
+            accu_grads = self.grad_reducer(self.accu_grads)
+            grads = self.hyper_map(F.partial(grad_scale, scaling_sens * self.degree), grads, accu_grads)
+        # sum overflow flag over devices
+        flag_reduce = self.allreduce(flag_sum)
+        cond = self.less_equal(self.base, flag_reduce)
+        overflow = cond
+        if self.loss_scaling_manager is not None:
+            overflow = self.loss_scaling_manager(self.scale_sense, cond)
+        if not overflow:
+            self.optimizer(grads)
+        return (ops.div(loss, self.sens), overflow, scaling_sens)
