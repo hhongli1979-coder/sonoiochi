@@ -317,6 +317,24 @@ class ForwardValueAndGrad(Cell):
         return loss, grads
 
 
+class _LossScaleNetwork(Cell):
+    """
+    Multiplying sense by the output of the network to avoid passing in sense in the Gradoperation interface.
+
+    Args:
+       network (Cell): The training network.
+       sens (numbers.Number): The scaling number to be filled as the input of backpropagation.
+    """
+    def __init__(self, network, sens):
+        super(_LossScaleNetwork, self).__init__(auto_prefix=False)
+        self.network = network
+        self.sens = sens
+
+    def construct(self, *inputs):
+        loss = self.network(*inputs)
+        return ops.mul(loss, self.sens)
+
+
 class TrainOneStepCell(Cell):
     r"""
     Network training package class.
@@ -379,14 +397,20 @@ class TrainOneStepCell(Cell):
     def __init__(self, network, optimizer, sens=1.0, return_grad=False):
         super(TrainOneStepCell, self).__init__(auto_prefix=False)
         self.network = network
-        self.network.set_grad()
         self.optimizer = optimizer
         self.weights = self.optimizer.parameters
         self.grad = C.GradOperation(get_by_list=True, sens_param=True)
+        self.grad_no_sense = C.GradOperation(get_by_list=True)
         self.sens = sens
         self.return_grad = return_grad
         if return_grad:
             self.weights_name = [i.name for i in self.optimizer.parameters]
+        if self.sens is None:
+            self.sens = 1
+        elif self.sens == 0:
+            raise ValueError("The input argument of 'sens' should not be 0.")
+        self.loss_scale_network = _LossScaleNetwork(self.network, self.sens)
+        self.loss_scale_network.set_grad()
         self.reducer_flag = False
         self.grad_reducer = nn.Identity()
         self.parallel_mode = _get_parallel_mode()
@@ -411,9 +435,8 @@ class TrainOneStepCell(Cell):
             self._jit_config_dict = network.jit_config_dict
 
     def construct(self, *inputs):
-        loss = self.network(*inputs)
-        sens = F.fill(loss.dtype, loss.shape, self.sens)
-        grads = self.grad(self.network, self.weights)(*inputs, sens)
+        loss = self.loss_scale_network(*inputs)
+        grads = self.grad_no_sense(self.loss_scale_network, self.weights)(*inputs)
         grads = self.grad_reducer(grads)
         loss = F.depend(loss, self.optimizer(grads))
         if self.return_grad:
@@ -421,7 +444,10 @@ class TrainOneStepCell(Cell):
             for index, value in enumerate(grads):
                 grad_with_param_name[self.weights_name[index]] = value
             return loss, grad_with_param_name
-        return loss
+        return self._loss_recover(loss)
+
+    def _loss_recover(self, loss):
+        return ops.div(loss, self.sens)
 
 
 class GetNextSingleOp(Cell):
@@ -666,9 +692,8 @@ class _TrainPipelineAccuStepCell(TrainOneStepCell):
 
     def construct(self, *inputs):
         weights = self.weights
-        loss = self.network(*inputs)
-        sens = ops.Fill()(ops.DType()(loss), ops.Shape()(loss), self.sens)
-        grads = self.grad(self.network, weights)(*inputs, sens)
+        loss = self.loss_scale_network(*inputs)
+        grads = self.grad_no_sense(self.loss_scale_network, weights)(*inputs)
         accu_grads = ops.depend(self.accu_grads, grads)
         if self.opt_shard:
             succ = self.optimizer(grads)
@@ -677,7 +702,7 @@ class _TrainPipelineAccuStepCell(TrainOneStepCell):
         loss = ops.depend(loss, succ)
         clear = self.hyper_map(_pipeline_clear_grad, accu_grads, grads)
         loss = ops.depend(loss, clear)
-        return loss
+        return self._loss_recover(loss)
 
 
 class VirtualDatasetCellTriple(Cell):

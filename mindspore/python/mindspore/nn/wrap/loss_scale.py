@@ -361,12 +361,10 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
 
     def construct(self, *inputs):
         weights = self.weights
-        loss = self.network(*inputs)
+        loss = self.loss_scale_network(*inputs)
         scaling_sens = self.scale_sense
         status = Tensor([0] * 8, mstype.int32)
-
-        scaling_sens_filled = C.ones_like(loss) * F.cast(scaling_sens, F.dtype(loss))
-        grads = self.grad(self.network, weights)(*inputs, scaling_sens_filled)
+        grads = self.grad_no_sense(self.loss_scale_network, weights)(*inputs)
         grads = self.hyper_map(F.partial(_grad_scale, scaling_sens), grads)
         # apply grad reducer on grads
         grads = self.grad_reducer(grads)
@@ -377,7 +375,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         # if there is no overflow, do optimize
         if not overflow:
             loss = F.depend(loss, self.optimizer(grads))
-        return loss, cond, scaling_sens
+        return self._loss_recover(loss), cond, scaling_sens
 
     def set_sense_scale(self, sens):
         """
@@ -567,12 +565,12 @@ class _TrainPipelineWithLossScaleCell(TrainOneStepCell):
         self.opt_shard = _get_enable_parallel_optimizer()
 
     def construct(self, *inputs):
-        loss = self.network(*inputs)
+        loss = self.loss_scale_network(*inputs)
         scaling_sens = self.scale_sense
         init = self.alloc_status()
         scaling_sens_filled = C.ones_like(loss) * F.cast(scaling_sens, F.dtype(loss))
         scaling_sens_filled = F.depend(scaling_sens_filled, self.clear_before_grad(init))
-        grads = self.grad(self.network, self.weights)(*inputs, scaling_sens_filled)
+        grads = self.grad_no_sense(self.loss_scale_network, self.weights)(*inputs)
         init = F.depend(init, grads)
         get_status = self.get_status(init)
         init = F.depend(init, get_status)
@@ -591,4 +589,4 @@ class _TrainPipelineWithLossScaleCell(TrainOneStepCell):
             overflow = self.loss_scaling_manager(self.scale_sense, cond)
         if not overflow:
             self.optimizer(grads)
-        return (loss, overflow, scaling_sens)
+        return (self._loss_recover(loss), overflow, scaling_sens)

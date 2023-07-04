@@ -210,9 +210,9 @@ class BoostTrainOneStepCell(TrainOneStepCell):
         if self.freeze:
             loss = self.gradient_freeze_process(*inputs)
         else:
-            loss = self.network(*inputs)
+            loss = self.loss_scale_network(*inputs)
             sens = F.fill(loss.dtype, loss.shape, self.sens)
-            grads = self.grad(self.network, self.weights)(*inputs, sens)
+            grads = self.grad_no_sense(self.loss_scale_network, self.weights)(*inputs)
             grads = self.grad_reducer(grads)
             if self.use_grad_accumulation:
                 loss = self.gradient_accumulation_process(loss, grads, sens, *inputs)
@@ -223,7 +223,7 @@ class BoostTrainOneStepCell(TrainOneStepCell):
                     loss = F.depend(loss, self.adasum_process(loss, grads))
                 else:
                     loss = F.depend(loss, self.optimizer(grads))
-        return loss
+        return self._loss_recover(loss)
 
     def gradient_freeze_process(self, *inputs):
         r"""
@@ -493,11 +493,11 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
 
     def construct(self, *inputs):
         weights = self.weights
-        loss = self.network(*inputs)
+        loss = self.loss_scale_network(*inputs)
 
         if self.enable_enhanced_amp:
             scaling_sens = F.fill(loss.dtype, loss.shape, 1)
-            grads = self.grad(self.network, weights)(*inputs, scaling_sens)
+            grads = self.grad_no_sense(self.loss_scale_network, weights)(*inputs)
             grads = self.grad_reducer(grads)
             cond, scaling_sens = self._enhanced_amp_process_overflow_status(grads)
         else:
@@ -505,7 +505,7 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
             status, scaling_sens = self._start_overflow_check(loss, scaling_sens)
             scaling_sens_filled = C.ones_like(loss) * F.cast(scaling_sens, F.dtype(loss))
 
-            grads = self.grad(self.network, weights)(*inputs, scaling_sens_filled)
+            grads = self.grad_no_sense(self.loss_scale_network, weights)(*inputs)
             grads = self.hyper_map(F.partial(_grad_scale, scaling_sens), grads)
             grads = self.grad_reducer(grads)
 
@@ -515,7 +515,7 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
             # if there is no overflow, do optimize
             if not overflow:
                 loss = self.__multi_update(loss, grads, scaling_sens_filled, *inputs)
-        return loss, cond, scaling_sens
+        return self._loss_recover(loss), cond, scaling_sens
 
     def __multi_update(self, loss, grads, scaling_sens_filled, *inputs):
         """enable multi-algorithm's process"""
