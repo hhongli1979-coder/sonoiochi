@@ -144,18 +144,18 @@ bool AddcdivCpuKernelMod::AddcdivCompute(const std::vector<AddressPtr> &inputs,
     auto zero = static_cast<T1>(0);
 
     if (abs(input2[0]) <= abs(eps_if_zero)) {
-      auto prod = static_cast<T1>(input3[0]) * input1[0];
-      if (abs(prod) <= eps_if_zero) {
+      auto prod = static_cast<T1>(static_cast<double>(input3[0])) * input1[0];
+      if (abs(prod) <= abs(eps_if_zero)) {
         output[0] = std::numeric_limits<T1>::quiet_NaN();
         return true;
       }
       if (std::numeric_limits<T1>::has_infinity) {
-        output[0] = prod > zero ? std::numeric_limits<T1>::infinity() : -std::numeric_limits<T1>::infinity();
+        output[0] = abs(prod) > abs(zero) ? std::numeric_limits<T1>::infinity() : -std::numeric_limits<T1>::infinity();
       } else {
-        output[0] = prod > zero ? std::numeric_limits<T1>::max() : std::numeric_limits<T1>::min();
+        output[0] = abs(prod) > abs(zero) ? std::numeric_limits<T1>::max() : std::numeric_limits<T1>::min();
       }
     } else {
-      output[0] = static_cast<T1>(input3[0]) * input1[0] / input2[0] + input0[0];
+      output[0] = static_cast<T1>(static_cast<double>(input3[0])) * input1[0] / input2[0] + input0[0];
     }
   } else {
     MultipleBroadcastIterator multi_broadcast_iterator({input_shape0_, input_shape1_, input_shape2_, input_shape3_},
@@ -167,22 +167,22 @@ bool AddcdivCpuKernelMod::AddcdivCompute(const std::vector<AddressPtr> &inputs,
       auto eps_if_zero = static_cast<T1>(1e-6);
       auto zero = static_cast<T1>(0);
       for (size_t i = start; i < end; i++) {
-        if (abs(input2[iter.GetInputPos(kIndex2)]) <= eps_if_zero) {
-          auto prod = static_cast<T1>(input3[iter.GetInputPos(kIndex3)]) * input1[iter.GetInputPos(kIndex1)];
-          if (abs(prod) <= eps_if_zero) {
+        if (abs(input2[iter.GetInputPos(kIndex2)]) <= abs(eps_if_zero)) {
+          auto prod = static_cast<T1>(static_cast<double>(input3[iter.GetInputPos(kIndex3)])) * input1[iter.GetInputPos(kIndex1)];
+          if (abs(prod) <= abs(eps_if_zero)) {
             output[i] = std::numeric_limits<T1>::quiet_NaN();
             iter.GenNextPos();
             continue;
           }
           if (std::numeric_limits<T1>::has_infinity) {
-            output[i] = prod > zero ? std::numeric_limits<T1>::infinity() : -std::numeric_limits<T1>::infinity();
+            output[i] = abs(prod) > abs(zero) ? std::numeric_limits<T1>::infinity() : -std::numeric_limits<T1>::infinity();
           } else {
-            output[i] = prod > zero ? std::numeric_limits<T1>::max() : std::numeric_limits<T1>::min();
+            output[i] = abs(prod) > abs(zero) ? std::numeric_limits<T1>::max() : std::numeric_limits<T1>::min();
           }
           iter.GenNextPos();
           continue;
         } else {
-          output[i] = static_cast<T1>(input3[iter.GetInputPos(kIndex3)]) * input1[iter.GetInputPos(kIndex1)] /
+          output[i] = static_cast<T1>(static_cast<double>(input3[iter.GetInputPos(kIndex3)])) * input1[iter.GetInputPos(kIndex1)] /
                         input2[iter.GetInputPos(kIndex2)] +
                       input0[iter.GetInputPos(kIndex0)];
           iter.GenNextPos();
@@ -197,74 +197,6 @@ bool AddcdivCpuKernelMod::AddcdivCompute(const std::vector<AddressPtr> &inputs,
   }
   return true;
 }
-
-// template <typename T1, typename T2>
-// bool AddcdivCpuKernelMod::AddcdivCompute(const std::vector<AddressPtr> &inputs,
-//                                          const std::vector<AddressPtr> &outputs) {
-//   auto *input0 = static_cast<std::complex<T1> *>(inputs[kInputData]->addr);
-//   const auto *input1 = static_cast<std::complex<T1> *>(inputs[kInputX1]->addr);
-//   const auto *input2 = static_cast<std::complex<T1> *>(inputs[kInputX2]->addr);
-//   const auto *input3 = static_cast<std::complex<T2> *>(inputs[kInputValue]->addr);
-//   auto *output = static_cast<std::complex<T1> *>(outputs[kOutputData]->addr);
-
-//   if ((inputx_shape_size_ + inputy_shape_size_ + value_shape_size_ + data_shape_size_) == 0) {
-//     auto eps_if_zero = static_cast<T1>(1e-6);
-//     auto zero = static_cast<T1>(0);
-//     if (std::abs(input2[0]) <= eps_if_zero) {
-//       auto prod = static_cast<T1>(input3[0]) * input1[0];
-//       if (std::abs(prod) <= eps_if_zero) {
-//         output[0] = std::numeric_limits<T1>::quiet_NaN();
-//         return true;
-//       }
-//       if (std::numeric_limits<T1>::has_infinity) {
-//         output[0] = prod.real() > zero ? std::numeric_limits<T1>::infinity() : -std::numeric_limits<T1>::infinity();
-//       } else {
-//         output[0] = prod.real() > zero ? std::numeric_limits<T1>::max() : std::numeric_limits<T1>::min();
-//       }
-//     } else {
-//       output[0] = static_cast<T1>(input3[0]) * input1[0] / input2[0] + input0[0];
-//     }
-//   } else {
-//     MultipleBroadcastIterator multi_broadcast_iterator({input_shape0_, input_shape1_, input_shape2_, input_shape3_},
-//                                                        output_shape_);
-//     auto base_task = [&input0, &input1, &input2, &input3, &output, &multi_broadcast_iterator](size_t start,
-//                                                                                               size_t end) {
-//       auto iter = multi_broadcast_iterator;
-//       iter.SetPos(start);
-//       auto eps_if_zero = static_cast<T1>(1e-6);
-//       auto zero = static_cast<T1>(0);
-//       for (size_t i = start; i < end; i++) {
-//         if (std::abs(input2[iter.GetInputPos(kIndex2)]) <= eps_if_zero) {
-//           auto prod = static_cast<T1>(input3[iter.GetInputPos(kIndex3)]) * input1[iter.GetInputPos(kIndex1)];
-//           if (std::abs(prod) <= eps_if_zero) {
-//             output[i] = std::numeric_limits<T1>::quiet_NaN();
-//             iter.GenNextPos();
-//             continue;
-//           }
-//           if (std::numeric_limits<T1>::has_infinity) {
-//             output[i] = prod.real() > zero ? std::numeric_limits<T1>::infinity() :
-//             -std::numeric_limits<T1>::infinity();
-//           } else {
-//             output[i] = prod.real() > zero ? std::numeric_limits<T1>::max() : std::numeric_limits<T1>::min();
-//           }
-//           iter.GenNextPos();
-//           continue;
-//         } else {
-//           output[i] = static_cast<T1>(input3[iter.GetInputPos(kIndex3)]) * input1[iter.GetInputPos(kIndex1)] /
-//                         input2[iter.GetInputPos(kIndex2)] +
-//                       input0[iter.GetInputPos(kIndex0)];
-//           iter.GenNextPos();
-//         }
-//       }
-//     };
-//     output_size_ = 1;
-//     for (size_t i = 0; i < output_shape_.size(); ++i) {
-//       output_size_ *= static_cast<size_t>(output_shape_[i]);
-//     }
-//     ParallelLaunchAutoSearch(base_task, output_size_, this, &parallel_search_info_);
-//   }
-//   return true;
-// }
 
 std::vector<KernelAttr> AddcdivCpuKernelMod::GetOpSupport() {
   static const std::vector<KernelAttr> kernel_attr_list = {

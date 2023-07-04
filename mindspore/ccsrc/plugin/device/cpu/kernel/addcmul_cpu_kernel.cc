@@ -112,7 +112,7 @@ bool AddcmulCpuKernelMod::AddcmulCompute(const std::vector<AddressPtr> &inputs,
   auto *output = static_cast<T1 *>(outputs[kOutputData]->addr);
 
   if ((inputx_shape_size_ + inputy_shape_size_ + value_shape_size_ + data_shape_size_) == 0) {
-    output[0] = input1[0] * input2[0] * static_cast<T1>(input3[0]) + input0[0];
+    output[0] = input1[0] * input2[0] * static_cast<T1>(static_cast<double>(input3[0])) + input0[0];
   } else {
     MultipleBroadcastIterator multi_broadcast_iterator({input_shape0_, input_shape1_, input_shape2_, input_shape3_},
                                                        output_shape_);
@@ -122,7 +122,7 @@ bool AddcmulCpuKernelMod::AddcmulCompute(const std::vector<AddressPtr> &inputs,
       iter.SetPos(start);
       for (size_t i = start; i < end; i++) {
         output[i] = input1[iter.GetInputPos(kIndex1)] * input2[iter.GetInputPos(kIndex2)] *
-                      static_cast<T1>(input3[iter.GetInputPos(kIndex3)]) +
+                      static_cast<T1>(static_cast<double>(input3[iter.GetInputPos(kIndex3)])) +
                     input0[iter.GetInputPos(kIndex0)];
         iter.GenNextPos();
       }

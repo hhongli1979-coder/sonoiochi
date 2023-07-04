@@ -15,6 +15,7 @@
  */
 #include <utility>
 #include "plugin/device/gpu/kernel/math/addcdiv_gpu_kernel.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 #include "kernel/kernel.h"
 #include "include/cuda_fp16.h"
 
@@ -26,6 +27,8 @@ namespace {
 #define I32 kNumberTypeInt32
 #define I64 kNumberTypeInt64
 #define F64 kNumberTypeFloat64
+#define C64 kNumberTypeComplex64
+#define C128 kNumberTypeComplex128
 template <typename T, typename VT>
 std::unique_ptr<cukernel::GpuKernelHelperBase> CreateAddcdivKernelPtr(const std::string &kernel_name,
                                                                       const uint32_t &device_id) {
@@ -74,7 +77,27 @@ const std::vector<std::pair<KernelAttr, AddcdivPtrCreatorFunc>> kernel_attr = {
   {KernelAttr().AddInputAttr(I64).AddInputAttr(I64).AddInputAttr(I64).AddInputAttr(F64).AddOutputAttr(I64),
    CreateAddcdivKernelPtr<int64_t, double>},
   {KernelAttr().AddInputAttr(I64).AddInputAttr(I64).AddInputAttr(I64).AddInputAttr(I64).AddOutputAttr(I64),
-   CreateAddcdivKernelPtr<int64_t, int64_t>}};
+   CreateAddcdivKernelPtr<int64_t, int64_t>},
+  {KernelAttr().AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(F16).AddOutputAttr(C64),
+   CreateAddcdivKernelPtr<utils::Complex<float>, half>},
+  {KernelAttr().AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(F32).AddOutputAttr(C64),
+   CreateAddcdivKernelPtr<utils::Complex<float>, float>},
+  {KernelAttr().AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(I32).AddOutputAttr(C64),
+   CreateAddcdivKernelPtr<utils::Complex<float>, int>},
+  {KernelAttr().AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(F64).AddOutputAttr(C64),
+   CreateAddcdivKernelPtr<utils::Complex<float>, double>},
+  {KernelAttr().AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(I64).AddOutputAttr(C64),
+   CreateAddcdivKernelPtr<utils::Complex<float>, int64_t>},
+  {KernelAttr().AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(F16).AddOutputAttr(C128),
+   CreateAddcdivKernelPtr<utils::Complex<double>, half>},
+  {KernelAttr().AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(F32).AddOutputAttr(C128),
+   CreateAddcdivKernelPtr<utils::Complex<double>, float>},
+  {KernelAttr().AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(I32).AddOutputAttr(C128),
+   CreateAddcdivKernelPtr<utils::Complex<double>, int>},
+  {KernelAttr().AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(F64).AddOutputAttr(C128),
+   CreateAddcdivKernelPtr<utils::Complex<double>, double>},
+  {KernelAttr().AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(I64).AddOutputAttr(C128),
+   CreateAddcdivKernelPtr<utils::Complex<double>, int64_t>}};
 }  // namespace
 
 bool AddcdivGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
