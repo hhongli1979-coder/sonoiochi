@@ -265,7 +265,7 @@ class Add(_MathBinaryOp):
             return out
         return None
 
-    def infer_value(self, x, y):
+    def infer_value1(self, x, y):
         if x is not None and y is not None:
             x = x.asnumpy()
             y = y.asnumpy()

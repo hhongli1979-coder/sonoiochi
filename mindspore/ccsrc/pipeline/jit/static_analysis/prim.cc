@@ -36,6 +36,7 @@
 #include "include/common/fallback.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/convert_utils_py.h"
+#include "include/backend/op_evaluator.h"
 #include "ir/anf.h"
 #include "ir/cell.h"
 #include "mindspore/core/ops/arithmetic_ops.h"
@@ -1177,6 +1178,13 @@ EvalResultPtr PythonPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, con
   MS_LOG(DEBUG) << "Output type is " << py::str(output);
   auto res_abs = PyInferRes2Abstract(prim_py_, output);
   MS_LOG(DEBUG) << "Python InferTensor result abstract: " << res_abs->ToString();
+  if (res_abs->BuildValue() == kValueAny) {
+    MS_LOG(DEBUG) << "try to call cpu operator to infer value for primitive " << prim_py_->name();
+    auto val = mindspore::evaluator::OpEvaluator::ComputeValue(prim_py_, res_abs, args);
+    if (val != kValueAny) {
+      res_abs->set_value(val);
+    }
+  }
   EvalResultPtr eval_result = std::make_shared<EvalResult>(res_abs, std::make_shared<AttrValueMap>(added_attrs));
   // Save result to global primitive eval cache.
   if (enable_global_cache) {
