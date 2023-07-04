@@ -84,20 +84,7 @@ void GeDeviceResManager::GeSetContextOptions(const std::shared_ptr<MsContext> &m
   }
 }
 
-void GeDeviceResManager::GeSetReuseOptions(const std::string &key, size_t num, transform::SessionOptions *options) {
-  if (num < 1U) {
-    return;
-  }
-  std::string value = "";
-  for (size_t i = 0U; i < num - 1U; ++i) {
-    value.append(std::to_string(i));
-    value.append(",");
-  }
-  value.append(std::to_string(num - 1U));
-  options->insert(std::make_pair(key, value));
-}
-
-void GeDeviceResManager::CreateSessionAndGraphRunner(bool is_training, size_t input_num, size_t output_num) {
+void GeDeviceResManager::CreateSessionAndGraphRunner(bool is_training) {
   std::shared_ptr<::ge::Session> sess = transform::GetGeSession();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -121,16 +108,6 @@ void GeDeviceResManager::CreateSessionAndGraphRunner(bool is_training, size_t in
       options["ge.featureBaseRefreshable"] = "1";
     }
     options["ge.constLifecycle"] = "graph";
-
-    // TODO: only use input/output ReuseMem in multigraph sink mode
-    auto context_ptr = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context_ptr);
-    if (context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
-      if (ConfigManager::GetInstance().dataset_mode() != DS_SINK_MODE) {
-        GeSetReuseOptions("ge.exec.inputReuseMemIndexes", input_num, &options);
-      }
-      GeSetReuseOptions("ge.exec.outputReuseMemIndexes", output_num, &options);
-    }
 
     sess = transform::NewSession(options);
     transform::SetGeSession(sess);
