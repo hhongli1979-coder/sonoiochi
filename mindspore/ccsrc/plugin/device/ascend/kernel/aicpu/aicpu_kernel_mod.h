@@ -75,7 +75,7 @@ class AicpuOpKernelMod : public AscendKernelMod {
   void *stream_ = nullptr;
 
  private:
-  void AllocateExtInfoDeviceAddr(const CNodePtr &cnode);
+  void AllocateExtInfoDeviceAddr(const CNodePtr &cnode, const std::vector<AddressPtr> &workspace);
   void FreeExtInfoDeviceAddr();
   void UpdateOutputShapeFromExtInfo(const CNodePtr &cnode);
   bool CheckDeviceSupportBlockingAicpuOpProcess() const;
