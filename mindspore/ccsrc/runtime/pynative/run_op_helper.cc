@@ -414,7 +414,7 @@ kernel::AddressPtrList CreateKernelWorkspaceAddress(const std::shared_ptr<OpRunt
 
   std::vector<device::DeviceAddressPtr> add_workspaces;
   if (is_dynamic_shape) {
-    // Resize of workspaces, because of the dynamic size of workspace.
+    //  of workspaces, because of the dynamic size of workspace.
     if (workspace_size < workspace_sizes.size()) {
       for (size_t i = workspace_size; i < workspace_sizes.size(); ++i) {
         auto device_address = device_context->device_res_manager_->CreateDeviceAddress(nullptr, workspace_sizes[i], "",
@@ -874,6 +874,17 @@ void UpdateOutputShapeForCompileInfo(const std::vector<device::DeviceAddressPtr>
   }
 }
 
+void SetCNodeStorageInfo(const CNodePtr &cnode) {
+  if (common::AnfAlgo::GetCNodeName(cnode) != "AsStrided") {
+    return;
+  }
+
+  auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  // TODO 需要设置storage_info
+  //kernel_mod->set_input_storage_info()
+}
+
 // launch dynamic kernel with input and output tensors
 void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
                           const session::BackendOpRunInfoPtr &op_run_info,
@@ -881,6 +892,7 @@ void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
   MS_LOG(DEBUG) << "Start";
   // Get input tensors without const value
   auto input_tensors = GetTensorWithoutValueMask(op_run_info);
+
   // Update input tensors to op compiler info cache
   std::map<device::DeviceAddressPtr, tensor::TensorPtr> address_map_to_tensor;
   UpdateInputInCompileInfo(op_compiler_info, input_tensors, &address_map_to_tensor);
@@ -913,6 +925,7 @@ void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
   for (size_t i = 0; i < size; ++i) {
     auto execute_kernel = execute_kernel_list[i];
     const CNodePtr &kernel = execute_kernel.kernel_;
+    SetCNodeStorageInfo(kernel);
 
     // Check if need infer shape
     std::vector<tensor::TensorPtr> tensors = GetAllInputTensor(
@@ -964,7 +977,8 @@ void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
   ReleaseCacheInfo(op_compiler_info, ref_node);
 }
 
-void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *device_context) {
+void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *device_context,
+                   const OpCompilerInfoPtr &op_compiler_info, const std::vector<tensor::TensorPtr> &input_tensors) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(DEBUG) << "Start";
@@ -973,6 +987,7 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
   const auto &execution_order = graph->execution_order();
   for (auto const &node : execution_order) {
     MS_EXCEPTION_IF_NULL(node);
+    SetCNodeStorageInfo(node);
     MS_LOG(DEBUG) << "Start launch kernel " << node->fullname_with_scope() << " kernel type "
                   << AnfAlgo::GetKernelType(node);
     auto is_dynamic_shape = common::AnfAlgo::IsDynamicShape(node);
@@ -1027,9 +1042,9 @@ void UpdateDeviceAddress(const KernelGraphPtr &graph, const std::vector<tensor::
 }
 
 void RunSingleOpGraph(const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &input_tensors,
-                      const device::DeviceContext *device_context) {
+                      const device::DeviceContext *device_context, const OpCompilerInfoPtr &op_compiler_info) {
   CopyDataToDevice(graph, input_tensors, device_context);
-  LaunchKernels(graph, device_context);
+  LaunchKernels(graph, device_context, op_compiler_info, input_tensors);
 }
 
 void RunSingleOpDynamic(const session::BackendOpRunInfoPtr &op_run_info, const OpCompilerInfoPtr &op_compiler_info,

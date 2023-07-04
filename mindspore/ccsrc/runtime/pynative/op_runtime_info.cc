@@ -79,6 +79,7 @@ void CacheForExecutionOrder(const KernelGraphPtr &graph) {
     auto input_size = common::AnfAlgo::GetInputTensorNum(node);
     for (size_t i = 0; i < input_size; ++i) {
       session::KernelWithIndex kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i, true);
+      // TODO看一下都有啥
       MS_EXCEPTION_IF_NULL(kernel_with_index.first);
       input_kernel_infos.emplace_back(dynamic_cast<device::KernelInfo *>(kernel_with_index.first->kernel_info()),
                                       kernel_with_index.second);
@@ -121,9 +122,12 @@ void CacheForGraphInputs(const KernelGraphPtr &graph) {
       output_infer_shape.emplace_back(common::AnfAlgo::GetOutputInferShape(input, index));
       output_device_shape.emplace_back(device_shape);
     }
-    input->set_user_data<runtime::OpRuntimeInfo>(
-      std::make_shared<runtime::OpRuntimeInfo>(formats, types, tensor_sizes, output_infer_shape, output_device_shape,
-                                               nullptr, std::vector<std::pair<device::KernelInfo *, size_t>>()));
+    auto param = input->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(param);
+
+    input->set_user_data<runtime::OpRuntimeInfo>(std::make_shared<runtime::OpRuntimeInfo>(
+      formats, types, tensor_sizes, output_infer_shape, output_device_shape, nullptr,
+      std::vector<std::pair<device::KernelInfo *, size_t>>()));
   }
 }
 }  // namespace

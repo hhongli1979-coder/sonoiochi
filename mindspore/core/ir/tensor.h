@@ -83,22 +83,6 @@ class MS_CORE_API PinnedMemRegister {
   virtual void UnRegisterPinnedMem(void *addr) = 0;
 };
 
-struct TensorStorageInfo {
-  TensorStorageInfo(ShapeVector new_shape, std::vector<int64_t> new_strides, bool new_is_contiguous)
-      : shape(std::move(new_shape)), strides(std::move(new_strides)), is_contiguous(new_is_contiguous) {}
-  TensorStorageInfo(ShapeVector new_shape, std::vector<int64_t> new_strides, size_t new_storage_offset,
-                    bool new_is_contiguous)
-      : shape(std::move(new_shape)),
-        strides(std::move(new_strides)),
-        storage_offset(std::move(new_storage_offset)),
-        is_contiguous(new_is_contiguous) {}
-  ShapeVector shape;
-  std::vector<int64_t> strides;
-  size_t storage_offset{0};
-  bool is_contiguous{false};
-};
-using TensorStorageInfoPtr = std::shared_ptr<TensorStorageInfo>;
-
 // A sub namespace in ME to support tensor related definition.
 namespace tensor {
 // Tensor data interface.

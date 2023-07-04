@@ -432,11 +432,12 @@ void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
   // 1.Set cast for inputs
   SetCastForInputs(op_run_info);
 
-  // 2.Infer output abstract
-  InferOutputAbstract(op_run_info);
   auto strides_calc_fun =
     ViewStridesCalcFactory::GetInstance().GetStridesCalcFun(op_run_info->base_op_run_info.op_name);
   op_run_info->is_view_oper = strides_calc_fun.has_value();
+
+  // Infer output abstract
+  InferOutputAbstract(op_run_info);
 
   if (!op_run_info->base_op_run_info.has_dynamic_output) {
     // Output is dynamic shape, need to SetAbstract after RunOp.
