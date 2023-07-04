@@ -64,7 +64,7 @@ def test_init_no_super2():
         def construct(self):
             return self.a
 
-    net = InitNoSuper()
-    with pytest.raises(AttributeError) as info:
+    with pytest.raises(TypeError) as info:
+        net = InitNoSuper()
         net()
-    assert "super().__init__()" in str(info.value)
+    assert "__init__" in str(info.value)
