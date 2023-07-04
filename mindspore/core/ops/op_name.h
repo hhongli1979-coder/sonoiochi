@@ -407,8 +407,19 @@ constexpr auto KComputeEigenvectors = "compute_eigenvectors";
 constexpr auto KCurrChunk = "curr_chunk";
 constexpr auto KCurrChunkIndex = "curr_chunk_index";
 constexpr auto KCurrBitCount = "curr_bit_count";
+constexpr auto kOriginIndexType = "origin_index_type";
+constexpr auto kIntIndex = "int_index";
+constexpr auto kSequenceIndex = "sequence_index";
+constexpr auto kBoolSequenceIndex = "bool_sequence_index";
+constexpr auto kSliceIndex = "slice_index";
+constexpr auto kNoneIndex = "none_index";
+constexpr auto kEllipsisIndex = "ellipsis_index";
+constexpr auto kTupleIndexTypes = "tuple_index_types";
+constexpr auto kTupleIndexAxis = "tuple_index_axis";
+constexpr auto kExpandDimsMask = "expand_dims_mask";
 constexpr auto KTableLog = "table_log";
 constexpr auto kIgnoreIndex = "ignore_index";
+
 
 constexpr size_t kInputIndex0 = 0;
 constexpr size_t kInputIndex1 = 1;

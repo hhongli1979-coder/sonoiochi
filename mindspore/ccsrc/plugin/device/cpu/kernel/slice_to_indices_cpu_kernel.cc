@@ -47,20 +47,19 @@ static inline void CheckCopy(void *dest, size_t destMax, const void *src, size_t
   }
 }
 
-int SliceToIndicesCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                       const std::vector<KernelTensorPtr> &outputs,
-                                       const std::map<uint32_t, tensor::TensorPtr> &others) {
+int SliceToIndicesCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                           const std::vector<KernelTensorPtr> &inputs,
+                                           const std::vector<KernelTensorPtr> &outputs,
+                                           const std::map<uint32_t, tensor::TensorPtr> &others) {;
   auto ret = KernelMod::Resize(base_operator, inputs, outputs);
   if (ret != KRET_UNKNOWN_OUT_SHAPE && ret != KRET_OK) {
     return ret;
   }
+
   auto input_shapes = GetShapes(inputs);
   (void)std::for_each(input_shapes.begin() + kIndex2, input_shapes.end(), [](const ShapeVector &slice_shape) {
-    if (slice_shape.size() == 1 && slice_shape[0] != 1) {
-      MS_LOG(EXCEPTION) << "Number of elements in slice index setitem be 1, but the shape of it is " << slice_shape;
-    }
     if (slice_shape.size() > 1) {
-      MS_LOG(EXCEPTION) << "Number of elements in slice index setitem be 1, but the shape of it is " << slice_shape;
+      MS_LOG(EXCEPTION) << "Number of elements in slice index be 1, but the shape of it is " << slice_shape;
     }
   });
   if (input_shapes[0].empty()) {
@@ -143,8 +142,9 @@ bool SliceToIndicesCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inp
   return true;
 }
 
-bool SliceToIndicesCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                        const std::vector<AddressPtr> &outputs) {
+bool SliceToIndicesCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs,
+                                            const std::vector<AddressPtr> &workspace,
+                                            const std::vector<AddressPtr> &outputs) {
   return kernel_func_(this, inputs, workspace, outputs);
 }
 

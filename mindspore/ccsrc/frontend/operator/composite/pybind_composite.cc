@@ -155,6 +155,10 @@ void RegCompositeOpsGroup(const py::module *m) {
   // Reg TensorIndexSetitem
   (void)py::class_<TensorIndexSetitem, MetaFuncGraph, std::shared_ptr<TensorIndexSetitem>>(*m, "TensorIndexSetitem_")
     .def(py::init<std::string &>());
+  
+  // Reg HandleZeroTupleIndex
+  (void)py::class_<HandleZeroTupleIndex, MetaFuncGraph, std::shared_ptr<HandleZeroTupleIndex>>(*m, "HandleZeroTupleIndex_")
+    .def(py::init<std::string &>());
 }
 }  // namespace prim
 }  // namespace mindspore
