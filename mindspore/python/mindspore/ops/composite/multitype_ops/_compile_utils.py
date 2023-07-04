@@ -686,13 +686,6 @@ def convert_tupleslice_to_tensor(tuple_index):
     return tuple(new_tuple_index)
 
 
-def judge_tuple_index_dim_check_error(index_dim, data_dim):
-    """raise IndexError when tuple_index's dim is invalid"""
-    if index_dim > data_dim:
-        raise IndexError(f"The dim of index cannot be greater than indexed data, but got "
-                         f"dim of index:{index_dim}, dim of data:{data_dim}")
-
-
 def judge_tuple_index_dim(data, tuple_index):
     """Judge whether tuple_index's dim is valid"""
     data_dim = data.ndim
@@ -702,7 +695,9 @@ def judge_tuple_index_dim(data, tuple_index):
             index_dim += index.ndim
         else:
             index_dim += 1
-    judge_tuple_index_dim_check_error(index_dim, data_dim)
+    if index_dim > data_dim:
+        raise IndexError(f"The dim of index cannot be greater than indexed data, but got "
+                         f"dim of index:{index_dim}, dim of data:{data_dim}")
 
 
 def tensor_index_by_tuple(data, tuple_index):
