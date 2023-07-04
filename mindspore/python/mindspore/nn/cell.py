@@ -809,6 +809,7 @@ class Cell(Cell_):
             self._set_attr_for_parameter_in_list_or_tuple(name, value)
         elif isinstance(value, Cell):
             self._set_attr_for_cell(name, value)
+            value._prefix_dictname = name
         elif params and name in params:
             self._set_attr_for_params(name, value)
         elif cells and name in cells:
