@@ -37,6 +37,7 @@
 #include "ops/fusion/mul_fusion.h"
 #include "ops/fusion/add_fusion.h"
 #include "ops/fusion/mat_mul_fusion.h"
+#include "ops/array_ops.h"
 #include "ir/dtype.h"
 
 namespace mindspore::lite::quant {
@@ -725,6 +726,8 @@ int InsertQuantNodeManager::InsertAscendAntiQuantNode(const FuncGraphPtr &func_g
     return RET_ERROR;
   }
 
+  // parameter+cast+add+mul+matmul
+  // parameter+gather+cast+add+mul
   auto input_quant_params = quant::GetInputNodeQuantParam(cnode, input_index);
   if (input_quant_params.empty()) {
     MS_LOG(ERROR) << cnode->fullname_with_scope() << " index: " << input_index << " quant param is empty.";
@@ -732,7 +735,12 @@ int InsertQuantNodeManager::InsertAscendAntiQuantNode(const FuncGraphPtr &func_g
   }
 
   // Insert cast node
-  auto cast_cnode = NewCastNode(func_graph, input_node, dst_dtype);
+  CNodePtr cast_cnode = nullptr;
+  if (opt::CheckPrimitiveType(cnode, prim::kPrimGather)) {
+    cast_cnode = NewCastNode(func_graph, cnode, dst_dtype);
+  } else {
+    cast_cnode = NewCastNode(func_graph, input_node, dst_dtype);
+  }
   CHECK_NULL_RETURN(cast_cnode);
   ParameterPtr scales_node;
   ParameterPtr zps_node;

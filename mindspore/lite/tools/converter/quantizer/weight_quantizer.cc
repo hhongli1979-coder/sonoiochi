@@ -454,7 +454,7 @@ int WeightQuantizer::DoQuantize(FuncGraphPtr func_graph) {
   std::set<PrimitivePtr> support_primitive_types;
   std::set<PrimitivePtr> per_layer_primitive_types;
   if (ascend_backend_) {
-    support_primitive_types = {prim::kPrimMatMulFusion, prim::kPrimBatchMatMul, prim::kPrimMatMul};
+    support_primitive_types = {prim::kPrimMatMulFusion, prim::kPrimBatchMatMul, prim::kPrimMatMul, prim::kPrimGather};
     if (per_channel_) {
       per_layer_primitive_types = {};
     } else {

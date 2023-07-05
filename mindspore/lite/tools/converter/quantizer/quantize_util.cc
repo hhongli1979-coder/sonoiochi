@@ -469,6 +469,7 @@ int GetDeConvPreferredDim(const PrimitivePtr &primitive, const std::vector<int> 
 }
 
 int GetGatherPreferredDim(const CNodePtr &cnode) {
+  return 2;
   if (cnode->size() < kGatherAxisIndex + kPrimOffset) {
     MS_LOG(WARNING) << "gather cnode size < 4.";
     return 0;
