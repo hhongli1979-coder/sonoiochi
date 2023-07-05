@@ -60,6 +60,14 @@ void GeDeviceContext::Initialize() {
   MS_EXCEPTION_IF_NULL(device_res_manager_);
   device_res_manager_->Initialize();
 
+  MS_EXCEPTION_IF_NULL(GetKernelExecutor(false));
+  GetKernelExecutor(false)->Initialize();
+  // DynamicKernelExecutor and KernenlExecutor should be equal for GE
+  MS_EXCEPTION_IF_CHECK_FAIL(GetKernelExecutor(true) == GetKernelExecutor(false),
+                             "GE dynamic KernelExecutor and KernenlExecutor is not Equal.");
+  MS_EXCEPTION_IF_NULL(GetKernelExecutor(true));
+  GetKernelExecutor(true)->Initialize();
+
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to  heterogeneous mode
@@ -216,6 +224,16 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   MS_EXCEPTION_IF_NULL(ge_options);
 
   (*ge_options)["device_id"] = "0";
+  auto env_atomic_clean_policy = common::GetEnv("MS_GE_ATOMIC_CLEAN_POLICY");
+  if (!env_atomic_clean_policy.empty()) {
+    (*ge_options)["ge.exec.atomicCleanPolicy"] = env_atomic_clean_policy;
+  }
+  auto env_enable_format_mode = common::GetEnv("MS_ENABLE_FORMAT_MODE");
+  if (!env_enable_format_mode.empty()) {
+    (*ge_options)["ge.exec.formatMode"] = "1";
+  } else {
+    (*ge_options)["ge.exec.formatMode"] = "0";
+  }
   // set up dump options
   auto dump_env = common::GetEnv(kMindsporeDumpConfig);
   if (!dump_env.empty()) {

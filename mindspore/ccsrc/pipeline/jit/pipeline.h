@@ -109,7 +109,6 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   FuncGraphPtr BuildGraph(const py::dict &init_params, const std::string &phase) const;
   void ExportGraph(const std::string &file_name, const std::string &phase, const py::object encrypt = py::none(),
                    char *key = nullptr);
-  void InitParams(const py::dict &init_params, const std::string &phase) const;
   py::dict GetParams(const std::string &phase);
   py::bytes GetRandomStatus(const std::string &phase) const;
   void UpdataParamNodeDefaultInput(const std::string &phase,
@@ -156,10 +155,6 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   void DelOneNetRes(const py::handle &py_phase);
   // If enable compile cache, get the compile cache resource.
   void InitCompileCacheInfo(const ResourcePtr &resource, const std::string &phase);
-
-#ifdef WITH_BACKEND
-  void GeFirstInitParams();
-#endif
 
   bool CompileInner(const py::object &source, const py::tuple &args, const py::dict &kwargs, const py::object &phase,
                     bool use_vm);

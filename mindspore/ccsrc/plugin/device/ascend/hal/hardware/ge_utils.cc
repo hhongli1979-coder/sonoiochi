@@ -60,28 +60,42 @@ bool IsGeTrain() {
 
 std::string GetGraphName(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
-  std::string name;
-  if (kg == nullptr) {
-    name = graph->ToString();
-  } else {
-    FuncGraphPtr origin_graph = kg->GetFuncGraph();
-    MS_EXCEPTION_IF_NULL(origin_graph);
-    name = origin_graph->ToString();
-  }
-  return name;
+  return graph->ToString();
 }
 
-OptionMap GetComputeGraphOptions(const ShapeArray &input_shapes, bool is_dynamic_shape) {
+void GeSetReuseOptions(const std::string &key, size_t num, OptionMap *options) {
+  if (num < 1U) {
+    return;
+  }
+  std::string value;
+  for (size_t i = 0U; i < num - 1U; ++i) {
+    value.append(std::to_string(i));
+    value.append(",");
+  }
+  value.append(std::to_string(num - 1U));
+  options->insert(std::make_pair(key, value));
+}
+
+OptionMap GetComputeGraphOptions(const ShapeArray &input_shapes, bool is_dynamic_shape, size_t input_num,
+                                 size_t output_num) {
   OptionMap options{};
   if (IsGeTrain() && GetPhasePrefix() == "train") {
     (void)options.emplace("ge.exec.variable_acc", "1");
   }
+  (void)options.emplace("ge.exec.dynamicGraphExecuteMode", "dynamic_execute");
+  (void)options.emplace("ge.exec.dataInputsShapeRange", ShapesToString(input_shapes));
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  // support sub graph sink
+  if (!context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
+    if (ConfigManager::GetInstance().dataset_mode() != DS_SINK_MODE) {
+      GeSetReuseOptions("ge.exec.inputReuseMemIndexes", input_num, &options);
+    }
+    GeSetReuseOptions("ge.exec.outputReuseMemIndexes", output_num, &options);
+  }
   if (!is_dynamic_shape) {
     return options;
   }
-  (void)options.emplace("ge.exec.dynamicGraphExecuteMode", "dynamic_execute");
-  (void)options.emplace("ge.exec.dataInputsShapeRange", ShapesToString(input_shapes));
   return options;
 }
 
@@ -103,18 +117,18 @@ bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &
   }
 
   auto graph_name = GetGraphName(anf_graph);
-  KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(anf_graph);
-  if (kg != nullptr) {
-    graph_name = kg->GetFuncGraph()->ToString();
-  }
   std::string init_graph = "init_subgraph." + graph_name;
   std::string checkpoint_name = "save." + graph_name;
-  const auto options = GetComputeGraphOptions(converter->input_shapes(), converter->dynamic_shape_inputs());
+  auto inputs = anf_graph->get_inputs();
+  auto outputs = common::AnfAlgo::GetAllOutputWithIndex(anf_graph->output());
+  const auto options =
+    GetComputeGraphOptions(converter->input_shapes(), converter->dynamic_shape_inputs(), inputs.size(), outputs.size());
   MS_LOG(INFO) << "Set options of compute graph: " << graph_name << " to " << MapToString(options);
   (void)transform::AddGraph(graph_name, transform::GetComputeGraph(converter), options);
-  (void)transform::AddGraph(init_graph, transform::GetInitGraph(converter));
+  (void)transform::AddGraph(init_graph, converter->GetInitGraph());
+  // todo: delete
   (void)transform::AddGraph(BROADCAST_GRAPH_NAME, transform::GetBroadcastGraph(converter));
-
+  // todo: delete
   transform::Status ret = transform::AddGraph(checkpoint_name, transform::GetSaveCheckpointGraph(converter));
   if (ret == transform::Status::SUCCESS) {
     transform::SetAnfGraph(checkpoint_name, anf_graph);

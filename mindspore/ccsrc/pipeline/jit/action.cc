@@ -997,14 +997,21 @@ bool HasAbstractFunction(const AbstractBasePtr &abs) {
   return abs->isa<abstract::AbstractFunction>();
 }
 
-bool AcceptableReturnValue(const CNodePtr &cnode, const AnfNodePtr &input0) {
-  if (IsValueNode<FuncGraph>(input0)) {
-    auto fg = GetValueNode<FuncGraphPtr>(input0);
+bool IsCellReuse(const AnfNodePtr &input) {
+  if (IsValueNode<FuncGraph>(input)) {
+    auto fg = GetValueNode<FuncGraphPtr>(input);
     MS_EXCEPTION_IF_NULL(fg);
     auto debug_str = fg->ToString();
     if (fg->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE)) {
       return true;
     }
+  }
+  return false;
+}
+
+bool AcceptableReturnValue(const CNodePtr &cnode, const AnfNodePtr &input0) {
+  if (IsCellReuse(input0)) {
+    return true;
   }
   auto func_graphs = abstract::GetFuncGraphsFromCallNode(cnode);
   auto graph_has_function_output = [](const FuncGraphPtr &fg) { return HasAbstractFunction(fg->output()->abstract()); };
@@ -1015,6 +1022,7 @@ bool AcceptableReturnValue(const CNodePtr &cnode, const AnfNodePtr &input0) {
 }
 
 bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
+  static const bool is_enable_ge = (common::GetEnv("MS_ENABLE_GE") == "1");
   for (const auto &node : all_nodes) {
     if (node == nullptr || !node->isa<CNode>()) {
       continue;
@@ -1056,6 +1064,10 @@ bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
       auto input0 = cnode->input(0);
       if (IsPrimitiveCNode(input0, prim::kPrimSwitch) || IsPrimitiveCNode(input0, prim::kPrimSwitchLayer) ||
           IsValueNode<FuncGraph>(input0)) {
+        if (IsCellReuse(input0) && is_enable_ge) {
+          MS_LOG(INFO) << "Use cell reuse when MS_ENABLE_GE=1: " << cnode->DebugString();
+          return true;
+        }
         if (AcceptableReturnValue(cnode, input0)) {
           continue;
         }

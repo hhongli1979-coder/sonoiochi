@@ -336,10 +336,7 @@ DfGraphPtr GetComputeGraph(const DfGraphConvertorPtr &converter) {
   MS_EXCEPTION_IF_NULL(converter);
   return converter->GetComputeGraph();
 }
-DfGraphPtr GetInitGraph(const DfGraphConvertorPtr &converter) {
-  MS_EXCEPTION_IF_NULL(converter);
-  return converter->GetInitGraph();
-}
+
 DfGraphPtr GetSaveCheckpointGraph(const DfGraphConvertorPtr &converter) {
   MS_EXCEPTION_IF_NULL(converter);
   return converter->GetSaveCheckpointGraph();
@@ -363,6 +360,12 @@ Status RunGraphAsync(const std::shared_ptr<GraphRunner> &runner, const RunOption
                      const std::vector<GeTensorPtr> &inputs, std::vector<GeTensorPtr> *outputs) {
   MS_EXCEPTION_IF_NULL(runner);
   return runner->RunGraphAsync(options, inputs, outputs);
+}
+
+Status RunGraphWithStreamAsync(const std::shared_ptr<GraphRunner> &runner, const RunOptions &options, void *stream,
+                               const std::vector<GeTensor> &inputs, std::vector<GeTensor> *outputs) {
+  MS_EXCEPTION_IF_NULL(runner);
+  return runner->RunGraphWithStreamAsync(options, stream, inputs, outputs);
 }
 
 transform::Status CompileDatasetGraph(const DatasetGraphParam &param, const std::string &phase) {

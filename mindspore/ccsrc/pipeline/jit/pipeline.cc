@@ -1437,18 +1437,6 @@ py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase) 
   return res;
 }
 
-#ifdef WITH_BACKEND
-void GraphExecutorPy::GeFirstInitParams() {
-  static bool inited = false;
-  if (!inited) {
-    MS_LOG(INFO) << "Start init params.";
-    const auto &init_params = GetParams(phase_);
-    InitParams(init_params, phase_);
-    inited = true;
-  }
-}
-#endif
-
 py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &phase_obj) {
   // Init for dynamic-obfuscated model infer
   (void)mindspore::kernel::CustomizedOpaquePredicate::GetInstance().init_calling_count();
@@ -1464,7 +1452,6 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
   MS_EXCEPTION_IF_NULL(ms_context);
 #ifdef WITH_BACKEND
   if (ms_context->backend_policy() == "ge") {
-    GeFirstInitParams();
     std::string phase_prefix = GetPhasePrefix(phase);
     if (phase_prefix == "save") {
       auto pos = phase.find('.');
@@ -1548,23 +1535,6 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
   MS_LOG(DEBUG) << "Run end";
   return res;
 }  // namespace pipeline
-
-void GraphExecutorPy::InitParams(const py::dict &init_params, const std::string &phase) const {
-  MS_LOG(INFO) << "Init params when ge backend, phase = " << phase;
-  if (info_.count(phase) == 0) {
-    MS_LOG(INTERNAL_EXCEPTION) << "No phase in executor: " << GetPhasePrefix(phase);
-  }
-  DeviceContext *device_context = nullptr;
-  try {
-    device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({"GE", 0});
-  } catch (const std::exception &) {
-    return;
-  }
-  MS_EXCEPTION_IF_NULL(device_context);
-  MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
-  device_context->GetDeprecatedInterface()->RunInitGraph(info_.at(phase)->func_graph, init_params);
-  return;
-}
 
 FuncGraphPtr GraphExecutorPy::BuildGraph(const py::dict &init_params, const std::string &phase) const {
   MS_LOG(INFO) << "Start build df graph, phase = " << phase;
