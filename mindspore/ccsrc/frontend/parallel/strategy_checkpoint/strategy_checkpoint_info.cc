@@ -175,5 +175,14 @@ straspb::ParallelStrategyMap StrategyCheckpointInfo::to_protobuf() const {
   }
   return parallel_strategy_map;
 }
+
+void StrategyJsonInfo::from_json(const nlohmann::json &stra_json_info_j) {
+  for (const auto &stra_j : stra_json_info_j.at("parallel_strategy_item").items()) {
+    auto node_name = stra_j.key();
+    auto stage = stra_j.value().at("stage").get<int64_t>();
+    auto stra = stra_j.value().at("parallel_strategy").get<std::vector<std::vector<int64_t>>>();
+    strategy_map_[node_name] = std::make_shared<Strategy>(stage, stra);
+  }
+}
 }  // namespace parallel
 }  // namespace mindspore

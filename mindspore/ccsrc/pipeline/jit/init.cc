@@ -357,6 +357,8 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("set_sharding_propagation", &ParallelContext::set_sharding_propagation,
          "Set sharding strategy propagation value.")
     .def("get_sharding_propagation", &ParallelContext::sharding_propagation, "Get sharding strategy propagation value.")
+    .def("set_ops_strategy_json_config", &ParallelContext::set_ops_strategy_json_config,
+         "Set ops strategy save&load config.")
     .def("reset", &ParallelContext::Reset, "Reset auto parallel context.");
 
   (void)py::class_<CostModelContext, std::shared_ptr<CostModelContext>>(m, "CostModelContext")
@@ -450,6 +452,10 @@ PYBIND11_MODULE(_c_expression, m) {
          "Set the epsilon which is used in the approximation of DP algorithm.")
     .def("get_dp_algo_approxi_epsilon", &CostModelContext::dp_algo_approxi_epsilon,
          "Get the epsilon which is used in the approximation of DP algorithm.")
+    .def("set_rp_matmul_mem_coef", &CostModelContext::set_rp_matmul_mem_coef,
+         "Set the matmul memory coef which is used in the RP algorithm.")
+    .def("get_rp_matmul_mem_coef", &CostModelContext::rp_matmul_mem_coef,
+         "Get the matmul memory coef which is used in the RP algorithm.")
     .def("set_dp_algo_single_loop", &CostModelContext::set_dp_algo_single_loop,
          "Set the flag of generating a single suite of OperatorInfos in for-loop.")
     .def("get_dp_algo_single_loop", &CostModelContext::dp_algo_single_loop,
