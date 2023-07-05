@@ -410,8 +410,7 @@ std::vector<int> NodeInferShape::GetInputShape(const CNodePtr &cnode, size_t ind
   int status = lite::RET_OK;
   CNodePtr base_node = cnode;
   size_t position = index;
-  if (CheckPrimitiveType(cnode->input(index), prim::kPrimMakeTuple) ||
-      CheckPrimitiveType(cnode->input(index), kPrimMakeTupleV2)) {
+  if (CheckPrimitiveType(cnode->input(index), prim::kPrimMakeTuple)) {
     base_node = cnode->input(index)->cast<CNodePtr>();
     position = 1;
   }
