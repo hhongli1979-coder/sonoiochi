@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -135,6 +135,7 @@ convert_object_map = {
     T.abs:          Primitive('inner_abs'),
     T.round:        Primitive('inner_round'),
     T.len:          Primitive('inner_len'),
+    T.str:          Primitive('inner_str'),
     T.bool_:        M.bool_,
     T.map:          C.Map(),
     T.filter:       M.filter_,
@@ -178,5 +179,4 @@ convert_class_to_function_map = {
     "class 'int'":   M.int_func,
     "class 'float'": M.float_func,
     "class 'bool'":  M.bool_func,
-    "class 'str'":   M.str_func
 }

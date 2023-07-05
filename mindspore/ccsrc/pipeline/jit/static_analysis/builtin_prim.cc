@@ -184,7 +184,7 @@ EvalResultPtr InnerRoundEvaluator::EvalPrim(const AnalysisEnginePtr &engine, con
 
 EvalResultPtr InnerLenEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list,
                                           const ConfigPtr &, const AnfNodeConfigPtr &out_conf) {
-  // len([1, 2]]) = 2
+  // len([1, 2]) = 2
   if (args_abs_list.empty()) {
     MS_LOG(INTERNAL_EXCEPTION) << "len() requires 1 argument.";
   }
@@ -237,6 +237,49 @@ EvalResultPtr InnerLenEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const
                             << " ndarray, but got " << args_abs_list[0]->ToString() << ".";
   }
   AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_cnode, out_conf->context(), out_conf->func_graph());
+  return engine->ForwardConfig(out_conf, fn_conf);
+}
+
+EvalResultPtr InnerStrEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list,
+                                          const ConfigPtr &, const AnfNodeConfigPtr &out_conf) {
+  // str() = "", or str("xxx") = "xxx"
+  if (args_abs_list.empty()) {
+    auto empty_str = NewValueNode(MakeValue(""));
+    AnfNodeConfigPtr fn_conf = engine->MakeConfig(empty_str, out_conf->context(), out_conf->func_graph());
+    return engine->ForwardConfig(out_conf, fn_conf);
+  }
+  if (args_abs_list.size() > 1) {
+    MS_LOG(INTERNAL_EXCEPTION) << "str() requires 0 or 1 arguments.";
+  }
+  auto cnode = out_conf->node()->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto abs = args_abs_list[0];
+  MS_LOG(DEBUG) << "args_abs_list[0]:" << args_abs_list[0]->ToString();
+
+  if (abs->isa<abstract::AbstractCSRTensor>() || abs->isa<abstract::AbstractCOOTensor>() ||
+      abs->isa<abstract::AbstractRowTensor>()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "str() does not support sparse tensor input.";
+  }
+  if (abs->isa<AbstractAny>()) {
+    const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
+    // Convert pyexecute.
+    if (allow_fallback_runtime) {
+      auto pyexecute_node = fallback::ConvertCNodeToPyExecuteForPrim(cnode, "str");
+      MS_LOG(DEBUG) << "Convert: " << cnode->DebugString() << " -> " << pyexecute_node->DebugString();
+      AnfNodeConfigPtr fn_conf = engine->MakeConfig(pyexecute_node, out_conf->context(), out_conf->func_graph());
+      return engine->ForwardConfig(out_conf, fn_conf);
+    } else {
+      MS_EXCEPTION(TypeError) << "The str() only support constant input. But got " << abs->ToString() << ".";
+    }
+  }
+  ValuePtr value = abs->BuildValue();
+  if (value->isa<ValueAny>()) {
+    MS_EXCEPTION(TypeError) << "str() does not support non-constant input. But got " << abs->ToString() << ".";
+  }
+  auto py_x_data = ValueToPyData(value);
+  std::string str_value = std::string(py::str(py_x_data));
+  auto new_node = NewValueNode(MakeValue(str_value));
+  AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_node, out_conf->context(), out_conf->func_graph());
   return engine->ForwardConfig(out_conf, fn_conf);
 }
 }  // namespace abstract
