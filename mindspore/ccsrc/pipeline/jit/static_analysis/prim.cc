@@ -61,6 +61,7 @@
 #include "utils/parallel_node_check.h"
 #include "utils/shape_utils.h"
 #include "utils/symbolic.h"
+#include "pipeline/pynative/forward/forward.h"
 
 namespace mindspore {
 using ClassTypePtr = std::shared_ptr<parse::ClassType>;
@@ -1177,6 +1178,13 @@ EvalResultPtr PythonPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, con
   MS_LOG(DEBUG) << "Output type is " << py::str(output);
   auto res_abs = PyInferRes2Abstract(prim_py_, output);
   MS_LOG(DEBUG) << "Python InferTensor result abstract: " << res_abs->ToString();
+  if (res_abs->BuildValue() == kValueAny) {
+    MS_LOG(DEBUG) << "try to call cpu operator to infer value for primitive " << prim_py_->name();
+    auto val = pynative::ForwardExecutor::InferValue(prim_py_, res_abs, args);
+    if (val != kValueAny) {
+      res_abs->set_value(val);
+    }
+  }
   EvalResultPtr eval_result = std::make_shared<EvalResult>(res_abs, std::make_shared<AttrValueMap>(added_attrs));
   // Save result to global primitive eval cache.
   if (enable_global_cache) {

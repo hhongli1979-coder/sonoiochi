@@ -265,6 +265,7 @@ class Add(_MathBinaryOp):
             return out
         return None
 
+    # Revmoe `infer_value` to enable calling cpu backend to infer value
     def infer_value(self, x, y):
         if x is not None and y is not None:
             x = x.asnumpy()
