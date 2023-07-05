@@ -174,3 +174,4 @@ class FlashAttention(Cell):
         else:
             o, _, _ = self.flash_attention(q, k, v, self.dim_mask, attn_mask, drop_mask, alibi_mask)
         return o
+
