@@ -118,7 +118,10 @@ int64_t GetLoopCount(const GraphCompilerInfo &graph_compiler_info) {
   }
 
   // For embedding cache mode, server is long running service.
-  if (is_embedding_cache_server()) {
+  bool is_init_data_set_queue_graph =
+    graphs.size() == 1 && graphs.front()->execution_order().size() == 1 &&
+    common::AnfAlgo::GetCNodeName(graphs.front()->execution_order().front()) == kInitDatasetQueueOpName;
+  if (is_embedding_cache_server() && !is_init_data_set_queue_graph) {
     loop_count = LONG_MAX;
   }
 

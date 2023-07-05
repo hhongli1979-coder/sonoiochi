@@ -600,7 +600,8 @@ class Model:
         cb_params.train_dataset_element = None
         cb_params.network = self._network
         # Embedding cache server only run one step.
-        if _is_role_pserver() and _cache_enable():
+        is_embedding_cache_server = _is_role_pserver() and _cache_enable()
+        if is_embedding_cache_server:
             epoch = 1
         cb_params.last_save_ckpt_step = None
         cb_params.latest_ckpt_file = None
@@ -613,6 +614,8 @@ class Model:
             elif context.get_context("device_target") == "CPU":
                 logger.info("The CPU cannot support dataset sink mode currently."
                             "So the training process will be performed with dataset not sink.")
+                self._train_process(epoch, train_dataset, list_callback, cb_params, initial_epoch, valid_infos)
+            elif is_embedding_cache_server:
                 self._train_process(epoch, train_dataset, list_callback, cb_params, initial_epoch, valid_infos)
             else:
                 self._train_dataset_sink_process(epoch, train_dataset, list_callback,

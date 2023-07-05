@@ -43,7 +43,14 @@ class EXPORT PsDataPrefetch {
   EXPORT bool TryWakeChannel(const std::string &channel_name) const;
 
  private:
-  PsDataPrefetch() : cache_enable_(false), data_ready_(false) {}
+  PsDataPrefetch() : cache_enable_(false), data_ready_(false) {
+    const char *role = std::getenv("MS_ROLE");
+    if (role == nullptr) {
+      role_ = std::string();
+    } else {
+      role_ = std::string(role);
+    }
+  }
   virtual ~PsDataPrefetch() = default;
   PsDataPrefetch(const PsDataPrefetch &) = delete;
   PsDataPrefetch &operator=(const PsDataPrefetch &) = delete;
@@ -59,6 +66,7 @@ class EXPORT PsDataPrefetch {
   std::atomic_bool invalid_data_type_{false};
   // Ensure that the Finalize function is multithreaded safe.
   std::mutex finalize_mutex_;
+  std::string role_{""};
 };
 }  // namespace ps
 }  // namespace mindspore
