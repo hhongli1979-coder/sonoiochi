@@ -395,6 +395,7 @@ void ForwardExecutor::DispatchOpGradTask(const FrontendOpRunInfoPtr &op_run_info
   static auto run_backend_with_grad = [this](const FrontendOpRunInfoPtr &op_run_info,
                                              const session::BackendOpRunInfoPtr &backend_op_run_info) {
     ForwardOpGradImpl(op_run_info);
+    UpdateStubTensor(op_run_info);
   };
 
   auto backend_task = std::make_shared<BackendTask>(run_backend_with_grad, op_run_info, nullptr);
@@ -421,6 +422,7 @@ void ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info, con
     DispatchOpGradTask(op_run_info);
   } else {
     ForwardOpGradImpl(op_run_info);
+    UpdateStubTensor(op_run_info);
   }
 }
 
