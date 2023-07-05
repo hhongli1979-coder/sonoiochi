@@ -601140,7 +601140,7 @@ index ea21014..bb9c79a 100644
  set_target_properties(transformer-shared PROPERTIES CUDA_RESOLVE_DEVICE_SYMBOLS ON)
  set_target_properties(transformer-shared PROPERTIES LINKER_LANGUAGE CXX)
 -target_link_libraries(transformer-shared PUBLIC -lcudart -lnccl -lmpi -lcublas -lcublasLt -lcurand)
-+target_link_options(transformer-shared PUBLIC -Wl,-z,now,-s)
++target_link_options(transformer-shared PUBLIC -Wl,-z,now,-s,-fstack-protector-strong)
 +target_link_libraries(transformer-shared PUBLIC -lcudart -lcublas -lcublasLt -lcurand)
  
 -include(GNUInstallDirs)
