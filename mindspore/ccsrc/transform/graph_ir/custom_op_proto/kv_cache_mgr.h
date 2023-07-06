@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_GRAPH_IR_CUSTOM_OP_PROTO_H_
-#define MINDSPORE_CCSRC_GRAPH_IR_CUSTOM_OP_PROTO_H_
+#ifndef MINDSPORE_CCSRC_GRAPH_IR_CUSTOM_OP_PROTO_KV_CACHE_MGR_H_
+#define MINDSPORE_CCSRC_GRAPH_IR_CUSTOM_OP_PROTO_KV_CACHE_MGR_H_
 
 #include "graph/operator_reg.h"
 #include "graph/operator.h"
@@ -28,4 +28,4 @@ REG_OP(KVCacheMgr)
   .OUTPUT(past, TensorType({DT_FLOAT16}))
   .OP_END_FACTORY_REG(KVCacheMgr)
 }
-#endif  // MINDSPORE_CCSRC_GRAPH_IR_CUSTOM_OP_PROTO_H_
+#endif  // MINDSPORE_CCSRC_GRAPH_IR_CUSTOM_OP_PROTO_KV_CACHE_MGR_H_
