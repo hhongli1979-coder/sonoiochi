@@ -184,6 +184,7 @@ class Optimizer(Cell):
 
         self._init_opt_attrs(learning_rate, parameters, weight_decay)
         self.add_flags(skip_auto_parallel_compile=True)
+        self.unique_op = P.Unique().set_device('CPU')
 
     def _init_opt_attrs(self, learning_rate, parameters, weight_decay):
         """initialize optimizer attributions"""
@@ -466,7 +467,7 @@ class Optimizer(Cell):
     def _grad_sparse_indices_deduplicate(self, gradients):
         """ In the case of using big operators, deduplicate the 'indexes' in gradients."""
         if self._target != 'CPU' and self._unique:
-            gradients = self.map_(F.partial(_indices_deduplicate), gradients)
+            gradients = self.map_(F.partial(_indices_deduplicate, self.unique_op), gradients)
         return gradients
 
     def _preprocess_weight_decay(self, weight_decay):
@@ -918,8 +919,8 @@ def tensor_grad_scale_with_map_tensor(scale, grad):
     return grad
 
 
-@_indices_deduplicate.register("RowTensor")
-def rowtensor_deduplicate_indices_slices(grad):
+@_indices_deduplicate.register("Function", "RowTensor")
+def rowtensor_deduplicate_indices_slices(unique, grad):
     """Unique the indices and sums the 'values' corresponding to the duplicate indices."""
     indices = grad.indices
     values = grad.values
@@ -930,8 +931,8 @@ def rowtensor_deduplicate_indices_slices(grad):
     return RowTensorInner(unique_indices, summed_values, grad.dense_shape)
 
 
-@_indices_deduplicate.register("Tensor")
-def tensor_deduplicate_indice_slices(grad):
+@_indices_deduplicate.register("Function", "Tensor")
+def tensor_deduplicate_indice_slices(unique, grad):
     """Return the input gradient directly in the dense sences."""
     return grad
 

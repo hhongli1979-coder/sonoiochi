@@ -24,6 +24,7 @@
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "kernel/common_utils.h"
+#include "runtime/device/stream_synchronizer.h"
 
 namespace mindspore {
 namespace runtime {
@@ -673,10 +674,13 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const) {
   }
 
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
-  MS_LOG(DEBUG) << "Begin launch kernel of actor: " << GetAID().Name();
+  MS_LOG(ERROR) << "Begin launch kernel of actor: " << GetAID().Name();
   auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
     kernel_, launch_info_.inputs_, launch_info_.workspaces_, launch_info_.outputs_, kernel_info_->stream_id());
-  MS_LOG(DEBUG) << "End launch kernel of actor: " << GetAID().Name();
+  if (!device::StreamSynchronizer::GetInstance()->SyncStream(device_contexts_[0]->device_context_key().device_name_)) {
+    MS_LOG(ERROR) << "failed to sync after kernel launching.";
+  }
+  MS_LOG(ERROR) << "End launch kernel of actor: " << GetAID().Name();
   return ret;
 }
 

@@ -34,7 +34,7 @@ from mindspore.ops.primitive import constexpr, _primexpr
 from mindspore.nn.layer.basic import ClipByNorm
 from mindspore.nn.cell import Cell
 
-__all__ = ['Embedding', 'EmbeddingLookup', 'MultiFieldEmbeddingLookup']
+__all__ = ['Embedding', 'EmbeddingLookup', 'EmbeddingLookupUnique', 'MultiFieldEmbeddingLookup']
 
 
 @_primexpr
@@ -240,7 +240,7 @@ class EmbeddingLookup(Cell):
         self.target = target
         self.sparse = sparse
         self.cache_enable = self.vocab_cache_size > 0
-        self.forward_unique = False
+        self.forward_unique = bool(os.getenv('unique'))
         Validator.check_string(target, ['CPU', 'DEVICE'], 'target', self.cls_name)
         if not sparse and target == 'CPU':
             raise ValueError(f"For '{self.cls_name}', 'sparse' must be True when 'target' is \"CPU\", "
@@ -315,6 +315,7 @@ class EmbeddingLookup(Cell):
         if self.cache_enable and not enable_ps:
             raise ValueError(f"For '{self.cls_name}', haven't supported cache enable for not ps mode.")
         self.embedding_table.unique = self.forward_unique
+        self.sparse_gather = P.SparseGatherV2()
         self.max_norm = max_norm
         if self.max_norm is not None:
             self.max_norm = Validator.check_positive_float(self.max_norm, 'max_norm', self.cls_name)
@@ -473,6 +474,100 @@ class EmbeddingLookup(Cell):
             clip_by_norm = ClipByNorm(axis)
             out = clip_by_norm(out, self.max_norm)
         return out
+
+
+class EmbeddingLookupUnique(EmbeddingLookup):
+    r"""
+    Returns a slice of the input tensor based on the specified uniqued indices.
+
+    Note:
+        When 'target' is set to 'CPU', this module will use
+        P.EmbeddingLookup().add_prim_attr('primitive_target', 'CPU') which
+        specified 'offset = 0' to lookup table.
+        When 'target' is set to 'DEVICE', this module will use P.Gather() which
+        specified 'axis = 0' to lookup table.
+        In field slice mode, the manual_shapes must be given. It is a tuple ,where
+        the element is vocab[i], vocab[i] is the row numbers for i-th part.
+
+    Args:
+        vocab_size (int): Size of the dictionary of embeddings.
+        embedding_size (int): The size of each embedding vector.
+        param_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the embedding_table.
+            Refer to class `initializer` for the values of string when a string
+            is specified. Default: 'normal'.
+        target (str): Specifies the target where the op is executed. The value must in
+            ['DEVICE', 'CPU']. Default: 'CPU'.
+        slice_mode (str): The slicing way in semi_auto_parallel/auto_parallel. The value must get through
+            :class:`mindspore.nn.EmbeddingLookup`. Default: :class:`mindspore.nn.EmbeddingLookup.BATCH_SLICE`.
+        manual_shapes (tuple): The accompaniment array in field slice mode. Default: None.
+        max_norm (Union[float, None]): A maximum clipping value. The data type must be float16, float32
+                                       or None. Default: None
+        sparse (bool): Using sparse mode. When 'target' is set to 'CPU', 'sparse' has to be true. Default: True.
+        vocab_cache_size (int): Cache size of the dictionary of embeddings. Default: 0. It is valid only in
+            parameter server trainning mode and 'DEVICE' target. And the moment parameter of corresponding
+            optimizer will also be set to the cache size. In addition, it should be noted that it will cost the 'DEVICE'
+            memory, so suggests setting a reasonable value to avoid insufficient memory.
+
+    Inputs:
+        - **input_indices** (Tensor) - The shape of tensor is :math:`(y_1, y_2, ..., y_S)`.
+          Specifies the indices of elements of the original Tensor. Values can be out of range of embedding_table,
+          and the exceeding part will be filled with 0 in the output. Values does not support negative and the result
+          is undefined if values are negative. Input_indices must only be a 2d tensor in
+          this interface when run in semi auto parallel/auto parallel mode.
+        - **indices_out** (Tensor)
+          Specifies the uniqued indices
+        - **indices_idx** (Tensor)
+          Specifies the position of uniqued indices
+
+    Outputs:
+        Tensor, the shape of tensor is :math:`(z_1, z_2, ..., z_N)`.
+
+    Raises:
+        TypeError: If `vocab_size` or `embedding_size` or `vocab_cache_size` is not an int.
+        TypeError: If `sparse` is not a bool or `manual_shapes` is not a tuple.
+        ValueError: If `vocab_size` or `embedding_size` is less than 1.
+        ValueError: If `vocab_cache_size` is less than 0.
+        ValueError: If `target` is neither 'CPU' nor 'DEVICE'.
+        ValueError: If `slice_mode` is not one of 'batch_slice' or 'field_slice' or
+                    'table_row_slice' or 'table_column_slice'.
+        ValueError: If `sparse` is False and `target` is 'CPU'.
+        ValueError: If `slice_mode` is 'field_slice' and `manual_shapes` is None.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_indices = Tensor(np.array([[1, 0], [3, 2]]), mindspore.int32)
+        >>> indices_out, indices_idx = Unique(input_indices)
+        >>> result = nn.EmbeddingLookup(4,2)(input_indices, indices_out, indices_idx)
+        >>> print(result.shape)
+        (2, 2, 2)
+    """
+    BATCH_SLICE = "batch_slice"
+    FIELD_SLICE = "field_slice"
+    TABLE_ROW_SLICE = "table_row_slice"
+    TABLE_COLUMN_SLICE = "table_column_slice"
+
+    def construct(self, indices, indices_out, indices_idx):
+        if self.target == "CPU":
+            out = self.embeddinglookup(self.embedding_table, indices, 0)
+        elif self.is_ps_server:
+            out = self._pserver_embedding_lookup(indices)
+        else:
+            if self.forward_unique:
+                shp = self.shape(indices) + (self.embedding_size,)
+                unique_id, unique_idx = indices_out, indices_idx
+                weight_unique = self.gatherv2(self.embedding_table, unique_id, 0)
+                weight_flatten = self.gather_revert(weight_unique, unique_idx, 0)
+                out = self.reshape(weight_flatten, shp)
+            else:
+                out = self.gatherv2(self.embedding_table, indices, 0)
+        if self.max_norm is not None:
+            axis = _make_axis_range(F.rank(indices), F.rank(out))
+            clip_by_norm = ClipByNorm(axis)
+            out = clip_by_norm(out, self.max_norm)
+        return out
+
 
 
 class MultiFieldEmbeddingLookup(EmbeddingLookup):

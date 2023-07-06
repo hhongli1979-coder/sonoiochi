@@ -14,7 +14,7 @@
 # ============================================================================
 """lazy adam"""
 from __future__ import absolute_import
-
+import os
 from mindspore.common import dtype as mstype
 from mindspore.common.initializer import initializer
 from mindspore.common.api import jit
@@ -165,7 +165,7 @@ def _run_opt_with_sparse(opt, sparse_opt, push, pull, use_locking, use_nesterov,
                                                eps, values, indices), shapes), params))
         return success
 
-    if not target:
+    if not target or os.getenv("unique") != None:
         success = F.depend(success, sparse_opt(params, m, v, beta1_power, beta2_power, lr, beta1, beta2,
                                                eps, values, indices))
     else:
