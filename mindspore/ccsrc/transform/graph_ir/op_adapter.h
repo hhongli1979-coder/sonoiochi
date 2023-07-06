@@ -175,7 +175,10 @@ class OpAdapter : public BaseOpAdapter {
     if ((op != nullptr) && (!dyn_output_map_.empty()) && (anf != nullptr)) {
       TypePtr type = anf->Type();
       if (type == nullptr) {
-        MS_LOG(EXCEPTION) << "Dynamic output node:" << op->GetName() << "'s Type is a nullptr!";
+        MS_LOG(WARNING) << "Dynamic output node:" << op->GetName() << "'s Type is a nullptr!";
+        MS_LOG(WARNING) << "create_dyn_output for node:" << anf->fullname_with_scope() << ", num:" << 1;
+        dyn_output_map_.begin()->second.create_dyn_output(op, static_cast<unsigned int>(1));
+        return op;
       }
       auto num = GetOutputSize(type);
       MS_LOG(INFO) << "create_dyn_output for node:" << anf->fullname_with_scope() << ", type:" << type->ToString()

@@ -123,6 +123,9 @@
 #include "tools/optimizer/fusion/strided_slice_fusion.h"
 #include "tools/optimizer/fusion/reduce_stack_fusion.h"
 #include "tools/optimizer/fusion/remove_transitivity_op.h"
+#include "tools/optimizer/fusion/attention_qkv_fusion.h"
+#include "tools/optimizer/fusion/attention_score_fusion.h"
+#include "tools/optimizer/fusion/layer_norm_fusion.h"
 #include "tools/converter/import/cast_op_adjust.h"
 #include "tools/converter/adapter/acl/plugin/acl_pass_plugin.h"
 #include "tools/converter/quantizer/quant_helper/qat_transform.h"
@@ -135,6 +138,8 @@
 #include "tools/common/string_util.h"
 #include "src/common/common.h"
 #include "tools/optimizer/graph/miniaturization_pass.h"
+
+#include "include/common/debug/draw.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -268,7 +273,10 @@ STATUS AnfTransform::MarkTrainOp(const FuncGraphPtr &func_graph) {
 std::vector<opt::PassPtr> InitFusions(const std::shared_ptr<ConverterPara> &param) {
   // The training model only does the fusion of the inference part
   // remove quantdtype when awaretraining
-  std::vector<opt::PassPtr> fusions{std::make_shared<opt::AddConcatActivationFusion>(),
+  std::vector<opt::PassPtr> fusions{// std::make_shared<opt::LayerNormFusion>(),
+                                    // std::make_shared<opt::AttentionScoreFusion>(),
+                                    // std::make_shared<opt::AttentionQKVFusion>(),
+                                    std::make_shared<opt::AddConcatActivationFusion>(),
                                     std::make_shared<opt::HardSwishFusion>(),
                                     std::make_shared<opt::PReluFusion>(),
                                     std::make_shared<opt::SqueezeFusion>(),
@@ -377,6 +385,43 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
       MS_LOG(ERROR) << pass->name() << " running failed.";
       return RET_ERROR;
     }
+  }
+  return RET_OK;
+}
+
+int AnfTransform::RunGeFusionPass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
+  auto status = MarkTrainOp(old_graph);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "MarkTrainOp failed.";
+    return RET_ERROR;
+  }
+  auto optimizer = std::make_shared<opt::GraphOptimizer>();
+  CHECK_NULL_RETURN(optimizer);
+  auto fusion_pm = std::make_shared<opt::LitePassManager>("anf fusion pass manager", false);
+  CHECK_NULL_RETURN(fusion_pm);
+
+  // The training model only does the fusion of the inference part
+  // remove quantdtype when awaretraining
+  std::vector<opt::PassPtr> fusions{
+    // std::make_shared<opt::LayerNormFusion>(),
+    // std::make_shared<opt::AttentionScoreFusion>(),
+    std::make_shared<opt::AttentionQKVFusion>(),
+  };
+
+  for (size_t index = 0; index < fusions.size(); index++) {
+    auto pass_ptr = fusions.at(index);
+    MS_CHECK_TRUE_RET(pass_ptr != nullptr, RET_ERROR);
+    auto pass_name = pass_ptr->name();
+    if (param->fusion_blacklists.find(pass_name) != param->fusion_blacklists.end()) {
+      MS_LOG(INFO) << "Disable fusion: " << pass_name;
+      continue;
+    }
+    fusion_pm->AddPass(pass_ptr);
+  }
+  optimizer->AddPassManager(fusion_pm);
+  if (optimizer->Optimize(old_graph) == nullptr) {
+    MS_LOG(ERROR) << "run op fusion failed.";
+    return RET_ERROR;
   }
   return RET_OK;
 }
@@ -683,6 +728,10 @@ int AnfTransform::RunPass(const FuncGraphPtr &old_graph, const std::shared_ptr<C
     return RET_ERROR;
   }
 
+  MS_LOG(ERROR) << "before fusion graph, draw graph.";
+  draw::Draw("graph_before_fusion_1", old_graph);
+  MS_LOG(ERROR) << "draw finish";
+
   if (!param->no_fusion) {
     status = RunFusionPass(old_graph, param);
     if (status != RET_OK) {
@@ -690,6 +739,10 @@ int AnfTransform::RunPass(const FuncGraphPtr &old_graph, const std::shared_ptr<C
       return RET_ERROR;
     }
   }
+
+  MS_LOG(ERROR) << "after fusion graph, draw graph.";
+  draw::Draw("graph_after_fusion_1", old_graph);
+  MS_LOG(ERROR) << "draw finish";
 
   if (!RunExternalPass(old_graph, registry::POSITION_END)) {
     MS_LOG(ERROR) << "Run external pass failed, place is END";
@@ -725,6 +778,7 @@ int AnfTransform::RunPass(const FuncGraphPtr &old_graph, const std::shared_ptr<C
 STATUS AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
   MS_ASSERT(old_graph != nullptr);
   MS_ASSERT(param != nullptr);
+  param->no_fusion = false;
   if (param->no_fusion && param->save_type == kMindIR) {  // converter, online
     if (ProcOnlineTransform(old_graph, param) != lite::RET_OK) {
       MS_LOG(ERROR) << "Proc online transform failed.";
@@ -822,6 +876,10 @@ STATUS AnfTransform::Transform(const FuncGraphPtr &main_graph, const std::shared
   MS_CHECK_TRUE_MSG(main_graph != nullptr, RET_NULL_PTR, "Input func_graph is nullptr");
   MS_CHECK_TRUE_MSG(param != nullptr, RET_NULL_PTR, "Input converter param is nullptr");
   manager_ = Manage(main_graph, true);
+
+  if (param->geModelOptionCfgParam.enable_fusion) {
+    return RunGeFusionPass(main_graph, param);
+  }
 
   if (main_graph->has_attr(kOriginalFmkType)) {
     auto val_ptr = main_graph->get_attr(kOriginalFmkType);

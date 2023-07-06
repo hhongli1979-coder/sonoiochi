@@ -376,7 +376,6 @@ STATUS ConverterFuncGraph::Optimize(const std::shared_ptr<ConverterPara> &param,
     return status;
   }
 
-  AnfTransform funcgraph_transform;
   status = funcgraph_transform.Transform(func_graph, param);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Transform anf graph failed.";
