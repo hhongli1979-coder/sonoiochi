@@ -25,6 +25,8 @@ namespace device {
 namespace ascend {
 using mindspore::transform::OptionMap;
 
+const std::string compile_cache_dependency_file_hash_key = "compile_cache_dependency_file_hash_key";
+
 std::string ShapesToString(const ShapeArray &shapes);
 std::string GetGraphName(const FuncGraphPtr &graph);
 OptionMap GetComputeGraphOptions(const ShapeArray &input_shapes, bool is_dynamic_shape);
