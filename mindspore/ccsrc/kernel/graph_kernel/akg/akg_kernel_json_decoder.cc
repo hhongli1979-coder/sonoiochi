@@ -53,6 +53,7 @@ using graphkernel::kJsonKeyShape;
 using graphkernel::kJsonKeyTensorName;
 using graphkernel::kJsonKeyValue;
 
+constexpr auto kPatternOpaque = "Opaque";
 constexpr auto kIsFeatureMapOutput = "IsFeatureMapOutput";
 constexpr auto kIsFeatureMapInputList = "IsFeatureMapInputList";
 
@@ -248,7 +249,7 @@ class CNodeDecoder {
     builder->SetOutputsDeviceType(output_types_);
     builder->SetProcessor(processor);
     builder->SetKernelType(KernelType::AKG_KERNEL);
-    builder->SetFusionType(kernel::kPatternOpaque);
+    builder->SetFusionType(kPatternOpaque);
     AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), cnode_.get());
   }
 

@@ -26,6 +26,7 @@
 #include "include/backend/device_address.h"
 #include "ir/tensor.h"
 #include "register/op_tiling.h"
+#include "kernel/kash/kernel_pack.h"
 namespace mindspore {
 namespace kernel {
 class DynamicTbeKernelMod : public TbeKernelMod {

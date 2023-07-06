@@ -16,6 +16,7 @@
 
 #include "plugin/device/gpu/kernel/nn/conv2d_grad_filter_gpu_kernel.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/pad_impl.cuh"
+#include "kernel/kernel_get_value.h"
 
 namespace mindspore {
 namespace kernel {

@@ -32,6 +32,8 @@
 #include <tuple>
 #include "include/common/utils/utils.h"
 #include "kernel/kernel.h"
+#include "kernel/kernel_get_value.h"
+#include "kernel/kash/kernel_pack.h"
 #include "kernel/oplib/opinfo.h"
 #include "kernel/kernel_build_info.h"
 #include "ops/base_operator.h"

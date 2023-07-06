@@ -48,6 +48,7 @@ constexpr int64_t kBNTrainingUpdateOutputUsedTotalNum = 5;
 constexpr int64_t kConvOutputUsedTotalNum = 4;
 using FusedNodeRecord = std::vector<mindspore::HashSet<AnfNodePtr>>;
 using RemovedUpdateStateInfo = mindspore::HashMap<AnfNodePtr, std::pair<AnfNodePtr, size_t>>;
+constexpr auto kPatternElemWise = "ElemWise";
 
 struct BufferFusionInfo_t {
   std::string full_name;
@@ -84,19 +85,19 @@ class FusionBasePass : public PassWithSwitch {
                         size_t not_updatestate_size);
 
   bool CheckSingleInEltWiseNode(const session::KernelGraph &kernel_graph, const AnfNodePtr &node) {
-    return CheckSingleInEltWiseNode(kernel_graph, node, {kernel::kPatternElemWise});
+    return CheckSingleInEltWiseNode(kernel_graph, node, {kPatternElemWise});
   }
   bool CheckSingleInEltWiseNode(const session::KernelGraph &kernel_graph, const AnfNodePtr &node,
                                 const std::unordered_set<std::string> &fusion_types);
 
   bool CheckDoubleInEltWiseNode(const session::KernelGraph &kernel_graph, const AnfNodePtr &node) {
-    return CheckDoubleInEltWiseNode(kernel_graph, node, {kernel::kPatternElemWise});
+    return CheckDoubleInEltWiseNode(kernel_graph, node, {kPatternElemWise});
   }
   bool CheckDoubleInEltWiseNode(const session::KernelGraph &kernel_graph, const AnfNodePtr &node,
                                 const std::unordered_set<std::string> &fusion_types);
 
   bool CheckMultiOutputEltWiseNode(const session::KernelGraph &kernel_graph, const AnfNodePtr &node) {
-    return CheckMultiOutputEltWiseNode(kernel_graph, node, {kernel::kPatternElemWise});
+    return CheckMultiOutputEltWiseNode(kernel_graph, node, {kPatternElemWise});
   }
   bool CheckMultiOutputEltWiseNode(const session::KernelGraph &kernel_graph, const AnfNodePtr &node,
                                    const std::unordered_set<std::string> &fusion_types);

@@ -18,6 +18,7 @@
 
 #include "plugin/device/gpu/kernel/arrays/strided_slice_grad_gpu_kernel.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
+#include "kernel/kernel_get_value.h"
 
 namespace mindspore {
 namespace kernel {

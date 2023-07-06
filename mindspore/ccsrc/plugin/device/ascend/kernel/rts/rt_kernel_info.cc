@@ -24,6 +24,9 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
+constexpr auto kPatternOpaque = "Opaque";
+}
 void RtKerDescFactory::Register(const std::string &name, RtKerDescCreater &&fun) {
   MS_EXCEPTION_IF_NULL(fun);
   if (fmap_.find(name) == fmap_.end()) {
@@ -83,7 +86,7 @@ void GetRtKelInfo(const CNodePtr &kernel_node,
     kernel_build_info_builder->SetOutputsDeviceType({TypeId::kObjectTypeUMonad});
     kernel_build_info_builder->SetOutputsKernelObjectType({KernelObjectType::TENSOR});
     // set other info
-    kernel_build_info_builder->SetFusionType(kernel::kPatternOpaque);
+    kernel_build_info_builder->SetFusionType(kPatternOpaque);
     kernel_build_info_builder->SetProcessor(kernel::Processor::AICORE);
     kernel_build_info_builder->SetKernelType(KernelType::RT_KERNEL);
     kernel_info_list->push_back(kernel_build_info_builder->Build());

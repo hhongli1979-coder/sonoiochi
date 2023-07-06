@@ -25,6 +25,7 @@
 #include "include/backend/optimizer/optimizer.h"
 #include "kernel/common_utils.h"
 #include "kernel/kernel.h"
+#include "kernel/kash/kernel_pack.h"
 #include "kernel/graph_kernel/graph_kernel_builder.h"
 #include "backend/common/graph_kernel/core/graph_kernel_splitter.h"
 

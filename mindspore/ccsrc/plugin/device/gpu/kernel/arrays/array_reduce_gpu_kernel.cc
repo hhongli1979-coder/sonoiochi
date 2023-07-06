@@ -21,6 +21,7 @@
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/reduce_impl.cuh"
+#include "kernel/kernel_get_value.h"
 
 namespace mindspore {
 namespace kernel {
