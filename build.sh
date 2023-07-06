@@ -1,3 +1,4 @@
+#王振邦Master测试分支
 #!/bin/bash
 # Copyright 2019-2021 Huawei Technologies Co., Ltd
 #
