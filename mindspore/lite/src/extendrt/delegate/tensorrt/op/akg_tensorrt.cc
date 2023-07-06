@@ -61,12 +61,12 @@ int AkgTensorRT::AddInnerOp(TensorRTContext *ctx) {
   std::string ptx_path_str =
     std::string(reinterpret_cast<const char *>(attr_map["ptx_path"].data()), attr_map["ptx_path"].size());
   params.ptx_path_len = ptx_path_str.length();
-  snprintf(params.ptx_path, LEN_LIMIT, "%s", ptx_path_str.c_str());
+  snprintf_s(params.ptx_path, LEN_LIMIT, LEN_LIMIT - 1, "%s", ptx_path_str.c_str());
 
   std::string kernel_name_str =
     std::string(reinterpret_cast<const char *>(attr_map["kernel_name"].data()), attr_map["kernel_name"].size());
   kernel_name_str += "_kernel0";
-  snprintf(params.kernel_name, LEN_LIMIT, "%s", kernel_name_str.c_str());
+  snprintf_s(params.kernel_name, LEN_LIMIT, LEN_LIMIT - 1, "%s", kernel_name_str.c_str());
   std::string outputs_shape_str(reinterpret_cast<const char *>(attr_map["outputs_shape"].data()),
                                 attr_map["outputs_shape"].size());
 
@@ -206,7 +206,6 @@ bool AkgPlugin::Launch(const void *const *inputs, void *const *outputs, void *wo
 
 int AkgPlugin::enqueue(const nvinfer1::PluginTensorDesc *inputDesc, const nvinfer1::PluginTensorDesc *outputDesc,
                        const void *const *inputs, void *const *outputs, void *workspace, cudaStream_t stream) noexcept {
-  // akg_kernel_mod_.LaunchTensorRT(inputs, outputs, workspace, stream);
   (void)Launch(inputs, outputs, workspace, stream);
   return RET_OK;
 }
