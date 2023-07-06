@@ -36,6 +36,45 @@ def find_files(directory, pattern):
     return file_list
 
 
+def calculate_average(data):
+    """Calculate hccl data average"""
+    result = data
+    if isinstance(data, dict):
+        result = {}
+        for key, value in data.items():
+            result[key] = calculate_average(value)
+    elif isinstance(data, list):
+        if all(isinstance(item, (dict, list)) for item in data):
+            if isinstance(data[0], dict):
+                result_dict = {}
+                keys = set()
+                for item in data:
+                    keys.update(item.keys())
+                for key in keys:
+                    values = []
+                    for item in data:
+                        values.append(item.get(key))
+                    result_dict[key] = calculate_average(values)
+                result = result_dict
+            elif isinstance(data[0], list):
+                transposed_list = np.array(data).T.tolist()
+                result = [calculate_average(sub_list) for sub_list in transposed_list]
+    return result
+
+
+def count_average(data):
+    """Count average"""
+    result = data
+    if isinstance(data, list):
+        if all(isinstance(x, (int, float)) for x in data):
+            result = sum(data) / len(data)
+        else:
+            result = [calculate_average(x) for x in data]
+    elif isinstance(data, dict):
+        result = {key: count_average(value) for key, value in data.items()}
+    return result
+
+
 class AscendHCCLGenerator:
     """Generate ascend hccl data from files."""
 
@@ -57,7 +96,7 @@ class AscendHCCLGenerator:
                 raw = self._iteration_analyse(hccl_abstract_data, hccl_detail_data, iteration_id)
                 self.hccl_raw.append(raw)
         self.hccl_raw = sorted(self.hccl_raw, key=lambda x: x[0])
-        # use avg = count_average(calculate_average(self.hccl_raw))
+        self.hccl_raw.append(count_average(calculate_average(self.hccl_raw)))
         self.hccl_raw[-1][0] = '-'
         for _, value in self.hccl_raw[-1][4].items():
             value[0] = '-'
