@@ -275,6 +275,10 @@ void CostModelContext::set_dp_algo_single_loop(bool single_loop) {
   dp_algo_single_loop_ = single_loop;
 }
 
+void CostModelContext::set_pipeline_balancing_config_file(const std::string &file) {
+  pipeline_balancing_config_file_ = file;
+}
+
 struct CostRegister {
   CostRegister() {
     MsContext::device_seter([](const std::string &device_target) {

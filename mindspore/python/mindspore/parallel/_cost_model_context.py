@@ -513,6 +513,16 @@ class _CostModelContext:
             raise ValueError("Context handle is none in context!!!")
         self._context_handle.reset_cost_model()
 
+    def set_pipeline_balancing_config(self, file):
+        """
+        Set config file path for pipeline balancing.
+
+        Raises:
+            ValueError: If context handle is none.
+        """
+        if self._context_handle is None:
+            raise ValueError("Context handle is none in context!!!")
+        self._context_handle.set_pipeline_balancing_config(file)
 
 _COST_MODEL_CONTEXT = None
 
@@ -698,3 +708,13 @@ def _get_rp_matmul_mem_coef():
     Get the matmul memory coef which is used in the RP algorithm.
     """
     return cost_model_context().get_rp_matmul_mem_coef()
+
+
+def _set_pipeline_balancing_config(file):
+    """
+    Set config file path for pipeline balancing.
+
+    Args:
+        file (str): The config file path.
+    """
+    cost_model_context().set_pipeline_balancing_config(file)

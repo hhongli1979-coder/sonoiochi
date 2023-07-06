@@ -472,7 +472,9 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("get_dp_algo_single_loop", &CostModelContext::dp_algo_single_loop,
          "Get the flag of whether or not generating a single suite of OperatorInfos in for-loop.")
     .def("reset_cost_model", &CostModelContext::ResetCostModel, "Reset the CostModelContext.")
-    .def("reset_algo_parameters", &CostModelContext::ResetAlgoParameters, "Reset the AlgoParameters.");
+    .def("reset_algo_parameters", &CostModelContext::ResetAlgoParameters, "Reset the AlgoParameters.")
+    .def("set_pipeline_balancing_config", &CostModelContext::set_pipeline_balancing_config_file,
+         "set_pipeline_balancing_config_file");
 
   (void)py::class_<OffloadContext, std::shared_ptr<OffloadContext>>(m, "OffloadContext")
     .def_static("get_instance", &OffloadContext::GetInstance, "Get offload context instance.")
