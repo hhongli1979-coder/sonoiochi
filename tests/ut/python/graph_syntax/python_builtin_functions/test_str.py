@@ -1,4 +1,4 @@
-# Copyright 2022 Huawei Technologies Co., Ltd
+# Copyright 2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """ test graph fallback buildin python function str"""
-import pytest
 import numpy as np
 from mindspore import jit, context, Tensor
 
@@ -29,9 +28,8 @@ def test_fallback_str_with_input_tensor():
     @jit
     def foo(x):
         return str(x)
-    with pytest.raises(TypeError) as ex:
-        foo(Tensor([1, 2, 4]))
-    assert "str() does not support non-constant input." in str(ex.value)
+    out = foo(Tensor([1, 2, 4]))
+    assert out == "[1 2 4]"
 
 
 def test_fallback_str_with_input_tensor_2():
@@ -45,7 +43,7 @@ def test_fallback_str_with_input_tensor_2():
         x = Tensor([10])
         return str(x)
 
-    assert foo() == "Tensor(shape=[1], dtype=Int64, value=[10])"
+    assert foo() == "[10]"
 
 
 def test_fallback_str_with_input_scalar():
