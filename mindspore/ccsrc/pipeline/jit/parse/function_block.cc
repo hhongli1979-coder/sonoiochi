@@ -692,7 +692,7 @@ void FunctionBlock::Jump(const FunctionBlockPtr &target_block, const std::vector
     MS_LOG(DEBUG) << "Dead code block should not jump to other block! block: " << ToString();
     return;
   }
-  if (func_graph_->get_return() != nullptr) {
+  if (func_graph_->get_return() != nullptr && !isolated_nodes().empty()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Failure: have return node! NodeInfo: "
                                << trace::GetDebugInfo(func_graph_->get_return()->debug_info());
   }
@@ -712,7 +712,7 @@ CNodePtr FunctionBlock::ConditionalJump(const AnfNodePtr &cond_node, const AnfNo
                                         const AnfNodePtr &false_block_call) {
   MS_EXCEPTION_IF_NULL(true_block_call);
   MS_EXCEPTION_IF_NULL(false_block_call);
-  if (func_graph_->get_return() != nullptr) {
+  if (func_graph_->get_return() != nullptr && !isolated_nodes().empty()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Failure: have return node! fg: " << func_graph_->ToString()
                                << "\nNodeInfo: " << trace::GetDebugInfo(func_graph_->get_return()->debug_info())
                                << "\ncond_node: " << cond_node->DebugString()
