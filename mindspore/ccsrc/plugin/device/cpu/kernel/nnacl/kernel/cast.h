@@ -28,5 +28,8 @@ typedef struct CastStruct {
 } CastStruct;
 
 KernelBase *CreateCast(OpParameter *param, int data_type);
+int CastToFp32(const TensorC *input, TensorC *output, int offset, int data_num);
+int CastToFp16(const TensorC *input, TensorC *output, int offset, int data_num);
+int CastToOthers(const TensorC *input, TensorC *output, int offset, int data_num);
 
 #endif  // NNACL_KERNEL_CAST_H_
