@@ -19,9 +19,69 @@
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "runtime/graph_scheduler/actor/embedding_cache/device_dense_embedding_operation.h"
 
+#include <sys/time.h>
+#define PROFILE_TIME_COST(expression, message)                                                       \
+  {                                                                                                  \
+    struct timeval start_time, end_time;                                                             \
+    const uint64_t kUSecondInSecond = 1000000;                                                       \
+    uint64_t cost = 0;                                                                               \
+    (void)gettimeofday(&start_time, nullptr);                                                        \
+    expression;                                                                                      \
+    (void)gettimeofday(&end_time, nullptr);                                                          \
+                                                                                                     \
+    cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);            \
+    cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);                            \
+    MS_LOG(WARNING) << "lzyprof " << message << " cost: " << (double)((double)cost / 1000) << " ms"; \
+  }
+
+#define PROFILE_TIME_COST_WITH_KEY(expression, param_key, message)                                      \
+  {                                                                                                     \
+    if (param_key == 0) {                                                                               \
+      struct timeval start_time, end_time;                                                              \
+      const uint64_t kUSecondInSecond = 1000000;                                                        \
+      uint64_t cost = 0;                                                                                \
+      (void)gettimeofday(&start_time, nullptr);                                                         \
+      expression;                                                                                       \
+      (void)gettimeofday(&end_time, nullptr);                                                           \
+                                                                                                        \
+      cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);             \
+      cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);                             \
+      MS_LOG(WARNING) << "lzyprof " << message << " cost : " << (double)((double)cost / 1000) << " ms"; \
+    } else {                                                                                            \
+      expression;                                                                                       \
+    }                                                                                                   \
+  }
+
+#define PROFILE_TIME_COST_ACCU(expression, accu)                                          \
+  {                                                                                       \
+    struct timeval start_time, end_time;                                                  \
+    const uint64_t kUSecondInSecond = 1000000;                                            \
+    uint64_t cost = 0;                                                                    \
+    (void)gettimeofday(&start_time, nullptr);                                             \
+    expression;                                                                           \
+    (void)gettimeofday(&end_time, nullptr);                                               \
+                                                                                          \
+    cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec); \
+    cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);                 \
+    accu += cost;                                                                         \
+  }
+
+#define LZY_PROF_START(stage) uint64_t start_usec_##stage = mindspore::GetCurrentUSec()
+#define LZY_PROF_END(stage)                                                                                           \
+  do {                                                                                                                \
+    uint64_t end_usec_##stage = mindspore::GetCurrentUSec();                                                          \
+    MS_LOG(WARNING) << "lzyprof " << #stage << " costs " << (end_usec_##stage - start_usec_##stage) / 1000 << " ms."; \
+  } while (0)
+
+#define LZY_PROF_END_WITH_KEY(stage, param_key)                                                            \
+  do {                                                                                                     \
+    uint64_t end_usec_##stage = mindspore::GetCurrentUSec();                                               \
+    MS_LOG(WARNING) << "lzyprof " << #stage << " costs " << (end_usec_##stage - start_usec_##stage) / 1000 \
+                    << " ms for param key: " << param_key;                                                 \
+  } while (0)
 namespace mindspore {
 namespace runtime {
-using distributed::INVALID_INDEX_VALUE;
+using distributed::kInvalidIndexValue;
 using kernel::Address;
 using kernel::AddressPtrList;
 
@@ -34,14 +94,14 @@ bool DeviceDenseEmbeddingOperation::CountCacheMissIds(int *batch_ids, const size
   MS_ERROR_IF_NULL(hash_index);
 
   statistics_info_->batch_id_count_ = batch_ids_num;
-  std::unique_ptr<bool[]> in_device = std::make_unique<bool[]>(batch_ids_num);
+  // std::unique_ptr<bool[]> in_device = std::make_unique<bool[]>(batch_ids_num);
   std::unique_ptr<bool[]> out_range = std::make_unique<bool[]>(batch_ids_num);
-  auto ret = memset_s(in_device.get(), batch_ids_num * sizeof(bool), 0, batch_ids_num * sizeof(bool));
-  if (ret != EOK) {
-    MS_LOG(ERROR) << "Memset failed, errno[" << ret << "]";
-    return false;
-  }
-  ret = memset_s(out_range.get(), batch_ids_num * sizeof(bool), 0, batch_ids_num * sizeof(bool));
+  // auto ret = memset_s(in_device.get(), batch_ids_num * sizeof(bool), 0, batch_ids_num * sizeof(bool));
+  // if (ret != EOK) {
+  // MS_LOG(ERROR) << "Memset failed, errno[" << ret << "]";
+  // return false;
+  // }
+  auto ret = memset_s(out_range.get(), batch_ids_num * sizeof(bool), 0, batch_ids_num * sizeof(bool));
   if (ret != EOK) {
     MS_LOG(ERROR) << "Memset failed, errno[" << ret << "]";
     return false;
@@ -49,20 +109,20 @@ bool DeviceDenseEmbeddingOperation::CountCacheMissIds(int *batch_ids, const size
 
   // 1. Analyze the hit/miss info of the local host cache and device cache.
   RETURN_IF_FALSE_WITH_LOG(
-    CheckCacheHitOrOutRange(batch_ids, batch_ids_num, hash_index.get(), in_device.get(), out_range.get(), data_step),
+    CheckCacheHitOrOutRange(batch_ids, batch_ids_num, hash_index.get(), out_range.get(), data_step),
     "Check cache hit or out range failed.");
   RETURN_IF_FALSE_WITH_LOG(actor_->ResetEmbeddingHashMap(), "Reset embedding hash map failed.");
 
   // 2.calculate the swapping and mapping(feature id to cache index) information of the missing feature id that needs to
   // be inserted into the cache.
   for (size_t i = 0; i < batch_ids_num; i++) {
-    if (in_device[i] || out_range[i]) {
+    if (out_range[i]) {
       continue;
     }
     (void)modified_ids_.insert(batch_ids[i]);
     bool need_swap_host_to_device = true;
     bool need_swap_device_to_host = true;
-    int index = INVALID_INDEX_VALUE;
+    int index = kInvalidIndexValue;
     RETURN_IF_FALSE_WITH_LOG(ParseDeviceData(batch_ids[i], &need_swap_device_to_host, &need_swap_host_to_device, &index,
                                              data_step, graph_running_step, device_cache_need_wait_graph),
                              "Parse device cache data failed.");
@@ -90,6 +150,93 @@ bool DeviceDenseEmbeddingOperation::CountCacheMissIds(int *batch_ids, const size
   return true;
 }
 
+bool DeviceDenseEmbeddingOperation::AnalyseCache(int *batch_ids, const size_t batch_ids_num, size_t data_step,
+                                                 const std::atomic_ulong *graph_running_step,
+                                                 bool *device_cache_need_wait_graph, bool *host_cache_need_wait_graph,
+                                                 int *indices, EmbeddingDeviceCache *embedding_device_cache,
+                                                 EmbeddingHostCache *embedding_host_cache,
+                                                 EmbeddingCacheStatisticsInfo *statistics_info) {
+  MS_ERROR_IF_NULL(batch_ids);
+  MS_ERROR_IF_NULL(graph_running_step);
+  MS_ERROR_IF_NULL(embedding_device_cache);
+  MS_ERROR_IF_NULL(statistics_info);
+
+  // std::unique_ptr<int[]> hash_index = std::make_unique<int[]>(batch_ids_num);
+  // MS_ERROR_IF_NULL(hash_index);
+
+  statistics_info_->batch_id_count_ = batch_ids_num;
+  // std::unique_ptr<bool[]> in_device = std::make_unique<bool[]>(batch_ids_num);
+  std::unique_ptr<bool[]> out_range = std::make_unique<bool[]>(batch_ids_num);
+  // auto ret = memset_s(in_device.get(), batch_ids_num * sizeof(bool), 0, batch_ids_num * sizeof(bool));
+  // if (ret != EOK) {
+  //   MS_LOG(ERROR) << "Memset failed, errno[" << ret << "]";
+  //   return false;
+  // }
+  auto ret = memset_s(out_range.get(), batch_ids_num * sizeof(bool), 0, batch_ids_num * sizeof(bool));
+  if (ret != EOK) {
+    MS_LOG(ERROR) << "Memset failed, errno[" << ret << "]";
+    return false;
+  }
+
+  // 1. Analyze the hit/miss info of the local host cache and device cache.
+  RETURN_IF_FALSE_WITH_LOG(CheckCacheHitOrOutRange(batch_ids, batch_ids_num, indices, out_range.get(), data_step),
+                           "Check cache hit or out range failed.");
+  RETURN_IF_FALSE_WITH_LOG(actor_->ResetEmbeddingHashMap(), "Reset embedding hash map failed.");
+
+  // size_t out_range_num =
+  //   std::count_if(out_range.get(), out_range.get() + batch_ids_num, [](bool value) { return value; });
+  // if (batch_ids_num - out_range_num > embedding_cache_table_manager.device_cache_size_) {
+  //   MS_LOG(EXCEPTION) << "Please enlarge vocab_cache_size for EmbeddingLookup operator.";
+  // }
+
+  size_t cur_graph_running_step = graph_running_step->load();
+  // 2.calculate the swapping and mapping(feature id to cache index) information of the missing feature id that needs to
+  // be inserted into the cache.
+  // static int max_index_lzy = 0;
+  for (size_t i = 0; i < batch_ids_num; i++) {
+    if (out_range[i]) {
+      // MS_LOG(WARNING) << "lzylog out of range, index: " << indices[i];
+      continue;
+    }
+    bool need_swap_host_to_device = true;
+    bool need_swap_device_to_host = true;
+    int index = kInvalidIndexValue;
+    RETURN_IF_FALSE_WITH_LOG(ParseDeviceData(batch_ids[i], &need_swap_device_to_host, &need_swap_host_to_device, &index,
+                                             data_step, &cur_graph_running_step, graph_running_step,
+                                             device_cache_need_wait_graph, embedding_device_cache, statistics_info),
+                             "Parse device cache data failed.");
+    indices[i] = index + local_device_cache_bounds_.first;
+    // if (indices[i] > 4000000) {
+    //   MS_LOG(EXCEPTION) << "lzylog id is out of range";
+    // }
+    // max_index_lzy = std::max(indices[i], max_index_lzy);
+    if (need_swap_host_to_device) {
+      RETURN_IF_FALSE_WITH_LOG(
+        ParseHostDataHostToDevice(batch_ids[i], data_step, &cur_graph_running_step, graph_running_step,
+                                  host_cache_need_wait_graph, embedding_host_cache, statistics_info),
+        "Parse local host cache data(swap local host cache to device) failed.");
+    }
+    if (need_swap_device_to_host) {
+      RETURN_IF_FALSE_WITH_LOG(
+        ParseHostDataDeviceToHost(data_step, &cur_graph_running_step, graph_running_step, host_cache_need_wait_graph,
+                                  embedding_device_cache, embedding_host_cache, statistics_info),
+        "Parse local host cache data(swap device cache to local host) failed.");
+    }
+  }
+  // MS_LOG(WARNING) << "lzylog indices in annalyse ptr: " << indices;
+  // MS_LOG(WARNING) << "lzylog max_index in analyse: " << max_index_lzy;
+  // 3. Replace the batch_ids by hash index for GetNext operator to get hash index as input.
+  // size_t data_size = batch_ids_num * sizeof(int);
+  // size_t dest_len = data_size;
+  // void *data = reinterpret_cast<void *>(batch_ids);
+  // ret = memcpy_s(data, dest_len, hash_index.get(), data_size);
+  // if (ret != EOK) {
+  //   MS_LOG(ERROR) << "Memcpy hash index failed, errno[" << ret << "]";
+  //   return false;
+  // }
+  return true;
+}
+
 bool DeviceDenseEmbeddingOperation::PushCacheFromDeviceToLocalHost(const HashTableInfo &hash_info) {
   auto swap_indices_size = statistics_info_->device_to_host_size_;
   if (swap_indices_size == 0) {
@@ -107,25 +254,22 @@ bool DeviceDenseEmbeddingOperation::PushCacheFromDeviceToLocalHost(const HashTab
   MS_ERROR_IF_NULL(host_cache_device_to_host_index);
   auto hash_table_addr = reinterpret_cast<float *>(hash_info.address.addr);
   auto cache_vocab_size = hash_info.cache_vocab_size;
-  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
+  auto host_hash_table_addr = hash_info.host_address;
   auto embedding_size = hash_info.embedding_size;
   auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
 
   RETURN_IF_FALSE_WITH_LOG(
-    MemcpyHostToDeviceAsync(embedding_cache_table_manager.embedding_device_cache_->hash_swap_index_addr_,
-                            device_cache_device_to_host_index, swap_indices_size * sizeof(int), device_context_,
-                            stream_id_),
+    MemcpyHostToDeviceAsync(embedding_cache_table_manager.hash_swap_index_addr_, device_cache_device_to_host_index,
+                            swap_indices_size * sizeof(int), device_context_, stream_id_),
     "Memcpy host to device asynchronously failed.");
 
-  RETURN_IF_FALSE_WITH_LOG(
-    LookupDeviceCache(embedding_cache_table_manager.embedding_device_cache_->hash_swap_index_addr_, hash_table_addr,
-                      swap_indices_size, cache_vocab_size, embedding_size,
-                      embedding_cache_table_manager.embedding_device_cache_->hash_swap_value_addr_),
-    "Lookup device cache failed.");
+  RETURN_IF_FALSE_WITH_LOG(LookupDeviceCache(embedding_cache_table_manager.hash_swap_index_addr_, hash_table_addr,
+                                             swap_indices_size, cache_vocab_size, embedding_size,
+                                             embedding_cache_table_manager.hash_swap_value_addr_, stream_id_),
+                           "Lookup device cache failed.");
 
   RETURN_IF_FALSE_WITH_LOG(
-    MemcpyDeviceToHostAsync(swap_out_data.get(),
-                            embedding_cache_table_manager.embedding_device_cache_->hash_swap_value_addr_,
+    MemcpyDeviceToHostAsync(swap_out_data.get(), embedding_cache_table_manager.hash_swap_value_addr_,
                             swap_indices_size * embedding_size * sizeof(float), device_context_, stream_id_),
     "Memcpy device to host asynchronously failed.");
 
@@ -136,6 +280,75 @@ bool DeviceDenseEmbeddingOperation::PushCacheFromDeviceToLocalHost(const HashTab
     actor_->InsertLocalHostCache(embedding_size, IntToSize(swap_indices_size), host_cache_device_to_host_index,
                                  swap_out_data.get(), host_hash_table_addr),
     "Insert local host cache failed.");
+  return true;
+}
+
+bool DeviceDenseEmbeddingOperation::PushCacheFromDeviceToLocalHost(const HashTableInfo &hash_info,
+                                                                   const CacheAnalysis *cache_analysis) {
+  MS_ERROR_IF_NULL(cache_analysis);
+  auto statistics_info = cache_analysis->statistics_info_;
+  auto embedding_device_cache = cache_analysis->embedding_device_cache_;
+  auto embedding_host_cache = cache_analysis->embedding_host_cache_;
+  MS_ERROR_IF_NULL(statistics_info);
+  MS_ERROR_IF_NULL(embedding_device_cache);
+  MS_ERROR_IF_NULL(embedding_host_cache);
+
+  auto swap_indices_size = statistics_info->device_to_host_size_;
+  if (swap_indices_size == 0) {
+    return true;
+  }
+
+  auto device_cache_device_to_host_index = embedding_device_cache->device_to_host_index.get();
+  auto host_cache_device_to_host_index = embedding_host_cache->device_to_host_index.get();
+  MS_ERROR_IF_NULL(device_cache_device_to_host_index);
+  MS_ERROR_IF_NULL(host_cache_device_to_host_index);
+  auto hash_table_addr = reinterpret_cast<float *>(hash_info.address.addr);
+  auto cache_vocab_size = hash_info.cache_vocab_size;
+  auto host_hash_table_addr = hash_info.host_address;
+  auto embedding_size = hash_info.embedding_size;
+  auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
+  if (swap_indices_size >
+      embedding_cache_table_manager.batch_ids_num_ * embedding_cache_table_manager.multi_batch_threshold) {
+    MS_LOG(EXCEPTION) << "The swap size is greater than the size of batch id buffer.";
+  }
+  PROFILE_TIME_COST(
+    RETURN_IF_FALSE_WITH_LOG(
+      MemcpyHostToDeviceAsync(hash_info.hash_swap_index_addr_, device_cache_device_to_host_index,
+                              swap_indices_size * sizeof(int), device_context_, hash_info.stream_id_),
+      "Memcpy host to device asynchronously failed.");
+    RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(hash_info.stream_id_),
+                             "lzylog Synchronize stream failed."),
+    "lzylog update step 2.1 memcpy index to device for param key: " + std::to_string(hash_info.param_key_));
+
+  PROFILE_TIME_COST(
+    RETURN_IF_FALSE_WITH_LOG(
+      LookupDeviceCache(hash_info.hash_swap_index_addr_, hash_table_addr, swap_indices_size, cache_vocab_size,
+                        embedding_size, hash_info.hash_swap_value_addr_, hash_info.stream_id_),
+      "Lookup device cache failed.");
+    RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(hash_info.stream_id_),
+                             "lzylog Synchronize stream failed."),
+    "lzylog update step 2.2 lookup device cache for param key: " + std::to_string(hash_info.param_key_));
+  // if (swap_indices_size * embedding_size > embedding_size * embedding_cache_table_manager.batch_ids_num_) {
+  // MS_LOG(EXCEPTION) << "The swap size is greater than the size of batch value buffer.";
+  // }
+
+  MS_LOG(WARNING) << "lzylog swap size: " << swap_indices_size;
+  PROFILE_TIME_COST(
+    RETURN_IF_FALSE_WITH_LOG(MemcpyDeviceToHostAsync(swap_out_data.get(), hash_info.hash_swap_value_addr_,
+                                                     swap_indices_size * embedding_size * sizeof(float),
+                                                     device_context_, hash_info.stream_id_),
+                             "Memcpy device to host asynchronously failed.");
+
+    MS_ERROR_IF_NULL(device_context_); MS_ERROR_IF_NULL(device_context_->device_res_manager_);
+    RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(hash_info.stream_id_),
+                             "Synchronize stream failed."),
+    "lzylog step 2.3 mempcy evict value to host for param key: " + std::to_string(hash_info.param_key_));
+
+  PROFILE_TIME_COST(RETURN_IF_FALSE_WITH_LOG(actor_->InsertLocalHostCache(embedding_size, IntToSize(swap_indices_size),
+                                                                          host_cache_device_to_host_index,
+                                                                          swap_out_data.get(), host_hash_table_addr),
+                                             "Insert local host cache failed."),
+                    "lzylog step 2.4 InsertLocalHostCache for param key: " + std::to_string(hash_info.param_key_));
   return true;
 }
 
@@ -160,31 +373,104 @@ bool DeviceDenseEmbeddingOperation::PullCacheFromLocalHostToDevice(const HashTab
   auto hash_table_addr = reinterpret_cast<float *>(hash_info.address.addr);
   auto cache_vocab_size = hash_info.cache_vocab_size;
   MS_ERROR_IF_NULL(hash_info.host_address);
-  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
+  auto host_hash_table_addr = hash_info.host_address;
   auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
   RETURN_IF_FALSE_WITH_LOG(actor_->LookupLocalHostCache(embedding_size, swap_indices_size, host_hash_table_addr,
                                                         host_cache_host_to_device_index, swap_out_data.get()),
                            "Lookup local host cache failed.");
 
   RETURN_IF_FALSE_WITH_LOG(
-    MemcpyHostToDeviceAsync(embedding_cache_table_manager.embedding_device_cache_->hash_swap_value_addr_,
-                            swap_out_data.get(), swap_indices_size * embedding_size * sizeof(float), device_context_,
-                            stream_id_),
+    MemcpyHostToDeviceAsync(embedding_cache_table_manager.hash_swap_value_addr_, swap_out_data.get(),
+                            swap_indices_size * embedding_size * sizeof(float), device_context_, stream_id_),
     "Memcpy host to device asynchronously failed.");
   RETURN_IF_FALSE_WITH_LOG(
-    MemcpyHostToDeviceAsync(embedding_cache_table_manager.embedding_device_cache_->hash_swap_index_addr_,
-                            device_cache_host_to_device_index, swap_indices_size * sizeof(int), device_context_,
-                            stream_id_),
+    MemcpyHostToDeviceAsync(embedding_cache_table_manager.hash_swap_index_addr_, device_cache_host_to_device_index,
+                            swap_indices_size * sizeof(int), device_context_, stream_id_),
     "Memcpy host to device asynchronously failed.");
 
-  RETURN_IF_FALSE_WITH_LOG(
-    UpdateDeviceCache(embedding_cache_table_manager.embedding_device_cache_->hash_swap_index_addr_,
-                      embedding_cache_table_manager.embedding_device_cache_->hash_swap_value_addr_, swap_indices_size,
-                      cache_vocab_size, embedding_size, hash_table_addr),
-    "Update device embedding cache failed.");
+  RETURN_IF_FALSE_WITH_LOG(UpdateDeviceCache(embedding_cache_table_manager.hash_swap_index_addr_,
+                                             embedding_cache_table_manager.hash_swap_value_addr_, swap_indices_size,
+                                             cache_vocab_size, embedding_size, hash_table_addr, stream_id_),
+                           "Update device embedding cache failed.");
   MS_ERROR_IF_NULL(device_context_);
   MS_ERROR_IF_NULL(device_context_->device_res_manager_);
   RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(stream_id_), "Synchronize stream failed.");
+  return true;
+}
+
+bool DeviceDenseEmbeddingOperation::PullCacheFromLocalHostToDevice(const HashTableInfo &hash_info,
+                                                                   const CacheAnalysis *cache_analysis) {
+  MS_ERROR_IF_NULL(cache_analysis);
+  auto statistics_info = cache_analysis->statistics_info_;
+  auto embedding_device_cache = cache_analysis->embedding_device_cache_;
+  auto embedding_host_cache = cache_analysis->embedding_host_cache_;
+  MS_ERROR_IF_NULL(statistics_info);
+  MS_ERROR_IF_NULL(embedding_device_cache);
+  MS_ERROR_IF_NULL(embedding_host_cache);
+
+  auto swap_indices_size = statistics_info->host_to_device_size_;
+  if (swap_indices_size == 0) {
+    return true;
+  }
+
+  auto host_cache_host_to_device_index = embedding_host_cache->host_to_device_index.get();
+  auto device_cache_host_to_device_index = embedding_device_cache->host_to_device_index.get();
+  MS_ERROR_IF_NULL(host_cache_host_to_device_index);
+  MS_ERROR_IF_NULL(device_cache_host_to_device_index);
+
+  auto embedding_size = hash_info.embedding_size;
+  MS_ERROR_IF_NULL(hash_info.address.addr);
+  auto hash_table_addr = reinterpret_cast<float *>(hash_info.address.addr);
+  auto cache_vocab_size = hash_info.cache_vocab_size;
+  auto host_hash_table_addr = hash_info.host_address;
+  MS_ERROR_IF_NULL(host_hash_table_addr);
+  auto swap_out_data = std::make_unique<float[]>(swap_indices_size * embedding_size);
+
+  PROFILE_TIME_COST(
+    RETURN_IF_FALSE_WITH_LOG(actor_->LookupLocalHostCache(embedding_size, swap_indices_size, host_hash_table_addr,
+                                                          host_cache_host_to_device_index, swap_out_data.get()),
+                             "Lookup local host cache failed."),
+    "lzylog step 4.1 LookupLocalHostCache for param key: " + std::to_string(hash_info.param_key_));
+
+  // MS_LOG(WARNING) << "lzylog begin memcpy1 for param key: " << hash_info.param_key_
+  //                 << ", stream id: " << hash_info.stream_id_;
+  if (swap_indices_size >
+      embedding_cache_table_manager.batch_ids_num_ * embedding_cache_table_manager.multi_batch_threshold) {
+    MS_LOG(EXCEPTION) << "The swap size is greater than the size of batch value buffer.";
+  }
+  PROFILE_TIME_COST(
+    RETURN_IF_FALSE_WITH_LOG(MemcpyHostToDeviceAsync(hash_info.hash_swap_value_addr_, swap_out_data.get(),
+                                                     swap_indices_size * embedding_size * sizeof(float),
+                                                     device_context_, hash_info.stream_id_),
+                             "Memcpy host to device asynchronously failed.");
+    RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(hash_info.stream_id_),
+                             "lzylog Synchronize stream failed."),
+    "lzylog step 4.2 memcpy value to device for param key: " + std::to_string(hash_info.param_key_));
+
+  // if (swap_indices_size > embedding_cache_table_manager.batch_ids_num_) {
+  //   MS_LOG(EXCEPTION) << "The swap size is greater than the size of batch id buffer.";
+  // }
+  // MS_LOG(WARNING) << "lzylog begin memcpy2 for param key: " << hash_info.param_key_
+  //                 << ", stream id: " << hash_info.stream_id_;
+  PROFILE_TIME_COST(RETURN_IF_FALSE_WITH_LOG(
+                      MemcpyHostToDeviceAsync(hash_info.hash_swap_index_addr_, device_cache_host_to_device_index,
+                                              swap_indices_size * sizeof(int), device_context_, hash_info.stream_id_),
+                      "Memcpy host to device asynchronously failed.");
+                    RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(hash_info.stream_id_),
+                                             "lzylog Synchronize stream failed."),
+                    "lzylog step 4.3 memcpy index to device for param key: " + std::to_string(hash_info.param_key_));
+
+  // MS_LOG(WARNING) << "lzylog begin UpdateDeviceCache for param key: " << hash_info.param_key_
+  //                 << ", stream id: " << hash_info.stream_id_;
+  PROFILE_TIME_COST(
+    RETURN_IF_FALSE_WITH_LOG(
+      UpdateDeviceCache(hash_info.hash_swap_index_addr_, hash_info.hash_swap_value_addr_, swap_indices_size,
+                        cache_vocab_size, embedding_size, hash_table_addr, hash_info.stream_id_),
+      "Update device embedding cache failed.");
+    MS_ERROR_IF_NULL(device_context_); MS_ERROR_IF_NULL(device_context_->device_res_manager_);
+    RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(hash_info.stream_id_),
+                             "Synchronize stream failed."),
+    "lzylog step 4.4 UpdateDeviceCache for param key: " + std::to_string(hash_info.param_key_));
   return true;
 }
 
@@ -274,12 +560,19 @@ void DeviceDenseEmbeddingOperation::BuildEmbeddingCacheUpdateKernel() {
 }
 
 bool DeviceDenseEmbeddingOperation::LookupDeviceCache(void *indices, void *embedding_cache, size_t indices_num,
-                                                      size_t cache_size, size_t embedding_size, void *outputs) {
+                                                      size_t cache_size, size_t embedding_size, void *outputs,
+                                                      size_t stream_id) {
   MS_ERROR_IF_NULL(indices);
   MS_ERROR_IF_NULL(embedding_cache);
   MS_ERROR_IF_NULL(outputs);
   MS_ERROR_IF_NULL(embedding_cache_lookup_node_);
 
+  LZY_PROF_START(lzylog_lookup_device_cache_mtx1);
+  static std::mutex mtx;  // lzylog
+  std::unique_lock<std::mutex> locker(mtx);
+  LZY_PROF_END(lzylog_lookup_device_cache_mtx1);
+
+  LZY_PROF_START(lzylog_lookup_device_cache2);
   // 1. Update parameter nodes' shape.
   auto input_param_node = common::AnfAlgo::GetInputNode(embedding_cache_lookup_node_, kInputIndexZero);
   MS_ERROR_IF_NULL(input_param_node);
@@ -297,13 +590,17 @@ bool DeviceDenseEmbeddingOperation::LookupDeviceCache(void *indices, void *embed
   MS_ERROR_IF_NULL(input_offset_node);
   auto offset_address = AnfAlgo::GetMutableOutputAddr(input_offset_node, 0);
   MS_ERROR_IF_NULL(offset_address);
+  LZY_PROF_END(lzylog_lookup_device_cache2);
 
+  LZY_PROF_START(lzylog_lookup_device_cache3);
   // 2. Infer shape for embedding cache look up kernel(operator name: 'EmbeddingLookup') which is dynamic shape kernel.
   if (!InferOpShape(embedding_cache_lookup_node_)) {
     MS_LOG(ERROR) << "Infer operator shape failed, op name: " << embedding_cache_lookup_node_->fullname_with_scope();
     return false;
   }
+  LZY_PROF_END(lzylog_lookup_device_cache3);
 
+  LZY_PROF_START(lzylog_lookup_device_cache4);
   // 3. Do embedding cache look up on device.
   AddressPtrList kernel_inputs = {
     std::make_shared<Address>(embedding_cache, cache_size * embedding_size * sizeof(float)),
@@ -319,16 +616,25 @@ bool DeviceDenseEmbeddingOperation::LookupDeviceCache(void *indices, void *embed
     MS_LOG(ERROR) << "Launch kernel: " << embedding_cache_lookup_node_->fullname_with_scope() << " failed.";
     return false;
   }
+  RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(stream_id),
+                           "lzylog Synchronize stream failed.");
+  LZY_PROF_END(lzylog_lookup_device_cache4);
   return true;
 }
 
 bool DeviceDenseEmbeddingOperation::UpdateDeviceCache(void *indices, void *update_value, size_t indices_num,
-                                                      size_t cache_size, size_t embedding_size, void *embedding_cache) {
+                                                      size_t cache_size, size_t embedding_size, void *embedding_cache,
+                                                      size_t stream_id) {
   MS_ERROR_IF_NULL(indices);
   MS_ERROR_IF_NULL(update_value);
   MS_ERROR_IF_NULL(embedding_cache);
   MS_ERROR_IF_NULL(embedding_cache_update_node_);
+  LZY_PROF_START(lzylog_update_device_cache_mtx1);
+  static std::mutex mtx;  // lzylog
+  std::unique_lock<std::mutex> locker(mtx);
+  LZY_PROF_END(lzylog_update_device_cache_mtx1);
 
+  LZY_PROF_START(lzylog_update_param_shape2);
   // 1. Update parameter nodes' shape.
   auto input_param_node = common::AnfAlgo::GetInputNode(embedding_cache_update_node_, kInputIndexZero);
   MS_ERROR_IF_NULL(input_param_node);
@@ -347,13 +653,17 @@ bool DeviceDenseEmbeddingOperation::UpdateDeviceCache(void *indices, void *updat
   const ShapeVector update_values_shape = {SizeToLong(indices_num), SizeToLong(embedding_size)};
   auto update_values_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, update_values_shape);
   update_values_node->set_abstract(update_values_abstract);
+  LZY_PROF_END(lzylog_update_param_shape2);
 
+  LZY_PROF_START(lzylog_infer_shape3);
   // 2. Infer shape for embedding cache update kernel(operator name: 'ScatterUpdate') which is dynamic shape kernel.
   if (!InferOpShape(embedding_cache_update_node_)) {
     MS_LOG(ERROR) << "Infer operator shape failed, op name: " << embedding_cache_update_node_->fullname_with_scope();
     return false;
   }
+  LZY_PROF_END(lzylog_infer_shape3);
 
+  LZY_PROF_START(lzylog_launch_scatter_update4);
   // 3. Do update cache on device.
   AddressPtrList kernel_inputs = {
     std::make_shared<Address>(embedding_cache, cache_size * embedding_size * sizeof(float)),
@@ -370,15 +680,16 @@ bool DeviceDenseEmbeddingOperation::UpdateDeviceCache(void *indices, void *updat
     MS_LOG(ERROR) << "Launch kernel: " << embedding_cache_update_node_->fullname_with_scope() << " failed.";
     return false;
   }
+  RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(stream_id),
+                           "lzylog Synchronize stream failed.");
+  LZY_PROF_END(lzylog_launch_scatter_update4);
   return true;
 }
 
 bool DeviceDenseEmbeddingOperation::CheckCacheHitOrOutRange(const int *batch_ids, const size_t batch_ids_num,
-                                                            int *hash_index, bool *in_device, bool *out_range,
-                                                            size_t data_step) {
+                                                            int *hash_index, bool *out_range, size_t data_step) {
   MS_ERROR_IF_NULL(batch_ids);
   MS_ERROR_IF_NULL(hash_index);
-  MS_ERROR_IF_NULL(in_device);
   MS_ERROR_IF_NULL(out_range);
 
   size_t thread_num = batch_ids_num / kMaxIdsPerThread + 1;
@@ -393,9 +704,8 @@ bool DeviceDenseEmbeddingOperation::CheckCacheHitOrOutRange(const int *batch_ids
       break;
     }
     size_t proc_len = batch_ids_num / thread_num + (i < (batch_ids_num % thread_num) ? 1 : 0);
-    threads[i] =
-      std::thread(&DeviceDenseEmbeddingOperation::CheckCacheHitOrOutRangeFunc, this, batch_ids + offset, proc_len,
-                  hash_index + offset, in_device + offset, out_range + offset, hash_hit_count + i, data_step);
+    threads[i] = std::thread(&DeviceDenseEmbeddingOperation::CheckCacheHitOrOutRangeFunc, this, batch_ids + offset,
+                             proc_len, hash_index + offset, out_range + offset, hash_hit_count + i, data_step);
     offset += proc_len;
   }
   if (offset != batch_ids_num) {
@@ -412,17 +722,15 @@ bool DeviceDenseEmbeddingOperation::CheckCacheHitOrOutRange(const int *batch_ids
 }
 
 bool DeviceDenseEmbeddingOperation::CheckCacheHitOrOutRangeFunc(const int *batch_ids, const size_t batch_ids_num,
-                                                                int *hash_index, bool *in_device, bool *out_range,
+                                                                int *hash_index, bool *out_range,
                                                                 size_t *hash_hit_count, size_t data_step) {
   MS_ERROR_IF_NULL(batch_ids);
   MS_ERROR_IF_NULL(hash_index);
-  MS_ERROR_IF_NULL(in_device);
   MS_ERROR_IF_NULL(out_range);
   MS_ERROR_IF_NULL(hash_hit_count);
-  MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_device_cache_);
-  auto &device_hash_map = embedding_cache_table_manager.embedding_device_cache_->device_hash_map_;
+  auto &device_hash_map = embedding_cache_table_manager.device_hash_map_;
   MS_ERROR_IF_NULL(device_hash_map);
-  const auto &hash_id_to_index = device_hash_map->hash_id_to_index();
+  // const auto &hash_id_to_index = device_hash_map->hash_id_to_index();
 
   for (size_t i = 0; i < batch_ids_num; ++i) {
     if (batch_ids[i] < local_embedding_slice_bounds_.first) {
@@ -435,15 +743,15 @@ bool DeviceDenseEmbeddingOperation::CheckCacheHitOrOutRangeFunc(const int *batch
       out_range[i] = true;
       continue;
     }
-    auto iter = hash_id_to_index.find(batch_ids[i]);
-    if (iter != hash_id_to_index.end()) {
-      hash_index[i] = iter->second + local_device_cache_bounds_.first;
-      if (device_hash_map->hash_step(iter->second) != data_step) {
-        ++(*hash_hit_count);
-        device_hash_map->set_hash_step(iter->second, data_step);
-      }
-      in_device[i] = true;
-    }
+    // auto iter = hash_id_to_index.find(batch_ids[i]);
+    // if (iter != hash_id_to_index.end()) {
+    //   hash_index[i] = iter->second + local_device_cache_bounds_.first;
+    //   if (device_hash_map->hash_step(iter->second) != data_step) {
+    //     ++(*hash_hit_count);
+    //     device_hash_map->set_hash_step(iter->second, data_step);
+    //   }
+    //   in_device[i] = true;
+    // }
   }
   return true;
 }
@@ -455,16 +763,18 @@ bool DeviceDenseEmbeddingOperation::ParseDeviceData(int id, bool *need_swap_devi
   MS_ERROR_IF_NULL(need_swap_host_to_device);
   MS_ERROR_IF_NULL(hash_index);
   MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_device_cache_);
-  auto &device_hash_map = embedding_cache_table_manager.embedding_device_cache_->device_hash_map_;
+  auto &device_hash_map = embedding_cache_table_manager.device_hash_map_;
   MS_ERROR_IF_NULL(device_hash_map);
 
-  int index = INVALID_INDEX_VALUE;
-  const auto &hash_id_to_index = device_hash_map->hash_id_to_index();
-  const auto &iter = hash_id_to_index.find(id);
-  if (iter != hash_id_to_index.end()) {
+  // int index = kInvalidIndexValue;
+  // const auto &hash_id_to_index = device_hash_map->hash_id_to_index();
+  // const auto &iter = hash_id_to_index.find(id);
+  // if (iter != hash_id_to_index.end()) {
+  int index = kInvalidIndexValue;
+  if (device_hash_map->GetIndex(id, &index)) {
     *need_swap_device_to_host = false;
     *need_swap_host_to_device = false;
-    index = iter->second;
+    // index = iter->second;
     if (device_hash_map->hash_step(index) != data_step) {
       statistics_info_->hash_hit_count_++;
       device_hash_map->set_hash_step(index, data_step);
@@ -481,7 +791,7 @@ bool DeviceDenseEmbeddingOperation::ParseDeviceData(int id, bool *need_swap_devi
       // Calculate the mapping of id to index.
       index = device_hash_map->ParseData(id, device_to_host_index, device_to_host_ids, data_step, graph_running_step,
                                          &statistics_info_->device_to_host_size_, device_cache_need_wait_graph);
-      if (index == INVALID_INDEX_VALUE) {
+      if (index == kInvalidIndexValue) {
         if (!actor_->WaitGraphRun()) {
           return false;
         }
@@ -491,6 +801,72 @@ bool DeviceDenseEmbeddingOperation::ParseDeviceData(int id, bool *need_swap_devi
       host_to_device_ids[statistics_info_->host_to_device_size_] = id;
       statistics_info_->host_to_device_size_++;
       *need_swap_device_to_host = statistics_info_->device_to_host_size_ > tmp_device_to_host_size;
+      break;
+    }
+  }
+
+  *hash_index = index;
+  return true;
+}
+
+bool DeviceDenseEmbeddingOperation::ParseDeviceData(int id, bool *need_swap_device_to_host,
+                                                    bool *need_swap_host_to_device, int *hash_index, size_t data_step,
+                                                    size_t *cur_graph_running_step,
+                                                    const std::atomic_ulong *latest_graph_running_step,
+                                                    bool *device_cache_need_wait_graph,
+                                                    EmbeddingDeviceCache *embedding_device_cache,
+                                                    EmbeddingCacheStatisticsInfo *statistics_info) {
+  MS_ERROR_IF_NULL(need_swap_device_to_host);
+  MS_ERROR_IF_NULL(need_swap_host_to_device);
+  MS_ERROR_IF_NULL(hash_index);
+  MS_ERROR_IF_NULL(cur_graph_running_step);
+  MS_ERROR_IF_NULL(latest_graph_running_step);
+  MS_ERROR_IF_NULL(embedding_device_cache);
+  MS_ERROR_IF_NULL(statistics_info);
+  auto &device_hash_map = embedding_cache_table_manager.device_hash_map_;
+  MS_ERROR_IF_NULL(device_hash_map);
+
+  // int index = kInvalidIndexValue;
+  // const auto &hash_id_to_index = device_hash_map->hash_id_to_index();
+  // const auto &iter = hash_id_to_index.find(id);
+  // if (iter != hash_id_to_index.end()) {
+  int index = kInvalidIndexValue;
+  if (device_hash_map->GetIndex(id, &index)) {
+    *need_swap_device_to_host = false;
+    *need_swap_host_to_device = false;
+    // index = iter->second;
+    if (device_hash_map->hash_step(index) != data_step) {
+      statistics_info->hash_hit_count_++;
+      device_hash_map->set_hash_step(index, data_step);
+    }
+  } else {
+    int *device_to_host_index = embedding_device_cache->device_to_host_index.get();
+    int *device_to_host_ids = embedding_device_cache->device_to_host_ids.get();
+    int *host_to_device_index = embedding_device_cache->host_to_device_index.get();
+    int *host_to_device_ids = embedding_device_cache->host_to_device_ids.get();
+    MS_ERROR_IF_NULL(host_to_device_index);
+    MS_ERROR_IF_NULL(host_to_device_ids);
+    auto tmp_device_to_host_size = statistics_info->device_to_host_size_;
+    while (true) {
+      // Calculate the mapping of id to index.
+      index =
+        device_hash_map->ParseData(id, device_to_host_index, device_to_host_ids, data_step, *cur_graph_running_step,
+                                   &statistics_info->device_to_host_size_, device_cache_need_wait_graph);
+      if (index == kInvalidIndexValue) {
+        // if (!actor_->WaitGraphRun()) {
+        //   return false;
+        // }
+        const int64_t wait_interval = 10000;
+        *cur_graph_running_step = latest_graph_running_step->load();
+        std::this_thread::sleep_for(std::chrono::microseconds(wait_interval));
+        MS_LOG(INFO) << "There is no space in device cache, wait and retrying, current graph running step: "
+                     << *cur_graph_running_step << ", data step: " << data_step;
+        continue;
+      }
+      host_to_device_index[statistics_info->host_to_device_size_] = index;
+      host_to_device_ids[statistics_info->host_to_device_size_] = id;
+      statistics_info->host_to_device_size_++;
+      *need_swap_device_to_host = statistics_info->device_to_host_size_ > tmp_device_to_host_size;
       break;
     }
   }

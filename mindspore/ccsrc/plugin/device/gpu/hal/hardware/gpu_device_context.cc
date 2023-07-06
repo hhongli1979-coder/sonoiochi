@@ -66,6 +66,34 @@
 #include "plugin/device/gpu/hal/device/gpu_pin_mem_pool.h"
 #include "include/common/profiler.h"
 
+#include <sys/time.h>
+#define PROFILE_TIME_COST(expression, message)                                            \
+  {                                                                                       \
+    struct timeval start_time, end_time;                                                  \
+    const uint64_t kUSecondInSecond = 1000000;                                            \
+    uint64_t cost = 0;                                                                    \
+    (void)gettimeofday(&start_time, nullptr);                                             \
+    expression;                                                                           \
+    (void)gettimeofday(&end_time, nullptr);                                               \
+                                                                                          \
+    cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec); \
+    cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);                 \
+    MS_LOG(WARNING) << (message) << ": " << (double)((double)cost / 1000) << " ms";       \
+  }
+
+#define PROFILE_TIME_COST_ACCU(expression, accu)                                          \
+  {                                                                                       \
+    struct timeval start_time, end_time;                                                  \
+    const uint64_t kUSecondInSecond = 1000000;                                            \
+    uint64_t cost = 0;                                                                    \
+    (void)gettimeofday(&start_time, nullptr);                                             \
+    expression;                                                                           \
+    (void)gettimeofday(&end_time, nullptr);                                               \
+                                                                                          \
+    cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec); \
+    cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);                 \
+    accu += cost;                                                                         \
+  }
 namespace mindspore {
 namespace device {
 namespace gpu {
@@ -745,7 +773,13 @@ bool GPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<A
 #endif
     auto lock = LockLaunchKernel(stream);
     MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
-    ret = DoLaunchKernel(kernel, inputs, workspace, outputs, stream);
+    GPUDeviceManager::GetInstance().SyncStream(stream);
+    auto shape = common::AnfAlgo::GetOutputInferShape(kernel, 0);
+    MS_LOG(WARNING) << "lzylog Begin launch kernel: " << kernel->fullname_with_scope() << ", shape: " << shape;
+    PROFILE_TIME_COST(ret = DoLaunchKernel(kernel, inputs, workspace, outputs, stream);
+                      GPUDeviceManager::GetInstance().SyncStream(stream),
+                      std::string("lzylog prof launch kernel:") + kernel->fullname_with_scope());
+    MS_LOG(WARNING) << "lzylog End launch kernel: " << kernel->fullname_with_scope();
     MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
 #ifndef ENABLE_SECURITY
   } else {

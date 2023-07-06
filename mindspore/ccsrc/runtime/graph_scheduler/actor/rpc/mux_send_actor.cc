@@ -16,7 +16,12 @@
 
 #include <utility>
 #include "runtime/graph_scheduler/actor/rpc/mux_send_actor.h"
-
+#define LZY_PROF_START(stage) uint64_t start_usec_##stage = mindspore::GetCurrentUSec()
+#define LZY_PROF_END(stage)                                                                                           \
+  do {                                                                                                                \
+    uint64_t end_usec_##stage = mindspore::GetCurrentUSec();                                                          \
+    MS_LOG(WARNING) << "lzyprof " << #stage << " costs " << (end_usec_##stage - start_usec_##stage) / 1000 << " ms."; \
+  } while (0)
 namespace mindspore {
 namespace runtime {
 bool MuxSendActor::LaunchKernel(OpContext<DeviceTensor> *const context) {
@@ -38,7 +43,11 @@ bool MuxSendActor::LaunchKernel(OpContext<DeviceTensor> *const context) {
   auto message = BuildRpcMessage(send_output, peer_server_url);
   MS_EXCEPTION_IF_NULL(message);
   MS_LOG(INFO) << "Rpc actor send message to: " << peer_server_url;
-  client_->SendAsync(std::move(message));
+  MS_LOG(WARNING) << "lzylog send for cnt: " << ++send_cnt_ << ", data size: " << message->size;
+  LZY_PROF_START(lzylog_send_sync_actor);
+  // client_->SendAsync(std::move(message));
+  client_->SendSync(std::move(message));  // lzylog
+  LZY_PROF_END(lzylog_send_sync_actor);
   return true;
 }
 }  // namespace runtime

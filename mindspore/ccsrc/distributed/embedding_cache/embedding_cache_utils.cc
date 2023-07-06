@@ -28,18 +28,68 @@
 
 namespace mindspore {
 namespace distributed {
+
+namespace {
+
+size_t GetHostScale() {
+  auto env_str = "LzyHostScale";
+  auto env = std::getenv(env_str);
+  if (env == nullptr) {
+    MS_LOG(EXCEPTION) << "lzy_log not export :" << env_str;
+  }
+  auto ret = std::stoul(env);
+  MS_LOG(WARNING) << "lzylog host scale: " << ret;
+  return ret;
+}
+
+size_t GetTmpBufferBatchNum() {
+  auto env_str = "LzyTmpBufferBatchNum";
+  auto env = std::getenv(env_str);
+  if (env == nullptr) {
+    MS_LOG(EXCEPTION) << "lzy_log not export :" << env_str;
+  }
+  auto ret = std::stoul(env);
+  MS_LOG(WARNING) << "lzylog LzyTmpBufferBatchNum: " << ret;
+  return ret;
+}
+
+// 10 / 10;  // lzylog, total tmp ids and values buffer don't need 10 bei after unique.
+}  // namespace
+
 EmbeddingCacheTableManager &EmbeddingCacheTableManager::GetInstance() {
   static EmbeddingCacheTableManager instance{};
   return instance;
 }
 
-void EmbeddingCacheTableManager::Initialize() { GetEmbeddingTableSliceBound(); }
+void EmbeddingCacheTableManager::Initialize() {
+  multi_batch_threshold = GetTmpBufferBatchNum();  // lzylog
+  GetEmbeddingTableSliceBound();
 
-void EmbeddingCacheTableManager::Finalize() {
+  device::DeviceContextKey host_key = {"CPU", 0};
+  cpu_device_context_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+  MS_EXCEPTION_IF_NULL(cpu_device_context_);
+  cpu_device_context_->Initialize();
+}
+
+void EmbeddingCacheTableManager::Finalize(const device::DeviceContext *device_context) {
   hash_tables_.clear();
 
   embedding_device_cache_ = nullptr;
   embedding_host_cache_ = nullptr;
+
+  device_hash_map_ = nullptr;
+  host_hash_map_ = nullptr;
+
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+  device_context->device_res_manager_->FreeMemory(hash_swap_index_addr_);
+  device_context->device_res_manager_->FreeMemory(hash_swap_value_addr_);
+  for (auto &item : hash_tables_) {
+    device_context->device_res_manager_->FreeMemory(item.second.hash_swap_index_addr_);
+    device_context->device_res_manager_->FreeMemory(item.second.hash_swap_value_addr_);
+
+    cpu_device_context_->device_res_manager_->FreeMemory(item.second.host_address);
+  }
 }
 
 void EmbeddingCacheTableManager::InsertHashTableSize(const std::string &param_name, size_t cache_vocab_size,
@@ -47,6 +97,11 @@ void EmbeddingCacheTableManager::InsertHashTableSize(const std::string &param_na
   if (cache_vocab_size == 0 || embedding_size == 0 || vocab_size == 0) {
     MS_LOG(EXCEPTION) << "The size of hash table can not equal to zero.";
   }
+
+  if (kHostCacheScaleFactor == 0) {          // lzylog
+    kHostCacheScaleFactor = GetHostScale();  // lzylog
+  }                                          // lzylog
+
   hash_tables_[param_name].cache_vocab_size = cache_vocab_size;
   hash_tables_[param_name].host_cache_vocab_size = cache_vocab_size * kHostCacheScaleFactor;
   hash_tables_[param_name].embedding_size = embedding_size;
@@ -152,25 +207,47 @@ void EmbeddingCacheTableManager::AllocMemForEmbedding(const device::DeviceContex
 
     size_t embedding_size = item.second.embedding_size;
     auto &host_address = item.second.host_address;
-    auto host_hash_table_addr = std::make_unique<float[]>(host_cache_size_ * embedding_size);
-    MS_EXCEPTION_IF_NULL(host_hash_table_addr);
-    host_address = std::shared_ptr<float>(host_hash_table_addr.release(), std::default_delete<float[]>());
+    // auto host_hash_table_addr = std::make_unique<float[]>(host_cache_size_ * embedding_size);
+    // MS_EXCEPTION_IF_NULL(host_hash_table_addr);
+    // host_address = std::shared_ptr<float>(host_hash_table_addr.release(), std::default_delete<float[]>());
+    host_address = reinterpret_cast<float *>(
+      cpu_device_context_->device_res_manager_->AllocateMemory(host_cache_size_ * embedding_size * sizeof(float)));
     MS_EXCEPTION_IF_NULL(host_address);
 
     max_embedding_size = (embedding_size > max_embedding_size) ? embedding_size : max_embedding_size;
+
+    // lzylog tmp
+    MS_EXCEPTION_IF_NULL(device_context);
+    MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+    if (!device_context->device_res_manager_->CreateStream(&item.second.stream_id_)) {
+      MS_LOG(EXCEPTION) << "Create stream failed.";
+    }
+
+    item.second.hash_swap_index_addr_ = reinterpret_cast<int *>(
+      device_context->device_res_manager_->AllocateMemory(batch_ids_num_ * sizeof(int) * multi_batch_threshold));
+    MS_EXCEPTION_IF_NULL(item.second.hash_swap_index_addr_);
+
+    item.second.hash_swap_value_addr_ = reinterpret_cast<float *>(device_context->device_res_manager_->AllocateMemory(
+      embedding_size * batch_ids_num_ * sizeof(float) * multi_batch_threshold));
+    MS_EXCEPTION_IF_NULL(item.second.hash_swap_value_addr_);
+    // end lzylog tmp
   }
 
-  embedding_device_cache_ = std::make_shared<EmbeddingDeviceCache>(batch_ids_num_, device_cache_size_);
+  embedding_device_cache_ = std::make_shared<EmbeddingDeviceCache>(batch_ids_num_);
   MS_EXCEPTION_IF_NULL(embedding_device_cache_);
-  embedding_host_cache_ = std::make_shared<EmbeddingHostCache>(batch_ids_num_, host_cache_size_);
+  device_hash_map_ = std::make_shared<EmbeddingHashMap>(device_cache_size_);
+  MS_EXCEPTION_IF_NULL(device_hash_map_);
+  embedding_host_cache_ = std::make_shared<EmbeddingHostCache>(batch_ids_num_);
   MS_EXCEPTION_IF_NULL(embedding_host_cache_);
+  host_hash_map_ = std::make_shared<EmbeddingHashMap>(host_cache_size_);
+  MS_EXCEPTION_IF_NULL(host_hash_map_);
 
-  embedding_device_cache_->hash_swap_index_addr_ =
+  hash_swap_index_addr_ =
     reinterpret_cast<int *>(device_context->device_res_manager_->AllocateMemory(batch_ids_num_ * sizeof(int)));
-  MS_EXCEPTION_IF_NULL(embedding_device_cache_->hash_swap_index_addr_);
-  embedding_device_cache_->hash_swap_value_addr_ = reinterpret_cast<float *>(
+  MS_EXCEPTION_IF_NULL(hash_swap_index_addr_);
+  hash_swap_value_addr_ = reinterpret_cast<float *>(
     device_context->device_res_manager_->AllocateMemory(max_embedding_size * batch_ids_num_ * sizeof(float)));
-  MS_EXCEPTION_IF_NULL(embedding_device_cache_->hash_swap_value_addr_);
+  MS_EXCEPTION_IF_NULL(hash_swap_value_addr_);
 }
 
 void EmbeddingCacheTableManager::GetEmbeddingTableSliceBound() {
@@ -186,7 +263,12 @@ void EmbeddingCacheTableManager::GetEmbeddingTableSliceBound() {
   rank_id = node->rank_id();
 #endif
 
-  auto local_shard_size = FloatToInt(std::ceil(SizeToFloat(vocab_size_) / worker_num));
+  // auto local_shard_size = FloatToInt(std::ceil(SizeToFloat(vocab_size_) / worker_num));
+  int local_shard_size = vocab_size_ / worker_num;
+  if (vocab_size_ % worker_num != 0) {
+    local_shard_size += 1;
+  }
+
   local_embedding_slice_bounds_.first = local_shard_size * UintToInt(rank_id);
   local_embedding_slice_bounds_.second =
     std::min(local_embedding_slice_bounds_.first + local_shard_size, SizeToInt(vocab_size_));
@@ -196,7 +278,9 @@ void EmbeddingCacheTableManager::GetEmbeddingTableSliceBound() {
                << ", id begin:" << local_embedding_slice_bounds_.first
                << ", id end:" << local_embedding_slice_bounds_.second
                << ", cache indices begin: " << local_device_cache_bounds_.first
-               << ", cache indices end: " << local_device_cache_bounds_.second;
+               << ", cache indices end: " << local_device_cache_bounds_.second
+               << ", local_shard_size: " << local_shard_size << ", vocab_size: " << vocab_size_
+               << ", device cache size: " << device_cache_size_;
 }
 
 int EmbeddingCacheTableManager::cache_indices_lower_bound() const { return local_device_cache_bounds_.first; }
@@ -215,8 +299,21 @@ void EmbeddingCacheTableManager::DumpHashTables() const {
                  << ", vocab size:" << vocab_size << ", embedding size:" << embedding_size
                  << ", device cache size:" << cache_vocab_size << ", host cache size:" << host_cache_vocab_size
                  << ", device cache address:" << item.second.address.addr
-                 << ", host cache address:" << item.second.host_address.get();
+                 << ", host cache address:" << item.second.host_address;
   }
+}
+
+bool EmbeddingCacheTableManager::enable_pipeline() const {
+  auto env_str = "LzyEnablePipeline";
+  auto env = std::getenv(env_str);
+  if (env == nullptr) {
+    // MS_LOG(EXCEPTION) << "lzy_log not export :" << env_str;
+    // return true;
+    return (ps::PSContext::instance()->is_worker() && ps::PSContext::instance()->cache_enable());
+  }
+  // return std::stoi(env) > 0;
+  return std::stoi(env) > 0 && ps::PSContext::instance()->is_worker() && ps::PSContext::instance()->cache_enable();
+  // return enable_pipeline_;
 }
 
 EmbeddingStorageManager &EmbeddingStorageManager::GetInstance() {
@@ -286,16 +383,15 @@ void CreateEmbeddingStorage(std::pair<TypeId, TypeId> key_value_types, int32_t e
   iter->second(embedding_key, embedding_dim, capacity);
 }
 
-EmbeddingDeviceCache::EmbeddingDeviceCache(size_t batch_ids_num, size_t cache_vocab_size)
-    : hash_swap_index_addr_(nullptr), hash_swap_value_addr_(nullptr) {
+EmbeddingDeviceCache::EmbeddingDeviceCache(size_t batch_ids_num) {
   device_to_host_index = std::make_unique<int[]>(batch_ids_num);
   device_to_host_ids = std::make_unique<int[]>(batch_ids_num);
   host_to_device_index = std::make_unique<int[]>(batch_ids_num);
   host_to_device_ids = std::make_unique<int[]>(batch_ids_num);
-  device_hash_map_ = std::make_shared<EmbeddingHashMap>(0, cache_vocab_size);
+  // device_hash_map_ = std::make_shared<EmbeddingHashMap>(0, cache_vocab_size);
 }
 
-EmbeddingHostCache::EmbeddingHostCache(size_t batch_ids_num, size_t host_cache_vocab_size) {
+EmbeddingHostCache::EmbeddingHostCache(size_t batch_ids_num) {
   host_to_server_index = std::make_unique<int[]>(batch_ids_num);
   host_to_server_ids = std::make_unique<int[]>(batch_ids_num);
   server_to_host_index = std::make_unique<int[]>(batch_ids_num);
@@ -303,7 +399,7 @@ EmbeddingHostCache::EmbeddingHostCache(size_t batch_ids_num, size_t host_cache_v
   new_id_index = std::make_unique<int[]>(batch_ids_num);
   host_to_device_index = std::make_unique<int[]>(batch_ids_num);
   device_to_host_index = std::make_unique<int[]>(batch_ids_num);
-  host_hash_map_ = std::make_shared<EmbeddingHashMap>(0, host_cache_vocab_size);
+  // host_hash_map_ = std::make_shared<EmbeddingHashMap>(0, host_cache_vocab_size);
 }
 
 void EmbeddingStorageManager::Add(int32_t param_key,

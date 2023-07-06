@@ -113,6 +113,7 @@ class RecvActor : public RpcActor {
   // The received data which should be allocated by framework.
   // It will be used for copying the buffer from the kernel function.
   std::shared_ptr<CPUDeviceAddress> recv_data_;
+  size_t recv_cnt_{0};  // lzylog
 
  private:
   // Create abstract and add to the abstract list.

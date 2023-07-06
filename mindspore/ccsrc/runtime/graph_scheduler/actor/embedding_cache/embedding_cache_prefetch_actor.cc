@@ -24,13 +24,103 @@
 #include "include/backend/distributed/rpc/tcp/constants.h"
 #include "runtime/graph_scheduler/actor/embedding_cache/device_dense_embedding_operation.h"
 #include "runtime/graph_scheduler/actor/embedding_cache/device_sparse_embedding_operation.h"
+#include "include/backend/distributed/embedding_cache/data_queue_manager.h"
+
+#include <sys/time.h>
+#define PROFILE_TIME_COST(expression, message)                                                       \
+  {                                                                                                  \
+    struct timeval start_time, end_time;                                                             \
+    const uint64_t kUSecondInSecond = 1000000;                                                       \
+    uint64_t cost = 0;                                                                               \
+    (void)gettimeofday(&start_time, nullptr);                                                        \
+    expression;                                                                                      \
+    (void)gettimeofday(&end_time, nullptr);                                                          \
+                                                                                                     \
+    cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);            \
+    cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);                            \
+    MS_LOG(WARNING) << "lzyprof " << message << " cost: " << (double)((double)cost / 1000) << " ms"; \
+  }
+
+#define PROFILE_TIME_COST_WITH_KEY(expression, param_key, message)                                      \
+  {                                                                                                     \
+    if (param_key == 0) {                                                                               \
+      struct timeval start_time, end_time;                                                              \
+      const uint64_t kUSecondInSecond = 1000000;                                                        \
+      uint64_t cost = 0;                                                                                \
+      (void)gettimeofday(&start_time, nullptr);                                                         \
+      expression;                                                                                       \
+      (void)gettimeofday(&end_time, nullptr);                                                           \
+                                                                                                        \
+      cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);             \
+      cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);                             \
+      MS_LOG(WARNING) << "lzyprof " << message << " cost : " << (double)((double)cost / 1000) << " ms"; \
+    } else {                                                                                            \
+      expression;                                                                                       \
+    }                                                                                                   \
+  }
+
+#define PROFILE_TIME_COST_ACCU(expression, accu)                                          \
+  {                                                                                       \
+    struct timeval start_time, end_time;                                                  \
+    const uint64_t kUSecondInSecond = 1000000;                                            \
+    uint64_t cost = 0;                                                                    \
+    (void)gettimeofday(&start_time, nullptr);                                             \
+    expression;                                                                           \
+    (void)gettimeofday(&end_time, nullptr);                                               \
+                                                                                          \
+    cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec); \
+    cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);                 \
+    accu += cost;                                                                         \
+  }
+
+#define LZY_PROF_START(stage) uint64_t start_usec_##stage = mindspore::GetCurrentUSec()
+#define LZY_PROF_END(stage)                                                                                           \
+  do {                                                                                                                \
+    uint64_t end_usec_##stage = mindspore::GetCurrentUSec();                                                          \
+    MS_LOG(WARNING) << "lzyprof " << #stage << " costs " << (end_usec_##stage - start_usec_##stage) / 1000 << " ms."; \
+  } while (0)
+
+#define LZY_PROF_END_WITH_KEY(stage, param_key)                                                            \
+  do {                                                                                                     \
+    uint64_t end_usec_##stage = mindspore::GetCurrentUSec();                                               \
+    MS_LOG(WARNING) << "lzyprof " << #stage << " costs " << (end_usec_##stage - start_usec_##stage) / 1000 \
+                    << " ms for param key: " << param_key;                                                 \
+  } while (0)
 
 namespace mindspore {
 namespace runtime {
+using distributed::IdDataInfo;
+using distributed::IndexDataInfo;
+
+using distributed::DataQueueManager;
 using distributed::cluster::ClusterContext;
 using mindspore::session::KernelGraph;
+constexpr size_t kDefaultQueueCapacity = 128;
+
+size_t GetBigBatchNum() {
+  auto env_str = "LzyBigBatchNum";
+  auto env = std::getenv(env_str);
+  if (env == nullptr) {
+    MS_LOG(EXCEPTION) << "lzy_log not export :" << env_str;
+  }
+  auto ret = std::stoul(env);
+  MS_LOG(WARNING) << "lzylog LzyBigBatchNum: " << ret;
+  return ret;
+}
+size_t multi_batch_threshold = GetBigBatchNum();  // lzylog
+size_t tmp_send_cnt = 0;
 
 namespace {
+bool lzylog_enable_parallel_updata_cache() {
+  auto env_str = "LzyEnableParallelUpdateCache";
+  auto env = std::getenv(env_str);
+  if (env == nullptr) {
+    // MS_LOG(EXCEPTION) << "lzy_log not export :" << env_str;
+    return false;
+  }
+  return std::stoi(env) > 0;
+  // return enable_pipeline_;
+}
 // Generate unique inter process edge name, format:
 // src role + src rank id -> dst role + dst rank id + embedding cache operation + parameter key.
 std::string GenerateInterProcessEdge(const std::string &src_role, uint32_t src_rank, const std::string &dst_role,
@@ -127,6 +217,94 @@ void GenerateDistributionParallel(size_t size, T *output, Args... args) {
     threads[j].join();
   }
 }
+
+void DeduplicateId(UniqueIds *unique_ids) {
+  MS_LOG(WARNING) << "lzylog begin unique ids ";
+  MS_EXCEPTION_IF_NULL(unique_ids);
+
+  size_t parallel_num =
+    unique_ids->multi_batch_data_.size();  // Todo, parallel num now is equal to multi batch threashold
+  std::thread threads[64];
+
+  std::vector<mindspore::HashSet<int>> unique_batch_ids_sets(parallel_num);
+  auto unique_task = [&](int *origin_batch_ids, size_t proc_len, mindspore::HashSet<int> *unique_set) {
+    // auto unique_task = [](int *origin_batch_ids, size_t proc_len, std::unordered_set<int> *unique_set) {
+    (void)std::for_each(origin_batch_ids, origin_batch_ids + proc_len,
+                        [&unique_set](int id) { (void)unique_set->insert(id); });
+  };
+
+  size_t i = 0;
+  // size_t offset = 0;
+  for (; i < parallel_num; ++i) {
+    // size_t proc_len = origin_batch_ids_num / parallel_num + (i < (origin_batch_ids_num % parallel_num) ? 1 : 0);
+    // unique_batch_ids_sets[i].reserve(proc_len);
+    threads[i] = std::thread(unique_task, reinterpret_cast<int *>(unique_ids->multi_batch_data_.at(i)),
+                             unique_ids->multi_batch_size_.at(i), &unique_batch_ids_sets[i]);
+    // offset += proc_len;
+  }
+
+  for (size_t j = 0; j < i; j++) {
+    threads[j].join();
+  }
+
+  // mindspore::HashSet<int> unique_batch_ids_set;
+  // std::unordered_set<int> unique_batch_ids_set;
+  // (void)std::for_each(origin_batch_ids, origin_batch_ids + origin_batch_ids_num,
+  //                     [&](int id) { (void)unique_batch_ids_set.insert(id); });
+  // LZY_PROF_END(lzylog_unique_id);
+  for (size_t i = 0; i < unique_batch_ids_sets.size(); ++i) {
+    MS_LOG(WARNING) << "lzylog set[" << i << "] size: " << unique_batch_ids_sets[i].size();
+  }
+  // LZY_PROF_START(lzylog_unique_id_mergeto0);
+  for (size_t i = 1; i < parallel_num; ++i) {
+    auto end_iter = unique_batch_ids_sets[i].end();
+    for (auto iter = unique_batch_ids_sets[i].begin(); iter != end_iter; ++iter) {
+      // unique_batch_ids_sets[0].merge(unique_batch_ids_sets[i]);
+      unique_batch_ids_sets[0].insert(*iter);
+    }
+  }
+  // LZY_PROF_END(lzylog_unique_id_mergeto0);
+  // size_t unique_batch_ids_num = unique_batch_ids_set.size();
+  // size_t unique_batch_ids_num = unique_batch_ids_sets.front().size();
+  const auto &unique_ids_set = unique_batch_ids_sets.front();
+  unique_ids->ids_num_ = unique_ids_set.size();
+  unique_ids->ids_ = new int[unique_ids->ids_num_];
+  MS_EXCEPTION_IF_NULL(unique_ids->ids_);
+  size_t index = 0;
+  auto unique_ids_ptr = unique_ids->ids_;
+  (void)std::for_each(unique_ids_set.begin(), unique_ids_set.end(), [&](int id) { unique_ids_ptr[index++] = id; });
+  MS_LOG(WARNING) << "lzylog end unique ids ";
+}
+
+void TransformIdsToIndices(mindspore::HashMap<int, int> &unique_ids_to_indices, size_t batch_ids_num, int *batch_ids) {
+  auto change_id_to_index_func = [&](int *batch_ids_ptr, size_t proc_len) {
+    for (size_t i = 0; i < proc_len; i++) {
+      batch_ids_ptr[i] = unique_ids_to_indices[batch_ids_ptr[i]];
+    }
+  };
+
+  size_t thread_num = batch_ids_num / kMaxIdsPerThread + 1;
+  thread_num = thread_num > kMaxThreadNum ? kMaxThreadNum : thread_num;
+  std::thread threads[kMaxThreadNum];
+  size_t i = 0;
+  size_t offset = 0;
+
+  for (; i < thread_num; ++i) {
+    // if (offset >= batch_ids_num) {
+    //   break;
+    // }
+    size_t proc_len = batch_ids_num / thread_num + (i < (batch_ids_num % thread_num) ? 1 : 0);
+    threads[i] = std::thread(change_id_to_index_func, batch_ids + offset, proc_len);
+    offset += proc_len;
+  }
+  if (offset != batch_ids_num) {
+    MS_LOG(WARNING) << "Check id in device inadequate, total:" << batch_ids_num << " checked:" << offset;
+  }
+
+  for (size_t j = 0; j < i; j++) {
+    threads[j].join();
+  }
+}
 }  // namespace
 
 void EmbeddingCachePrefetchActor::Initialize() {
@@ -187,6 +365,18 @@ void EmbeddingCachePrefetchActor::Finalize(bool finalize_remote) {
   }
 
   running_ = false;
+  if (embedding_cache_table_manager.enable_pipeline()) {
+    StopPrefetchCachePipeline();
+
+    for (const auto &item : channel_locks_) {
+      const auto &channel_ptr = item.second;
+      MS_EXCEPTION_IF_NULL(channel_ptr);
+      channel_ptr->TryWakeChannel(true);
+    }
+
+    WaitPrefetchCacheFinish();
+  }
+
   PsDataPrefetch::GetInstance().NotifyFinalize();
 
   if (finalize_remote) {
@@ -226,9 +416,23 @@ void EmbeddingCachePrefetchActor::IncreaseGraphStep(const std::string &channel_n
     MS_LOG(INFO) << "Graph running waiting embedding table init end.";
   }
   graph_step_++;
-  set_channel_name(channel_name);
-  if (!PsDataPrefetch::GetInstance().TryWakeChannel(channel_name)) {
-    MS_LOG(EXCEPTION) << "TryWakeChannel failed, channel name: " << channel_name;
+  if (embedding_cache_table_manager.enable_pipeline()) {
+    if (channel_name != channel_name_) {
+      set_channel_name(channel_name);
+      // create pipeline tasks for this channel
+      StartPrefetchCachePipeline(channel_name);
+    }
+    const auto &iter = channel_locks_.find(channel_name);
+    if (iter == channel_locks_.end()) {
+      MS_LOG(EXCEPTION) << "Can not find channel lock for channel: " << channel_name;
+    }
+    MS_EXCEPTION_IF_NULL(iter->second);
+    iter->second->TryWakeChannel();
+  } else {
+    set_channel_name(channel_name);
+    if (!PsDataPrefetch::GetInstance().TryWakeChannel(channel_name)) {
+      MS_LOG(EXCEPTION) << "TryWakeChannel failed, channel name: " << channel_name;
+    }
   }
   data_parser_.notify_one();
 }
@@ -254,6 +458,10 @@ void EmbeddingCachePrefetchActor::Run() {
   // Wait data channel ready.
   WaitDataChannelInit();
 
+  if (embedding_cache_table_manager.enable_pipeline()) {
+    //   StartPrefetchCachePipeline(channel_name());
+    return;
+  }
   MS_LOG(INFO) << "Begin prefetching cache.";
   while (running_) {
     if (!PrefetchCache()) {
@@ -310,6 +518,537 @@ bool EmbeddingCachePrefetchActor::PrefetchCache() {
   return true;
 }
 
+void EmbeddingCachePrefetchActor::CreateChannelLock(const std::string &channel_name) {
+  if (channel_locks_.find(channel_name) != channel_locks_.end()) {
+    return;
+  }
+  auto sink_size = DataQueueManager::GetInstance().GetSinkSize(channel_name);
+  channel_locks_.emplace(channel_name, std::make_shared<PsDataChannel>(channel_name, sink_size));
+}
+
+void EmbeddingCachePrefetchActor::CreateBlockQueue(const std::string &channel_name) {
+  // TODO need to create 2 queue;
+  auto unique_ids_queue = std::make_shared<BlockingQueue<UniqueIds>>(kDefaultQueueCapacity);
+  auto cache_analysis_queue = std::make_shared<BlockingQueue<CacheAnalysis>>(kDefaultQueueCapacity);
+  auto ids_and_indices_queue = std::make_shared<BlockingQueue<IdsAndIndices>>(kDefaultQueueCapacity);
+  (void)channel_to_queues_.emplace(channel_name,
+                                   std::make_tuple(unique_ids_queue, cache_analysis_queue, ids_and_indices_queue));
+}
+
+void EmbeddingCachePrefetchActor::StartPrefetchCachePipeline(const std::string &channel_name) {
+  MS_LOG(WARNING) << "lzylog begin StartPrefetchCachePipeline for channel name: " << channel_name;
+  if (pipeline_stages_.find(channel_name) != pipeline_stages_.end()) {
+    return;
+  }
+
+  CreateChannelLock(channel_name);
+  CreateBlockQueue(channel_name);
+
+  auto thread_list = std::make_shared<std::vector<std::thread>>(kPipelineStageNum);
+  pipeline_stages_.emplace(channel_name, thread_list);
+
+  MS_LOG(WARNING) << "lzylog process StartPrefetchCachePipeline mid for channel name: " << channel_name;
+  thread_list->at(kIndex0) = std::thread(&EmbeddingCachePrefetchActor::UniqueIdsTask, this, channel_name);
+  thread_list->at(kIndex1) = std::thread(&EmbeddingCachePrefetchActor::AnalyseCacheTask, this, channel_name);
+  thread_list->at(kIndex2) = std::thread(&EmbeddingCachePrefetchActor::UpdateCacheTask, this, channel_name);
+  thread_list->at(kIndex3) = std::thread(&EmbeddingCachePrefetchActor::TransformIdsToIndicesTask, this, channel_name);
+  MS_LOG(WARNING) << "lzylog end StartPrefetchCachePipeline for channel name: " << channel_name;
+}
+
+void EmbeddingCachePrefetchActor::StopPrefetchCachePipeline() {
+  MS_LOG(WARNING) << "lzylog begin StopPrefetchCachePipeline";
+  stoped_ = true;
+  DataQueueManager::GetInstance().CloseAllQueues();
+  for (const auto &item : channel_to_queues_) {
+    const BlockingQueueTuple &queues_tuple = item.second;
+    const auto &unique_ids_queue = std::get<std::shared_ptr<BlockingQueue<UniqueIds>>>(queues_tuple);
+    MS_EXCEPTION_IF_NULL(unique_ids_queue);
+    unique_ids_queue->Close();
+
+    const auto &cache_analysis_queue = std::get<std::shared_ptr<BlockingQueue<CacheAnalysis>>>(queues_tuple);
+    MS_EXCEPTION_IF_NULL(cache_analysis_queue);
+    cache_analysis_queue->Close();
+
+    const auto &ids_and_indices_queue = std::get<std::shared_ptr<BlockingQueue<IdsAndIndices>>>(queues_tuple);
+    MS_EXCEPTION_IF_NULL(ids_and_indices_queue);
+    ids_and_indices_queue->Close();
+  }
+  MS_LOG(WARNING) << "lzylog end StopPrefetchCachePipeline";
+}
+
+void EmbeddingCachePrefetchActor::WaitPrefetchCacheFinish() {
+  for (auto &item : pipeline_stages_) {
+    const std::string &channel_name = item.first;
+    MS_LOG(INFO) << "Begin stop pipeline for channel: " << channel_name;
+    auto stage_threads = item.second;
+    MS_EXCEPTION_IF_NULL(stage_threads);
+    for (size_t i = 0; i < kPipelineStageNum; ++i) {
+      if (stage_threads->at(i).joinable()) {
+        stage_threads->at(i).join();
+      }
+    }
+    MS_LOG(INFO) << "End stop pipeline for channel: " << channel_name;
+  }
+}
+
+void EmbeddingCachePrefetchActor::UniqueIdsTask(const std::string &channel_name) {
+  const auto &iter = channel_locks_.find(channel_name);
+  if (iter == channel_locks_.end()) {
+    MS_LOG(EXCEPTION) << "Can not find channel lock for channel: " << channel_name;
+  }
+  auto channel_lock = iter->second;
+  MS_EXCEPTION_IF_NULL(channel_lock);
+
+  const auto &id_data_queue = DataQueueManager::GetInstance().GetDataQueue(channel_name).first;
+  MS_EXCEPTION_IF_NULL(id_data_queue);
+
+  const auto &queue_iter = channel_to_queues_.find(channel_name);
+  if (queue_iter == channel_to_queues_.end()) {
+    MS_LOG(EXCEPTION) << "Can not find queue for channel: " << channel_name;
+  }
+  const auto &unique_ids_queue = std::get<std::shared_ptr<BlockingQueue<UniqueIds>>>(queue_iter->second);
+  MS_EXCEPTION_IF_NULL(unique_ids_queue);
+
+  size_t sink_size = DataQueueManager::GetInstance().GetSinkSize(channel_name);
+  size_t multi_batch_counter = 0;
+  UniqueIds *unique_ids = nullptr;
+  thread_local size_t lzylog_cnt = 0;
+  while (!stoped_) {
+    MS_LOG(WARNING) << "lzylog begin unique ids for step: " << ++lzylog_cnt;
+    IdDataInfo *data = id_data_queue->Pop();
+    if (stoped_) {
+      break;
+    }
+    MS_EXCEPTION_IF_NULL(data);
+    int *batch_ids = reinterpret_cast<int *>(data->data_);
+    if (batch_ids) {
+      // Lock in first stage to support multi-channel case for real input data.
+      channel_lock->TryLockChannel();
+      MS_EXCEPTION_IF_CHECK_FAIL(IncreaseStep(), "Increase step failed.");
+    }
+
+    // if (batch_ids == nullptr) {
+    if (data->end_of_file_ || data->end_of_epoch_) {
+      // Push empty data for epoch or file end flag.
+      // MS_LOG(WARNING) << "lzylog new cache_analysis ";
+      UniqueIds *empty_unique_ids = new UniqueIds();
+      MS_EXCEPTION_IF_NULL(empty_unique_ids);
+      empty_unique_ids->end_of_epoch_ = data->end_of_epoch_;
+      empty_unique_ids->end_of_file_ = data->end_of_file_;
+      unique_ids_queue->Push(empty_unique_ids);
+      // MS_LOG(WARNING) << "lzylog delete data";
+      delete data;
+      // MS_LOG(WARNING) << "lzylog continue analyse cache for step: " << lzylog_cnt;
+      continue;
+    }
+
+    if (unique_ids == nullptr) {
+      unique_ids = new UniqueIds();
+      MS_EXCEPTION_IF_NULL(unique_ids);
+    }
+
+    ++multi_batch_counter;
+    if (multi_batch_counter < sink_size && multi_batch_counter % multi_batch_threshold != 0) {
+      unique_ids->multi_batch_data_.push_back(batch_ids);
+      unique_ids->multi_batch_size_.push_back(data->size_ / sizeof(int));
+      unique_ids->multi_batch_items_.push_back(data->items_);
+      continue;
+    }
+    unique_ids->multi_batch_data_.push_back(batch_ids);
+    unique_ids->multi_batch_size_.push_back(data->size_ / sizeof(int));
+    unique_ids->multi_batch_items_.push_back(data->items_);
+
+    if (multi_batch_counter == sink_size) {
+      multi_batch_counter = 0;
+    }
+
+    // Unique for each batch and store unique ids
+    DeduplicateId(unique_ids);
+    // Push to next stage pipeline queue.
+    unique_ids->data_step_ = data_step_;
+
+    // static int max_ids_lzy = 0;
+    // int32_t *ids = unique_ids->ids_;
+    // size_t ids_num = unique_ids->ids_num_;
+    // for (size_t i = 0; i < ids_num; ++i) {
+    //   max_ids_lzy = std::max(ids[i], max_ids_lzy);
+    // }
+    // MS_LOG(WARNING) << "lzylog [UniqueIdsTask] max_id in step: " << lzylog_cnt << " is : " << max_ids_lzy;
+    unique_ids_queue->Push(unique_ids);
+    unique_ids = nullptr;
+    delete data;
+    MS_LOG(WARNING) << "lzylog end unique ids for step: " << lzylog_cnt;
+  }
+}
+
+void EmbeddingCachePrefetchActor::AnalyseCacheTask(const std::string &channel_name) {
+  const auto &queue_iter = channel_to_queues_.find(channel_name);
+  if (queue_iter == channel_to_queues_.end()) {
+    MS_LOG(EXCEPTION) << "Can not find queue for channel: " << channel_name;
+  }
+
+  const auto &unique_ids_queue = std::get<std::shared_ptr<BlockingQueue<UniqueIds>>>(queue_iter->second);
+  MS_EXCEPTION_IF_NULL(unique_ids_queue);
+  const auto &cache_analysis_queue = std::get<std::shared_ptr<BlockingQueue<CacheAnalysis>>>(queue_iter->second);
+  MS_EXCEPTION_IF_NULL(cache_analysis_queue);
+
+  thread_local size_t lzylog_cnt = 0;
+  while (!stoped_) {
+    MS_LOG(WARNING) << "lzylog begin analyse cache for step: " << ++lzylog_cnt;
+    UniqueIds *unique_ids = unique_ids_queue->Pop();
+    MS_LOG(WARNING) << "lzylog end analyse cache pop for step: " << lzylog_cnt;
+    if (stoped_) {
+      break;
+    }
+    MS_EXCEPTION_IF_NULL(unique_ids);
+    // int *batch_ids = reinterpret_cast<int *>(data->data_);
+    // if (batch_ids) {
+    // Lock in first stage to support multi-channel case for real input data.
+    // channel_lock->TryLockChannel();
+    // MS_EXCEPTION_IF_CHECK_FAIL(IncreaseStep(), "Increase step failed.");
+    // }
+    // MS_LOG(WARNING) << "lzylog begin analyse cache for step: " << ++lzylog_cnt;
+
+    // IdDataInfo *data = id_data_queue->Pop();
+    // MS_LOG(WARNING) << "lzylog end analyse cache pop for step: " << lzylog_cnt;
+    // if (data == nullptr && stoped_) {
+    //   break;
+    // }
+    // MS_EXCEPTION_IF_NULL(data);
+    // int *batch_ids = reinterpret_cast<int *>(data->data_);
+    // if (unique_ids->ids_ == nullptr) {
+    if (unique_ids->end_of_file_ || unique_ids->end_of_epoch_) {
+      // Push empty data for epoch or file end flag.
+      MS_LOG(WARNING) << "lzylog new cache_analysis ";
+      CacheAnalysis *cache_analysis = new CacheAnalysis();
+      MS_EXCEPTION_IF_NULL(cache_analysis);
+      cache_analysis->end_of_epoch_ = unique_ids->end_of_epoch_;
+      cache_analysis->end_of_file_ = unique_ids->end_of_file_;
+      cache_analysis_queue->Push(cache_analysis);
+      MS_LOG(WARNING) << "lzylog delete data";
+      delete unique_ids;
+      MS_LOG(WARNING) << "lzylog continue analyse cache for step: " << lzylog_cnt;
+      continue;
+    }
+    // size_t batch_ids_num = data->size_ / sizeof(int);
+    // std::unique_ptr<int[]> indices = std::make_unique<int[]>(batch_ids_num);
+    // MS_ERROR_IF_NULL(indices);
+    MS_LOG(WARNING) << "lzylog new indices ";
+    size_t unique_ids_num = unique_ids->ids_num_;
+    int *indices = new int[unique_ids_num];
+    MS_EXCEPTION_IF_NULL(indices);
+
+    // MS_LOG(WARNING) << "lzylog new EmbeddingDeviceCache batch_ids_num: "
+    // << unique_ids_num;
+    EmbeddingDeviceCache *embedding_device_cache = new EmbeddingDeviceCache(unique_ids_num);
+    MS_EXCEPTION_IF_NULL(embedding_device_cache);
+    MS_LOG(WARNING) << "lzylog new embedding_host_cache ";
+    EmbeddingHostCache *embedding_host_cache = new EmbeddingHostCache(unique_ids_num);
+    MS_EXCEPTION_IF_NULL(embedding_host_cache);
+    MS_LOG(WARNING) << "lzylog new statistics_info ";
+    EmbeddingCacheStatisticsInfo *statistics_info = new EmbeddingCacheStatisticsInfo();
+    MS_EXCEPTION_IF_NULL(statistics_info);
+
+    // static int max_ids_before_analyse = 0;
+    // int32_t *ids = unique_ids->ids_;
+    // size_t ids_num = unique_ids_num;
+    // for (size_t i = 0; i < ids_num; ++i) {
+    //   max_ids_before_analyse = std::max(ids[i], max_ids_before_analyse);
+    // }
+    // MS_LOG(WARNING) << "lzylog**** [Before analyse] max_ids in step: " << lzylog_cnt
+    //                 << " is : " << max_ids_before_analyse;
+
+    // Analyse cache hit/miss
+    MS_EXCEPTION_IF_CHECK_FAIL(
+      emb_ops_->AnalyseCache(unique_ids->ids_, unique_ids_num, unique_ids->data_step_, &graph_step_,
+                             &device_cache_need_wait_graph_, &host_cache_need_wait_graph_, indices,
+                             embedding_device_cache, embedding_host_cache, statistics_info),
+      "Analyse cache failed.");
+
+    // static int max_index_after_analyse = 0;
+    // MS_LOG(WARNING) << "lzylog indices after annalyse ptr: " << indices;
+    // ids = indices;
+    // ids_num = unique_ids_num;
+    // for (size_t i = 0; i < ids_num; ++i) {
+    //   max_index_after_analyse = std::max(ids[i], max_index_after_analyse);
+    // }
+    // MS_LOG(WARNING) << "lzylog**** [After analyse] max_index in step: " << lzylog_cnt
+    //                 << " is : " << max_index_after_analyse;
+
+    // Push analyse result to update cache queue
+    CacheAnalysis *cache_analysis =
+      new CacheAnalysis(embedding_device_cache, embedding_host_cache, statistics_info, unique_ids, indices,
+                        unique_ids->end_of_epoch_, unique_ids->end_of_file_);
+    MS_EXCEPTION_IF_NULL(cache_analysis);
+    MS_LOG(WARNING) << "lzylog delete data";
+    cache_analysis_queue->Push(cache_analysis);
+
+    // TODO Free data
+    MS_LOG(WARNING) << "lzylog end analyse cache for step: " << lzylog_cnt;
+    // MS_LOG(WARNING) << "lzylog continue analyse cache for step: " << lzylog_cnt;
+    // delete data;
+    // delete unique_ids;
+  }
+}
+
+void EmbeddingCachePrefetchActor::UpdateCacheTask(const std::string &channel_name) {
+  const auto &queue_iter = channel_to_queues_.find(channel_name);
+  if (queue_iter == channel_to_queues_.end()) {
+    MS_LOG(EXCEPTION) << "Can not find queue for channel: " << channel_name;
+  }
+
+  const auto &cache_analysis_queue = std::get<std::shared_ptr<BlockingQueue<CacheAnalysis>>>(queue_iter->second);
+  MS_EXCEPTION_IF_NULL(cache_analysis_queue);
+
+  const auto &ids_and_indices_queue = std::get<std::shared_ptr<BlockingQueue<IdsAndIndices>>>(queue_iter->second);
+  MS_EXCEPTION_IF_NULL(ids_and_indices_queue);
+
+  thread_local size_t lzylog_cnt = 0;
+  while (!stoped_) {
+    MS_LOG(WARNING) << "lzylog begin update cache for step: " << ++lzylog_cnt;
+    CacheAnalysis *cache_analysis = cache_analysis_queue->Pop();
+    MS_LOG(WARNING) << "lzylog got update cache content for step: " << lzylog_cnt;
+    if (stoped_) {
+      break;
+    }
+    MS_EXCEPTION_IF_NULL(cache_analysis);
+    // if (cache_analysis->ids_ == nullptr) {
+    if (cache_analysis->end_of_file_ || cache_analysis->end_of_epoch_) {
+      // Push empty data for epoch end flag.
+      MS_LOG(WARNING) << "lzylog new ids_and_indices ";
+      IdsAndIndices *ids_and_indices = new IdsAndIndices();
+      MS_EXCEPTION_IF_NULL(ids_and_indices);
+      ids_and_indices->end_of_epoch_ = cache_analysis->end_of_epoch_;
+      ids_and_indices->end_of_file_ = cache_analysis->end_of_file_;
+      ids_and_indices_queue->Push(ids_and_indices);
+      MS_LOG(WARNING) << "lzylog delete cache_analysis";
+      delete cache_analysis;
+      continue;
+    }
+
+    if (lzylog_enable_parallel_updata_cache()) {
+      LZY_PROF_START(lzylog_update_cache_parallel);
+      auto task = [this](const HashTableInfo &hash_info, CacheAnalysis *cache_analysis) {
+        static thread_local size_t lzylog_cnt_tmp = 0;
+        MS_LOG(WARNING) << "lzylog begin update cache for param key: " << hash_info.param_key_
+                        << " for step: " << lzylog_cnt_tmp;
+        // MS_LOG(WARNING) << "lzylog update cache step 1 for param key: " << hash_info.param_key_
+        //                 << " for step: " << lzylog_cnt_tmp;
+        PROFILE_TIME_COST(MS_EXCEPTION_IF_CHECK_FAIL(PushCacheFromLocalHostToRemote(hash_info, cache_analysis),
+                                                     "Push cache from local host to remote failed."),
+                          "lzylog update step 1 for param key: " + std::to_string(hash_info.param_key_));
+
+        // MS_LOG(WARNING) << "lzylog update cache step 2 for param key: " << hash_info.param_key_
+        //                 << " for step: " << lzylog_cnt_tmp;
+        PROFILE_TIME_COST(
+          MS_EXCEPTION_IF_CHECK_FAIL(emb_ops_->PushCacheFromDeviceToLocalHost(hash_info, cache_analysis),
+                                     "Push cache from device to local host failed."),
+          "lzylog update step 2 for param key: " + std::to_string(hash_info.param_key_));
+
+        // MS_LOG(WARNING) << "lzylog update cache step 2.5 for param key: " << hash_info.param_key_
+        //                 << " for step: " << lzylog_cnt_tmp;
+        PROFILE_TIME_COST(MS_EXCEPTION_IF_CHECK_FAIL(InitLocalCacheForNewIds(hash_info, cache_analysis),
+                                                     "Initialize the local cache values using random generator."),
+                          "lzylog update step 2.5 for param key: " + std::to_string(hash_info.param_key_));
+
+        // MS_LOG(WARNING) << "lzylog update cache step 3 for param key: " << hash_info.param_key_
+        //                 << " for step: " << lzylog_cnt_tmp;
+        PROFILE_TIME_COST(MS_EXCEPTION_IF_CHECK_FAIL(PullCacheFromRemoteToLocalHost(hash_info, cache_analysis),
+                                                     "Pull cache from remote to local host failed."),
+                          "lzylog update step 3 for param key: " + std::to_string(hash_info.param_key_));
+
+        // MS_LOG(WARNING) << "lzylog update cache step 4 for param key: " << hash_info.param_key_
+        //                 << " for step: " << lzylog_cnt_tmp;
+        PROFILE_TIME_COST(
+          MS_EXCEPTION_IF_CHECK_FAIL(emb_ops_->PullCacheFromLocalHostToDevice(hash_info, cache_analysis),
+                                     "Pull cache from local host to device failed."),
+          "lzylog update step 4 for param key: " + std::to_string(hash_info.param_key_));
+        MS_LOG(WARNING) << "lzylog end update cache for param key: " << hash_info.param_key_
+                        << " for step: " << lzylog_cnt_tmp;
+      };
+
+      std::thread threads[8];
+      int i = 0;
+      for (const auto &item : embedding_cache_table_manager.hash_tables_) {
+        const auto &hash_info = item.second;
+        // const auto &param_key = item.second.param_key_;
+
+        threads[i++] = std::thread(task, hash_info, cache_analysis);
+        // task(hash_info, cache_analysis);
+      }
+
+      for (size_t j = 0; j < embedding_cache_table_manager.hash_tables_.size(); ++j) {
+        if (threads[j].joinable()) {
+          threads[j].join();
+        }
+      }
+      LZY_PROF_END(lzylog_update_cache_parallel);
+    } else {
+      LZY_PROF_START(lzylog_update_cache_no_parallel);
+      for (const auto &item : embedding_cache_table_manager.hash_tables_) {
+        auto hash_info = item.second;
+        MS_LOG(WARNING) << "lzylog update cache step 1 for param key: " << hash_info.param_key_
+                        << " for step: " << lzylog_cnt;
+        PROFILE_TIME_COST(MS_EXCEPTION_IF_CHECK_FAIL(PushCacheFromLocalHostToRemote(hash_info, cache_analysis),
+                                                     "Push cache from local host to remote failed."),
+                          "lzylog update step 1 for param key: " + std::to_string(hash_info.param_key_));
+
+        MS_LOG(WARNING) << "lzylog update cache step 2 for param key: " << hash_info.param_key_
+                        << " for step: " << lzylog_cnt;
+        MS_EXCEPTION_IF_CHECK_FAIL(emb_ops_->PushCacheFromDeviceToLocalHost(hash_info, cache_analysis),
+                                   "Push cache from device to local host failed.");
+
+        MS_LOG(WARNING) << "lzylog update cache step 2.5 for param key: " << hash_info.param_key_
+                        << " for step: " << lzylog_cnt;
+        MS_EXCEPTION_IF_CHECK_FAIL(InitLocalCacheForNewIds(hash_info, cache_analysis),
+                                   "Initialize the local cache values using random generator.");
+
+        MS_LOG(WARNING) << "lzylog update cache step 3 for param key: " << hash_info.param_key_
+                        << " for step: " << lzylog_cnt;
+        MS_EXCEPTION_IF_CHECK_FAIL(PullCacheFromRemoteToLocalHost(hash_info, cache_analysis),
+                                   "Pull cache from remote to local host failed.");
+
+        MS_LOG(WARNING) << "lzylog update cache step 4 for param key: " << hash_info.param_key_
+                        << " for step: " << lzylog_cnt;
+        MS_EXCEPTION_IF_CHECK_FAIL(emb_ops_->PullCacheFromLocalHostToDevice(hash_info, cache_analysis),
+                                   "Pull cache from local host to device failed.");
+
+        MS_LOG(WARNING) << "lzylog end update cache for param key: " << hash_info.param_key_
+                        << " for step: " << lzylog_cnt;
+      }
+      LZY_PROF_END(lzylog_update_cache_no_parallel);
+    }
+    // for (const auto &item : embedding_cache_table_manager.hash_tables_) {
+    //   auto hash_info = item.second;
+    //   MS_EXCEPTION_IF_CHECK_FAIL(PushCacheFromLocalHostToRemote(hash_info, cache_analysis),
+    //                              "Push cache from local host to remote failed.");
+    //   MS_EXCEPTION_IF_CHECK_FAIL(emb_ops_->PushCacheFromDeviceToLocalHost(hash_info, cache_analysis),
+    //                              "Push cache from device to local host failed.");
+    //   MS_EXCEPTION_IF_CHECK_FAIL(InitLocalCacheForNewIds(hash_info, cache_analysis),
+    //                              "Initialize the local cache values using random generator.");
+    //   MS_EXCEPTION_IF_CHECK_FAIL(PullCacheFromRemoteToLocalHost(hash_info, cache_analysis),
+    //                              "Pull cache from remote to local host failed.");
+    //   MS_EXCEPTION_IF_CHECK_FAIL(emb_ops_->PullCacheFromLocalHostToDevice(hash_info, cache_analysis),
+    //                              "Pull cache from local host to device failed.");
+    // }
+
+    // Push to next queue for dense mode.
+    MS_LOG(WARNING) << "lzylog new ids_and_indices ";
+    IdsAndIndices *ids_and_indices = new IdsAndIndices(cache_analysis->unique_ids_, cache_analysis->indices_,
+                                                       cache_analysis->end_of_epoch_, cache_analysis->end_of_file_);
+
+    ids_and_indices_queue->Push(ids_and_indices);
+
+    // TODO Free cache_analysis;
+    MS_LOG(WARNING) << "lzylog delete embedding_host_cache_";
+    delete cache_analysis->embedding_host_cache_;
+    MS_LOG(WARNING) << "lzylog delete embedding_device_cache_";
+    delete cache_analysis->embedding_device_cache_;
+    MS_LOG(WARNING) << "lzylog delete statistics_info_";
+    delete cache_analysis->statistics_info_;
+    MS_LOG(WARNING) << "lzylog delete cache_analysis";
+    delete cache_analysis;
+    MS_LOG(WARNING) << "lzylog end update cache for step: " << lzylog_cnt;
+  }
+}
+
+void EmbeddingCachePrefetchActor::TransformIdsToIndicesTask(const std::string &channel_name) {
+  const auto &queue_iter = channel_to_queues_.find(channel_name);
+  if (queue_iter == channel_to_queues_.end()) {
+    MS_LOG(EXCEPTION) << "Can not find queue for channel: " << channel_name;
+  }
+  const auto &ids_and_indices_queue = std::get<std::shared_ptr<BlockingQueue<IdsAndIndices>>>(queue_iter->second);
+  MS_EXCEPTION_IF_NULL(ids_and_indices_queue);
+
+  const auto &index_data_queue = DataQueueManager::GetInstance().GetDataQueue(channel_name).second;
+  MS_EXCEPTION_IF_NULL(index_data_queue);
+  thread_local size_t lzylog_cnt = 0;
+  while (!stoped_) {
+    MS_LOG(WARNING) << "lzylog begin retrieve indices for step: " << ++lzylog_cnt;
+    IdsAndIndices *ids_and_indices = ids_and_indices_queue->Pop();
+    if (stoped_) {
+      break;
+    }
+    MS_EXCEPTION_IF_NULL(ids_and_indices);
+    // Push empty data for epoch end flag.
+    if (ids_and_indices->end_of_file_ || ids_and_indices->end_of_epoch_) {
+      MS_LOG(WARNING) << "lzylog new indices_info ";
+      IndexDataInfo *indices_info = new IndexDataInfo();
+      MS_EXCEPTION_IF_NULL(indices_info);
+      indices_info->end_of_epoch_ = ids_and_indices->end_of_epoch_;
+      indices_info->end_of_file_ = ids_and_indices->end_of_file_;
+      index_data_queue->Push(indices_info);
+      MS_LOG(WARNING) << "lzylog delete ids_and_indices";
+      delete ids_and_indices;
+      continue;
+    }
+
+    auto *unique_ids = ids_and_indices->unique_ids_;
+    MS_EXCEPTION_IF_NULL(unique_ids);
+    auto *unique_ids_ptr = unique_ids->ids_;
+    auto unique_ids_num = unique_ids->ids_num_;
+    auto *unique_indices_ptr = ids_and_indices->indices_;
+
+    // static int max_index_lzy_before_transform = 0;
+    // int32_t *ids = unique_indices_ptr;
+    // size_t ids_num = unique_ids_num;
+    // for (size_t i = 0; i < ids_num; ++i) {
+    //   max_index_lzy_before_transform = std::max(ids[i], max_index_lzy_before_transform);
+    // }
+    // MS_LOG(WARNING) << "lzylog [Before TransformIdsToIndex] max_index in step: " << lzylog_cnt
+    //                 << " is : " << max_index_lzy_before_transform;
+
+    mindspore::HashMap<int, int> unique_ids_to_indices;
+    PROFILE_TIME_COST(
+      for (size_t i = 0; i < unique_ids_num;
+           i++) { (void)unique_ids_to_indices.try_emplace(unique_ids_ptr[i], unique_indices_ptr[i]); },
+      "lzylog get total unique_ids_to_indices for step: " + std::to_string(lzylog_cnt));
+
+    for (size_t i = 0; i < unique_ids->multi_batch_data_.size(); ++i) {
+      // size_t data_len = ids_and_indices->ids_num_ * sizeof(int);
+      if (!embedding_cache_table_manager.is_sparse_format()) {
+        // auto ret = memcpy_s(ids_and_indices->ids_, data_len, ids_and_indices->indices_, data_len);
+        // if (ret != EOK) {
+        //   MS_LOG(EXCEPTION) << "Memcpy hash index failed, errno[" << ret << "]";
+        // }
+        PROFILE_TIME_COST(TransformIdsToIndices(unique_ids_to_indices, unique_ids->multi_batch_size_.at(i),
+                                                reinterpret_cast<int *>(unique_ids->multi_batch_data_.at(i))),
+                          "lzylog trans ids to indices for step: " + std::to_string(lzylog_cnt) +
+                            ", for mini batch: " + std::to_string(i + 1));
+      }
+      MS_LOG(WARNING) << "lzylog new indices_info ";
+      IndexDataInfo *indices_info =
+        new IndexDataInfo(unique_ids->multi_batch_data_.at(i), unique_ids->multi_batch_items_.at(i),
+                          ids_and_indices->end_of_epoch_, ids_and_indices->end_of_file_);
+
+      if (unique_ids->multi_batch_data_.at(i) != unique_ids->multi_batch_items_.at(i)->at(0).data_ptr) {
+        MS_LOG(WARNING) << "lzylog id data ptr is valid";
+      }
+      // static int max_index_lzy = 0;
+      // int32_t *ids = reinterpret_cast<int *>(unique_ids->multi_batch_data_.at(i));
+      // size_t ids_num = unique_ids->multi_batch_size_.at(i);
+      // for (size_t i = 0; i < ids_num; ++i) {
+      //   max_index_lzy = std::max(ids[i], max_index_lzy);
+      // }
+      // MS_LOG(WARNING) << "lzylog [TransformIdsToIndex] max_index in step: " << lzylog_cnt << " is : " <<
+      // max_index_lzy;
+
+      PROFILE_TIME_COST(
+        index_data_queue->Push(indices_info),
+        "lzylog push indices for step: " + std::to_string(lzylog_cnt) + ", for mini batch: " + std::to_string(i + 1));
+    }
+
+    // TODO Free ids_and_indices
+    MS_LOG(WARNING) << "lzylog delete ids_and_indices->indices_";
+    MS_LOG(WARNING) << "lzylog delete ids_and_indices";
+    MS_LOG(WARNING) << "lzylog end retrieve indices for step: " << lzylog_cnt;
+    delete[] ids_and_indices->unique_ids_->ids_;
+    delete ids_and_indices->unique_ids_;
+    delete[] ids_and_indices->indices_;
+    delete ids_and_indices;
+  }
+}
+
 bool EmbeddingCachePrefetchActor::IncreaseStep() {
   if (data_step_ >= UINT64_MAX) {
     MS_LOG(ERROR) << "The data step (" << data_step_ << ") will exceed the maximum value of uint64_t.";
@@ -343,11 +1082,9 @@ bool EmbeddingCachePrefetchActor::WaitGraphRun() {
 }
 
 bool EmbeddingCachePrefetchActor::ResetEmbeddingHashMap() {
-  MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_device_cache_);
-  const auto &device_hash_map = embedding_cache_table_manager.embedding_device_cache_->device_hash_map_;
+  const auto &device_hash_map = embedding_cache_table_manager.device_hash_map_;
   MS_ERROR_IF_NULL(device_hash_map);
-  MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_host_cache_);
-  const auto &host_hash_map = embedding_cache_table_manager.embedding_host_cache_->host_hash_map_;
+  const auto &host_hash_map = embedding_cache_table_manager.host_hash_map_;
   MS_ERROR_IF_NULL(host_hash_map);
   device_hash_map->Reset();
   host_hash_map->Reset();
@@ -417,7 +1154,7 @@ bool EmbeddingCachePrefetchActor::PushCacheFromLocalHostToRemote(const HashTable
   std::vector<float> swap_out_data;
   auto embedding_size = hash_info.embedding_size;
   swap_out_data.resize(swap_indices_size * embedding_size);
-  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
+  auto host_hash_table_addr = hash_info.host_address;
 
   RETURN_IF_FALSE_WITH_LOG(LookupLocalHostCache(embedding_size, swap_indices_size, host_hash_table_addr,
                                                 host_to_server_index, swap_out_data.data()),
@@ -425,6 +1162,42 @@ bool EmbeddingCachePrefetchActor::PushCacheFromLocalHostToRemote(const HashTable
   RETURN_IF_FALSE_WITH_LOG(PushEmbeddingsToRemote(hash_info.param_key_, host_to_server_ids, swap_indices_size,
                                                   swap_out_data.data(), swap_out_data.size() * sizeof(float)),
                            "Push embeddings to remote failed.");
+  return true;
+}
+
+bool EmbeddingCachePrefetchActor::PushCacheFromLocalHostToRemote(const HashTableInfo &hash_info,
+                                                                 const CacheAnalysis *cache_analysis) {
+  MS_ERROR_IF_NULL(cache_analysis);
+  auto statistics_info = cache_analysis->statistics_info_;
+  auto embedding_host_cache = cache_analysis->embedding_host_cache_;
+  MS_ERROR_IF_NULL(statistics_info);
+  MS_ERROR_IF_NULL(embedding_host_cache);
+
+  auto swap_indices_size = statistics_info->host_to_server_size_;
+  if (swap_indices_size == 0) {
+    return true;
+  }
+
+  auto host_to_server_ids = embedding_host_cache->host_to_server_ids.get();
+  MS_ERROR_IF_NULL(host_to_server_ids);
+  auto host_to_server_index = embedding_host_cache->host_to_server_index.get();
+  MS_ERROR_IF_NULL(host_to_server_index);
+
+  std::vector<float> swap_out_data;
+  auto embedding_size = hash_info.embedding_size;
+  swap_out_data.resize(swap_indices_size * embedding_size);
+  auto host_hash_table_addr = hash_info.host_address;
+
+  PROFILE_TIME_COST(
+    RETURN_IF_FALSE_WITH_LOG(LookupLocalHostCache(embedding_size, swap_indices_size, host_hash_table_addr,
+                                                  host_to_server_index, swap_out_data.data()),
+                             "Lookup local host cache failed."),
+    "lzylog update step 1.1 LookupLocalHostCache for param key: " + std::to_string(hash_info.param_key_));
+  PROFILE_TIME_COST(
+    RETURN_IF_FALSE_WITH_LOG(PushEmbeddingsToRemote(hash_info.param_key_, host_to_server_ids, swap_indices_size,
+                                                    swap_out_data.data(), swap_out_data.size() * sizeof(float)),
+                             "Push embeddings to remote failed."),
+    "lzylog update step 1.2 PushEmbeddingsToRemote for param key: " + std::to_string(hash_info.param_key_));
   return true;
 }
 
@@ -440,7 +1213,7 @@ bool EmbeddingCachePrefetchActor::PullCacheFromRemoteToLocalHost(const HashTable
   auto server_to_host_index = embedding_cache_table_manager.embedding_host_cache_->server_to_host_index.get();
   MS_ERROR_IF_NULL(server_to_host_index);
 
-  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
+  auto host_hash_table_addr = hash_info.host_address;
   MS_ERROR_IF_NULL(host_hash_table_addr);
   auto embedding_size = hash_info.embedding_size;
   std::vector<float> lookup_result(swap_indices_size * embedding_size, 0);
@@ -451,6 +1224,42 @@ bool EmbeddingCachePrefetchActor::PullCacheFromRemoteToLocalHost(const HashTable
   RETURN_IF_FALSE_WITH_LOG(InsertLocalHostCache(embedding_size, IntToSize(swap_indices_size), server_to_host_index,
                                                 lookup_result.data(), host_hash_table_addr),
                            "Insert local host cache failed.");
+  return true;
+}
+
+bool EmbeddingCachePrefetchActor::PullCacheFromRemoteToLocalHost(const HashTableInfo &hash_info,
+                                                                 const CacheAnalysis *cache_analysis) {
+  MS_ERROR_IF_NULL(cache_analysis);
+  auto statistics_info = cache_analysis->statistics_info_;
+  auto embedding_host_cache = cache_analysis->embedding_host_cache_;
+  MS_ERROR_IF_NULL(statistics_info);
+  MS_ERROR_IF_NULL(embedding_host_cache);
+
+  auto swap_indices_size = statistics_info->server_to_host_size_;
+  if (swap_indices_size == 0) {
+    return true;
+  }
+
+  auto server_to_host_ids = embedding_host_cache->server_to_host_ids.get();
+  MS_ERROR_IF_NULL(server_to_host_ids);
+  auto server_to_host_index = embedding_host_cache->server_to_host_index.get();
+  MS_ERROR_IF_NULL(server_to_host_index);
+
+  auto host_hash_table_addr = hash_info.host_address;
+  MS_ERROR_IF_NULL(host_hash_table_addr);
+  auto embedding_size = hash_info.embedding_size;
+  std::vector<float> lookup_result(swap_indices_size * embedding_size, 0);
+
+  PROFILE_TIME_COST(
+    RETURN_IF_FALSE_WITH_LOG(
+      PullEembeddingsFromRemote(hash_info.param_key_, server_to_host_ids, swap_indices_size, &lookup_result),
+      "Pull embedding from remote failed."),
+    "lzylog update step 3.1 PullEembeddingsFromRemote for param key: " + std::to_string(hash_info.param_key_));
+  PROFILE_TIME_COST(
+    RETURN_IF_FALSE_WITH_LOG(InsertLocalHostCache(embedding_size, IntToSize(swap_indices_size), server_to_host_index,
+                                                  lookup_result.data(), host_hash_table_addr),
+                             "Insert local host cache failed."),
+    "lzylog update step 3.2 InsertLocalHostCache for param key: " + std::to_string(hash_info.param_key_));
   return true;
 }
 
@@ -481,7 +1290,49 @@ bool EmbeddingCachePrefetchActor::InitLocalCacheForNewIds(const HashTableInfo &h
   }
 
   // Insert initialized feature values into the local hash cache.
-  auto host_hash_table_addr = reinterpret_cast<float *>(hash_info.host_address.get());
+  auto host_hash_table_addr = hash_info.host_address;
+  MS_ERROR_IF_NULL(host_hash_table_addr);
+  RETURN_IF_FALSE_WITH_LOG(InsertLocalHostCache(embedding_size, IntToSize(new_id_size), new_id_index,
+                                                init_result.data(), host_hash_table_addr),
+                           "Insert local host cache failed.");
+  return true;
+}
+
+bool EmbeddingCachePrefetchActor::InitLocalCacheForNewIds(const HashTableInfo &hash_info,
+                                                          const CacheAnalysis *cache_analysis) {
+  MS_ERROR_IF_NULL(cache_analysis);
+  auto statistics_info = cache_analysis->statistics_info_;
+  auto embedding_host_cache = cache_analysis->embedding_host_cache_;
+  MS_ERROR_IF_NULL(statistics_info);
+  MS_ERROR_IF_NULL(embedding_host_cache);
+
+  auto new_id_size = statistics_info->new_id_size_;
+  if (new_id_size == 0) {
+    return true;
+  }
+
+  // MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_host_cache_);
+  auto new_id_index = embedding_host_cache->new_id_index.get();
+  MS_ERROR_IF_NULL(new_id_index);
+
+  // Compute the feature values size needed to be initialized.
+  auto embedding_size = hash_info.embedding_size;
+  auto total_size = new_id_size * embedding_size;
+  std::vector<float> init_result(total_size, 0);
+
+  // Initialize accumulate values with the configured constant value.
+  if (hash_info.param_init_info_.param_type_ == distributed::ParamType::kAccumulation) {
+    auto init_value = hash_info.param_init_info_.init_val_;
+    GenerateDistributionParallel<DataType, Generator, ConstantDistribution>(total_size, init_result.data(), init_value);
+  } else {
+    // Initialize embedding values from local random generator for feature ids that have never been seen before.
+    const double mean = 0.0;
+    const double sigma = 0.01;
+    GenerateDistributionParallel<DataType, Generator, NormalDistribution>(total_size, init_result.data(), mean, sigma);
+  }
+
+  // Insert initialized feature values into the local hash cache.
+  auto host_hash_table_addr = hash_info.host_address;
   MS_ERROR_IF_NULL(host_hash_table_addr);
   RETURN_IF_FALSE_WITH_LOG(InsertLocalHostCache(embedding_size, IntToSize(new_id_size), new_id_index,
                                                 init_result.data(), host_hash_table_addr),
@@ -587,7 +1438,8 @@ bool EmbeddingCachePrefetchActor::PullEembeddingsFromRemote(int32_t param_key, c
 
   std::vector<std::vector<int>> slice_ids_list(server_num_);
   // 1. Partition ids by remote embedding slice bound and get unique ids.
-  RETURN_IF_FALSE_WITH_LOG(PartitionIds(ids, ids_num, &slice_ids_list), "Partition ids failed.");
+  PROFILE_TIME_COST(RETURN_IF_FALSE_WITH_LOG(PartitionIds(ids, ids_num, &slice_ids_list), "Partition ids failed."),
+                    "lzylog update step 3.1.1 PartitionIds for param key: " + std::to_string(param_key));
 
   size_t embedding_dim = outputs->size() / ids_num;
   for (size_t i = 0; i < server_num_; i++) {
@@ -596,10 +1448,15 @@ bool EmbeddingCachePrefetchActor::PullEembeddingsFromRemote(int32_t param_key, c
       continue;
     }
 
+    MS_LOG(WARNING) << "lzylog pull embeddings for ids num: " << slice_ids.size() << ", param key: " << param_key
+                    << ", embedding dim: " << embedding_dim;
     // 2. Send unique ids to remote to do embedding lookup.
-    RETURN_IF_FALSE_WITH_LOG(SendToRemote(distributed::kLookupEmbeddingCache, param_key, i, embedding_dim,
-                                          slice_ids.data(), slice_ids.size() * sizeof(int), nullptr, 0, false, false),
-                             "Send ids to server failed.");
+    PROFILE_TIME_COST(
+      RETURN_IF_FALSE_WITH_LOG(SendToRemote(distributed::kLookupEmbeddingCache, param_key, i, embedding_dim,
+                                            slice_ids.data(), slice_ids.size() * sizeof(int), nullptr, 0, false, true),
+                               // slice_ids.data(), slice_ids.size() * sizeof(int), nullptr, 0, false, false),
+                               "Send ids to server failed."),
+      "lzylog update step 3.1.2 SendToRemote for param key: " + std::to_string(param_key));
   }
 
   std::vector<std::unique_ptr<std::vector<char>>> slice_embeddings_list(server_num_);
@@ -609,7 +1466,8 @@ bool EmbeddingCachePrefetchActor::PullEembeddingsFromRemote(int32_t param_key, c
     }
 
     // 3. Wait embeddings result.
-    slice_embeddings_list[i] = ReceiveFromRemote(distributed::kLookupEmbeddingCache, param_key, i);
+    PROFILE_TIME_COST(slice_embeddings_list[i] = ReceiveFromRemote(distributed::kLookupEmbeddingCache, param_key, i),
+                      "lzylog update step 3.1.3 ReceiveFromRemote for param key: " + std::to_string(param_key));
     MS_ERROR_IF_NULL(slice_embeddings_list[i]);
     // Received embedding integrity check.
     size_t expected_embedding_size = SizetMulWithOverflowCheck(slice_ids_list[i].size(), embedding_dim);
@@ -622,8 +1480,10 @@ bool EmbeddingCachePrefetchActor::PullEembeddingsFromRemote(int32_t param_key, c
   }
 
   // 4. Retrieve embeddings by input ids order.
-  RETURN_IF_FALSE_WITH_LOG(RetrieveEmbeddings(ids, ids_num, slice_ids_list, slice_embeddings_list, outputs),
-                           "Retrieve embeddings failed.");
+  PROFILE_TIME_COST(
+    RETURN_IF_FALSE_WITH_LOG(RetrieveEmbeddings(ids, ids_num, slice_ids_list, slice_embeddings_list, outputs),
+                             "Retrieve embeddings failed."),
+    "lzylog update step 3.1.4 RRetrieveEmbeddings for param key: " + std::to_string(param_key));
 
   return true;
 }
@@ -641,9 +1501,10 @@ bool EmbeddingCachePrefetchActor::PushEmbeddingsToRemote(int32_t param_key, cons
   std::vector<std::vector<int>> slice_ids_list(server_num_);
   std::vector<std::vector<float>> slice_embeddings_list(server_num_);
   // 1. Partition ids end embeddings by remote embedding slice bound.
-  RETURN_IF_FALSE_WITH_LOG(
-    PartitionIdsAndEmbeddings(ids, ids_num, embeddings, embeddings_len, &slice_ids_list, &slice_embeddings_list),
-    "Partition ids and embeddings failed.");
+  PROFILE_TIME_COST(RETURN_IF_FALSE_WITH_LOG(PartitionIdsAndEmbeddings(ids, ids_num, embeddings, embeddings_len,
+                                                                       &slice_ids_list, &slice_embeddings_list),
+                                             "Partition ids and embeddings failed."),
+                    "lzylog update step 1.2.1 PartitionIdsAndEmbeddings for param key: " + std::to_string(param_key));
 
   size_t embedding_dim = (embeddings_len / ids_num) / sizeof(float);
   for (size_t i = 0; i < server_num_; i++) {
@@ -652,12 +1513,16 @@ bool EmbeddingCachePrefetchActor::PushEmbeddingsToRemote(int32_t param_key, cons
       continue;
     }
 
+    MS_LOG(WARNING) << "lzylog push embeddings for ids num: " << slice_ids.size() << ", param key: " << param_key
+                    << ", embedding dim: " << embedding_dim;
     // 2. Send embeddings to remote.
     auto &slice_embeddings = slice_embeddings_list[i];
-    RETURN_IF_FALSE_WITH_LOG(
-      SendToRemote(distributed::kUpdateEmbeddingCache, param_key, i, embedding_dim, slice_ids.data(),
-                   slice_ids.size() * sizeof(int), slice_embeddings.data(), slice_embeddings.size() * sizeof(float)),
-      "Send ids and embeddings to server failed.");
+    PROFILE_TIME_COST(
+      RETURN_IF_FALSE_WITH_LOG(
+        SendToRemote(distributed::kUpdateEmbeddingCache, param_key, i, embedding_dim, slice_ids.data(),
+                     slice_ids.size() * sizeof(int), slice_embeddings.data(), slice_embeddings.size() * sizeof(float)),
+        "Send ids and embeddings to server failed."),
+      "lzylog update step 1.2.2 SendToRemote for param key: " + std::to_string(param_key));
   }
 
   return true;
@@ -793,6 +1658,8 @@ bool EmbeddingCachePrefetchActor::SendToRemote(const std::string &cache_operatio
                               std::make_shared<Address>(const_cast<void *>(values), values_len),
                               std::make_shared<Address>(&service_id, sizeof(int32_t))};
 
+  MS_LOG(WARNING) << "lzylog begin send for cnt: " << ++tmp_send_cnt << ", for " << cache_operation
+                  << ", param key: " << param_key << ", data shape: " << shapes;
   // Send data.
   return sender->Send(shapes, data_types, data_list, finalize_remote, sync);
 }
@@ -891,11 +1758,11 @@ void EmbeddingCachePrefetchActor::SyncEmbeddingTable() {
 }
 
 bool EmbeddingCachePrefetchActor::SyncHostEmbeddingTable() {
-  MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_host_cache_);
-  MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_host_cache_->host_hash_map_);
-  const auto &hash_id_to_index =
-    embedding_cache_table_manager.embedding_host_cache_->host_hash_map_->hash_id_to_index();
-  size_t swap_indices_lens = hash_id_to_index.size();
+  MS_ERROR_IF_NULL(embedding_cache_table_manager.host_hash_map_);
+  // const auto &hash_id_to_index = embedding_cache_table_manager.host_hash_map_->hash_id_to_index();
+  // size_t swap_indices_lens = hash_id_to_index.size();
+  const auto &ids_indices_pairs = embedding_cache_table_manager.host_hash_map_->Export();
+  size_t swap_indices_lens = ids_indices_pairs.size();
   if (swap_indices_lens == 0) {
     return true;
   }
@@ -906,7 +1773,7 @@ bool EmbeddingCachePrefetchActor::SyncHostEmbeddingTable() {
   MS_ERROR_IF_NULL(host_to_server_indices_ptr);
   size_t idx = 0;
   const auto &modified_ids = emb_ops_->modified_ids();
-  for (const auto &item : hash_id_to_index) {
+  for (const auto &item : ids_indices_pairs) {
     if (modified_ids.find(item.first) != modified_ids.end()) {
       host_to_server_ids_ptr[idx] = item.first;
       host_to_server_indices_ptr[idx++] = item.second;
@@ -918,7 +1785,7 @@ bool EmbeddingCachePrefetchActor::SyncHostEmbeddingTable() {
     std::vector<float> swap_out_data;
     auto embedding_size = hash_info.embedding_size;
     swap_out_data.resize(swap_indices_lens * embedding_size);
-    auto host_hash_table_addr = hash_info.host_address.get();
+    auto host_hash_table_addr = hash_info.host_address;
     MS_ERROR_IF_NULL(host_hash_table_addr);
     RETURN_IF_FALSE(LookupLocalHostCache(embedding_size, swap_indices_lens, host_hash_table_addr,
                                          host_to_server_indices_ptr.get(), swap_out_data.data()));
@@ -932,11 +1799,12 @@ bool EmbeddingCachePrefetchActor::SyncHostEmbeddingTable() {
 }
 
 bool EmbeddingCachePrefetchActor::SyncDeviceEmbeddingTable() {
-  MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_device_cache_);
-  const auto &device_hash_map = embedding_cache_table_manager.embedding_device_cache_->device_hash_map_;
+  const auto &device_hash_map = embedding_cache_table_manager.device_hash_map_;
   MS_ERROR_IF_NULL(device_hash_map);
-  const auto &hash_id_to_index = device_hash_map->hash_id_to_index();
-  size_t swap_indices_lens = hash_id_to_index.size();
+  // const auto &hash_id_to_index = device_hash_map->hash_id_to_index();
+  // size_t swap_indices_lens = hash_id_to_index.size();
+  const auto &ids_indices_pairs = device_hash_map->Export();
+  size_t swap_indices_lens = ids_indices_pairs.size();
   if (swap_indices_lens == 0) {
     return true;
   }
@@ -947,7 +1815,7 @@ bool EmbeddingCachePrefetchActor::SyncDeviceEmbeddingTable() {
   std::unique_ptr<int[]> device_to_server_indices_ptr = std::make_unique<int[]>(swap_indices_lens);
   MS_ERROR_IF_NULL(device_to_server_indices_ptr);
   size_t idx = 0;
-  for (const auto &item : hash_id_to_index) {
+  for (const auto &item : ids_indices_pairs) {
     device_to_server_ids_ptr[idx] = item.first;
     device_to_server_indices_ptr[idx++] = item.second;
   }
@@ -993,12 +1861,12 @@ bool EmbeddingCachePrefetchActor::FinalizeRemote() {
   return true;
 }
 
-std::string EmbeddingCachePrefetchActor::channel_name() {
+const std::string &EmbeddingCachePrefetchActor::channel_name() {
   std::lock_guard<std::mutex> locker(channel_mutex_);
   return channel_name_;
 }
 
-void EmbeddingCachePrefetchActor::set_channel_name(const std::string channel_name) {
+void EmbeddingCachePrefetchActor::set_channel_name(const std::string &channel_name) {
   if (channel_name_ == channel_name) {
     return;
   }
@@ -1097,14 +1965,23 @@ void EmbeddingCachePrefetchActor::LinkRpcOperators() {
 bool Sender::Send(const std::vector<ShapeVector> &shapes, const std::vector<TypeId> data_types,
                   const AddressPtrList &data_list, bool finalize_remote, bool sync) const {
   MS_ERROR_IF_NULL(receiver_);
+  LZY_PROF_START(lzylog_build_message);
   auto message = BuildRpcMessage(shapes, data_types, data_list, receiver_->get_url(), server_url_, finalize_remote);
+  LZY_PROF_END(lzylog_build_message);
   MS_ERROR_IF_NULL(message);
   MS_ERROR_IF_NULL(client_);
+  MS_LOG(WARNING) << "lzylog send for cnt: " << tmp_send_cnt << ", for , data shape: " << shapes
+                  << ", data size: " << message->size;
   if (sync) {
-    return client_->SendSync(std::move(message));
+    LZY_PROF_START(lzylog_send_sync);
+    auto ret = client_->SendSync(std::move(message));
+    LZY_PROF_END(lzylog_send_sync);
+    return ret;
   }
 
+  LZY_PROF_START(lzylog_send_sync);
   client_->SendAsync(std::move(message));
+  LZY_PROF_END(lzylog_send_sync);
   return true;
 }
 
@@ -1399,18 +2276,30 @@ MessageBase *Receiver::HandleMessage(MessageBase *const msg) {
     MS_LOG(EXCEPTION) << "Parse dynamic shape data failed.";
   }
 
+  if (inter_process_edge_.find("parameter_key0") != std::string::npos) {
+    MS_LOG(WARNING) << "lzylog begin recv for cnt: " << ++recv_cnt_;
+  }
+
   std::unique_lock<std::mutex> locker(received_msg_mtx_);
+  LZY_PROF_START(lzylog_new_received_buffer);
   received_buffer_ = std::make_unique<std::vector<char>>();
   received_buffer_->resize(real_data.second);
+  LZY_PROF_END(lzylog_new_received_buffer);
   MS_EXCEPTION_IF_NULL(real_data.first);
 
+  LZY_PROF_START(lzylog_memcpy_received_buffer);
   int ret = memcpy_s(received_buffer_->data(), received_buffer_->size(), real_data.first, real_data.second);
+  LZY_PROF_END(lzylog_memcpy_received_buffer);
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "Memcpy for received data failed, errno[" << ret << "]";
   }
 
   received_msg_ = true;
   received_msg_cv_.notify_one();
+
+  if (inter_process_edge_.find("parameter_key0") != std::string::npos) {
+    MS_LOG(WARNING) << "lzylog end recv for cnt: " << recv_cnt_;
+  }
 
   MS_EXCEPTION_IF_NULL(cpu_device_context_);
   MS_EXCEPTION_IF_NULL(cpu_device_context_->device_res_manager_);

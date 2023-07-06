@@ -50,6 +50,34 @@
 #include "include/backend/debug/profiler/profiling.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_utils.h"
 
+#include <sys/time.h>
+#define PROFILE_TIME_COST(expression, message)                                            \
+  {                                                                                       \
+    struct timeval start_time, end_time;                                                  \
+    const uint64_t kUSecondInSecond = 1000000;                                            \
+    uint64_t cost = 0;                                                                    \
+    (void)gettimeofday(&start_time, nullptr);                                             \
+    expression;                                                                           \
+    (void)gettimeofday(&end_time, nullptr);                                               \
+                                                                                          \
+    cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec); \
+    cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);                 \
+    MS_LOG(WARNING) << (message) << ": " << (double)((double)cost / 1000) << " ms";       \
+  }
+
+#define PROFILE_TIME_COST_ACCU(expression, accu)                                          \
+  {                                                                                       \
+    struct timeval start_time, end_time;                                                  \
+    const uint64_t kUSecondInSecond = 1000000;                                            \
+    uint64_t cost = 0;                                                                    \
+    (void)gettimeofday(&start_time, nullptr);                                             \
+    expression;                                                                           \
+    (void)gettimeofday(&end_time, nullptr);                                               \
+                                                                                          \
+    cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec); \
+    cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);                 \
+    accu += cost;                                                                         \
+  }
 using Adx::AdxRegDumpProcessCallBack;
 using mindspore::device::ascend::ProfilingManager;
 using mindspore::profiler::ascend::MemoryProfiling;
@@ -433,13 +461,27 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
       return false;
     }
   } else {
+    // MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
+    // ret = kernel_mod->Launch(real_inputs, workspace, outputs, stream);
+    // MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
+    // if (!ret) {
+    //   MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
+    //   return false;
+    // }
     MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
-    ret = kernel_mod->Launch(real_inputs, workspace, outputs, stream);
-    MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
-    if (!ret) {
-      MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
-      return false;
-    }
+    AscendStreamMng::GetInstance().SyncStream((rtStream_t)(stream));
+    auto shape = common::AnfAlgo::GetOutputInferShape(kernel, 0);
+    MS_LOG(WARNING) << "lzylog Begin launch kernel: " << kernel->fullname_with_scope() << ", shape: " << shape;
+    PROFILE_TIME_COST(
+      ret = kernel_mod->Launch(real_inputs, workspace, outputs, stream);
+      MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
+      if (!ret) {
+        MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
+        return false;
+      } AscendStreamMng::GetInstance()
+        .SyncStream((rtStream_t)(stream)),
+      std::string("lzylog prof launch kernel:") + kernel->fullname_with_scope());
+    MS_LOG(WARNING) << "lzylog end real launch kernel: " << kernel->fullname_with_scope();
   }
 #ifndef ENABLE_SECURITY
   if (ProfilingManager::GetInstance().IsProfilingInitialized()) {
