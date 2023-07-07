@@ -23,10 +23,13 @@
 #include "include/backend/kernel_graph.h"
 #include "ir/func_graph.h"
 #include "load_mindir/load_model.h"
+#include "include/common/visible.h"
 
 namespace mindspore {
 namespace pipeline {
 namespace py = pybind11;
+//Get queue name cache file path
+std::string COMMON_EXPORT GetQueueNameCachePath();
 
 // A class for loading and caching the func_graph.
 class CompileCacheManager {
