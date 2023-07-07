@@ -884,7 +884,7 @@ def set_debug_mode(debug_mode_flag: bool, debug_hook_list: list = None):
     Examples:
         >>> # 1. Enable dataset pipeline debug mode and use default debug hook.
         >>> import mindspore.dataset as ds
-        >>> import mindspore.dataset.vision as visiony
+        >>> import mindspore.dataset.vision as vision
         >>>
         >>> # Print shape and type of input/output data of each transform op in map operator.
         >>> ds.config.set_debug_mode(True)
