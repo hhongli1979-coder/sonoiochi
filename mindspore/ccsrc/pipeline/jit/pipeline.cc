@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <iomanip>
 #include <unordered_map>
+#include <fstream>
 
 #include "mindspore/core/ops/framework_ops.h"
 #include "pybind_api/pybind_patch.h"
@@ -33,6 +34,7 @@
 #include "pipeline/jit/pass.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
+#include "pipeline/jit/compile_cache_manager.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "frontend/optimizer/ad/prim_bprop_optimizer.h"
@@ -703,6 +705,19 @@ void GraphExecutorPy::DelOneNetRes(const py::handle &py_phase) {
 void GraphExecutorPy::ClearRes() {
   MS_LOG(INFO) << "Clean executor resource!";
   executor_ = nullptr;
+}
+
+std::string GraphExecutorPy::get_queue_name() {
+  std::string queue_name("");
+  std::string queue_name_cache_path = GetQueueNameCachePath();
+  std::ifstream fin(queue_name_cache_path);
+  if(!fin){
+    MS_LOG(WARNING) << "Open the queue name cache file " << queue_name_cache_path << " failed.";
+    return queue_name;
+  }
+  fin >> queue_name;
+  fin.close();
+  return queue_name;
 }
 
 GraphExecutorPy::~GraphExecutorPy() {

@@ -115,17 +115,31 @@ bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &
   }
   std::string init_graph = "init_subgraph." + graph_name;
   std::string checkpoint_name = "save." + graph_name;
-  const auto options = GetComputeGraphOptions(converter->input_shapes(), converter->dynamic_shape_inputs());
+  auto options = GetComputeGraphOptions(converter->input_shapes(), converter->dynamic_shape_inputs());
+  options.emplace("ge.graph_key", graph_name);
+  OptionMap init_options{};
+  init_options.emplace("ge.graph_key", init_graph);
+  MS_LOG(INFO) << "======= Set ge.graph_key: " << graph_name;
   MS_LOG(INFO) << "Set options of compute graph: " << graph_name << " to " << MapToString(options);
+
+  std::string compile_cache_dependency_file_hash_str("");
+  if(anf_graph->has_attr(compile_cache_dependency_file_hash_key)){
+    StringImmPtr compile_cache_dependency_file_hash_ptr = std::dynamic_pointer_cast<StringImm>(anf_graph->get_attr(compile_cache_dependency_file_hash_key));
+    compile_cache_dependency_file_hash_str = compile_cache_dependency_file_hash_ptr->value();
+  }
+
+  options.emplace(compile_cache_dependency_file_hash_key, compile_cache_dependency_file_hash_str);
+  init_options.emplace(compile_cache_dependency_file_hash_key, compile_cache_dependency_file_hash_str);
+
   (void)transform::AddGraph(graph_name, transform::GetComputeGraph(converter), options);
   if (common::IsEnableRefMode()) {
-    (void)transform::AddGraph(init_graph, converter->GetInitGraph());
+    (void)transform::AddGraph(init_graph, converter->GetInitGraph(), init_options);
   } else {
-    (void)transform::AddGraph(init_graph, transform::GetInitGraph(converter));
+    (void)transform::AddGraph(init_graph, transform::GetInitGraph(converter), init_options);
   }
-  (void)transform::AddGraph(BROADCAST_GRAPH_NAME, transform::GetBroadcastGraph(converter));
+  (void)transform::AddGraph(BROADCAST_GRAPH_NAME, transform::GetBroadcastGraph(converter), init_options);
 
-  transform::Status ret = transform::AddGraph(checkpoint_name, transform::GetSaveCheckpointGraph(converter));
+  transform::Status ret = transform::AddGraph(checkpoint_name, transform::GetSaveCheckpointGraph(converter), init_options);
   if (ret == transform::Status::SUCCESS) {
     transform::SetAnfGraph(checkpoint_name, anf_graph);
   }

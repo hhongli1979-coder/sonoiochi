@@ -60,6 +60,7 @@
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "include/backend/debug/profiler/profiling.h"
+#include "plugin/device/ascend/hal/hardware/ge_utils.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/cluster/cluster_context.h"
 #include "include/backend/distributed/ps/ps_context.h"
@@ -1308,6 +1309,23 @@ void SetRunMode(const ResourcePtr &resource) {
   }
 }
 
+bool SaveCompileCacheDependencyHashToGraphAction(const ResourcePtr &resource){
+  MS_EXCEPTION_IF_NULL(resource);
+  FuncGraphPtr func_graph = resource->func_graph();
+  if (func_graph == nullptr) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Save compile cache dependency hash to graph error.";
+  }
+  if(resource->EnableCompileCache()){
+    //Get compile cache dependency file hash string
+    CompileCacheManagerPtr compile_cache_manager = resource->GetCompileCacheManager();
+    std::string compile_cache_dependency_file_hash_str = compile_cache_manager->GetCompileCacheDepFilesHash();
+    //Save compile cache dependency file hash string to func_graph attrs
+    ValuePtr compile_cache_dependency_file_hash_value = MakeValue<std::string>(compile_cache_dependency_file_hash_str);
+    func_graph->set_attr(mindspore::device::ascend::compile_cache_dependency_file_hash_key, compile_cache_dependency_file_hash_value);
+  }
+  return true;
+}
+
 bool TaskEmitAction(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   FuncGraphPtr func_graph = resource->func_graph();
@@ -1633,6 +1651,9 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
 #ifndef WITH_BACKEND
   if (ms_context->backend_policy() != "ge") {
 #endif
+    // Save compile cache dependency hash to graph
+    (void)actions.emplace_back(std::make_pair(kSaveCompileCacheDependencyHashToGraph, SaveCompileCacheDependencyHashToGraphAction));
+
     // Compile the ANF graph
     (void)actions.emplace_back(std::make_pair(kTaskEmit, TaskEmitAction));
 
