@@ -30,17 +30,15 @@ CsvWriter &CsvWriter::GetInstance() {
 }
 
 bool CsvWriter::OpenFile(const std::string &path, const std::string &header, bool trunc) {
-  if (file_.is_open() && path == file_path_str_) {
+  if (auto iter = file_path_handler_map_.find(path); iter != file_path_handler_map_.end()) {
     return true;
-  }
-  if (file_.is_open()) {
-    CloseFile();
   }
   auto file_path = Common::CreatePrefixPath(path);
   if (!file_path.has_value()) {
     MS_LOG(WARNING) << "CreatePrefixPath failed, skipping current statistics";
     return false;
   }
+  std::ofstream file_hander;
   // try to open file
   std::string file_path_value = file_path.value();
   std::shared_ptr<system::FileSystem> fs = system::Env::GetFileSystem();
@@ -49,29 +47,34 @@ bool CsvWriter::OpenFile(const std::string &path, const std::string &header, boo
   ChangeFileMode(file_path_value, S_IWUSR);
   if (first_time_opening || trunc) {
     // remove any possible output from previous runs
-    file_.open(file_path_value, std::ios::out | std::ios::trunc | std::ios::binary);
+    file_hander.open(file_path_value, std::ios::out | std::ios::trunc | std::ios::binary);
   } else {
-    file_.open(file_path_value, std::ios::out | std::ios::app | std::ios::binary);
+    file_hander.open(file_path_value, std::ios::out | std::ios::app | std::ios::binary);
   }
-  if (!file_.is_open()) {
+  if (!file_hander.is_open()) {
     MS_LOG(WARNING) << "Open file " << file_path_value << " failed." << ErrnoToString(errno);
     return false;
   }
   if (first_time_opening || trunc) {
-    file_ << header;
-    (void)file_.flush();
-    file_path_str_ = path;
+    file_hander << header;
+    (void)file_hander.flush();
   }
+  file_path_handler_map_.insert(pair<std::string, std::ofstream>(path, file_hander));
   MS_LOG(INFO) << "Opened file: " << file_path_value;
   return true;
 }
 
-void CsvWriter::CloseFile() noexcept {
-  if (file_.is_open()) {
-    file_.close();
-    ChangeFileMode(file_path_str_, S_IRUSR);
-    MS_LOG(INFO) << "Closed statistics dump file: " << file_path_str_;
+void CsvWriter::CloseFile(const std::string &file_path) noexcept {
+  if (auto iter = file_path_handler_map_.find(file_path); iter != file_path_handler_map_.end()) {
+    auto &file_handler = iter->second;
+    if (file_handler.is_open()) {
+      file_handler.close();
+      ChangeFileMode(file_path, S_IRUSR);
+      MS_LOG(INFO) << "Closed statistics dump file: " << file_path;
+      return;
+    }
   }
+  MS_LOG(INFO) << "File: " << file_path << " is not open, no need to close.";
 }
 
 CsvWriter::~CsvWriter() { CloseFile(); }

@@ -18,6 +18,7 @@
 #define MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_CSV_WRITER_H_
 
 #include <memory>
+#include <map>
 #include <string>
 #include <fstream>
 #include <mutex>
@@ -34,21 +35,25 @@ class CsvWriter {
   bool OpenFile(const std::string &path, const std::string &header = "", bool trunc = false);
   void CloseFile() noexcept;
   template <typename T>
-  void WriteToCsv(const T &val, bool end_line = false) {
-    file_ << val;
-    if (end_line) {
-      file_ << kEndLine;
-      (void)file_.flush();
+  void WriteToCsv(const T &val, const std::string &file_path, bool end_line = false) {
+    if (auto iter = file_path_handler_map_.find(file_path); iter != file_path_handler_map_.end()) {
+      auto file_handler = iter->second;
+      file_handler << val;
+      if (end_line) {
+        file_handler << kEndLine;
+        (void)file_handler.flush();
+      } else {
+        file_handler << kSeparator;
+      }
     } else {
-      file_ << kSeparator;
+      MS_LOG(ERROR) << "File is not open for path: " << file_path;
     }
   }
 
  private:
   const std::string kSeparator = ",";
   const std::string kEndLine = "\n";
-  std::ofstream file_;
-  std::string file_path_str_ = "";
+  static std::map<std::string, std::ofstream> file_path_handler_map_;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_CSV_WRITER_H_
