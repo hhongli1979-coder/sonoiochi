@@ -31,6 +31,7 @@
 #include "tools/common/node_util.h"
 #include "tools/common/tensor_util.h"
 #include "tools/converter/quantizer/fse_decoder.h"
+#include "tools/converter/adapter/acl/mapper/tbe_op_def.h"
 #include "ops/fse_decode.h"
 #include "ops/op_name.h"
 #include "ops/cast.h"
@@ -737,9 +738,11 @@ int InsertQuantNodeManager::InsertAscendAntiQuantNode(const FuncGraphPtr &func_g
   // Insert cast node
   CNodePtr cast_cnode = nullptr;
   if (opt::CheckPrimitiveType(cnode, prim::kPrimGather)) {
-    cast_cnode = NewCastNode(func_graph, cnode, dst_dtype);
+    // cast_cnode = NewCastNode(func_graph, cnode, dst_dtype);
+    cast_cnode = NewAscendAntiQuantCNode(func_graph, cnode, dst_dtype);
   } else {
-    cast_cnode = NewCastNode(func_graph, input_node, dst_dtype);
+    // cast_cnode = NewCastNode(func_graph, input_node, dst_dtype);
+    cast_cnode = NewAscendAntiQuantCNode(func_graph, input_node, dst_dtype);
   }
   CHECK_NULL_RETURN(cast_cnode);
   ParameterPtr scales_node;
@@ -952,8 +955,37 @@ CNodePtr InsertQuantNodeManager::NewCastNode(const FuncGraphPtr &func_graph, con
   std::vector<AnfNodePtr> cast_op_inputs = {NewValueNode(prim), input_node, dtype_node};
   auto cast_cnode = func_graph->NewCNode(cast_op_inputs);
   cast_cnode->set_fullname_with_scope(input_node->fullname_with_scope() + "-Cast");
-  cast_cnode->set_abstract(input_node->abstract());
+  cast_cnode->set_abstract(input_node->abstract()->Clone());
+  auto ret = UpdateDataType(cast_cnode, TypeId(dst_type));
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << cast_cnode->fullname_with_scope() << " set dst_type " << dst_type << " failed.";
+    return nullptr;
+  }
   return cast_cnode;
+}
+
+CNodePtr InsertQuantNodeManager::NewAscendAntiQuantCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node,
+                                                         int dst_type) {
+  auto dst_prim = std::make_shared<acl::AscendAntiQuant>();
+  if (dst_prim == nullptr) {
+    return nullptr;
+  }
+  dst_prim->AddAttr("scale", MakeValue(1.0f));
+  dst_prim->AddAttr("offset", MakeValue(0.0f));
+  MS_LOG(INFO) << "dst_type:" << dst_type;
+  TypePtr type_ptr = TypeIdToType(TypeId(dst_type));
+  dst_prim->AddAttr(ops::kOutputDType, type_ptr);
+  std::vector<AnfNodePtr> cast_op_inputs = {NewValueNode(dst_prim), input_node};
+  auto anti_cnode = func_graph->NewCNode(cast_op_inputs);
+  anti_cnode->set_fullname_with_scope(input_node->fullname_with_scope() + "-AntiQuant");
+  anti_cnode->set_abstract(input_node->abstract()->Clone());
+  anti_cnode->abstract()->set_type(type_ptr);
+  auto ret = UpdateDataType(anti_cnode, TypeId(dst_type));
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << anti_cnode->fullname_with_scope() << " set dst_type " << dst_type << " failed.";
+    return nullptr;
+  }
+  return anti_cnode;
 }
 
 CNodePtr InsertQuantNodeManager::NewMulNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_1,
@@ -966,7 +998,7 @@ CNodePtr InsertQuantNodeManager::NewMulNode(const FuncGraphPtr &func_graph, cons
   std::vector<AnfNodePtr> op_inputs = {NewValueNode(prim), input_1, input_2};
   auto cnode = func_graph->NewCNode(op_inputs);
   cnode->set_fullname_with_scope(input_1->fullname_with_scope() + "-Mul");
-  cnode->set_abstract(input_1->abstract());
+  cnode->set_abstract(input_1->abstract()->Clone());
   return cnode;
 }
 
@@ -980,7 +1012,7 @@ CNodePtr InsertQuantNodeManager::NewAddNode(const FuncGraphPtr &func_graph, cons
   std::vector<AnfNodePtr> op_inputs = {NewValueNode(prim), input_1, input_2};
   auto cnode = func_graph->NewCNode(op_inputs);
   cnode->set_fullname_with_scope(input_1->fullname_with_scope() + "-Add");
-  cnode->set_abstract(input_1->abstract());
+  cnode->set_abstract(input_1->abstract()->Clone());
   return cnode;
 }
 
