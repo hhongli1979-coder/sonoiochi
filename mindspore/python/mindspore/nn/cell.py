@@ -937,7 +937,7 @@ class Cell(Cell_):
             self._dynamic_shape_inputs = convert_inputs_to_dynamic(*args)
 
         if self._dynamic_shape_inputs is None:
-            compile_args = self.auto_identify_dynamic_shape.auto_dynamic_generate_compile_args(args)
+            compile_args = self.auto_identify_dynamic_shape.auto_dynamic_generate_compile_args(args, False)
             _cell_graph_executor.compile(self, phase=self.phase,
                                          jit_config_dict=self._jit_config_dict, *compile_args, **kwargs)
         else:

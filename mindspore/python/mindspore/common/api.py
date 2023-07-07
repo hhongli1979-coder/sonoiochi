@@ -293,6 +293,7 @@ class _AutoIdentifyDynamicShape:
     """
     def __init__(self):
         self.all_shape_cache = {}
+        self.real_shape_compile_count = 0
 
 
     @staticmethod
@@ -348,70 +349,118 @@ class _AutoIdentifyDynamicShape:
 
 
     @staticmethod
-    def _is_all_input_shape_generalize(input_shape_tuple):
+    def _is_all_input_shape_generalize(input_shape_tuple, is_sink_mode):
         """check all input shapes need generalize"""
-        for elem in input_shape_tuple:
-            if not is_shape_unknown(elem.shape):
-                return False
+        if is_sink_mode:
+            for i in input_shape_tuple:
+                if i != -1:
+                    return False
+        else:
+            for elem in input_shape_tuple:
+                if not is_shape_unknown(elem.shape):
+                    return False
         return True
 
 
-    def auto_dynamic_generate_compile_args(self, args_list):
+    @staticmethod
+    def _generalize_shape(all_generalize_shape, is_sink_mode):
+        """generalize shape by compare with real shape cache."""
+        shape_dict = {}
+        for generalize_shapes in all_generalize_shape:
+            count = 0
+            for shapes in generalize_shapes:
+                if is_sink_mode:
+                    if shapes[0] == -1:
+                        count = count + 1
+                else:
+                    if is_shape_unknown(shapes.shape):
+                        count = count + 1
+
+            if not count in shape_dict:
+                shape_dict[count] = generalize_shapes
+
+        if shape_dict:
+            keys = list(shape_dict.keys())
+            keys.sort()
+            index = keys[0]
+            shape = shape_dict.get(index)
+            if shape:
+                logger.info(f'generalize shape is {shape}')
+                return True, shape
+
+        return False, None
+
+
+    def auto_dynamic_generate_compile_args(self, args_list, is_sink_mode):
         """generate compile args in auto dynamic shape"""
-        if not self._is_enable_auto_identify_shape(args_list):
+        if not self._is_enable_auto_identify_shape(args_list, is_sink_mode):
             return args_list
 
         args_len = len(args_list)
-        tensor_tuple = self.get_input_tensor_shape(args_list)
+        if is_sink_mode:
+            tensor_tuple = args_list
+        else:
+            tensor_tuple = self.get_input_tensor_shape(args_list)
+
         shape_cache_list = self.all_shape_cache.get(args_len)
         # step1: init real_shape_cache, part_generalize_shape_cache, all_generalize_shape_cache.
         if shape_cache_list is None:
             shape_cache_list = []
-            real_shape_cache = set()
-            real_shape_cache.add(tensor_tuple)
+            real_shape_cache = []
+            real_shape_cache.append(tensor_tuple)
             shape_cache_list.append(real_shape_cache)
-            part_generalize_shape_cache = set()
+            self.real_shape_compile_count = self.real_shape_compile_count + 1
+            part_generalize_shape_cache = []
             shape_cache_list.append(part_generalize_shape_cache)
-            all_generalize_shape_cache = set()
+            all_generalize_shape_cache = []
             shape_cache_list.append(all_generalize_shape_cache)
             self.all_shape_cache[args_len] = shape_cache_list
-            logger.info((f'The real shape cache is empty, add it into real_shape_cache.'))
+            logger.info((f'The real shape cache is empty, add it into real_shape_cache. sink mode = {is_sink_mode}'))
             return tensor_tuple
 
         # step2: find cache in real_shape_cache.
         real_shape_cache = shape_cache_list[0]
         is_real_shape_exist, real_shape_input = self._find_compile_args_in_shape_cache(real_shape_cache, tensor_tuple,
-                                                                                       "real")
+                                                                                       "real", is_sink_mode)
         if is_real_shape_exist and real_shape_input is not None:
             return real_shape_input
 
+        if not is_real_shape_exist and self.real_shape_compile_count == 1:
+            real_shape_cache.append(tensor_tuple)
+            self.real_shape_compile_count = self.real_shape_compile_count + 1
+            logger.info((f'Real shape dose not exist, but it is the {self.real_shape_compile_count} time appear real '
+                         'shape, it should be saved in real shape cache, do not need to generalize shape.'))
+            return tensor_tuple
+
+
         # step3: if can not find cache in real_shape_cache, then generate it
-        is_generalize_shape, compile_args = self._do_generalize_shape(real_shape_cache, tensor_tuple)
+        is_generalize_shape, compile_args = self._do_generalize_shape(real_shape_cache, tensor_tuple, is_sink_mode)
 
         # step4: if input type change or rank change, save shape into real_shape_cache and then return
         if not is_generalize_shape and compile_args is None:
-            real_shape_cache.add(tensor_tuple)
+            real_shape_cache.append(tensor_tuple)
             return tensor_tuple
 
         # step5: check whether all input tensor need generalize
         all_generalize_shape_cache = shape_cache_list[2]
-        if self._is_all_input_shape_generalize(compile_args):
+        if self._is_all_input_shape_generalize(compile_args, is_sink_mode):
             if not all_generalize_shape_cache:
-                all_generalize_shape_cache.add(compile_args)
-            logger.info((f'return all generalize shape cache.'))
+                all_generalize_shape_cache.append(compile_args)
+            logger.info((f'return all generalize shape.'))
             return compile_args
 
         # step6: find compile_args in part_generalize_shape_cache
         part_generalize_shape_cache = shape_cache_list[1]
         if not part_generalize_shape_cache:
-            part_generalize_shape_cache.add(compile_args)
+            part_generalize_shape_cache.append(compile_args)
         else:
             is_generalize_shape_exist, _ = self._find_compile_args_in_shape_cache(part_generalize_shape_cache,
-                                                                                  compile_args, "part generalize")
+                                                                                  compile_args, "part generalize",
+                                                                                  is_sink_mode)
             if not is_generalize_shape_exist:
                 logger.info((f'Can not find cache in part_generalize_shape_cache, add it into'
                              ' part_generalize_shape_cache.'))
-                part_generalize_shape_cache.add(compile_args)
+                part_generalize_shape_cache.append(compile_args)
 
         return compile_args
 
@@ -425,54 +474,78 @@ class _AutoIdentifyDynamicShape:
         return True
 
 
-    def _is_enable_auto_identify_shape(self, args_list):
+    def _is_enable_auto_identify_shape(self, args_list, is_sink_mode):
         """is enable auto identify shape"""
         enable_auto_identify = os.getenv('MS_AUTO_DYNAMIC_SHAPE_ENABLE')
         if not enable_auto_identify:
             enable_auto_identify = False
-        if ((enable_auto_identify is False or enable_auto_identify == "0")) or not self.check_input_args(args_list):
+
+        if enable_auto_identify is False or enable_auto_identify == "0":
             return False
+
+        if not is_sink_mode and not self.check_input_args(args_list):
+            return False
+
         return True
 
 
-    def _find_compile_args_in_shape_cache(self, shape_cache, compile_args, cache_type):
+    def _find_compile_args_in_shape_cache(self, shape_cache, compile_args, cache_type, is_sink_mode):
         """find compile args in real or part generalize shape cache"""
         is_exist = False
         for shapes in shape_cache:
-            is_exist = self._is_all_tensor_equal(compile_args, shapes)
+            if is_sink_mode:
+                is_exist = (compile_args == shapes)
+            else:
+                is_exist = self._is_all_tensor_equal(compile_args, shapes)
+
             if is_exist:
-                logger.info((f'Find cache in {cache_type} shape cache.'))
+                logger.info((f'Find cache in {cache_type} shape cache. sink mode={is_sink_mode}'))
                 return is_exist, shapes
-        logger.info((f'Can not find cache in {cache_type} shape cache.'))
+        logger.info((f'Can not find cache in {cache_type} shape cache. sink mode={is_sink_mode}'))
         return is_exist, None
 
 
-    def _do_generalize_shape(self, real_shape_cache, tensor_tuple):
+    def _do_generalize_shape(self, real_shape_cache, tensor_tuple, is_sink_mode):
         """do generalize shape"""
-        is_generalize_shape = False
-        for real_shape in real_shape_cache:
+        all_generalize_shape = []
+        for j, real_shape in enumerate(real_shape_cache):
             generalize_shape = []
             for i, elem in enumerate(real_shape):
-                if len(elem.shape) != len(tensor_tuple[i].shape) or elem.dtype != tensor_tuple[i].dtype:
-                    generalize_shape.clear()
-                    break
-                if (not is_shape_unknown(elem.shape)) and self._is_tensor_equal(tensor_tuple[i], elem):
-                    generalize_shape.append(tensor_tuple[i])
+                if is_sink_mode:
+                    if len(elem) != len(tensor_tuple[i]):
+                        generalize_shape.clear()
+                        break
+                    if tensor_tuple[i] == elem:
+                        generalize_shape.append(tensor_tuple[i])
+                    else:
+                        shape_value = []
+                        for _ in range(len(elem)):
+                            shape_value.append(-1)
+                        generalize_shape.append(shape_value)
+                        logger.info((f'In sink mode scene, in the cache[{j}], the {i}th input tensor shape is '
+                                     f'{tensor_tuple[i]}, in real cache shape is {elem}, the {i}th input shape '
+                                     f'dose not equal, need generalize to {shape_value}.'))
                 else:
-                    shape_value = []
-                    for _ in range(len(elem.shape)):
-                        shape_value.append(-1)
-                    shape_tuple = tuple(shape_value)
-                    generalize_shape.append(PythonTensor(Tensor(shape=shape_tuple, dtype=tensor_tuple[i].dtype)))
-                    logger.info((f'The {i} input tensor shape is {tensor_tuple[i].shape}, type is '
-                                 f'{tensor_tuple[i].dtype}; in real cache shape is {elem.shape}, type is '
-                                 f'{elem.dtype}, the {i} input shape not equal, may generalize to {shape_tuple}.'))
+                    if len(elem.shape) != len(tensor_tuple[i].shape) or elem.dtype != tensor_tuple[i].dtype:
+                        generalize_shape.clear()
+                        break
+                    if (not is_shape_unknown(elem.shape)) and self._is_tensor_equal(tensor_tuple[i], elem):
+                        generalize_shape.append(tensor_tuple[i])
+                    else:
+                        shape_value = []
+                        for _ in range(len(elem.shape)):
+                            shape_value.append(-1)
+                        shape_tuple = tuple(shape_value)
+                        generalize_shape.append(PythonTensor(Tensor(shape=shape_tuple, dtype=tensor_tuple[i].dtype)))
+                        logger.info((f'In not sink mode scene, in the cache[{j}], the {i}th input tensor shape is '
+                                     f'{tensor_tuple[i].shape}, type is {tensor_tuple[i].dtype}; '
+                                     f'in real cache shape is {elem.shape}, type is {elem.dtype}, the {i}th input '
+                                     f'shape dose not equal, need generalize to {shape_tuple}.'))
 
             if len(generalize_shape) == len(real_shape):
-                is_generalize_shape = True
-                return is_generalize_shape, tuple(generalize_shape)
+                all_generalize_shape.append(generalize_shape)
 
-        return is_generalize_shape, None
+        return self._generalize_shape(all_generalize_shape, is_sink_mode)
 
 
 class _MindsporeFunctionExecutor:
@@ -675,7 +748,7 @@ class _MindsporeFunctionExecutor:
                 if not verify_inputs_signature(self.input_signature, args_list):
                     raise ValueError("The input args is incompatible with the args in `input_signature`!")
         else:
-            compile_args = self.auto_identify_dynamic_shape.auto_dynamic_generate_compile_args(args_list)
+            compile_args = self.auto_identify_dynamic_shape.auto_dynamic_generate_compile_args(args_list, False)
         return compile_args
 
     def _generate_run_args(self, args_list, kwargs):
