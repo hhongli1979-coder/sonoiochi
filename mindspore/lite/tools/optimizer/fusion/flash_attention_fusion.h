@@ -47,7 +47,7 @@ class FlashAttentionFusion : public LitePatternProcessPass {
   mutable VarPtr input_0_batchmm_qk_ = nullptr;
   mutable VarPtr input_1_batchmm_qk_ = nullptr;
   mutable VarPtr input_1_batchmm_sv_ = nullptr;
-  mutable VarPtr input_0_mul_ = nullptr;
+  mutable VarPtr input_0_add_ = nullptr;
   mutable bool has_add_cast_ = false;
 };
 }  // namespace opt
