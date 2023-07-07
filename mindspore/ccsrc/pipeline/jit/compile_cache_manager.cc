@@ -29,6 +29,7 @@
 #include "include/common/utils/utils.h"
 #include "frontend/parallel/step_parallel.h"
 #include "mindspore/core/utils/file_utils.h"
+#include "include/common/visible.h"
 
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/cluster/cluster_context.h"
@@ -225,6 +226,19 @@ bool ExportDepFilesHash(const std::string &compile_cache_dep_files_hash) {
   return true;
 }
 
+bool ExportSharedName(const string &shared_name) {
+  const string &queue_name_cached_file_path = GetQueueNameCachePath();
+  std::ofstream fout(queue_name_cached_file_path);
+  if (!fout) {
+    MS_LOG(WARNING) << "Open the queue name cached file " << queue_name_cached_file_path << " failed."
+                    << ErrnoToString(errno);
+    return false;
+  }
+  fout << shared_name;
+  fout.close();
+  return true;
+}
+
 bool CreateParallelGroupsByCkptFile() {
   static const std::string group_ckpt_save_path = GetGroupCkptSavePath();
   auto realpath = Common::CreatePrefixPath(group_ckpt_save_path, true);
@@ -243,9 +257,34 @@ bool CreateParallelGroupsByCkptFile() {
 }
 }  // namespace
 
+const std::string GetQueueNameCachePath() {
+  std::string queue_name_cache_path = GetGraphCacheDir() + "/" + GetRole() + kQueueNameCacheFileName;
+  return queue_name_cache_path;
+}
+
+std::string GetSharedName(const FuncGraphPtr &fg) {
+  auto cnodes = fg->GetOrderedCnodes();
+  std::string cached_queue_name("");
+  for (const auto &cnode : cnodes) {
+    auto prim = GetValuePtr<Primitive>(cnode->input(0));
+    if (prim != nullptr && prim->HasAttr("shared_name")) {
+      StringImmPtr queue_name_ptr = std::dynamic_pointer_cast<StringImm>(prim->GetAttr("shared_name"));
+      cached_queue_name = queue_name_ptr->value();
+      break;
+    }
+  }
+  return cached_queue_name;
+}
+
 void CompileCacheManager::CacheFuncGraph(const FuncGraphPtr &fg, const FuncGraphPtr &layout_fg) {
   if (fg == nullptr) {
     MS_LOG(ERROR) << "The func_graph to be cached is null.";
+    return;
+  }
+
+  std::string shared_name = GetSharedName(fg);
+  if (!ExportSharedName(shared_name)) {
+    MS_LOG(ERROR) << "Failed to cache shared_name: " << shared_name;
     return;
   }
 
