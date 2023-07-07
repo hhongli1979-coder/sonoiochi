@@ -322,33 +322,9 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
           )
 endif()
 
-
-file(GLOB CXX_API_EXPRESSION
-  ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/expression/*.cc
-  )
-
-file(GLOB EXPRESSION_OPS
-  ${CMAKE_CURRENT_SOURCE_DIR}/expression/ops/*.cc
-  )
-
-set(EXPRESSION_SRC
-    ${CXX_API_EXPRESSION}
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/export.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/expr.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/import.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/net.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/node.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/ops.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/ops_utils.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/param.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/sequential.cc
-    ${EXPRESSION_OPS}
-  )
-
 set(TRAIN_SRC
         ${API_TRAIN_SRC}
         ${TRAIN_SRC_WITH_MD}
-        ${EXPRESSION_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/common/quant_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/metrics/accuracy.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/train/model_build.cc
@@ -434,14 +410,21 @@ endif()
 
 if(MSVC)
     set(LITE_SRC ${LITE_SRC}
-    ${EXPRESSION_SRC}
     ${CMAKE_CURRENT_SOURCE_DIR}/common/storage.cc)
 endif()
 
 add_subdirectory(litert/kernel/cpu)
 
+if(SUPPORT_TRAIN OR MSVC)
+    add_subdirectory(expression)
+    add_subdirectory(litert/cxx_api/expression)
+endif()
+
 add_library(lite_src_mid OBJECT ${LITE_SRC})
-add_dependencies(lite_src_mid fbs_src)
+add_dependencies(lite_src_mid fbs_src fbs_inner_src)
+if(MSVC)
+    add_dependencies(lite_src_mid expression_mid cxx_api_expression_mid)
+endif()
 
 if(MSLITE_ENABLE_ACL)
     include_directories(${TOP_DIR}/graphengine/910/inc/external)
@@ -503,6 +486,9 @@ if(MSVC)
     set_target_properties(mindspore-lite PROPERTIES IMPORT_PREFIX lib)
     set_target_properties(mindspore-lite PROPERTIES IMPORT_SUFFIX .dll.lib)
     set_target_properties(mindspore-lite_static PROPERTIES PREFIX lib)
+
+    target_link_libraries(mindspore-lite expression_mid cxx_api_expression_mid)
+    target_link_libraries(mindspore-lite_static expression_mid cxx_api_expression_mid)
 endif()
 
 # if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
@@ -566,10 +552,12 @@ endif()
 if(SUPPORT_TRAIN)
   add_library(lite_train_src_mid OBJECT ${TRAIN_SRC})
   add_dependencies(lite_train_src_mid fbs_src fbs_inner_src)
+  add_dependencies(lite_train_src_mid expression_mid cxx_api_expression_mid)
 
   add_library(mindspore-lite-train SHARED $<TARGET_OBJECTS:lite_train_src_mid>)
   set_target_properties(mindspore-lite-train PROPERTIES OUTPUT_NAME "mindspore-lite-train")
   set_target_properties(mindspore-lite-train PROPERTIES CLEAN_DIRECT_OUTPUT 1)
+  target_link_libraries(mindspore-lite-train expression_mid cxx_api_expression_mid)
   if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
       target_link_libraries(mindspore-lite-train minddata-lite mindspore-lite)
   else()
@@ -579,6 +567,7 @@ if(SUPPORT_TRAIN)
   add_library(mindspore-lite-train_static STATIC $<TARGET_OBJECTS:lite_train_src_mid>)
   set_target_properties(mindspore-lite-train_static PROPERTIES OUTPUT_NAME "mindspore-lite-train")
   set_target_properties(mindspore-lite-train_static PROPERTIES CLEAN_DIRECT_OUTPUT 1)
+  target_link_libraries(mindspore-lite-train_static expression_mid cxx_api_expression_mid)
   if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
       target_link_libraries(mindspore-lite-train_static minddata-lite mindspore-lite)
   else()
