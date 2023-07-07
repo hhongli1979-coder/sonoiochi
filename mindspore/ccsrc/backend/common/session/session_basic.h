@@ -169,6 +169,16 @@ class BACKEND_EXPORT SessionBasic : public KernelGraphMgr, public std::enable_sh
   void GetForwardOpOutputRefCount(const KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs,
                                   std::map<std::string, size_t> *forward_op_output_tensor_id,
                                   const std::map<AnfNodePtr, size_t> &parameter_index) const;
+
+  void CalculateCommonOpRefCount(const AnfNodePtr &input, const std::vector<tensor::TensorPtr> &inputs,
+                                 std::map<std::string, size_t> *forward_op_output_tensor_id,
+                                 const std::map<AnfNodePtr, size_t> &parameter_index) const;
+
+  void CalculateBpropCutRefCount(const AnfNodePtr &node, const std::vector<tensor::TensorPtr> &inputs,
+                                 std::map<std::string, size_t> *forward_op_output_tensor_id,
+                                 const std::map<AnfNodePtr, size_t> &parameter_index) const;
+  void CaculateBpropCutRefCountofValue(const ValuePtr &value,
+                                       std::map<std::string, size_t> *forward_op_output_tensor_id) const;
   void ReleaseForwardOpOutput(const std::vector<tensor::TensorPtr> &input_tensors,
                               std::map<std::string, size_t> *forward_op_output_tensor_id) const;
   void HandleOpInputs(const std::set<KernelWithIndex> &input_kernel, std::map<KernelWithIndex, size_t> *ref_count,

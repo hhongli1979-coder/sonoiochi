@@ -604,32 +604,89 @@ void SessionBasic::GetForwardOpOutputRefCount(const KernelGraph *graph, const st
   for (const auto &kernel : graph->execution_order()) {
     MS_EXCEPTION_IF_NULL(kernel);
     const auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(kernel);
+    const auto &prim_name = common::AnfAlgo::GetCNodeName(kernel);
     for (size_t i = 1; i <= input_tensor_num; ++i) {
       const auto &input = kernel->input(i);
-      auto kernel_with_index = common::AnfAlgo::VisitKernel(input, 0);
-      auto real_input = kernel_with_index.first;
-      MS_EXCEPTION_IF_NULL(real_input);
-      if (real_input->isa<ValueNode>()) {
-        const auto &tensor = GetValueNodeOutputTensor(real_input, kernel_with_index.second);
-        if (tensor == nullptr) {
-          continue;
-        }
-        if (tensor->is_forward_output()) {
-          (*forward_op_output_tensor_id)[tensor->id()] += 1;
-        }
-      } else if (real_input->isa<Parameter>()) {
-        // Forward op output use as sens, so need add reference
-        auto iter = parameter_index.find(real_input);
-        if (iter != parameter_index.end()) {
-          auto tensor = inputs[iter->second];
-          if (tensor->is_forward_output()) {
-            (*forward_op_output_tensor_id)[tensor->id()] += 1;
-          }
-        }
+      if (prim_name != kBpropCutOpName) {
+        CalculateCommonOpRefCount(input, inputs, forward_op_output_tensor_id, parameter_index);
+      } else {
+        CalculateBpropCutRefCount(input, inputs, forward_op_output_tensor_id, parameter_index);
       }
     }
   }
   MS_LOG(DEBUG) << "Forward op output tensor in bprop graph size " << forward_op_output_tensor_id->size();
+}
+
+void SessionBasic::CalculateCommonOpRefCount(const AnfNodePtr &input, const std::vector<tensor::TensorPtr> &inputs,
+                                             std::map<std::string, size_t> *forward_op_output_tensor_id,
+                                             const std::map<AnfNodePtr, size_t> &parameter_index) const {
+  auto kernel_with_index = common::AnfAlgo::VisitKernel(input, 0);
+  auto real_input = kernel_with_index.first;
+  MS_EXCEPTION_IF_NULL(real_input);
+  if (real_input->isa<ValueNode>()) {
+    const auto &tensor = GetValueNodeOutputTensor(real_input, kernel_with_index.second);
+    if (tensor == nullptr) {
+      return;
+    }
+    if (tensor->is_forward_output()) {
+      (*forward_op_output_tensor_id)[tensor->id()] += 1;
+    }
+  } else if (real_input->isa<Parameter>()) {
+    // Forward op output use as sens, so need add reference
+    auto iter = parameter_index.find(real_input);
+    if (iter != parameter_index.end()) {
+      auto tensor = inputs[iter->second];
+      if (tensor->is_forward_output()) {
+        (*forward_op_output_tensor_id)[tensor->id()] += 1;
+      }
+    }
+  }
+}
+
+void SessionBasic::CalculateBpropCutRefCount(const AnfNodePtr &node, const std::vector<tensor::TensorPtr> &inputs,
+                                             std::map<std::string, size_t> *forward_op_output_tensor_id,
+                                             const std::map<AnfNodePtr, size_t> &parameter_index) const {
+  if (!IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
+    auto kernel_with_index = common::AnfAlgo::VisitKernel(node, 0);
+    const auto &real_input = kernel_with_index.first;
+    if (real_input->isa<ValueNode>()) {
+      auto value_node = node->cast<ValueNodePtr>();
+      MS_EXCEPTION_IF_NULL(value_node);
+      auto value = GetValueNode(value_node);
+      (void)CaculateBpropCutRefCountofValue(value, forward_op_output_tensor_id);
+    } else if (real_input->isa<Parameter>()) {
+      // Forward op output use as sens, so need add reference
+      auto iter = parameter_index.find(real_input);
+      if (iter != parameter_index.end()) {
+        auto tensor = inputs[iter->second];
+        if (tensor->is_forward_output()) {
+          (*forward_op_output_tensor_id)[tensor->id()] += 1;
+        }
+      }
+    }
+    return;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  for (size_t i = 1; i < cnode->inputs().size(); ++i) {
+    auto input = cnode->input(i);
+    CalculateBpropCutRefCount(input, inputs, forward_op_output_tensor_id, parameter_index);
+  }
+}
+
+void SessionBasic::CaculateBpropCutRefCountofValue(const ValuePtr &value,
+                                                   std::map<std::string, size_t> *forward_op_output_tensor_id) const {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<Tensor>()) {
+    auto tensor = value->cast<tensor::TensorPtr>();
+    if (tensor->is_forward_output()) {
+      (*forward_op_output_tensor_id)[tensor->id()] += 1;
+    }
+  } else if (value->isa<ValueSequence>()) {
+    auto val_seq = value->cast<ValueSequencePtr>();
+    for (const auto &val : val_seq->value()) {
+      (void)CaculateBpropCutRefCountofValue(val, forward_op_output_tensor_id);
+    }
+  }
 }
 
 void SessionBasic::ReleaseForwardOpOutput(const std::vector<tensor::TensorPtr> &input_tensors,
