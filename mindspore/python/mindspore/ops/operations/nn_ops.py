@@ -1444,20 +1444,21 @@ class Conv2D(Primitive):
             the kernel. A tuple of 2 ints means the first value is for the height and the other is for the
             width of the kernel.
         mode (int): Modes for different convolutions. The value is currently not used. Default: ``1`` .
-        pad_mode (str): Specifies padding mode. The optional values are
-            ``"same"`` , ``"valid"`` and ``"pad"`` . Default: ``"valid"`` .
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
 
-            - ``"same"``: Adopts the way of completion. The height and width of the output will be equal to
-              the input `x` divided by stride. The padding will be evenly calculated in top and bottom,
-              left and right possiblily.
-              Otherwise, the last extra padding will be calculated from the bottom and the right side.
+            - same: Pad the input around its edges so that the shape of input and output
+              are the same(if `stride` = 1).
+              The amount of padding to is calculated by the operator internally, if it's an
+              odd value, the excess amount goes to the right/bottom side.
               If this mode is set, `pad` must be 0.
+            - valid: No padding is applied to the input, and the output returns the maximum
+              possible height and width. Extra pixels that could not complete a full stride will
+              be discarded. If this mode is set, `pad` must be 0.
+            - pad: Pad the input with a specified amount. In this mode, the amount of padding
+              in the height and width directions is determined by the `pad` parameter.
+              If this mode is set, `pad` must be greater than or equal to 0.
 
-            - ``"valid"``: Adopts the way of discarding. The possible largest height and width of output will be
-              returned without padding. Extra pixels will be discarded. If this mode is set, `pad` must be 0.
-
-            - ``"pad"``: Implicit paddings on both sides of the input `x`. The number of `pad` will be padded to the
-              input Tensor borders. `pad` must be greater than or equal to 0.
         pad (Union(int, tuple[int])): Implicit paddings on both sides of the input `x`. If `pad` is one integer,
                     the paddings of top, bottom, left and right are the same, equal to pad. If `pad` is a tuple
                     with four integers, the paddings of top, bottom, left and right will be equal to pad[0],
@@ -1818,16 +1819,17 @@ class MaxPool(_Pool):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             not only the height of movement but also the width of movement, or a tuple of two int numbers that
             represent height and width of movement respectively. Default: ``1`` .
-        pad_mode (str): The optional value of pad mode is ``"same"`` or ``"valid"`` .
-            Default: ``"valid"`` .
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` or ``"valid"`` . Default: ``"valid"`` .
 
-            - ``"same"``: Adopts the way of completion. The height and width of the output will be the same
-              as the input. The total number of padding will be calculated in horizontal and vertical
-              directions and evenly distributed to top, bottom, left and right if possible.
-              Otherwise, the last extra padding will be done from the bottom and the right side.
+            - same: Pad the input around its edges so that the shape of input and output
+              are the same(if `stride` = 1).
+              The amount of padding to is calculated by the operator internally, if it's an
+              odd value, the excess amount goes to the right/bottom side.
+            - valid: No padding is applied to the input, and the output returns the maximum
+              possible height and width. Extra pixels that could not complete a full stride will
+              be discarded.
 
-            - ``"valid"``: Adopts the way of discarding. The possible largest height and width of output
-              will be returned without padding. Extra pixels will be discarded.
         data_format (str) : The optional value for data format, is ``'NHWC'`` or ``'NCHW'`` .
             Default: ``'NCHW'`` .
 
@@ -1891,16 +1893,17 @@ class MaxPoolV1(Primitive):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an integer that represents
             the height and width of movement are both strides, or a tuple of two integers that
             represent height and width of movement, respectively. Default: ``1`` .
-        pad_mode (str): The optional value for pad mode, is ``"same"`` or ``"valid"`` .
-            Default: ``"valid"`` .
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` or ``"valid"`` . Default: ``"valid"`` .
 
-            - ``"same"``: Adopts the way of completion. The height and width of the output will be the same
-              as the input. The number of padding will be calculated in horizontal and vertical
-              directions, and evenly distributed to top and bottom, left and right if possible.
-              Otherwise, the extra padding will be done from the bottom and the right side.
+            - same: Pad the input around its edges so that the shape of input and output
+              are the same(if `stride` = 1).
+              The amount of padding to is calculated by the operator internally, if it's an
+              odd value, the excess amount goes to the right/bottom side.
+            - valid: No padding is applied to the input, and the output returns the maximum
+              possible height and width. Extra pixels that could not complete a full stride will
+              be discarded.
 
-            - ``"valid"``: Adopts the way of discarding. The possible largest height and width of the
-              output will be returned without padding. Extra pixels will be discarded.
         data_format (str) : The optional value for data format, is ``'NCHW'`` or ``'NHWC'`` .
             Default: ``'NCHW'`` .
 
@@ -2030,19 +2033,20 @@ class MaxPool3D(Primitive):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             not only the depth, height of movement but also the width of movement,, or a tuple of three int numbers that
             represent depth, height and width of movement respectively. Default: ``1`` .
-        pad_mode (str): The optional value of pad mode is ``"SAME"`` , ``"VALID"`` or ``"PAD"`` .
-            Default: ``"VALID"`` .
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"SAME"`` , ``"VALID"`` or ``"PAD"`` . Default: ``"VALID"`` .
 
-            - ``"SAME"``: Adopts the way of completion. The height and width of the output will be the same
-              as the input. The total number of padding will be calculated in horizontal and vertical
-              directions and evenly distributed to top, bottom, left and right if possible.
-              Otherwise, the last extra padding will be done from the bottom and the right side.
-
-            - ``"VALID"``: Adopts the way of discarding. The possible largest height and width of output
-              will be returned without padding. Extra pixels will be discarded.
-
-            - ``"PAD"``: Implicit paddings on both sides of the input in depth, height and width. The number of
-              ``"PAD"`` will be padded to the input Tensor borders. "pad_list" must be greater than or equal to 0.
+            - SAME: Pad the input around its depth/height/width dimension so that the shape of input and output
+              are the same(if `stride` = 1).
+              The amount of padding to is calculated by the operator internally, if it's an
+              odd value, the excess amount goes to the front/right/bottom side.
+              If this mode is set, `pad_list` must be 0.
+            - VALID: No padding is applied to the input, and the output returns the maximum
+              possible depth, height and width. Extra pixels that could not complete a full stride will
+              be discarded. If this mode is set, `pad_list` must be 0.
+            - PAD: Pad the input with a specified amount. In this mode, the amount of padding
+              in the depth, height and width dimension is determined by the `pad_list` parameter.
+              If this mode is set, `pad_list` must be greater than or equal to 0.
 
         pad_list (Union(int, tuple[int])): The pad value to be filled. Default: ``0`` . If `pad` is an integer, the
             paddings of head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of six
@@ -2351,14 +2355,17 @@ class AvgPool(Primitive):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the height and width of movement are both strides, or a tuple of two int numbers that
             represent height and width of movement respectively. Default: ``1`` .
-        pad_mode (str, optional): The optional value for pad mode, is ``'same'`` or ``'valid'`` .
-            Default: ``'valid'`` .
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` or ``"valid"`` . Default: ``"valid"`` .
 
-            - ``'same'``: The height and width of the output are the same as the input divided by 'strides'
-              and rounded up.
+            - same: Pad the input around its edges so that the shape of input and output
+              are the same(if `stride` = 1).
+              The amount of padding to is calculated by the operator internally, if it's an
+              odd value, the excess amount goes to the right/bottom side.
+            - valid: No padding is applied to the input, and the output returns the maximum
+              possible height and width. Extra pixels that could not complete a full stride will
+              be discarded.
 
-            - ``'valid'``: Returns the output of the valid calculation without filling. Redundant pixels that
-              do not satisfy the calculation will be discarded.
         data_format (str, optional): The format of input and output data. It should be ``'NHWC'`` or ``'NCHW'`` .
             Default: ``'NCHW'`` .
 
@@ -2455,16 +2462,17 @@ class AvgPoolV1(Primitive):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an integer that represents
             the height and width of movement are both strides, or a tuple of two integers that
             represent height and width of movement, respectively. Default: ``1`` .
-        pad_mode (str): The optional value for pad mode, should be one of ``"same"`` or ``"valid"`` .
-            Default: ``"valid"`` .
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` or ``"valid"`` . Default: ``"valid"`` .
 
-            - ``"same"``: Adopts the way of completion. The height and width of output will be the same as
-              the input. The total number of padding will be calculated horizontally and vertically,
-              and evenly distributed to top and bottom, left and right if possible.
-              Otherwise, the last extra padding will be done from bottom and right.
+            - same: Pad the input around its edges so that the shape of input and output
+              are the same(if `stride` = 1).
+              The amount of padding to is calculated by the operator internally, if it's an
+              odd value, the excess amount goes to the right/bottom side.
+            - valid: No padding is applied to the input, and the output returns the maximum
+              possible height and width. Extra pixels that could not complete a full stride will
+              be discarded.
 
-            - ``"valid"``: Adopts the way of discarding. The largest possible height and width of output
-              will be returned without padding. Extra pixels will be discarded.
         data_format (str): The format of input and output data. Should be ``'NHWC'`` or ``'NCHW'`` .
             Default: ``'NCHW'`` .
 
@@ -2712,8 +2720,21 @@ class Conv2DTranspose(Conv2DBackpropInput):
     Args:
         out_channel (int): The dimensionality of the output space.
         kernel_size (Union[int, tuple[int]]): The size of the convolution window.
-        pad_mode (str): Modes to fill padding. It could be ``"valid"`` , ``"same"`` , or ``"pad"`` .
-            Default: ``"valid"`` .
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
+
+            - same: Pad the input around its edges so that the shape of input and output
+              are the same(if `stride` = 1).
+              The amount of padding to is calculated by the operator internally, if it's an
+              odd value, the excess amount goes to the right/bottom side.
+              If this mode is set, `pad` must be 0.
+            - valid: No padding is applied to the input, and the output returns the maximum
+              possible height and width. Extra pixels that could not complete a full stride will
+              be discarded. If this mode is set, `pad` must be 0.
+            - pad: Pad the input with a specified amount. In this mode, the amount of padding
+              in the height and width directions is determined by the `pad` parameter.
+              If this mode is set, `pad` must be greater than or equal to 0.
+
             Please refer to :class:`mindspore.nn.Conv2dTranspose` for more specifications about `pad_mode`.
         pad (Union[int, tuple[int]]): The pad value to be filled. Default: ``0`` . If `pad` is an integer, the paddings
                     of top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of four integers,
@@ -7933,21 +7954,21 @@ class AvgPool3D(Primitive):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the depth, height and width of movement are both strides, or a tuple of three int numbers that
             represent depth, height and width of movement respectively. Default: ``1`` .
-        pad_mode (str): The optional value for pad mode, is ``"same"`` , ``"valid"`` , ``"pad"`` .
-            Default: ``"valid"`` .
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
 
-            - ``"same"``: Adopts the way of completion. The depth, height and width of the output will be the same
-              as the input. The total number of padding will be calculated in depth, horizontal and vertical
-              directions and evenly distributed to head and tail, top and bottom, left and right if possible.
-              Otherwise, the last extra padding will be done from the tail, bottom and the right side.
+            - same: Pad the input around its depth/height/width dimension so that the shape of input and output
+              are the same(if `stride` = 1).
+              The amount of padding to is calculated by the operator internally, if it's an
+              odd value, the excess amount goes to the front/right/bottom side.
               If this mode is set, `pad` must be 0.
+            - valid: No padding is applied to the input, and the output returns the maximum
+              possible depth, height and width. Extra pixels that could not complete a full stride will
+              be discarded. If this mode is set, `pad` must be 0.
+            - pad: Pad the input with a specified amount. In this mode, the amount of padding
+              in the depth, height and width dimension is determined by the `pad` parameter.
+              If this mode is set, `pad` must be greater than or equal to 0.
 
-            - ``"valid"``: Adopts the way of discarding. The possible largest depth, height and width of output
-              will be returned without padding. Extra pixels will be discarded. If this mode is set, `pad`
-              must be 0.
-
-            - pad: Implicit paddings on both sides of the input in depth, height, width. The number of `pad` will
-              be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
         pad (Union(int, tuple[int], list[int])): The pad value to be filled. Default: ``0`` . If `pad` is an integer,
             the paddings of head, tail, top, bottom, left and right are the same, equal to pad.
             If `pad` is a tuple of six integers, the padding of head, tail, top, bottom, left and right equal to
@@ -8070,21 +8091,20 @@ class Conv3D(Primitive):
         stride (Union[int, tuple[int]], optional): The distance of kernel moving, it can be an int number
             that represents the depth, height and width of movement or a tuple of three int numbers that
             represent depth, height and width movement respectively. Default: ``1`` .
-        pad_mode (str, optional): Specifies padding mode. The optional values are
-            ``"same"`` , ``"valid"`` and ``"pad"`` . Default: ``"valid"`` .
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
 
-            - ``"same"``: Adopts the way of completion. The depth, height and width of the output will be equal to
-              the input `x` divided by stride. The padding will be evenly calculated in head and tail, top and bottom,
-              left and right directions possiblily.
-              Otherwise, the last extra padding will be calculated from the tail, bottom and the right side.
+            - same: Pad the input around its depth/height/width dimension so that the shape of input and output
+              are the same(if `stride` = 1).
+              The amount of padding to is calculated by the operator internally, if it's an
+              odd value, the excess amount goes to the front/right/bottom side.
               If this mode is set, `pad` must be 0.
-
-            - ``"valid"``: Adopts the way of discarding. The possible largest depth, height and width of output
-              will be returned without padding. Extra pixels will be discarded. If this mode is set, `pad`
-              must be 0.
-
-            - ``"pad"``: Implicit paddings on both sides of the input in depth, height and width. The number of `pad`
-              will be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
+            - valid: No padding is applied to the input, and the output returns the maximum
+              possible depth, height and width. Extra pixels that could not complete a full stride will
+              be discarded. If this mode is set, `pad` must be 0.
+            - pad: Pad the input with a specified amount. In this mode, the amount of padding
+              in the depth, height and width dimension is determined by the `pad` parameter.
+              If this mode is set, `pad` must be greater than or equal to 0.
 
         pad (Union(int, tuple[int]), optional): The pad value to be filled. Default: ``0`` .
             If `pad` is an integer, the paddings
@@ -8243,8 +8263,21 @@ class Conv3DBackpropInput(Primitive):
         out_channel (int): The dimension of the output.
         kernel_size (Union[int, tuple[int]]): The kernel size of the 3D convolution.
         mode (int): Modes for different convolutions. Not currently used.
-        pad_mode (str): Modes to fill padding. It could be ``"valid"`` , ``"same"`` , or ``"pad"`` .
-                    Default: ``"valid"`` .
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
+
+            - same: Pad the input around its depth/height/width dimension so that the shape of input and output
+              are the same(if `stride` = 1).
+              The amount of padding to is calculated by the operator internally, if it's an
+              odd value, the excess amount goes to the front/right/bottom side.
+              If this mode is set, `pad` must be 0.
+            - valid: No padding is applied to the input, and the output returns the maximum
+              possible depth, height and width. Extra pixels that could not complete a full stride will
+              be discarded. If this mode is set, `pad` must be 0.
+            - pad: Pad the input with a specified amount. In this mode, the amount of padding
+              in the depth, height and width dimension is determined by the `pad` parameter.
+              If this mode is set, `pad` must be greater than or equal to 0.
+
         pad (Union(int, tuple[int])): The pad value to be filled. Default: ``0`` . If `pad` is an integer, the
                     paddings of head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a
                     tuple of four integers, the padding of head, tail, top, bottom, left and right equal to pad[0],
@@ -8629,21 +8662,20 @@ class Conv3DTranspose(Primitive):
             A tuple of 3 ints means the first value is for the depth, the second value is for the height and the
             other is for the width of the kernel.
         mode (int): Modes for different convolutions. Default is ``1`` . It is currently not used.
-        pad_mode (str): Specifies padding mode. The optional values are
-            ``"same"`` , ``"valid"`` , ``"pad"`` . Default: ``"valid"`` .
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
 
-            - ``"same"``: Adopts the way of completion. The depth, height and width of the output will be equal to
-              the input `x` divided by stride. The padding will be evenly calculated in head and tail, top and bottom,
-              left and right directions possiblily.
-              Otherwise, the last extra padding will be calculated from the tail, bottom and the right side.
+            - same: Pad the input around its depth/height/width dimension so that the shape of input and output
+              are the same(if `stride` = 1).
+              The amount of padding to is calculated by the operator internally, if it's an
+              odd value, the excess amount goes to the front/right/bottom side.
               If this mode is set, `pad` must be 0.
-
-            - ``"valid"``: Adopts the way of discarding. The possible largest depth, height and width of output
-              will be returned without padding. Extra pixels will be discarded. If this mode is set, `pad`
-              and `output_padding` must be 0.
-
-            - ``"pad"``: Implicit paddings on both sides of the input in depth, height and width. The number of `pad`
-              will be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
+            - valid: No padding is applied to the input, and the output returns the maximum
+              possible depth, height and width. Extra pixels that could not complete a full stride will
+              be discarded. If this mode is set, `pad` must be 0.
+            - pad: Pad the input with a specified amount. In this mode, the amount of padding
+              in the depth, height and width dimension is determined by the `pad` parameter.
+              If this mode is set, `pad` must be greater than or equal to 0.
 
         pad (Union(int, tuple[int])): The pad value to be filled. Default: ``0`` . If `pad` is an integer, the paddings
              of head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of six integers,
@@ -8812,14 +8844,17 @@ class Dilation2D(Primitive):
                                       each sampling location. Its value must be greater or equal to 1 and bounded by
                                       the height and width of the input `x`.
 
-        pad_mode (str, optional): Specifies padding mode. The optional values are
-            ``"same"`` , ``"valid"`` . Default: ``"same"`` . Both upper and lower case are supported.
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` or ``"valid"`` . Default: ``"valid"`` .
 
-            - ``"same"``: Adopts the way of completion. The height and width of the output will be the same as
-              the input `x`.
+            - same: Pad the input around its edges so that the shape of input and output
+              are the same(if `stride` = 1).
+              The amount of padding to is calculated by the operator internally, if it's an
+              odd value, the excess amount goes to the right/bottom side.
+            - valid: No padding is applied to the input, and the output returns the maximum
+              possible height and width. Extra pixels that could not complete a full stride will
+              be discarded.
 
-            - ``"valid"``: Adopts the way of discarding. The possible largest height and width of output will be
-              returned without padding. Extra pixels will be discarded.
         data_format (str, optional): The value for data format, only ``'NCHW'`` is supported at present.
             Default: ``"NCHW"`` .
 
