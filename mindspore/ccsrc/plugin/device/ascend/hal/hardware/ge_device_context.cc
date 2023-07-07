@@ -296,6 +296,12 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
     (*ge_options)["ge.aicpuFlag"] = env_aicpu_flag;
     MS_LOG(INFO) << "Use AICPU, make sure aicpu lib is set in OPTION_EXEC_EXTERN_PLUGIN_PATH.";
   }
+  
+  auto env_compiler_cache_dir = common::GetEnv("MS_COMPILER_CACHE_PATH");
+  if (!env_compiler_cache_dir.empty()) {
+    (*ge_options)["ge.graph_compiler_cache_dir"] = env_compiler_cache_dir;
+    MS_LOG(INFO) << "Use MS_COMPILER_CACHE_PATH, make sure set in MS_COMPILER_CACHE_PATH.";
+  }
 
   auto env_op_precision = common::GetEnv("MS_GE_OP_PRECISION");
   if (!env_op_precision.empty()) {

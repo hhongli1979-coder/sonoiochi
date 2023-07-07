@@ -70,8 +70,18 @@ Status DfGraphManager::AddGraph(const std::string &name, const DfGraphPtr &graph
     return Status::INVALID_ARGUMENT;
   }
 
+  const std::string compile_cache_dependency_file_hash_key = "compile_cache_dependency_file_hash_key";
+  std::string compile_cache_dependency_file_hash_str("");
+  if(options.find(compile_cache_dependency_file_hash_key) != options.end()) {
+    compile_cache_dependency_file_hash_str = options.at(compile_cache_dependency_file_hash_key);
+  }
+
   int id = GenerateId();
-  DfGraphWrapperPtr wrap_ptr = std::make_shared<DfGraphWrapper>(name, id, graph_ptr, options);
+  OptionMap new_options = options;
+  std::string ge_graph_key = compile_cache_dependency_file_hash_str + "_" + std::to_string(id);
+  
+  new_options.insert_or_assign("ge.graph_key", ge_graph_key);
+  DfGraphWrapperPtr wrap_ptr = std::make_shared<DfGraphWrapper>(name, id, graph_ptr, new_options);
   auto ret = graphs_.emplace(name, wrap_ptr);
   if (!ret.second) {
     MS_LOG(WARNING) << "The graph name:{ " << name << " }is already exists! The old graph will be overwritten!!";
