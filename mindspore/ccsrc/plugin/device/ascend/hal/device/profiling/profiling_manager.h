@@ -59,7 +59,7 @@ class ProfilingManager {
   bool IsMsprofiling();
   bool InitProfiling(const std::string &profiling_path, uint32_t device_id);
   bool IsProfilingInitialized() const { return cur_state_ >= kProfilingInit; }
-  inline bool IsProfilingStart() const { return cur_state_ >= kProfilingStart; }
+  inline bool IsProfilingStart() const { return cur_state_ == kProfilingStart; }
   Status PluginInit() const;
   void PluginUnInit() const;
   Status CallMsprofReport(NotNull<ReporterData *> reporter_data) const;
