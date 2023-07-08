@@ -958,7 +958,6 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
         if  pos != -1:
             origin_param_name = param_name[:pos]
             ret[origin_param_name] = value
-            value.name = origin_param_name
         else:
             ret[param_name] = value
     if net is not None:
@@ -1222,6 +1221,9 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
         if param.name in parameter_dict:
             if isinstance(param, MapParameter):
                 param.import_data(parameter_dict[param.name])
+                continue
+            # Add has attr protection when load server checkpoint file on worker
+            if not hasattr(parameter_dict[param.name], "data"):
                 continue
             new_param = copy.deepcopy(parameter_dict[param.name])
             _update_param(param, new_param, strict_load)
