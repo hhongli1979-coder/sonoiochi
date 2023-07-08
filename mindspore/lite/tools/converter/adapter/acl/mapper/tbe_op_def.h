@@ -72,6 +72,9 @@ ADD_CONVERTER_TBE_OP(AscendAntiQuant)
 ADD_CONVERTER_TBE_OP(Shrink)
 ADD_CONVERTER_TBE_OP(ReduceLogSumExp)
 ADD_CONVERTER_TBE_OP(ReduceLogSum)
+ADD_CONVERTER_TBE_OP(MVN)
+ADD_CONVERTER_TBE_OP(MVNV2)
+ADD_CONVERTER_TBE_OP(Multinomial)
 }  // namespace acl
 }  // namespace lite
 }  // namespace mindspore
