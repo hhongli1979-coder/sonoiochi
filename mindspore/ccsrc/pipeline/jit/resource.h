@@ -79,6 +79,7 @@ const char kAbstractAnalyze[] = "AbstractAnalyze";
 const char kProgramSpecialize[] = "ProgramSpecialize";
 const char kCreateBackend[] = "create_backend";
 const char kPipelineClean[] = "pipeline_clean";
+const char kSaveCompileCacheDependencyHashToGraph[] = "save_compile_cache_dependency_hash";
 
 using BuiltInTypeMap = mindspore::HashMap<int64_t, mindspore::HashMap<std::string, Any>>;
 
