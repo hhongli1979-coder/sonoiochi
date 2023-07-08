@@ -46,14 +46,14 @@ aclError AclInitAdapter::AclFinalize() {
 
   MS_LOG(INFO) << "Begin to aclFinalize.";
   init_flag_ = false;
-  return aclFinalize();
+  return ACL_ERROR_NONE;
 }
 
 aclError AclInitAdapter::ForceFinalize() {
   std::lock_guard<std::mutex> lock(flag_mutex_);
   MS_LOG(INFO) << "Begin to force aclFinalize.";
   init_flag_ = false;
-  return aclFinalize();
+  return ACL_ERROR_NONE;
 }
 
 AclEnvGuard::AclEnvGuard() : errno_(AclInitAdapter::GetInstance().AclInit(nullptr)) {
