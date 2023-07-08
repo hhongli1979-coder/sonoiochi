@@ -101,7 +101,7 @@ static AnfNodePtr GetCallBackwardEndNext(const AnfNodePtr &node) {
   return node->user_data<AnfNode>(CALL_BACKWARD_END_NEXT);
 }
 
-static bool IsValidNode(const AnfNodePtr &node, const AnfNodePtr &return_node, const NodeUsersMap &node_user_map) {
+bool IsValidNode(const AnfNodePtr &node, const AnfNodePtr &return_node, const NodeUsersMap &node_user_map) {
   if (node == return_node) {
     return true;
   }
@@ -364,18 +364,16 @@ AnfNodePtr FindGradAccuParameter(const std::vector<AnfNodePtr> &parameters, cons
 
 // If the graph likes the followings:
 // 1. MicroStepAllGather->MirrorMicro->load, we need to visit the param after the load
-std::vector<std::pair<AnfNodePtr, int>> FindNextNode(const std::pair<AnfNodePtr, int> &node_ptr) {
-  MS_EXCEPTION_IF_NULL(node_ptr.first->func_graph());
-  MS_EXCEPTION_IF_NULL(node_ptr.first->func_graph()->manager());
-  auto node_users_map = node_ptr.first->func_graph()->manager()->node_users();
+std::vector<std::pair<AnfNodePtr, int>> FindNextNode(const std::pair<AnfNodePtr, int> &node_ptr,
+                                                     const NodeUsersMap &node_users_map) {
   std::vector<std::pair<AnfNodePtr, int>> to_be_visited_set;
-  if (!IsPrimitiveCNode(node_ptr.first, prim::kPrimMirrorMicroStep) &&
-      !IsPrimitiveCNode(node_ptr.first, prim::kPrimMicroStepAllGather) &&
-      !IsPrimitiveCNode(node_ptr.first, prim::kPrimLoad)) {
+  if (!IsSomePrimitiveList(
+        node_ptr.first->cast<CNodePtr>(),
+        {prim::kPrimMirrorMicroStep->name(), prim::kPrimMicroStepAllGather->name(), prim::kPrimLoad->name()})) {
     (void)to_be_visited_set.emplace_back(node_ptr);
     return to_be_visited_set;
   }
-  auto node_set = node_users_map[node_ptr.first];
+  auto node_set = node_users_map.at(node_ptr.first);
   std::queue<std::pair<std::shared_ptr<AnfNode>, int>> visited;
   for (auto &node_user : node_set) {
     visited.push(node_user);
@@ -383,12 +381,12 @@ std::vector<std::pair<AnfNodePtr, int>> FindNextNode(const std::pair<AnfNodePtr,
   while (visited.size() >= 1) {
     auto node = visited.front();
     visited.pop();
-    if (!IsPrimitiveCNode(node.first, prim::kPrimMirrorMicroStep) &&
-        !IsPrimitiveCNode(node.first, prim::kPrimMicroStepAllGather) &&
-        !IsPrimitiveCNode(node.first, prim::kPrimLoad)) {
+    if (!IsSomePrimitiveList(
+          node.first->cast<CNodePtr>(),
+          {prim::kPrimMirrorMicroStep->name(), prim::kPrimMicroStepAllGather->name(), prim::kPrimLoad->name()})) {
       (void)to_be_visited_set.emplace_back(node);
     } else {
-      auto next_node_set = node_users_map[node.first];
+      auto next_node_set = node_users_map.at(node.first);
       for (auto &node_user : next_node_set) {
         visited.push(node_user);
       }
@@ -404,7 +402,7 @@ std::set<std::pair<AnfNodePtr, int>> FuncNodeUsersSet(const AnfNodePtr &paramete
   auto node_users = node_users_map[parameter];
   std::set<std::pair<AnfNodePtr, int>> all_node_users;
   for (auto &n_pair : node_users) {
-    auto users_skip_virtual_nodes = FindNextNode(n_pair);
+    auto users_skip_virtual_nodes = FindNextNode(n_pair, node_users_map);
     for (const auto &node_pair : users_skip_virtual_nodes) {
       auto func_node_users = FuncGraphNodeUsers(node_pair);
       if (func_node_users.empty()) {
@@ -473,7 +471,13 @@ void AddVirtualAssignAdd(const FuncGraphPtr &root) {
       if (IsPrimitiveCNode(temp_node.first, prim::kPrimCast)) {
         temp_node = *node_users_map[temp_node.first].begin();
       }
-      auto node_set = FindNextNode(temp_node);
+      if (!IsSomePrimitiveList(
+            temp_node.first->cast<CNodePtr>(),
+            {prim::kPrimMirrorMicroStep->name(), prim::kPrimMicroStepAllGather->name(), prim::kPrimLoad->name()})) {
+        InsertVirtualAssignAdd(temp_node, root->manager(), accu_parameter, node_users_map);
+        continue;
+      }
+      auto node_set = FindNextNode(temp_node, node_users_map);
       for (auto &node_user : node_set) {
         InsertVirtualAssignAdd(node_user, root->manager(), accu_parameter, node_users_map);
       }
@@ -728,21 +732,6 @@ void LabelNeedGrad(const FuncGraphManagerPtr &manager, const FuncGraphPtr &root)
     }
     BroadCastNeedGrad(parameter, &node_user_map, root);
   }
-}
-
-void InsertVirtualPipelineEndNode(const CNodePtr &cnode, const FuncGraphManagerPtr &manager, size_t index) {
-  auto pre_cnode = cnode->input(index)->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(pre_cnode);
-  auto graph = cnode->func_graph();
-  MS_EXCEPTION_IF_NULL(graph);
-  OperatorAttrs attrs_;
-  auto op = CreateOpInstance(attrs_, "_VirtualPipelineEnd", "end_node");
-  auto value_node = NewValueNode(op);
-  auto virtual_end = graph->NewCNode({value_node, pre_cnode});
-  virtual_end->set_abstract(pre_cnode->abstract());
-  virtual_end->AddPrimalAttr(PIPELINE_END, pre_cnode->GetPrimalAttr(MICRO));
-  virtual_end->AddPrimalAttr(MICRO, pre_cnode->GetPrimalAttr(MICRO));
-  manager->SetEdge(cnode, SizeToInt(index), virtual_end);
 }
 
 void LastStageEndNode(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphManagerPtr &manager,

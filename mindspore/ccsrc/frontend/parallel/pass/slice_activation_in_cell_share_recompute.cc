@@ -47,13 +47,15 @@ CNodePtr CreateAllGatherCNode(const AnfNodePtr &node, const std::string &group) 
 
 std::vector<parallel::Group> InferRepeatedRankList(const CNodePtr &cnode) {
   OperatorInfoPtr operator_info = cnode->user_data<parallel::OperatorInfo>();
+  std::vector<parallel::Group> groups;
   std::vector<parallel::TensorInfo> output_info = operator_info->outputs_tensor_info();
   if (output_info.size() != 1) {
-    MS_LOG(EXCEPTION) << "The output_info size is wrong, node is" << cnode->DebugString();
+    MS_LOG(WARNING) << "The output_info size is not 1, do not slice its activation node is" << cnode->DebugString();
+    return groups;
   }
   auto tensor_layout = output_info[0].tensor_layout();
   auto tensor_map = tensor_layout.origin_tensor_map();
-  std::vector<parallel::Group> groups;
+
   (void)operator_info->CreateGroupByTensorMap(tensor_map.array(), &groups);
   return groups;
 }

@@ -84,7 +84,7 @@ class _Softmax(Cell):
         exp_sum = self.sum(logit_exp, -1)
         exp_sum = P.Reshape()(exp_sum, (F.shape(exp_sum)[0], 1))
         softmax_result = self.div(logit_exp, exp_sum)
-
+        label = F.depend(label, logits)
         one_hot_label = self.onehot(label, F.shape(logits)[-1], self.on_value, self.off_value)
         return softmax_result, one_hot_label
 
