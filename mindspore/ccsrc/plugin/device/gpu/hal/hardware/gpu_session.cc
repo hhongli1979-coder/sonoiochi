@@ -323,11 +323,7 @@ bool CheckIfNeedSync(const tensor::TensorPtr &tensor, const DeviceAddressPtr &de
   bool need_sync = false;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
-    if (tensor_address == nullptr || tensor_address != device_address) {
-      need_sync = true;
-    }
-  } else if (tensor->NeedSyncHostToDevice() || tensor_address == nullptr) {
+  if (tensor->NeedSyncHostToDevice() || tensor_address == nullptr) {
     need_sync = true;
   } else if (tensor_address != device_address) {
     if (tensor_address->GetDeviceType() == device_address->GetDeviceType()) {
