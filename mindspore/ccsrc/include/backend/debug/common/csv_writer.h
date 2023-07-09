@@ -33,7 +33,7 @@ class CsvWriter {
   ~CsvWriter();
   DISABLE_COPY_AND_ASSIGN(CsvWriter)
   bool OpenFile(const std::string &path, const std::string &header = "", bool trunc = false);
-  void CloseFile() noexcept;
+  void CloseFile(const std::string &file_path) noexcept;
   template <typename T>
   void WriteToCsv(const T &val, const std::string &file_path, bool end_line = false) {
     if (auto iter = file_path_handler_map_.find(file_path); iter != file_path_handler_map_.end()) {

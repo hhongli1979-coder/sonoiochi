@@ -336,7 +336,12 @@ void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::st
   if (!rank_id.empty()) {
     file_name = "host_info_" + rank_id + ".csv";
   }
-  std::string csv_file = output_path + "/host_info/" + file_name;
+  std::string csv_file_path = output_path + "/host_info/" + file_name;
+  auto csv_file = FileUtils::GetRealPath(csv_file_path);
+  if (!csv_file.has_value()) {
+    MS_LOG(ERROR) << "Failed to get real path for: " << csv_file_path;
+    return;
+  }
   // try to open file
   CsvWriter &csv = CsvWriter::GetInstance();
   int retry = 2;
@@ -353,14 +358,14 @@ void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::st
     MS_LOG(WARNING) << "Open csv file failed, skipping saving host info to file.";
     return;
   }
-  csv.WriteToCsv(host_profile_data.tid);
-  csv.WriteToCsv(host_profile_data.pid);
-  csv.WriteToCsv(host_profile_data.parent_pid);
-  csv.WriteToCsv(host_profile_data.module_name);
-  csv.WriteToCsv(host_profile_data.event);
-  csv.WriteToCsv(host_profile_data.stage);
-  csv.WriteToCsv(host_profile_data.level);
-  csv.WriteToCsv(host_profile_data.start_end);
+  csv.WriteToCsv(host_profile_data.tid, csv_file);
+  csv.WriteToCsv(host_profile_data.pid, csv_file);
+  csv.WriteToCsv(host_profile_data.parent_pid, csv_file);
+  csv.WriteToCsv(host_profile_data.module_name, csv_file);
+  csv.WriteToCsv(host_profile_data.event, csv_file);
+  csv.WriteToCsv(host_profile_data.stage, csv_file);
+  csv.WriteToCsv(host_profile_data.level, csv_file);
+  csv.WriteToCsv(host_profile_data.start_end, csv_file);
   if (!host_profile_data.custom_info.empty()) {
     std::string custom_info_str = "{";
     for (auto it = host_profile_data.custom_info.cbegin(); it != host_profile_data.custom_info.cend(); ++it) {
@@ -370,12 +375,12 @@ void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::st
     if (custom_info_str.find(",") != std::string::npos) {
       custom_info_str = "\"" + custom_info_str + "\"";
     }
-    csv.WriteToCsv(custom_info_str);
+    csv.WriteToCsv(custom_info_str, csv_file);
   } else {
-    csv.WriteToCsv("");
+    csv.WriteToCsv("", csv_file);
   }
-  csv.WriteToCsv(host_profile_data.memory_usage);
-  csv.WriteToCsv(host_profile_data.time_stamp, true);
+  csv.WriteToCsv(host_profile_data.memory_usage, csv_file);
+  csv.WriteToCsv(host_profile_data.time_stamp, csv_file, true);
 }
 #endif
 }  // namespace profiler

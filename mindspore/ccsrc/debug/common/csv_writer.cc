@@ -77,5 +77,10 @@ void CsvWriter::CloseFile(const std::string &file_path) noexcept {
   MS_LOG(INFO) << "File: " << file_path << " is not open, no need to close.";
 }
 
-CsvWriter::~CsvWriter() { CloseFile(); }
+CsvWriter::~CsvWriter() {
+  for (auto iter = file_path_handler_map_.cbegin(); iter != file_path_handler_map_.cend(); ++iter) {
+    auto &file_name = iter->first;
+    CloseFile(file_name);
+  }
+}
 }  // namespace mindspore
