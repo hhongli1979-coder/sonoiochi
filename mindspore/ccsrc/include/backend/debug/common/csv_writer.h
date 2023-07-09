@@ -35,20 +35,7 @@ class CsvWriter {
   bool OpenFile(const std::string &path, const std::string &header = "", bool trunc = false);
   void CloseFile(const std::string &file_path) noexcept;
   template <typename T>
-  void WriteToCsv(const T &val, const std::string &file_path, bool end_line = false) {
-    if (auto iter = file_path_handler_map_.find(file_path); iter != file_path_handler_map_.end()) {
-      auto file_handler = iter->second;
-      file_handler << val;
-      if (end_line) {
-        file_handler << kEndLine;
-        (void)file_handler.flush();
-      } else {
-        file_handler << kSeparator;
-      }
-    } else {
-      MS_LOG(ERROR) << "File is not open for path: " << file_path;
-    }
-  }
+  void WriteToCsv(const T &val, const std::string &file_path, bool end_line = false);
 
  private:
   const std::string kSeparator = ",";

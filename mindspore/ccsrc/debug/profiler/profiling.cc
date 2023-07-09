@@ -23,6 +23,7 @@
 #include <unistd.h>
 #include "utils/profile.h"
 #include "include/backend/debug/common/csv_writer.h"
+#include "utils/file_utils.h"
 #endif
 
 namespace mindspore {

@@ -18,6 +18,7 @@
 
 #include <memory>
 #include <map>
+#include <utility>
 #include "utils/system/env.h"
 #include "utils/system/file_system.h"
 #include "utils/file_utils.h"
@@ -59,9 +60,24 @@ bool CsvWriter::OpenFile(const std::string &path, const std::string &header, boo
     file_hander << header;
     (void)file_hander.flush();
   }
-  file_path_handler_map_.insert(pair<std::string, std::ofstream>(path, file_hander));
+  file_path_handler_map_.insert(std::pair<std::string, std::ofstream>(path, file_hander));
   MS_LOG(INFO) << "Opened file: " << file_path_value;
   return true;
+}
+
+void CsvWriter::WriteToCsv(const T &val, const std::string &file_path, bool end_line) {
+  if (auto iter = file_path_handler_map_.find(file_path); iter != file_path_handler_map_.end()) {
+    auto file_handler = iter->second;
+    file_handler << val;
+    if (end_line) {
+      file_handler << kEndLine;
+      (void)file_handler.flush();
+    } else {
+      file_handler << kSeparator;
+    }
+  } else {
+    MS_LOG(ERROR) << "File is not open for path: " << file_path;
+  }
 }
 
 void CsvWriter::CloseFile(const std::string &file_path) noexcept {
