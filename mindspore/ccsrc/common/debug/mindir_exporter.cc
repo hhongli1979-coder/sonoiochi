@@ -1746,17 +1746,17 @@ bool DumpBinaryProto(const FuncGraphPtr &root_graph, const std::vector<FuncGraph
   return true;
 }
 
-bool MindIRExporter::ParserPath(const std::string &output_path) {
+std::string MindIRExporter::ParserPath(const std::string &output_path) {
   if (!FileUtils::ParserPathAndModelName(output_path, &save_path_, &model_name_)) {
     MS_LOG(ERROR) << "parser save path and model name from output_path failed.";
-    return false;
+    return "";
   }
 #ifdef _WIN32
   save_model_path_ = save_path_ + "\\" + model_name_ + ".mindir";
 #else
   save_model_path_ = save_path_ + "/" + model_name_ + ".mindir";
 #endif
-  return true;
+  return save_model_path_;
 }
 
 bool MindIRExporter::ExportProto(const FuncGraphPtr &func_graph, const std::string &file_path,
@@ -1766,7 +1766,7 @@ bool MindIRExporter::ExportProto(const FuncGraphPtr &func_graph, const std::stri
     return false;
   }
 
-  if (!ParserPath(file_path)) {
+  if (ParserPath(file_path).empty()) {
     MS_LOG(ERROR) << "parse path failed.";
     return false;
   }

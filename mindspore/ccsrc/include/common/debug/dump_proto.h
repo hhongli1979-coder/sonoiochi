@@ -217,7 +217,7 @@ COMMON_EXPORT void DumpIRProto(const FuncGraphPtr &func_graph, const std::string
 
 COMMON_EXPORT std::string GetFuncGraphProtoJsonString(const FuncGraphPtr &func_graph);
 
-class COMMON_EXPORT MindIRExporter {
+class MindIRExporter {
  public:
   MindIRExporter() {}
   explicit MindIRExporter(bool is_export_model) { is_export_model_ = is_export_model; }
@@ -229,24 +229,22 @@ class COMMON_EXPORT MindIRExporter {
     }
   }
 
-  bool ExportProto(const FuncGraphPtr &func_graph, const std::string &file_path,
+  bool COMMON_EXPORT ExportProto(const FuncGraphPtr &func_graph, const std::string &file_path,
                    const FuncGraphPtr &param_layout_fg = nullptr);
-  bool PreProcSaveTogether(const FuncGraphPtr &func_graph);
-  bool SaveProtoToFile(mind_ir::ModelProto *model_proto, const std::string &output_file);
-
- private:
-  bool ParserPath(const std::string &output_path);
-  bool IfSaveTogether(bool *save_together);
-  bool SaveMindIRTogether();
-  bool SplitSave();
+  bool COMMON_EXPORT PreProcSaveTogether(const FuncGraphPtr &func_graph);
+  bool COMMON_EXPORT SaveProtoToFile(mind_ir::ModelProto *model_proto, const std::string &output_file);
+  bool CreateParameterDir();
+  std::string ParserPath(const std::string &output_path);
+  std::shared_ptr<Parameter> GetFgParaAccordingToProtoName(const std::string &proto_name);
+  bool ChangeParaDataFile(const std::string &file);
+  bool ParamDict(const FuncGraphPtr &func_graph);
+  std::string CreateExternalPath(const std::string &external_file);
   bool UpdateParamCount(const FuncGraphPtr &func_graph);
 
  private:
-  bool ParamDict(const FuncGraphPtr &func_graph);
-  bool CreateParameterDir();
-  std::shared_ptr<Parameter> GetFgParaAccordingToProtoName(const std::string &proto_name);
-  bool ChangeParaDataFile(const std::string &file);
-  std::string CreateExternalPath(const std::string &external_file);
+  bool IfSaveTogether(bool *save_together);
+  bool SaveMindIRTogether();
+  bool SplitSave();
 
  private:
   std::string model_name_;

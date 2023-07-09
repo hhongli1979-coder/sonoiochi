@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,7 @@
 #include "tools/converter/converter_context.h"
 #include "proto/mind_ir.pb.h"
 #include "mindspore/core/utils/system/env.h"
+#include "mindspore/ccsrc/include/common/debug/dump_proto.h"
 #include "tools/converter/cxx_api/converter_para.h"
 #include "mindspore/lite/tools/converter/quantizer/quant_param_holder.h"
 
@@ -59,29 +60,16 @@ class MindIRSerializer {
   int ConvertValueNode(const CNodePtr &cnode, const ValueNodePtr &value_node_ptr, size_t index);
   std::shared_ptr<mindspore::QuantizationParam> ConvertQuantParamTToQuantizationParam(
     std::vector<schema::QuantParamT> quant_param);
-  int UpdateParamCount(const FuncGraphPtr &func_graph);
-
- private:
-  int ParamDict(const FuncGraphPtr &func_graph);
-  int CreateParameterDir();
-  std::shared_ptr<Parameter> GetFgParaAccordingToProtoName(const std::string &proto_name);
-  int ChangeParaDataFile(const std::string &file);
-  bool IsSystemLittleEndidan() const;
-  int GetDataFile(const std::string &data_file_name, std::ofstream *fout, int64_t *parameter_size, int64_t *offset);
-  std::string CreateExternalPath(const std::string &external_file);
   int RemoveQuantParameterHolder(FuncGraphPtr func_graph);
 
  private:
+  std::fstream *data_fs_ = nullptr;
   std::string model_name_;
   std::string save_path_;
   std::string save_model_path_;
-  std::string dir_name_;
-  std::string dir_path_;
+  MindIRExporter mindir_exporter_;
   bool save_together_ = true;
   mind_ir::ModelProto model_proto_;
-  std::unordered_map<std::string, ParameterPtr> param_dict_{};
-  std::unordered_map<tensor::TensorPtr, mind_ir::TensorProto *> para_proto_dict_{};
-  std::fstream *data_fs_ = nullptr;
   std::shared_ptr<system::FileSystem> fs_{};
   bool is_export_model_ = true;
 };

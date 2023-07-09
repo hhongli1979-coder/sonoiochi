@@ -34,6 +34,7 @@
 #include "micro/coder/config.h"
 #include "tools/converter/cxx_api/converter_para.h"
 #include "tools/converter/config_parser/config_file_parser.h"
+#include "mindspore/ccsrc/include/common/debug/dump_proto.h"
 
 namespace mindspore {
 namespace lite {
