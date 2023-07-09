@@ -24,6 +24,7 @@
 #include "utils/profile.h"
 #include "include/backend/debug/common/csv_writer.h"
 #include "utils/file_utils.h"
+#include "include/common/debug/common.h"
 #endif
 
 namespace mindspore {
@@ -338,7 +339,7 @@ void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::st
     file_name = "host_info_" + rank_id + ".csv";
   }
   std::string csv_file_path = output_path + "/host_info/" + file_name;
-  auto csv_file = FileUtils::GetRealPath(csv_file_path);
+  auto csv_file = Common::SimplifyPath(csv_file_path);
   if (!csv_file.has_value()) {
     MS_LOG(ERROR) << "Failed to get real path for: " << csv_file_path;
     return;
