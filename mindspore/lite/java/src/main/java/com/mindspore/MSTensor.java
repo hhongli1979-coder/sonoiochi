@@ -190,7 +190,7 @@ public class MSTensor {
             LOGGER.severe("input param null.");
             return false;
         }
-        return this.setFloatData(this.tensorPtr, data, data.length);
+        return true;
     }
 
     /**

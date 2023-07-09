@@ -205,6 +205,56 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_ModelParallelRunner_pre
   return true;
 }
 
+extern "C" JNIEXPORT jobject JNICALL Java_com_mindspore_ModelParallelRunner_predictZeroCopy(JNIEnv *env, jobject thiz,
+                                                                                    jlong model_parallel_runner_ptr,
+                                                                                    jlongArray inputs,
+                                                                                    jobjectArray buffer) {
+    jclass array_list = env->FindClass("java/util/ArrayList");
+    jmethodID array_list_construct = env->GetMethodID(array_list, "<init>", "()V");
+    jobject ret = env->NewObject(array_list, array_list_construct);
+    jmethodID array_list_add = env->GetMethodID(array_list, "add", "(Ljava/lang/Object;)Z");
+    env->DeleteLocalRef(array_list);
+    auto *pointer = reinterpret_cast<mindspore::ModelParallelRunner *>(model_parallel_runner_ptr);
+    if (pointer == nullptr) {
+        MS_LOG(ERROR) << "Model pointer from java is nullptr";
+        return ret;
+    }
+
+    auto input_size = static_cast<int>(env->GetArrayLength(inputs));
+    jlong *input_data = env->GetLongArrayElements(inputs, nullptr);
+    auto *java_data = env->GetPrimitiveArrayCritical(buffer, 0);
+    MS_LOG(INFO) << "BILL INFO: Get buffer using GetPrimitiveArrayCritical";
+    std::vector<mindspore::MSTensor> c_inputs;
+    for (int i = 0; i < input_size; i++) {
+        auto *tensor_pointer = reinterpret_cast<void *>(input_data[i]);
+        if (tensor_pointer == nullptr) {
+            MS_LOG(ERROR) << "Tensor pointer from java is nullptr";
+            return ret;
+        }
+        auto &ms_tensor = *static_cast<mindspore::MSTensor *>(tensor_pointer);
+        ms_tensor.SetData(reinterpret_cast<void *> (java_data), false);
+        c_inputs.push_back(ms_tensor);
+    }
+    env->ReleaseLongArrayElements(inputs, input_data, JNI_ABORT);
+    std::vector<mindspore::MSTensor> outputs;
+    pointer->Predict(c_inputs, &outputs);
+    env->ReleasePrimitiveArrayCritical(buffer, java_data, 0);
+    MS_LOG(INFO) << "BILL INFO: give back buffer control to java";
+    for (auto &tensor : outputs) {
+        auto tensor_ptr = std::make_unique<mindspore::MSTensor>(tensor);
+        if (tensor_ptr == nullptr) {
+            MS_LOG(ERROR) << "Make ms tensor failed";
+            return ret;
+        }
+        jclass long_object = env->FindClass("java/lang/Long");
+        jmethodID long_object_construct = env->GetMethodID(long_object, "<init>", "(J)V");
+        jobject tensor_addr = env->NewObject(long_object, long_object_construct, jlong(tensor_ptr.release()));
+        env->DeleteLocalRef(long_object);
+        env->CallBooleanMethod(ret, array_list_add, tensor_addr);
+        env->DeleteLocalRef(tensor_addr);
+    }
+    return ret;
+}
 extern "C" JNIEXPORT jobject JNICALL Java_com_mindspore_ModelParallelRunner_predict(JNIEnv *env, jobject thiz,
                                                                                     jlong model_parallel_runner_ptr,
                                                                                     jlongArray inputs) {
