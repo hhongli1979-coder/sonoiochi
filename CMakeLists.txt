@@ -92,6 +92,12 @@ if(MSVC AND NOT ENABLE_GPU)
     endif()
 endif()
 
+if(MSVC)
+    cmake_host_system_information(RESULT CPU_NUMBER_OF_LOGICAL_CORES QUERY NUMBER_OF_LOGICAL_CORES)
+    message("CPU_NUMBER_OF_LOGICAL_CORES: " ${CPU_NUMBER_OF_LOGICAL_CORES})
+    add_compile_options($<$<CXX_COMPILER_ID:MSVC>:/MP${CPU_NUMBER_OF_LOGICAL_CORES}>)
+endif()
+
 if(ENABLE_FAST_HASH_TABLE)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DENABLE_FAST_HASH_TABLE=1")
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/third_party/robin_hood/include)
