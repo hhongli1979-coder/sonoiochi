@@ -33,14 +33,15 @@ class CsvWriter {
   ~CsvWriter();
   DISABLE_COPY_AND_ASSIGN(CsvWriter)
   bool OpenFile(const std::string &path, const std::string &header = "", bool trunc = false);
-  void CloseFile(const std::string &file_path) noexcept;
+  void CloseFile() noexcept;
   template <typename T>
   void WriteToCsv(const T &val, const std::string &file_path, bool end_line = false);
 
  private:
   const std::string kSeparator = ",";
   const std::string kEndLine = "\n";
-  static std::map<std::string, std::ofstream> file_path_handler_map_;
+  std::ofstream file_;
+  std::string file_path_str_ = "";
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_CSV_WRITER_H_

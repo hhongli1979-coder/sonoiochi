@@ -620,7 +620,7 @@ void E2eDump::DumpData(const session::KernelGraph *graph, uint32_t rank_id, cons
       DumpConstantData(graph, rank_id, debugger);
     }
     if (dump_json_parser.IsStatisticDump()) {
-      CsvWriter::GetInstance().CloseFile(dump_path);
+      CsvWriter::GetInstance().CloseFile();
     }
     success = true;
   }

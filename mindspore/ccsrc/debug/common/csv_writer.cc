@@ -30,8 +30,9 @@ CsvWriter &CsvWriter::GetInstance() {
   return instance;
 }
 
-bool CsvWriter::OpenFile(const std::string &path, const std::string &header, bool trunc) {
-  if (auto iter = file_path_handler_map_.find(path); iter != file_path_handler_map_.end()) {
+bool CsvWriter::OpenFile(const std::string &origin_path, const std::string &header, bool trunc) {
+  std::string path = Common::SimplifyPath(origin_path);
+  if (file_.is_open() && path == file_path_str_) {
     return true;
   }
   auto file_path = Common::CreatePrefixPath(path);
@@ -39,7 +40,6 @@ bool CsvWriter::OpenFile(const std::string &path, const std::string &header, boo
     MS_LOG(WARNING) << "CreatePrefixPath failed, skipping current statistics";
     return false;
   }
-  std::ofstream file_hander;
   // try to open file
   std::string file_path_value = file_path.value();
   std::shared_ptr<system::FileSystem> fs = system::Env::GetFileSystem();
@@ -48,56 +48,49 @@ bool CsvWriter::OpenFile(const std::string &path, const std::string &header, boo
   ChangeFileMode(file_path_value, S_IWUSR);
   if (first_time_opening || trunc) {
     // remove any possible output from previous runs
-    file_hander.open(file_path_value, std::ios::out | std::ios::trunc | std::ios::binary);
+    file_.open(file_path_value, std::ios::out | std::ios::trunc | std::ios::binary);
   } else {
-    file_hander.open(file_path_value, std::ios::out | std::ios::app | std::ios::binary);
+    file_.open(file_path_value, std::ios::out | std::ios::app | std::ios::binary);
   }
-  if (!file_hander.is_open()) {
+  if (!file_.is_open()) {
     MS_LOG(WARNING) << "Open file " << file_path_value << " failed." << ErrnoToString(errno);
     return false;
   }
   if (first_time_opening || trunc) {
-    file_hander << header;
-    (void)file_hander.flush();
+    file_ << header;
+    (void)file_.flush();
+    file_path_str_ = path;
   }
-  file_path_handler_map_.insert(std::pair<std::string, std::ofstream>(path, file_hander));
   MS_LOG(INFO) << "Opened file: " << file_path_value;
   return true;
 }
 
 template <typename T>
 void CsvWriter::WriteToCsv(const T &val, const std::string &file_path, bool end_line) {
-  if (auto iter = file_path_handler_map_.find(file_path); iter != file_path_handler_map_.end()) {
-    auto file_handler = iter->second;
-    file_handler << val;
-    if (end_line) {
-      file_handler << kEndLine;
-      (void)file_handler.flush();
-    } else {
-      file_handler << kSeparator;
-    }
-  } else {
-    MS_LOG(ERROR) << "File is not open for path: " << file_path;
-  }
-}
-
-void CsvWriter::CloseFile(const std::string &file_path) noexcept {
-  if (auto iter = file_path_handler_map_.find(file_path); iter != file_path_handler_map_.end()) {
-    auto &file_handler = iter->second;
-    if (file_handler.is_open()) {
-      file_handler.close();
-      ChangeFileMode(file_path, S_IRUSR);
-      MS_LOG(INFO) << "Closed statistics dump file: " << file_path;
+  std::string path = Common::SimplifyPath(file_path);
+  if (!file_.is_open() || path != file_path_str_) {
+    if (!OpenFile(path)) {
+      MS_LOG(ERROR) << "Open file_path: " << path << " failed.";
       return;
     }
   }
-  MS_LOG(INFO) << "File: " << file_path << " is not open, no need to close.";
-}
-
-CsvWriter::~CsvWriter() {
-  for (auto iter = file_path_handler_map_.cbegin(); iter != file_path_handler_map_.cend(); ++iter) {
-    auto &file_name = iter->first;
-    CloseFile(file_name);
+  file_ << val;
+  if (end_line) {
+    file_ << kEndLine;
+    (void)file_.flush();
+  } else {
+    file_ << kSeparator;
   }
 }
+
+void CsvWriter::CloseFile() noexcept {
+  if (file_.is_open()) {
+    file_.close();
+    ChangeFileMode(file_path_str_, S_IRUSR);
+    MS_LOG(INFO) << "Closed statistics dump file: " << file_path_str_;
+    return;
+  }
+}
+
+CsvWriter::~CsvWriter() { CloseFile(); }
 }  // namespace mindspore
