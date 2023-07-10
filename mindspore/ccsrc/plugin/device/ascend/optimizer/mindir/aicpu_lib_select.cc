@@ -229,6 +229,7 @@ static const std::unordered_set<std::string> kMigrateAicpuKernelOps = {
   mindspore::kScatterNdOpName,
   mindspore::kScatterNdUpdateOpName,
   mindspore::kTensorScatterUpdateOpName,
+  mindspore::kTensorScatterElementsOpName,
   mindspore::kIsNanOpName,
   mindspore::kNoRepeatNGramOpName,
   mindspore::kMatrixDeterminantOpName,

@@ -851,6 +851,7 @@ constexpr auto kTensorAddOpName = "Add";
 constexpr auto kTensorCopySlicesOpName = "TensorCopySlices";
 constexpr auto kTensorMoveOpName = "TensorMove";
 constexpr auto kTensorScatterUpdateOpName = "TensorScatterUpdate";
+constexpr auto kTensorScatterElementsOpName = "TensorScatterElements";
 constexpr auto kTileOpName = "Tile";
 constexpr auto kTileDOpName = "TileD";
 constexpr auto kTopKOpName = "TopK";
