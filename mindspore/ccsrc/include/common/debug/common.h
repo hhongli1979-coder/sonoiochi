@@ -50,7 +50,7 @@ class COMMON_EXPORT Common {
   static bool SaveStringToFile(const std::string filename, const std::string string_info);
   static bool FileExists(const std::string &filepath);
   // Delete the repeated '/' in the path.
-  std::string SimplifyPath(const std::string &path);
+  static std::string SimplifyPath(const std::string &path);
   static bool CommonFuncForConfigPath(const std::string &default_path, const std::string &env_path,
                                       std::string *const value);
   static std::string GetCompilerCachePath();

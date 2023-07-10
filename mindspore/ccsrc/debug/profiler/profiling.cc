@@ -340,10 +340,6 @@ void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::st
   }
   std::string csv_file_path = output_path + "/host_info/" + file_name;
   auto csv_file = Common::SimplifyPath(csv_file_path);
-  if (!csv_file.has_value()) {
-    MS_LOG(ERROR) << "Failed to get real path for: " << csv_file_path;
-    return;
-  }
   // try to open file
   CsvWriter &csv = CsvWriter::GetInstance();
   int retry = 2;

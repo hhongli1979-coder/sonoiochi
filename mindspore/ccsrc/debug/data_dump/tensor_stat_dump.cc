@@ -119,11 +119,8 @@ bool TensorStatDump::DumpTensorStatsToFile(const std::string &dump_path, const s
   }
   shape << ")\"";
   CsvWriter &csv = CsvWriter::GetInstance();
-  auto statistic_file = Common::SimplifyPath(path);
-  if (!statistic_file.has_value()) {
-    MS_LOG(ERROR) << "Failed to get real path for: " << dump_path;
-    return false;
-  }
+  auto statistic_file = Common::SimplifyPath(dump_path);
+
   csv.WriteToCsv(op_type_, statistic_file);
   csv.WriteToCsv(op_name_, statistic_file);
   csv.WriteToCsv(task_id_, statistic_file);

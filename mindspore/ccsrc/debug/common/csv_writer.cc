@@ -65,6 +65,7 @@ bool CsvWriter::OpenFile(const std::string &path, const std::string &header, boo
   return true;
 }
 
+template <typename T>
 void CsvWriter::WriteToCsv(const T &val, const std::string &file_path, bool end_line) {
   if (auto iter = file_path_handler_map_.find(file_path); iter != file_path_handler_map_.end()) {
     auto file_handler = iter->second;
