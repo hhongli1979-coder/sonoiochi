@@ -710,18 +710,13 @@ int InsertQuantNodeManager::InsertQuantDtypeCastFlyNode(const FuncGraphPtr &func
 }
 
 int InsertQuantNodeManager::InsertAscendAntiQuantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
-                                                      size_t input_index, TypeId src_dtype, TypeId dst_dtype,
-                                                      int axis) {
+                                                      size_t input_index, TypeId src_dtype, TypeId dst_dtype, int axis,
+                                                      AscendBackend ascend_backend) {
   auto primitive = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(kPrimIndex));
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "primitive_c is nullptr: " << cnode->fullname_with_scope();
-    return RET_ERROR;
-  }
+  CHECK_NULL_RETURN(primitive);
   auto input_node = cnode->input(input_index);
   auto manager = func_graph->manager();
   CHECK_NULL_RETURN(manager);
-  auto node_map = manager->node_users();
-  auto node_user = node_map[input_node];
   if (!input_node->isa<mindspore::Parameter>()) {
     MS_LOG(ERROR) << cnode->fullname_with_scope() << " input " << input_index << " is not parameter node.";
     return RET_ERROR;
@@ -737,13 +732,20 @@ int InsertQuantNodeManager::InsertAscendAntiQuantNode(const FuncGraphPtr &func_g
 
   // Insert cast node
   CNodePtr cast_cnode = nullptr;
-  if (opt::CheckPrimitiveType(cnode, prim::kPrimGather)) {
-    // cast_cnode = NewCastNode(func_graph, cnode, dst_dtype);
-    cast_cnode = NewAscendAntiQuantCNode(func_graph, cnode, dst_dtype);
+  if (ascend_backend == ASCEND910B) {
+    if (opt::CheckPrimitiveType(cnode, prim::kPrimGather)) {
+      cast_cnode = NewAscendAntiQuantCNode(func_graph, cnode, dst_dtype);
+    } else {
+      cast_cnode = NewAscendAntiQuantCNode(func_graph, input_node, dst_dtype);
+    }
   } else {
-    // cast_cnode = NewCastNode(func_graph, input_node, dst_dtype);
-    cast_cnode = NewAscendAntiQuantCNode(func_graph, input_node, dst_dtype);
-  }
+    if (opt::CheckPrimitiveType(cnode, prim::kPrimGather)) {
+      cast_cnode = NewCastNode(func_graph, cnode, dst_dtype);
+    } else {
+      cast_cnode = NewCastNode(func_graph, input_node, dst_dtype);
+    }
+  };
+
   CHECK_NULL_RETURN(cast_cnode);
   ParameterPtr scales_node;
   ParameterPtr zps_node;
@@ -795,6 +797,13 @@ int InsertQuantNodeManager::InsertAscendAntiQuantNode(const FuncGraphPtr &func_g
 
   auto mul_cnode = NewMulNode(func_graph, add_cnode, scales_node);
   CHECK_NULL_RETURN(mul_cnode);
+  auto node_map = manager->node_users();
+  AnfNodeIndexSet node_user;
+  if (opt::CheckPrimitiveType(cnode, prim::kPrimGather)) {
+    node_user = node_map[cnode];
+  } else {
+    node_user = node_map[input_node];
+  }
   for (const auto &user : node_user) {
     manager->SetEdge(user.first, user.second, mul_cnode);
   }
