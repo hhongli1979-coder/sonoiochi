@@ -19,6 +19,7 @@
 
 #include <vector>
 #include <memory>
+#include <set>
 #include <string>
 
 #include "transform/graph_ir/transform_util.h"
@@ -30,7 +31,7 @@ namespace transform {
 class GraphRunner {
  public:
   explicit GraphRunner(const GraphRunnerOptions &options);
-  ~GraphRunner() { sess_ = nullptr; }
+  ~GraphRunner();
   Status RunGraph(const RunOptions &options, const std::vector<MeTensorPtr> &inputs, std::vector<MeTensorPtr> *outputs);
   Status RunGraph(const RunOptions &options, const std::vector<GeTensorPtr> &inputs, std::vector<GeTensorPtr> *outputs);
   Status RunGraphAsync(const RunOptions &options, const std::vector<GeTensorPtr> &inputs,
@@ -48,6 +49,7 @@ class GraphRunner {
   std::shared_ptr<::ge::Session> sess_;
   transform::GraphRunnerOptions options_;
   DfGraphManager &graph_manager_;
+  std::set<uint32_t> graph_ids_;
 };
 }  // namespace transform
 }  // namespace mindspore

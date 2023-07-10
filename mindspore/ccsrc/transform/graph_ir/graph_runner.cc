@@ -60,7 +60,7 @@ std::shared_ptr<::ge::Session> GraphRunner::NewSession(const SessionOptions &ses
 }
 
 GraphRunner::GraphRunner(const GraphRunnerOptions &options)
-    : options_(options), graph_manager_(DfGraphManager::GetInstance()) {
+    : options_(options), graph_manager_(DfGraphManager::GetInstance()), graph_ids_() {
   if (ConfigManager::GetInstance().parallel_strategy() == ParallelStrategy::ONE_DEVICE) {
     MS_LOG(INFO) << "ME run in ONE_DEVICE strategy mode";
   }
@@ -110,9 +110,20 @@ GraphRunner::GraphRunner(const GraphRunnerOptions &options)
       MS_LOG(INFO) << "Add the graph " << (*it).name_ << " to GE, it's id is: " << (*it).id_;
       (void)sess_->AddGraph(static_cast<uint32_t>(it->id_), *(it->graph_ptr_), it->options_);
       it->is_added_to_ge_session_ = true;
+      (void)graph_ids_.insert(static_cast<uint32_t>(it->id_));
     }
   }
 #endif
+}
+
+GraphRunner::~GraphRunner() {
+  for (const auto &graph_id : graph_ids_) {
+    if (sess_->RemoveGraph(graph_id) != ::ge::GRAPH_SUCCESS) {
+      MS_LOG(WARNING) << "Remove grpah failed, graph id: " << graph_id;
+    }
+  }
+  graph_ids_.clear();
+  sess_ = nullptr;
 }
 
 Status GraphRunner::RunGraph(const RunOptions &options, const std::vector<GeTensorPtr> &inputs,
