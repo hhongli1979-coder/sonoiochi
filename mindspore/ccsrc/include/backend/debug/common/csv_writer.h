@@ -23,6 +23,8 @@
 #include <fstream>
 #include <mutex>
 #include "utils/ms_utils.h"
+#include "include/common/debug/common.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 class CsvWriter {
@@ -35,7 +37,7 @@ class CsvWriter {
   bool OpenFile(const std::string &path, const std::string &header = "", bool trunc = false);
   void CloseFile() noexcept;
   template <typename T>
-  void WriteToCsv(const T &val, const std::string &file_path, bool end_line) {
+  void WriteToCsv(const T &val, const std::string &file_path, bool end_line = false) {
     std::string path = Common::SimplifyPath(file_path);
     if (!file_.is_open() || path != file_path_str_) {
       if (!OpenFile(path)) {
