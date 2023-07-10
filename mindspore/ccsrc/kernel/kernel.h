@@ -266,8 +266,10 @@ class BACKEND_EXPORT KernelMod {
   void set_workspaces_addr(const std::vector<AddressPtr> &addr) { workspaces_addr_ = addr; }
   void set_outputs_addr(const std::vector<AddressPtr> &addr) { outputs_addr_ = addr; }
   // User data is the extra dat-a required when the kernel is launched, It will be set before launch by runtime.
-  virtual void set_input_user_data(UserData *user_data, size_t input_index) {}
-  virtual void set_output_user_data(UserData *user_data, size_t output_index) {}
+  void set_input_user_data(UserData *const user_data, size_t input_index) { input_user_data_[input_index] = user_data; }
+  void set_output_user_data(UserData *const user_data, size_t output_index) {
+    output_user_data_[output_index] = user_data;
+  }
   // If output of kernel has a user_data, it needs to return true, and the framework will create user_data for it.
   virtual bool need_user_data() const { return false; }
   const std::vector<AddressPtr> &GetInputsAddr() const { return inputs_addr_; }
@@ -319,6 +321,9 @@ class BACKEND_EXPORT KernelMod {
   std::vector<KernelTensorPtr> inputs_;
   std::vector<KernelTensorPtr> outputs_;
   bool use_kernel_tensor_{false};
+
+  std::map<size_t, UserData *> input_user_data_;
+  std::map<size_t, UserData *> output_user_data_;
 };
 using KernelModPtr = std::shared_ptr<KernelMod>;
 
