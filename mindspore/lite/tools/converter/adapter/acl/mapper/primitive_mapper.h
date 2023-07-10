@@ -47,6 +47,9 @@ class PrimitiveMapper {
   STATUS AddFloatAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const PrimitivePtr &dst_prim,
                              const std::string &attr_name, bool empty_shape) const;
 
+  STATUS AddIntVec2DAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const PrimitivePtr &dst_prim,
+                                const std::string &attr_name) const;
+
   STATUS AddIntVecAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const PrimitivePtr &dst_prim,
                               const std::string &attr_name) const;
 
