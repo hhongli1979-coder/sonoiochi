@@ -65,24 +65,6 @@ bool CsvWriter::OpenFile(const std::string &origin_path, const std::string &head
   return true;
 }
 
-template <typename T>
-void CsvWriter::WriteToCsv(const T &val, const std::string &file_path, bool end_line) {
-  std::string path = Common::SimplifyPath(file_path);
-  if (!file_.is_open() || path != file_path_str_) {
-    if (!OpenFile(path)) {
-      MS_LOG(ERROR) << "Open file_path: " << path << " failed.";
-      return;
-    }
-  }
-  file_ << val;
-  if (end_line) {
-    file_ << kEndLine;
-    (void)file_.flush();
-  } else {
-    file_ << kSeparator;
-  }
-}
-
 void CsvWriter::CloseFile() noexcept {
   if (file_.is_open()) {
     file_.close();

@@ -35,7 +35,22 @@ class CsvWriter {
   bool OpenFile(const std::string &path, const std::string &header = "", bool trunc = false);
   void CloseFile() noexcept;
   template <typename T>
-  void WriteToCsv(const T &val, const std::string &file_path, bool end_line = false);
+  void WriteToCsv(const T &val, const std::string &file_path, bool end_line) {
+    std::string path = Common::SimplifyPath(file_path);
+    if (!file_.is_open() || path != file_path_str_) {
+      if (!OpenFile(path)) {
+        MS_LOG(ERROR) << "Open file_path: " << path << " failed.";
+        return;
+      }
+    }
+    file_ << val;
+    if (end_line) {
+      file_ << kEndLine;
+      (void)file_.flush();
+    } else {
+      file_ << kSeparator;
+    }
+  }
 
  private:
   const std::string kSeparator = ",";
