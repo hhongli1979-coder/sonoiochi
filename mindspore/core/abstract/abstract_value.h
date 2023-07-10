@@ -177,7 +177,7 @@ class MS_CORE_API AbstractBase : public Base {
   /// \param[in] other The other abstract to be joined.
   ///
   /// \return A pointer to the combined abstract.
-  virtual AbstractBasePtr Join(const AbstractBasePtr &other);
+  virtual AbstractBasePtr Join(const AbstractBasePtr &);
   bool IsBroaden() const;
 
   /// \brief Write the abstract's string to the std::ostream.
