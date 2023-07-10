@@ -106,6 +106,7 @@ const std::map<std::string, OperatorType> DictOpType{
   {LOG_SOFTMAX, OperatorType::kRecSoftmax},
   {CHOLESKY, OperatorType::kRecSoftmax},
   {SOFTMAX_CROSS_ENTROPY_WITH_LOGITS, OperatorType::kRecSoftmaxCrossEntropyWithLogits},
+  {CUM_SUM, OperatorType::kRecCum},
   {SQRT, OperatorType::kRecElmWiseOp},
   {NEG, OperatorType::kRecElmWiseOp},
   {POW, OperatorType::kRecElmWiseOp},
