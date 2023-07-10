@@ -456,8 +456,17 @@ TensorRTOp *TensorRTExecutor::FindTensorRTOp(const CNodePtr &cnode, const BaseOp
   auto name = cnode->fullname_with_scope();
   auto node_type = base_operator->name();
   auto &plugin_factory = TensorRTRegistrationFactory::Get();
+  bool found_creator = false;
+  auto creator_key = node_type;
   if (plugin_factory.HasKey(node_type)) {
-    TensorRTOp *tensorrt_op = plugin_factory.GetCreator(node_type)(base_operator, input_tensors, output_tensors, name);
+    found_creator = true;
+  } else if (node_type = "Custom") {
+    found_creator = true;
+    creator_key = "CustomAkgGpu";
+  }
+  if (found_creator) {
+    TensorRTOp *tensorrt_op =
+      plugin_factory.GetCreator(creator_key)(base_operator, input_tensors, output_tensors, name);
     if (tensorrt_op == nullptr) {
       return nullptr;
     }
@@ -479,7 +488,7 @@ TensorRTOp *TensorRTExecutor::FindTensorRTOp(const CNodePtr &cnode, const BaseOp
     }
     return tensorrt_op;
   } else {
-    MS_LOG(WARNING) << "Unsupported op type for TensorRT. kernel name:" << name << " type:" << node_type;
+    MS_LOG(WARNING) << "Unsupported op type for TensorRT. kernel name:" << name << " creator key is:" << creator_key;
     return nullptr;
   }
 }
