@@ -85,6 +85,7 @@ class MS_CORE_API MetaFuncGraph : public FuncGraphBase {
   void set_node_expr_src(const std::string &node_expr_src) { node_expr_src_ = node_expr_src; }
 
   void set_scope_name(const std::string &scope_name) { scope_name_ = scope_name; }
+  void set_variable_name(const std::string &variable_name) { variable_name_ = variable_name; }
   std::string scope_name() { return scope_name_; }
 
  protected:
@@ -98,6 +99,7 @@ class MS_CORE_API MetaFuncGraph : public FuncGraphBase {
   TypeListMap<FuncGraphPtr> cache_;
   std::string node_expr_src_ = "";
   std::string scope_name_ = "";
+  std::string variable_name_ = "";
 
  private:
   DebugInfoPtr debug_info_{nullptr};

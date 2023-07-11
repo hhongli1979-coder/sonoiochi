@@ -29,3 +29,13 @@ right_shift.set_need_raise()
 def _right_shift_scalar(x, y):
     """Returns x >> y where x and y are all scalars."""
     return inner.bit_right_shift(x, y)
+
+
+def default_right_shift(x, y):
+    """
+    Default function for right shift.
+   """
+    return x >> y
+
+
+right_shift.default_func = default_right_shift

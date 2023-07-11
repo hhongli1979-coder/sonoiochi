@@ -105,3 +105,13 @@ def _logical_not_list(x):
        bool, Return logical not operation result of x.
    """
     return x.__len__() == 0
+
+
+def default_logical_not(x):
+    """
+    Default function for logical not.
+   """
+    return not x
+
+
+logical_not.default_func = default_logical_not

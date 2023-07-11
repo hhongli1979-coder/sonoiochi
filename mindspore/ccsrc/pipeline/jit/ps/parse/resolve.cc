@@ -41,6 +41,7 @@
 #include "include/common/fallback.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "utils/log_adapter.h"
+#include "frontend/operator/composite/multitype_funcgraph.h"
 
 namespace mindspore {
 namespace parse {
@@ -524,6 +525,15 @@ AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr 
                 << ", loc: " << trace::GetDebugInfoStr(node->debug_info());
   TraceGuard trace_guard(std::make_shared<TraceResolve>(node->debug_info()));
   auto obj = GetSymbolObject(name_space, symbol, node);
+  if (py::isinstance<mindspore::prim::MultitypeFuncGraph>(obj)) {
+    py::dict py_global_dict = py::dict();
+    std::stringstream script_buffer;
+    script_buffer << symbol->symbol() << symbol->tid();
+    py_global_dict[py::str(script_buffer.str())] = obj;
+    py::module mod = python_adapter::GetPyModule("mindspore.common._jit_fallback_utils");
+    constexpr auto python_merge_dict = "merge_metafg_objs";
+    python_adapter::CallPyModFn(mod, python_merge_dict, py_global_dict);
+  }
   AnfNodePtr resolved_node = ResolveObjectAndAddToManager(manager, obj, node);
   fallback::SetPyObjectToNode(resolved_node, obj);
   return resolved_node;

@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
-"""Implementation for internal polymorphism `zeros_like_leaf` operations."""
+"""Implementation for internal polymorphism `zeros_like` operations."""
 
 from __future__ import absolute_import
 from mindspore.ops.composite import base
@@ -21,14 +21,14 @@ from mindspore.ops import functional as F
 from mindspore.ops.operations import _sequence_ops as seq
 from mindspore.ops.primitive import Primitive
 
-zeros_like_leaf = base.MultitypeFuncGraph('zeros_like_leaf', True)
+zeros_like = base.MultitypeFuncGraph('zeros_like', True)
 """
-`zeros_like_leaf` is a metafuncgraph object which will generate a tensor filled with one according to its input type
+`zeros_like` is a metafuncgraph object which will generate a tensor filled with one according to its input type
 using ".register" decorator.
 """
 
 
-@zeros_like_leaf.register("Number")
+@zeros_like.register("Number")
 def _zeros_like_scalar(x):
     """Returns 0 which has the same dtype as x where x is a scalar."""
     if isinstance(x, int):
@@ -36,22 +36,22 @@ def _zeros_like_scalar(x):
     return 0.
 
 
-@zeros_like_leaf.register("Bool")
+@zeros_like.register("Bool")
 def _zeros_like_bool(x):
     """Returns False if x is a bool."""
     return False
 
-@zeros_like_leaf.register("String")
+@zeros_like.register("String")
 def _zeros_like_string(x):
     """Returns False if x is a string."""
     return 0
 
-@zeros_like_leaf.register("Tuple")
+@zeros_like.register("Tuple")
 def _zeros_like_tuple(x):
     """Returns False if x is a tuple."""
     return 0
 
-@zeros_like_leaf.register("Function")
+@zeros_like.register("Function")
 def _zeros_like_func(x):
     """
     Derivation of a function.
@@ -66,45 +66,45 @@ def _zeros_like_func(x):
     return F.environ_create()
 
 
-@zeros_like_leaf.register("Tensor")
+@zeros_like.register("Tensor")
 def _zeros_like_tensor(x):
     """Returns a tensor with the same shape and dtype as x and all elements are 0."""
     return F.zeros_like(x)
 
 
-@zeros_like_leaf.register("COOTensor")
+@zeros_like.register("COOTensor")
 def _zeros_like_coo_tensor(x):
     """Returns a tensor with the same shape and dtype as x and all elements are 0."""
     values = F.zeros_like(x.values)
     return F.make_coo_tensor(x.indices, values, x.shape)
 
 
-@zeros_like_leaf.register("CSRTensor")
+@zeros_like.register("CSRTensor")
 def _zeros_like_csr_tensor(x):
     """Returns a tensor with the same shape and dtype as x and all elements are 0."""
     values = F.zeros_like(x.values)
     return F.make_csr_tensor(x.indptr, x.indices, values, x.shape)
 
 
-@zeros_like_leaf.register("MapTensor")
+@zeros_like.register("MapTensor")
 def _zeros_like_map_tensor(x):
     """Returns a map tensor with the same shape and dtype as x and all elements are 0."""
     return x
 
 
-@zeros_like_leaf.register("TypeType")
+@zeros_like.register("TypeType")
 def _zeros_like_type_type(x):
     """Returns x because x is a type. This is usually used in backprop progress."""
     return x
 
 
-@zeros_like_leaf.register("None")
+@zeros_like.register("None")
 def _zeros_like_type_none(x):
     """Returns None where x is and should be None. This is usually used in backprop progress."""
     return x
 
 
-@zeros_like_leaf.register("RefKeyType")
+@zeros_like.register("RefKeyType")
 def _zeros_like_refkey_type(x):
     """
     Derivation of a type.
@@ -118,7 +118,7 @@ def _zeros_like_refkey_type(x):
     return x
 
 
-@zeros_like_leaf.register("Problem")
+@zeros_like.register("Problem")
 def _zeros_like_abstract_error(x):
     """
     Derivation of a AbstractError.
@@ -132,7 +132,7 @@ def _zeros_like_abstract_error(x):
     return x
 
 
-@zeros_like_leaf.register("Dictionary")
+@zeros_like.register("Dictionary")
 def _zeros_like_dict(x):
     """
     Derivation of a AbstractError.
@@ -147,14 +147,14 @@ def _zeros_like_dict(x):
     values = x.values()
     new_values = ()
     for ele in values:
-        new_values += (zeros_like_leaf(ele),)
+        new_values += (zeros_like(ele),)
     return F.make_dict(keys, new_values)
 
 
 _extract_keyword_arg = Primitive("extract_keyword_arg")
 
 
-@zeros_like_leaf.register("Keyword")
+@zeros_like.register("Keyword")
 def _zeros_like_keyword(x):
     """
     Handle Keyword input.
@@ -163,12 +163,12 @@ def _zeros_like_keyword(x):
         x (Keyword): the input
 
     Returns:
-        zeros_like_leaf.
+        zeros_like.
     """
-    return zeros_like_leaf(_extract_keyword_arg(x))
+    return zeros_like(_extract_keyword_arg(x))
 
 
-@zeros_like_leaf.register("UMonad")
+@zeros_like.register("UMonad")
 def _zeros_like_u_monad(x):
     """
     U Monad.
@@ -182,7 +182,7 @@ def _zeros_like_u_monad(x):
     return x
 
 
-@zeros_like_leaf.register("IOMonad")
+@zeros_like.register("IOMonad")
 def _zeros_like_io_monad(x):
     """
     IO Monad.
@@ -196,7 +196,7 @@ def _zeros_like_io_monad(x):
     return x
 
 
-@zeros_like_leaf.register("EnvType")
+@zeros_like.register("EnvType")
 def _zeros_like_env_type(x):
     """
     Env Type.
@@ -222,4 +222,4 @@ class _ZerosLike(base.ZerosLike_):
         return self.fn_leaf(x)
 
 
-zeros_like = _ZerosLike('zeros_like', zeros_like_leaf)
+zeros_like = _ZerosLike('zeros_like', zeros_like)
