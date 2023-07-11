@@ -39,6 +39,7 @@
 #include "frontend/optimizer/irpass/symbol_resolver.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "utils/log_adapter.h"
+#include "frontend/operator/composite/multitype_funcgraph.h"
 
 namespace mindspore {
 namespace parse {
@@ -504,6 +505,13 @@ AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr 
   }
   TraceGuard trace_guard(std::make_shared<TraceResolve>(node->debug_info()));
   auto obj = GetSymbolObject(name_space, symbol, node);
+  if (py::isinstance<mindspore::prim::MultitypeFuncGraph>(obj)) {
+    py::dict py_global_dict = py::dict();
+    py_global_dict[py::str(symbol->symbol())] = obj;
+    py::module mod = python_adapter::GetPyModule("mindspore.common._jit_fallback_utils");
+    constexpr auto python_merge_dict = "merge_meta_fg_params";
+    python_adapter::CallPyModFn(mod, python_merge_dict, py_global_dict);
+  }
   AnfNodePtr resolved_node = ResolveObjectAndAddToManager(manager, obj, node);
   return resolved_node;
 }

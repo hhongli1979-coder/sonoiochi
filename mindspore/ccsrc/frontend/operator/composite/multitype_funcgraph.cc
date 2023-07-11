@@ -281,6 +281,13 @@ FuncGraphPtr MultitypeFuncGraph::GenerateFromTypes(const TypePtrList &types) {
       func_graph->set_output(ret_node);
       return func_graph;
     }
+    if (name_ != "setitem") {
+      ret_node = fallback::GetPyExecuteInputFromUserMadeMetafg(func_graph, node_inputs, name_, variable_name_);
+    }
+    if (ret_node != nullptr) {
+      func_graph->set_output(ret_node);
+      return func_graph;
+    }
   }
 
   auto match_fail_log = PrintMatchFailLog(fn_cache_py_, types, match_max_idx, has_any);

@@ -148,6 +148,9 @@ bool EnableFallbackList();
 
 AnfNodePtr GenerateOnesOrZerosLikeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input,
                                        const std::string &type);
+
+AnfNodePtr GetPyExecuteInputFromUserMadeMetafg(const FuncGraphPtr &func_graph, const AnfNodePtrList &node_inputs,
+                                               const std::string &name, const std::string &variable_name);
 }  // namespace fallback
 
 namespace raiseutils {

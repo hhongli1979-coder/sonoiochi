@@ -16,8 +16,11 @@
 # ============================================================================
 """common _jit_fallback_utils."""
 
+import mindspore.ops as ops
+
 
 _local_value_nodes = {}
+_meta_fg_params = {}
 
 
 def generate_list(key_name, list_value):
@@ -103,3 +106,19 @@ def list_inplace_clear(list_obj):
         list_obj = []
     list_obj.clear()
     return list_obj
+
+
+def user_made_multitype_funcgraph(name, variable_name, inputs):
+    """fallback of user made multitype funcgraph"""
+    for varibale_key, obj in _meta_fg_params.items():
+        if isinstance(obj, ops.MultitypeFuncGraph) and obj.name() == name and variable_name == varibale_key:
+            return obj(*inputs)
+    raise ValueError("Cannot find a Multitype Funcgraph named: ", name,
+                     ". Please check your registration of Multitype Funcgraph")
+
+
+def merge_meta_fg_params(meta_fg_dict):
+    """Merge the meta fg parameter."""
+    for varibale_key, obj in meta_fg_dict.items():
+        obj.set_variable_name(varibale_key)
+    _meta_fg_params.update(meta_fg_dict)

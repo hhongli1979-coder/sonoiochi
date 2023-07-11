@@ -428,12 +428,37 @@ std::vector<std::string> GetPyExecuteInputFromUnicodeStr(const std::string &scri
   return res;
 }
 
+AnfNodePtr GetPyExecuteInputFromUserMadeMetafg(const FuncGraphPtr &func_graph, const AnfNodePtrList &node_inputs,
+                                               const std::string &name, const std::string &variable_name) {
+  std::vector<AnfNodePtr> key_list{NewValueNode(prim::kPrimMakeTuple)};
+  std::vector<AnfNodePtr> value_list{NewValueNode(prim::kPrimMakeTuple)};
+  std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
+  std::stringstream script_buffer;
+  script_buffer << "__import__('mindspore').common._jit_fallback_utils.user_made_multitype_funcgraph('" << name << "','"
+                << variable_name << "',";
+  std::string key = "__user_object_key__";
+  script_buffer << key;
+  (void)key_list.emplace_back(NewValueNode(std::make_shared<StringImm>(key)));
+  for (size_t i = 0; i < node_inputs.size(); i++) {
+    (void)value_list.emplace_back(node_inputs[i]);
+  }
+  script_buffer << ")";
+  const auto key_tuple = func_graph->NewCNode(key_list);
+  const auto value_tuple = func_graph->NewCNode(value_list);
+  (void)key_value_list.emplace_back(value_tuple);
+  const auto key_value_tuple = func_graph->NewCNode(key_value_list);
+  auto res = CreatePyExecuteCNodeInOrder(func_graph, NewValueNode(std::make_shared<StringImm>(script_buffer.str())),
+                                         key_tuple, key_value_tuple, key_value_tuple->debug_info());
+  MS_LOG(DEBUG) << "Generate PyExecute node: " << res;
+  return res;
+}
+
 AnfNodePtr GeneratePyExecuteNodeWithScriptSrc(const FuncGraphPtr &func_graph, const TypePtrList &types,
                                               const AnfNodePtrList &node_inputs, std::string script_str) {
   // Pack local parameters keys.
   auto input_str_list = GetPyExecuteInputFromUnicodeStr(script_str);
   if (input_str_list.empty()) {
-    MS_LOG(ERROR) << "Not found PyExecute input. script: " << script_str;
+    MS_LOG(DEBUG) << "Not found PyExecute input. script: " << script_str;
     return nullptr;
   }
   if (input_str_list.size() != node_inputs.size()) {
