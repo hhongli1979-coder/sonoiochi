@@ -84,23 +84,30 @@ Status CacheMergeOp::operator()() {
 Status CacheMergeOp::WorkerEntry(int32_t worker_id) {
   TaskManager::FindMe()->Post();
   TensorRow new_row;
+  RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "WorkerGet"));
   RETURN_IF_NOT_OK(worker_in_queues_[worker_id]->PopFront(&new_row));
+  RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WorkerGet", {{"Flag", new_row.FlagName()}}));
+  RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "WorkerProcess"));
   while (!new_row.eof()) {
     if (new_row.eoe()) {
       RETURN_IF_NOT_OK(EoeReceived(worker_id));
-      RETURN_IF_NOT_OK(worker_in_queues_[worker_id]->PopFront(&new_row));
+      RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WorkerProcess", {{"Flag", new_row.FlagName()}}));
     } else {
       if (new_row.empty()) {
         auto row_id = new_row.getId();
         // Block until the row shows up in the pool.
         RETURN_IF_NOT_OK(cache_miss_.PopFront(row_id, &new_row));
       }
+      RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WorkerProcess", {{"Flag", new_row.FlagName()}}));
       RETURN_IF_NOT_OK(worker_out_queues_[worker_id]->EmplaceBack(std::move(new_row)));
-
-      RETURN_IF_NOT_OK(worker_in_queues_[worker_id]->PopFront(&new_row));
     }
+    RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "WorkerGet"));
+    RETURN_IF_NOT_OK(worker_in_queues_[worker_id]->PopFront(&new_row));
+    RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WorkerGet", {{"Flag", new_row.FlagName()}}));
+    RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "WorkerProcess"));
   }
   RETURN_IF_NOT_OK(EofReceived(worker_id));
+  RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WorkerProcess", {{"Flag", new_row.FlagName()}}));
   return Status::OK();
 }
 
