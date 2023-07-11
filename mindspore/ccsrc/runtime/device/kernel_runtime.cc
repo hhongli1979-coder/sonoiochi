@@ -659,6 +659,20 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
   }
   std::map<AnfNodePtr, AnfNodePtr> shadow_backend_node_map;
   GetShadowBackendNodeMap(graph, &shadow_backend_node_map);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  float origin_mem_block_size = ms_context->get_param<float>(MS_CTX_MEMPOOL_BLOCK_SIZE);
+  size_t total_size = 0;
+  for (const auto &item : need_alloc_nodes) {
+    MS_EXCEPTION_IF_NULL(item);
+    auto output_size = AnfAlgo::GetOutputTensorNum(item);
+    for (size_t index = 0; index < output_size; ++index) {
+      const auto tensor_size = AnfAlgo::GetOutputTensorMemSize(item, index);
+      total_size += tensor_size;
+    }
+  }
+  float total_size_float = SizeToFloat(total_size) / kGBToByte;
+  ms_context->set_param<float>(MS_CTX_MEMPOOL_BLOCK_SIZE, total_size_float);
   for (auto &item : need_alloc_nodes) {
     MS_EXCEPTION_IF_NULL(item);
     auto output_size = AnfAlgo::GetOutputTensorNum(item);
@@ -674,6 +688,7 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
       AnfAlgo::SetOutputAddr(device_address, index, item.get());
     }
   }
+  ms_context->set_param<float>(MS_CTX_MEMPOOL_BLOCK_SIZE, origin_mem_block_size);
   MS_LOG(INFO) << "AssignStaticMemoryInput end";
 }
 
@@ -1108,6 +1123,35 @@ void KernelRuntime::AssignStaticMemoryValueNode(const session::KernelGraph &grap
     MS_EXCEPTION_IF_NULL(node);
     value_nodes_map[node->fullname_with_scope()] = node;
   }
+  float origin_mem_block_size = ms_context->get_param<float>(MS_CTX_MEMPOOL_BLOCK_SIZE);
+  size_t total_size = 0;
+  for (auto &item : value_nodes_map) {
+    auto value_node = item.second;
+    MS_EXCEPTION_IF_NULL(value_node);
+    if (NodeOutputDeviceAddressExist(value_node, 0)) {
+      auto device_address = AnfAlgo::GetMutableOutputAddr(value_node, 0);
+      if (device_address->ptr_ == nullptr) {
+        total_size += device_address->size_;
+      }
+      continue;
+    }
+    auto &node_value = value_node->value();
+    MS_EXCEPTION_IF_NULL(node_value);
+    if (node_value->isa<Tensor>() || node_value->isa<ValueTuple>()) {
+      std::vector<tensor::TensorPtr> tensors;
+      TensorValueToTensor(node_value, &tensors);
+      for (const auto &tensor : tensors) {
+        auto node_size = AnfAlgo::GetOutputTensorMemSize(value_node, 0);
+        total_size += node_size;
+      }
+    } else if (node_value->isa<StringImm>()) {
+      auto value_string = GetValue<std::string>(node_value);
+      size_t tensor_size = value_string.size();
+      total_size += tensor_size;
+    }
+  }
+  float total_size_float = SizeToFloat(total_size) / kGBToByte;
+  ms_context->set_param<float>(MS_CTX_MEMPOOL_BLOCK_SIZE, total_size_float);
 
   for (auto &item : value_nodes_map) {
     auto value_node = item.second;
@@ -1142,6 +1186,7 @@ void KernelRuntime::AssignStaticMemoryValueNode(const session::KernelGraph &grap
       AnfAlgo::SetOutputAddr(address, 0, value_node.get());
     }
   }
+  ms_context->set_param<float>(MS_CTX_MEMPOOL_BLOCK_SIZE, origin_mem_block_size);
   MS_LOG(DEBUG) << "AssignStaticMemoryValueNode end";
 }
 
