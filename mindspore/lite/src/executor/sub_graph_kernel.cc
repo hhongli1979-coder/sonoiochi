@@ -27,7 +27,7 @@
 #include "src/common/tensor_util.h"
 #include "src/common/utils.h"
 #include "src/common/prim_inner.h"
-#include "src/litert/kernel_exec_util.h"
+#include "src/executor/kernel_exec_util.h"
 
 namespace mindspore::kernel {
 using mindspore::lite::RET_ERROR;
