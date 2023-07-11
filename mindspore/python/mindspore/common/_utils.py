@@ -86,3 +86,9 @@ def get_slice_shape(dtype, shape):
 def _jit_fallback_raise_func(type_name, script):
     """raise function for jit fallback."""
     raise type_name(script)
+
+
+def _jit_fallback_set_attr(class_obj, attr_name, target_obj):
+    """Set attr for object and return the object for jit fallback."""
+    setattr(class_obj, attr_name, target_obj)
+    return target_obj

@@ -47,12 +47,6 @@ def dict_setitem(dic, key, val):
     return dic
 
 
-def set_attr(class_obj, attr_name, target_obj):
-    """Set attr for object and return the object for jit fallback."""
-    setattr(class_obj, attr_name, target_obj)
-    return target_obj
-
-
 def list_inplace_append(list_obj, target_obj):
     """Inplace append target_obj to list_obj for jit fallback."""
     # When input list is empty list, it will be converted to tuple.
