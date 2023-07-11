@@ -136,26 +136,22 @@ void Parser::CleanParserResource() {
 
 void Parser::CheckFuncReturn(const FuncGraphPtr &fn) {
   // Check whether the functions referred by this function and itself are missing 'return' statement
-  auto manager = Manage(fn, false);
-  MS_EXCEPTION_IF_NULL(ast_);
-  for (const auto &func_graph : manager->func_graphs()) {
-    MS_EXCEPTION_IF_NULL(func_graph);
-    if (func_graph->get_return() != nullptr) {
-      continue;
-    }
-    py::object node = ast_->GetAstNode();
-    const auto &location = GetLocation(node);
-    py::str desc = python_adapter::CallPyModFn(ast_->module(), PYTHON_MOD_GET_OBJECT_DESCRIPTION, ast_->function(),
-                                               location->file_name(), location->line());
-    MS_LOG(INFO) << "Function must has 'return' statement, but missing in " << desc.cast<std::string>()
-                 << ". FuncGraph: " << func_graph->ToString()
-                 << ". We will add a 'return None' statement automatically.";
-    // If the def function has no return statement, mean that return none.
-    TraceGuard trace_guard_none(fn->debug_info()->location());
-    auto none_node = NewValueNode(kNone);
-    auto return_node = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimReturn), none_node});
-    func_graph->set_return(return_node);
+  MS_EXCEPTION_IF_NULL(fn);
+  if (fn->get_return() != nullptr) {
+    return;
   }
+  py::object node = ast_->GetAstNode();
+  const auto &location = GetLocation(node);
+  py::str desc = python_adapter::CallPyModFn(ast_->module(), PYTHON_MOD_GET_OBJECT_DESCRIPTION, ast_->function(),
+                                             location->file_name(), location->line());
+  MS_LOG(INFO) << "Function must has 'return' statement, but missing in " << desc.cast<std::string>()
+               << ". FuncGraph: " << fn->ToString()
+               << ". We will add a 'return None' statement automatically.";
+  // If the def function has no return statement, mean that return none.
+  TraceGuard trace_guard_none(fn->debug_info()->location());
+  auto none_node = NewValueNode(kNone);
+  auto return_node = fn->NewCNodeInOrder({NewValueNode(prim::kPrimReturn), none_node});
+  fn->set_return(return_node);
 }
 
 std::vector<std::pair<CNodePtr, size_t>> GetFreeVariable(const FuncGraphPtr &func_graph) {
@@ -503,7 +499,6 @@ FuncGraphPtr Parser::ParseFuncGraph() {
   }
   RemoveUnnecessaryPhis();
   MS_EXCEPTION_IF_NULL(fn_block);
-  CheckFuncReturn(fn_block->func_graph());
   TransformParallelCall();
   return fn_block->func_graph();
 }
@@ -706,19 +701,12 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
 
   py::object func_obj = python_adapter::GetPyObjAttr(node, "body");
   (void)ParseStatements(func_block, func_obj);
-  if (current_fg->get_return() == nullptr) {
-    // If the def function has no return statement, mean that return none.
-    py::object location_node = ast_->GetAstNode();
-    const auto &location = GetLocation(location_node);
-    py::str desc = python_adapter::CallPyModFn(ast_->module(), PYTHON_MOD_GET_OBJECT_DESCRIPTION, ast_->function(),
-                                               location->file_name(), location->line());
-    MS_LOG(INFO) << "Function must has 'return' statement, but missing in " << desc.cast<std::string>()
-                 << ". FuncGraph: " << current_fg->ToString()
-                 << ". We will add a 'return None' statement automatically.";
-    TraceGuard trace_guard_none(current_fg->debug_info()->location());
-    auto none_node = NewValueNode(kNone);
-    auto return_node = current_fg->NewCNodeInOrder({NewValueNode(prim::kPrimReturn), none_node});
-    current_fg->set_return(return_node);
+
+  for (auto &func_block_item : func_block_list_) {
+    MS_EXCEPTION_IF_NULL(func_block_item);
+    auto fg = func_block_item->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    CheckFuncReturn(fg);
   }
 
   // Add unused variables as isolate nodes.

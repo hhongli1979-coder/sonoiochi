@@ -1251,3 +1251,61 @@ def test_assert_tensor_join_assert():
         output = net(x, y)
         print("output:", output)
     assert "The output is 5, y is 3." in str(err)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_raise_in_none_return_function():
+    """
+    Feature: graph raise.
+    Description: Test raise join in control flow.
+    Expectation: No exception.
+    """
+    def check_func(x):
+        if x > 1:
+            raise ValueError(f"The input is {x}")
+
+    def inner_func(x):
+        x = x + 2
+        check_func(x)
+
+    @jit
+    def foo(x):
+        inner_func(x)
+
+    with pytest.raises(ValueError) as raise_info:
+        x = Tensor([0])
+        foo(x)
+    assert "The input is" in str(raise_info.value)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_raise_in_none_return_function_2():
+    """
+    Feature: graph raise.
+    Description: Test raise join in control flow.
+    Expectation: No exception.
+    """
+    def check_func(x):
+        if x > 1:
+            raise ValueError(f"The input is {x}")
+
+    def inner_func(x):
+        x = x + 2
+        check_func(x)
+
+    @jit
+    def foo(x):
+        inner_func(x)
+
+    with pytest.raises(ValueError) as raise_info:
+        x = 0
+        foo(x)
+    assert "The input is" in str(raise_info.value)
