@@ -454,7 +454,7 @@ int MindIRSerializer::ChangeParaDataFile(const std::string &file) {
     }
   }
   ChangeFileMode(real_path, S_IWUSR);
-  data_fs_ = OpenFile(real_path, std::ios::app);
+  data_fs_ = FileUtils::OpenFile(real_path, std::ios::app);
   if (data_fs_ == nullptr) {
     MS_LOG(ERROR) << "data_fs_ is nullptr.";
     return RET_NULL_PTR;
@@ -524,7 +524,7 @@ int MindIRSerializer::SplitSave(const std::shared_ptr<ConverterPara> &param) {
   int64_t parameter_size = 0;
   int64_t offset = OFFSET;
 
-  data_fs_ = OpenFile(external_local_path, std::ios::out | std::ios::binary | std::ios::trunc);
+  data_fs_ = FileUtils::OpenFile(external_local_path, std::ios::out | std::ios::binary | std::ios::trunc);
   if (data_fs_ == nullptr) {
     MS_LOG(ERROR) << "Open " << external_local_path << " failed";
     return RET_ERROR;
@@ -586,7 +586,7 @@ int MindIRSerializer::SplitSave(const std::shared_ptr<ConverterPara> &param) {
 }
 
 int MindIRSerializer::ParserPath(const std::string &output_path) {
-  if (!ParserPathAndModelName(output_path, &save_path_, &model_name_)) {
+  if (!FileUtils::ParserPathAndModelName(output_path, &save_path_, &model_name_)) {
     MS_LOG(ERROR) << "parser save path and model name from output_path failed.";
     return RET_ERROR;
   }

@@ -35,6 +35,7 @@ using mode_t = int;
 #include "src/common/utils.h"
 #include "src/common/log_adapter.h"
 #include "src/litert/inner_allocator.h"
+#include "mindspore/core/utils/file_utils.h"
 
 namespace mindspore {
 namespace lite {
@@ -45,8 +46,6 @@ constexpr const char FILE_SEPARATOR[] = "\\";
 constexpr const char FILE_SEPARATOR[] = "/";
 #endif
 bool IsCharEndWith(const char *src, const char *end);
-
-std::fstream *OpenFile(const std::string &file_path, std::ios_base::openmode open_mode = std::ios::in | std::ios::out);
 
 char *ReadFileSegment(const std::string &file, int64_t offset, int64_t len);
 
@@ -93,8 +92,6 @@ inline int WriteToBin(const std::string &file_path, void *data, const size_t siz
 }
 
 std::string GetDirectory(const std::string &path);
-
-bool ParserPathAndModelName(const std::string &output_path, std::string *save_path, std::string *model_name);
 
 static inline void ChangeFileMode(const std::string &file_name, mode_t mode) {
   if (access(file_name.c_str(), F_OK) == -1) {

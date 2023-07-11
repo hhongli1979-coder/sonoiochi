@@ -27,6 +27,7 @@
 #include "include/errorcode.h"
 #include "securec/include/securec.h"
 #include "src/common/file_utils.h"
+#include "mindspore/core/utils/file_utils.h"
 
 namespace mindspore::lite {
 namespace {
@@ -47,7 +48,7 @@ std::fstream *ReopenFile(const std::string &file_path, std::ios_base::openmode o
                          std::fstream *fs = nullptr) {
   if (fs == nullptr) {
     ChangeMod(file_path);
-    return OpenFile(file_path, open_mode);
+    return FileUtils::OpenFile(file_path, open_mode);
   } else {
     fs->close();
     fs->open(file_path, open_mode);
@@ -65,7 +66,7 @@ std::fstream *ReopenFile(const std::string &file_path, std::ios_base::openmode o
 }  // namespace
 
 bool MetaGraphSerializer::InitPath(const std::string &output_path) {
-  if (!ParserPathAndModelName(output_path, &this->save_path_, &this->model_name_)) {
+  if (!FileUtils::ParserPathAndModelName(output_path, &this->save_path_, &this->model_name_)) {
     MS_LOG(ERROR) << "parser save path and model name from output_path failed.";
     return false;
   }
@@ -82,7 +83,7 @@ bool MetaGraphSerializer::InitPath(const std::string &output_path) {
 bool MetaGraphSerializer::Init(const schema::MetaGraphT &graph, bool save_together) {
   // init file streams
   ChangeMod(save_model_path_);
-  model_fs_ = OpenFile(save_model_path_, std::ios::out | std::ios::binary | std::ios::trunc);
+  model_fs_ = FileUtils::OpenFile(save_model_path_, std::ios::out | std::ios::binary | std::ios::trunc);
   if (model_fs_ == nullptr) {
     MS_LOG(ERROR) << "Open " << save_model_path_ << " failed";
     return false;
@@ -92,7 +93,7 @@ bool MetaGraphSerializer::Init(const schema::MetaGraphT &graph, bool save_togeth
   }
 
   ChangeMod(save_data_path_);
-  data_fs_ = OpenFile(save_data_path_, std::ios::out | std::ios::binary | std::ios::trunc);
+  data_fs_ = FileUtils::OpenFile(save_data_path_, std::ios::out | std::ios::binary | std::ios::trunc);
   if (data_fs_ == nullptr) {
     MS_LOG(ERROR) << "Open " << save_data_path_ << " failed";
     return false;
