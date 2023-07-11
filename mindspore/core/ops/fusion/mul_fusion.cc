@@ -15,14 +15,18 @@
  */
 
 #include "ops/fusion/mul_fusion.h"
-
+#include <vector>
+#include "ops/lite_ops.h"
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/ir/value.h"
 #include "mindapi/src/helper.h"
 #include "ops/base_operator.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "ops/op_utils.h"
 #include "utils/log_adapter.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "ops/arithmetic_infer.h"
 
 namespace mindspore {
 namespace ops {
@@ -39,6 +43,19 @@ ActivationType MulFusion::get_activation_type() const {
   return ActivationType(GetValue<int64_t>(value_ptr));
 }
 void MulFusion::Init(const ActivationType &activation_type) { this->set_activation_type(activation_type); }
-REGISTER_PRIMITIVE_C(kNameMulFusion, MulFusion);
+
+class MulFusionInfer : public abstract::OpInferBase {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    return ArithmeticInferShape(primitive, input_args);
+  }
+
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    return ArithmeticFusionInferType(primitive, input_args, common_valid_types);
+  }
+};
+
+REGISTER_PRIMITIVE_OP_INFER_IMPL(MulFusion, prim::kPrimMulFusion, MulFusionInfer, false);
 }  // namespace ops
 }  // namespace mindspore

@@ -34,6 +34,7 @@
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
+#include "ops/arithmetic_infer.h"
 
 namespace mindspore {
 namespace ops {
@@ -42,29 +43,11 @@ class DivInfer : public abstract::OpInferBase {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) const override {
-    MS_EXCEPTION_IF_NULL(primitive);
-    auto prim_name = primitive->name();
-    const int64_t input_num = 2;
-    (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num,
-                                             prim_name);
-    for (const auto &item : input_args) {
-      MS_EXCEPTION_IF_NULL(item);
-    }
-    return BroadCastInferShape(prim_name, input_args);
+    return ArithmeticInferShape(primitive, input_args);
   }
 
-  TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const override {
-    MS_EXCEPTION_IF_NULL(prim);
-    for (const auto &item : input_args) {
-      MS_EXCEPTION_IF_NULL(item);
-    }
-    auto op_name = prim->name();
-    const int64_t input_num = 2;
-    (void)CheckAndConvertUtils::CheckInteger("infer", SizeToLong(input_args.size()), kGreaterEqual, input_num, op_name);
-    std::map<std::string, TypePtr> types;
-    (void)types.emplace("x", input_args[0]->BuildType());
-    (void)types.emplace("y", input_args[1]->BuildType());
-    return CheckAndConvertUtils::CheckMathBinaryOpTensorType(types, common_valid_types_with_complex, op_name);
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    return ArithmeticInferType(primitive, input_args, common_valid_types_with_complex);
   }
 };
 
