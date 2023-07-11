@@ -14,7 +14,7 @@
 # ============================================================================
 """Dual Operators"""
 import numbers
-from typing import Union
+from typing import Union, Optional
 from mindspore.common.initializer import Initializer
 from mindspore.common.tensor import Tensor
 # Batch Normalization
@@ -24,7 +24,10 @@ from mindspore.hypercomplex.dual._dual_bn_impl import _BatchNormImpl as BatchNor
 # Convolution
 from mindspore.hypercomplex.hypercomplex.hc_conv import Conv1d as HConv1d, \
     Conv2d as HConv2d, Conv3d as HConv3d
-from mindspore.hypercomplex.dual._dual_conv_impl import _ReDuConvImpl as ConvImpl
+from mindspore.hypercomplex.dual._dual_conv_impl import _ConvImpl as ConvImpl
+# Conv-BatchNorm
+from mindspore.hypercomplex.hypercomplex.hc_conv_bn import ConvBn1d as HConvBn1d, ConvBn2d as HConvBn2d
+from mindspore.hypercomplex.hypercomplex._hc_conv_bn_impl import _BaseConvBnImpl as ConvBnImpl
 # Dense
 from mindspore.hypercomplex.hypercomplex.hc_dense import Dense as HDense
 from mindspore.hypercomplex.dual._dual_dense_impl import _DenseImpl as DenseImpl
@@ -206,20 +209,22 @@ class Conv2d(_UniformOperator):
                  weight_init: Union[Tensor, str, Initializer, numbers.Number] = 'normal',
                  bias_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
                  data_format: str = 'NCHW') -> None:
-        super(Conv2d, self).__init__(HConv2d,
-                                     ConvImpl,
-                                     in_channels=in_channels,
-                                     out_channels=out_channels,
-                                     kernel_size=kernel_size,
-                                     stride=stride,
-                                     pad_mode=pad_mode,
-                                     padding=padding,
-                                     dilation=dilation,
-                                     group=group,
-                                     has_bias=has_bias,
-                                     weight_init=weight_init,
-                                     bias_init=bias_init,
-                                     data_format=data_format)
+        super(Conv2d, self).__init__(
+            HConv2d,
+            ConvImpl,
+            in_channels=in_channels,
+            out_channels=out_channels,
+            kernel_size=kernel_size,
+            stride=stride,
+            pad_mode=pad_mode,
+            padding=padding,
+            dilation=dilation,
+            group=group,
+            has_bias=has_bias,
+            weight_init=weight_init,
+            bias_init=bias_init,
+            data_format=data_format
+        )
 
 
 class Conv1d(_UniformOperator):
@@ -296,6 +301,7 @@ class Conv1d(_UniformOperator):
         bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of bias parameter.
             Available initialization methods are the same as 'weight_init'. Refer to the values of
             Initializer for more details. Default: 'zeros'.
+        data_format (str): The optional value for data format. Currently only support 'NCL'.
 
     Inputs:
         - **inp** (Tensor) - Tensor of shape :math:`(2, N, C_{in}, L_{in})`.
@@ -356,20 +362,24 @@ class Conv1d(_UniformOperator):
                  group: int = 1,
                  has_bias: bool = False,
                  weight_init: Union[Tensor, str, Initializer, numbers.Number] = 'normal',
-                 bias_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros') -> None:
-        super(Conv1d, self).__init__(HConv1d,
-                                     ConvImpl,
-                                     in_channels=in_channels,
-                                     out_channels=out_channels,
-                                     kernel_size=kernel_size,
-                                     stride=stride,
-                                     pad_mode=pad_mode,
-                                     padding=padding,
-                                     dilation=dilation,
-                                     group=group,
-                                     has_bias=has_bias,
-                                     weight_init=weight_init,
-                                     bias_init=bias_init)
+                 bias_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
+                 data_format: str = 'NCL') -> None:
+        super(Conv1d, self).__init__(
+            HConv1d,
+            ConvImpl,
+            in_channels=in_channels,
+            out_channels=out_channels,
+            kernel_size=kernel_size,
+            stride=stride,
+            pad_mode=pad_mode,
+            padding=padding,
+            dilation=dilation,
+            group=group,
+            has_bias=has_bias,
+            weight_init=weight_init,
+            bias_init=bias_init,
+            data_format=data_format
+        )
 
 
 class Conv3d(_UniformOperator):
@@ -549,20 +559,22 @@ class Conv3d(_UniformOperator):
                  weight_init: Union[Tensor, str, Initializer, numbers.Number] = 'normal',
                  bias_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
                  data_format: str = 'NCDHW') -> None:
-        super(Conv3d, self).__init__(HConv3d,
-                                     ConvImpl,
-                                     in_channels=in_channels,
-                                     out_channels=out_channels,
-                                     kernel_size=kernel_size,
-                                     stride=stride,
-                                     pad_mode=pad_mode,
-                                     padding=padding,
-                                     dilation=dilation,
-                                     group=group,
-                                     has_bias=has_bias,
-                                     weight_init=weight_init,
-                                     bias_init=bias_init,
-                                     data_format=data_format)
+        super(Conv3d, self).__init__(
+            HConv3d,
+            ConvImpl,
+            in_channels=in_channels,
+            out_channels=out_channels,
+            kernel_size=kernel_size,
+            stride=stride,
+            pad_mode=pad_mode,
+            padding=padding,
+            dilation=dilation,
+            group=group,
+            has_bias=has_bias,
+            weight_init=weight_init,
+            bias_init=bias_init,
+            data_format=data_format
+        )
 
 
 class BatchNorm1d(_UniformOperator):
@@ -613,6 +625,8 @@ class BatchNorm1d(_UniformOperator):
             - If None, the use_batch_statistics is automatically set to True or False according to the training
               and evaluation mode. During training, the parameter is set to True, and during evaluation, the
               parameter is set to False. Default: None.
+        data_format (str): The optional value for data format. Only 'NCL' format is supported as of now.
+            Default: 'NCL'.
 
     Inputs:
         - **inp** (Tensor) - Tensor of shape :math:`(2, N, C, W)` or :math:`(2, N, C)`.
@@ -653,18 +667,22 @@ class BatchNorm1d(_UniformOperator):
                  beta_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
                  moving_mean_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
                  moving_var_init: Union[Tensor, str, Initializer, numbers.Number] = 'ones',
-                 use_batch_statistics: bool = True) -> None:
-        super(BatchNorm1d, self).__init__(HBatchNorm1d,
-                                          BatchNormImpl,
-                                          num_features=num_features,
-                                          eps=eps,
-                                          momentum=momentum,
-                                          affine=affine,
-                                          gamma_init=gamma_init,
-                                          beta_init=beta_init,
-                                          moving_mean_init=moving_mean_init,
-                                          moving_var_init=moving_var_init,
-                                          use_batch_statistics=use_batch_statistics)
+                 use_batch_statistics: Optional[bool] = None,
+                 data_format: str = 'NCL') -> None:
+        super(BatchNorm1d, self).__init__(
+            HBatchNorm1d,
+            BatchNormImpl,
+            num_features=num_features,
+            eps=eps,
+            momentum=momentum,
+            affine=affine,
+            gamma_init=gamma_init,
+            beta_init=beta_init,
+            moving_mean_init=moving_mean_init,
+            moving_var_init=moving_var_init,
+            use_batch_statistics=use_batch_statistics,
+            data_format=data_format
+        )
 
 
 class BatchNorm2d(_UniformOperator):
@@ -758,20 +776,22 @@ class BatchNorm2d(_UniformOperator):
                  beta_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
                  moving_mean_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
                  moving_var_init: Union[Tensor, str, Initializer, numbers.Number] = 'ones',
-                 use_batch_statistics: bool = True,
+                 use_batch_statistics: Optional[bool] = None,
                  data_format='NCHW') -> None:
-        super(BatchNorm2d, self).__init__(HBatchNorm2d,
-                                          BatchNormImpl,
-                                          num_features=num_features,
-                                          eps=eps,
-                                          momentum=momentum,
-                                          affine=affine,
-                                          gamma_init=gamma_init,
-                                          beta_init=beta_init,
-                                          moving_mean_init=moving_mean_init,
-                                          moving_var_init=moving_var_init,
-                                          use_batch_statistics=use_batch_statistics,
-                                          data_format=data_format)
+        super(BatchNorm2d, self).__init__(
+            HBatchNorm2d,
+            BatchNormImpl,
+            num_features=num_features,
+            eps=eps,
+            momentum=momentum,
+            affine=affine,
+            gamma_init=gamma_init,
+            beta_init=beta_init,
+            moving_mean_init=moving_mean_init,
+            moving_var_init=moving_var_init,
+            use_batch_statistics=use_batch_statistics,
+            data_format=data_format
+        )
 
 
 class BatchNorm3d(_UniformOperator):
@@ -864,20 +884,22 @@ class BatchNorm3d(_UniformOperator):
                  beta_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
                  moving_mean_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
                  moving_var_init: Union[Tensor, str, Initializer, numbers.Number] = 'ones',
-                 use_batch_statistics: bool = True,
+                 use_batch_statistics: Optional[bool] = None,
                  data_format='NCDHW') -> None:
-        super(BatchNorm3d, self).__init__(HBatchNorm3d,
-                                          BatchNormImpl,
-                                          num_features=num_features,
-                                          eps=eps,
-                                          momentum=momentum,
-                                          affine=affine,
-                                          gamma_init=gamma_init,
-                                          beta_init=beta_init,
-                                          moving_mean_init=moving_mean_init,
-                                          moving_var_init=moving_var_init,
-                                          use_batch_statistics=use_batch_statistics,
-                                          data_format=data_format)
+        super(BatchNorm3d, self).__init__(
+            HBatchNorm3d,
+            BatchNormImpl,
+            num_features=num_features,
+            eps=eps,
+            momentum=momentum,
+            affine=affine,
+            gamma_init=gamma_init,
+            beta_init=beta_init,
+            moving_mean_init=moving_mean_init,
+            moving_var_init=moving_var_init,
+            use_batch_statistics=use_batch_statistics,
+            data_format=data_format
+        )
 
 
 class Dense(_UniformOperator):
@@ -949,10 +971,520 @@ class Dense(_UniformOperator):
                  weight_init: Union[Tensor, str, Initializer, numbers.Number] = 'normal',
                  bias_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
                  has_bias: bool = True) -> None:
-        super(Dense, self).__init__(HDense,
-                                    DenseImpl,
-                                    in_channels=in_channels,
-                                    out_channels=out_channels,
-                                    weight_init=weight_init,
-                                    bias_init=bias_init,
-                                    has_bias=has_bias)
+        super(Dense, self).__init__(
+            HDense,
+            DenseImpl,
+            in_channels=in_channels,
+            out_channels=out_channels,
+            weight_init=weight_init,
+            bias_init=bias_init,
+            has_bias=has_bias
+        )
+
+
+class ConvBn1d(_UniformOperator):
+    r"""
+    The dual-valued 1D Convolution - Batchnorm combo layer over a second-order dual input of four
+    dimensions including one spatial dimension, or three dimensions.
+    It is an effective fusion that is performed to reduce inference time and
+    required buffer space with no accuracy drop. It can be substituted with
+    a single convolution that has new parameters based on the initial
+    parameters of the Convolution and Batch Normalization.
+
+    1. Convolution for the tensor has a shape that is typically
+    :math:`(N, C_{in}, L_{in})`, :math:`(2, N, C_{in}, L_{in})`,
+    where :math:`N` is batch size, :math:`C_{in}` is a number of
+    channels and :math:`L_{in}` is a length of sequence.
+    The formula is defined as:
+
+    .. math::
+
+        \text{out}(N_i, C_{\text{out}_j}) = \text{bias}(C_{\text{out}_j}) +
+        \sum_{k = 0}^{C_{in} - 1} \text{ccor}({\text{weight}(C_{\text{out}_j}, k), \text{inp}(N_i, k)}),
+
+    where :math:`C_{in}` is the channel number of the input, :math:`out_{j}` corresponds to the jth channel of
+    the output and :math:`j` is in the range of :math:`[0, C_{out}-1]`. :math:`\text{weight}(C_{\text{out}_j}, k)`
+    is a convolution kernel slice with shape :math:`\text{kernel_size}`, where :math:`\text{kernel_size}`
+    is the width of the convolution kernel. :math:`\text{bias}` is the bias parameter,
+    and :math:`\text{inp}` is the input tensor. The shape of full convolution kernel is
+    :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size})`,
+    where `group` is the number of groups to split the input `inp` in the channel dimension.
+    :math:`ccor` is the dual-valued `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_.
+
+    .. math::
+        \text{Re(ccor)} = \text{ccor}(\text{Re(kernel)}, \text{Re(inp)}) + \text{Re(bias)}\\
+        \text{Du(ccor)} = \text{ccor}(\text{Du(kernel)}, \text{Re(inp)})
+        + \text{ccor}(\text{Re(kernel)}, \text{Du(inp)}) + \text{Du(bias)}
+
+    where and :math:`ccor` is the real-valued `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_,
+    :math:`inp` is the dual input tensors, :math:`\text{kernel}` is a dual weight matrix with the same
+    data type as the :math:`inp` created by the layer, and :math:`\text{bias}` is a dual bias vector with the same
+    data type as the :math:`inp` created by the layer (only if has_bias is True). :math:`\text{Re(...)}` and
+    :math:`\text{Du(...)}` are respectively real and dual parts of the dual-valued expression inside the parentheses.
+
+    2. Batch Normalization is widely used in convolutional networks. This layer applies Batch Normalization
+    over a dual input to reduce internal covariate shift. It rescales and recenters the feature using
+    a mini-batch of data and the learned parameters which can be described by the following formula:
+
+    .. math::
+        \begin{align}
+        \mathrm{Var}[inp] = \mathrm{E}[\| inp_i - \mathrm{E}[inp] \|^2]\\
+        out = \frac{inp - \mathrm{E}[inp]}{\sqrt{\mathrm{Var}[inp] + \delta}}\\
+        \text{Re(\hat{out})} = \text{Re(out)} * \text{Re(\gamma)} + \text{Re(\beta)}\\
+        \text{Du(\hat{out})} = \text{Re(out)} * \text{Du(\gamma)}
+        + \text{Du(out)} * \text{Re(\gamma)} + \text{Du(\beta)},
+        \end{align}
+
+    where :math:`inp` is the dual input tensors, :math:`\mathrm{E}[inp]` is the arithmetic mean of the input tensor
+    over the batch dimension, :math:`\mathrm{Var}[inp]` is the statistical variance of the input tensor over spatial
+    dimensions, based on the dual norm :math:`\|x+\epsilon y\|=\left|\frac{y}{2}\right|+\sqrt{x^2+\frac{y^2}{4}}`,
+    :math:`\gamma` and :math:`\beta` are dual learnable parameters representing the scale and shift coefficients
+    respectively, and :math:`\delta` is a small positive constant, which is needed to avoid division by zero in case
+    statistical variance is close to zero. :math:`\text{Re(...)}` and :math:`\text{Du(...)}` are respectively real
+    and dual parts of the dual-valued expression inside the parentheses.
+
+    3. The fusion formulas are:
+
+    .. math ::
+
+        w_{cbn}  = \frac{\gamma * w_{conv}}{\sqrt{\mathrm{Var}[x] + \epsilon}}\\
+        b_{cbn} = \frac{\gamma *(b_{conv} - \mathrm{E}[x]) }{\sqrt{\mathrm{Var}[x] + \epsilon}} + \beta
+
+    where :math: `\mathrm{E}[x]` is pre-defined batchnorm running mean parameter and
+    `\mathrm{Var}[x]` is pre-defined batchnorm running variance parameter, `\text{weight}_{cbn}`
+    is a weight of the fused output convolution and `\text{bias}_{cbn}` is its bias.
+    The `*` represents the dual-valued multiplication.
+
+    Args:
+        in_channels (int): The channel number of the input tensor of the Conv1d layer.
+        out_channels (int): The channel number of the output tensor of the Conv1d layer.
+        kernel_size (Union[int, tuple[int]]): Specifies the height and width of the 1D convolution kernel.
+            The data type is an integer or a tuple of two integers. An integer represents the height
+            and width of the convolution kernel. A tuple of two integers represents the height
+            and width of the convolution kernel respectively.
+        stride (Union[int, tuple[int]]): The movement stride of the 1D convolution kernel.
+            The data type is an integer or a tuple of two integers. An integer represents the movement step size
+            in both height and width directions. A tuple of two integers represents the movement step size in the
+            height and width directions respectively. Default: 1.
+        pad_mode (str): Specifies padding mode. The optional values are
+            "same", "valid", "pad". Default: "same".
+
+            - same: The width of the output is the same as the value of the input divided by `stride`.
+              If this mode is set, the value of `padding` must be 0.
+
+            - valid: Returns a valid calculated output without padding. Excess pixels that do not satisfy the
+              calculation will be discarded. If this mode is set, the value of `padding` must be 0.
+
+            - pad: Pads the input. Padding `padding` size of zero on both sides of the input.
+              If this mode is set, the value of `padding` must be greater than or equal to 0.
+
+        padding (Union[int, tuple[int]]): The number of padding on the height and width directions of the input.
+            The data type is an integer or a tuple of four integers. If `padding` is an integer,
+            then the top, bottom, left, and right padding are all equal to `padding`.
+            If `padding` is a tuple of 4 integers, then the top, bottom, left, and right padding
+            is equal to `padding[0]`, `padding[1]`, `padding[2]`, and `padding[3]` respectively.
+            The value should be greater than or equal to 0. Default: 0.
+        dilation (Union[int, tuple[int]]): Dilation size of 2D convolution kernel.
+            The data type is an integer or a tuple of two integers. If :math:`k > 1`, the kernel is sampled
+            every `k` elements. The value of `k` on the height and width directions is in range of [1, H]
+            and [1, W] respectively. Default: 1.
+        group (int): Splits filter into groups, `in_channels` and `out_channels` must be
+            divisible by `group`. If the group is equal to `in_channels` and `out_channels`,
+            this 2D convolution layer also can be called 2D depthwise convolution layer. Default: 1.
+        has_bias (bool): Whether the Conv2d layer has a bias parameter. Default: False.
+        eps (float): A small positive threshold, which is needed to avoid division by zero. Default: :math:`10^{-5}`
+        momentum (float): A floating hyperparameter of the momentum for the running_mean and running_var computation.
+            Default: 0.9.
+        affine (bool): A bool value. When set to True, gamma and beta can be learned. Default: True.
+        weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of weight parameter.
+            It can be a Tensor, a string, an Initializer or a numbers.Number. When a string is specified,
+            values from 'TruncatedNormal', 'Normal', 'Uniform', 'HeUniform' and 'XavierUniform' distributions as well
+            as constant 'One' and 'Zero' distributions are possible. Alias 'xavier_uniform', 'he_uniform', 'ones'
+            and 'zeros' are acceptable. Uppercase and lowercase are both acceptable. Refer to the values of
+            Initializer for more details. Default: 'normal'.
+        bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of bias parameter.
+            Available initialization methods are the same as 'weight_init'. Refer to the values of
+            Initializer for more details. Default: 'zeros'.
+        gamma_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the gamma weight.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'ones'.
+        beta_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the beta weight.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'zeros'.
+        moving_mean_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the moving mean.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'zeros'.
+        moving_var_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the moving variance.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'ones'.
+        use_batch_statistics (bool):
+
+            - If True, use the mean value and variance value of current batch data and track running mean
+              and running variance.
+            - If False, use the mean value and variance value of specified value, and not track statistical value.
+            - If None, the use_batch_statistics is automatically set to True or False according to the training
+              and evaluation mode. During training, the parameter is set to True, and during evaluation, the
+              parameter is set to False. Default: None.
+        data_format (str): The optional value for data format. Currently only support 'NCL'.
+
+    Inputs:
+        - **inp** (Tensor) - Tensor of shape :math:`(2, N, C, W)` or :math:`(2, N, C)`, with float16 or float32 data
+          type, or :math:`(N, C, W)` or :math:`(N, C)`, with complex64 data type. In the former case '2' denotes that
+          the input tensor belongs to the dual domain and has got a real and an imaginary parts. The `num_features`
+          in `Args` has to be equal to :math:`C` in `inp`.
+
+    Outputs:
+        Tensor of the same data type as `inp` and of shape :math:`(2, N, C_{out}, L_{out})`, with float16 or float32
+        data type, or :math:`(N, C_{out}, L_{out})`, with complex64 data type.
+
+        pad_mode is 'same':
+
+        .. math::
+            L_{out} = \left \lceil{\frac{L_{in}}{\text{stride}}} \right \rceil
+
+        pad_mode is 'valid':
+
+        .. math::
+            L_{out} = \left \lceil{\frac{L_{in} - \text{dilation} \times (\text{kernel_size} - 1) }
+            {\text{stride}}} \right \rceil
+
+        pad_mode is 'pad':
+
+        .. math::
+            L_{out} = \left \lfloor{\frac{L_{in} + 2 \times padding - (\text{kernel_size} - 1) \times
+            \text{dilation} - 1 }{\text{stride}} + 1} \right \rfloor
+
+    Raises:
+        TypeError: If `in_channels`, `out_channels`, `kernel_size`, `stride`, `padding` or `dilation` is not an int.
+        TypeError: If any two of `inp`, `weight_init` and `bias_init` are Tensors of different data type.
+        TypeError: If `eps` is not a float.
+        TypeError: If dtype of `inp` is not float16, float32 or complex64.
+        ValueError: If `momentum` is not in range [0, 1].
+        ValueError: if 'inp' is not a Tensor of 3 or 4 dimensions.
+        ValueError: If `in_channels`, `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.
+        ValueError: If `padding` is less than 0.
+        ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore.hypercomplex.dual import ConvBn1d
+        >>> from mindspore import Tensor
+        >>> w = Tensor(np.random.random((2, 16, 1, 6)).astype(np.float32))
+        >>> b = Tensor(np.random.random((2, 16)).astype(np.float32))
+        >>> net = ConvBn1d(
+        >>>     in_channels=1, out_channels=16, kernel_size=6, stride=2, padding=2,
+        >>>     pad_mode='pad', weight_init=w, bias_init=b, has_bias=True
+        >>> )
+        >>> z = Tensor(np.random.random((2, 8, 1, 4096)).astype(np.float32))
+        >>> out = net(z)
+        >>> print(out.shape)
+        (2, 8, 16, 2048)
+    """
+
+    def __init__(self,
+                 in_channels: int,
+                 out_channels: int,
+                 kernel_size: _size_1_t,
+                 stride: _size_1_t = 1,
+                 pad_mode: str = 'same',
+                 padding: _size_1_t = 0,
+                 dilation: _size_1_t = 1,
+                 group: int = 1,
+                 has_bias: bool = False,
+                 eps: float = 1e-5,
+                 momentum: float = 0.9,
+                 affine: bool = True,
+                 weight_init: Union[Tensor, str, Initializer, numbers.Number] = 'normal',
+                 bias_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
+                 gamma_init: Union[Tensor, str, Initializer, numbers.Number] = 'ones',
+                 beta_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
+                 moving_mean_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
+                 moving_var_init: Union[Tensor, str, Initializer, numbers.Number] = 'ones',
+                 use_batch_statistics: Optional[bool] = None,
+                 data_format: str = 'NCL') -> None:
+        super(ConvBn1d, self).__init__(
+            HConvBn1d,
+            ConvBnImpl,
+            conv_impl=ConvImpl,
+            bn_impl=BatchNormImpl,
+            in_channels=in_channels,
+            out_channels=out_channels,
+            kernel_size=kernel_size,
+            stride=stride,
+            pad_mode=pad_mode,
+            padding=padding,
+            dilation=dilation,
+            group=group,
+            has_bias=has_bias,
+            eps=eps,
+            momentum=momentum,
+            affine=affine,
+            weight_init=weight_init,
+            bias_init=bias_init,
+            gamma_init=gamma_init,
+            beta_init=beta_init,
+            moving_mean_init=moving_mean_init,
+            moving_var_init=moving_var_init,
+            use_batch_statistics=use_batch_statistics,
+            data_format=data_format
+        )
+
+
+class ConvBn2d(_UniformOperator):
+    r"""
+    The dual-valued 2D Convolution - Batchnorm combo layer layer over a second-order dual
+    input of five dimensions, including two spatial dimensions.
+    It is an effective fusion that is performed to reduce inference time and
+    required buffer space with no accuracy drop. It can be substituted with
+    a single convolution that has new parameters based on the initial
+    parameters of the Convolution and Batch Normalization.
+
+    1. Convolution for the tensor has a shape that is typically
+    :math:`(2, N, C_{in}, H_{in}, W_{in})`, where :math:`N` is batch size,
+    :math:`C_{in}` is a number of channels,
+    :math:`H_{in}, W_{in}` are the height and width of the feature layer respectively.
+    The formula is defined as:
+
+    .. math::
+
+        \text{out}(N_i, C_{\text{out}_j}) = \text{bias}(C_{\text{out}_j}) +
+        \sum_{k = 0}^{C_{in} - 1} \text{ccor}({\text{weight}(C_{\text{out}_j}, k), \text{inp}(N_i, k)}),
+
+    where :math:`C_{in}` is the channel number of the input, :math:`out_{j}` corresponds to the jth channel of
+    the output and :math:`j` is in the range of :math:`[0, C_{out}-1]`. :math:`\text{weight}(C_{\text{out}_j}, k)`
+    is a convolution kernel slice with shape :math:`\text{kernel_size}`, where :math:`\text{kernel_size}`
+    is the width of the convolution kernel. :math:`\text{bias}` is the bias parameter,
+    and :math:`\text{inp}` is the input tensor. The shape of full convolution kernel is
+    :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size})`,
+    where `group` is the number of groups to split the input `inp` in the channel dimension.
+    :math:`ccor` is the dual-valued `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_.
+    This implies the operation as:
+
+    .. math::
+        \text{Re(ccor)} = \text{ccor}(\text{Re(kernel)}, \text{Re(inp)}) + \text{Re(bias)}\\
+        \text{Du(ccor)} = \text{ccor}(\text{Du(kernel)}, \text{Re(inp)})
+        + \text{ccor}(\text{Re(kernel)}, \text{Du(inp)}) + \text{Du(bias)}
+
+    where and :math:`cccor` is the real-valued `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_,
+    :math:`inp` is the dual input tensors, :math:`\text{kernel}` is a dual weight matrix with the same
+    data type as the :math:`inp` created by the layer, and :math:`\text{bias}` is a dual bias vector with the same
+    data type as the :math:`inp` created by the layer (only if has_bias is True). :math:`\text{Re(...)}`
+    and :math:`\text{Du(...)}` are respectively real and dual parts of the dual-valued expression inside
+    the parentheses.
+
+    2. Batch Normalization is widely used in convolutional networks. This layer applies Batch Normalization
+    over a dual input to reduce internal covariate shift. It rescales and recenters the feature using
+    a mini-batch of data and the learned parameters which can be described by the following formula:
+
+    .. math::
+        \begin{align}
+        \mathrm{Var}[inp] = \mathrm{E}[\| inp_i - \mathrm{E}[inp] \|^2]\\
+        out = \frac{inp - \mathrm{E}[inp]}{\sqrt{\mathrm{Var}[inp] + \delta}}\\
+        \text{Re(\hat{out})} = \text{Re(out)} * \text{Re(\gamma)} + \text{Re(\beta)}\\
+        \text{Du(\hat{out})} = \text{Re(out)} * \text{Du(\gamma)}\
+        + \text{Du(out)} * \text{Re(\gamma)} + \text{Du(\beta)},
+        \end{align}
+
+    where :math:`inp` is the dual input tensors, :math:`\mathrm{E}[inp]` is the arithmetic mean of the input tensor
+    over the batch dimension, :math:`\mathrm{Var}[inp]` is the statistical variance of the input tensor over spatial
+    dimensions, based on the dual norm :math:`\|x+\epsilon y\|=\left|\frac{y}{2}\right|+\sqrt{x^2+\frac{y^2}{4}}`,
+    :math:`\gamma` and :math:`\beta` are dual learnable parameters representing the scale and shift coefficients
+    respectively, and :math:`\delta` is a small positive constant, which is needed to avoid division by zero in case
+    statistical variance is close to zero. :math:`\text{Re(...)}` and :math:`\text{Du(...)}` are respectively real
+    and dual parts of the dual-valued expression inside the parentheses.
+
+    3. The fusion formulas are:
+
+    .. math ::
+
+        w_{cbn}  = \frac{\gamma * w_{conv}}{\sqrt{\mathrm{Var}[x] + \epsilon}}\\
+        b_{cbn} = \frac{\gamma *(b_{conv} - \mathrm{E}[x]) }{\sqrt{\mathrm{Var}[x] + \epsilon}} + \beta
+
+    where :math: `\mathrm{E}[x]` is pre-defined batchnorm running mean parameter and
+    `\mathrm{Var}[x]` is pre-defined batchnorm running variance parameter, `\text{weight}_{cbn}`
+    is a weight of the fused output convolution and `\text{bias}_{cbn}` is its bias.
+    The `*` represents the dual-valued multiplication.
+
+    Args:
+        in_channels (int): The channel number of the input tensor of the Conv2d layer.
+        out_channels (int): The channel number of the output tensor of the Conv2d layer.
+        kernel_size (Union[int, tuple[int]]): Specifies the height and width of the 2D convolution kernel.
+            The data type is an integer or a tuple of two integers. An integer represents the height
+            and width of the convolution kernel. A tuple of two integers represents the height
+            and width of the convolution kernel respectively.
+        stride (Union[int, tuple[int]]): The movement stride of the 2D convolution kernel.
+            The data type is an integer or a tuple of two integers. An integer represents the movement step size
+            in both height and width directions. A tuple of two integers represents the movement step size in the
+            height and width directions respectively. Default: 1.
+        pad_mode (str): Specifies padding mode. The optional values are
+            "same", "valid", "pad". Default: "same".
+
+            - same: The width of the output is the same as the value of the input divided by `stride`.
+              If this mode is set, the value of `padding` must be 0.
+
+            - valid: Returns a valid calculated output without padding. Excess pixels that do not satisfy the
+              calculation will be discarded. If this mode is set, the value of `padding` must be 0.
+
+            - pad: Pads the input. Padding `padding` size of zero on both sides of the input.
+              If this mode is set, the value of `padding` must be greater than or equal to 0.
+
+        padding (Union[int, tuple[int]]): The number of padding on the height and width directions of the input.
+            The data type is an integer or a tuple of four integers. If `padding` is an integer,
+            then the top, bottom, left, and right padding are all equal to `padding`.
+            If `padding` is a tuple of 4 integers, then the top, bottom, left, and right padding
+            is equal to `padding[0]`, `padding[1]`, `padding[2]`, and `padding[3]` respectively.
+            The value should be greater than or equal to 0. Default: 0.
+        dilation (Union[int, tuple[int]]): Dilation size of 2D convolution kernel.
+            The data type is an integer or a tuple of two integers. If :math:`k > 1`, the kernel is sampled
+            every `k` elements. The value of `k` on the height and width directions is in range of [1, H]
+            and [1, W] respectively. Default: 1.
+        group (int): Splits filter into groups, `in_channels` and `out_channels` must be
+            divisible by `group`. If the group is equal to `in_channels` and `out_channels`,
+            this 2D convolution layer also can be called 2D depthwise convolution layer. Default: 1.
+        has_bias (bool): Whether the Conv2d layer has a bias parameter. Default: False.
+        eps (float): A small positive threshold, which is needed to avoid division by zero. Default: :math:`10^{-5}`
+        momentum (float): A floating hyperparameter of the momentum for the running_mean and running_var computation.
+            Default: 0.9.
+        affine (bool): A bool value. When set to True, gamma and beta can be learned. Default: True.
+        weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of weight parameter.
+            It can be a Tensor, a string, an Initializer or a numbers.Number. When a string is specified,
+            values from 'TruncatedNormal', 'Normal', 'Uniform', 'HeUniform' and 'XavierUniform' distributions as well
+            as constant 'One' and 'Zero' distributions are possible. Alias 'xavier_uniform', 'he_uniform', 'ones'
+            and 'zeros' are acceptable. Uppercase and lowercase are both acceptable. Refer to the values of
+            Initializer for more details. Default: 'normal'.
+        bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of bias parameter.
+            Available initialization methods are the same as 'weight_init'. Refer to the values of
+            Initializer for more details. Default: 'zeros'.
+        gamma_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the gamma weight.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'ones'.
+        beta_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the beta weight.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'zeros'.
+        moving_mean_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the moving mean.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'zeros'.
+        moving_var_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the moving variance.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'ones'.
+        use_batch_statistics (bool):
+
+            - If True, use the mean value and variance value of current batch data and track running mean
+              and running variance.
+            - If False, use the mean value and variance value of specified value, and not track statistical value.
+            - If None, the use_batch_statistics is automatically set to True or False according to the training
+              and evaluation mode. During training, the parameter is set to True, and during evaluation, the
+              parameter is set to False. Default: None.
+        data_format (str): The optional value for data format, is 'NHWC' or 'NCHW'.
+            Default: 'NCHW'.
+
+    Inputs:
+        - **inp** (Tensor) - Tensor of shape :math:`(2, N, C_{in}, H_{in}, W_{in})`
+          or :math:`(2, N, H_{in}, W_{in}, C_{in})`, with float16 or float32 data type, or
+          :math:`(N, C_{in}, H_{in}, W_{in})` or :math:`(N, H_{in}, W_{in}, C_{in})`, with complex64 data type.
+
+    Outputs:
+        Tensor of the same data type as `inp` and of shape :math:`(2, N, C_{out}, H_{out}, W_{out})` or
+        :math:`(2, N, H_{out}, W_{out}, C_{out})`, with float16 or float32 data type, or
+        :math:`(N, C_{out}, H_{out}, W_{out})` or :math:`(N, H_{out}, W_{out}, C_{out})`, with complex64 data type.
+
+        pad_mode is 'same':
+
+        .. math::
+            \begin{array}{ll} \\
+                H_{out} ＝ \left \lceil{\frac{H_{in}}{\text{stride[0]}}} \right \rceil \\
+                W_{out} ＝ \left \lceil{\frac{W_{in}}{\text{stride[1]}}} \right \rceil \\
+            \end{array}
+
+        pad_mode is 'valid':
+
+        .. math::
+            \begin{array}{ll} \\
+                H_{out} ＝ \left \lceil{\frac{H_{in} - \text{dilation[0]} \times (\text{kernel_size[0]} - 1) }
+                {\text{stride[0]}}} \right \rceil \\
+                W_{out} ＝ \left \lceil{\frac{W_{in} - \text{dilation[1]} \times (\text{kernel_size[1]} - 1) }
+                {\text{stride[1]}}} \right \rceil \\
+            \end{array}
+
+        pad_mode is 'pad':
+
+        .. math::
+            \begin{array}{ll} \\
+                H_{out} ＝ \left \lfloor{\frac{H_{in} + padding[0] + padding[1] - (\text{kernel_size[0]} - 1) \times
+                \text{dilation[0]} - 1 }{\text{stride[0]}} + 1} \right \rfloor \\
+                W_{out} ＝ \left \lfloor{\frac{W_{in} + padding[2] + padding[3] - (\text{kernel_size[1]} - 1) \times
+                \text{dilation[1]} - 1 }{\text{stride[1]}} + 1} \right \rfloor \\
+            \end{array}
+
+    Raises:
+        TypeError: If `in_channels`, `out_channels`, `kernel_size`, `stride`, `padding` or `dilation` is not an int.
+        TypeError: If any two of `inp`, `weight_init` and `bias_init` are Tensors of different data type.
+        TypeError: If `eps` is not a float.
+        TypeError: If dtype of `inp` is not float16, float32 or complex64.
+        ValueError: If `momentum` is not in range [0, 1].
+        ValueError: if 'inp' is not a Tensor of 3 or 4 dimensions.
+        ValueError: If `in_channels`, `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.
+        ValueError: If `padding` is less than 0.
+        ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore.hypercomplex.dual import ConvBn2d
+        >>> from mindspore import Tensor
+        >>> w = Tensor(np.random.random((2, 128, 3, 7, 7)).astype(np.float32))
+        >>> b = Tensor(np.random.random((2, 128)).astype(np.float32))
+        >>> net = ConvBn2d(
+        >>>     in_channels=3, out_channels=128, kernel_size=7, stride=2, padding=3,
+        >>>     pad_mode='pad', weight_init=w, bias_init=b, has_bias=True
+        >>> )
+        >>> z = Tensor(np.random.random((2, 16, 3, 224, 224)).astype(np.float32))
+        >>> out = net(z)
+        >>> print(out.shape)
+        (2, 16, 128, 112, 112)
+    """
+
+    def __init__(self,
+                 in_channels: int,
+                 out_channels: int,
+                 kernel_size: _size_2_t,
+                 stride: _size_2_t = 1,
+                 pad_mode: str = 'same',
+                 padding: _size_2_t = 0,
+                 dilation: _size_2_t = 1,
+                 group: int = 1,
+                 has_bias: bool = False,
+                 eps: float = 1e-5,
+                 momentum: float = 0.9,
+                 affine: bool = True,
+                 weight_init: Union[Tensor, str, Initializer, numbers.Number] = 'normal',
+                 bias_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
+                 gamma_init: Union[Tensor, str, Initializer, numbers.Number] = 'ones',
+                 beta_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
+                 moving_mean_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
+                 moving_var_init: Union[Tensor, str, Initializer, numbers.Number] = 'ones',
+                 use_batch_statistics: Optional[bool] = None,
+                 data_format: str = 'NCHW') -> None:
+        super(ConvBn2d, self).__init__(
+            HConvBn2d,
+            ConvBnImpl,
+            conv_impl=ConvImpl,
+            bn_impl=BatchNormImpl,
+            in_channels=in_channels,
+            out_channels=out_channels,
+            kernel_size=kernel_size,
+            stride=stride,
+            pad_mode=pad_mode,
+            padding=padding,
+            dilation=dilation,
+            group=group,
+            has_bias=has_bias,
+            eps=eps,
+            momentum=momentum,
+            affine=affine,
+            weight_init=weight_init,
+            bias_init=bias_init,
+            gamma_init=gamma_init,
+            beta_init=beta_init,
+            moving_mean_init=moving_mean_init,
+            moving_var_init=moving_var_init,
+            use_batch_statistics=use_batch_statistics,
+            data_format=data_format
+        )

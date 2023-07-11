@@ -112,3 +112,5 @@ mindspore/lite/test/do_test/
 
 # lite opencl compile file
 *.cl.inc
+
+tests/**/results/*

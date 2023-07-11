@@ -60,22 +60,24 @@ class _ConvImpl(BaseConvImpl):
         ``Ascend`` ``GPU`` ``CPU``
     """
 
-    def construct(self,
-                  conv_fn: Callable,
-                  real: Tensor,
-                  double: Tensor,
-                  pad_mode: str,
-                  padding: Tuple[int, ...],
-                  stride: Tuple[int, ...],
-                  dilation: Tuple[int, ...],
-                  group: int) -> Tuple[Tensor, Tensor]:
-
+    def do_conv(self,
+                conv_fn: Callable,
+                real: Tensor,
+                double: Tensor,
+                w_x: Tensor,
+                w_y: Tensor,
+                pad_mode: str,
+                padding: Tuple[int, ...],
+                stride: Tuple[int, ...],
+                dilation: Tuple[int, ...],
+                group: int) -> Tuple[Tensor, Tensor]:
+        """Applies basic double convolution implementation"""
         u1 = real + double
         u2 = real - double
 
-        out1 = conv_fn(u1, self.weight_x, pad_mode=pad_mode, padding=padding,
+        out1 = conv_fn(u1, w_x, pad_mode=pad_mode, padding=padding,
                        stride=stride, dilation=dilation, group=group)
-        out2 = conv_fn(u2, self.weight_y, pad_mode=pad_mode, padding=padding,
+        out2 = conv_fn(u2, w_y, pad_mode=pad_mode, padding=padding,
                        stride=stride, dilation=dilation, group=group)
 
         out_r = out1 + out2
@@ -122,19 +124,21 @@ class _J1J2ConvImpl(BaseConvImpl):
         ``Ascend`` ``GPU`` ``CPU``
     """
 
-    def construct(self,
-                  conv_fn: Callable,
-                  u1: Tensor,
-                  u2: Tensor,
-                  pad_mode: str,
-                  padding: Tuple[int, ...],
-                  stride: Tuple[int, ...],
-                  dilation: Tuple[int, ...],
-                  group: int) -> Tuple[Tensor, Tensor]:
-
-        out1 = conv_fn(u1, self.weight_x, pad_mode=pad_mode, padding=padding,
+    def do_conv(self,
+                conv_fn: Callable,
+                u1: Tensor,
+                u2: Tensor,
+                w_x: Tensor,
+                w_y: Tensor,
+                pad_mode: str,
+                padding: Tuple[int, ...],
+                stride: Tuple[int, ...],
+                dilation: Tuple[int, ...],
+                group: int) -> Tuple[Tensor, Tensor]:
+        """Applies J1J2 double convolution implementation"""
+        out1 = conv_fn(u1, w_x, pad_mode=pad_mode, padding=padding,
                        stride=stride, dilation=dilation, group=group)
-        out2 = conv_fn(u2, self.weight_y, pad_mode=pad_mode, padding=padding,
+        out2 = conv_fn(u2, w_y, pad_mode=pad_mode, padding=padding,
                        stride=stride, dilation=dilation, group=group)
 
         return out1, out2

@@ -16,13 +16,14 @@
 import numbers
 from typing import Union, Tuple
 from abc import abstractmethod
-import mindspore.nn as nn
+from mindspore.nn.cell import Cell
 from mindspore.common.initializer import initializer, Initializer
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
+from mindspore import ops as P
 
 
-class _BatchNormImpl(nn.Cell):
+class _BatchNormImpl(Cell):
     r"""
     The interface of the implementor part of batch normalization layer on the second-order hypercomplex numbers.
 
@@ -150,9 +151,6 @@ class _BatchNormImpl(nn.Cell):
 
     @abstractmethod
     def calculate_infer_bn(self,
-                           moving_mean_x: Tensor,
-                           moving_mean_y: Tensor,
-                           moving_sigma: Tensor,
                            u_x: Tensor,
                            u_y: Tensor) -> Tuple[Tensor, Tensor]:
         r"""
@@ -173,12 +171,6 @@ class _BatchNormImpl(nn.Cell):
         hypercomplex bias vector with the same data type as the :math:`inp` created by the layer.
 
         Args:
-            moving_mean_x (Tensor): A tensor of shape (C,), which represents the real part of the accumulated
-                arithmetic mean of inputs.
-            moving_mean_y (Tensor): A tensor of shape (C,), which represents the hypercomplex part of the accumulated
-                arithmetic mean of inputs.
-            moving_sigma (Tensor): A tensor of shape (C,), which represents the accumulated statistical standard
-                deviation of inputs.
             u_x (Tensor): A tensor of shape (C,), which represents the real part of the input tensor.
             u_y (Tensor): A tensor of shape (C,), which represents the hypercomplex part of the input tensor.
 
@@ -186,6 +178,14 @@ class _BatchNormImpl(nn.Cell):
             Tuple of two tensors of shape (C,), which contains the real and the hypercomplex parts of normalized,
             rescaled and recentered inputs.
         """
+
+    @abstractmethod
+    def update_infer_params(self,
+                            moving_mean_x: Tensor,
+                            moving_mean_y: Tensor,
+                            moving_sigma: Tensor):
+        """Updates fused parameters for inference"""
+        raise NotImplementedError()
 
 
 class _BaseBatchNormImpl(_BatchNormImpl):
@@ -224,11 +224,28 @@ class _BaseBatchNormImpl(_BatchNormImpl):
         self.scale_y = Parameter(initializer(gamma_init, num_features), name="scale_y", requires_grad=affine)
         self.shift_x = Parameter(initializer(beta_init, num_features), name="shift_x", requires_grad=affine)
         self.shift_y = Parameter(initializer(beta_init, num_features), name="shift_y", requires_grad=affine)
+        self.infer_scale_x = Parameter(
+            initializer(gamma_init, num_features),
+            name="infer_scale_x",
+            requires_grad=False
+        )
+        self.infer_scale_y = Parameter(
+            initializer(gamma_init, num_features),
+            name="infer_scale_y",
+            requires_grad=False
+        )
+        self.infer_shift_x = Parameter(
+            initializer(beta_init, num_features),
+            name="infer_shift_x",
+            requires_grad=False
+        )
+        self.infer_shift_y = Parameter(
+            initializer(beta_init, num_features),
+            name="infer_shift_y",
+            requires_grad=False
+        )
 
     def calculate_infer_bn(self,
-                           moving_mean_x: Tensor,
-                           moving_mean_y: Tensor,
-                           moving_sigma: Tensor,
                            u_x: Tensor,
                            u_y: Tensor) -> Tuple[Tensor, Tensor]:
         r"""
@@ -262,22 +279,11 @@ class _BaseBatchNormImpl(_BatchNormImpl):
             Tuple of two tensors of shape (C,), which contains the real and the hypercomplex parts of normalized,
             rescaled and recentered inputs.
         """
-        fused_scale_x = self.scale_x / moving_sigma
-        fused_scale_y = self.scale_y / moving_sigma
-        neg_mean_x = (-1) * moving_mean_x
-        neg_mean_y = (-1) * moving_mean_y
-        fused_shift_x, fused_shift_y = self.scale_and_shift(neg_mean_x,
-                                                            neg_mean_y,
-                                                            fused_scale_x,
-                                                            fused_scale_y,
-                                                            self.shift_x,
-                                                            self.shift_y)
-        out_x, out_y = self.scale_and_shift(u_x,
-                                            u_y,
-                                            fused_scale_x,
-                                            fused_scale_y,
-                                            fused_shift_x,
-                                            fused_shift_y)
+        out_x, out_y = self.scale_and_shift(
+            u_x, u_y,
+            self.infer_scale_x, self.infer_scale_y,
+            self.infer_shift_x, self.infer_shift_y
+        )
         return out_x, out_y
 
     def calculate_bn(self,
@@ -312,13 +318,29 @@ class _BaseBatchNormImpl(_BatchNormImpl):
         """
         scale_x = self.scale_x / sigma
         scale_y = self.scale_y / sigma
-        out_x, out_y = self.scale_and_shift(u_centered_x,
-                                            u_centered_y,
-                                            scale_x,
-                                            scale_y,
-                                            self.shift_x,
-                                            self.shift_y)
+        out_x, out_y = self.scale_and_shift(
+            u_centered_x, u_centered_y,
+            scale_x, scale_y,
+            self.shift_x, self.shift_y
+        )
         return out_x, out_y
+
+    def update_infer_params(self,
+                            moving_mean_x: Tensor,
+                            moving_mean_y: Tensor,
+                            moving_sigma: Tensor):
+        self.infer_scale_x = self.scale_x / moving_sigma
+        self.infer_scale_y = self.scale_y / moving_sigma
+        neg_mean_x = P.neg(moving_mean_x)
+        neg_mean_y = P.neg(moving_mean_y)
+        shift_x, shift_y = self.scale_and_shift(
+            neg_mean_x, neg_mean_y,
+            self.infer_scale_x, self.infer_scale_y,
+            self.shift_x, self.shift_y
+        )
+        self.infer_shift_x = shift_x
+        self.infer_shift_y = shift_y
+        return None
 
     @abstractmethod
     def get_norm(self, u: Tensor) -> Tensor:

@@ -26,6 +26,7 @@ from mindspore.nn.layer.activation import *
 from mindspore.nn.layer.normalization import *
 from mindspore.nn.layer.container import *
 from mindspore.nn.layer.conv import *
+from mindspore.nn.layer.convbn import *
 from mindspore.nn.layer.dense import *
 from mindspore.nn.layer.rnns import *
 from mindspore.nn.layer.rnn_cells import *
@@ -47,6 +48,7 @@ __all__.extend(activation.__all__)
 __all__.extend(normalization.__all__)
 __all__.extend(container.__all__)
 __all__.extend(conv.__all__)
+__all__.extend(convbn.__all__)
 __all__.extend(dense.__all__)
 __all__.extend(rnn_cells.__all__)
 __all__.extend(rnns.__all__)

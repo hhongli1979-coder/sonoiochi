@@ -122,7 +122,7 @@ class _ConvNd(Cell):
         bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of bias parameter.
             Available initialization methods are the same as 'weight_init'. Refer to the values of
             Initializer for more details.
-        data_format (str): The optional value for data format, is 'NHWC' or 'NCHW' or 'NCDHW'.
+        data_format (str): The optional value for data format, is 'NCL', 'NHWC' or 'NCHW', or 'NCDHW'.
 
     Inputs:
         - **inp** (Tensor) - Tensor of shape :math:`(2, N, C_{in}, *, ..., *)` or :math:`(2, N, *, ..., *, C_{in})`,
@@ -143,7 +143,7 @@ class _ConvNd(Cell):
         ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
         ValueError: If `padding` is a tuple whose length is not twice as big as the count of spatial dimensions.
         ValueError: If `pad_mode` is not equal to 'pad' and `padding` is a tuple which contains non-zero elements.
-        ValueError: If `data_format` is neither 'NCHW', 'NHWC', nor 'NCDHW', or it is 'NCHW' and the target
+        ValueError: If `data_format` is neither 'NCL', 'NCHW', 'NHWC', nor 'NCDHW', or it is 'NCHW' and the target
             device is not GPU.
 
     Supported Platforms:
@@ -228,7 +228,7 @@ class _ConvNd(Cell):
         self.weight_init = weight_init
         self.bias_init = bias_init
         self.data_format = Validator.check_string(data_format,
-                                                  ['NCHW', 'NHWC', 'NCDHW'],
+                                                  ['NCL', 'NCHW', 'NHWC', 'NCDHW'],
                                                   'format',
                                                   self.cls_name)
         if context.get_context("device_target") != "GPU" and self.data_format == "NHWC":
@@ -553,6 +553,7 @@ class Conv1d(_ConvNd):
         bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of bias parameter.
             Available initialization methods are the same as 'weight_init'. Refer to the values of
             Initializer for more details. Default: 'zeros'.
+        data_format (str): The optional value for data format. Currently only support 'NCL'.
 
     Inputs:
         - **inp** (Tensor) - Tensor of shape :math:`(2, N, C_{in}, L_{in})`, with float16 or float32 data type,
@@ -602,7 +603,8 @@ class Conv1d(_ConvNd):
                  group: int = 1,
                  has_bias: bool = False,
                  weight_init: Union[Tensor, str, Initializer, numbers.Number] = 'normal',
-                 bias_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros') -> None:
+                 bias_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
+                 data_format: str = 'NCL') -> None:
         """Initialize Conv1d."""
         Validator.check_value_type("kernel_size", kernel_size, [int], self.cls_name)
         Validator.check_value_type("stride", stride, [int], self.cls_name)
@@ -623,18 +625,21 @@ class Conv1d(_ConvNd):
             weight_init_value = np.expand_dims(weight_init_value, 2)
             weight_init = Tensor(weight_init_value, weight_init_dtype)
 
-        super(Conv1d, self).__init__(conv_impl,
-                                     in_channels,
-                                     out_channels,
-                                     kernel_size,
-                                     stride,
-                                     pad_mode,
-                                     padding,
-                                     dilation,
-                                     group,
-                                     has_bias,
-                                     weight_init,
-                                     bias_init)
+        super(Conv1d, self).__init__(
+            conv_impl,
+            in_channels,
+            out_channels,
+            kernel_size,
+            stride,
+            pad_mode,
+            padding,
+            dilation,
+            group,
+            has_bias,
+            weight_init,
+            bias_init,
+            data_format
+        )
         self.padding = (0, 0, padding, padding)
         Validator.check_string(pad_mode, ['valid', 'same', 'pad'], 'pad_mode', self.cls_name)
         if pad_mode not in ('valid', 'same', 'pad'):
@@ -826,19 +831,21 @@ class Conv3d(_ConvNd):
         Validator.check_value_type('padding', padding, (int, tuple), self.cls_name)
         if isinstance(padding, tuple):
             Validator.check_equal_int(len(padding), 6, 'padding size', self.cls_name)
-        super(Conv3d, self).__init__(conv_impl,
-                                     in_channels,
-                                     out_channels,
-                                     kernel_size,
-                                     stride,
-                                     pad_mode,
-                                     padding,
-                                     dilation,
-                                     group,
-                                     has_bias,
-                                     weight_init,
-                                     bias_init,
-                                     data_format)
+        super(Conv3d, self).__init__(
+            conv_impl,
+            in_channels,
+            out_channels,
+            kernel_size,
+            stride,
+            pad_mode,
+            padding,
+            dilation,
+            group,
+            has_bias,
+            weight_init,
+            bias_init,
+            data_format
+        )
 
     def _construct(self,
                    x: Tensor,

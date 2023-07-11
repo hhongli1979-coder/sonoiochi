@@ -12,13 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""Dual operators"""
-from mindspore.nn import ReLU
-
+"""Dual operators and functions"""
+from mindspore.hypercomplex.dual.dual_functions import matmul
 from mindspore.hypercomplex.dual.dual_operators import Conv1d, Conv2d, Conv3d
 from mindspore.hypercomplex.dual.dual_operators import BatchNorm1d, BatchNorm2d, BatchNorm3d
+from mindspore.hypercomplex.dual.dual_operators import ConvBn1d, ConvBn2d
 from mindspore.hypercomplex.dual.dual_operators import Dense
 
 from mindspore.hypercomplex.hypercomplex.hc_pool import MaxPool1d, MaxPool2d, \
     AvgPool1d, AvgPool2d, AdaptiveAvgPool1d, AdaptiveAvgPool2d, \
     AdaptiveAvgPool3d, AdaptiveMaxPool1d, AdaptiveMaxPool2d
+from mindspore.nn import ReLU

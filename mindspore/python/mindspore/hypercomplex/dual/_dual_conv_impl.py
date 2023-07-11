@@ -61,21 +61,23 @@ class _ConvImpl(BaseConvImpl):
         ``Ascend`` ``GPU`` ``CPU``
     """
 
-    def construct(self,
-                  conv_fn: Callable,
-                  real: Tensor,
-                  dual: Tensor,
-                  pad_mode: str,
-                  padding: Tuple[int, ...],
-                  stride: Tuple[int, ...],
-                  dilation: Tuple[int, ...],
-                  group: int) -> Tuple[Tensor, Tensor]:
-
-        out_r = conv_fn(real, self.weight_x, pad_mode=pad_mode, padding=padding,
+    def do_conv(self,
+                conv_fn: Callable,
+                real: Tensor,
+                dual: Tensor,
+                w_x: Tensor,
+                w_y: Tensor,
+                pad_mode: str,
+                padding: Tuple[int, ...],
+                stride: Tuple[int, ...],
+                dilation: Tuple[int, ...],
+                group: int) -> Tuple[Tensor, Tensor]:
+        """Applies basic convolution implementation"""
+        out_r = conv_fn(real, w_x, pad_mode=pad_mode, padding=padding,
                         stride=stride, dilation=dilation, group=group)
-        out_rd = conv_fn(real, self.weight_y, pad_mode=pad_mode, padding=padding,
+        out_rd = conv_fn(real, w_y, pad_mode=pad_mode, padding=padding,
                          stride=stride, dilation=dilation, group=group)
-        out_dr = conv_fn(dual, self.weight_x, pad_mode=pad_mode, padding=padding,
+        out_dr = conv_fn(dual, w_x, pad_mode=pad_mode, padding=padding,
                          stride=stride, dilation=dilation, group=group)
 
         out_d = out_rd + out_dr
@@ -133,20 +135,22 @@ class _ReDuConvImpl(BaseConvImpl):
         if self.c_idx < 0:
             raise ValueError(f"Data format {data_format} is unsupported")
 
-    def construct(self,
-                  conv_fn: Callable,
-                  real: Tensor,
-                  dual: Tensor,
-                  pad_mode: str,
-                  padding: Tuple[int, ...],
-                  stride: Tuple[int, ...],
-                  dilation: Tuple[int, ...],
-                  group: int) -> Tuple[Tensor, Tensor]:
-
-        out_r = conv_fn(real, self.weight_x, pad_mode=pad_mode, padding=padding,
+    def do_conv(self,
+                conv_fn: Callable,
+                real: Tensor,
+                dual: Tensor,
+                w_x: Tensor,
+                w_y: Tensor,
+                pad_mode: str,
+                padding: Tuple[int, ...],
+                stride: Tuple[int, ...],
+                dilation: Tuple[int, ...],
+                group: int) -> Tuple[Tensor, Tensor]:
+        """Applies Real-Dual convolution implementation"""
+        out_r = conv_fn(real, w_x, pad_mode=pad_mode, padding=padding,
                         stride=stride, dilation=dilation, group=group)
         inp = P.concat([real, dual], axis=self.c_idx)
-        w = P.concat([self.weight_y, self.weight_x], axis=self.c_idx)
+        w = P.concat([w_y, w_x], axis=self.c_idx)
         out_d = conv_fn(inp, w, pad_mode=pad_mode, padding=padding,
                         stride=stride, dilation=dilation, group=group)
         return out_r, out_d
