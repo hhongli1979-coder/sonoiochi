@@ -386,7 +386,14 @@ StatusCode CompileResultBuilder::CreateAndAppendNode(const CNodePtr &cnode) {
     } else if (utils::isa<Parameter>(input)) {
       ret = this->AppendInputParameterToInputs(utils::cast<ParameterPtr>(input), compile_node);
     } else if (utils::isa<ValueNode>(input)) {
-      ret = this->AppendInputValueNodeToInputs(utils::cast<ValueNodePtr>(input), compile_node);
+      auto value_input = utils::cast<ValueNodePtr>(input);
+      auto value_input_value = value_input->value();
+      if (value_input_value->isa<mindspore::FuncGraph>()) {
+        // input is a FuncGraph, cannot convert to tensor, skip and solve later
+        ret = kSuccess;
+      } else {
+        ret = this->AppendInputValueNodeToInputs(value_input, compile_node);
+      }
     } else {
       MS_LOG(ERROR) << "Unsupported input node of cnode: " << input
                     << ", current cnode: " << cnode->fullname_with_scope();
@@ -437,6 +444,7 @@ StatusCode CompileResultBuilder::CreateTensorsFromAbstract(const AbstractBasePtr
     results->emplace_back(std::unique_ptr<InferTensor>(tensor));
     return kSuccess;
   }
+
   MS_LOG(ERROR) << "Unsupported abstract: " << abstract;
   return kLiteNotSupport;
 }
@@ -451,7 +459,22 @@ StatusCode CompileResultBuilder::BuildNodeOutputTensor(const CNodePtr &cnode, co
     return kLiteInputParamInvalid;
   }
   std::vector<std::unique_ptr<InferTensor>> results;
-  auto ret = CreateTensorsFromAbstract(cnode->abstract(), &results);
+
+  // if cnode is partial, get the tensor from sub graph
+  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+  StatusCode ret;
+  if (prim->name() == prim::kPrimPartial->name()) {
+    auto input_fg_value = utils::cast<ValueNodePtr>(cnode->input(1))->value();
+    auto fg = input_fg_value->cast<FuncGraphPtr>();
+    auto tensor = new PartialTensor();
+    tensor->SetFuncGraph(fg);
+    results.emplace_back(std::unique_ptr<Tensor>(tensor));
+    ret = kSuccess;
+    // ret = CreateTensorsFromAbstract(fg->output()->abstract(), &results);
+  } else {
+    ret = CreateTensorsFromAbstract(cnode->abstract(), &results);
+  }
+
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "Create tensors from output abstract of cnode failed, cnode : " << cnode->fullname_with_scope();
     return ret;

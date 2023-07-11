@@ -342,7 +342,7 @@ Status ModelImpl::BuildByBufferImpl(const void *model_buff, size_t model_size, M
     MS_LOG(ERROR) << "Invalid thread num " << thread_num;
     return kLiteError;
   }
-  session_ = InferSession::CreateSession(model_context, config_info_);
+  session_ = InferSession::CreateSession(model_context, config_info_, model_type);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Create session failed.";
     return kLiteError;

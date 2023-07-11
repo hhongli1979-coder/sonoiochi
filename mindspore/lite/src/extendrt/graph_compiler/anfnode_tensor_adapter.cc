@@ -73,6 +73,9 @@ InferTensor *TensorAdapter::ToTensor(const std::string &tensor_name) {
   for (size_t i = 0; i < shape_.size(); i++) {
     int32_shape[i] = static_cast<int32_t>(shape_[i]);
   }
+  if (tensor_name_ == "") {
+    tensor_name_ = tensor_name;
+  }
   auto tensor = InferTensor::CreateTensor(tensor_name, data_type_, int32_shape, data_, data_len_);
   if (tensor == nullptr) {
     return nullptr;
@@ -323,6 +326,7 @@ TensorAdapterPtr TensorAdapter::Create(const AbstractTensorPtr &abs_tensor, Form
   adapter->data_type_ = data_type;
   adapter->shape_ = shape_vector;
   adapter->format_ = format;
+  adapter->tensor_name_ = abs_tensor->name();
   return adapter;
 }
 

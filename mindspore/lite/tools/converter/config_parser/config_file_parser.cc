@@ -39,6 +39,7 @@ constexpr auto kAclBuildOptionParam = "acl_build_options";
 constexpr auto kMicroParam = "micro_param";
 constexpr auto kCpuOptionParam = "cpu_option_cfg_param";
 constexpr auto kCustomOppPath = "custom_opp_path";
+constexpr auto kControlFlowRuntime = "control_flow_runtime";
 constexpr auto kTransformQuantParam = "transform_quant_param";
 constexpr auto kAscendQuantParam = "ascend_quant_param";
 constexpr auto kDynamicQuantParam = "dynamic_quant_param";
@@ -491,7 +492,8 @@ int ConfigFileParser::ParseAclOptionCfgString(const std::map<std::string, std::m
       {"insert_op_config_file_path", acl_option_cfg_string_.insert_op_config_file_path},
       {"dynamic_image_size", acl_option_cfg_string_.dynamic_image_size},
       {"aoe_mode", acl_option_cfg_string_.aoe_mode},
-      {"custom_opp_path", acl_option_cfg_string_.custom_opp_path}};
+      {kCustomOppPath, acl_option_cfg_string_.custom_opp_path},
+      {kControlFlowRuntime, acl_option_cfg_string_.control_flow_runtime}};
     auto ret = SetMapData(map, parse_map, kAclOptionParam);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "set map data failed.";

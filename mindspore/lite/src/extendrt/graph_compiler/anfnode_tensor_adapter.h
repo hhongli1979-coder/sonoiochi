@@ -83,6 +83,7 @@ class TensorAdapter {
  public:
   Format format_{DEFAULT_FORMAT};
   TensorCompressionType compress_type_ = TensorCompressionType::kNoCompression;
+  std::string tensor_name_;
   TypeId data_type_{kTypeUnknown};
   bool is_const_{false};
   std::vector<int64_t> shape_{};

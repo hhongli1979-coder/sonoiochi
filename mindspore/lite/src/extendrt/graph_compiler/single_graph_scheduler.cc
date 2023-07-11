@@ -85,7 +85,21 @@ int SingleGraphScheduler::SelectKernel(const CompileResultPtr &node_list) {
       MS_LOG(ERROR) << "Create kernel exec for node: " << node->GetName() << " failed.";
       return RET_NOT_SUPPORT;
     }
+    
+    auto desc = kernel_exec->desc();
+    desc.format = compile_option_->format;
+    if (compile_option_->backend == kernel::kBackendCPU) {
+      desc.arch = kernel::KERNEL_ARCH::kCPU;
+    } else if (compile_option_->backend == kernel::kBackendAscend) {
+      desc.arch = kernel::KERNEL_ARCH::kACL;
+    } else if (compile_option_->backend == kernel::kBackendGPU) {
+      desc.arch = kernel::KERNEL_ARCH::kGPU;
+    } else {
+      desc.arch = kernel::KERNEL_ARCH::kCPU;
+    }
     kernel_exec->set_name(node->GetName());
+    kernel_exec->set_desc(desc);
+    kernel_exec->set_context(context_);
     kernels.push_back(kernel_exec);
   }
   execution_flow_->SetKernels(kernels);

@@ -186,6 +186,21 @@ class CpuFp32SubGraph : public CpuSubGraph {
   ~CpuFp32SubGraph() override = default;
 };
 
+// CpuMockFp16SubGraph is used for x86 cpu which not support fp16 compute
+// the sub graph change input from fp16 -> fp32, compute with fp32, change output from fp32 -> fp16
+class CpuMockFp16SubGraph : public CpuSubGraph {
+ public:
+  CpuMockFp16SubGraph(std::vector<KernelExec *> in_kernels, std::vector<KernelExec *> out_kernels,
+                  std::vector<KernelExec *> nodes, Kernel *kernel)
+      : CpuSubGraph(std::move(in_kernels), std::move(out_kernels), std::move(nodes), kernel) {
+    subgraph_type_ = kCpuFP16SubGraph;
+    static std::atomic_int index = {0};
+    this->set_name("CpuMockFp16SubGraph" + std::to_string(index++));
+    desc_.data_type = kNumberTypeFloat32;
+  }
+  ~CpuMockFp16SubGraph() override = default;
+};
+
 #if defined(ENABLE_ARM) && defined(ENABLE_FP16)
 class CpuFp16SubGraph : public CpuSubGraph {
  public:
@@ -278,6 +293,22 @@ class CustomSubGraph : public SubGraphKernel {
 
   ~CustomSubGraph() override { delete this->executor_; }
   int Prepare() override;
+  int Execute() override { return Execute(nullptr, nullptr); }
+  int Execute(const KernelCallBack &before, const KernelCallBack &after) override;
+};
+
+class AclSubGraph : public SubGraphKernel {
+ public:
+  AclSubGraph(std::vector<KernelExec *> in_kernels, std::vector<KernelExec *> out_kernels,
+              std::vector<KernelExec *> nodes, Kernel *kernel)
+      : SubGraphKernel(std::move(in_kernels), std::move(out_kernels), std::move(nodes), kernel) {
+    subgraph_type_ = kAclSubGraph;
+    desc_.arch = kernel::KERNEL_ARCH::kACL;
+  }
+
+  ~AclSubGraph() override { delete this->executor_; }
+  int Prepare() override;
+  int SetFp16Attr() override { return SubGraphKernel::SetFp16Attr(); }
   int Execute() override { return Execute(nullptr, nullptr); }
   int Execute(const KernelCallBack &before, const KernelCallBack &after) override;
 };

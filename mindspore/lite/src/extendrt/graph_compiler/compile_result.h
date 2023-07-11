@@ -33,6 +33,34 @@
 
 namespace mindspore {
 namespace lite {
+// for control flow, partial and switch may be take a ParitalClosure and UnionFunction
+// the child class of Tensor is used take this object in Tensor
+class PartialTensor : public Tensor {
+ public:
+  explicit PartialTensor() : Tensor(kObjectTypeFunction, {}) {}
+  virtual ~PartialTensor() = default;
+
+  void SetFuncGraph(FuncGraphPtr func_graph) { func_graph_ = func_graph; }
+
+  FuncGraphPtr GetFuncGraph() { return func_graph_; }
+
+ private:
+  FuncGraphPtr func_graph_;
+};
+
+class UnionFunctionTensor : public Tensor {
+ public:
+  explicit UnionFunctionTensor() : Tensor(kObjectTypeFunction, {}) {}
+  virtual ~UnionFunctionTensor() = default;
+
+  void SetFuncGraphs(std::vector<FuncGraphPtr> func_graphs) { func_graphs_ = func_graphs; }
+
+  std::vector<FuncGraphPtr> GetFuncGraphs() { return func_graphs_; }
+
+ private:
+  std::vector<FuncGraphPtr> func_graphs_;
+};
+
 class CompileNode {
  public:
   explicit CompileNode(std::string name, const kernel::PrimitiveType &type) : name_(std::move(name)), type_(type) {}
