@@ -71,3 +71,13 @@ def _negative_cootensor(x):
        COOTensor, negative value of x by element-wise.
    """
     return COOTensor(x.indices, F.neg_tensor(x.values), x.shape)
+
+
+def default_negative(x):
+    """
+    Default function for negative.
+   """
+    return -x
+
+
+negative.default_func = default_negative

@@ -189,3 +189,13 @@ def _mstype_not_in_tuple(x, y):
        bool, if x not in y return true, x in y return false.
    """
     return not const_utils.check_in_sequence(x, y)
+
+
+def default_not_in(x, y):
+    """
+    Default function for not in.
+   """
+    return x not in y
+
+
+not_in_.default_func = default_not_in

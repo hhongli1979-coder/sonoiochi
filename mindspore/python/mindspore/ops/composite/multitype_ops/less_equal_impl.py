@@ -103,3 +103,13 @@ def _less_equal_list(x, y):
        bool, if x <= y return true in python logic, x > y return false.
    """
     return _seq.list_le()(x, y)
+
+
+def default_less_equal(x, y):
+    """
+    Default function for less equal.
+   """
+    return x <= y
+
+
+less_equal.default_func = default_less_equal

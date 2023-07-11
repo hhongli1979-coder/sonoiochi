@@ -102,3 +102,13 @@ def _greater_than_list(x, y):
        bool, if x > y return true in python logic, x <= y return false.
    """
     return list_greater_than()(x, y)
+
+
+def default_greater(x, y):
+    """
+    Default function for greater.
+   """
+    return x > y
+
+
+greater.default_func = default_greater
