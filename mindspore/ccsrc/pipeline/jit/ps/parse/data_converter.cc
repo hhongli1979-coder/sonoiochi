@@ -391,6 +391,7 @@ ValuePtr ConvertPrimitive(const py::object &obj, bool use_signature = false) {
 ValuePtr ConvertMetaFuncGraph(const py::object &obj, bool use_signature = false) {
   MS_LOG(DEBUG) << "Converting MetaFuncGraph object";
   auto meta = obj.cast<MetaFuncGraphPtr>();
+  meta->set_meta_obj(obj);
   if (meta == nullptr) {
     MS_LOG(ERROR) << "Resolve MetaFuncGraph error, get ptr is null";
     return nullptr;
