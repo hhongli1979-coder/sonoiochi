@@ -19,9 +19,9 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <utility>
 #include <unordered_map>
 #include "kernel/kernel.h"
-#include "plugin/device/cpu/kernel/akg/akg_kernel_loader.h"
 #include "plugin/device/cpu/kernel/akg/akg_cpu_kernel_manager.h"
 #include "plugin/device/cpu/kernel/cpu_kernel_mod.h"
 
@@ -32,10 +32,13 @@ class AkgCpuKernelManager : public AkgCpuKernelManagerAbs {
   AkgCpuKernelManager() = default;
   ~AkgCpuKernelManager() = default;
 
-  void *GetFunction(const std::string &kernel_name) override;
-  void GetFunctionAndKernelName(const std::string &fn, const std::string &kernel_name, std::string *fn_so,
-                                std::string *fn_kernel) const override;
-  AkgLibraryLoader object_loader;
+  void *GetFunction(const std::string &kernel_name);
+  virtual void GetFunctionAndKernelName(const std::string &fn, const std::string &kernel_name, std::string *fn_so,
+                                        std::string *fn_kernel) const;
+
+  // cache the kernel function: kernel_name -> {kernel_func, so_handle}
+  std::unordered_map<std::string, std::pair<void *, void *>> cpu_func_map_;
+  mutable std::shared_mutex mutex_;
 };
 using AkgCpuKernelManagerPtr = std::shared_ptr<AkgCpuKernelManager>;
 class AkgCpuKernelMod : public CpuKernelMod {
