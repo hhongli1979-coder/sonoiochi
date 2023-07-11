@@ -153,7 +153,7 @@ Status CacheBase::FetchSamplesToWorkers() {
     std::make_unique<IOBlock>(IOBlock::kFlagEOF)));
   // Shutdown threads
   for (int32_t i = 0; i < num_workers_; i++) {
-    RETURN_IF_NOT_OK(worker_in_queues_[i]->Add(std::make_unique<IOBlock>(std::vector<int64_t>(), IOBlock::kFlagNone)));
+    RETURN_IF_NOT_OK(worker_in_queues_[i]->Add(std::make_unique<IOBlock>(std::vector<int64_t>(), IOBlock::kFlagQuit)));
   }
   // Dump the last epoch result (approximately) without waiting for the worker threads to come back.
   if (AllowCacheMiss()) {
@@ -166,16 +166,22 @@ Status CacheBase::FetchSamplesToWorkers() {
 Status CacheBase::FetchFromCache(int32_t worker_id) {
   std::unique_ptr<IOBlock> blk;
   do {
+    RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "WorkerGet"));
     RETURN_IF_NOT_OK(worker_in_queues_[worker_id]->PopFront(&blk));
+    RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WorkerGet", {{"Flag", blk->FlagName()}}));
+    RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "WorkerProcess"));
     if (blk->wait()) {
       // Sync io_block is a signal that master thread wants us to pause and sync with other workers.
       // The last guy who comes to this sync point should reset the counter and wake up the master thread.
       if (++num_workers_paused_ == num_workers_) {
         wait_for_workers_post_.Set();
       }
+      RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WorkerProcess", {{"Flag", blk->FlagName()}}));
     } else if (blk->eof()) {
+      RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WorkerProcess", {{"Flag", blk->FlagName()}}));
       RETURN_IF_NOT_OK(worker_out_queues_[worker_id]->EmplaceBack(TensorRow(TensorRow::TensorRowFlags::kFlagEOF)));
     } else if (blk->eoe()) {
+      RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WorkerProcess", {{"Flag", blk->FlagName()}}));
       RETURN_IF_NOT_OK(worker_out_queues_[worker_id]->EmplaceBack(TensorRow(TensorRow::TensorRowFlags::kFlagEOE)));
     } else {
       std::vector<int64_t> keys;
@@ -196,10 +202,12 @@ Status CacheBase::FetchFromCache(int32_t worker_id) {
             RETURN_STATUS_UNEXPECTED(errMsg);
           }
         }
+        RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WorkerProcess", {{"Flag", blk->FlagName()}}));
         RETURN_IF_NOT_OK(worker_out_queues_[worker_id]->EmplaceBack(std::move(row)));
       }
     }
   } while (true);
+  RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WorkerProcess", {{"Flag", blk->FlagName()}}));
   return Status::OK();
 }
 
