@@ -735,7 +735,7 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
   for (auto &func_block_item : func_block_list_) {
     MS_EXCEPTION_IF_NULL(func_block_item);
     MS_EXCEPTION_IF_NULL(func_block_item->func_graph());
-    if (func_block_item->func_graph()->get_return() != nullptr) {
+    if (func_block_item->func_graph()->get_return() != nullptr || !func_block_item->isolated_nodes().empty()) {
       // Find unused variables.
       func_block_item->FindIsolatedNodes();
       // Attach all isolated nodes.
@@ -809,7 +809,8 @@ FunctionBlockPtr Parser::ParseStatements(const FunctionBlockPtr &block, const py
     static const auto boost_parse = common::GetEnv("MS_DEV_BOOST_PARSE");
     if ((boost_parse != "2" && boost_parse != "3")) {
       // Insert appropriate depended items for the function block if it has a return node
-      if (sub_block->func_graph()->get_return() != nullptr || sub_block->is_dead_block()) {
+      auto return_node = sub_block->func_graph()->get_return();
+      if ((return_node != nullptr && !sub_block->isolated_nodes().empty()) || sub_block->is_dead_block()) {
         // If break is not the last expr.
         if (i != count - 1) {
           TraceGuard trace_guard(GetLocation(node_list[i + 1]));
