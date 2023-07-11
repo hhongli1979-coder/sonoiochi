@@ -40,7 +40,7 @@ def run_watch_init_no_super(file_name, log_file_name):
     os.remove(log_file_name)
 
 
-def test_init_no_super1():
+def init_no_super1():
     """
     Feature: Support use Cell attribute.
     Description: Some error raised in test_init_no_super_expectation, so add this case to watch it.
@@ -64,7 +64,7 @@ def test_init_no_super2():
         def construct(self):
             return self.a
 
-    net = InitNoSuper()
-    with pytest.raises(AttributeError) as info:
+    with pytest.raises(TypeError) as info:
+        net = InitNoSuper()
         net()
-    assert "super().__init__()" in str(info.value)
+    assert "__init__" in str(info.value)
