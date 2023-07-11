@@ -59,7 +59,12 @@ void AkgCpuKernelManager::GetFunctionAndKernelName(const std::string &fn, const 
                                                    std::string *fn_so, std::string *fn_kernel) const {
   KernelMeta *bin_map = KernelMeta::GetInstance();
   auto dso_path = bin_map->kernel_meta_path();
-  (void)dso_path.append(fn + ".o");
+  auto akg_run_object = common::GetEnv("AKG_RUN_OBJECT");
+  if (!akg_run_object.empty()) {
+    (void)dso_path.append(fn + ".o");
+  } else {
+    (void)dso_path.append(fn + ".so");
+  }
   *fn_so = dso_path;
   *fn_kernel = kernel_name;
 }
@@ -91,32 +96,53 @@ void *AkgCpuKernelManager::GetFunction(const std::string &kernel_name) {
     MS_LOG(ERROR) << "Invalid file path " << fn_so << " kernel: " << kernel_name;
     return nullptr;
   }
-  auto akg_fd = open((*realfile).c_str(), O_RDONLY);
-  struct stat sb;
-  if (akg_fd < 0) {
-    MS_LOG(ERROR) << "open " << (*realfile) << " failed.";
+  auto file_path = realfile.value();
+  if (file_path.empty()) {
+    MS_LOG(ERROR) << "Invalid file path " << fn_so << " kernel: " << kernel_name;
     return nullptr;
   }
-  if (fstat(akg_fd, &sb) == -1) {
-    MS_LOG(ERROR) << "fstat " << (*realfile) << " failed.";
-    return nullptr;
+  void *launch_func = nullptr;
+  auto akg_run_object = common::GetEnv("AKG_RUN_OBJECT");
+  if (!akg_run_object.empty()) {
+    auto akg_fd = open(file_path.c_str(), O_RDONLY);
+    if (akg_fd < 0) {
+      MS_LOG(ERROR) << "open " << file_path << " failed.";
+      return nullptr;
+    }
+    struct stat sb;
+    if (fstat(akg_fd, &sb) == -1) {
+      MS_LOG(ERROR) << "fstat " << file_path << " failed.";
+      return nullptr;
+    }
+    auto akg_mmap = mmap(NULL, sb.st_size, PROT_READ, MAP_SHARED, akg_fd, 0);
+    if (akg_mmap == nullptr) {
+      MS_LOG(ERROR) << "mmap " << file_path << " failed.";
+    }
+    if (!object_loader.LoadAkgLib(akg_mmap)) {
+      MS_LOG(ERROR) << "parse " << file_path << " failed.";
+      return nullptr;
+    }
+    launch_func = object_loader.LookupFunction(kernel_name);
+    if (launch_func == nullptr) {
+      MS_LOG(ERROR) << "Undefined symbol " << kernel_name << " in " << file_path;
+      return nullptr;
+    }
+    (void)close(akg_fd);
+    (void)munmap(akg_mmap, sb.st_size);
+    cpu_func_map_[kernel_name] = std::make_pair(launch_func, nullptr);
+  } else {
+    auto handle = dlopen(file_path.c_str(), RTLD_LAZY | RTLD_LOCAL);
+    if (handle == nullptr) {
+      MS_LOG(ERROR) << "Load " << fn_so << " failed. kernel: " << kernel_name;
+      return nullptr;
+    }
+    launch_func = dlsym(handle, fn_kernel.c_str());
+    if (launch_func == nullptr) {
+      MS_LOG(ERROR) << "Undefined symbol " << fn_kernel << " in " << fn_so;
+      return nullptr;
+    }
+    cpu_func_map_[kernel_name] = std::make_pair(launch_func, handle);
   }
-  auto akg_mmap = mmap(NULL, sb.st_size, PROT_READ, MAP_SHARED, akg_fd, 0);
-  if (akg_mmap == nullptr) {
-    MS_LOG(ERROR) << "mmap " << (*realfile) << " failed.";
-  }
-  if (!object_loader.LoadAkgLib(akg_mmap)) {
-    MS_LOG(ERROR) << "parse " << (*realfile) << " failed.";
-    return nullptr;
-  }
-  auto launch_func = object_loader.LookupFunction(kernel_name);
-  if (launch_func == nullptr) {
-    MS_LOG(ERROR) << "Undefined symbol " << kernel_name << " in " << (*realfile);
-    return nullptr;
-  }
-  (void)close(akg_fd);
-  (void)munmap(akg_mmap, sb.st_size);
-  cpu_func_map_[kernel_name] = std::make_pair(launch_func, nullptr);
   return launch_func;
 }
 
