@@ -45,19 +45,22 @@ class AsStridedGpuKernelMod : public NativeGpuKernelMod {
     return kernel_launch_func_(this, inputs, workspace, outputs, stream_ptr);
   }
 
-  void set_input_storage_info(const TensorStorageInfoPtr &storage_info) override { input_storage_info_ = storage_info; }
+  void set_input_storage_infos(const std::vector<TensorStorageInfoPtr> &storage_infos) override {
+    input_storage_infos_ = storage_infos;
+  }
 
  private:
   template <typename DataType>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs, void *stream_ptr);
 
-  using AsStridedLaunchFunc = std::function<bool(AsStridedGpuKernelMod *, const std::vector<AddressPtr> &,
-                                            const std::vector<AddressPtr> &, const std::vector<AddressPtr> &, void *)>;
+  using AsStridedLaunchFunc =
+    std::function<bool(AsStridedGpuKernelMod *, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
+                       const std::vector<AddressPtr> &, void *)>;
   static std::vector<std::pair<KernelAttr, AsStridedLaunchFunc>> as_strided_func_list_;
   AsStridedLaunchFunc kernel_launch_func_;
 
-  TensorStorageInfoPtr input_storage_info_;
+  std::vector<TensorStorageInfoPtr> input_storage_infos_;
 
   size_t input_size_{0};
   size_t output_size_{0};

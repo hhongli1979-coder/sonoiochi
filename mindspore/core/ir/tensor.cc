@@ -679,7 +679,8 @@ Tensor::Tensor(const Tensor &tensor)
       auto_grad_meta_data_(tensor.auto_grad_meta_data_),
       compression_type_(tensor.compression_type_),
       tensor_name_(tensor.tensor_name_),
-      address_future_(tensor.address_future_) {
+      address_future_(tensor.address_future_),
+      storage_info_(tensor.storage_info_) {
   user_data_ = tensor.user_data_;
 }
 
@@ -705,7 +706,8 @@ Tensor::Tensor(const Tensor &tensor, TypeId data_type)
       auto_grad_meta_data_(tensor.auto_grad_meta_data_),
       compression_type_(tensor.compression_type_),
       tensor_name_(tensor.tensor_name_),
-      address_future_(tensor.address_future_) {
+      address_future_(tensor.address_future_),
+      storage_info_(tensor.storage_info_) {
   user_data_ = tensor.user_data_;
 }
 

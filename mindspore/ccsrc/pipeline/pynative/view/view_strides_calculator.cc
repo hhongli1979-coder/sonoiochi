@@ -29,7 +29,7 @@ std::vector<int64_t> GetOriStrides(const std::vector<int64_t> &shape) {
   std::vector<int64_t> ret;
   int64_t strides = 1;
   for (const auto &shape_value : shape) {
-    (void)ret.emplace_back(strides);
+    (void)ret.emplace(ret.begin(), strides);
     strides *= shape_value;
   }
   return ret;
@@ -43,7 +43,7 @@ bool IsContiguous(const ShapeVector &shape, const std::vector<int64_t> &strides)
     MS_LOG(EXCEPTION) << "shape.size() != strides.size()";
   }
   int64_t expected_strides = 1;
-  for (size_t i = 0; i < shape.size() - 1; i++) {
+  for (int64_t i = strides.size() - 1; i >= 0; i--) {
     if (expected_strides != strides[i]) {
       return false;
     }
@@ -116,4 +116,4 @@ TensorStorageInfoPtr TransposeCalc(const PrimitivePtr &prim, const std::vector<V
 }
 
 REG_VIEW_STRIDES_CALC_FUN(Transpose, TransposeCalc);
-}
+}  // namespace mindspore::pynative

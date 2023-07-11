@@ -90,7 +90,6 @@ bool AsStridedGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   return true;
 }
 
-/*
 int AsStridedGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                   const std::vector<KernelTensorPtr> &outputs,
                                   const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
@@ -99,57 +98,25 @@ int AsStridedGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
     return ret;
   }
 
-  auto input = inputs.at(kIndex0);
-  MS_EXCEPTION_IF_NULL(input);
-  auto input_shape = input->GetShapeVector();
-  MS_EXCEPTION_IF_CHECK_FAIL((input_shape.size() > LongToSize(batch_rank_)),
-                             "The input shape should be larger than batch rank.");
-  batch_size_ = 1;
-  for (size_t i = 0; i < LongToSize(batch_rank_); ++i) {
-    batch_size_ *= LongToSize(input_shape[i]);
-  }
-  input_size_ = 1;
-  for (size_t i = LongToSize(batch_rank_); i < input_shape.size(); ++i) {
-    input_size_ *= LongToSize(input_shape[i]);
-  }
-  if (input_size_ == 0) {
-    MS_LOG(ERROR) << kernel_name_ << "input size should should be larger than 0, but got: " << input_size_;
-    return KRET_RESIZE_FAILED;
-  }
-
-  // Get the output size of each batch.
-  auto output = outputs.at(kIndex0);
-  MS_EXCEPTION_IF_NULL(output);
-  auto output_shape = output->GetShapeVector();
-  MS_EXCEPTION_IF_CHECK_FAIL((output_shape.size() > LongToSize(batch_rank_)),
-                             "The output shape should be larger than batch rank.");
-  output_size_ = 1;
-  for (size_t i = LongToSize(batch_rank_); i < output_shape.size(); ++i) {
-    output_size_ *= LongToSize(output_shape[i]);
-  }
-
-  if (output_size_ / input_size_ != input_size_) {
-    MS_LOG(ERROR) << kernel_name_ << " resize failed, input size: " << input_size_ << ", output size: " << output_size_
-                  << ", batch size: " << batch_size_;
-    return KRET_RESIZE_FAILED;
-  }
-  MS_LOG(DEBUG) << kernel_name_ << " input size: " << input_size_ << ", output size: " << output_size_
-                << ", batch size: " << batch_size_;
   return KRET_OK;
 }
-*/
 
 template <typename DataType>
 bool AsStridedGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                          const std::vector<AddressPtr> &workspace,
                                          const std::vector<AddressPtr> &outputs, void *stream_ptr) {
-  if (input_storage_info_ == nullptr) {
-    MS_LOG(WARNING) << "input_storage_info_ is nullptr";
+  if (input_storage_infos_.size() != 1) {
+    MS_LOG(EXCEPTION) << "input_storage_infos_ size is invaild:" << input_storage_infos_.size();
+  }
+
+  auto input_storage_info = input_storage_infos_[0];
+  if (input_storage_info == nullptr) {
+    MS_LOG(WARNING) << "input_storage_info is nullptr";
     return false;
   }
 
-  const auto &output_shape = input_storage_info_->shape;
-  const auto &strides = input_storage_info_->strides;
+  const auto &output_shape = input_storage_info->shape;
+  const auto &strides = input_storage_info->strides;
 
   auto input_ptr = GetDeviceAddress<DataType>(inputs, kIndex0);
   MS_EXCEPTION_IF_NULL(input_ptr);

@@ -874,16 +874,36 @@ void UpdateOutputShapeForCompileInfo(const std::vector<device::DeviceAddressPtr>
   }
 }
 
-void SetCNodeStorageInfo(const CNodePtr &cnode) {
+void SetCNodeStorageInfo(const CNodePtr &cnode, const std::shared_ptr<OpRuntimeInfo> &runtime_info) {
+    MS_EXCEPTION_IF_NULL(runtime_info);
+
   if (common::AnfAlgo::GetCNodeName(cnode) != "AsStrided") {
     return;
   }
 
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
   MS_EXCEPTION_IF_NULL(kernel_mod);
-  // TODO 需要设置storage_info
-  //kernel_mod->set_input_storage_info()
+
+  const auto &storage_infos = runtime_info->storage_infos();
+  kernel_mod->set_input_storage_infos(storage_infos);
 }
+
+// void SetCNodeStorageInfoDynamic(const CNodePtr &cnode) {
+//   if (common::AnfAlgo::GetCNodeName(cnode) != "AsStrided") {
+//     return;
+//   }
+
+//   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
+//   MS_EXCEPTION_IF_NULL(kernel_mod);
+
+//   auto input = cnode->input(0);
+//   MS_EXCEPTION_IF_NULL(input);
+//   auto param = input->cast<ParameterPtr>();
+//   MS_EXCEPTION_IF_NULL(param);
+
+//   auto storage_info = param->storage_info();
+//   kernel_mod->set_input_storage_info(storage_info);
+// }
 
 // launch dynamic kernel with input and output tensors
 void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
@@ -925,7 +945,7 @@ void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
   for (size_t i = 0; i < size; ++i) {
     auto execute_kernel = execute_kernel_list[i];
     const CNodePtr &kernel = execute_kernel.kernel_;
-    SetCNodeStorageInfo(kernel);
+    // SetCNodeStorageInfoDynamic(kernel);
 
     // Check if need infer shape
     std::vector<tensor::TensorPtr> tensors = GetAllInputTensor(
@@ -987,12 +1007,12 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
   const auto &execution_order = graph->execution_order();
   for (auto const &node : execution_order) {
     MS_EXCEPTION_IF_NULL(node);
-    SetCNodeStorageInfo(node);
     MS_LOG(DEBUG) << "Start launch kernel " << node->fullname_with_scope() << " kernel type "
                   << AnfAlgo::GetKernelType(node);
     auto is_dynamic_shape = common::AnfAlgo::IsDynamicShape(node);
     auto runtime_info = node->user_data<runtime::OpRuntimeInfo>();
     MS_EXCEPTION_IF_NULL(runtime_info);
+    SetCNodeStorageInfo(node, runtime_info);
 
     if (!MallocForKernelInput(runtime_info, device_context, node)) {
       MS_LOG(EXCEPTION) << "Malloc for kernel input failed, Memory isn't enough, node:" << node->fullname_with_scope();

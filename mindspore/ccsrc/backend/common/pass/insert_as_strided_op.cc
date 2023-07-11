@@ -39,13 +39,21 @@ bool InsertAsStridedOp::Run(const FuncGraphPtr &func_graph) {
     MS_EXCEPTION_IF_NULL(param);
 
     auto storage_info = param->storage_info();
+    if (storage_info == nullptr) {
+      continue;
+    }
     MS_EXCEPTION_IF_NULL(storage_info);
-    if (!storage_info->is_contiguous) {
+    if (storage_info->is_contiguous) {
       continue;
     }
 
+
+    auto new_abs = input->abstract()->Clone();
+    new_abs->set_shape(std::make_shared<abstract::Shape>(storage_info->shape));
+
     auto as_strided_cnode = func_graph->NewCNode({NewValueNode(prim::kPrimAsStrided), input});
-    common::AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(true), as_strided_cnode);
+    as_strided_cnode->set_abstract(new_abs);
+    // common::AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(true), as_strided_cnode);
     (void)manager->Replace(as_strided_cnode, input);
   }
 
