@@ -81,8 +81,6 @@ class MIND_API FullConnection : public BaseOperator {
   /// \return activation type.
   ActivationType get_activation_type() const;
 };
-abstract::AbstractBasePtr FullConnectionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                              const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 
