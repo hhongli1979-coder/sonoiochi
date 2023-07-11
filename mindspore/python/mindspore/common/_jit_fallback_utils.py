@@ -18,6 +18,7 @@
 
 
 _local_value_nodes = {}
+_multitype_funcgraph_objs = {}
 
 
 def generate_list(key_name, list_value):
@@ -109,3 +110,15 @@ def dict_inplace_setitem(dict_obj, key, target):
     """Inplace dictionary setitem operation for dict_obj."""
     dict_obj[key] = target
     return dict_obj
+
+
+def get_metafg_objs(name):
+    """Get the obj for multitype funcgraph."""
+    if name in _multitype_funcgraph_objs:
+        return _multitype_funcgraph_objs[name]
+    return None
+
+
+def merge_metafg_objs(metafg_dict):
+    """Merge the obj for multitype funcgraph."""
+    _multitype_funcgraph_objs.update(metafg_dict)

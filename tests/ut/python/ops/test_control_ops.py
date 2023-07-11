@@ -808,7 +808,7 @@ def test_parser_switch_layer_func_primitive():
         def construct(self, i, input1):
             x = self.funcs[i](input1)
             return x
-
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     func1 = P.ReLU()
     func2 = P.Softmax()
     funcs = (func1, func2)
@@ -817,8 +817,9 @@ def test_parser_switch_layer_func_primitive():
     input1 = Tensor(np.random.randn(2, 3, 4, 5).astype(np.float32))
     i = Tensor(1, mstype.int32)
 
-    with pytest.raises(ValueError):
+    with pytest.raises(TypeError):
         net(i, input1)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_switch_layer_shape_join_failed():

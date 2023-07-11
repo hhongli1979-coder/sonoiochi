@@ -1713,7 +1713,7 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
   MS_EXCEPTION_IF_NULL(call_cnode);
   MS_LOG(DEBUG) << "call_cnode: " << call_cnode->DebugString()
                 << ", call_function_node: " << call_function_node->DebugString();
-
+  auto new_expr_src = fallback::GeneratePyInterpretScriptForCallNode(call_cnode, name_id);
   // Process bulitin function, for example, sum(np.array(xx))
   py::tuple namespace_info = ast_->CallParserObjMethod(PYTHON_PARSE_GET_NAMESPACE_SYMBOL, name_id);
   constexpr size_t global_info_size = 4;
@@ -1733,7 +1733,6 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
           call_cnode = HandleInterpret(block, call_cnode, node);
         }
       }
-      auto new_expr_src = fallback::GeneratePyInterpretScriptForCallNode(call_cnode, name_id);
       fallback::SetNodeExprSrc(call_cnode, new_expr_src);
       return call_cnode;
     } else if (syntax_support != SYNTAX_SUPPORTED) {
@@ -1746,6 +1745,10 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
       }
     }
   }
+  std::string func_str = GetExprStr(call_function_node, function_ast_node);
+  auto unicode_func_str = fallback::GeneratePyExecuteScriptForFuncNode(func_str);
+  new_expr_src = unicode_func_str + new_expr_src;
+  fallback::SetNodeExprSrc(call_cnode, new_expr_src);
   return call_cnode;
 }
 

@@ -3033,6 +3033,62 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
   }
 };
 
+// Covert partial(func, inputs) to pyexecute(parital_object(function_object ,inputs)).
+AnfNodePtr GeneratepartialPyexecute(const CNodePtr &cnode) {
+  const auto &inputs = cnode->inputs();
+  // Get partial scrpit.
+  auto node_debug_info = cnode->debug_info();
+  TraceGuard trace_guard(std::make_shared<TraceInfo>(node_debug_info));
+  auto node_location = trace::GetSourceCodeDebugInfo(node_debug_info)->location();
+  auto node_script = node_location->expr_src();
+
+  // Get function script.
+  auto node_debug_info_metafg = inputs[1]->debug_info();
+  TraceGuard trace_guard1_metafg(std::make_shared<TraceInfo>(node_debug_info_metafg));
+  auto node_location_metafg = trace::GetSourceCodeDebugInfo(node_debug_info_metafg)->location();
+  auto node_script_metafg = node_location_metafg->expr_src();
+  auto inputs_script = fallback::GetPyExecuteInputFromUnicodeStr(node_script);
+  if (inputs_script.empty()) {
+    MS_LOG(DEBUG) << "Not found PyExecute input. script: " << node_script;
+    return nullptr;
+  }
+
+  // Get python object by script.
+  py::module mod = python_adapter::GetPyModule("mindspore.common._jit_fallback_utils");
+  constexpr auto python_merge_dict = "get_metafg_objs";
+  py::object partial_obj =
+    python_adapter::CallPyModFn(mod, python_merge_dict, py::str(fallback::ConvertToRealStr(inputs_script[0])));
+  py::object meta_obj =
+    python_adapter::CallPyModFn(mod, python_merge_dict, py::str(fallback::ConvertToRealStr(node_script_metafg)));
+  if (py::isinstance<py::none>(meta_obj) || py::isinstance<py::none>(meta_obj)) {
+    MS_LOG(DEBUG) << "Partial object or function object is not stored.";
+    return nullptr;
+  }
+
+  // Build pyexecute node.
+  auto partial_interpret =
+    fallback::ConvertPyObjectToPyExecute(cnode->func_graph(), inputs_script[0], partial_obj, cnode, false);
+  auto meta_interpret =
+    fallback::ConvertPyObjectToPyExecute(cnode->func_graph(), inputs_script[1], meta_obj, cnode, false);
+  std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
+  std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
+  (void)key_value_list.emplace_back(partial_interpret);
+  (void)key_value_list.emplace_back(meta_interpret);
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    auto input_str = inputs_script[i];
+    (void)key_value_names_list.emplace_back(NewValueNode(input_str));
+    if (i >= 2) {
+      (void)key_value_list.emplace_back(cnode->inputs()[i]);
+    }
+  }
+  const auto key_value_name_tuple = cnode->func_graph()->NewCNode(key_value_names_list);
+  const auto key_value_tuple = cnode->func_graph()->NewCNode(key_value_list);
+  auto res = fallback::CreatePyExecuteCNodeInOrder(cnode->func_graph(), NewValueNode(node_script), key_value_name_tuple,
+                                                   key_value_tuple, key_value_name_tuple->debug_info());
+  MS_LOG(DEBUG) << "Generate PyExecute node: " << res;
+  return res;
+}
+
 class PartialEvaluator : public Evaluator {
  public:
   PartialEvaluator() : Evaluator("PartialEvaluator") {}
@@ -3042,7 +3098,6 @@ class PartialEvaluator : public Evaluator {
     if (args_conf_list.size() == 0) {
       MS_LOG(INTERNAL_EXCEPTION) << "Args size should be greater than 0";
     }
-
     MS_EXCEPTION_IF_NULL(out_conf);
     MS_EXCEPTION_IF_NULL(out_conf->node());
     MS_EXCEPTION_IF_NULL(args_conf_list[0]);
@@ -3051,6 +3106,31 @@ class PartialEvaluator : public Evaluator {
     auto arg0_value = arg0_eval_result->abstract();
     MS_EXCEPTION_IF_NULL(arg0_value);
     AbstractBasePtrList args_abs_list{arg0_value};
+    auto cnode = out_conf->node()->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    std::vector<CNodePtr> node_list;
+    (void)node_list.emplace_back(cnode);
+    auto func_graph = out_conf->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+    bool hasany = false;
+    for (auto &member : args_conf_list) {
+      const auto &res = member->ObtainEvalResult();
+      MS_EXCEPTION_IF_NULL(res);
+      auto arg_value = res->abstract();
+      if (arg_value->isa<AbstractAny>()) {
+        hasany = true;
+      }
+    }
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
+    if (hasany && allow_fallback_runtime) {
+      auto res = GeneratepartialPyexecute(cnode);
+      if (res != nullptr) {
+        auto eng = out_conf->engine();
+        MS_EXCEPTION_IF_NULL(eng);
+        auto fn_conf = eng->MakeConfig(res, out_conf->context(), out_conf->func_graph());
+        return eng->ForwardConfig(out_conf, fn_conf);
+      }
+    }
     // Func in hypermap(partial(Func, arg0), arg1, arg2) may become Poly Node.
     if (arg0_value->isa<AbstractProblem>()) {
       MS_EXCEPTION_IF_NULL(arg0_value->GetValueTrack());
@@ -3083,8 +3163,6 @@ class PartialEvaluator : public Evaluator {
                          });
     AbstractBasePtrList args(args_abs_list.begin() + 1, args_abs_list.end());
 
-    auto cnode = out_conf->node()->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
     if (cnode->size() != (args_conf_list.size() + 1)) {
       MS_LOG(INTERNAL_EXCEPTION) << "Out_conf node: " << cnode->DebugString()
                                  << ", args_conf_list: " << mindspore::ToString(args_conf_list);
