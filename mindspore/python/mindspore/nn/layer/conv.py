@@ -184,9 +184,9 @@ class Conv2d(_Conv):
             ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
 
             - same: Pad the input around its edges so that the shape of input and output
-              are the same(if `stride` = 1).
-              The amount of padding to is calculated by the operator internally, if it's an
-              odd value, the excess amount goes to the right/bottom side.
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally, If the amount is even, it is
+              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
               If this mode is set, `padding` must be 0.
             - valid: No padding is applied to the input, and the output returns the maximum
               possible height and width. Extra pixels that could not complete a full stride will
@@ -377,9 +377,9 @@ class Conv1d(_Conv):
             ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
 
             - same: Pad the input at the begin and end so that the shape of input and output
-              are the same(if `stride` = 1).
-              The amount of padding to is calculated by the operator internally, if it's an
-              odd value, the excess amount goes to the end side.
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally. If the amount is even, it is
+              uniformly distributed around the input, if it is odd, the excess padding is goes to the right side.
               If this mode is set, `padding` must be 0.
             - valid: No padding is applied to the input, and the output returns the maximum
               possible length. Extra pixels that could not complete a full stride will
@@ -580,9 +580,10 @@ class Conv3d(_Conv):
             ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
 
             - same: Pad the input around its depth/height/width dimension so that the shape of input and output
-              are the same(if `stride` = 1).
-              The amount of padding to is calculated by the operator internally, if it's an
-              odd value, the excess amount goes to the front/right/bottom side.
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally.  If the amount is even,
+              it isuniformly distributed around the input, if it is odd, the excess amount goes
+              to the front/right/bottom side.
               If this mode is set, `padding` must be 0.
             - valid: No padding is applied to the input, and the output returns the maximum
               possible depth, height and width. Extra pixels that could not complete a full stride will
@@ -787,9 +788,10 @@ class Conv3dTranspose(_Conv):
             ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
 
             - same: Pad the input around its depth/height/width dimension so that the shape of input and output
-              are the same(if `stride` = 1).
-              The amount of padding to is calculated by the operator internally, if it's an
-              odd value, the excess amount goes to the front/right/bottom side.
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally.  If the amount is even,
+              it isuniformly distributed around the input, if it is odd, the excess amount goes
+              to the front/right/bottom side.
               If this mode is set, `padding` must be 0.
             - valid: No padding is applied to the input, and the output returns the maximum
               possible depth, height and width. Extra pixels that could not complete a full stride will
@@ -1006,9 +1008,9 @@ class Conv2dTranspose(_Conv):
             ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
 
             - same: Pad the input around its edges so that the shape of input and output
-              are the same(if `stride` = 1).
-              The amount of padding to is calculated by the operator internally, if it's an
-              odd value, the excess amount goes to the right/bottom side.
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally, If the amount is even, it is
+              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
               If this mode is set, `padding` must be 0.
             - valid: No padding is applied to the input, and the output returns the maximum
               possible height and width. Extra pixels that could not complete a full stride will
@@ -1231,9 +1233,9 @@ class Conv1dTranspose(_Conv):
             ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
 
             - same: Pad the input at the begin and end so that the shape of input and output
-              are the same(if `stride` = 1).
-              The amount of padding to is calculated by the operator internally, if it's an
-              odd value, the excess amount goes to the end side.
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally. If the amount is even, it is
+              uniformly distributed around the input, if it is odd, the excess padding is goes to the right side.
               If this mode is set, `padding` must be 0.
             - valid: No padding is applied to the input, and the output returns the maximum
               possible length. Extra pixels that could not complete a full stride will

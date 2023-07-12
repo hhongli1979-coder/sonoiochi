@@ -1448,9 +1448,9 @@ class Conv2D(Primitive):
             ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
 
             - same: Pad the input around its edges so that the shape of input and output
-              are the same(if `stride` = 1).
-              The amount of padding to is calculated by the operator internally, if it's an
-              odd value, the excess amount goes to the right/bottom side.
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally, If the amount is even, it is
+              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
               If this mode is set, `pad` must be 0.
             - valid: No padding is applied to the input, and the output returns the maximum
               possible height and width. Extra pixels that could not complete a full stride will
@@ -1823,9 +1823,9 @@ class MaxPool(_Pool):
             ``"same"`` or ``"valid"`` . Default: ``"valid"`` .
 
             - same: Pad the input around its edges so that the shape of input and output
-              are the same(if `stride` = 1).
-              The amount of padding to is calculated by the operator internally, if it's an
-              odd value, the excess amount goes to the right/bottom side.
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally, If the amount is even, it is
+              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
             - valid: No padding is applied to the input, and the output returns the maximum
               possible height and width. Extra pixels that could not complete a full stride will
               be discarded.
@@ -1897,9 +1897,9 @@ class MaxPoolV1(Primitive):
             ``"same"`` or ``"valid"`` . Default: ``"valid"`` .
 
             - same: Pad the input around its edges so that the shape of input and output
-              are the same(if `stride` = 1).
-              The amount of padding to is calculated by the operator internally, if it's an
-              odd value, the excess amount goes to the right/bottom side.
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally, If the amount is even, it is
+              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
             - valid: No padding is applied to the input, and the output returns the maximum
               possible height and width. Extra pixels that could not complete a full stride will
               be discarded.
@@ -2037,9 +2037,10 @@ class MaxPool3D(Primitive):
             ``"SAME"`` , ``"VALID"`` or ``"PAD"`` . Default: ``"VALID"`` .
 
             - SAME: Pad the input around its depth/height/width dimension so that the shape of input and output
-              are the same(if `stride` = 1).
-              The amount of padding to is calculated by the operator internally, if it's an
-              odd value, the excess amount goes to the front/right/bottom side.
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally.  If the amount is even,
+              it isuniformly distributed around the input, if it is odd, the excess amount goes
+              to the front/right/bottom side.
               If this mode is set, `pad_list` must be 0.
             - VALID: No padding is applied to the input, and the output returns the maximum
               possible depth, height and width. Extra pixels that could not complete a full stride will
@@ -2359,9 +2360,9 @@ class AvgPool(Primitive):
             ``"same"`` or ``"valid"`` . Default: ``"valid"`` .
 
             - same: Pad the input around its edges so that the shape of input and output
-              are the same(if `stride` = 1).
-              The amount of padding to is calculated by the operator internally, if it's an
-              odd value, the excess amount goes to the right/bottom side.
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally, If the amount is even, it is
+              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
             - valid: No padding is applied to the input, and the output returns the maximum
               possible height and width. Extra pixels that could not complete a full stride will
               be discarded.
@@ -2466,9 +2467,9 @@ class AvgPoolV1(Primitive):
             ``"same"`` or ``"valid"`` . Default: ``"valid"`` .
 
             - same: Pad the input around its edges so that the shape of input and output
-              are the same(if `stride` = 1).
-              The amount of padding to is calculated by the operator internally, if it's an
-              odd value, the excess amount goes to the right/bottom side.
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally, If the amount is even, it is
+              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
             - valid: No padding is applied to the input, and the output returns the maximum
               possible height and width. Extra pixels that could not complete a full stride will
               be discarded.
@@ -2724,9 +2725,9 @@ class Conv2DTranspose(Conv2DBackpropInput):
             ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
 
             - same: Pad the input around its edges so that the shape of input and output
-              are the same(if `stride` = 1).
-              The amount of padding to is calculated by the operator internally, if it's an
-              odd value, the excess amount goes to the right/bottom side.
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally, If the amount is even, it is
+              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
               If this mode is set, `pad` must be 0.
             - valid: No padding is applied to the input, and the output returns the maximum
               possible height and width. Extra pixels that could not complete a full stride will
@@ -7964,9 +7965,10 @@ class AvgPool3D(Primitive):
             ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
 
             - same: Pad the input around its depth/height/width dimension so that the shape of input and output
-              are the same(if `stride` = 1).
-              The amount of padding to is calculated by the operator internally, if it's an
-              odd value, the excess amount goes to the front/right/bottom side.
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally.  If the amount is even,
+              it isuniformly distributed around the input, if it is odd, the excess amount goes
+              to the front/right/bottom side.
               If this mode is set, `pad` must be 0.
             - valid: No padding is applied to the input, and the output returns the maximum
               possible depth, height and width. Extra pixels that could not complete a full stride will
@@ -8101,9 +8103,10 @@ class Conv3D(Primitive):
             ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
 
             - same: Pad the input around its depth/height/width dimension so that the shape of input and output
-              are the same(if `stride` = 1).
-              The amount of padding to is calculated by the operator internally, if it's an
-              odd value, the excess amount goes to the front/right/bottom side.
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally.  If the amount is even,
+              it isuniformly distributed around the input, if it is odd, the excess amount goes
+              to the front/right/bottom side.
               If this mode is set, `pad` must be 0.
             - valid: No padding is applied to the input, and the output returns the maximum
               possible depth, height and width. Extra pixels that could not complete a full stride will
@@ -8273,9 +8276,10 @@ class Conv3DBackpropInput(Primitive):
             ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
 
             - same: Pad the input around its depth/height/width dimension so that the shape of input and output
-              are the same(if `stride` = 1).
-              The amount of padding to is calculated by the operator internally, if it's an
-              odd value, the excess amount goes to the front/right/bottom side.
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally.  If the amount is even,
+              it isuniformly distributed around the input, if it is odd, the excess amount goes
+              to the front/right/bottom side.
               If this mode is set, `pad` must be 0.
             - valid: No padding is applied to the input, and the output returns the maximum
               possible depth, height and width. Extra pixels that could not complete a full stride will
@@ -8672,9 +8676,10 @@ class Conv3DTranspose(Primitive):
             ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
 
             - same: Pad the input around its depth/height/width dimension so that the shape of input and output
-              are the same(if `stride` = 1).
-              The amount of padding to is calculated by the operator internally, if it's an
-              odd value, the excess amount goes to the front/right/bottom side.
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally.  If the amount is even,
+              it isuniformly distributed around the input, if it is odd, the excess amount goes
+              to the front/right/bottom side.
               If this mode is set, `pad` must be 0.
             - valid: No padding is applied to the input, and the output returns the maximum
               possible depth, height and width. Extra pixels that could not complete a full stride will
@@ -8854,9 +8859,9 @@ class Dilation2D(Primitive):
             ``"same"`` or ``"valid"`` . Default: ``"valid"`` .
 
             - same: Pad the input around its edges so that the shape of input and output
-              are the same(if `stride` = 1).
-              The amount of padding to is calculated by the operator internally, if it's an
-              odd value, the excess amount goes to the right/bottom side.
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally, If the amount is even, it is
+              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
             - valid: No padding is applied to the input, and the output returns the maximum
               possible height and width. Extra pixels that could not complete a full stride will
               be discarded.
