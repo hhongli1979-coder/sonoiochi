@@ -531,7 +531,7 @@ void GeGraphExecutor::BuildInputDataGeTensor(const KernelGraphPtr &kernel_graph)
     MS_EXCEPTION_IF_NULL(ge_tensor_desc);
     GeTensor ge_tensor(*ge_tensor_desc);
     if (output_addr->GetMutablePtr() != nullptr) {
-      if (ge_tensor.SetData(reinterpret_cast<uint8_t *>(output_addr->GetMutablePtr()), output_addr->GetSize(),
+      if (ge_tensor.SetData(static_cast<uint8_t *>(output_addr->GetMutablePtr()), output_addr->GetSize(),
                             [](void *) {}) != ::ge::GRAPH_SUCCESS) {
         MS_LOG(EXCEPTION) << "SetData failed, ge input data " << ge_inputs.size() << " name: " << name
                           << " size: " << output_addr->GetSize();
@@ -715,15 +715,15 @@ void SetOutputs(const std::vector<KernelWithIndex> &graph_outputs,
     MS_EXCEPTION_IF_NULL(ge_data);
     if (dp == ::ge::kPlacementHost) {
       constexpr int64_t kTensorAlignBytes = 64;
-      if (reinterpret_cast<uintptr_t>(ge_data) % kTensorAlignBytes != 0) {
-        MS_LOG(EXCEPTION) << "Skip zero-copy ge tensor " << reinterpret_cast<uintptr_t>(ge_data)
+      if (static_cast<uintptr_t>(ge_data) % kTensorAlignBytes != 0) {
+        MS_LOG(EXCEPTION) << "Skip zero-copy ge tensor " << static_cast<uintptr_t>(ge_data)
                           << ", bytes not aligned with expected.";
       }
       if (me_types[i] == TypeId::kObjectTypeString) {
         MS_LOG(EXCEPTION) << "It is not supported that Output node " << output_node->DebugString()
                           << "'s output data type is string now.";
       }
-      MS_LOG(DEBUG) << "Zero-copy ge tensor " << reinterpret_cast<uintptr_t>(ge_data) << " as aligned with "
+      MS_LOG(DEBUG) << "Zero-copy ge tensor " << static_cast<uintptr_t>(ge_data) << " as aligned with "
                     << kTensorAlignBytes << " types.";
       output_addr->set_is_ptr_persisted(false);
       output_addr->set_from_mem_pool(false);
@@ -918,8 +918,8 @@ std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(const KernelGraphPt
       MS_LOG(EXCEPTION) << kv.first->DebugString() << ", index: " << kv.second << " is greater than "
                         << ge_inputs.size();
     }
-    (void)ge_inputs[kv.second].SetData(reinterpret_cast<uint8_t *>(output_addr->GetMutablePtr()),
-                                       output_addr->GetSize(), [](void *) {});
+    (void)ge_inputs[kv.second].SetData(static_cast<uint8_t *>(output_addr->GetMutablePtr()), output_addr->GetSize(),
+                                       [](void *) {});
   }
   for (size_t i = 0; i < ge_inputs.size(); ++i) {
     MS_LOG(INFO) << "Input " << i << " size " << ge_inputs[i].GetSize() << ", graph: " << kernel_graph->graph_id();
@@ -952,8 +952,8 @@ std::vector<GeTensor> GeGraphExecutor::GenerateOutputGeTensor(const KernelGraphP
       MS_LOG(EXCEPTION) << "Input " << output_node->fullname_with_scope() << ", index: " << index
                         << " address is nullptr, kernel graph: " << kernel_graph->ToString();
     }
-    ge_outputs[idx].SetData(reinterpret_cast<uint8_t *>(output_device_addr->GetMutablePtr()),
-                            output_device_addr->GetSize(), [](void *) {});
+    ge_outputs[idx].SetData(static_cast<uint8_t *>(output_device_addr->GetMutablePtr()), output_device_addr->GetSize(),
+                            [](void *) {});
     idx++;
   }
   MS_EXCEPTION_IF_CHECK_FAIL(idx == ge_outputs.size(),
