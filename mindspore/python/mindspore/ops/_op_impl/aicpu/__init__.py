@@ -149,8 +149,10 @@ from .uniform_int import _uniform_int_aicpu
 from .uniform_real import _uniform_real_aicpu
 from .standard_laplace import _standard_laplace_aicpu
 from .strided_slice import _strided_slice_aicpu
+from .strided_slice_v2 import _strided_slice_v2_aicpu
 from .neg import _neg_aicpu
 from .strided_slice_grad import _strided_slice_grad_aicpu
+from .strided_slice_v2_grad import _strided_slice_v2_grad_aicpu
 from .end_of_sequence import _end_of_sequence_aicpu
 from .fused_sparse_adam import _fused_sparse_adam_aicpu
 from .fused_sparse_lazy_adam import _fused_sparse_lazy_adam_aicpu
@@ -243,6 +245,7 @@ from .reservoir_replay_buffer import _rrb_destroy_op_cpu
 from .concat_offset import _concat_offset_aicpu
 from .concat_offset_v1 import _concat_offset_v1_aicpu
 from .range import _range_aicpu
+from .range_v2 import _range_v2_aicpu
 from .slice_grad import _slice_grad_aicpu
 from .median import _median_aicpu
 from .median_grad import _median_grad_aicpu

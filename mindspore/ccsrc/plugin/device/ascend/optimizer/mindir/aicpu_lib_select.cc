@@ -257,6 +257,8 @@ static const std::unordered_set<std::string> kMigrateAicpuKernelOps = {
   mindspore::kOneHotOpName,
   mindspore::kOrgqrOpName,
   mindspore::kStackOpName,
+  mindspore::kStridedSliceOpName,
+  mindspore::kStridedSliceGradOpName,
   mindspore::kParameterizedTruncatedNormalOpName,
   mindspore::kPolarOpName,
   mindspore::kPolygammaOpName,
