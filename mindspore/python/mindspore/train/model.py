@@ -46,7 +46,7 @@ from mindspore.boost import AutoBoost
 from mindspore.context import ParallelMode
 from mindspore.parallel._recovery_context import _set_recovery_context, _get_recovery_context
 from mindspore.train.dataset_helper import DatasetHelper, connect_network_with_dataset
-from mindspore.common.api import _pynative_executor
+from mindspore.common.api import _pynative_executor, _AutoIdentifyDynamicShape
 from mindspore.dataset.core.config import get_debug_mode
 from mindspore.dataset.engine.datasets import _set_training_dataset, _reset_training_dataset
 from mindspore.train import amp
@@ -234,6 +234,7 @@ class Model:
         self.need_load_ckpt = False
         self._lite_predictor = None
         self._mindspore_lite = None
+        self.auto_identify_dynamic_shape = _AutoIdentifyDynamicShape()
 
     def _check_for_graph_cell(self, kwargs):
         """Check for graph cell"""
@@ -433,7 +434,7 @@ class Model:
             dataset_helper = DatasetHelper(dataset, dataset_sink_mode, sink_size, epoch_num)
 
         if dataset_sink_mode:
-            network = connect_network_with_dataset(network, dataset_helper)
+            network = connect_network_with_dataset(network, dataset_helper, self.auto_identify_dynamic_shape)
 
         if _get_recovery_context("enable_recovery") and is_train:
             _set_training_dataset(dataset_helper)
