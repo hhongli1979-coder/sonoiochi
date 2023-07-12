@@ -43,6 +43,15 @@ void ArithmeticExecute(const void *input0, const void *input1, void *output, int
       ArithmeticIntRun arithmetic_run_int = (ArithmeticIntRun)(arithmetic_func);
       arithmetic_run_int((const int *)(input0), (const int *)(input1), (int *)(output), size);
     }
+  } else if (arithmetic_func_type == kArithmeticFuncInt64) {
+    if (is_opt) {
+      ArithmeticOptInt64Run arithmetic_opt_run_int64 = (ArithmeticOptInt64Run)(arithmetic_func);
+      arithmetic_opt_run_int64((const int64_t *)(input0), (const int64_t *)(input1), (int64_t *)(output), size,
+                               param->in_elements_num0_ == 1);
+    } else {
+      ArithmeticInt64Run arithmetic_run_int64 = (ArithmeticInt64Run)(arithmetic_func);
+      arithmetic_run_int64((const int64_t *)(input0), (const int64_t *)(input1), (int64_t *)(output), size);
+    }
   }
 }
 

@@ -26,7 +26,8 @@ int AddNFP32Coder::DoCode(CoderContext *const context) {
   MS_CHECK_TRUE_RET(input_tensors_.size() >= DIMENSION_2D, RET_ERROR);
   Tensor *input0 = input_tensors_.at(kInputIndex);
   Tensor *input1 = input_tensors_.at(1);
-  int elements_num = input0->ElementsNum();
+  int elements_num = output_tensor_->ElementsNum();
+  bool first_scalar = input0->ElementsNum() == 1;
 
   // Get Tensor Pointer
   Collect(context,
@@ -39,9 +40,19 @@ int AddNFP32Coder::DoCode(CoderContext *const context) {
             "arithmetic_base.c",
           });
   NNaclFp32Serializer code;
-  code.CodeFunction("ElementAdd", input0, input1, output_tensor_, elements_num);
+  if (input0->shape() == input1->shape()) {
+    code.CodeFunction("ElementAdd", input0, input1, output_tensor_, elements_num);
+  } else {
+    code.CodeFunction("ElementOptAdd", input0, input1, output_tensor_, elements_num, first_scalar);
+  }
   for (size_t i = kTwo; i < input_tensors_.size(); ++i) {
-    code.CodeFunction("ElementAdd", input_tensors_.at(i), output_tensor_, elements_num);
+    if (input_tensors_.at(i)->shape() == output_tensor_->shape()) {
+      code.CodeFunction("ElementAdd", input_tensors_.at(i), output_tensor_, output_tensor_, elements_num);
+    } else {
+      first_scalar = input_tensors_.at(i)->ElementsNum() == 1;
+      code.CodeFunction("ElementOptAdd", input_tensors_.at(i), output_tensor_, output_tensor_, elements_num,
+                        first_scalar);
+    }
   }
   context->AppendCode(code.str());
   return RET_OK;

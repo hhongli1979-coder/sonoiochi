@@ -37,9 +37,16 @@ int OnesLikeFP32Coder::DoCode(CoderContext *const context) {
 
   NNaclFp32Serializer coder;
   std::string output_str = allocator_->GetRuntimeAddr(output_tensor_);
-  coder << "for (size_t i = 0; i < " << output_tensor_->ElementsNum() << "; ++i) {\n"
-        << output_str << "[i] = 1;\n"
-        << "}\n";
+  coder << "\t\t\tfor (size_t i = 0; i < " << output_tensor_->ElementsNum() << "; ++i) {\n";
+  if (output_tensor_->data_type() == kNumberTypeFloat32) {
+    coder << "\t\t\t\t(" << output_str << ")[i] = 1.0f;\n";
+  } else if (output_tensor_->data_type() == kNumberTypeInt32) {
+    coder << "\t\t\t\t(" << output_str << ")[i] = 1;\n";
+  } else {
+    MS_LOG(ERROR) << "unsupported output tensor: " << output_tensor_->data_type();
+    return RET_ERROR;
+  }
+  coder << "\t\t\t}\n";
   context->AppendCode(coder.str());
   return RET_OK;
 }

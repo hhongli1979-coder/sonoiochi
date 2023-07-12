@@ -28,19 +28,9 @@ using mindspore::schema::PrimitiveType_AddFusion;
 
 using mindspore::schema::PrimitiveType_DivFusion;
 
-using mindspore::schema::PrimitiveType_Equal;
-
 using mindspore::schema::PrimitiveType_FloorDiv;
 
 using mindspore::schema::PrimitiveType_FloorMod;
-
-using mindspore::schema::PrimitiveType_Greater;
-
-using mindspore::schema::PrimitiveType_GreaterEqual;
-
-using mindspore::schema::PrimitiveType_Less;
-
-using mindspore::schema::PrimitiveType_LessEqual;
 
 using mindspore::schema::PrimitiveType_LogicalAnd;
 
@@ -51,8 +41,6 @@ using mindspore::schema::PrimitiveType_Maximum;
 using mindspore::schema::PrimitiveType_Minimum;
 
 using mindspore::schema::PrimitiveType_MulFusion;
-
-using mindspore::schema::PrimitiveType_NotEqual;
 
 using mindspore::schema::PrimitiveType_RealDiv;
 
@@ -107,10 +95,12 @@ class ArithmeticFP32Coder : public OperatorCoder {
 
   virtual void InitRunFunction(int primitive_type);
 
- private:
-  int ExecuteCode(const std::string &input0, const std::string &input1, const std::string &output, int size,
-                  bool is_opt, CoderContext *const context, NNaclFp32Serializer *const code);
+  virtual int ExecuteCode(const std::string &input0, const std::string &input1, const std::string &output, int size,
+                          bool is_opt, CoderContext *const context, NNaclFp32Serializer *const code);
 
+  virtual void CollectFilesForFunc(CoderContext *const context);
+
+ private:
   int ConstTensorBroadCast(CoderContext *const context);
 
   void ComputeInOutStrides();
@@ -121,8 +111,6 @@ class ArithmeticFP32Coder : public OperatorCoder {
   int BatchScalarCalc(int task_id, CoderContext *const context, NNaclFp32Serializer *const code);
 
   int BiasCalc(int task_id, CoderContext *const context, NNaclFp32Serializer *const code);
-
-  void CollectFilesForFunc(CoderContext *const context);
 
  protected:
   std::vector<ARITHMETIC_FUNC_INFO_FP32> fun_table_;

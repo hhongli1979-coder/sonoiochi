@@ -105,6 +105,8 @@ std::string GetTensorDataType(TypeId type) {
       return "uint32_t ";
     case kNumberTypeInt64:
       return "int64_t ";
+    case kNumberTypeBool:
+      return "bool ";
     default:
       MS_LOG(ERROR) << "unsupported data type: " << EnumNameDataType(type);
       return "";

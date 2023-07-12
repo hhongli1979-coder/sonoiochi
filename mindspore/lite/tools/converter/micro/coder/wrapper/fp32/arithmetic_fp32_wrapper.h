@@ -24,7 +24,8 @@ typedef enum ArithmeticFuncType {
   kArithmeticFuncFloat = 0,
   kArithmeticFuncBool = 1,
   kArithmeticFuncInt = 2,
-  kArithmeticFuncUnknow = 3,
+  kArithmeticFuncInt64 = 3,
+  kArithmeticFuncUnknow = 10,
 } ArithmeticFuncType;
 
 typedef struct ArithmeticWrapperInfo {
@@ -56,6 +57,10 @@ typedef int (*ArithmeticIntRun)(const int *input0, const int *input1, int *outpu
 typedef int (*ArithmeticOptIntRun)(const int *input0, const int *input1, int *output, const int element_size,
                                    bool first_scalar);
 typedef int (*ArithmeticBoolRun)(const bool *input0, const bool *input1, bool *output, const int element_size);
+typedef int (*ArithmeticInt64Run)(const int64_t *input0, const int64_t *input1, int64_t *output,
+                                  const int element_size);
+typedef int (*ArithmeticOptInt64Run)(const int64_t *input0, const int64_t *input1, int64_t *output,
+                                     const int element_size, bool first_scalar);
 
 void ArithmeticExecute(const void *input0, const void *input1, void *output, int size, bool is_opt,
                        ArithmeticFuncType arithmetic_func_type, const void *arithmetic_func,
