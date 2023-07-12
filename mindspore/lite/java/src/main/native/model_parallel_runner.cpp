@@ -206,10 +206,25 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_ModelParallelRunner_pre
   return true;
 }
 
-extern "C" JNIEXPORT jobject JNICALL Java_com_mindspore_ModelParallelRunner_predictZeroCopy(JNIEnv *env, jobject thiz,
-                                                                                    jlong model_parallel_runner_ptr,
-                                                                                    jlongArray inputs,
-                                                                                    jfloatArray buffer) {
+template<typename T1, typename T2>
+jboolean give_ptr_back_to_java(JNIEnv *env,
+                               std::unique_ptr<T2 *[]> ptrArray,
+                               jint input_size,
+                               jobjectArray buffer){
+    for (int i = 0; i < input_size; i++){
+        if (ptrArray[i] != nullptr){
+            T1 object = (T1) env->GetObjectArrayElement(buffer, i);
+            env->ReleasePrimitiveArrayCritical(object, ptrArray[i], 0);
+            ptrArray[i] = nullptr;
+        }
+    }
+}
+
+template<typename T1, typename T2>
+jobject Java_com_mindspore_ModelParallelRunner_predictZeroCopy(JNIEnv *env, jobject thiz,
+                                                            jlong model_parallel_runner_ptr,
+                                                            jlongArray inputs,
+                                                            jobjectArray buffer){
     jclass array_list = env->FindClass("java/util/ArrayList");
     jmethodID array_list_construct = env->GetMethodID(array_list, "<init>", "()V");
     jobject ret = env->NewObject(array_list, array_list_construct);
@@ -222,14 +237,27 @@ extern "C" JNIEXPORT jobject JNICALL Java_com_mindspore_ModelParallelRunner_pred
     }
 
     auto input_size = static_cast<int>(env->GetArrayLength(inputs));
-    jlong *input_data = env->GetLongArrayElements(inputs, nullptr);
-    auto *java_data = env->GetPrimitiveArrayCritical(buffer, 0);
+    jsize row = env->GetArraLength(buffer);
+    if (row != input_size){
+        MS_LOG(ERROR) << "Input data buffer size is not consistent with input tensor number";
+        return ret;
+    }
+    std::unique_ptr<T *[]> ptrArray(new T*[input_size]());
     MS_LOG(INFO) << "BILL INFO: Get buffer using GetPrimitiveArrayCritical";
     std::vector<mindspore::MSTensor> c_inputs;
     for (int i = 0; i < input_size; i++) {
         auto *tensor_pointer = reinterpret_cast<void *>(input_data[i]);
         if (tensor_pointer == nullptr) {
             MS_LOG(ERROR) << "Tensor pointer from java is nullptr";
+            give_ptr_back_to_java(env, ptrArray, input_size, buffer);
+            return ret;
+        }
+
+        T1 object = (T1) env->GetObjectArrayElement(buffer, i);
+        T2* java_data = reinterpret_cast<T2 *>(env->GetPrimitiveArrayCritical(object));
+        if (java_data == nullptr){
+            MS_LOG(ERROR) << "buffer pointer from java is nullptr";
+            give_ptr_back_to_java(env, ptrArray, input_size, buffer);
             return ret;
         }
         auto &ms_tensor = *static_cast<mindspore::MSTensor *>(tensor_pointer);
@@ -239,7 +267,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_com_mindspore_ModelParallelRunner_pred
     env->ReleaseLongArrayElements(inputs, input_data, JNI_ABORT);
     std::vector<mindspore::MSTensor> outputs;
     pointer->Predict(c_inputs, &outputs);
-    env->ReleasePrimitiveArrayCritical(buffer, java_data, 0);
+    give_ptr_back_to_java(env, ptrArray, input_size, buffer);
     MS_LOG(INFO) << "BILL INFO: give back buffer control to java";
     for (auto &tensor : outputs) {
         auto tensor_ptr = std::make_unique<mindspore::MSTensor>(tensor);
@@ -256,11 +284,83 @@ extern "C" JNIEXPORT jobject JNICALL Java_com_mindspore_ModelParallelRunner_pred
     }
     return ret;
 }
-extern "C" JNIEXPORT jobject JNICALL Java_com_mindspore_ModelParallelRunner_predict(JNIEnv *env, jobject thiz,
+
+template jobject Java_com_mindspore_ModelParallelRunner_predictZeroCopy<jfloatArray, jfloat>(JNIEnv *env, jobject thiz,
+                                                               jlong model_parallel_runner_ptr,
+                                                               jlongArray inputs,
+                                                               jobject buffer);
+
+template jobject Java_com_mindspore_ModelParallelRunner_predictZeroCopy<jintArray, jint>(JNIEnv *env, jobject thiz,
                                                                                     jlong model_parallel_runner_ptr,
-                                                                                    jlongArray inputs) {
-  jclass array_list = env->FindClass("java/util/ArrayList");
-  jmethodID array_list_construct = env->GetMethodID(array_list, "<init>", "()V");
+                                                                                    jlongArray inputs,
+                                                                                    jobject buffer);
+
+template jobject Java_com_mindspore_ModelParallelRunner_predictZeroCopy<jlongArray, jlong>(JNIEnv *env, jobject thiz,
+                                                                                     jlong model_parallel_runner_ptr,
+                                                                                     jlongArray inputs,
+                                                                                     jobject buffer);
+
+template jobject Java_com_mindspore_ModelParallelRunner_predictZeroCopy<jdoubleArray, jdouble>(JNIEnv *env, jobject thiz,
+                                                                                     jlong model_parallel_runner_ptr,
+                                                                                     jlongArray inputs,
+                                                                                     jobject buffer);
+
+template jobject Java_com_mindspore_ModelParallelRunner_predictZeroCopy<jbooleanArray, jboolean>(JNIEnv *env, jobject thiz,
+                                                                                      jlong model_parallel_runner_ptr,
+                                                                                      jlongArray inputs,
+                                                                                      jobject buffer);
+
+extern "C" JNIEXPORT jobject JNICALL Java_com_mindspore_ModelParallelRunner_predictZeroCopyFunc(JNIEnv *env,
+                                                                                                jobject thiz,
+                                                                                     jlong model_parallel_runner_ptr,
+                                                                                             jlongArray inputs,
+                                                                                             jobjectArray buffer,
+                                                                                             jint data_type){
+    switch(static_cast<mindspore::DataType>(data_type)){
+        case mindspore::DataType::kNumberTypeFloat32:
+            return Java_com_mindspore_ModelParallelRunner_predictZeroCopy<jfloatArray, jfloat>(env,
+                                                                                       thiz,
+                                                                                       model_parallel_runner_ptr,
+                                                                                       inputs,
+                                                                                       buffer);
+        case mindspore::DataType::kNumberTypeFloat64:
+            return Java_com_mindspore_ModelParallelRunner_predictZeroCopy<jdoubleArray, jdouble>(env,
+                                                                                       thiz,
+                                                                                       model_parallel_runner_ptr,
+                                                                                       inputs,
+                                                                                       buffer);
+        case  mindspore::DataType::kNumberTypeInt32:
+            return Java_com_mindspore_ModelParallelRunner_predictZeroCopy<jintArray, jint>(env,
+                                                                                       thiz,
+                                                                                       model_parallel_runner_ptr,
+                                                                                       inputs,
+                                                                                       buffer);
+        case mindspore::DataType::kNumberTypeInt64:
+            return Java_com_mindspore_ModelParallelRunner_predictZeroCopy<jlongArray, jlong>(env,
+                                                                                      thiz,
+                                                                                      model_parallel_runner_ptr,
+                                                                                      inputs,
+                                                                                      buffer);
+        case mindspore::DataType::kNumberTypeBool:
+            return Java_com_mindspore_ModelParallelRunner_predictZeroCopy<jbooleanArray, jboolean>(env,
+                                                                                      thiz,
+                                                                                      model_parallel_runner_ptr,
+                                                                                      inputs,
+                                                                                      buffer);
+        default:
+            jclass array_list = env->FindClass("java/util/ArrayList");
+            jmethodID array_list_construct = env->GetMethodID(array_list, "<init>", "()V");
+            jobject ret = env->NewObject(array_list, array_list_construct);
+            MS_LOG(ERROR) << "Do not support type [" << data_type << "] zero copy.";
+            return ret;
+}
+}
+
+extern "C" JNIEXPORT jobject JNICALL Java_com_mindspore_ModelParallelRunner_predict(JNIEnv *env, jobject thiz,
+jlong model_parallel_runner_ptr,
+        jlongArray inputs) {
+jclass array_list = env->FindClass("java/util/ArrayList");
+jmethodID array_list_construct = env->GetMethodID(array_list, "<init>", "()V");
   jobject ret = env->NewObject(array_list, array_list_construct);
   jmethodID array_list_add = env->GetMethodID(array_list, "add", "(Ljava/lang/Object;)Z");
   env->DeleteLocalRef(array_list);

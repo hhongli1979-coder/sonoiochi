@@ -18,6 +18,7 @@ package com.mindspore;
 
 import com.mindspore.config.MindsporeLite;
 import com.mindspore.config.RunnerConfig;
+import com.mindspore.config.DataType;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -105,35 +106,42 @@ public class ModelParallelRunner {
      * @param outputs outputs Which is a pointer to a vector. The model outputs are filled in the container in sequence.
      * @return init status.
      */
-    public boolean predict(List<MSTensor> inputs, List<MSTensor> outputs, float [] buffer) {
+    public boolean predict(Map<String, Object> paramMap,
+                           int dataType,
+                           List<MSTensor> outputs) {
         signal.incrementAndGet();
         rwLock.readLock().lock();
         try {
             if (this.modelParallelRunnerPtr == 0L) {
                 return false;
             }
-            if (inputs == null || outputs == null || inputs.size() == 0) {
+
+            List<MSTensor> inputTensorList = this.getInputs();
+            if (inputs == null || inputs.size() == 0) {
                 return false;
             }
             long[] inputsPtrArray = new long[inputs.size()];
+            Object [] bufferPtrArray = new Object[inputs.size()];
+            //int [] dataTypeArray = new int[inputs.size()];
             for (int i = 0; i < inputs.size(); i++) {
                 inputsPtrArray[i] = inputs.get(i).getMSTensorPtr();
-            }
-            if(outputs.size() != 0){
-                long[] outputsPtrArray = new long[outputs.size()];
-                for (int i = 0; i < outputs.size(); i++) {
-                    if(outputs.get(i) == null){
-                        return false;
-                    }
-                    outputsPtrArray[i] = outputs.get(i).getMSTensorPtr();
-                }
-                boolean ret = predictWithOutput(modelParallelRunnerPtr, inputsPtrArray, outputsPtrArray);
-                if (!ret) {
+                String tensorName = inputTensorList.get(i).tensorName();
+                Object param = paramMap.get(tensorName);
+                if (null == param){
                     return false;
                 }
-                return true;
+                bufferPtrArray[i] = param;
+                //int dataType = dataTypeMap.get(tensorName);
+                //if (null == dataType){
+                //    return false;
+                //}
+                //dataTypeArray[i] = dataType;
             }
-            List<Long> outputPtrs = predictZeroCopy(modelParallelRunnerPtr, inputsPtrArray, buffer);
+
+            List<Long> outputPtrs = predictZeroCopyFunc(modelParallelRunnerPtr,
+                                                    inputsPtrArray,
+                                                    bufferPtrArray,
+                                                    dataType);
             if (outputPtrs.isEmpty()) {
                 return false;
             }
@@ -142,8 +150,6 @@ public class ModelParallelRunner {
                     return false;
                 }
                 MSTensor msTensor = new MSTensor(outputPtrs.get(i));
-                outputs.add(msTensor);
-            }
             return true;
         } finally {
             rwLock.readLock().unlock();
@@ -273,7 +279,10 @@ public class ModelParallelRunner {
     private native long init(String modelPath, long runnerConfigPtr);
 
     private native List<Long> predict(long modelParallelRunnerPtr, long[] inputs);
-    private native List<Long> predictZeroCopy(long modelParallelRunnerPtr, long[] inputs, float [] buffer);
+    private native List<Long> predictZeroCopyFunc(long modelParallelRunnerPtr,
+                                                  long[] inputs,
+                                                  Object [] buffer,
+                                                  int dataType);
 
     private native boolean predictWithOutput(long modelParallelRunnerPtr, long[] inputs, long[] outputs);
 
