@@ -236,6 +236,7 @@ static const std::unordered_set<std::string> kMigrateAicpuKernelOps = {
   mindspore::kMatrixLogarithmOpName,
   mindspore::kMatrixSetDiagV3OpName,
   mindspore::kMultinomialOpName,
+  mindspore::kMultinomialWithReplacementOpName,
   mindspore::kNanToNumOpName,
   mindspore::kQrOpName,
   mindspore::kResizeAreaOpName,
