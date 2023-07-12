@@ -80,7 +80,7 @@ static TensorInfo GetTensorInfo(const std::pair<OperatorInfoPtr, int> &op_info_p
 }
 
 static void SeparateParamBorder(const std::vector<AnfNodePtr> &nodes, bool send, std::vector<AnfNodePtr> *const params,
-                                std::vector<AnfNodePtr> *const borders) {
+                                std::vector<AnfNodePtr> const* borders) {
   std::vector<AnfNodePtr> real_comm_ops;
   if (send) {
     (void)std::transform(nodes.begin(), nodes.end(), std::back_inserter(real_comm_ops), [](const AnfNodePtr &n) {
