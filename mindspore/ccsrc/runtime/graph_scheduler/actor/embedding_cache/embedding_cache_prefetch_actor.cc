@@ -603,16 +603,11 @@ bool EmbeddingCachePrefetchActor::PullEembeddingsFromRemote(int32_t param_key, c
   return true;
 }
 
-bool EmbeddingCachePrefetchActor::PushEmbeddingsToRemote(int32_t param_key, const int *ids, size_t ids_num,
-                                                         const float *embeddings, size_t embeddings_len) {
-  MS_ERROR_IF_NULL(ids);
-  MS_ERROR_IF_NULL(embeddings);
-
-  if (ids_num == 0) {
-    MS_LOG(WARNING) << "The ids number is 0";
-    return true;
-  }
-
+bool EmbeddingCachePrefetchActor::DoPushEmbeddingsToRemote(int32_t param_key, const int *ids, size_t ids_num,
+                                                           const float *embeddings, size_t embeddings_len) {
+  MS_LOG(INFO) << "Enter DoPushEmbeddingsToRemote - param_key : " << param_key << ", ids : " << ids
+               << ", ids_num : " << ids_num << ", embeddings : " << embeddings
+               << ", embeddings_len : " << embeddings_len << ".";
   std::vector<std::vector<int>> slice_ids_list(server_num_);
   std::vector<std::vector<float>> slice_embeddings_list(server_num_);
   // 1. Partition ids end embeddings by remote embedding slice bound.
@@ -634,7 +629,46 @@ bool EmbeddingCachePrefetchActor::PushEmbeddingsToRemote(int32_t param_key, cons
                    slice_ids.size() * sizeof(int), slice_embeddings.data(), slice_embeddings.size() * sizeof(float)),
       "Send ids and embeddings to server failed.");
   }
+  MS_LOG(INFO) << "Exit DoPushEmbeddingsToRemote.";
+  return true;
+}
 
+bool EmbeddingCachePrefetchActor::PushEmbeddingsToRemote(int32_t param_key, const int *ids, size_t ids_num,
+                                                         const float *embeddings, size_t embeddings_len) {
+  MS_ERROR_IF_NULL(ids);
+  MS_ERROR_IF_NULL(embeddings);
+
+  if (ids_num == 0) {
+    MS_LOG(WARNING) << "The ids number is 0";
+    return true;
+  }
+
+  const auto ids_boundary = ids + ids_num;
+  const auto embeddings_boundary = embeddings + embeddings_len / sizeof(float);
+
+  MS_LOG(INFO) << "Enter PushEmbeddingsToRemote - param_key : " << param_key << ", ids : " << ids
+               << ", ids_num : " << ids_num << ", embeddings : " << embeddings
+               << ", embeddings_len : " << embeddings_len << ", ids_boundary : " << ids_boundary
+               << ", embeddings_boundary : " << embeddings_boundary << ".";
+
+  const size_t embeddings_num = embeddings_len / sizeof(float);
+  const size_t embeddings_dim = embeddings_num / ids_num;
+  const size_t batch_num = 1 << 20;
+  size_t batch_size = ids_num / batch_num;
+  size_t batch_remainder = ids_num % batch_num;
+  if (batch_remainder != 0) {
+    batch_size++;
+  }
+  for (size_t count = 0; count != batch_size; count++) {
+    auto batch_ids = ids + batch_num * count;
+    size_t batch_ids_num = (count != batch_size - 1) ? batch_num : batch_remainder;
+    auto batch_embeddings = embeddings + batch_num * count * embeddings_dim;
+    size_t batch_embeddings_len = batch_ids_num * embeddings_dim * sizeof(float);
+    MS_LOG(INFO) << "batch_ids_num : " << batch_ids_num << ", embeddings_dim << : " << embeddings_dim
+                 << ", batch_embeddings_len : " << batch_embeddings_len;
+    DoPushEmbeddingsToRemote(param_key, batch_ids, batch_ids_num, batch_embeddings, batch_embeddings_len);
+  }
+  MS_LOG(INFO) << "Exit PushEmbeddingsToRemote.";
   return true;
 }
 
@@ -717,6 +751,7 @@ bool EmbeddingCachePrefetchActor::SendToRemote(const std::string &cache_operatio
                                                size_t server_rank_id, size_t embedding_dim, const void *keys,
                                                size_t keys_len, const void *values, size_t values_len,
                                                bool finalize_remote, bool sync) {
+  MS_LOG(INFO) << "Enter SendToRemote - keys_len : " << keys_len << ", values_len : " << values_len;
   MS_ERROR_IF_NULL(keys);
   // Find sender corresponding to cache operation and parameter key.
   auto iter = rpc_operators_.find(cache_operation);
@@ -757,6 +792,7 @@ bool EmbeddingCachePrefetchActor::SendToRemote(const std::string &cache_operatio
                               std::make_shared<Address>(&service_id, sizeof(int32_t))};
 
   // Send data.
+  MS_LOG(INFO) << "send data";
   return sender->Send(shapes, data_types, data_list, finalize_remote, sync);
 }
 
