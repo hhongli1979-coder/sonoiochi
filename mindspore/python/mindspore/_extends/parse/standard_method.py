@@ -2391,28 +2391,6 @@ def hasnext(it):
 
 
 @constexpr
-def cast_to_str(data):
-    return str(data)
-
-
-def str_func(*data):
-    """Implementation of `str`."""
-    data_len = len(data)
-    if data_len >= 2:
-        const_utils.raise_type_error("str() requires 0 or 1 arguments.")
-    if data_len == 0:
-        return ''
-    data = data[0]
-    if isinstance(data, (CSRTensor, COOTensor, RowTensorInner)):
-        const_utils.raise_type_error(
-            "str() does not support sparse tensor input.")
-    if not F.isconstant(data):
-        const_utils.raise_type_error(
-            "str() does not support non-constant input.")
-    return cast_to_str(data)
-
-
-@constexpr
 def cast_to_bool(data):
     return bool(data)
 
@@ -2861,6 +2839,11 @@ def scalar_floordiv(x, y):
 def bool_(x):
     """Implementation of `bool`."""
     return x.__bool__()
+
+
+def str_(x):
+    """Implementation of `str`."""
+    return x.__str__()
 
 
 def check_len_(x):

@@ -95,3 +95,8 @@ def not_contains(x):  # pragma: no cover
 def bool_(x):  # pragma: no cover
     """judge true function."""
     raise RuntimeError('This operation is not meant to be called directly.')
+
+
+def str_(x):  # pragma: no cover
+    """The str function."""
+    raise RuntimeError('This operation is not meant to be called directly.')
