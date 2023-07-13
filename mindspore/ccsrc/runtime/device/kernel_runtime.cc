@@ -1140,7 +1140,8 @@ void KernelRuntime::AssignStaticMemoryValueNode(const session::KernelGraph &grap
     if (node_value->isa<Tensor>() || node_value->isa<ValueTuple>()) {
       std::vector<tensor::TensorPtr> tensors;
       TensorValueToTensor(node_value, &tensors);
-      for (const auto &tensor : tensors) {
+      // for (const auto &tensor : tensors) {
+      for (size_t i = 0; i < tensors.size(); ++i) {
         auto node_size = AnfAlgo::GetOutputTensorMemSize(value_node, 0);
         total_size += node_size;
       }
