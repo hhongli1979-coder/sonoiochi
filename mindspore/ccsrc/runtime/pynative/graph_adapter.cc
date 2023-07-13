@@ -19,6 +19,7 @@
 #include <string>
 #include <memory>
 #include <vector>
+#include <set>
 #include "ir/tensor.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/anfalgo.h"
@@ -156,6 +157,29 @@ device::DeviceAddressPtr HandleAddressForHeterogeneous(const tensor::TensorPtr &
     return new_device_address;
   }
   return device_address;
+}
+
+void GetGraphMaxDepthInner(const AnfNodePtr &node, size_t current_depth, size_t *max_depth,
+                           std::set<CNodePtr> *visited) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    if (current_depth > *max_depth) {
+      *max_depth = current_depth;
+    }
+    return;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  if (visited->count(cnode) != 0) {
+    return;
+  }
+  visited->insert(cnode);
+
+  auto input_num = common::AnfAlgo::GetInputNum(cnode);
+  for (size_t i = 0; i < input_num; ++i) {
+    auto input_node = common::AnfAlgo::GetInputNode(cnode, i);
+    auto node_with_index = common::AnfAlgo::VisitKernel(input_node, 0);
+    GetGraphMaxDepthInner(node_with_index.first, current_depth + 1, max_depth, visited);
+  }
 }
 }  // namespace
 
@@ -442,5 +466,15 @@ void GraphAdapter::SensTensorToDevice(const KernelGraphPtr &graph, const device:
       }
     }
   }
+}
+
+size_t GraphAdapter::GetGraphMaxDepth(const KernelGraphPtr &graph) {
+  auto outputs = common::AnfAlgo::GetAllOutput(graph->output());
+  size_t max_depth = 1;
+  std::set<CNodePtr> visited;
+  for (const auto &output : outputs) {
+    GetGraphMaxDepthInner(output, 1, &max_depth, &visited);
+  }
+  return max_depth;
 }
 }  // namespace mindspore::pynative
