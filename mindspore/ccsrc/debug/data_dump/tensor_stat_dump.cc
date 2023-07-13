@@ -119,7 +119,7 @@ bool TensorStatDump::DumpTensorStatsToFile(const std::string &dump_path, const s
   }
   shape << ")\"";
   CsvWriter &csv = CsvWriter::GetInstance();
-  auto statistic_file = Common::SimplifyPath(dump_path);
+  auto statistic_file = Common::SimplifyPath(dump_path + "/" + kCsvFileName);
 
   csv.WriteToCsv(op_type_, statistic_file);
   csv.WriteToCsv(op_name_, statistic_file);
