@@ -53,6 +53,8 @@ using std::vector;
 
 namespace mindspore {
 namespace {
+mindspore::HashMap<std::string, AnfNodePtr> anfnode_build_map_;
+mindspore::HashMap<AnfNodePtr, mind_ir::AttributeProto> node_abs_map_;
 static constexpr char kConstantValueNode[] = "Constant";
 static constexpr char kDoSignaturePrimitivePrefix[] = "S-Prim-";
 static constexpr char kQuantParam[] = "quant_param";
@@ -375,7 +377,7 @@ class MSANFModelParser {
   ValuePtr BuildValueFromAttributeProto(const mind_ir::AttributeProto &attr_proto);
   AnfNodePtr BuildOperatorNode(const mind_ir::NodeProto &node_proto);
   bool SetEmptyTensorProtoCNodeAbstract(const AnfNodePtr &node_ptr);
-  void SetCNodeAbstract(const mind_ir::AttributeProto &attr_proto, const CNodePtr &cnode_ptr);
+  void SetNodeAbstract(const mind_ir::AttributeProto &attr_proto, const AnfNodePtr &node_ptr);
   bool SetNodeAbstractFromAttrProto(const mind_ir::AttributeProto &attr_proto, const AnfNodePtr &node_ptr);
   abstract::AbstractBasePtr GetNodeAbstractFromAttrProtoWithType(const mind_ir::AttributeProto &attr_proto);
   void SetCNodePrimAttrAndAbstract(const mind_ir::NodeProto &node_proto, const CNodePtr &cnode_ptr);
@@ -663,7 +665,8 @@ void MSANFModelParser::SetCNodePrimAttrAndAbstract(const mind_ir::NodeProto &nod
     // Compatible with older versions.
     if (attr_proto.has_ref_attr_name()) {
       if (attr_proto.ref_attr_name().find("shape:") != string::npos) {
-        SetCNodeAbstract(attr_proto, cnode_ptr);
+        // Record all abstract info for node , building abstract after all the node built.
+        node_abs_map_[cnode_ptr] = attr_proto;
         continue;
       }
       if (prim_to_add_attr != nullptr && !GetAttrValueForCNode(prim_to_add_attr, attr_proto)) {
@@ -673,7 +676,7 @@ void MSANFModelParser::SetCNodePrimAttrAndAbstract(const mind_ir::NodeProto &nod
     } else {
       // ref_attr_name is removed in newer versions.
       if (attr_proto.name() == "shape") {
-        SetCNodeAbstract(attr_proto, cnode_ptr);
+        SetNodeAbstract(attr_proto, cnode_ptr);
         continue;
       }
       if (prim_to_add_attr != nullptr && !SetPrimitiveAttrWithType(prim_to_add_attr, attr_proto)) {
@@ -1032,19 +1035,7 @@ bool MSANFModelParser::BuildInputForFuncGraph(const ParameterPtr &node, const mi
   if (value_proto.has_attr_info()) {
     auto attr_proto = value_proto.attr_info();
     // Compatible with the previous proto.
-    if (attr_proto.has_ref_attr_name()) {
-      if (!SetNodeAbstractFromAttrProto(attr_proto, node)) {
-        MS_LOG(ERROR) << "Failed to get abstract for input node " << node->name()
-                      << " from proto:" << attr_proto.DebugString();
-      }
-    } else {
-      auto abs = GetNodeAbstractFromAttrProtoWithType(attr_proto);
-      if (abs == nullptr) {
-        MS_LOG(ERROR) << "Failed to get abstract for input node " << node->name()
-                      << " from attr_proto:" << attr_proto.DebugString();
-      }
-      node->set_abstract(abs);
-    }
+    node_abs_map_[node] = attr_proto;
   }
   if (node->abstract() == nullptr) {
     MS_LOG(INFO) << "Failed to build abstract of node:" << node->name()
@@ -1816,18 +1807,18 @@ bool MSANFModelParser::SetEmptyTensorProtoCNodeAbstract(const AnfNodePtr &node_p
 }
 
 // Set CNode abstract.
-void MSANFModelParser::SetCNodeAbstract(const mind_ir::AttributeProto &attr_proto, const CNodePtr &cnode_ptr) {
+void MSANFModelParser::SetNodeAbstract(const mind_ir::AttributeProto &attr_proto, const AnfNodePtr &node_ptr) {
   if (attr_proto.has_ref_attr_name()) {
-    if (!SetNodeAbstractFromAttrProto(attr_proto, cnode_ptr)) {
+    if (!SetNodeAbstractFromAttrProto(attr_proto, node_ptr)) {
       MS_LOG(ERROR) << "Failed to get CNode abstract from proto.";
     }
   } else {
     auto abs = GetNodeAbstractFromAttrProtoWithType(attr_proto);
-    cnode_ptr->set_abstract(abs);
+    node_ptr->set_abstract(abs);
   }
-  if (cnode_ptr->abstract() == nullptr) {
-    MS_LOG(INFO) << "Failed to Build CNode abstract from proto. CNode: " << cnode_ptr->ToString()
-                 << " attr_proto: " << attr_proto.DebugString();
+  if (node_ptr->abstract() == nullptr) {
+    MS_LOG(ERROR) << "Failed to Build CNode abstract from proto. CNode: " << node_ptr->ToString()
+                  << " attr_proto: " << attr_proto.DebugString();
     abstract_valid_ = false;
   }
 }
@@ -2119,7 +2110,11 @@ FuncGraphPtr MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto,
     *name_to_node = anfnode_build_map_;
   }
   // Release resource
+  for (const auto &item : node_abs_map_) {
+    SetNodeAbstract(item.second, item.first);
+  }
   anfnode_build_map_.clear();
+  node_abs_map_.clear();
 
   // Correct the null abstract for compatibility with previous versions.
   if (!abstract_valid_ && weights.empty()) {
@@ -2605,7 +2600,6 @@ FuncGraphPtr MindIRLoader::LoadMindIR(const void *buffer, const size_t &size) {
   return func_graph;
 }
 
-mindspore::HashMap<std::string, AnfNodePtr> anfnode_build_map_;
 FuncGraphPtr MindIRLoader::LoadMindIR(const std::string &file_name,
                                       mindspore::HashMap<std::string, AnfNodePtr> *name_to_node) {
   if (file_name.length() > PATH_MAX) {
