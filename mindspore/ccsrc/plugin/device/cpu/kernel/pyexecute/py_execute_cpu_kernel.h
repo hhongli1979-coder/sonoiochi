@@ -49,6 +49,7 @@ class PyExecuteCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   void InitKernel(const CNodePtr &kernel_node) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs) override;
+  bool need_user_data() const override { return true; }
 
  private:
   void AttachPyOutputData(const py::object &py_res);
