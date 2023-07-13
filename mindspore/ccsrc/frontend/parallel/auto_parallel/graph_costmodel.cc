@@ -213,10 +213,16 @@ void BFSPreNode(
   visited->at(prev_op) = true;
   if (prev_op->IsReshape()) {
     auto swc_index = edge->GetReshapeSWCIndexByNextOpStrategy(curr_op->selected_strategy());
+    if (swc_index == -1) {
+      return;
+    }
     (void)next_level->emplace(std::make_pair(prev_op, std::make_pair(nullptr, swc_index)), curr_depth + 1);
     prev_op->set_swc_index(swc_index, curr_depth + 1);
   } else if (curr_op->IsReshape()) {
     auto prev_stra = edge->GetPrevOpStrategyByReshapeSWCIndex(curr_op->swc_index());
+    if (prev_stra == nullptr) {
+      return;
+    }
     (void)next_level->emplace(std::make_pair(prev_op, std::make_pair(prev_stra, -1)), curr_depth + 1);
     prev_op->SetSelectedStrategy(prev_stra, LongToSize(curr_depth + 1));
     prev_op->ClearStrategyCost();
@@ -261,6 +267,9 @@ void BFSNextNode(
   visited->at(next_op) = true;
   if (curr_op->IsReshape()) {
     auto stra = edge->GetNextOpStrategyByReshapeSWCIndex(curr_op->swc_index());
+    if (stra == nullptr) {
+      return;
+    }
     (void)next_level->emplace(std::make_pair(next_op, std::make_pair(stra, -1)), curr_depth + 1);
     next_op->SetSelectedStrategy(stra, LongToSize(curr_depth + 1));
     next_op->ClearStrategyCost();
@@ -269,6 +278,9 @@ void BFSNextNode(
     }
   } else if (next_op->IsReshape()) {
     auto swc_index = edge->GetReshapeSWCIndexByPrevOpStrategy(curr_op->selected_strategy());
+    if (swc_index == -1) {
+      return;
+    }
     (void)next_level->emplace(std::make_pair(next_op, std::make_pair(nullptr, swc_index)), curr_depth + 1);
     next_op->set_swc_index(swc_index, curr_depth + 1);
   } else {
