@@ -823,14 +823,29 @@ void ForwardExecutor::CreateInputAddressForViewOp(const FrontendOpRunInfoPtr &op
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {op_run_info->base_op_run_info.device_target, device_id});
+  MS_EXCEPTION_IF_NULL(device_context);
+  device_context->Initialize();
 
   auto address_size = GetTypeByte(TypeIdToType(view_tensor->data_type())) * SizeOf(view_tensor->shape());
 
   // TODO可能有多线程写问题
   // TODO Ascend的format
-  auto new_address = device_context->device_res_manager_->CreateDeviceAddress(
+  auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
     nullptr, address_size, "DefaultFormat", view_tensor->data_type(), view_tensor->shape());
-  view_tensor->set_device_address(new_address);
+  view_tensor->set_device_address(device_address);
+
+  if ((device_address->GetPtr() == nullptr) &&
+      (!device_context->device_res_manager_->AllocateMemory(device_address.get()))) {
+    MS_LOG(EXCEPTION) << "Allocate memory failed";
+  }
+
+  auto tensor_size = LongToSize(view_tensor->data().nbytes());
+  auto tensor_type = view_tensor->data_type();
+  // TODO PaddingShape
+  if (!device_address->SyncHostToDevice(view_tensor->shape(), tensor_size, tensor_type, view_tensor->data_c(),
+                                        view_tensor->device_info().host_format_)) {
+    MS_LOG(EXCEPTION) << "SyncHostToDevice failed";
+  }
 }
 
 void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {

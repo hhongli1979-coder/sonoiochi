@@ -54,7 +54,7 @@ bool InsertAsStridedOp::Run(const FuncGraphPtr &func_graph) {
     auto as_strided_cnode = func_graph->NewCNode({NewValueNode(prim::kPrimAsStrided), input});
     as_strided_cnode->set_abstract(new_abs);
     // common::AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(true), as_strided_cnode);
-    (void)manager->Replace(as_strided_cnode, input);
+    (void)manager->Replace(input, as_strided_cnode);
   }
 
   return true;

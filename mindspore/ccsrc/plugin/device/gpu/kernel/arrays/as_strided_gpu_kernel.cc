@@ -98,6 +98,9 @@ int AsStridedGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
     return ret;
   }
 
+  const auto &shape = inputs[0]->GetShapeVector();
+  input_size_ = LongToSize(std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>()));
+
   return KRET_OK;
 }
 
@@ -123,7 +126,8 @@ bool AsStridedGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
   auto output_ptr = GetDeviceAddress<DataType>(outputs, kIndex0);
   MS_EXCEPTION_IF_NULL(output_ptr);
 
-  CalAsStrided(input_size_, input_ptr, output_ptr, output_shape, strides, reinterpret_cast<cudaStream_t>(stream_ptr));
+  CalAsStrided(input_size_, input_ptr, output_ptr, output_shape, strides, device_id_,
+               reinterpret_cast<cudaStream_t>(stream_ptr));
   return true;
 }
 

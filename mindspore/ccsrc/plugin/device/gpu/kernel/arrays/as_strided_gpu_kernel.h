@@ -63,7 +63,6 @@ class AsStridedGpuKernelMod : public NativeGpuKernelMod {
   std::vector<TensorStorageInfoPtr> input_storage_infos_;
 
   size_t input_size_{0};
-  size_t output_size_{0};
 };
 }  // namespace kernel
 }  // namespace mindspore

@@ -81,10 +81,7 @@ void CacheForExecutionOrder(const KernelGraphPtr &graph) {
 
     for (size_t i = 0; i < input_size; ++i) {
       session::KernelWithIndex kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i, true);
-      // TODO看一下都有啥
       MS_EXCEPTION_IF_NULL(kernel_with_index.first);
-      MS_LOG(ERROR) << "kernel_with_index.first" << kernel_with_index.first->ToString();
-
       if (kernel_with_index.first->isa<Parameter>()) {
         auto param = kernel_with_index.first->cast<ParameterPtr>();
         MS_EXCEPTION_IF_NULL(param);
