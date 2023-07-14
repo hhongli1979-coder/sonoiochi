@@ -51,6 +51,14 @@ class DropoutDoMaskInfo : public OperatorInfo {
   Status InferDevMatrixShape() override;
 };
 
+class DropoutMaskDecoderPrimitiveInfo : public DropoutDoMaskInfo {
+ public:
+  DropoutMaskDecoderPrimitiveInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                                  const PrimitiveAttrs &attrs)
+      : DropoutDoMaskInfo(name, inputs_shape, outputs_shape, attrs) {}
+  ~DropoutMaskDecoderPrimitiveInfo() override = default;
+};
+
 using DropoutDoMaskInfoPtr = std::shared_ptr<DropoutDoMaskInfo>;
 }  // namespace parallel
 }  // namespace mindspore
