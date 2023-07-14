@@ -135,7 +135,7 @@ std::vector<InferKernel *> DefaultGraphCompiler::Schedule(const CompileResultPtr
     scheduler_ = std::make_shared<SingleGraphScheduler>(this->inner_context_.get(), option);
     if (inner_context_->IsDeviceTypeEnabled(lite::DT_ASCEND)) {
       option->backend = kernel::kBackendAscend;
-      option->format = Format::NCHW;
+      option->graph_format = Format::NCHW;
     }
   }
   return {scheduler_->Schedule(compile_result)};
