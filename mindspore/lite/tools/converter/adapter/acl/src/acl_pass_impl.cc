@@ -80,6 +80,7 @@ constexpr auto kConstFoldPass = "ConstFoldPass";
 constexpr auto kRemoveRedundantOpPass = "RemoveRedundantOpPass";
 constexpr auto kDelRedundantTranspose = "DeleteRedundantTranspose";
 constexpr auto kRemoveUnusedAddNodePass = "RemoveUnusedAddNodePass";
+constexpr auto kCustomOpFusionForFlashAttention = "FlashAttentionFusion";
 constexpr auto kFuncType = "func_type";
 constexpr auto kUniqueName = "uniq_name";
 constexpr size_t kDependInputNum = 3;
@@ -217,7 +218,7 @@ STATUS AclPassImpl::CommonPass(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "Convert make_list to MakeTuple failed.";
     return lite::RET_ERROR;
   }
-  if (!lite::RunOptimizerPass(func_graph, {kRemoveRedundantOpPass, kRemoveUnusedAddNodePass})) {
+  if (!lite::RunOptimizerPass(func_graph, {kRemoveRedundantOpPass})) {
     MS_LOG(ERROR) << "Remove redundant op pass failed.";
     return lite::RET_ERROR;
   }
@@ -555,6 +556,10 @@ STATUS AclPassImpl::AdjustInvalidCnodeName(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::PreProcGraph(const FuncGraphPtr &func_graph) {
+  if (!lite::RunOptimizerPass(func_graph, {kRemoveUnusedAddNodePass, kCustomOpFusionForFlashAttention})) {
+    MS_LOG(ERROR) << "OptimizeGraph failed.";
+    return RET_ERROR;
+  }
   auto status = AdjustInvalidCnodeName(func_graph);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "AdjustInvalidCnodeName failed.";
