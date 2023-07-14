@@ -33,6 +33,7 @@
 #include "pipeline/jit/pass.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
+#include "pipeline/jit/compile_cache_manager.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "frontend/optimizer/ad/prim_bprop_optimizer.h"
@@ -704,6 +705,8 @@ void GraphExecutorPy::ClearRes() {
   MS_LOG(INFO) << "Clean executor resource!";
   executor_ = nullptr;
 }
+
+std::string GraphExecutorPy::get_queue_name() { return CompileCacheManager::GetCachedSharedName(); }
 
 GraphExecutorPy::~GraphExecutorPy() {
   MS_LOG(INFO) << "Release Executor!";
@@ -1536,6 +1539,12 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
   BaseRef value;
   for (int64_t i = 0; i < vm_loop; i++) {
     value = (*run)(execute_info->arg_list);
+    bool need_recovery = distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
+                         distributed::recovery::RecoveryContext::GetInstance()->need_reset();
+    if (need_recovery) {
+      // In recovery scenario, the output value could be empty, do not transform return data.
+      return py::none();
+    }
     res = BaseRefToPyData(value, output_abs);
     // If crossing the graph, may not get PyExecuteOutputUserData in the parent graph.
     // Get PyExecuteOutputUserData by device_address bound AnfNode which is in sub graph.
@@ -2082,10 +2091,6 @@ void ClearResPart1() {
   runtime::GraphScheduler::GetInstance().Clear();
   runtime::ProfilerAnalyzer::GetInstance().Clear();
 
-  MS_LOG(INFO) << "Start clear kernel runtime...";
-  device::KernelRuntimeManager::Instance().ClearRuntimeResource();
-  MS_LOG(INFO) << "End clear kernel runtime.";
-
   MS_LOG(INFO) << "Start Finalize StreamSynchronizer...";
   device::StreamSynchronizer::GetInstance()->Finalize();
   MS_LOG(INFO) << "End Finalize StreamSynchronizer...";
@@ -2126,6 +2131,10 @@ void ClearResPart2() {
   ConfigManager::GetInstance().ResetIterNum();
   MS_LOG(INFO) << "End clear ConfigManager.";
 #endif
+  MS_LOG(INFO) << "Start clear kernel runtime...";
+  device::KernelRuntimeManager::Instance().ClearRuntimeResource();
+  MS_LOG(INFO) << "End clear kernel runtime.";
+
   MS_LOG(INFO) << "Start clear device context...";
   device::DeviceContextManager::GetInstance().ClearDeviceContexts();
   MS_LOG(INFO) << "End clear device context.";

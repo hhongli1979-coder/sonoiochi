@@ -33,18 +33,22 @@ class SliceToIndicesCpuKernelMod : public NativeCpuKernelMod {
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override;
 
+  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+              const std::vector<AddressPtr> &outputs) override;
+
+  bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
+
   int Resize(
     const BaseOperatorPtr &op, const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
     const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs) override;
-
-  bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                    const std::vector<kernel::AddressPtr> &outputs) const;
-
  protected:
   std::vector<KernelAttr> GetOpSupport() override;
+  void SyncOutputShape() override {
+    for (size_t i = 0; i < out_shapes_.size(); i++) {
+      outputs_[i]->SetShapeVector(out_shapes_[i]);
+    }
+  }
 
   using SliceToIndicesFunc = std::function<bool(SliceToIndicesCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
                                                 const std::vector<kernel::AddressPtr> &)>;
@@ -53,7 +57,12 @@ class SliceToIndicesCpuKernelMod : public NativeCpuKernelMod {
   SliceToIndicesFunc kernel_func_;
 
  private:
-  int64_t data_shape_size_;
+  std::vector<ShapeVector> out_shapes_;
+  ShapeVector data_shape_;
+  size_t index_axis_ = 0;
+  int64_t expand_dims_mask_ = 0;
+  std::vector<int64_t> tuple_index_types_;
+  std::vector<int64_t> init_by_none_;
 };
 }  // namespace kernel
 }  // namespace mindspore

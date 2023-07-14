@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -38,143 +38,6 @@ const TensorParam MakeTensor(int64_t n, int64_t c, int64_t h, int64_t w) {
   const TensorParam &tensor = new_tensor;
   return tensor;
 }
-
-const std::map<std::string, OperatorType> DictOpType{
-  {MATMUL, OperatorType::kRecMatMul},
-  {BATCH_MATMUL, OperatorType::kRecBatchMatMul},
-  {CONV2D, OperatorType::kRecConvolution},
-  {CONV2D_TRANSPOSE, OperatorType::kRecConvolution},
-  {MAXPOOL, OperatorType::kRecPooling},
-  {MAXPOOLV2, OperatorType::kRecPooling},
-  {POOLING, OperatorType::kRecPooling},
-  {MAX_POOL_WITH_ARGMAX, OperatorType::kRecPooling},
-  {SIMPLE_MEAN, OperatorType::kRecPooling},
-  {RESHAPE, OperatorType::kRecReshape},
-  {FLATTEN, OperatorType::kRecReshape},
-  {BIAS_ADD, OperatorType::kRecBiasAdd},
-  {BATCH_NORM, OperatorType::kRecBatchNorm},
-  {LAYER_NORM, OperatorType::kRecLayerNorm},
-  {SPARSE_SOFTMAX_CROSS_ENTROPY_WITH_LOGITS, OperatorType::kRecSparseSoftmaxCrossEntropyWithLogits},
-  {ONEHOT, OperatorType::kRecOneHot},
-  {SQUEEZE, OperatorType::kRecSqueeze},
-  {CAST, OperatorType::kRecCast},
-  {REDUCE_SUM, OperatorType::kRecReduce},
-  {REDUCE_MAX, OperatorType::kRecReduce},
-  {REDUCE_MIN, OperatorType::kRecReduce},
-  {REDUCE_MEAN, OperatorType::kRecReduce},
-  {GATHERV2, OperatorType::kRecGatherV2},
-  {EXPAND_DIMS, OperatorType::kRecExpandDims},
-  {STRIDEDSLICE, OperatorType::kRecStridedSlice},
-  {ARGMAXWITHVALUE, OperatorType::kRecArgWithValue},
-  {ARGMINWITHVALUE, OperatorType::kRecArgWithValue},
-  {UNSORTED_SEGMENT_SUM, OperatorType::kRecUnsortedSegmentOp},
-  {UNSORTED_SEGMENT_MAX, OperatorType::kRecUnsortedSegmentOp},
-  {UNSORTED_SEGMENT_MIN, OperatorType::kRecUnsortedSegmentOp},
-  // Activation OP
-  {ACTIVATION, OperatorType::kRecReLU},
-  {RELU, OperatorType::kRecReLU},
-  {"ReLU6", OperatorType::kRecReLU},
-  {"ReLUV2", OperatorType::kRecReLU},
-  {SIGMOID, OperatorType::kRecReLU},
-  {SIGMOID_CROSS_ENTROPY_WITH_LOGITS, OperatorType::kRecReLU},
-  {"HSigmoid", OperatorType::kRecReLU},
-  {GELU, OperatorType::kRecReLU},
-  {FAST_GELU, OperatorType::kRecReLU},
-  {TANH, OperatorType::kRecReLU},
-  {SOFTPLUS, OperatorType::kRecReLU},
-  {SOFTSIGN, OperatorType::kRecReLU},
-  {PRELU, OperatorType::kRecPReLU},
-  // Elm-wise OP
-  {TRANSPOSE, OperatorType::kRecElmWiseOp},
-  {L2_NORMALIZE, OperatorType::kRecElmWiseOp},
-  {ADD, OperatorType::kRecElmWiseOp},
-  {TENSOR_DOT, OperatorType::kRecElmWiseOp},
-  {SUB, OperatorType::kRecElmWiseOp},
-  {MUL, OperatorType::kRecElmWiseOp},
-  {DIV, OperatorType::kRecElmWiseOp},
-  {REAL_DIV, OperatorType::kRecElmWiseOp},
-  {HYPOT, OperatorType::kRecElmWiseOp},
-  {IGAMMA, OperatorType::kRecElmWiseOp},
-  {IGAMMAC, OperatorType::kRecElmWiseOp},
-  {LEFT_SHIFT, OperatorType::kRecElmWiseOp},
-  {RIGHT_SHIFT, OperatorType::kRecElmWiseOp},
-  {NEXT_AFTER, OperatorType::kRecElmWiseOp},
-  {ZETA, OperatorType::kRecElmWiseOp},
-  {GCD, OperatorType::kRecElmWiseOp},
-  {SOFTMAX, OperatorType::kRecSoftmax},
-  {REVERSEV2, OperatorType::kRecSoftmax},
-  {LOG_SOFTMAX, OperatorType::kRecSoftmax},
-  {CHOLESKY, OperatorType::kRecSoftmax},
-  {SOFTMAX_CROSS_ENTROPY_WITH_LOGITS, OperatorType::kRecSoftmaxCrossEntropyWithLogits},
-  {SQRT, OperatorType::kRecElmWiseOp},
-  {NEG, OperatorType::kRecElmWiseOp},
-  {POW, OperatorType::kRecElmWiseOp},
-  {EXP, OperatorType::kRecElmWiseOp},
-  {LOG, OperatorType::kRecElmWiseOp},
-  {COS, OperatorType::kRecElmWiseOp},
-  {LGAMMA, OperatorType::kRecElmWiseOp},
-  {TRUNC, OperatorType::kRecElmWiseOp},
-  {ACOS, OperatorType::kRecElmWiseOp},
-  {ASIN, OperatorType::kRecElmWiseOp},
-  {ASINH, OperatorType::kRecElmWiseOp},
-  {ATAN, OperatorType::kRecElmWiseOp},
-  {ATANH, OperatorType::kRecElmWiseOp},
-  {EXPM1, OperatorType::kRecElmWiseOp},
-  {LOG1P, OperatorType::kRecElmWiseOp},
-  {LOGICALNOT, OperatorType::kRecElmWiseOp},
-  {"LogicalAnd", OperatorType::kRecElmWiseOp},
-  {"LogicalOr", OperatorType::kRecElmWiseOp},
-  {SQUARE, OperatorType::kRecElmWiseOp},
-  {"Abs", OperatorType::kRecElmWiseOp},
-  {"Acosh", OperatorType::kRecElmWiseOp},
-  {"AddN", OperatorType::kRecElmWiseOp},
-  {"AccumulateNV2", OperatorType::kRecElmWiseOp},
-  {"Atan2", OperatorType::kRecElmWiseOp},
-  {ELU, OperatorType::kRecElmWiseOp},
-  {ERF, OperatorType::kRecElmWiseOp},
-  {ERFC, OperatorType::kRecElmWiseOp},
-  {MOD, OperatorType::kRecElmWiseOp},
-  {FLOOR, OperatorType::kRecElmWiseOp},
-  {CEIL, OperatorType::kRecElmWiseOp},
-  {FLOORDIV, OperatorType::kRecElmWiseOp},
-  {"FloorMod", OperatorType::kRecElmWiseOp},
-  {GREATER, OperatorType::kRecElmWiseOp},
-  {"GreaterEqual", OperatorType::kRecElmWiseOp},
-  {"HSwish", OperatorType::kRecElmWiseOp},
-  {"Less", OperatorType::kRecElmWiseOp},
-  {"LessEqual", OperatorType::kRecElmWiseOp},
-  {MAXIMUM, OperatorType::kRecElmWiseOp},
-  {MINIMUM, OperatorType::kRecElmWiseOp},
-  {EQUAL, OperatorType::kRecElmWiseOp},
-  {NOT_EQUAL, OperatorType::kRecElmWiseOp},
-  {APPROXIMATEEQUAL, OperatorType::kRecElmWiseOp},
-  {INV, OperatorType::kRecElmWiseOp},
-  {BESSELI0E, OperatorType::kRecElmWiseOp},
-  {BESSELI1E, OperatorType::kRecElmWiseOp},
-  {BESSELI0, OperatorType::kRecElmWiseOp},
-  {BESSELI1, OperatorType::kRecElmWiseOp},
-  {BESSELJ0, OperatorType::kRecElmWiseOp},
-  {BESSELJ1, OperatorType::kRecElmWiseOp},
-  {ZEROSLIKE, OperatorType::kRecElmWiseOp},
-  {ONESLIKE, OperatorType::kRecElmWiseOp},
-  {DIVNONAN, OperatorType::kRecElmWiseOp},
-  {"Reciprocal", OperatorType::kRecElmWiseOp},
-  {"Round", OperatorType::kRecElmWiseOp},
-  {"Rsqrt", OperatorType::kRecElmWiseOp},
-  {"Sign", OperatorType::kRecElmWiseOp},
-  {SIN, OperatorType::kRecElmWiseOp},
-  {SINH, OperatorType::kRecElmWiseOp},
-  {TAN, OperatorType::kRecElmWiseOp},
-  {ASSIGN, OperatorType::kRecElmWiseOp},
-  {ASSIGN_ADD, OperatorType::kRecElmWiseOp},
-  {ASSIGN_SUB, OperatorType::kRecElmWiseOp},
-  {"AssignAdd", OperatorType::kRecElmWiseOp},
-  {DROPOUT_DO_MASK, OperatorType::kRecElmWiseOp},
-  {DROPOUT, OperatorType::kRecElmWiseOp},
-  {STACK, OperatorType::kRecElmWiseOp},
-  {"Select", OperatorType::kRecElmWiseOp},
-  {"Concat", OperatorType::kRecElmWiseOp},
-  {"Tile", OperatorType::kRecElmWiseOp}};
 
 Graph::NodeType MakeNewOperator(const std::vector<std::shared_ptr<OperatorInfo>> &ops, size_t iter_ops) {
   Graph::NodeType NewOp;
@@ -326,6 +189,7 @@ void Eliminate_Aux(size_t node_index, const std::shared_ptr<Graph> &graph,
   }
   eli_list->push_back(eli);
 
+  // Iterate over all input operators of the current node
   for (size_t i = 0; i < graph->nodes[node_index].node_in.size(); i++) {
     auto *incoming_outputs = &graph->nodes[graph->nodes[node_index].node_in[i]].node_out;
     auto it = find(incoming_outputs->begin(), incoming_outputs->end(), node_index);
@@ -340,6 +204,7 @@ void Eliminate_Aux(size_t node_index, const std::shared_ptr<Graph> &graph,
     }
   }
 
+  // Iterate over all aux_input operators of the current node
   for (size_t i = 0; i < graph->nodes[node_index].node_in_aux.size(); i++) {
     auto *aux_incoming_outputs = &graph->nodes[graph->nodes[node_index].node_in_aux[i]].node_out;
     auto it = find(aux_incoming_outputs->begin(), aux_incoming_outputs->end(), node_index);
@@ -353,14 +218,20 @@ void Eliminate_Aux(size_t node_index, const std::shared_ptr<Graph> &graph,
       }
     }
   }
+
+  // Iterate over all output operators of the current node
   Eliminate_Aux_Outgoing(node_index, graph);
 }
 
 void EliminateAuxOutgoingInput(size_t node_index, const std::shared_ptr<Graph> &graph, size_t i) {
   auto *outgoing_inputs = &graph->nodes[graph->nodes[node_index].node_out[i]].node_in;
+  // Check if the current node is the input operator of the current node's output operator
   auto it = find(outgoing_inputs->begin(), outgoing_inputs->end(), node_index);
   if (it != outgoing_inputs->end()) {
     if (graph->nodes[node_index].node_in.size() > 0) {
+      // If the current node has input operator, then add input[0] of the current node to the input of the current
+      // node's output operator (if input[0] is also in the aux_input of the current node's output operator, then remove
+      // it from the aux_input and keep it only in the input)
       auto exist_in_outgoing_auxinputs =
         find(graph->nodes[graph->nodes[node_index].node_out[i]].node_in_aux.begin(),
              graph->nodes[graph->nodes[node_index].node_out[i]].node_in_aux.end(), graph->nodes[node_index].node_in[0]);
@@ -376,7 +247,8 @@ void EliminateAuxOutgoingInput(size_t node_index, const std::shared_ptr<Graph> &
         if (graph->nodes[graph->nodes[node_index].node_out[i]].node_in_aux.size() > index_remove_node) {
           (void)graph->nodes[graph->nodes[node_index].node_out[i]].node_in_aux.erase(exist_in_outgoing_auxinputs);
         } else {
-          MS_LOG(DEBUG) << "Trying to erase vector element at index " << index_remove_node << ", out of range!";
+          MS_LOG(DEBUG) << "Trying to erase vector element at index " << index_remove_node
+                        << ", which is out of range!";
         }
       }
       size_t idx = LongToSize(std::distance(outgoing_inputs->begin(), it));
@@ -385,7 +257,7 @@ void EliminateAuxOutgoingInput(size_t node_index, const std::shared_ptr<Graph> &
       } else {
         MS_LOG(DEBUG) << "Trying to index vector element at index " << idx << ", out of range!";
       }
-
+      // Then add the other input operators of the current node to the aux_input of the current node's output operator
       for (size_t j = 1; j < graph->nodes[node_index].node_in.size(); j++) {
         exist_in_outgoing_auxinputs = find(graph->nodes[graph->nodes[node_index].node_out[i]].node_in_aux.begin(),
                                            graph->nodes[graph->nodes[node_index].node_out[i]].node_in_aux.end(),
@@ -396,6 +268,8 @@ void EliminateAuxOutgoingInput(size_t node_index, const std::shared_ptr<Graph> &
           graph->nodes[graph->nodes[node_index].node_out[i]].node_in_aux.push_back(graph->nodes[node_index].node_in[j]);
         }
       }
+      // Then add all the operators in the aux_input of the current node to the aux_input of the output operator of the
+      // current node
       for (size_t j = 0; j < graph->nodes[node_index].node_in_aux.size(); j++) {
         exist_in_outgoing_auxinputs = find(graph->nodes[graph->nodes[node_index].node_out[i]].node_in_aux.begin(),
                                            graph->nodes[graph->nodes[node_index].node_out[i]].node_in_aux.end(),
@@ -421,10 +295,15 @@ void EliminateAuxOutgoingInput(size_t node_index, const std::shared_ptr<Graph> &
 void EliminateAuxOutgoingAuxInput(size_t node_index, const std::shared_ptr<Graph> &graph, size_t i) {
   auto *outgoing_auxinputs = &graph->nodes[graph->nodes[node_index].node_out[i]].node_in_aux;
   auto *outgoing_auxinputs_index = &graph->nodes[graph->nodes[node_index].node_out[i]].node_in_aux_idx;
+  // Check if the current node is the aux_input operator of the current node's output operator
   auto it = find(outgoing_auxinputs->begin(), outgoing_auxinputs->end(), node_index);
   size_t index_entree = LongToSize(std::distance(outgoing_auxinputs->begin(), it));
   if (it != outgoing_auxinputs->end()) {
     if (graph->nodes[node_index].node_in.size() > 0) {
+      // If the current node has input operator, and if the input[0] of the current node is in
+      // the input of the output operator of the current node, then delete it
+      // from the aux_input of the output of the current node, otherwise add the input[0]
+      // to the auxinput of the output of the current node
       auto exist_in_outgoing_inputs =
         find(graph->nodes[graph->nodes[node_index].node_out[i]].node_in.begin(),
              graph->nodes[graph->nodes[node_index].node_out[i]].node_in.end(), graph->nodes[node_index].node_in[0]);
@@ -451,25 +330,13 @@ void EliminateAuxOutgoingAuxInput(size_t node_index, const std::shared_ptr<Graph
           outgoing_auxinputs->begin(),
           find(outgoing_auxinputs->begin(), outgoing_auxinputs->end(), graph->nodes[node_index].node_in[0])));
       }
+      // Determine whether the other input operator of the current node is in the input of the output operator,
+      // and if not, add it to the aux_input of the output operator
       for (size_t j = 1; j < graph->nodes[node_index].node_in.size(); j++) {
         exist_in_outgoing_inputs =
           find(graph->nodes[graph->nodes[node_index].node_out[i]].node_in.begin(),
                graph->nodes[graph->nodes[node_index].node_out[i]].node_in.end(), graph->nodes[node_index].node_in[j]);
-        if (exist_in_outgoing_inputs != graph->nodes[graph->nodes[node_index].node_out[i]].node_in.end()) {
-          auto iter_j =
-            find(outgoing_auxinputs->begin(), outgoing_auxinputs->end(), graph->nodes[node_index].node_in[j]);
-          size_t index_remove = LongToSize(std::distance(outgoing_auxinputs->begin(), iter_j));
-          if (outgoing_auxinputs_index->size() > index_remove) {
-            (void)outgoing_auxinputs_index->erase(outgoing_auxinputs_index->begin() + SizeToLong(index_remove));
-          } else {
-            MS_LOG(DEBUG) << "Trying to erase vector element at index " << index_remove << ", out of range!";
-          }
-          if (outgoing_auxinputs->size() > index_remove) {
-            (void)outgoing_auxinputs->erase(iter_j);
-          } else {
-            MS_LOG(DEBUG) << "Trying to erase vector element at index " << index_remove << ", out of range!";
-          }
-        } else {
+        if (exist_in_outgoing_inputs == graph->nodes[graph->nodes[node_index].node_out[i]].node_in.end()) {
           outgoing_auxinputs->push_back(graph->nodes[node_index].node_in[j]);
           if (outgoing_auxinputs_index->size() > index_entree) {
             outgoing_auxinputs_index->push_back(outgoing_auxinputs_index->at(index_entree));
@@ -478,25 +345,13 @@ void EliminateAuxOutgoingAuxInput(size_t node_index, const std::shared_ptr<Graph
           }
         }
       }
+      // Determine if the aux_input operator of the current node is in the input of the output operator,
+      // and if not, add it to the aux_input of the output operator
       for (size_t j = 0; j < graph->nodes[node_index].node_in_aux.size(); j++) {
         exist_in_outgoing_inputs = find(graph->nodes[graph->nodes[node_index].node_out[i]].node_in.begin(),
                                         graph->nodes[graph->nodes[node_index].node_out[i]].node_in.end(),
                                         graph->nodes[node_index].node_in_aux[j]);
-        if (exist_in_outgoing_inputs != graph->nodes[graph->nodes[node_index].node_out[i]].node_in.end()) {
-          auto iter_aux_j =
-            find(outgoing_auxinputs->begin(), outgoing_auxinputs->end(), graph->nodes[node_index].node_in_aux[j]);
-          size_t index_remove = LongToSize(std::distance(outgoing_auxinputs->begin(), iter_aux_j));
-          if (outgoing_auxinputs_index->size() > index_remove) {
-            (void)outgoing_auxinputs_index->erase(outgoing_auxinputs_index->begin() + SizeToLong(index_remove));
-          } else {
-            MS_LOG(DEBUG) << "Trying to erase vector element at index " << index_remove << ", out of range!";
-          }
-          if (outgoing_auxinputs->size() > index_remove) {
-            (void)outgoing_auxinputs->erase(iter_aux_j);
-          } else {
-            MS_LOG(DEBUG) << "Trying to erase vector element at index " << index_remove << ", out of range!";
-          }
-        } else {
+        if (exist_in_outgoing_inputs == graph->nodes[graph->nodes[node_index].node_out[i]].node_in.end()) {
           outgoing_auxinputs->push_back(graph->nodes[node_index].node_in_aux[j]);
           outgoing_auxinputs_index->push_back(outgoing_auxinputs_index->at(index_entree));
         }
@@ -510,7 +365,7 @@ void EliminateAuxOutgoingAuxInput(size_t node_index, const std::shared_ptr<Graph
       if (outgoing_auxinputs->size() > index_entree) {
         (void)outgoing_auxinputs->erase(it);
       } else {
-        MS_LOG(DEBUG) << "Trying to erase vector element at index " << index_entree << ", out of range!";
+        MS_LOG(DEBUG) << "Trying to erase vector element at index " << index_entree << ", which is out of range.";
       }
     }
   }
@@ -518,7 +373,9 @@ void EliminateAuxOutgoingAuxInput(size_t node_index, const std::shared_ptr<Graph
 
 void Eliminate_Aux_Outgoing(size_t node_index, const std::shared_ptr<Graph> &graph) {
   for (size_t i = 0; i < graph->nodes[node_index].node_out.size(); i++) {
+    // Handle the output operator connected to the current node via main edge
     EliminateAuxOutgoingInput(node_index, graph, i);
+    // Handle the output operator connected to the current node via auxiliary edge
     EliminateAuxOutgoingAuxInput(node_index, graph, i);
   }
 }

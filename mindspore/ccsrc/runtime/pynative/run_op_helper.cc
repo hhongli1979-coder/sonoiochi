@@ -531,14 +531,15 @@ void ResizeNodeInput(const CNodePtr &kernel, const kernel::KernelArgs &args) {
   MS_EXCEPTION_IF_NULL(kernel);
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
+  kernel_mod->set_use_kernel_tensor(true);
   if (kernel_mod->Resize(args.inputs, args.outputs, args.depend_tensor_map) ==
       static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
     MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
   }
 }
 
-kernel::AddressPtrList MallocInputMemoryForDeviceAddress(const std::vector<device::DeviceAddressPtr> &device_addressess,
-                                                         const device::DeviceContext *device_context) {
+kernel::AddressPtrList MallocInputMemoryForDeviceAddress(
+  const std::vector<device::DeviceAddressPtr> &device_addressess) {
   kernel::AddressPtrList ret;
   for (auto &device_address : device_addressess) {
     if (!device_address) {
@@ -914,7 +915,7 @@ void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
     ResizeNodeInput(kernel, args);
 
     // Malloc input tensor memory
-    auto inputs = MallocInputMemoryForDeviceAddress(execute_kernel.inputs_device_address_, device_context);
+    auto inputs = MallocInputMemoryForDeviceAddress(execute_kernel.inputs_device_address_);
 
     // Malloc workspace memory
     std::vector<device::DeviceAddressPtr> workspace_device_address;

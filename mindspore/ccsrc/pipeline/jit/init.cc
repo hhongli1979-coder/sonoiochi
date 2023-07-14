@@ -213,6 +213,8 @@ PYBIND11_MODULE(_c_expression, m) {
          py::arg("kernel_build_server_dir") = py::str(""), "Set kernel build server directory path.")
     .def("set_queue_name", &GraphExecutorPy::set_queue_name, py::arg("queue_name") = py::str(""),
          "Set queue name for the graph loaded from compile cache.")
+    .def("get_queue_name", &GraphExecutorPy::get_queue_name,
+         "Get cached queue name for the graph loaded from compile cache.")
     .def("set_enable_tuple_broaden", &GraphExecutorPy::set_enable_tuple_broaden,
          py::arg("enable_tuple_broaden") = py::bool_(false), "Set tuple broaden enable.")
     .def("set_compile_cache_dep_files", &GraphExecutorPy::set_compile_cache_dep_files,
@@ -263,6 +265,10 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("get_device_num", &ParallelContext::device_num, "Get device num.")
     .def("set_hccl_test_avaible", &ParallelContext::set_hccl_test_available, "Set hccl test available.")
     .def("set_device_num", &ParallelContext::set_device_num, "Set device num.")
+    .def("set_frontend_scheduling", &ParallelContext::set_frontend_scheduling, "Set frontend scheduling.")
+    .def("get_frontend_scheduling", &ParallelContext::get_frontend_scheduling, "Get frontend scheduling.")
+    .def("set_micro_scheduling", &ParallelContext::set_micro_scheduling, "Set micro scheduling.")
+    .def("get_micro_scheduling", &ParallelContext::get_micro_scheduling, "Get micro scheduling.")
     .def("get_device_num_is_set", &ParallelContext::device_num_is_set, "Get device num is set.")
     .def("set_fusion_threshold_mb", &ParallelContext::set_fusion_threshold_mb, "Set fusion threshold.")
     .def("set_allgather_fusion_threshold_mb", &ParallelContext::set_allgather_fusion_threshold_mb,
@@ -450,6 +456,10 @@ PYBIND11_MODULE(_c_expression, m) {
          "Set the epsilon which is used in the approximation of DP algorithm.")
     .def("get_dp_algo_approxi_epsilon", &CostModelContext::dp_algo_approxi_epsilon,
          "Get the epsilon which is used in the approximation of DP algorithm.")
+    .def("set_rp_matmul_mem_coef", &CostModelContext::set_rp_matmul_mem_coef,
+         "Set the matmul memory coef which is used in the RP algorithm.")
+    .def("get_rp_matmul_mem_coef", &CostModelContext::rp_matmul_mem_coef,
+         "Get the matmul memory coef which is used in the RP algorithm.")
     .def("set_dp_algo_single_loop", &CostModelContext::set_dp_algo_single_loop,
          "Set the flag of generating a single suite of OperatorInfos in for-loop.")
     .def("get_dp_algo_single_loop", &CostModelContext::dp_algo_single_loop,

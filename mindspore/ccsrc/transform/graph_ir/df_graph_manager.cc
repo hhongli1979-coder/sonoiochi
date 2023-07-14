@@ -71,7 +71,10 @@ Status DfGraphManager::AddGraph(const std::string &name, const DfGraphPtr &graph
   }
 
   int id = GenerateId();
-  DfGraphWrapperPtr wrap_ptr = std::make_shared<DfGraphWrapper>(name, id, graph_ptr, options);
+  OptionMap new_options = options;
+  new_options.insert_or_assign("ge.graph_key", std::to_string(id));
+
+  DfGraphWrapperPtr wrap_ptr = std::make_shared<DfGraphWrapper>(name, id, graph_ptr, new_options);
   auto ret = graphs_.emplace(name, wrap_ptr);
   if (!ret.second) {
     MS_LOG(WARNING) << "The graph name:{ " << name << " }is already exists! The old graph will be overwritten!!";
@@ -116,6 +119,13 @@ DfGraphWrapperPtr DfGraphManager::GetGraphByName(const std::string &name) {
 
 void DfGraphManager::ClearGraph() noexcept {
   std::lock_guard<std::mutex> lg(lock_);
+  for (const auto &graph_id : graphs_) {
+    MS_LOG(INFO) << "Remove graph, graph name: " << graph_id.first << ", graph id: " << graph_id.second->id_;
+    if (sess_ptr_ != nullptr &&
+        sess_ptr_->RemoveGraph(static_cast<uint32_t>(graph_id.second->id_)) != ::ge::GRAPH_SUCCESS) {
+      MS_LOG(WARNING) << "Remove graph, graph name: " << graph_id.first << ", graph id: " << graph_id.second->id_;
+    }
+  }
   graphs_.clear();
   anf_graphs_.clear();
   MS_LOG(INFO) << "Remove all graphs in GraphManager";
@@ -166,6 +176,12 @@ void DfGraphManager::DeleteGeSession() noexcept {
   if (sess_ptr_ == nullptr) {
     MS_LOG(INFO) << "Ge Session is not exist";
   } else {
+    for (const auto &graph_id : graphs_) {
+      MS_LOG(INFO) << "Remove graph, graph name: " << graph_id.first << ", graph id: " << graph_id.second->id_;
+      if (sess_ptr_->RemoveGraph(static_cast<uint32_t>(graph_id.second->id_)) != ::ge::GRAPH_SUCCESS) {
+        MS_LOG(WARNING) << "Remove graph, graph name: " << graph_id.first << ", graph id: " << graph_id.second->id_;
+      }
+    }
     sess_ptr_ = nullptr;
     saved_graphs_.clear();
     MS_LOG(INFO) << "Delete Ge Session success";

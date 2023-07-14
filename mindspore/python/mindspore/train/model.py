@@ -234,6 +234,7 @@ class Model:
         self.need_load_ckpt = False
         self._lite_predictor = None
         self._mindspore_lite = None
+        self._lite_infer = True  # if backend lite infer fails, set False
 
     def _check_for_graph_cell(self, kwargs):
         """Check for graph cell"""
@@ -1563,15 +1564,18 @@ class Model:
         """
         if backend not in ['lite', None]:
             raise ValueError(f"For Model.predict, `backend` should be 'lite' or None, but got {backend}")
-        if backend == "lite":
+        if backend == "lite" and self._lite_infer:
             # pylint: disable=broad-except
             try:
                 return self._predict_lite(*predict_data)
             except RuntimeError:
+                self._lite_infer = False
                 logger.warning("Lite inference failed, fallback to original inference!")
             except ImportError:
+                self._lite_infer = False
                 logger.warning("Import mindspore_lite failed, fallback to original inference!")
             except BaseException as e:
+                self._lite_infer = False
                 logger.warning(f"Lite inference failed, {e.__str__()}, fallback to original inference!")
 
         self._check_network_mode(self._predict_network, False)
@@ -1688,7 +1692,7 @@ class Model:
         return train_network.parameter_layout_dict
 
 
-    def infer_predict_layout(self, *predict_data):
+    def infer_predict_layout(self, *predict_data, skip_backend_compile=False):
         """
         Generate parameter layout for the predict network in 'AUTO_PARALLEL' or 'SEMI_AUTO_PARALLEL' mode.
 
@@ -1701,6 +1705,9 @@ class Model:
             predict_data (Union[Tensor, list[Tensor], tuple[Tensor]], optional):
                 The predict data, can be a single tensor,
                 a list of tensor, or a tuple of tensor.
+            skip_backend_compile (bool): Only run the frontend compile process,
+                skip the compile process on the device side. Set this flag to True may
+                lead to recompiling process can not hit cache.
 
         Returns:
             Dict, Parameter layout dictionary used for load distributed checkpoint.
@@ -1736,7 +1743,14 @@ class Model:
         predict_net = self._predict_network
         # Unlike the cases in build_train_network() and build_eval_network(), 'multi_subgraphs' is not set
         predict_net = self._check_network_mode(predict_net, False)
-        predict_net.compile(*predict_data)
+        if skip_backend_compile:
+            origin_phase = predict_net.phase
+            predict_net.phase = "export." + predict_net.phase
+            predict_net.compile(*predict_data)
+            # set phase back to prevent from hitting incomplete compile cache
+            predict_net.phase = origin_phase
+        else:
+            predict_net.compile(*predict_data)
         return predict_net.parameter_layout_dict
 
     def _flush_from_cache(self, cb_params):

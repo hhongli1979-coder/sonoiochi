@@ -183,14 +183,9 @@ int Conv2dFwdGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
       "cudnnSetConvolution2dDescriptor failed");
     input_descriptor_real = input_desc_;
   }
-  if (cudnn_data_type_ == CUDNN_DATA_HALF) {
-    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnSetConvolutionMathType(conv_desc_, CUDNN_TENSOR_OP_MATH),
-                                        "cudnnSetConvolutionMathType failed.")
-    conv_algorithm_ = CUDNN_CONVOLUTION_FWD_ALGO_IMPLICIT_PRECOMP_GEMM;
-  } else {
-    conv_algorithm_ =
-      SelectForwardAlgorithm(cudnn_handle_, input_descriptor_real, filter_desc_, conv_desc_, output_desc_, group_);
-  }
+  SetConvolutionMathType(conv_desc_, cudnn_data_type_);
+  conv_algorithm_ = SelectForwardAlgorithm(cudnn_handle_, cudnn_data_type_, input_descriptor_real, filter_desc_,
+                                           conv_desc_, output_desc_, group_);
   InitSizeLists();
   return KRET_OK;
 }
@@ -287,14 +282,16 @@ void Conv2dFwdGpuKernelMod::InitSizeLists() {
     CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
       cudnnGetConvolutionForwardWorkspaceSize(cudnn_handle_, padded_desc_, filter_desc_, conv_desc_, output_desc_,
                                               conv_algorithm_, &workspace_size_),
-      "cudnnGetConvolutionForwardWorkspaceSize failed");
+      GetConvForwardInfo("cudnnGetConvolutionForwardWorkspaceSize failed", padded_desc_, filter_desc_, conv_desc_,
+                         output_desc_));
     workspace_size_list_.push_back(padded_size_);
   } else {
     if (!is_null_input_) {
       CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
         cudnnGetConvolutionForwardWorkspaceSize(cudnn_handle_, input_desc_, filter_desc_, conv_desc_, output_desc_,
                                                 conv_algorithm_, &workspace_size_),
-        "cudnnGetConvolutionForwardWorkspaceSize failed");
+        GetConvForwardInfo("cudnnGetConvolutionForwardWorkspaceSize failed", input_desc_, filter_desc_, conv_desc_,
+                           output_desc_));
     }
   }
   (void)workspace_size_list_.insert(workspace_size_list_.begin(), workspace_size_);

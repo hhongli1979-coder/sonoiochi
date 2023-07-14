@@ -15,25 +15,25 @@
  */
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_KERNEL_H_
-#include <vector>
-#include <string>
-#include <memory>
 #include <map>
-#include <set>
+#include <memory>
 #include <optional>
-#include <variant>
+#include <set>
+#include <string>
 #include <utility>
-#include "nlohmann/json.hpp"
-#include "ir/anf.h"
-#include "ir/dtype.h"
-#include "include/common/utils/utils.h"
-#include "mindspore/core/ops/base_operator.h"
-#include "ir/tensor.h"
+#include <variant>
+#include <vector>
 #include "abstract/dshape.h"
-#include "utils/log_adapter.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "include/api/format.h"
 #include "include/backend/visible.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/dtype.h"
+#include "ir/tensor.h"
+#include "mindspore/core/ops/base_operator.h"
+#include "nlohmann/json.hpp"
+#include "utils/log_adapter.h"
 
 #ifdef _MSC_VER
 #undef OPAQUE
@@ -280,6 +280,8 @@ class BACKEND_EXPORT KernelMod {
                   stream_ptr);
   }
   int32_t task_id() const { return task_id_; }
+  bool use_kernel_tensor() const { return use_kernel_tensor_; }
+  void set_use_kernel_tensor(bool use_kernel_tensor) { use_kernel_tensor_ = use_kernel_tensor; }
 
  protected:
   virtual bool Init(const BaseOperatorPtr &op, const std::vector<KernelTensorPtr> &inputs,
@@ -316,6 +318,7 @@ class BACKEND_EXPORT KernelMod {
   BaseOperatorPtr op_;
   std::vector<KernelTensorPtr> inputs_;
   std::vector<KernelTensorPtr> outputs_;
+  bool use_kernel_tensor_{false};
 };
 using KernelModPtr = std::shared_ptr<KernelMod>;
 

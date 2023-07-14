@@ -501,6 +501,16 @@ FuncGraphPtr Parser::ParseFuncGraph() {
     MS_LOG(ERROR) << "Parse function error, code is " << errcode();
     return nullptr;
   }
+  for (auto &func_block_item : func_block_list_) {
+    MS_EXCEPTION_IF_NULL(func_block_item);
+    MS_EXCEPTION_IF_NULL(func_block_item->func_graph());
+    if (!func_block_item->isolated_nodes().empty()) {
+      // Find unused variables.
+      func_block_item->FindIsolatedNodes();
+      // Attach all isolated nodes.
+      func_block_item->AttachIsolatedNodesBeforeReturn();
+    }
+  }
   RemoveUnnecessaryPhis();
   MS_EXCEPTION_IF_NULL(fn_block);
   CheckFuncReturn(fn_block->func_graph());
@@ -666,7 +676,9 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
   MS_LOG(DEBUG) << "The function name is " << function_name;
   // Replace the construct function name with the cell name
   const std::string cell_construct = "construct";
+  bool is_construct_function = false;
   if (function_name == cell_construct) {
+    is_construct_function = true;
     // 'py_class_name' format is like: <class 'x.x.xxx'>
     std::string py_class_name = py::cast<std::string>(py::str(ast()->obj().get_type()));
     constexpr auto py_class_prefix_len = 8;  // <class '
@@ -690,7 +702,7 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
   MS_EXCEPTION_IF_NULL(ast_);
   bool set_flag = UpdateFuncGraphFlags(ast_->function(), current_fg);
   if (!ast_->obj().is(ast_->function())) {
-    set_flag = set_flag && UpdateFuncGraphFlags(ast_->obj(), current_fg);
+    set_flag = set_flag && UpdateFuncGraphFlags(ast_->obj(), current_fg, is_construct_function);
   }
 
   if (!set_flag) {
@@ -764,6 +776,19 @@ FunctionBlockPtr Parser::ParseLambdaFunction(const py::object &node, const Funct
   AnfNodePtr lambda_body_node = ParseExprNode(func_block, body_node);
   lambda_body_node = HandleInterpret(block, lambda_body_node, body_node);
   current_fg->set_output(lambda_body_node);
+
+  // Add unused variables as isolate nodes.
+  for (auto &func_block_item : func_block_list_) {
+    MS_EXCEPTION_IF_NULL(func_block_item);
+    MS_EXCEPTION_IF_NULL(func_block_item->func_graph());
+    if (func_block_item->func_graph()->get_return() != nullptr) {
+      // Find unused variables.
+      func_block_item->FindIsolatedNodes();
+      // Attach all isolated nodes.
+      func_block_item->AttachIsolatedNodesBeforeReturn();
+    }
+  }
+
   GenerateArgsDefaultValueForFunction(func_block, node);
   return func_block;
 }
@@ -3906,7 +3931,7 @@ void SetMixedPrecisionFlag(const py::object &obj, const FuncGraphPtr &func_graph
   }
 }
 
-bool UpdateFuncGraphFlags(const py::object &obj, const FuncGraphPtr &func_graph) {
+bool UpdateFuncGraphFlags(const py::object &obj, const FuncGraphPtr &func_graph, bool is_construct_function) {
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "FuncGraph is null";
     return false;
@@ -3928,6 +3953,9 @@ bool UpdateFuncGraphFlags(const py::object &obj, const FuncGraphPtr &func_graph)
     if (py::isinstance<py::bool_>(item.second)) {
       auto value = py::cast<bool>(item.second);
       MS_LOG(DEBUG) << "Flag name: " << name << ". Value: " << value;
+      if (!is_construct_function && name == FUNC_GRAPH_OUTPUT_NO_RECOMPUTE) {
+        continue;
+      }
       func_graph->set_flag(name, value);
     } else if (py::isinstance<py::str>(item.second)) {
       auto value = py::cast<std::string>(item.second);
