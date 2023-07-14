@@ -55,6 +55,10 @@ class DefaultGraphCompiler : public infer::abstract::GraphCompiler {
                                    ShapeVector *shape_vector);
   std::vector<AnfNodePtr> GetGraphOutput(AnfNodePtr origin_output);
 
+  std::vector<AnfNodePtr> GetGraphOutput(AnfNodePtr origin_output);
+
+  Status MergeSegment(std::vector<GraphSegmentPtr> &graph_segments);
+
  private:
   mindspore::HashMap<AnfNodePtr, InferTensor *> anf_tensor_map_;
   SingleGraphSchedulerPtr scheduler_{nullptr};

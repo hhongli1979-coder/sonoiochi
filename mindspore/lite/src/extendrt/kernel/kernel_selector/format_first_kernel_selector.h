@@ -23,6 +23,7 @@
 #include <string>
 #include "src/extendrt/kernel/kernel_selector/kernel_selector.h"
 #include "src/extendrt/kernel/nnacl/nnacl_lib.h"
+#include "src/extendrt/kernel/acl/acl_kernel_lib.h"
 #include "src/extendrt/kernel/default/default_kernel_lib.h"
 #include "src/extendrt/graph_compiler/compile_option.h"
 
@@ -39,6 +40,7 @@ class FormatFirstKernelSelector : public KernelSelector {
       {"custom", 0},
       {kNNACLLibName, 1},
       {"bolt", 1},
+      {kAclKernelLibName, 1},
       {kDefaultKernelLibName, 100},
     };
     auto match_ks = spec;

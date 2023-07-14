@@ -21,12 +21,13 @@
 #include "extendrt/delegate/plugin/tensorrt_executor_plugin.h"
 #include "extendrt/delegate/plugin/litert_executor_plugin.h"
 #include "extendrt/delegate/plugin/ascend_ge_executor_plugin.h"
+#include "src/extendrt/kernel/ascend/plugin/ascend_kernel_plugin.h"
 
 namespace mindspore {
 std::shared_ptr<InferSession> InferSession::CreateSession(const std::shared_ptr<Context> &context,
-                                                          const ConfigInfos &config_info) {
+                                                          const ConfigInfos &config_info, ModelType model_type) {
   HandleContext(context);
-  auto session_type = SelectSession(context);
+  auto session_type = SelectSession(context, model_type);
   MS_LOG(DEBUG) << "Session type " << static_cast<int64_t>(session_type);
   return SessionRegistry::GetInstance().GetSession(session_type, context, config_info);
 }
@@ -93,18 +94,33 @@ void InferSession::HandleContext(const std::shared_ptr<Context> &context) {
   }
 }
 
-SessionType InferSession::SelectSession(const std::shared_ptr<Context> &context) {
+SessionType InferSession::SelectSession(const std::shared_ptr<Context> &context, ModelType model_type) {
   if (context != nullptr) {
     auto &device_contexts = context->MutableDeviceInfo();
     constexpr auto mindrt_cpu_provider = "mindrt";
     for (auto device_context : device_contexts) {
       MS_EXCEPTION_IF_NULL(device_context);
       if (device_context->GetDeviceType() == kAscend) {
+        if (model_type == kMindIR_Lite) {
+          if (!kernel::AscendKernelPlugin::Register()) {
+            MS_LOG(ERROR) << "Failed to register Ascend plugin";
+            return kNoneSession;
+          }
+          return kLiteAclSession;
+        }
+
         if (device_context->GetProvider() == "ge") {
           return kDelegateSession;
         }
         if (device_context->GetProvider() == "bisheng") {
           return kBishengSession;
+        }
+        if (device_context->GetProvider() == mindrt_cpu_provider) {
+          if (!kernel::AscendKernelPlugin::Register()) {
+            MS_LOG(ERROR) << "Failed to register Ascend plugin";
+            return kNoneSession;
+          }
+          return kDefaultSession;
         }
         return kSingleOpSession;
       }

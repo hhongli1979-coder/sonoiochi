@@ -21,19 +21,25 @@
 #include <vector>
 
 #include "src/extendrt/infer_session.h"
-#include "src/litert/lite_session.h"
+#include "src/litert/lite_model.h"
+#include "src/tensor.h"
+#include "extendrt/kernel/ascend/options/acl_model_options.h"
+#include "extendrt/kernel/ascend/model/model_infer.h"
 
 namespace mindspore {
-class LiteInferSession : public InferSession {
+class LiteAclSession : public InferSession {
  public:
-  LiteInferSession() = default;
-  explicit LiteInferSession(const std::shared_ptr<Context> &context) : context_(context) {}
-  virtual ~LiteInferSession() = default;
+  LiteAclSession() = default;
+  explicit LiteAclSession(const std::shared_ptr<Context> &context) : context_(context) {}
+  virtual ~LiteAclSession() = default;
   Status Init(const std::shared_ptr<Context> &context, const ConfigInfos &config_info = {}) override;
   Status CompileGraph(FuncGraphPtr graph, const void *data = nullptr, size_t size = 0,
                       uint32_t *graph_id = nullptr) override;
+  Status CompileGraph(const void *model_data, size_t data_size, uint32_t *graph_id) override;
   Status RunGraph(uint32_t graph_id, const std::vector<tensor::Tensor> &inputs,
                   std::vector<tensor::Tensor> *outputs) override;
+  Status RunGraph(uint32_t graph_id, const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs,
+                  const MSKernelCallBack &before, const MSKernelCallBack &after) override;
   std::vector<MutableTensorImplPtr> GetOutputs(uint32_t graph_id) override;
   std::vector<MutableTensorImplPtr> GetInputs(uint32_t graph_id) override;
   std::vector<std::string> GetOutputNames(uint32_t graph_id) override;
@@ -42,17 +48,18 @@ class LiteInferSession : public InferSession {
   MutableTensorImplPtr GetInputByTensorName(uint32_t graph_id, const std::string &name) override;
 
  private:
-  std::shared_ptr<lite::LiteSession> CreateLiteSession(const std::shared_ptr<lite::InnerContext> &context);
-  std::vector<MSTensor> GetLiteSessionOutputs();
-  void ResetTensorData(std::vector<void *> old_data, const std::vector<lite::Tensor *> &tensors);
-  std::vector<int32_t> TruncateShape(const std::vector<int64_t> &shape, enum TypeId type, size_t data_len,
-                                     bool verify_size);
-  std::vector<std::string> ConvertToTensorNames(const std::vector<mindspore::lite::Tensor *> &lite_tensors);
-  std::vector<tensor::TensorPtr> ConvertToTensors(const std::vector<mindspore::lite::Tensor *> &lite_tensors);
+  std::vector<lite::Tensor *> ConvertTensors(const lite::LiteModel *model);
+  lite::Tensor *ConvertTensor(const schema::Tensor &src_tensor);
+  int ConvertTensorsData(const lite::LiteModel *model, size_t tensor_index, lite::Tensor *dst_tensor);
+  std::vector<lite::Tensor *> GetTensors(std::vector<uint32_t> tensor_indexes, std::vector<lite::Tensor *> tensors);
 
  private:
-  std::shared_ptr<lite::LiteSession> lite_session_;
   std::shared_ptr<Context> context_;
+  lite::Model *model_;
+  kernel::acl::ModelInferPtr model_infer_;
+  std::vector<lite::Tensor *> inputs_;
+  std::vector<lite::Tensor *> outputs_;
+  std::vector<lite::Tensor *> tensors_;
 };
 }  // namespace mindspore
 
