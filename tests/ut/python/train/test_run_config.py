@@ -16,6 +16,7 @@
 import pytest
 
 from mindspore.train import CheckpointConfig
+from mindspore import context
 
 
 def test_init():
@@ -57,3 +58,18 @@ def test_arguments_values():
         CheckpointConfig(keep_checkpoint_max=-1)
     with pytest.raises(ValueError):
         CheckpointConfig(keep_checkpoint_per_n_minutes=-1)
+
+
+def test_constant_folding_max_size():
+    """
+    Feature: Test constant folding_max_size.
+    Description: Test setting folding_max_size.
+    Expectation: Success.
+    """
+    max_size = context.get_context("constant_folding_max_size")
+    assert max_size == 10000000
+
+    context.set_context(constant_folding_max_size=1000)
+    max_size = context.get_context("constant_folding_max_size")
+    assert max_size == 1000
+    context.set_context(constant_folding_max_size=10000000)

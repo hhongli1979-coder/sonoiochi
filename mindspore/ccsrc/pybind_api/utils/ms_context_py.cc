@@ -88,6 +88,7 @@ void RegMsContext(const py::module *m) {
     .value("device_target", MsCtxParam::MS_CTX_DEVICE_TARGET)
     .value("inter_op_parallel_num", MsCtxParam::MS_CTX_INTER_OP_PARALLEL_NUM)
     .value("runtime_num_threads", MsCtxParam::MS_CTX_RUNTIME_NUM_THREADS)
+    .value("constant_folding_max_size", MsCtxParam::MS_CTX_CONSTANT_FOLDING_MAX_SIZE)
     .value("_graph_memory_max_size", MsCtxParam::MS_CTX_GRAPH_MEMORY_MAX_SIZE)
     .value("print_file_path", MsCtxParam::MS_CTX_PRINT_FILE_PATH)
     .value("profiling_options", MsCtxParam::MS_CTX_PROFILING_OPTIONS)

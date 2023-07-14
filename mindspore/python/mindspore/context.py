@@ -501,6 +501,12 @@ class _Context:
             raise ValueError("The num of thread must bigger than or equal to 0.")
         self.set_param(ms_ctx_param.runtime_num_threads, runtime_num_threads)
 
+    def set_constant_folding_max_size(self, constant_folding_max_size):
+        """Check and set constant_folding_max_size."""
+        if constant_folding_max_size <= 0:
+            raise ValueError("The constant_folding_max_size must be bigger than or 0.")
+        self.set_param(ms_ctx_param.constant_folding_max_size, constant_folding_max_size)
+
     def set_op_timeout(self, op_timeout):
         """Set the maximum duration of executing an operator in seconds."""
         if op_timeout < 0:
@@ -535,6 +541,7 @@ class _Context:
         'ascend_config': set_ascend_config,
         'jit_syntax_level': set_jit_syntax_level,
         'gpu_config': set_gpu_config,
+        'constant_folding_max_size': set_constant_folding_max_size,
     }
 
     @property
@@ -964,7 +971,7 @@ def _check_target_specific_cfgs(device, arg_key):
                  graph_kernel_flags=str, save_compile_cache=bool, runtime_num_threads=int, load_compile_cache=bool,
                  grad_for_scalar=bool, pynative_synchronize=bool, mempool_block_size=str, disable_format_transform=bool,
                  op_timeout=int, deterministic=str, ascend_config=dict, jit_syntax_level=int,
-                 jit_enable_inplace_ops=bool, gpu_config=dict)
+                 jit_enable_inplace_ops=bool, gpu_config=dict, constant_folding_max_size=int)
 def set_context(**kwargs):
     """
     Set context for running environment.
@@ -1051,6 +1058,8 @@ def set_context(**kwargs):
     |                         |  jit_syntax_level            |  CPU/GPU/Ascend            |
     |                         +------------------------------+----------------------------+
     |                         |  gpu_config                  |  GPU                       |
+    |                         +------------------------------+----------------------------+
+    |                         |  constant_folding_max_size   |  CPU/GPU/Ascend            |
     +-------------------------+------------------------------+----------------------------+
 
     Args:
@@ -1348,7 +1357,9 @@ def set_context(**kwargs):
               default value is ``True``.
             - matmul_allow_tf32 (bool): The flag below controls to allow Tensor core TF32 computation on CUBLAS and the
               default value is ``False``.
-
+            - constant_folding_max_size (int): Optimization of constant folding by controlling the input of operators.
+              When the number of elements by the primitive'input is less than `constant_folding_max_size`
+              it will be constant folded. Default: ``10000000`` .
     Raises:
         ValueError: If input key is not an attribute in context.
 
@@ -1385,6 +1396,7 @@ def set_context(**kwargs):
         >>> ms.set_context(jit_syntax_level=ms.STRICT)
         >>> ms.set_context(gpu_config={"conv_fprop_algo": "performance", "conv_allow_tf32": True,
         ...                "matmul_allow_tf32": True})
+        >>> ms.set_context(constant_folding_max_size=1000)
     """
     ctx = _context()
     # set device target first

@@ -1812,6 +1812,13 @@ class FillV2(PrimitiveWithCheck):
             return None
         if isinstance(dims, (Tensor, Tensor_)):
             dims = dims.asnumpy()
+        if isinstance(dims, tuple):
+            dims = np.array(dims)
+        max_size = context.get_context("constant_folding_max_size")
+        if dims.prod() > max_size:
+            logger.warning("Element number of FillV2's input dim is larger than %s, it will not be constant folding. "
+                           "Can set with `context.set_context('constant_folding_max_size')` to control it.", max_size)
+            return None
         if isinstance(x, (Tensor, Tensor_)):
             x = x.asnumpy()
         ret = np.full(dims, x)
