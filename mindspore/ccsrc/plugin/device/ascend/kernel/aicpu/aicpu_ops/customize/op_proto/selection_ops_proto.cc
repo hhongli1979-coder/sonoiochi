@@ -4,6 +4,7 @@
  * limitations under the License.
  */
 
+#include <cmath>
 #include "inc/ops/selection_ops.h"
 #include "custom_op_proto/cust_array_ops.h"
 #include "register/op_impl_registry.h"
@@ -679,4 +680,158 @@ IMPLEMT_COMMON_INFERFUNC(SliceInferShape) {
 
 COMMON_INFER_FUNC_REG(Slice, SliceInferShape);
 // ----------------Slice Op END ----------------------
+
+// -----------------------range Op Begin----------------------------------
+static void GetRangeConstValue(const Operator &op, const GeTensor *const_tensor, const DataType &dtype,
+                               std::vector<float> &const_data) {
+  size_t size = 0;
+  if (dtype == ge::DT_INT32) {
+    int32_t *const_data_ptr = (int32_t *)const_tensor->GetData().GetData();
+    size = const_tensor->GetData().GetSize() / sizeof(int32_t);
+    for (size_t i = 0; i < size; i++) {
+      const_data.push_back((int32_t)((*(const_data_ptr + i))));
+    }
+  } else if (dtype == ge::DT_FLOAT) {
+    float *const_data_ptr = (float *)const_tensor->GetData().GetData();
+    size = const_tensor->GetData().GetSize() / sizeof(float);
+    for (size_t i = 0; i < size; ++i) {
+      const_data.push_back((float)((*(const_data_ptr + i))));
+    }
+  } else if (dtype == ge::DT_INT64) {
+    int64_t *const_data_ptr = (int64_t *)const_tensor->GetData().GetData();
+    size = const_tensor->GetData().GetSize() / sizeof(int64_t);
+    for (size_t i = 0; i < size; ++i) {
+      const_data.push_back((int64_t)((*(const_data_ptr + i))));
+    }
+  } else if (dtype == ge::DT_DOUBLE) {
+    double *const_data_ptr = (double *)const_tensor->GetData().GetData();
+    size = const_tensor->GetData().GetSize() / sizeof(double);
+    for (size_t i = 0; i < size; ++i) {
+      const_data.push_back((double)((*(const_data_ptr + i))));
+    }
+  } else {
+    OP_LOGE(TbeGetName(op).c_str(), "not support this type");
+  }
+}
+
+IMPLEMT_COMMON_INFERFUNC(RangeInferShape) {
+  std::vector<float> start_multiples;
+  std::vector<float> limit_multiples;
+  std::vector<float> delta_multiples;
+  std::vector<int64_t> dimsIn;
+  std::vector<std::string> input_infer_depends = {"start", "delta", "limit"};
+  auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
+  op_desc->SetOpInferDepends(input_infer_depends);
+
+  GeTensorDescPtr y_output = op_desc->MutableOutputDesc(0);
+  GeTensorDescPtr start_desc = op_desc->MutableInputDesc(0);
+  GeTensorDescPtr limit_desc = op_desc->MutableInputDesc(1);
+  GeTensorDescPtr delta_desc = op_desc->MutableInputDesc(2);
+  const GeTensor *input_start_tensor = OpDescUtils::GetInputConstData(op, 0);
+  const GeTensor *input_limit_tensor = OpDescUtils::GetInputConstData(op, 1);
+  const GeTensor *input_delta_tensor = OpDescUtils::GetInputConstData(op, 2);
+  if ((input_start_tensor == nullptr) || (input_limit_tensor == nullptr) || (input_delta_tensor == nullptr)) {
+    OP_LOGI(TbeGetName(op).c_str(), "Not Get constValue of in input[start], input[delta], input[limit]");
+    dimsIn.emplace_back(UNKNOWN_DIM);
+    y_output->SetShape(GeShape(dimsIn));
+    y_output->SetOriginShape(GeShape(dimsIn));
+    y_output->SetShapeRange({std::make_pair(0, -1)});
+    DataType start_datatype = start_desc->GetDataType();
+    DataType limit_datatype = limit_desc->GetDataType();
+    DataType delta_datatype = delta_desc->GetDataType();
+    if (start_datatype == ge::DT_INT32 && limit_datatype == ge::DT_INT32 && delta_datatype == ge::DT_INT32) {
+      y_output->SetDataType(ge::DT_INT32);
+    } else if (start_datatype == ge::DT_INT64 && limit_datatype == ge::DT_INT64 && delta_datatype == ge::DT_INT64) {
+      y_output->SetDataType(ge::DT_INT64);
+    } else if (start_datatype == ge::DT_DOUBLE && limit_datatype == ge::DT_DOUBLE && delta_datatype == ge::DT_DOUBLE) {
+      y_output->SetDataType(ge::DT_DOUBLE);
+    } else {
+      y_output->SetDataType(ge::DT_FLOAT);
+    }
+
+    return GRAPH_SUCCESS;
+  } else {
+    DataType start_dtype = start_desc->GetDataType();
+    DataType limit_dtype = limit_desc->GetDataType();
+    DataType delta_dtype = delta_desc->GetDataType();
+    GetRangeConstValue(op, input_start_tensor, start_dtype, start_multiples);
+    GetRangeConstValue(op, input_limit_tensor, limit_dtype, limit_multiples);
+    GetRangeConstValue(op, input_delta_tensor, delta_dtype, delta_multiples);
+    if (start_multiples.empty() || limit_multiples.empty() || delta_multiples.empty()) {
+      OP_LOGW(TbeGetName(op).c_str(),
+              "the start_multiples_size is [%zu], the limit_multiples_size is [%zu],"
+              "the delta_multiples_size is [%zu]",
+              start_multiples.size(), limit_multiples.size(), delta_multiples.size());
+
+      y_output->SetShape(GeShape({UNKNOWN_DIM}));
+      y_output->SetOriginShape(GeShape({UNKNOWN_DIM}));
+      y_output->SetShapeRange({std::make_pair(0, -1)});
+
+      return GRAPH_SUCCESS;
+    }
+
+    float assist_num = std::abs(limit_multiples[0] - start_multiples[0]);
+    float assist_num_one = std::abs(delta_multiples[0]);
+    int64_t res = 0;
+    DataType input_dtype = ge::DT_FLOAT;
+    if (assist_num_one < 1e-6) {
+      AICPU_INFER_SHAPE_INNER_ERR_REPORT(TbeGetName(op), string("the value of input[delta] should not be zero"));
+      return GRAPH_FAILED;
+    }
+    if (start_dtype == ge::DT_INT32 && limit_dtype == ge::DT_INT32 && delta_dtype == ge::DT_INT32) {
+      res = static_cast<int>(std::ceil(float(assist_num) / assist_num_one));
+    } else if (start_dtype == ge::DT_INT64 && limit_dtype == ge::DT_INT64 && delta_dtype == ge::DT_INT64) {
+      res = static_cast<int>(std::ceil(float(assist_num) / assist_num_one));
+    } else if (start_dtype == ge::DT_DOUBLE && limit_dtype == ge::DT_DOUBLE && delta_dtype == ge::DT_DOUBLE) {
+      res = static_cast<int>(std::ceil(double(assist_num) / assist_num_one));
+    } else {
+      res = static_cast<int>(std::ceil(assist_num / assist_num_one));
+    }
+    dimsIn.emplace_back(res);
+    if (start_dtype == ge::DT_INT32 && limit_dtype == ge::DT_INT32 && delta_dtype == ge::DT_INT32) {
+      input_dtype = ge::DT_INT32;
+    } else if (start_dtype == ge::DT_INT64 && limit_dtype == ge::DT_INT64 && delta_dtype == ge::DT_INT64) {
+      input_dtype = ge::DT_INT64;
+    } else if (start_dtype == ge::DT_DOUBLE && limit_dtype == ge::DT_DOUBLE && delta_dtype == ge::DT_DOUBLE) {
+      input_dtype = ge::DT_DOUBLE;
+    } else {
+      input_dtype = ge::DT_FLOAT;
+    }
+    y_output->SetShape(GeShape(dimsIn));
+    y_output->SetOriginShape(GeShape(dimsIn));
+    y_output->SetDataType(input_dtype);
+    OP_LOGD(TbeGetName(op).c_str(), "output shape: [%s].", to_string(dimsIn).c_str());
+    return GRAPH_SUCCESS;
+  }
+}
+
+COMMON_INFER_FUNC_REG(Range, RangeInferShape);
+// -----------------------Range Op END----------------------------------
+
+// ----------------MaskedScatter Begin-------------------
+
+IMPLEMT_COMMON_INFERFUNC(MaskedScatterInferShape) {
+  auto op_info = OpDescUtils::GetOpDescFromOperator(op);
+
+  auto output_y = op_info->MutableOutputDesc("y");
+  auto input_x = op_info->MutableInputDesc("x");
+
+  auto x_dtype = input_x->GetDataType();
+  auto x_shape = input_x->GetShape();
+
+  output_y->SetShape(x_shape);
+  output_y->SetDataType(x_dtype);
+
+  auto input_dims = x_shape.GetDims();
+  if (input_dims == UNKNOWN_RANK) {
+    std::vector<std::pair<int64_t, int64_t>> x_range;
+    input_x->GetShapeRange(x_range);
+    output_y->SetShapeRange(x_range);
+  }
+
+  return GRAPH_SUCCESS;
+}
+
+COMMON_INFER_FUNC_REG(MaskedScatter, MaskedScatterInferShape);
+// ----------------MaskedScatter END---------------------
 }  // namespace ge

@@ -323,4 +323,20 @@ IMPLEMT_INFERFUNC(RaggedRange, RaggedRangeInfer) {
 
 INFER_FUNC_REG(RaggedRange, RaggedRangeInfer);
 // ----------------RaggedRange END-------------------
+
+// ----------------Igamma-------------------
+IMPLEMT_INFERFUNC(Igamma, IgammaInfer) {
+  DataType a_type = op.GetInputDescByName("a").GetDataType();
+  TensorDesc z_desc = op.GetOutputDescByName("z");
+  z_desc.SetDataType(a_type);
+  if (op.UpdateOutputDesc("z", z_desc) != GRAPH_SUCCESS) {
+    AICPU_INFER_SHAPE_INNER_ERR_REPORT(TbeGetName(op), std::string("update output[z] desc failed"));
+    return GRAPH_FAILED;
+  }
+
+  return BROADCAST_INFER("a", "x", "z")(op);
+}
+
+INFER_FUNC_REG(Igamma, IgammaInfer);
+// ----------------Igamma END-------------------
 }  // namespace ge

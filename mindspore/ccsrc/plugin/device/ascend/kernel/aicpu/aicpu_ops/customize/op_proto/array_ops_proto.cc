@@ -571,4 +571,26 @@ IMPLEMT_INFERFUNC(UnravelIndex, UnravelIndexInfer) {
 
 INFER_FUNC_REG(UnravelIndex, UnravelIndexInfer);
 // ----------------UnravelIndex END-----------------------
+
+// ----------------MatrixBandPart-----------------------
+IMPLEMT_INFERFUNC(MatrixBandPart, MatrixBandPartInfer) {
+  auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
+  auto x_desc = op_desc->MutableInputDesc(0);
+
+  DataType type = x_desc->GetDataType();
+  std::vector<std::pair<int64_t, int64_t>> range;
+  if (x_desc->GetShapeRange(range) != GRAPH_SUCCESS) {
+    return GRAPH_FAILED;
+  }
+
+  auto y_desc = op_desc->MutableOutputDesc(0);
+  y_desc->SetShape(x_desc->GetShape());
+  y_desc->SetShapeRange(range);
+  y_desc->SetDataType(type);
+
+  return GRAPH_SUCCESS;
+}
+
+INFER_FUNC_REG(MatrixBandPart, MatrixBandPartInfer);
+// ----------------MatrixBandPart END-----------------------
 }  // namespace ge

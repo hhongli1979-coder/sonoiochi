@@ -339,4 +339,37 @@ INPUT_MAP(Real) = {{1, INPUT_DESC(input)}};
 ATTR_MAP(Real) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Real) = {{0, OUTPUT_DESC(output)}};
 REG_ADPT_DESC(Real, prim::kPrimReal->name(), ADPT_DESC(Real));
+
+// Sinc
+CUST_INPUT_MAP(Sinc) = {{1, INPUT_DESC(x)}};
+CUST_ATTR_MAP(Sinc) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(Sinc) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Sinc, prim::kPrimSinc->name(), CUST_ADPT_DESC(Sinc));
+
+// Igamma
+INPUT_MAP(Igamma) = {{1, INPUT_DESC(a)}, {2, INPUT_DESC(x)}};
+ATTR_MAP(Igamma) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(Igamma) = {{0, OUTPUT_DESC(z)}};
+REG_ADPT_DESC(Igamma, prim::kPrimIgamma->name(), ADPT_DESC(Igamma));
+
+// TriuIndices
+CUST_INPUT_MAP(TriuIndices) = EMPTY_INPUT_MAP;
+CUST_ATTR_MAP(TriuIndices) = {{"row", ATTR_DESC(row, AnyTraits<int64_t>())},
+                              {"col", ATTR_DESC(col, AnyTraits<int64_t>())},
+                              {"offset", ATTR_DESC(offset, AnyTraits<int64_t>())},
+                              {"dtype", ATTR_DESC(dtype, AnyTraits<GEType>())}};
+CUST_OUTPUT_MAP(TriuIndices) = {{0, OUTPUT_DESC(output)}};
+REG_ADPT_DESC(TriuIndices, prim::kPrimTriuIndices->name(), CUST_ADPT_DESC(TriuIndices));
+
+// Angle
+INPUT_MAP(Angle) = {{1, INPUT_DESC(input)}};
+ATTR_MAP(Angle) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(Angle) = {{0, OUTPUT_DESC(output)}};
+REG_ADPT_DESC(Angle, prim::kPrimAngle->name(), ADPT_DESC(Angle));
+
+// LogicalXor
+CUST_INPUT_MAP(LogicalXor) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(y)}};
+CUST_ATTR_MAP(LogicalXor) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(LogicalXor) = {{0, OUTPUT_DESC(output)}};
+REG_ADPT_DESC(LogicalXor, kNameLogicalXor, CUST_ADPT_DESC(LogicalXor));
 }  // namespace mindspore::transform
