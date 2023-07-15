@@ -95,25 +95,15 @@ void TensorIndexGetitem::GetItemBySlice(const AnfNodePtr &data_node, const AnfNo
                                 normalize_slice_info_nodes.end());
   auto normalize_slice_node = res_graph_->NewCNode(normalize_slice_inputs);
 
-  AnfNodePtrList slice_nodes;
+  auto strided_slice = prim::GetPythonOps("strided_slice", "mindspore.ops.function.array_func");
+  ValueNodePtr strided_slice_vnode = NewValueNode(strided_slice);
+  AnfNodePtrList slice_nodes{strided_slice_vnode, data_node};
   // slice_info:{start, stop, step}
   const size_t slice_info_size = 3;
   for (size_t i = 0; i < slice_info_size; i++) {
     (void)slice_nodes.emplace_back(
       res_graph_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), normalize_slice_node, NewValueNode(SizeToLong(i))}));
   }
-  auto prim = std::make_shared<Primitive>(kPrimStridedSlice->name());
-  const std::vector<std::string> &input_names = {"x", "begin", "end", "strides"};
-  const std::vector<std::string> &output_names = {"output"};
-  prim->SetAttrs({{ops::kBeginMask, MakeValue(kZeroAnfValue)},
-                  {ops::kEndMask, MakeValue(kZeroAnfValue)},
-                  {ops::kEllipsisMask, MakeValue(kZeroAnfValue)},
-                  {ops::kNewAxisMask, MakeValue(kZeroAnfValue)},
-                  {ops::kShrinkAxisMask, MakeValue(kZeroAnfValue)},
-                  {kAttrInputNames, MakeValue(input_names)},
-                  {kAttrOutputNames, MakeValue(output_names)}});
-  ValueNodePtr strided_slice_vnode = NewValueNode(prim);
-  (void)slice_nodes.insert(slice_nodes.begin(), {strided_slice_vnode, data_node});
   res_graph_->set_output(res_graph_->NewCNode(slice_nodes));
 }
 
