@@ -299,6 +299,8 @@ AbstractBasePtr MakeAbstract(const BaseShapePtr &base_shape, const TypePtr &type
                              << type->ToString();
 }
 
+AbstractBasePtr MakeAbstract(const std::vector<ShapeVector> &base_shape, const TypePtr &type) { return nullptr; }
+
 namespace {
 FuncGraphPtr GetFuncGraphFromAbs(const abstract::AbstractBasePtr &abs, const AnfNodePtr &call_node) {
   MS_EXCEPTION_IF_NULL(call_node);

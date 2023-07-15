@@ -19,9 +19,11 @@
 #include <vector>
 #include <set>
 #include <memory>
+#include <algorithm>
 #include "ir/primitive.h"
 #include "abstract/abstract_value.h"
 #include "ir/anf.h"
+#include "ops/kernel/kernel_tensor.h"
 
 namespace mindspore {
 namespace abstract {
@@ -36,8 +38,23 @@ class OpInferBase {
   /// \param[in] input_args Operator's inputs.
   ///
   /// \return The inferred shape.
-  virtual BaseShapePtr InferShape(const PrimitivePtr &primitive,
-                                  const std::vector<AbstractBasePtr> &input_args) const = 0;
+  virtual BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+    MS_LOG(EXCEPTION) << "The method 'InferShape' doesn't implemente";
+  }
+
+  /// \brief Infer the output shape for target operator, all subclass must implement the virtual method.
+  /// The Infer function of the OpArgBase input type is a lightweight implementation of the Abstract input type,
+  /// which has reached the highest performance. The Infer function of the OpArgBase input type is mainly invoked
+  /// at runtime.
+  ///
+  /// \param[in] primitive Operator's primitive.
+  /// \param[in] input_args Operator's input OpBaseInterfaces pointer list.
+  ///
+  /// \return The inferred shape.
+  virtual std::vector<ShapeVector> InferShape(const PrimitivePtr &primitive,
+                                              const std::vector<OpArgBase *> &input_args) const {
+    MS_LOG(EXCEPTION) << "The method 'InferShape' doesn't implemente";
+  }
 
   /// \brief Infer the output type for target operator.
   ///
@@ -45,7 +62,22 @@ class OpInferBase {
   /// \param[in] input_args Operator's inputs.
   ///
   /// \return The inferred type.
-  virtual TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const = 0;
+  virtual TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+    MS_LOG(EXCEPTION) << "The method 'InferType' doesn't implemente";
+  }
+
+  /// \brief Infer the output type for target operator, all subclass must implement the virtual method.
+  /// The Infer function of the OpArgBase input type is a lightweight implementation of the Abstract input type,
+  /// which has reached the highest performance. The Infer function of the OpArgBase input type is mainly invoked
+  /// at runtime.
+  ///
+  /// \param[in] primitive Operator's primitive.
+  /// \param[in] input_args Operator's input OpArgBase pointer list.
+  ///
+  /// \return The inferred type.
+  virtual TypePtr InferType(const PrimitivePtr &primitive, const std::vector<OpArgBase *> &input_args) const {
+    MS_LOG(EXCEPTION) << "The method 'InferType' doesn't implemente";
+  }
 
   /// \brief Infer the output value for target operator. Only override when needed.
   ///
@@ -71,8 +103,13 @@ class OpInferBase {
   /// \return AbstractBasePtr with inferred shape and inferred type.
   virtual AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                             const std::vector<AbstractBasePtr> &input_args) const {
-    auto type = InferType(primitive, input_args);
-    auto shape = InferShape(primitive, input_args);
+    std::vector<OpArgBase *> op_base_inputs;
+    op_base_inputs.reserve(input_args.size());
+
+    (void)std::transform(input_args.begin(), input_args.end(), std::back_inserter(op_base_inputs),
+                         [](const AbstractBasePtr &abs) { return abs.get(); });
+    auto shape = InferShape(primitive, op_base_inputs);
+    auto type = InferType(primitive, op_base_inputs);
     return MakeAbstract(shape, type);
   }
 };
