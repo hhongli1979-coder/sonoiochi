@@ -35,6 +35,7 @@ class Primitive(Primitive_):
     Primitive is the base class of operator primitives in python.
 
     Args:
+
         name (str): Name for the current Primitive.
 
     Examples:
