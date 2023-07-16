@@ -99,7 +99,7 @@ struct ConverterPara {
   ParallelSplitConfig parallel_split_config;
   AscendGeOptionCfg ascendGeOptionCfg;
   std::string device;
-  std::string provider;
+  std::string provider = "";
   CpuOptionCfg cpuOptionCfgParam;
   lite::quant::TransformQuantParam transformQuantParam;
   lite::quant::AscendQuantParam ascendQuantParam;
