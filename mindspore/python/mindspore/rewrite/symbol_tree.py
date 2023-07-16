@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """SymbolTree class define of Rewrite according to forward function of a network."""
+import copy
 import stat
 from typing import Optional, Union, Tuple, Any
 import os
@@ -163,7 +164,7 @@ class SymbolTree(Observer, Observable):
         self._inputs: [Node] = []
         self._ori_cls_name = type(origin_network).__name__
         self._opt_cls_name = ClassNamer.instance().get_name(self._ori_cls_name)
-        self._origin_network = origin_network
+        self._origin_network = copy.deepcopy(origin_network)
         self._module_ast: ast.Module = module_ast
         self._class_ast: Optional[ast.ClassDef] = None
         self._root_ast: Optional[ast.FunctionDef] = None
