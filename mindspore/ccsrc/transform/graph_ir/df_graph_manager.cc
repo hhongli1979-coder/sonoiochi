@@ -237,7 +237,7 @@ void DfGraphManager::AoeGeGraph() {
     }
     AoeUtil::GetInstance().SaveOptimizedGraph(wrapper->id_);
     optimized_graph_names_.insert(graph_name);
-    MS_LOG(DEBUG) << "Optimized Graph " << graph_name << " success";
+    MS_LOG(INFO) << "Optimized Graph " << graph_name << " id :" << wrapper->id_ << " success";
   }
   AoeUtil::GetInstance().RemoveWaitOptimizedGraph(optimized_graph_names_);
   optimized_graph_names_.clear();
