@@ -94,10 +94,28 @@ if(MSLITE_ENABLE_ACL)
 endif()
 
 file(GLOB CXX_API_SRCS
-        ${SRC_DIR}/litert/cxx_api/*.cc
+        ${SRC_DIR}/litert/cxx_api/cell.cc
+        ${SRC_DIR}/litert/cxx_api/converters.cc
+        ${SRC_DIR}/litert/cxx_api/kernel.cc
+        ${SRC_DIR}/litert/cxx_api/serialization.cc
+        ${SRC_DIR}/litert/cxx_api/tensor_utils.cc
+        ${SRC_DIR}/litert/cxx_api/types.cc
         ${SRC_DIR}/litert/cxx_api/model/*.cc
         ${SRC_DIR}/litert/cxx_api/graph/*.cc
-        ${SRC_DIR}/litert/cxx_api/tensor/*.cc)
+        ${SRC_DIR}/litert/cxx_api/tensor/*.cc
+        )
+
+if((NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE) AND (NOT MSLITE_ENABLE_CLOUD_INFERENCE))
+    set(CXX_API_SRCS
+            ${CXX_API_SRCS}
+            ${SRC_DIR}/litert/cxx_api/context.cc
+            )
+else()
+    set(CXX_API_SRCS
+            ${CXX_API_SRCS}
+            ${SRC_DIR}/extendrt/cxx_api/context.cc
+            )
+endif()
 if(MSLITE_ENABLE_PARALLEL_INFERENCE)
     set(CXX_API_SRCS
             ${CXX_API_SRCS}
