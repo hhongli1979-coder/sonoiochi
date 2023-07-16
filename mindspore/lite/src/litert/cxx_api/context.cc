@@ -661,10 +661,12 @@ void AscendDeviceInfo::SetOutputType(enum DataType output_type) {
 }
 
 enum DataType AscendDeviceInfo::GetOutputType() const {
+  MS_LOG(ERROR) << "===========";
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return DataType::kTypeUnknown;
   }
+  MS_LOG(ERROR) << "===========";
   return GetValue<enum DataType>(data_, kModelOptionAscendOutputType);
 }
 

@@ -295,7 +295,9 @@ void AscendDeviceInfo::SetOutputType(enum DataType output_type) {
   SetAnyValue(&data_->params[kModelOptionAscend310OutputType], output_type);
 }
 enum DataType AscendDeviceInfo::GetOutputType() const {
+  MS_LOG(ERROR) << "===========";
   MS_EXCEPTION_IF_NULL(data_);
+  MS_LOG(ERROR) << "==========";
   return GetAnyValueDataType(data_->params, kModelOptionAscend310OutputType);
 }
 
