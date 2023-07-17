@@ -56,14 +56,24 @@ template <class T, typename U = std::remove_cv_t<std::remove_reference_t<T>>>
 static const U &GetValue(const std::shared_ptr<DeviceInfoContext::Data> &data, const std::string &key) {
   static U empty_result;
   if (data == nullptr) {
+    MS_LOG(ERROR) << "data is nullptr.";
     return empty_result;
   }
   auto iter = data->params.find(key);
   if (iter == data->params.end()) {
+    MS_LOG(ERROR) << "not find: " << key;
     return empty_result;
   }
 #ifndef SUPPORT_NNIE
   const std::any &value = iter->second;
+  MS_LOG(ERROR) << "key: " << key;
+  if (!value.has_value()) {
+    return empty_result;
+  }
+  if (value.type() != typeid(U)) {
+    return empty_result;
+  }
+  MS_LOG(ERROR) << "value: " << &value;
   return std::any_cast<const U &>(value);
 #else
   const std::experimental::any &value = iter->second;
@@ -389,17 +399,32 @@ int GPUDeviceInfo::GetGroupSize() const {
 }
 
 void AscendDeviceInfo::SetDeviceID(uint32_t device_id) {
+  MS_LOG(ERROR) << "set device id, data_: " << data_ << ", this: " << this;
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
   }
+  MS_LOG(ERROR) << "data_: " << data_;
+  MS_LOG(ERROR) << "data_->params: " << data_->params;
+  for (auto item : data_->params) {
+    MS_LOG(ERROR) << "has key: " << item.first << ", value: " << &item.second;
+  }
   data_->params[kModelOptionAscendDeviceID] = device_id;
+  for (auto item : data_->params) {
+    MS_LOG(ERROR) << "has key: " << item.first << ", value: " << &item.second;
+  }
 }
 
 uint32_t AscendDeviceInfo::GetDeviceID() const {
+  MS_LOG(ERROR) << "set device id, data_: " << data_ << ", this: " << this;
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return 0;
+  }
+  MS_LOG(ERROR) << "data_: " << data_;
+  MS_LOG(ERROR) << "data_->params: " << data_->params;
+  if (data_->params.find(kModelOptionAscendDeviceID) != data_->params.end()) {
+    MS_LOG(ERROR) << &data_->params[kModelOptionAscendDeviceID];
   }
   return GetValue<uint32_t>(data_, kModelOptionAscendDeviceID);
 }
@@ -586,6 +611,7 @@ std::vector<char> AscendDeviceInfo::GetFusionSwitchConfigPathChar() const {
 }
 
 void AscendDeviceInfo::SetOutputType(enum DataType output_type) {
+  MS_LOG(ERROR) << "===";
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
@@ -599,6 +625,7 @@ void AscendDeviceInfo::SetOutputType(enum DataType output_type) {
 }
 
 enum DataType AscendDeviceInfo::GetOutputType() const {
+  MS_LOG(ERROR) << "===";
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return DataType::kTypeUnknown;

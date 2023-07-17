@@ -16,6 +16,7 @@
 
 #include "tools/converter/adapter/acl/common/acl_types.h"
 #include "mindspore/lite/src/common/log_util.h"
+#include "mindspore/lite/src/extendrt/cxx_api/context.h"
 
 namespace mindspore {
 namespace lite {
@@ -37,6 +38,7 @@ void SetAclModelInitOptions(const lite::acl::AclModelOptionCfg &acl_config,
 void SetAclModelBuildOptions(const lite::acl::AclModelOptionCfg &acl_config,
                              const std::shared_ptr<AscendDeviceInfo> &ascend_info) {
   if (acl_config.output_type != DataType::kInvalidType) {
+    MS_LOG(INFO) << "set output type.";
     ascend_info->SetOutputType(acl_config.output_type);
   }
   if (acl_config.input_shape_map.size() > 0) {
@@ -66,13 +68,21 @@ std::shared_ptr<mindspore::Context> AclModelOptionCfg::AsModelContext(const std:
   auto model_context = std::make_shared<mindspore::Context>();
   MS_CHECK_TRUE_MSG(model_context != nullptr, nullptr, "model_context is nullptr.");
   auto ascend_info = std::make_shared<AscendDeviceInfo>();
+  MS_LOG(ERROR) << "device indo: " << ascend_info;
   MS_CHECK_TRUE_MSG(ascend_info != nullptr, nullptr, "ascend_info is nullptr.");
   ascend_info->SetDeviceID(device_id);
   ascend_info->SetProvider(provider);
   SetAclModelInitOptions(*this, ascend_info);
   SetAclModelBuildOptions(*this, ascend_info);
 
-  model_context->MutableDeviceInfo().emplace_back(ascend_info);
+  auto &device_info = model_context->MutableDeviceInfo();
+  MS_LOG(ERROR) << "device info size: " << device_info.size();
+  if (device_info.size() == 0) {
+    device_info.push_back(ascend_info);
+  } else {
+    return nullptr;
+  }
+  MS_LOG(ERROR) << "device info size: " << device_info.size();
   return model_context;
 }
 }  // namespace acl
