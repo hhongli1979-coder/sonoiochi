@@ -586,13 +586,9 @@ build_lite() {
         package_wheel=on
       fi
       if [[ "${local_lite_platform}" == "x86_64" && "X$CMAKE_TOOLCHAIN_FILE" == "X" ]]; then
-<<<<<<< HEAD
         if [[ "${package_wheel}" == "on" ]]; then
           build_python_wheel_package "x86_64"
         fi
-=======
-        # build_python_wheel_package "x86_64"
->>>>>>> feature_acl_backend_new_infer_acl_run_ok_0711
         if [ "${JAVA_HOME}" ]; then
           echo -e "\e[31mJAVA_HOME=$JAVA_HOME  \e[0m"
           build_lite_jni_and_jar "${CMAKE_ARGS}" "x86_64"
