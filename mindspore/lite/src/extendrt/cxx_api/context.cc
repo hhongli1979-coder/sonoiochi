@@ -53,21 +53,25 @@ constexpr auto kModelOptionAscendRankID = "mindspore.option.ascend.rank_id";
 Context::Context() : data_(std::make_shared<Data>()) {}
 
 template <class T, typename U = std::remove_cv_t<std::remove_reference_t<T>>>
-static const U &GetValue(const std::shared_ptr<DeviceInfoContext::Data> &data, const std::string &key) {
+static U GetValue(const std::shared_ptr<DeviceInfoContext::Data> &data, const std::string &key) {
   static U empty_result;
+  MS_LOG(ERROR) << "data: " << data << "   key :" << key;
   if (data == nullptr) {
+    MS_LOG(ERROR) << "====";
     return empty_result;
   }
   auto iter = data->params.find(key);
   if (iter == data->params.end()) {
+    MS_LOG(ERROR) << "====";
     return empty_result;
   }
 #ifndef SUPPORT_NNIE
   const std::any &value = iter->second;
-  return std::any_cast<const U &>(value);
+  MS_LOG(ERROR) << "value =======";
+  return std::any_cast<U>(value);
 #else
   const std::experimental::any &value = iter->second;
-  return std::experimental::any_cast<const U &>(value);
+  return std::experimental::any_cast<U>(value);
 #endif
 }
 
@@ -595,15 +599,26 @@ void AscendDeviceInfo::SetOutputType(enum DataType output_type) {
     MS_LOG(WARNING) << "Unsupported or invalid output_type, using default type";
     return;
   }
-  data_->params[kModelOptionAscendOutputType] = output_type;
+  MS_LOG(ERROR) << "data_: " << data_;
+  data_->params[kModelOptionAscendOutputType] = mindspore::DataType(output_type);
+  data_->params["test_output_type"] = int(output_type);
 }
 
 enum DataType AscendDeviceInfo::GetOutputType() const {
+  MS_LOG(ERROR) << "===========";
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return DataType::kTypeUnknown;
   }
-  return GetValue<enum DataType>(data_, kModelOptionAscendOutputType);
+  MS_LOG(ERROR) << "===========";
+  MS_LOG(ERROR) << "data_: " << data_;
+  for (auto key : data_->params) {
+    MS_LOG(ERROR) << "key : " << key.first;
+  }
+  auto ret_test = GetValue<int>(data_, "test_output_type");
+  MS_LOG(ERROR) << ret_test;
+  auto ret = GetValue<mindspore::DataType>(data_, kModelOptionAscendOutputType);
+  return ret;
 }
 
 void AscendDeviceInfo::SetBufferOptimizeMode(const std::vector<char> &buffer_optimize_mode) {

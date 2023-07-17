@@ -28,48 +28,72 @@ static const std::map<enum DataType, std::string> kSupportedDtypeOptionMap = {{D
 
 AclModelOptions::AclModelOptions(const std::shared_ptr<Context> &context) {
   if (context == nullptr) {
+    MS_LOG(ERROR) << "context: " << context;
     return;
   }
+  MS_LOG(ERROR) << "context: " << context;
   auto &device_infos = context->MutableDeviceInfo();
   if (device_infos.size() != 1) {
+    MS_LOG(ERROR) << "device_infos: " << device_infos;
     return;
   }
+  MS_LOG(ERROR) << "==== ";
   auto ascend_info = device_infos[0]->Cast<AscendDeviceInfo>();
   if (ascend_info == nullptr) {
+    MS_LOG(ERROR) << "==== " << ascend_info;
     return;
   }
-
+  MS_LOG(ERROR) << "==== " << ascend_info;
   insert_op_cfg_path_ = ascend_info->GetInsertOpConfigPath();
+  MS_LOG(ERROR) << "==== " << ascend_info;
   input_format_ = ascend_info->GetInputFormat();
+  MS_LOG(ERROR) << "==== ";
   input_shape_map_ = ascend_info->GetInputShapeMap();
+  MS_LOG(ERROR) << "==== ";
   auto out_type = ascend_info->GetOutputType();
+  MS_LOG(ERROR) << "==== ";
   auto iter = kSupportedDtypeOptionMap.find(out_type);
+  MS_LOG(ERROR) << "==== ";
   if (out_type == DataType::kTypeUnknown) {
     // do nothing
+    MS_LOG(ERROR) << "==== ";
   } else if (iter == kSupportedDtypeOptionMap.end()) {
     MS_LOG(INFO) << "Unsupported output type " << out_type << ", use FP32 as default.";
   } else {
+    MS_LOG(ERROR) << "==== ";
     output_type_ = iter->second;
   }
+  MS_LOG(ERROR) << "==== ";
   dynamic_batch_size_ = ascend_info->GetDynamicBatchSize();
+  MS_LOG(ERROR) << "==== ";
   dynamic_image_size_ = ascend_info->GetDynamicImageSize();
+  MS_LOG(ERROR) << "==== ";
   precision_mode_ = TransforPrecisionToAcl(ascend_info->GetPrecisionMode());
+  MS_LOG(ERROR) << "==== ";
   op_select_impl_mode_ = ascend_info->GetOpSelectImplMode();
+  MS_LOG(ERROR) << "==== ";
   fusion_switch_cfg_path_ = ascend_info->GetFusionSwitchConfigPath();
+  MS_LOG(ERROR) << "==== ";
   device_id_ = ascend_info->GetDeviceID();
+  MS_LOG(ERROR) << "==== ";
   buffer_optimize_mode_ = ascend_info->GetBufferOptimizeMode();
+  MS_LOG(ERROR) << "==== ";
   if (!ascend_info->GetInputShape().empty()) {
+    MS_LOG(ERROR) << "==== ";
     input_shape_ = ascend_info->GetInputShape();
   }
+  MS_LOG(ERROR) << "==== ";
   const char *soc_name = aclrtGetSocName();
   if (soc_name == nullptr) {
     MS_LOG(WARNING) << "Get soc version failed.";
     return;
   }
+  MS_LOG(ERROR) << "==== ";
   soc_version_ = soc_name;
 }
 
 void AclModelOptions::RenameInput(const std::vector<std::string> &input_names) {
+  MS_LOG(INFO) << "RenameInput.";
   if (input_names.size() != input_shape_map_.size()) {
     MS_LOG(INFO) << "Inputs count not match";
     return;

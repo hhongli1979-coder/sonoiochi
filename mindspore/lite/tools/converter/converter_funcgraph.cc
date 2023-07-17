@@ -361,7 +361,7 @@ STATUS ConverterFuncGraph::RunGeAoeOptimize(const std::shared_ptr<ConverterPara>
     MS_LOG(ERROR) << "Failed to register ge pass plugin";
     return RET_ERROR;
   }
-  auto context = param->aclModelOptionCfgParam.AsModelContext(param->provider);
+  auto context = AsModelContext(param->aclModelOptionCfgParam, param->provider);
   if (context == nullptr) {
     MS_LOG(ERROR) << "Failed to converter ascend options to Model Context";
     return RET_ERROR;
