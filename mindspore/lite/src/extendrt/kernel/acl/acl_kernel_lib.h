@@ -21,6 +21,7 @@
 #include <memory>
 #include <string>
 #include "src/extendrt/kernel/kernel_lib.h"
+#include "src/extendrt/kernel/kernel_spec_infos.h"
 
 using mindspore::infer::abstract::Tensor;
 
