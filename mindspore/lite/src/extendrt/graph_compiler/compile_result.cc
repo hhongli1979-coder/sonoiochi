@@ -79,6 +79,10 @@ CompileNode *CompileNode::Create(CNodePtr cnode) {
   }
   auto primitive = GetValueNode<std::shared_ptr<Primitive>>(cnode->input(0));
   if (primitive == nullptr) {
+    if (cnode->input(0)->isa<CNode>()) {
+      // input0 is Cnode is a call node
+      primitive = std::make_shared<Primitive>(kNameCustom);
+    }
     MS_LOG(ERROR) << "Node has no primitive, first input of cnode(" << cnode->fullname_with_scope()
                   << ") is : " << cnode->input(0);
     return nullptr;
