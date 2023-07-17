@@ -101,7 +101,7 @@ void GenerateDistributionParallel(size_t size, T *output, Args... args) {
   std::random_device rd;
   const std::uint64_t seed = rd();
 
-  // 1. Compute total thread number need to parallelly generate distribution and the size of new numbers that each
+  // 1. Compute total thread number need to parallel generate distribution and the size of new numbers that each
   // thread need to generate.
   // Once calculation of the normal distribution may produce two random values, so each thread should be responsible for
   // producing an even number of random numbers, except for the last thread.
@@ -218,6 +218,7 @@ void EmbeddingCachePrefetchActor::IncreaseGraphStep(const std::string &channel_n
         !error_info_.empty() ? error_info_ : "Embedding cache prefetch actor is finalized abnormally.";
       MS_LOG(EXCEPTION) << error_info;
     }
+    host_cache_initialized_ = distributed::EmbeddingCacheTableManager::GetInstance().WaitForWarmUpHostCacheComplete();
     MS_LOG(INFO) << "Graph running waiting embedding table init end.";
   }
   graph_step_++;
@@ -282,11 +283,7 @@ bool EmbeddingCachePrefetchActor::PrefetchCache() {
   }
   auto batch_ids = reinterpret_cast<int *>(data);
   auto batch_ids_num = data_size / sizeof(int);
-  auto ret = memset_s(&statistics_info_, sizeof(statistics_info_), 0, sizeof(statistics_info_));
-  if (ret != EOK) {
-    MS_LOG(ERROR) << "Memset for cache statistics info failed, errno[" << ret << "]";
-    return false;
-  }
+  std::memset(&statistics_info_, 0, sizeof(statistics_info_));
 
   // 2. Count cache miss ids.
   RETURN_IF_FALSE_WITH_LOG(emb_ops_->CountCacheMissIds(batch_ids, batch_ids_num, data_step_, graph_running_step_,
@@ -379,19 +376,9 @@ void EmbeddingCachePrefetchActor::LookupEmbeddingTable(size_t indices_num, size_
     int index = indices_addr[i];
     if (index >= 0 && index < SizeToInt(first_dim_size)) {
       size_t pos = IntToSize(index) * embedding_size;
-      auto ret = memcpy_s(output_addr, (indices_num - i) * lens, input_addr + pos, lens);
-      if (ret != EOK) {
-        MS_LOG(ERROR) << "Memcpy failed, errno[" << ret << "]";
-        running_ = false;
-        return;
-      }
+      std::memcpy(output_addr, input_addr + pos, lens);
     } else {
-      auto ret = memset_s(output_addr, (indices_num - i) * lens, 0, lens);
-      if (ret != EOK) {
-        MS_LOG(ERROR) << "Memset failed, errno[" << ret << "]";
-        running_ = false;
-        return;
-      }
+      std::memset(output_addr, 0, lens);
     }
     output_addr += embedding_size;
   }
@@ -503,17 +490,10 @@ bool EmbeddingCachePrefetchActor::InsertLocalHostCache(size_t embedding_size, si
                                   const int *insert_indices, const float *insert_data, float *hash_table_addr) {
     auto type_size = sizeof(float);
     size_t copy_len = embedding_size * type_size;
-    size_t dest_len = copy_len;
     for (size_t i = 0; i < insert_indices_size; ++i) {
       int index = insert_indices[i];
       if (index >= 0 && index < SizeToInt(first_dim_size)) {
-        auto ret =
-          memcpy_s(hash_table_addr + index * embedding_size, dest_len, insert_data + i * embedding_size, copy_len);
-        if (ret != EOK) {
-          MS_LOG(ERROR) << "Memcpy failed, errno[" << ret << "]";
-          running_ = false;
-          return;
-        }
+        std::memcpy(hash_table_addr + index * embedding_size, insert_data + i * embedding_size, copy_len);
       }
     }
   };
@@ -623,16 +603,11 @@ bool EmbeddingCachePrefetchActor::PullEembeddingsFromRemote(int32_t param_key, c
   return true;
 }
 
-bool EmbeddingCachePrefetchActor::PushEmbeddingsToRemote(int32_t param_key, const int *ids, size_t ids_num,
-                                                         const float *embeddings, size_t embeddings_len) {
-  MS_ERROR_IF_NULL(ids);
-  MS_ERROR_IF_NULL(embeddings);
-
-  if (ids_num == 0) {
-    MS_LOG(WARNING) << "The ids number is 0";
-    return true;
-  }
-
+bool EmbeddingCachePrefetchActor::DoPushEmbeddingsToRemote(int32_t param_key, const int *ids, size_t ids_num,
+                                                           const float *embeddings, size_t embeddings_len) {
+  MS_LOG(INFO) << "Enter DoPushEmbeddingsToRemote - param_key : " << param_key << ", ids : " << ids
+               << ", ids_num : " << ids_num << ", embeddings : " << embeddings
+               << ", embeddings_len : " << embeddings_len << ".";
   std::vector<std::vector<int>> slice_ids_list(server_num_);
   std::vector<std::vector<float>> slice_embeddings_list(server_num_);
   // 1. Partition ids end embeddings by remote embedding slice bound.
@@ -654,7 +629,46 @@ bool EmbeddingCachePrefetchActor::PushEmbeddingsToRemote(int32_t param_key, cons
                    slice_ids.size() * sizeof(int), slice_embeddings.data(), slice_embeddings.size() * sizeof(float)),
       "Send ids and embeddings to server failed.");
   }
+  MS_LOG(INFO) << "Exit DoPushEmbeddingsToRemote.";
+  return true;
+}
 
+bool EmbeddingCachePrefetchActor::PushEmbeddingsToRemote(int32_t param_key, const int *ids, size_t ids_num,
+                                                         const float *embeddings, size_t embeddings_len) {
+  MS_ERROR_IF_NULL(ids);
+  MS_ERROR_IF_NULL(embeddings);
+
+  if (ids_num == 0) {
+    MS_LOG(WARNING) << "The ids number is 0";
+    return true;
+  }
+
+  const auto ids_boundary = ids + ids_num;
+  const auto embeddings_boundary = embeddings + embeddings_len / sizeof(float);
+
+  MS_LOG(INFO) << "Enter PushEmbeddingsToRemote - param_key : " << param_key << ", ids : " << ids
+               << ", ids_num : " << ids_num << ", embeddings : " << embeddings
+               << ", embeddings_len : " << embeddings_len << ", ids_boundary : " << ids_boundary
+               << ", embeddings_boundary : " << embeddings_boundary << ".";
+
+  const size_t embeddings_num = embeddings_len / sizeof(float);
+  const size_t embeddings_dim = embeddings_num / ids_num;
+  const size_t batch_num = 1 << 20;
+  size_t batch_size = ids_num / batch_num;
+  size_t batch_remainder = ids_num % batch_num;
+  if (batch_remainder != 0) {
+    batch_size++;
+  }
+  for (size_t count = 0; count != batch_size; count++) {
+    auto batch_ids = ids + batch_num * count;
+    size_t batch_ids_num = (count != batch_size - 1) ? batch_num : batch_remainder;
+    auto batch_embeddings = embeddings + batch_num * count * embeddings_dim;
+    size_t batch_embeddings_len = batch_ids_num * embeddings_dim * sizeof(float);
+    MS_LOG(INFO) << "batch_ids_num : " << batch_ids_num << ", embeddings_dim << : " << embeddings_dim
+                 << ", batch_embeddings_len : " << batch_embeddings_len;
+    DoPushEmbeddingsToRemote(param_key, batch_ids, batch_ids_num, batch_embeddings, batch_embeddings_len);
+  }
+  MS_LOG(INFO) << "Exit PushEmbeddingsToRemote.";
   return true;
 }
 
@@ -668,11 +682,7 @@ bool EmbeddingCachePrefetchActor::PartitionIds(const int *ids, size_t ids_num,
   if (partition_num == 1) {
     std::vector<int> &slice_ids = slice_ids_list->front();
     slice_ids.resize(ids_num);
-    auto ret = memcpy_s(slice_ids.data(), slice_ids.size() * sizeof(int), ids, ids_num * sizeof(int));
-    if (ret != EOK) {
-      MS_LOG(ERROR) << "Memcpy failed, errno[" << ret << "]";
-      return false;
-    }
+    std::memcpy(slice_ids.data(), ids, ids_num * sizeof(int));
     return true;
   }
 
@@ -712,16 +722,8 @@ bool EmbeddingCachePrefetchActor::PartitionIdsAndEmbeddings(const int *ids, size
     std::vector<float> &slice_embeddings = slice_embeddings_list->front();
     slice_ids.resize(ids_num);
     slice_embeddings.resize(embeddings_len / sizeof(float));
-    auto ret = memcpy_s(slice_ids.data(), slice_ids.size() * sizeof(int), ids, ids_num * sizeof(int));
-    if (ret != EOK) {
-      MS_LOG(ERROR) << "Memcpy failed, errno[" << ret << "]";
-      return false;
-    }
-    ret = memcpy_s(slice_embeddings.data(), slice_embeddings.size() * sizeof(float), embeddings, embeddings_len);
-    if (ret != EOK) {
-      MS_LOG(ERROR) << "Memcpy failed, errno[" << ret << "]";
-      return false;
-    }
+    std::memcpy(slice_ids.data(), ids, ids_num * sizeof(int));
+    std::memcpy(slice_embeddings.data(), embeddings, embeddings_len);
     return true;
   }
 
@@ -749,6 +751,7 @@ bool EmbeddingCachePrefetchActor::SendToRemote(const std::string &cache_operatio
                                                size_t server_rank_id, size_t embedding_dim, const void *keys,
                                                size_t keys_len, const void *values, size_t values_len,
                                                bool finalize_remote, bool sync) {
+  MS_LOG(INFO) << "Enter SendToRemote - keys_len : " << keys_len << ", values_len : " << values_len;
   MS_ERROR_IF_NULL(keys);
   // Find sender corresponding to cache operation and parameter key.
   auto iter = rpc_operators_.find(cache_operation);
@@ -789,6 +792,7 @@ bool EmbeddingCachePrefetchActor::SendToRemote(const std::string &cache_operatio
                               std::make_shared<Address>(&service_id, sizeof(int32_t))};
 
   // Send data.
+  MS_LOG(INFO) << "send data";
   return sender->Send(shapes, data_types, data_list, finalize_remote, sync);
 }
 
@@ -853,11 +857,7 @@ bool EmbeddingCachePrefetchActor::RetrieveEmbeddings(
       continue;
     }
 
-    auto ret = memcpy_s(outputs_data + offset, dst_size, iter->second, src_size);
-    if (ret != 0) {
-      MS_LOG(ERROR) << "Memcpy failed, errno[" << ret << "]";
-      return false;
-    }
+    std::memcpy(outputs_data + offset, iter->second, src_size);
     offset += embedding_dim;
   }
   return true;
@@ -1173,7 +1173,6 @@ std::unique_ptr<MessageBase> Sender::BuildRpcMessage(const std::vector<ShapeVect
   message->data = rpc_data;
   message->size = data_size;
 
-  errno_t ret;
   size_t offset = 0;
   for (size_t i = 0; i < data_list.size(); i++) {
     const ShapeVector &shape = shapes[i];
@@ -1188,45 +1187,31 @@ std::unique_ptr<MessageBase> Sender::BuildRpcMessage(const std::vector<ShapeVect
     // Message format:
     // |RPC_DYNAMIC_SHAPE_DATA | dynamic shape PB data size |---dynamic shape PB data----|---real data----|
     // 1. The dynamic shape header.
-    if ((ret = memcpy_s(rpc_data + offset, strlen(kRpcDynamicShapeData), kRpcDynamicShapeData,
-                        strlen(kRpcDynamicShapeData))) != EOK) {
-      MS_LOG(EXCEPTION) << "Failed to memcpy_s for kRpcDynamicShapeData, errno[" << ret << "].";
-    }
+    std::memcpy(rpc_data + offset, kRpcDynamicShapeData, strlen(kRpcDynamicShapeData));
     offset += strlen(kRpcDynamicShapeData);
 
     // 2. The size of the protobuf DynamicShapeMessage.
     size_t ds_pb_msg_size = ds_pb_msg_str.size();
-    if ((ret = memcpy_s(rpc_data + offset, sizeof(ds_pb_msg_size), &ds_pb_msg_size, sizeof(ds_pb_msg_size))) != EOK) {
-      MS_LOG(EXCEPTION) << "Failed to memcpy_s for pb message size, errno[" << ret << "].";
-    }
+    std::memcpy(rpc_data + offset, &ds_pb_msg_size, sizeof(ds_pb_msg_size));
     offset += sizeof(ds_pb_msg_size);
 
     // 3. Protobuf DynamicShapeMessage.
-    if ((ret = memcpy_s(rpc_data + offset, ds_pb_msg_str.size(), ds_pb_msg_str.c_str(), ds_pb_msg_str.size())) != EOK) {
-      MS_LOG(EXCEPTION) << "Failed to memcpy_s for pb message, errno[" << ret << "].";
-    }
+    std::memcpy(rpc_data + offset, ds_pb_msg_str.c_str(), ds_pb_msg_str.size());
     offset += ds_pb_msg_str.size();
 
     // 4. The real data buffer need to be sent.
     MS_EXCEPTION_IF_NULL(data);
-    if ((ret = memcpy_s(rpc_data + offset, data->size, data->addr, data->size)) != EOK) {
-      MS_LOG(EXCEPTION) << "Failed to memcpy_s for real data, errno[" << ret << "].";
-    }
+    std::memcpy(rpc_data + offset, data->addr, data->size);
     offset += data->size;
   }
 
   // 5. Finalize remote command.
   if (finalize_remote) {
     size_t header_len = strlen(distributed::kFinalizeMuxRecvActor);
-    if ((ret = memcpy_s(rpc_data + offset, header_len, distributed::kFinalizeMuxRecvActor, header_len)) != EOK) {
-      MS_LOG(EXCEPTION) << "Failed to memcpy_s for kFinalizeMuxRecvActor, errno[" << ret << "].";
-    }
+    std::memcpy(rpc_data + offset, distributed::kFinalizeMuxRecvActor, header_len);
     offset += header_len;
 
-    if ((ret = memcpy_s(rpc_data + offset, sizeof(finalize_remote), &finalize_remote, sizeof(finalize_remote))) !=
-        EOK) {
-      MS_LOG(EXCEPTION) << "Failed to memcpy_s for finalize_remote, errno[" << ret << "].";
-    }
+    std::memcpy(rpc_data + offset, &finalize_remote, sizeof(finalize_remote));
   }
 
   return message;
@@ -1399,10 +1384,7 @@ MessageBase *Receiver::HandleMessage(MessageBase *const msg) {
   received_buffer_->resize(real_data.second);
   MS_EXCEPTION_IF_NULL(real_data.first);
 
-  int ret = memcpy_s(received_buffer_->data(), received_buffer_->size(), real_data.first, real_data.second);
-  if (ret != 0) {
-    MS_LOG(EXCEPTION) << "Memcpy for received data failed, errno[" << ret << "]";
-  }
+  std::memcpy(received_buffer_->data(), real_data.first, real_data.second);
 
   received_msg_ = true;
   received_msg_cv_.notify_one();

@@ -59,6 +59,7 @@ from mindspore.parallel._tensor import _reshape_param_data, _reshape_param_data_
 from mindspore.parallel._utils import _infer_rank_list, _remove_repeated_slices, _is_in_auto_parallel_mode
 from mindspore.parallel._parallel_serialization import _convert_to_list, _convert_to_layout, _build_searched_strategy, \
     _restore_group_info_list
+from mindspore.parallel._ps_context import __set_checkpoint_load_status, __store_warm_up_ptr_by_tensor, __store_warm_up_ptr_by_tensor_list
 from mindspore.train._utils import read_proto
 from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file, dynamic_obfuscate_mindir, \
     split_mindir
@@ -427,7 +428,12 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                 continue
             if choice_func is not None and not choice_func(param.name):
                 continue
-            param_dict[param.name] = param
+            # Add suffix for cache_enabled parameter, and then parameter can carry key info,
+            # notice that suffix needs be removed when loading into net.
+            if param.cache_enable:
+                param_dict[param.name + ".__param_key__" + str(param.key)] = param
+            else:
+                param_dict[param.name] = param
         param_list = []
         if append_dict and "random_op" in append_dict:
             phase = 'train' + '.' + str(save_obj.create_time) + '.' + str(id(save_obj)) + '.' + save_obj.arguments_key
@@ -950,6 +956,37 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
         - `Saving and Loading the Model - Saving and Loading the Model Weight
           <https://mindspore.cn/tutorials/en/master/beginner/save_load.html#saving-and-loading-the-model-weight>`_
     """
+    parameter_dict = _load_checkpoint(ckpt_file_name, net, strict_load, filter_prefix, dec_key, dec_mode,
+                                      specify_prefix, choice_func)
+    ms_role = os.getenv("MS_ROLE")
+    is_worker = ms_role == "MS_WORKER"
+    if is_worker:
+        _warm_up_host_cache(parameter_dict, net)
+
+    ret = {}
+    warm_up_items = {}
+    for param_name, value in parameter_dict.items():
+        pos = param_name.find(".__param_key__")
+        if  pos != -1:
+            origin_param_name = param_name[:pos]
+            if is_worker:
+                warm_up_items[origin_param_name] = value
+            else:
+                ret[origin_param_name] = value
+        else:
+            ret[param_name] = value
+    if net is not None:
+        load_param_into_net(net, ret, strict_load)
+
+    if is_worker:
+        ret.update(warm_up_items)
+    __set_checkpoint_load_status(True)
+    return ret
+
+
+def _load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None,
+                     dec_key=None, dec_mode="AES-GCM", specify_prefix=None, choice_func=None):
+    """Load checkpoint info from a specified file without processing."""
     ckpt_file_name = _check_ckpt_file_name(ckpt_file_name)
     specify_prefix = _check_prefix(specify_prefix)
     filter_prefix = _check_prefix(filter_prefix)
@@ -979,8 +1016,7 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
                     choice_func is not None and not choice_func(element.tag):
                 continue
             if element.tensor.ByteSize() == 0:
-                _load_map_parameter(checkpoint_list, element, element_id,
-                                    map_data_list, map_shape_list, parameter_dict)
+                _load_map_parameter(checkpoint_list, element, element_id, map_data_list, map_shape_list, parameter_dict)
                 if element.tag in parameter_dict:
                     map_data_list = [[], [], []]
                     map_shape_list = [0, 0, 0]
@@ -1023,10 +1059,6 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
     if not parameter_dict:
         raise ValueError(f"The loaded parameter dict is empty after filter or specify, please check whether "
                          f"'filter_prefix' or 'specify_prefix' are set correctly.")
-
-    if net is not None:
-        load_param_into_net(net, parameter_dict, strict_load)
-
     return parameter_dict
 
 
@@ -1061,7 +1093,7 @@ def _load_map_parameter(checkpoint_list, element, element_id, map_data_list,
 
 
 def _check_ckpt_file_name(ckpt_file_name):
-    """Check function load_checkpoint's cket_file_name."""
+    """Check function load_checkpoint's ckpt_file_name."""
     if not isinstance(ckpt_file_name, str):
         raise TypeError("For 'load_checkpoint', the argument 'ckpt_file_name' must be string, "
                         "but got {}.".format(type(ckpt_file_name)))
@@ -1208,6 +1240,9 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
             if isinstance(param, MapParameter):
                 param.import_data(parameter_dict[param.name])
                 continue
+            # Add has attr protection when load server checkpoint file on worker
+            if not hasattr(parameter_dict[param.name], "data"):
+                continue
             new_param = copy.deepcopy(parameter_dict[param.name])
             _update_param(param, new_param, strict_load)
             ckpt_not_load.remove(param.name)
@@ -1230,6 +1265,51 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
         for param_name in param_not_load:
             logger.warning("{} is not loaded.".format(param_name))
     return param_not_load, ckpt_not_load
+
+
+def _warm_up_host_cache(parameter_dict, net):
+    net.init_parameters_data()
+    net_dict = {}
+    for name, value in net.parameters_and_names():
+        logger.info("net name : %s", name)
+        net_dict[name] = value
+
+    for param_name, value in parameter_dict.items():
+        logger.info("traverse parameter_dict name : %s, value : %s", param_name, value)
+        pos = param_name.find(".__param_key__")
+        if pos != -1:
+            net_param_name = param_name[:pos]
+            net_value = None
+            if net_param_name not in net_dict:
+                logger.warning("net param name : %s is not in net", net_param_name)
+            else:
+                net_value = net_dict[net_param_name]
+            pos += len(".__param_key__")
+            param_key = int(param_name[pos:])
+            value_is_map_parameter = isinstance(value, list) and len(value) == 3
+            if value_is_map_parameter and (net_value is None or isinstance(net_value, Parameter)):
+                key_tensor = Tensor.from_numpy(value[0])
+                value_tensor = Tensor.from_numpy(value[1])
+                status_tensor = Tensor.from_numpy(value[2])
+                logger.debug("Key_tensor %s, value_tensor %s, status_tensor %s.", key_tensor.shape, value_tensor.shape,
+                            status_tensor.shape)
+                _store_warm_up_ptr_by_tensor_list(param_key, key_tensor, value_tensor, status_tensor)
+            elif not isinstance(value, list) and isinstance(net_value, Parameter):
+                value_tensor = value
+                _store_warm_up_ptr_by_tensor(param_key, value_tensor)
+            else:
+                logger.warning("Unknown matches : parameter value %s and net_value %s", type(value), type(net_value))
+
+
+def _store_warm_up_ptr_by_tensor(param_key, tensor):
+    logger.debug("Store warm up tensor, key : %s, tensor %s.", param_key, tensor)
+    __store_warm_up_ptr_by_tensor(param_key, tensor)
+
+
+def _store_warm_up_ptr_by_tensor_list(param_key, key_tensor, value_tensor, status_tensor):
+    logger.debug("Store warm up tensor list, key : %s, key_tensor %s, value_tensor %s, status_tensor %s.", param_key,
+                 key_tensor, value_tensor, status_tensor)
+    __store_warm_up_ptr_by_tensor_list(param_key, key_tensor, value_tensor, status_tensor)
 
 
 def _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_load):
@@ -1644,7 +1724,7 @@ def _split_save(net_dict, model, file_name, is_encrypt, **kwargs):
     index = 0
     external_local = os.path.join(file_prefix + "_variables", "data_" + str(index))
     data_file_name = os.path.join(dirname, external_local)
-    f, parameter_size, offset = _get_data_file(is_encrypt, kwargs, data_file_name)
+    f, parameter_size, offset = _get_data_file(is_encrypt, kwargsa, data_file_name)
     try:
         for param_proto in model.graph.parameter:
             name = param_proto.name[param_proto.name.find(":") + 1:]

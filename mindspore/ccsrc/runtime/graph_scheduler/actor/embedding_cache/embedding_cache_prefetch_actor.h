@@ -118,6 +118,10 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   bool LookupLocalHostCache(size_t embedding_size, size_t indices_num, const float *hash_table_addr,
                             const int *indices_addr, float *output_addr);
 
+  void set_host_cache_initialized(bool host_cache_initialized) { host_cache_initialized_ = host_cache_initialized; }
+
+  bool host_cache_initialized() { return host_cache_initialized_; }
+
  private:
   // Perform Local and Device Cache hit/miss analysis and prefetch cache for missing embeddings.
   bool PrefetchCache();
@@ -141,6 +145,8 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   bool PullEembeddingsFromRemote(int32_t param_key, const int *ids, size_t ids_num, std::vector<float> *outputs);
   // Push the local embedding cache that requires evict to the remote.
   bool PushEmbeddingsToRemote(int32_t param_key, const int *ids, size_t ids_num, const float *embeddings,
+                              size_t embeddings_len);
+  bool DoPushEmbeddingsToRemote(int32_t param_key, const int *ids, size_t ids_num, const float *embeddings,
                               size_t embeddings_len);
 
   // In a multi-server scenario, the embeddings need to be segmented, and each server saves the embeddings of
@@ -269,6 +275,9 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   size_t graph_running_step_{0};
   // The current global step of cache prefetching operation.
   size_t data_step_{0};
+
+  // Status of host cache warm up.
+  bool host_cache_initialized_{false};
 
   // Dataset channel name, used in dataset switching scenarios.
   std::string channel_name_{""};
