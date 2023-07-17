@@ -1401,7 +1401,7 @@ class BatchNorm(PrimitiveWithInfer):
 
 class Conv2D(Primitive):
     r"""
-    2D convolution layer.
+   2D convolution layer.
 
     Applies a 2D convolution over an input tensor which is typically of shape :math:`(N, C_{in}, H_{in}, W_{in})`,
     where :math:`N` is batch size, :math:`C` is channel number, :math:`H` is feature height, :math:`W` is feature width.
@@ -1415,7 +1415,7 @@ class Conv2D(Primitive):
 
     where :math:`bias` is the output channel bias, :math:`ccor` is
     the `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_,
-    , :math:`weight` is the convolutional kernel and :math:`X` represents the input feature map.
+    , :math:`weight` is the convolutional filter(a bunch of kernels) and :math:`X` represents the input feature map.
 
     Here are the indices' meanings:
     - :math:`i` corresponds to the batch number, ranging from 0 to N-1, where N is the batch size of the input.
@@ -1424,17 +1424,17 @@ class Conv2D(Primitive):
       output channels, which is also equal to the number of filters.
 
     - :math:`k` corresponds to the input channel, ranging from 0 to C_{in}-1, where C_{in} is the number of
-      input channels, which is also equal to the number of channels in the convolutional kernel.
+      input channels, which is also equal to the number of channels in the convolutional filters.
 
     Therefore, in the above formula, :math:`{bias}(C_{out_j})` represents the bias of the :math:`j`-th
     output channel, :math:`{weight}(C_{out_j}, k)` represents the slice of the :math:`j`-th convolutional
-    kernel in the :math:`k`-th input channel, and :math:`{X}(N_i, k)` represents the slice of the :math:`k`-th input
+    filter in the :math:`k`-th input channel, and :math:`{X}(N_i, k)` represents the slice of the :math:`k`-th input
     channel in the :math:`i`-th batch of the input feature map.
 
     The shape of the convolutional kernel is given by :math:`(kernel_size[0], kernel_size[1])`,
     where :math:`kernel_size[0]` and :math:`kernel_size[1]` are the height and width of the kernel, respectively.
-    If we consider the input and output channels as well as the `group` parameter, the complete shape
-    of the kernel will be :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})`,
+    If we consider the input and output channels as well as the `group` parameter, the complete kernel shape
+    (which is filter) will be :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})`,
     where `group` is the number of groups dividing `x`'s input channel when applying group convolution.
 
     For more details about convolution layer, please refer to `Gradient Based Learning Applied to Document Recognition
@@ -1446,7 +1446,7 @@ class Conv2D(Primitive):
 
     Args:
         out_channel (int): Specifies output channel :math:`C_{out}`.
-        kernel_size (Union[int, tuple[int]]): Specifies the height and width of the 2D convolution kernel(aka. filter).
+        kernel_size (Union[int, tuple[int]]): Specifies the height and width of the 2D convolution kernel.
             It can be a single int or a tuple of 2 integers. A single int means the value is for both the height
             and the width. A tuple of 2 ints means the first value is for the height and the other is for the width.
         mode (int, optional): Modes for different convolutions. The value is currently not used. Default: ``1`` .
@@ -1487,12 +1487,14 @@ class Conv2D(Primitive):
             Default: ``"NCHW"`` .
 
     Inputs:
-        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
-        - **weight** (Tensor) - Set size of kernel is :math:`(\text{kernel_size[0]}, \text{kernel_size[1]})`,
-          then the shape is :math:`(C_{out}, C_{in}, \text{kernel_size[0]}, \text{kernel_size[1]})`.
+        - **x** (Tensor) - Input tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})` or :math:`(N, H_{in}, W_{in}, C_{in}, )`
+          depending on `data_format` .
+        - **weight** (Tensor) - The convolutional filter, it should has shape
+          :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})` 。
 
     Outputs:
-        Tensor, the value that applied 2D convolution. The shape is :math:`(N, C_{out}, H_{out}, W_{out})`.
+        Tensor, the value that applied 2D convolution. The shape is :math:`(N, C_{out}, H_{out}, W_{out})`
+        or :math:`(N, H_{out}, W_{out}, C_{out}, )`.
 
     Raises:
         TypeError: If `kernel_size`, `stride`, `pad` or `dilation` is neither an int nor a tuple.
