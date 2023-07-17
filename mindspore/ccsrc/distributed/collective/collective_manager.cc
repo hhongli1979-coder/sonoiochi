@@ -22,6 +22,7 @@
 #include <functional>
 #include <csignal>
 #include <memory>
+#include <map>
 #include "utils/ms_context.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "distributed/persistent/storage/json_utils.h"
@@ -139,6 +140,68 @@ bool CheckUniqueIDLatest(const std::string &group_name, size_t root_info_size, c
   persistent_json->Insert(unique_id_key, new_unique_id_integer_seq);
   return true;
 }
+
+class MockCollective {
+ private:
+  MockCollective() {
+    global_rank_size_ = atoi(common::GetEnv("RANK_SIZE").c_str());
+    global_rank_id_ = atoi(common::GetEnv("RANK_ID").c_str());
+  }
+  ~MockCollective() = default;
+
+ public:
+  static MockCollective &GetInstance() {
+    static MockCollective instance{};
+    return instance;
+  }
+
+  bool CreateCommunicationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks) {
+    groups_[group_name] = group_ranks;
+    return true;
+  }
+
+  bool DestroyCommunicationGroup(const std::string &group_name) { return true; }
+
+  uint32_t GetRankId(const std::string &group_name) {
+    auto iter = groups_.find(group_name);
+    if (iter != groups_.end()) {
+      auto &ranks = iter->second;
+      for (size_t i = 0; i < ranks.size(); ++i) {
+        if (ranks[i] == global_rank_id_) {
+          return i;
+        }
+      }
+    }
+    return global_rank_id_;
+  }
+
+  uint32_t GetGroupSize(const std::string &group_name) {
+    auto iter = groups_.find(group_name);
+    if (iter != groups_.end()) {
+      return iter->second.size();
+    }
+    return global_rank_size_;
+  }
+
+  uint32_t GetLocalRankId(const std::string &group_name) { return global_rank_id_; }
+
+  uint32_t GetLocalGroupSize(const std::string &group_name) { return global_rank_size_; }
+
+  uint32_t GetWorldRankFromGroupRank(const std::string &group_name, uint32_t local_rank) {
+    MS_LOG(ERROR) << "Get world rank from graph rank " << group_name << " v " << local_rank;
+    return global_rank_id_;
+  }
+
+  uint32_t GetGroupRankFromWorldRank(uint32_t global_rank, const std::string &group_name) {
+    MS_LOG(ERROR) << "Get local rank from global rank " << group_name << " v " << global_rank;
+    return global_rank_id_ % 8;
+  }
+
+ private:
+  std::map<std::string, std::vector<uint32_t>> groups_;
+  size_t global_rank_size_{1};
+  size_t global_rank_id_{0};
+};
 }  // namespace
 
 bool CollectiveManager::Initialize() {
@@ -223,6 +286,9 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
                     << ". This may cause some exception when initializing the group.";
   }
 
+  if (!common::GetEnv(kCompileLevel).empty()) {
+    return MockCollective::GetInstance().CreateCommunicationGroup(group_name, group_ranks);
+  }
   MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
   if (!need_host_collective_) {
     RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->CreateDeviceCommunicationGroup(group_name, group_ranks),
@@ -289,6 +355,9 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
 }
 
 bool CollectiveManager::DestroyCommunicationGroup(const std::string &group_name) {
+  if (!common::GetEnv(kCompileLevel).empty()) {
+    return MockCollective::GetInstance().DestroyCommunicationGroup(group_name);
+  }
   MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
   if (!need_host_collective_) {
     RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->DestroyDeviceCommunicationGroup(group_name),
@@ -304,36 +373,54 @@ bool CollectiveManager::DestroyCommunicationGroup(const std::string &group_name)
 }
 
 uint32_t CollectiveManager::GetRankId(const std::string &group_name) {
+  if (!common::GetEnv(kCompileLevel).empty()) {
+    return MockCollective::GetInstance().GetRankId(group_name);
+  }
   BY_PASS_SCHED_RANK_ID;
   MS_EXCEPTION_IF_NULL(comm_lib_instance_);
   return comm_lib_instance_->GetRankId(group_name);
 }
 
 uint32_t CollectiveManager::GetGroupSize(const std::string &group_name) {
+  if (!common::GetEnv(kCompileLevel).empty()) {
+    return MockCollective::GetInstance().GetGroupSize(group_name);
+  }
   BY_PASS_SCHED_RANK_SIZE;
   MS_EXCEPTION_IF_NULL(comm_lib_instance_);
   return comm_lib_instance_->GetGroupSize(group_name);
 }
 
 uint32_t CollectiveManager::GetLocalRankId(const std::string &group_name) {
+  if (!common::GetEnv(kCompileLevel).empty()) {
+    return MockCollective::GetInstance().GetLocalRankId(group_name);
+  }
   BY_PASS_SCHED_RANK_ID;
   MS_EXCEPTION_IF_NULL(comm_lib_instance_);
   return comm_lib_instance_->GetLocalRankId(group_name);
 }
 
 uint32_t CollectiveManager::GetLocalGroupSize(const std::string &group_name) {
+  if (!common::GetEnv(kCompileLevel).empty()) {
+    return MockCollective::GetInstance().GetLocalGroupSize(group_name);
+  }
   BY_PASS_SCHED_RANK_SIZE;
   MS_EXCEPTION_IF_NULL(comm_lib_instance_);
   return comm_lib_instance_->GetLocalGroupSize(group_name);
 }
 
 uint32_t CollectiveManager::GetWorldRankFromGroupRank(const std::string &group_name, uint32_t local_rank) {
+  if (!common::GetEnv(kCompileLevel).empty()) {
+    return MockCollective::GetInstance().GetWorldRankFromGroupRank(group_name, local_rank);
+  }
   BY_PASS_SCHED_RANK_ID;
   MS_EXCEPTION_IF_NULL(comm_lib_instance_);
   return comm_lib_instance_->GetWorldRankFromGroupRank(group_name, local_rank);
 }
 
 uint32_t CollectiveManager::GetGroupRankFromWorldRank(uint32_t global_rank, const std::string &group_name) {
+  if (!common::GetEnv(kCompileLevel).empty()) {
+    return MockCollective::GetInstance().GetGroupRankFromWorldRank(global_rank, group_name);
+  }
   BY_PASS_SCHED_RANK_ID;
   MS_EXCEPTION_IF_NULL(comm_lib_instance_);
   return comm_lib_instance_->GetGroupRankFromWorldRank(global_rank, group_name);
