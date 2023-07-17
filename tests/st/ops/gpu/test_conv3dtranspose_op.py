@@ -91,6 +91,11 @@ def test_conv3dtranspose_dshape_2():
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_conv3d_transpose():
+    """
+    Feature: Test conv3dtranspose op.
+    Description: Test conv3dtranspose op.
+    Expectation: Success.
+    """
     x = Tensor(np.arange(1 * 2 * 3 * 3 * 3).reshape(1, 2, 3, 3, 3).astype(np.float32))
     w = Tensor(np.ones((2, 2, 2, 2, 2)).astype(np.float32))
     expect = np.array([[[[[320., 336.],
