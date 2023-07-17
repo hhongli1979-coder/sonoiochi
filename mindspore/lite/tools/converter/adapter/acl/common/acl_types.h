@@ -30,31 +30,31 @@ namespace acl {
 struct AclModelOptionCfg {
   bool offline;
   int32_t device_id = 0;
-  DataType output_type;
+  enum DataType output_type = DataType::kTypeUnknown;
   std::vector<size_t> dynamic_batch_size;
   std::map<int32_t, std::vector<int32_t>> input_shape_map;
-  std::string input_format;
-  std::string input_shape;
-  std::string precision_mode;
-  std::string op_select_impl_mode;
-  std::string fusion_switch_config_file_path;
-  std::string buffer_optimize;
-  std::string insert_op_config_file_path;
-  std::string dynamic_image_size;
-  std::string dynamic_dims;
-  std::string om_file_path;
-  std::string aoe_mode;
-  std::string profiling_path;
-  std::string dump_path;
-  std::string dump_model_name;
-  std::string custom_opp_path;
+  std::string input_format = "";
+  std::string input_shape = "";
+  std::string precision_mode = "";
+  std::string op_select_impl_mode = "";
+  std::string fusion_switch_config_file_path = "";
+  std::string buffer_optimize = "";
+  std::string insert_op_config_file_path = "";
+  std::string dynamic_image_size = "";
+  std::string dynamic_dims = "";
+  std::string om_file_path = "";
+  std::string aoe_mode = "";
+  std::string profiling_path = "";
+  std::string dump_path = "";
+  std::string dump_model_name = "";
+  std::string custom_opp_path = "";
   std::map<std::string, std::string> init_options_map;
   std::map<std::string, std::string> build_options_map;
   std::map<std::string, std::string> aoe_global_options_map;
   std::map<std::string, std::string> aoe_tuning_options_map;
-
-  std::shared_ptr<mindspore::Context> AsModelContext(const std::string &provider) const;
 };
+
+std::shared_ptr<mindspore::Context> AsModelContext(const AclModelOptionCfg &cfg, const std::string &provider = "");
 
 constexpr auto kOutputShapes = "outputs_shape";
 }  // namespace acl

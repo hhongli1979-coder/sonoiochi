@@ -291,11 +291,14 @@ std::map<int, std::vector<int>> AscendDeviceInfo::GetInputShapeMap() const {
 }
 
 void AscendDeviceInfo::SetOutputType(enum DataType output_type) {
+  MS_LOG(ERROR) << "===========" << data_;
   MS_EXCEPTION_IF_NULL(data_);
   SetAnyValue(&data_->params[kModelOptionAscend310OutputType], output_type);
 }
 enum DataType AscendDeviceInfo::GetOutputType() const {
+  MS_LOG(ERROR) << "===========";
   MS_EXCEPTION_IF_NULL(data_);
+  MS_LOG(ERROR) << "==========";
   return GetAnyValueDataType(data_->params, kModelOptionAscend310OutputType);
 }
 

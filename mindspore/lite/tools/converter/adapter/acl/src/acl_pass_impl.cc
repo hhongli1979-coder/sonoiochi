@@ -785,11 +785,15 @@ STATUS AclPassImpl::ConvertGraphToOm(const FuncGraphPtr &func_graph, Buffer *om_
 STATUS AclPassImpl::SetAclModelOptions(const FuncGraphPtr &func_graph) {
   MS_LOG(INFO) << "Set acl model options start.";
   MS_CHECK_TRUE_MSG(func_graph != nullptr, lite::RET_ERROR, "func_graph is nullptr.");
-  auto model_context = user_options_cfg_.AsModelContext(param_->provider);
+  auto model_context = AsModelContext(user_options_cfg_, param_->provider);
+  MS_LOG(ERROR) << "model_context addr: " << model_context;
   CHECK_NULL_RETURN(model_context);
   options_ = std::make_shared<AclModelOptions>(model_context);
+  MS_LOG(ERROR) << "options_ addr: " << options_;
   CHECK_NULL_RETURN(options_);
   auto inputs = func_graph->get_inputs();
+  MS_LOG(INFO) << "input size: " << inputs.size();
+  MS_LOG(INFO) << "user_options_cfg_.input_shape: " << user_options_cfg_.input_shape;
   if (user_options_cfg_.input_shape.empty()) {
     std::vector<std::string> input_names;
     for (auto node : inputs) {

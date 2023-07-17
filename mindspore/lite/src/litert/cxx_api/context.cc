@@ -653,6 +653,7 @@ std::map<int, std::vector<int>> AscendDeviceInfo::GetInputShapeMap() const {
 }
 
 void AscendDeviceInfo::SetOutputType(enum DataType output_type) {
+  MS_LOG(ERROR) << "===========" << data_;
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return;
@@ -661,10 +662,12 @@ void AscendDeviceInfo::SetOutputType(enum DataType output_type) {
 }
 
 enum DataType AscendDeviceInfo::GetOutputType() const {
+  MS_LOG(ERROR) << "===========";
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return DataType::kTypeUnknown;
   }
+  MS_LOG(ERROR) << "===========";
   return GetValue<enum DataType>(data_, kModelOptionAscendOutputType);
 }
 
