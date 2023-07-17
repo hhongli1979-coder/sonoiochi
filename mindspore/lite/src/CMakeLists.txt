@@ -83,11 +83,28 @@ if(MSLITE_ENABLE_MULTI_LAYOUT)
 endif()
 
 file(GLOB CXX_API_SRCS
-        ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/*.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/cell.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/converters.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/kernel.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/serialization.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/tensor_utils.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/types.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/model/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/graph/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/tensor/*.cc
         )
+
+if((NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE) AND (NOT MSLITE_ENABLE_CLOUD_INFERENCE))
+    set(CXX_API_SRCS
+            ${CXX_API_SRCS}
+            ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/context.cc
+            )
+else()
+    set(CXX_API_SRCS
+            ${CXX_API_SRCS}
+            ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/context.cc
+            )
+endif()
 if(MSLITE_ENABLE_PARALLEL_INFERENCE)
     set(CXX_API_SRCS
             ${CXX_API_SRCS}
