@@ -62,17 +62,18 @@ void SetAclModelBuildOptions(const lite::acl::AclModelOptionCfg &acl_config,
   }
 }
 }  // namespace
-std::shared_ptr<mindspore::Context> AclModelOptionCfg::AsModelContext(const std::string &provider) const {
+std::shared_ptr<mindspore::Context> AsModelContext(const AclModelOptionCfg &cfg, const std::string &provider) {
+  MS_LOG(INFO) << "AsModelContext start.";
   auto model_context = std::make_shared<mindspore::Context>();
   MS_CHECK_TRUE_MSG(model_context != nullptr, nullptr, "model_context is nullptr.");
   auto ascend_info = std::make_shared<AscendDeviceInfo>();
   MS_CHECK_TRUE_MSG(ascend_info != nullptr, nullptr, "ascend_info is nullptr.");
-  ascend_info->SetDeviceID(device_id);
+  ascend_info->SetDeviceID(cfg.device_id);
   ascend_info->SetProvider(provider);
-  SetAclModelInitOptions(*this, ascend_info);
-  SetAclModelBuildOptions(*this, ascend_info);
-
+  SetAclModelInitOptions(cfg, ascend_info);
+  SetAclModelBuildOptions(cfg, ascend_info);
   model_context->MutableDeviceInfo().emplace_back(ascend_info);
+  MS_LOG(INFO) << "AsModelContext end.";
   return model_context;
 }
 }  // namespace acl
