@@ -25,7 +25,6 @@
 using mindspore::infer::abstract::Tensor;
 
 namespace mindspore::kernel {
-constexpr char kAclKernelLibName[] = "Acl";
 class AclKernelLib : public KernelLib {
  public:
   AclKernelLib() : KernelLib(kAclKernelLibName, "Ascend") {}
