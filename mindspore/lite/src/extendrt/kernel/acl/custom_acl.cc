@@ -43,7 +43,6 @@ class CustomAclInfer : public abstract::OpInferBase {
                           const std::vector<AbstractBasePtr> &input_args) const override {
     // Acl Custom ops cannot infer at build time, fill with -2 for dynamic
     ShapeVector ret_shape;
-    ret_shape.resize(1);
     ret_shape.push_back(-2);
     return std::make_shared<abstract::Shape>(ret_shape);
   }

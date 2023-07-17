@@ -30,10 +30,12 @@ namespace mindspore {
 namespace lite {
 InferKernel *SingleGraphScheduler::Schedule(const CompileResultPtr &node_list) {
   // infer shape
-  auto infer_ret = FallBackInferShape(node_list, compile_option_->graph_format, context_.get());
-  if (infer_ret != RET_OK && infer_ret != RET_INFER_INVALID) {
-    MS_LOG(ERROR) << "InferShape CompileResult node failed.";
-    return nullptr;
+  if (compile_option_->backend != kernel::kBackendAscend;) {
+    auto infer_ret = FallBackInferShape(node_list, compile_option_->graph_format, context_.get());
+    if (infer_ret != RET_OK && infer_ret != RET_INFER_INVALID) {
+      MS_LOG(ERROR) << "InferShape CompileResult node failed.";
+      return nullptr;
+    }
   }
 
   execution_flow_ = std::make_shared<infer::ExecutionFlow>();
@@ -85,7 +87,7 @@ int SingleGraphScheduler::SelectKernel(const CompileResultPtr &node_list) {
       MS_LOG(ERROR) << "Create kernel exec for node: " << node->GetName() << " failed.";
       return RET_NOT_SUPPORT;
     }
-    
+
     auto desc = kernel_exec->desc();
     desc.format = compile_option_->graph_format;
     if (compile_option_->backend == kernel::kBackendCPU) {
