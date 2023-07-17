@@ -82,10 +82,11 @@ CompileNode *CompileNode::Create(CNodePtr cnode) {
     if (cnode->input(0)->isa<CNode>()) {
       // input0 is Cnode is a call node
       primitive = std::make_shared<Primitive>("Call");
+    } else {
+      MS_LOG(ERROR) << "Node has no primitive, first input of cnode(" << cnode->fullname_with_scope()
+                    << ") is : " << cnode->input(0);
+      return nullptr;
     }
-    MS_LOG(ERROR) << "Node has no primitive, first input of cnode(" << cnode->fullname_with_scope()
-                  << ") is : " << cnode->input(0);
-    return nullptr;
   }
   auto node = new (std::nothrow) CompileNode(cnode->fullname_with_scope(), kernel::PrimitiveType(primitive->name()));
   if (node == nullptr) {
