@@ -215,6 +215,7 @@ std::vector<std::shared_ptr<DeviceInfoContext>> &Context::MutableDeviceInfo() {
     MS_LOG(ERROR) << "Invalid context.";
     return empty;
   }
+  
   return data_->device_info_list;
 }
 
