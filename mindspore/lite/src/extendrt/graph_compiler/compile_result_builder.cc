@@ -468,7 +468,7 @@ StatusCode CompileResultBuilder::BuildNodeOutputTensor(const CNodePtr &cnode, co
     results.emplace_back(std::unique_ptr<Tensor>(tensor));
     ret = kSuccess;
     // ret = CreateTensorsFromAbstract(fg->output()->abstract(), &results);
-  } else if (prim->name() == prim::kPrimPartial->name()) {
+  } else if (prim->name() == prim::kPrimSwitch->name()) {
     ret = kSuccess;
   } else {
     ret = CreateTensorsFromAbstract(cnode->abstract(), &results);
