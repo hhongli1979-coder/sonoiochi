@@ -363,35 +363,6 @@ Status DefaultGraphCompiler::GetDTAndShapeFromAbTensor(const mindspore::abstract
   return kSuccess;
 }
 
-
-std::vector<AnfNodePtr> DefaultGraphCompiler::GetGraphOutput(AnfNodePtr origin_output) {
-  std::vector<AnfNodePtr> graph_outputs;
-  if (!origin_output->isa<CNode>()) {
-    // not cnode, return origin output node
-    graph_outputs.emplace_back(origin_output);
-    return graph_outputs;
-  }
-
-  // cnode, if MakeTuple, splite it into multiple output node
-  auto cnode = origin_output->cast<CNodePtr>();
-  if (cnode == nullptr) {
-    MS_LOG(ERROR) << "cast origin output node into cnode failed";
-    return {};
-  }
-
-  if (!IsPrimitive(cnode->input(0), prim::kPrimMakeTuple)) {
-    // not MakeTuple node, return origin output node
-    graph_outputs.emplace_back(origin_output);
-    return graph_outputs;
-  }
-
-  // MakeTuple Node, get the input node
-  for (size_t i = 1; i < cnode->inputs().size(); i++) {
-    graph_outputs.emplace_back(cnode->input(i));
-  }
-  return graph_outputs;
-}
-
 Status DefaultGraphCompiler::MergeSegment(std::vector<GraphSegmentPtr> &graph_segments) {
   // Merge segments which can be put into one segment, to reduce sub-graph number to improve performance
 
