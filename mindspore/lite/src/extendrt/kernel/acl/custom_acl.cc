@@ -57,6 +57,6 @@ class CustomAclInfer : public abstract::OpInferBase {
 };
 
 GVAR_DEF(PrimitivePtr, kPrimCustomAcl, std::make_shared<Primitive>(kNameCustom));
-REGISTER_PRIMITIVE_OP_INFER_IMPL(Custom, kPrimCustomAcl, DenseInfer, false);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(Custom, kPrimCustomAcl, CustomAclInfer, false);
 }  // namespace ops
 }  // namespace mindspore
