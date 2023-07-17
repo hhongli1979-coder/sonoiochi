@@ -614,6 +614,8 @@ int BenchmarkUnifiedApi::CompareOutput() {
       return RET_ERROR;
     }
     int ret;
+    auto output_file = "/home/zc" + tensor_name + ".bin";
+    (void)lite::WriteToBin(output_file, tensor.MutableData(), tensor.DataSize());
     if (static_cast<int>(tensor.DataType()) == kObjectTypeString) {
       std::vector<std::string> output_strings = MSTensor::TensorToStrings(tensor);
       ret = CompareStringData(tensor_name, calib_tensor.second->strings_data, output_strings);
