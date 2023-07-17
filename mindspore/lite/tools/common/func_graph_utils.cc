@@ -18,6 +18,8 @@
 #include <algorithm>
 #include "tools/common/graph_util.h"
 #include "tools/converter/converter_context.h"
+#include "mindspore/core/ops/sequence_ops.h"
+
 namespace mindspore {
 AbstractBasePtr FuncGraphUtils::GetAbstractFromNode(const std::pair<AnfNodePtr, int64_t> &node) {
   auto anfnode = node.first;
