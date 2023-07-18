@@ -84,6 +84,8 @@ mindspore.set_context
     |                         |  jit_syntax_level            |  CPU/GPU/Ascend            |
     |                         +------------------------------+----------------------------+
     |                         |  gpu_config                  |  GPU                       |
+    |                         +------------------------------+----------------------------+
+    |                         |  constant_folding_max_size   |  CPU/GPU/Ascend            |
     +-------------------------+------------------------------+----------------------------+
 
     参数：
@@ -246,6 +248,8 @@ mindspore.set_context
           - **conv_allow_tf32** (bool): 该标志表示是否开启卷积在CUDNN下的TF32张量核计算。默认值： ``True`` 。
 
           - **matmul_allow_tf32** (bool): 该标志表示是否开启矩阵乘在CUBLAS下的TF32张量核计算。默认值： ``False`` 。
+
+          - **constant_folding_max_size** (int): 控制算子是否进行常量折叠，如果算子输入的元素个数大于`constant_folding_max_size`，该输入不会被常量折叠。默认值：10000000
 
     异常：
         - **ValueError** - 输入key不是上下文中的属性。
