@@ -6199,17 +6199,17 @@ class BroadcastTo(PrimitiveWithCheck):
     @prim_attr_register
     def __init__(self, shape):
         """Initialize BroadcastTo"""
-        validator.check_value_type("shape", shape, (tuple), self.name)
-        validator.check("dimension of x", len(shape), "", 0, validator.GT, self.name)
-        for ix, i in enumerate(shape):
-            validator.check_value_type('target shape index -> ' + str(ix), i, [int], self.name)
-            validator.check("shape element", i, "shape element min limit", -1, validator.GE, self.name)
+        # validator.check_value_type("shape", shape, (tuple), self.name)
+        # validator.check("dimension of x", len(shape), "", 0, validator.GT, self.name)
+        # for ix, i in enumerate(shape):
+        #     validator.check_value_type('target shape index -> ' + str(ix), i, [int], self.name)
+        #     validator.check("shape element", i, "shape element min limit", -1, validator.GE, self.name)
         self.shape = shape
-
-    def infer_value(self, x):
-        if x is None:
-            return None
-        return Tensor(np.broadcast_to(x.asnumpy(), self.shape))
+    #
+    # def infer_value(self, x):
+    #     if x is None:
+    #         return None
+    #     return Tensor(np.broadcast_to(x.asnumpy(), self.shape))
 
 
 class Meshgrid(PrimitiveWithInfer):
