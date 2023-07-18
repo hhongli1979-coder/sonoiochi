@@ -45,6 +45,7 @@ using mindspore::transform::MeTensorPtr;
 using mindspore::transform::Status;
 
 namespace py = pybind11;
+extern std::set<std::string> need_update_parameter_names;
 
 namespace mindspore {
 namespace device {
@@ -59,6 +60,15 @@ void ConvertObjectToTensors(const py::dict &dict, transform::TensorOrderMap *con
     }
     std::shared_ptr<tensor::Tensor> tensor;
     std::string name = py::cast<std::string>(item.first);
+    auto env_ge = common::GetEnv("MS_ENABLE_GE");
+    auto env_training = common::GetEnv("MS_GE_TRAIN");
+    bool infer = false;
+    if (env_ge == "1" && env_training != "1") {
+      infer = true;
+    }
+    if (infer && need_update_parameter_names.find(name) == need_update_parameter_names.end()) {
+      continue;
+    }
     if (py::isinstance<py::float_>(item.second.attr("data"))) {
       // convert float to tensor with shape([1])
       tensor = std::make_shared<tensor::Tensor>(kNumberTypeFloat32, std::vector<int64_t>({1}));
