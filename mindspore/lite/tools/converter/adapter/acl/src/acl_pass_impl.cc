@@ -1680,7 +1680,7 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
   }
 #endif
 
-  if (user_options_cfg_.control_flow_runtime == kLiteControlFlowRuntime || true) {
+  if (user_options_cfg_.control_flow_runtime == kLiteControlFlowRuntime) {
     // if use lite control flow runtime, convert non-control flow node into one custom node, reserve switch/call/partial
     // nodes for control flow
     func_graph_ = func_graph;
