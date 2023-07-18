@@ -1401,7 +1401,7 @@ class BatchNorm(PrimitiveWithInfer):
 
 class Conv2D(Primitive):
     r"""
-   2D convolution layer.
+    2D convolution layer.
 
     Applies a 2D convolution over an input tensor which is typically of shape :math:`(N, C_{in}, H_{in}, W_{in})`,
     where :math:`N` is batch size, :math:`C` is channel number, :math:`H` is feature height, :math:`W` is feature width.
@@ -1415,26 +1415,26 @@ class Conv2D(Primitive):
 
     where :math:`bias` is the output channel bias, :math:`ccor` is
     the `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_,
-    , :math:`weight` is the convolutional filter(a bunch of kernels) and :math:`X` represents the input feature map.
+    , :math:`weight` is the convolution kernel value and :math:`X` represents the input feature map.
 
     Here are the indices' meanings:
     - :math:`i` corresponds to the batch number, ranging from 0 to N-1, where N is the batch size of the input.
 
     - :math:`j` corresponds to the output channel, ranging from 0 to C_{out}-1, where C_{out} is the number of
-      output channels, which is also equal to the number of filters.
+      output channels, which is also equal to the number of kernels.
 
     - :math:`k` corresponds to the input channel, ranging from 0 to C_{in}-1, where C_{in} is the number of
-      input channels, which is also equal to the number of channels in the convolutional filters.
+      input channels, which is also equal to the number of channels in the convolutional kernels.
 
     Therefore, in the above formula, :math:`{bias}(C_{out_j})` represents the bias of the :math:`j`-th
     output channel, :math:`{weight}(C_{out_j}, k)` represents the slice of the :math:`j`-th convolutional
-    filter in the :math:`k`-th input channel, and :math:`{X}(N_i, k)` represents the slice of the :math:`k`-th input
+    kernel in the :math:`k`-th channel, and :math:`{X}(N_i, k)` represents the slice of the :math:`k`-th input
     channel in the :math:`i`-th batch of the input feature map.
 
     The shape of the convolutional kernel is given by :math:`(kernel_size[0], kernel_size[1])`,
     where :math:`kernel_size[0]` and :math:`kernel_size[1]` are the height and width of the kernel, respectively.
     If we consider the input and output channels as well as the `group` parameter, the complete kernel shape
-    (which is filter) will be :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})`,
+    will be :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})`,
     where `group` is the number of groups dividing `x`'s input channel when applying group convolution.
 
     For more details about convolution layer, please refer to `Gradient Based Learning Applied to Document Recognition
@@ -1489,7 +1489,7 @@ class Conv2D(Primitive):
     Inputs:
         - **x** (Tensor) - Input tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})` or :math:`(N, H_{in}, W_{in}, C_{in}, )`
           depending on `data_format` .
-        - **weight** (Tensor) - The convolutional filter, it should has shape
+        - **weight** (Tensor) - The convolutional kernel value, it should has shape
           :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})` 。
 
     Outputs:

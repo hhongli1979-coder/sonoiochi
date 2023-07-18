@@ -15,18 +15,18 @@ mindspore.ops.Conv2D
         \sum_{k = 0}^{C_{in} - 1} \text{ccor}({\text{weight}(C_{\text{out}_j}, k), \text{X}(N_i, k)})
 
     其中， :math:`bias` 为输出偏置，:math:`ccor` 为 `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_ 操作， 
-    :math:`weight` 为滤波器(即一批卷积核)， :math:`X` 为输入的特征层。
+    :math:`weight` 为卷积核的值， :math:`X` 为输入的特征层。
 
     :math:`i` 对应batch数，其范围为 :math:`[0, N-1]` ，其中 :math:`N` 为输入batch。
 
-    :math:`j` 对应输出通道，其范围为 :math:`[0, C_{out}-1]` ，其中 :math:`C_{out}` 为输出通道数，该值也等于滤波器的个数。
+    :math:`j` 对应输出通道，其范围为 :math:`[0, C_{out}-1]` ，其中 :math:`C_{out}` 为输出通道数，该值也等于卷积核的个数。
 
-    :math:`k` 对应输入通道数，其范围为 :math:`[0, C_{in}-1]` ，其中 :math:`C_{in}` 为输入通道数，该值也等于滤波器的通道数。
+    :math:`k` 对应输入通道数，其范围为 :math:`[0, C_{in}-1]` ，其中 :math:`C_{in}` 为输入通道数，该值也等于卷积核的通道数。
 
     因此，上面的公式中， :math:`{bias}(C_{\text{out}_j})` 为第 :math:`j` 个输出通道的偏置， :math:`{weight}(C_{\text{out}_j}, k)` 表示第 :math:`j` 个
-    滤波器在第 :math:`k` 个输入通道的卷积核切片， :math:`{X}(N_i, k)` 为输入第 :math:`i` 个batch第 :math:`k` 个输入通道的特征层切片。
+    卷积核在第 :math:`k` 个输入通道的卷积核切片， :math:`{X}(N_i, k)` 为输入第 :math:`i` 个batch第 :math:`k` 个输入通道的特征层切片。
     卷积核shape为 :math:`(\text{kernel_size[0]},\text{kernel_size[1]})` ，其中 :math:`\text{kernel_size[0]}` 和
-    :math:`\text{kernel_size[1]}` 是卷积核的高度和宽度。若考虑到输入输出通道以及group，则完整卷积核（即滤波器）的shape为
+    :math:`\text{kernel_size[1]}` 是卷积核的高度和宽度。若考虑到输入输出通道以及group，则完整卷积核的shape为
     :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})` ，
     其中 `group` 是分组卷积时在通道上分割输入 `x` 的组数。
 
@@ -54,7 +54,7 @@ mindspore.ops.Conv2D
 
     输入：
         - **x** (Tensor) - 输入Tensor，shape为 :math:`(N, C_{in}, H_{in}, W_{in})` 或者 :math:`(N, H_{in}, W_{in}, C_{in}, )` ，具体哪种取决于 `data_format` 。
-        - **weight** (Tensor) - 滤波器，其shape应为 :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})` 。
+        - **weight** (Tensor) - 卷积核的值，其shape应为 :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})` 。
 
     输出：
         Tensor，卷积操作后的值。shape为 :math:`(N, C_{out}, H_{out}, W_{out})` 或 :math:`(N, H_{out}, W_{out}, C_{out}, )` 。
