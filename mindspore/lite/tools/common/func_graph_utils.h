@@ -32,6 +32,13 @@ class FuncGraphUtils {
   static AbstractBasePtr GetAbstractFromNode(const std::pair<AnfNodePtr, int64_t> &node);
   static void SetOutputName(const std::pair<AnfNodePtr, int64_t> &node, const std::string &name);
   static std::string GetOutputName(const std::pair<AnfNodePtr, int64_t> &node_index);
+
+  static std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> TransformSegmentToAnfGraph(const AnfNodePtrList &lst);
+
+  static AnfNodePtrList GetOutput(const AnfNodePtrList &nodes, const NodeUsersMap &users,
+                                  const mindspore::HashSet<AnfNodePtr> &seen);
+  static AnfNodePtr RefSubGraphNode(const FuncGraphPtr &fg, const AnfNodePtr &node, AnfNodePtrList *inputs_ptr,
+                                    mindspore::HashMap<AnfNodePtr, AnfNodePtr> *eqv_ptr);
 };
 }  // namespace mindspore
 

@@ -91,16 +91,16 @@ Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
     MS_LOG(ERROR) << "Model implement is null.";
     return kLiteNullptr;
   }
-  try {
+  // try {
     Status ret = impl_->Build(CharToString(model_path), model_type, model_context);
     if (ret != kSuccess) {
       return ret;
     }
     return kSuccess;
-  } catch (const std::exception &exe) {
-    MS_LOG_ERROR << "Catch exception: " << exe.what();
-    return kCoreFailed;
-  }
+  // } catch (const std::exception &exe) {
+  //   MS_LOG_ERROR << "Catch exception: " << exe.what();
+  //   return kCoreFailed;
+  // }
 }
 
 Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
@@ -252,12 +252,12 @@ Status Model::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor>
     MS_LOG(ERROR) << "Model implement is null.";
     return kLiteNullptr;
   }
-  try {
+  // try {
     return impl_->Predict(inputs, outputs, before, after);
-  } catch (const std::exception &exe) {
-    MS_LOG_ERROR << "Catch exception: " << exe.what();
-    return kCoreFailed;
-  }
+  // } catch (const std::exception &exe) {
+  //   MS_LOG_ERROR << "Catch exception: " << exe.what();
+  //   return kCoreFailed;
+  // }
 }
 
 Status Model::Predict(const MSKernelCallBack &before, const MSKernelCallBack &after) {
