@@ -1464,7 +1464,8 @@ std::shared_ptr<TensorLayout> CreateParameterLayout(const AnfNodePtr &node) {
   // create dev_matrix
   Shape dev_matrix_array = {dev_num};
   if (input_tensor_layout.InitFromVector(dev_matrix_array, input_tensor_map_array, input_shape_array) != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Create tensor layout for parameter failed. node: " << node->fullname_with_scope() << ", debug string: " << node->DebugString();
+    MS_LOG(EXCEPTION) << "Create tensor layout for parameter failed. node: " << node->fullname_with_scope()
+                      << ", debug string: " << node->DebugString();
   }
   return std::make_shared<TensorLayout>(input_tensor_layout);
 }

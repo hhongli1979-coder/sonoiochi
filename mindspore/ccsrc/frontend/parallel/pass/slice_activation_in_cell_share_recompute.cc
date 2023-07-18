@@ -224,6 +224,7 @@ void SliceReuseRecomputedActivationNodes(const FuncGraphPtr &graph) {
       auto slice_cnode = CreateSliceNode(slice_pos_node, groups);
       if (!slice_cnode) {
         MS_LOG(INFO) << "Create slice failed";
+        continue;
       }
       manager->SetEdge(node, i, slice_cnode);
       // create depend for slice
