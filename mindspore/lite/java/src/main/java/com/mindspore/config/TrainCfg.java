@@ -30,12 +30,7 @@ public class TrainCfg {
     private static final Logger LOGGER = Logger.getLogger(Version.class.toString());
 
     static {
-        try {
-            System.loadLibrary("mindspore-lite-train-jni");
-        } catch (Exception e) {
-            LOGGER.severe("Failed to load MindSporLite native library.");
-            LOGGER.severe(String.format(Locale.ENGLISH, "exception %s.", e));
-        }
+        MindsporeLite.init();
     }
 
     private long trainCfgPtr;
