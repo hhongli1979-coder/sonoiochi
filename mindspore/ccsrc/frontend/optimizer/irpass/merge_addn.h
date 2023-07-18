@@ -59,9 +59,9 @@ class MergeAddN : public AnfVisitor {
     auto fg = node->func_graph();
     auto make_node = fg->NewCNode(args_);
 
+    NodeTransGuard g(MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoFusion>(addn_nodes_)));
     auto new_node = fg->NewCNode({addn, make_node});
     UpdateDumpFlag(new_node);
-    new_node->AddFusedDebugInfoList(addn_nodes_);
     return new_node;
   }
 

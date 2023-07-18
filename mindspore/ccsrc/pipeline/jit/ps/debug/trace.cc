@@ -473,6 +473,9 @@ void ClearTraceStack() {
 }
 
 void PrintMessage(std::ostringstream &oss, const std::string &content, bool add_title) {
+  if (content.empty()) {
+    return;
+  }
   if (add_title) {
     const std::string &message = oss.str();
     size_t length = message.length();
@@ -492,14 +495,15 @@ void GetTraceStackInfo(std::ostringstream &oss, bool add_title) {
   std::ostringstream trace_info;
   GetEvalStackInfo(trace_info);
   if (trace_info.str().empty()) {
-    DebugInfoPtr debug_info = TraceManager::record_debug_info();
-    if (debug_info != nullptr && TraceManager::record_debug_info_flag() == true) {
-      auto debug_str = trace::GetDebugInfo(debug_info);
-      if (!debug_str.empty()) {
-        std::ostringstream content;
-        content << "\n\n# " << debug_str;
-        PrintMessage(oss, content.str(), add_title);
+    auto locations = LocationGuard::GetLocationStack();
+    if (!locations.empty()) {
+      std::ostringstream content;
+      for (auto &loc : locations) {
+        if (loc != nullptr) {
+          content << loc->ToString();
+        }
       }
+      PrintMessage(oss, content.str(), add_title);
     }
   } else {
     PrintMessage(oss, trace_info.str(), add_title);

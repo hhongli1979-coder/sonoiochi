@@ -60,8 +60,6 @@ FuncGraphPtr AclMemoryOffloadPassImpl::CreateSingleOpFuncGraph(const CNodePtr &c
   newnode->set_load_flag(cnode->get_load_flag());
   newnode->CloneUserData(cnode);
   newnode->set_kernel_info(cnode->kernel_info_ptr());
-  newnode->set_primal_debug_infos(cnode->primal_debug_infos());
-  newnode->set_fused_debug_infos(cnode->fused_debug_infos());
 
   MS_CHECK_TRUE_MSG(newnode != nullptr, nullptr, "create new cnode failed.");
   return dstGraph;

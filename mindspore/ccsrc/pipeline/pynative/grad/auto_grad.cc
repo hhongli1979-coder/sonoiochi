@@ -635,7 +635,6 @@ AutoGradCellImpl::AutoGradCellImpl(const std::vector<ValuePtr> &input_param_valu
     auto input_parameter = ad_param()->fg_->add_parameter();
     input_parameter->set_abstract(abs_list[i]);
     input_parameter->set_name(input_parameter->UniqueName());
-    TraceGuard trace_guard(std::make_shared<TraceCopy>(input_parameter->debug_info()));
     auto tape_parameter = ad_param()->tape_->add_parameter();
     tape_parameter->set_abstract(abs_list[i]);
 
@@ -1976,7 +1975,6 @@ void AutoGradCellImpl::SetSensAndWeights(const tensor::TensorPtrList &weights, b
     const auto &param_name = param_info->name();
     p->set_name(param_name);
     p->debug_info()->set_name(param_name);
-    TraceGuard trace_guard(std::make_shared<TraceCopy>(p->debug_info()));
     p->set_default_param(weight_tensor);
     p->set_abstract(PyNativeAlgo::Common::SetAbstractValueToAnyValue(weight_tensor->ToAbstract()));
   }

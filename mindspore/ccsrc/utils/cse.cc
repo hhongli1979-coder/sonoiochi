@@ -58,15 +58,13 @@ bool IsHiddenSideEffectNode(const AnfNodePtr &node) {
   return prim->HasAttr(GRAPH_FLAG_SIDE_EFFECT_HIDDEN);
 }
 
-void UpdateDebugInfoAndDumpFlag(const AnfNodePtr &main, const AnfNodePtr &node) {
+void UpdateDumpFlag(const AnfNodePtr &main, const AnfNodePtr &node) {
   if (main == nullptr || !main->isa<CNode>()) {
     return;
   }
   if (AnfUtils::GetDumpFlag(node) && !AnfUtils::GetDumpFlag(main)) {
     AnfUtils::SetDumpFlag(main);
   }
-  auto main_cnode = main->cast<CNodePtr>();
-  main_cnode->AddFusedDebugInfo(node);
 }
 
 BasePtr AbsOf(const AnfNodePtr &node, bool ignore_fg_abs_tracking_id) {
@@ -302,7 +300,7 @@ bool CSE::CalReplaceNodes(const std::vector<std::size_t> &order_group,
           }
           if (CheckReplace(node, main)) {
             changes = true;
-            UpdateDebugInfoAndDumpFlag(main, node);
+            UpdateDumpFlag(main, node);
             MS_LOG(DEBUG) << "Add replicated_nodes_, node:" << node->DebugString() << ", main:" << main->DebugString();
             AddReplicatedNode(node, main);
             (void)clear_set.insert(i);

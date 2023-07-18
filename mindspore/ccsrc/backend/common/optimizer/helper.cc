@@ -49,22 +49,27 @@ constexpr size_t kType32Len = 4;
 constexpr size_t kType64Len = 8;
 constexpr auto kNopNodeRealInputIndex = 1;
 
-void UpdateDumpFlagAndDebugInfo(const CNodePtr &node, const std::vector<AnfNodePtr> &orig_nodes) {
-  MS_EXCEPTION_IF_NULL(node);
-  std::vector<AnfNodePtr> orig_real_cnodes;
+std::vector<AnfNodePtr> GetRealNodes(const std::vector<AnfNodePtr> &orig_nodes) {
+  std::vector<AnfNodePtr> orig_real_nodes;
   for (auto &orig_node : orig_nodes) {
     MS_EXCEPTION_IF_NULL(orig_node);
     if (AnfUtils::IsRealCNodeKernel(orig_node)) {
-      auto orig_cnode = orig_node->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(orig_cnode);
-      if (common::AnfAlgo::HasNodeAttr(kAttrDump, orig_cnode)) {
-        common::AnfAlgo::CopyNodeAttr(kAttrDump, orig_cnode, node);
-      }
-      orig_real_cnodes.push_back(orig_node);
+      (void)orig_real_nodes.emplace_back(orig_node);
     }
   }
+  return orig_real_nodes;
+}
 
-  node->AddFusedDebugInfoList(orig_real_cnodes);
+void UpdateDumpFlag(const CNodePtr &node, const std::vector<AnfNodePtr> &orig_nodes) {
+  MS_EXCEPTION_IF_NULL(node);
+  for (auto &orig_node : orig_nodes) {
+    MS_EXCEPTION_IF_NULL(orig_node);
+    auto orig_cnode = orig_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(orig_cnode);
+    if (common::AnfAlgo::HasNodeAttr(kAttrDump, orig_cnode)) {
+      common::AnfAlgo::CopyNodeAttr(kAttrDump, orig_cnode, node);
+    }
+  }
 }
 }  // namespace
 
@@ -127,17 +132,21 @@ bool UnVisited(const BaseRef &n) {
 CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &fg,
                   const std::vector<AnfNodePtr> &orig_nodes) {
   MS_EXCEPTION_IF_NULL(fg);
+  auto real_nodes = GetRealNodes(orig_nodes);
+  NodeTransGuard g(MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoFusion>(real_nodes)));
   auto node = fg->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(node);
-  UpdateDumpFlagAndDebugInfo(node, orig_nodes);
+  UpdateDumpFlag(node, real_nodes);
   return node;
 }
 
 CNodePtr NewCNode(const CNodePtr &cnode, const KernelGraphPtr &fg, const std::vector<AnfNodePtr> &orig_nodes) {
   MS_EXCEPTION_IF_NULL(fg);
+  auto real_nodes = GetRealNodes(orig_nodes);
+  NodeTransGuard g(MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoFusion>(real_nodes)));
   auto node = fg->NewCNode(cnode);
   MS_EXCEPTION_IF_NULL(node);
-  UpdateDumpFlagAndDebugInfo(node, orig_nodes);
+  UpdateDumpFlag(node, real_nodes);
   return node;
 }
 

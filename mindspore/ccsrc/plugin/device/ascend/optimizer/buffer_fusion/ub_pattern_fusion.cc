@@ -132,12 +132,12 @@ CNodePtr CreateFusionOp(const std::vector<AnfNodePtr> &inputs_list, const std::v
   std::vector<AnfNodePtr> fusion_inputs_list = inputs_list;
   auto value_node = std::make_shared<ValueNode>(fusion_op);
   (void)fusion_inputs_list.insert(fusion_inputs_list.begin(), value_node);
+  NodeTransGuard g(MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoFusion>(anf_nodes)));
   auto buffer_fusion_kernel = kernel_graph->NewCNode(fusion_inputs_list);
   if (buffer_fusion_kernel == nullptr) {
     MS_LOG(EXCEPTION) << "New FusionOp kernel failed!";
   }
   buffer_fusion_kernel->set_scope((anf_nodes.back())->scope());
-  buffer_fusion_kernel->AddFusedDebugInfoList(anf_nodes);
 
   return buffer_fusion_kernel;
 }
@@ -660,7 +660,8 @@ bool UbPatternFusion::ReplaceFusionOp(mindspore::HashMap<int64_t, BufferFusionIn
   if (buffer_fusion_info.anf_nodes.size() < kFusionNodeNumThreshold) {
     return false;
   }
-  TraceGuard guard(std::make_shared<TraceOpt>(buffer_fusion_info.anf_nodes[0]->debug_info()));
+  NodeTransGuard g(MakeAddAction()->SetDebugInfoAction(
+    std::make_shared<NodeDebugInfoCopy>(buffer_fusion_info.anf_nodes[0]->debug_info())));
   auto buffer_fusion = CreateFusionOp(buffer_fusion_info.inputs_list, buffer_fusion_info.outputs_list,
                                       buffer_fusion_info.anf_nodes, kernel_graph);
   buffer_fusion->set_fullname_with_scope(buffer_fusion_info.full_name);

@@ -48,19 +48,15 @@ bool lift_fv_before_grad = true;
 
 DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBasePtr &resources, bool is_top)
     : primal_graph_(primal_graph), resources_(resources), need_cut_(false), is_top_(is_top) {
-  {
-    TraceGuard guard(std::make_shared<TraceGradFprop>(primal_graph->debug_info()));
-    k_graph_ = std::make_shared<FuncGraph>();
-  }
+  GraphTransGuard guard(MakeAddAction()->SetDebugInfoAction(
+    std::make_shared<GraphDebugInfoNew>(std::make_shared<TraceGradFprop>(primal_graph->debug_info()))));
+  k_graph_ = std::make_shared<FuncGraph>();
   // To keep switch or switch_layer's inputs from being inlined
   k_graph_->set_switch_input(primal_graph->switch_input());
   k_graph_->set_switch_layer_input(primal_graph->switch_layer_input());
   k_graph_->set_stage(primal_graph->stage());
 
-  {
-    TraceGuard guard(std::make_shared<TraceGradBprop>(primal_graph->debug_info()));
-    tape_ = std::make_shared<FuncGraph>();
-  }
+  tape_ = std::make_shared<FuncGraph>();
   tape_->set_stage(primal_graph->stage());
 
   dout_ = tape_->add_parameter();
@@ -377,11 +373,7 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
     inputs.push_back(k);
     param_adjoints.push_back(node_adjoint);
   }
-  CNodePtr k_app = nullptr;
-  {
-    TraceGuard guard(std::make_shared<TraceGradFpropApp>(cnode_morph->debug_info()));
-    k_app = k_graph_->NewCNode(inputs);
-  }
+  CNodePtr k_app = k_graph_->NewCNode(inputs);
   // Run in pynative mode, when @jit is used.
   if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
     pynative::PyNativeExecutor::GetInstance()->grad_executor()->jit()->ProcessCnodeFromAdGrad(k_app, cnode_morph);
@@ -685,7 +677,7 @@ AnfNodePtr DFunctor::MapParameterToK(const AnfNodePtr &primal) {
   }
   ScopeGuard scope_guard(primal->scope());
   // Map Parameter to K
-  TraceGuard trace_guard(std::make_shared<TraceGradFprop>(primal->debug_info()));
+  NodeTransGuard guard(MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoCopy>(primal->debug_info())));
   auto ret = k_graph_->add_parameter();
   return ret;
 }

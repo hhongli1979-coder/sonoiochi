@@ -25,39 +25,7 @@
 
 namespace mindspore {
 namespace trace {
-namespace {
-std::vector<DebugInfoPtr> GetSourceCodeDebugInfoVec(DebugInfoPtr debug_info, bool is_debug = false) {
-  std::vector<DebugInfoPtr> debug_with_loc_vec;
-  HashSet<DebugInfoPtr> visited;
-  while (debug_info != nullptr) {
-    if (visited.find(debug_info) != visited.end()) {
-      int i = 0;
-      for (const auto &info : debug_with_loc_vec) {
-        auto loc = info->location();
-        MS_LOG(ERROR) << "[" << std::to_string(i) << "]:" << info.get()
-                      << ", loc:" << (loc == nullptr ? "null" : loc->ToString());
-        ++i;
-      }
-      auto loc = debug_info->location();
-      MS_LOG(INTERNAL_EXCEPTION) << "Find loop debug info: " << debug_info.get()
-                                 << ", loc:" << (loc == nullptr ? "null" : loc->ToString()) << ".\n"
-                                 << "Please set 'export MS_DEV_ENABLE_FIX_CODE_LINE=0' to avoid this problem.";
-    }
-    auto loc = debug_info->location();
-    MS_LOG(DEBUG) << "Visited Insert debug info: " << debug_info.get()
-                  << ", loc:" << (loc == nullptr ? "null" : loc->ToString());
-    (void)visited.insert(debug_info);
-    if (is_debug || debug_info->location() != nullptr) {
-      debug_with_loc_vec.push_back(debug_info);
-    }
-    if (debug_info->trace_info() != nullptr) {
-      debug_info = debug_info->trace_info()->debug_info();
-    } else {
-      break;
-    }
-  }
-  return debug_with_loc_vec;
-}
+constexpr auto kSectionPrefix = " - ";
 
 void ReplaceLinefeed(std::string *txt) {
   MS_EXCEPTION_IF_NULL(txt);
@@ -83,59 +51,13 @@ void ReplaceLinefeed(std::string *txt) {
     txt->erase(index, n);
   }
 }
-}  // namespace
-
-DebugInfoPtr GetSourceCodeDebugInfo(const DebugInfoPtr &info) {
-  auto debug_with_loc_vec = GetSourceCodeDebugInfoVec(info);
-  if (!debug_with_loc_vec.empty()) {
-    return debug_with_loc_vec[0];
-  } else {
-    return info;
-  }
-}
 
 std::string GetDebugInfo(const DebugInfoPtr &info, SourceLineTip tip) {
   if (info == nullptr) {
     return "";
   }
-  auto src_info = GetSourceCodeDebugInfo(info);
-  if (src_info->location() != nullptr) {
-    return src_info->location()->ToString(tip);
-  }
-  return "";
-}
-
-// A trace info identifies a node transform, so we can trace the node transform through
-// A link of trace info and debug info
-std::string GetInfoWithAction(const std::vector<DebugInfoPtr> &info_vec, SourceLineTip tip) {
-  if (info_vec.empty()) {
-    return "";
-  }
-  if (info_vec.size() == 1) {
-    return info_vec[0]->location()->ToString(tip);
-  }
-  std::string traced_info = info_vec[0]->location()->ToString(tip);
-  for (size_t i = 1; i < info_vec.size(); i++) {
-    auto action_name = info_vec[i - 1]->trace_info()->GetActionBetweenNode(info_vec[i]);
-    if (action_name.empty()) {
-      break;
-    }
-    traced_info += action_name + info_vec[i]->location()->ToString(tip);
-  }
-  return traced_info;
-}
-
-std::string GetTracedDebugInfo(const DebugInfoPtr &info, SourceLineTip tip) {
-  if (info == nullptr) {
-    return "";
-  }
-  auto info_vec = GetSourceCodeDebugInfoVec(info);
-  if (info_vec.empty()) {
-    return "";
-  } else if (info_vec.size() == 1) {
-    return info_vec[0]->location()->ToString(tip);
-  } else if (info_vec.size() > 1) {
-    return GetInfoWithAction(info_vec, tip);
+  if (info->location() != nullptr) {
+    return info->location()->ToString(tip);
   }
   return "";
 }
@@ -144,16 +66,20 @@ std::string GetDebugInfo(const DebugInfoPtr &info, const std::string &prefix, So
   if (info == nullptr) {
     return "";
   }
+  auto location = info->location();
+  if (location == nullptr) {
+    return "";
+  }
 
-  auto debug_info = GetTracedDebugInfo(info, tip);
-  if (debug_info.empty()) {
+  auto loc_str = location->ToString(tip);
+  if (loc_str.empty()) {
     return "";
   }
   if (tip == kSourceLineTipDiscard) {
-    ReplaceLinefeed(&debug_info);
+    ReplaceLinefeed(&loc_str);
   }
   std::ostringstream oss;
-  oss << prefix << debug_info;
+  oss << prefix << loc_str;
   return oss.str();
 }
 
@@ -169,7 +95,7 @@ std::string DumpSourceLines(const AnfNodePtr &node, bool has_title) {
   if (oss.str().empty()) {
     return "";
   }
-  const std::string prefix = has_title ? "#dmsg#The Function Call Stack:#dmsg#" : "\nThe function call stack:\n";
+  const std::string prefix = has_title ? "#umsg#The Function Call Stack:#umsg#" : "\nThe function call stack:\n";
   return prefix + oss.str();
 }
 
@@ -182,134 +108,69 @@ std::string DumpSourceLines(AnfNode *node, bool has_title) {
   return DumpSourceLines(ptr, has_title);
 }
 
-void GetSourceLineFromDebugInfo(const DebugInfoPtr &debug_info, std::vector<std::string> *result,
-                                const std::string &prefix = "") {
+std::vector<LocationPtr> FiltSameLocation(const std::vector<LocationPtr> &location_list) {
+  std::vector<LocationPtr> filt_location_list;
+  for (auto loc1 : location_list) {
+    bool visited = false;
+    for (auto loc2 : filt_location_list) {
+      if (IsSameLine(loc1, loc2)) {
+        visited = true;
+        break;
+      }
+    }
+
+    if (!visited) {
+      filt_location_list.emplace_back(loc1);
+    }
+  }
+  return filt_location_list;
+}
+
+void GetLocationListStr(const std::vector<LocationPtr> &location_list, std::vector<std::string> *result) {
   MS_EXCEPTION_IF_NULL(result);
-  auto info_vec = GetSourceCodeDebugInfoVec(debug_info);
-  const std::string spaces(prefix.size(), ' ');
-  bool first_line = true;
-  HashSet<std::string> exist_locations;
-  for (const auto &info : info_vec) {
-    MS_EXCEPTION_IF_NULL(info);
-    auto loc = info->location();
+  auto locations = FiltSameLocation(location_list);
+  for (auto loc : locations) {
     if (loc == nullptr) {
       continue;
     }
     auto loc_str = loc->ToString(kSourceLineTipDiscard);
-    if (exist_locations.find(loc_str) != exist_locations.cend()) {
-      continue;
-    }
-    (void)exist_locations.insert(loc_str);
     ReplaceLinefeed(&loc_str);
-    if (first_line) {
-      result->push_back(std::string(prefix).append(loc_str).append("\n"));
-      first_line = false;
-    } else {
-      result->push_back(std::string(spaces).append(loc_str).append("\n"));
-    }
+    result->emplace_back(loc_str);
   }
-}
-
-void GetFusedDebugInfos(const NodeDebugInfoSet &fused_debug_infos, std::vector<std::string> *result) {
-  MS_EXCEPTION_IF_NULL(result);
-  (void)result->emplace_back("Corresponding code candidate:\n");
-  // Flag to mark whether fused_debug_infos has valid print.
-  bool is_empty = true;
-  for (const auto &debug_info : fused_debug_infos) {
-    std::vector<std::string> debug_info_vec_str;
-    GetSourceLineFromDebugInfo(debug_info, &debug_info_vec_str, kSectionPrefix);
-    if (!debug_info_vec_str.empty()) {
-      (void)result->insert(result->cend(), debug_info_vec_str.cbegin(), debug_info_vec_str.cend());
-      is_empty = false;
-    }
-  }
-
-  if (is_empty) {
-    result->pop_back();
-  }
-}
-
-void GetPrimalDebugInfos(const CNodePtr &cnode, std::vector<std::string> *result) {
-  MS_EXCEPTION_IF_NULL(cnode);
-  MS_EXCEPTION_IF_NULL(result);
-  auto primal_debug_infos = cnode->primal_debug_infos();
-  if (!primal_debug_infos.empty()) {
-    (void)result->emplace_back("Corresponding forward node candidate:\n");
-    for (const auto &primal_debug_info : primal_debug_infos) {
-      std::vector<std::string> debug_info_vec_str;
-      GetSourceLineFromDebugInfo(primal_debug_info, &debug_info_vec_str, kSectionPrefix);
-      if (!debug_info_vec_str.empty()) {
-        (void)result->insert(result->cend(), debug_info_vec_str.cbegin(), debug_info_vec_str.cend());
-      }
-    }
-  }
-}
-std::vector<std::string> GetSourceLineList(const DebugInfoPtr &debug_info) {
-  std::vector<std::string> result;
-  GetSourceLineFromDebugInfo(debug_info, &result);
-  return result;
 }
 
 std::vector<std::string> GetSourceLineList(const AnfNodePtr &node) {
   std::vector<std::string> result;
   if (node == nullptr) {
-    MS_LOG(WARNING) << "Node is null";
     return result;
   }
-  if (!node->isa<CNode>()) {
-    GetSourceLineFromDebugInfo(node->debug_info(), &result);
-    return result;
-  }
-  auto cnode = node->cast<CNodePtr>();
-  auto fused_debug_infos = cnode->fused_debug_infos();
-  if (fused_debug_infos.empty()) {
-    GetSourceLineFromDebugInfo(node->debug_info(), &result);
+  auto node_debug_info = node->debug_info();
+  MS_EXCEPTION_IF_NULL(node_debug_info);
+
+  NodeCodeTrace node_code_trace;
+  node_debug_info->GetNodeCodeTrace(&node_code_trace);
+
+  if (node_code_trace.fused_debug_info_set_.empty()) {
+    // Get self code trace.
+    GetLocationListStr(node_code_trace.self_location_list_, &result);
   } else {
-    GetFusedDebugInfos(fused_debug_infos, &result);
+    // Get fused code trace.
+    for (auto fused_debug_info : node_code_trace.fused_debug_info_set_) {
+      (void)result.emplace_back("Corresponding fused code candidate:");
+      NodeCodeTrace fused_node_code_trace;
+      fused_debug_info->GetNodeCodeTrace(&fused_node_code_trace);
+      GetLocationListStr(fused_node_code_trace.self_location_list_, &result);
+    }
   }
-  GetPrimalDebugInfos(cnode, &result);
-  return result;
-}
+  // Get forward code trace.
+  for (auto primal_debug_info : node_code_trace.primal_debug_info_set_) {
+    (void)result.emplace_back("Corresponding forward code candidate:");
+    NodeCodeTrace primal_node_code_trace;
+    primal_debug_info->GetNodeCodeTrace(&primal_node_code_trace);
+    GetLocationListStr(primal_node_code_trace.self_location_list_, &result);
+  }
 
-std::vector<LocationPtr> GetSourceLocationList(const AnfNodePtr &node) {
-  std::vector<LocationPtr> result;
-  if (node == nullptr) {
-    MS_LOG(WARNING) << "Node is null";
-    return result;
-  }
-  auto info_vec = GetSourceCodeDebugInfoVec(node->debug_info());
-  for (const auto &info : info_vec) {
-    MS_EXCEPTION_IF_NULL(info);
-    if (info->location() != nullptr) {
-      result.emplace_back(info->location());
-    }
-  }
   return result;
-}
-
-std::string GetDebugTraceInfo(const AnfNodePtr &node, bool is_debug) {
-  if (node == nullptr) {
-    MS_LOG(WARNING) << "Node is null";
-    return "";
-  }
-  auto info_vec = GetSourceCodeDebugInfoVec(node->debug_info(), is_debug);
-  std::ostringstream oss;
-  for (const auto &info : info_vec) {
-    MS_EXCEPTION_IF_NULL(info);
-    auto trace_info = info->trace_info();
-    if (trace_info != nullptr) {
-      oss << trace_info->symbol() << "(" << trace_info->full_name() << ") ";
-    }
-    auto loc = info->location();
-    if (loc == nullptr) {
-      oss << "Location miss\n";
-      continue;
-    }
-    auto loc_str = loc->ToString(kSourceLineTipDiscard);
-    ReplaceLinefeed(&loc_str);
-    oss << loc_str << "\n";
-  }
-  return oss.str();
 }
 }  // namespace trace
 }  // namespace mindspore
