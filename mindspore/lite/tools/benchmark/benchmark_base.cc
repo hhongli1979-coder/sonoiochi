@@ -88,7 +88,7 @@ int BenchmarkBase::GenerateRandomData(size_t size, void *data, int data_type) {
   switch (data_type) {
     case kNumberTypeFloat32:
     case kNumberTypeFloat:
-      FillInputData<float>(size, data, std::uniform_real_distribution<float>(kInputDataFloatMax, kInputDataFloatMax));
+      FillInputData<float>(size, data, std::uniform_real_distribution<float>(kInputDataFloatMin, kInputDataFloatMax));
       break;
     case kNumberTypeFloat64:
       FillInputData<double>(size, data,

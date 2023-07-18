@@ -2060,9 +2060,6 @@ void DfGraphConvertor::DrawOpInput(const AnfNodePtr &node, const AnfNodePtr &pre
 std::vector<OutHandler> DfGraphConvertor::GetInputHandles(const AnfNodePtr &node, const AnfNodePtr &input) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(input);
-  if (node->fullname_with_scope() == "Default/TupleGetItem-op976") {
-    MS_LOG(DEBUG) << "Debug code";
-  }
   std::vector<OutHandler> handles;
   auto cache_ret = tuple_out_handle_cache_.find(input.get());
   if (cache_ret != tuple_out_handle_cache_.end()) {
