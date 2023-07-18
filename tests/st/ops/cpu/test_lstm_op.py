@@ -38,10 +38,10 @@ class GradOfAllInputsAndParams(nn.Cell):
 
 
 class LSTM(nn.Cell):
-    def __init__(self, input_s, hidden_s, num_layers, has_bias, batch_first, bidirectional, dropout):
+    def __init__(self, input_s, hidden_s, num_layers, has_bias, batch_first, bidirectional, dropout, proj_size=0):
         super().__init__()
         self.lstm = nn.LSTM(input_size=input_s, hidden_size=hidden_s, num_layers=num_layers, has_bias=has_bias,
-                            batch_first=batch_first, bidirectional=bidirectional, dropout=dropout)
+                            batch_first=batch_first, bidirectional=bidirectional, dropout=dropout, proj_size=proj_size)
 
     def construct(self, inp, h0, c0):
         return self.lstm(inp, (h0, c0))
@@ -238,3 +238,45 @@ def test_lstm_cpu_dynamic_shape():
     assert hy.asnumpy().shape == hy_shape
     cy_shape = (1, 32, 16)
     assert cy.asnumpy().shape == cy_shape
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_lstm_cpu_proj_size():
+    """
+    Feature: test LSTM op in cpu.
+    Description: test the ops with proj_size input.
+    Expectation: expect correct result.
+    """
+    np.random.seed(1)
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    input_size = 4
+    hidden_size = 4
+    num_layers = 1
+    seq_len = 2
+    batch_size = 1
+    dropout = 0.0
+    proj_size = 2
+    has_bias = False
+    batch_first = False
+    bidirectional = False
+
+    x = Tensor(np.random.randn(seq_len, batch_size, input_size), mindspore.float32)
+    h0 = Tensor(np.random.randn(num_layers, batch_size, proj_size), mindspore.float32)
+    c0 = Tensor(np.random.randn(num_layers, batch_size, hidden_size), mindspore.float32)
+    net = LSTM(input_size, hidden_size, num_layers, has_bias, batch_first, bidirectional, dropout, proj_size)
+    grad_net = GradOfAllInputsAndParams(net, sens_param=False)
+    grad_net.set_train()
+    out_grad, _ = grad_net(x, h0, c0)
+    x_grad = out_grad[0].asnumpy()
+    h_grad = out_grad[1].asnumpy()
+    c_grad = out_grad[2].asnumpy()
+
+    expect_x_grad = np.array([[[-0.02324771, -0.09717658, 0.06087976, -0.00883126]],
+                              [[-0.11961886, 0.01961022, 0.02770288, -0.13316777]]], np.float32)
+    expect_h_grad = np.array([[[0.04825276, 0.00618412]]], np.float32)
+    expect_c_grad = np.array([[[-0.01589191, 0.17060983, 0.07265955, -0.05466097]]], np.float32)
+    assert np.allclose(x_grad, expect_x_grad)
+    assert np.allclose(h_grad, expect_h_grad)
+    assert np.allclose(c_grad, expect_c_grad)
