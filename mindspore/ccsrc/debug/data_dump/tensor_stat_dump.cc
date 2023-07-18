@@ -22,6 +22,7 @@
 #include "debug/debug_services.h"
 #include "include/backend/debug/debugger/debugger.h"
 #include "include/backend/debug/common/csv_writer.h"
+#include "utils/file_utils.h"
 
 namespace {
 constexpr auto kInput = "input";
@@ -118,32 +119,34 @@ bool TensorStatDump::DumpTensorStatsToFile(const std::string &dump_path, const s
   }
   shape << ")\"";
   CsvWriter &csv = CsvWriter::GetInstance();
-  csv.WriteToCsv(op_type_);
-  csv.WriteToCsv(op_name_);
-  csv.WriteToCsv(task_id_);
-  csv.WriteToCsv(stream_id_);
-  csv.WriteToCsv(timestamp_);
-  csv.WriteToCsv(io_);
-  csv.WriteToCsv(slot_);
-  csv.WriteToCsv(stat.data_size);
-  csv.WriteToCsv(type);
-  csv.WriteToCsv(shape.str());
+  auto statistic_file = Common::SimplifyPath(dump_path + "/" + kCsvFileName);
+
+  csv.WriteToCsv(op_type_, statistic_file);
+  csv.WriteToCsv(op_name_, statistic_file);
+  csv.WriteToCsv(task_id_, statistic_file);
+  csv.WriteToCsv(stream_id_, statistic_file);
+  csv.WriteToCsv(timestamp_, statistic_file);
+  csv.WriteToCsv(io_, statistic_file);
+  csv.WriteToCsv(slot_, statistic_file);
+  csv.WriteToCsv(stat.data_size, statistic_file);
+  csv.WriteToCsv(type, statistic_file);
+  csv.WriteToCsv(shape.str(), statistic_file);
   if (stat.count == stat.nan_count + stat.neg_inf_count + stat.pos_inf_count) {
-    csv.WriteToCsv(std::string("null"));
-    csv.WriteToCsv(std::string("null"));
-    csv.WriteToCsv(std::string("null"));
+    csv.WriteToCsv(std::string("null"), statistic_file);
+    csv.WriteToCsv(std::string("null"), statistic_file);
+    csv.WriteToCsv(std::string("null"), statistic_file);
   } else {
-    csv.WriteToCsv(stat.max_value);
-    csv.WriteToCsv(stat.min_value);
-    csv.WriteToCsv(stat.avg_value);
+    csv.WriteToCsv(stat.max_value, statistic_file);
+    csv.WriteToCsv(stat.min_value, statistic_file);
+    csv.WriteToCsv(stat.avg_value, statistic_file);
   }
-  csv.WriteToCsv(stat.count);
-  csv.WriteToCsv(stat.neg_zero_count);
-  csv.WriteToCsv(stat.pos_zero_count);
-  csv.WriteToCsv(stat.nan_count);
-  csv.WriteToCsv(stat.neg_inf_count);
-  csv.WriteToCsv(stat.pos_inf_count);
-  csv.WriteToCsv(stat.zero_count, true);
+  csv.WriteToCsv(stat.count, statistic_file);
+  csv.WriteToCsv(stat.neg_zero_count, statistic_file);
+  csv.WriteToCsv(stat.pos_zero_count, statistic_file);
+  csv.WriteToCsv(stat.nan_count, statistic_file);
+  csv.WriteToCsv(stat.neg_inf_count, statistic_file);
+  csv.WriteToCsv(stat.pos_inf_count, statistic_file);
+  csv.WriteToCsv(stat.zero_count, statistic_file, true);
   return true;
 }
 }  // namespace mindspore

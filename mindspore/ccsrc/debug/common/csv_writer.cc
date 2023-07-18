@@ -18,6 +18,7 @@
 
 #include <memory>
 #include <map>
+#include <utility>
 #include "utils/system/env.h"
 #include "utils/system/file_system.h"
 #include "utils/file_utils.h"
@@ -29,12 +30,10 @@ CsvWriter &CsvWriter::GetInstance() {
   return instance;
 }
 
-bool CsvWriter::OpenFile(const std::string &path, const std::string &header, bool trunc) {
+bool CsvWriter::OpenFile(const std::string &origin_path, const std::string &header, bool trunc) {
+  std::string path = Common::SimplifyPath(origin_path);
   if (file_.is_open() && path == file_path_str_) {
     return true;
-  }
-  if (file_.is_open()) {
-    CloseFile();
   }
   auto file_path = Common::CreatePrefixPath(path);
   if (!file_path.has_value()) {
@@ -71,6 +70,7 @@ void CsvWriter::CloseFile() noexcept {
     file_.close();
     ChangeFileMode(file_path_str_, S_IRUSR);
     MS_LOG(INFO) << "Closed statistics dump file: " << file_path_str_;
+    return;
   }
 }
 

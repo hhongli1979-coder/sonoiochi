@@ -18,10 +18,13 @@
 #define MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_CSV_WRITER_H_
 
 #include <memory>
+#include <map>
 #include <string>
 #include <fstream>
 #include <mutex>
 #include "utils/ms_utils.h"
+#include "include/common/debug/common.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 class CsvWriter {
@@ -34,7 +37,14 @@ class CsvWriter {
   bool OpenFile(const std::string &path, const std::string &header = "", bool trunc = false);
   void CloseFile() noexcept;
   template <typename T>
-  void WriteToCsv(const T &val, bool end_line = false) {
+  void WriteToCsv(const T &val, const std::string &file_path, bool end_line = false) {
+    std::string path = Common::SimplifyPath(file_path);
+    if (!file_.is_open() || path != file_path_str_) {
+      if (!OpenFile(path)) {
+        MS_LOG(ERROR) << "Open file_path: " << path << " failed.";
+        return;
+      }
+    }
     file_ << val;
     if (end_line) {
       file_ << kEndLine;
