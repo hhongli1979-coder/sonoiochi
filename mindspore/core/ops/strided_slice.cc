@@ -505,11 +505,20 @@ void StridedSlice::Init(int64_t begin_mask, int64_t end_mask, int64_t ellipsis_m
 
 AbstractBasePtr StridedSliceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const std::vector<AbstractBasePtr> &input_args) {
+  MS_LOG(INFO) << "------------------------------------------1";
   MS_EXCEPTION_IF_NULL(primitive);
+  MS_LOG(INFO) << "------------------------------------------2";
   const int64_t input_num = 4;
+  MS_LOG(INFO) << "------------------------------------------3";
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
-  return std::make_shared<abstract::AbstractTensor>(StridedSliceInferType(primitive, input_args),
-                                                    StridedSliceInferShape(primitive, input_args));
+  MS_LOG(INFO) << "------------------------------------------4";
+  auto type = StridedSliceInferType(primitive, input_args);
+  MS_LOG(INFO) << "------------------------------------------5";
+  auto shape = StridedSliceInferShape(primitive, input_args);
+  MS_LOG(INFO) << "------------------------------------------6";
+  auto ret = std::make_shared<abstract::AbstractTensor>(type, shape);
+  MS_LOG(INFO) << "------------------------------------------7";
+  return ret;
 }
 
 // AG means auto generated
