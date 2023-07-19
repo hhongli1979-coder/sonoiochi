@@ -34,15 +34,15 @@ std::string RealPathTest(const char *path) {
     MS_LOG(ERROR) << "new resolved_path failed";
     return "";
   }
-// #ifdef _WIN32
-//   auto *real_path = _fullpath(resolved_path.get(), path, 1024);
-// #else
-//   auto *real_path = realpath(path, resolved_path.get());
-// #endif
-//   if (real_path == nullptr || strlen(real_path) == 0) {
-//     MS_LOG(ERROR) << "file path is not valid : " << path;
-//     return "";
-//   }
+  // #ifdef _WIN32
+  //   auto *real_path = _fullpath(resolved_path.get(), path, 1024);
+  // #else
+  //   auto *real_path = realpath(path, resolved_path.get());
+  // #endif
+  //   if (real_path == nullptr || strlen(real_path) == 0) {
+  //     MS_LOG(ERROR) << "file path is not valid : " << path;
+  //     return "";
+  //   }
   std::string res = resolved_path.get();
   return res;
 }
@@ -162,9 +162,9 @@ int32_t DumpParams(const FuncGraphPtr &graph, std::ostringstream &buffer, Ordere
   return para;
 }
 struct SubGraphIRInfo {
-    int32_t local_var;
-    std::ostringstream buffer;
-    OrderedMap<AnfNodePtr, int32_t> local_var_map;
+  int32_t local_var;
+  std::ostringstream buffer;
+  OrderedMap<AnfNodePtr, int32_t> local_var_map;
 };
 
 void DumpOperator(const AnfNodePtr &op, const std::shared_ptr<SubGraphIRInfo> &gsub) {
@@ -477,7 +477,7 @@ void DumpIR(const std::string &file_name, const FuncGraphPtr &graph) {
     return;
   }
 
-  auto  nodes = TopoSort(graph->get_return());
+  auto nodes = TopoSort(graph->get_return());
   OrderedMap<AnfNodePtr, int32_t> para_map;
   // dump global info
   DumpGlobalInfoEntry(graph, buffer);
