@@ -477,4 +477,21 @@ size_t GraphAdapter::GetGraphMaxDepth(const KernelGraphPtr &graph) {
   }
   return max_depth;
 }
+
+size_t GraphAdapter::GetNodeInOutDegree(const KernelGraphPtr &graph) {
+  size_t total_in_degree = 0;
+  const auto &nodes = graph->execution_order();
+  for (const auto &node : nodes) {
+    size_t in_degree = 0;
+    size_t input_num = common::AnfAlgo::GetInputNum(node);
+    for (size_t i = 0; i < input_num; ++i) {
+      const auto &input_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i);
+      if (input_with_index.first->isa<CNode>()) {
+        in_degree++;
+      }
+    }
+    total_in_degree += in_degree;
+  }
+  return total_in_degree;
+}
 }  // namespace mindspore::pynative

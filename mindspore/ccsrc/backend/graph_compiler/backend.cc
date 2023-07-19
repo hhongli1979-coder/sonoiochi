@@ -632,7 +632,9 @@ runtime::ActorSet *MindRTBackend::RealCompileGraphBeforeRunActor(const GraphComp
   if (no_multi_graph && actor_set->kernel_actors_.size() < kKernelActorThreshold) {
     const auto &graph = graphs[0];
     auto max_depth = pynative::GraphAdapter::GetGraphMaxDepth(graph);
+    auto in_degree = pynative::GraphAdapter::GetNodeInOutDegree(graph);
     auto execution_node_num = graph->execution_order().size();
+    MS_LOG(DEBUG) << "in_degree " << in_degree << " execution_node_num " << execution_node_num;
     if (execution_node_num < kGraphAspectRatio * max_depth) {
       // Multithreading can cause spikes in memory usage and performance fluctuations.
       actor_set->is_multi_thread_execution_ = false;
