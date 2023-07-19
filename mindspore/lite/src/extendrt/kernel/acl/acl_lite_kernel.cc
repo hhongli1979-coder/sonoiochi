@@ -130,7 +130,7 @@ int AclLiteKernel::Run() {
       std::vector<int> shape;
       std::transform(shape64.begin(), shape64.end(), std::back_inserter(shape),
                      [](auto &value) { return static_cast<int>(value); });
-      return lite::Tensor(item->GetDtype(), shape);
+      return new lite::Tensor(item->GetDtype(), shape);
     });
   }
   if (out_tensors_.size() != outputs_.size()) {
