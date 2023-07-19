@@ -95,7 +95,7 @@ class FlashAttention(Cell):
                  dropout_rate=0.0,
                  prev_block_num=65536,
                  next_block_num=65536,
-                 tiling_stgy_name="xunfei",
+                 tiling_stgy_name="sparse",
                  dp=1,
                  mp=1,
                  high_precision=False,
@@ -163,11 +163,14 @@ class FlashAttention(Cell):
         else:
             inputs_tensor_map.append([-1, 1, 0])
 
+        empty_num = 2
         # dropout_mask
         if self.dropout_rate > 1e-5:
+            empty_num -= 1
             inputs_tensor_map.append([3, 2, 1, 0])
 
         if self.alibi:
+            empty_num -= 1
             inputs_tensor_map.append([3, 2, 1, 0])
 
         self.flash_attention.add_prim_attr("inputs_tensor_map", inputs_tensor_map)
@@ -178,7 +181,7 @@ class FlashAttention(Cell):
             [3, 2, 1]  # M
         ])
         self.flash_attention.add_prim_attr("as_loss_divisor", 0)
-        self.flash_attention.add_prim_attr("empty_mirror_ops", 1)
+        self.flash_attention.add_prim_attr("empty_mirror_ops", empty_num)
 
     def construct(self, query, key, value, attn_mask=None, alibi_mask=None):
         """FlashAttention forward
