@@ -171,6 +171,10 @@ Status ModelConverter::SaveModel(const ge::ModelBufferData &model) const {
 #ifdef BUILD_LITE
   std::string file_path;
   auto option = options_.lock();
+  if (option != nullptr && option->GetEnableSaveOm() != "on") {
+    MS_LOG(INFO) << "enableSaveOm is not on.";
+    return kSuccess;
+  }
   if (option != nullptr) {
     file_path = option->GetOmFilePath();
   }

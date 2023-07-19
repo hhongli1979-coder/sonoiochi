@@ -48,6 +48,7 @@ struct AclModelOptionCfg {
   std::string dump_path;
   std::string dump_model_name;
   std::string custom_opp_path;
+  std::string enable_save_om;
   std::map<std::string, std::string> init_options_map;
   std::map<std::string, std::string> build_options_map;
   std::map<std::string, std::string> aoe_global_options_map;

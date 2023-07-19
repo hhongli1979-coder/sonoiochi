@@ -481,7 +481,8 @@ int ConfigFileParser::ParseAclOptionCfgString(const std::map<std::string, std::m
       {"dynamic_image_size", acl_option_cfg_string_.dynamic_image_size},
       {"dynamic_dims", acl_option_cfg_string_.dynamic_dims},
       {"aoe_mode", acl_option_cfg_string_.aoe_mode},
-      {"custom_opp_path", acl_option_cfg_string_.custom_opp_path}};
+      {"custom_opp_path", acl_option_cfg_string_.custom_opp_path},
+      {"enable_save_om", acl_option_cfg_string_.enable_save_om}};
     auto ret = SetMapData(map, parse_map, kAclOptionParam);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "set map data failed.";
