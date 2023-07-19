@@ -18,6 +18,7 @@
 #define MINDSPORE_LITE_TOOLS_CONVERTER_ACL_COMMON_DEBUG_UTILS_H
 
 #include <string>
+#include <vector>
 #include <fstream>
 #include <iomanip>
 #include <memory>

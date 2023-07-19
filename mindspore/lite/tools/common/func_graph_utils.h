@@ -19,6 +19,7 @@
 #ifndef MINDSPORE_LITE_TOOL_COMMON_FUNC_GRAPH_UTILS_H_
 #define MINDSPORE_LITE_TOOL_COMMON_FUNC_GRAPH_UTILS_H_
 
+#include <tuple>
 #include <string>
 #include <vector>
 #include <utility>

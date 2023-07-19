@@ -909,7 +909,7 @@ STATUS AclPassImpl::BuildGraphWithControlFlow(const FuncGraphPtr &func_graph) {
       auto segment = std::make_shared<NodeSegment>(false, current_nodes);
       segments.emplace_back(segment);
 
-      // 3. create segment for futrue nodes
+      // 3. create segment for future nodes
       current_nodes.clear();
     }
   }
@@ -1116,7 +1116,7 @@ STATUS AclPassImpl::AdapterCustomOutput(const FuncGraphPtr &func_graph, const CN
 }
 
 STATUS AclPassImpl::ReplaceWithCustomNode(const FuncGraphPtr &func_graph,
-                                          HashMap<AnfNodePtr, AnfNodePtr> &outputs_map) {
+                                          const HashMap<AnfNodePtr, AnfNodePtr> &outputs_map) {
   for (auto it : outputs_map) {
     auto output = it.first;
     auto use_node_set = func_graph->manager()->node_users()[output];

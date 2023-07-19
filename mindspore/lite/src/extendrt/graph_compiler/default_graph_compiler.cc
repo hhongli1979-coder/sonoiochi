@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <set>
 #include <algorithm>
 #include <unordered_map>
 
@@ -86,7 +87,7 @@ std::shared_ptr<infer::abstract::ExecutionPlan> DefaultGraphCompiler::Compile(Fu
   // merge some segment if possible
   // eg1. partial + partial + switch + call
   // eg2. partial + partial + ... + partial + switchLayer + call
-  if (MergeSegment(whole_segments) != kSuccess) {
+  if (MergeSegment(&whole_segments) != kSuccess) {
     MS_LOG(WARNING) << "merge segment failed";
   }
 
@@ -207,25 +208,36 @@ std::shared_ptr<infer::abstract::ExecutionPlan> DefaultGraphCompiler::NonCFGComp
       anf_tensor_map_[output_node] = output_tensor;
     }
   }
-  execution_plan->SetOutputs(graph_output_tensors);
-  execution_plan->SetContext(inner_context_);
+
   auto *output_isolate_map = new std::unordered_map<InferTensor *, InferTensor *>();
+  if (CompileSegments(graph_segments, graph_inputs, execution_plan, &graph_input_tensors, output_isolate_map) !=
+      kSuccess) {
+    MS_LOG(ERROR) << "compile segements failed";
+    return nullptr;
+  }
+  execution_plan->SetContext(inner_context_);
+  execution_plan->SetInputs(graph_input_tensors);
+  execution_plan->SetOutputs(graph_output_tensors);
+  execution_plan->SetOutputsMap(output_isolate_map);
+
+  return execution_plan;
+}
+
+Status DefaultGraphCompiler::CompileSegments(const std::vector<GraphSegmentPtr> &graph_segments,
+                                             const std::vector<AnfNodePtr> &graph_inputs,
+                                             std::shared_ptr<infer::ExecutionPlan> execution_plan,
+                                             std::vector<InferTensor *> *graph_input_tensors,
+                                             std::unordered_map<InferTensor *, InferTensor *> *output_isolate_map) {
+  if (execution_plan == nullptr || graph_input_tensors == nullptr || output_isolate_map == nullptr) {
+    MS_LOG(ERROR) << "compile segments input is nullptr";
+    return kLiteNullptr;
+  }
+
   for (const auto &graph_segment : graph_segments) {
     if (graph_segment->nodes_.size() == 1) {
       auto &node = graph_segment->nodes_[0];
       if (opt::CheckPrimitiveType(node, prim::kPrimReturn) || opt::CheckPrimitiveType(node, prim::kPrimMakeTuple)) {
         continue;
-      }
-
-      if (node->isa<CNode>()) {
-        auto cnode = node->cast<CNodePtr>();
-        auto inps = cnode->inputs();
-        if (!inps.empty()) {
-          auto primitive = inps[0];
-          if (IsPrimitive(primitive, prim::kPrimReturn) || IsPrimitive(primitive, prim::kPrimMakeTuple)) {
-            continue;
-          }
-        }
       }
     }
     FuncGraphPtr fg = nullptr;
@@ -235,14 +247,12 @@ std::shared_ptr<infer::abstract::ExecutionPlan> DefaultGraphCompiler::NonCFGComp
     auto compile_result = this->Compile(graph_segment, inputs, outputs);
     if (compile_result == nullptr) {
       MS_LOG(ERROR) << "DefaultGraphCompiler::NonCFGCompile convert to CompileResult failed";
-      delete output_isolate_map;
-      return nullptr;
+      return kLiteNullptr;
     }
     auto kernels = this->Schedule(compile_result);
     if (kernels.size() != 1 || kernels[0] == nullptr) {
       MS_LOG(ERROR) << "DefaultGraphCompiler::NonCFGCompile schedule graph segment failed";
-      delete output_isolate_map;
-      return nullptr;
+      return kLiteNullptr;
     }
     auto kernel = kernels[0];
     kernel->set_context(inner_context_.get());
@@ -253,7 +263,7 @@ std::shared_ptr<infer::abstract::ExecutionPlan> DefaultGraphCompiler::NonCFGComp
                              [&input_node](const AnfNodePtr &node) { return node == input_node; });
       if (it != graph_inputs.end()) {
         input_tensor->set_category(GRAPH_INPUT);
-        graph_input_tensors.emplace_back(input_tensor);
+        graph_input_tensors->emplace_back(input_tensor);
       }
     }
     for (size_t i = 0; i < kernel->out_tensors().size(); i++) {
@@ -269,10 +279,8 @@ std::shared_ptr<infer::abstract::ExecutionPlan> DefaultGraphCompiler::NonCFGComp
     }
     execution_plan->AddKernel(kernel);
   }
-  execution_plan->SetInputs(graph_input_tensors);
-  execution_plan->SetOutputsMap(output_isolate_map);
 
-  return execution_plan;
+  return kSuccess;
 }
 
 InferTensor *DefaultGraphCompiler::CreateTensor(const AnfNodePtr &node) {
@@ -363,13 +371,17 @@ Status DefaultGraphCompiler::GetDTAndShapeFromAbTensor(const mindspore::abstract
   return kSuccess;
 }
 
-Status DefaultGraphCompiler::MergeSegment(std::vector<GraphSegmentPtr> &graph_segments) {
+Status DefaultGraphCompiler::MergeSegment(std::vector<GraphSegmentPtr> *graph_segments) {
   // Merge segments which can be put into one segment, to reduce sub-graph number to improve performance
+  if (graph_segments == nullptr) {
+    MS_LOG(ERROR) << "graph segments is nullptr";
+    return kLiteNullptr;
+  }
 
   // 1. control flow merge
   // partial + partial + switch + call
   std::vector<AnfNodePtr> control_flow_nodes;
-  for (auto it = graph_segments.begin(); it != graph_segments.end();) {
+  for (auto it = graph_segments->begin(); it != graph_segments->end();) {
     auto segment = *it;
     if (segment->nodes_.size() != 1) {
       // multi-nodes segment, skip
@@ -397,7 +409,7 @@ Status DefaultGraphCompiler::MergeSegment(std::vector<GraphSegmentPtr> &graph_se
     auto prim = GetValueNode<PrimitivePtr>(prim_input);
     if (prim->name() == prim::kPrimPartial->name() || prim->name() == prim::kPrimSwitch->name()) {
       control_flow_nodes.emplace_back(node);
-      it = graph_segments.erase(it);
+      it = graph_segments->erase(it);
       continue;
     }
     it++;

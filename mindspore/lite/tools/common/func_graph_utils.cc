@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
-#include "tools/common/func_graph_utils.h"
+#include <memory>
 #include <algorithm>
+
+#include "tools/common/func_graph_utils.h"
 #include "tools/common/graph_util.h"
 #include "tools/converter/converter_context.h"
 #include "mindspore/core/ops/sequence_ops.h"

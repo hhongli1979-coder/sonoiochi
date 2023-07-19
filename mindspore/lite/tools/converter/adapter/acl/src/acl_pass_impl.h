@@ -99,7 +99,7 @@ class AclPassImpl {
   STATUS AdapterCustomOutput(const FuncGraphPtr &func_graph, const CNodePtr &custom_node, AnfNodePtrList outputs,
                              HashMap<AnfNodePtr, AnfNodePtr> *outputs_map);
 
-  STATUS ReplaceWithCustomNode(const FuncGraphPtr &func_graph, HashMap<AnfNodePtr, AnfNodePtr> &outputs_map);
+  STATUS ReplaceWithCustomNode(const FuncGraphPtr &func_graph, const HashMap<AnfNodePtr, AnfNodePtr> &outputs_map);
 
   STATUS ModifySubGraphByCustomNode(const FuncGraphPtr &func_graph, const CNodePtr &custom_node,
                                     AnfNodePtrList outputs);

@@ -37,7 +37,7 @@ namespace lite {
 // the child class of Tensor is used take this object in Tensor
 class PartialTensor : public Tensor {
  public:
-  explicit PartialTensor() : Tensor(kObjectTypeFunction, {}) {}
+  PartialTensor() : Tensor(kObjectTypeFunction, {}) {}
   virtual ~PartialTensor() = default;
 
   void SetFuncGraph(FuncGraphPtr func_graph) { func_graph_ = func_graph; }
@@ -50,7 +50,7 @@ class PartialTensor : public Tensor {
 
 class UnionFunctionTensor : public Tensor {
  public:
-  explicit UnionFunctionTensor() : Tensor(kObjectTypeFunction, {}) {}
+  UnionFunctionTensor() : Tensor(kObjectTypeFunction, {}) {}
   virtual ~UnionFunctionTensor() = default;
 
   void SetFuncGraphs(std::vector<FuncGraphPtr> func_graphs) { func_graphs_ = func_graphs; }
