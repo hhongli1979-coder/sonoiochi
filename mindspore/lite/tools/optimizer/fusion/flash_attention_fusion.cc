@@ -44,15 +44,9 @@ const BaseRef FlashAttentionFusion::DefinePattern() const {
   VectorRef cast_ref({is_cast1, batchmm_qk_ref, cast_var});
 
   // attention mask
-  auto is_mul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMul>);
-  MS_CHECK_TRUE_RET(is_mul != nullptr, {});
-  auto mul_var = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(mul_var != nullptr, {});
-  VectorRef mul_ref({is_mul, input_0_mul_, mul_var});
-
   auto is_add = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAdd>);
   MS_CHECK_TRUE_RET(is_add != nullptr, {});
-  VectorRef add_ref({is_add, mul_ref, cast_ref});
+  VectorRef add_ref({is_add, input_0_add_, cast_ref});
 
   auto is_softmax = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSoftmax>);
   MS_CHECK_TRUE_RET(is_softmax != nullptr, {});
@@ -77,8 +71,8 @@ bool FlashAttentionFusion::InitVar() const {
   MS_CHECK_TRUE_RET(input_1_batchmm_qk_ != nullptr, false);
   input_1_batchmm_sv_ = std::make_shared<Var>();  // tensor V
   MS_CHECK_TRUE_RET(input_1_batchmm_sv_ != nullptr, false);
-  input_0_mul_ = std::make_shared<Var>();  // attention mask after sub before mul -10000
-  MS_CHECK_TRUE_RET(input_0_mul_ != nullptr, false);
+  input_0_add_ = std::make_shared<Var>();  // attention mask after sub and mul -10000
+  MS_CHECK_TRUE_RET(input_0_add_ != nullptr, false);
   return true;
 }
 
@@ -87,6 +81,7 @@ bool FlashAttentionFusion::CheckBatchMatmulTranspose(const CNodePtr &batchmm_cno
   auto batchmm_prim = ops::GetOperator<ops::BatchMatMul>(batchmm_cnode->input(0));
   MS_CHECK_FALSE_MSG(batchmm_prim == nullptr, false, "BatchMatMul prim is nullptr or cnode is not BatchMatMul");
   if (batchmm_prim->get_transpose_a() == exp_transpose_a && batchmm_prim->get_transpose_b() == exp_transpose_b) {
+    MS_LOG(INFO) << batchmm_cnode->fullname_with_scope() << " attribute transpose a and b matched.";
     return true;
   }
   return false;
@@ -124,7 +119,7 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNode(const FuncGraphPtr &func
   MS_ASSERT(k_node != nullptr);
   auto v_node = utils::cast<AnfNodePtr>((*equiv)[input_1_batchmm_sv_]);
   MS_ASSERT(v_node != nullptr);
-  auto attn_mask_node = utils::cast<AnfNodePtr>((*equiv)[input_0_mul_]);
+  auto attn_mask_node = utils::cast<AnfNodePtr>((*equiv)[input_0_add_]);
   MS_ASSERT(attn_mask_node != nullptr);
 
   // if attention mask is fp32, cast it to fp16
@@ -154,8 +149,6 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNode(const FuncGraphPtr &func
   if (node->abstract() != nullptr) {
     fa_cnode->set_abstract(node->abstract()->Clone());
   }
-
-  // the next op is the same as qkv, which is fp16, no need to cast to fp32
   return fa_cnode;
 }
 
@@ -215,7 +208,7 @@ const AnfNodePtr FlashAttentionFusion::Process(const FuncGraphPtr &func_graph, c
     MS_LOG(ERROR) << "create flash attention node failed.";
     return nullptr;
   }
-  MS_LOG(INFO) << "Flash attention fusion success.";
+  MS_LOG(INFO) << "Flash attention fusion success, add node " << cnode->fullname_with_scope();
   return cnode;
 }
 }  // namespace mindspore::opt
