@@ -160,26 +160,28 @@ device::DeviceAddressPtr HandleAddressForHeterogeneous(const tensor::TensorPtr &
 }
 
 void GetGraphMaxDepthInner(const AnfNodePtr &node, size_t current_depth, size_t *max_depth,
-                           std::set<CNodePtr> *visited) {
+                           std::map<CNodePtr, size_t> *node_depth, size_t *cur_max) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
-    if (current_depth > *max_depth) {
-      *max_depth = current_depth;
-    }
+    *cur_max = current_depth;
+    *max_depth = std::max(current_depth, *max_depth);
     return;
   }
   auto cnode = node->cast<CNodePtr>();
-  if (visited->count(cnode) != 0) {
+  auto iter = node_depth->find(cnode);
+  if (iter != node_depth->end()) {
+    *cur_max = std::max(current_depth + iter->second, *cur_max);
+    *max_depth = std::max(*cur_max, *max_depth);
     return;
   }
-  visited->insert(cnode);
 
   auto input_num = common::AnfAlgo::GetInputNum(cnode);
   for (size_t i = 0; i < input_num; ++i) {
     auto input_node = common::AnfAlgo::GetInputNode(cnode, i);
     auto node_with_index = common::AnfAlgo::VisitKernel(input_node, 0);
-    GetGraphMaxDepthInner(node_with_index.first, current_depth + 1, max_depth, visited);
+    GetGraphMaxDepthInner(node_with_index.first, current_depth + 1, max_depth, node_depth, cur_max);
   }
+  node_depth->insert({cnode, *cur_max - current_depth});
 }
 }  // namespace
 
@@ -471,9 +473,10 @@ void GraphAdapter::SensTensorToDevice(const KernelGraphPtr &graph, const device:
 size_t GraphAdapter::GetGraphMaxDepth(const KernelGraphPtr &graph) {
   auto outputs = common::AnfAlgo::GetAllOutput(graph->output());
   size_t max_depth = 1;
-  std::set<CNodePtr> visited;
+  size_t cur_max = 1;
+  std::map<CNodePtr, size_t> node_depth;
   for (const auto &output : outputs) {
-    GetGraphMaxDepthInner(output, 1, &max_depth, &visited);
+    GetGraphMaxDepthInner(output, 1, &max_depth, &node_depth, &cur_max);
   }
   return max_depth;
 }
