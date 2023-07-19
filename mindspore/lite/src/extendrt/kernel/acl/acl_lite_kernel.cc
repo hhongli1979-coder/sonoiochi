@@ -126,7 +126,7 @@ int AclLiteKernel::Run() {
   // solve out_tensors empty case
   if (out_tensors_.empty()) {
     std::transform(outputs_.begin(), outputs_.end(), std::back_inserter(out_tensors_),
-                   [](auto &item) { return tensor::Tensor(item->GetDtype(), item->GetShapeVector()); });
+                   [](auto &item) { return lite::Tensor(item->GetDtype(), item->GetShapeVector()); });
   }
   if (out_tensors_.size() != outputs_.size()) {
     MS_LOG(ERROR) << "Given outputs size " << outputs.size() << " != graph inputs size " << outputs_.size();
