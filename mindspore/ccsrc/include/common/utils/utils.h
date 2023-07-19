@@ -587,6 +587,7 @@ constexpr auto kMultinomialWithReplacementOpName = "MultinomialWithReplacement";
 constexpr auto kMuxReceiveOpName = "MuxReceive";
 constexpr auto kMuxSendOpName = "MuxSend";
 constexpr auto kNanToNumOpName = "NanToNum";
+constexpr auto kNuclearNormOpName = "NuclearNorm";
 constexpr auto kNegOpName = "Neg";
 constexpr auto kIm2ColOpName = "Im2Col";
 constexpr auto kNewIm2ColOpName = "NewIm2Col";
