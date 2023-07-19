@@ -34,15 +34,15 @@ std::string RealPathTest(const char *path) {
     MS_LOG(ERROR) << "new resolved_path failed";
     return "";
   }
-#ifdef _WIN32
-  auto *real_path = _fullpath(resolved_path.get(), path, 1024);
-#else
-  auto *real_path = realpath(path, resolved_path.get());
-#endif
-  if (real_path == nullptr || strlen(real_path) == 0) {
-    MS_LOG(ERROR) << "file path is not valid : " << path;
-    return "";
-  }
+// #ifdef _WIN32
+//   auto *real_path = _fullpath(resolved_path.get(), path, 1024);
+// #else
+//   auto *real_path = realpath(path, resolved_path.get());
+// #endif
+//   if (real_path == nullptr || strlen(real_path) == 0) {
+//     MS_LOG(ERROR) << "file path is not valid : " << path;
+//     return "";
+//   }
   std::string res = resolved_path.get();
   return res;
 }
@@ -75,9 +75,9 @@ void DumpGlobalInfoEntry(const FuncGraphPtr &graph, std::ostringstream &buffer) 
   for (const auto &attr : graph->attrs()) {
     buffer << attr.first << " : ";
     if (attr.second->isa<BoolImm>()) {
-      buffer << GetValue<bool>(attr.second);
+      buffer << (GetValue<bool>(attr.second));
     } else if (attr.second->isa<StringImm>()) {
-      buffer << GetValue<std::string>(attr.second);
+      buffer << (GetValue<std::string>(attr.second));
     }
     buffer << std::endl;
   }
