@@ -63,6 +63,10 @@
 #include "tools/optimizer/graph/redundant_op_remove_pass.h"
 #include "src/common/common.h"
 #include "pipeline/jit/parse/resolve.h"
+#include "transform/graph_ir/op_adapter_map.h"
+#include "tools/common/func_graph_utils.h"
+
+#include "tools/common/debug_utils_dump.h"
 
 namespace mindspore {
 namespace opt {
@@ -82,6 +86,8 @@ constexpr auto kDelRedundantTranspose = "DeleteRedundantTranspose";
 constexpr auto kRemoveUnusedAddNodePass = "RemoveUnusedAddNodePass";
 constexpr auto kFuncType = "func_type";
 constexpr auto kUniqueName = "uniq_name";
+constexpr auto kACLControlFlowRuntime = "acl";
+constexpr auto kLiteControlFlowRuntime = "lite";
 constexpr size_t kDependInputNum = 3;
 constexpr size_t kDependFirstInputIdx = 1;
 constexpr size_t kTupleGetItemFirstInputIdx = 1;
@@ -664,22 +670,27 @@ STATUS AclPassImpl::MapperForOrgMindIR(const FuncGraphPtr &func_graph) {
       }
       auto cnode = node->cast<CNodePtr>();
       MS_CHECK_TRUE_MSG(cnode != nullptr, lite::RET_ERROR, "cnode is nullptr.");
-      auto prim = GetCNodePrimitive(cnode);
-      CHECK_NULL_RETURN(prim);
-      std::string name = AdjustCnodeName(prim);
-      if (!mindir_mapper.count(name)) {
-        continue;
-      }
-      auto mapper = lite::PrimitiveMapperRegister::GetInstance().GetPrimitiveMapper(name);
-      if (mapper == nullptr) {
-        MS_LOG(DEBUG) << "Name: " << name << " not need to mapper.";
-        continue;
-      }
-      MS_LOG(INFO) << "Deparser cnode: " << name;
-      auto status = mapper->Mapper(cnode);
-      if (status != lite::RET_OK) {
-        MS_LOG(ERROR) << "Deparser primitive failed, cnode " << name;
-        return lite::RET_ERROR;
+      if (IsPrimitiveCNode(cnode)) {
+        auto prim = GetCNodePrimitive(cnode);
+        CHECK_NULL_RETURN(prim);
+        std::string name = AdjustCnodeName(prim);
+        if (!mindir_mapper.count(name)) {
+          continue;
+        }
+        auto mapper = lite::PrimitiveMapperRegister::GetInstance().GetPrimitiveMapper(name);
+        if (mapper == nullptr) {
+          MS_LOG(DEBUG) << "Name: " << name << " not need to mapper.";
+          continue;
+        }
+        MS_LOG(INFO) << "Deparser cnode: " << name;
+        auto status = mapper->Mapper(cnode);
+        if (status != lite::RET_OK) {
+          MS_LOG(ERROR) << "Deparser primitive failed, cnode " << name;
+          return lite::RET_ERROR;
+        }
+      } else {
+        // if the node is call, the input0 is a CNode
+        // do nothing, just keep the node as original
       }
     }
   }
@@ -716,6 +727,7 @@ STATUS AclPassImpl::SetGraphInputShape(const FuncGraphPtr &func_graph) {
     MS_LOG(INFO) << "Input shape option is empty";
     return lite::RET_OK;
   }
+  MS_LOG(ERROR) << "input shape: " << input_shape;
   auto input_shape_strs = lite::StrSplit(input_shape, ";");
   auto inputs = func_graph->get_inputs();
   if (inputs.size() != input_shape_strs.size()) {
@@ -864,12 +876,360 @@ STATUS AclPassImpl::BuildGraph(const FuncGraphPtr &func_graph) {
   return lite::RET_OK;
 }
 
+STATUS AclPassImpl::BuildGraphWithControlFlow(const FuncGraphPtr &func_graph) {
+  MS_CHECK_TRUE_MSG(func_graph != nullptr, lite::RET_ERROR, "func_graph is nullptr.");
+
+  auto nodes = TopoSort(func_graph->get_return());
+
+  std::vector<AnfNodePtr> current_nodes;
+  std::vector<std::shared_ptr<NodeSegment>> segments;
+  for (auto node : nodes) {
+    if (!node->isa<CNode>()) {
+      // skip non-cnodes
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode == nullptr) {
+      MS_LOG(ERROR) << "Cast node to CNode failed";
+      return kLiteError;
+    }
+    if (this->BuildOperatorInAcl(cnode)) {
+      current_nodes.emplace_back(node);
+    } else {
+      // 1. create prev nodes into segment
+      if (!current_nodes.empty()) {
+        // if two cut nodes together, do not add a empty segment
+        auto segment = std::make_shared<NodeSegment>(true, current_nodes);
+        segments.emplace_back(segment);
+        current_nodes.clear();
+      }
+
+      // 2. create current node into segment
+      current_nodes.emplace_back(node);
+      auto segment = std::make_shared<NodeSegment>(false, current_nodes);
+      segments.emplace_back(segment);
+
+      // 3. create segment for future nodes
+      current_nodes.clear();
+    }
+  }
+
+  if (!current_nodes.empty()) {
+    // current node should create a segment
+    // this segment must be all supported nodes which convert into ACL ops
+    auto segment = std::make_shared<NodeSegment>(true, current_nodes);
+    segments.emplace_back(segment);
+  }
+
+  // convert segments into acl custom nodes
+  size_t segment_index = 0;
+  for (auto segment : segments) {
+    if (segment->IsConvertToCustom()) {
+      for (auto n : segment->Nodes()) {
+        MS_LOG(ERROR) << "convert node " << n->fullname_with_scope();
+        MS_LOG(ERROR) << "Debug String " << n->DebugString(1);
+      }
+      CNodePtr custom_node;
+      AnfNodePtrList outputs;
+      std::tie(custom_node, outputs) = CreateCustomFromSegment(func_graph, segment, segment_index);
+      lite::DumpIR("./dump_modify_graph.txt", func_graph);
+      MS_CHECK_TRUE_MSG(custom_node != nullptr, lite::RET_NULL_PTR, "Custom cnode is nullptr.");
+
+      if (ModifySubGraphByCustomNode(func_graph, custom_node, outputs) != RET_OK) {
+        MS_LOG(ERROR) << "Modify Graph by custom node failed.";
+        return lite::RET_ERROR;
+      }
+
+      // set prim attr output shapes
+
+      // std::string output_dim_str;
+      // for (const auto &item : graph_output_dims_) {
+      //   output_dim_str += std::to_string(item.size()) + ",";
+      //   for (const auto &val : item) {
+      //     output_dim_str += std::to_string(val) + ",";
+      //   }
+      // }
+      // std::vector<uint8_t> output_dim_char(output_dim_str.begin(), output_dim_str.end());
+      // std::map<std::string, std::vector<uint8_t>> attrs = {{lite::acl::kOutputShapes, output_dim_char}};
+
+      // prim->set_attr(attrs);
+      // prim->AddAttr(kFuncType, api::MakeValue<std::string>("acl_build"));
+      // prim->AddAttr(kUniqueName, api::MakeValue<std::string>("CustomAscend"));
+
+      segment_index++;
+    } else {
+      // reverse nodes
+    }
+  }
+  return lite::RET_OK;
+}
+
+std::tuple<CNodePtr, AnfNodePtrList> AclPassImpl::CreateCustomFromSegment(const FuncGraphPtr &func_graph,
+                                                                          std::shared_ptr<NodeSegment> segment,
+                                                                          size_t index) {
+  FuncGraphPtr fg = nullptr;
+  AnfNodePtrList inputs;
+  AnfNodePtrList outputs;
+  std::tie(fg, inputs, outputs) = FuncGraphUtils::TransformSegmentToAnfGraph(segment->Nodes());
+  lite::DumpIR("./dump_graph.txt", fg);
+  Buffer om_data;
+  if (ConvertGraphToOm(fg, &om_data) != lite::RET_OK) {
+    MS_LOG(ERROR) << "Convert graph  to om failed.";
+    return {nullptr, {}};
+  }
+  auto om_parameter = CreateOmParameter(func_graph, om_data);
+  if (om_parameter == nullptr) {
+    MS_LOG(ERROR) << "Convert graph to om failed.";
+    return {nullptr, {}};
+  }
+  if (func_graph != func_graph_) {
+    // func is a sub graph, all parameter should add on root graph
+    auto root_om_parameter = CreateOmParameter(func_graph_, om_data);
+    if (om_parameter == nullptr) {
+      MS_LOG(ERROR) << "Create om parameter on root graph failed.";
+      return {nullptr, {}};
+    }
+
+    // find the partial node which call this sub graph, add a new input
+    auto used_node = func_graph_use_map_[func_graph];
+    if (used_node->isa<CNode>()) {
+      auto used_cnode = used_node->cast<CNodePtr>();
+      used_cnode->add_input(root_om_parameter);
+    }
+  }
+
+  auto prim = std::make_shared<mindspore::ops::Custom>();
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "New custom op failed.";
+    return {nullptr, {}};
+  }
+  prim->set_type(kCustomPrimTypeACL);
+
+  // set prim attr output shapes
+  auto output_shapes = GetShapes(outputs);
+  std::string output_dim_str;
+  for (const auto &item : output_shapes) {
+    output_dim_str += std::to_string(item.size()) + ",";
+    for (const auto &val : item) {
+      output_dim_str += std::to_string(val) + ",";
+    }
+  }
+  std::vector<uint8_t> output_dim_char(output_dim_str.begin(), output_dim_str.end());
+  std::map<std::string, std::vector<uint8_t>> attrs = {{lite::acl::kOutputShapes, output_dim_char}};
+  prim->set_attr(attrs);
+  prim->AddAttr(kFuncType, api::MakeValue<std::string>("acl_build"));
+  prim->AddAttr(kUniqueName, api::MakeValue<std::string>("CustomAscend"));
+  auto prim_c = prim->GetPrim();
+  CNodePtr custom_node = func_graph->NewCNode(prim_c, inputs);
+  if (custom_node == nullptr) {
+    MS_LOG(ERROR) << "Custom cnode failed.";
+    return {nullptr, {}};
+  }
+  auto graph_name_value = func_graph->get_attr("sub_graph_name");
+  if (!graph_name_value->isa<StringImm>()) {
+    MS_LOG(ERROR) << "func graph name is not string.";
+    return {nullptr, {}};
+  }
+  auto graph_name = GetValue<std::string>(graph_name_value);
+  custom_node->set_fullname_with_scope(graph_name + ":" + std::string(kCustomNodeName) + "_" + std::to_string(index));
+  custom_node->add_input(om_parameter);
+
+  return std::make_tuple(custom_node, outputs);
+}
+
+bool AclPassImpl::BuildOperatorInAcl(const CNodePtr &cnode) {
+  auto prim_node = cnode->input(0);
+  if (!IsValueNode<Primitive>(prim_node)) {
+    // input 0 is not primitive, may be call node or some unsupported nodes, leave to the graph
+    return false;
+  }
+  auto prim = GetValueNode<PrimitivePtr>(prim_node);
+
+  if (prim->name() == prim::kPrimPartial->name()) {
+    for (auto &input : cnode->inputs()) {
+      if (input->isa<ValueNode>()) {
+        if (IsValueNode<FuncGraph>(input)) {
+          MS_ASSERT(input->cast<ValueNodePtr>() != nullptr);
+          MS_ASSERT(input->cast<ValueNodePtr>()->value() != nullptr);
+          MS_ASSERT((input->cast<ValueNodePtr>()->value())->cast<FuncGraphPtr>() != nullptr);
+          auto new_fg = (input->cast<ValueNodePtr>()->value())->cast<FuncGraphPtr>();
+          MS_LOG(ERROR) << "Get new func graph " << new_fg;
+          func_graph_use_map_[new_fg] = cnode;
+        }
+      }
+    }
+  }
+
+  // check control flow operators
+  if (prim->name() == prim::kPrimSwitch->name() || prim->name() == prim::kPrimCall->name() ||
+      prim->name() == prim::kPrimReturn->name() || prim->name() == prim::kPrimIf->name()) {
+    return false;
+  }
+
+  // check acl not support operators
+  auto &op_adapter_map = transform::OpAdapterMap::get();
+  auto it = op_adapter_map.find(prim->name());
+  if (it == op_adapter_map.end()) {
+    // acl not support operator
+    return false;
+  }
+
+  return true;
+}
+
+STATUS AclPassImpl::AdapterCustomOutput(const FuncGraphPtr &func_graph, const CNodePtr &custom_node,
+                                        AnfNodePtrList outputs, HashMap<AnfNodePtr, AnfNodePtr> *outputs_map) {
+  if (outputs_map == nullptr) {
+    MS_LOG(ERROR) << "outputs map is nullptr.";
+    return lite::RET_NULL_PTR;
+  }
+  if (outputs.size() == 1) {
+    // only one output, do not need add TupleGetItem Node
+    auto abstract_tensor = GetAbstract(outputs[0]);
+    if (abstract_tensor == nullptr) {
+      MS_LOG(ERROR) << "Abstract_tensor is nullptr.";
+      return lite::RET_ERROR;
+    }
+    custom_node->set_abstract(abstract_tensor);
+    (*outputs_map)[outputs[0]] = custom_node;
+    return RET_OK;
+  }
+
+  // multiple outputs, add TupleGetItem node afater custom node
+  AbstractBasePtrList abstract_list;
+  for (size_t i = 0; i < outputs.size(); i++) {
+    auto abstract_tensor = GetAbstract(outputs[i]);
+    if (abstract_tensor == nullptr) {
+      MS_LOG(ERROR) << "Abstract tensor is nullptr for output " << i;
+      return lite::RET_ERROR;
+    }
+    auto get_item_cnode = InsertGetTupleItemNode(func_graph, custom_node, abstract_tensor, i);
+    if (get_item_cnode == nullptr) {
+      MS_LOG(ERROR) << "New get item cnode failed for output " << i;
+      return lite::RET_NULL_PTR;
+    }
+    (*outputs_map)[outputs[i]] = get_item_cnode;
+    abstract_list.emplace_back(abstract_tensor);
+  }
+  custom_node->set_abstract(std::make_shared<abstract::AbstractTuple>(abstract_list));
+  return RET_OK;
+}
+
+STATUS AclPassImpl::ReplaceWithCustomNode(const FuncGraphPtr &func_graph,
+                                          const HashMap<AnfNodePtr, AnfNodePtr> &outputs_map) {
+  for (auto it : outputs_map) {
+    auto output = it.first;
+    auto use_node_set = func_graph->manager()->node_users()[output];
+    for (auto node_it : use_node_set) {
+      auto node = node_it.first;
+      auto cnode = node->cast<CNodePtr>();
+      auto node_inputs = cnode->inputs();
+      AnfNodePtrList inputs;
+      for (auto node_input : node_inputs) {
+        if (node_input == output) {
+          inputs.emplace_back(it.second);
+        } else {
+          inputs.emplace_back(node_input);
+        }
+      }
+      cnode->set_inputs(inputs);
+    }
+  }
+  return RET_OK;
+}
+
+STATUS AclPassImpl::ModifySubGraphByCustomNode(const FuncGraphPtr &func_graph, const CNodePtr &custom_node,
+                                               AnfNodePtrList outputs) {
+  HashMap<AnfNodePtr, AnfNodePtr> output_maps;
+  auto ret = AdapterCustomOutput(func_graph, custom_node, outputs, &output_maps);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "custom node adapter outputs failed with " << ret;
+    return ret;
+  }
+
+  ret = ReplaceWithCustomNode(func_graph, output_maps);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "replace FuncGraph failed with " << ret;
+    return ret;
+  }
+
+  return RET_OK;
+}
+
+AbstractBasePtr AclPassImpl::GetAbstract(const AnfNodePtr &node) {
+  auto type = lite::acl::GetTypeFromNode(node);
+  if (!node->isa<CNode>()) {
+    MS_LOG(ERROR) << "node is not CNode";
+    return nullptr;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  std::vector<int64_t> shape;
+  if (lite::acl::GetShapeVectorFromCNode(cnode, &shape) != RET_OK) {
+    MS_LOG(ERROR) << "get output node shape failed";
+    return nullptr;
+  }
+  return lite::CreateTensorAbstract(shape, type);
+}
+
+std::vector<std::vector<int64_t>> AclPassImpl::GetShapes(std::vector<AnfNodePtr> nodes) {
+  std::vector<std::vector<int64_t>> shapes;
+  for (auto node : nodes) {
+    if (!node->isa<CNode>()) {
+      MS_LOG(ERROR) << "node is not CNode";
+      return {};
+    }
+    auto cnode = node->cast<CNodePtr>();
+    std::vector<int64_t> shape;
+    if (lite::acl::GetShapeVectorFromCNode(cnode, &shape) != RET_OK) {
+      MS_LOG(ERROR) << "get output node shape failed";
+      return {};
+    }
+    shapes.emplace_back(shape);
+  }
+  return shapes;
+}
+
+CNodePtr AclPassImpl::InsertGetTupleItemNode(const FuncGraphPtr &func_graph, const CNodePtr &custom_node,
+                                             const AbstractBasePtr &abstract_tensor, size_t index) {
+  auto tuple_get_item_prim_ptr = std::make_shared<ops::TupleGetItem>();
+  if (tuple_get_item_prim_ptr == nullptr) {
+    MS_LOG(ERROR) << "New TupleGetItem failed for output " << index;
+    return nullptr;
+  }
+  auto tuple_get_item_prim_ptr_c = tuple_get_item_prim_ptr->GetPrim();
+  auto tuple_get_item_prim = NewValueNode(tuple_get_item_prim_ptr_c);
+  MS_CHECK_TRUE_MSG(tuple_get_item_prim != nullptr, nullptr, "item_prim is nullptr.");
+  auto get_item_value = NewValueNode(MakeValue<int64_t>(index));
+  MS_CHECK_TRUE_MSG(get_item_value != nullptr, nullptr, "item_value is nullptr.");
+  AnfNodePtrList inputs{tuple_get_item_prim, custom_node, get_item_value};
+  CNodePtr get_item_cnode = func_graph->NewCNode(inputs);
+  if (get_item_cnode == nullptr) {
+    MS_LOG(ERROR) << "New get item cnode failed for output " << index;
+    return nullptr;
+  }
+  get_item_cnode->set_fullname_with_scope(custom_node->fullname_with_scope() + "_getitem_" + std::to_string(index));
+  get_item_cnode->set_abstract(abstract_tensor);
+  return get_item_cnode;
+}
+
 STATUS AclPassImpl::TraceOutput(const AnfNodePtr &node) {
   static size_t iter = 0;
   CHECK_NULL_RETURN(node);
   if (node->isa<ValueNode>() || utils::isa<ParameterPtr>(node)) {
     MS_LOG(INFO) << "Name of graph output value node is : " << node->fullname_with_scope();
-    graph_output_dims_.emplace_back(std::vector<int64_t>());
+
+    auto abstract_tensor = node->abstract()->cast<mindspore::abstract::AbstractTensorPtr>();
+    CHECK_NULL_RETURN(abstract_tensor);
+    if (!mindspore::utils::isa<mindspore::abstract::ShapePtr>(abstract_tensor->BuildShape())) {
+      MS_LOG(ERROR) << "Shape of abstract tensor should be ShapePtr. " << node->fullname_with_scope();
+      return lite::RET_ERROR;
+    }
+    auto shape_ptr = mindspore::utils::cast<mindspore::abstract::ShapePtr>(abstract_tensor->BuildShape());
+    CHECK_NULL_RETURN(shape_ptr);
+    if (shape_ptr->shape().empty()) {
+      MS_LOG(INFO) << "Shape is empty " << node->fullname_with_scope();
+    }
+    graph_output_dims_.emplace_back(shape_ptr->shape());
     graph_outputs_.emplace_back(node);
     tuple_idx_.emplace_back(0);
     return lite::RET_OK;
@@ -1025,6 +1385,18 @@ CNodePtr AclPassImpl::CreateCustomNode(const FuncGraphPtr &func_graph) {
 
 CNodePtr AclPassImpl::CreateMakeTupleGraphOutput(const FuncGraphPtr &func_graph, const CNodePtr &custom_node) {
   std::vector<CNodePtr> node_list;
+  auto custom_abstract = custom_node->abstract();
+  if (!custom_abstract->isa<abstract::AbstractTuple>()) {
+    MS_LOG(ERROR) << "custom node abstract is not a tuple ";
+    return nullptr;
+  }
+  auto custom_tuple_abstract = custom_abstract->cast<abstract::AbstractTuplePtr>();
+  auto custom_abstracts = custom_tuple_abstract->elements();
+  if (custom_abstracts.size() != graph_outputs_.size()) {
+    MS_LOG(ERROR) << "custom node outputs number is not the same with graph outputs";
+    return nullptr;
+  }
+
   for (size_t j = 0; j < graph_outputs_.size(); ++j) {
     auto tuple_get_item_prim_ptr = std::make_shared<ops::TupleGetItem>();
     if (tuple_get_item_prim_ptr == nullptr) {
@@ -1043,6 +1415,7 @@ CNodePtr AclPassImpl::CreateMakeTupleGraphOutput(const FuncGraphPtr &func_graph,
       return nullptr;
     }
     get_item_cnode->set_fullname_with_scope(custom_node->fullname_with_scope() + "_getitem_" + std::to_string(j));
+    get_item_cnode->set_abstract(custom_abstracts[j]);
     node_list.emplace_back(get_item_cnode);
   }
   auto make_tuple_val_node = NewValueNode(prim::kPrimMakeTuple);
@@ -1051,6 +1424,7 @@ CNodePtr AclPassImpl::CreateMakeTupleGraphOutput(const FuncGraphPtr &func_graph,
   new_inputs.insert(new_inputs.end(), node_list.begin(), node_list.end());
   auto make_tuple_cnode = func_graph->NewCNode(new_inputs);
   MS_CHECK_TRUE_MSG(make_tuple_cnode != nullptr, nullptr, "New make tuple cnode failed.");
+  make_tuple_cnode->set_abstract(custom_abstract);
   return make_tuple_cnode;
 }
 
@@ -1306,17 +1680,53 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
   }
 #endif
 
-  if (BuildGraph(func_graph) != lite::RET_OK) {
-    MS_LOG(ERROR) << "Build graph failed.";
-    return false;
-  }
+  if (user_options_cfg_.control_flow_runtime == kLiteControlFlowRuntime) {
+    // if use lite control flow runtime, convert non-control flow node into one custom node, reserve switch/call/partial
+    // nodes for control flow
+    func_graph_ = func_graph;
+    std::set<FuncGraphPtr> all_func_graphs = {};
+    lite::GetAllFuncGraph(func_graph, &all_func_graphs);
+    // auto root_manager = func_graph->manager();
+    // if (root_manager == nullptr) {
+    //   root_manager = Manage(func_graph, true);
+    //   func_graph->set_manager(root_manager);
+    // }
+    lite::DumpIR("./origin_dump_graph.txt", func_graph);
 
-  custom_node_ = CreateCustomNode(func_graph);
-  MS_CHECK_TRUE_MSG(custom_node_ != nullptr, false, "Create custom node failed.");
-  // prepare graph for export create
-  if (ModifyGraphByCustomNode(func_graph, manager, custom_node_) != lite::RET_OK) {
-    MS_LOG(ERROR) << "Modify func graph by custom failed.";
-    return false;
+    // if (BuildGraph(func_graph) != lite::RET_OK) {
+    //   MS_LOG(ERROR) << "Build graph failed.";
+    //   return false;
+    // }
+    size_t graph_index = 0;
+    for (auto sub_func_graph : all_func_graphs) {
+      // convert all function graph into custom nodes
+      auto graph_manager = sub_func_graph->manager();
+      if (graph_manager == nullptr) {
+        graph_manager = Manage(sub_func_graph, true);
+        sub_func_graph->set_manager(graph_manager);
+      }
+      sub_func_graph->set_attr("sub_graph_name", MakeValue<std::string>("graph_" + std::to_string(graph_index)));
+      if (BuildGraphWithControlFlow(sub_func_graph) != RET_OK) {
+        MS_LOG(ERROR) << "Build Sub graph with control flow failed.";
+        return false;
+      }
+      graph_index++;
+    }
+  } else {
+    // specify acl control flow or not set
+    // if use acl control flow runtime, convert all the graph into one custom node
+    if (BuildGraph(func_graph) != lite::RET_OK) {
+      MS_LOG(ERROR) << "Build graph failed.";
+      return false;
+    }
+
+    custom_node_ = CreateCustomNode(func_graph);
+    MS_CHECK_TRUE_MSG(custom_node_ != nullptr, false, "Create custom node failed.");
+    // prepare graph for export create
+    if (ModifyGraphByCustomNode(func_graph, manager, custom_node_) != lite::RET_OK) {
+      MS_LOG(ERROR) << "Modify func graph by custom failed.";
+      return false;
+    }
   }
 
   if (PostProcGraph(func_graph) != lite::RET_OK) {

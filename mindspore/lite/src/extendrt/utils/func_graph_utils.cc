@@ -358,7 +358,7 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> FuncGraphUtils::Transfo
     if (inps.empty()) {
       MS_LOG(EXCEPTION) << "Input is empty";
     }
-    if (!IsValueNode<Primitive>(inps[0]) &&
+    if (!IsValueNode<Primitive>(inps[0]) && !inps[0]->isa<CNode>() &&
         !(IsValueNode<FuncGraph>(inps[0]) &&
           inps[0]->cast<ValueNodePtr>()->value()->cast<FuncGraphPtr>()->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL))) {
       MS_LOG(EXCEPTION) << "Input[0] must be a Primitive ValueNode";
@@ -447,9 +447,18 @@ AnfNodePtr FuncGraphUtils::RefSubGraphNode(const FuncGraphPtr &fg, const AnfNode
     eqv[node] = node;
   } else if (eqv.find(node) == eqv.end()) {
     inputs.push_back(node);
-    eqv[node] = fg->add_parameter();
-    eqv[node]->set_abstract(node->abstract());
-    eqv[node]->set_kernel_info(node->kernel_info_ptr());
+    MS_LOG(ERROR) << "copy node " << node->fullname_with_scope() << " value" << node->DebugString(1);
+    auto parameter = fg->add_parameter();
+    if (node->isa<Parameter>()) {
+      auto param = dyn_cast<Parameter>(node);
+      MS_EXCEPTION_IF_NULL(param);
+      if (param->has_default()) {
+        parameter->set_default_param(param->default_param());
+      }
+    }
+    parameter->set_abstract(node->abstract());
+    parameter->set_kernel_info(node->kernel_info_ptr());
+    eqv[node] = parameter;
   }
   return eqv[node];
 }
