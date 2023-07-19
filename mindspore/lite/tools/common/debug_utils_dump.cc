@@ -25,7 +25,7 @@ std::string RealPathTest(const char *path) {
     MS_LOG(ERROR) << "path is nullptr";
     return "";
   }
-  if ((strlen(path)) >= PATH_MAX) {
+  if ((strlen(path)) > PATH_MAX) {
     MS_LOG(ERROR) << "path is too long";
     return "";
   }
@@ -35,9 +35,9 @@ std::string RealPathTest(const char *path) {
     return "";
   }
 #ifdef _WIN32
-  char *real_path = _fullpath(resolved_path.get(), path, 1024);
+  auto *real_path = _fullpath(resolved_path.get(), path, 1024);
 #else
-  char *real_path = realpath(path, resolved_path.get());
+  auto *real_path = realpath(path, resolved_path.get());
 #endif
   if (real_path == nullptr || strlen(real_path) == 0) {
     MS_LOG(ERROR) << "file path is not valid : " << path;

@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
-#include "src/extendrt/kernel/acl/acl_lite_kernel.h"
 #include <string>
+#include <algorithm>
+
+#include "src/extendrt/kernel/acl/acl_lite_kernel.h"
 #include "src/extendrt/utils/tensor_utils.h"
 
 using mindspore::lite::RET_ERROR;

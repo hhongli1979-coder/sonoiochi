@@ -212,7 +212,7 @@ std::shared_ptr<infer::abstract::ExecutionPlan> DefaultGraphCompiler::NonCFGComp
   auto *output_isolate_map = new std::unordered_map<InferTensor *, InferTensor *>();
   if (CompileSegments(graph_segments, graph_inputs, execution_plan, &graph_input_tensors, output_isolate_map) !=
       kSuccess) {
-    MS_LOG(ERROR) << "compile segements failed";
+    MS_LOG(ERROR) << "compile segments failed";
     return nullptr;
   }
   execution_plan->SetContext(inner_context_);

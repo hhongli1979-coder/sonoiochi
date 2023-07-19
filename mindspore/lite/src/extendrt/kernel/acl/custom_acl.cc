@@ -37,13 +37,16 @@
 
 namespace mindspore {
 namespace ops {
+namespace {
+constexpr int64_t dynamic_rank_shape_value = -2;
+}
 class CustomAclInfer : public abstract::OpInferBase {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) const override {
     // Acl Custom ops cannot infer at build time, fill with -2 for dynamic
     ShapeVector ret_shape;
-    ret_shape.push_back(-2);
+    ret_shape.push_back(dynamic_rank_shape_value);
     return std::make_shared<abstract::Shape>(ret_shape);
   }
 

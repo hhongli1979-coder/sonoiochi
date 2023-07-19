@@ -18,6 +18,7 @@
 
 #include <memory>
 #include <vector>
+#include <unordered_map>
 
 #include "infer/graph_compiler.h"
 #include "infer/context.h"
@@ -55,8 +56,10 @@ class DefaultGraphCompiler : public infer::abstract::GraphCompiler {
                                    ShapeVector *shape_vector);
   std::vector<AnfNodePtr> GetGraphOutput(AnfNodePtr origin_output);
 
-  Status CompileSegments(const std::vector<GraphSegmentPtr> &graph_segments, const std::vector<AnfNodePtr> &graph_inputs,
-                         std::shared_ptr<infer::ExecutionPlan> execution_plan, std::vector<InferTensor *> *graph_input_tensors,
+  Status CompileSegments(const std::vector<GraphSegmentPtr> &graph_segments,
+                         const std::vector<AnfNodePtr> &graph_inputs,
+                         std::shared_ptr<infer::ExecutionPlan> execution_plan,
+                         std::vector<InferTensor *> *graph_input_tensors,
                          std::unordered_map<InferTensor *, InferTensor *> *output_isolate_map);
 
   Status MergeSegment(std::vector<GraphSegmentPtr> *graph_segments);
