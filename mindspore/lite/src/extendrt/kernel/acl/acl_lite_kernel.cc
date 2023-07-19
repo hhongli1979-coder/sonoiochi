@@ -96,7 +96,7 @@ int AclLiteKernel::Run() {
   for (auto in_tensor : in_tensors_) {
     // auto data = static_cast<float *>(in_tensor->data());
     // for (int64_t i = 0; i < in_tensor->ElementsNum(); i++) {
-      MS_LOG(ERROR) << "ACL IN DATA: " << in_tensor->ToString();
+    MS_LOG(ERROR) << "ACL IN DATA: " << in_tensor->ToString();
     // }
   }
 
@@ -125,8 +125,13 @@ int AclLiteKernel::Run() {
   }
   // solve out_tensors empty case
   if (out_tensors_.empty()) {
-    std::transform(outputs_.begin(), outputs_.end(), std::back_inserter(out_tensors_),
-                   [](auto &item) { return lite::Tensor(item->GetDtype(), item->GetShapeVector()); });
+    std::transform(outputs_.begin(), outputs_.end(), std::back_inserter(out_tensors_), [](auto &item) {
+      auto shape64 = item->GetShapeVector();
+      std::vector<int> shape;
+      std::transform(shape64.begin(), shape64.end(), std::back_inserter(shape),
+                     [](auto &value) { return static_cast<int>(value); });
+      return lite::Tensor(item->GetDtype(), shape);
+    });
   }
   if (out_tensors_.size() != outputs_.size()) {
     MS_LOG(ERROR) << "Given outputs size " << outputs.size() << " != graph inputs size " << outputs_.size();
@@ -158,7 +163,7 @@ int AclLiteKernel::Run() {
   for (auto out_tensor : out_tensors_) {
     // auto data = static_cast<float *>(out_tensor->data());
     // for (int64_t i = 0; i < out_tensor->ElementsNum(); i++) {
-      MS_LOG(ERROR) << "ACL OUT DATA: " << out_tensor->ToString();
+    MS_LOG(ERROR) << "ACL OUT DATA: " << out_tensor->ToString();
     // }
   }
 
