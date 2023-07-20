@@ -157,11 +157,13 @@ Buffer ModelConverter::BuildAirModel(const transform::DfGraphPtr &graph,
     return Buffer();
   }
 
+#ifdef DEBUG
   if (SaveModel(model) != kSuccess) {
     MS_LOG(ERROR) << "Save model failed.";
     ge::aclgrphBuildFinalize();
     return Buffer();
   }
+#endif
 
   ge::aclgrphBuildFinalize();
   return Buffer(model.data.get(), model.length);
