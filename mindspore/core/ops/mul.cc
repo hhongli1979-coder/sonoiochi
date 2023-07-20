@@ -34,6 +34,15 @@ abstract::ShapePtr MulInferShape(const PrimitivePtr &primitive, const std::vecto
   const int64_t input_num = 2;
   (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
   for (const auto &item : input_args) {
+    if(item->isa<abstract::AbstractTensor>()) {
+      MS_LOG(WARNING) << "Mul input item:" << item->ToString();
+      auto abs_tensor = item->cast<abstract::AbstractTensorPtr>();
+      auto tensor_shape = abs_tensor->BuildShape()->cast<abstract::ShapePtr>();
+      MS_EXCEPTION_IF_NULL(tensor_shape);
+      if(tensor_shape->IsDynamic()) {
+        MS_LOG(EXCEPTION) << "Mul op not support dynamiac shape.";
+      }
+    }
     MS_EXCEPTION_IF_NULL(item);
   }
   return BroadCastInferShape(prim_name, input_args);

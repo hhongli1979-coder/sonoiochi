@@ -236,7 +236,7 @@ void Cloner::CloneFuncGraphValueNodes(const FuncGraphPtr &func_graph, const Func
   if (old_return != nullptr) {
     auto iter = repl_node_.find(old_return);
     if (iter == repl_node_.end()) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Can't find replicate node for return.";
+      MS_LOG(INTERNAL_EXCEPTION) << "Can't find replicate node for return.Fg:" << func_graph->ToString();
     }
     MS_EXCEPTION_IF_NULL(iter->second);
     auto return_node = iter->second->cast<CNodePtr>();

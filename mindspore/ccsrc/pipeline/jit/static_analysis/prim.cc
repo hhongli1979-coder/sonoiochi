@@ -2240,6 +2240,7 @@ EvalResultPtr PyExecuteEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abst
     res = any_abstract;
   }
 
+
   // Set input real type and shape for caller.
   if (fallback::HasRealType(node)) {
     const auto &real_type = fallback::GetRealType<AnfNode, Type>(node);
@@ -2717,48 +2718,114 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
     // Get the create instance obj's parameters, `params` may contain tuple(args, kwargs).
     py::tuple params = GetParameters(args_abs_list);
     // Create class instance.
-    auto obj = parse::data_converter::CreatePythonObject(class_type, params);
-    if (py::isinstance<py::none>(obj)) {
-      MS_LOG(EXCEPTION) << "Create python object `" << py::str(class_type)
-                        << "` failed, only support to create \'Cell\', \'Primitive\' or "
-                        << "user-defined Class decorated with \'jit_class\'.";
-    }
+    try {
+      auto obj = parse::data_converter::CreatePythonObject(class_type, params);
+      if (py::isinstance<py::none>(obj)) {
+        MS_LOG(EXCEPTION) << "Create python object `" << py::str(class_type)
+                          << "` failed, only support to create \'Cell\', \'Primitive\' or "
+                          << "user-defined Class decorated with \'jit_class\'.";
+      }
+      // Process the object.
+      MS_EXCEPTION_IF_NULL(out_conf->node());
+      TraceGuard guard(std::make_shared<TraceResolve>(out_conf->node()->debug_info()));
+      ValuePtr converted_res = nullptr;
+      bool converted = parse::ConvertData(obj, &converted_res, true);
+      if (!converted) {
+        MS_LOG(INTERNAL_EXCEPTION) << "Convert the python object failed";
+      }
+      MS_EXCEPTION_IF_NULL(converted_res);
 
-    // Process the object.
-    MS_EXCEPTION_IF_NULL(out_conf->node());
-    TraceGuard guard(std::make_shared<TraceResolve>(out_conf->node()->debug_info()));
-    ValuePtr converted_res = nullptr;
-    bool converted = parse::ConvertData(obj, &converted_res, true);
-    if (!converted) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Convert the python object failed";
-    }
-    MS_EXCEPTION_IF_NULL(converted_res);
-
-    // To check isolated side effect for the func graph who returns constant.
-    if (engine->check_side_effect()) {
-      MS_LOG(DEBUG) << "obj: " << py::str(obj) << ", converted_res: " << converted_res->ToString();
-      auto prim = GetValueWithoutDoSignature(converted_res)->cast<PrimitivePtr>();
-      if (prim != nullptr) {
-        auto effect_info = GetPrimEffectInfo(prim);
-        if (effect_info.memory || effect_info.io) {
-          const auto &cnode = dyn_cast<CNode>(out_conf->node());
-          MS_EXCEPTION_IF_NULL(cnode);
-          MS_LOG(DEBUG) << "Found side-effect, cnode: " << cnode->DebugString()
-                        << ", func_graph: " << out_conf->func_graph()->ToString();
-          cnode->set_has_side_effect_node(true);
-          out_conf->func_graph()->set_has_side_effect_node(true);
+      // To check isolated side effect for the func graph who returns constant.
+      if (engine->check_side_effect()) {
+        MS_LOG(DEBUG) << "obj: " << py::str(obj) << ", converted_res: " << converted_res->ToString();
+        auto prim = GetValueWithoutDoSignature(converted_res)->cast<PrimitivePtr>();
+        if (prim != nullptr) {
+          auto effect_info = GetPrimEffectInfo(prim);
+          if (effect_info.memory || effect_info.io) {
+            const auto &cnode = dyn_cast<CNode>(out_conf->node());
+            MS_EXCEPTION_IF_NULL(cnode);
+            MS_LOG(DEBUG) << "Found side-effect, cnode: " << cnode->DebugString()
+                          << ", func_graph: " << out_conf->func_graph()->ToString();
+            cnode->set_has_side_effect_node(true);
+            out_conf->func_graph()->set_has_side_effect_node(true);
+          }
         }
       }
-    }
 
-    if (converted_res->isa<FuncGraph>()) {
-      AddToManager(engine, converted_res->cast<FuncGraphPtr>());
+      if (converted_res->isa<FuncGraph>()) {
+        AddToManager(engine, converted_res->cast<FuncGraphPtr>());
+      }
+      AbstractBasePtr res = ToAbstract(converted_res, AnalysisContext::DummyContext(), out_conf);
+      auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
+      evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
+      return infer_result;
+    } catch (std::exception &e) {
+      MS_LOG(WARNING) << "Fail for create instance, ex:" << e.what();
+      auto cnode = out_conf->node()->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      constexpr auto internal_cls_type_input = "__internal_cls_type_input__";
+      constexpr auto internal_params_input = "__internal_index_input__";
+      std::stringstream script_buffer;
+
+      script_buffer << "__import__('mindspore')._extends.parse.create_instance(" << internal_cls_type_input << ", "
+                    << internal_params_input << ")";
+      const std::string &script = script_buffer.str();
+      // step1
+      const auto script_str = std::make_shared<StringImm>(script);
+      // step2, add parameter names
+      std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
+      (void)key_value_names_list.emplace_back(NewValueNode(internal_cls_type_input));
+      (void)key_value_names_list.emplace_back(NewValueNode(internal_params_input));
+      const auto key_value_name_tuple = cnode->func_graph()->NewCNode(key_value_names_list);
+      // step3, add args
+      std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
+      auto class_type_id = fallback::GetPyObjectPtrStr(class_type);
+      const std::string cls_type_str = "__create_instance_object_" + class_type_id;
+      auto cls_type_node = fallback::ConvertPyObjectToPyExecute(cnode->func_graph(), cls_type_str, class_type,
+                                                                cnode->input(type_index + 1), false);
+      (void)key_value_list.emplace_back(cls_type_node);  // Add cls type
+      auto param_inputs = std::vector<AnfNodePtr>(cnode->inputs().begin() + 2, cnode->inputs().cend());
+      param_inputs.insert(param_inputs.begin(), NewValueNode(prim::kPrimMakeTuple));
+      (void)key_value_list.emplace_back(cnode->func_graph()->NewCNode(param_inputs));  // Add params
+      const auto key_value_tuple = cnode->func_graph()->NewCNode(key_value_list);
+
+      // step4 foward config to replace node
+      auto pyexecute_node =
+        fallback::CreatePyExecuteCNode(cnode, NewValueNode(script_str), key_value_name_tuple, key_value_tuple);
+      auto new_conf = out_conf->engine()->MakeConfig(pyexecute_node, out_conf->context(), out_conf->func_graph());
+      MS_LOG(WARNING) << "Forward config replace node:" << cnode->DebugString()
+                      << " as new node:" << pyexecute_node->DebugString();
+      auto eval_result = out_conf->engine()->ForwardConfig(out_conf, new_conf);
+      MS_LOG(WARNING) << "Forward config finish.eval_result:" << eval_result->ToString();
+      return eval_result;
     }
-    AbstractBasePtr res = ToAbstract(converted_res, AnalysisContext::DummyContext(), out_conf);
-    auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
-    evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
-    return infer_result;
   }
+
+  //  bool IsSequenceValueUnknown(const AbstractBasePtr &abs) const {
+  //    return false;
+  //    constexpr size_t input_size = 1;
+  //    if (!abs->isa<AbstractSequence>()) {
+  //      return false;
+  //    }
+  //    auto abs_seq = abs->cast<AbstractSequencePtr>();
+  //    bool is_shape_unknown = false;
+  //    if (abs_seq->dynamic_len()) {
+  //      is_shape_unknown = true;
+  //    } else {
+  //      auto &elements = abs_seq->elements();
+  //      for (size_t i = 0; i < elements.size(); ++i) {
+  //        auto cur = elements[i];
+  //        MS_EXCEPTION_IF_NULL(cur);
+  //        if (cur->BuildValue() == kValueAny) {
+  //          return true;
+  //        }
+  //        if (IsSequenceValueUnknown(cur)) {
+  //          return true;
+  //        }
+  //      }
+  //    }
+  //    return false;
+  //  }
 
   py::tuple GetParameters(const AbstractBasePtrList &args_abs_list) const {
     if (args_abs_list.empty()) {
@@ -2779,6 +2846,7 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
       // Because the Tensor's AbstractTensor can't get value from GetValueTrack.
       ValuePtr param_value = arg->BuildValue();
       py::object param = ValueToPyData(param_value);
+
       params[i] = param;
     }
     return params;
