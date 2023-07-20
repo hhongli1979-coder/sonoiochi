@@ -547,6 +547,16 @@ EvalResultPtr AnalysisEngine::ObtainEvalResultWithoutCache(const AnfNodeConfigPt
   return result;
 }
 
+std::vector<std::string> GetAttrs(const std::string &prim_name) {
+  static std::unordered_map<std::string, std::vector<std::string>> prim_attrs = {
+    {"BroadcastTo", {"shape"}}
+  };
+  if(prim_attrs.find(prim_name) == prim_attrs.cend()) {
+    return {};
+  }
+  return prim_attrs[prim_name];
+}
+
 EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
   AnfNodePtr node = conf->node();
@@ -571,6 +581,22 @@ EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
     eval_result = std::make_shared<EvalResult>(abstract, std::make_shared<AttrValueMap>());
   } else if (node->isa<CNode>()) {
     auto cnode = node->cast<CNodePtr>();
+    std::vector<AnfNodePtr> attr_inputs;
+    if(IsValueNode<Primitive>(cnode->input(0))) {
+      auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+      auto attr_names = GetAttrs(prim->name());
+      for(const auto &attr_name : attr_names) {
+        auto attr_value_node = NewValueNode(prim->GetAttr(attr_name));
+        MS_LOG(WARNING) << "Get attr:" << attr_value_node->DebugString() << ", cnode:" << cnode->DebugString();
+        attr_inputs.push_back((attr_value_node));
+        AnfNodeConfigPtr node_conf = MakeConfig(attr_value_node, conf->context(), conf->func_graph());
+        (void)ObtainEvalResultWithoutCache(node_conf);
+        prim->EraseAttr(attr_name);
+      }
+    }
+    auto new_inputs = cnode->inputs();
+    new_inputs.insert(new_inputs.end(), attr_inputs.cbegin(), attr_inputs.cend());
+    cnode->set_inputs(new_inputs);
     trace::TraceEvalCNodeEnter(conf);
     eval_result = EvalCNode(cnode, conf);
     trace::TraceEvalCNodeLeave();

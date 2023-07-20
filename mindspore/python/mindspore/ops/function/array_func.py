@@ -4794,6 +4794,12 @@ def broadcast_to(input, shape): # pylint: disable=redefined-outer-name
     _broadcast_to = _get_cache_prim(P.BroadcastTo)(shape)
     return _broadcast_to(input)
 
+# create_instance_prim = ops.Primitive("create_instance")
+#
+#
+# def broadcast_to(input, shape):
+#     return create_instance_prim("BroadcastTo")(input, shape)
+
 
 def unsorted_segment_min(x, segment_ids, num_segments):
     r"""
