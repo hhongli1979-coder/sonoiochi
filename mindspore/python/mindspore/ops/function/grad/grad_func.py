@@ -932,6 +932,9 @@ def vjp(fn, *inputs, has_aux=False):
     _check_tensor(inputs)
     _check_has_aux_type(has_aux)
 
+    if isinstance(inputs[0], (tuple, list)):
+        inputs = inputs[0]
+
     def aux_fn(*args):
         outputs = fn(*args)
         if not isinstance(outputs, tuple) or len(outputs) < 2:
