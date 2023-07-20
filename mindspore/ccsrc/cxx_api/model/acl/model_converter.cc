@@ -157,11 +157,13 @@ Buffer ModelConverter::BuildAirModel(const transform::DfGraphPtr &graph,
     return Buffer();
   }
 
+#ifdef DEBUG
   if (SaveModel(model) != kSuccess) {
     MS_LOG(ERROR) << "Save model failed.";
     ge::aclgrphBuildFinalize();
     return Buffer();
   }
+#endif
 
   ge::aclgrphBuildFinalize();
   return Buffer(model.data.get(), model.length);
@@ -171,6 +173,10 @@ Status ModelConverter::SaveModel(const ge::ModelBufferData &model) const {
 #ifdef BUILD_LITE
   std::string file_path;
   auto option = options_.lock();
+  if (option != nullptr && option->GetEnableSaveOm() != "on") {
+    MS_LOG(INFO) << "enableSaveOm is not on.";
+    return kSuccess;
+  }
   if (option != nullptr) {
     file_path = option->GetOmFilePath();
   }
