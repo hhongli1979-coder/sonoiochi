@@ -34,6 +34,7 @@
 #include "ir/scope.h"
 #include "ir/primal_attr.h"
 #include "ir/primal_debug_info.h"
+#include "ir/tensor_storage_info.h"
 #include "utils/info.h"
 #include "utils/hashing.h"
 #include "utils/ms_utils.h"

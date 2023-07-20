@@ -34,23 +34,6 @@
 #include "utils/ordered_set.h"
 
 namespace mindspore {
-struct TensorStorageInfo {
- public:
-  TensorStorageInfo(std::vector<int64_t> new_shape, std::vector<int64_t> new_strides, bool new_is_contiguous)
-      : shape(std::move(new_shape)), strides(std::move(new_strides)), is_contiguous(new_is_contiguous) {}
-  TensorStorageInfo(std::vector<int64_t> new_shape, std::vector<int64_t> new_strides, size_t new_storage_offset,
-                    bool new_is_contiguous)
-      : shape(std::move(new_shape)),
-        strides(std::move(new_strides)),
-        storage_offset(std::move(new_storage_offset)),
-        is_contiguous(new_is_contiguous) {}
-  std::vector<int64_t> shape;
-  std::vector<int64_t> strides;
-  size_t storage_offset{0};
-  bool is_contiguous{false};
-};
-using TensorStorageInfoPtr = std::shared_ptr<TensorStorageInfo>;
-
 template <typename T>
 struct is_shared_ptr : public std::false_type {};
 template <typename T>

@@ -35,6 +35,7 @@
 #include "utils/os.h"
 #include "ir/quantization_param.h"
 #include "ir/meta_grad_data.h"
+#include "ir/tensor_storage_info.h"
 
 // brief mindspore namespace.
 //
