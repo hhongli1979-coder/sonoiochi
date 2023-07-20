@@ -40,12 +40,14 @@ public class MSTensor {
     }
 
     private long tensorPtr;
+    private Object buffer;
 
     /**
      * MSTensor construct function.
      */
     public MSTensor() {
         this.tensorPtr = POINTER_DEFAULT_VALUE;
+        this.buffer = null;
     }
 
     /**
@@ -55,6 +57,7 @@ public class MSTensor {
      */
     public MSTensor(long tensorPtr) {
         this.tensorPtr = tensorPtr;
+        this.buffer = null;
     }
 
     /**
@@ -69,8 +72,8 @@ public class MSTensor {
             LOGGER.severe("input params null.");
             return null;
         }
-        long tensorPtr = createTensorByNative(tensorName, dataType, tensorShape, buffer);
-        return new MSTensor(tensorPtr);
+        long tensorPtr = createTensorByInfos(tensorName, dataType, tensorShape);
+        return new MSTensor(tensorPtr, buffer);
     }
 
     /**
@@ -94,8 +97,8 @@ public class MSTensor {
             LOGGER.severe("input param shape null.");
             return null;
         }
-        long tensorPtr = createTensorByObject(tensorName, dType, shape, obj);
-        return new MSTensor(tensorPtr);
+        long tensorPtr = createTensorByInfos(tensorName, dType, shape);
+        return new MSTensor(tensorPtr, obj);
     }
 
     /**
@@ -122,7 +125,10 @@ public class MSTensor {
      * @return The byte array containing all MSTensor output data.
      */
     public byte[] getByteData() {
-        return this.getByteData(this.tensorPtr);
+        if(this.buffer == null){
+            return this.getByteData(this.tensorPtr);
+        }
+        return (byte []) this.buffer;
     }
 
     /**
@@ -131,10 +137,13 @@ public class MSTensor {
      * @return The float array containing all MSTensor output data.
      */
     public float[] getFloatData() {
-        if (this.getDataType() == DataType.kNumberTypeFloat16) {
-            return this.getFloat16Data(this.tensorPtr);
+        if(this.buffer == null){
+            if (this.getDataType() == DataType.kNumberTypeFloat16) {
+                return this.getFloat16Data(this.tensorPtr);
+            }
+            return this.getFloatData(this.tensorPtr);
         }
-        return this.getFloatData(this.tensorPtr);
+        return (float []) this.buffer;
     }
 
     /**
@@ -143,7 +152,10 @@ public class MSTensor {
      * @return The int array containing all MSTensor output data.
      */
     public int[] getIntData() {
-        return this.getIntData(this.tensorPtr);
+        if(this.buffer == null){
+            return this.getIntData(this.tensorPtr);
+        }
+        return (int []) this.buffer;
     }
 
     /**
@@ -152,7 +164,10 @@ public class MSTensor {
      * @return The long array containing all MSTensor output data.
      */
     public long[] getLongData() {
-        return this.getLongData(this.tensorPtr);
+        if(this.buffer == null){
+            return this.getLongData(this.tensorPtr);
+        }
+        return (long []) this.buffer;
     }
 
     /**
@@ -175,68 +190,13 @@ public class MSTensor {
      * @param data Input data of byte[] type.
      * @return whether set data success.
      */
-    public boolean setData(byte[] data) {
+    public boolean setData(Object data) {
         if (data == null) {
             LOGGER.severe("input param null.");
             return false;
         }
-        return this.setByteData(this.tensorPtr, data, data.length);
-    }
-
-    /**
-     * Set the input data of MSTensor.
-     *
-     * @param data Input data of float[] type.
-     * @return whether set data success.
-     */
-    public boolean setData(float[] data) {
-        if (data == null) {
-            LOGGER.severe("input param null.");
-            return false;
-        }
+        this.buffer = data;
         return true;
-    }
-
-    /**
-     * Set the input data of MSTensor.
-     *
-     * @param data Input data of int[] type.
-     * @return whether set data success.
-     */
-    public boolean setData(int[] data) {
-        if (data == null) {
-            LOGGER.severe("input param null.");
-            return false;
-        }
-        return this.setIntData(this.tensorPtr, data, data.length);
-    }
-
-    /**
-     * Set the input data of MSTensor.
-     *
-     * @param data Input data of long[] type.
-     * @return whether set data success.
-     */
-    public boolean setData(long[] data) {
-        if (data == null) {
-            LOGGER.severe("input param null.");
-            return false;
-        }
-        return this.setLongData(this.tensorPtr, data, data.length);
-    }
-
-    /**
-     * Set the input data of MSTensor.
-     *
-     * @param data data Input data of ByteBuffer type
-     * @return whether set data success.
-     */
-    public boolean setData(ByteBuffer data) {
-        if (data == null) {
-            LOGGER.severe("input param null.");
-            return false;
-        }
-        return this.setByteBufferData(this.tensorPtr, data);
     }
 
     /**
@@ -279,6 +239,10 @@ public class MSTensor {
         return tensorPtr;
     }
 
+    private MSTensor(long tensorPtr, Object buffer) {
+        this.tensorPtr = tensorPtr;
+        this.buffer = buffer;
+    }
     private static int ParseDataType(Object obj) {
         HashMap<Class<?>, Integer> classToDType = new HashMap<Class<?>, Integer>() {{
             put(float.class, DataType.kNumberTypeFloat32);
@@ -327,6 +291,8 @@ public class MSTensor {
 
     private static native long createTensorByObject(String tensorName, int dataType, int[] tesorShape,
                                                     Object obj);
+
+    private static native long createTensorByInfos(String tensorName, int dataType, int[] tesorShape);
 
     private native int[] getShape(long tensorPtr);
 

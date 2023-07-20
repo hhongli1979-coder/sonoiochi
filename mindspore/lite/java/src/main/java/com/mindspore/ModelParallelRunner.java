@@ -155,6 +155,53 @@ public class ModelParallelRunner {
             rwLock.readLock().unlock();
         }
     }
+
+    public boolean predict(List<MSTensor> inputs, List<MSTensor> outputs) {
+        signal.incrementAndGet();
+        rwLock.readLock().lock();
+        try {
+            if (this.modelParallelRunnerPtr == 0L) {
+                return false;
+            }
+            if (inputs == null || outputs == null || inputs.size() == 0) {
+                return false;
+            }
+            long[] inputsPtrArray = new long[inputs.size()];
+            Object [] bufferArray = new Object[inputs.size()]
+            for (int i = 0; i < inputs.size(); i++) {
+                inputsPtrArray[i] = inputs.get(i).getMSTensorPtr();
+                bufferArray[i] = inputs.get(i).get
+            }
+            if(outputs.size() != 0){
+                long[] outputsPtrArray = new long[outputs.size()];
+                for (int i = 0; i < outputs.size(); i++) {
+                    if(outputs.get(i) == null){
+                        return false;
+                    }
+                    outputsPtrArray[i] = outputs.get(i).getMSTensorPtr();
+                }
+                boolean ret = predictWithOutput(modelParallelRunnerPtr, inputsPtrArray, outputsPtrArray);
+                if (!ret) {
+                    return false;
+                }
+                return true;
+            }
+            List<Long> outputPtrs = predict(modelParallelRunnerPtr, inputsPtrArray);
+            if (outputPtrs.isEmpty()) {
+                return false;
+            }
+            for (int i = 0; i < outputPtrs.size(); i++) {
+                if (outputPtrs.get(i) == 0L) {
+                    return false;
+                }
+                MSTensor msTensor = new MSTensor(outputPtrs.get(i));
+                outputs.add(msTensor);
+            }
+            return true;
+        } finally {
+            rwLock.readLock().unlock();
+        }
+    }
     /**
      * Build a model runner from model path so that it can run on a device.
      *
