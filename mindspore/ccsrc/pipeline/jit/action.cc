@@ -26,6 +26,7 @@
 
 #include "mindspore/core/ops/sequence_ops.h"
 #include "mindspore/core/ops/framework_ops.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/param_info.h"
@@ -122,7 +123,14 @@ void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph, const std::vector<
 
 bool IsDynamicShapeGraph(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
-  std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  //std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
+  for (const auto& item : node_list) {
+    if (common::AnfAlgo::IsDynamicShape(item)) {
+      MS_LOG(ERROR) << "Exist dynamic node " << item->fullname_with_scope();
+    }
+  }
+
   return std::any_of(node_list.begin(), node_list.end(), [](const AnfNodePtr &node) {
     if (common::AnfAlgo::IsCallNode(node)) {
       return false;
