@@ -33,6 +33,7 @@ import mindspore as ms
 from mindspore import context
 from mindspore import log as logger
 from mindspore._extends.remote import kernel_build_server
+from mindspore.common.jit_config import JitConfig
 from mindspore.common.tensor import Tensor as PythonTensor
 from mindspore.common.sparse_tensor import CSRTensor as PythonCSRTensor
 from mindspore.common.sparse_tensor import COOTensor as PythonCOOTensor
@@ -505,7 +506,7 @@ class _MindsporeFunctionExecutor:
         self.enable_tuple_broaden = False
         self._graph_executor = GraphExecutor_.get_instance()
         self._create_time = ms_create_time
-        self.jit_config_dict = jit_config.jit_config_dict if jit_config else None
+        self.jit_config_dict = jit_config.jit_config_dict if jit_config else JitConfig().jit_config_dict
         self.auto_identify_dynamic_shape = _AutoIdentifyDynamicShape()
 
     @_wrap_func
@@ -534,13 +535,10 @@ class _MindsporeFunctionExecutor:
             output = _pynative_executor.grad_jit(output, *new_inputs)
 
         enable_ge = os.getenv("MS_ENABLE_GE") == "1"
-        if enable_ge and self.jit_config_dict is None:
-            raise RuntimeError("GE and jit_level=O3 should be used together, but jit_config is None.")
-        if self.jit_config_dict:
-            enable_jit_level_o3 = self.jit_config_dict.get('jit_level') == "O3"
-            if (enable_ge and not enable_jit_level_o3) or (not enable_ge and enable_jit_level_o3):
-                raise RuntimeError("GE and jit_level=O3 should be used together, but got MS_ENABLE_GE={}, jit_level={}".
-                                   format(os.getenv("MS_ENABLE_GE"), self.jit_config_dict.get('jit_level')))
+        enable_jit_level_o3 = self.jit_config_dict.get('jit_level') == "O3"
+        if (enable_ge and not enable_jit_level_o3) or (not enable_ge and enable_jit_level_o3):
+            raise RuntimeError("GE and jit_level=O3 should be used together, but got MS_ENABLE_GE={}, jit_level={}".
+                               format(os.getenv("MS_ENABLE_GE"), self.jit_config_dict.get('jit_level')))
 
         return output
 
@@ -592,8 +590,7 @@ class _MindsporeFunctionExecutor:
 
         # If enable compile cache, get the dependency files list and set to graph executor.
         self._set_compile_cache_dep_files()
-        if self.jit_config_dict:
-            self._graph_executor.set_jit_config(self.jit_config_dict)
+        self._graph_executor.set_jit_config(self.jit_config_dict)
 
         if self.obj is None:
             is_compile = self._graph_executor.compile(self.fn, compile_args, kwargs, phase, True)
@@ -1629,6 +1626,9 @@ class _CellGraphExecutor:
         self._graph_executor.set_weights_values(obj.parameters_dict())
         if jit_config_dict:
             self._graph_executor.set_jit_config(jit_config_dict)
+        else:
+            # Set default jit_config.
+            self._graph_executor.set_jit_config(JitConfig().jit_config_dict)
         result = self._graph_executor.compile(obj, args, kwargs, phase, self._use_vm_mode())
         obj.compile_cache.add(phase)
         if not result:
