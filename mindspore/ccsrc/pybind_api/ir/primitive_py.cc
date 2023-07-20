@@ -440,6 +440,7 @@ BaseRef PrimitivePy::RunCellHookFunction(const py::tuple &py_args) const {
 BaseRef PrimitivePy::RunVariableHookFunction(const py::tuple &py_args) const {
   constexpr size_t grad_output_index = 2;
   py::object grad_output = py_args[grad_output_index];
+  py::tuple grad_tuple = py::make_tuple(grad_output);
   for (const auto &elem : backward_hook_fn_) {
     py::object code_obj = py::getattr(elem.second, "__code__");
     py::object co_name = py::getattr(code_obj, "co_name");
@@ -448,14 +449,15 @@ BaseRef PrimitivePy::RunVariableHookFunction(const py::tuple &py_args) const {
       MS_LOG(EXCEPTION) << "Decorating hook function " << py::str(name_obj) << " with '@jit' is not supported.";
     }
     SyncData(grad_output);
-    py::object ret = elem.second(py::make_tuple(grad_output));
+    py::tuple converted_args(grad_tuple.size());
+    ConvertCTensorToPyTensor(grad_tuple, &converted_args);
+    py::object ret = elem.second(converted_args);
+    CheckHookConsistency(ret, grad_tuple, code_obj, co_name);
     if (!py::isinstance<py::none>(ret)) {
-      grad_output = ret;
+      grad_tuple = ret;
     }
-    CheckHookConsistency(grad_output, py_args[grad_output_index], code_obj, co_name);
   }
-  grad_output = py::make_tuple(grad_output);
-  return std::make_shared<PyObjectRef>(grad_output);
+  return std::make_shared<PyObjectRef>(grad_tuple);
 }
 
 BaseRef PrimitivePy::RunHookFunction(const VectorRef &args) const {
