@@ -1374,13 +1374,6 @@ class NonZeroWithValue(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['value', 'index', 'count'])
 
 
-class Permute(Primitive):
-    @prim_attr_register
-    def __init__(self):
-        """Initialize Permute"""
-        self.init_prim_io_names(inputs=['input', 'dims'], outputs=['output'])
-
-
 class NonZeroWithValueShape(Primitive):
     """
     Returns the value and index of elements that are non-zero (in row-major order - by dimension).

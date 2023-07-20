@@ -246,7 +246,6 @@ ParameterPtr ConstructRunOpParameter(const std::shared_ptr<KernelGraph> &graph, 
   } else {
     abstract = std::make_shared<abstract::AbstractTensor>(type_of_tensor, input_tensor->shape());
   }
-  param->set_storage_info(input_tensor->storage_info());
   param->set_abstract(abstract);
   return param;
 }

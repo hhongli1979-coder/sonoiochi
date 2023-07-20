@@ -47,12 +47,12 @@ class InferOperation {
   py::object CallConstantFolding(const py::args &args) const;
   void set_only_single_op_run(bool only_single_op_run) { only_single_op_run_ = only_single_op_run; }
   inline bool only_single_op_run() const { return only_single_op_run_; }
-  // Set abstract for each input value.
-  void SetInputAbstract(const FrontendOpRunInfoPtr &op_run_info);
-  
+
  private:
   void PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) const;
   void SetNodeAbsById(const std::string &id, const abstract::AbstractBasePtr &abs);
+  // Set abstract for each input value.
+  void SetInputAbstract(const FrontendOpRunInfoPtr &op_run_info);
   AbstractBasePtr GetInputValueAbs(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &input_value,
                                    size_t input_index);
   AbstractBasePtr GetInputTupleValueAbstract(const FrontendOpRunInfoPtr &op_run_info,

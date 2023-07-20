@@ -459,10 +459,10 @@ void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
     auto storage_info = func(op_run_info->op_grad_info->op_prim, op_run_info->op_grad_info->input_value);
     MS_EXCEPTION_IF_NULL(storage_info);
 
-    storage_info.device_name = op_run_info->base_op_run_info.device_target;
+    storage_info->device_name = op_run_info->base_op_run_info.device_target;
     auto ms_context = MsContext::GetInstance();
     auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    storage_info.device_id = device_id;
+    storage_info->device_id = device_id;
     ProcessViewOp(op_run_info, storage_info);
     return;
   }

@@ -99,7 +99,6 @@ constexpr auto kSlice = "Slice";
 constexpr auto kZerosLike = "ZerosLike";
 constexpr auto kOnes = "Ones";
 constexpr auto kOnesLike = "OnesLike";
-constexpr auto kAsStrided = "AsStrided";
 
 // Arrays
 GVAR_DEF(PrimitivePtr, kPrimExpand, std::make_shared<Primitive>("Expand"));
@@ -296,7 +295,6 @@ GVAR_DEF(PrimitivePtr, kPrimAffineGridGrad, std::make_shared<Primitive>(kAffineG
 GVAR_DEF(PrimitivePtr, kPrimSegmentMean, std::make_shared<Primitive>(kSegmentMean));
 GVAR_DEF(PrimitivePtr, kPrimSegmentProd, std::make_shared<Primitive>(kSegmentProd));
 GVAR_DEF(PrimitivePtr, kPrimBincount, std::make_shared<Primitive>(kBincount));
-GVAR_DEF(PrimitivePtr, kPrimAsStrided, std::make_shared<Primitive>(kAsStrided));
 }  // namespace prim
 }  // namespace mindspore
 

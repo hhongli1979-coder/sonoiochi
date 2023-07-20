@@ -77,18 +77,9 @@ void CacheForExecutionOrder(const KernelGraphPtr &graph) {
     // For input
     std::vector<std::pair<device::KernelInfo *, size_t>> input_kernel_infos;
     auto input_size = common::AnfAlgo::GetInputTensorNum(node);
-    std::vector<TensorStorageInfoPtr> storage_infos(input_size, nullptr);
-
     for (size_t i = 0; i < input_size; ++i) {
       session::KernelWithIndex kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i, true);
       MS_EXCEPTION_IF_NULL(kernel_with_index.first);
-      if (kernel_with_index.first->isa<Parameter>()) {
-        auto param = kernel_with_index.first->cast<ParameterPtr>();
-        MS_EXCEPTION_IF_NULL(param);
-
-        storage_infos[i] = param->storage_info();
-      }
-
       input_kernel_infos.emplace_back(dynamic_cast<device::KernelInfo *>(kernel_with_index.first->kernel_info()),
                                       kernel_with_index.second);
     }
@@ -97,9 +88,8 @@ void CacheForExecutionOrder(const KernelGraphPtr &graph) {
     MS_EXCEPTION_IF_NULL(node);
     auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
 
-    node->set_user_data<runtime::OpRuntimeInfo>(
-      std::make_shared<runtime::OpRuntimeInfo>(formats, types, tensor_sizes, output_infer_shape, output_device_shape,
-                                               kernel_info, input_kernel_infos, storage_infos));
+    node->set_user_data<runtime::OpRuntimeInfo>(std::make_shared<runtime::OpRuntimeInfo>(
+      formats, types, tensor_sizes, output_infer_shape, output_device_shape, kernel_info, input_kernel_infos));
   }
 }
 
@@ -131,12 +121,9 @@ void CacheForGraphInputs(const KernelGraphPtr &graph) {
       output_infer_shape.emplace_back(common::AnfAlgo::GetOutputInferShape(input, index));
       output_device_shape.emplace_back(device_shape);
     }
-    auto param = input->cast<ParameterPtr>();
-    MS_EXCEPTION_IF_NULL(param);
-
-    input->set_user_data<runtime::OpRuntimeInfo>(std::make_shared<runtime::OpRuntimeInfo>(
-      formats, types, tensor_sizes, output_infer_shape, output_device_shape, nullptr,
-      std::vector<std::pair<device::KernelInfo *, size_t>>(), std::vector<TensorStorageInfoPtr>()));
+    input->set_user_data<runtime::OpRuntimeInfo>(
+      std::make_shared<runtime::OpRuntimeInfo>(formats, types, tensor_sizes, output_infer_shape, output_device_shape,
+                                               nullptr, std::vector<std::pair<device::KernelInfo *, size_t>>()));
   }
 }
 }  // namespace
@@ -216,10 +203,6 @@ device::DeviceAddressPtr OpRuntimeInfo::GetInputDeviceAddress(size_t index) cons
   auto kernel_info_pair = input_kernel_infos_[index];
   MS_EXCEPTION_IF_NULL(kernel_info_pair.first);
   return kernel_info_pair.first->GetMutableOutputAddr(kernel_info_pair.second);
-}
-
-std::vector<TensorStorageInfoPtr> OpRuntimeInfo::storage_infos() const {
-  return storage_infos_;
 }
 
 size_t OpRuntimeInfo::GetInputSize() const { return input_kernel_infos_.size(); }

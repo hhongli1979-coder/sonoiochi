@@ -87,8 +87,7 @@ class BACKEND_EXPORT OpRuntimeInfo {
   OpRuntimeInfo(std::vector<std::string> output_format, std::vector<TypeId> output_type,
                 std::vector<size_t> output_tensor_size, std::vector<ShapeVector> output_infer_shape,
                 std::vector<ShapeVector> output_device_shape, device::KernelInfo *kernel_info,
-                std::vector<std::pair<device::KernelInfo *, size_t>> input_kernel_infos,
-                std::vector<TensorStorageInfoPtr> storage_infos)
+                std::vector<std::pair<device::KernelInfo *, size_t>> input_kernel_infos)
       : acl_runtime_info_(std::make_shared<AclRuntimeInfo>()),
         output_format_(std::move(output_format)),
         output_type_(std::move(output_type)),
@@ -96,8 +95,7 @@ class BACKEND_EXPORT OpRuntimeInfo {
         output_infer_shape_(std::move(output_infer_shape)),
         output_device_shape_(std::move(output_device_shape)),
         kernel_info_(kernel_info),
-        input_kernel_infos_(std::move(input_kernel_infos)),
-        storage_infos_(std::move(storage_infos)) {}
+        input_kernel_infos_(std::move(input_kernel_infos)) {}
   ~OpRuntimeInfo() = default;
 
   // Key for user data.
@@ -114,7 +112,6 @@ class BACKEND_EXPORT OpRuntimeInfo {
   device::DeviceAddressPtr GetOutputDeviceAddress(size_t index) const;
   device::DeviceAddressPtr GetWorkspaceDeviceAddress(size_t index) const;
   device::DeviceAddressPtr GetInputDeviceAddress(size_t index) const;
-  std::vector<TensorStorageInfoPtr> storage_infos() const;
   size_t GetInputSize() const;
   size_t GetOutputSize() const;
   size_t GetWorkspaceSize() const;
@@ -132,7 +129,6 @@ class BACKEND_EXPORT OpRuntimeInfo {
   std::vector<ShapeVector> output_device_shape_;
   device::KernelInfo *kernel_info_;
   std::vector<std::pair<device::KernelInfo *, size_t>> input_kernel_infos_;
-  std::vector<TensorStorageInfoPtr> storage_infos_;
 };
 using OpRuntimeInfoPtr = std::shared_ptr<OpRuntimeInfo>;
 }  // namespace mindspore::runtime
