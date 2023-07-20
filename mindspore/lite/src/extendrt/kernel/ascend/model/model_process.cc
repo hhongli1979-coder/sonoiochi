@@ -977,14 +977,19 @@ bool ModelProcess::PredictFromHost(const std::vector<KernelTensorPtr> &inputs,
     MS_LOG(ERROR) << "Model has not been loaded";
     return false;
   }
+  auto time1 = lite::GetTimeUs();
   if (!CheckAndInitInput(inputs)) {
     MS_LOG(ERROR) << "Check or init input failed";
     return false;
   }
+  auto time2 = lite::GetTimeUs();
+  MS_LOG(ERROR) << "init input time: " << (time2 - time1) << " us";
   if (!CheckAndInitOutput(outputs)) {
     MS_LOG(ERROR) << "Check output tensor failed";
     return false;
   }
+  auto time3 = lite::GetTimeUs();
+  MS_LOG(ERROR) << "init output time: " << (time3 - time2) << " us";
 
   aclError acl_ret;
   auto env = std::getenv("GLOG_v");
@@ -1008,6 +1013,7 @@ bool ModelProcess::PredictFromHost(const std::vector<KernelTensorPtr> &inputs,
       (kUSecondInSecond * static_cast<uint64_t>(start_time.tv_sec) + static_cast<uint64_t>(start_time.tv_usec));
     MS_LOG(INFO) << "Model execute in " << cost << " us";
   } else {
+    auto time4 = lite::GetTimeUs();
     if (is_sharing_workspace_) {
       MS_LOG(DEBUG) << "Need to lock before aclmdlExecute.";
       AclMemManager::GetInstance().Lock();
@@ -1017,6 +1023,8 @@ bool ModelProcess::PredictFromHost(const std::vector<KernelTensorPtr> &inputs,
       MS_LOG(DEBUG) << "Need to lock before aclmdlExecute.";
       AclMemManager::GetInstance().Unlock();
     }
+    auto time5 = lite::GetTimeUs();
+    MS_LOG(ERROR) << "only model run time: " << (time5 - time4) << " us";
   }
   if (acl_ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Execute Model Failed, ret = " << acl_ret;
@@ -1028,10 +1036,13 @@ bool ModelProcess::PredictFromHost(const std::vector<KernelTensorPtr> &inputs,
       return false;
     }
   }
+  auto time6 = lite::GetTimeUs();
   if (!GetOutputs(outputs)) {
     MS_LOG(ERROR) << "Build outputs failed";
     return false;
   }
+  auto time7 = lite::GetTimeUs();
+  MS_LOG(ERROR) << "get output time: " << (time7 - time6) << " us";
   // The device_data is malloced by acl, user need to free the addr
   if (is_dynamic_output_) {
     FreeResource(output_infos_);

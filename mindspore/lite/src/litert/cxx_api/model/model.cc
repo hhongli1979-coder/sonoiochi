@@ -348,7 +348,11 @@ Status Model::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor>
     MS_LOG(ERROR) << "Model implement is null.";
     return kLiteNullptr;
   }
-  return impl_->Predict(inputs, outputs, before, after);
+  auto t1 = lite::GetTimeUs();
+  auto ret = impl_->Predict(inputs, outputs, before, after);
+  auto t2 = lite::GetTimeUs();
+  MS_LOG(ERROR) << "predict in cxx api: " << (t2 - t1) << " us";
+  return ret;
 }
 
 Status Model::Predict(const MSKernelCallBack &before, const MSKernelCallBack &after) {

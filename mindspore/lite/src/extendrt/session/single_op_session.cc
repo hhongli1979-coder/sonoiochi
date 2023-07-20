@@ -308,6 +308,7 @@ Status SingleOpInferSession::InitInputOutputData(const std::vector<tensor::Tenso
     MS_LOG(ERROR) << "Given inputs size " << inputs.size() << " != graph inputs size " << kernel_args_.inputs.size();
     return kLiteError;
   }
+  auto t1 = lite::GetTimeUs();
   for (size_t i = 0; i < inputs.size(); i++) {
     auto &input = inputs[i];
     auto &kernel_input = kernel_args_.inputs[i];
@@ -327,6 +328,8 @@ Status SingleOpInferSession::InitInputOutputData(const std::vector<tensor::Tenso
       kernel_args_.inputs[i]->SetData(nullptr);
     }
   }
+  auto t2 = lite::GetTimeUs();
+  MS_LOG(ERROR) << "input time: " << (t2 - t1) << " us";
   if (outputs->empty()) {
     std::transform(kernel_args_.outputs.begin(), kernel_args_.outputs.end(), std::back_inserter(*outputs),
                    [](auto &item) { return tensor::Tensor(item->GetDtype(), item->GetShapeVector()); });
@@ -355,6 +358,8 @@ Status SingleOpInferSession::InitInputOutputData(const std::vector<tensor::Tenso
       kernel_args_.outputs[i]->SetData(nullptr);
     }
   }
+  auto t3 = lite::GetTimeUs();
+  MS_LOG(ERROR) << "output time: " << (t3 - t2) << " us";
   return kSuccess;
 }
 
