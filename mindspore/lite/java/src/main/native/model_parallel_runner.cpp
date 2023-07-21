@@ -209,9 +209,9 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_ModelParallelRunner_pre
 void give_ptr_back_to_java(JNIEnv *env,
                            std::unique_ptr<void *[]> ptr_array,
                            std::vector<jarray> arr_inputs){
-    auto input_size = arr_inputs.size();
+    auto input_size = static_cast<int> (arr_inputs.size());
     for (int i = 0; i < input_size; i++){
-        env->ReleasePrimitiveArrayCritical(arr_inputs[i], ptrArray[i], 0);
+        env->ReleasePrimitiveArrayCritical(arr_inputs[i], ptr_array[i], 0);
         env->DeleteLocalRef(arr_inputs[i]);
         ptr_array[i] = nullptr;
         arr_inputs[i] = NULL;
@@ -234,7 +234,7 @@ jobject Java_com_mindspore_ModelParallelRunner_predictZeroCopy(JNIEnv *env, jobj
     }
 
     auto input_size = static_cast<int>(env->GetArrayLength(inputs));
-    auto row = static_cast<int>(env->GetArraLength(buffer));
+    auto row = static_cast<int>(env->GetArrayLength(buffer));
     if (row != input_size){
         MS_LOG(ERROR) << "Input data buffer size is not consistent with input tensor number";
         return ret;
@@ -251,17 +251,17 @@ jobject Java_com_mindspore_ModelParallelRunner_predictZeroCopy(JNIEnv *env, jobj
         auto *tensor_pointer = reinterpret_cast<void *>(input_data[i]);
         if (tensor_pointer == nullptr) {
             MS_LOG(ERROR) << "Tensor pointer from java is nullptr";
-            give_ptr_back_to_java(env, ptr_array, jArr_inputs);
+            give_ptr_back_to_java(env, std::move(ptr_array), jArr_inputs);
             return ret;
         }
 
         jarray jArr = (jarray) env->GetObjectArrayElement(buffer, i);
         jArr_inputs.push_back(jArr);
-        void *java_data = env->GetPrimitiveArrayCritical(object, nullptr);
+        void *java_data = env->GetPrimitiveArrayCritical(jArr, nullptr);
         ptr_array[i] = java_data;
         if (java_data == nullptr){
             MS_LOG(ERROR) << "buffer pointer from java is nullptr";
-            give_ptr_back_to_java(env, ptr_array, jArr_inputs);
+            give_ptr_back_to_java(env, std::move(ptr_array), jArr_inputs);
             return ret;
         }
         auto &ms_tensor = *static_cast<mindspore::MSTensor *>(tensor_pointer);
@@ -271,7 +271,7 @@ jobject Java_com_mindspore_ModelParallelRunner_predictZeroCopy(JNIEnv *env, jobj
     env->ReleaseLongArrayElements(inputs, input_data, JNI_ABORT);
     std::vector<mindspore::MSTensor> outputs;
     pointer->Predict(c_inputs, &outputs);
-    give_ptr_back_to_java(env, ptr_array, buffer);
+    give_ptr_back_to_java(env, std::move(ptr_array), jArr_inputs);
     MS_LOG(INFO) << "BILL INFO: give back buffer control to java";
     for (auto &tensor : outputs) {
         auto tensor_ptr = std::make_unique<mindspore::MSTensor>(tensor);
