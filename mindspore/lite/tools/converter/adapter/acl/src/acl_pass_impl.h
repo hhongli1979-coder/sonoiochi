@@ -21,6 +21,7 @@
 #include <utility>
 #include <vector>
 #include <memory>
+#include <tuple>
 #include "include/backend/optimizer/pass.h"
 #include "include/errorcode.h"
 #include "include/api/types.h"
@@ -34,6 +35,20 @@ namespace mindspore {
 namespace opt {
 using mindspore::converter::FmkType;
 using mindspore::lite::STATUS;
+
+class NodeSegment {
+ public:
+  explicit NodeSegment(bool convert_to_custom, std::vector<AnfNodePtr> nodes)
+      : convert_to_custom_(convert_to_custom), nodes_(nodes) {}
+
+  bool IsConvertToCustom() { return convert_to_custom_; }
+
+  std::vector<AnfNodePtr> Nodes() { return nodes_; }
+
+ private:
+  bool convert_to_custom_;
+  std::vector<AnfNodePtr> nodes_;
+};
 
 class AclPassImpl {
  public:
@@ -72,6 +87,32 @@ class AclPassImpl {
   STATUS SetAclModelOptions(const FuncGraphPtr &func_graph);
   STATUS MapperForOrgMindIR(const FuncGraphPtr &func_graph);
 
+  // ==============================================================
+  // pass functions for partial convert
+  STATUS BuildGraphWithControlFlow(const FuncGraphPtr &func_graph);
+
+  std::tuple<CNodePtr, AnfNodePtrList> CreateCustomFromSegment(const FuncGraphPtr &func_graph,
+                                                               std::shared_ptr<NodeSegment> segment, size_t index);
+
+  bool BuildOperatorInAcl(const CNodePtr &cnode);
+
+  STATUS AdapterCustomOutput(const FuncGraphPtr &func_graph, const CNodePtr &custom_node, AnfNodePtrList outputs,
+                             HashMap<AnfNodePtr, AnfNodePtr> *outputs_map);
+
+  STATUS ReplaceWithCustomNode(const FuncGraphPtr &func_graph, const HashMap<AnfNodePtr, AnfNodePtr> &outputs_map);
+
+  STATUS ModifySubGraphByCustomNode(const FuncGraphPtr &func_graph, const CNodePtr &custom_node,
+                                    AnfNodePtrList outputs);
+
+  AbstractBasePtr GetAbstract(const AnfNodePtr &node);
+
+  std::vector<std::vector<int64_t>> GetShapes(std::vector<AnfNodePtr> nodes);
+
+  CNodePtr InsertGetTupleItemNode(const FuncGraphPtr &func_graph, const CNodePtr &custom_node,
+                                  const AbstractBasePtr &abstract_tensor, size_t index);
+
+  // ==============================================================
+
  private:
   /* create custom node */
   CNodePtr CreateCustomNode(const FuncGraphPtr &func_graph);
@@ -105,6 +146,9 @@ class AclPassImpl {
   std::vector<size_t> tuple_idx_;
   std::vector<std::vector<int64_t>> graph_output_dims_;
   bool is_ptq_quant_ = false;
+  FuncGraphPtr func_graph_ = nullptr;
+
+  HashMap<FuncGraphPtr, AnfNodePtr> func_graph_use_map_;
 };
 }  // namespace opt
 }  // namespace mindspore

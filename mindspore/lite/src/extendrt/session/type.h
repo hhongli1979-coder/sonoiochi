@@ -23,7 +23,7 @@ namespace mindspore {
 enum SessionType {
   kDefaultSession = 0,
   kSingleOpSession,
-  kLiteInferSession,
+  kLiteAclSession,
   kDelegateSession,
   kBishengSession,
   kMemoryOffloadSession,
