@@ -1207,6 +1207,13 @@ int64_t CheckAndConvertUtils::GetAndCheckFormat(const ValuePtr &value) {
   }
   return data_format;
 }
+
+void CheckAndConvertUtils::CheckFormat(mindspore::Format format) {
+  if ((format != static_cast<int64_t>(Format::NHWC) && format != static_cast<int64_t>(Format::NCHW))) {
+    MS_LOG(EXCEPTION) << "data format value " << FormatEnumToString(format) << " is invalid, only support NCHW, NHWC";
+  }
+}
+
 size_t CheckAndConvertUtils::GetRemoveMonadAbsNum(const AbstractBasePtrList &abs_list) {
   size_t remove_monad_count = abs_list.size();
   for (const auto &item : abs_list) {
