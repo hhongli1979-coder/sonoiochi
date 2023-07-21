@@ -595,7 +595,7 @@ mindspore::schema::TensorT *AnfExporter::GetTensorFromAllTensor(const std::uniqu
 
 bool AnfExporter::CaseToContinue(const string &prim_name) {
   return prim_name == mindspore::ops::kNameDepend || prim_name == mindspore::ops::kNameTupleGetItem ||
-         prim_name == mindspore::ops::kNameMakeTuple || prim_name == "make_tuple";
+         prim_name == mindspore::ops::kNameMakeTuple;
 }
 
 struct Anf2FbItem {

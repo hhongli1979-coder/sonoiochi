@@ -279,8 +279,7 @@ bool IsMonadNode(const AnfNodePtr &node) {
 
 bool IsSpecialType(const CNodePtr &cnode) {
   return CheckPrimitiveType(cnode, prim::kPrimTupleGetItem) || CheckPrimitiveType(cnode, prim::kPrimDepend) ||
-         CheckPrimitiveType(cnode, prim::kPrimMakeTuple) || CheckPrimitiveType(cnode, kPrimMakeTupleV2) ||
-         CheckPrimitiveType(cnode, prim::kPrimReturn);
+         CheckPrimitiveType(cnode, prim::kPrimMakeTuple) || CheckPrimitiveType(cnode, prim::kPrimReturn);
 }
 
 int DetermineCertainOutputFormat(const CNodePtr &cnode, int index, Format *format) {

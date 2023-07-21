@@ -504,8 +504,7 @@ int GetFlattenInputsIfMakeTuple(const CNodePtr &cnode, std::vector<AnfNodePtr> *
     AnfNodePtr input_node = cnode->input(i);
     MS_CHECK_TRUE_MSG(input_node != nullptr, RET_NULL_PTR, "Input_node is nullptr");
     auto input_cnode = utils::cast<CNodePtr>(input_node);
-    if (input_cnode && (opt::CheckPrimitiveType(input_cnode, prim::kPrimMakeTuple) ||
-                        opt::CheckPrimitiveType(input_cnode, opt::kPrimMakeTupleV2))) {
+    if (input_cnode && (opt::CheckPrimitiveType(input_cnode, prim::kPrimMakeTuple))) {
       *has_make_tuple = true;
       GetFlattenInputsIfMakeTuple(input_cnode, inputs, has_make_tuple);
     } else {

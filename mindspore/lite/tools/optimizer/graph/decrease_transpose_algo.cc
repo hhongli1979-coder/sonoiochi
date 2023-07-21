@@ -405,8 +405,7 @@ STATUS DecreaseTransposeAlgo::DoPreInsert(const FuncGraphPtr &func_graph, const 
     if (IsMonadNode(cnode->input(i))) {
       continue;
     }
-    if (CheckPrimitiveType(cnode->input(i), prim::kPrimMakeTuple) ||
-        CheckPrimitiveType(cnode->input(i), kPrimMakeTupleV2)) {
+    if (CheckPrimitiveType(cnode->input(i), prim::kPrimMakeTuple)) {
       auto input_make_tuple = cnode->input(i)->cast<CNodePtr>();
       MS_ASSERT(input_make_tuple != nullptr);
       for (size_t j = 1; j < input_make_tuple->size(); ++j) {
@@ -509,8 +508,7 @@ int DecreaseTransposeAlgo::InsertPreTransForNonTransInOut(const FuncGraphPtr &fu
                          [&insert_pre_trans, &format_trans_type](const std::pair<AnfNodePtr, int> &pair) {
                            return insert_pre_trans(pair.first, pair.second, format_trans_type);
                          });
-    } else if (CheckPrimitiveType(cnode->input(1), prim::kPrimMakeTuple) ||
-               CheckPrimitiveType(cnode->input(1), kPrimMakeTupleV2)) {
+    } else if (CheckPrimitiveType(cnode->input(1), prim::kPrimMakeTuple)) {
       auto make_tuple_cnode = cnode->input(1)->cast<CNodePtr>();
       MS_CHECK_TRUE_RET(make_tuple_cnode != nullptr, false);
       for (size_t i = 0; i < make_tuple_cnode->size(); i++) {
