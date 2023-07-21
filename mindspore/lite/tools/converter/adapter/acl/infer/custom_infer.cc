@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace lite {
 constexpr auto kBase = 10;
-constexpr auto kBufMaxSize = 1024;
+constexpr auto kBufMaxSize = 2048;
 
 Status CustomInterface::Infer(std::vector<mindspore::MSTensor> *inputs, std::vector<mindspore::MSTensor> *outputs,
                               const mindspore::schema::Primitive *primitive) {
