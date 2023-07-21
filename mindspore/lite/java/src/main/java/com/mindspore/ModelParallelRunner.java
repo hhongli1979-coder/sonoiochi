@@ -156,7 +156,22 @@ public class ModelParallelRunner {
         }
     }
 
-    public boolean predict(List<MSTensor> inputs, List<MSTensor> outputs) {
+    private Object getTensorBuffer(MSTensor tensor) {
+        DataType dataType = tensor.getDataType();
+        switch(dataType) {
+            case DataType.kNumberTypeFloat32:
+            case DataType.kNumberTypeFloat16:
+                return tensor.getFloatData();
+            case DataType.kNumberTypeInt32:
+                return tensor.getIntData();
+            case DataType.kNumberTypeInt64:
+                return tensor.getLongData();
+            default:
+                return null;
+        }
+    }
+
+    public boolean predictNew(List<MSTensor> inputs, List<MSTensor> outputs) {
         signal.incrementAndGet();
         rwLock.readLock().lock();
         try {
@@ -170,7 +185,7 @@ public class ModelParallelRunner {
             Object [] bufferArray = new Object[inputs.size()]
             for (int i = 0; i < inputs.size(); i++) {
                 inputsPtrArray[i] = inputs.get(i).getMSTensorPtr();
-                bufferArray[i] = inputs.get(i).get
+                bufferArray[i] = this.getTensorBuffer(inputs.get(i));
             }
             if(outputs.size() != 0){
                 long[] outputsPtrArray = new long[outputs.size()];
@@ -186,7 +201,9 @@ public class ModelParallelRunner {
                 }
                 return true;
             }
-            List<Long> outputPtrs = predict(modelParallelRunnerPtr, inputsPtrArray);
+            List<Long> outputPtrs = predictZeroCopy(modelParallelRunnerPtr,
+                                                    inputsPtrArray,
+                                                    bufferArray);
             if (outputPtrs.isEmpty()) {
                 return false;
             }
@@ -326,10 +343,9 @@ public class ModelParallelRunner {
     private native long init(String modelPath, long runnerConfigPtr);
 
     private native List<Long> predict(long modelParallelRunnerPtr, long[] inputs);
-    private native List<Long> predictZeroCopyFunc(long modelParallelRunnerPtr,
-                                                  long[] inputs,
-                                                  Object [] buffer,
-                                                  int dataType);
+    private native List<Long> predictZeroCopy(long modelParallelRunnerPtr,
+                                              long[] inputs,
+                                              Object [] buffer);
 
     private native boolean predictWithOutput(long modelParallelRunnerPtr, long[] inputs, long[] outputs);
 
