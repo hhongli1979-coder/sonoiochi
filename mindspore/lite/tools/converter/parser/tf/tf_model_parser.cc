@@ -1197,9 +1197,9 @@ bool TFModelParser::IsIneffectiveIfOp(const CNodePtr &anf_node, const string &op
 STATUS TFModelParser::ProcessControlFlowOp(const CNodePtr &anf_node, const string &op_type,
                                            const tensorflow::NodeDef &node_def) {
   MSLITE_CHECK_PTR(anf_node);
-  // if (IsIneffectiveIfOp(anf_node, op_type, node_def)) {
-  //   return RET_OK;
-  // }
+  if (IsIneffectiveIfOp(anf_node, op_type, node_def)) {
+    return RET_OK;
+  }
   if (op_type == "StatelessWhile" || op_type == "While") {
     MS_LOG(INFO) << "find while node:" << node_def.name();
     tensorflow::AttrValue attr_value;
