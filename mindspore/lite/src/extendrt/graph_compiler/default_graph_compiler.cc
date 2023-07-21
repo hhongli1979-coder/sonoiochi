@@ -165,66 +165,6 @@ Status DefaultGraphCompiler::CreateExecPlanKernels(const std::vector<GraphSegmen
                                                    std::vector<AnfNodePtrList> *segments_inputs,
                                                    std::vector<AnfNodePtrList> *segments_outputs) {
   MS_ASSERT(execution_plan_ != nullptr);
-  auto execution_plan = std::make_shared<infer::ExecutionPlan>();
-  anf_tensor_map_.clear();
-
-  // set func graph manager
-  auto func_manager = func_graph->manager();
-  if (func_manager == nullptr) {
-    func_manager = Manage(func_graph, true);
-    func_graph->set_manager(func_manager);
-  }
-
-  // Convert FuncGraph Input and Output AnfNode to Tensor and save in Execution Plan
-  auto graph_inputs = func_graph->get_inputs();
-  if (graph_inputs.empty()) {
-    MS_LOG(ERROR) << "DefaultGraphCompiler::NonCFGCompile get graph inputs node failed";
-    return nullptr;
-  }
-  auto graph_output = func_graph->output();
-  if (graph_output == nullptr) {
-    MS_LOG(ERROR) << "DefaultGraphCompiler::NonCFGCompile get graph output node failed";
-    return nullptr;
-  }
-  std::vector<AnfNodePtr> graph_outputs = GetGraphOutput(graph_output);
-  std::vector<InferTensor *> graph_input_tensors;
-  auto graph_output_tensors = CreateTensors(graph_outputs);
-  if (graph_output_tensors.size() != graph_outputs.size()) {
-    MS_LOG(ERROR) << "DefaultGraphCompiler::NonCFGCompile create graph output tensor failed";
-    return nullptr;
-  }
-  for (size_t i = 0; i < graph_outputs.size(); i++) {
-    auto output_node = graph_outputs[i];
-    auto output_tensor = graph_output_tensors[i];
-    auto it = anf_tensor_map_.find(output_node);
-    if (it == anf_tensor_map_.end()) {
-      anf_tensor_map_[output_node] = output_tensor;
-    }
-  }
-
-  auto *output_isolate_map = new std::unordered_map<InferTensor *, InferTensor *>();
-  if (CompileSegments(graph_segments, graph_inputs, execution_plan, &graph_input_tensors, output_isolate_map) !=
-      kSuccess) {
-    MS_LOG(ERROR) << "compile segments failed";
-    return nullptr;
-  }
-  execution_plan->SetContext(inner_context_);
-  execution_plan->SetInputs(graph_input_tensors);
-  execution_plan->SetOutputs(graph_output_tensors);
-  execution_plan->SetOutputsMap(output_isolate_map);
-
-  return execution_plan;
-}
-
-Status DefaultGraphCompiler::CompileSegments(const std::vector<GraphSegmentPtr> &graph_segments,
-                                             const std::vector<AnfNodePtr> &graph_inputs,
-                                             std::shared_ptr<infer::ExecutionPlan> execution_plan,
-                                             std::vector<InferTensor *> *graph_input_tensors,
-                                             std::unordered_map<InferTensor *, InferTensor *> *output_isolate_map) {
-  if (execution_plan == nullptr || graph_input_tensors == nullptr || output_isolate_map == nullptr) {
-    MS_LOG(ERROR) << "compile segments input is nullptr";
-    return kLiteNullptr;
-  }
 
   for (const auto &graph_segment : graph_segments) {
     if (graph_segment->nodes_.size() == 1) {
