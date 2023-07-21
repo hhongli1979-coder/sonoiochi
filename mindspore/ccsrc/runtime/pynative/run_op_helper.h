@@ -31,5 +31,7 @@ void RunSingleOpGraph(const KernelGraphPtr &graph, const std::vector<tensor::Ten
                       const device::DeviceContext *device_context);
 void RunSingleOpDynamic(const session::BackendOpRunInfoPtr &op_run_info, const OpCompilerInfoPtr &op_compiler_info,
                         vector<device::DeviceAddressPtr> *device_address_list);
+void RunContiguousAddr(const DeviceContext *device_context, const device::DeviceAddressPtr &input_address,
+                       const TensorStorageInfoPtr &input_storage_info, const device::DeviceAddressPtr &output_address);
 }  // namespace mindspore::runtime
 #endif  // MINDSPORE_MINDSPORE_CCSRC_RUNTIME_RUN_OP_RUN_OP_HELPER_H_

@@ -34,5 +34,9 @@ void BackendTask::SetException(const std::exception_ptr &e) {
     }
   }
 }
+
+void AllocViewMemTask::Run() { run_func_(op_run_info_, device_context_); }
+
+void ContiguousTask::Run() { run_func_(device_context_, input_address_, input_storage_info_, output_address_); }
 }  // namespace pynative
 }  // namespace mindspore

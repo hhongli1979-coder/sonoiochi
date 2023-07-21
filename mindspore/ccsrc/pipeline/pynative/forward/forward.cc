@@ -833,25 +833,131 @@ void ForwardExecutor::CreateInputAddressForViewOp(const FrontendOpRunInfoPtr &op
   device_context->Initialize();
 
   auto address_size = GetTypeByte(TypeIdToType(view_tensor->data_type())) * SizeOf(view_tensor->shape());
-
-  // TODO可能有多线程写问题
-  // TODO Ascend的format
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
-    nullptr, address_size, "DefaultFormat", view_tensor->data_type(), view_tensor->shape());
+    nullptr, address_size, kOpFormat_DEFAULT, view_tensor->data_type(), view_tensor->shape());
   view_tensor->set_device_address(device_address);
+
+  if (EnablePipeline(op_run_info->base_op_run_info.op_name)) {
+    DispatchAllocateMemTask(op_run_info, device_context);
+  } else {
+    AllocateMemForViewImpl(view_tensor, device_address, device_context);
+  }
+}
+
+void ForwardExecutor::AllocateMemForViewImpl(const tensor::TensorPtr &tensor,
+                                             const device::DeviceAddressPtr &device_address,
+                                             DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  MS_EXCEPTION_IF_NULL(device_address);
+  MS_EXCEPTION_IF_NULL(device_context);
 
   if ((device_address->GetPtr() == nullptr) &&
       (!device_context->device_res_manager_->AllocateMemory(device_address.get()))) {
     MS_LOG(EXCEPTION) << "Allocate memory failed";
   }
 
-  auto tensor_size = LongToSize(view_tensor->data().nbytes());
-  auto tensor_type = view_tensor->data_type();
-  // TODO PaddingShape
-  if (!device_address->SyncHostToDevice(view_tensor->shape(), tensor_size, tensor_type, view_tensor->data_c(),
-                                        view_tensor->device_info().host_format_)) {
+  auto tensor_size = LongToSize(tensor->data().nbytes());
+  auto tensor_type = tensor->data_type();
+  if (!device_address->SyncHostToDevice(tensor->shape(), tensor_size, tensor_type, tensor->data_c(),
+                                        tensor->device_info().host_format_)) {
     MS_LOG(EXCEPTION) << "SyncHostToDevice failed";
   }
+}
+
+void ForwardExecutor::AllocateMemForViewDeviceOpTask(const FrontendOpRunInfoPtr &op_run_info,
+                                                     DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+
+  const auto &input_tensors = op_run_info->base_op_run_info.input_tensor;
+  if (input_tensors.empty()) {
+    MS_LOG(EXCEPTION) << "input_tensors is empty";
+  }
+  auto view_tensor = input_tensors[0];
+  MS_EXCEPTION_IF_NULL(view_tensor);
+
+  auto addr = std::dynamic_pointer_cast<device::DeviceAddress>(view_tensor->device_address());
+  AllocateMemForViewImpl(view_tensor, addr, device_context);
+}
+
+void ForwardExecutor::AllocateMemBackendTask(const FrontendOpRunInfoPtr &op_run_info, DeviceContext *device_context) {
+  static auto alloc_mem_func = [this](const FrontendOpRunInfoPtr &op_run_info, DeviceContext *device_context) {
+    AllocateMemForViewDeviceOpTask(op_run_info, device_context);
+  };
+
+  auto view_task = std::make_shared<AllocViewMemTask>(alloc_mem_func, op_run_info, device_context, kDeviceOpTask);
+  auto &op_executor = runtime::OpExecutor::GetInstance();
+  op_executor.PushSimpleOpRunTask(view_task);
+}
+
+void ForwardExecutor::DispatchAllocateMemTask(const FrontendOpRunInfoPtr &op_run_info, DeviceContext *device_context) {
+  static auto alloc_mem_func = [this](const FrontendOpRunInfoPtr &op_run_info, DeviceContext *device_context) {
+    AllocateMemBackendTask(op_run_info, device_context);
+  };
+
+  auto view_task = std::make_shared<AllocViewMemTask>(alloc_mem_func, op_run_info, device_context, kBackendTask);
+  backend_queue_->Push(view_task);
+}
+
+void ForwardExecutor::RefreshTensorContiguous(const FrontendOpRunInfoPtr &op_run_info,
+                                              const tensor::TensorPtr &tensor) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  if (tensor->storage_info() == nullptr) {
+    return;
+  }
+
+  auto old_storage_info = tensor->storage_info();
+  auto old_device_address = tensor->device_address();
+  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {old_storage_info->device_name, old_storage_info->device_id});
+  MS_EXCEPTION_IF_NULL(device_context);
+  device_context->Initialize();
+
+  auto address_size = GetTypeByte(TypeIdToType(tensor->data_type())) * SizeOf(tensor->shape());
+  auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(
+    nullptr, address_size, kOpFormat_DEFAULT, tensor->data_type(), tensor->shape());
+  tensor->set_device_address(new_device_address);
+  tensor->set_storage_info(nullptr);
+
+  if (EnablePipeline(op_run_info->base_op_run_info.op_name)) {
+    DispatchContiguousTask(device_context, old_device_address, old_storage_info, new_device_address);
+  } else {
+    const auto &cur_mind_rt_backend = GetMindRtBackend(op_run_info->base_op_run_info.device_target);
+    MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
+    cur_mind_rt_backend->ConvertAddressToContiguous(device_context, old_device_address, old_storage_info,
+                                                    new_device_address);
+  }
+}
+
+void ForwardExecutor::ContiguousBackendTask(DeviceContext *device_context, const DeviceSyncPtr &input_address,
+                                            const TensorStorageInfoPtr &input_storage_info,
+                                            const DeviceSyncPtr &output_address) {
+  static auto contiguous_func = [this](DeviceContext *device_context, const DeviceSyncPtr &input_address,
+                                       const TensorStorageInfoPtr &input_storage_info,
+                                       const DeviceSyncPtr &output_address) {
+    MS_EXCEPTION_IF_NULL(input_storage_info);
+    const auto &cur_mind_rt_backend = GetMindRtBackend(input_storage_info->device_name);
+    MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
+    cur_mind_rt_backend->ConvertAddressToContiguous(device_context, input_address, input_storage_info, output_address);
+  };
+
+  auto contiguous_task = std::make_shared<ContiguousTask>(contiguous_func, device_context, input_address,
+                                                          input_storage_info, output_address, kDeviceOpTask);
+  auto &op_executor = runtime::OpExecutor::GetInstance();
+  op_executor.PushSimpleOpRunTask(contiguous_task);
+}
+
+void ForwardExecutor::DispatchContiguousTask(DeviceContext *device_context, const DeviceSyncPtr &input_address,
+                                             const TensorStorageInfoPtr &input_storage_info,
+                                             const DeviceSyncPtr &output_address) {
+  static auto contiguous_func = [this](DeviceContext *device_context, const DeviceSyncPtr &input_address,
+                                       const TensorStorageInfoPtr &input_storage_info,
+                                       const DeviceSyncPtr &output_address) {
+    ContiguousBackendTask(device_context, input_address, input_storage_info, output_address);
+  };
+
+  auto contiguous_task = std::make_shared<ContiguousTask>(contiguous_func, device_context, input_address,
+                                                          input_storage_info, output_address, kBackendTask);
+  backend_queue_->Push(contiguous_task);
 }
 
 void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
@@ -859,6 +965,9 @@ void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
   CheckIfNeedSyncForHeterogeneous(op_run_info->base_op_run_info.device_target);
   PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, op_run_info->base_op_run_info.device_target,
                                             op_run_info->requires_grad ? grad()->top_cell() : nullptr);
+  for (const auto &tensor : op_run_info->base_op_run_info.input_tensor) {
+    RefreshTensorContiguous(op_run_info, tensor);
+  }
 }
 
 void ForwardExecutor::PrepareViewOpOutputs(const FrontendOpRunInfoPtr &op_run_info,

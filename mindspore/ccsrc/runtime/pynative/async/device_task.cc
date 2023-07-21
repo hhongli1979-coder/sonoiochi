@@ -39,5 +39,10 @@ void DeviceOpRunTask::Run() {
   MS_EXCEPTION_IF_NULL(run_func_);
   run_func_(context_);
 }
+
+// void SimpleDeviceOpRunTask::Run() {
+//   MS_EXCEPTION_IF_NULL(run_func_);
+//   run_func_(context_);
+// }
 }  // namespace pynative
 }  // namespace mindspore

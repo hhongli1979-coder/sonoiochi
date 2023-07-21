@@ -63,6 +63,9 @@ class AscendKernelExecutor : public KernelExecutor {
   // Get rank id for distributed training.
   uint32_t GetRankID() const override { return res_manager_->rank_id_; }
 
+  bool InputContiguous(const AddressPtr &inputs, const TensorStorageInfoPtr &input_storage_infos,
+                       const AddressPtr &outputs) const override;
+
  private:
   // Launch device aicpu library
   void LaunchDeviceLibrary() const;

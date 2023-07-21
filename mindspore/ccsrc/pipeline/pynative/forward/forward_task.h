@@ -59,6 +59,54 @@ class BackendTask : public AsyncTask {
   FrontendOpRunInfoPtr op_run_info_;
   BackendOpRunInfoPtr backend_op_run_info_;
 };
+
+class AllocViewMemTask : public AsyncTask {
+ public:
+  AllocViewMemTask(
+    std::function<void(const FrontendOpRunInfoPtr &op_run_info, device::DeviceContext *device_context)> run_func,
+    FrontendOpRunInfoPtr op_run_info, device::DeviceContext *device_context, const TaskType &task_type)
+      : AsyncTask(task_type),
+        run_func_(std::move(run_func)),
+        op_run_info_(std::move(op_run_info)),
+        device_context_(device_context) {}
+  ~AllocViewMemTask() override = default;
+  void Run() override;
+  void SetException(const std::exception_ptr &e) override;
+
+ private:
+  std::function<void(const FrontendOpRunInfoPtr &op_run_info, device::DeviceContext *device_context)> run_func_;
+  FrontendOpRunInfoPtr op_run_info_;
+  device::DeviceContext *device_context_;
+};
+
+class ContiguousTask : public AsyncTask {
+ public:
+  ContiguousTask(
+    std::function<void(device::DeviceContext *device_context, const DeviceSyncPtr &input_address,
+                       const TensorStorageInfoPtr &input_storage_info, const DeviceSyncPtr &output_address)>
+      run_func,
+    device::DeviceContext *device_context, const DeviceSyncPtr &input_address,
+    const TensorStorageInfoPtr &input_storage_info, const DeviceSyncPtr &output_address, const TaskType &task_type)
+      : AsyncTask(task_type),
+        run_func_(std::move(run_func)),
+        device_context_(device_context),
+        input_address_(input_address),
+        input_storage_info_(input_storage_info),
+        output_address_(output_address) {}
+  ~ContiguousTask() override = default;
+  void Run() override;
+  void SetException(const std::exception_ptr &e) override;
+
+ private:
+  std::function<void(device::DeviceContext *device_context, const DeviceSyncPtr &input_address,
+                     const TensorStorageInfoPtr &input_storage_info, const DeviceSyncPtr &output_address)>
+    run_func_;
+  FrontendOpRunInfoPtr op_run_info_;
+  device::DeviceContext *device_context_;
+  DeviceSyncPtr input_address_;
+  TensorStorageInfoPtr input_storage_info_;
+  DeviceSyncPtr output_address_;
+};
 }  // namespace pynative
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_PIPELINE_PYNATIVE_FORWARD_FORWARD_TASK_H_

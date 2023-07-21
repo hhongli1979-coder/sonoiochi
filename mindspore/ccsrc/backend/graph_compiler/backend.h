@@ -80,6 +80,9 @@ class BACKEND_EXPORT MindRTBackend : public MindRTBackendBase {
   // Clear resource when python exit.
   void ClearOpExecutorResource() const;
 
+  void ConvertAddressToContiguous(const DeviceContext *device_context, const DeviceSyncPtr &input_address,
+                                  const TensorStorageInfoPtr &input_storage_info, const DeviceSyncPtr &output_address);
+
   // Sync default stream in PyNative mode.
   void SyncStream();
 

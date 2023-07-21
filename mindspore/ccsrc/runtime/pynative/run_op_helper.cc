@@ -559,7 +559,9 @@ kernel::AddressPtrList MallocOutputMemoryForDeviceAddress(
   for (auto &device_address : device_addressess) {
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_address->GetPtr() == nullptr) {
-      alloc_output_device_address->emplace_back(device_address);
+      if (alloc_output_device_address != nullptr) {
+        alloc_output_device_address->emplace_back(device_address);
+      }
       if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
         MS_LOG(EXCEPTION) << "Allocate device memory failed!";
       }
@@ -1035,5 +1037,18 @@ void RunSingleOpGraph(const KernelGraphPtr &graph, const std::vector<tensor::Ten
 void RunSingleOpDynamic(const session::BackendOpRunInfoPtr &op_run_info, const OpCompilerInfoPtr &op_compiler_info,
                         vector<device::DeviceAddressPtr> *device_address_list) {
   LaunchKernelsDynamic(op_compiler_info, op_run_info, device_address_list);
+}
+
+void RunContiguousAddr(const DeviceContext *device_context, const device::DeviceAddressPtr &input_address,
+                       const TensorStorageInfoPtr &input_storage_info, const device::DeviceAddressPtr &output_address) {
+  // Malloc input tensor memory
+  auto inputs = MallocInputMemoryForDeviceAddress({input_address}, device_context);
+
+  // Malloc output tensor memory
+  auto outputs = MallocOutputMemoryForDeviceAddress({output_address}, device_context, nullptr);
+
+  if (!device_context->GetKernelExecutor(false)->InputContiguous(inputs[0], input_storage_info, outputs[0])) {
+    MS_LOG(EXCEPTION) << "InputContiguous failed";
+  }
 }
 }  // namespace mindspore::runtime

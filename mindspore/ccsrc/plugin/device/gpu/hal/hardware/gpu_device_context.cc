@@ -867,6 +867,12 @@ uint32_t GPUKernelExecutor::GetRankID() const {
   return rank_id;
 }
 
+bool GPUKernelExecutor::InputContiguous(const AddressPtr &inputs, const TensorStorageInfoPtr &input_storage_infos,
+                                        const AddressPtr &outputs) const {
+  MS_LOG(EXCEPTION) << "Not impl";
+  return false;
+}
+
 bool GPUDeviceResManager::LoadCollectiveCommLib() {
 #ifdef ENABLE_MPI
   std::string nvidia_comm_lib_name = GetCurrentDir() + "/gpu" + std::to_string(CUDA_VERSION / 1000) + "." +

@@ -478,6 +478,12 @@ bool CPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<A
   return ret;
 }
 
+bool CPUKernelExecutor::InputContiguous(const AddressPtr &inputs, const TensorStorageInfoPtr &input_storage_infos,
+                                        const AddressPtr &outputs) const {
+  MS_LOG(EXCEPTION) << "Not impl";
+  return false;
+}
+
 bool CPUDeviceResManager::LoadCollectiveCommLib() {
   bool using_mpi = common::UseMPI();
   if (using_mpi) {

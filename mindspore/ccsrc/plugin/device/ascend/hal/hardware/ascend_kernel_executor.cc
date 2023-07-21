@@ -189,6 +189,12 @@ void AscendKernelExecutor::LaunchDeviceLibrary() const {
   MS_LOG(INFO) << "Status record: end launch device library.";
 }
 
+bool AscendKernelExecutor::InputContiguous(const AddressPtr &inputs, const TensorStorageInfoPtr &input_storage_infos,
+                                           const AddressPtr &outputs) const {
+  MS_LOG(EXCEPTION) << "Not impl";
+  return false;
+}
+
 void AscendKernelExecutor::SetAtomicCleanToNodes(const KernelGraphPtr &graph,
                                                  const std::map<CNodePtr, std::vector<CNodePtr>> &atomics_node) const {
   // don't clear node_atomics_ in the end, since atomic_clean_nodes_ in kernel.h is weakptr

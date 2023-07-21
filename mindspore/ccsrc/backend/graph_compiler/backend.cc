@@ -1165,6 +1165,20 @@ void MindRTBackend::RunOpDynamic(const session::BackendOpRunInfoPtr &op_run_info
   RunOpImplDynamic(single_op_cache_hit, op_compiler_info, op_run_info, outputs);
 }
 
+void MindRTBackend::ConvertAddressToContiguous(const DeviceContext *device_context, const DeviceSyncPtr &input_address,
+                                               const TensorStorageInfoPtr &input_storage_info,
+                                               const DeviceSyncPtr &output_address) {
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(input_address);
+  MS_EXCEPTION_IF_NULL(input_storage_info);
+  MS_EXCEPTION_IF_NULL(output_address);
+
+  auto input_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_address);
+  auto output_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(output_address);
+
+  runtime::RunContiguousAddr(device_context, input_device_address, input_storage_info, output_device_address);
+}
+
 void MindRTBackend::CompileSingleOpGraph(const KernelGraphPtr &graph, const DeviceContext *device_context,
                                          bool is_dynamic_shape) const {
   MS_EXCEPTION_IF_NULL(graph);
