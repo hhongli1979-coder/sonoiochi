@@ -15,6 +15,7 @@
 """
 A FlashAttention Layer.
 """
+
 import math
 
 from mindspore.common.tensor import Tensor
