@@ -19,6 +19,7 @@ package com.mindspore;
 import static com.mindspore.config.MindsporeLite.POINTER_DEFAULT_VALUE;
 
 import com.mindspore.config.MSContext;
+import com.mindspore.config.DataType;
 import com.mindspore.config.MindsporeLite;
 import com.mindspore.config.TrainCfg;
 
@@ -156,7 +157,7 @@ public class Model {
      */
     public boolean predict() {
         List<MSTensor> inputs = this.getInputs();
-        if (inputs == null || outputs == null || inputs.size() == 0) {
+        if (inputs == null || inputs.size() == 0) {
             return false;
         }
         long[] inputsPtrArray = new long[inputs.size()];
