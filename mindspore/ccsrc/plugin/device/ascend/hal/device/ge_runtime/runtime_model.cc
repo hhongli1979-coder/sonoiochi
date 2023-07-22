@@ -24,6 +24,8 @@
 #include "plugin/device/ascend/hal/device/ge_runtime/task/task_factory.h"
 #include "mindspore/core/utils/log_adapter.h"
 #include "include/common/utils/utils.h"
+#include "plugin/device/ascend/hal/device/ge_runtime/task/hccl_task.h"
+#include "utils/profile.h"
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
 #endif
@@ -202,6 +204,7 @@ void RuntimeModel::DistributeTask() {
   }
 #endif
 
+  double hccl_time = 0;
   for (auto &task : task_list_) {
     MS_EXCEPTION_IF_NULL(task);
 
@@ -211,7 +214,15 @@ void RuntimeModel::DistributeTask() {
     }
 #endif
     task->set_model_handle(rt_model_handle_);
-    task->Distribute();
+    if (dynamic_cast<HcclTask *>(task.get()) != nullptr) {
+      // if (typeid(task) == typeid(HcclTask)) {
+      double st = GetTime();
+      task->Distribute();
+      double et = GetTime();
+      hccl_time += (et - st);
+    } else {
+      task->Distribute();
+    }
     std::string task_info = task->DebugString();
 
     uint32_t task_id = 0;
@@ -247,6 +258,8 @@ void RuntimeModel::DistributeTask() {
     ProfilingUtils::RecordModelLoad(rt_model_handle_);
   }
 #endif
+  MS_LOG(WARNING) << "HCCL LoadTask Time: " << hccl_time;
+
   MS_LOG(INFO) << "DistributeTask success.";
 }
 
