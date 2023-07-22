@@ -288,3 +288,74 @@ def test_bool_tensor_input_set_item_x_3_index_bool3_bool_value():
     data = Tensor([False, True, True])
     a[index] = data
     assert np.allclose(a.asnumpy(), np.array([False, True, True]))
+
+
+class SliceGetNet(ms.nn.Cell):
+    def construct(self, x, y):
+        index = (y == 1)
+        return x[index, :]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_arm_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_bool_tensor_index_get_item_with_dynamic_shape_input(mode):
+    """
+    Feature: tensor indexing with index of bool tensor
+    Description: Verify the result of bool tensor indexing
+    Expectation: success
+    """
+    ms.set_context(mode=mode)
+    x0 = np.random.randn(5, 3)
+    y0 = np.array([1, 0, 1, 0, 0])
+    # Mindspore
+    x = Tensor(x0)
+    y = Tensor(y0)
+    get_item_net = SliceGetNet()
+    result_ms = get_item_net(x, y)
+    # numpy
+    result_np = x0[(y0 == 1), :]
+    # allclose
+    assert np.allclose(result_ms.asnumpy(), result_np)
+
+
+class SliceSetNet(ms.nn.Cell):
+    def construct(self, x, y, z):
+        index = (y == 1)
+        x[index, :] = z
+        return x
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_arm_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_bool_tensor_index_set_item_with_dynamic_shape_input(mode):
+    """
+    Feature: tensor indexing with index of bool tensor
+    Description: Verify the result of bool tensor indexing
+    Expectation: success
+    """
+    ms.set_context(mode=mode)
+    x0 = np.random.randn(5, 3)
+    y0 = np.array([1, 0, 1, 0, 1])
+    z0 = np.random.randn(3, 3)
+    # Mindspore
+    x = Tensor(x0)
+    y = Tensor(y0)
+    z = Tensor(z0)
+    net = SliceSetNet()
+    result_ms = net(x, y, z)
+    # numpy
+    x0[(y0 == 1), :] = z0
+    # allclose
+    assert np.allclose(result_ms.asnumpy(), x0)
