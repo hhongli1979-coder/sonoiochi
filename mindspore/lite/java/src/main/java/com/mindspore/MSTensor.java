@@ -190,7 +190,52 @@ public class MSTensor {
      * @param data Input data of byte[] type.
      * @return whether set data success.
      */
-    public boolean setData(Object data) {
+    public boolean setData(byte [] data) {
+        if (data == null) {
+            LOGGER.severe("input param null.");
+            return false;
+        }
+        this.buffer = data;
+        return true;
+    }
+
+    /**
+     * Set the input data of MSTensor.
+     *
+     * @param data Input data of float[] type.
+     * @return whether set data success.
+     */
+    public boolean setData(float [] data) {
+        if (data == null) {
+            LOGGER.severe("input param null.");
+            return false;
+        }
+        this.buffer = data;
+        return true;
+    }
+
+    /**
+     * Set the input data of MSTensor.
+     *
+     * @param data Input data of int[] type.
+     * @return whether set data success.
+     */
+    public boolean setData(int [] data) {
+        if (data == null) {
+            LOGGER.severe("input param null.");
+            return false;
+        }
+        this.buffer = data;
+        return true;
+    }
+
+    /**
+     * Set the input data of MSTensor.
+     *
+     * @param data Input data of long[] type.
+     * @return whether set data success.
+     */
+    public boolean setData(long [] data) {
         if (data == null) {
             LOGGER.severe("input param null.");
             return false;

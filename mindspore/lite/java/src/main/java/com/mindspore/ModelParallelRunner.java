@@ -106,73 +106,7 @@ public class ModelParallelRunner {
      * @param outputs outputs Which is a pointer to a vector. The model outputs are filled in the container in sequence.
      * @return init status.
      */
-  //  public boolean predict(Map<String, Object> paramMap,
-  //                         int dataType,
-  //                         List<MSTensor> outputs) {
-  //      signal.incrementAndGet();
-  //      rwLock.readLock().lock();
-  //      try {
-  //          if (this.modelParallelRunnerPtr == 0L) {
-  //              return false;
-  //          }
-
-  //          List<MSTensor> inputTensorList = this.getInputs();
-  //          if (inputs == null || inputs.size() == 0) {
-  //              return false;
-  //          }
-  //          long[] inputsPtrArray = new long[inputs.size()];
-  //          Object [] bufferPtrArray = new Object[inputs.size()];
-  //          //int [] dataTypeArray = new int[inputs.size()];
-  //          for (int i = 0; i < inputs.size(); i++) {
-  //              inputsPtrArray[i] = inputs.get(i).getMSTensorPtr();
-  //              String tensorName = inputTensorList.get(i).tensorName();
-  //              Object param = paramMap.get(tensorName);
-  //              if (null == param){
-  //                  return false;
-  //              }
-  //              bufferPtrArray[i] = param;
-  //              //int dataType = dataTypeMap.get(tensorName);
-  //              //if (null == dataType){
-  //              //    return false;
-  //              //}
-  //              //dataTypeArray[i] = dataType;
-  //          }
-
-  //          List<Long> outputPtrs = predictZeroCopyFunc(modelParallelRunnerPtr,
-  //                                                  inputsPtrArray,
-  //                                                  bufferPtrArray,
-  //                                                  dataType);
-  //          if (outputPtrs.isEmpty()) {
-  //              return false;
-  //          }
-  //          for (int i = 0; i < outputPtrs.size(); i++) {
-  //              if (outputPtrs.get(i) == 0L) {
-  //                  return false;
-  //              }
-  //              MSTensor msTensor = new MSTensor(outputPtrs.get(i));
-  //          return true;
-  //      } finally {
-  //          rwLock.readLock().unlock();
-  //      }
-  //  }
- //
-
-    private Object getTensorBuffer(MSTensor tensor) {
-        int dataType = tensor.getDataType();
-        switch(dataType) {
-            case DataType.kNumberTypeFloat32:
-            case DataType.kNumberTypeFloat16:
-                return tensor.getFloatData();
-            case DataType.kNumberTypeInt32:
-                return tensor.getIntData();
-            case DataType.kNumberTypeInt64:
-                return tensor.getLongData();
-            default:
-                return null;
-        }
-    }
-
-    public boolean predictNew(List<MSTensor> inputs, List<MSTensor> outputs) {
+    public boolean predict(List<MSTensor> inputs, List<MSTensor> outputs) {
         signal.incrementAndGet();
         rwLock.readLock().lock();
         try {
@@ -208,57 +142,6 @@ public class ModelParallelRunner {
             List<Long> outputPtrs = predictZeroCopy(modelParallelRunnerPtr,
                                                     inputsPtrArray,
                                                     bufferArray);
-            if (outputPtrs.isEmpty()) {
-                return false;
-            }
-            for (int i = 0; i < outputPtrs.size(); i++) {
-                if (outputPtrs.get(i) == 0L) {
-                    return false;
-                }
-                MSTensor msTensor = new MSTensor(outputPtrs.get(i));
-                outputs.add(msTensor);
-            }
-            return true;
-        } finally {
-            rwLock.readLock().unlock();
-        }
-    }
-    /**
-     * Build a model runner from model path so that it can run on a device.
-     *
-     * @param inputs  inputs A vector where model inputs are arranged in sequence.
-     * @param outputs outputs Which is a pointer to a vector. The model outputs are filled in the container in sequence.
-     * @return init status.
-     */
-    public boolean predict(List<MSTensor> inputs, List<MSTensor> outputs) {
-        signal.incrementAndGet();
-        rwLock.readLock().lock();
-        try {
-            if (this.modelParallelRunnerPtr == 0L) {
-                return false;
-            }
-            if (inputs == null || outputs == null || inputs.size() == 0) {
-                return false;
-            }
-            long[] inputsPtrArray = new long[inputs.size()];
-            for (int i = 0; i < inputs.size(); i++) {
-                inputsPtrArray[i] = inputs.get(i).getMSTensorPtr();
-            }
-            if(outputs.size() != 0){
-                long[] outputsPtrArray = new long[outputs.size()];
-                for (int i = 0; i < outputs.size(); i++) {
-                    if(outputs.get(i) == null){
-                        return false;
-                    }
-                    outputsPtrArray[i] = outputs.get(i).getMSTensorPtr();
-                }
-                boolean ret = predictWithOutput(modelParallelRunnerPtr, inputsPtrArray, outputsPtrArray);
-                if (!ret) {
-                    return false;
-                }
-                return true;
-            }
-            List<Long> outputPtrs = predict(modelParallelRunnerPtr, inputsPtrArray);
             if (outputPtrs.isEmpty()) {
                 return false;
             }
@@ -343,6 +226,24 @@ public class ModelParallelRunner {
             this.free(modelParallelRunnerTempPtr);
         }
     }
+
+    /**
+    * get buffer based on data dataType
+    **/
+    private Object getTensorBuffer(MSTensor tensor) {
+            int dataType = tensor.getDataType();
+            switch(dataType) {
+                case DataType.kNumberTypeFloat32:
+                case DataType.kNumberTypeFloat16:
+                    return tensor.getFloatData();
+                case DataType.kNumberTypeInt32:
+                    return tensor.getIntData();
+                case DataType.kNumberTypeInt64:
+                    return tensor.getLongData();
+                default:
+                    return null;
+            }
+        }
 
     private native long init(String modelPath, long runnerConfigPtr);
 

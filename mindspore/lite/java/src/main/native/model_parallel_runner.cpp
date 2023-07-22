@@ -220,9 +220,9 @@ static void give_ptr_back_to_java(JNIEnv *env,
 }
 
 extern "C" JNIEXPORT jobject JNICALL Java_com_mindspore_ModelParallelRunner_predictZeroCopy(JNIEnv *env, jobject thiz,
-                                                                                   jlong model_parallel_runner_ptr,
-                                                                                   jlongArray inputs,
-                                                                                   jobjectArray buffer){
+                                                                                           jlong model_parallel_runner_ptr,
+                                                                                           jlongArray inputs,
+                                                                                           jobjectArray buffer){
     jclass array_list = env->FindClass("java/util/ArrayList");
     jmethodID array_list_construct = env->GetMethodID(array_list, "<init>", "()V");
     jobject ret = env->NewObject(array_list, array_list_construct);
