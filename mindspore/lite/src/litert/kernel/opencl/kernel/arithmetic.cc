@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -125,7 +125,8 @@ int ArithmeticOpenCLKernel::InitWeights() {
       SwitchGpuTensorInfoNWDim(in_shape.get());
     }
     if (in_tensor->IsConst()) {
-      std::vector<char> weight(in_shape->Image2DSize, 0);
+      size_t float_size = fp16_enable ? sizeof(cl_half) : sizeof(cl_float);
+      std::vector<char> weight(in_shape->ElementsC4Num * float_size, 0);
       bool src_is_fp16 = in_tensor->data_type() == kNumberTypeFloat16;
       PackNHWCToNHWC4(in_tensor->data(), weight.data(), src_is_fp16, fp16_enable, *in_shape);
       size_t dtype = fp16_enable ? CL_HALF_FLOAT : CL_FLOAT;
