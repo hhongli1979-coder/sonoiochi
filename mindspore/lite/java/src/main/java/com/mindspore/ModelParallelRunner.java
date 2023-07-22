@@ -155,7 +155,7 @@ public class ModelParallelRunner {
   //          rwLock.readLock().unlock();
   //      }
   //  }
- }//
+ //
 
     private Object getTensorBuffer(MSTensor tensor) {
         int dataType = tensor.getDataType();
@@ -196,7 +196,10 @@ public class ModelParallelRunner {
                     }
                     outputsPtrArray[i] = outputs.get(i).getMSTensorPtr();
                 }
-                boolean ret = predictWithOutput(modelParallelRunnerPtr, inputsPtrArray, outputsPtrArray);
+                boolean ret = predictWithOutputZeroCopy(modelParallelRunnerPtr,
+                                                        inputsPtrArray,
+                                                        bufferArray,
+                                                        outputsPtrArray);
                 if (!ret) {
                     return false;
                 }
@@ -349,6 +352,10 @@ public class ModelParallelRunner {
                                               Object [] buffer);
 
     private native boolean predictWithOutput(long modelParallelRunnerPtr, long[] inputs, long[] outputs);
+    private native boolean predictWithOutputZeroCopy(long modelParallelRunnerPtr,
+                                                     long[] inputs,
+                                                     Object [] buffer,
+                                                     long[] outputs);
 
     private native List<Long> getInputs(long modelParallelRunnerPtr);
 
