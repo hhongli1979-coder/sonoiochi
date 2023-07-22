@@ -42,6 +42,7 @@
 #ifdef ENABLE_LITE_HELPER
 #include "src/common/helper/infer_helpers.h"
 #endif
+#include "src/litert/cache_generator.h"
 
 namespace mindspore {
 namespace lite {
@@ -258,6 +259,7 @@ class MS_API LiteSession {
   std::string runner_id_;
   int worker_id_;
   bool is_shared_weight_ = false;
+  cache::CacheGenerator *cache_generator_{nullptr};
 };
 }  // namespace lite
 }  // namespace mindspore

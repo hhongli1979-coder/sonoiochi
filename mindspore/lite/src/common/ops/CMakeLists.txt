@@ -11,6 +11,7 @@ endif()
 file(GLOB OPS_SRC
     ${CMAKE_CURRENT_SOURCE_DIR}/*.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/populate/*.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cache/*.cc
     )
 if(NOT MSLITE_ENABLE_RUNTIME_PASS)
   list(REMOVE_ITEM OPS_SRC ${CMAKE_CURRENT_SOURCE_DIR}/populate/custom_populate.cc)

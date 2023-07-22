@@ -616,13 +616,30 @@ int LiteSession::CompileGraph(Model *model) {
 
   non_tail_call_kernels_ = scheduler.NonTailCallNodes();
 
+  cache_generator_ = new (std::nothrow) cache::CacheGenerator();
+  if (cache_generator_ == nullptr) {
+    MS_LOG(ERROR) << "Create cache-generator failed.";
+    is_running_.store(false);
+    return RET_NULL_PTR;
+  }
+  if (cache_generator_->Init() != RET_OK) {
+    MS_LOG(ERROR) << "Init cache-generator failed.";
+    is_running_.store(false);
+    return RET_NULL_PTR;
+  }
   ret = PrepareKernels(model);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Prepare kernels failed: " << ret;
     is_running_.store(false);
     return ret;
   }
-
+  if (cache_generator_->CacheFinish("/home/x00576303/models/generate/transpose/transpose_cpu.cache") != RET_OK) {
+    MS_LOG(ERROR) << "Write cache failed.";
+    is_running_.store(false);
+    return RET_ERROR;
+  }
+  delete cache_generator_;
+  cache_generator_ = nullptr;
   if (is_train_session_ || is_prepare_session_) {
     is_running_.store(false);
     return RET_OK;
@@ -778,7 +795,11 @@ int LiteSession::PrepareKernels(const Model *model) {
   // of referencing on input tensor's data_ptr after it's reset to NULL when ref_count down to 0.
   // Here we set partial input tensor's 'init_ref_count' to INT_MAX to avoid null-filling in above case.
   SetInitRefCountOfPartialSubgraphInputs(model);
-
+  ret = cache_generator_->CacheGraphProperty(is_train_session_, is_control_flow_, is_infershape_ == RET_OK,
+                                             infer_along_running_);
+  MS_CHECK_TRUE_MSG(ret == RET_OK, ret, "Cache graph property failed.");
+  ret = cache_generator_->CacheGraphStructure(model, tensors_, kernels_);
+  MS_CHECK_TRUE_MSG(ret == RET_OK, ret, "Cache graph structure failed.");
   for (auto kernel : this->kernels_) {
     if (kernel->desc().arch == kernel::kDelegate) {
       ret = SetAllocatorForDelegateKernels(kernel);
@@ -1204,6 +1225,10 @@ LiteSession::~LiteSession() {
   if (!is_running_.compare_exchange_strong(expected, true)) {
     MS_LOG(ERROR) << "Not support multi-threading";
     return;
+  }
+  if (cache_generator_) {
+    delete cache_generator_;
+    cache_generator_ = nullptr;
   }
   for (auto *kernel : kernels_) {
     delete kernel;
