@@ -403,7 +403,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_Model_setTrainMode(JNIE
   return static_cast<jboolean>(status.IsOk());
 }
 
-void give_ptr_back_to_java(JNIEnv *env,
+static void give_ptr_back_to_java(JNIEnv *env,
                            std::unique_ptr<void *[]> ptr_array,
     std::vector<jarray> arr_inputs){
     auto input_size = static_cast<int> (arr_inputs.size());
