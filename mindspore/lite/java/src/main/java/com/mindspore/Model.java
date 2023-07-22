@@ -40,6 +40,7 @@ public class Model {
 
     private long modelPtr = POINTER_DEFAULT_VALUE;
     private boolean isModelSharePtr = false;
+    private List<MSTensor> inputTensors = null;
 
     /**
      * Construct function.
@@ -47,6 +48,7 @@ public class Model {
     public Model() {
         this.isModelSharePtr = false;
         this.modelPtr = this.createModel();
+        this.inputTensors = null;
     }
 
     /**
@@ -57,6 +59,7 @@ public class Model {
     public Model(long modelPtr) {
         this.isModelSharePtr = true;
         this.modelPtr = modelPtr;
+        this.inputTensors = null;
     }
 
     /**
@@ -202,13 +205,16 @@ public class Model {
      * @return input tensors.
      */
     public List<MSTensor> getInputs() {
+        if (this.inputTensors != null){
+            return this.inputTensors;
+        }
         List<Long> tensorAddrs = this.getInputs(this.modelPtr);
-        List<MSTensor> tensors = new ArrayList<>(tensorAddrs.size());
+        this.inputTensors = new ArrayList<>(tensorAddrs.size());
         for (Long msTensorAddr : tensorAddrs) {
             MSTensor msTensor = new MSTensor(msTensorAddr);
-            tensors.add(msTensor);
+            this.inputTensors.add(msTensor);
         }
-        return tensors;
+        return this.inputTensors;
     }
 
     /**
