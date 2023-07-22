@@ -998,12 +998,12 @@ void AscendStreamAssign::AssignAllNodesStream(const NotNull<KernelGraphPtr> &gra
     Uint32tMulWithOverflowCheck(static_cast<uint32_t>(hcom_stream_.size() + comm_sub_graph_stream_.size()),
                                 kHcomSecondaryStreamNum);
   auto total_stream_num = resource_manager.GetBusyStreamNum() + cur_graph_stream_num;
-  MS_LOG(INFO) << "Total stream number: " << total_stream_num
-               << ", current graph stream number: " << resource_manager.cur_stream_num()
-               << ", common stream number: " << common_stream_num << ", hcom stream number: " << hcom_stream_.size()
-               << "*" << (kHcomSecondaryStreamNum + 1)
-               << ", comm subgraph stream number: " << comm_sub_graph_stream_.size() << "*"
-               << (kHcomSecondaryStreamNum + 1) << ", independent stream number: " << independent_stream_.size() << ".";
+  MS_LOG(WARNING) << "Total stream number: " << total_stream_num
+                  << ", current graph stream number: " << resource_manager.cur_stream_num()
+                  << ", common stream number: " << common_stream_num << ", hcom stream number: " << hcom_stream_.size()
+                  << "*" << (kHcomSecondaryStreamNum + 1)
+                  << ", comm subgraph stream number: " << comm_sub_graph_stream_.size() << "*"
+                  << (kHcomSecondaryStreamNum + 1) << ", independent stream number: " << independent_stream_.size() << ".";
 
   auto iter = graph_stream_num_.begin();
   while (total_stream_num > max_stream_count_ - kReservedStreamNum) {
