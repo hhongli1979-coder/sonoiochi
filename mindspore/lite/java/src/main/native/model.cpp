@@ -403,6 +403,17 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_Model_setTrainMode(JNIE
   return static_cast<jboolean>(status.IsOk());
 }
 
+void give_ptr_back_to_java(JNIEnv *env,
+                           std::unique_ptr<void *[]> ptr_array,
+    std::vector<jarray> arr_inputs){
+    auto input_size = static_cast<int> (arr_inputs.size());
+    for (int i = 0; i < input_size; i++){
+        env->ReleasePrimitiveArrayCritical(arr_inputs[i], ptr_array[i], 0);
+        env->DeleteLocalRef(arr_inputs[i]);
+        ptr_array[i] = nullptr;
+        arr_inputs[i] = NULL;
+    }
+}
 extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_Model_runStep(JNIEnv *env, jobject thiz,
                                                                        jlong model_ptr,
                                                                        jlongArray inputs,
