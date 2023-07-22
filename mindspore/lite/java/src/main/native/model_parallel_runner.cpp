@@ -219,7 +219,7 @@ void give_ptr_back_to_java(JNIEnv *env,
     }
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_ModelParallelRunner_predictZeroCopy(JNIEnv *env, jobject thiz,
+extern "C" JNIEXPORT jobject JNICALL Java_com_mindspore_ModelParallelRunner_predictZeroCopy(JNIEnv *env, jobject thiz,
                                                                                    jlong model_parallel_runner_ptr,
                                                                                    jlongArray inputs,
                                                                                    jobjectArray buffer){
@@ -292,7 +292,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_ModelParallelRunner_pre
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_ModelParallelRunner_predictWithOutputZeroCopy(
         JNIEnv *env, jobject thiz, jlong model_parallel_runner_ptr,
-        jlongArray inputs, jobject buffer, jlongArray outputs) {
+        jlongArray inputs, jobjectArray buffer, jlongArray outputs) {
     auto *pointer = reinterpret_cast<mindspore::ModelParallelRunner *>(model_parallel_runner_ptr);
     if (pointer == nullptr) {
         MS_LOG(ERROR) << "Model runner pointer from java is nullptr";
@@ -303,7 +303,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_ModelParallelRunner_pre
     auto row = static_cast<int>(env->GetArrayLength(buffer));
     if (row != input_size){
         MS_LOG(ERROR) << "Input data buffer size is not consistent with input tensor number";
-        return ret;
+        return false;
     }
     jlong *input_data = env->GetLongArrayElements(inputs, nullptr);
     std::unique_ptr<void *[]> ptr_array(new void *[input_size]);
@@ -332,7 +332,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_ModelParallelRunner_pre
         if (tensor_pointer == nullptr) {
             MS_LOG(ERROR) << "Tensor pointer from java is nullptr";
             give_ptr_back_to_java(env, std::move(ptr_array), jarr_inputs);
-            return ret;
+            return false;
         }
 
         jarray jarr = (jarray) env->GetObjectArrayElement(buffer, i);
@@ -342,7 +342,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_ModelParallelRunner_pre
         if (java_data == nullptr){
             MS_LOG(ERROR) << "buffer pointer from java is nullptr";
             give_ptr_back_to_java(env, std::move(ptr_array), jarr_inputs);
-            return ret;
+            return false;
         }
         auto &ms_tensor = *static_cast<mindspore::MSTensor *>(tensor_pointer);
         ms_tensor.SetData(java_data, false);

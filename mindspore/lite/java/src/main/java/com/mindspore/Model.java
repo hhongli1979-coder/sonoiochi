@@ -155,7 +155,17 @@ public class Model {
      * @return predict status.
      */
     public boolean predict() {
-        return this.runStep(modelPtr);
+        List<MSTensor> inputs = this.getInputs();
+        if (inputs == null || outputs == null || inputs.size() == 0) {
+            return false;
+        }
+        long[] inputsPtrArray = new long[inputs.size()];
+        Object [] bufferArray = new Object[inputs.size()];
+        for (int i = 0; i < inputs.size(); i++) {
+            inputsPtrArray[i] = inputs.get(i).getMSTensorPtr();
+            bufferArray[i] = this.getTensorBuffer(inputs.get(i));
+        }
+        return this.runStep(modelPtr, inputsPtrArray, bufferArray);
     }
 
     /**
@@ -164,7 +174,7 @@ public class Model {
      * @return run model status.work in train mode.
      */
     public boolean runStep() {
-        return this.runStep(modelPtr);
+        return this.predict();
     }
 
     /**
@@ -397,6 +407,20 @@ public class Model {
         this.free(modelPtr, isModelSharePtr);
     }
 
+    private Object getTensorBuffer(MSTensor tensor) {
+        int dataType = tensor.getDataType();
+        switch(dataType) {
+            case DataType.kNumberTypeFloat32:
+            case DataType.kNumberTypeFloat16:
+                return tensor.getFloatData();
+            case DataType.kNumberTypeInt32:
+                return tensor.getIntData();
+            case DataType.kNumberTypeInt64:
+                return tensor.getLongData();
+            default:
+                return null;
+        }
+    }
     private native long createModel();
 
     private native void free(long modelPtr, boolean isShared);
@@ -413,7 +437,7 @@ public class Model {
 
     private native long getInputByTensorName(long modelPtr, String tensorName);
 
-    private native boolean runStep(long modelPtr);
+    private native boolean runStep(long modelPtr, long [] inputs, Object [] buffer);
 
     private native List<Long> getOutputs(long modelPtr);
 
