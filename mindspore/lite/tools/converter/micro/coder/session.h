@@ -26,6 +26,7 @@
 #include "tools/converter/micro/coder/config.h"
 #include "tools/converter/micro/coder/allocator/allocator.h"
 #include "tools/converter/micro/coder/opcoders/op_coder.h"
+#include "tools/converter/micro/coder/shape_info_ccontainer.h"
 
 namespace mindspore::lite::micro {
 class CoderSession {
@@ -36,7 +37,8 @@ class CoderSession {
 
   int Init(const void *content, int size, const int model_index, bool end_flag, bool enable_fp16);
 
-  virtual int Build();
+  virtual int Build(std::map<std::string, std::vector<int>> dynamic_range,
+                    std::vector<std::vector<std::string>> input_shapes);
 
   virtual int Run(const std::string &model_name);
 
@@ -54,12 +56,14 @@ class CoderSession {
   int InitTensorsRef();
   int CreateOpCoders();
   int InitCodeGraph();
-  int CompileGraph();
+  int CompileGraph(std::map<std::string, std::vector<int>> dynamic_range,
+                   std::vector<std::vector<std::string>> input_shapes);
 
  protected:
   std::vector<std::unique_ptr<OperatorCoder>> op_coders_;
   std::unique_ptr<CoderGraph> coder_graph_{nullptr};
   std::unique_ptr<CoderContext> context_{nullptr};
+  std::unique_ptr<ShapeInfoContainer> shape_info_{nullptr};
   MemoryAllocator *allocator_{nullptr};
 
  private:

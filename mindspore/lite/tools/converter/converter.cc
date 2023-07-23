@@ -266,7 +266,7 @@ std::shared_ptr<ConverterPara> CreateConvertParam(const std::map<std::string, st
     {"outputDataType", InitModelOutputDataType},
     {"fp16", InitModelSaveFP16},
     {"trainModel", InitModelTrainMode},
-    {"inputShape", InitModelInputShape},
+    //    {"inputShape", InitModelInputShape},
     {"inputDataFormat", InitModelInputDataFormat},
     {"infer", InitModelInfer},
     {"NoFusion", InitModelNoFusion}};
@@ -275,6 +275,9 @@ std::shared_ptr<ConverterPara> CreateConvertParam(const std::map<std::string, st
     return nullptr;
   }
   for (auto &pair : model_params) {
+    if (pair.first == "dynamicRange" || pair.first == "inputShapes") {
+      continue;
+    }
     if (parse_funcs.find(pair.first) == parse_funcs.end()) {
       MS_LOG(ERROR) << "INPUT ILLEGAL: `" << pair.first << "` is not supported in [model_param]";
       return nullptr;
@@ -930,6 +933,60 @@ int CheckValueParam(const std::shared_ptr<ConverterPara> &param, bool is_multi_m
   return RET_OK;
 }
 
+int SplitDynamicRange(std::string value, std::map<std::string, std::vector<int>> &dynamic_ranges) {
+  if (value.empty()) {
+    return RET_OK;
+  }
+  auto param_strs = lite::StrSplit(value, std::string(";"));
+  constexpr int kParamsNum = 2;
+  MS_CHECK_TRUE_MSG(param_strs.size() <= kParamsNum, RET_ERROR,
+                    "dynamic range params must not be greater than " << kParamsNum);
+  std::vector<std::string> default_name = {"A", "B"};
+  int index = 0;
+  dynamic_ranges.clear();
+  for (const auto &param : param_strs) {
+    if (param.empty()) {
+      continue;
+    }
+    auto range_strs = lite::StrSplit(param, std::string(":"));
+    MS_CHECK_TRUE_MSG(range_strs.size() == kParamsNum, RET_ERROR, "every range element need to have name and range");
+    auto name = range_strs[kIndex0];
+    if (name.empty()) {
+      name = default_name[index++];
+    }
+    auto dim_strs = range_strs[range_strs.size() - 1];
+    MS_CHECK_TRUE_MSG(!dim_strs.empty(), RET_INPUT_PARAM_INVALID, "dynamic range is empty");
+    auto dims = lite::StrSplit(dim_strs, std::string(","));
+    MS_CHECK_TRUE_MSG(
+      !dims.empty() || dims.size() <= kParamsNum || std::stoi(dims[kIndex0]) <= std::stoi(dims[kIndex1]),
+      RET_INPUT_PARAM_INVALID, "dynamic range is invalid");
+    for (const auto &dim : dims) {
+      MS_CHECK_TRUE_MSG(!dim.empty(), RET_INPUT_PARAM_INVALID, "dim is empty");
+      dynamic_ranges[name].emplace_back(std::stoi(dim));
+    }
+  }
+  return RET_OK;
+}
+
+int SplitInputShapes(std::string value, std::vector<std::vector<std::string>> input_shapes) {
+  if (value.empty()) {
+    return RET_OK;
+  }
+  auto param_strs = lite::StrSplit(value, std::string(";"));
+  MS_CHECK_TRUE_MSG(!param_strs.empty(), RET_INPUT_PARAM_INVALID, "inputShapes param is empty");
+  input_shapes.clear();
+  for (const auto &param : param_strs) {
+    MS_CHECK_TRUE_MSG(!param.empty(), RET_INPUT_PARAM_INVALID, "input tensor dim string is empty");
+    auto dims = lite::StrSplit(param, std::string(","));
+    MS_CHECK_TRUE_MSG(!dims.empty(), RET_INPUT_PARAM_INVALID, "input tensor dim is empty");
+    for (const auto &dim : dims) {
+      MS_CHECK_TRUE_MSG(!dim.empty(), RET_INPUT_PARAM_INVALID, "dim is empty");
+      input_shapes.at(input_shapes.size()).emplace_back(dim);
+    }
+  }
+  return RET_OK;
+}
+
 int ConverterImpl::LoadPluginLib(const std::shared_ptr<ConverterPara> &param) {
   if (!param->plugins_path.empty()) {
     for (auto &path : param->plugins_path) {
@@ -948,61 +1005,46 @@ int ConverterImpl::LoadPluginLib(const std::shared_ptr<ConverterPara> &param) {
 
 int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, void **model_data, size_t *data_size,
                            bool not_save) {
-  if (param == nullptr) {
-    MS_LOG(ERROR) << "Input param is nullptr";
-    return RET_ERROR;
-  }
+  MS_CHECK_PTR(param);
   std::map<int, std::map<std::string, std::string>> model_param_infos;  // {model_index, {param_key:param_value}}
   auto ret = InitConfigParam(param, &model_param_infos);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init config file failed: " << ret << " " << GetErrorInfo(ret);
-    return ret;
-  }
+  MS_CHECK_TRUE_MSG(ret == RET_OK, ret, "Init config file failed: " << ret " " << GetErrorInfo(ret));
   ret = StoreConverterParameters(param);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Get converter parameter failed: " << ret << " " << GetErrorInfo(ret);
-    return ret;
-  }
-
+  MS_CHECK_TRUE_MSG(ret == RET_OK, ret, "Get converter parameter failed: " << ret " " << GetErrorInfo(ret));
   ret = LoadPluginLib(param);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Load plugin lib failed: " << ret << " " << GetErrorInfo(ret);
-    return ret;
-  }
+  MS_CHECK_TRUE_MSG(ret == RET_OK, ret, "Load plugin lib failed: " << ret " " << GetErrorInfo(ret));
 
   if (model_param_infos.empty()) {
     ret = CheckValueParam(param, false);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Converter input parameters check valid failed";
-      return ret;
-    }
+    MS_CHECK_TRUE_MSG(ret == RET_OK, ret, "Converter input parameters check valid failed");
     ret = HandleGraphCommon(param, model_data, data_size, not_save, false);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Handle graph failed: " << ret << " " << GetErrorInfo(ret);
-      return ret;
-    }
+    MS_CHECK_TRUE_MSG(ret == RET_OK, ret, "Handle graph failed: " << ret " " << GetErrorInfo(ret));
   } else {
     size_t model_index = 0;
     for (auto pair : model_param_infos) {
       auto convert_param = CreateConvertParam(pair.second);
       convert_param->microParam = param->microParam;
       ret = CheckValueParam(convert_param, true);
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << "For model" << pair.first << ", converter input parameters check valid failed";
-        return ret;
-      }
+      MS_CHECK_TRUE_MSG(ret == RET_OK, ret,
+                        "For model" << pair.first << ", converter input parameters check valid failed");
       if (model_index == model_param_infos.size() - 1) {
         convert_param->microParam.is_last_model = true;
       }
-      ret = HandleGraphCommon(convert_param, model_data, data_size, not_save, true);
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << "Handle graph failed: " << ret << " " << GetErrorInfo(ret);
-        return ret;
+      std::map<std::string, std::vector<int>> dynamic_ranges;
+      if (pair.second.find("dynamicRange") != pair.second.end()) {
+        ret = SplitDynamicRange(pair.second.at("dynamicRange"), dynamic_ranges);
+        MS_CHECK_TRUE_MSG(ret == RET_OK, ret, "SplitDynamicRange failed");
       }
+      std::vector<std::vector<std::string>> input_shapes;
+      if (pair.second.find("inputShapes") != pair.second.end()) {
+        ret = SplitInputShapes(pair.second.at("inputShapes"), input_shapes);
+        MS_CHECK_TRUE_MSG(ret == RET_OK, ret, "SplitInputShapes failed");
+      }
+      ret = HandleGraphCommon(convert_param, model_data, data_size, not_save, true);
+      MS_CHECK_TRUE_MSG(ret == RET_OK, ret, "Handle graph failed: " << ret " " << GetErrorInfo(ret));
       model_index++;
     }
   }
-
   return RET_OK;
 }
 
@@ -1042,7 +1084,8 @@ int ConverterImpl::HandleGraphCommon(const std::shared_ptr<ConverterPara> &param
 }
 
 int ConverterImpl::ExecuteMicro(const schema::MetaGraphT *meta_graph, const std::shared_ptr<ConverterPara> &param,
-                                bool is_multi_model) {
+                                bool is_multi_model, std::map<std::string, std::vector<int>> dynamic_range,
+                                std::vector<std::vector<std::string>> input_shapes) {
   std::string output_path = param->output_file;
   if (!is_multi_model) {
     param->microParam.is_last_model = true;
@@ -1057,10 +1100,11 @@ int ConverterImpl::ExecuteMicro(const schema::MetaGraphT *meta_graph, const std:
       output_path = param->microParam.save_path + kSlash + param->microParam.project_name;
     }
   }
-  auto status =
-    meta_graph != nullptr
-      ? micro::Coder::MicroSourceCodeGeneration(*meta_graph, output_path, param->microParam, param->weight_fp16)
-      : micro::Coder::MicroSourceCodeGeneration(param->model_file, output_path, param->microParam, param->weight_fp16);
+  auto status = meta_graph != nullptr
+                  ? micro::Coder::MicroSourceCodeGeneration(*meta_graph, output_path, param->microParam,
+                                                            param->weight_fp16, dynamic_range, input_shapes)
+                  : micro::Coder::MicroSourceCodeGeneration(param->model_file, output_path, param->microParam,
+                                                            param->weight_fp16, dynamic_range, input_shapes);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Execute Micro failed.";
   }

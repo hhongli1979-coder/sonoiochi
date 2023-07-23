@@ -165,11 +165,12 @@ int CoderSession::Init(const void *content, int size, const int model_index, boo
   return RET_OK;
 }
 
-int CoderSession::Build() {
+int CoderSession::Build(std::map<std::string, std::vector<int>> dynamic_range,
+                        std::vector<std::vector<std::string>> input_shapes) {
   if (coder_graph_ == nullptr) {
     return RET_ERROR;
   }
-  int ret = this->CompileGraph();
+  int ret = this->CompileGraph(dynamic_range, input_shapes);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "CompileGraph failed: " << ret;
     return ret;
@@ -343,9 +344,11 @@ int CoderSession::InitCodeGraph() {
   return RET_OK;
 }
 
-int CoderSession::CompileGraph() {
+int CoderSession::CompileGraph(std::map<std::string, std::vector<int>> dynamic_range,
+                               std::vector<std::vector<std::string>> input_shapes) {
   MS_LOG(INFO) << "CompileGraph";
   MS_CHECK_RET_CODE(InitCodeGraph(), "InitGraphInOutTensors failed");
+  MS_CHECK_RET_CODE(shape_info_->Init(coder_graph_, dynamic_range, input_shapes), "shape_info_ Init failed!");
   MS_CHECK_RET_CODE(CreateOpCoders(), "CreateOpCoders failed!");
   MS_CHECK_RET_CODE(InitTensorsRef(), "InitTensorsRefcount failed!");
   return RET_OK;

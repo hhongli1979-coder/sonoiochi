@@ -71,7 +71,8 @@ class ConverterImpl {
   int HandleGraphCommon(const std::shared_ptr<ConverterPara> &param, void **model_data, size_t *data_size,
                         bool not_save, bool is_multi_model);
   int ExecuteMicro(const schema::MetaGraphT *meta_graph, const std::shared_ptr<ConverterPara> &param,
-                   bool is_multi_model);
+                   bool is_multi_model, std::map<std::string, std::vector<int>> dynamic_range,
+                   std::vector<std::vector<std::string>> input_shapes);
 };
 }  // namespace lite
 }  // namespace mindspore
