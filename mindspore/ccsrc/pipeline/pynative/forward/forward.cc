@@ -201,7 +201,6 @@ void TransformOutputValues(const FrontendOpRunInfoPtr &op_run_info) {
     }
     output_values.emplace_back(output_tensor);
   }
-
   auto result_value = std::make_shared<ValueTuple>(output_values);
   if (result_value->size() == 1 && op_run_info->base_op_run_info.abstract != nullptr &&
       !op_run_info->base_op_run_info.abstract->isa<abstract::AbstractSequence>()) {
@@ -249,38 +248,6 @@ void CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::Ten
     const auto &type = scalar->BuildType();
     MS_LOG(DEBUG) << "Create scalar tensor type " << type->ToString();
     create_tensor(type, {});
-  } else {
-    MS_LOG(EXCEPTION) << "Not support abstract " << abstract->ToString();
-  }
-}
-
-void CreateViewOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs,
-                            const DeviceSyncPtr &input_address, const TensorStorageInfoPtr &storage_info) {
-  auto create_tensor = [&outputs, &input_address, &storage_info](const TypePtr &type, const ShapeVector &shape_vector) {
-    auto output_tensor = std::make_shared<tensor::Tensor>(type->type_id(), shape_vector);
-    output_tensor->set_storage_info(storage_info);
-    output_tensor->set_lazy_callback([&output_tensor]() {
-      if (output_tensor->storage_info() != nullptr) {
-        // TODO下发一个AsStrided算子
-      }
-      runtime::OpExecutor::GetInstance().WaitAll();
-    });
-    output_tensor->set_device_address(input_address);
-    outputs->emplace_back(output_tensor);
-    MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString();
-  };
-
-  MS_EXCEPTION_IF_NULL(abstract);
-  if (abstract->isa<abstract::AbstractTensor>()) {
-    auto abstract_tensor = abstract->cast<abstract::AbstractTensorPtr>();
-    auto shape = abstract_tensor->BuildShape();
-    auto type = abstract_tensor->element()->BuildType();
-    MS_LOG(DEBUG) << "get abstract tensor shape " << shape->ToString() << " type " << type->ToString();
-    if (!shape->isa<abstract::Shape>()) {
-      MS_LOG(EXCEPTION) << "AbstractTensor shape is valid " << shape->ToString();
-    }
-    auto shape_vector = shape->cast<abstract::ShapePtr>()->shape();
-    create_tensor(type, shape_vector);
   } else {
     MS_LOG(EXCEPTION) << "Not support abstract " << abstract->ToString();
   }
@@ -898,14 +865,15 @@ void ForwardExecutor::DispatchAllocateMemTask(const FrontendOpRunInfoPtr &op_run
   backend_queue_->Push(view_task);
 }
 
-void ForwardExecutor::RefreshTensorContiguous(const FrontendOpRunInfoPtr &op_run_info,
-                                              const tensor::TensorPtr &tensor) {
+void ForwardExecutor::RefreshTensorContiguous(const tensor::Tensor *tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   if (tensor->storage_info() == nullptr) {
     return;
   }
 
   auto old_storage_info = tensor->storage_info();
+  MS_EXCEPTION_IF_NULL(old_storage_info);
+
   auto old_device_address = tensor->device_address();
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {old_storage_info->device_name, old_storage_info->device_id});
@@ -918,10 +886,10 @@ void ForwardExecutor::RefreshTensorContiguous(const FrontendOpRunInfoPtr &op_run
   tensor->set_device_address(new_device_address);
   tensor->set_storage_info(nullptr);
 
-  if (EnablePipeline(op_run_info->base_op_run_info.op_name)) {
+  if (!ScopedFallbackRunning::on() && enable_async()) {
     DispatchContiguousTask(device_context, old_device_address, old_storage_info, new_device_address);
   } else {
-    const auto &cur_mind_rt_backend = GetMindRtBackend(op_run_info->base_op_run_info.device_target);
+    const auto &cur_mind_rt_backend = GetMindRtBackend(old_storage_info->device_name);
     MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
     cur_mind_rt_backend->ConvertAddressToContiguous(device_context, old_device_address, old_storage_info,
                                                     new_device_address);
@@ -966,7 +934,7 @@ void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
   PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, op_run_info->base_op_run_info.device_target,
                                             op_run_info->requires_grad ? grad()->top_cell() : nullptr);
   for (const auto &tensor : op_run_info->base_op_run_info.input_tensor) {
-    RefreshTensorContiguous(op_run_info, tensor);
+    RefreshTensorContiguous(tensor.get());
   }
 }
 
@@ -982,6 +950,39 @@ void ForwardExecutor::PrepareViewOpOutputs(const FrontendOpRunInfoPtr &op_run_in
   CreateViewOutputTensor(op_run_info->base_op_run_info.abstract, &op_run_info->output_tensors, input_address,
                          storage_info);
   TransformOutputValues(op_run_info);
+}
+
+void ForwardExecutor::CreateViewOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs,
+                                             const DeviceSyncPtr &input_address,
+                                             const TensorStorageInfoPtr &storage_info) {
+  auto create_tensor = [&outputs, input_address, storage_info, this](const TypePtr &type,
+                                                                     const ShapeVector &shape_vector) {
+    auto output_tensor = std::make_shared<tensor::Tensor>(type->type_id(), shape_vector);
+    output_tensor->set_storage_info(storage_info);
+    output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
+    output_tensor->set_contiguous_callback([this](const tensor::Tensor *tensor) {
+      // TODO下发一个AsStrided算子
+      RefreshTensorContiguous(tensor);
+    });
+    output_tensor->set_device_address(input_address);
+    outputs->emplace_back(output_tensor);
+    MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString();
+  };
+
+  MS_EXCEPTION_IF_NULL(abstract);
+  if (abstract->isa<abstract::AbstractTensor>()) {
+    auto abstract_tensor = abstract->cast<abstract::AbstractTensorPtr>();
+    auto shape = abstract_tensor->BuildShape();
+    auto type = abstract_tensor->element()->BuildType();
+    MS_LOG(DEBUG) << "get abstract tensor shape " << shape->ToString() << " type " << type->ToString();
+    if (!shape->isa<abstract::Shape>()) {
+      MS_LOG(EXCEPTION) << "AbstractTensor shape is valid " << shape->ToString();
+    }
+    auto shape_vector = shape->cast<abstract::ShapePtr>()->shape();
+    create_tensor(type, shape_vector);
+  } else {
+    MS_LOG(EXCEPTION) << "Not support abstract " << abstract->ToString();
+  }
 }
 
 void ForwardExecutor::PrepareOpOutputs(const FrontendOpRunInfoPtr &op_run_info) {

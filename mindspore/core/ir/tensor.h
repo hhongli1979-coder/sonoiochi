@@ -565,7 +565,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \param[in] device_sync The input Device synchronization.
   /// \param[in] need_update_ref_count If need_update_ref_count is true, the device address cannot be released and
   /// reused, so the feature map should set false when set device address of tensor.
-  void set_device_address(const DeviceSyncPtr &device_sync, bool need_update_ref_count = true);
+  void set_device_address(const DeviceSyncPtr &device_sync, bool need_update_ref_count = true) const;
 
   /// \brief Check whether to release device memory.
   ///
@@ -747,6 +747,13 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \param[in] lazy_callback The callback from backend when lazy build is enabled
   void set_lazy_callback(const std::function<void(void)> &lazy_callback) { lazy_callback_ = lazy_callback; }
 
+  /// \brief Set contiguous callback function to this Tensor
+  ///
+  /// \param[in] contiguous_callback The callback from backend when need to make tensor contiguous.
+  void set_contiguous_callback(const std::function<void(const Tensor *)> &contiguous_callback) {
+    contiguous_callback_ = contiguous_callback;
+  }
+
   /// \brief Get the memory chunk pointer and offset if memory chunk for this tensor exists.
   ///
   /// \return The memory chunk pointer and offset, nullptr and 0 if no memory chunk exists.
@@ -843,7 +850,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \brief Set tensor storage info.
   ///
   /// \param[in] tensors The tensors to be processed.
-  void set_storage_info(const TensorStorageInfoPtr &storage_info) { storage_info_ = storage_info; }
+  void set_storage_info(const TensorStorageInfoPtr &storage_info) const { storage_info_ = storage_info; }
 
   /// \brief Get tensor storage info.
   ///
@@ -883,13 +890,14 @@ class MS_CORE_API Tensor : public MetaTensor {
   TypePtr cast_dtype_{nullptr};
   std::shared_ptr<DeviceEvent> device_event_{nullptr};
   std::function<void(void)> lazy_callback_{nullptr};
+  std::function<void(const Tensor *)> contiguous_callback_{nullptr};
   PinnedMemRegister *pin_mem_register_{nullptr};
   AutoGradMetaDataPtr auto_grad_meta_data_{nullptr};
   TensorCompressionType compression_type_{kNoCompression};
   std::vector<std::shared_ptr<QuantizationParam>> quant_params_;
   std::string tensor_name_;
-  std::shared_ptr<FutureBase<DeviceSync>> address_future_{};
-  TensorStorageInfoPtr storage_info_;
+  mutable std::shared_ptr<FutureBase<DeviceSync>> address_future_{};
+  mutable TensorStorageInfoPtr storage_info_;
 };
 
 // CSRTensor entity class

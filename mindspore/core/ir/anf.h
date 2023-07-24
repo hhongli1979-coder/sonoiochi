@@ -34,7 +34,6 @@
 #include "ir/scope.h"
 #include "ir/primal_attr.h"
 #include "ir/primal_debug_info.h"
-#include "ir/tensor_storage_info.h"
 #include "utils/info.h"
 #include "utils/hashing.h"
 #include "utils/ms_utils.h"
@@ -807,16 +806,6 @@ class MS_CORE_API Parameter final : public ANode {
   ///
   /// \return hidden_size attr in FracNZ_RNN or ND_RNN_Bias format.
   int64_t hidden_size() const { return format_attrs_.hidden_size; }
-  // TODO 改注释
-  /// \brief Set hidden_size attr in FracNZ_RNN or ND_RNN_Bias format.
-  ///
-  /// \param[in] hidden_size hidden_size attr in FracNZ_RNN or ND_RNN_Bias format.
-  void set_storage_info(const TensorStorageInfoPtr &storage_info) { storage_info_ = storage_info; }
-
-  /// \brief Get hidden_size attr in FracNZ_RNN or ND_RNN_Bias format.
-  ///
-  /// \return hidden_size attr in FracNZ_RNN or ND_RNN_Bias format.
-  TensorStorageInfoPtr storage_info() const { return storage_info_; }
 
  private:
   struct FormatAttr {
@@ -835,7 +824,6 @@ class MS_CORE_API Parameter final : public ANode {
   // Dynamic len is a flag indicating whether the parameter is dynamic sequence.
   bool is_dynamic_len_ = false;
   bool is_top_graph_param_ = false;
-  TensorStorageInfoPtr storage_info_;
 };
 using ParameterPtr = std::shared_ptr<Parameter>;
 using ParameterWeakPtr = std::weak_ptr<Parameter>;

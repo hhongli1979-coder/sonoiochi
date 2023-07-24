@@ -42,6 +42,7 @@
 #include "include/backend/kernel_graph.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
+#include "plugin/device/gpu/kernel/arrays/contiguous_gpu_kernel.h"
 #include "plugin/device/gpu/hal/device/gpu_hash_table_util.h"
 #include "plugin/device/gpu/optimizer/reg_gpu_const_input_to_attr.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
@@ -867,10 +868,22 @@ uint32_t GPUKernelExecutor::GetRankID() const {
   return rank_id;
 }
 
-bool GPUKernelExecutor::InputContiguous(const AddressPtr &inputs, const TensorStorageInfoPtr &input_storage_infos,
-                                        const AddressPtr &outputs) const {
-  MS_LOG(EXCEPTION) << "Not impl";
-  return false;
+bool GPUKernelExecutor::InputContiguous(TypeId type_id, const AddressPtr &input,
+                                        const TensorStorageInfoPtr &input_storage_infos,
+                                        const AddressPtr &output) const {
+  auto stream = GPUDeviceManager::GetInstance().default_stream();
+  // 需要补充PROFILER_END
+  // PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
+  // kernel->fullname_with_scope(), false);
+  auto lock = LockLaunchKernel(stream);
+
+  kernel::ContiguousGpuKernel kernel;
+  auto ret = kernel.LaunchContiguous(type_id, input, input_storage_infos, output, stream);
+  if (!ret) {
+    MS_LOG(EXCEPTION)<<"GpuContiguous failed";
+  }
+  
+  return true;
 }
 
 bool GPUDeviceResManager::LoadCollectiveCommLib() {

@@ -1041,13 +1041,19 @@ void RunSingleOpDynamic(const session::BackendOpRunInfoPtr &op_run_info, const O
 
 void RunContiguousAddr(const DeviceContext *device_context, const device::DeviceAddressPtr &input_address,
                        const TensorStorageInfoPtr &input_storage_info, const device::DeviceAddressPtr &output_address) {
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(input_address);
+  MS_EXCEPTION_IF_NULL(output_address);
+  MS_EXCEPTION_IF_NULL(input_storage_info);
+
   // Malloc input tensor memory
   auto inputs = MallocInputMemoryForDeviceAddress({input_address}, device_context);
 
   // Malloc output tensor memory
   auto outputs = MallocOutputMemoryForDeviceAddress({output_address}, device_context, nullptr);
 
-  if (!device_context->GetKernelExecutor(false)->InputContiguous(inputs[0], input_storage_info, outputs[0])) {
+  if (!device_context->GetKernelExecutor(false)->InputContiguous(input_address->type_id(), inputs[0],
+                                                                 input_storage_info, outputs[0])) {
     MS_LOG(EXCEPTION) << "InputContiguous failed";
   }
 }

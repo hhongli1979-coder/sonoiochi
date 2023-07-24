@@ -62,18 +62,6 @@ class OpTaskContext {
   vector<device::DeviceAddressPtr> device_address_list_;
 };
 
-// class SimpleOpTaskContext {
-//  public:
-//   SimpleOpTaskContext(pynative::BaseOpRunInfo base_op_run_info, device::DeviceContext *device_context)
-//       : base_op_run_info_(std::move(base_op_run_info)), device_context_(device_context) {}
-//   ~SimpleOpTaskContext() = default;
-//   const pynative::BaseOpRunInfo &base_op_run_info() { return base_op_run_info_; }
-
-//  private:
-//   pynative::BaseOpRunInfo base_op_run_info_;
-//   device::DeviceContext *device_context_;
-// };
-
 class DeviceOpTask : public AsyncTask {
  public:
   DeviceOpTask(std::shared_ptr<OpTaskContext> context, pynative::TaskType task_type)
@@ -100,19 +88,6 @@ class DeviceOpRunTask : public DeviceOpTask {
   std::function<void(const std::shared_ptr<OpTaskContext> &context)> run_func_;
   std::future<bool> future_;
 };
-
-// class SimpleDeviceOpRunTask : public DeviceOpTask {
-//  public:
-//   SimpleDeviceOpRunTask(std::shared_ptr<SimpleOpTaskContext> context,
-//                         std::function<void(const std::shared_ptr<SimpleOpTaskContext> &context)> run_func)
-//       : AsyncTask(kDeviceOpTask), simple_context_(std::move(context)), run_func_(std::move(run_func)) {}
-//   ~SimpleDeviceOpRunTask() override = default;
-//   void Run() override;
-
-//  private:
-//   std::function<void(const std::shared_ptr<SimpleOpTaskContext> &context)> run_func_;
-//   SimpleOpTaskContext simple_context_;
-// };
 
 class DeviceOpBuildTask : public DeviceOpTask {
  public:

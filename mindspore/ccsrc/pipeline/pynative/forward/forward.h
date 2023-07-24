@@ -131,8 +131,9 @@ class ForwardExecutor {
   void DispatchOpGradTask(const FrontendOpRunInfoPtr &op_run_info);
   void ForwardOpGradImpl(const FrontendOpRunInfoPtr &op_run_info);
   void ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info, const TensorStorageInfoPtr &storage_info);
-  void RefreshTensorContiguous(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &tensor);
-
+  void RefreshTensorContiguous(const tensor::Tensor *tensor);
+  void CreateViewOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs,
+                              const DeviceSyncPtr &input_address, const TensorStorageInfoPtr &storage_info);
   void AllocateMemForViewImpl(const tensor::TensorPtr &tensor, const device::DeviceAddressPtr &device_address,
                               DeviceContext *device_context);
   void AllocateMemForViewDeviceOpTask(const FrontendOpRunInfoPtr &op_run_info, DeviceContext *device_context);

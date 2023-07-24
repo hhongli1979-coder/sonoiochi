@@ -251,8 +251,8 @@ class BACKEND_EXPORT KernelExecutor {
 
   void SetDeviceContext(DeviceContext *device_context) { device_context_ = device_context; }
 
-  virtual bool InputContiguous(const AddressPtr &inputs, const TensorStorageInfoPtr &input_storage_infos,
-                               const AddressPtr &outputs) const {
+  virtual bool InputContiguous(TypeId type_id, const AddressPtr &inputs,
+                               const TensorStorageInfoPtr &input_storage_infos, const AddressPtr &outputs) const {
     return false;
   };
 

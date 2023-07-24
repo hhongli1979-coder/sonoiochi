@@ -189,9 +189,14 @@ void AscendKernelExecutor::LaunchDeviceLibrary() const {
   MS_LOG(INFO) << "Status record: end launch device library.";
 }
 
-bool AscendKernelExecutor::InputContiguous(const AddressPtr &inputs, const TensorStorageInfoPtr &input_storage_infos,
+bool AscendKernelExecutor::InputContiguous(TypeId type_id, const AddressPtr &inputs,
+                                           const TensorStorageInfoPtr &input_storage_infos,
                                            const AddressPtr &outputs) const {
-  MS_LOG(EXCEPTION) << "Not impl";
+  // TODO 能用默认的么
+  auto stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
+
+  // ACL实现
+
   return false;
 }
 

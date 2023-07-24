@@ -71,7 +71,7 @@ class AllocViewMemTask : public AsyncTask {
         device_context_(device_context) {}
   ~AllocViewMemTask() override = default;
   void Run() override;
-  void SetException(const std::exception_ptr &e) override;
+  // void SetException(const std::exception_ptr &e) override;
 
  private:
   std::function<void(const FrontendOpRunInfoPtr &op_run_info, device::DeviceContext *device_context)> run_func_;
@@ -95,7 +95,9 @@ class ContiguousTask : public AsyncTask {
         output_address_(output_address) {}
   ~ContiguousTask() override = default;
   void Run() override;
-  void SetException(const std::exception_ptr &e) override;
+
+  // 是否需要？
+  // void SetException(const std::exception_ptr &e) override;
 
  private:
   std::function<void(device::DeviceContext *device_context, const DeviceSyncPtr &input_address,

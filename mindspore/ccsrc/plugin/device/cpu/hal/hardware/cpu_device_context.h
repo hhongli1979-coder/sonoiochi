@@ -71,7 +71,7 @@ class CPUKernelExecutor : public KernelExecutor {
                     const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
                     size_t /* stream_id */) const override;
 
-  bool InputContiguous(const AddressPtr &inputs, const TensorStorageInfoPtr &input_storage_infos,
+  bool InputContiguous(TypeId type_id, const AddressPtr &inputs, const TensorStorageInfoPtr &input_storage_infos,
                        const AddressPtr &outputs) const override;
 
  private:

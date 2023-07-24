@@ -41,6 +41,5 @@ struct TensorStorageInfo {
 };
 using TensorStorageInfoPtr = std::shared_ptr<TensorStorageInfo>;
 
-
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_IR_TENSOR_STORAGE_INFO_H_

@@ -1168,9 +1168,7 @@ void MindRTBackend::RunOpDynamic(const session::BackendOpRunInfoPtr &op_run_info
 void MindRTBackend::ConvertAddressToContiguous(const DeviceContext *device_context, const DeviceSyncPtr &input_address,
                                                const TensorStorageInfoPtr &input_storage_info,
                                                const DeviceSyncPtr &output_address) {
-  MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(input_address);
-  MS_EXCEPTION_IF_NULL(input_storage_info);
   MS_EXCEPTION_IF_NULL(output_address);
 
   auto input_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_address);
