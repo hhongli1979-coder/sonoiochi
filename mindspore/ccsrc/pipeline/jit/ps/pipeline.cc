@@ -74,6 +74,7 @@
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/device/stream_synchronizer.h"
+#include "include/common/fallback.h"
 #include "include/common/profiler.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
@@ -302,7 +303,7 @@ AnfNodePtr GetRealOutput(const AnfNodePtr &node) {
 }
 
 std::pair<py::object, bool> GetPyExecuteOutput(const AnfNodePtr &output) {
-  static const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
+  const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
   if (allow_fallback_runtime) {
     const auto &real_output = GetRealOutput(output);
     MS_LOG(DEBUG) << "Real output: " << real_output << ", " << real_output->DebugString()
@@ -854,6 +855,7 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
   source_ = py::cast<std::string>(py::str(source));
   phase_ = py::cast<std::string>(phase);
   PhaseManager::GetInstance().set_phase(phase_);
+  PhaseManager::GetInstance().set_jit_config(jit_config_);
   obj_desc_ = GetObjDesc(source);
   MS_LOG(INFO) << "Start compiling, phase: " << phase_;
   MS_LOG(DEBUG) << "source: {" << source_ << "}\nargs: " << py::str(const_cast<py::tuple &>(args))
@@ -1798,10 +1800,10 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   }
   MS_LOG(DEBUG) << "InitDataSetVm End.";
   return true;
-}  // namespace pipeline
+}
 
 std::string GetJitLevel() {
-  const auto &jit_config = GraphExecutorPy::GetInstance()->jit_config();
+  const auto &jit_config = PhaseManager::GetInstance().jit_config();
   auto iter = jit_config.find("jit_level");
   if (iter != jit_config.end()) {
     return iter->second;
