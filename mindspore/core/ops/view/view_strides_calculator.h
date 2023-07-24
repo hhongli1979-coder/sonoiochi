@@ -13,22 +13,29 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_PIPELINE_PYNATIVE_VIEWSTRIDESCALCULATOR_H_
-#define MINDSPORE_CCSRC_PIPELINE_PYNATIVE_VIEWSTRIDESCALCULATOR_H_
+#ifndef MINDSPORE_CORE_OPS_VIEW_VIEWSTRIDESCALCULATOR_H_
+#define MINDSPORE_CORE_OPS_VIEW_VIEWSTRIDESCALCULATOR_H_
 
 #include <string>
 #include <memory>
 #include "ir/tensor.h"
-
 #include "utils/hash_map.h"
+#include "ir/value.h"
+#include "ops/op_name.h"
+#include "ir/primitive.h"
 
 namespace mindspore {
-namespace pynative {
+namespace ops {
+// unsupported will return nullptr
 using StridesCalcFunc = std::function<TensorStorageInfoPtr(const PrimitivePtr &, const std::vector<ValuePtr> &)>;
+using StridesVecotr = std::vector<int64_t>;
+std::vector<int64_t> GetOriStrides(const std::vector<int64_t> &shape);
+bool IsContiguous(const ShapeVector &shape, const std::vector<int64_t> &strides);
 
-class ViewStridesCalcFactory {
+class MIND_API ViewStridesCalcFactory {
  public:
   static ViewStridesCalcFactory &GetInstance();
+  ViewStridesCalcFactory() = default;
   ~ViewStridesCalcFactory() = default;
   void AddStridesCalcFunc(const std::string &op_name, const StridesCalcFunc &func) { strides_calc_map_[op_name] = func; }
 
@@ -54,6 +61,6 @@ class ViewStridesCalcRegistrar {
 
 #define REG_VIEW_STRIDES_CALC_FUN(op_name, func) \
   static ViewStridesCalcRegistrar g_##op_name##StridesCalcReg(#op_name, func);
-}  // namespace pynative
+}  // namespace ops
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_VIEWSTRIDESCALCULATOR_H_

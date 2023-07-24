@@ -77,7 +77,7 @@ bool ContiguousGpuKernel::LaunchContiguousImpl(const kernel::AddressPtr &input,
     }
 
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-      cudaMemcpyAsync(output_addr, input_addr + offset, (input_size - offset) * sizeof(T), cudaMemcpyDeviceToDevice,
+      cudaMemcpyAsync(output_addr, input_addr + offset, input_size * sizeof(T), cudaMemcpyDeviceToDevice,
                       reinterpret_cast<cudaStream_t>(stream_ptr)),
       "cudaMemcpy output failed");
   } else {

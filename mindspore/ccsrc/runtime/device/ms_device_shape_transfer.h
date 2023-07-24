@@ -538,17 +538,17 @@ std::vector<T> TransShapeToDevice(const std::vector<T> &shape, const std::string
 
 class FormatHelper {
  public:
-  // helper function of copy, because of padding will change the physical size.
-  static bool IsPadded(aclFormat format);
-  static aclFormat GetBaseFormat(aclFormat format);
-  static bool IsBaseFormatType(aclFormat format);
-  // Default assumption: the original format are ND, NCHW or NDHWC.
-  // So, if original size are 4D, it maybe NCHW or ND and so on.
-  // The format can be split into two parts:
-  // 1. The storage size can be infered between NC1HWC0, NHWC, NC1HWC0_C04, NCHW.
-  // 2. The storage size can be infered between NDC1HWC0 and NDHWC/NCDHW.
-  // The storage size can not be infered between different groups.
-  static ShapeVector GetStorageSizes(aclFormat format, ShapeVector ori_size);
+  static const std::string &GetBaseFormat(const std::string &format);
+  static bool IsBaseFormatType(const std::string &format);
+  static std::unordered_map<std::string, std::string> info;
+  /*
+ public:
+  static bool IsPadded(const std::string &format);
+  static aclFormat GetBaseFormat(const std::string &format);
+  static bool GetBaseFormat(const std::string &format, aclFormat *base_format);
+
+  static bool IsBaseFormatType(const std::string &format);
+  static ShapeVector GetStorageSizes(const std::string &format, ShapeVector ori_size);
 
  private:
   using shapeInfer = std::function<ShapeVector(ShapeVector)>;
@@ -559,9 +559,9 @@ class FormatHelper {
     char formatName[30] = {0};
     bool isPadded = false;
   } FormatInfo;
-  static std::unordered_map<aclFormat, FormatInfo> info;
-};  // class FormatHelper
-
+  static std::unordered_map<std::string, FormatInfo> info;
+  */
+};
 }  // namespace trans
 }  // namespace mindspore
 

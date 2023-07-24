@@ -85,10 +85,10 @@ class AscendKernelExecutor : public KernelExecutor {
   void PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr &graph) const;
   static void DoSomas(const KernelGraphPtr &graph);
 
-  bool AsStridedFunc(const DeviceAddressPtr &input_address, const TensorStorageInfoPtr &input_storage_info,
-                     const DeviceAddressPtr &output_address, void *stream_ptr) const;
-  bool IdentityFunc(const DeviceAddressPtr &input_address, const TensorStorageInfoPtr &input_storage_info,
-                    const DeviceAddressPtr &output_address, void *stream_ptr) const;
+  // bool AsStridedFunc(const DeviceAddressPtr &input_address, const TensorStorageInfoPtr &input_storage_info,
+  //                    const DeviceAddressPtr &output_address, void *stream_ptr) const;
+  // bool IdentityFunc(const DeviceAddressPtr &input_address, const TensorStorageInfoPtr &input_storage_info,
+  //                   const DeviceAddressPtr &output_address, void *stream_ptr) const;
   // Using node to get it's atomics
   mutable std::map<CNodePtr, std::vector<CNodePtr>> node_atomics_;
   // Persistent cache for single op execution.

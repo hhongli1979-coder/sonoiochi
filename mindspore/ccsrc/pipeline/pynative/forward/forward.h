@@ -28,7 +28,7 @@
 #include "backend/graph_compiler/backend.h"
 #include "ir/cell.h"
 #include "runtime/pynative/async/async_queue.h"
-#include "pipeline/pynative/view/view_strides_calculator.h"
+#include "ops/view/view_strides_calculator.h"
 
 namespace mindspore {
 namespace pynative {

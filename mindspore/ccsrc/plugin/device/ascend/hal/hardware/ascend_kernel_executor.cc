@@ -233,13 +233,13 @@ kernel::AddressPtr MallocMemoryForDeviceAddress(const device::DeviceAddressPtr &
   return std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize());
 }
 
-bool AscendKernelExecutor::IdentityFunc(const DeviceAddressPtr &input_address,
-                                        const TensorStorageInfoPtr &input_storage_info,
-                                        const DeviceAddressPtr &output_address, void *stream_ptr) const {
+bool IdentityFunc(const DeviceAddressPtr &input_address, const TensorStorageInfoPtr &input_storage_info,
+                  const DeviceAddressPtr &output_address, const device::DeviceContext *device_context,
+                  void *stream_ptr) const {
   MS_EXCEPTION_IF_NULL(input_storage_info);
 
-  auto input = MallocMemoryForDeviceAddress(input_address, device_context_);
-  auto output = MallocMemoryForDeviceAddress(output_address, device_context_);
+  auto input = MallocMemoryForDeviceAddress(input_address, device_context);
+  auto output = MallocMemoryForDeviceAddress(output_address, device_context);
 
   auto prim = std::make_shared<Primitive>("Identity");
   std::vector<std::string> input_device_formats = {input_address->format()};
@@ -263,13 +263,13 @@ bool AscendKernelExecutor::IdentityFunc(const DeviceAddressPtr &input_address,
   return true;
 }
 
-bool AscendKernelExecutor::AsStridedFunc(const DeviceAddressPtr &input_address,
-                                         const TensorStorageInfoPtr &input_storage_info,
-                                         const DeviceAddressPtr &output_address, void *stream_ptr) const {
+bool AsStridedFunc(const DeviceAddressPtr &input_address, const TensorStorageInfoPtr &input_storage_info,
+                   const DeviceAddressPtr &output_address, const device::DeviceContext *device_context,
+                   void *stream_ptr) const {
   MS_EXCEPTION_IF_NULL(input_storage_info);
 
-  auto input = MallocMemoryForDeviceAddress(input_address, device_context_);
-  auto output = MallocMemoryForDeviceAddress(output_address, device_context_);
+  auto input = MallocMemoryForDeviceAddress(input_address, device_context);
+  auto output = MallocMemoryForDeviceAddress(output_address, device_context);
 
   auto prim = std::make_shared<Primitive>("AsStrided");
   prim->set_attr("size", MakeValue(input_storage_info->shape));
@@ -306,23 +306,39 @@ bool AscendKernelExecutor::AsStridedFunc(const DeviceAddressPtr &input_address,
   return true;
 }
 
+bool CopyData(const DeviceAddressPtr &input_address, const TensorStorageInfoPtr &input_storage_info,
+              const DeviceAddressPtr &output_address, const device::DeviceContext *device_context, void *stream_ptr) {
+  MS_EXCEPTION_IF_NULL(input_storage_info);
+  MS_EXCEPTION_IF_NULL(input_address);
+
+  const auto &ori_format = input_address->format();
+  const auto &base_format = trans::FormatHelper::GetBaseFormat(ori_format);
+  if (base_format.empty()) {
+    // 插Transdata
+    MS_LOG(EXCEPTION)<<"not found"<<ori_format;
+  }
+
+
+  auto input_for_baseformat_copy = input_address;
+  if(ori_format != base_format) {
+    
+    input_for_baseformat_copy =
+       device_context->device_res_manager_->CreateDeviceAddress(nullptr, tensor_size, base_format, input_address->type_id(), tensor->shape());
+  }
+
+}
+
 bool AscendKernelExecutor::InputContiguous(const DeviceAddressPtr &input_address,
                                            const TensorStorageInfoPtr &input_storage_info,
                                            const DeviceAddressPtr &output_address) const {
-  // MS_EXCEPTION_IF_NULL(input_address);
-  // MS_EXCEPTION_IF_NULL(input_storage_info);
-  // MS_EXCEPTION_IF_NULL(output_address);
-
   // TODO 能用默认的么
   auto stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
   if (!input_storage_info->is_contiguous) {
     // 创建addr
-    // auto workspace_address =
-    //   device_context->device_res_manager_->CreateDeviceAddress(nullptr, tensor_size, format, dtype, tensor->shape());
+    
     // IdentityFunc(input_address, input_storage_info, workspace_address, stream);
     // AsStridedFunc(workspace_address, input_storage_info, output_address, stream);
-    AsStridedFunc(input_address, input_storage_info, output_address, stream);
-
+    AsStridedFunc(input_address, input_storage_info, output_address, device_context_, stream);
   } else {
     MS_LOG(EXCEPTION) << "not impl yet";
   }
@@ -332,7 +348,7 @@ bool AscendKernelExecutor::InputContiguous(const DeviceAddressPtr &input_address
       copy_
       return;
     }
-      if (strides/shape是否变了) {
+    if (strides/shape是否变了) {
         if (元素个数一样 && 非baseformat) {
           npu_format_cast
           RefreshFormat

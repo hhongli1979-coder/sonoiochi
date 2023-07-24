@@ -192,6 +192,7 @@ RangePair PaddingRangeTo4D(const RangePair &ori_range, const std::string &paddin
   return dst_range;
 }
 
+/*
 constexpr int BLOCKSIZE = 16;
 
 // base format is ND/NCHW
@@ -512,7 +513,7 @@ ShapeVector InferShapeofND(ShapeVector dims) {
     res[j] = dims[j];
   }
   return res;
-}
+}*/
 
 }  // namespace
 
@@ -2336,20 +2337,49 @@ RangePair ShapeRangeTransfer::FRAC_Z_3DRange(const RangePair &ori_range, const T
   return dst_range;
 }
 
+std::unordered_map<std::string, std::string> FormatHelper::info = {
+  {kOpFormat_NC1HWC0, kOpFormat_NCHW},      {kOpFormat_ND, kOpFormat_ND},       {kOpFormat_NCHW, kOpFormat_NCHW},
+  {kOpFormat_NHWC, kOpFormat_NHWC},         {kOpFormat_FRAC_NZ, kOpFormat_ND},  {kOpFormat_FRAC_Z, kOpFormat_NCHW},
+  {kOpFormat_NDHWC, kOpFormat_NCDHW},       {kOpFormat_NCDHW, kOpFormat_NCDHW}, {kOpFormat_NDC1HWC0, kOpFormat_NCDHW},
+  {kOpFormat_FRACTAL_Z_3D, kOpFormat_NCDHW}};
+
+static const std::string &FormatHelper::GetBaseFormat(const std::string &format) {
+  const auto &iter = info.find(format);
+  if (iter != info.end()) {
+    return iter->second;
+  } else {
+    // 待实现
+    // MS_LOG(EXCEPTION) << "not found:" << format;
+    return "";
+  }
+}
+
+static bool FormatHelper::IsBaseFormatType(const std::string &format) {
+  const auto &iter = info.find(format);
+  if (iter = info.end()) {
+    // 待实现
+    MS_LOG(EXCEPTION) << "not found:" << format;
+    return false;
+  }
+
+  return iter->first == iter->second;
+}
+
+/*
 std::unordered_map<aclFormat, FormatHelper::FormatInfo> FormatHelper::info = {
-  {ACL_FORMAT_NC1HWC0, (FormatInfo){ACL_FORMAT_NC1HWC0, ACL_FORMAT_NCHW, InferShape4To5, "NC1HWC0", true}},
-  {ACL_FORMAT_ND, (FormatInfo){ACL_FORMAT_ND, ACL_FORMAT_ND, InferShapeofND, "ND", false}},
-  {ACL_FORMAT_NCHW, (FormatInfo){ACL_FORMAT_NCHW, ACL_FORMAT_NCHW, InferShapeofNCHW, "NCHW", false}},
-  {ACL_FORMAT_NHWC, (FormatInfo){ACL_FORMAT_NHWC, ACL_FORMAT_NHWC, InferShapeofNHWC, "NHWC", false}},
-  {ACL_FORMAT_FRACTAL_NZ, (FormatInfo){ACL_FORMAT_FRACTAL_NZ, ACL_FORMAT_ND, InferShapeNDToNZ, "FRACTAL_NZ", true}},
-  {ACL_FORMAT_FRACTAL_Z, (FormatInfo){ACL_FORMAT_FRACTAL_Z, ACL_FORMAT_NCHW, InferShapeNDToZ, "FRACTAL_Z", true}},
-  {ACL_FORMAT_NDHWC, (FormatInfo){ACL_FORMAT_NDHWC, ACL_FORMAT_NCDHW, InferShapeOfNDHWC, "NDHWC", false}},
-  {ACL_FORMAT_NCDHW, (FormatInfo){ACL_FORMAT_NCDHW, ACL_FORMAT_NCDHW, InferShapeOfNCDHW, "NCDHW", false}},
-  {ACL_FORMAT_NDC1HWC0, (FormatInfo){ACL_FORMAT_NDC1HWC0, ACL_FORMAT_NCDHW, InferShapeOfNDC1HWC0, "NDC1HWC0", true}},
-  {ACL_FRACTAL_Z_3D, (FormatInfo){ACL_FRACTAL_Z_3D, ACL_FORMAT_NCDHW, InferShapeOfFZ3D, "FRACTAL_Z_3D", true}},
+  {kOpFormat_NC1HWC0, (FormatInfo){ACL_FORMAT_NC1HWC0, ACL_FORMAT_NCHW, InferShape4To5, "NC1HWC0", true}},
+  {kOpFormat_ND, (FormatInfo){ACL_FORMAT_ND, ACL_FORMAT_ND, InferShapeofND, "ND", false}},
+  {kOpFormat_NCHW, (FormatInfo){ACL_FORMAT_NCHW, ACL_FORMAT_NCHW, InferShapeofNCHW, "NCHW", false}},
+  {kOpFormat_NHWC, (FormatInfo){ACL_FORMAT_NHWC, ACL_FORMAT_NHWC, InferShapeofNHWC, "NHWC", false}},
+  {kOpFormat_FRAC_NZ, (FormatInfo){ACL_FORMAT_FRACTAL_NZ, ACL_FORMAT_ND, InferShapeNDToNZ, "FRACTAL_NZ", true}},
+  {kOpFormat_FRAC_Z, (FormatInfo){ACL_FORMAT_FRACTAL_Z, ACL_FORMAT_NCHW, InferShapeNDToZ, "FRACTAL_Z", true}},
+  {kOpFormat_NDHWC, (FormatInfo){ACL_FORMAT_NDHWC, ACL_FORMAT_NCDHW, InferShapeOfNDHWC, "NDHWC", false}},
+  {kOpFormat_NCDHW, (FormatInfo){ACL_FORMAT_NCDHW, ACL_FORMAT_NCDHW, InferShapeOfNCDHW, "NCDHW", false}},
+  {kOpFormat_NDC1HWC0, (FormatInfo){ACL_FORMAT_NDC1HWC0, ACL_FORMAT_NCDHW, InferShapeOfNDC1HWC0, "NDC1HWC0", true}},
+  {kOpFormat_FRACTAL_Z_3D, (FormatInfo){ACL_FRACTAL_Z_3D, ACL_FORMAT_NCDHW, InferShapeOfFZ3D, "FRACTAL_Z_3D", true}},
 };
 
-bool FormatHelper::IsPadded(aclFormat format) {
+bool FormatHelper::IsPadded(const std::string &format) {
   auto itr = info.find(format);
   if (itr != info.end()) {
     return itr->second.isPadded;
@@ -2357,6 +2387,7 @@ bool FormatHelper::IsPadded(aclFormat format) {
   MS_LOG(ERROR) << "unknown format type:" << format;
   return true;
 }
+*/
 
 // char *FormatHelper::GetFormatName(aclFormat format) {
 //   const auto &itr = info.find(format);
@@ -2367,7 +2398,8 @@ bool FormatHelper::IsPadded(aclFormat format) {
 //   return itr->second.formatName;
 // }
 
-aclFormat FormatHelper::GetBaseFormat(aclFormat format) {
+/*
+aclFormat FormatHelper::GetBaseFormat(const std::string &format) {
   const auto &itr = info.find(format);
   if (itr == info.end()) {
     MS_LOG(ERROR) << "unknown format type:" << format;
@@ -2376,9 +2408,21 @@ aclFormat FormatHelper::GetBaseFormat(aclFormat format) {
   return itr->second.baseFormat;
 }
 
-bool FormatHelper::IsBaseFormatType(aclFormat format) { return GetBaseFormat(format) == format; }
+bool FormatHelper::IsBaseFormatType(const std::string &format) { return GetBaseFormat(format) == format; }
 
-ShapeVector FormatHelper::GetStorageSizes(aclFormat format, ShapeVector ori_size) {
+bool FormatHelper::GetBaseFormat(const std::string &format, aclFormat *base_format) {
+  MS_EXCEPTION_IF_NULL(base_format);
+  const auto &iter = info.find(format);
+  if (iter == info.end()) {
+    MS_LOG(ERROR) << "unknown format type:" << format;
+    return false;
+  }
+
+  *base_format = iter->second.baseFormat;
+  return true;
+}
+
+ShapeVector FormatHelper::GetStorageSizes(const std::string &format, ShapeVector ori_size) {
   auto itr = info.find(format);
   if (itr != info.end()) {
     if (itr->second.func) {
@@ -2388,5 +2432,7 @@ ShapeVector FormatHelper::GetStorageSizes(aclFormat format, ShapeVector ori_size
   MS_LOG(ERROR) << "unknown format type:" << format;
   return {};
 }
+*/
+
 }  // namespace trans
 }  // namespace mindspore

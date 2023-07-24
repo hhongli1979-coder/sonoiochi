@@ -429,12 +429,12 @@ void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
   SetCastForInputs(op_run_info);
 
   auto strides_calc_fun =
-    ViewStridesCalcFactory::GetInstance().GetStridesCalcFunc(op_run_info->base_op_run_info.op_name);
+    ops::ViewStridesCalcFactory::GetInstance().GetStridesCalcFun(op_run_info->base_op_run_info.op_name);
   if (strides_calc_fun.has_value()) {
     ProcessViewOp(op_run_info, strides_calc_fun.value());
     return;
   }
-
+  
   // Infer output abstract
   InferOutputAbstract(op_run_info);
 
@@ -451,7 +451,6 @@ void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
   }
 
   PrepareOpInputs(op_run_info);
-
   if (!op_run_info->base_op_run_info.has_dynamic_output && EnablePipeline(op_run_info->base_op_run_info.op_name)) {
     PrepareOpOutputs(op_run_info);
     const auto &backend_op_run_info = CreateBackendOpRunInfo(op_run_info);

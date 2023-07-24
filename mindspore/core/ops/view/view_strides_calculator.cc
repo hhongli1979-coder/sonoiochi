@@ -13,15 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "pipeline/pynative/view/view_strides_calculator.h"
-#include "ir/tensor.h"
-#include "ir/value.h"
+#include "ops/view/view_strides_calculator.h"
 
-#include <string>
-
-namespace mindspore::pynative {
+namespace mindspore::ops {
 ViewStridesCalcFactory &ViewStridesCalcFactory::GetInstance() {
-  static ViewStridesCalcFactory instance{};
+  static ViewStridesCalcFactory instance;
   return instance;
 }
 
@@ -84,17 +80,17 @@ TensorStorageInfoPtr TransposeCalc(const PrimitivePtr &prim, const std::vector<V
   }
 
   ShapeVector old_shape;
-  std::vector<int64_t> old_strides;
+  StridesVecotr old_strides;
   auto tensor = inputs[0]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(tensor);
 
-  auto old_storage_info = tensor->storage_info();
-  if (old_storage_info == nullptr) {
+  auto &storage_info = tensor->storage_info();
+  if (storage_info == nullptr) {
     old_shape = tensor->shape();
     old_strides = GetOriStrides(old_shape);
   } else {
-    old_shape = old_storage_info->shape;
-    old_strides = old_storage_info->strides;
+    old_shape = storage_info->shape;
+    old_strides = storage_info->strides;
   }
 
   auto dims = GetValue<std::vector<int64_t>>(inputs[1]);
@@ -121,4 +117,4 @@ TensorStorageInfoPtr TransposeCalc(const PrimitivePtr &prim, const std::vector<V
 }
 
 REG_VIEW_STRIDES_CALC_FUN(Transpose, TransposeCalc);
-}  // namespace mindspore::pynative
+}  // namespace mindspore::ops
