@@ -859,8 +859,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> print(x.item())
             1.2
         """
-        output = tensor_operator_registry.get('item')(self, index)
-        return output
+        # output = tensor_operator_registry.get('item')(self, index)
+        # return output
+        self._init_check()
+        return Tensor_.tolist(self)
 
     def itemset(self, *args):
         r"""
