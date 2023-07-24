@@ -51,13 +51,11 @@ abstract::ShapePtr SinInferShape(const PrimitivePtr &primitive, const std::vecto
 TypePtr SinInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto x_dtype = input_args[0]->BuildType();
   auto prim_attrs = prim->attrs();
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   if (prim_attrs.find(kLiteQuantAttrName) != prim_attrs.end()) {
-    const std::set<TypePtr> valid_types_lite = {kInt8, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
-    (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_dtype, valid_types_lite, prim->name());
-  } else {
-    const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
-    (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_dtype, valid_types, prim->name());
+    valid_types.insert(kInt8);
   }
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_dtype, valid_types, prim->name());
   return x_dtype;
 }
 }  // namespace
