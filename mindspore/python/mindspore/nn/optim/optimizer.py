@@ -182,6 +182,7 @@ class Optimizer(Cell):
 
         self._init_opt_attrs(learning_rate, parameters, weight_decay)
         self.add_flags(skip_auto_parallel_compile=True)
+        self.add_flags_recursive(optimizer_stage=True)
 
     def _init_opt_attrs(self, learning_rate, parameters, weight_decay):
         """initialize optimizer attributions"""
