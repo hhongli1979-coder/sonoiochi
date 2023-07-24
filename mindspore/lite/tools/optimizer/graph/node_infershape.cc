@@ -75,6 +75,8 @@ static const std::unordered_set<PrimitivePtr> kNNACLToOpsInfer = {
   prim::kPrimMakeTupleV2,
   // format op
   prim::kPrimResize,
+  // axis op
+  prim::kPrimConcat,
 
   prim::kPrimActivation,
   prim::kPrimActivationGrad,
