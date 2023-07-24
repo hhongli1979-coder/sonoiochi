@@ -32,7 +32,7 @@ int SoftMaxInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC 
   if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
   }
-  if (input->shape_size_ > 5) {
+  if (input->shape_size_ > 8) {
     return NNACL_ERR;
   }
 
