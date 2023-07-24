@@ -21,6 +21,7 @@
 #include <functional>
 #include <queue>
 #include <stack>
+#include <set>
 #include <unordered_set>
 #include "inc/ops/array_ops.h"
 #include "inc/ops/data_flow_ops.h"
@@ -53,6 +54,8 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
+
+std::set<std::string> need_update_parameter_names;
 
 namespace mindspore {
 namespace transform {
@@ -570,6 +573,7 @@ void DfGraphConvertor::InitParamWithData(const TensorOrderMap &tensors) {
         init_ops_.push_back(assign_op);
         init_ops_.push_back(init_var);
         init_data_names_.push_back(name);
+        need_update_parameter_names.insert(name);
       }
 
       auto variable = std::make_shared<Variable>(name);
