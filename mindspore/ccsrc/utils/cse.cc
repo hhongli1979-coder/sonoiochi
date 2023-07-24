@@ -50,6 +50,11 @@ bool IsSetRecomputed(const CNodePtr &a, const CNodePtr &b) {
          (WithRecomputedScope(b) && !b->HasAttr(kAttrNeedCseAfterRecompute));
 }
 
+bool IsInGrad(const AnfNodePtr &node) {
+  auto cnode = node->cast<CNodePtr>();
+  return (cnode != nullptr && cnode->HasAttr(kAttrDuplicated)) || (node->fullname_with_scope().find("Gradients") == 0);
+}
+
 bool IsHiddenSideEffectNode(const AnfNodePtr &node) {
   auto prim = GetCNodePrimitive(node);
   if (prim == nullptr) {
@@ -85,6 +90,17 @@ BasePtr AbsOf(const AnfNodePtr &node, bool ignore_fg_abs_tracking_id) {
     return node_abs->cast_ptr<abstract::AbstractFunction>()->CopyWithoutTrackingId();
   }
   return node_abs;
+}
+
+bool CSE::IsNeedSkip(const FuncGraphManagerPtr &manager, const AnfNodePtr &a, const AnfNodePtr &b) {
+  auto a_users = manager->node_users()[a];
+  auto b_users = manager->node_users()[b];
+  auto res1 = std::any_of(a_users.begin(), a_users.end(), [&](const auto &user) { return IsInGrad(user.first); });
+  auto res2 = std::any_of(b_users.begin(), b_users.end(), [&](const auto &user) { return IsInGrad(user.first); });
+  if ((res1 && !res2) || (!res1 && res2)) {
+    return true;
+  }
+  return false;
 }
 
 bool CSE::BuildOrderGroupForOneGraph(const FuncGraphPtr &fg, const FuncGraphManagerPtr &manager) {
@@ -159,6 +175,9 @@ void CSE::DoReplace(const FuncGraphManagerPtr &manager) {
     }
     // We don't merge primitive cnodes with random effect.
     MS_LOG(DEBUG) << "CSE replace, node:" << node->DebugString() << ", main:" << main->DebugString();
+    if (IsNeedSkip(manager, node, main)) {
+      continue;
+    }
     (void)transact.Replace(node, main);
   }
   transact.Commit();

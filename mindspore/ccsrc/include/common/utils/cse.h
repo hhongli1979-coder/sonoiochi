@@ -46,6 +46,7 @@ class COMMON_EXPORT CSE {
   void Init();
   bool BuildOrderGroupForOneGraph(const FuncGraphPtr &fg, const FuncGraphManagerPtr &manager);
   void DoReplace(const FuncGraphManagerPtr &manager);
+  bool IsNeedSkip(const FuncGraphManagerPtr &manager, const AnfNodePtr &a, const AnfNodePtr &b);
   AnfNodePtr GetReplicatedNode(const AnfNodePtr &node) const;
 
  private:
