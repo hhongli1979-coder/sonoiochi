@@ -25,7 +25,8 @@ cust_op_lists = [
     "IsNan",
     "SliceGrad",
     "MaskedSelectGrad",
-    "GatherDGradV2"
+    "GatherDGradV2",
+    "Meshgrid"
 ]
 
 
