@@ -510,6 +510,9 @@ void AnfAlgo::CopyNodeAttrs(const AnfNodePtr &from, const AnfNodePtr &to) {
   if (from_cnode->HasPrimalAttr(kAttrMicro)) {
     to_cnode->AddPrimalAttr(kAttrMicro, from_cnode->GetPrimalAttr(kAttrMicro));
   }
+  if (from_cnode->HasAttr(kAttrDuplicated)) {
+    to_cnode->AddAttr(kAttrDuplicated, from_cnode->GetAttr(kAttrDuplicated));
+  }
   (void)to_primitive->SetAttrs(from_primitive->attrs());
 }
 
@@ -1337,8 +1340,8 @@ std::vector<CNodePtr> DelayExecNode(const std::vector<CNodePtr> &nodes, const st
 void AnfAlgo::ReorderExecList(NotNull<std::vector<CNodePtr> *> node_list) {
   std::vector<CNodePtr> result;
   std::copy(node_list->begin(), node_list->end(), std::back_inserter(result));
+  result = DelayExecNode(result, kCastOpName, false);
   result = DelayExecNode(result, kTransDataOpName, true);
-  result = DelayExecNode(result, kCastOpName, true);
   result = DelayExecNode(result, kAdamApplyOneWithDecayOpName, false);
   result = DelayExecNode(result, kAdamApplyOneOpName, false);
   result = DelayExecNode(result, kQuantDTypeCastOpName, false);
