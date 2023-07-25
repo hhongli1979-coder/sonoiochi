@@ -203,6 +203,14 @@ void SelectGE(const KernelGraphPtr &graph) {
   fuse_cnode->set_abstract(fg->output()->abstract());
   ReplaceNewFuseCNode(graph, fuse_cnode, outputs);
   fg->set_attr("GE_GRAPH", MakeValue(true));
+#ifdef ENABLE_DUMP_IR
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  if (context->CanDump(kIntroductory)) {
+    std::string file_name = "select_ge_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(file_name, graph);
+  }
+#endif
 }
 }  // namespace
 

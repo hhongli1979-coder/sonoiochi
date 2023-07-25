@@ -911,6 +911,43 @@ void ResetPreFixedFormat(const CNodePtr &kernel_node, kernel::KernelBuildInfoPtr
   common::AnfAlgo::EraseNodeAttr(kAttrFixedInputFormat, kernel_node);
   common::AnfAlgo::EraseNodeAttr(kAttrFixedOutputFormat, kernel_node);
 }
+
+void SelectGEKernelInfo(const CNodePtr &kernel_node) {
+  auto input_num = AnfUtils::GetInputTensorNum(kernel_node);
+  auto output_num = AnfUtils::GetOutputTensorNum(kernel_node);
+  std::vector<std::string> input_formats(input_num, kOpFormat_DEFAULT);
+  std::vector<std::string> output_formats(output_num, kOpFormat_DEFAULT);
+  std::vector<std::string> input_reshape_types(input_num, "");
+  std::vector<std::string> output_reshape_types(input_num, "");
+  std::vector<TypeId> input_types;
+  input_types.reserve(input_num);
+  std::vector<TypeId> output_types;
+  output_types.reserve(output_num);
+  std::vector<kernel::KernelObjectType> input_object_types;
+  input_object_types.reserve(input_num);
+  std::vector<kernel::KernelObjectType> output_object_types;
+  output_object_types.reserve(output_num);
+  for (size_t i = 0; i < input_num; i++) {
+    input_types.push_back(GetInputDeviceType(kernel_node, i));
+    input_object_types.push_back(kernel::KernelObjectType::TENSOR);
+  }
+  for (size_t i = 0; i < output_num; i++) {
+    (void)output_types.push_back(common::AnfAlgo::GetOutputInferDataType(kernel_node, i));
+    output_object_types.push_back(kernel::KernelObjectType::TENSOR);
+  }
+  auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+  MS_EXCEPTION_IF_NULL(builder);
+  builder->SetKernelType(GE_KERNEL);
+  builder->SetInputsFormat(input_formats);
+  builder->SetInputsDeviceType(input_types);
+  builder->SetInputsKernelObjectType(input_object_types);
+  builder->SetOutputsFormat(output_formats);
+  builder->SetOutputsDeviceType(output_types);
+  builder->SetOutputsKernelObjectType(output_object_types);
+  builder->SetInputsReshapeType(input_reshape_types);
+  builder->SetOutputsReshapeType(output_reshape_types);
+  AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel_node.get());
+}
 }  // namespace
 
 void RefreshInputParameter(const CNodePtr &kernel_node, const AnfNodePtr &input_kernel_node,
@@ -1254,6 +1291,11 @@ std::tuple<KernelSelectStatus, std::string, ExceptionType> SelectKernelInfoWithM
     std::make_tuple(kStatusAllMatched, "", NoExceptionType);
   MS_EXCEPTION_IF_NULL(kernel_node);
   SetDynamicInputSizeAttrBeforeKernelSelect(kernel_node);
+  auto func_graph = GetCNodeFuncGraph(kernel_node);
+  if (func_graph != nullptr && func_graph->has_attr("GE_GRAPH")) {
+    SelectGEKernelInfo(kernel_node);
+    return result;
+  }
   if (common::AnfAlgo::IsGraphKernel(kernel_node)) {
     auto func_graph = GetValueNode<FuncGraphPtr>(kernel_node->input(kAnfPrimitiveIndex));
     MS_EXCEPTION_IF_NULL(func_graph);
