@@ -81,6 +81,7 @@ from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore._c_expression import Tensor as Tensor_
 import mindspore.ops.function as F
 from mindspore.ops.operations._sequence_ops import TupleToTensor
+from mindspore.ops import functional
 
 
 @constexpr
@@ -8317,6 +8318,8 @@ def _infer_shape_rem(shape1, shape2, ndim1, ndim2, transpose_b):
 
 
 def _check_value(items, max_size, msg_prefix, shape1, shape2):
+    if not functional.isconstant(max_size):
+        return
     for item in items:
         if item not in (1, max_size):
             raise ValueError(f"{msg_prefix} operands could not be broadcast together with shape1 {shape1} and "
