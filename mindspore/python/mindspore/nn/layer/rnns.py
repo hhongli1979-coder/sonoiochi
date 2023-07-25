@@ -35,9 +35,9 @@ from mindspore.nn.layer.rnn_cells import _rnn_relu_cell, _rnn_tanh_cell, _gru_ce
 __all__ = ['LSTM', 'GRU', 'RNN']
 
 
-def _init_state(shape, dtype, is_lstm):
-    hx = P.zeros(shape, dtype)
-    cx = P.zeros(shape, dtype)
+def _init_state(shape_h, shape_c, dtype, is_lstm):
+    hx = P.zeros(shape_h, dtype)
+    cx = P.zeros(shape_c, dtype)
     if is_lstm:
         return (hx, cx)
     return hx
@@ -123,7 +123,7 @@ class _DynamicRNNBase(Cell):
         self.cell = cell
         self.is_lstm = mode == "LSTM"
 
-    def recurrent(self, x, h_0, w_ih, w_hh, b_ih, b_hh):
+    def recurrent(self, x, h_0, w_ih, w_hh, b_ih, b_hh, w_hr=None):
         '''recurrent steps without sequence length'''
         time_step = x.shape[0]
         outputs = []
@@ -132,7 +132,10 @@ class _DynamicRNNBase(Cell):
         while t < time_step:
             x_t = x[t:t + 1:1]
             x_t = P.Squeeze(0)(x_t)
-            h = self.cell(x_t, h, w_ih, w_hh, b_ih, b_hh)
+            if self.is_lstm and w_hr is not None:
+                h = self.cell(x_t, h, w_ih, w_hh, b_ih, b_hh, w_hr)
+            else:
+                h = self.cell(x_t, h, w_ih, w_hh, b_ih, b_hh)
             if self.is_lstm:
                 outputs.append(h[0])
             else:
@@ -141,20 +144,30 @@ class _DynamicRNNBase(Cell):
         outputs = P.Stack()(outputs)
         return outputs, h
 
-    def variable_recurrent(self, x, h, seq_length, w_ih, w_hh, b_ih, b_hh):
+    def variable_recurrent(self, x, h, seq_length, w_ih, w_hh, b_ih, b_hh, w_hr=None):
         '''recurrent steps with sequence length'''
         time_step = x.shape[0]
         h_t = h
         if self.is_lstm:
-            hidden_size = h[0].shape[-1]
+            hidden_size = h[1].shape[-1]
             zero_output = P.ZerosLike()(h_t[0])
         else:
             hidden_size = h.shape[-1]
             zero_output = P.ZerosLike()(h_t)
+
         seq_length = P.Cast()(seq_length, mstype.float32)
+        seq_length_h = seq_length
         seq_length = F.broadcast_to(seq_length, (hidden_size, -1))
         seq_length = P.Cast()(seq_length, mstype.int32)
         seq_length = P.Transpose()(seq_length, (1, 0))
+
+        if self.is_lstm and w_hr is not None:
+            real_hidden_size = h[0].shape[-1]
+            seq_length_h = F.broadcast_to(seq_length_h, (real_hidden_size, -1))
+            seq_length_h = P.Cast()(seq_length_h, mstype.int32)
+            seq_length_h = P.Transpose()(seq_length_h, (1, 0))
+        else:
+            seq_length_h = seq_length
 
         outputs = []
         state_t = h_t
@@ -162,12 +175,16 @@ class _DynamicRNNBase(Cell):
         while t < time_step:
             x_t = x[t:t + 1:1]
             x_t = P.Squeeze(0)(x_t)
-            h_t = self.cell(x_t, state_t, w_ih, w_hh, b_ih, b_hh)
+            if self.is_lstm and w_hr is not None:
+                h_t = self.cell(x_t, state_t, w_ih, w_hh, b_ih, b_hh, w_hr)
+            else:
+                h_t = self.cell(x_t, state_t, w_ih, w_hh, b_ih, b_hh)
             seq_cond = seq_length > t
             if self.is_lstm:
-                state_t_0 = P.Select()(seq_cond, h_t[0], state_t[0])
+                seq_cond_h = seq_length_h > t
+                state_t_0 = P.Select()(seq_cond_h, h_t[0], state_t[0])
                 state_t_1 = P.Select()(seq_cond, h_t[1], state_t[1])
-                output = P.Select()(seq_cond, h_t[0], zero_output)
+                output = P.Select()(seq_cond_h, h_t[0], zero_output)
                 state_t = (state_t_0, state_t_1)
             else:
                 state_t = P.Select()(seq_cond, h_t, state_t)
@@ -177,7 +194,7 @@ class _DynamicRNNBase(Cell):
         outputs = P.Stack()(outputs)
         return outputs, state_t
 
-    def construct(self, x, h, seq_length, w_ih, w_hh, b_ih, b_hh):
+    def construct(self, x, h, seq_length, w_ih, w_hh, b_ih, b_hh, w_hr=None):
         x_dtype = x.dtype
         w_ih = w_ih.astype(x_dtype)
         w_hh = w_hh.astype(x_dtype)
@@ -185,8 +202,8 @@ class _DynamicRNNBase(Cell):
             b_ih = b_ih.astype(x_dtype)
             b_hh = b_hh.astype(x_dtype)
         if seq_length is None:
-            return self.recurrent(x, h, w_ih, w_hh, b_ih, b_hh)
-        return self.variable_recurrent(x, h, seq_length, w_ih, w_hh, b_ih, b_hh)
+            return self.recurrent(x, h, w_ih, w_hh, b_ih, b_hh, w_hr)
+        return self.variable_recurrent(x, h, seq_length, w_ih, w_hh, b_ih, b_hh, w_hr)
 
 
 class _DynamicRNNRelu(_DynamicRNNBase):
@@ -279,41 +296,47 @@ class _DynamicGRUAscend(Cell):
 class _DynamicLSTMCPUGPU(Cell):
     '''Dynamic LSTM module on CPU and GPU'''
 
-    def __init__(self):
+    def __init__(self, proj_size=0):
         super().__init__()
+        self.proj_size = proj_size
         self.concat = P.Concat()
         self.is_gpu = context.get_context("device_target") == "GPU"
 
-    def construct(self, x, h_0, seq_length, w_ih, w_hh, b_ih, b_hh):
+    def construct(self, x, h_0, seq_length, w_ih, w_hh, b_ih, b_hh, w_hr=None):
         '''Dynamic LSTM module on CPU and GPU'''
         gate_size, input_size = w_ih.shape
         hidden_size = gate_size // 4
         if seq_length is not None:
-            output, (h_n, c_n) = _DynamicRNNBase('LSTM')(x, h_0, seq_length, w_ih, w_hh, b_ih, b_hh)
+            output, (h_n, c_n) = _DynamicRNNBase('LSTM')(x, h_0, seq_length, w_ih, w_hh, b_ih, b_hh, w_hr)
         else:
-            if b_ih is None:
+            if w_hr is None:
                 weights = self.concat((
                     w_ih.view(-1, 1, 1),
                     w_hh.view(-1, 1, 1)
                 ))
+            else:
+                weights = self.concat((
+                    w_ih.view(-1, 1, 1),
+                    w_hh.view(-1, 1, 1),
+                    w_hr.view(-1, 1, 1)
+                ))
+            if b_ih is None:
                 has_bias = False
             else:
                 has_bias = True
                 if self.is_gpu:
                     weights = self.concat((
-                        w_ih.view(-1, 1, 1),
-                        w_hh.view(-1, 1, 1),
+                        weights,
                         b_ih.view(-1, 1, 1),
                         b_hh.view(-1, 1, 1)
                     ))
                 else:
                     bias = b_ih + b_hh
                     weights = self.concat((
-                        w_ih.view(-1, 1, 1),
-                        w_hh.view(-1, 1, 1),
+                        weights,
                         bias.view(-1, 1, 1)
                     ))
-            output, h_n, c_n, _, _ = P.LSTM(input_size, hidden_size, 1, has_bias, False, 0.0)(
+            output, h_n, c_n, _, _ = P.LSTM(input_size, hidden_size, 1, has_bias, False, 0.0, self.proj_size)(
                 x,
                 P.ExpandDims()(h_0[0], 0),
                 P.ExpandDims()(h_0[1], 0),
@@ -325,8 +348,9 @@ class _DynamicLSTMCPUGPU(Cell):
 class _DynamicLSTMAscend(Cell):
     '''Dynamic LSTM module on Ascend'''
 
-    def __init__(self):
+    def __init__(self, proj_size):
         super().__init__()
+        self.proj_size = proj_size
         self.lstm = P.DynamicRNN()
         self.concat_dim1 = P.Concat(axis=1)
         self.concat_dim0 = P.Concat(axis=0)
@@ -335,7 +359,7 @@ class _DynamicLSTMAscend(Cell):
         self.split = P.Split(axis=0, output_num=4)
         self.dtype = mstype.float16
 
-    def construct(self, x, h_0, seq_length, w_ih, w_hh, b_ih, b_hh):
+    def construct(self, x, h_0, seq_length, w_ih, w_hh, b_ih, b_hh, w_hr=None):
         '''Dynamic LSTM module on Ascend'''
         w_ih_i, w_ih_f, w_ih_g, w_ih_o = self.split(w_ih)
         w_hh_i, w_hh_f, w_hh_g, w_hh_o = self.split(w_hh)
@@ -372,10 +396,11 @@ class _RNNBase(Cell):
     '''Basic class for RNN operators'''
 
     def __init__(self, mode, input_size, hidden_size, num_layers=1, has_bias=True,
-                 batch_first=False, dropout=0., bidirectional=False):
+                 batch_first=False, dropout=0., bidirectional=False, proj_size=0):
         super().__init__()
         validator.check_positive_int(hidden_size, "hidden_size", self.cls_name)
         validator.check_positive_int(input_size, "input_size", self.cls_name)
+        validator.check_int_range(proj_size, 0, hidden_size, validator.INC_LEFT, "proj_size", self.cls_name)
         validator.check_positive_int(num_layers, "num_layers", self.cls_name)
         validator.check_is_float(dropout, "dropout", self.cls_name)
         validator.check_value_type("has_bias", has_bias, [bool], self.cls_name)
@@ -395,7 +420,7 @@ class _RNNBase(Cell):
         is_ascend = context.get_context("device_target") == "Ascend"
         if mode == "LSTM":
             gate_size = 4 * hidden_size
-            self.rnn = _DynamicLSTMAscend() if is_ascend else _DynamicLSTMCPUGPU()
+            self.rnn = _DynamicLSTMAscend(proj_size) if is_ascend else _DynamicLSTMCPUGPU(proj_size)
         elif mode == "GRU":
             if is_ascend and hidden_size % 16 != 0:
                 raise ValueError(f"GRU on ascend do not support hidden size that is not divisible by 16, "
@@ -421,25 +446,32 @@ class _RNNBase(Cell):
         self.dropout_op = nn.Dropout(p=float(dropout))
         self.bidirectional = bidirectional
         self.has_bias = has_bias
+        self.proj_size = proj_size
+        self.real_hidden_size = proj_size if proj_size > 0 else hidden_size
         num_directions = 2 if bidirectional else 1
         self.is_lstm = mode == "LSTM"
 
         self.w_ih_list = []
         self.w_hh_list = []
+        self.w_hr_list = []
         self.b_ih_list = []
         self.b_hh_list = []
         stdv = 1 / math.sqrt(self.hidden_size)
         for layer in range(num_layers):
             for direction in range(num_directions):
-                layer_input_size = input_size if layer == 0 else hidden_size * num_directions
+                layer_input_size = input_size if layer == 0 else self.real_hidden_size * num_directions
                 suffix = '_reverse' if direction == 1 else ''
 
                 self.w_ih_list.append(Parameter(
                     Tensor(np.random.uniform(-stdv, stdv, (gate_size, layer_input_size)).astype(np.float32)),
                     name='weight_ih_l{}{}'.format(layer, suffix)))
                 self.w_hh_list.append(Parameter(
-                    Tensor(np.random.uniform(-stdv, stdv, (gate_size, hidden_size)).astype(np.float32)),
+                    Tensor(np.random.uniform(-stdv, stdv, (gate_size, self.real_hidden_size)).astype(np.float32)),
                     name='weight_hh_l{}{}'.format(layer, suffix)))
+                if proj_size > 0:
+                    self.w_hr_list.append(Parameter(
+                        Tensor(np.random.uniform(-stdv, stdv, (proj_size, hidden_size)).astype(np.float32)),
+                        name='weight_hr_l{}{}'.format(layer, suffix)))
                 if has_bias:
                     self.b_ih_list.append(Parameter(
                         Tensor(np.random.uniform(-stdv, stdv, (gate_size)).astype(np.float32)),
@@ -449,6 +481,7 @@ class _RNNBase(Cell):
                         name='bias_hh_l{}{}'.format(layer, suffix)))
         self.w_ih_list = ParameterTuple(self.w_ih_list)
         self.w_hh_list = ParameterTuple(self.w_hh_list)
+        self.w_hr_list = ParameterTuple(self.w_hr_list)
         self.b_ih_list = ParameterTuple(self.b_ih_list)
         self.b_hh_list = ParameterTuple(self.b_hh_list)
 
@@ -481,8 +514,14 @@ class _RNNBase(Cell):
                 x_b = self.reverse(pre_layer)
             else:
                 x_b = self.reverse_sequence(pre_layer, seq_length)
-            output_f, h_t_f = self.rnn(pre_layer, h_f_i, seq_length, w_f_ih, w_f_hh, b_f_ih, b_f_hh)
-            output_b, h_t_b = self.rnn(x_b, h_b_i, seq_length, w_b_ih, w_b_hh, b_b_ih, b_b_hh)
+            if self.is_lstm and self.proj_size > 0:
+                w_f_hr = self.w_hr_list[offset]
+                w_b_hr = self.w_hr_list[offset + 1]
+                output_f, h_t_f = self.rnn(pre_layer, h_f_i, seq_length, w_f_ih, w_f_hh, b_f_ih, b_f_hh, w_f_hr)
+                output_b, h_t_b = self.rnn(x_b, h_b_i, seq_length, w_b_ih, w_b_hh, b_b_ih, b_b_hh, w_b_hr)
+            else:
+                output_f, h_t_f = self.rnn(pre_layer, h_f_i, seq_length, w_f_ih, w_f_hh, b_f_ih, b_f_hh)
+                output_b, h_t_b = self.rnn(x_b, h_b_i, seq_length, w_b_ih, w_b_hh, b_b_ih, b_b_hh)
             if seq_length is None:
                 output_b = self.reverse(output_b)
             else:
@@ -521,7 +560,11 @@ class _RNNBase(Cell):
                 h_i = (h[0][i], h[1][i])
             else:
                 h_i = h[i]
-            output, h_t = self.rnn(pre_layer, h_i, seq_length, w_ih, w_hh, b_ih, b_hh)
+            if self.is_lstm and self.proj_size > 0:
+                w_hr = self.w_hr_list[i]
+                output, h_t = self.rnn(pre_layer, h_i, seq_length, w_ih, w_hh, b_ih, b_hh, w_hr)
+            else:
+                output, h_t = self.rnn(pre_layer, h_i, seq_length, w_ih, w_hh, b_ih, b_hh)
             pre_layer = self.dropout_op(output) if (self.dropout != 0 and i < self.num_layers - 1) else output
             if self.is_lstm:
                 h_n += (h_t[0],)
@@ -558,8 +601,9 @@ class _RNNBase(Cell):
                 _check_input_dtype_same_and_valid(['x', 'hx[0]', 'hx[1]'], [x_dtype, hx[0].dtype, hx[1].dtype], \
                                                  [mstype.float32, mstype.float16], self.cls_name)
         else:
-            hx = _init_state((self.num_layers * num_directions, max_batch_size, self.hidden_size), \
-                             x_dtype, self.is_lstm)
+            shape_h = (self.num_layers * num_directions, max_batch_size, self.real_hidden_size)
+            shape_c = (self.num_layers * num_directions, max_batch_size, self.hidden_size)
+            hx = _init_state(shape_h, shape_c, x_dtype, self.is_lstm)
         if seq_length is not None:
             _check_input_dtype(seq_length.dtype, "seq_length", [mstype.int32, mstype.int64], self.cls_name)
             _check_seq_length_size(max_batch_size, seq_length.shape[0], self.cls_name)
@@ -645,6 +689,8 @@ class RNN(_RNNBase):
     """
 
     def __init__(self, *args, **kwargs):
+        if 'proj_size' in kwargs:
+            raise ValueError("'proj_size' is only supported for LSTM, not RNN or GRU")
         if 'nonlinearity' in kwargs:
             if kwargs['nonlinearity'] == 'tanh':
                 mode = 'RNN_TANH'
@@ -746,6 +792,8 @@ class GRU(_RNNBase):
     """
 
     def __init__(self, *args, **kwargs):
+        if 'proj_size' in kwargs:
+            raise ValueError("'proj_size' is only supported for LSTM, not RNN or GRU")
         mode = 'GRU'
         super(GRU, self).__init__(mode, *args, **kwargs)
 

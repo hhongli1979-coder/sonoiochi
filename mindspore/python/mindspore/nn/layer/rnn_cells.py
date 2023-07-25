@@ -104,7 +104,7 @@ def _rnn_relu_cell(inputs, hidden, w_ih, w_hh, b_ih, b_hh):
     return P.ReLU()(igates + hgates)
 
 
-def _lstm_cell(inputs, hidden, w_ih, w_hh, b_ih, b_hh):
+def _lstm_cell(inputs, hidden, w_ih, w_hh, b_ih, b_hh, w_hr=None):
     '''LSTM cell function'''
     hx, cx = hidden
     if b_ih is None:
@@ -120,6 +120,8 @@ def _lstm_cell(inputs, hidden, w_ih, w_hh, b_ih, b_hh):
 
     cy = (forgetgate * cx) + (ingate * cellgate)
     hy = outgate * P.Tanh()(cy)
+    if w_hr is not None:
+        hy = P.MatMul(False, True)(hy, w_hr)
 
     return hy, cy
 
