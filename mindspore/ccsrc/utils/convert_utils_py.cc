@@ -40,6 +40,7 @@
 #include "include/common/utils/stub_tensor.h"
 #include "include/common/utils/convert_utils.h"
 #include "frontend/expander/pack/pack_expander.h"
+#include "mindspore/ccsrc/plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
 
 namespace mindspore {
 py::object BuiltinsToPyData(const Any &value);
@@ -52,6 +53,50 @@ py::object MakeCOOTensor(const VectorRef &value_list);
 py::object MakeCOOTensor(const ValuePtr &value);
 ShapeVector ConvertShapeTupleToShapeVector(const ValueTuplePtr &shape_tuple);
 ShapeVector ConvertToShapeVector(const VectorRef &value_list, size_t shape_idx);
+
+AnfNodePtr GetRealOutput(const AnfNodePtr &node) {
+  constexpr size_t real_node_index = 1;
+  if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
+    const auto cnode = dyn_cast<CNode>(node);
+    MS_EXCEPTION_IF_NULL(cnode);
+    return GetRealOutput(cnode->input(real_node_index));
+  }
+  return node;
+}
+
+kernel::PyExecuteOutputUserDataPtr GetPyExecuteOutput(const AnfNodePtr &output) {
+  static const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
+  if (allow_fallback_runtime) {
+    const auto &real_output = GetRealOutput(output);
+    MS_LOG(DEBUG) << "Real output: " << real_output << ", " << real_output->DebugString()
+                  << ", has \'PyExecuteOutputUserData\': "
+                  << real_output->has_user_data<kernel::PyExecuteOutputUserData>();
+    if (real_output->has_user_data<kernel::PyExecuteOutputUserData>()) {
+      py::gil_scoped_acquire gil_acquire;
+      const auto &output_data = real_output->user_data<kernel::PyExecuteOutputUserData>();
+      MS_LOG(DEBUG) << "Has \'PyExecuteOutputUserData\', just return it.";
+      return output_data;
+    }
+  }
+  return nullptr;
+}
+
+kernel::PyExecuteOutputUserDataPtr GetPyExecuteOutputFromAddress(const py::object &res) {
+  if (py::isinstance<tensor::Tensor>(res) || IsStubTensor(res)) {
+    auto res_tensor = IsStubTensor(res) ? ConvertStubTensor(res) : res.cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(res_tensor);
+    if (res_tensor->device_address() != nullptr) {
+      auto tensor_address = std::dynamic_pointer_cast<mindspore::device::DeviceAddress>(res_tensor->device_address());
+      MS_LOG(DEBUG) << "res tensor_address:" << tensor_address;
+      AnfNodePtr real_node = AnfNodePtr(tensor_address->node_index().first.lock());
+      if (real_node != nullptr) {
+        MS_LOG(DEBUG) << "real_node:" << real_node->DebugString();
+        return GetPyExecuteOutput(real_node);
+      }
+    }
+  }
+  return nullptr;
+}
 
 // For AbstractSequence and AbstractDictionary.
 template <typename T>
@@ -393,6 +438,16 @@ py::object ValueToPyData(const ValuePtr &value, const AbstractBasePtr &abs) {
   if (value == nullptr) {
     MS_LOG(EXCEPTION) << "The `value` should not be null";
   }
+  static const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
+  if (allow_fallback_runtime && abs != nullptr) {
+    // Take out user data from output
+    auto res = BaseRefToPyData(value);
+    MS_LOG(DEBUG) << "res: " << py::str(res);
+    const auto user_data = GetPyExecuteOutputFromAddress(res);
+    if (user_data != nullptr) {
+      return user_data->obj;
+    }
+  }
   py::gil_scoped_acquire gil;
   for (auto &iter : value_name_to_converter) {
     if (value->IsFromTypeId(iter.first)) {
@@ -531,6 +586,30 @@ py::object VectorToPyData(const Any &value) {
   }
   return ret;
 }
+
+std::pair<py::object, bool> GetVectorRefPyData(const VectorRef &value_list) {
+  auto value_size = value_list.size();
+  if (value_size == 0) {
+    return {py::none(), false};
+  }
+  auto first_element = value_list[0];
+  auto user_data = GetPyExecuteOutputFromAddress(BaseRefToPyData(first_element));
+  if (user_data == nullptr) {
+    return {py::none(), false};
+  }
+  // If all elements in VectorRef has the same user data, it is a whole pyexecute node with sequence output.
+  // So, we only need to take out the user data of one element and use it as the whole output.
+  for (size_t i = 1; i < value_size; ++i) {
+    auto element = value_list[i];
+    auto res = BaseRefToPyData(element);
+    auto cur_user_data = GetPyExecuteOutputFromAddress(res);
+    if (user_data != cur_user_data) {
+      return {py::none(), false};
+    }
+  }
+  return {user_data->obj, true};
+}
+
 template <typename T>
 py::object AbstractSequenceToPyData(const VectorRef &value_list, const AbstractBasePtr &abs) {
   auto value_size = value_list.size();
@@ -557,6 +636,12 @@ py::object AbstractSequenceToPyData(const VectorRef &value_list, const AbstractB
     return ret;
   }
   static const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
+  if (allow_fallback_runtime) {
+    const auto &[py_res, use_as_total] = GetVectorRefPyData(value_list);
+    if (use_as_total) {
+      return py_res;
+    }
+  }
   // If FALLBACK_RUNTIME is not enable
   // The size of seq_abs may be larger than the size of value_list, because the backend will eliminate None.
   size_t ref_idx = 0;
@@ -565,6 +650,7 @@ py::object AbstractSequenceToPyData(const VectorRef &value_list, const AbstractB
     if (elem_abs->isa<abstract::AbstractNone>() && !allow_fallback_runtime) {
       continue;
     }
+
     ret[ref_idx] = BaseRefToPyData(value_list[ref_idx], elem_abs);
     ref_idx++;
   }
