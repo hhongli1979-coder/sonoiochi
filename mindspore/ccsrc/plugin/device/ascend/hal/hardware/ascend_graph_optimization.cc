@@ -164,6 +164,17 @@ AnfNodePtr DoInline(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_f
   }
   return cloner[func_graph->output()];
 }
+
+void SelectGE(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto nodes = graph->execution_order();
+  for (const auto &node : nodes) {
+    if (node == nullptr) {
+      continue;
+    }
+    MS_LOG(WARNING) << node->fullname_with_scope();
+  }
+}
 }  // namespace
 
 void AscendGraphOptimization::Reset() {
@@ -225,6 +236,9 @@ void AscendGraphOptimization::OptimizeGraph(const KernelGraphPtr &graph) {
   }
 
   OptimizeGraphWithoutDeviceInfo(graph);
+  if (graph->is_dynamic_shape()) {
+    SelectGE(graph);
+  }
   SelectKernel(graph);
   OptimizeGraphWithDeviceInfo(graph);
 
