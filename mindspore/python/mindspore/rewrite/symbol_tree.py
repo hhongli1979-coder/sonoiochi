@@ -905,7 +905,7 @@ class SymbolTree(Observer, Observable):
 
     def set_node_arg(self, node: Union[Node, str], index: int, arg: Union[ScopedValue, str]):
         """
-        Set argument of 'node'.
+        Set argument, keyword argument or scope of 'node'.
 
         Args:
             node (Union[Node, str]): Node to be modified. Can be a node or name of node.
@@ -920,13 +920,13 @@ class SymbolTree(Observer, Observable):
         if real_node is None:
             raise RuntimeError("Node is not belong to current SymbolTree: ", node)
 
-        new_arg, old_arg = node.set_arg(arg, index)
+        new_arg, old_arg = node.set_node_arg(arg, index)
         self._topo_mgr.on_update_arg(node, index, old_arg, new_arg)
 
     def set_node_arg_by_node(self, dst_node: Union[Node, str], arg_idx: int, src_node: Union[Node, str],
                              out_idx: Optional[int] = None):
         """
-        Set argument of 'dst_node' by another Node.
+        Set argument, keyword argument or scope of 'dst_node' by another Node.
 
         Args:
             dst_node (Node): Node to be modified. Can be a node or name of node.
@@ -1050,23 +1050,6 @@ class SymbolTree(Observer, Observable):
             source = self.get_code()
             f.write(source.encode('utf-8'))
             f.flush()
-
-    def update_scope_for_unique(self, node: Union[ast.Attribute, ast.Call, ast.Subscript]):
-        """ Update scope of ast node because of unique-ing of targets of other nodes. """
-        if isinstance(node, ast.Call):
-            self.update_scope_for_unique(node.func)
-            return
-        if not isinstance(node, (ast.Attribute, ast.Subscript)):
-            logger.warning(f"Cannot update node {astunparse.unparse(node)} for unique, type of node should "
-                           f"be one of (ast.Attribute, ast.Subscript).")
-            return
-        scope = node.value
-        if not isinstance(scope, ast.Name):
-            self.update_scope_for_unique(scope)
-            return
-        scope_name = scope.id
-        scope_name_unique = self._target_namer.get_real_arg(scope_name)
-        scope.id = scope_name_unique
 
     def _insert_to_ast_while_insert_node(self, node: Node, position: Optional[Position]):
         """ insert_to_ast_while_insert_node. """

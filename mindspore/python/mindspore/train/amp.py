@@ -151,7 +151,7 @@ def _insert_cast_operator_process(node, stree):
     for user in node.get_users():
         if user.get_name() == new_cast_node.get_name():
             continue
-        for idx, arg in enumerate(user.get_args()):
+        for idx, arg in enumerate(user.get_node_args()):
             if arg == node.get_targets()[0]:
                 user.set_arg_by_node(idx, new_cast_node)
 
@@ -215,16 +215,16 @@ def _removed_cast_pair_process(stree, cast_f32_node):
             cast_f16_node = user_node
             # modify arguments using cast_f16's target[0] to cast_f32's args[0], which is f16 type
             for cast_f16_user in cast_f16_node.get_users():
-                for idx, arg in enumerate(cast_f16_user.get_args()):
+                for idx, arg in enumerate(cast_f16_user.get_node_args()):
                     if arg == cast_f16_node.get_targets()[0]:
-                        cast_f16_user.set_arg(idx, cast_f32_node.get_args()[0])
+                        cast_f16_user.set_node_arg(idx, cast_f32_node.get_args()[0])
             stree.erase_node(cast_f16_node)
         # update args of cell f16 nodes
         elif isinstance(user_node.get_instance(), nn.Cell):
             cell_f16_node = user_node
-            for idx, arg in enumerate(cell_f16_node.get_args()):
+            for idx, arg in enumerate(cell_f16_node.get_node_args()):
                 if arg == cast_f32_node.get_targets()[0]:
-                    cell_f16_node.set_arg(idx, cast_f32_node.get_args()[0])
+                    cell_f16_node.set_node_arg(idx, cast_f32_node.get_args()[0])
     # remove the cast f32 node
     stree.erase_node(cast_f32_node)
 

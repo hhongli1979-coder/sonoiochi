@@ -570,35 +570,26 @@ class AssignParser(Parser):
         """
 
         targets = node.targets
+        value = node
         try:
             if len(targets) != 1:
                 raise RuntimeError(
                     error_str(f"only support one target in assign now.", child_node=targets, father_node=node))
             value = node.value
             if isinstance(value, ast.Call):
-                stree.update_scope_for_unique(value)
                 node_ = self._convert_ast_call_to_node(value, node, stree)
                 stree.append_origin_field(node_)
             elif isinstance(value, (ast.BinOp, ast.UnaryOp, ast.BoolOp, ast.Compare)):
                 node_ = AssignParser._convert_ast_mathops_to_node(value, node)
                 stree.append_origin_field(node_)
-            elif isinstance(value, ast.Subscript):
-                logger.info(f"ops-call({astunparse.unparse(node)}) in assign will be supported in near feature, "
-                            f"ignored as a python node now")
-                stree.try_append_python_node(node, node)
-            elif isinstance(value, (ast.Name, ast.Constant, ast.Attribute, ast.Num, ast.NameConstant,
-                                    ast.Bytes, ast.Str)):
-                if isinstance(value, ast.Name):
-                    node_name = "name_assign"
-                elif isinstance(value, ast.Constant):
-                    node_name = "constant_assign"
-                elif isinstance(value, ast.Attribute):
-                    node_name = "attribute_assign"
-                    stree.update_scope_for_unique(value)
+            elif isinstance(value, (ast.Name, ast.Constant, ast.Num, ast.NameConstant, ast.Bytes, ast.Str,
+                                    ast.Attribute, ast.Subscript)):
+                node_name = f"{type(value).__name__.lower()}_assign"
+                if isinstance(value, ast.Subscript):
+                    call_args = []
                 else:
-                    node_name = "other_assign"
+                    call_args = [AssignParser._create_scopedvalue(value)]
                 targets = AssignParser._get_targets(AssignParser._create_scopedvalue(node.targets[0]))
-                call_args = [AssignParser._create_scopedvalue(value)]
                 node_ = Node.create_call_pass_through_method(node, targets, call_args, {}, node_name)
                 stree.append_origin_field(node_)
             elif isinstance(value, ast.Tuple):
@@ -614,10 +605,10 @@ class AssignParser(Parser):
                 else:
                     logger.warning(f"some elements in Tuple of assign({astunparse.unparse(node)}) are not supported "
                                    "in rewrite, fallback to python")
-                    stree.try_append_python_node(node, node)
+                    stree.try_append_python_node(value, node)
             elif isinstance(value, (ast.List, ast.Dict)):
                 # add these as callmethod node if necessary
-                stree.try_append_python_node(node, node)
+                stree.try_append_python_node(value, node)
             else:
                 raise RuntimeError(
                     error_str(f"only support (ast.Call, ast.BinOp, ast.BoolOp, ast.Subscript, ast.Name, ast.Constant, "
@@ -626,7 +617,7 @@ class AssignParser(Parser):
                               child_node=value, father_node=node))
         except RuntimeError:
             logger.info(f"ops-call({astunparse.unparse(node)}) not supported in rewrite, fallback to python")
-            stree.try_append_python_node(node, node)
+            stree.try_append_python_node(value, node)
 
 
 g_assign_parser = reg_parser(AssignParser())

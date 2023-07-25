@@ -136,6 +136,34 @@ class Node:
                 unique_results.append(node)
         return [Node(node_impl) for node_impl in unique_results]
 
+    def set_node_arg(self, index: int, arg: Union[ScopedValue, str]):
+        """
+        Set argument, keyword argument or scope of current node.
+
+        Args:
+            index (int): Indicate which input being modified.
+            arg (Union[ScopedValue, str]): New argument to been set.
+
+        Raises:
+            TypeError: If `index` is not a `int` number.
+            TypeError: If the type of `arg` is not in [`ScopedValue`, `str`].
+
+        Examples:
+            >>> from mindspore.rewrite import SymbolTree
+            >>> from lenet import Lenet
+            >>> net = Lenet()
+            >>> stree = SymbolTree.create(net)
+            >>> node = stree.get_node("conv1")
+            >>> node.set_node_arg(0, "x")
+        """
+        Validator.check_value_type("index", index, [int], "Node")
+        Validator.check_value_type("arg", arg, [ScopedValue, str], "Node")
+        belong_symbol_tree: SymbolTreeImpl = self._node.get_belong_symbol_tree()
+        if belong_symbol_tree is None:
+            self._node.set_node_arg(arg, index)
+        else:
+            belong_symbol_tree.set_node_arg(self._node, index, arg)
+
     def set_arg(self, index: int, arg: Union[ScopedValue, str]):
         """
         Set argument of current node.
@@ -167,7 +195,7 @@ class Node:
 
     def set_arg_by_node(self, arg_idx: int, src_node: 'Node', out_idx: Optional[int] = None):
         """
-        Set argument of current node by another Node.
+        Set argument, keyword argument or scope of current node by another Node.
 
         Args:
             arg_idx (int): Indicate which input being modified.
@@ -200,7 +228,7 @@ class Node:
             Validator.check_value_type("out_idx", out_idx, [int], "Node")
         belong_symbol_tree: SymbolTreeImpl = self._node.get_belong_symbol_tree()
         if belong_symbol_tree is None:
-            self._node.set_arg_by_node(arg_idx, src_node._node, out_idx)
+            self._node.set_arg_by_node(arg_idx, src_node.get_handler(), out_idx)
         else:
             belong_symbol_tree.set_node_arg_by_node(self._node, arg_idx, src_node.get_handler(), out_idx)
 
@@ -263,10 +291,16 @@ class Node:
     def get_instance(self):
         return self._node.get_instance()
 
+    def get_node_args(self) -> [ScopedValue]:
+        """ Get arguments, keyword arguments and scope of node."""
+        return self._node.get_node_args()
+
     def get_args(self) -> [ScopedValue]:
+        """ Get arguments of node."""
         return self._node.get_args()
 
     def get_kwargs(self) -> {str: ScopedValue}:
+        """ Get keyword arguments of node."""
         return self._node.get_kwargs()
 
     def set_attribute(self, key: str, value):
