@@ -38,6 +38,7 @@
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
 #include "backend/common/pass/insert_type_transform_op.h"
 #include "include/backend/debug/profiler/profiling.h"
+#include "backend/common/graph_kernel/core/graph_builder.h"
 
 #ifndef ENABLE_SECURITY
 #include "include/common/debug/anf_ir_dump.h"
@@ -165,33 +166,43 @@ AnfNodePtr DoInline(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_f
   return cloner[func_graph->output()];
 }
 
+void ReplaceNewFuseCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &new_fuse_cnode,
+                         const AnfNodePtrList &outputs) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto mng = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(mng);
+  // single out
+  if (outputs.size() == 1) {
+    (void)mng->Replace(outputs[0], new_fuse_cnode);
+    return;
+  } else {
+    MS_LOG(EXCEPTION) << "Not supported multiple outputs now!";
+  }
+}
+
 void SelectGE(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto nodes = graph->execution_order();
-  std::unordered_set<CNodePtr> ge_nodes;
-  std::vector<AnfNodePtr> inputs;
   constexpr size_t begin_num = 2;  // the first begin_num nodes run by ms, other nodes run by ge
-  if (nodes.size() > begin_num) {
-    for (size_t i = begin_num; i < nodes.size(); ++i) {
-      if (nodes[i] != nullptr) {
-        (void)ge_nodes.insert(nodes[i]);
-      }
-      for (size_t j = 1; j < nodes[i]->inputs().size(); ++j) {
-        auto input = nodes[i]->input(j);
-        if (input->isa<CNode>()) {
-          auto input_cnode = input->cast<CNodePtr>();
-          if (ge_nodes.find(input_cnode) == ge_nodes.end()) {
-            inputs.push_back(input_cnode);
-          }
-        } else if (input->isa<Parameter>()) {
-          inputs.push_back(input);
-        }
-      }
+  if (nodes.size() <= begin_num) {
+    return;
+  }
+  AnfNodePtrList ge_nodes;
+  for (size_t i = begin_num; i < nodes.size(); ++i) {
+    if (nodes[i] != nullptr) {
+      ge_nodes.push_back(nodes[i]);
     }
   }
-  for (size_t i = 0; i < inputs.size(); ++i) {
-    MS_LOG(WARNING) << i << ": " << inputs[i]->ToString();
-  }
+  FuncGraphPtr fg;
+  AnfNodePtrList inputs;
+  AnfNodePtrList outputs;
+  std::tie(fg, inputs, outputs) = graphkernel::BuildGraphFromNodes(ge_nodes);
+  std::vector<AnfNodePtr> fn_inputs{NewValueNode(fg)};
+  (void)fn_inputs.insert(fn_inputs.end(), inputs.cbegin(), inputs.cend());
+  auto fuse_cnode = graph->NewCNode(fn_inputs);
+  fuse_cnode->set_abstract(fg->output()->abstract());
+  ReplaceNewFuseCNode(graph, fuse_cnode, outputs);
+  fg->set_attr("GE_GRAPH", MakeValue(true));
 }
 }  // namespace
 
