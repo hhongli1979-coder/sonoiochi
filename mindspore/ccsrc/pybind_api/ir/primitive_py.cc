@@ -63,30 +63,19 @@ void SyncData(const py::object &arg) {
   }
 }
 
-void ConvertCTensorToPyTensor(const py::tuple &input_args, py::tuple *convert_args) {
-  MS_EXCEPTION_IF_NULL(convert_args);
-  if (input_args.size() != (*convert_args).size()) {
-    MS_LOG(EXCEPTION) << "The size of input_args: " << input_args.size()
-                      << " should be equal to the size of convert_args: " << (*convert_args).size();
-  }
-  for (size_t i = 0; i < input_args.size(); ++i) {
-    if (py::isinstance<tensor::Tensor>(input_args[i])) {
-      (*convert_args)[i] =
-        python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_MOD_CONVERT_TO_MS_TENSOR, input_args[i]);
-    } else if (py::isinstance<tensor::CSRTensor>(input_args[i])) {
-      (*convert_args)[i] = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE,
-                                                    parse::PYTHON_MOD_CONVERT_TO_MS_CSRTENSOR, input_args[i]);
-    } else if (py::isinstance<tensor::COOTensor>(input_args[i])) {
-      (*convert_args)[i] = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE,
-                                                    parse::PYTHON_MOD_CONVERT_TO_MS_COOTENSOR, input_args[i]);
-    } else if (py::isinstance<py::tuple>(input_args[i])) {
-      auto tuple_inp_arg = py::cast<py::tuple>(input_args[i]);
-      py::tuple convert_tuple_arg(tuple_inp_arg.size());
-      ConvertCTensorToPyTensor(tuple_inp_arg, &convert_tuple_arg);
-      (*convert_args)[i] = convert_tuple_arg;
-    } else {
-      (*convert_args)[i] = input_args[i];
+py::object ConvertCTensorToPyTensor(const py::object &input_arg) {
+  if (py::isinstance<tensor::Tensor>(input_arg) || py::isinstance<tensor::CSRTensor>(input_arg) ||
+      py::isinstance<tensor::COOTensor>(input_arg)) {
+    return python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_MOD_CONVERT_TO_MS_TENSOR, input_arg);
+  } else if (py::isinstance<py::tuple>(input_arg)) {
+    auto tuple_inp_arg = py::cast<py::tuple>(input_arg);
+    py::tuple convert_tuple_arg(tuple_inp_arg.size());
+    for (size_t i = 0; i < tuple_inp_arg.size(); ++i) {
+      convert_tuple_arg[i] = ConvertCTensorToPyTensor(tuple_inp_arg[i]);
     }
+    return convert_tuple_arg;
+  } else {
+    return input_arg;
   }
 }
 
@@ -99,8 +88,10 @@ py::tuple ConstructCellHookFnArgs(const std::string &cell_id, const py::object &
   py::tuple c_grad_args(input_args_nums - 1);
   c_grad_args[0] = grad_input;
   c_grad_args[1] = grad_output;
-  py::tuple py_grad_args(input_args_nums - 1);
-  ConvertCTensorToPyTensor(c_grad_args, &py_grad_args);
+  py::tuple py_grad_args = py::cast<py::tuple>(ConvertCTensorToPyTensor(c_grad_args));
+  if (py::isinstance<py::none>(py_grad_args)) {
+    MS_LOG(EXCEPTION) << "ConvertCTensorToPyTensor failed";
+  }
   // Get tuple args of cell hook function.
   py::tuple hook_fn_args(input_args_nums);
   hook_fn_args[0] = cell_id;
@@ -353,8 +344,7 @@ BaseRef PrimitivePy::RunCellBpropFunction(const py::tuple &py_args) const {
     MS_LOG(EXCEPTION) << "Multiple registration of bprop function is not supported.";
   }
   SyncData(py_args);
-  py::tuple converted_args(py_args.size());
-  ConvertCTensorToPyTensor(py_args, &converted_args);
+  py::object converted_args = ConvertCTensorToPyTensor(py_args);
   constexpr size_t non_inp_args_size = 2;  // out and dout.
   auto inp_args_size = py_args.size() - non_inp_args_size;
   py::tuple input_args(inp_args_size);
@@ -387,8 +377,7 @@ BaseRef PrimitivePy::RunOpBpropFunction(const py::tuple &py_args) const {
   }
   py::tuple grads;
   SyncData(py_args);
-  py::tuple converted_args(py_args.size());
-  ConvertCTensorToPyTensor(py_args, &converted_args);
+  py::object converted_args = ConvertCTensorToPyTensor(py_args);
   try {
     MS_LOG(DEBUG) << "start execute custom op bprop";
     for (const auto &elem : backward_hook_fn_) {
@@ -440,7 +429,6 @@ BaseRef PrimitivePy::RunCellHookFunction(const py::tuple &py_args) const {
 BaseRef PrimitivePy::RunVariableHookFunction(const py::tuple &py_args) const {
   constexpr size_t grad_output_index = 2;
   py::object grad_output = py_args[grad_output_index];
-  py::tuple grad_tuple = py::make_tuple(grad_output);
   for (const auto &elem : backward_hook_fn_) {
     py::object code_obj = py::getattr(elem.second, "__code__");
     py::object co_name = py::getattr(code_obj, "co_name");
@@ -449,15 +437,14 @@ BaseRef PrimitivePy::RunVariableHookFunction(const py::tuple &py_args) const {
       MS_LOG(EXCEPTION) << "Decorating hook function " << py::str(name_obj) << " with '@jit' is not supported.";
     }
     SyncData(grad_output);
-    py::tuple converted_args(grad_tuple.size());
-    ConvertCTensorToPyTensor(grad_tuple, &converted_args);
-    py::object ret = elem.second(converted_args);
-    CheckHookConsistency(ret, grad_tuple, code_obj, co_name);
+    py::object converted_arg = ConvertCTensorToPyTensor(grad_output);
+    py::object ret = elem.second(converted_arg);
+    CheckHookConsistency(ret, grad_output, code_obj, co_name);
     if (!py::isinstance<py::none>(ret)) {
-      grad_tuple = ret;
+      grad_output = ret;
     }
   }
-  return std::make_shared<PyObjectRef>(grad_tuple);
+  return std::make_shared<PyObjectRef>(py::make_tuple(grad_output));
 }
 
 BaseRef PrimitivePy::RunHookFunction(const VectorRef &args) const {
