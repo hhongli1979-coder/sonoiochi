@@ -168,11 +168,29 @@ AnfNodePtr DoInline(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_f
 void SelectGE(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto nodes = graph->execution_order();
-  for (const auto &node : nodes) {
-    if (node == nullptr) {
-      continue;
+  std::unordered_set<CNodePtr> ge_nodes;
+  std::vector<AnfNodePtr> inputs;
+  constexpr size_t begin_num = 2;  // the first begin_num nodes run by ms, other nodes run by ge
+  if (nodes.size() > begin_num) {
+    for (size_t i = begin_num; i < nodes.size(); ++i) {
+      if (nodes[i] != nullptr) {
+        (void)ge_nodes.insert(nodes[i]);
+      }
+      for (size_t j = 1; j < nodes[i]->inputs().size(); ++j) {
+        auto input = nodes[i]->input(j);
+        if (input->isa<CNode>()) {
+          auto input_cnode = input->cast<CNodePtr>();
+          if (ge_nodes.find(input_cnode) == ge_nodes.end()) {
+            inputs.push_back(input_cnode);
+          }
+        } else if (input->isa<Parameter>()) {
+          inputs.push_back(input);
+        }
+      }
     }
-    MS_LOG(WARNING) << node->fullname_with_scope();
+  }
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    MS_LOG(WARNING) << i << ": " << inputs[i]->ToString();
   }
 }
 }  // namespace
