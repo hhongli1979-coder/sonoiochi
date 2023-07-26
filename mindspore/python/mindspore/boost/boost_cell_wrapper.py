@@ -484,6 +484,7 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
         self.gpu_target = (context.get_context("device_target") == "GPU")
         self.loss_scaling_manager = None
         self.base0 = Tensor(0, mstype.int32)
+        self.abs = P.Abs()
         self.reduce_all = P.ReduceAll(keep_dims=False)
         self.logic_not = P.LogicalNot()
         self.equal = P.Equal()
@@ -665,6 +666,9 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
             get_status = NPUGetFloatStatusV2()(status)
 
             if self.is_distributed:
+                # get_status may be negative, and the sum of positive and
+                # negative numbers in multi-card scenarios may be zero
+                get_status = self.abs(get_status)
                 # sum overflow flag over devices
                 flag_reduce = self.allreduce(get_status)
                 # get_status not equal to [0]*8 means overflow
