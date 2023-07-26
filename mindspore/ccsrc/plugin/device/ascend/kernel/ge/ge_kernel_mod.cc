@@ -71,10 +71,11 @@ GeKernelMod::GeKernelMod(const AnfNodePtr &anf_node_ptr) : AscendKernelMod(anf_n
 void GeKernelMod::Init(const AnfNodePtr &anf_node_ptr) {
   auto sub_graph = GetCNodeFuncGraph(anf_node_ptr);
   MS_EXCEPTION_IF_NULL(sub_graph);
-  KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(sub_graph);
-  MS_EXCEPTION_IF_NULL(kg);
-  device::ascend::AscendGraphOptimization::GetInstance().OptimizeGEGraph(kg);
-  BuildDFGraph(kg, GetParams(kg));
+  // TODO: covert FuncGraph to KernelGraph?
+  // KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(sub_graph);
+  // MS_EXCEPTION_IF_NULL(kg);
+  // device::ascend::AscendGraphOptimization::GetInstance().OptimizeGEGraph(kg);
+  BuildDFGraph(sub_graph, GetParams(sub_graph));
 }
 
 int GeKernelMod::Resize(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
