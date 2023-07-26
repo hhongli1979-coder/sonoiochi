@@ -28,6 +28,15 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
+constexpr size_t kIndexParm = 0;
+constexpr size_t kIndexGrad = 1;
+constexpr size_t kIndexLr = 2;
+constexpr size_t kIndexAccum = 3;
+constexpr size_t kIndexMomentum = 4;
+constexpr size_t kIndexStat = 5;
+}
+
 template <typename T>
 class SGDGpuKernelMod : public NativeGpuKernelMod {
  public:
@@ -83,11 +92,61 @@ class SGDGpuKernelMod : public NativeGpuKernelMod {
     return true;
   }
 
+  int IsShapeValid(const std::vector<KernelTensorPtr> &inputs) {
+    // "parameters", "gradient", "learning_rate", "accum", "momentum", "stat"
+    std::vector<int64_t> parm_shape = inputs[kIndexParm]->GetShapeVector();
+    std::vector<int64_t> grad_shape = inputs[kIndexGrad]->GetShapeVector();
+    std::vector<int64_t> accum_shape = inputs[kIndexAccum]->GetShapeVector();
+    std::vector<int64_t> stat_shape = inputs[kIndexStat]->GetShapeVector();
+    std::vector<int64_t> momentum_shape = inputs[kIndexMomentum]->GetShapeVector();
+    std::vector<int64_t> lr_shape = inputs[kIndexLr]->GetShapeVector();
+
+    if (!IsSameShape(parm_shape, grad_shape)) {
+      MS_LOG(ERROR) << "For '" << kernel_name_
+                    << "', the shape of 'parameters' must be the gradient as the shape of 'gradient',"
+                    << " but got the shape of 'parameters': " << Vector2Str(parm_shape)
+                    << " and the shape of 'gradient': " << Vector2Str(grad_shape);
+      return KRET_RESIZE_FAILED;
+    }
+    if (!IsSameShape(parm_shape, accum_shape)) {
+      MS_LOG(ERROR) << "For '" << kernel_name_
+                    << "', the shape of 'parameters' must be the same as the shape of 'accum',"
+                    << " but got the shape of 'parameters': " << Vector2Str(parm_shape)
+                    << " and the shape of 'accum': " << Vector2Str(accum_shape);
+      return KRET_RESIZE_FAILED;
+    }
+    if (!IsSameShape(parm_shape, stat_shape)) {
+      MS_LOG(ERROR) << "For '" << kernel_name_
+                    << "', the shape of 'parameters' must be the same as the shape of 'stat',"
+                    << " but got the shape of 'parameters': " << Vector2Str(parm_shape)
+                    << " and the shape of 'stat': " << Vector2Str(stat_shape);
+      return KRET_RESIZE_FAILED;
+    }
+    auto is_scalar_shape = [](const std::vector<int64_t> &shape) {
+      return shape.empty() || (shape.size() == 1 && shape[0] == 1);
+    };
+    if (!is_scalar_shape(lr_shape)) {
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the 'learning rate' should be a scalar. but got shape "
+                    << Vector2Str(lr_shape);
+      return KRET_RESIZE_FAILED;
+    }
+    if (!is_scalar_shape(momentum_shape)) {
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the 'momentum' should be a scalar. but got shape "
+                    << Vector2Str(momentum_shape);
+      return KRET_RESIZE_FAILED;
+    }
+    return KRET_OK;
+  }
+
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
              const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override {
     int ret = KernelMod::Resize(base_operator, inputs, outputs);
     if (ret != 0) {
       return ret;
+    }
+    int shape_valid_ret = IsShapeValid(inputs);
+    if (shape_valid_ret != KRET_OK) {
+      return shape_valid_ret;
     }
     auto input_shape = Convert2SizeTClipNeg(inputs[0]->GetShapeVector());
     is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name_, "parameters");
