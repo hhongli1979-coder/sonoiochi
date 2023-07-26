@@ -26,6 +26,7 @@
 #include "mindspore/core/ops/framework_ops.h"
 #include "mindspore/core/ops/structure_ops.h"
 #include "include/common/utils/compile_cache_context.h"
+#include "pipeline/jit/static_analysis/async_eval_result.h"
 
 namespace {
 using mindspore::CNodePtr;
@@ -125,6 +126,10 @@ bool IrExportBuilder::SetAbstractFuncToAttributeProto(const abstract::AbstractBa
       }
     };
     abstract->cast<abstract::AbstractFunctionPtr>()->Visit(visit_func);
+  } else if (abstract->isa<abstract::AsyncAbstractFuncAtom>()) {
+    auto async_abs = abstract->cast_ptr<abstract::AsyncAbstractFuncAtom>();
+    auto real_abs = async_abs->GetUnique();
+    SetAbstractFuncToAttributeProto(real_abs, attr_proto);
   } else {
     MS_LOG(ERROR) << "The parameter abstract is not an abstractFunction: " << abstract->ToString();
     return false;
@@ -1039,6 +1044,7 @@ bool IrExportBuilder::ExportSequence(const abstract::AbstractSequencePtr &seq_ab
 bool IrExportBuilder::SetAbstractToNodeProto(const AbstractBasePtr &abs, mind_ir::AttributeProto *const attr_proto) {
   auto type = abs->BuildType();
   auto shape = abs->BuildShape();
+  attr_proto->set_name("shape");
   // Not use abstract because the abstract of csr tensor is a subclass of AbstractTuple
   if (type->isa<Tuple>() || type->isa<List>()) {
     return ExportSequence(abs->cast<abstract::AbstractSequencePtr>(), attr_proto);
@@ -1084,7 +1090,7 @@ bool IrExportBuilder::SetAbstractToNodeProto(const AbstractBasePtr &abs, mind_ir
   return true;
 }
 
-bool IrExportBuilder::SetAbstractToNodeProto(const CNodePtr &node, mind_ir::NodeProto *const node_proto) {
+bool IrExportBuilder::SetAbstractToNodeProto(const AnfNodePtr &node, mind_ir::NodeProto *const node_proto) {
   // Get shape of cnode
   // 1. need to get shape from tuple element
   // 2. save shape in TensorProto
@@ -1101,7 +1107,6 @@ bool IrExportBuilder::SetAbstractToNodeProto(const CNodePtr &node, mind_ir::Node
     MS_LOG(WARNING) << "Set shape to NodeProto for " << node->DebugString() << " failed. abs: " << abs->ToString();
     return false;
   }
-  attr_proto->set_name("shape");
   return true;
 }
 
