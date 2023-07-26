@@ -16,46 +16,13 @@
 
 #include "plugin/device/ascend/kernel/ge/ge_kernel_build.h"
 #include <memory>
-#include <string>
 #include "plugin/device/ascend/kernel/ge/ge_kernel_mod.h"
-#include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace kernel {
 KernelModPtr GeOpBuild(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   auto kernel_mod_ptr = std::make_shared<GeKernelMod>(anf_node);
-  MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
-
-  auto build_info = AnfAlgo::GetSelectKernelBuildInfo(anf_node);
-  MS_EXCEPTION_IF_NULL(build_info);
-  auto input_formats = build_info->GetAllInputFormats();
-  auto input_types = build_info->GetAllInputDeviceTypes();
-  auto output_formats = build_info->GetAllOutputFormats();
-  auto output_types = build_info->GetAllOutputDeviceTypes();
-  kernel_mod_ptr->SetDeviceInfo(input_formats, output_formats, input_types, output_types);
-
-  auto cnode = anf_node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  if (common::AnfAlgo::HasNodeAttr(kAttrMutableKernel, cnode)) {
-    return kernel_mod_ptr;
-  }
-
-  auto primitive = common::AnfAlgo::GetCNodePrimitive(cnode);
-  MS_EXCEPTION_IF_NULL(primitive);
-  kernel_mod_ptr->SetPrimitive(primitive);
-  std::string format = transform::AclHelper::GetFormatFromAttr(primitive);
-  for (size_t i = 0; i < common::AnfAlgo::GetInputTensorNum(cnode); ++i) {
-    auto shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, i);
-    kernel_mod_ptr->PackageInput(i, format, &shape);
-  }
-  for (size_t i = 0; i < AnfAlgo::GetOutputTensorNum(cnode); ++i) {
-    const auto &shape = common::AnfAlgo::GetOutputInferShape(cnode, i);
-    kernel_mod_ptr->PackageOutput(i, shape);
-  }
-  kernel_mod_ptr->SetNeedConvertHostTensor(true);
-  kernel_mod_ptr->CreateAclConverter();
   return kernel_mod_ptr;
 }
 }  // namespace kernel
