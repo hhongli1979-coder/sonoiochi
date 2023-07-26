@@ -357,6 +357,7 @@ DfGraphPtr GetInitGraph(const DfGraphConvertorPtr &converter) {
   return converter->GetInitGraph();
 }
 DfGraphPtr GetSaveCheckpointGraph(const DfGraphConvertorPtr &converter) {
+  MS_LOG(WARNING) << "iiiiiiiiiiiiii About to GetSaveCheckpointGraph";
   MS_EXCEPTION_IF_NULL(converter);
   return converter->GetSaveCheckpointGraph();
 }

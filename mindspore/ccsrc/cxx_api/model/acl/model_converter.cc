@@ -113,7 +113,7 @@ transform::DfGraphPtr ModelConverter::ConvertFuncGraphToAIR(const FuncGraphPtr &
     (void)transform::AddGraph(init_graph, transform::GetInitGraph(converter));
   }
   (void)transform::AddGraph(BROADCAST_GRAPH_NAME, transform::GetBroadcastGraph(converter));
-
+  MS_LOG(WARNING) << "iiiiiiiiiiiAbout Save ckpt "<<checkpoint_name<<", GetSaveCheckpointGraph";
   transform::Status ret = transform::AddGraph(checkpoint_name, transform::GetSaveCheckpointGraph(converter));
   if (ret == transform::Status::SUCCESS) {
     transform::SetAnfGraph(checkpoint_name, anf_graph);

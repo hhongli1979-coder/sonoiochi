@@ -619,6 +619,7 @@ DfGraphConvertor &DfGraphConvertor::InitParam(const TensorOrderMap &tensors) {
 
 #if (defined ENABLE_D)
 void DfGraphConvertor::BuildSaveCheckpointGraph() {
+  MS_LOG(WARNING) << "iiiiiiiiiiiiiiiiiiiiiiiiii BuildSaveCheckpointGraph start";
   std::vector<Operator> graph_inputs;
   ::ge::op::Save save_op("save_parms");
   int save_op_is_active = 0;
@@ -733,6 +734,7 @@ DfGraphConvertor &DfGraphConvertor::GenerateBroadcastGraph(const TensorOrderMap 
 }
 
 DfGraphConvertor &DfGraphConvertor::GenerateCheckpointGraph() {
+  MS_LOG(WARNING) << "iiiiiiiiiiiiiiiiiiiiiiiiii GenerateCheckpointGraph start";
   if (error_ != SUCCESS) {
     MS_LOG(ERROR) << "Generate checkpoint graph failed, found error code " << error_ << ".";
     return *this;
@@ -750,6 +752,7 @@ DfGraphConvertor &DfGraphConvertor::GenerateCheckpointGraph() {
     // Restoring from checkpoint file is done by pyfront, not in graph now.
   }
 #endif
+  MS_LOG(WARNING) << "iiiiiiiiiiiiiiiiiiiiiiiiii GenerateCheckpointGraph end";
   return *this;
 }
 
