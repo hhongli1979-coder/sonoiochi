@@ -28,9 +28,281 @@
 using mindspore::profiler::ascend::AscendProfiler;
 #endif
 
+#include "pybind_api/gil_scoped_long_running.h"
+
 namespace mindspore {
 namespace device {
 namespace ascend {
+namespace {
+constexpr auto kMindsporeDumpConfig = "MINDSPORE_DUMP_CONFIG";
+constexpr auto kOpDebugConfigFile = "ge_op_debug_config.ini";
+constexpr char kGeDumpMode[3][7] = {"all", "input", "output"};
+const std::set<std::string> kAscend910BVersions = {"Ascend910B1", "Ascend910B2", "Ascend910B3", "Ascend910B4"};
+
+bool IsGeTrain() {
+  auto env_ge = common::GetEnv("MS_ENABLE_GE");
+  auto env_training = common::GetEnv("MS_GE_TRAIN");
+  if (env_ge == "1" && env_training == "1") {
+    return true;
+  }
+  return false;
+}
+
+void SetDisableReuseMemoryFlag(std::map<std::string, std::string> *ge_options) const {
+  MS_EXCEPTION_IF_NULL(ge_options);
+  auto env_disable_reuse_memory = common::GetEnv("DISABLE_REUSE_MEMORY");
+  if (!env_disable_reuse_memory.empty()) {
+    (*ge_options)["ge.exec.disableReuseMemory"] = env_disable_reuse_memory;
+  } else {
+    (*ge_options)["ge.exec.disableReuseMemory"] = "0";
+    MS_LOG(WARNING) << "DISABLE_REUSE_MEMORY is not set in ENV. Now set to default value 0";
+  }
+}
+
+// ge.exec.allow_hf32 default value is "10"(enable Conv, disable Matmul) set by CANN
+void SetAscendHF32Config(const std::shared_ptr<MsContext> &ms_context_ptr,
+                         std::map<std::string, std::string> *ge_options) {
+  std::string allow_matmul_hf32 = ms_context_ptr->get_param<std::string>(MS_CTX_MATMUL_ALLOW_HF32);
+  std::string allow_conv_hf32 = ms_context_ptr->get_param<std::string>(MS_CTX_CONV_ALLOW_HF32);
+  if (allow_matmul_hf32.empty() && allow_conv_hf32.empty()) {
+    MS_LOG(INFO) << "The default value of allow_matmul_hf32 and allow_conv_hf32 are set by CANN.";
+  } else if (allow_matmul_hf32.empty() && !allow_conv_hf32.empty()) {
+    (*ge_options)["ge.exec.allow_hf32"] = allow_conv_hf32 + std::string("0");
+  } else if (!allow_matmul_hf32.empty() && allow_conv_hf32.empty()) {
+    (*ge_options)["ge.exec.allow_hf32"] = std::string("1") + allow_matmul_hf32;
+  } else {
+    (*ge_options)["ge.exec.allow_hf32"] = allow_conv_hf32 + allow_matmul_hf32;
+  }
+
+  MS_LOG(INFO) << "allow_matmul_hf32: " << allow_matmul_hf32 << ", allow_conv_hf32: " << allow_conv_hf32;
+}
+
+void SetAscendConfig(const std::shared_ptr<MsContext> &ms_context_ptr,
+                     std::map<std::string, std::string> *ge_options) const {
+  MS_EXCEPTION_IF_NULL(ms_context_ptr);
+  MS_EXCEPTION_IF_NULL(ge_options);
+  if (ms_context_ptr->get_param<std::string>(MS_CTX_PRECISION_MODE) != "") {
+    (*ge_options)["ge.exec.precision_mode"] = ms_context_ptr->get_param<std::string>(MS_CTX_PRECISION_MODE);
+    MS_LOG(INFO) << "Set precision_mode " << ms_context_ptr->get_param<std::string>(MS_CTX_PRECISION_MODE) << ".";
+  } else if (IsGeTrain()) {
+    auto soc_version = device::ascend::GetSocVersion();
+    if (kAscend910BVersions.count(soc_version) != 0) {
+      MS_LOG(INFO) << "The default value of precision_mode is set by CANN. soc_version is " << soc_version;
+    } else {
+      (*ge_options)["ge.exec.precision_mode"] = "allow_fp32_to_fp16";
+      MS_LOG(INFO) << "Set precision_mode allow_fp32_to_fp16. soc_version is " << soc_version;
+    }
+  } else {
+    (*ge_options)["ge.exec.precision_mode"] = "force_fp16";
+  }
+
+  (*ge_options)["ge.topoSortingMode"] = "0";
+  (*ge_options)["ge.exec.memoryOptimizationPolicy"] = "MemoryPriority";
+  MS_LOG(INFO) << "Set GE topo mode to memory-priority.";
+
+  auto ge_use_static_memory = common::GetEnv("GE_USE_STATIC_MEMORY");
+  if (ge_use_static_memory.empty()) {
+    (*ge_options)["ge.exec.staticMemoryPolicy"] = "2";
+    MS_LOG(INFO) << "Set staticMemoryPolicy to default mode.";
+  }
+
+  if (ms_context_ptr->get_param<std::string>(MS_CTX_ENABLE_JIT_COMPILE) != "") {
+    (*ge_options)["ge.jit_compile"] = ms_context_ptr->get_param<std::string>(MS_CTX_ENABLE_JIT_COMPILE);
+    MS_LOG(INFO) << "Set jit_compile " << ms_context_ptr->get_param<std::string>(MS_CTX_ENABLE_JIT_COMPILE) << ".";
+  } else {
+    (*ge_options)["ge.jit_compile"] = "2";
+    MS_LOG(INFO) << "The default value of jit_compile is set to 2.";
+  }
+
+  SetAscendHF32Config(ms_context_ptr, ge_options);
+
+  if (ms_context_ptr->get_param<std::string>(MS_CTX_OP_PRECISION_MODE) != "") {
+    (*ge_options)["ge.exec.op_precision_mode"] = ms_context_ptr->get_param<std::string>(MS_CTX_OP_PRECISION_MODE);
+    MS_LOG(INFO) << "Set op_precision_mode " << ms_context_ptr->get_param<std::string>(MS_CTX_OP_PRECISION_MODE) << ".";
+  }
+}
+
+void UseOpDebugConfig(std::map<std::string, std::string> *ge_options) {
+  auto op_debug_config = common::GetEnv("MS_COMPILER_OP_DEBUG_CONFIG");
+  if (!op_debug_config.empty()) {
+    auto config_path = kernel::tbe::TbeUtils::GetOpDebugPath();
+    DIR *dir = opendir(config_path.c_str());
+    if (dir == nullptr) {
+      auto ret = mkdir(config_path.c_str(), S_IRWXG | S_IRWXU);
+      if (ret != 0) {
+        MS_LOG(INFO) << "kernel dir: " << config_path << "not exist";
+        return;
+      }
+    }
+    auto ge_op_debug_config_file = config_path + kOpDebugConfigFile;
+    if (ge_op_debug_config_file.size() > PATH_MAX) {
+      MS_LOG(WARNING) << "File path length should be smaller than " << PATH_MAX << ", but got "
+                      << ge_op_debug_config_file;
+      return;
+    }
+    (*ge_options)["op_debug_config"] = ge_op_debug_config_file;
+    std::string ge_op_debug_config = "op_debug_config = " + op_debug_config;
+    std::ofstream file_write;
+    file_write.open(ge_op_debug_config_file, std::ios::out | std::ios::trunc);
+    if (!file_write.is_open()) {
+      MS_LOG(WARNING) << "Create ge op debug config file failed. [" << ge_op_debug_config_file << "]";
+      return;
+    }
+    file_write << ge_op_debug_config << std::endl;
+    file_write.close();
+    MS_LOG(INFO) << "Use MS_COMPILER_OP_DEBUG_CONFIG:" << ge_op_debug_config;
+  }
+}
+
+void GetGeOptions(const std::shared_ptr<MsContext> &ms_context_ptr, std::map<std::string, std::string> *ge_options) {
+  MS_EXCEPTION_IF_NULL(ms_context_ptr);
+  MS_EXCEPTION_IF_NULL(ge_options);
+
+  (*ge_options)["device_id"] = "0";
+
+  (*ge_options)["ge.exec.formatMode"] = "0";
+  if (common::GetEnv("MS_ENABLE_FORMAT_MODE") == "1") {
+    (*ge_options)["ge.exec.formatMode"] = "1";
+  }
+  // set up dump options
+  auto dump_env = common::GetEnv(kMindsporeDumpConfig);
+  if (!dump_env.empty()) {
+    auto &dump_parser = DumpJsonParser::GetInstance();
+    dump_parser.Parse();
+    (*ge_options)["ge.exec.enableDump"] = std::to_string(static_cast<int>(dump_parser.async_dump_enabled()));
+    (*ge_options)["ge.exec.dumpPath"] = dump_parser.path();
+    // Parse() make sure that input_output is less than 3.
+    (*ge_options)["ge.exec.dumpMode"] = kGeDumpMode[dump_parser.input_output()];
+    // DumpStep is set to "all" by default
+    if (dump_parser.iteration_string() != "all") {
+      (*ge_options)["ge.exec.dumpStep"] = dump_parser.iteration_string();
+    }
+    if (dump_parser.dump_mode() == 1) {
+      (*ge_options)["ge.exec.dumpLayer"] = dump_parser.dump_layer();
+      MS_LOG(INFO) << "Set dumplayer to: " << (*ge_options)["ge.exec.dumpLayer"];
+    }
+    MS_LOG(INFO) << "The enable dump state is " << (*ge_options)["ge.exec.enableDump"] << ", save dump path is "
+                 << (*ge_options)["ge.exec.dumpPath"] << ", dump mode is " << kGeDumpMode[dump_parser.input_output()]
+                 << ", dump step is " << dump_parser.iteration_string() << ".";
+  }
+  auto profiler_manager = profiler::ProfilerManager::GetInstance();
+  MS_EXCEPTION_IF_NULL(profiler_manager);
+  (*ge_options)["ge.exec.profilingMode"] = std::to_string(static_cast<int>(profiler_manager->GetProfilingEnableFlag()));
+  if (profiler_manager->GetProfilingEnableFlag()) {
+    (*ge_options)["ge.exec.profilingOptions"] = profiler_manager->GetProfilingOptions();
+  }
+
+  (*ge_options)["rank_table_file"] = "";
+  auto env_ddk_version = common::GetEnv("DDK_VERSION");
+  if (!env_ddk_version.empty()) {
+    (*ge_options)["ge.DDK_version"] = env_ddk_version;
+  } else {
+    (*ge_options)["ge.DDK_version"] = "1.60.T17.B830";
+  }
+  (*ge_options)["graphType"] = "1";
+
+  if (IsGeTrain()) {
+    (*ge_options)["ge.graphRunMode"] = "1";
+  } else {
+    (*ge_options)["ge.graphRunMode"] = "0";
+  }
+
+  SetDisableReuseMemoryFlag(ge_options);
+  // SetHcclOptions(ms_context_ptr, ge_options);
+
+  auto env_job_id = common::GetEnv("JOB_ID");
+  if (!env_job_id.empty()) {
+    (*ge_options)["ge.exec.jobId"] = env_job_id;
+  } else {
+    (*ge_options)["ge.exec.jobId"] = "0";
+    MS_LOG(WARNING) << "JOB_ID is not set in ENV. Now set to default value 0";
+  }
+
+  auto env_fe_flag = common::GetEnv("FE_FLAG");
+  if (!env_fe_flag.empty()) {
+    (*ge_options)["ge.feFlag"] = env_fe_flag;
+    MS_LOG(INFO) << "Use FE, make sure fe lib is set in OPTION_EXEC_EXTERN_PLUGIN_PATH.";
+  }
+
+  auto env_aicpu_flag = common::GetEnv("AICPU_FLAG");
+  if (!env_aicpu_flag.empty()) {
+    (*ge_options)["ge.aicpuFlag"] = env_aicpu_flag;
+    MS_LOG(INFO) << "Use AICPU, make sure aicpu lib is set in OPTION_EXEC_EXTERN_PLUGIN_PATH.";
+  }
+
+  auto env_compiler_cache_dir = Common::GetAndCreateCompilerCacheDir();
+  if (!env_compiler_cache_dir.empty()) {
+    (*ge_options)["ge.graph_compiler_cache_dir"] = env_compiler_cache_dir;
+    MS_LOG(INFO) << "Use MS front compile cache path, GE graph compile cache path:" << env_compiler_cache_dir;
+  }
+
+  auto env_op_precision = common::GetEnv("MS_GE_OP_PRECISION");
+  if (!env_op_precision.empty()) {
+    (*ge_options)["ge.exec.op_precision_mode"] = env_op_precision;
+    MS_LOG(INFO) << "Use MS_GE_OP_PRECISION, op precision mode path:" << env_op_precision;
+  }
+
+  auto proto_lib_path = common::GetEnv("OPTION_PROTO_LIB_PATH");
+  if (!proto_lib_path.empty()) {
+    char real_path[PATH_MAX] = {0};
+    if (realpath(proto_lib_path.c_str(), real_path)) {
+      proto_lib_path = real_path;
+      (*ge_options)["ge.opsProtoLibPath"] = proto_lib_path;
+    }
+  } else {
+    MS_LOG(WARNING) << "Set proto lib path failed!";
+  }
+
+  SetAscendConfig(ms_context_ptr, ge_options);
+
+  auto op_debug_level = common::GetEnv("MS_COMPILER_OP_LEVEL");
+  if (!op_debug_level.empty()) {
+    (*ge_options)["ge.opDebugLevel"] = op_debug_level;
+    MS_LOG(INFO) << "Use MS_COMPILER_OP_LEVEL, op debug level:" << op_debug_level;
+  }
+
+  // Disable the global variable acc, only enable it while adding training graph in pipeline
+  (*ge_options)["ge.exec.variable_acc"] = "0";
+
+  // ge heterogeneous mode
+  if (ms_context_ptr->get_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS)) {
+    (*ge_options)["ge.socVersion"] = "Ascend310P3";
+  }
+
+  // enable overflow detection
+  (*ge_options)["ge.exec.overflow"] = "1";
+
+  UseOpDebugConfig(ge_options);
+}
+
+void InitGe(const std::shared_ptr<MsContext> &inst_context) {
+  MS_EXCEPTION_IF_NULL(inst_context);
+
+  if (inst_context->get_param<bool>(MS_CTX_IS_PYNATIVE_GE_INIT)) {
+    return;
+  }
+
+  if (static_cast<bool>(inst_context->get_param<uint32_t>(MS_CTX_GE_REF))) {
+    inst_context->increase_param<uint32_t>(MS_CTX_GE_REF);
+    return;
+  }
+
+  (void)setenv("GE_TRAIN", IsGeTrain() ? "1" : "0", 1);
+  std::map<std::string, std::string> ge_options;
+  GetGeOptions(inst_context, &ge_options);
+  {
+    // Release GIL before calling into (potentially long-running) C++ code
+    GilReleaseWithCheck gil_release;
+    if (::ge::GEInitialize(ge_options) != ::ge::GRAPH_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Initialize GE failed!";
+    }
+  }
+  inst_context->increase_param<uint32_t>(MS_CTX_GE_REF);
+  MS_LOG(INFO) << "Init ge successful, ge reference = " << inst_context->get_param<uint32_t>(MS_CTX_GE_REF) << ".";
+  return;
+}
+}  // namespace
+
 void AscendDeviceContext::Initialize() {
   std::lock_guard<std::mutex> lock(init_mutex_);
   if (initialized_) {
@@ -80,6 +352,7 @@ void AscendDeviceContext::Initialize() {
   MS_EXCEPTION_IF_NULL(ascend_graph_executor);
   ascend_graph_executor->Initialize();
   initialized_ = true;
+  InitGe(ms_context);
   MS_LOG(INFO) << "Initialize success.";
 }
 
