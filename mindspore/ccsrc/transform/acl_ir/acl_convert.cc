@@ -234,10 +234,10 @@ void AttrHelper<ConvertType>::GetValueSequenceDataTypeAndShape(const ValuePtrLis
   }
 }
 
-void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, const std::map<uint32_t, tensor::TensorPtr> &host_inputs,
+void AclConverter::ConvertToAclInput(const std::string &prim_name, const PrimitivePtr &prim,
+                                     const std::map<uint32_t, tensor::TensorPtr> &host_inputs,
                                      const std::vector<AddressPtr> &inputs,
                                      const std::vector<TensorParams> &input_params) {
-  auto &prim_name = prim->name();
   auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
   auto flags = info->GetInputMappingFlags();
   if ((flags & GeTensorInfo::kEmptyParam) != 0) {
@@ -246,14 +246,14 @@ void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, const std::map<ui
 
   // NOTE: Key of `input_params` is input index of mindspore operator prototype in MS->GE op adapter
   // this lambda function is used to process operator not containing dynamic input
-  auto get_input_param = [&inputs, &host_inputs, &prim](
+  auto get_input_param = [&inputs, &host_inputs, &prim_name](
                            size_t ms_proto_idx, size_t ms_real_idx) -> std::pair<AddressPtr, tensor::TensorPtr> {
     auto iter = host_inputs.find(ms_proto_idx);
     if (iter != host_inputs.end()) {
       return {nullptr, iter->second};
     }
     if (ms_real_idx >= inputs.size()) {
-      MS_LOG(EXCEPTION) << "Failed to find input " << ms_proto_idx << " for " << prim->name();
+      MS_LOG(EXCEPTION) << "Failed to find input " << ms_proto_idx << " for " << prim_name;
     }
     return {inputs[ms_real_idx], nullptr};
   };
@@ -261,10 +261,11 @@ void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, const std::map<ui
   // NOTE: num of real inputs params may less than `info->GetNumInputsOfMsOpProto()`, e.g. Conv2D without bias
   size_t num_real_inputs = inputs.size();
   size_t ms_real_idx = 0;
+  const auto prim_attr = (prim != nullptr ? prim->attrs() : mindspore::HashMap<std::string, ValuePtr>());
   for (size_t ms_idx = 0; ms_idx < info->GetNumInputsOfMsOpProto(); ++ms_idx) {
     // skip attribute convert input
     auto attr_iter = info->attr_input_map().find(ms_idx);
-    if ((attr_iter != info->attr_input_map().end()) && (prim->attrs().count(attr_iter->second) > 0)) {
+    if ((attr_iter != info->attr_input_map().end()) && (prim_attr.count(attr_iter->second) > 0)) {
       MS_LOG(DEBUG) << "Skip input " << ms_idx << " converted from attribute " << attr_iter->second;
       continue;
     }

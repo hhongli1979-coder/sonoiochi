@@ -825,6 +825,13 @@ class MS_CORE_API Tensor : public MetaTensor {
     address_future_ = address_future;
   }
 
+  /// \brief Get tensor future.
+  ///
+  /// \return The future to get device address.
+  const std::shared_ptr<FutureBase<DeviceSync>> address_future() const {
+    return address_future_;
+  }
+
   /// \brief Set tensor quant param.
   ///
   /// \param[in] quant_param The tensor quant param.

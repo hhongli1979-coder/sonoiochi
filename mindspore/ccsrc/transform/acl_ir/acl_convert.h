@@ -61,7 +61,8 @@ class AclConverter {
  public:
   void ConvertToAclOpType(const std::string &prim_name);
   void ResizeAclOpInputs(const PrimitivePtr &prim);
-  void ConvertToAclInput(const PrimitivePtr &prim, const std::map<uint32_t, tensor::TensorPtr> &host_inputs,
+  void ConvertToAclInput(const std::string &prim_name, const PrimitivePtr &prim,
+                         const std::map<uint32_t, tensor::TensorPtr> &host_inputs,
                          const std::vector<AddressPtr> &inputs, const std::vector<TensorParams> &input_params);
   void ConvertToAclOutput(const std::string &kernel_name, const std::vector<AddressPtr> &outputs,
                           const std::vector<TensorParams> &output_params);

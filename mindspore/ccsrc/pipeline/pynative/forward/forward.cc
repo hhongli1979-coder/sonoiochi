@@ -382,9 +382,36 @@ void ForwardExecutor::DispatchBackendTask(const FrontendOpRunInfoPtr &op_run_inf
   backend_queue_->Push(backend_task);
 }
 
-void ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info, const TensorStorageInfoPtr &storage_info) {
-  CreateInputAddressForViewOp(op_run_info);
-  PrepareViewOpOutputs(op_run_info, storage_info);
+void ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info, const StridesCalcFunc &strides_calc_func) {
+  op_run_info->is_view_oper = true;
+  InferOutputAbstract(op_run_info);
+
+  CheckIfNeedSyncForHeterogeneous(op_run_info->base_op_run_info.device_target);
+  const auto &top_cell = op_run_info->requires_grad ? grad()->top_cell() : nullptr;
+  for (size_t index = 0; index < op_run_info->input_size; ++index) {
+    const ValuePtr &input_object = op_run_info->op_grad_info->input_value[index];
+    PyNativeAlgo::DataConvert::ConvertValueToTensor(op_run_info, input_object, index, top_cell);
+  }
+
+  if (op_run_info->base_op_run_info.input_tensor.empty()) {
+    MS_LOG(EXCEPTION) << "input_tensor is nullptr";
+  }
+
+  auto view_input_tensor = op_run_info->base_op_run_info.input_tensor[0];
+  auto storage_info = strides_calc_func(op_run_info->op_grad_info->op_prim, op_run_info->op_grad_info->input_value);
+  MS_EXCEPTION_IF_NULL(storage_info);
+
+  // Generate output abs by storage_info.
+  op_run_info->base_op_run_info.abstract =
+    abstract::MakeAbstractTensor(std::make_shared<abstract::Shape>(storage_info->shape), view_input_tensor->Dtype());
+
+  storage_info->device_name = op_run_info->base_op_run_info.device_target;
+  auto ms_context = MsContext::GetInstance();
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  storage_info->device_id = device_id;
+
+  CreateInputAddressForViewOp(op_run_info, view_input_tensor);
+  PrepareViewOpOutputs(op_run_info, view_input_tensor, storage_info);
   if (EnablePipeline(op_run_info->base_op_run_info.op_name)) {
     DispatchOpGradTask(op_run_info);
   } else {
@@ -402,8 +429,11 @@ void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
   SetCastForInputs(op_run_info);
 
   auto strides_calc_fun =
-    ViewStridesCalcFactory::GetInstance().GetStridesCalcFun(op_run_info->base_op_run_info.op_name);
-  op_run_info->is_view_oper = strides_calc_fun.has_value();
+    ViewStridesCalcFactory::GetInstance().GetStridesCalcFunc(op_run_info->base_op_run_info.op_name);
+  if (strides_calc_fun.has_value()) {
+    ProcessViewOp(op_run_info, strides_calc_fun.value());
+    return;
+  }
 
   // Infer output abstract
   InferOutputAbstract(op_run_info);
@@ -421,18 +451,6 @@ void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
   }
 
   PrepareOpInputs(op_run_info);
-  if (op_run_info->is_view_oper) {
-    const auto &func = strides_calc_fun.value();
-    auto storage_info = func(op_run_info->op_grad_info->op_prim, op_run_info->op_grad_info->input_value);
-    MS_EXCEPTION_IF_NULL(storage_info);
-
-    storage_info->device_name = op_run_info->base_op_run_info.device_target;
-    auto ms_context = MsContext::GetInstance();
-    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    storage_info->device_id = device_id;
-    ProcessViewOp(op_run_info, storage_info);
-    return;
-  }
 
   if (!op_run_info->base_op_run_info.has_dynamic_output && EnablePipeline(op_run_info->base_op_run_info.op_name)) {
     PrepareOpOutputs(op_run_info);
@@ -777,19 +795,15 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info,
   return RunOpInMsInner(op_run_info, backend_op_run_info);
 }
 
-void ForwardExecutor::CreateInputAddressForViewOp(const FrontendOpRunInfoPtr &op_run_info) {
+void ForwardExecutor::CreateInputAddressForViewOp(const FrontendOpRunInfoPtr &op_run_info,
+                                                  const tensor::TensorPtr &input_tensor) {
   if (!op_run_info->is_view_oper) {
     return;
   }
 
-  if (op_run_info->base_op_run_info.input_tensor.empty()) {
-    MS_LOG(EXCEPTION) << "input_tensor is nullptr";
-  }
+  MS_EXCEPTION_IF_NULL(input_tensor);
 
-  auto view_tensor = op_run_info->base_op_run_info.input_tensor[0];
-  MS_EXCEPTION_IF_NULL(view_tensor);
-
-  if (view_tensor->device_address() != nullptr) {
+  if (input_tensor->address_future() != nullptr || input_tensor->device_address() != nullptr) {
     return;
   }
   auto ms_context = MsContext::GetInstance();
@@ -799,15 +813,16 @@ void ForwardExecutor::CreateInputAddressForViewOp(const FrontendOpRunInfoPtr &op
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
 
-  auto address_size = GetTypeByte(TypeIdToType(view_tensor->data_type())) * SizeOf(view_tensor->shape());
+  auto address_size = GetTypeByte(TypeIdToType(input_tensor->data_type())) * SizeOf(input_tensor->shape());
+  // 用device_future,异步创建
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
-    nullptr, address_size, kOpFormat_DEFAULT, view_tensor->data_type(), view_tensor->shape());
-  view_tensor->set_device_address(device_address);
+    nullptr, address_size, kOpFormat_DEFAULT, input_tensor->data_type(), input_tensor->shape());
+  input_tensor->set_device_address(device_address);
 
   if (EnablePipeline(op_run_info->base_op_run_info.op_name)) {
     DispatchAllocateMemTask(op_run_info, device_context);
   } else {
-    AllocateMemForViewImpl(view_tensor, device_address, device_context);
+    AllocateMemForViewImpl(input_tensor, device_address, device_context);
   }
 }
 
@@ -880,7 +895,9 @@ void ForwardExecutor::RefreshTensorContiguous(const tensor::Tensor *tensor) {
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
 
+  // TODO 第二个线程中用device_future,异步创建
   auto address_size = GetTypeByte(TypeIdToType(tensor->data_type())) * SizeOf(tensor->shape());
+  // TODO Ascend根据输入的format，推导出output的format
   auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(
     nullptr, address_size, kOpFormat_DEFAULT, tensor->data_type(), tensor->shape());
   tensor->set_device_address(new_device_address);
@@ -939,32 +956,32 @@ void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
 }
 
 void ForwardExecutor::PrepareViewOpOutputs(const FrontendOpRunInfoPtr &op_run_info,
+                                           const tensor::TensorPtr &input_tensor,
                                            const TensorStorageInfoPtr &storage_info) {
-  if (op_run_info->base_op_run_info.input_tensor.empty()) {
-    MS_LOG(EXCEPTION) << "input_tensor is nullptr";
-  }
-
-  auto view_tensor = op_run_info->base_op_run_info.input_tensor[0];
-  MS_EXCEPTION_IF_NULL(view_tensor);
-  auto input_address = view_tensor->device_address();
-  CreateViewOutputTensor(op_run_info->base_op_run_info.abstract, &op_run_info->output_tensors, input_address,
+  MS_EXCEPTION_IF_NULL(input_tensor);
+  CreateViewOutputTensor(op_run_info->base_op_run_info.abstract, &op_run_info->output_tensors, input_tensor,
                          storage_info);
   TransformOutputValues(op_run_info);
 }
 
 void ForwardExecutor::CreateViewOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs,
-                                             const DeviceSyncPtr &input_address,
+                                             const tensor::TensorPtr &input_tensor,
                                              const TensorStorageInfoPtr &storage_info) {
-  auto create_tensor = [&outputs, input_address, storage_info, this](const TypePtr &type,
-                                                                     const ShapeVector &shape_vector) {
+  auto create_tensor = [&outputs, input_tensor, storage_info, this](const TypePtr &type,
+                                                                    const ShapeVector &shape_vector) {
     auto output_tensor = std::make_shared<tensor::Tensor>(type->type_id(), shape_vector);
     output_tensor->set_storage_info(storage_info);
     output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
     output_tensor->set_contiguous_callback([this](const tensor::Tensor *tensor) {
-      // TODO下发一个AsStrided算子
+      // 异步设置，会不会有多线程问题
       RefreshTensorContiguous(tensor);
     });
-    output_tensor->set_device_address(input_address);
+
+    if (input_tensor->address_future() != nullptr) {
+      output_tensor->set_address_future(input_tensor->address_future());
+    } else {
+      output_tensor->set_device_address(input_tensor->device_address());
+    }
     outputs->emplace_back(output_tensor);
     MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString();
   };

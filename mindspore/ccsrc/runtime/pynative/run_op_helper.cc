@@ -559,9 +559,7 @@ kernel::AddressPtrList MallocOutputMemoryForDeviceAddress(
   for (auto &device_address : device_addressess) {
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_address->GetPtr() == nullptr) {
-      if (alloc_output_device_address != nullptr) {
-        alloc_output_device_address->emplace_back(device_address);
-      }
+      alloc_output_device_address->emplace_back(device_address);
       if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
         MS_LOG(EXCEPTION) << "Allocate device memory failed!";
       }
@@ -1041,20 +1039,21 @@ void RunSingleOpDynamic(const session::BackendOpRunInfoPtr &op_run_info, const O
 
 void RunContiguousAddr(const DeviceContext *device_context, const device::DeviceAddressPtr &input_address,
                        const TensorStorageInfoPtr &input_storage_info, const device::DeviceAddressPtr &output_address) {
-  MS_EXCEPTION_IF_NULL(device_context);
-  MS_EXCEPTION_IF_NULL(input_address);
-  MS_EXCEPTION_IF_NULL(output_address);
-  MS_EXCEPTION_IF_NULL(input_storage_info);
-
-  // Malloc input tensor memory
-  auto inputs = MallocInputMemoryForDeviceAddress({input_address}, device_context);
-
-  // Malloc output tensor memory
-  auto outputs = MallocOutputMemoryForDeviceAddress({output_address}, device_context, nullptr);
-
-  if (!device_context->GetKernelExecutor(false)->InputContiguous(input_address->type_id(), inputs[0],
-                                                                 input_storage_info, outputs[0])) {
+  if (!device_context->GetKernelExecutor(false)->InputContiguous(input_address, input_storage_info, output_address)) {
     MS_LOG(EXCEPTION) << "InputContiguous failed";
   }
+  // MS_EXCEPTION_IF_NULL(device_context);
+  // MS_EXCEPTION_IF_NULL(input_address);
+  // MS_EXCEPTION_IF_NULL(output_address);
+  // MS_EXCEPTION_IF_NULL(input_storage_info);
+
+  // if (device_context->GetDeviceType() == kCPU || device_context->GetDeviceType() == kGPU) {
+  //   // Malloc input tensor memory
+  //   auto inputs = MallocInputMemoryForDeviceAddress({input_address}, device_context);
+
+  //   // Malloc output tensor memory
+  //   auto outputs = MallocOutputMemoryForDeviceAddress({output_address}, device_context, nullptr);
+
+  // }
 }
 }  // namespace mindspore::runtime

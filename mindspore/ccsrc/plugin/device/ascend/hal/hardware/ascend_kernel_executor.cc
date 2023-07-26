@@ -189,15 +189,126 @@ void AscendKernelExecutor::LaunchDeviceLibrary() const {
   MS_LOG(INFO) << "Status record: end launch device library.";
 }
 
-bool AscendKernelExecutor::InputContiguous(TypeId type_id, const AddressPtr &inputs,
-                                           const TensorStorageInfoPtr &input_storage_infos,
-                                           const AddressPtr &outputs) const {
+/*
+copy_d2d_baseformat {
+  if (不连续) {
+    if (dst.nbyte()<32) {
+      ViewCopy接口
+    } else {
+      调用AsStrided
+    }
+  }
+  if(连续) {
+    if (numel一样) {
+      LaunchAsyncCopy
+    } else {
+      ViewCopy接口
+    }
+  }
+}
+
+copy_ {
+  if (!IsBaseFormat()) {
+    // Identity算子
+    npu_format_cast()
+  }
+  // copy_d2d_baseformat
+  copy_d2d_baseformat
+}
+
+*/
+
+kernel::AddressPtr MallocMemoryForDeviceAddress(const device::DeviceAddressPtr &device_address,
+                                                const device::DeviceContext *device_context) {
+  if (!device_address) {
+    return std::make_shared<kernel::Address>();
+  }
+  if (device_address->GetPtr() == nullptr) {
+    if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+      MS_LOG(EXCEPTION) << "Allocate device memory failed!";
+    }
+  }
+
+  return std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize());
+}
+
+bool AsStridedFunc(const DeviceAddressPtr &input_address, const TensorStorageInfoPtr &input_storage_info,
+                   const DeviceAddressPtr &output_address, void *stream_ptr) {
+  MS_EXCEPTION_IF_NULL(input_storage_info);
+
+  auto input = MallocMemoryForDeviceAddress(input_address, device_context_);
+  auto output = MallocMemoryForDeviceAddress(output_address, device_context_);
+
+  auto prim = std::make_shared<Primitive>("AsStrided");
+  prim->set_attr["size"] = MakeValue(input_storage_info->shape);
+  prim->set_attr["stride"] = MakeValue(input_storage_info->strides);
+  prim->set_attr["storage_offset"] = MakeValue(input_storage_info->storage_offset);
+
+  auto input_device_formats = {input_address->format(), kOpFormat_DEFAULT, kOpFormat_DEFAULT, kOpFormat_DEFAULT};
+  auto output_device_formats = {output_address->format()};
+  // 要设置int32么
+  auto input_device_types = {input_address->type_id(), kNumberTypeInt64, kNumberTypeInt64, kNumberTypeInt64};
+  auto output_device_types = {output_address->type_id()};
+  AclKernelModPtr as_strided_kernel = std::make_shared<AclKernelMod>();
+  as_strided_kernel->SetPrimitive(prim);
+  as_strided_kernel->SetDeviceInfo(input_device_formats, output_device_formats, input_device_types,
+                                   output_device_types);
+  as_strided_kernel->PackageInput(0, input_address->format(), input_storage_info->ori_shape);
+  as_strided_kernel->PackageInput(1, kOpFormat_DEFAULT, {input_storage_info->shape.size()});
+  as_strided_kernel->PackageInput(2, kOpFormat_DEFAULT, {input_storage_info->strides.size()});
+  as_strided_kernel->PackageInput(3, kOpFormat_DEFAULT, {1});
+  as_strided_kernel->PackageOutput(0, output_address->format(), input_storage_info->shape);
+
+  MS_LOG(DEBUG) << "Begin launch kernel: " << prim->name();
+  as_strided_kernel->Launch({input}, std::vector<AddressPtr>{}, {output}, stream_ptr);
+  MS_LOG(DEBUG) << "End launch kernel: " << prim->name();
+  if (!ret) {
+    MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << prim->name();
+    return false;
+  }
+}
+
+bool AscendKernelExecutor::InputContiguous(const DeviceAddressPtr &input_address,
+                                           const TensorStorageInfoPtr &input_storage_info,
+                                           const DeviceAddressPtr &output_address) const {
+  // MS_EXCEPTION_IF_NULL(input_address);
+  // MS_EXCEPTION_IF_NULL(input_storage_info);
+  // MS_EXCEPTION_IF_NULL(output_address);
+
   // TODO 能用默认的么
   auto stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
-
-  // ACL实现
-
+  if (input_storage_info->is_contiguous) {
+    AsStridedFunc(input_address, input_storage_info, output_address, stream);
+  } else {
+    MS_EXCEPTION << "not impl yet";
+  }
   return false;
+  /*
+    if (input_storage_info->is_contiguous) {
+      copy_
+      return;
+    }
+      if (strides/shape是否变了) {
+        if (元素个数一样 && 非baseformat) {
+          npu_format_cast
+          RefreshFormat
+        } else {
+          copy_
+          RefreshFormat
+        }
+        return;
+      }
+
+    if (IsPadding() && offset > 0) {
+      copy()
+      RefreshFormat
+    }
+
+    if(offset > 0) {
+      LaunchAsyncCopy;
+    }
+    return false;
+    */
 }
 
 void AscendKernelExecutor::SetAtomicCleanToNodes(const KernelGraphPtr &graph,

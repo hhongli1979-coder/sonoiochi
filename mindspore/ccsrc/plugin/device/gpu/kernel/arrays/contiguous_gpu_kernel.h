@@ -23,7 +23,8 @@ namespace mindspore {
 namespace kernel {
 class ContiguousGpuKernel {
  public:
-  ContiguousGpuKernel() = default;
+  static ContiguousGpuKernel &GetInstance();
+
   ~ContiguousGpuKernel() = default;
   bool LaunchContiguous(TypeId type_id, const kernel::AddressPtr &inputs,
                         const TensorStorageInfoPtr &input_storage_info, const kernel::AddressPtr &outputs,
@@ -33,7 +34,7 @@ class ContiguousGpuKernel {
   using ContiguousFunc = std::function<bool(ContiguousGpuKernel *, const kernel::AddressPtr &,
                                             const TensorStorageInfoPtr &, const kernel::AddressPtr &, void *)>;
 
-  // const ContiguousFunc GetFunc(TypeId type_id);
+  ContiguousGpuKernel() = default;
 
   template <typename T>
   bool LaunchContiguousImpl(const kernel::AddressPtr &inputs, const TensorStorageInfoPtr &input_storage_info,

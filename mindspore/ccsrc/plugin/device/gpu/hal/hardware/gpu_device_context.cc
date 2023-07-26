@@ -89,6 +89,7 @@ std::string GetCurrentDir() {
   return "";
 #endif
 }
+
 }  // namespace
 using KernelGraph = mindspore::session::KernelGraph;
 
@@ -868,21 +869,41 @@ uint32_t GPUKernelExecutor::GetRankID() const {
   return rank_id;
 }
 
-bool GPUKernelExecutor::InputContiguous(TypeId type_id, const AddressPtr &input,
-                                        const TensorStorageInfoPtr &input_storage_infos,
-                                        const AddressPtr &output) const {
+kernel::AddressPtr MallocMemoryForDeviceAddress(const device::DeviceAddressPtr &device_address,
+                                                const device::DeviceContext *device_context) {
+  if (!device_address) {
+    return std::make_shared<kernel::Address>();
+  }
+  if (device_address->GetPtr() == nullptr) {
+    if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+      MS_LOG(EXCEPTION) << "Allocate device memory failed!";
+    }
+  }
+
+  return std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize());
+}
+
+bool GPUKernelExecutor::InputContiguous(const DeviceAddressPtr &input_address,
+                                        const TensorStorageInfoPtr &input_storage_info,
+                                        const DeviceAddressPtr &output_address) const {
+  MS_EXCEPTION_IF_NULL(device_context_);
+  auto input = MallocMemoryForDeviceAddress(input_address, device_context_);
+  auto output = MallocMemoryForDeviceAddress(output_address, device_context_);
+
+  // TODO 申请地址
   auto stream = GPUDeviceManager::GetInstance().default_stream();
+  MS_EXCEPTION_IF_NULL(stream);
+
   // 需要补充PROFILER_END
   // PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
   // kernel->fullname_with_scope(), false);
   auto lock = LockLaunchKernel(stream);
-
-  kernel::ContiguousGpuKernel kernel;
-  auto ret = kernel.LaunchContiguous(type_id, input, input_storage_infos, output, stream);
+  auto ret = kernel::ContiguousGpuKernel::GetInstance().LaunchContiguous(input_address->type_id(), input,
+                                                                         input_storage_infos, output, stream);
   if (!ret) {
-    MS_LOG(EXCEPTION)<<"GpuContiguous failed";
+    MS_LOG(EXCEPTION) << "GpuContiguous failed";
   }
-  
+
   return true;
 }
 

@@ -478,9 +478,8 @@ bool CPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<A
   return ret;
 }
 
-bool CPUKernelExecutor::InputContiguous(TypeId type_id, const AddressPtr &inputs,
-                                        const TensorStorageInfoPtr &input_storage_infos,
-                                        const AddressPtr &outputs) const {
+bool CPUKernelExecutor::InputContiguous(const DeviceAddressPtr &input_address,
+                       const TensorStorageInfoPtr &input_storage_info, const DeviceAddressPtr &output_address) const {
   MS_LOG(EXCEPTION) << "Not impl";
   return false;
 }

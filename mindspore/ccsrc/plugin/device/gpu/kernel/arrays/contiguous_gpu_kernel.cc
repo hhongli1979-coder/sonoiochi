@@ -23,6 +23,11 @@
 
 namespace mindspore {
 namespace kernel {
+
+ContiguousGpuKernel &ContiguousGpuKernel::GetInstance() {
+  static ContiguousGpuKernel instance;
+  return instance;
+}
 template <typename U>
 using Complex = mindspore::utils::Complex<U>;
 
@@ -43,8 +48,8 @@ std::unordered_map<TypeId, ContiguousGpuKernel::ContiguousFunc> ContiguousGpuKer
   {kNumberTypeUInt64, &ContiguousGpuKernel::LaunchContiguousImpl<uint64_t>}};
 
 bool ContiguousGpuKernel::LaunchContiguous(TypeId type_id, const kernel::AddressPtr &input,
-                                        const TensorStorageInfoPtr &input_storage_info,
-                                        const kernel::AddressPtr &output, void *stream_ptr) {
+                                           const TensorStorageInfoPtr &input_storage_info,
+                                           const kernel::AddressPtr &output, void *stream_ptr) {
   const auto &iter = func_list_.find(type_id);
   if (iter == func_list_.end()) {
     MS_LOG(EXCEPTION) << "type_id:" << type_id << " is invaild";
@@ -55,8 +60,8 @@ bool ContiguousGpuKernel::LaunchContiguous(TypeId type_id, const kernel::Address
 
 template <typename T>
 bool ContiguousGpuKernel::LaunchContiguousImpl(const kernel::AddressPtr &input,
-                                            const TensorStorageInfoPtr &input_storage_info,
-                                            const kernel::AddressPtr &output, void *stream_ptr) {
+                                               const TensorStorageInfoPtr &input_storage_info,
+                                               const kernel::AddressPtr &output, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(input_storage_info);
   T *input_addr = GetDeviceAddress<T>({input}, 0);
   T *output_addr = GetDeviceAddress<T>({output}, 0);
@@ -76,8 +81,7 @@ bool ContiguousGpuKernel::LaunchContiguousImpl(const kernel::AddressPtr &input,
                       reinterpret_cast<cudaStream_t>(stream_ptr)),
       "cudaMemcpy output failed");
   } else {
-    CalAsStrided(input_size, input_addr, output_addr, input_storage_info,
-                 reinterpret_cast<cudaStream_t>(stream_ptr));
+    CalAsStrided(input_size, input_addr, output_addr, input_storage_info, reinterpret_cast<cudaStream_t>(stream_ptr));
   }
   return true;
 }

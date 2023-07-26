@@ -24,15 +24,15 @@
 
 namespace mindspore {
 namespace pynative {
-using StridesCalcFun = std::function<TensorStorageInfoPtr(const PrimitivePtr &, const std::vector<ValuePtr> &)>;
+using StridesCalcFunc = std::function<TensorStorageInfoPtr(const PrimitivePtr &, const std::vector<ValuePtr> &)>;
 
 class ViewStridesCalcFactory {
  public:
   static ViewStridesCalcFactory &GetInstance();
   ~ViewStridesCalcFactory() = default;
-  void AddStridesCalcFun(const std::string &op_name, const StridesCalcFun &func) { strides_calc_map_[op_name] = func; }
+  void AddStridesCalcFunc(const std::string &op_name, const StridesCalcFunc &func) { strides_calc_map_[op_name] = func; }
 
-  std::optional<StridesCalcFun> GetStridesCalcFun(const std::string &op_name) {
+  std::optional<StridesCalcFunc> GetStridesCalcFunc(const std::string &op_name) {
     const auto &iter = strides_calc_map_.find(op_name);
     if (iter == strides_calc_map_.end()) {
       return std::nullopt;
@@ -41,13 +41,13 @@ class ViewStridesCalcFactory {
   }
 
   private:
-  mindspore::HashMap<std::string, StridesCalcFun> strides_calc_map_;
+  mindspore::HashMap<std::string, StridesCalcFunc> strides_calc_map_;
 };
 
 class ViewStridesCalcRegistrar {
  public:
-  ViewStridesCalcRegistrar(const std::string &op_name, const StridesCalcFun &func) {
-    ViewStridesCalcFactory::GetInstance().AddStridesCalcFun(op_name, func);
+  ViewStridesCalcRegistrar(const std::string &op_name, const StridesCalcFunc &func) {
+    ViewStridesCalcFactory::GetInstance().AddStridesCalcFunc(op_name, func);
   }
   ~ViewStridesCalcRegistrar() = default;
 };

@@ -131,7 +131,9 @@ void InferOperation::PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) cons
 
 void InferOperation::DoInfer(const FrontendOpRunInfoPtr &op_run_info) {
   SetInputAbstract(op_run_info);
-  InferOutputAbstract(op_run_info);
+  if (!op_run_info->is_view_oper) {
+    InferOutputAbstract(op_run_info);
+  }
 }
 
 void InferOperation::SetInputAbstract(const FrontendOpRunInfoPtr &op_run_info) {

@@ -126,14 +126,15 @@ class ForwardExecutor {
   void CheckIfNeedSyncForHeterogeneous(const std::string &cur_target);
   void PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info);
   void PrepareOpOutputs(const FrontendOpRunInfoPtr &op_run_info);
-  void CreateInputAddressForViewOp(const FrontendOpRunInfoPtr &op_run_info);
-  void PrepareViewOpOutputs(const FrontendOpRunInfoPtr &op_run_info, const TensorStorageInfoPtr &storage_info);
+  void CreateInputAddressForViewOp(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor);
+  void PrepareViewOpOutputs(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
+                            const TensorStorageInfoPtr &storage_info);
   void DispatchOpGradTask(const FrontendOpRunInfoPtr &op_run_info);
   void ForwardOpGradImpl(const FrontendOpRunInfoPtr &op_run_info);
-  void ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info, const TensorStorageInfoPtr &storage_info);
+  void ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info, const StridesCalcFunc &strides_calc_func);
   void RefreshTensorContiguous(const tensor::Tensor *tensor);
   void CreateViewOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs,
-                              const DeviceSyncPtr &input_address, const TensorStorageInfoPtr &storage_info);
+                              const tensor::TensorPtr &input_tensor, const TensorStorageInfoPtr &storage_info);
   void AllocateMemForViewImpl(const tensor::TensorPtr &tensor, const device::DeviceAddressPtr &device_address,
                               DeviceContext *device_context);
   void AllocateMemForViewDeviceOpTask(const FrontendOpRunInfoPtr &op_run_info, DeviceContext *device_context);

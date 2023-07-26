@@ -93,8 +93,8 @@ class GPUKernelExecutor : public KernelExecutor {
 
   uint32_t GetRankID() const override;
 
-  bool InputContiguous(TypeId type_id, const AddressPtr &inputs, const TensorStorageInfoPtr &input_storage_infos,
-                       const AddressPtr &outputs) const override;
+  bool InputContiguous(const DeviceAddressPtr &input_address, const TensorStorageInfoPtr &input_storage_info,
+                       const DeviceAddressPtr &output_address) const override;
 
  private:
   // Select the matching backend kernels according to the data type and format of input and output for all

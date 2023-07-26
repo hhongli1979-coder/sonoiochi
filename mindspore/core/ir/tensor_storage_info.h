@@ -35,6 +35,8 @@ struct TensorStorageInfo {
   std::vector<int64_t> shape;
   std::vector<int64_t> strides;
   size_t storage_offset{0};
+  std::vector<int64_t> ori_shape;
+  std::vector<int64_t> ori_strides;
   bool is_contiguous{false};
   std::string device_name;
   uint32_t device_id{0};
