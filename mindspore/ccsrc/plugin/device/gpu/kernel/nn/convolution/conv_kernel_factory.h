@@ -56,8 +56,10 @@ struct ConvolutionGpuKernelFactory {
                                                                                   enum ConvType conv_type) {
     switch (conv_kernel_type) {
       case ConvKernelType::kCudnn:
+//        MS_LOG(ERROR) << "kCudnn-------------------";
         return CreateConvCudnnGpuKernel(conv_args.data_type, conv_type);
       case ConvKernelType::kDepthWise:
+//          MS_LOG(ERROR) << "kDepthWise-------------------";
         return CreateConvDepthWiseGpuKernel(conv_args.data_type, conv_type);
       default:
         MS_LOG(EXCEPTION) << "Convolution kernel type: " << conv_type << " is invalid.";

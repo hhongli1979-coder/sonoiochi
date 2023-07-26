@@ -59,9 +59,9 @@ class ConvolutionCudnnGpuKernel : public AbstractConvolutionGpuKernel {
   void ResetResource(ConvolutionArgs *conv_args, std::vector<size_t> *input_size_list,
                      std::vector<size_t> *output_size_list,
                      std::vector<size_t> *workspace_size_list) noexcept override {
-    forward_algo_ = CUDNN_CONVOLUTION_FWD_ALGO_IMPLICIT_PRECOMP_GEMM;
-    input_grad_algo_ = CUDNN_CONVOLUTION_BWD_DATA_ALGO_1;
-    filter_grad_algo_ = CUDNN_CONVOLUTION_BWD_FILTER_ALGO_1;
+    forward_algo_ = CUDNN_CONVOLUTION_FWD_ALGO_IMPLICIT_GEMM;
+    input_grad_algo_ = CUDNN_CONVOLUTION_BWD_DATA_ALGO_0;
+    filter_grad_algo_ = CUDNN_CONVOLUTION_BWD_FILTER_ALGO_0;
 
     conv_args->in_height = 0;
     conv_args->in_width = 0;
@@ -100,7 +100,27 @@ class ConvolutionCudnnGpuKernel : public AbstractConvolutionGpuKernel {
   bool LaunchFilterGrad(const ConvolutionArgs &conv_args, const void *dy_addr, const void *input_addr, void *dw_addr,
                         const std::vector<AddressPtr> &workspace, void *stream_ptr) override;
 
-  void CalPadList(ConvolutionArgs *conv_args, const ShapeVector &input_shape, const ShapeVector &filter_shape,
+  void CalInputGradPadList(ConvolutionArgs *conv_args, const ShapeVector &input_shape, const ShapeVector &filter_shape,
+                  int h_index, int w_index) {
+  if (conv_args->pad_list[kTop2DPadIndex] == -1 || conv_args->pad_list[kBottom2DPadIndex] == -1) {
+    int pad_needed_h = (static_cast<int>(std::ceil((input_shape[h_index] * 1.0) / conv_args->stride[kHeight2DStrideIndex])) - 1) *
+                         conv_args->stride[kHeight2DStrideIndex] +
+                       conv_args->dilation[h_index] * (filter_shape[h_index] - 1) + 1 - input_shape[h_index];
+    auto pad_needed_h_final = std::max(0, pad_needed_h);
+    conv_args->pad_list[kTop2DPadIndex] = static_cast<int>(std::floor(pad_needed_h_final * 1.0 / kConv2dSymmetricCoef));
+    conv_args->pad_list[kBottom2DPadIndex] = pad_needed_h_final - conv_args->pad_list[kTop2DPadIndex];
+  }
+  if (conv_args->pad_list[kLeft2DPadIndex] == -1 || conv_args->pad_list[kRight2DPadIndex] == -1) {
+    int pad_needed_w = (static_cast<int>(std::ceil((input_shape[w_index] * 1.0) / conv_args->stride[kWidth2DStrideIndex])) - 1) *
+                         conv_args->stride[kWidth2DStrideIndex] +
+                       conv_args->dilation[w_index] * (filter_shape[w_index] - 1) + 1 - input_shape[w_index];
+    auto pad_needed_w_final = std::max(0, pad_needed_w);
+    conv_args->pad_list[kLeft2DPadIndex] = static_cast<int>(std::floor(pad_needed_w_final * 1.0 / kConv2dSymmetricCoef));
+    conv_args->pad_list[kRight2DPadIndex] = pad_needed_w_final - conv_args->pad_list[kLeft2DPadIndex];
+  }
+}
+
+  void CalFilterGradPadList(ConvolutionArgs *conv_args, const ShapeVector &input_shape, const ShapeVector &filter_shape,
                   int h_index, int w_index) {
     auto pad_list = conv_args->pad_list;
     if (pad_list[kTop2DPadIndex] == -1 || pad_list[kBottom2DPadIndex] == -1) {
@@ -142,6 +162,30 @@ class ConvolutionCudnnGpuKernel : public AbstractConvolutionGpuKernel {
     }
     SetCudnnComputeInfo(conv_args);
 
+//   MS_LOG(ERROR)
+//  << "---input_shape:" << input_shape
+//  << "---output_shape:" << output_shape
+//  << "---filter_shape:" << filter_shape;
+//
+//  MS_LOG(ERROR)
+//    << "---beta:" << conv_args->beta
+//  << "---algo:" << forward_algo_
+//  << "---workspace_size:" << workspace_size_
+//  << "---use_pad:" << conv_args->use_pad
+//  << "---workspace_size_list:" << *workspace_size_list
+//  << "---input_size_list:" << *input_size_list
+//  << "---output_size_list:" << *output_size_list
+//    << " batch_size:" << conv_args->batch_size
+//    << " in_channel:" << conv_args->in_channel
+//    << " in_height:" << conv_args->in_height
+//    << " in_width:" << conv_args->in_width
+//    << " pad_width:" << conv_args->pad_width
+//    << " pad_height:" << conv_args->pad_height
+//    << " pad_top:" << conv_args->pad_top
+//    << " pad_left:" << conv_args->pad_left
+//    << " data_type: " << conv_args->data_type
+//     << " data_format: " << conv_args->data_format;
+
     SetNCHW(input_shape, &conv_args->batch_size, &conv_args->in_channel, &conv_args->in_height, &conv_args->in_width,
             conv_args->data_format);
     Set4DDesc(conv_args, input_shape, output_shape, filter_shape);
@@ -177,15 +221,29 @@ class ConvolutionCudnnGpuKernel : public AbstractConvolutionGpuKernel {
       real_desc = tensor0_desc_;
     }
 
-    std::vector<int> padA_vec(padA, padA + kConv2dDimSize);
-    std::vector<int> strideA_vec(strideA, strideA + kConv2dDimSize);
-    std::vector<int> dilaA_vec(dilaA, dilaA + kConv2dDimSize);
-    PrintConvolutionArgs(*conv_args);
-
     SetConvolutionMathType(conv_desc_, cudnn_data_type_);
     forward_algo_ = SelectForwardAlgorithm(cudnn_handle_, cudnn_data_type_, real_desc, filter_desc_, conv_desc_,
                                            tensor1_desc_, conv_args->group);
     InitSizeLists(conv_args, input_size_list, output_size_list, workspace_size_list);
+
+  MS_LOG(ERROR) << GetConvForwardInfo("GetConvForwardInfo:", real_desc, filter_desc_, conv_desc_, tensor1_desc_)
+    << "---beta:" << conv_args->beta
+  << "---algo:" << forward_algo_
+  << "---workspace_size:" << workspace_size_
+  << "---use_pad:" << conv_args->use_pad
+  << "---workspace_size_list:" << *workspace_size_list
+  << "---input_size_list:" << *input_size_list
+  << "---output_size_list:" << *output_size_list
+    << " batch_size:" << conv_args->batch_size
+    << " in_channel:" << conv_args->in_channel
+    << " in_height:" << conv_args->in_height
+    << " in_width:" << conv_args->in_width
+    << " pad_width:" << conv_args->pad_width
+    << " pad_height:" << conv_args->pad_height
+    << " pad_top:" << conv_args->pad_top
+    << " pad_left:" << conv_args->pad_left
+    << " data_type: " << conv_args->data_type
+     << " data_format: " << conv_args->data_format;
     return KRET_OK;
   }
 
@@ -233,7 +291,7 @@ class ConvolutionCudnnGpuKernel : public AbstractConvolutionGpuKernel {
     SetNCHW(input_shape, &conv_args->batch_size, &conv_args->in_channel, &conv_args->in_height, &conv_args->in_width,
             conv_args->data_format);
     Set4DDesc(conv_args, dy_shape, input_shape, filter_shape);
-    CalPadList(conv_args, input_shape, filter_shape, h_index, w_index);
+    CalInputGradPadList(conv_args, input_shape, filter_shape, h_index, w_index);
 
     conv_args->pad_height = conv_args->pad_list[kTop2DPadIndex];
     conv_args->pad_width = conv_args->pad_list[kLeft2DPadIndex];
@@ -280,6 +338,26 @@ class ConvolutionCudnnGpuKernel : public AbstractConvolutionGpuKernel {
     input_grad_algo_ = SelectBackwardDataAlgorithm(cudnn_handle_, cudnn_data_type_, filter_desc_, tensor0_desc_,
                                                    conv_desc_, real_desc, conv_args->group);
     InitSizeLists(conv_args, input_size_list, output_size_list, workspace_size_list);
+
+//    PrintConvolutionArgs(*conv_args);
+  MS_LOG(ERROR) << GetConvBwdDataInfo("GetConvBwdDataInfo:", filter_desc_, tensor0_desc_, conv_desc_, real_desc)
+  << "---beta:" << conv_args->beta
+  << "---algo:" << input_grad_algo_
+  << "---workspace_size:" << workspace_size_
+    << "---use_pad:" << conv_args->use_pad
+  << "---workspace_size_list:" << *workspace_size_list
+  << "---input_size_list:" << *input_size_list
+  << "---output_size_list:" << *output_size_list
+      << " batch_size:" << conv_args->batch_size
+    << " in_channel:" << conv_args->in_channel
+    << " in_height:" << conv_args->in_height
+    << " in_width:" << conv_args->in_width
+    << " pad_width:" << conv_args->pad_width
+    << " pad_height:" << conv_args->pad_height
+    << " pad_top:" << conv_args->pad_top
+    << " pad_left:" << conv_args->pad_left
+        << " data_type: " << conv_args->data_type
+     << " data_format: " << conv_args->data_format;
     return KRET_OK;
   }
 
@@ -309,7 +387,7 @@ class ConvolutionCudnnGpuKernel : public AbstractConvolutionGpuKernel {
     SetNCHW(input_shape, &conv_args->batch_size, &conv_args->in_channel, &conv_args->in_height, &conv_args->in_width,
             conv_args->data_format);
     Set4DDesc(conv_args, dy_shape, input_shape, filter_shape);
-    CalPadList(conv_args, input_shape, filter_shape, h_index, w_index);
+    CalFilterGradPadList(conv_args, input_shape, filter_shape, h_index, w_index);
 
     conv_args->use_pad =
       !(conv_args->pad_height % kConv2dSymmetricCoef == 0 && conv_args->pad_width % kConv2dSymmetricCoef == 0);
@@ -341,6 +419,27 @@ class ConvolutionCudnnGpuKernel : public AbstractConvolutionGpuKernel {
     filter_grad_algo_ = SelectBackwardFilterAlgorithm(cudnn_handle_, cudnn_data_type_, real_desc, tensor0_desc_,
                                                       conv_desc_, filter_desc_, conv_args->group);
     InitSizeLists(conv_args, input_size_list, output_size_list, workspace_size_list);
+
+//    PrintConvolutionArgs(*conv_args);
+  MS_LOG(ERROR)  << GetConvBwdFilterInfo("GetConvBwdFilterInfo:", real_desc, tensor0_desc_, conv_desc_, filter_desc_)
+    << "---beta:" << conv_args->beta
+  << "---algo:" << filter_grad_algo_
+  << "---workspace_size:" << workspace_size_
+      << "---use_pad:" << conv_args->use_pad
+  << "---workspace_size_list:" << *workspace_size_list
+  << "---input_size_list:" << *input_size_list
+  << "---output_size_list:" << *output_size_list
+    << " batch_size:" << conv_args->batch_size
+    << " in_channel:" << conv_args->in_channel
+    << " in_height:" << conv_args->in_height
+    << " in_width:" << conv_args->in_width
+    << " pad_width:" << conv_args->pad_width
+    << " pad_height:" << conv_args->pad_height
+    << " pad_top:" << conv_args->pad_top
+    << " pad_left:" << conv_args->pad_left
+        << " data_type: " << conv_args->data_type
+     << " data_format: " << conv_args->data_format;
+
     return KRET_OK;
   }
 
@@ -522,9 +621,9 @@ class ConvolutionCudnnGpuKernel : public AbstractConvolutionGpuKernel {
   cudnnFilterDescriptor_t filter_desc_{nullptr};
   cudnnTensorDescriptor_t padded_desc_{nullptr};
 
-  cudnnConvolutionFwdAlgo_t forward_algo_{CUDNN_CONVOLUTION_FWD_ALGO_IMPLICIT_PRECOMP_GEMM};
-  cudnnConvolutionBwdDataAlgo_t input_grad_algo_{CUDNN_CONVOLUTION_BWD_DATA_ALGO_1};
-  cudnnConvolutionBwdFilterAlgo_t filter_grad_algo_{CUDNN_CONVOLUTION_BWD_FILTER_ALGO_1};
+  cudnnConvolutionFwdAlgo_t forward_algo_;
+  cudnnConvolutionBwdDataAlgo_t input_grad_algo_;
+  cudnnConvolutionBwdFilterAlgo_t filter_grad_algo_;
 
   cudnnDataType_t cudnn_data_type_{CUDNN_DATA_FLOAT};
   cudnnTensorFormat_t cudnn_compute_format_{CUDNN_TENSOR_NCHW};
@@ -600,13 +699,21 @@ bool ConvolutionCudnnGpuKernel<T>::LaunchForward(const ConvolutionArgs &conv_arg
                               tensor1_desc_, output_addr),
       "cudnnConvolutionForward failed");
   } else {
+//        struct timeval t1, t2;
+//    double timeuse;
+//    gettimeofday(&t1, NULL);
+
     CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
       cudnnConvolutionForward(cudnn_handle_, &conv_args.alpha, tensor0_desc_, input_addr, filter_desc_, filter_addr,
                               conv_desc_, forward_algo_, workspace_addr, workspace_size_, &conv_args.beta,
                               tensor1_desc_, output_addr),
       "cudnnConvolutionForward failed");
-  }
+//cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr));
 
+//              gettimeofday(&t2, NULL);
+//    timeuse = ((t2.tv_sec - t1.tv_sec) * 1000000 + (double)(t2.tv_usec - t1.tv_usec)) / 1000;
+//    MS_LOG(ERROR) << "cudnnConvolutionForward--------------" << timeuse << " ms" << std::endl;
+  }
   return true;
 }
 
@@ -634,11 +741,20 @@ bool ConvolutionCudnnGpuKernel<T>::LaunchInputGrad(const ConvolutionArgs &conv_a
       CalConv2dPadGradNCHW(conv_args, padded_addr, dx_addr, stream_ptr);
     }
   } else {
+//          struct timeval t1, t2;
+//    double timeuse;
+//    gettimeofday(&t1, NULL);
+
     CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
       cudnnConvolutionBackwardData(cudnn_handle_, &conv_args.alpha, filter_desc_, filter_addr, tensor0_desc_, dy_addr,
                                    conv_desc_, input_grad_algo_, workspace_addr, workspace_size_, &conv_args.beta,
                                    tensor1_desc_, dx_addr),
       "ConvolutionBackwardData failed");
+//      cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr));
+
+//                    gettimeofday(&t2, NULL);
+//    timeuse = ((t2.tv_sec - t1.tv_sec) * 1000000 + (double)(t2.tv_usec - t1.tv_usec)) / 1000;
+//    MS_LOG(ERROR) << "cudnnConvolutionBackwardData--------------" << timeuse << " ms" << std::endl;
   }
   return true;
 }
@@ -667,11 +783,20 @@ bool ConvolutionCudnnGpuKernel<T>::LaunchFilterGrad(const ConvolutionArgs &conv_
                                      filter_desc_, dw_addr),
       "ConvolutionBackwardFilter failed");
   } else {
+//            struct timeval t1, t2;
+//    double timeuse;
+//    gettimeofday(&t1, NULL);
+
     CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
       cudnnConvolutionBackwardFilter(cudnn_handle_, &conv_args.alpha, tensor1_desc_, input_addr, tensor0_desc_, dy_addr,
                                      conv_desc_, filter_grad_algo_, workspace_addr, workspace_size_, &conv_args.beta,
                                      filter_desc_, dw_addr),
       "ConvolutionBackwardFilter failed");
+//      cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr));
+
+//                          gettimeofday(&t2, NULL);
+//    timeuse = ((t2.tv_sec - t1.tv_sec) * 1000000 + (double)(t2.tv_usec - t1.tv_usec)) / 1000;
+//    MS_LOG(ERROR) << "cudnnConvolutionBackwardFilter--------------" << timeuse << " ms" << std::endl;
   }
   return true;
 }

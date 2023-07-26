@@ -104,23 +104,23 @@ class AbstractConvolutionGpuKernel {
 };
 
 static void PrintConvolutionArgs(const ConvolutionArgs &conv_args) {
-  MS_LOG(DEBUG) << "Convolution args: \n"
-                << "kernel_name: " << conv_args.kernel_name << "\n"
-                << "output_size: " << conv_args.output_size << "\n"
-                << "batch_size: " << conv_args.batch_size << "\n"
-                << "in_height: " << conv_args.in_height << "\n"
-                << "in_width: " << conv_args.in_width << "\n"
-                << "in_channel: " << conv_args.in_channel << "\n"
-                << "out_channel: " << conv_args.out_channel << "\n"
-                << "filter_height: " << conv_args.filter_height << "\n"
-                << "filter_width: " << conv_args.filter_width << "\n"
-                << "pad_height: " << conv_args.pad_height << "\n"
-                << "pad_width: " << conv_args.pad_width << "\n"
-                << "pad_top: " << conv_args.pad_top << "\n"
-                << "pad_left: " << conv_args.pad_left << "\n"
-                << "out_height: " << conv_args.out_height << "\n"
-                << "out_width: " << conv_args.out_width << "\n"
-                << "group: " << conv_args.group << "\n"
+  MS_LOG(ERROR) << "Convolution args: \n"
+//                << "kernel_name: " << conv_args.kernel_name << "\n"
+//                << "output_size: " << conv_args.output_size << "\n"
+//                << "batch_size: " << conv_args.batch_size << "\n"
+//                << "in_height: " << conv_args.in_height << "\n"
+//                << "in_width: " << conv_args.in_width << "\n"
+//                << "in_channel: " << conv_args.in_channel << "\n"
+//                << "out_channel: " << conv_args.out_channel << "\n"
+//                << "filter_height: " << conv_args.filter_height << "\n"
+//                << "filter_width: " << conv_args.filter_width << "\n"
+//                << "pad_height: " << conv_args.pad_height << "\n"
+//                << "pad_width: " << conv_args.pad_width << "\n"
+//                << "pad_top: " << conv_args.pad_top << "\n"
+//                << "pad_left: " << conv_args.pad_left << "\n"
+//                << "out_height: " << conv_args.out_height << "\n"
+//                << "out_width: " << conv_args.out_width << "\n"
+//                << "group: " << conv_args.group << "\n"
                 << "stride: " << conv_args.stride << "\n"
                 << "dilation: " << conv_args.dilation << "\n"
                 << "pad_list: " << conv_args.pad_list << "\n"
@@ -147,7 +147,9 @@ static bool InitialAttributes(ConvolutionArgs *conv_args, const BaseOperatorPtr 
   if (data_format == kOpFormat_DEFAULT) {
     data_format = kOpFormat_NCHW;
   }
-
+  if (data_format_attr == kOpFormat_NHWC) {
+    data_format = kOpFormat_NHWC;
+  }
   auto stride_attr = GetValue<std::vector<int64_t>>(prim->GetAttr("stride"));
   if (stride_attr.size() != kConv2dInputDimSize) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the length of 'stride' must be 4, but got "
@@ -207,10 +209,15 @@ static bool MatchDepthWiseGpuKernel(const ConvolutionArgs &conv_args) {
   if (stride[kIndex0] != 1 || stride[kIndex1] != 1) {
     return false;
   }
+  if (conv_args.data_format == kOpFormat_NCHW && conv_args.data_type == "Float32") {
+    return false;
+  }
   return true;
 }
 
 static void SetConvolutionInChannel(ConvolutionArgs *conv_args, const std::vector<int64_t> &input_shape) {
+//  MS_LOG(ERROR) << "data_format--------------" << conv_args->data_format;
+//  MS_LOG(ERROR) << "data_type--------------" << conv_args->data_type;
   if (conv_args->data_format_attr == kOpFormat_NHWC) {
     conv_args->data_format = kOpFormat_NHWC;
   }
