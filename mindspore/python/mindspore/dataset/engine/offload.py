@@ -346,6 +346,9 @@ class RandomColorAdjust(nn.Cell):
 
         # Convert tensor from hsv to rgb
         h_ = (hue - self.floor(hue / 360.0) * 360.0) / 60.0
+        # let h_ in [-6, 6), should not out of y.dim(0)
+        h_ = ops.clip_by_value(h_, -6, 6 - 1)
+
         c = s * v
         x_ = c * (1 - self.abs(self.fmod(h_, 2) - 1))
 
