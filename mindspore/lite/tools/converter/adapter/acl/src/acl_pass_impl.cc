@@ -60,12 +60,9 @@
 #include "tools/graph_kernel/converter/graph_kernel_optimization.h"
 #include "tools/lite_exporter/fetch_content.h"
 #include "tools/converter/quantizer/quant_helper/ascend_distribute_fake_quant_transform.h"
-#include "tools/converter/adapter/acl/common/acl_types_utils.h"
 #include "tools/optimizer/graph/redundant_op_remove_pass.h"
 #include "src/common/common.h"
 #include "pipeline/jit/ps/parse/resolve.h"
-#include "tools/optimizer/graph/scalar_op_pass.h"
-#include "pipeline/jit/parse/resolve.h"
 #include "transform/graph_ir/op_adapter_map.h"
 #include "tools/common/func_graph_utils.h"
 
@@ -87,7 +84,6 @@ constexpr auto kConstFoldPass = "ConstFoldPass";
 constexpr auto kRemoveRedundantOpPass = "RemoveRedundantOpPass";
 constexpr auto kDelRedundantTranspose = "DeleteRedundantTranspose";
 constexpr auto kRemoveUnusedAddNodePass = "RemoveUnusedAddNodePass";
-constexpr auto kScalarOpPass = "ScalarOpPass";
 constexpr auto kFuncType = "func_type";
 constexpr auto kUniqueName = "uniq_name";
 constexpr auto kACLControlFlowRuntime = "acl";
@@ -227,7 +223,7 @@ STATUS AclPassImpl::CommonPass(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "Convert make_list to MakeTuple failed.";
     return lite::RET_ERROR;
   }
-  if (!lite::RunOptimizerPass(func_graph, {kScalarOpPass, kRemoveRedundantOpPass, kRemoveUnusedAddNodePass})) {
+  if (!lite::RunOptimizerPass(func_graph, {kRemoveRedundantOpPass, kRemoveUnusedAddNodePass})) {
     MS_LOG(ERROR) << "Remove redundant op pass failed.";
     return lite::RET_ERROR;
   }
@@ -801,7 +797,7 @@ STATUS AclPassImpl::ConvertGraphToOm(const FuncGraphPtr &func_graph, Buffer *om_
 STATUS AclPassImpl::SetAclModelOptions(const FuncGraphPtr &func_graph) {
   MS_LOG(INFO) << "Set acl model options start.";
   MS_CHECK_TRUE_MSG(func_graph != nullptr, lite::RET_ERROR, "func_graph is nullptr.");
-  auto model_context = lite::acl::AsModelContext(user_options_cfg_, param_->provider);
+  auto model_context = user_options_cfg_.AsModelContext(param_->provider);
   CHECK_NULL_RETURN(model_context);
   options_ = std::make_shared<AclModelOptions>(model_context);
   CHECK_NULL_RETURN(options_);
@@ -825,12 +821,14 @@ STATUS AclPassImpl::SetAclModelOptions(const FuncGraphPtr &func_graph) {
   if (save_path.empty()) {
     return lite::RET_ERROR;
   }
-  options_->SetOmFilePath(user_options_cfg_.om_file_path);
+  // options_->SetOmFilePath(user_options_cfg_.om_file_path);
+  options_->SetOmFilePath(save_path + "/dump_om_" + std::to_string(this->sub_graph_index) + ".om");
   options_->SetDumpModelName(user_options_cfg_.dump_model_name);
   options_->SetAoeMode(user_options_cfg_.aoe_mode);
   options_->SetInitOptionsMap(user_options_cfg_.init_options_map);
   options_->SetBuildOptionsMap(user_options_cfg_.build_options_map);
   MS_LOG(INFO) << "Set acl model options success.";
+  this->sub_graph_index++;
   return lite::RET_OK;
 }
 
@@ -913,7 +911,7 @@ STATUS AclPassImpl::BuildGraphWithControlFlow(const FuncGraphPtr &func_graph) {
       auto segment = std::make_shared<NodeSegment>(false, current_nodes);
       segments.emplace_back(segment);
 
-      // 3. create segment for future nodes
+      // 3. create segment for futrue nodes
       current_nodes.clear();
     }
   }
@@ -1008,6 +1006,7 @@ std::tuple<CNodePtr, AnfNodePtrList> AclPassImpl::CreateCustomFromSegment(const 
     return {nullptr, {}};
   }
   prim->set_type(kCustomPrimTypeACL);
+  prim->attrs()
 
   // set prim attr output shapes
   auto output_shapes = GetShapes(outputs);
@@ -1120,7 +1119,7 @@ STATUS AclPassImpl::AdapterCustomOutput(const FuncGraphPtr &func_graph, const CN
 }
 
 STATUS AclPassImpl::ReplaceWithCustomNode(const FuncGraphPtr &func_graph,
-                                          const HashMap<AnfNodePtr, AnfNodePtr> &outputs_map) {
+                                          HashMap<AnfNodePtr, AnfNodePtr> &outputs_map) {
   for (auto it : outputs_map) {
     auto output = it.first;
     auto use_node_set = func_graph->manager()->node_users()[output];
@@ -1655,7 +1654,7 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
     return false;
   }
   if (param_->ascendQuantParam.mode != lite::quant::AscendQuantMode::NONE) {
-    auto ascend_distribute_fake_quant_transform = lite::quant::AscendDistributeFakeQuantTransform(func_graph, param_);
+    auto ascend_distribute_fake_quant_transform = lite::quant::AscendDistributeFakeQuantTransform(func_graph);
     auto status = ascend_distribute_fake_quant_transform.Transform();
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Do AscendDistributeFakeQuantTransform failed.";
@@ -1684,7 +1683,7 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
   }
 #endif
 
-  if (user_options_cfg_.control_flow_runtime == kLiteControlFlowRuntime) {
+  if (user_options_cfg_.control_flow_runtime == kLiteControlFlowRuntime || true) {
     // if use lite control flow runtime, convert non-control flow node into one custom node, reserve switch/call/partial
     // nodes for control flow
     func_graph_ = func_graph;
