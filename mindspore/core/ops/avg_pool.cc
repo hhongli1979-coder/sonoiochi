@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -224,6 +224,6 @@ class MIND_API AGAvgPoolInfer : public abstract::OpInferBase {
 };
 
 REGISTER_PRIMITIVE_OP_INFER_IMPL(AvgPool, prim::kPrimAvgPool, AGAvgPoolInfer, false);
-REGISTER_INPUT_TO_INDEX(kNameAvgPool, inputs_name_mapping);
+REGISTER_INPUT_TO_INDEX(kNameAvgPool, inputs_name_map);
 }  // namespace ops
 }  // namespace mindspore

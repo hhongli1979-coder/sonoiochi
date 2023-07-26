@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,10 +25,14 @@
 #include "mindapi/base/format.h"
 #include "mindapi/base/types.h"
 #include "ops/base_operator.h"
+#include "utils/hash_map.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameMaxPool = "MaxPool";
+const std::string kNameMaxPool = "MaxPool";
+const mindspore::HashMap<std::string, int64_t> inputs_name_map = {
+  {"x", 0}, {"kernel_size", 1}, {"strides", 2}, {"pad_mode", 3}, {"data_format", 4}};
+
 /// \brief Max pooling operation. Refer to Python API @ref mindspore.ops.MaxPool for more details.
 class MIND_API MaxPool : public BaseOperator {
  public:

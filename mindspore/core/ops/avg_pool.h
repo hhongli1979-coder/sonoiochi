@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,8 +28,8 @@
 namespace mindspore {
 namespace ops {
 const std::string kNameAvgPool = "AvgPool";
-const mindspore::HashMap<std::string, int64_t> inputs_name_mapping = {
-  {"x", 0}, {"kernel_size", 1}, {"stride", 2}, {"pad_mode", 3}, {"data_format", 4}};
+const mindspore::HashMap<std::string, int64_t> inputs_name_map = {
+  {"x", 0}, {"kernel_size", 1}, {"strides", 2}, {"pad_mode", 3}, {"data_format", 4}};
 
 const std::vector<std::string> inputs_name = {"x", "kernel_size", "stride", "pad_mode", "data_format"};
 const std::vector<std::string> outputs_name = {"output"};

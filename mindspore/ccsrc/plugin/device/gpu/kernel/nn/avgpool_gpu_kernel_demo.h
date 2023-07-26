@@ -119,7 +119,7 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
     }
     pad_mode_idx_ = ops::GetInputIndexByName(kernel_name_, "pad_mode");
     auto pad_mode_input = inputs[pad_mode_idx_]->GetVaule<mindspore::PadMode>();
-    stride_idx_ = ops::GetInputIndexByName(kernel_name_, "stride");
+    stride_idx_ = ops::GetInputIndexByName(kernel_name_, "strides");
     auto stride_input = inputs[stride_idx_]->GetVaule<std::vector<int64_t>>();
     kernel_size_idx_ = ops::GetInputIndexByName(kernel_name_, "kernel_size");
     auto kernel_size_input = inputs[kernel_size_idx_]->GetVaule<std::vector<int64_t>>();
