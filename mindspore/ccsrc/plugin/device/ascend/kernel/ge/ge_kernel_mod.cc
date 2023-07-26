@@ -117,20 +117,17 @@ bool GeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vecto
                       << " is not equal to outputs shape size: " << outputs_shape_.size();
   }
   // 1. Construct GE input tensors
-  std::vector<GeTensor> ge_inputs;
+  std::vector<std::shared_ptr<GeTensor>> ge_inputs;
   for (size_t i = 0; i < inputs.size(); i++) {
     auto desc = transform::TransformUtil::GetGeTensorDesc(inputs_shape_[i], inputs_type_[i], kOpFormat_NCHW);
     if (desc == nullptr) {
-      MS_LOG(ERROR) << "Failed to get Tensor Desc";
-      return nullptr;
+      MS_LOG(EXCEPTION) << "Failed to get Tensor Desc";
     }
-    std::shared_ptr<GeTensor> ge_tensor =
-      std::make_shared<GeTensor>(*desc, static_cast<uint8_t *>(inputs[i]->addr), inputs[i]->size);
+    auto ge_tensor = std::make_shared<GeTensor>(*desc, static_cast<uint8_t *>(inputs[i]->addr), inputs[i]->size);
     if (ge_tensor == nullptr) {
-      MS_LOG(ERROR) << "Failed to converter input " << i << " ME Tensor to GE Tensor";
-      return false;
+      MS_LOG(EXCEPTION) << "Failed to converter input " << i << " ME Tensor to GE Tensor";
     }
-    ge_inputs.emplace_back(*ge_tensor);
+    ge_inputs.emplace_back(ge_tensor);
   }
   // 2. Run GE graph
   transform::RunOptions run_options;
