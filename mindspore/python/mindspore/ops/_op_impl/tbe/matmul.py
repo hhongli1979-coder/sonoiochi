@@ -44,6 +44,8 @@ matmul_op_info = TBERegOp("MatMul") \
                   DataType.F32_Default) \
     .dtype_format(DataType.I32_NHWC, DataType.I32_NHWC, DataType.I32_NHWC, DataType.I8_Default,
                   DataType.I32_NHWC) \
+    .dtype_format(DataType.I8_FracNZ, DataType.I8_FracNZ, DataType.I32_Default, DataType.I8_Default,
+                  DataType.I32_FracNZ) \
     .get_op_info()
 
 
